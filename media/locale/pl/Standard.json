@@ -530,6 +530,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "Arkusz źródłowy „{0}” tabeli przestawnej nie istnieje.",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "Rozkład każdej grupy jako krzywa, po jednym wierszu. Odczytuje kolumnę surowych wartości na grupę.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "Rozkład każdej grupy: mediana, kwartyle i rozstęp. Odczytuje kolumnę surowych wartości na grupę.",
+  "The system bus is not reachable: {0}": "Magistrala systemowa jest niedostępna: {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "Nie udało się zapisać motywu, więc obowiązuje on tylko do zamknięcia aplikacji ({0}).",
   "The Wi-Fi adapter could not scan.": "Adapter Wi-Fi nie mógł skanować.",
   "The Wi-Fi adapter could not scan: {0}": "Adapter Wi-Fi nie mógł skanować: {0}",

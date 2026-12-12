@@ -95,7 +95,7 @@ namespace {
     }
 
     std::string Describe(NSError* error) {
-        return error ? ToUtf8(error.localizedDescription) : std::string("no answer");
+        return error ? ToUtf8(error.localizedDescription) : Tr("no answer");
     }
 
     // Run `work` on the main thread and wait for it - at once when this is

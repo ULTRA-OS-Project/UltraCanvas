@@ -1441,6 +1441,7 @@
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.",
   "The spreadsheet could not be read.": "The spreadsheet could not be read.",
   "The startup list could not be changed: {0}": "The startup list could not be changed: {0}",
+  "The system bus is not reachable: {0}": "The system bus is not reachable: {0}",
   "The system names no proxy now: connections go directly.": "The system names no proxy now: connections go directly.",
   "The system's proxy now: {0}": "The system's proxy now: {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "The theme could not be saved, so it holds only until the application is closed ({0}).",

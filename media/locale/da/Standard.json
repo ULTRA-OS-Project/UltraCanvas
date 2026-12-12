@@ -525,6 +525,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "Pivottabellens kildeark »{0}« findes ikke.",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "Hver gruppes fordeling som en kurve, én række hver. Læser en kolonne med råværdier pr. gruppe.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "Hver gruppes fordeling: median, kvartiler og variationsbredde. Læser en kolonne med råværdier pr. gruppe.",
+  "The system bus is not reachable: {0}": "Systembussen kan ikke nås: {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "Temaet kunne ikke gemmes, så det gælder kun, indtil programmet lukkes ({0}).",
   "The Wi-Fi adapter could not scan.": "Wi-Fi-adapteren kunne ikke søge efter netværk.",
   "The Wi-Fi adapter could not scan: {0}": "Wi-Fi-adapteren kunne ikke søge efter netværk: {0}",

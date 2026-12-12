@@ -535,6 +535,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "גיליון המקור „{0}” של טבלת הציר אינו קיים.",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "הפיזור של כל קבוצה כעקומה, שורה לכל אחת. קורא עמודת ערכים גולמיים לכל קבוצה.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "הפיזור של כל קבוצה: חציון, רבעונים וטווח. קורא עמודת ערכים גולמיים לכל קבוצה.",
+  "The system bus is not reachable: {0}": "לא ניתן להגיע לאפיק המערכת: {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "לא ניתן היה לשמור את ערכת הנושא, ולכן היא תקפה רק עד לסגירת היישום ({0}).",
   "The Wi-Fi adapter could not scan.": "מתאם ה-Wi-Fi לא הצליח לסרוק.",
   "The Wi-Fi adapter could not scan: {0}": "מתאם ה-Wi-Fi לא הצליח לסרוק: {0}",

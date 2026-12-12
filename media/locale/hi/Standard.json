@@ -525,6 +525,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "पिवट तालिका की स्रोत शीट \"{0}\" मौजूद नहीं है।",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "हर समूह का फैलाव एक वक्र के रूप में, हर एक की एक पंक्ति. हर समूह के लिए कच्चे मानों का एक कॉलम पढ़ता है.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "हर समूह का फैलाव: माध्यिका, चतुर्थक और परास. हर समूह के लिए कच्चे मानों का एक कॉलम पढ़ता है.",
+  "The system bus is not reachable: {0}": "सिस्टम बस तक पहुँचा नहीं जा सका: {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "थीम सहेजी नहीं जा सकी, इसलिए यह केवल एप्लिकेशन बंद होने तक लागू रहेगी ({0})।",
   "The Wi-Fi adapter could not scan.": "Wi-Fi अडैप्टर स्कैन नहीं कर सका।",
   "The Wi-Fi adapter could not scan: {0}": "Wi-Fi अडैप्टर स्कैन नहीं कर सका: {0}",

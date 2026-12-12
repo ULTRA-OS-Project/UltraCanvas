@@ -525,6 +525,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "Özet tablonun “{0}” kaynak sayfası yok.",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "Her grubun dağılımı bir eğri olarak, her biri bir satırda. Grup başına bir ham değer sütunu okur.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "Her grubun dağılımı: ortanca, çeyrekler ve aralık. Grup başına bir ham değer sütunu okur.",
+  "The system bus is not reachable: {0}": "Sistem veri yoluna ulaşılamıyor: {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "Tema kaydedilemedi; bu yüzden yalnızca uygulama kapatılana kadar geçerlidir ({0}).",
   "The Wi-Fi adapter could not scan.": "Wi-Fi bağdaştırıcısı ağları arayamadı.",
   "The Wi-Fi adapter could not scan: {0}": "Wi-Fi bağdaştırıcısı ağları arayamadı: {0}",

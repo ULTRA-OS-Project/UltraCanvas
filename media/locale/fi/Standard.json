@@ -525,6 +525,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "Pivot-taulukon lähdetaulukkoa ”{0}” ei ole.",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "Kunkin ryhmän jakauma käyränä, yksi rivi kullekin. Lukee raaka-arvojen sarakkeen ryhmää kohden.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "Kunkin ryhmän jakauma: mediaani, kvartiilit ja vaihteluväli. Lukee raaka-arvojen sarakkeen ryhmää kohden.",
+  "The system bus is not reachable: {0}": "Järjestelmäväylään ei saada yhteyttä: {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "Teemaa ei voitu tallentaa, joten se on voimassa vain sovelluksen sulkemiseen asti ({0}).",
   "The Wi-Fi adapter could not scan.": "Wi-Fi-sovitin ei voinut etsiä verkkoja.",
   "The Wi-Fi adapter could not scan: {0}": "Wi-Fi-sovitin ei voinut etsiä verkkoja: {0}",

@@ -530,6 +530,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "Foaia sursă „{0}” a tabelului pivot nu există.",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "Distribuția fiecărui grup ca o curbă, câte un rând fiecare. Citește o coloană de valori brute pe grup.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "Distribuția fiecărui grup: mediană, cuartile și amplitudine. Citește o coloană de valori brute pe grup.",
+  "The system bus is not reachable: {0}": "Magistrala de sistem nu este accesibilă: {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "Tema nu a putut fi salvată, așa că este valabilă doar până la închiderea aplicației ({0}).",
   "The Wi-Fi adapter could not scan.": "Adaptorul Wi-Fi nu a putut scana.",
   "The Wi-Fi adapter could not scan: {0}": "Adaptorul Wi-Fi nu a putut scana: {0}",

@@ -525,6 +525,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "La feuille source « {0} » du tableau croisé est introuvable.",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "La répartition de chaque groupe en courbe, une ligne chacun. Lit une colonne de valeurs brutes par groupe.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "La répartition de chaque groupe : médiane, quartiles et étendue. Lit une colonne de valeurs brutes par groupe.",
+  "The system bus is not reachable: {0}": "Le bus système est inaccessible : {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "Le thème n'a pas pu être enregistré ; il ne vaut donc que jusqu'à la fermeture de l'application ({0}).",
   "The Wi-Fi adapter could not scan.": "L'adaptateur Wi-Fi n'a pas pu rechercher de réseaux.",
   "The Wi-Fi adapter could not scan: {0}": "L'adaptateur Wi-Fi n'a pas pu rechercher de réseaux : {0}",

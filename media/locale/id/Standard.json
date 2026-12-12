@@ -520,6 +520,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "Lembar sumber \"{0}\" tabel pivot tidak ada.",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "Sebaran setiap kelompok sebagai kurva, masing-masing satu baris. Membaca satu kolom nilai mentah per kelompok.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "Sebaran setiap kelompok: median, kuartil, dan rentang. Membaca satu kolom nilai mentah per kelompok.",
+  "The system bus is not reachable: {0}": "Bus sistem tidak dapat dijangkau: {0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "Tema tidak dapat disimpan, sehingga hanya berlaku sampai aplikasi ditutup ({0}).",
   "The Wi-Fi adapter could not scan.": "Adaptor Wi-Fi tidak dapat mencari jaringan.",
   "The Wi-Fi adapter could not scan: {0}": "Adaptor Wi-Fi tidak dapat mencari jaringan: {0}",

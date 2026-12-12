@@ -520,6 +520,7 @@
   "The source sheet \"{0}\" of the pivot table is not there.": "樞紐分析表的來源工作表「{0}」不存在。",
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "每組的分布顯示為曲線,每組一列。每組讀取一欄原始值。",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "每組的分布：中位數、四分位數和範圍。每組讀取一欄原始值。",
+  "The system bus is not reachable: {0}": "無法存取系統匯流排：{0}",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "無法儲存佈景主題，因此僅在應用程式關閉前有效（{0}）。",
   "The Wi-Fi adapter could not scan.": "Wi-Fi 介面卡無法掃描。",
   "The Wi-Fi adapter could not scan: {0}": "Wi-Fi 介面卡無法掃描：{0}",
