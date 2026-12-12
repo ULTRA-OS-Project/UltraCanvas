@@ -1,15 +1,17 @@
 // Apps/UltraPress/engine/UltraPressDeploy.cpp
 // See UltraPressDeploy.h.
+// Version: 0.8.3 - the summary and the errors of an upload through Tr
 // Version: 0.8.2 - relative paths through SitePathText
 // Version: 0.5.1 - prune
 // Version: 0.5.0
-// Last Modified: 2026-10-16
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressDeploy.h"
 #include "UltraPressModel.h"      // SitePathText
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -21,17 +23,19 @@
 
 namespace fs = std::filesystem;
 using UltraCanvas::JSONValue;
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+using UltraCanvas::TrN;
 
 namespace UltraPress {
 
 const char* const kDeployManifestName = ".ultrapress-deploy.json";
 
 std::string DeployResult::Summary() const {
-    std::string summary = std::to_string(uploaded.size()) + " uploaded, " + std::to_string(unchanged.size()) +
-                          " unchanged, " + std::to_string(failed.size()) + " failed";
-    if (!notTried.empty()) summary += ", " + std::to_string(notTried.size()) + " not tried";
-    if (!removed.empty() || !notRemoved.empty()) summary += ", " + std::to_string(removed.size()) + " removed";
-    if (!notRemoved.empty()) summary += ", " + std::to_string(notRemoved.size()) + " not removed";
+    std::string summary = TrF("{0} uploaded, {1} unchanged, {2} failed", uploaded.size(), unchanged.size(), failed.size());
+    if (!notTried.empty()) summary += ", " + TrF("{0} not tried", notTried.size());
+    if (!removed.empty() || !notRemoved.empty()) summary += ", " + TrF("{0} removed", removed.size());
+    if (!notRemoved.empty()) summary += ", " + TrF("{0} not removed", notRemoved.size());
     return summary;
 }
 
@@ -117,11 +121,11 @@ DeployResult DeployFolder(const std::string& outputDirectory, const Uploader& up
     const fs::path root = UltraCanvas::PathFromUtf8(outputDirectory);
     std::error_code ec;
     if (!fs::is_directory(root, ec)) {
-        result.errors.push_back(outputDirectory + ": not a folder");
+        result.errors.push_back(TrF("{0}: not a folder", outputDirectory));
         return result;
     }
     if (!uploader.upload) {
-        result.errors.push_back("no uploader");
+        result.errors.push_back(Tr("no uploader"));
         return result;
     }
     const fs::path manifestFile = root / kDeployManifestName;
@@ -182,14 +186,16 @@ DeployResult DeployFolder(const std::string& outputDirectory, const Uploader& up
             failuresInARow = 0;
         } else {
             result.failed.push_back(relative);
-            result.errors.push_back(relative + ": " + (error.empty() ? std::string("upload failed") : error));
+            result.errors.push_back(relative + ": " + (error.empty() ? Tr("upload failed") : error));
             ++failuresInARow;
         }
     }
     if (!result.notTried.empty()) {
-        result.errors.push_back("stopped after " + std::to_string(options.stopAfterFailures) +
-                                " failures in a row; " + std::to_string(result.notTried.size()) +
-                                " file(s) left for the next publish");
+        result.errors.push_back(UltraCanvas::LocalisationDetail::Substitute(
+            TrN("stopped after {0} failures in a row; {n} file left for the next publish",
+                "stopped after {0} failures in a row; {n} files left for the next publish",
+                static_cast<long long>(result.notTried.size())),
+            {std::to_string(options.stopAfterFailures)}));
     }
     // What the host still has from an earlier upload and the output no
     // longer writes: pruned, or remembered until it is.
@@ -214,7 +220,7 @@ DeployResult DeployFolder(const std::string& outputDirectory, const Uploader& up
                 }
             } else {
                 result.notRemoved.push_back(relative);
-                result.errors.push_back(relative + ": not removed: " + (error.empty() ? std::string("the host refused") : error));
+                result.errors.push_back(TrF("{0}: not removed: {1}", relative, error.empty() ? Tr("the host refused") : error));
                 current[relative] = known.at(relative);
             }
         }
@@ -236,13 +242,14 @@ DeployResult DeployFolder(const std::string& outputDirectory, const Uploader& up
         for (const std::string& relative : stale) current[relative] = known.at(relative);
         if (options.prune && !stale.empty()) {
             result.notRemoved = stale;
-            result.errors.push_back("this host cannot delete: " + std::to_string(stale.size()) +
-                                    " file(s) the site no longer has are still on it");
+            result.errors.push_back(TrN("this host cannot delete: {n} file the site no longer has is still on it",
+                                        "this host cannot delete: {n} files the site no longer has are still on it",
+                                        static_cast<long long>(stale.size())));
         }
     }
     if (!WriteManifest(manifestFile, hostKey, current)) {
-        result.errors.push_back("cannot write " + UltraCanvas::PathToUtf8(manifestFile) +
-                                " - the next publish uploads everything again");
+        result.errors.push_back(TrF("cannot write {0} - the next publish uploads everything again",
+                                    UltraCanvas::PathToUtf8(manifestFile)));
     }
     result.ok = result.failed.empty() && result.notTried.empty() && result.notRemoved.empty();
     return result;

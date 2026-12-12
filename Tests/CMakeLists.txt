@@ -7646,6 +7646,30 @@ endif()
 
 message(STATUS "")
 
+# ===== FOLDER ACCESS TEST =====
+# UltraCanvasFolderAccess: an iCloud placeholder (".<name>.icloud") read as
+# the file it stands for, which answers on every platform, and the folder
+# calls answering "nothing to keep, nothing to fetch" off iOS.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FolderAccessTest...")
+    add_executable(FolderAccessTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FolderAccessTest.cpp
+    )
+    target_include_directories(FolderAccessTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(FolderAccessTest PRIVATE cxx_std_20)
+    target_link_libraries(FolderAccessTest PRIVATE UltraCanvas)
+    set_target_properties(FolderAccessTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FolderAccessTest COMMAND FolderAccessTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FolderAccessTest")
+else()
+    message(STATUS "  FolderAccessTest skipped (UltraCanvas target not present)")
+endif()
+
+message(STATUS "")
+
 # ===== FILER SOURCE TEXT FORMATS TEST =====
 # Every source-text extension the syntax highlighter knows is a Text format
 # of the file display (miniature text on its tile, a switch under Display >
@@ -9201,6 +9225,33 @@ if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "    Test registered: MediaViewerToolsTest")
 else()
     message(STATUS "  MediaViewerToolsTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# ===== PDF VIEW WHEEL ZOOM TEST =====
+# The wheel over a PDF page: Ctrl+wheel zooms whatever the plain wheel does,
+# Shift+wheel scrolls where the plain wheel zooms, a touchpad's stream of
+# wheel events zooms by a third of a notch each (UltraCanvasWheelZoomStep),
+# steps between two frames add up, and the media viewer's ZoomIn / ZoomOut /
+# ZoomToFit reach the PDF view. Headless; without the PDF plug-in only the
+# step weighting is checked.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building PDFViewWheelZoomTest...")
+    add_executable(PDFViewWheelZoomTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/PDFViewWheelZoomTest.cpp
+    )
+    target_include_directories(PDFViewWheelZoomTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(PDFViewWheelZoomTest PRIVATE cxx_std_20)
+    target_compile_definitions(PDFViewWheelZoomTest PRIVATE
+        UC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    target_link_libraries(PDFViewWheelZoomTest PRIVATE UltraCanvas)
+    set_target_properties(PDFViewWheelZoomTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME PDFViewWheelZoomTest COMMAND PDFViewWheelZoomTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: PDFViewWheelZoomTest")
+else()
+    message(STATUS "  PDFViewWheelZoomTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
 # ===== MEDIA VIEWER AUTO-REPLAY TEST =====

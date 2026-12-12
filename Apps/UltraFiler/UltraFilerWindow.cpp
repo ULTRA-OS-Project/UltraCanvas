@@ -65,6 +65,11 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.61.0 - the previewed file zooms from the keyboard wherever the focus is: Ctrl++ /
+//                  Ctrl+- step, Ctrl+0 fits (the "ufl-preview-zoom" filter, PreviewZoomKeyOf); a
+//                  preview that was clicked into keeps + / - / 0 / 1 from the type-ahead
+// Version: 1.60.0 - iOS: "+ Drive > Folder from the Files app..." picks a folder outside the
+//                  container; the "Files app" section keeps it across launches
 // Version: 1.59.1 - iOS: an .app is never a bundle to launch or hide (macOS only)
 // Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
 //                  failed upload or download asks Retry / Skip / Skip all / Stop; a file
@@ -196,7 +201,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -218,6 +223,7 @@
 #include "UltraCanvasMacBundle.h"      // a pinned application bundle, by path
 #include "UltraCanvasFontFile.h"        // IsFontFileExtension, for the double-click rule
 #include "UltraCanvasNativeDialogs.h"
+#include "UltraCanvasFolderAccess.h"
 #include "UltraCanvasMediaPrint.h"      // Print: a picture, a drawing, a PDF, a document, a deck
 #include "UltraCanvasSupportedFormats.h"  // its image formats
 #include "UltraCanvasTooltipManager.h"  // the promote button's tooltip outlives it
@@ -303,6 +309,11 @@ namespace {
     // of its own because a RAM disc is not a drive the machine came with: it
     // is ejected from UltraFiler, and everything on it goes with it.
     constexpr const char* kRamNodeId = "ufl-ram-discs";
+    // "Files app" (iOS): the folders picked with the document picker through
+    // "+ Drive > Folder from the Files app..." - outside the app's container,
+    // reachable only through what the picker granted, kept across launches
+    // by FolderAccess. Only where FolderAccess::Supported().
+    constexpr const char* kFilesAppNodeId = "ufl-files-app";
     // "Computer": the section Home, Cloud Storage and the drives hang under -
     // and the entry that opens the Computer page (BuildComputerPage).
     constexpr const char* kComputerNodeId = "ufl-computer";
@@ -1088,7 +1099,7 @@ namespace {
     }
 
     // The path bar: the arrow shape in the colours of Settings > Display >
-    // Path bar - the folders on the way (#E4E6E9 by default) and the folder
+    // Path bar - the folders on the way (#D0D2D4 by default) and the folder
     // shown (#0078D7, white on it), as the arrow bar was before it took the
     // theme's grey and soft accent. The text on each is white or dark,
     // whichever reads. Under a dark theme the default light grey would glare
@@ -1369,6 +1380,36 @@ namespace {
         return best;
     }
 
+    // The preview's zoom keys. Both the key code and the character are read,
+    // because the platforms differ on which of the two carries a shifted
+    // symbol such as "+" - and "+" is its own key on some layouts, Shift+"="
+    // on others, and on the numeric keypad on all of them.
+    enum class PreviewZoomKey { NoKey, In, Out, Fit };
+
+    PreviewZoomKey PreviewZoomKeyOf(const UCEvent& e) {
+        switch (e.virtualKey) {
+            case UCKeys::Plus: case UCKeys::Equal: case UCKeys::NumPadPlus:
+                return PreviewZoomKey::In;
+            case UCKeys::Minus: case UCKeys::Underscore: case UCKeys::NumPadMinus:
+                return PreviewZoomKey::Out;
+            case UCKeys::Key0: case UCKeys::NumPad0:
+                return PreviewZoomKey::Fit;
+            default: break;
+        }
+        switch (e.character) {
+            case '+': case '=': return PreviewZoomKey::In;
+            case '-': case '_': return PreviewZoomKey::Out;
+            case '0':           return PreviewZoomKey::Fit;
+            default:            return PreviewZoomKey::NoKey;
+        }
+    }
+
+    // The characters a focused preview zooms with on its own: + / - step, 0
+    // fits, 1 shows the actual size (the image surface and the PDF view).
+    bool IsPreviewZoomCharacter(char32_t c) {
+        return c == '+' || c == '=' || c == '-' || c == '_' || c == '0' || c == '1';
+    }
+
 } // namespace
 
 // ===== INITIALIZATION =====
@@ -1544,6 +1585,11 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         // own type-ahead in its OnEvent.
         if (dynamic_cast<UltraCanvasTextInput*>(focused)) return false;
         if (dynamic_cast<UltraCanvasFilerWidget*>(focused)) return false;
+        // A preview that was clicked into zooms with + / - / 0 / 1: those
+        // stay its own, or "1" would jump to a file called "1.pdf" instead
+        // of showing the page at its actual size.
+        if (IsPreviewZoomCharacter(e.character) && PreviewZooms() && PreviewHasKeyboard())
+            return false;
         UltraCanvasFilerWidget* f = VisibleFiler();
         if (!f) return false;
         if (f->WantsEscapeKey()) return false;  // rename / drag / dialog run
@@ -1557,6 +1603,28 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         if (!e.ctrl || e.alt || e.shift || e.virtualKey != UCKeys::L) return false;
         if (window->GetActivePopupElement()) return false;
         PromptForLocation();
+        return true;
+    }, { UCEventType::KeyDown });
+
+    // Ctrl++ / Ctrl+- / Ctrl+0 (Cmd on a Mac) zoom the previewed file in,
+    // out and back to its fit, wherever the focus is - the keys a browser and
+    // a PDF reader zoom with. The focus stays in the file display after the
+    // click that selected the file, so the preview's own + / - / 0 reach it
+    // only once it has been clicked into. Left alone while nothing that
+    // zooms is previewed, and while a menu or a text field has the keyboard.
+    window->InstallEventFilter("ufl-preview-zoom",
+            [this](const UCEvent& e) -> bool {
+        if (!(e.ctrl || e.meta) || e.alt) return false;
+        const PreviewZoomKey key = PreviewZoomKeyOf(e);
+        if (key == PreviewZoomKey::NoKey || !PreviewZooms()) return false;
+        if (window->GetActivePopupElement()) return false;
+        if (dynamic_cast<UltraCanvasTextInput*>(window->GetFocusedElement())) return false;
+        switch (key) {
+            case PreviewZoomKey::In:  preview->ZoomIn();    break;
+            case PreviewZoomKey::Out: preview->ZoomOut();   break;
+            case PreviewZoomKey::Fit: preview->ZoomToFit(); break;
+            case PreviewZoomKey::NoKey: break;
+        }
         return true;
     }, { UCEventType::KeyDown });
 
@@ -1586,8 +1654,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // a second filer widget in small-thumbnail mode. It is for looking, so
     // the hover icon menu stays off (the context menu still offers
     // everything); activating a file in it opens that file with the OS
-    // default application, and a double-clicked subfolder is entered right
-    // in the pane.
+    // default application, and a subfolder opened in it takes the whole
+    // window one level down (OpenFolderFromPreview): the folder display
+    // moves to the folder the pane showed and the pane to the subfolder.
     folderPreview = CreateFilerWidget("ufl-folder-preview", 0, 0, 0, 0);
     // Selecting a folder on a remote drive previews it like a local one;
     // without this the pane would ask the local filesystem and show nothing.
@@ -1617,6 +1686,13 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     folderPreview->onFileActivated = [this](const FilerEntry& entry) {
         if (OpenInUltraViewer(entry)) return;
         if (folderPreview) folderPreview->OpenEntryWithOS(entry);
+    };
+    // A folder opened in the pane is a step of the whole window, not of the
+    // pane alone: left to itself the pane moved on while the folder display,
+    // the path bar and the folder tree stayed where they were, and nothing
+    // on screen said where the pane had got to.
+    folderPreview->onFolderActivated = [this](const FilerEntry& entry) {
+        return OpenFolderFromPreview(entry);
     };
     // Work done through the pane's context menu (a paste, a delete, ...) is
     // work done in that folder, exactly as in the main folder display - the
@@ -3105,6 +3181,19 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // No new-tab button here: the tab strip above carries its own "+" at the
     // end of the tab list.
 
+    // The icons of the row's flat buttons - Home, Computer, the split view,
+    // History and Favorites - come out as tall as Reload's, 15 px. A tool
+    // button draws its icon in a 15 px box, which Reload's drawing fills;
+    // the house, the monitor and the heart leave a margin inside theirs
+    // (18 to 19 of its 24 units drawn), so at 15 px they stood 11 to 12 px
+    // tall beside it. Their boxes are sized for the drawing to reach 15 px.
+    // The clock and the split screen do fill their box - they were Reload's
+    // height all along - but in hairlines half as heavy, which is what made
+    // them read smaller: the row uses their heavier copies (*-bold.svg).
+    constexpr int kNavIconHouse = 19;     // 19 of 24 units drawn
+    constexpr int kNavIconMonitor = 19;   // 18 of 24, its lines 2 wide
+    constexpr int kNavIconHeart = 19;     // 19.3 of 24
+
     // Home and Computer lead the row: the two places every walk through the
     // folders starts from. Both are flat, unlike the framed arrow buttons
     // that step through the history and the folders.
@@ -3115,6 +3204,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
         const std::string dir = UserHomeDir();
         if (!dir.empty()) NavigateTo(dir);
     });
+    home->SetIconSize(kNavIconHouse, kNavIconHouse);
     home->SetTooltip(Tr("Home folder"));
     StyleFlatToolButton(home);
     row->AddChild(home);
@@ -3124,6 +3214,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // leading node open it.
     auto computer = MakeToolButton("ufl-computer", "", "computer.svg", 30,
             [this]() { SetComputerPageVisible(true); });
+    computer->SetIconSize(kNavIconMonitor, kNavIconMonitor);
     computer->SetTooltip(Tr("Computer: drives and main folders"));
     StyleFlatToolButton(computer);
     row->AddChild(computer);
@@ -3162,7 +3253,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // The split screen: two folder displays side by side in place of the
     // tree and the one display, each with a tree button and a breadcrumb of
     // its own (SetSplitViewVisible). Pressed while on.
-    splitViewButton = MakeToolButton("ufl-split-view", "", "split-screen.svg", 30,
+    splitViewButton = MakeToolButton("ufl-split-view", "", "split-screen-bold.svg", 30,
             [this]() { SetSplitViewVisible(!splitViewShown); });
     splitViewButton->SetTooltip(Tr("Split view: two folder displays side by side"));
     StyleToggleButton(splitViewButton, splitViewShown);
@@ -3170,7 +3261,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
 
     // The clock: shows the History view (Files / Folders / Apps) in place of
     // the folder tree and folder display, and hides it again.
-    historyButton = MakeToolButton("ufl-history", "", "clock-five.svg", 30,
+    historyButton = MakeToolButton("ufl-history", "", "clock-five-bold.svg", 30,
             [this]() { SetHistoryVisible(!historyShown); });
     historyButton->SetTooltip(Tr("History"));
     StyleToggleButton(historyButton, historyShown);
@@ -3180,6 +3271,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // place of the folder tree and folder display, and hides it again.
     favoritesButton = MakeToolButton("ufl-favorites", "", "rating-heart-on.svg", 30,
             [this]() { SetFavoritesVisible(!favoritesShown); });
+    favoritesButton->SetIconSize(kNavIconHeart, kNavIconHeart);
     favoritesButton->SetTooltip(Tr("Favorites"));
     StyleToggleButton(favoritesButton, favoritesShown);
     row->AddChild(favoritesButton);
@@ -3302,12 +3394,16 @@ void UltraFilerWindow::UpdateAddDriveButton() {
     if (!addDriveButton) return;
     const bool remote = UltraFilerRemoteDrives::Available();
     const bool ram = RamDisksOffered();
+    // iOS: a folder of the Files app, whatever else the build has.
+    const bool files = FolderAccess::Supported();
     addDriveButton->SetTooltip(
-            remote && ram ? Tr("Add a drive: an FTP / SFTP server, a cloud account or a RAM disc")
-            : remote      ? Tr("Add a drive: an FTP / SFTP server or a cloud account")
-            : ram         ? Tr("Add a drive: a RAM disc (FTP and cloud drives need UltraCloud)")
-                          : Tr("Add a drive - not available in this build"));
-    addDriveButton->SetDisabled(!remote && !ram);
+            files && remote ? Tr("Add a drive: a folder from the Files app, an FTP / SFTP server or a cloud account")
+            : files         ? Tr("Add a folder from the Files app")
+            : remote && ram ? Tr("Add a drive: an FTP / SFTP server, a cloud account or a RAM disc")
+            : remote        ? Tr("Add a drive: an FTP / SFTP server or a cloud account")
+            : ram           ? Tr("Add a drive: a RAM disc (FTP and cloud drives need UltraCloud)")
+                            : Tr("Add a drive - not available in this build"));
+    addDriveButton->SetDisabled(!remote && !ram && !files);
 }
 
 bool UltraFilerWindow::RamDisksOffered() const {
@@ -3363,7 +3459,8 @@ void UltraFilerWindow::ShowAddDriveMenu() {
     if (!window || !addDriveButton) return;
     const bool remote = UltraFilerRemoteDrives::Available();
     const bool ram = RamDisksOffered();
-    if (!remote && !ram) {
+    const bool files = FolderAccess::Supported();
+    if (!remote && !ram && !files) {
         // The button is disabled in such a build, so this is belt and braces -
         // but saying why beats a button that does nothing.
         UltraCanvasAlert::Info(Tr("This build of UltraFiler can add no drives: it "
@@ -3377,6 +3474,14 @@ void UltraFilerWindow::ShowAddDriveMenu() {
     addDriveMenu = std::make_shared<UltraCanvasMenu>("ufl-add-drive-menu", 0, 0, 260, 0);
     addDriveMenu->SetMenuType(MenuType::PopupMenu);
     addDriveMenu->SetStyle(style);
+    // iOS: a folder outside the app's container, through the document
+    // picker - first, since on iOS it is what the button is mostly for.
+    if (files) {
+        addDriveMenu->AddItem(MenuItemData::Action(
+                Tr("Folder from the Files app..."), MenuIconPath("folder.svg"),
+                [this]() { AddFilesAppFolder(); }));
+        addDriveMenu->AddItem(MenuItemData::Separator());
+    }
     // Two kinds, because the two are configured differently: a server you
     // type a host and a password for, against an account you sign in to.
     // Shown disabled rather than left out when the build lacks them, so the
@@ -3669,6 +3774,81 @@ void UltraFilerWindow::ConfirmEjectRamDisk(const std::string& mountPath) {
         if (statusLabel) statusLabel->SetText(TrF("RAM disc \"{0}\" ejected", name));
     };
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window.get());
+}
+
+// ===== FOLDERS FROM THE FILES APP (iOS) =====
+
+void UltraFilerWindow::AddFilesAppFolder() {
+    if (!window || !FolderAccess::Supported()) return;
+    const std::string path = UltraCanvasNativeDialogs::SelectFolder(
+            Tr("Folder from the Files app"), "", window.get());
+    if (path.empty()) return;   // cancelled
+    const bool kept = FolderAccess::Remember(path);
+    if (std::find(filesAppFolders.begin(), filesAppFolders.end(), path) ==
+        filesAppFolders.end())
+        filesAppFolders.push_back(path);
+    RefreshFilesAppNodes();
+    NavigateTo(path);
+    // Without a bookmark it is open until UltraFiler quits, and the row
+    // goes with it; better said now than found out at the next start.
+    if (!kept && statusLabel)
+        statusLabel->SetText(Tr("The folder is open until UltraFiler closes: "
+                                "iOS did not let it be kept for later."));
+}
+
+void UltraFilerWindow::RefreshFilesAppNodes() {
+    if (!folderTree) return;
+    TreeNode* section = folderTree->FindNode(kFilesAppNodeId);
+    if (!section) return;
+    // Only what changed, like ApplyRamDiskList: rebuilding every row would
+    // collapse a folder the user has open.
+    std::vector<std::string> gone;
+    for (const std::string& id : treeFilesAppNodeIds)
+        if (std::find(filesAppFolders.begin(), filesAppFolders.end(), id) ==
+            filesAppFolders.end())
+            gone.push_back(id);
+    for (const std::string& id : gone) {
+        DropTreeSubtree(id);
+        treeFilesAppNodeIds.erase(
+                std::remove(treeFilesAppNodeIds.begin(), treeFilesAppNodeIds.end(), id),
+                treeFilesAppNodeIds.end());
+    }
+    for (const std::string& path : filesAppFolders) {
+        if (std::find(treeFilesAppNodeIds.begin(), treeFilesAppNodeIds.end(), path) !=
+            treeFilesAppNodeIds.end())
+            continue;
+        // One row per path - the node id is the path - so a folder inside
+        // another one already shown keeps the row it has.
+        if (folderTree->FindNode(path)) continue;
+        std::string label = PathToUtf8(PathFromUtf8(path).filename());
+        if (label.empty()) label = path;
+        AddTreeFolderNode(kFilesAppNodeId, path, label, "folder-brown.svg");
+        if (folderTree->FindNode(path)) treeFilesAppNodeIds.push_back(path);
+    }
+    const bool any = !treeFilesAppNodeIds.empty();
+    folderTree->SetNodeVisible(section, any);
+    if (any) folderTree->ExpandNode(section);
+    folderTree->RequestRedraw();
+    ScheduleTreeFit();
+    SyncPinnedTreeRows();
+}
+
+void UltraFilerWindow::RemoveFilesAppFolder(const std::string& path) {
+    // Displays inside it leave first: once its access ends nothing there
+    // can be listed any more.
+    const std::string home = UserHomeDir();
+    for (FilerTabState* state : FolderDisplayStates()) {
+        if (!state->filer) continue;
+        if (!IsPathInside(state->filer->GetPath(), path)) continue;
+        if (!home.empty()) state->filer->SetPath(home);
+    }
+    FolderAccess::Forget(path);
+    filesAppFolders.erase(std::remove(filesAppFolders.begin(), filesAppFolders.end(), path),
+                          filesAppFolders.end());
+    RefreshFilesAppNodes();
+    if (statusLabel)
+        statusLabel->SetText(TrF("\"{0}\" removed from the list - the folder is unchanged",
+                                 PathToUtf8(PathFromUtf8(path).filename())));
 }
 
 void UltraFilerWindow::AddTreeRemoteDriveNode(const RemoteDrive& drive) {
@@ -5061,6 +5241,19 @@ void UltraFilerWindow::BuildFolderTree() {
         ram->data.visible = false;
     // Its rows come from the start-up probe (StartRamDiskProbe), which lists
     // the discs off the UI thread and applies them when it has them.
+
+    // "Files app" (iOS): the folders picked from the Files app in earlier
+    // runs, their access opened again (FolderAccess::Restore). Empty stays
+    // hidden, like the sections above.
+    if (FolderAccess::Supported()) {
+        folderTree->AddNode(kComputerNodeId,
+                MakeFolderNodeData(kFilesAppNodeId, Tr("Files app"), "folder-open.svg"));
+        treeChildrenLoaded.insert(kFilesAppNodeId);
+        if (TreeNode* files = folderTree->FindNode(kFilesAppNodeId))
+            files->data.visible = false;
+        filesAppFolders = FolderAccess::Restore();
+        RefreshFilesAppNodes();
+    }
 
     // ListMountedVolumes() reads the mount table in one pass (the drive
     // letters on Windows, the directories volumes are mounted under
@@ -7062,7 +7255,7 @@ std::string UltraFilerWindow::TreeNodeTargetPath(const TreeNode* node) const {
     const std::string& id = node->data.nodeId;
     if (id == kTreeRootNodeId || id == kComputerNodeId || id == kPinnedNodeId ||
         id == kCloudNodeId || id == kRemoteNodeId || id == kRamNodeId ||
-        id == kWslNodeId || id == kNetworkNodeId)
+        id == kFilesAppNodeId || id == kWslNodeId || id == kNetworkNodeId)
         return {};
     if (id.compare(0, kPinnedChildPrefixLen, kPinnedChildPrefix) == 0)
         return id.substr(kPinnedChildPrefixLen);
@@ -7121,7 +7314,12 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
             (node->parent->data.nodeId == kComputerNodeId ||
              node->parent->data.nodeId == kCloudNodeId ||
              node->parent->data.nodeId == kRemoteNodeId ||
-             node->parent->data.nodeId == kRamNodeId);
+             node->parent->data.nodeId == kRamNodeId ||
+             node->parent->data.nodeId == kFilesAppNodeId);
+    // A folder picked from the Files app (iOS): its row can be taken off the
+    // list, which forgets the access and leaves the folder as it is.
+    const bool isFilesAppRow = isTopLevelRoot &&
+            node->parent->data.nodeId == kFilesAppNodeId;
     // ... except a remote drive's own row, where Delete means the drive, not
     // what is on it: UltraFiler forgets the drive's settings and password,
     // and the server keeps every file. It is the one way to be rid of a
@@ -7242,6 +7440,11 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
         ConfirmEjectRamDisk(target);
     });
 
+    MenuItemData removeFilesApp = MenuItemData::Action(Tr("Remove from the list"),
+            MenuIconPath("unpin.svg"), [this, target]() {
+        RemoveFilesAppFolder(target);
+    });
+
     // Every entry carries an icon of media/icons/menu/ (MenuIconPath), the
     // set of the file display's context menu: Copy, Delete, Paste, Pin and
     // Unpin show the same pictures in both.
@@ -7263,6 +7466,7 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     // Only on a RAM disc's row: on any other row it could only be disabled,
     // and a disabled Eject on every folder suggests folders can be ejected.
     if (isRamDisc) treeContextMenu->AddItem(ejectRamDisk);
+    if (isFilesAppRow) treeContextMenu->AddItem(removeFilesApp);
     treeContextMenu->AddItem(refreshDrives);
     treeContextMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
 }
@@ -7591,7 +7795,10 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
     // A drive's folder being fetched, or fetched again: what it waits for is
     // said on the status bar, not over the files.
     tab->filer->onListingPendingChanged = [this, tab](const std::string&) {
-        if (IsActiveTab(tab)) UpdateStatusBar();
+        if (!IsActiveTab(tab)) return;
+        UpdateStatusBar();
+        // The listing a folder opened in the folder preview waited for.
+        FinishPendingPreviewStep();
     };
     tab->filer->onFolderRefreshed = [this, tab]() {
         // The folder listing changed (a file operation, a drop, a rename):
@@ -7605,6 +7812,10 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
             searchInput->SetText(tab->filer->GetNameFilter());
         }
         UpdateStatusBar();
+        // A folder opened in the folder preview whose parent this display
+        // has only now listed (a drive) is selected here, which is what
+        // brings the pane up on it.
+        FinishPendingPreviewStep();
         UpdatePreviewPane();
     };
     tab->filer->onFileActivated = [this, tab](const FilerEntry& entry) {
@@ -10037,6 +10248,21 @@ void UltraFilerWindow::CancelFolderPreviewTimer() {
     folderPreviewDelayTimer = InvalidTimerId;
 }
 
+bool UltraFilerWindow::PreviewZooms() const {
+    return previewShown && !previewShowsFolder && preview &&
+           preview->GetAvailableTools().zoom;
+}
+
+bool UltraFilerWindow::PreviewHasKeyboard() const {
+    if (!window || !preview) return false;
+    // The viewer itself, or the view inside it that the click focused.
+    for (const UltraCanvasUIElement* e = window->GetFocusedElement(); e;
+         e = e->GetParentContainer()) {
+        if (e == preview.get()) return true;
+    }
+    return false;
+}
+
 void UltraFilerWindow::OpenPreviewFile(const std::string& path, bool asCopy) {
     CancelPreviewReloadTimer();
     // Stamped before the viewer reads the file, so a save that lands while
@@ -10258,8 +10484,92 @@ void UltraFilerWindow::PromoteFolderPreview() {
     }
 }
 
+bool UltraFilerWindow::OpenFolderFromPreview(const FilerEntry& entry) {
+    if (!filer || !folderPreview || !previewShown || !previewShowsFolder) return false;
+    // A folder selected in the folder display is what the pane previews; an
+    // archive selected there is not, so the pane could not follow it - it
+    // is browsed in the pane, as before.
+    if (!entry.isDirectory || entry.path.empty()) return false;
+    // Copies: the navigation below re-lists both displays, and `entry` is
+    // the pane's.
+    const std::string parent = folderPreview->GetPath();
+    const std::string opened = entry.path;
+    if (parent.empty() || parent == opened) return false;
+
+    pendingPreviewStepParent.clear();
+    pendingPreviewStepFolder.clear();
+    CancelFolderPreviewTimer();
+
+    // The folder display one level down - Back / Forward, the path bar and
+    // the folder tree follow it (HandlePathChanged) - and the opened folder
+    // selected in it. The pane is left alone meanwhile.
+    previewStepInProgress = true;
+    NavigateTo(parent);
+    const bool arrived = filer && filer->GetPath() == parent;
+    const bool selected = arrived && filer->SelectPath(opened);
+    previewStepInProgress = false;
+
+    if (!arrived) {
+        // The display went elsewhere (or nowhere): the pane shows whatever
+        // is selected there now, and enters the folder itself.
+        UpdatePreviewPane();
+        return false;
+    }
+    // The tree has selected the folder the display moved to. Elsewhere it
+    // leaves its scroll position to the user, who navigates in the display
+    // and sees it move; this step was made in the pane, and a tree whose
+    // selected row is out of view would look as though it had not followed.
+    if (folderTree && TreeFollowsActiveDisplay())
+        folderTree->ScrollTo(folderTree->FindNode(parent));
+    if (selected) {
+        // This IS the double-click, so the wait that keeps a double-click
+        // in the folder display from flashing a preview does not apply: the
+        // pane moves on to the opened folder at once.
+        folderPreviewReadyPath = opened;
+        UpdatePreviewPane();
+        return true;
+    }
+    // The display does not list the folder yet: a drive's folder arrives
+    // later, and the pane has nothing selected to show until it does. The
+    // selection is made when the listing is in (FinishPendingPreviewStep).
+    pendingPreviewStepParent = parent;
+    pendingPreviewStepFolder = opened;
+    UpdatePreviewPane();
+    FinishPendingPreviewStep();   // the listing may be complete after all
+    return true;
+}
+
+void UltraFilerWindow::FinishPendingPreviewStep() {
+    if (pendingPreviewStepFolder.empty() || previewStepInProgress) return;
+    // Taken off the books first: the selection made below reports itself
+    // (onSelectionChanged), and nothing it starts may find the step still
+    // owed.
+    const std::string parent = std::move(pendingPreviewStepParent);
+    const std::string opened = std::move(pendingPreviewStepFolder);
+    pendingPreviewStepParent.clear();
+    pendingPreviewStepFolder.clear();
+    // The display moved on, or something was chosen in it meanwhile: the
+    // step is the user's no longer.
+    if (!filer || filer->GetPath() != parent || !filer->GetSelectionIndices().empty())
+        return;
+    // Ready before the selection is made: the selection is what brings the
+    // pane up (onSelectionChanged -> UpdatePreviewPane), and it does so
+    // without the double-click wait.
+    folderPreviewReadyPath = opened;
+    if (filer->SelectPath(opened)) return;
+    folderPreviewReadyPath.clear();
+    // Not listed. Fetched, and the folder is not in it: nothing to wait
+    // for. Still being fetched: the next listing comes back here.
+    if (filer->GetListingPendingStatus().empty()) return;
+    pendingPreviewStepParent = parent;
+    pendingPreviewStepFolder = opened;
+}
+
 void UltraFilerWindow::UpdatePreviewPane() {
     if (!split || !preview || !folderPreview) return;
+    // A folder opened in the pane is moving the folder display: the pane is
+    // brought up to date once, when that is done (OpenFolderFromPreview).
+    if (previewStepInProgress) return;
     // What the selection calls for: a single media file fills the pane with
     // the media viewer, a single folder with the folder preview filer
     // (showing that folder's content), anything else folds the pane away.

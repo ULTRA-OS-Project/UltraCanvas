@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "\"{0}\"을(를) 복사할 수 없습니다.",
   "\"{0}\" could not be deleted even with administrator permission.": "\"{0}\"을(를) 관리자 권한으로도 삭제할 수 없습니다.",
   "\"{0}\" could not be deleted.": "\"{0}\"을(를) 삭제할 수 없습니다.",
+  "\"{0}\" could not be downloaded: {1}": "\"{0}\"을(를) 다운로드할 수 없습니다: {1}",
   "\"{0}\" could not be installed.": "\"{0}\"을(를) 설치할 수 없습니다.",
   "\"{0}\" could not be moved to the Recycle Bin.": "\"{0}\"을(를) 휴지통으로 이동할 수 없습니다.",
   "\"{0}\" could not be moved to the Trash.": "\"{0}\"을(를) 휴지통으로 이동할 수 없습니다.",

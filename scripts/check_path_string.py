@@ -154,6 +154,7 @@ SEARCH_ROOTS = [
     "Tests/FileRemovalTest.cpp",
     "Tests/ElevatedFileOperationsTest.cpp",
     "Tests/FilerVanishedFolderTest.cpp",
+    "Tests/FilerFolderActivatedTest.cpp",
 ]
 # The rest of Tests/ is not scanned: the framework test suite builds on Linux
 # only (BUILD_TESTS in build.yml), where a path's native string is the UTF-8

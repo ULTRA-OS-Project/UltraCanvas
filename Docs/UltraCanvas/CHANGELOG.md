@@ -1,3 +1,172 @@
+#### 2026-12-12 *0.9.673*
+- **`UltraCanvasStartPage::SetLogo`: the application's logo above the title.**
+  `SetLogo(imagePath, size = 64)` puts an SVG or an image in a square at the
+  margin and moves the title and the hint down by it - on a page with a side
+  column only those two, on a page without one every part added so far. The
+  image is fitted whole, carries the title as its accessible name (a later
+  `SetTitle` renames it), a second call replaces it, and an empty path - or
+  one with no file at it - takes it away, the title back at the top. UltraOffice's Start tab is the first user. `StartPageTest` covers
+  both layouts.
+- **A recent file's name on the start page was cut off, and its size was not the theme's.**
+  `UltraCanvasStartPage::SetRecentTiles` gave the name under each picture a
+  box 40 px tall and a 12 pt font of its own: a name of more than two lines
+  lost the rest, and where the font's lines are taller than 20 px (Segoe UI
+  on Windows, any larger text size) the second line was cut in half as well.
+  The name is now in the theme's body font, which it follows, and shown
+  whole at any length: wrapped onto as many lines as it has - inside a word
+  too long for one, without a hyphen the name does not have - with every
+  tile of a row as tall as the row's longest name needs. The page measures
+  the names when the tiles are made (on a surface of its own, so
+  `PreferredHeight()` is right before the page is in a window) and again
+  when the theme changes, moving the parts under the tiles by the
+  difference. The scrolled box (`visibleRows`) counts the rows at their own
+  heights. The gap between picture and name is the card's (8 px; the page
+  counted 6).
+- **`UltraCanvasLabel::SetInsertHyphens` / `LabelStyle::insertHyphens`,
+  `TextLayoutKey::insertHyphens`.** A word broken across lines gets a hyphen
+  at the break; `false` leaves the text as written - a file name, a code, an
+  address.
+- **`UltraCanvasStartPage`: every text at the theme's size, nothing cut at a larger one.**
+  The page set its sizes by hand - a 22 or 30 pt title, a 14 or 15 pt hint,
+  15 pt headings, 12 and 13 pt notes and captions, 13 pt tile texts - in
+  boxes of fixed pixel heights. Under a theme whose base is not the bundled
+  12 pt (Segoe UI 9 on Windows), a host text scale, or a font with taller
+  lines, the texts did not match the rest of the interface and the boxes cut
+  them. Now:
+  - the headings are the theme's heading size and the notes, captions,
+    status line, buttons and tile texts its body size, by following the
+    theme; the title and the hint are the body size a fixed number of times
+    over (22/12 and 14/12; 30/12 and 15/12 in a column of their own), the
+    title as large as fits its column where that would be wider than it;
+  - each part is as tall as its text needs in that font, measured on a
+    surface of the page's own, and never shorter than it was at the bundled
+    font - so a page at the default look is as it was, a hint, a note or a
+    message of more lines than its room has them, and a row is taller where
+    the text is larger;
+  - widths follow too: a field's caption wider than its column widens the
+    captions of its section (the inputs stay in line), a section's button
+    and the button beside the action are as wide as their text needs, and an
+    input with a size of its own grows with the text;
+  - the page keeps its parts and lays them out again when the theme changes,
+    after `SetHint`, `Say` and `SetLogo`, and on the new `Refit()` (after an
+    application changed a note's text); `onHeightChanged` tells the window
+    sized to `PreferredHeight()`;
+  - `AddTiles`' texts are whole like the recent names: a row of tiles is as
+    tall as its longest text needs, two lines at least.
+  - no text is cut, whatever its length: a field's caption that needs more
+    than half its row (a long word in another language, a large text size)
+    goes on as many lines as it takes, with its input in the middle of them;
+    a heading longer than the column and a title too long even at the body
+    size have a second line; the hint, the notes and the status line break
+    inside a word wider than their column.
+  The buttons' hand-set 14 pt was never applied (a style set through
+  `SetStyle` follows the theme's body size) and is gone. `StartPageTest`
+  runs the page at twice the text size and back, and lays every label out
+  on surfaces at 1x to 3x - what a window on a scaled Windows display or a
+  Retina one draws on - where each must have the room its text takes.
+- **An image read before anything started the image library crashed.** In a
+  process that had not called `UCImageRaster::InitializeImageSubsysterm` - a
+  test, a tool, a host application reaching an image element first - libvips
+  refused a file that was not there or was no picture through an error path
+  that needs its init, and the process ended with a segmentation fault in
+  `vips_error`. The first image read now starts the library itself (a no-op
+  once an application has), so such a file is refused with its reason.
+
+#### 2026-12-12 *0.9.672*
+- **Ctrl+wheel zooms a PDF page whatever the plain wheel does.**
+  `UltraCanvasPDFView` gave the plain wheel one of zoom and scroll
+  (`SetWheelAction`) and Ctrl+wheel the other, so in the media viewer - where
+  the plain wheel zooms - Ctrl+wheel scrolled, and on a page that fits its
+  view did nothing: the gesture every document viewer and browser zooms with
+  looked dead. Ctrl+wheel (Cmd+wheel) now always zooms; under
+  `WheelAction::Zoom` the scrolling and page turning moved to **Shift+wheel**.
+  `WheelAction::Scroll`, the view's own default, is unchanged.
+- **A touchpad's scroll zooms by a third of a notch per event:
+  `UltraCanvasWheelZoomStep`** (`UltraCanvasSmoothScroll.h`). Every platform
+  delivers a two-finger scroll as a dense stream of wheel events, each
+  counted as a whole notch, and nothing in the event tells it from a wheel;
+  a swipe zoomed several times further than intended. The helper weighs a
+  wheel event by the time since the one before (`UCEvent::timestamp`): a
+  notch's interval (60 ms) or more apart counts in full, closer counts for
+  its share of that interval, a third at the least. `Factor(notchFactor,
+  when)` raises a zoom factor to that weight. The media viewer's image
+  surface and the PDF view zoom through it; a mouse wheel zooms as before.
+- **`UltraCanvasMediaViewer::ZoomIn` / `ZoomOut` / `ZoomToFit` are public**
+  (they were the toolbar's private actions): a host that hides the toolbar
+  and keeps the keyboard focus itself gives the zoom its own keys and calls
+  them. They act on whichever view is showing; `GetAvailableTools().zoom`
+  says whether the shown file zooms. UltraFiler's preview pane uses them for
+  Ctrl++ / Ctrl+- / Ctrl+0.
+- **PDF zoom steps that arrive between two frames add up.** `ZoomIn`,
+  `ZoomOut` and the wheel started each step from the scale of the last frame
+  drawn, so several steps before the next frame - a key held down, a
+  touchpad's events - came out as one. They start from the scale asked for
+  last now, which `UltraCanvasPDFView::GetPendingZoom` returns.
+- **A PDF page is drawn on whole pixels.** Centring the rendered page left
+  half a pixel over whenever the page and the view differed by an odd number
+  of pixels, and drawn there every line of text was smeared over two rows -
+  at about every other zoom step.
+- New test: `PDFViewWheelZoomTest`.
+
+#### 2026-12-12 *0.9.671*
+- **New `UltraCanvasFolderAccess.h`: picked folders kept across launches.**
+  On iOS a folder outside an app's container is reachable only through the
+  document picker, and only until the app quits. `FolderAccess::Remember`
+  keeps the access `SelectFolder` was given as a security-scoped bookmark (in
+  the app's user defaults), `Restore` opens every remembered folder again at
+  the next start - under its new path if it was moved, forgetting one that is
+  gone - and `Forget` ends it (`OS/iOS/UltraCanvasiOSFolderAccess.mm`). The
+  iOS `SelectFolder` hands the picked URL over for this
+  (`NoteiOSPickedFolder`). Elsewhere `Supported()` is false and nothing is
+  kept. See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
+- **iOS: files iCloud has not put on the device open.** iCloud Drive keeps
+  such a file as a hidden stand-in, `.Name.ext.icloud`. The file display
+  (`UltraCanvasFilerWidget`) now lists it under its own name and size
+  (`FilerEntry::notDownloaded`), and opening it - double-click, Enter, *Open
+  with* the default application - fetches it first, with the busy pointer,
+  then opens it; a failure (offline, signed out, five minutes without an
+  answer) is reported through `onError`. `UltraCanvasFolderAccess` 1.1.0
+  adds `ReadCloudPlaceholder` (the stand-in read as its file, every
+  platform), `NeedsDownload` and `Download` (a coordinated read through
+  `NSFileCoordinator` off the UI thread, so any File Provider delivers the
+  file; elsewhere nothing to fetch). Test: `FolderAccessTest`.
+
+#### 2026-12-12 *0.9.670*
+- **`UltraCanvasFilerWidget::onFolderActivated`: a host can take over a
+  folder opened in a file display.** Double-click or Enter on a folder (or on
+  an archive the widget browses) asks the callback before the widget enters
+  it; `true` means the host did the navigating itself and the widget stays
+  where it is - or where the host put it from inside the callback - and
+  `false`, or no callback, keeps the built-in behaviour. For a display that
+  is one part of a larger one: UltraFiler's folder preview hands the step to
+  the folder display beside it. A shortcut to a folder is followed without
+  asking, and a file still goes to `onFileActivated`. Tested by
+  `FilerFolderActivatedTest` (Linux, macOS and Windows). Doc: *A host that
+  takes over an opened folder* in `UltraCanvasFilerWidget.md`.
+- **`UltraCanvasTreeView::ScrollTo` reaches a row that came on show since the
+  last frame.** The scroll range was the one the last frame measured, so a
+  row under a parent just opened through `TreeNode::Expand()` - which, unlike
+  `ExpandNode`, measures nothing - was stopped short of at the old end of the
+  list. `ScrollTo` measures the rows first. UltraFiler's folder tree opens
+  its branches that way when it follows the folder display. Tested by
+  `TreeViewRebuildScrollTest`.
+
+#### 2026-12-12 *0.9.669*
+- **HTMLReader: a line of text can be changed in the HTML source, and
+  nothing else with it.** For editors of existing HTML files (UltraPress's
+  new website editor).
+  - `HTML::Node::sourceStart` / `sourceEnd`: the parser records where it
+    read every text node and every start tag, as byte offsets into the text
+    it was given.
+  - `HTML::SourceText` (`HTMLReader/HTMLSourceText.h`): the nodes one line
+    shows, mapped onto those bytes; `Text()` is the line as a text field
+    shows it, `EditsFor(edited)` the fewest source ranges to rewrite -
+    compared word by word, entities and markup kept, typed text escaped, a
+    new line as the line's own `<br>`, `asciiOnly` for files that are not
+    UTF-8. `ApplySourceEdits` and `EscapeSourceText` beside it.
+  - `HTML::BuildResult::textRuns`: every label the element builder made from
+    inline content, with the block it belongs to and the nodes it shows.
+
 #### 2026-12-12 *0.9.668*
 - **UltraNet on Android: every `https://` and `wss://` request failed its
   certificate check.** The error was "SSL peer certificate or SSH remote key

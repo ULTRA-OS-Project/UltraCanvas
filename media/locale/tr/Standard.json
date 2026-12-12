@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "“{0}” kopyalanamadı.",
   "\"{0}\" could not be deleted even with administrator permission.": "“{0}” yönetici izniyle bile silinemedi.",
   "\"{0}\" could not be deleted.": "“{0}” silinemedi.",
+  "\"{0}\" could not be downloaded: {1}": "“{0}” indirilemedi: {1}",
   "\"{0}\" could not be installed.": "“{0}” yüklenemedi.",
   "\"{0}\" could not be moved to the Recycle Bin.": "“{0}” Geri Dönüşüm Kutusuna taşınamadı.",
   "\"{0}\" could not be moved to the Trash.": "“{0}” Çöp Kutusuna taşınamadı.",

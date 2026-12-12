@@ -4,6 +4,8 @@
 // MeasureOwnContent (constraint-aware content sizing) and ComputeIntrinsicSizes
 // (constraint-free max/min-content) so the engine can place the label
 // without the widget mutating finalBounds itself.
+// Version: 2.20.0 - LabelStyle::insertHyphens / SetInsertHyphens: false, and a word broken across lines
+//                  gets no hyphen the text does not have (a file name under a picture)
 // Version: 2.19.0 - a one-character text, centred both ways, is centred on its ink (a "+", an "x")
 // Version: 2.18.0 - one string is the identifier, as on every element: UltraCanvasLabel(identifier),
 //                  CreateLabel(identifier). It was the text; ("", text) is a label with text and no name
@@ -73,6 +75,10 @@ namespace UltraCanvas {
         VerticalAlignment verticalAlign = VerticalAlignment::Middle;
         // Word wrapping
         TextWrap wrap = TextWrap::WrapNone;
+        // A word broken across lines (WrapChar, WrapWordChar) gets a hyphen
+        // at the break; false leaves the text as written - a file name, a
+        // code, an address.
+        bool insertHyphens = true;
         // Height of each line in px (CSS line-height), the text centred in it;
         // 0: the font's own. A line holding a taller inline image still grows
         // to hold it.
@@ -371,6 +377,8 @@ namespace UltraCanvas {
         void SetTextColor(const Color &color);
         void SetAlignment(TextAlignment horizontal, VerticalAlignment vertical = VerticalAlignment::Middle);
         void SetWrap(TextWrap wrap);
+        // false: no hyphen where a word is broken across lines (LabelStyle::insertHyphens)
+        void SetInsertHyphens(bool insert);
         void SetTextIsMarkup(bool markup);
 
         // ===== ENGINE-DRIVEN LAYOUT =====

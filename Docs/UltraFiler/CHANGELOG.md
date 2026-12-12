@@ -1,3 +1,80 @@
+#### 2026-12-12 *1.107.46*
+- **The previewed PDF zooms from the keyboard and with Ctrl+wheel.**
+  **Ctrl++** and **Ctrl+-** zoom the file in the preview pane in and out, and
+  **Ctrl+0** goes back to the fit (Cmd on a Mac), wherever the keyboard focus
+  is. Until now only the bare `+` / `-` / `0` did, and only after a click into
+  the page: the focus stays in the file display after the click that selects
+  a file, so the keys never reached the preview. The same keys zoom a
+  previewed picture, drawing, word-processing document or deck.
+  - **Ctrl+wheel** over the page zooms, as the plain wheel does. It used to
+    scroll, which on a page that fits the pane did nothing at all - the
+    gesture every PDF reader zooms with looked dead. **Shift+wheel** now
+    scrolls the page and turns pages at its edges.
+  - Once the preview has been clicked into, `+` / `-` / `0` / `1` are its
+    own: the file display's type-ahead no longer takes a `1` to jump to a
+    file called `1.pdf`.
+- **A touchpad zooms the preview in steps down to a third the size.** A
+  two-finger scroll arrives as dozens of wheel events a second, each of which
+  zoomed as far as a whole wheel notch, so a short swipe threw the page far
+  past what was wanted. Wheel events that follow each other closer than a
+  wheel's notches do (under 60 ms) now count for their share of a notch, a
+  third in the middle of a swipe; a mouse wheel turned notch by notch zooms
+  as before. Pictures and PDF pages alike.
+- **A zoomed PDF page is sharp at every step.** At about every other zoom
+  step the page was drawn half a pixel off and its text came out blurred.
+- The framework side - `UltraCanvasPDFView`'s wheel, `UltraCanvasWheelZoomStep`
+  and the media viewer's `ZoomIn` / `ZoomOut` / `ZoomToFit` - is in the
+  framework changelog.
+
+#### 2026-12-12 *1.107.45*
+- **iOS: folders from the Files app.** *+ Drive > Folder from the Files
+  app...* opens the document picker for a folder outside UltraFiler's own
+  container - iCloud Drive, On My iPhone, another app's documents, a server
+  the Files app knows. The folder opens at once and gets a row under the
+  tree's new *Files app* section, which comes back at every start with its
+  access (`FolderAccess`). *Remove from the list* in a row's context menu
+  forgets it and leaves the folder as it is; Delete stays off on such a row,
+  as on every root. On iOS the *+ Drive* button is enabled for this even
+  without UltraCloud or RAM discs.
+- **iOS: iCloud files not on the device.** In a folder from iCloud Drive a
+  file the iPhone has not downloaded is listed under its own name and size
+  instead of being hidden, and opening it downloads it first, with the busy
+  pointer, then opens it. If it cannot be downloaded the status line says
+  why.
+
+#### 2026-12-12 *1.107.44*
+- **A folder opened in the folder preview takes the whole window with it.**
+  The pane on the right shows the content of the folder selected in the
+  folder display. Double-clicking a subfolder there (or Enter on it) used to
+  move only the pane: the folder display, the path bar and the folder tree
+  stayed where they were, and nothing on screen said where the pane had got
+  to. Now the folder display moves to the folder the pane was showing, with
+  the opened subfolder selected in it, and the pane shows the opened
+  subfolder - one level down in both. The path bar, Back / Forward and the
+  folder tree follow the folder display as for any navigation - the tree
+  also scrolls its newly selected folder into view, since the step was made
+  in the pane - every further subfolder opened in the pane repeats the step,
+  and Back undoes one. On a
+  drive whose folder arrives a moment later, the subfolder is selected - and
+  the pane comes back up on it - as soon as the listing is in. An archive
+  opened in the pane is still browsed in the pane, since the folder display
+  does not preview archives.
+- **The navigation row's icons are all one height.** Home, Computer, the
+  split view, History and Favorites looked smaller than Back and Reload
+  beside them. The house, the monitor and the heart were: their drawings
+  leave a margin inside the icon box, so they stood 11 to 12 px tall next to
+  Reload's 15 px, and are now drawn at 15 px. The clock and the split screen
+  were already that tall but drawn in hairlines half as heavy, which read as
+  smaller; the row now uses heavier copies of the same drawings
+  (`clock-five-bold.svg`, `split-screen-bold.svg`).
+- **The path bar's parent folders are a shade darker by default: `#D0D2D4`**
+  (was `#E4E6E9`), so the segments stand out from the row they sit on.
+  *Settings > Display > Path bar > Restore defaults* gives the new colour. A
+  settings file that still holds the old default - every one written since
+  the path bar had colours does, chosen or not - takes the new one; a colour
+  of your own is kept. Under a dark theme the parent folders are the theme's
+  dark grey as before.
+
 #### 2026-12-10 *1.107.43*
 - **iOS: UltraFiler runs as an iOS app.** On iOS `main()` is
   `ultracanvas_app_main`, which the framework calls once UIKit has launched,

@@ -206,10 +206,17 @@ int main() {
             else if (std::abs(y - firstY) > 1.0f) oneRow = false;
         }
         Check(tiles == 3 && oneRow, "the three new kinds are tiles in one row");
-        // A wide window: the title at the left of the choices.
+        // A wide window: the logo and, under it, the title at the left of
+        // the choices, at the top of a column of their own.
         auto* title = Find<UltraCanvasLabel>(window.get(), "office-start.title");
-        Check(title && window->GetWidth() >= 900 && title->GetPositionInWindow().y < 120.0f,
-              "the title is at the top of its own column");
+        auto* logo = Find<UltraCanvasUIElement>(window.get(), "office-start.logo");
+        Check(logo && window->GetWidth() >= 900 && logo->GetPositionInWindow().y < 120.0f &&
+                  logo->GetWidth() >= 48.0f && logo->GetWidth() == logo->GetHeight(),
+              "the UltraOffice logo is at the top of its own column");
+        Check(title && logo && std::abs(title->GetPositionInWindow().x - logo->GetPositionInWindow().x) <= 1.0f &&
+                  title->GetPositionInWindow().y >= logo->GetPositionInWindow().y + logo->GetHeight() &&
+                  title->GetPositionInWindow().y < logo->GetPositionInWindow().y + logo->GetHeight() + 40.0f,
+              "the title is right under it, at the same left edge");
     }
 
     std::printf("=== Show more recent files ===\n");

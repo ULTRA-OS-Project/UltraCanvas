@@ -36,9 +36,10 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `SetRecent()` | `void SetRecent(const std::string& heading, const std::vector<std::string>& entries, std::function<void(const std::string&)> onPick, int shown = 5)` | The entries opened last, the first one first, each a button that shows its last path part and the whole entry (shortened in the middle where it does not fit, so the drive and the last part stay; the whole entry as the tooltip) and calls `onPick` with the entry. At most `shown` of them; nothing is added for an empty … |
 | `SetRecentTiles()` | `void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries, std::function<void(const std::string&)> onPick, int shown = 6, int perRow = 6, std::function<std::string(const std::string&)> iconFor = nullptr, float visibleRows = 0.0f)` | The same entries as tiles, `perRow` to a row: a picture of each file (the file preview providers' thumbnail, drawn one per tick after the page is shown; `iconFor`'s icon until then, or for good where none can be drawn) above its name without the extension, the whole entry as the tooltip. At most `shown` of them; … |
 | `SetRecentTiles()` | `void SetRecentTiles(const std::string& heading, const std::vector<std::string>& entries, std::function<void(const std::string&)> onPick, const StartPageRecentTiles& options)` | The same with every choice in one place, a name of the caller's under each tile among them. |
-| `AddActionBeside()` | `std::shared_ptr<UltraCanvasButton> AddActionBeside(const std::string& text, std::function<void()> onClick, int width = 0)` | A second button on the row of the action added last, at its right (`width` wide; 0: a third of the column), the action narrowed to make room: "Show more recent files" beside "Open a file...". Styled as the secondary action; null when the part added last is not an action. |
+| `AddActionBeside()` | `std::shared_ptr<UltraCanvasButton> AddActionBeside(const std::string& text, std::function<void()> onClick, int width = 0)` | A second button on the row of the action added last, at its right (`width` wide; 0: a third of the column - wider where its text needs it), the action narrowed to make room: "Show more recent files" beside "Open a file...". Styled as the secondary action; null when the part added last is not an action, or has one. |
 | `AddAction()` | `std::shared_ptr<UltraCanvasButton> AddAction(const std::string& text, std::function<void()> onClick, const std::string& note = std::string(), bool primary = true)` | The action that opens an existing thing: the primary button, as wide as the column, and a muted note under it when `note` is given. Returns the button. |
-| `AddButton()` | `std::shared_ptr<UltraCanvasButton> AddButton(const std::string& text, std::function<void()> onClick, int width = 0)` | A button in the current section, `width` wide (0: the column), styled as the secondary action. Returns the button. |
+| `AddButton()` | `std::shared_ptr<UltraCanvasButton> AddButton(const std::string& text, std::function<void()> onClick, int width = 0)` | A button in the current section, `width` wide (0: the column) and wider where its text needs it, styled as the secondary action. Returns the button. |
+| `onHeightChanged` | `std::function<void()> onHeightChanged` | Called when PreferredHeight() changed after the page was laid out again - the theme's font or text size, a hint or a message longer than its room: the window sized to it sizes itself again. |
 
 **Inherited callbacks:**
 
@@ -51,12 +52,13 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
-| `SetTitle` | `void SetTitle(const std::string& text)` | The heading at the top, and the sentence under it that says why this page is showing (up to three lines). |
+| `SetTitle` | `void SetTitle(const std::string& text)` | The heading at the top - one line, whole: as large as fits its column where the theme's text is very large - and the sentence under it that says why this page is showing (room for three lines, more if it has more). |
 | `SetHint` | `void SetHint(const std::string& text)` |  |
-| `AddTiles` | `std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles, int perRow = 3)` | A heading and tiles, `perRow` to a row: each an icon above its text, clicked as a whole. Returns the container that holds them. |
+| `SetLogo` | `std::shared_ptr<UltraCanvasImageElement> SetLogo(const std::string& imagePath, int size = 64)` | The application's logo above the title: the picture at `imagePath` (an SVG or an image) in a square `size` px wide at the margin, the title and the hint moved down by it - and, on a page without a side column, every part added so far. It is named after the title for a screen reader. An empty path, or one with no file … |
+| `AddTiles` | `std::shared_ptr<UltraCanvasContainer> AddTiles(const std::string& heading, const std::vector<StartPageTile>& tiles, int perRow = 3)` | A heading and tiles, `perRow` to a row: each an icon above its text, clicked as a whole. The text is in the theme's body font, bold, and whole: a row of tiles is as tall as its longest text needs (two lines at least). Returns the container that holds them. |
 | `AddSection` | `std::shared_ptr<UltraCanvasContainer> AddSection(const std::string& heading, int height = 0)` | A section for the application's own fields: a heading and a container as wide as the content column. With a `height` the application places its fields in it from (0, 0) itself; without one the section grows with the rows the three calls below add to it (the section added last, until the next part is added). |
-| `AddField` | `int AddField(const std::string& caption, const std::shared_ptr<UltraCanvasUIElement>& input, int captionWidth = 190)` | A row of the current section: `caption` in a label `captionWidth` wide at the left, `input` beside it - as wide as the rest of the column and a row tall unless it has a width of its own, in which case it keeps its size. Returns the row's y in the section. |
-| `AddNote` | `std::shared_ptr<UltraCanvasLabel> AddNote(const std::string& text, int height = 40)` | A line of text across the current section, `height` tall, muted and wrapping: a note under the fields, or the reason a button is greyed (set its text later). Returns the label. |
+| `AddField` | `int AddField(const std::string& caption, const std::shared_ptr<UltraCanvasUIElement>& input, int captionWidth = 190)` | A row of the current section: `caption` in a label `captionWidth` wide at the left, `input` beside it - as wide as the rest of the column and a row tall unless it has a width of its own, in which case it keeps its size (and is larger by as much as the theme's text is larger than the bundled 12 pt). Where a caption … |
+| `AddNote` | `std::shared_ptr<UltraCanvasLabel> AddNote(const std::string& text, int height = 40)` | A line of text across the current section, muted and wrapping, at least `height` tall and taller where its text needs more lines: a note under the fields, or the reason a button is greyed (set its text later; Refit() if that may need more room). Returns the label. |
 | `AddStatusLine` | `std::shared_ptr<UltraCanvasLabel> AddStatusLine()` | The status line, placed where it is added - last, as a rule; Say writes it, muted, or in the theme's error colour. |
 
 ## Other methods
@@ -65,10 +67,12 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `TileWidth` | `int TileWidth(int perRow) const` | A tile's width at `perRow` to a row of the content column, and the gap between tiles. |
 | `TileGap` | `static int TileGap()` |  |
-| `RowHeight` | `static int RowHeight()` | The row height the page lays fields and buttons out with. |
+| `RowHeight` | `static int RowHeight()` | The row height the page lays fields and buttons out with - the least: where the theme's text is larger the rows are taller. |
 | `Say` | `void Say(const std::string& text, bool error)` |  |
 | `PreferredHeight` | `int PreferredHeight() const` | What the window holding the page should be, for everything added. |
 | `Width` | `int Width() const` |  |
+| `Refit` | `void Refit()` | Lays the page out again for what its texts need now: after the application changed a text the page gave it (a note's, a button's). |
+| `OnThemeChanged` | `void OnThemeChanged(const UltraCanvasTheme& theme) override` | The theme changed: every text takes its size and the page is laid out again. |
 | `Margin` | `static int Margin()` | The margin the content column keeps from the page's edge, and the column's width: for a field laid out beside the page's own parts. |
 | `SideGap` | `static int SideGap()` | Between the title's column and the content's. |
 | `SideWidth` | `int SideWidth() const` |  |
@@ -99,6 +103,46 @@ How SetRecentTiles shows the entries: how many, how many to a row, the icon unti
 | `iconFor` | `std::function<std::string(const std::string& entry)> iconFor` |  |
 | `nameFor` | `std::function<std::string(const std::string& entry)> nameFor` | The name under the picture; absent: the last path part without its extension. |
 | `visibleRows` | `float visibleRows = 0.0f` |  |
+
+### struct `Part`
+
+One thing in a column, under the one added before it.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `element` | `std::shared_ptr<UltraCanvasUIElement> element` |  |
+| `gap` | `int gap = 0` | under it, to the next |
+| `fit` | `std::function<int()> fit` | Sizes the element for the theme as it is now and returns its height; none: the height it has. |
+| `beside` | `std::vector<std::shared_ptr<UltraCanvasUIElement>> beside` | on its row: they take its y |
+| `besideWidth` | `int besideWidth = 0` | an action's button beside it: the width asked for |
+
+### struct `Section`
+
+A section that grows with its rows.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `box` | `std::shared_ptr<UltraCanvasContainer> box` |  |
+| `rows` | `std::vector<Part> rows` |  |
+| `captions` | `std::vector<std::pair<UltraCanvasLabel*, int>> captions` | The fields' captions with the widths asked for, and how much wider the widest of them needs its column in the theme's font. |
+| `captionGrowth` | `int captionGrowth = 0` |  |
+
+### struct `TileGrid`
+
+Tiles in rows, each row as tall as its longest text needs.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `grid` | `std::shared_ptr<UltraCanvasContainer> grid` |  |
+| `box` | `std::shared_ptr<UltraCanvasContainer> box` | the scrolled box around it, if any |
+| `tiles` | `std::vector<std::pair<std::shared_ptr<UltraCanvasUIElement>, std::shared_ptr<UltraCanvasLabel>>> tiles` | card, text |
+| `perRow` | `int perRow = 1` |  |
+| `visibleRows` | `float visibleRows = 0.0f` |  |
+| `gridWidth` | `int gridWidth = 0` |  |
+| `tileWidth` | `int tileWidth = 0` |  |
+| `textWidth` | `int textWidth = 0` |  |
+| `tileBase` | `int tileBase = 0` | a tile without its text: padding, picture, gap |
+| `leastText` | `int leastText = 0` | the text's room at least |
 
 ---
 

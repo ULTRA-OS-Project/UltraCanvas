@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "Kohdetta ”{0}” ei voitu kopioida.",
   "\"{0}\" could not be deleted even with administrator permission.": "Kohdetta ”{0}” ei voitu poistaa edes järjestelmänvalvojan oikeuksilla.",
   "\"{0}\" could not be deleted.": "Kohdetta ”{0}” ei voitu poistaa.",
+  "\"{0}\" could not be downloaded: {1}": "Kohdetta ”{0}” ei voitu ladata: {1}",
   "\"{0}\" could not be installed.": "Kohdetta ”{0}” ei voitu asentaa.",
   "\"{0}\" could not be moved to the Recycle Bin.": "Kohdetta ”{0}” ei voitu siirtää roskakoriin.",
   "\"{0}\" could not be moved to the Trash.": "Kohdetta ”{0}” ei voitu siirtää roskakoriin.",
