@@ -65,10 +65,12 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetItemEnabled` | `void SetItemEnabled(const std::string& id, bool enabled)` |  |
 | `SetItemLabel` | `void SetItemLabel(const std::string& id, const std::string& label)` |  |
 | `SetItemIcon` | `void SetItemIcon(const std::string& id, const std::string& iconPath)` |  |
+| `SetItemIconInOwnColors` | `void SetItemIconInOwnColors(const std::string& id, bool ownColors)` |  |
 | `SetItemTooltip` | `void SetItemTooltip(const std::string& id, const std::string& tooltip)` |  |
 | `SetSectionTitle` | `void SetSectionTitle(int sectionIndex, const std::string& title)` |  |
 | `SetCompact` | `void SetCompact(bool compact)` | Icons only, labels as tooltips, the element style.compactWidth wide. |
 | `SetStyle` | `void SetStyle(const SidebarStyle& newStyle)` |  |
+| `SetIconsAsMask` | `void SetIconsAsMask(bool asMask)` | Every icon in the item's text colour (SidebarStyle::iconsAsMask), but an item's whose iconInOwnColors is set. Not a SetStyle: the sidebar keeps following the theme |
 
 ## Queries
 
@@ -82,6 +84,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSelectedId` | `const std::string& GetSelectedId() const` |  |
 | `IsCompact` | `bool IsCompact() const` |  |
 | `GetStyle` | `const SidebarStyle& GetStyle() const` |  |
+| `GetIconsAsMask` | `bool GetIconsAsMask() const` |  |
 | `GetStyle` | `SidebarStyle& GetStyle()` |  |
 
 ## Other methods
@@ -113,6 +116,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `badgeText` | `std::string badgeText` | "3", "new"; empty for none |
 | `tooltip` | `std::string tooltip` | shown in compact mode; the label when empty |
 | `enabled` | `bool enabled = true` |  |
+| `iconInOwnColors` | `bool iconInOwnColors = false` | a coloured icon: never drawn as a mask (SidebarStyle::iconsAsMask) |
 
 ### struct `SidebarSection`
 
@@ -144,6 +148,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `itemPaddingH` | `float itemPaddingH = 10.0f` | inside an item row |
 | `iconSize` | `float iconSize = 18.0f` |  |
 | `iconGap` | `float iconGap = 10.0f` |  |
+| `iconsAsMask` | `bool iconsAsMask = false` | Icons drawn as a mask in the item's text colour, not as pictures: for a set of black line icons, which would not show on a dark look |
 | `cornerRadius` | `float cornerRadius = 6.0f` |  |
 | `indicatorWidth` | `float indicatorWidth = 3.0f` |  |
 | `badgeHeight` | `float badgeHeight = 18.0f` |  |
