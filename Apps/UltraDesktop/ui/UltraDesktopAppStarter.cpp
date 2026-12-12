@@ -3,7 +3,9 @@
 // Version: 0.9.0 - every tile on one grid of columns: a sub-category takes
 //                  its tiles' columns, and the group boxes share the columns
 //                  across the window; the icon's plate is a choice, off to
-//                  begin with; the page's width counts the scrollbar's track
+//                  begin with; the page's width counts the scrollbar's track,
+//                  and the cards and boxes reach to 6 px of it, not a second
+//                  track's width short (kScrollbarGap)
 // Version: 0.8.0 - the tree beside a list again, as a third display; a
 //                  magnifier in the filter box
 // Version: 0.7.0 - group boxes as a second display, the switch to it; the
@@ -60,7 +62,11 @@ constexpr int kMinWindowHeight = 320;
 constexpr float kPagePadding = 10;
 constexpr float kHeadHeight = 30;      // the filter box's row
 constexpr float kPageGap = 8;          // between that row and the cards
-constexpr float kScrollbarRoom = 16;   // beside the cards, for the scrollbar
+// Between the cards and the scrolling area's scrollbar: enough for a card's
+// own right edge to show. The area keeps the bar's track clear of its
+// children itself, so this is no room for the bar (it was 16 px until 0.9.0,
+// a second track's width of nothing beside the first).
+constexpr float kScrollbarGap = 6;
 // A category's card: the bar, the name and the count, the tiles.
 constexpr float kCardGap = 8;          // between two cards
 constexpr float kCardPadding = 10;     // above and below a card's content
@@ -593,12 +599,12 @@ float UltraDesktopAppStarter::BuildTiles(const std::vector<AppGroup>& groups) {
 float UltraDesktopAppStarter::PageWidthOf(int windowWidth) const {
     // The window less the page's padding, the scrolling area's own track -
     // its vertical scrollbar is always there, and the children are laid out
-    // clear of it - and the room each card and row leaves beside that. (The
+    // clear of it - and the gap each card and row leaves beside that. (The
     // track was not counted until the grid needed the width to the pixel: a
     // line was reckoned 16 px wider than it was, and a tile too many.)
     const float track = tilesScroll_
             ? static_cast<float>(tilesScroll_->GetContainerStyle().scrollbarStyle.trackSize) : 0.0f;
-    return static_cast<float>(windowWidth) - 2 * kPagePadding - track - kScrollbarRoom;
+    return static_cast<float>(windowWidth) - 2 * kPagePadding - track - kScrollbarGap;
 }
 
 int UltraDesktopAppStarter::LineLayoutOf(int windowWidth) const {
@@ -621,7 +627,7 @@ float UltraDesktopAppStarter::BuildCards(UltraCanvasContainer* scroll, const std
         card->SetBackgroundColor(roles.panel);
         card->SetBorders(1, roles.line, kCardRadius);
         card->SetPadding(kCardPadding, kColumnGap, kCardPadding, 0);
-        card->SetMargin(0, kScrollbarRoom, 0, 0);
+        card->SetMargin(0, kScrollbarGap, 0, 0);
         if (IsCategoryGroup(group.category)) dropZones_.push_back({card.get(), group.key});
 
         // The bar at the left edge, in the category's colour.
@@ -707,7 +713,7 @@ float UltraDesktopAppStarter::BuildGroupBoxes(UltraCanvasContainer* scroll, cons
         auto row = CreateContainer("appsRow:" + std::to_string(r), 0, 0, 0, 0);
         row->layout.SetFlexRow().SetFlexGap(kCardGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         row->layoutItem.SetFlexShrink(0.0f);
-        row->SetMargin(0, kScrollbarRoom, 0, 0);
+        row->SetMargin(0, kScrollbarGap, 0, 0);
         const int perLine = rows[r].size() > 1 ? grid.perLine : 2 * grid.perLine;
         float rowHeight = 0;
         for (const AppGroup* group : rows[r]) {

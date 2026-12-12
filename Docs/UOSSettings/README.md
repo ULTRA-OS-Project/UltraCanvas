@@ -36,8 +36,15 @@ UOS-Settings opens on this page.
 | **RAM disc** | The folder the desktop's drive button opens; empty, no button (the default on Windows). |
 | **File manager** | The program the desktop's folder buttons start. |
 | **Virtual desktops** | How many the organiser offers (1-9); asked of the window manager, which may offer another number. |
+| **Tool applications** | Whether the windows of UltraClipboard, UltraSnip and UltraToDo - which have buttons of their own on the right bar's tool group - are listed on the taskbar as well: *Only on the tool group* (the default) or *On the taskbar too* (`toolAppsOnTaskbar`). A running desktop re-reads its window list at once. |
+| **Sticker board cards** | How a card of the Sticker board shows its file: *Text only*, *Thumbnail and text* (the default) or *Thumbnail and text in a row* (`categoryBoard.display`: `text`, `thumbnail`, `row`). Also on a card's right-click menu, under *Display*; an open board follows the change at once. |
+| **Hover preview** | The size of the larger picture that opens beside a Sticker board card when the pointer rests on it: *Small*, *Medium* (the default) or *Large* (`categoryBoard.hoverPreview`). Also on a card's right-click menu. |
 | **Start with the desktop** | ChatCube and UltraMail, each a checkbox: started minimized a few seconds after the desktop, unless running already, so messages and mail arrive in the background (`startWithDesktop` in the file). |
 | **At sign-in** (Windows only) | What this account's sign-in starts. *The Windows desktop*: Explorer, as Windows has it - the way back from either of the others, at once: the taskbar as it was, and a desktop the sign-in started closes (instead of Explorer, Explorer then starts in its place). *UltraDesktop beside Explorer*: UltraDesktop starts at every sign-in - and now, if it is not running - and Explorer's taskbar hides itself. *UltraDesktop instead of Explorer*: from the next sign-in UltraDesktop is the whole desktop, with the programs' tray icons and sign out, restart and shut down; Explorer does not start, unless UltraDesktop fails. Not a setting in the file: it is the account's start at sign-in, through `UltraCanvasDesktopShell::ReplaceSystemDesktop` / `RestoreSystemDesktop`, so the choice always shows what is true. See [UltraDesktop on Windows](../UltraDesktop/README.md#on-windows). |
+
+The Apps window's fields - how it shows its groups, *Sub-categories*,
+*Recent shows* and *App icons* - are not on this page: see
+[Launcher > Display](#launcher--display).
 
 A dropdown is saved when it changes, a text field when it is left or Return
 is pressed. The fields go to UltraDesktop's settings file -

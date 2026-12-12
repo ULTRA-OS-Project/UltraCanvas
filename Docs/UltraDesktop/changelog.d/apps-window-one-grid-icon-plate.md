@@ -23,6 +23,12 @@
     own scrollbar track was not counted - so a line could be given one tile
     more than it held, which then went to the next line. It is counted now
     (`PageWidthOf`).
+  - The cards and the group boxes reach to the scrollbar. Each kept 16 px
+    free at its right "for the scrollbar", which the scrolling area already
+    keeps clear of them itself, so a strip of nothing as wide as a second
+    scrollbar stood beside the first. They stop 6 px short of it now, enough
+    for their own right edge to show (`kScrollbarGap`), and a line has the
+    10 px more.
 - **The plate behind an icon is a choice, and off to begin with.** Each icon
   stood on a light rounded square - white in the light look. It stands
   alone now unless *App icons: On a background plate* is ticked in
