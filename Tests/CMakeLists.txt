@@ -7646,6 +7646,30 @@ endif()
 
 message(STATUS "")
 
+# ===== FOLDER ACCESS TEST =====
+# UltraCanvasFolderAccess: an iCloud placeholder (".<name>.icloud") read as
+# the file it stands for, which answers on every platform, and the folder
+# calls answering "nothing to keep, nothing to fetch" off iOS.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FolderAccessTest...")
+    add_executable(FolderAccessTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FolderAccessTest.cpp
+    )
+    target_include_directories(FolderAccessTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(FolderAccessTest PRIVATE cxx_std_20)
+    target_link_libraries(FolderAccessTest PRIVATE UltraCanvas)
+    set_target_properties(FolderAccessTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FolderAccessTest COMMAND FolderAccessTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FolderAccessTest")
+else()
+    message(STATUS "  FolderAccessTest skipped (UltraCanvas target not present)")
+endif()
+
+message(STATUS "")
+
 # ===== FILER SOURCE TEXT FORMATS TEST =====
 # Every source-text extension the syntax highlighter knows is a Text format
 # of the file display (miniature text on its tile, a switch under Display >

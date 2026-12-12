@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "\"{0}\" tidak dapat disalin.",
   "\"{0}\" could not be deleted even with administrator permission.": "\"{0}\" tidak dapat dihapus bahkan dengan izin administrator.",
   "\"{0}\" could not be deleted.": "\"{0}\" tidak dapat dihapus.",
+  "\"{0}\" could not be downloaded: {1}": "\"{0}\" tidak dapat diunduh: {1}",
   "\"{0}\" could not be installed.": "\"{0}\" tidak dapat dipasang.",
   "\"{0}\" could not be moved to the Recycle Bin.": "\"{0}\" tidak dapat dipindahkan ke Keranjang Sampah.",
   "\"{0}\" could not be moved to the Trash.": "\"{0}\" tidak dapat dipindahkan ke Tempat Sampah.",

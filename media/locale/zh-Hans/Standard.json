@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "无法复制“{0}”。",
   "\"{0}\" could not be deleted even with administrator permission.": "即使使用管理员权限也无法删除“{0}”。",
   "\"{0}\" could not be deleted.": "无法删除“{0}”。",
+  "\"{0}\" could not be downloaded: {1}": "无法下载“{0}”：{1}",
   "\"{0}\" could not be installed.": "无法安装“{0}”。",
   "\"{0}\" could not be moved to the Recycle Bin.": "无法将“{0}”移动到回收站。",
   "\"{0}\" could not be moved to the Trash.": "无法将“{0}”移动到回收站。",
