@@ -3,7 +3,7 @@
 # FilerRetireTest,
 # FilerHostIconsTest, FilerShortcutEntryTest, FilerHistoryTest, FilerFavoriteHighlightTest,
 # FilerPaneDragTest, FilerRescanKeepsThumbnailsTest, FilerFollowsUploadsTest, FileRemovalTest, ElevatedFileOperationsTest and
-# FilerVanishedFolderTest. Included by
+# FilerVanishedFolderTest, FilerFolderActivatedTest. Included by
 # Tests/CMakeLists.txt under BUILD_TESTS, and by the top-level CMakeLists.txt
 # on its own under ULTRACANVAS_BUILD_FILER_TESTS - so the Windows CI row,
 # which builds no full test suite, runs the file display against Thai, CJK and
@@ -412,4 +412,29 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FilerVanishedFolderTest")
 else()
     message(STATUS "  FilerVanishedFolderTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== FILER FOLDER ACTIVATED TEST =====
+# Enter (or a double-click) on a folder: the display enters it, unless the
+# host's onFolderActivated answers that it took the step itself - then the
+# display stays where it is, or where the host put it from inside the
+# callback, which is what UltraFiler's folder preview does. A file never asks.
+# Opens no window. Its scratch folder has a Thai name, so on Windows every
+# step goes through UTF-16.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FilerFolderActivatedTest...")
+    add_executable(FilerFolderActivatedTest
+        ${_FT_DIR}/FilerFolderActivatedTest.cpp
+    )
+    target_include_directories(FilerFolderActivatedTest PRIVATE ${_FT_INCLUDE_DIR})
+    target_compile_features(FilerFolderActivatedTest PRIVATE cxx_std_20)
+    target_link_libraries(FilerFolderActivatedTest PRIVATE UltraCanvas)
+    set_target_properties(FilerFolderActivatedTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME FilerFolderActivatedTest COMMAND FilerFolderActivatedTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: FilerFolderActivatedTest")
+else()
+    message(STATUS "  FilerFolderActivatedTest skipped (UltraCanvas target not present)")
 endif()

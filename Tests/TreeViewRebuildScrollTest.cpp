@@ -15,6 +15,9 @@
 //   that is gone) is scrolled into view instead;
 // - scopes nest: only the outermost one settles the view.
 //
+// And ScrollTo itself: a row that came on show since the tree was last
+// measured (its parent opened through TreeNode::Expand) is reached.
+//
 // Runs headless: no application, so nothing glides.
 // Version: 1.0.0
 // Last Modified: 2026-11-13
@@ -214,6 +217,22 @@ void TestEndBeforeTheBlockCloses() {
     TEST("the destructor after End() leaves the view alone", f.SlotOf("n25") >= 0);
 }
 
+// ScrollTo reaches a row that came on show since the tree was last measured:
+// a parent opened through TreeNode::Expand() - what UltraFiler's tree does
+// when it follows the folder display down a branch - measures nothing, and
+// the scroll range of the shorter list stopped the view above the row.
+void TestScrollToARowThatJustCameOnShow() {
+    Fixture f;
+    for (int i = 0; i < 10; ++i) f.tree->AddNode("n29", Node("c" + std::to_string(i)));
+    f.tree->CollapseNode(f.tree->FindNode("n29"));
+    f.tree->ScrollTo(f.tree->FindNode("n29"));
+    TEST("setup: the last row is on show, its children are not",
+         f.SlotOf("n29") >= 0 && f.SlotOf("c9") < 0);
+    f.tree->FindNode("n29")->Expand();
+    f.tree->ScrollTo(f.tree->FindNode("c9"));
+    TEST("a row under a parent just opened is scrolled into view", f.SlotOf("c9") >= 0);
+}
+
 } // namespace
 
 int main() {
@@ -223,6 +242,7 @@ int main() {
     TestTheSelectionThatMovedOnIsBroughtIntoView();
     TestNestedScopes();
     TestEndBeforeTheBlockCloses();
+    TestScrollToARowThatJustCameOnShow();
     std::cerr << testCount - failCount << "/" << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;
 }
