@@ -13,9 +13,10 @@
 // Extra DWG files are decoded and reported (entity histogram, page size);
 // with DWG_TEST_SVG_DIR set, each is also exported as SVG there for a look.
 // Exit code is the number of failed checks.
+// Version: 1.3.0 - the block reference budget is the caller's (TestBlockReferenceBudget)
 // Version: 1.2.0 - the dwg2dxf fallback with a stand-in program (TestExternalConverter)
 // Version: 1.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"
@@ -909,6 +910,47 @@ void TestExternalConverter() {
 
 }   // namespace
 
+// A block of one line, inserted as a `side` x `side` array.
+std::string ArrayOfBlocks(int side) {
+    const std::string n = std::to_string(side);
+    return "  0\nSECTION\n  2\nBLOCKS\n  0\nBLOCK\n  2\nUNIT\n 10\n0\n 20\n0\n"
+           "  0\nLINE\n  8\n0\n 10\n0\n 20\n0\n 11\n1\n 21\n1\n  0\nENDBLK\n  0\nENDSEC\n"
+           "  0\nSECTION\n  2\nENTITIES\n  0\nINSERT\n  8\n0\n  2\nUNIT\n 10\n0\n 20\n0\n"
+           " 70\n" + n + "\n 71\n" + n + "\n 44\n2\n 45\n2\n  0\nENDSEC\n  0\nEOF\n";
+}
+
+// What block references may draw is the caller's to say
+// (ConversionOptions::MaxBlockReferenceElements): a drawing within it is
+// whole, one past it stops there and says so.
+void TestBlockReferenceBudget() {
+    std::printf("== DXF block reference budget\n");
+    const std::string drawing = ArrayOfBlocks(64);   // 4,096 lines, the most one array holds
+    const auto import = [&](VectorConverter::ConversionOptions options, bool& tooLarge) {
+        tooLarge = false;
+        options.WarningCallback = [&](const std::string& w) {
+            if (w.find("INSERT(drawing too large)") != std::string::npos) tooLarge = true;
+        };
+        auto doc = VectorConverter::DXFConverter().ImportFromString(drawing, options);
+        return doc ? Drawables(*doc).size() : size_t(0);
+    };
+    bool tooLarge = false;
+    const size_t whole = import(VectorConverter::ConversionOptions(), tooLarge);
+    Check(whole == 4096 && !tooLarge,
+          "the default budget draws all 4,096 (got " + std::to_string(whole) + ")");
+
+    VectorConverter::ConversionOptions low;
+    low.MaxBlockReferenceElements = 500;
+    const size_t cut = import(low, tooLarge);
+    Check(tooLarge, "a budget of 500 elements reports the drawing as too large");
+    Check(cut > 0 && cut <= 500, "and draws no more than 500 (got " + std::to_string(cut) + ")");
+
+    VectorConverter::ConversionOptions none;
+    none.MaxBlockReferenceElements = 0;
+    const size_t nothing = import(none, tooLarge);
+    Check(nothing == 0 && tooLarge, "a budget of 0 draws no block content (got " +
+                                    std::to_string(nothing) + ")");
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--write-dxf") {
         auto doc = BuildTestDocument();
@@ -922,6 +964,7 @@ int main(int argc, char** argv) {
     }
     TestBlockMachinery();
     TestPenWidthIgnoresBlockScale();
+    TestBlockReferenceBudget();
     TestFixture();
     TestDrawingFamily();
 #if !defined(_WIN32) && !defined(_WIN64)

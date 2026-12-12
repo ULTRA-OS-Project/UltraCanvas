@@ -28,6 +28,11 @@
 // are off or frozen, invisible entities and paper-space entities (when the
 // model space has content) are not imported; unsupported entity types are
 // counted and reported, never dropped silently.
+// Version: 1.4.0 - the budget of block references is the caller's
+//                  (ConversionOptions::MaxBlockReferenceElements, 500,000 elements unless
+//                  set) instead of a fixed 250,000 that the fuzzer's limits had chosen; the
+//                  budget starts again for the real pass - the measuring pass had spent it,
+//                  so a drawing past half of it lost content and one past all of it was empty
 // Version: 1.3.0 - the budget of block references counts what they draw - elements, points
 //                  and path commands - instead of records by their length in the file: 250,000
 //                  plain elements as before, or sixteen million points - a long polyline or
@@ -56,6 +61,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <limits>
@@ -239,8 +245,11 @@ Affine OcsProjection(double nx, double ny, double nz) {
 
 class DxfReader {
 public:
-    DxfReader(const std::string& data, std::function<void(const std::string&)> warnFn)
-            : warn(std::move(warnFn)) {
+    DxfReader(const std::string& data, std::function<void(const std::string&)> warnFn,
+              size_t maxBlockReferenceElements)
+            : warn(std::move(warnFn)),
+              maxExpansionCost(maxBlockReferenceElements > SIZE_MAX / kElementCost
+                                   ? SIZE_MAX : maxBlockReferenceElements * kElementCost) {
         Tokenize(data);
     }
 
@@ -265,6 +274,7 @@ public:
         auto probe = Build();
         double bx0, by0, bx1, by1;
         bool haveBounds = probe && DocumentBounds(*probe, bx0, by0, bx1, by1);
+        probe.reset();   // measured; the real document need not share memory with it
         if (haveBounds) {
             // Raw y = -docY under the flip-only mapping.
             double gx0 = bx0, gx1 = bx1, gy0 = -by1, gy1 = -by0;
@@ -322,6 +332,7 @@ public:
         // Pass 2: the real document.
         quiet = false;
         skipped.clear();
+        expansionCost = 0;   // the measuring pass spent it; this pass draws the same again
         warnedSplineApprox = warnedHatchPattern = false;
         doc = Build();
         if (!doc) return nullptr;
@@ -392,21 +403,23 @@ private:
     // kCommandCost; reading a record out of a block costs a little too, so
     // that records which draw nothing still come to an end. A record count
     // charged by a record's length in the file instead, which made a long
-    // polyline or hatch several times as dear as what it draws. This allows
-    // 250,000 plain elements - some 20 times what media/vector/DWG's building
-    // plan needs - or sixteen million points. The elements set the ceiling:
-    // one is about a kilobyte, and DxfReaderFuzzer's limits (two gigabytes
-    // and ten seconds under the sanitizers) are met with room at this size
-    // and not at twice it.
+    // polyline or hatch several times as dear as what it draws.
+    //
+    // How much is allowed is the caller's to say, in elements
+    // (ConversionOptions::MaxBlockReferenceElements): 500,000 unless set,
+    // some 40 times what media/vector/DWG's building plan needs and about
+    // 700 MB at worst. DxfReaderFuzzer sets far less, so that its limits
+    // (two gigabytes and ten seconds under the sanitizers) do not decide what
+    // an application may open.
     static constexpr size_t kElementCost = 64;
     static constexpr size_t kCommandCost = 8;
     static constexpr size_t kRecordCost = 4;
-    static constexpr size_t kMaxExpansionCost = 16000000;
+    size_t maxExpansionCost = 0;
     size_t expansionCost = 0;
 
     // True while block references may still draw; counts `units` more.
     bool SpendExpansion(size_t units) {
-        if (expansionCost >= kMaxExpansionCost) {
+        if (expansionCost >= maxExpansionCost) {
             ++skipped["INSERT(drawing too large)"];
             return false;
         }
@@ -1885,7 +1898,7 @@ std::shared_ptr<VectorStorage::VectorDocument> DXFConverter::ImportFromString(
     }
     DxfReader reader(data, [&options](const std::string& msg) {
         if (options.WarningCallback) options.WarningCallback(msg);
-    });
+    }, options.MaxBlockReferenceElements);
     auto doc = reader.Parse();
     if (options.ProgressCallback) options.ProgressCallback(1.0f);
     return doc;
