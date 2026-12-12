@@ -11,7 +11,11 @@
   architecture back from every program and library that was built, and
   `package-macos.sh` refuses to name an image for an architecture its
   binaries are not built for. `MacOS/deps/README.md` has the same steps for
-  a developer's Apple silicon Mac.
+  a developer's Apple silicon Mac. One bundled library needed a change for
+  it: pango's meson build adds Objective-C on macOS, and in a cross build
+  meson takes compilers only from the file vcpkg writes, which named C and
+  C++ alone - an overlay of vcpkg's pango port (`MacOS/deps/ports/pango`)
+  names the language.
 - **Rust crates follow the build's architecture on macOS.** Corrosion built
   the Vectorizer's and the Matrix provider's crates for rustc's own host; an
   x86_64 build on Apple silicon got arm64 crates the linker refused.
