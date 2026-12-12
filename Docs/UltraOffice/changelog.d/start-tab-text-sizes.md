@@ -3,4 +3,4 @@
   their own: they match the rest of the interface (Segoe UI 9 on Windows,
   the system's text size) and each part is as tall as its text needs, so a
   long translation of a tile or of the tools note is not cut. (Framework:
-  `UltraCanvasStartPage` 1.7.0.)
+  `UltraCanvasStartPage` 1.7.1.)

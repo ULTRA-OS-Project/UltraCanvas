@@ -1,5 +1,7 @@
 // UltraCanvas/core/UltraCanvasStartPage.cpp
 // See include/UltraCanvasStartPage.h.
+// Version: 1.7.1 - a caption, a heading and a title too long for their line go on to more lines; the
+//                  hint, the notes and the status line break inside a word wider than their column
 // Version: 1.7.0 - the page keeps its parts and lays them out again: every text at the theme's size,
 //                  every part as tall as its text needs; onHeightChanged; AddTiles' texts whole
 // Version: 1.6.0 - a recent tile's name in the theme's font, whole at any length: a row of tiles is as
@@ -220,18 +222,22 @@ UltraCanvasStartPage::UltraCanvasStartPage(const std::string& identifier, int wi
     head_.push_back({title_, side ? 12 : 8, [this, side, columnWidth]() {
         // The title is one line and whole: where the theme's text is so
         // large that it would not fit its column, it is as large as fits -
-        // the body size at least.
+        // the body size at least. A title too long even at that size goes
+        // on to a second line; it is not cut.
         float size = Scaled(side ? kSideTitleTimes : kTitleTimes);
         title_->SetFontSize(size);
-        const int natural = MeasuredTextWidth(Measure(), title_->GetText(), title_->GetStyle().fontStyle);
+        title_->SetWrap(TextWrap::WrapNone);
+        int natural = MeasuredTextWidth(Measure(), title_->GetText(), title_->GetStyle().fontStyle);
         if (natural > columnWidth) {
             size = std::max(Scaled(1.0), std::floor(size * static_cast<float>(columnWidth) / static_cast<float>(natural) * 4.0f) / 4.0f - 0.25f);
             title_->SetFontSize(size);
+            natural = MeasuredTextWidth(Measure(), title_->GetText(), title_->GetStyle().fontStyle);
+            if (natural > columnWidth) title_->SetWrap(TextWrap::WrapWordChar);
         }
         return FitText(title_.get(), columnWidth, side ? kSideTitleHeight : kTitleHeight);
     }, {}});
     hint_ = CreateLabel(identifier + ".hint", Margin(), 0, columnWidth, 0, "");
-    hint_->SetWrap(TextWrap::WrapWord);
+    hint_->SetWrap(TextWrap::WrapWordChar);
     hint_->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     Follow(hint_, LabelVariant::Body);
     AddChild(hint_);
@@ -342,9 +348,11 @@ int UltraCanvasStartPage::LayoutSection(size_t index) {
         // The next row goes under the last one, with a gap between rows.
         if (!first) y += kRowGap;
         first = false;
-        const int height = row.fit ? row.fit() : static_cast<int>(row.element->GetHeight());
+        // Placed first: a field's input is centred on a caption of more
+        // than one line by the row's own fit.
         MoveTo(row.element, y);
         for (const auto& other : row.beside) MoveTo(other, y);
+        const int height = row.fit ? row.fit() : static_cast<int>(row.element->GetHeight());
         y += height;
     }
     section.box->SetElementSize(Size2Df(static_cast<float>(ContentWidth()), static_cast<float>(y)));
@@ -388,9 +396,12 @@ std::shared_ptr<UltraCanvasImageElement> UltraCanvasStartPage::SetLogo(const std
 }
 
 std::shared_ptr<UltraCanvasLabel> UltraCanvasStartPage::AppendHeading(const std::string& id, const std::string& text) {
-    // In the theme's heading size, which the label follows.
+    // In the theme's heading size, which the label follows. One line where
+    // it fits; a heading longer than the column (another language, a large
+    // text size) goes on to the next line, and the parts under it move.
     auto title = CreateLabel(id, ContentLeft(), 0, ContentWidth(), 0, text);
     title->SetFontWeight(FontWeight::Bold);
+    title->SetWrap(TextWrap::WrapWordChar);
     Follow(title, LabelVariant::Heading);
     AddChild(title);
     UltraCanvasLabel* raw = title.get();
@@ -682,7 +693,7 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddAction(const std::st
     lastAction_ = static_cast<int>(index);
     if (!note.empty()) {
         auto label = CreateLabel(GetIdentifier() + ".note" + std::to_string(next_++), ContentLeft(), 0, ContentWidth(), 0, note);
-        label->SetWrap(TextWrap::WrapWord);
+        label->SetWrap(TextWrap::WrapWordChar);
         Follow(label, LabelVariant::Muted);
         AddChild(label);
         UltraCanvasLabel* raw = label.get();
@@ -740,23 +751,35 @@ int UltraCanvasStartPage::AddField(const std::string& caption, const std::shared
     return AddRow({label, 0, [this, index, rawLabel, rawInput, captionWidth, ownSize, ownWidth, ownHeight]() {
         const int row = RowNow();
         // The caption's column: as asked, wider by what the section's
-        // widest caption needs (LayoutSection).
-        const int column = std::min(captionWidth + sections_[index].captionGrowth, ContentWidth() - 40);
-        int height = row;
+        // widest caption needs (LayoutSection) - half the row at most, so
+        // the input keeps a width to type in. A caption that needs more
+        // than that (a long word in another language, a large text size)
+        // goes on as many lines as it takes; none is cut.
+        const int most = std::max(captionWidth, ContentWidth() / 2);
+        const int column = std::max(1, std::min({captionWidth + sections_[index].captionGrowth, most, ContentWidth() - 40}));
+        const int needs = MeasuredTextWidth(Measure(), rawLabel->GetText(), rawLabel->GetStyle().fontStyle) + kCaptionGap;
+        const bool wraps = needs > column;
+        const int textWidth = wraps ? std::max(1, column - kCaptionGap) : column;
+        rawLabel->SetWrap(wraps ? TextWrap::WrapWordChar : TextWrap::WrapNone);
+        const int captionHeight = wraps ? TextHeight(*rawLabel, textWidth) : 0;
+        int inputHeight = row;
         if (ownSize) {
             // A size of the input's own is one for the bundled font: where
             // the theme's text is larger, the input is larger by as much,
             // the rest of the column at most.
             const double larger = std::max(1.0, UltraCanvasTheme::Current().FontSize(ThemeTextRole::Body) / kDrawnForBody);
             const int width = std::min(ContentWidth() - column, static_cast<int>(std::lround(ownWidth * larger)));
-            const int inputHeight = static_cast<int>(std::lround(ownHeight * larger));
+            inputHeight = static_cast<int>(std::lround(ownHeight * larger));
             rawInput->SetElementSize(Size2Df(static_cast<float>(width), static_cast<float>(inputHeight)));
-            height = std::max(inputHeight, row);
         } else {
             rawInput->SetElementSize(Size2Df(static_cast<float>(ContentWidth() - column), static_cast<float>(row)));
         }
-        rawLabel->SetElementSize(Size2Df(static_cast<float>(column), static_cast<float>(height)));
-        rawInput->SetElementAbsolutePosition(Point2Df(static_cast<float>(column), rawInput->GetY()));
+        const int height = std::max({inputHeight, row, captionHeight});
+        rawLabel->SetElementSize(Size2Df(static_cast<float>(textWidth), static_cast<float>(height)));
+        // Beside a caption of several lines the input sits in the middle
+        // of them; beside one line it keeps the row's top, as before.
+        const int drop = captionHeight > std::max(inputHeight, row) ? (height - inputHeight) / 2 : 0;
+        rawInput->SetElementAbsolutePosition(Point2Df(static_cast<float>(column), rawLabel->GetY() + static_cast<float>(drop)));
         return height;
     }, {input}, 0});
 }
@@ -764,7 +787,7 @@ int UltraCanvasStartPage::AddField(const std::string& caption, const std::shared
 std::shared_ptr<UltraCanvasLabel> UltraCanvasStartPage::AddNote(const std::string& text, int height) {
     if (section_ < 0) return nullptr;
     auto label = CreateLabel(GetIdentifier() + ".note" + std::to_string(next_++), 0, 0, ContentWidth(), 0, text);
-    label->SetWrap(TextWrap::WrapWord);
+    label->SetWrap(TextWrap::WrapWordChar);
     Follow(label, LabelVariant::Muted);
     sections_[static_cast<size_t>(section_)].box->AddChild(label);
     UltraCanvasLabel* raw = label.get();
@@ -797,7 +820,7 @@ std::shared_ptr<UltraCanvasLabel> UltraCanvasStartPage::AddStatusLine() {
     section_ = -1;   // the section is no longer the last part
     lastAction_ = -1;
     status_ = CreateLabel(GetIdentifier() + ".status", ContentLeft(), 0, ContentWidth(), 0, "");
-    status_->SetWrap(TextWrap::WrapWord);
+    status_->SetWrap(TextWrap::WrapWordChar);
     Follow(status_, LabelVariant::Muted);
     AddChild(status_);
     Append({status_, 0, [this]() { return FitText(status_.get(), ContentWidth(), kStatusHeight); }, {}});

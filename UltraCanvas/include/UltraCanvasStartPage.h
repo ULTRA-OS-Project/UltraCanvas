@@ -73,6 +73,10 @@
 //   branded->SetTitle("UltraOffice");
 //   branded->SetLogo("media/appicon/UltraOffice.svg", 72);
 //
+// Version: 1.7.1 - no text cut, whatever its length: a field's caption that needs more than half its row,
+//                  a heading longer than the column and a title too long even at the body size go on to
+//                  more lines; the hint, the notes and the status line break inside a word wider than
+//                  their column
 // Version: 1.7.0 - every text at the theme's size, every part as tall as its text needs: the page keeps
 //                  its parts and lays them out again on a theme change (and after SetHint, Say, SetLogo,
 //                  Refit); onHeightChanged; AddTiles' texts whole like the recent names

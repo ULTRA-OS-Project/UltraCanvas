@@ -17,7 +17,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.7.0
+**Version**: 1.7.1
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -66,6 +66,9 @@ page with their own words and their own "new" fields.
   needs in that font (never shorter than it was designed), and when the
   theme changes the page lays itself out again and says so
   (`onHeightChanged`), for the window sized to it
+- ✅ **No text cut, whatever its length**: a caption, a heading, a note or a
+  title in a language with longer words goes on to more lines instead of
+  ending in an ellipsis
 
 ## Header Include
 
@@ -220,7 +223,8 @@ page->Say("Creating the site\xE2\x80\xA6", false);                        // mut
   of their own), which is 22 and 14 pt at the bundled 12 pt font the page
   was drawn for. The title stays one line and whole: where that size would
   not fit its column (a narrow side column, a very large text size) it is
-  as large as fits, the body size at least.
+  as large as fits, the body size at least - and a title too long even at
+  that size goes on to a second line.
 - **Heights.** Each part is as tall as its text needs in that font, measured
   on a surface of the page's own - so before the page is in a window - and
   never shorter than at the bundled font: a heading 24 px, a row
@@ -232,6 +236,22 @@ page->Say("Creating the site\xE2\x80\xA6", false);                        // mut
   section's button and the button beside the action are as wide as asked and
   wider where their text needs it; an input with a size of its own is larger
   by as much as the theme's text is larger than the bundled 12 pt.
+- **No text is cut.** The captions' column grows to half the row at most
+  (or the width asked for, where that is more), so an input keeps a width to
+  type in. A caption that needs more - a long word in another language, a
+  large text size - goes on as many lines as it takes: its row is as tall as
+  they are, its input sits in the middle of them, and the rows under it
+  move. A heading longer than the column has a second line the same way.
+  The hint, the notes and the status line wrap at words, and inside a word
+  where one alone is wider than their column. A button's text is one line:
+  the buttons widen to it, up to the column (a recent entry too long for its
+  button loses its middle and has the whole path as its tooltip).
+- **The same on every window.** The page measures on a surface of its own
+  at one pixel a unit; a window draws at 1.25 to 3 device pixels a unit on a
+  scaled Windows display or a Retina one. A text measures the same on both
+  - the framework pins the resolution and takes glyph advances unhinted -
+  and `StartPageTest` lays every label of a page out on surfaces at those
+  scales on each system's CI row, at three text sizes.
 - **A new layout.** The page keeps its parts and lays them out again from
   the top when the theme changes (`OnThemeChanged`: another font, the host's
   text size), after `SetHint`, `Say` and `SetLogo`, and on `Refit()` - which

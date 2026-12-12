@@ -6,6 +6,8 @@
 // margin at the height asked for or grows with the rows put in it, and
 // the status line takes the theme's error colour for an error and the
 // muted one otherwise. Headless.
+// Version: 1.9.0 - no text cut, whatever its length (a caption, a heading and a title on more lines);
+//                  every label has the room its text takes on a surface like a window's at 1x to 3x
 // Version: 1.8.0 - every text at the theme's size and no part cut at a larger one; onHeightChanged; a
 //                  tile's text whole; a picture that cannot be read without the image library started
 // Version: 1.7.0 - a recent tile's name whole and in the theme's font; the rows fitted again on a theme change
@@ -20,11 +22,14 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCard.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasRenderContext.h"
 #include "UltraCanvasStartPage.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTextLayoutCache.h"
 #include "UltraCanvasTheme.h"
 #include "TestProcessExit.h"
 
@@ -67,6 +72,45 @@ static std::shared_ptr<UltraCanvasLabel> LabelWithText(const std::shared_ptr<Ult
         if (label->GetText() == text) return label;
     }
     return nullptr;
+}
+
+// Every label under `box`, the ones in its sections and tiles too.
+static void LabelsUnder(const std::shared_ptr<UltraCanvasContainer>& box, std::vector<std::shared_ptr<UltraCanvasLabel>>& found) {
+    for (const auto& child : box->GetChildren()) {
+        if (auto label = std::dynamic_pointer_cast<UltraCanvasLabel>(child)) found.push_back(label);
+        else if (auto inner = std::dynamic_pointer_cast<UltraCanvasContainer>(child)) LabelsUnder(inner, found);
+    }
+}
+
+// The room the page gave `label`: its bounds, or - under a tile, which a
+// layout pass places - the size asked of that pass.
+static Size2Df RoomOf(const UltraCanvasLabel& label) {
+    return Size2Df(label.size.width.value > 0 ? label.size.width.value : label.GetWidth(),
+                   label.size.height.value > 0 ? label.size.height.value : label.GetHeight());
+}
+
+// The size `label`'s text takes when it is laid out on `ctx` the way the
+// label draws it: in its font, wrapped at its width where it wraps.
+static Size2Df TextSizeOn(IRenderContext* ctx, const UltraCanvasLabel& label) {
+    const LabelStyle& style = label.GetStyle();
+    TextLayoutKey key;
+    key.text = label.GetText();
+    key.font = style.fontStyle;
+    key.wrap = style.wrap;
+    key.insertHyphens = style.insertHyphens;
+    if (style.wrap != TextWrap::WrapNone) key.width = static_cast<int>(RoomOf(label).width);
+    UltraCanvasTextLayoutCache layout;
+    if (key.text.empty() || !ctx || !layout.Get(ctx, key)) return Size2Df(0.0f, 0.0f);
+    return Size2Df(static_cast<float>(layout->GetLayoutWidth()), static_cast<float>(layout->GetLayoutHeight()));
+}
+
+// True where `label` has the room its text takes on `ctx`: the height, and
+// on one line the width.
+static bool WholeOn(IRenderContext* ctx, const UltraCanvasLabel& label) {
+    const Size2Df text = TextSizeOn(ctx, label);
+    const bool wraps = label.GetStyle().wrap != TextWrap::WrapNone;
+    const Size2Df room = RoomOf(label);
+    return text.height <= room.height + 0.5f && (wraps || text.width <= room.width + 0.5f);
 }
 
 int main() {
@@ -614,6 +658,142 @@ int main() {
         sized->Refit();
         Check(note->GetHeight() > noteHeight && inOrder() && told == 5, "Refit fits a note whose text the application changed");
         sized->onHeightChanged = nullptr;
+    }
+
+    std::printf("No text cut, whatever its length\n");
+    {
+        // A caption, a heading and a title in a language with longer words,
+        // or at a larger text size: each goes on as many lines as it takes.
+        auto plain = CreateRenderContext(Size2Di(8, 8), nullptr);
+        auto longPage = std::make_shared<UltraCanvasStartPage>("long", 620);
+        longPage->SetTitle("UltraPress");
+        longPage->AddSection("Eine neue Internetpräsenz mit Startseite, Kontaktformular und Impressum in einem Ordner anlegen");
+        auto* heading = dynamic_cast<UltraCanvasLabel*>(longPage->FindChildById("long.section0"));
+        std::shared_ptr<UltraCanvasContainer> fields;
+        for (const auto& box : ChildrenOf<UltraCanvasContainer>(longPage)) fields = box;
+        auto shortInput = CreateTextInput("short", 0, 0, 0, 0);
+        longPage->AddField("Name", shortInput, 96);
+        const int row = static_cast<int>(shortInput->GetHeight());
+        const std::string longText = "Bezeichnung der Internetpräsenz, wie sie in der Titelzeile des Browsers und in den Suchergebnissen steht";
+        auto longInput = CreateTextInput("longer", 0, 0, 0, 0);
+        longPage->AddField(longText, longInput, 96);
+        auto note = longPage->AddNote("Später ergänzen.", 0);
+        auto shortCaption = fields ? LabelWithText(fields, "Name") : nullptr;
+        auto longCaption = fields ? LabelWithText(fields, longText) : nullptr;
+        Check(heading && heading->GetHeight() > 30 && WholeOn(plain.get(), *heading) && fields &&
+                  fields->GetY() >= heading->GetY() + heading->GetHeight(),
+              "a heading longer than the column has a second line, and the section starts under it");
+        Check(longCaption && shortCaption && longCaption->GetStyle().wrap != TextWrap::WrapNone &&
+                  static_cast<int>(longCaption->GetHeight()) > row && WholeOn(plain.get(), *longCaption),
+              "a caption longer than half the row is on several lines, all of them in its label");
+        Check(longCaption && shortCaption && shortCaption->GetStyle().wrap == TextWrap::WrapNone && WholeOn(plain.get(), *shortCaption) &&
+                  static_cast<int>(shortCaption->GetHeight()) == row,
+              "a short caption beside it stays one line, a row tall");
+        Check(longCaption && static_cast<int>(longInput->GetX()) == longPage->ContentWidth() / 2 && shortInput->GetX() == longInput->GetX() &&
+                  longCaption->GetX() + longCaption->GetWidth() <= longInput->GetX() &&
+                  static_cast<int>(longInput->GetX() + longInput->GetWidth()) == longPage->ContentWidth() &&
+                  static_cast<int>(longInput->GetHeight()) == row,
+              "the inputs keep half the row, in line with each other, the long caption ending before its input");
+        Check(longCaption && longInput->GetY() > longCaption->GetY() &&
+                  std::abs((longInput->GetY() + longInput->GetHeight() / 2) - (longCaption->GetY() + longCaption->GetHeight() / 2)) <= 1.0f &&
+                  note && note->GetY() >= longCaption->GetY() + longCaption->GetHeight(),
+              "its input sits in the middle of the caption's lines, and the next row starts under them");
+        Check(static_cast<int>(longPage->GetHeight()) == longPage->PreferredHeight() &&
+                  fields->GetY() + fields->GetHeight() <= longPage->GetHeight(),
+              "and the page is as tall as all of it");
+        // The same caption at a size where even the short one is too wide
+        // for the width asked: the column grows for both, to half at most.
+        const UltraCanvasTheme before = UltraCanvasTheme::Current();
+        UltraCanvasTheme large = before;
+        large.fonts.scale = 2.5;
+        UltraCanvasTheme::SetCurrent(large);
+        longPage->OnThemeChanged(large);
+        Check(longCaption && shortCaption && WholeOn(plain.get(), *longCaption) && WholeOn(plain.get(), *shortCaption) &&
+                  heading && WholeOn(plain.get(), *heading) && shortInput->GetX() == longInput->GetX() &&
+                  static_cast<int>(longInput->GetX()) <= longPage->ContentWidth() / 2 && longInput->GetWidth() >= 40,
+              "at two and a half times the text size both captions and the heading are still whole");
+        UltraCanvasTheme::SetCurrent(before);
+        longPage->OnThemeChanged(before);
+
+        // A title that does not fit its column even at the body size.
+        auto narrow = std::make_shared<UltraCanvasStartPage>("narrow", 1100, 200);
+        narrow->SetTitle("Finanzbuchhaltung und Rechnungswesen für kleine Unternehmen");
+        auto* narrowTitle = dynamic_cast<UltraCanvasLabel*>(narrow->FindChildById("narrow.title"));
+        auto* narrowHint = dynamic_cast<UltraCanvasLabel*>(narrow->FindChildById("narrow.hint"));
+        Check(narrowTitle && narrowTitle->GetStyle().wrap != TextWrap::WrapNone && WholeOn(plain.get(), *narrowTitle) &&
+                  narrowHint && narrowHint->GetY() >= narrowTitle->GetY() + narrowTitle->GetHeight(),
+              "a title too long for its column at any size goes on to more lines, the hint under them");
+        narrow->SetTitle("UltraFIBU");
+        Check(narrowTitle && narrowTitle->GetStyle().wrap == TextWrap::WrapNone && WholeOn(plain.get(), *narrowTitle),
+              "and a short one after it is one line again");
+    }
+
+    std::printf("The same room on a window's own surface\n");
+    {
+        // The page measures on a surface of its own, at one pixel a unit. A
+        // window draws on its own: at 1.25 to 3 device pixels a unit on a
+        // scaled Windows display or a Retina one, with the fonts and the
+        // text shaping of that system. Every label of a page - the title,
+        // the hint, the headings, the captions, the notes, the names under
+        // the tiles - has the room its text takes there, at the usual text
+        // size and at a larger one. This runs on each system's CI row.
+        auto plain = CreateRenderContext(Size2Di(8, 8), nullptr);
+        const UltraCanvasTheme before = UltraCanvasTheme::Current();
+        int labels = 0;
+        int cut = 0;
+        int differ = 0;
+        std::string firstCut;
+        for (const double textScale : {1.0, 1.5, 2.0}) {
+            UltraCanvasTheme theme = before;
+            theme.fonts.scale = textScale;
+            UltraCanvasTheme::SetCurrent(theme);
+            for (const int sideWidth : {0, 260}) {
+                auto page = std::make_shared<UltraCanvasStartPage>("surface", sideWidth > 0 ? 1100 : 620, sideWidth);
+                page->SetTitle("UltraOffice");
+                page->SetHint("Open a document, a spreadsheet or a presentation, or start a new one.");
+                page->SetRecentTiles("Zuletzt verwendet",
+                                     {"/home/erika/Quartalsbericht_2026_Entwurf_final_ueberarbeitet_v12.docx",
+                                      "/home/erika/Protokoll der Gesellschafterversammlung.odt", "/home/erika/a.txt"},
+                                     [](const std::string&) {}, 3);
+                page->AddAction("Open a site folder...", [] {}, "A folder with a site.json - one made by UltraPress, or by the command line.");
+                page->AddSection("Eine neue Internetpräsenz anlegen");
+                page->AddField("Site name", CreateTextInput("surface-name", 0, 0, 0, 0), 96);
+                page->AddField("Geschäftsjahr beginnt am", CreateTextInput("surface-date", 0, 0, 160, 28), 96);
+                page->AddField("Bezeichnung der Internetpräsenz in der Titelzeile des Browsers",
+                               CreateTextInput("surface-long", 0, 0, 0, 0), 96);
+                page->AddNote("The starter site - a front page, an about page, a contact form - goes into the folder you choose; "
+                              "an empty or a new folder, so nothing there is overwritten.", 0);
+                page->AddTiles("Start something new", {{"Neues Dokument", "", "", [] {}},
+                                                       {"Neue Tabellenkalkulation", "", "", [] {}},
+                                                       {"Neue Präsentation aus einer Vorlage", "", "", [] {}}}, 3);
+                page->AddStatusLine();
+                page->Say("The folder that was open last holds no site any more; choose another one or create a new site.", true);
+                std::vector<std::shared_ptr<UltraCanvasLabel>> found;
+                LabelsUnder(page, found);
+                for (const double deviceScale : {1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0}) {
+                    // A surface like a window's at that scale, and a context on it.
+                    UCPixmap like(64, 64);
+                    like.SetDeviceScale(deviceScale);
+                    auto window = CreateRenderContext(Size2Di(16, 16), like.GetSurface());
+                    if (!window) { ++cut; continue; }
+                    for (const auto& label : found) {
+                        if (label->GetText().empty()) continue;
+                        ++labels;
+                        if (!WholeOn(window.get(), *label)) {
+                            if (cut++ == 0) firstCut = label->GetText();
+                        }
+                        const Size2Df there = TextSizeOn(window.get(), *label);
+                        const Size2Df here = TextSizeOn(plain.get(), *label);
+                        if (std::abs(there.width - here.width) > 0.01f || std::abs(there.height - here.height) > 0.01f) ++differ;
+                    }
+                }
+            }
+        }
+        UltraCanvasTheme::SetCurrent(before);
+        if (cut > 0) std::printf("  cut on a scaled surface: %d of %d, the first \"%s\"\n", cut, labels, firstCut.c_str());
+        if (differ > 0) std::printf("  measured differently on a scaled surface: %d of %d\n", differ, labels);
+        Check(labels > 300 && cut == 0, "every label has the room its text takes on a surface at 1x to 3x");
+        Check(differ == 0, "and a text measures the same there as on the page's own surface");
     }
 
     std::printf("A picture that cannot be read\n");

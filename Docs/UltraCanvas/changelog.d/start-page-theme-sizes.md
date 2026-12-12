@@ -25,9 +25,17 @@
     sized to `PreferredHeight()`;
   - `AddTiles`' texts are whole like the recent names: a row of tiles is as
     tall as its longest text needs, two lines at least.
+  - no text is cut, whatever its length: a field's caption that needs more
+    than half its row (a long word in another language, a large text size)
+    goes on as many lines as it takes, with its input in the middle of them;
+    a heading longer than the column and a title too long even at the body
+    size have a second line; the hint, the notes and the status line break
+    inside a word wider than their column.
   The buttons' hand-set 14 pt was never applied (a style set through
   `SetStyle` follows the theme's body size) and is gone. `StartPageTest`
-  runs the page at twice the text size and back.
+  runs the page at twice the text size and back, and lays every label out
+  on surfaces at 1x to 3x - what a window on a scaled Windows display or a
+  Retina one draws on - where each must have the room its text takes.
 - **An image read before anything started the image library crashed.** In a
   process that had not called `UCImageRaster::InitializeImageSubsysterm` - a
   test, a tool, a host application reaching an image element first - libvips
