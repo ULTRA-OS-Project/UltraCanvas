@@ -34993,6 +34993,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
+- [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
 - [Callbacks](#callbacks)
 - [Styling](#styling)
 - [Demo](#demo)
@@ -38029,7 +38030,9 @@ filer->onSelectionChanged = [&](const std::vector<FilerEntry>& selected) {
 };
 ```
 Double-clicking an entry with the **left** button opens/activates it (folders
-and archives are entered, files fire `onFileActivated`); the right and middle
+and archives are entered — unless the host's `onFolderActivated` takes the
+step, see [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder) —
+files fire `onFileActivated`); the right and middle
 buttons do not, although Windows reports a double-click for those too — a
 second right-click on an entry is aimed at the context menu. A single click on the **name** of the entry that
 is already the only selected one starts an inline rename after a short delay
@@ -38361,11 +38364,42 @@ types only shows **"No files of the chosen type"** rather than "Folder is
 empty!". The [hidden-items notice](#hidden-items-notice) is not involved: it
 reports what the system hides, not what the host asked for.
 
+## A host that takes over an opened folder
+
+A display that is one part of a larger one does not always want to enter a
+folder by itself. UltraFiler's folder preview shows the content of the folder
+selected in the folder display beside it; a folder opened in the preview is a
+step of the whole window — the folder display moves to the folder the preview
+showed, with the opened folder selected, and the preview moves on to the
+opened folder — so the path bar and the folder tree say where the user is.
+`onFolderActivated` is asked before the widget enters a folder (double-click
+or Enter), and the host answers whether it took the step:
+
+<!-- doc-check: std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> display; std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> peek; -->
+```cpp
+// `display` shows a folder, `peek` the content of the folder selected in it.
+peek->onFolderActivated = [display = display.get(), peek = peek.get()](const FilerEntry& opened) {
+    if (!opened.isDirectory) return false;      // an archive: browse it in place
+    const std::string parent = peek->GetPath(); // copies - both displays re-list below
+    const std::string folder = opened.path;
+    display->SetPath(parent);                   // the display one level down
+    if (!display->SelectPath(folder)) return false;
+    peek->SetPath(folder);                      // and the peek on to the opened folder
+    return true;                                // the widget leaves its path alone
+};
+```
+
+The entry handed over is a copy, so the host may re-point and re-list the
+widget from inside the callback. Returning `false` (or installing no
+callback) keeps the built-in behaviour: the widget enters the folder and
+`onPathChanged` reports it. A file never asks — it goes to `onFileActivated`.
+
 ## Callbacks
 
 | Callback | Fired |
 |---|---|
 | `onFileActivated(entry)` | Double-click / Enter on a file — never on one a [type filter](#file-type-filter-load--save-dialogs) dims |
+| `onFolderActivated(entry)` → `bool` | Double-click / Enter on a folder, or on an archive the widget can browse (`entry.isArchive`), before it is entered. Return `true` when the host did the navigating itself: the widget then stays where it is — or where the host put it from inside the callback. `false`, or no callback, and the widget enters it. A shortcut to a folder is followed without asking — see [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder) |
 | `onPathChanged(path)` | After `SetPath` / entering a folder or archive |
 | `onSelectionChanged(entries)` | Selection changed |
 | `onFolderRefreshed()` | After every (re)scan of the shown folder — the listing changed (file operation, drop, rename, `Refresh()`) |
@@ -127192,56 +127226,6 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
-
-==============================================================================
-FILE: Docs/UltraPress/changelog.d/existing-website-editing.md
-==============================================================================
-
-- **An existing website opens, and its text is edited where it stands.** A
-  folder of HTML files - `UltraPress <folder>`, one of its `.html` files, or
-  *Open a site folder…* in the start window - opens in the new website
-  editor: the page is shown as a visitor sees it, with the site's own style
-  sheets and pictures (no scripts), and the folder's pages are listed at the
-  left.
-  - **The site is walked by its own links.** A click on a link - the menu -
-    shows the page it leads to; Back and Forward (Alt+Left, Alt+Right) work
-    as in a browser; `#fragments` scroll; a link out of the folder goes to
-    the system, a link to nothing is said in the status line.
-  - **A click on text edits it in place.** Enter keeps the change,
-    Shift+Enter starts a new line, Escape drops it. *A click on a link:
-    Edits its text* makes the menu's words editable too; the page's title is
-    a field in the side column.
-  - **Save writes only what changed.** The words go into the file's source
-    where they stand; the markup, attributes, indentation, entities,
-    comments, scripts and line ends are byte for byte what they were. Undo
-    and Redo per page (Ctrl+Z, Ctrl+Y), Save for all changed pages (Ctrl+S),
-    a question before closing over unsaved changes, and a file changed by
-    another program since it was opened is not overwritten.
-  - **Charsets.** UTF-8 as it is; Windows-1252 and ISO-8859-1 pages keep
-    their bytes and take new non-ASCII characters as numeric references;
-    pages in other charsets are shown but not edited.
-
-==============================================================================
-FILE: Docs/UltraPress/changelog.d/window-texts-translatable.md
-==============================================================================
-
-- **The whole program is translatable.** The block editor, the start window,
-  the media library and the messages the engine reports (a site that cannot
-  be opened, saved, published or uploaded; what a check finds; an import's
-  warnings) go through `Tr` like the website editor's: 255 texts in the
-  English catalogue `media/locale/en/UltraPress.json`, on the base sets
-  *Web* and *Text*, so that 44 of them - Publish, Draft, Hero, Bulleted
-  list, Cancel - are already translated in every language. A block type's
-  title and description, a page's status and a new block's sample text are
-  shown in the program's language; the names in the site's files (`hero`,
-  `draft`) stay as they are.
-  - The command line, the console's diagnostics, the starter site and
-    everything written into a published page stay as written: they are a
-    terminal's and the site's, not the window's.
-- **Fixed: UltraPress never found its catalogue.** The application started
-  its localisation under the path it was run by (`argv[0]`) where a name is
-  expected, so `media/locale/<language>/UltraPress.json` was looked for
-  under a name no file has. It starts as `UltraPress` now.
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/README.md

@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 873 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 874 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -276,6 +276,7 @@ Every callback of every element - 873 in all - A-Z by name. A callback is a publ
 | `onFocusGained` | [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | `std::function<void()> onFocusGained` |
 | `onFocusLost` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `std::function<void()> onFocusLost` |
 | `onFocusLost` | [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | `std::function<void()> onFocusLost` |
+| `onFolderActivated` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<bool(const FilerEntry&)> onFolderActivated` |
 | `onFolderChangedOnDisk` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(const std::string& folderPath)> onFolderChangedOnDisk` |
 | `onFolderModified` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(const std::string& folderPath)> onFolderModified` |
 | `onFolderRefreshed` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void()> onFolderRefreshed` |
