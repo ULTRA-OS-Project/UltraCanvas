@@ -1,5 +1,8 @@
 // include/Plugins/Charts/UltraCanvasChartElementBase.h
 // Base class for all chart elements with common functionality
+// Version: 1.8.0 - SetAxisColor, SetPlotBorderColor, SetValueLabelColor: the axes, their labels, the title,
+//                  the plot's outline and the value labels in a colour of the application's (a chart on a
+//                  dark surface)
 // Version: 1.7.0 - SetEntranceAnimation: a chart shown as it is, with no growing in (a page, a thumbnail)
 // Version: 1.6.0 - SetMinimumValueSpan: a floor under the value axis's span
 // Version: 1.5.0 - an optional icon over the empty-state message (SetEmptyIcon)
@@ -126,6 +129,9 @@ namespace UltraCanvas {
         bool showGrid = true;
         bool showAxes = true;
         Color gridColor = Color(220, 220, 220, 255);
+        // The axes, their labels and the title; the plot rectangle's outline
+        Color axisColor = Color(0, 0, 0, 255);
+        Color plotBorderColor = Color(180, 180, 180, 255);
 
         // What a chart with no data says, centred: a line and an optional
         // second, smaller one under it.
@@ -284,6 +290,20 @@ namespace UltraCanvas {
             RequestRedraw();
         }
 
+        // The axes, their labels and the chart's title (black by default):
+        // the ink of the surface the chart sits on, for a dark one.
+        void SetAxisColor(const Color& color) {
+            axisColor = color;
+            RequestRedraw();
+        }
+        const Color& GetAxisColor() const { return axisColor; }
+
+        // The outline of the plot rectangle (a mid grey by default).
+        void SetPlotBorderColor(const Color& color) {
+            plotBorderColor = color;
+            RequestRedraw();
+        }
+
         // The value axis spans at least `span` (in the data's units), centred
         // on the data: a room holding 20.6-20.7 °C reads as steady on a
         // 2-degree axis instead of as a sawtooth filling the plot. 0 (the
@@ -353,6 +373,12 @@ namespace UltraCanvas {
 
         void SetShowValueLabels(bool show) {
             showValueLabels = show;
+            RequestRedraw();
+        }
+
+        // The numbers drawn at the points or over the bars (black by default).
+        void SetValueLabelColor(const Color& color) {
+            valueLabelColor = color;
             RequestRedraw();
         }
 

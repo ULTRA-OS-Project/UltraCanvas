@@ -1,5 +1,6 @@
 // Plugins/Charts/UltraCanvasChartElementBase.cpp
 // Base class for all chart elements with common functionality
+// Version: 1.3.0 - the axes, their labels, the title and the plot's outline in axisColor / plotBorderColor
 // Version: 1.2.2 - a left press or release is taken only when it starts or ends a
 //                  pan; any other goes on to the parent
 // Version: 1.2.1 - the hover ring sits on the point in DataLabel mode
@@ -167,7 +168,7 @@ namespace UltraCanvas {
             ctx->FillRectangle(cachedPlotArea.ToRect2D());
 
             // Draw plot area border using existing functions
-            ctx->SetStrokePaint(Color(180, 180, 180, 255));
+            ctx->SetStrokePaint(plotBorderColor);
             ctx->SetStrokeWidth(1.0f);
             ctx->DrawRectangle(cachedPlotArea.ToRect2D());
         }
@@ -184,7 +185,7 @@ namespace UltraCanvas {
 
         // Draw title using existing functions
         if (!chartTitle.empty()) {
-            ctx->SetTextPaint(Color(0, 0, 0, 255));
+            ctx->SetTextPaint(axisColor);
             ctx->SetFontSize(16.0f);
 
             // Calculate center position (simplified)
@@ -233,7 +234,7 @@ namespace UltraCanvas {
 
     void UltraCanvasChartElementBase::RenderAxes(IRenderContext* ctx) {
         // Set axis style using existing functions
-        ctx->SetStrokePaint(Color(0, 0, 0, 255));
+        ctx->SetStrokePaint(axisColor);
         ctx->SetStrokeWidth(1.0f);
 
         // Draw X-axis using existing DrawLine
@@ -287,8 +288,8 @@ namespace UltraCanvas {
         size_t dataPointCount = dataSource->GetPointCount();
         if (dataPointCount == 0) return;
 
-        ctx->SetStrokePaint(Color(0, 0, 0, 255));
-        ctx->SetTextPaint(Color(0, 0, 0, 255));
+        ctx->SetStrokePaint(axisColor);
+        ctx->SetTextPaint(axisColor);
         ctx->SetFontSize(10.0f);
 
         if (useIndexBasedPositioning) {

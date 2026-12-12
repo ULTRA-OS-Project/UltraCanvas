@@ -1,6 +1,7 @@
 // Apps/UltraStoreAdmin/ui/AdminWindow.cpp
 // The shell, the store's pages (Overview, Settings, Keys, Publish) and the
 // worker thread; the component form is in AdminComponentPage.cpp.
+// Version: 0.9.0 - a dark look: the shell, the charts, the rows and the status line take the look in force and follow a change
 // Version: 0.8.0 - Settings > Display > Theme: System, Light or Dark for UltraStoreAdmin alone
 // Version: 0.7.0 - the Apps and components page
 // Version: 0.6.0 - the Overview as the dashboard
@@ -93,6 +94,20 @@ std::string Joined(const std::vector<std::string>& lines) {
     return out;
 }
 
+// A bar chart in the look in force, and again when the look changes.
+void ChartLook(const std::shared_ptr<UltraCanvasBarChartElement>& chart) {
+    UltraCanvasThemeFollow::Style(chart, "look", [](UltraCanvasBarChartElement& c, const UltraCanvasTheme&) {
+        c.SetBarColor(Theme::Accent());
+        c.SetBackgroundColor(Theme::Panel());
+        c.SetPlotAreaColor(Theme::Panel());
+        c.SetGridColor(Theme::Border());
+        c.SetPlotBorderColor(Theme::BorderStrong());
+        c.SetAxisColor(Theme::TextSecondary());
+        c.SetValueLabelColor(Theme::TextPrimary());
+        c.SetEmptyMessageColor(Theme::TextSecondary());
+    });
+}
+
 bool WriteTextFile(const std::string& path, const std::string& text) {
     std::ofstream out(PathFromUtf8(path), std::ios::binary | std::ios::trunc);
     if (!out) return false;
@@ -131,7 +146,7 @@ bool AdminWindow::Create() {
     config.height = 800;
     config.minWidth = kMinWidth;
     config.minHeight = kMinHeight;
-    config.backgroundColor = Theme::kPageBackground;
+    config.backgroundColor = Theme::PageBackground();
     window_ = CreateWindow(config);
     if (!window_) return false;
 
@@ -155,17 +170,19 @@ void AdminWindow::Show() {
 
 void AdminWindow::BuildShell() {
     root_ = Theme::Column("uaRoot", 0);
-    root_->SetBackgroundColor(Theme::kPageBackground);
+    Theme::Fill(root_, Theme::PageBackground);
     auto body = Theme::Row("uaBody", 0);
     body->layout.SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     body->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
 
     sidebar_ = Theme::Pin(CreateSidebarNavigation("uaSidebar", 0, 0, 240, 0));
     sidebar_->SetElementSize(CSSLayout::Dimension::Px(240), CSSLayout::Dimension::Auto());
+    sidebar_->SetIconsAsMask(true);   // black line icons: in the item's ink, so they show on a dark look
     const int store = sidebar_->AddSection(Tr("Store"));
     sidebar_->AddItem(store, kOverview, Tr("Overview"), Theme::Icon("home.svg"));
     sidebar_->AddItem(store, kApps, Tr("Apps and components"), Theme::Icon("list-check.svg"));
     sidebar_->AddItem(store, kPublish, Tr("Publish"), Theme::Icon("folder-download.svg"));
+    sidebar_->SetItemIconInOwnColors(kPublish, true);   // a coloured folder among line icons
     sidebar_->AddItem(store, kKeys, Tr("Keys"), Theme::Icon("list-check.svg"));
     sidebar_->AddItem(store, kAffiliates, Tr("Affiliates and codes"), Theme::Icon("user-plus.svg"));
     sidebar_->AddItem(store, kFinance, Tr("Finance"), Theme::Icon("chart.svg"));
@@ -200,8 +217,7 @@ void AdminWindow::BuildShell() {
     auto statusRow = Theme::Row("uaStatusRow", 0);
     statusRow->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::kStatusHeight));
     statusRow->SetPadding(0, Theme::kPagePadding);
-    statusRow->SetBackgroundColor(Theme::kSurface);
-    statusRow->SetBorders(0.0f, Theme::kBorder, 0.0f);
+    Theme::Fill(statusRow, Theme::Panel);
     statusLabel_ = Theme::Caption("uaStatus", "");
     statusLabel_->SetWrap(TextWrap::WrapNone);
     statusLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -255,7 +271,7 @@ void AdminWindow::LayoutForSize(float width, float height) {
 void AdminWindow::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextSecondary);
+    Theme::Ink(statusLabel_, isError ? Theme::Danger : Theme::TextSecondary);
     statusLabel_->RequestRedraw();
 }
 
@@ -329,7 +345,7 @@ void AdminWindow::BuildOverviewPage() {
         surface->SetElementSize(CSSLayout::Dimension::Px(220), CSSLayout::Dimension::Auto());
         surface->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         surface->AddChild(Theme::Caption(id + ".title", title));
-        value = Theme::Text(id + ".value", "", 24.0f, FontWeight::Bold, Theme::kTextPrimary, Theme::kDisplayFont);
+        value = Theme::Text(id + ".value", "", 24.0f, FontWeight::Bold, Theme::TextPrimary, Theme::kDisplayFont);
         surface->AddChild(value);
         sub = Theme::Caption(id + ".sub", "");
         surface->AddChild(sub);
@@ -351,14 +367,10 @@ void AdminWindow::BuildOverviewPage() {
     overviewChart_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(200));
     overviewChart_->SetDataSource(overviewChartData_);
     overviewChart_->SetXAxisLabelMode(XAxisLabelMode::DataLabel);
-    overviewChart_->SetBarColor(Theme::kAccent);
     overviewChart_->SetBarBorderWidth(0.0);
     overviewChart_->SetBarSpacing(0.35);
-    overviewChart_->SetBackgroundColor(Theme::kSurface);
-    overviewChart_->SetPlotAreaColor(Theme::kSurface);
-    overviewChart_->SetGridColor(Theme::kBorder);
     overviewChart_->SetEmptyMessage(Tr("No sale yet."));
-    overviewChart_->SetEmptyMessageColor(Theme::kTextSecondary);
+    ChartLook(overviewChart_);
     chart->AddChild(overviewChart_);
     body->AddChild(chart);
 
@@ -572,12 +584,12 @@ void AdminWindow::RefreshOverview() {
             const int share = total > 0 ? static_cast<int>(std::min<int64_t>(100, (cents * 100 + total / 2) / total)) : 0;
             auto track = Theme::Row(id + ".track", 0);
             track->SetElementSize(CSSLayout::Dimension::Px(140), CSSLayout::Dimension::Px(8));
-            track->SetBackgroundColor(Theme::kTrack);
-            track->SetBorders(0.0f, Theme::kTrack, 4.0f);
+            Theme::Fill(track, Theme::Track);
+            Theme::Frame(track, 0.0f, Theme::Track, 4.0f);
             auto fill = Theme::Row(id + ".fill", 0);
             fill->SetElementSize(CSSLayout::Dimension::Px(std::max(2.0f, 140.0f * static_cast<float>(share) / 100.0f)), CSSLayout::Dimension::Px(8));
-            fill->SetBackgroundColor(Theme::kAccent);
-            fill->SetBorders(0.0f, Theme::kAccent, 4.0f);
+            Theme::Fill(fill, Theme::Accent);
+            Theme::Frame(fill, 0.0f, Theme::Accent, 4.0f);
             track->AddChild(fill);
             row->AddChild(track);
             row->AddChild(Theme::Caption(id + ".share", std::to_string(share) + "%"));
@@ -740,9 +752,8 @@ void AdminWindow::RefreshAppsPage() {
         const std::string id = "uaL.row" + std::to_string(n++);
         auto row = Theme::Row(id, Theme::kInnerGap);
         row->SetPadding(6.0f, 8.0f);
-        row->SetBorders(0.0f, Theme::kBorder, 0.0f);
-        if (n % 2 == 0) row->SetBackgroundColor(Theme::kSurfaceSoft);
-        auto cell = [&row](const std::string& cid, const std::string& text, float width, bool bold = false, const Color& color = Theme::kTextPrimary) {
+        if (n % 2 == 0) Theme::Fill(row, Theme::PanelSoft);
+        auto cell = [&row](const std::string& cid, const std::string& text, float width, bool bold = false, Theme::Tone color = Theme::TextPrimary) {
             auto label = Theme::Text(cid, text, 12.0f, bold ? FontWeight::Bold : FontWeight::Normal, color);
             label->SetWrap(TextWrap::WrapNone);
             label->SetElementSize(CSSLayout::Dimension::Px(width), CSSLayout::Dimension::Auto());
@@ -751,7 +762,7 @@ void AdminWindow::RefreshAppsPage() {
         };
         auto name = cell(id + ".name", c.name.empty() ? c.id : c.name, 190, true);
         name->SetTooltip(c.id);
-        cell(id + ".id", c.id, 210, false, Theme::kTextSecondary);
+        cell(id + ".id", c.id, 210, false, Theme::TextSecondary);
         cell(id + ".kind", isApp ? Tr("App") : (c.kind == UltraStore::ComponentKind::Runtime ? Tr("Runtime") : Tr("Library")), 70);
         std::string pricing = isApp ? UltraStore::PriceLabel(c.pricing) : std::string("-");
         if (isApp && c.pricing.trialDays > 0) pricing += " · " + TrF("{0}-day trial", c.pricing.trialDays);
@@ -759,16 +770,16 @@ void AdminWindow::RefreshAppsPage() {
         cell(id + ".visibility", isApp ? UltraStore::VisibilityName(c.visibility) : std::string("-"), 80);
         std::string release = Tr("no release");
         if (!noRelease) release = c.releases.front().version + " · " + c.releases.front().channel + (c.releases.front().date.empty() ? "" : " · " + c.releases.front().date);
-        cell(id + ".release", release, 180, false, noRelease ? Color(180, 83, 9, 255) : Theme::kTextPrimary);
+        cell(id + ".release", release, 180, false, noRelease ? Theme::Warning : Theme::TextPrimary);
         const size_t missing = isApp ? LanguagesToFill(c, targets).size() : 0;
         cell(id + ".languages", isApp ? TrF("{0} of {1}", targets.size() - std::min(targets.size(), missing), targets.size()) : std::string("-"), 80,
-             false, missing ? Theme::kTextSecondary : Theme::kTextPrimary);
+             false, missing ? Theme::TextSecondary : Theme::TextPrimary);
         std::string state;
-        Color stateColor = Theme::kSuccess;
-        if (c.lifecycle == UltraStore::Lifecycle::Withdrawn) { state = Tr("Withdrawn"); stateColor = Theme::kTextSecondary; }
-        else if (c.lifecycle == UltraStore::Lifecycle::Deprecated) { state = c.successor.empty() ? Tr("Deprecated") : TrF("Deprecated → {0}", c.successor); stateColor = Theme::kTextSecondary; }
-        else if (noRelease) { state = Tr("New, unpublished"); stateColor = Color(180, 83, 9, 255); }
-        else if (changed) { state = Tr("Changed since publish"); stateColor = Theme::kAccentSoftText; }
+        Theme::Tone stateColor = Theme::Positive;
+        if (c.lifecycle == UltraStore::Lifecycle::Withdrawn) { state = Tr("Withdrawn"); stateColor = Theme::TextSecondary; }
+        else if (c.lifecycle == UltraStore::Lifecycle::Deprecated) { state = c.successor.empty() ? Tr("Deprecated") : TrF("Deprecated → {0}", c.successor); stateColor = Theme::TextSecondary; }
+        else if (noRelease) { state = Tr("New, unpublished"); stateColor = Theme::Warning; }
+        else if (changed) { state = Tr("Changed since publish"); stateColor = Theme::AccentSoftText; }
         else state = Tr("Published");
         if (c.featured) state += " · " + Tr("featured");
         cell(id + ".state", state, 170, true, stateColor);
@@ -1324,8 +1335,8 @@ void AdminWindow::RefreshAffiliatesPage() {
             cAffiliate_->AddItem(a.name + " (" + a.id + ")", a.id);
             const std::string id = "uaA.item" + std::to_string(n++);
             auto surface = Theme::Column(id, 2.0f);
-            surface->SetBackgroundColor(Theme::kPageBackground);
-            surface->SetBorders(1.0f, Theme::kBorder, 6.0f);
+            Theme::Fill(surface, Theme::PageBackground);
+            Theme::Frame(surface, 1.0f, Theme::Border, 6.0f);
             surface->SetPadding(8.0f);
             auto head = Theme::Row(id + ".head", Theme::kInnerGap);
             auto title = Theme::Text(id + ".title", a.name + "  " + a.id + (a.enabled ? std::string() : "  " + Tr("(off)")), 13.0f, FontWeight::Bold);
@@ -1490,14 +1501,10 @@ void AdminWindow::BuildFinancePage() {
     financeChart_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(220));
     financeChart_->SetDataSource(financeChartData_);
     financeChart_->SetXAxisLabelMode(XAxisLabelMode::DataLabel);
-    financeChart_->SetBarColor(Theme::kAccent);
     financeChart_->SetBarBorderWidth(0.0);
     financeChart_->SetBarSpacing(0.35);
-    financeChart_->SetBackgroundColor(Theme::kSurface);
-    financeChart_->SetPlotAreaColor(Theme::kSurface);
-    financeChart_->SetGridColor(Theme::kBorder);
     financeChart_->SetEmptyMessage(Tr("No sale yet."));
-    financeChart_->SetEmptyMessageColor(Theme::kTextSecondary);
+    ChartLook(financeChart_);
     chart->AddChild(financeChart_);
     body->AddChild(chart);
 
@@ -1659,7 +1666,7 @@ void AdminWindow::RefreshFinancePage() {
         row->AddChild(figures);
         bool owes = false;
         for (const auto& [_, sum] : b.owed) if (!sum.empty() && sum != "0.00" && sum[0] != '-') owes = true;
-        auto owed = Theme::Text(id + ".owed", TrF("Owed: {0}", JoinMoney(b.owed)), 13.0f, FontWeight::Bold, owes ? Theme::kAccentSoftText : Theme::kTextSecondary);
+        auto owed = Theme::Text(id + ".owed", TrF("Owed: {0}", JoinMoney(b.owed)), 13.0f, FontWeight::Bold, owes ? Theme::AccentSoftText : Theme::TextSecondary);
         row->AddChild(owed);
         financePartners_->AddChild(row);
     }

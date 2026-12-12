@@ -32,6 +32,7 @@ those elements, the tabbed container and the text area
 - [Using it](#using-it)
   - [Following the theme](#following-the-theme)
   - [Colours chosen for the light look](#colours-chosen-for-the-light-look)
+  - [Colours set by hand that follow the look](#colours-set-by-hand-that-follow-the-look)
 - [Fonts and text roles](#fonts-and-text-roles)
 - [The theme from the host](#the-theme-from-the-host)
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
@@ -334,6 +335,54 @@ const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
 Color caption = theme.ForThisLook(Color(110, 110, 120));     // grey text, light grey in the dark
 Color panel = UltraCanvasTheme::ForDarkLook(Color(232, 245, 233)); // a pale green panel, dark green
 ```
+
+### Colours set by hand that follow the look
+
+An element that follows the theme takes its own style from it. What it does
+not take is what an application put on it from its design: the fill of a
+card, the border of a surface, a caption in the danger colour, a button style
+of the application's own. Set once from the theme in force, such a colour
+stays as it was when the look changes - a white card on a dark window.
+
+`UltraCanvasThemeFollow` (`UltraCanvasThemeFollow.h`) keeps the function that
+set it and calls it again after every theme change:
+
+```cpp
+// doc-check: std::shared_ptr<UltraCanvasContainer> card; std::shared_ptr<UltraCanvasLabel> note; std::shared_ptr<UltraCanvasButton> button;
+UltraCanvasThemeFollow::Fill(card, &ThemeRoles::panel);            // a background from a role
+UltraCanvasThemeFollow::Frame(card, 1.0f, &ThemeRoles::line, 8.0f); // a border: width, role, radius
+UltraCanvasThemeFollow::Ink(note, &ThemeRoles::inkMuted);           // a text colour
+UltraCanvasThemeFollow::Style(button, "style", [](UltraCanvasButton& b, const UltraCanvasTheme& theme) {
+    ButtonStyle style = ButtonStyle::FromTheme(theme, b.GetStyle());
+    style.cornerRadius = 12.0f;                                      // the application's own shape
+    b.SetStyle(style);
+});
+```
+
+- `Fill`, `Ink` and `Frame` take one of the theme's roles
+  (`&ThemeRoles::panel`), or a function of the application's that returns a
+  colour (`Color RowStripe()`, reading `UltraCanvasTheme::Current()`): an
+  application whose light look is a design of its own returns its constant
+  under a light theme and a role under a dark one, so the light look stays
+  as it is and the dark one is the theme's.
+- `Style(element, slot, apply)` is the general form: `apply(element, theme)`
+  runs at once and again on every change. An element holds one function per
+  slot (`"fill"`, `"ink"`, `"frame"`, or a name of the caller's); a later one
+  for the same slot replaces the earlier - a row selected, then not.
+- The functions run after the application's own walk of its windows
+  (`ApplyTheme` on every following element), so a colour set here stands over
+  the element's themed style, and in the order they were last set.
+- An entry holds its element weakly and ends with it: nothing has to be
+  removed. `Forget(element.get(), slot)` drops one early; `Reapply()` runs
+  them all by hand; `Count()` is the number kept.
+
+A style set by hand (`SetStyle`) stops an element following the theme; inside
+`Style` the application can put the theme over the element first
+(`element.ApplyTheme(theme)`) and its own sizes or colours after. UltraPaint,
+UltraStoreAdmin and UltraAIServerAdmin are built this way: their light look
+is their own, their dark look the theme's roles, and a change of look -
+the desktop's or the application's own (`SetAppLook`) - reaches every
+hand-styled element.
 
 ## Fonts and text roles
 

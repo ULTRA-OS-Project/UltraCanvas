@@ -1185,6 +1185,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   application under `Apps/` that follows the desktop offers it.
   See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
 
+  Colours an application sets by hand follow a change of look through
+  `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
+  of the application's that returns a colour) and `Style(element, slot,
+  apply)` run at once and again after every `UltraCanvasTheme::SetCurrent`,
+  after the application's own walk of its windows; an entry ends with its
+  element. An application whose light look is a design of its own returns
+  its constants under a light theme and the theme's roles under a dark one
+  (UltraPaint, UltraStoreAdmin, UltraAIServerAdmin). `UltraCanvasThemeTest`
+  covers it. See *Colours set by hand that follow the look* in
+  `Docs/UltraCanvas/UltraCanvasTheme.md`.
+
   A click on an application's notification that reaches it outside the bus
   - on Windows a toast clicked in the Action Center after the broker host
   quit, or with the application closed, which Windows then starts - comes to

@@ -3,6 +3,8 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.8.0 - a dark look: the desk, the bars, the right panel, the colour picker, the start page and the
+//                  layer rows take the look in force, and follow a change of it (ApplyLook)
 // Version: 2.7.0 - ImageSizeOf (a host asks whether a file it handed over was read)
 // Version: 2.6.0 - the text bar's font list (the framework's font picker): the fonts of the image's
 //                  text layers under "In this document", the recent fonts kept in the settings
@@ -307,6 +309,57 @@ namespace {
         return card;
     }
 
+    using UltraPaintDialogParts::LookColor;   // the light design's colour, or the theme's role under a dark look
+
+    // The colour picker's look: its light style, the theme's under a dark look.
+    ColorPickerStyle PickerLook() {
+        const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+        return theme.dark ? ColorPickerStyle::FromTheme(theme) : ColorPickerStyle::Light();
+    }
+
+    // A flat bar's buttons: rounded, with `pressed` under a press.
+    void RoundBarButtons(UltraCanvasToolbar& bar, const Color& pressed) {
+        for (auto& c : bar.Children()) {
+            if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(c)) {
+                ButtonStyle flat = b->GetStyle();
+                flat.cornerRadius = 6.0f;
+                flat.pressedColor = pressed;
+                b->SetStyle(flat);
+            }
+        }
+    }
+
+    // A tool's slot in the palette. Flat: no box around a tool; a soft grey
+    // under the pointer and the active tool on the accent as a wash, both
+    // rounded.
+    void StyleToolSlot(UltraCanvasButton& b) {
+        ButtonStyle flat = b.GetStyle();
+        flat.normalColor = Colors::Transparent;
+        flat.borderWidth = 0;
+        flat.cornerRadius = 6.0f;
+        flat.hoverColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
+        flat.pressedColor = UltraCanvasTheme::Current().roles.accent.WithAlpha(46);
+        b.SetStyle(flat);
+    }
+
+    // A start page button: a pastel of its own with dark ink under a light
+    // look, the same hue as a dark tile with light ink under a dark one.
+    void StyleStartButton(UltraCanvasButton& b, const Color& face, const Color& hover) {
+        const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+        b.SetColors(theme.ForThisLook(face), theme.ForThisLook(hover));
+        b.SetTextColors(theme.dark ? theme.roles.ink : Color(40, 44, 52, 255));
+        b.SetBorder(1.0f, theme.dark ? theme.roles.line : Color(0, 0, 0, 30));
+        // its icon is dark line art: under a dark look it is drawn in the
+        // button's ink instead
+        b.SetUseIconAsMask(theme.dark);
+    }
+
+    // The tool palette's outline: the toolbar's own grey, the theme's line
+    // under a dark look (a light grey frame around a dark column otherwise).
+    void StylePaletteFrame(UltraCanvasToolbar& bar) {
+        bar.SetBorders(1, LookColor(Color(180, 180, 180, 255), &ThemeRoles::line));
+    }
+
     // What a card leaves its content: its width, less its border and its
     // padding on each side.
     float CardInnerWidth(const UltraCanvasGroupBox& card) {
@@ -320,7 +373,9 @@ namespace {
 // ===========================================================================
 
 UltraPaintWindow::UltraPaintWindow() = default;
-UltraPaintWindow::~UltraPaintWindow() = default;
+UltraPaintWindow::~UltraPaintWindow() {
+    if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
+}
 
 std::string UltraPaintWindow::IconPath(const std::string& file) const {
     return NormalizePath(GetResourcesDir() + "media/icons/ultrapaint/" + file);
@@ -351,7 +406,11 @@ bool UltraPaintWindow::Initialize(const std::vector<std::string>& paths) {
     window = CreateWindow(config);
     if (!window || !window->IsCreated()) return false;
     window->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    window->SetBackgroundColor(Color(236, 236, 238, 255));
+    window->SetBackgroundColor(LookColor(Color(236, 236, 238, 255), &ThemeRoles::ground));
+    // The window's own colours again when the look changes (the desktop's,
+    // or Settings > Display > Theme). Added after the application's own
+    // handler, so it runs once the elements that follow the theme have.
+    themeHandler = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
 
     settings.Load();   // no file yet: the defaults stand
     tools = CreatePaintTools();
@@ -668,7 +727,7 @@ void UltraPaintWindow::BuildToolbar() {
     ToolbarAppearance app = toolbar->GetAppearance();
     app.showIconLabels = false;
     app.style = ToolbarStyle::Flat;
-    app.hoverBackgroundColor = Color(0, 0, 0, 18);
+    app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
     toolbar->SetAppearance(app);
     toolbar->AddButton("up-tb-new", "", TexterIconPath("add-document.svg"), [this]() { CmdNew(); })->SetTooltip(Tr("New image (Ctrl+N)"));
     toolbar->AddButton("up-tb-open", "", TexterIconPath("folder-open.svg"), [this]() { CmdOpen(); })->SetTooltip(Tr("Open (Ctrl+O)"));
@@ -686,14 +745,7 @@ void UltraPaintWindow::BuildToolbar() {
     toolbar->AddSeparator("up-tb-s3");
     toolbar->AddButton("up-tb-layer", "", IconPath("layer-add.svg"), [this]() { CmdLayerAdd(); })->SetTooltip(Tr("New layer (Ctrl+Shift+N)"));
     toolbar->AddButton("up-tb-export", "", IconPath("export.svg"), [this]() { CmdExport(); })->SetTooltip(Tr("Export with options (Ctrl+E)"));
-    for (auto& c : toolbar->Children()) {
-        if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(c)) {
-            ButtonStyle flat = b->GetStyle();
-            flat.cornerRadius = 6.0f;
-            flat.pressedColor = Color(0, 0, 0, 30);
-            b->SetStyle(flat);
-        }
-    }
+    RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
     window->AddChild(toolbar);
 }
 
@@ -746,6 +798,7 @@ void UltraPaintWindow::BuildToolPalette() {
     // them the column scrolls (wheel, or the hints at its ends) rather than
     // squeezing every icon into a button too small for it.
     palette->SetOverflowMode(ToolbarOverflowMode::Scroll);
+    StylePaletteFrame(*palette);
     palette->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     auto findTool = [this](PaintToolId id) -> const PaintTool* {
@@ -792,15 +845,7 @@ void UltraPaintWindow::BuildToolPalette() {
         // take the slot's size, icon size and style.
         b->SetIconSize(kToolIcon, kToolIcon);
         b->SetElementSize(Size2Df(kToolButton, kToolButton));
-        // Flat: no box around a tool; a soft grey under the pointer and the
-        // active tool on a light blue, both rounded.
-        ButtonStyle flat = b->GetStyle();
-        flat.normalColor = Colors::Transparent;
-        flat.borderWidth = 0;
-        flat.cornerRadius = 6.0f;
-        flat.hoverColor = Color(0, 0, 0, 18);
-        flat.pressedColor = UltraCanvasTheme::Current().roles.accent.WithAlpha(46);   // the accent, as a wash
-        b->SetStyle(flat);
+        StyleToolSlot(*b);
         toolSlots.push_back(b);
     }
     body->AddChild(palette);
@@ -820,9 +865,10 @@ void UltraPaintWindow::BuildRightPanel() {
 
     // ----- colour -----
     auto colourPanel = PanelCard("up-color-card", Tr("Colour"));
+    colourCard = colourPanel;
     const float cardInner = CardInnerWidth(*colourPanel);
     colorPicker = CreateColorPicker("up-color", foreground.ToColor(), 0, 0, cardInner, 300);
-    colorPicker->SetStyle(ColorPickerStyle::Light());
+    colorPicker->SetStyle(PickerLook());
     colorPicker->SetUIScale(0.78f);
     colorPicker->SetBackgroundColor(background.ToColor());
     colorPicker->SetShowAlpha(true);
@@ -856,16 +902,7 @@ void UltraPaintWindow::BuildRightPanel() {
     // sets one entry. Remembered between starts (picker.palettes).
     palettes = CreateColorPaletteManager("up-palettes", 0, 0, cardInner);
     palettes->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    // Outlined as the picker above them outlines its fields, so a white
-    // swatch still shows its edge on the white card.
-    const ColorPickerStyle& pickerStyle = colorPicker->GetStyle();
-    ColorPaletteManagerStyle paletteStyle = palettes->GetManagerStyle();
-    paletteStyle.swatchBorder         = pickerStyle.fieldBorderColor;
-    paletteStyle.swatchHoverBorder    = pickerStyle.mutedTextColor;
-    paletteStyle.swatchSelectedBorder = pickerStyle.accentColor;
-    paletteStyle.accentColor          = pickerStyle.accentColor;
-    paletteStyle.editorPickerStyle    = pickerStyle;
-    palettes->SetManagerStyle(paletteStyle);
+    StylePaletteRows();
     std::vector<NamedColorPalette> saved;
     if (UltraCanvasColorPaletteManager::ParsePalettes(settings.palettes, saved)) palettes->SetPalettes(saved);
     std::vector<NamedColorPalette> own;
@@ -892,13 +929,14 @@ void UltraPaintWindow::BuildRightPanel() {
     layersPanel = PanelCard("up-layers", Tr("Layers"));
 
     auto buttons = std::make_shared<UltraCanvasToolbar>("up-layer-buttons", 0, 0, 0, 30);
+    layerButtons = buttons;
     ToolbarAppearance app = buttons->GetAppearance();
     app.showIconLabels = false;
     app.style = ToolbarStyle::Flat;
     app.itemSpacing = 4.0f;
     app.backgroundColor = layersPanel->GetVisualStyle().backgroundColor;
-    app.hoverBackgroundColor = Colors::ListRowHover;
-    app.activeBackgroundColor = Colors::ListRowSelected;
+    app.hoverBackgroundColor = LookColor(Colors::ListRowHover, &ThemeRoles::hover);
+    app.activeBackgroundColor = LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft);
     buttons->SetAppearance(app);
     buttons->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     buttons->AddButton("up-l-add", "", IconPath("layer-add.svg"), [this]() { CmdLayerAdd(); })->SetTooltip(Tr("New layer"));
@@ -916,12 +954,9 @@ void UltraPaintWindow::BuildRightPanel() {
             b->SetPadding(3);
             b->SetElementSize(Size2Df(30, 30));
             b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-            ButtonStyle flat = b->GetStyle();
-            flat.cornerRadius = 6.0f;
-            flat.pressedColor = Colors::ListRowSelected;
-            b->SetStyle(flat);
         }
     }
+    RoundBarButtons(*buttons, LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft));
     layersPanel->AddChild(buttons);
 
     auto opRow = std::make_shared<UltraCanvasContainer>("up-l-oprow", 0, 0, 0, kRowH);
@@ -983,12 +1018,86 @@ void UltraPaintWindow::BuildRightPanel() {
     body->AddChild(rightPanel);
 }
 
+// The palette rows outlined as the picker above them outlines its fields, so
+// a white swatch still shows its edge on the white card (and a dark one on
+// the dark card).
+void UltraPaintWindow::StylePaletteRows() {
+    if (!palettes || !colorPicker) return;
+    const ColorPickerStyle& pickerStyle = colorPicker->GetStyle();
+    ColorPaletteManagerStyle paletteStyle = palettes->GetManagerStyle();
+    paletteStyle.swatchBorder         = pickerStyle.fieldBorderColor;
+    paletteStyle.swatchHoverBorder    = pickerStyle.mutedTextColor;
+    paletteStyle.swatchSelectedBorder = pickerStyle.accentColor;
+    paletteStyle.accentColor          = pickerStyle.accentColor;
+    paletteStyle.editorPickerStyle    = pickerStyle;
+    palettes->SetManagerStyle(paletteStyle);
+}
+
+// The look changed (the desktop's, or Settings > Display > Theme): what this
+// window styled by hand - and so no longer follows the theme - takes the new
+// look. The elements left to the framework have followed already.
+void UltraPaintWindow::ApplyLook() {
+    if (!window) return;
+    const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+
+    // the desk behind the image, the bars above and below it
+    window->SetBackgroundColor(LookColor(Color(236, 236, 238, 255), &ThemeRoles::ground));
+    if (textBar) textBar->SetBackgroundColor(LookColor(Color(236, 236, 238, 255), &ThemeRoles::ground));
+    if (statusBar) statusBar->SetBackgroundColor(LookColor(Color(228, 228, 232, 255), &ThemeRoles::raised));
+
+    // the main toolbar: the theme over it, then its flat look
+    if (toolbar) {
+        toolbar->ApplyTheme(theme);
+        ToolbarAppearance app = toolbar->GetAppearance();
+        app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
+        toolbar->SetAppearance(app);
+        RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+    }
+    // the tool palette and its slots
+    if (palette) {
+        palette->ApplyTheme(theme);
+        StylePaletteFrame(*palette);
+        for (const auto& slot : toolSlots) if (slot) StyleToolSlot(*slot);
+    }
+
+    // the right panel: its page, its cards, the picker and the palette rows
+    if (rightPanel) rightPanel->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor());
+    for (const auto& card : { colourCard, optionsPanel, layersPanel }) {
+        if (card) card->SetVisualStyle(GroupBoxVisualStyle::SectionCard());
+    }
+    if (colorPicker) {
+        ColorPickerStyle look = PickerLook();
+        look.uiScale = colorPicker->GetUIScale();   // the scale is part of the style: keep the panel's
+        colorPicker->SetStyle(look);
+    }
+    // the palette rows: the theme over them (their small buttons, their
+    // popups), then the picker's borders as when they were built
+    if (palettes) palettes->ApplyTheme(theme);
+    StylePaletteRows();
+    if (layerButtons) {
+        layerButtons->ApplyTheme(theme);
+        ToolbarAppearance app = layerButtons->GetAppearance();
+        if (layersPanel) app.backgroundColor = layersPanel->GetVisualStyle().backgroundColor;
+        app.hoverBackgroundColor = LookColor(Colors::ListRowHover, &ThemeRoles::hover);
+        app.activeBackgroundColor = LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft);
+        layerButtons->SetAppearance(app);
+        RoundBarButtons(*layerButtons, LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft));
+    }
+    // the layer rows are built with the look's colours: build them again
+    if (document) ScheduleLayerPanelRebuild();
+
+    for (const auto& start : startButtons) {
+        if (start.button) StyleStartButton(*start.button, start.face, start.hover);
+    }
+    window->RequestRedraw();
+}
+
 void UltraPaintWindow::BuildStatusBar() {
     statusBar = std::make_shared<UltraCanvasContainer>("up-status", 0, 0, 0, kStatusHeight);
     statusBar->layout.SetFlexRow().SetFlexGap(16).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     statusBar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     statusBar->SetPadding(0, 8);
-    statusBar->SetBackgroundColor(Color(228, 228, 232, 255));
+    statusBar->SetBackgroundColor(LookColor(Color(228, 228, 232, 255), &ThemeRoles::raised));
     auto mk = [&](const std::string& id, float w, bool grow) {
         auto l = CreateLabel(id, 0, 0, w, kStatusHeight - 2, "");
         l->SetFontSize(11);
@@ -1261,8 +1370,9 @@ void UltraPaintWindow::BuildStartPage() {
         return true;
     }, { UCEventType::Drop });
 
-    // Each a pastel of its own, with dark ink: they read the same under a
-    // light and a dark theme.
+    // Each a pastel of its own with dark ink; under a dark look the same hue
+    // as a dark tile with light ink (StyleStartButton).
+    startButtons.clear();
     auto add = [this](const std::string& id, const std::string& text, const std::string& icon,
                       const Color& face, const Color& hover, const std::string& tooltip,
                       std::function<void()> action) {
@@ -1272,10 +1382,9 @@ void UltraPaintWindow::BuildStartPage() {
         b->SetIconSize(32, 32);
         b->SetIconSpacing(14);
         b->SetFontSize(15.0f);
-        b->SetColors(face, hover);
-        b->SetTextColors(Color(40, 44, 52, 255));
-        b->SetBorder(1.0f, Color(0, 0, 0, 30));
+        StyleStartButton(*b, face, hover);
         b->SetCornerRadius(10.0f);
+        startButtons.push_back({b, face, hover});
         b->SetTooltip(tooltip);
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         b->onClick = std::move(action);
@@ -2590,8 +2699,8 @@ void UltraPaintWindow::RebuildLayerPanel() {
             st.fontSize          = 11.0f;
             st.textAlign         = TextAlignment::Left;
             st.normalColor       = Colors::Transparent;
-            st.hoverColor        = Colors::ListRowHover;
-            st.pressedColor      = Colors::ListRowSelected;
+            st.hoverColor        = LookColor(Colors::ListRowHover, &ThemeRoles::hover);
+            st.pressedColor      = LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft);
             st.borderWidth       = 0.0f;
             st.cornerRadius      = 5.0f;
             btn->SetStyle(st);
@@ -2944,7 +3053,7 @@ void UltraPaintWindow::BuildTextBar() {
     textBar = CreateTextFormatBar("up-textbar", 44.0f);
     textBar->SetSizeUnit(" px", 1, 2000, 0, 1);
     textBar->SetLetterSpacingUnit(" px", -100, 1000, 1, 0.5);
-    textBar->SetBackgroundColor(Color(236, 236, 238, 255));
+    textBar->SetBackgroundColor(LookColor(Color(236, 236, 238, 255), &ThemeRoles::ground));
     textBar->onFormatChanged = [this](TextFormatAttribute attribute, const TextFormat& f) {
         toolOptions.textFont = f.fontFamily;
         toolOptions.textSize = std::max(1, static_cast<int>(std::lround(f.size)));
