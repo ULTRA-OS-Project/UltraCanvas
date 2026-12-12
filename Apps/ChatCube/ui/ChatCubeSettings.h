@@ -2,10 +2,13 @@
 // ChatCube's own preferences: what the Settings window sets, kept in
 // <settings folder>/ChatCube/settings.json (UltraCanvasAppSettings) - the
 // look, how times and dates are written, which key sends, whether typing is
-// shown either way, and whether the people on the local network are listed.
+// shown either way, whether the people on the local network are listed, and
+// the magnification glass of the screenshot's selection.
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
+// Version: 0.5.0 - the mouse pointer magnification glass of the screenshot's selection: shown or
+//                  not, its factor and size (Display > Mouse pointer magnification glass)
 // Version: 0.4.0 - features: where each feature icon around the message field is (Display > Feature
 //                  icons); emojiSet: the smileys or stickers shown last
 // Version: 0.3.2 - the look applies at once (ChatCube::SetLookChoice / DarkLook replace DarkFor)
@@ -13,7 +16,7 @@
 // Version: 0.3.0 - the relay server is a setting (Networks > Relay), ULTRA OS's own relay by default
 // Version: 0.2.0 - the look is system, light or dark; system follows the desktop
 // Version: 0.1.0
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -40,6 +43,12 @@ struct Settings {
     // The set of smileys or stickers the smiley button opens on (its key,
     // ChatCubeEmoji.h); the one chosen last with the arrow beside it
     std::string emojiSet = "smileys";
+    // The glass that shows the pixels around the pointer enlarged while an
+    // area of the screen is chosen for a screenshot (the framework's
+    // UltraCanvasScreenAreaPicker draws it and gives the limits)
+    bool      magnifierEnabled = true;
+    int       magnifierFactor = 4;                  // 2..6 times the screen's size
+    int       magnifierSize = 180;                  // 100..400 logical pixels, the square's side
     // Messages
     bool      ctrlEnterSends = false;               // Ctrl+Enter sends and Enter breaks the line
     bool      sendTyping = true;                    // tell the other side while I type

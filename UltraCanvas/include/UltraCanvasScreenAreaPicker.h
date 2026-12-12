@@ -47,11 +47,15 @@
 // drag in Window mode), takes no click - a drag passes beneath it - and
 // moves to another corner when the pointer comes near. On by default, four
 // times the screen's size, 180 logical pixels across; SetMagnifier changes
-// that or turns it off.
+// that or turns it off. It lies in the very corner; a caller with a window
+// of its own over the picker (a bar) says where that is (SetCoveredArea),
+// and a corner the window reaches gives way to it.
 //
 // Moved here from UltraSnip (Apps/UltraSnip/ui/UltraSnipOverlay.*,
 // UltraSnipCapture.*), which it serves along with ChatCube's screenshot
 // button. Docs: Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md
+// Version: 1.3.1 - SetCoveredArea: the glass lies in the very corner and gives way only to what
+//                  the caller keeps over the picker (it started where the hint starts)
 // Version: 1.3.0 - the mouse pointer magnification glass (SetMagnifier), as UltraPaint has it
 // Version: 1.2.2 - X11, Windows: at a display scale above 1 (125 %, 150 %, 200 %) the picker is
 //                  the size of the capture and shows it one pixel to one; it was that many
@@ -157,9 +161,12 @@ public:
     void SetWindows(std::vector<Window> windows) { windows_ = std::move(windows); }
     // Logical to physical pixels, for the size label
     void SetScale(float scale) { scale_ = scale; }
-    // Where the hint line starts from the top (logical); the glass's top
-    // corners start there too, below whatever the caller has over the top
+    // Where the hint line starts from the top (logical)
     void SetHintTop(float top) { hintTop_ = top; RequestRedraw(); }
+    // What the caller keeps over the marquee - a bar - in the element's
+    // (logical) coordinates; empty for nothing. A corner of the glass that
+    // would lie under it lies below it (a top corner) or above it.
+    void SetCoveredArea(const Rect2Df& area);
     // The capture, one pixel of it `scale` to a logical pixel: what the
     // magnification glass enlarges. Without it there is no glass.
     void SetPicture(std::shared_ptr<UCImage> picture) { picture_ = std::move(picture); RequestRedraw(); }
@@ -212,6 +219,7 @@ private:
     int magnifierFactor_ = ScreenArea::kDefaultMagnifierFactor;
     int magnifierSize_ = ScreenArea::kDefaultMagnifierSize;
     int magnifierCorner_ = 1;
+    Rect2Df covered_;
 };
 
 class UltraCanvasScreenAreaPicker {
@@ -240,6 +248,12 @@ public:
     // set). Before Open or while open.
     void SetMagnifier(bool enabled, int factor = ScreenArea::kDefaultMagnifierFactor,
                       int size = ScreenArea::kDefaultMagnifierSize);
+    // The rectangle of the screen a window of the caller's covers over the
+    // open picker (a bar), in the units of GetPlacement - what a window is
+    // placed in; with its frame, if the system gave it one. The glass keeps
+    // out from under it. An empty rectangle: nothing is over the picker.
+    // While open; again whenever that window moves.
+    void SetCoveredArea(const Rect2Di& area);
     bool IsOpen() const { return window_ != nullptr && open_; }
     // The rectangle of the screen the open picker covers, in the units a
     // window is placed in and UltraCanvasDesktopShell::ListScreens counts:

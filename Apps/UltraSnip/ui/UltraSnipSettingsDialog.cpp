@@ -712,7 +712,7 @@ void UpdateMagnifierSizeLabel(DialogState* d) {
 
 std::shared_ptr<UltraCanvasContainer> BuildMagnifierPage(DialogState* d) {
     PageParts parts = MakePage("snip-set-page-magnifier", Tr("Mouse pointer magnification glass"),
-                               Tr("While you choose an area of the dimmed screen, a small view in a corner shows the "
+                               Tr("While you choose an area of the screen, a small view in a corner shows the "
                                   "pixels around the pointer enlarged, with a crosshair on the pointer's own pixel:"));
     d->magnifierBox = MakeCheckbox("snip-set-magnifier", Tr("Show the magnification glass"), kTextWidth,
                                    d->settings->magnifierEnabled, [d](bool on) {

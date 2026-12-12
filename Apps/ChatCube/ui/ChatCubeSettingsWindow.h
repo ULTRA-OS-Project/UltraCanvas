@@ -9,7 +9,10 @@
 //   | Appearance     |                                                    |
 //   |   Look         |                                                    |
 //   |   Time & date  |   (o) 14:05   ( ) 2:05 PM                          |
-//   | Messages       |   (o) 31.10.2026 ...                               |
+//   | Display        |   (o) 31.10.2026 ...                               |
+//   |   Feature icons|                                                    |
+//   |   Magnification glass                                               |
+//   | Messages       |                                                    |
 //   |   Sending      |                                                    |
 //   |   Typing       | | notes: what the choice is about                  |
 //   | Networks       |                                                    |
@@ -26,10 +29,11 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.1.3 - Display > Mouse pointer magnification glass
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

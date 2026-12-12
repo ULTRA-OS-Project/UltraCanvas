@@ -1261,7 +1261,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   of the capture with `ScreenArea::CropToRgba`. A mouse pointer
   magnification glass in a corner shows the pixels around the pointer
   enlarged, as UltraPaint's does (`SetMagnifier`: on or off, 2 to 6 times,
-  its size). Moved from UltraSnip, which
+  its size; `SetCoveredArea`: a window of the caller's over the picker that
+  the glass keeps out from under). Moved from UltraSnip, which
   takes its snips with it; ChatCube's screenshot button puts the area into
   the message being written. On macOS placed in points above the menu bar
   (`WindowType::Overlay`). Core in `core/UltraCanvasScreenAreaPicker.cpp`.

@@ -9,3 +9,11 @@
   `SetMagnifier(enabled, factor, size)` turns it off or sets the factor (2
   to 6) and the size (100 to 400). UltraSnip and ChatCube's screenshot
   button show it without a change.
+- **The glass lies in the very corner of the screen.** Its top corners
+  started where the hint line starts, so under UltraSnip's bar the glass
+  sat about 100 pixels down although the bar ends well before the corner.
+  `UltraCanvasScreenAreaPicker` 1.3.1 has `SetCoveredArea(area)`: the
+  caller names the rectangle its window covers over the picker, in the
+  units of `GetPlacement`, and only a corner that would lie under it is
+  moved - below the window for a top corner, above it for a bottom one.
+  `SetHintTop` places the hint line alone again.

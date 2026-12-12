@@ -76,7 +76,8 @@ a wait. When UltraSnip is already running the request goes to it.
 While you choose an area, a small square in a corner of the dimmed screen
 shows the pixels around the pointer four times enlarged, with a crosshair on
 the pointer's own pixel - the glass UltraPaint shows for its rectangle
-selection. Put the pointer where the area is to begin by looking at the
+selection. It lies in the very corner: beside the bar, or below it where the
+bar reaches that far. Put the pointer where the area is to begin by looking at the
 glass, press, and drag: the rectangle is drawn in the glass too, so you see
 exactly which pixels the snip takes at the corner you are placing. When the
 pointer comes near the glass it moves to another corner; a drag passes

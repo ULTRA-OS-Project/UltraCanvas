@@ -1,5 +1,7 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.10.5 - the selection is told where the bar is (SetCoveredArea), also when the bar is
+//                   moved: the magnification glass lies in the corner and gives way to the bar only
 // Version: 0.10.4 - the selection shows the mouse pointer magnification glass as the settings say
 // Version: 0.10.3 - what is placed from the capture's pixels (the hint, the recording bar) goes
 //                   through the capture's scale: right on a Mac's second display, which is
@@ -186,6 +188,13 @@ bool UltraSnipWindow::Create() {
 
     window->InstallEventFilter("ultrasnip-keys", [this](const UCEvent& event) { return OnKey(event); },
                                {UCEventType::KeyDown});
+    // The bar moved while the screen is dimmed: the hint under it and the
+    // magnification glass beside it follow (nothing while it is not). X11
+    // tells a move as a resize of the same size (ConfigureNotify), which
+    // onWindowMove does not hear
+    window->onWindowMove = [this](int, int) { PlaceHintUnderBar(); };
+    window->InstallEventFilter("ultrasnip-moved", [this](const UCEvent&) { PlaceHintUnderBar(); return false; },
+                               {UCEventType::WindowResize, UCEventType::WindowMove});
     window->onWindowClosing = [this]() {
         Disarm();
         if (recorder_ && recorder_->IsRecording()) StopRecording();
@@ -622,6 +631,15 @@ void UltraSnipWindow::PlaceHintUnderBar() {
     const float unframed = static_cast<float>(kBarTopMargin + kBarHeight + 12);
     const float below = contentTop - selectionTop + static_cast<float>(kBarHeight + 12);
     overlay_->SetHintTop(std::max(unframed, below));
+    // Where the bar is over the selection, for the magnification glass: its
+    // content, and above that up to the selection's top edge - the title
+    // bar the system gave it, and the strip over it
+    Rect2Di dimmed;
+    int width = 0, height = 0;
+    window_->GetNativeWindowSize(width, height);
+    if (overlay_->GetPlacement(dimmed) && width > 0 && height > 0) {
+        overlay_->SetCoveredArea(Rect2Di(x, dimmed.y, width, std::max(0, y + height - dimmed.y)));
+    }
 }
 
 void UltraSnipWindow::Disarm() {

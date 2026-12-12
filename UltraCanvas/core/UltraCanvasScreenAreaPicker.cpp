@@ -1,5 +1,6 @@
 // core/UltraCanvasScreenAreaPicker.cpp
 // See the header.
+// Version: 1.3.1 - SetCoveredArea; the glass in the very corner, giving way to what covers it
 // Version: 1.3.0 - the mouse pointer magnification glass: the capture's pixels around the
 //                  pointer four times enlarged in a corner, UltraPaint's glass
 // Version: 1.2.2 - X11, Windows: the window is the capture's size at a display scale above 1
@@ -196,16 +197,29 @@ bool UltraCanvasScreenAreaSelection::ShowsMagnifier() const {
     return dragging_ || (pointerKnown_ && mode_ == ScreenAreaMode::Rectangle);
 }
 
+void UltraCanvasScreenAreaSelection::SetCoveredArea(const Rect2Df& area) {
+    covered_ = area;
+    KeepMagnifierClear();
+    RequestRedraw();
+}
+
 Rect2Df UltraCanvasScreenAreaSelection::MagnifierRectForCorner(int corner) const {
     const float w = GetWidth(), h = GetHeight();
-    // Below what the caller has over the top of the screen (a bar): the
-    // hint starts under it, and so do the top corners
-    const float top = std::max(kGlassMargin, hintTop_);
     // A screen smaller than the glass and its margins gets a smaller glass
-    const float room = std::min(w - 2 * kGlassMargin, h - top - kGlassMargin);
+    const float room = std::min(w, h) - 2 * kGlassMargin;
     const float size = std::max(0.0f, std::min(static_cast<float>(magnifierSize_), room));
     const float x = (corner % 2 == 0) ? kGlassMargin : w - size - kGlassMargin;
-    const float y = (corner < 2) ? top : h - size - kGlassMargin;
+    float y = (corner < 2) ? kGlassMargin : h - size - kGlassMargin;
+    // Under what the caller keeps over the picker (a bar), margin and all:
+    // below it in a top corner, above it in a bottom one - as far as the
+    // screen has room for that
+    if (covered_.width > 0 && covered_.height > 0 &&
+        x - kGlassMargin < covered_.x + covered_.width && x + size + kGlassMargin > covered_.x &&
+        y - kGlassMargin < covered_.y + covered_.height && y + size + kGlassMargin > covered_.y) {
+        const float clear = (corner < 2) ? covered_.y + covered_.height + kGlassMargin
+                                         : covered_.y - size - kGlassMargin;
+        y = std::clamp(clear, kGlassMargin, std::max(kGlassMargin, h - size - kGlassMargin));
+    }
     return Rect2Df(x, y, size, size);
 }
 
@@ -680,6 +694,25 @@ void UltraCanvasScreenAreaPicker::SetMode(ScreenAreaMode mode) {
 
 void UltraCanvasScreenAreaPicker::SetHintTop(float top) {
     if (marquee_) marquee_->SetHintTop(top);
+}
+
+void UltraCanvasScreenAreaPicker::SetCoveredArea(const Rect2Di& area) {
+    Rect2Di placement;
+    if (!marquee_ || !GetPlacement(placement)) return;
+    if (area.width <= 0 || area.height <= 0) {
+        marquee_->SetCoveredArea(Rect2Df(0, 0, 0, 0));
+        return;
+    }
+    // From the units a window is placed in to the marquee's logical pixels:
+    // physical pixels over the device scale on X11 and Windows; on macOS a
+    // window is placed in points, which are the logical pixels
+#if defined(__APPLE__)
+    const float perLogical = 1.0f;
+#else
+    const float perLogical = scale_ > 0.0f ? scale_ : 1.0f;
+#endif
+    marquee_->SetCoveredArea(Rect2Df((area.x - placement.x) / perLogical, (area.y - placement.y) / perLogical,
+                                     area.width / perLogical, area.height / perLogical));
 }
 
 void UltraCanvasScreenAreaPicker::SetMagnifier(bool enabled, int factor, int size) {

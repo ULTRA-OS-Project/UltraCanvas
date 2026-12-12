@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.14 - the screenshot's selection shows the magnification glass as Settings > Display says
 // Version: 0.3.13 - a chat scrolled up is not pulled down by a message received or sent; a round
 //                   Down button over the messages' bottom right corner goes back to the newest, and
 //                   blinks while messages came below (FollowNewMessage, OnMessagesScrolled, UpdateJumpDown);
@@ -3750,6 +3751,7 @@ void ChatCubeWindow::PickScreenArea() {
     const ScreenAreaMode mode = windows.empty() ? ScreenAreaMode::Rectangle : ScreenAreaMode::Window;
     screenPicker_ = std::make_unique<UltraCanvasScreenAreaPicker>();
     screenPicker_->SetTitle("ChatCube");
+    screenPicker_->SetMagnifier(settings_.magnifierEnabled, settings_.magnifierFactor, settings_.magnifierSize);
     // The picker is let go of from the UI thread's queue, not from inside
     // its own callback
     std::weak_ptr<bool> alive = alive_;

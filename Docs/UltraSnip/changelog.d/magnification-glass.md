@@ -7,3 +7,12 @@
 - **Settings > Display > Mouse pointer magnification glass.** Whether the
   glass shows, how much it enlarges - 2x, 3x, 4x, 5x or 6x - and how large
   it is. The settings window is wider for the page's name.
+- **The glass lies in the very corner.** With the bar open it sat about
+  100 pixels down from the top of the screen. It is now beside the bar, in
+  the corner itself, and goes below the bar only where the bar reaches that
+  far (a narrow screen, a large display scale); it follows when the bar is
+  moved. On Linux the hint line under the bar follows a moved bar too - a
+  move was not heard there.
+- **The glass's settings page in every language.** Its texts were in
+  English and German only; the other 29 languages have machine drafts, as
+  the rest of their catalogues.
