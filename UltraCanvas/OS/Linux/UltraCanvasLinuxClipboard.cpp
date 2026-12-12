@@ -1,5 +1,7 @@
 // OS/Linux/UltraCanvasLinuxClipboard.cpp
 // X11-specific clipboard implementation for Linux
+// Version: 1.2.2 - a picture is no answer to a request for text, HTML or a file list: an owner that answers
+//                  every target with its one flavour (xclip -t image/png) no longer pastes as text
 // Version: 1.2.1 - the file URI helpers moved to UltraCanvasLinuxUriList (shared with Wayland)
 // Version: 1.2.0
 // Last Modified: 2026-10-08
@@ -591,7 +593,20 @@ namespace UltraCanvas {
         XFlush(display);
 
         // Wait for SelectionNotify event
-        return WaitForSelectionNotify(data, format);
+        if (!WaitForSelectionNotify(data, format)) return false;
+
+        // An owner that holds one flavour and answers every request with it
+        // - xclip, which is how a screenshot script fills the clipboard
+        // ("maim | xclip -t image/png") - hands the PNG back for a request
+        // for text, for HTML and for a file list alike. The property's type
+        // says what the bytes are: a picture is no answer to a request for
+        // anything else, and taken for one it was pasted as a page of
+        // replacement characters.
+        if (format.compare(0, 6, "image/") == 0 && format != AtomToString(target)) {
+            data.clear();
+            return false;
+        }
+        return true;
     }
 
     bool UltraCanvasLinuxClipboard::WriteClipboardData(Atom selection, Atom target, const std::vector<uint8_t>& data) {

@@ -18,6 +18,9 @@
 // UltraCanvasDropdown, UltraCanvasButton and UltraCanvasColorPicker, and drive
 // them from GetFormatState() plus the formatting methods below.
 //
+// Version: 1.29.0 - Paste takes a clipboard picture and picture files copied in a file manager; a drop and
+//                   InsertImageFromFile / InsertInlineImageFromFile take every picture type this build
+//                   reads (UltraCanvasOfficeClipboard.h: LoadOfficePicture) and refuse a file that is none
 // Version: 1.28.0 - a chart selected like a picture, for a host's Chart panel: GetSelectedChartFrame,
 //                   GetSelectedChart, SelectChart, SetSelectedChart (one undo step; the engine's chart made
 //                   again), RemoveSelectedChart; InsertChart(..., select)
@@ -333,6 +336,11 @@ public:
     std::string GetSelectedText() const;
     void Cut();
     void Copy();
+    // What the clipboard holds, the first of: a chart copied from a
+    // spreadsheet; this editor's own copy, with its formatting; pictures - an
+    // image with no text beside it, or picture files copied in a file
+    // manager (GetClipboardPictures) - each in the line at the caret;
+    // another program's HTML; text.
     void Paste();
     void DeleteSelection();
     bool Undo();
@@ -453,6 +461,12 @@ public:
     // field, so a word processor numbers it too.
     void InsertPageNumberField();
     void InsertPageCountField();
+    // A picture as a paragraph of its own, from a file (UTF-8 path) of any
+    // picture type this build reads: kept in its type where the document
+    // formats carry it (PNG, JPEG, GIF, BMP, TIFF, SVG, WebP, EMF, WMF), stored
+    // as PNG where they do not - HEIC, AVIF, JPEG XL ... (LoadOfficePicture,
+    // UltraCanvasOfficeClipboard.h). False for a file that is missing, empty
+    // or no picture; nothing is inserted then.
     bool InsertImageFromFile(const std::string& path, const std::string& altText = "");
     void InsertImageFromMemory(const std::string& name, const std::string& mimeType,
                                const std::vector<uint8_t>& data,
@@ -843,8 +857,11 @@ public:
     // at the drop it copies it.
     bool enableDragAndDrop = true;
     // Files dropped from another application, with the document position
-    // under the drop. Return true to consume them; otherwise image files are
-    // inserted there as pictures in the line and anything else is ignored.
+    // under the drop. Return true to consume them; otherwise the picture
+    // files among them (IsOfficePictureFile) are inserted there as pictures
+    // in the line. A drop that holds no picture is not handled, so it reaches
+    // the element's parents and the window - a host opens a dropped document
+    // from there.
     std::function<bool(const std::vector<std::string>& paths, const RichDocPosition& at)> onFilesDropped;
     // Right-click, before the built-in spell popup. Return true to consume it,
     // which is how a host puts the suggestions inside its own context menu.
