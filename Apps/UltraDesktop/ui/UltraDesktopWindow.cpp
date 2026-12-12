@@ -2,6 +2,10 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.13.0 - the battery warnings: a toast when the battery, not charging, falls to the first
+//                  level (25 %) and again, until closed, at the second (5 %) - WatchBattery,
+//                  DesktopSettings::batteryLowPercent / batteryCriticalPercent; the battery's icon
+//                  red from the first level down; "Battery warnings..." on its menu
 // Version: 0.12.0 - the settings button shows the ULTRA OS logo with its lettering under the emblem
 //                  (ultraos-logo-text-dark.png / -light.png, 384 x 234) instead of the emblem
 //                  alone, as large as the bar lets it be (BuildSystemGroup)
@@ -280,8 +284,20 @@ uint64_t NativeHandleId(Handle handle) {
 constexpr const char* kInfoBarSettingsPage = "desktop/info-bar";
 constexpr const char* kWidgetSettingsPage = "desktop/widgets";
 
-// Below this, and not charging, the battery is red.
-constexpr int kBatteryLowPercent = 25;
+#ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
+// The battery warnings' toasts: one at a time, the second in the first one's place.
+const char* const kBatteryLowToast = "ultradesktop-battery-low";
+const char* const kBatteryCriticalToast = "ultradesktop-battery-critical";
+const char* const kBatteryDetailsAction = "details";
+#endif
+
+// What to do about a battery at a warning level: the warning's second
+// line, and the battery panel's summary.
+std::string BatteryAdvice(UltraDesktop::BatteryWarning warning) {
+    return warning == UltraDesktop::BatteryWarning::Critical
+                   ? Tr("Connect the power supply now and save your work: the computer may switch off.")
+                   : Tr("Connect the power supply soon.");
+}
 
 // The battery button's icon, drawn on its own pixel grid (`size` x `size`,
 // the size the bar shows it at) so every edge is a whole pixel: a 2 px
@@ -1446,6 +1462,8 @@ void UltraDesktopWindow::ShowBatteryMenu(int windowX, int windowY) {
     }));
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Action(Tr("Battery details..."), [this]() { OpenDevicePanel("battery"); }));
+    // The two warning levels are UOS-Settings' (Desktop).
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Battery warnings..."), [this]() { OpenSystemSettings("desktop"); }));
     popupMenu_->AddItem(MenuItemData::Separator());
     AddInfoBarItems(*popupMenu_);
     PopupElementSettings settings;
@@ -2024,7 +2042,7 @@ DevicePanelContent ReadMicrophonePanel(bool inUse) {
     return content;
 }
 
-DevicePanelContent ReadBatteryPanel(const DesktopDeviceActivity& activity) {
+DevicePanelContent ReadBatteryPanel(const DesktopDeviceActivity& activity, UltraDesktop::BatteryWarning level) {
     DevicePanelContent content;
     if (!activity.batteryPresent) {
         content.summary = Tr("This computer runs on mains power: it has no battery.");
@@ -2035,7 +2053,10 @@ DevicePanelContent ReadBatteryPanel(const DesktopDeviceActivity& activity) {
     entry.detail = activity.batteryCharging ? Tr("charging") : Tr("on battery");
     entry.highlighted = activity.batteryCharging;
     content.entries.push_back(entry);
-    content.summary = activity.batteryCharging ? Tr("Plugged in and charging.") : Tr("Running on the battery.");
+    // At a warning level: what the warning said.
+    content.summary = activity.batteryCharging ? Tr("Plugged in and charging.")
+                      : level != UltraDesktop::BatteryWarning::NoWarning ? BatteryAdvice(level)
+                                                                    : Tr("Running on the battery.");
     return content;
 }
 
@@ -2118,7 +2139,12 @@ void UltraDesktopWindow::OpenDevicePanel(const std::string& device) {
                                            tasks});
     } else if (device == "battery") {
         panel = std::make_shared<UltraDesktopDevicePanel>(
-            Tr("Battery"), [activity]() { return ReadBatteryPanel(activity); }, std::vector<DevicePanelAction>{tasks});
+            Tr("Battery"),
+            [activity, level = BatteryLevelOf(activity.batteryPercent, settings_.batteryLowPercent,
+                                              settings_.batteryCriticalPercent)]() {
+                return ReadBatteryPanel(activity, level);
+            },
+            std::vector<DevicePanelAction>{tasks});
     } else {
         return;
     }
@@ -3108,6 +3134,12 @@ void UltraDesktopWindow::StartNotifications() {
     // hosts the UltraMessage broker too - and with it the adapter that serves
     // org.freedesktop.Notifications for every application.
     toasts_ = std::make_unique<UltraCanvasNotificationToastHost>();
+    // A battery warning's text or its button: the battery panel.
+    toasts_->onAction = [this](const NotificationToastContent& content, const std::string&) {
+        if (content.notificationId == kBatteryLowToast || content.notificationId == kBatteryCriticalToast) {
+            OpenDevicePanel("battery");
+        }
+    };
     PlaceNotifications();
     if (!toasts_->Connect()) {
         debugOutput << "UltraDesktop: notifications are not shown: " << toasts_->LastError() << std::endl;
@@ -3226,6 +3258,17 @@ void UltraDesktopWindow::CheckSettingsFile() {
     }
     // The battery's badge: shown or taken away, nothing to rebuild.
     if (written.batteryPercent != settings_.batteryPercent) SetBatteryPercentShown(written.batteryPercent);
+    // The warning levels: judged at once against the level last read (a
+    // level raised above it warns now), and the icon's red follows.
+    if (written.batteryLowPercent != settings_.batteryLowPercent ||
+        written.batteryCriticalPercent != settings_.batteryCriticalPercent) {
+        settings_.batteryLowPercent = written.batteryLowPercent;
+        settings_.batteryCriticalPercent = written.batteryCriticalPercent;
+        if (haveLastActivity_) {
+            WatchBattery(lastActivity_);
+            ApplyBattery(lastActivity_);
+        }
+    }
     if (written.trafficIconColors != settings_.trafficIconColors) {
         settings_.trafficIconColors = written.trafficIconColors;
         ApplyTrafficIcons();
@@ -3365,6 +3408,7 @@ void UltraDesktopWindow::OnTimer() {
         }
     }
     if (apply) {
+        WatchBattery(now);   // also with no info bar to show it on
         ApplyDeviceActivity(now, lastActivity_, haveLastActivity_);
         lastActivity_ = now;
         haveLastActivity_ = true;
@@ -3794,7 +3838,7 @@ void UltraDesktopWindow::UpdateBatteryIcon(const DesktopDeviceActivity& now) {
     if (known && percent > 0) pixels = std::max(pixels, 1);
     const bool full = known && percent >= 100;
     const bool charging = known && now.batteryCharging && !full;
-    const bool low = known && !charging && percent < kBatteryLowPercent;
+    const bool low = known && !charging && percent <= BatteryLowLevel();
     // The fill, the state, the colours and the button: a bar built again
     // (another theme, edge or screen) has a new button to dress.
     const std::string ink = HexOf(Bars().ink);
@@ -3827,13 +3871,68 @@ void UltraDesktopWindow::UpdateBatteryIcon(const DesktopDeviceActivity& now) {
     }
 }
 
+int UltraDesktopWindow::BatteryLowLevel() const {
+    return settings_.batteryLowPercent > 0 ? settings_.batteryLowPercent : kBatteryLowDefault;
+}
+
+void UltraDesktopWindow::WatchBattery(const DesktopDeviceActivity& now) {
+    const BatteryWarning before = batteryWatch_.Raised();
+    const BatteryWarning warning =
+            batteryWatch_.Update(now.batteryPresent, now.batteryPercent, now.batteryCharging,
+                                 settings_.batteryLowPercent, settings_.batteryCriticalPercent);
+    if (warning != BatteryWarning::NoWarning) {
+        ShowBatteryWarning(warning, now.batteryPercent);
+    } else if (batteryWatch_.Raised() < before) {
+        // Charging, or clearly above the level again: no longer true.
+        HideBatteryWarnings();
+    }
+}
+
+void UltraDesktopWindow::ShowBatteryWarning(BatteryWarning warning, int percent) {
+    const bool critical = warning == BatteryWarning::Critical;
+    const std::string summary = critical ? TrF("Battery almost empty: {0}%", percent) : TrF("Battery low: {0}%", percent);
+    const std::string advice = BatteryAdvice(warning);
+#ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
+    if (toasts_) {
+        HideBatteryWarnings();   // the second warning takes the first one's place
+        UltraMessage::SystemNotification notification;
+        notification.appId = "org.ultraos.ultradesktop.battery";
+        notification.appName = Tr("Battery");
+        notification.category = "device";
+        notification.summary = summary;
+        notification.body = advice;
+        notification.icon = IconPath(critical ? "battery-critical.svg" : "battery-low.svg");
+        // The first goes by itself like any notification; the second
+        // stays until it is closed or the battery charges.
+        notification.urgency = critical ? "critical" : "normal";
+        notification.actions = {{"default", ""}, {kBatteryDetailsAction, Tr("Battery details...")}};
+        UltraMsgMessage message;
+        message.envelope.id = critical ? kBatteryCriticalToast : kBatteryLowToast;
+        message.envelope.topic = UltraMsgTopics::SystemNotification;
+        message.envelope.from.appId = notification.appId;
+        message.body = UltraMessage::MakeSystemNotification(notification);
+        if (toasts_->Ingest(message)) return;
+    }
+#endif
+    // No toasts in this build, or none shown: a dialog says it.
+    UltraCanvasAlert::Warning(summary + "\n\n" + advice, Tr("Battery"), nullptr, window_.get());
+}
+
+void UltraDesktopWindow::HideBatteryWarnings() {
+#ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
+    if (!toasts_) return;
+    toasts_->Withdraw(kBatteryLowToast);
+    toasts_->Withdraw(kBatteryCriticalToast);
+#endif
+}
+
 void UltraDesktopWindow::ApplyBattery(const DesktopDeviceActivity& now) {
     if (!info_) return;
     UpdateBatteryIcon(now);
     auto button = std::dynamic_pointer_cast<UltraCanvasButton>(InfoWidget("battery"));
     if (now.batteryPresent && now.batteryPercent >= 0) {
         const Color color = now.batteryCharging ? kMarkerSaved
-                          : now.batteryPercent < kBatteryLowPercent ? kMarkerOn : kMarkerCount;
+                          : now.batteryPercent <= BatteryLowLevel() ? kMarkerOn : kMarkerCount;
         // Grows inward: "100" would run past the screen's edge. Switched
         // off, the icon's fill and the tooltip still say it.
         if (!settings_.batteryPercent) {

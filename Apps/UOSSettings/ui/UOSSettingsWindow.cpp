@@ -1,6 +1,7 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.27.0 - Desktop: the two battery warnings, each at a level or off (batteryLow_, batteryCritical_)
 // Version: 0.26.0 - Launcher > Display: the Apps window's rows moved here from Desktop, and
 //                  App icons - each icon alone or on a background plate (appsIconPlate_)
 // Version: 0.25.0 - Desktop: the Apps window as group boxes, cards or a tree (appsDisplay_)
@@ -52,6 +53,7 @@
 #include "UltraCanvasCheckbox.h"
 #include "UltraDesktopSettings.h"   // Apps/UltraDesktop: the desktop's settings file
 #include "UltraDesktopTraffic.h"    // the spans of the traffic panel's graph
+#include "UltraDesktopBatteryWatch.h"   // the battery warnings' levels
 #include "UltraDesktopWidgetFeeds.h"   // the place search, WeatherPlace
 
 #include "UltraCanvasButton.h"
@@ -1146,6 +1148,21 @@ void UOSSettingsWindow::BuildDesktopPage() {
     };
     addRow("uos-dt-battery-row", Tr("Battery"), battery_);
 
+    // The battery warnings: the desktop says so when the battery, not
+    // charging, has fallen to the first level, and again - until closed -
+    // at the second. Each at one of a few levels, or off; the items are
+    // filled in RefreshDesktopPage, with the level the settings hold.
+    batteryLow_ = std::make_shared<UltraCanvasDropdown>("uos-dt-battery-low", 0, 0, 220, 28);
+    batteryLow_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveDesktopPage();
+    };
+    addRow("uos-dt-battery-low-row", Tr("First battery warning"), batteryLow_);
+    batteryCritical_ = std::make_shared<UltraCanvasDropdown>("uos-dt-battery-critical", 0, 0, 220, 28);
+    batteryCritical_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveDesktopPage();
+    };
+    addRow("uos-dt-battery-critical-row", Tr("Second battery warning"), batteryCritical_);
+
     // The time the traffic panel's graph covers (a click on the info bar's
     // download or upload icon); the panel has the same choice.
     traffic_ = std::make_shared<UltraCanvasDropdown>("uos-dt-traffic", 0, 0, 220, 28);
@@ -1348,6 +1365,29 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     }
     if (dropFiles_) dropFiles_->SetSelectedIndex(settings.dropFilesOn == "desktop" ? 1 : 0, false);
     if (battery_) battery_->SetSelectedIndex(settings.batteryPercent ? 0 : 1, false);
+    // "Off", the levels offered and - between them, where it belongs - a
+    // level written into the file by hand.
+    const auto fillLevels = [](UltraCanvasDropdown& list, const int* offered, size_t count, int current) {
+        std::vector<int> levels(offered, offered + count);
+        if (current > 0 && std::find(levels.begin(), levels.end(), current) == levels.end()) levels.push_back(current);
+        std::sort(levels.begin(), levels.end());
+        list.ClearItems();
+        list.AddItem(Tr("Off"), "0");
+        int index = 0;
+        for (size_t i = 0; i < levels.size(); ++i) {
+            list.AddItem(TrF("At {0}%", levels[i]), std::to_string(levels[i]));
+            if (levels[i] == current) index = static_cast<int>(i) + 1;
+        }
+        list.SetSelectedIndex(index, false);
+    };
+    if (batteryLow_) {
+        fillLevels(*batteryLow_, UltraDesktop::kBatteryLowLevels, std::size(UltraDesktop::kBatteryLowLevels),
+                   settings.batteryLowPercent);
+    }
+    if (batteryCritical_) {
+        fillLevels(*batteryCritical_, UltraDesktop::kBatteryCriticalLevels,
+                   std::size(UltraDesktop::kBatteryCriticalLevels), settings.batteryCriticalPercent);
+    }
     if (trafficIcons_) trafficIcons_->SetSelectedIndex(settings.trafficIconColors ? 0 : 1, false);
     if (traffic_) {
         int index = 0;
@@ -1413,6 +1453,14 @@ void UOSSettingsWindow::SaveDesktopPage() {
     }
     if (dropFiles_) settings.dropFilesOn = dropFiles_->GetSelectedIndex() == 1 ? "desktop" : "board";
     if (battery_) settings.batteryPercent = battery_->GetSelectedIndex() != 1;
+    // The item's value is its level, "0" for off.
+    const auto level = [](const UltraCanvasDropdown& list, int otherwise) {
+        const DropdownItem* item = list.GetSelectedItem();
+        return item && !item->value.empty() ? std::atoi(item->value.c_str()) : otherwise;
+    };
+    if (batteryLow_) settings.batteryLowPercent = level(*batteryLow_, settings.batteryLowPercent);
+    if (batteryCritical_) settings.batteryCriticalPercent = level(*batteryCritical_, settings.batteryCriticalPercent);
+    UltraDesktop::SanitizeBatteryLevels(settings.batteryLowPercent, settings.batteryCriticalPercent);
     if (trafficIcons_) settings.trafficIconColors = trafficIcons_->GetSelectedIndex() != 1;
     if (traffic_) {
         const int index = traffic_->GetSelectedIndex();

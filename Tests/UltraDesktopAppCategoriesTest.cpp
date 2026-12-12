@@ -14,6 +14,7 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.4.0 - the battery warnings: the two levels and BatteryWatch
 // Version: 1.3.0 - trayOnBar: the tray icons with a place on the info bar
 // Version: 1.2.0 - appsIconPlate: off by default, kept across a save
 // Version: 1.1.0 - the Pinned and ULTRA OS app suite groups; appsDisplay
@@ -22,6 +23,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopAppCategories.h"
+#include "UltraDesktopBatteryWatch.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopTraffic.h"
 
@@ -721,6 +723,62 @@ void TestBatteryAndRamDisc() {
           "kept by the program's name, or by the tooltip of a program that gives none");
 }
 
+// The battery warnings: the two levels kept across a save, and when a
+// reading calls for a warning.
+void TestBatteryWarnings() {
+    std::cout << "\nThe battery warnings\n";
+    DesktopSettings settings;
+    Check(settings.batteryLowPercent == 25 && settings.batteryCriticalPercent == 5,
+          "a new settings file warns at 25 % and at 5 %");
+    settings.batteryLowPercent = 40;
+    settings.batteryCriticalPercent = 0;
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.batteryLowPercent == 40 && loaded.batteryCriticalPercent == 0,
+          "the levels, and a warning switched off, are kept across a save");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"batteryLowPercent":10,"batteryCriticalPercent":30})") && odd.batteryLowPercent == 10 &&
+                  odd.batteryCriticalPercent == 9,
+          "a second level above the first reads as just below it");
+    Check(odd.FromJson(R"({"batteryLowPercent":250,"batteryCriticalPercent":-4})") && odd.batteryLowPercent == 99 &&
+                  odd.batteryCriticalPercent == 0,
+          "a level out of range is brought into it");
+
+    const BatteryWarning none = BatteryWarning::NoWarning;
+    BatteryWatch watch;
+    Check(watch.Update(true, 60, false, 25, 5) == none, "a battery above both levels warns of nothing");
+    Check(watch.Update(true, 26, false, 25, 5) == none, "nor one percent above the first");
+    Check(watch.Update(true, 25, false, 25, 5) == BatteryWarning::Low, "reaching the first level is the first warning");
+    Check(watch.Update(true, 24, false, 25, 5) == none && watch.Update(true, 12, false, 25, 5) == none,
+          "given once, not at every reading below it");
+    Check(watch.Update(true, 26, false, 25, 5) == none && watch.Update(true, 25, false, 25, 5) == none,
+          "a reading wavering around the level does not warn again");
+    Check(watch.Update(true, 5, false, 25, 5) == BatteryWarning::Critical, "reaching the second level is the second warning");
+    Check(watch.Update(true, 4, false, 25, 5) == none && watch.Raised() == BatteryWarning::Critical,
+          "given once too, and still standing");
+    Check(watch.Update(true, 4, true, 25, 5) == none && watch.Raised() == none, "charging takes the warning away");
+    Check(watch.Update(true, 6, true, 25, 5) == none, "and nothing warns while charging");
+    Check(watch.Update(true, 6, false, 25, 5) == BatteryWarning::Low, "the plug pulled under the first level warns again");
+    Check(watch.Update(true, 28, false, 25, 5) == none && watch.Raised() == none &&
+                  watch.Update(true, 25, false, 25, 5) == BatteryWarning::Low,
+          "three percent above the level it is armed again");
+
+    BatteryWatch start;
+    Check(start.Update(true, 3, false, 25, 5) == BatteryWarning::Critical,
+          "a battery already under both levels gets the second warning only");
+    BatteryWatch firstOff;
+    Check(firstOff.Update(true, 20, false, 0, 5) == none && firstOff.Update(true, 5, false, 0, 5) == BatteryWarning::Critical,
+          "the first warning switched off leaves the second");
+    BatteryWatch secondOff;
+    Check(secondOff.Update(true, 20, false, 25, 0) == BatteryWarning::Low && secondOff.Update(true, 1, false, 25, 0) == none,
+          "the second switched off leaves the first");
+    BatteryWatch raisedLevel;
+    Check(raisedLevel.Update(true, 35, false, 25, 5) == none && raisedLevel.Update(true, 35, false, 40, 5) == BatteryWarning::Low,
+          "a level raised above the battery's warns at once");
+    BatteryWatch mains;
+    Check(mains.Update(false, -1, false, 25, 5) == none && mains.Update(true, -1, false, 25, 5) == none,
+          "no battery, or a level not read, warns of nothing");
+}
+
 int main() {
     std::cout << "UltraDesktopAppCategoriesTest\n";
     TestFreedesktopCategories();
@@ -738,6 +796,7 @@ int main() {
     TestLayout();
     TestTraffic();
     TestBatteryAndRamDisc();
+    TestBatteryWarnings();
     std::cout << (g_failures == 0 ? "All passed\n" : std::to_string(g_failures) + " failed\n");
     return g_failures == 0 ? 0 : 1;
 }

@@ -218,17 +218,40 @@ the right-hand monitor the primary.
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
   | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
-  | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red below 25 %), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
+  | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
   fill is as long as the battery is full, to the pixel (10 pixels, one per
   10 %; complete only at 100 %, at least one while any charge is left),
   drawn on the icon's own pixel grid so it stays sharp. Full: green inside
-  the white outline. Charging: green with a white bolt. Below 25 % on
-  battery: red.
+  the white outline. Charging: green with a white bolt. At the first
+  warning level or below (25 % unless changed) on battery: red.
   The percentage badge can be switched off - *Show the percentage* on the
   battery's right-click menu, or UOS-Settings > Desktop > Battery
   (`batteryPercent` in `desktop.json`); the tooltip still says it.
+
+  **Battery warnings.** When the battery, not charging, has fallen to the
+  first level (25 %) the desktop shows a notification - "Battery low: 25%",
+  what to do, and *Battery details...* - which goes by itself like any
+  notification. At the second level (5 %) it shows "Battery almost empty:
+  5%" in the first one's place, with the red stripe of a critical
+  notification, and that one stays until it is closed or the battery
+  charges. A click on the text or the button opens the battery panel, which
+  then says the same. Each warning comes once in a discharge: again only
+  after the battery has charged, or risen three percent above the level;
+  a battery already under both levels at the start gets the second only.
+  The two levels are UOS-Settings' *First battery warning* and *Second
+  battery warning* (Desktop; *Battery warnings...* on the battery's
+  right-click menu opens the page), each at one of a few levels or *Off* -
+  `batteryLowPercent` and `batteryCriticalPercent` in `desktop.json`, 0 for
+  off, else 1 to 99 with the second below the first. A running desktop
+  follows a change at once; the battery's icon is red from the first level
+  down (from 25 % while that warning is off). A hidden battery icon still
+  warns. Where the build has no notification toasts the warning is a
+  dialog. The warnings only say it: what the computer does when the
+  battery is empty - sleep, hibernate, shut down - and how it saves power
+  stay with the operating system (Windows' power plan, UPower and
+  systemd-logind on Linux), also where UltraDesktop is the shell.
 
   The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
   1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
@@ -602,7 +625,7 @@ buttons and a close button, newest on top, four at most.
   opens the mail); a button does what it says; × dismisses it. The
   application is told either way.
 - A toast goes by itself after 8 seconds (5 for a low-priority one) - not
-  while the pointer rests on it - and a critical one (battery low) stays until
+  while the pointer rests on it - and a critical one (the second battery warning) stays until
   closed. Gone from the screen is not gone: the message feed keeps it.
 - On a desktop with its own notification server (GNOME, Plasma, dunst, ...)
   that server draws them and the desktop draws nothing, so nothing appears
@@ -684,6 +707,8 @@ earlier versions kept under `~/.config` is moved on the first start):
   "theme": "dark",
   "dropFilesOn": "board",
   "batteryPercent": true,
+  "batteryLowPercent": 25,
+  "batteryCriticalPercent": 5,
   "trafficMinutes": 15,
   "trafficIconColors": true,
   "hiddenInfoItems": [ "vpn" ],

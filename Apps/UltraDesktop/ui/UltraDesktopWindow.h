@@ -33,6 +33,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.13.0 - WatchBattery: the battery warnings at two levels
 // Version: 0.12.0 - OpenTrayPanel: the other programs' tray icons behind the info bar's "Other" button
 // Version: 0.11.1 - InfoItemHeader: an info-bar icon's menu titled with its name, with an on/off switch
 // Version: 0.11.0 - the widgets: the weather beside the clock (BuildWeatherItem), the weather
@@ -74,6 +75,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "UltraDesktopBatteryWatch.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopTraffic.h"
 
@@ -393,12 +395,24 @@ private:
     void FitRunningButtons();
     void RefreshDesktops();
     // The battery's icon: its level as a fill, a bolt while charging, green
-    // while charging and red below 25 %; only redrawn when that changes.
+    // while charging and red from the first warning level down
+    // (BatteryLowLevel); only redrawn when that changes.
     void UpdateBatteryIcon(const UltraCanvas::DesktopDeviceActivity& now);
+    // DesktopSettings::batteryLowPercent, or 25 while that warning is off.
+    int BatteryLowLevel() const;
+    // The battery warnings (UltraDesktopBatteryWatch.h): every reading goes
+    // through WatchBattery, which shows the warning a level calls for - a
+    // toast with the level, what to do and "Battery details...", the
+    // second one staying until closed; a warning dialog where the build
+    // has no toasts - and takes it away once the battery charges. Also
+    // with the battery's icon hidden.
+    void WatchBattery(const UltraCanvas::DesktopDeviceActivity& now);
+    void ShowBatteryWarning(BatteryWarning warning, int percent);
+    void HideBatteryWarnings();
     // The battery's icon, badge (unless switched off) and tooltip.
     void ApplyBattery(const UltraCanvas::DesktopDeviceActivity& now);
-    // The battery's right-click menu: the percentage badge on or off, and
-    // the battery panel. SetBatteryPercentShown saves the choice and shows
+    // The battery's right-click menu: the percentage badge on or off, the
+    // battery panel and "Battery warnings..." (UOS-Settings' Desktop page). SetBatteryPercentShown saves the choice and shows
     // it at once (DesktopSettings::batteryPercent).
     void ShowBatteryMenu(int windowX, int windowY);
     // A right click on the info panel: "Hide this icon" over a service's
@@ -636,6 +650,7 @@ private:
     int lookHandler_ = 0;   // UltraCanvasTheme::AddChangeHandler's id (FollowLook)
     // What the battery's icon was last made for (UpdateBatteryIcon).
     std::string batteryIconKey_;
+    BatteryWatch batteryWatch_;
     std::map<uint64_t, std::string> runningTitles_;
     uint64_t nextRunningItem_ = 0;
     std::shared_ptr<UltraDesktopWindowPreviews> previews_;

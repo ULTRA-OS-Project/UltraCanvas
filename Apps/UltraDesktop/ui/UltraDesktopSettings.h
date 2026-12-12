@@ -21,6 +21,7 @@
 // Version: 0.14.0 - theme follows the system look (Appearance.conf); lookMigrated:
 //                  the desktop's earlier choice handed to it once
 // Version: 0.13.0 - hiddenInfoItems, InfoItems: each icon of the info bar on or off
+// Version: 0.13.0 - batteryLowPercent, batteryCriticalPercent: the two battery warnings
 // Version: 0.12.0 - batteryPercent: the battery's percentage badge, on or off
 // Version: 0.11.0 - ramDiscPath "ultrafiler" (kRamDiscFromFiler, the default
 //                  everywhere): the button asks UltraFiler for its RAM disc
@@ -231,6 +232,14 @@ struct DesktopSettings {
     // the icon alone - the level is in the icon's fill either way, and in
     // its tooltip. Chosen on the battery's right-click menu or in UOS-Settings.
     bool batteryPercent = true;
+    // The battery warnings: the desktop says so when the battery, not
+    // charging, has fallen to batteryLowPercent (the first warning) and
+    // again at batteryCriticalPercent (the second, which stays until
+    // closed). 0 switches a warning off; else 1..99, the second below the
+    // first (UltraDesktopBatteryWatch.h). The battery's icon is red from
+    // the first level down. Chosen in UOS-Settings (Desktop).
+    int batteryLowPercent = 25;
+    int batteryCriticalPercent = 5;
     // The traffic panel's graph: the last 15, 30, 60 or 120 minutes.
     int trafficMinutes = 15;
     // The download and upload icons while data moves: in colour (blue,

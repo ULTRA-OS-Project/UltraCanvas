@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.25.0 - batteryLowPercent, batteryCriticalPercent
 // Version: 0.23.0 - appsIconPlate
 // Version: 0.22.0 - appsDisplay ("groups", "cards" or "tree"; an old appsView "tree" is the tree)
 // Version: 0.21.0 - two more widget kinds: "system" (the system monitor) and "air" (air quality)
@@ -36,6 +37,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopBatteryWatch.h"
 #include "UltraDesktopTraffic.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
@@ -142,6 +144,8 @@ std::string DesktopSettings::ToJson() const {
     root.Set("theme", theme);
     root.Set("dropFilesOn", dropFilesOn);
     root.Set("batteryPercent", batteryPercent);
+    root.Set("batteryLowPercent", batteryLowPercent);
+    root.Set("batteryCriticalPercent", batteryCriticalPercent);
     root.Set("trafficMinutes", trafficMinutes);
     root.Set("trafficIconColors", trafficIconColors);
     root.Set("toolAppsOnTaskbar", toolAppsOnTaskbar);
@@ -259,6 +263,10 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     if (loaded.ramDiscPath == "/dev/shm") loaded.ramDiscPath = kRamDiscFromFiler;
     loaded.filerProgram = root.Get("filerProgram").GetString(loaded.filerProgram);
     loaded.batteryPercent = root.Get("batteryPercent").GetBoolean(loaded.batteryPercent);
+    loaded.batteryLowPercent = static_cast<int>(root.Get("batteryLowPercent").GetInteger(loaded.batteryLowPercent));
+    loaded.batteryCriticalPercent =
+            static_cast<int>(root.Get("batteryCriticalPercent").GetInteger(loaded.batteryCriticalPercent));
+    SanitizeBatteryLevels(loaded.batteryLowPercent, loaded.batteryCriticalPercent);
     loaded.trafficIconColors = root.Get("trafficIconColors").GetBoolean(loaded.trafficIconColors);
     if (const int span = static_cast<int>(root.Get("trafficMinutes").GetInteger(loaded.trafficMinutes));
         IsTrafficSpan(span)) {

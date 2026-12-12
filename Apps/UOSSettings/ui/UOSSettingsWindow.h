@@ -42,6 +42,7 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.21.0 - Desktop: the battery warnings' levels (batteryLow_, batteryCritical_)
 // Version: 0.20.0 - Launcher > Display (BuildLauncherPage): the Apps window's rows, moved
 //                  from Desktop, and App icons (appsIconPlate_)
 // Version: 0.19.0 - Desktop > Widgets (BuildWidgetsPage): the weather's place, units and
@@ -185,6 +186,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> theme_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> dropFiles_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> battery_;   // the percentage badge or the icon only
+    // The battery warnings' levels, or off (DesktopSettings::batteryLowPercent / batteryCriticalPercent).
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> batteryLow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> batteryCritical_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> trafficIcons_;   // coloured icons or the yellow dot
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> traffic_;   // the span of the traffic panel's graph
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> wallpaper_;
