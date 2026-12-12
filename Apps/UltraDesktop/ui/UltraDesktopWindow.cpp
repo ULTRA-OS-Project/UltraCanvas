@@ -2,6 +2,25 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.14.0 - while nobody is at the computer the screen is dimmed and the computer suspended,
+//                  where no other power manager does it (StartIdleWatch, WatchIdle;
+//                  DesktopSettings::idleDimMinutes / idleSuspendBatteryMinutes /
+//                  idleSuspendMainsMinutes); the toasts in the bars' theme (ToastStyle); the battery
+//                  warnings both stay until closed, the first with an amber stripe, and say how
+//                  long the battery lasts, as does the battery panel
+// Version: 0.13.0 - the battery warnings: a toast when the battery, not charging, falls to the first
+//                  level (25 %) and again, until closed, at the second (5 %) - WatchBattery,
+//                  DesktopSettings::batteryLowPercent / batteryCriticalPercent; the battery's icon
+//                  red from the first level down; "Battery warnings..." on its menu
+// Version: 0.12.0 - the settings button shows the ULTRA OS logo with its lettering under the emblem
+//                  (ultraos-logo-text-dark.png / -light.png, 384 x 234) instead of the emblem
+//                  alone, as large as the bar lets it be (BuildSystemGroup)
+// Version: 0.11.0 - the other programs' tray icons wait behind an "Other" button of the info bar
+//                  (OpenTrayPanel) and only those switched on there have a place on the bar
+//                  (DesktopSettings::trayOnBar); they stand above the services also when the
+//                  Email icon is hidden; the organiser's icons 2 px apart, as the info bar's
+// Version: 0.10.5 - the Apps window's settings from UOS-Settings (Launcher > Display) taken over
+//                  live: its display, sub-categories, Recent count and the icons' plate
 // Version: 0.10.4 - the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
 // Version: 0.10.3 - an info-bar icon's menu is titled with its name ("USB", "Wi-Fi") and has a switch
 //                  in the title that hides or shows the icon, the menu staying open; "Hide this icon" is gone
@@ -85,6 +104,7 @@
 #include "UltraDesktopTasksWindow.h"
 #include "UltraDesktopVolumePanel.h"
 #include "UltraDesktopTrafficPanel.h"
+#include "UltraDesktopTrayPanel.h"
 #include "UltraDesktopWifiPanel.h"
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
@@ -104,6 +124,7 @@
 #include "UltraCanvasRemovableDrives.h"
 #include "UltraCanvasVideoDevices.h"
 #include "UltraCanvasWireless.h"
+#include "UltraCanvasSystemPower.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasClipboard.h"
@@ -157,15 +178,20 @@ constexpr int   kBarIcon        = 24;
 constexpr int   kDesktopButtonShort = 26;
 constexpr float kDesktopNumberSize  = 12;
 constexpr float kBarSpacing     = 6;    // between two items of a group (MakeGroup)
+// The organiser's items (the desktops, the boards, the clipboard, Snip, the
+// to-do list) stand as close as the info panel's under them.
+constexpr float kOrganiserSpacing = 2;
 // The running applications when they do not all fit (FitRunningButtons):
 // first the gap shrinks, then the highlight around the icon - the icon
 // itself keeps its size.
 constexpr float kRunningSpacingTight = 2;
 constexpr int   kRunningButtonTight  = 32;
-// The settings button shows the ULTRA OS logo (384 x 200), wider than an icon.
-constexpr int   kLogoButtonWide = 64;
+// The settings button shows the ULTRA OS logo with its lettering under it
+// (ultraos-logo-text-*.png, 384 x 234), larger than an icon: as wide as an
+// upright bar lets it be, as high as a lying one does.
 constexpr int   kLogoWidth      = 384;
-constexpr int   kLogoHeight     = 200;
+constexpr int   kLogoHeight     = 234;
+constexpr int   kLogoMargin     = 1;    // around the logo, inside its button
 constexpr int   kInfoButton     = 36;   // the info panel's items, fourteen of them
 constexpr int   kInfoIcon       = 20;
 // Below this height the info panel's items are smaller, and what still does
@@ -245,6 +271,8 @@ std::string RunningGroupKey(const DesktopWindowInfo& w) {
     return "window:" + std::to_string(w.id);
 }
 const char* const kTrayPrefix = "tray:";
+// The info panel's button to the tray icons that have no place on the bar.
+const char* const kTrayOther = "trayother";
 
 // The window's native handle as the id the desktop shell module takes: an
 // X11 Window is an integer, a HWND or NSWindow a pointer. A template, so the
@@ -263,8 +291,57 @@ uint64_t NativeHandleId(Handle handle) {
 constexpr const char* kInfoBarSettingsPage = "desktop/info-bar";
 constexpr const char* kWidgetSettingsPage = "desktop/widgets";
 
-// Below this, and not charging, the battery is red.
-constexpr int kBatteryLowPercent = 25;
+#ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
+// The battery warnings' toasts: one at a time, the second in the first one's place.
+const char* const kBatteryLowToast = "ultradesktop-battery-low";
+const char* const kBatteryCriticalToast = "ultradesktop-battery-critical";
+const char* const kBatteryDetailsAction = "details";
+
+// The toasts in the colours of the panels the bars open: dark beside dark
+// bars, light beside light ones.
+NotificationToastStyle ToastStyle() {
+    const UltraDesktop::PanelPalette& colors = UltraDesktop::PanelColors();
+    NotificationToastStyle style = colors.light ? NotificationToastStyle::Light() : NotificationToastStyle::Dark();
+    style.background = colors.panel;
+    style.border = colors.edge;
+    style.textPrimary = colors.text;
+    style.textSecondary = colors.muted;
+    style.buttonColor = colors.raised;
+    style.buttonHoverColor = colors.raisedHover;
+    style.buttonBorderColor = colors.edge;
+    return style;
+}
+#endif
+
+// The idle time is read once a second (every tick while the screen is
+// dimmed, so that it lights the moment the person is back); battery or
+// mains and the inhibitors every few seconds.
+constexpr int kIdleTicks = 4;
+constexpr std::chrono::seconds kIdleFactsEvery{5};
+
+// "About 40 min left." / "About 2 h 10 min left.", or for a charging
+// battery "Full in about 40 min."; "" when the system gives no time. Under
+// ten minutes to the minute, else to five: the figure is an estimate.
+std::string BatteryTime(const DesktopDeviceActivity& activity) {
+    const bool charging = activity.batteryCharging;
+    const int seconds = charging ? activity.batterySecondsToFull : activity.batterySecondsToEmpty;
+    if (seconds < 0) return {};
+    int minutes = std::max(1, (seconds + 30) / 60);
+    if (minutes >= 10) minutes = (minutes + 2) / 5 * 5;
+    if (minutes < 60) {
+        return charging ? TrF("Full in about {0} min.", minutes) : TrF("About {0} min left.", minutes);
+    }
+    return charging ? TrF("Full in about {0} h {1} min.", minutes / 60, minutes % 60)
+                    : TrF("About {0} h {1} min left.", minutes / 60, minutes % 60);
+}
+
+// What to do about a battery at a warning level: the warning's second
+// line, and the battery panel's summary.
+std::string BatteryAdvice(UltraDesktop::BatteryWarning warning) {
+    return warning == UltraDesktop::BatteryWarning::Critical
+                   ? Tr("Connect the power supply now and save your work: the computer may switch off.")
+                   : Tr("Connect the power supply soon.");
+}
 
 // The battery button's icon, drawn on its own pixel grid (`size` x `size`,
 // the size the bar shows it at) so every edge is a whole pixel: a 2 px
@@ -342,12 +419,12 @@ const BarPalette kDarkBars{
     Color(74, 74, 74, 255),    Color(20, 20, 20, 255),    Color(110, 110, 110, 255),
     Color(150, 150, 150, 255), Color(255, 255, 255, 255), Color(120, 120, 120, 255),
     Color(0, 0, 0, 255),       Color(255, 255, 255, 255), Color(255, 255, 255, 140),
-    "ultraos-logo-dark.png"};
+    "ultraos-logo-text-dark.png"};
 const BarPalette kLightBars{
     Color(218, 218, 222, 255), Color(244, 244, 246, 255), Color(196, 196, 202, 255),
     Color(170, 176, 190, 255), Color(32, 32, 36, 255),    Color(160, 160, 166, 255),
     Color(250, 250, 250, 255), Color(20, 20, 20, 255),    Color(20, 20, 20, 140),
-    "ultraos-logo-light.png"};
+    "ultraos-logo-text-light.png"};
 } // namespace
 
 const BarPalette& UltraDesktopWindow::Bars() const {
@@ -363,6 +440,10 @@ UltraDesktopWindow::~UltraDesktopWindow() {
 #ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
     toasts_.reset();   // its windows, its bus connection
 #endif
+    // A screen this desktop dimmed is not left dim, and nobody answers
+    // org.freedesktop.ScreenSaver for it any more.
+    RestoreScreen();
+    if (managesPower_) UltraCanvasSystemPower::StopServingIdleInhibition();
     // The poll thread, the shell monitor and the shortcut's thread all hand
     // over through members of this object: stop them before anything else goes.
     StopDevicePoll();
@@ -463,6 +544,7 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
     StartDesktopShortcuts();
     StartSnipShortcut();
     StartDevicePoll();
+    StartIdleWatch();
     // The pairing handler, from the start (see EnsureBluetoothPanel).
     EnsureBluetoothPanel();
     // The programs that start with the desktop: once the desktop is up, so
@@ -559,6 +641,7 @@ void UltraDesktopWindow::BuildLayout() {
     trayIcons_.clear();
     trayTooltips_.clear();
     trayMenus_.clear();
+    if (trayPanel_ && trayPanel_->IsOpen()) trayPanel_->Close();   // its button goes with the panel
     if (trayHost_.IsRunning()) trayDirty_.store(true);
     running_.reset();
     organiser_.reset();
@@ -592,6 +675,9 @@ void UltraDesktopWindow::BuildLayout() {
 
     // The panels the bars open follow the bars' theme from their next opening.
     SetPanelTheme(settings_.theme);
+#ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
+    if (toasts_) toasts_->SetStyle(ToastStyle());   // the toasts with them, also the ones on screen
+#endif
     if (clockPanel_ && clockPanel_->IsOpen()) clockPanel_->Close();
     if (volumePanel_ && volumePanel_->IsOpen()) volumePanel_->Close();
     if (trafficPanel_ && trafficPanel_->IsOpen()) trafficPanel_->Close();
@@ -1105,16 +1191,24 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildSystemGroup(bool ve
                                                                          bool clearGround) {
     // 1. System: ULTRA OS settings and the app starter.
     auto system = MakeGroup("Taskbar.System", vertical, false, clearGround);
-    // The ULTRA OS logo in its own colours, wider than the other items: it
-    // is twice as wide as it is high. The variant drawn for the theme's
-    // ground.
+    // The ULTRA OS logo in its own colours, the lettering under the emblem,
+    // larger than the other items so that the lettering can be read: across
+    // the whole of an upright bar, as high as a lying one. The variant drawn
+    // for the theme's ground.
     auto settingsButton = AddBarButton(system, "settings", Tr("ULTRA OS settings"), IconPath(Bars().logo),
                                        [this]() { OpenSystemSettings(); });
     settingsButton->SetUseIconAsMask(false);
-    const int logoBox = vertical ? kBarThickness - 4 : kLogoButtonWide;
-    const int logoWidth = logoBox - 4;
-    settingsButton->SetElementSize(Size2Df(static_cast<float>(logoBox), static_cast<float>(kBarButton)));
-    settingsButton->SetIconSize(logoWidth, logoWidth * kLogoHeight / kLogoWidth);
+    // An upright bar gives the logo its whole width. A lying one (the
+    // taskbar on the top or bottom edge, the dock layout's strip) has an
+    // item's height for it; the panel layout's header, with no bar around
+    // it (clearGround), the bar's thickness.
+    const int room = vertical || clearGround ? kBarThickness - 2 * kLogoMargin : kBarButton;
+    const int logoWidth = vertical ? room - 2 * kLogoMargin
+                                   : (room - 2 * kLogoMargin) * kLogoWidth / kLogoHeight;
+    const int logoHeight = logoWidth * kLogoHeight / kLogoWidth;
+    settingsButton->SetElementSize(Size2Df(static_cast<float>(logoWidth + 2 * kLogoMargin),
+                                           static_cast<float>(logoHeight + 2 * kLogoMargin)));
+    settingsButton->SetIconSize(logoWidth, logoHeight);
     settingsButton->onContextMenu = [this](int x, int y) { ShowSettingsButtonMenu(x, y); };
     if (withApps) {
         AddBarButton(system, "apps", Tr("Applications"), IconPath("apps.svg"),
@@ -1420,6 +1514,8 @@ void UltraDesktopWindow::ShowBatteryMenu(int windowX, int windowY) {
     }));
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Action(Tr("Battery details..."), [this]() { OpenDevicePanel("battery"); }));
+    // The two warning levels are UOS-Settings' (Desktop).
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Battery warnings..."), [this]() { OpenSystemSettings("desktop"); }));
     popupMenu_->AddItem(MenuItemData::Separator());
     AddInfoBarItems(*popupMenu_);
     PopupElementSettings settings;
@@ -1998,7 +2094,7 @@ DevicePanelContent ReadMicrophonePanel(bool inUse) {
     return content;
 }
 
-DevicePanelContent ReadBatteryPanel(const DesktopDeviceActivity& activity) {
+DevicePanelContent ReadBatteryPanel(const DesktopDeviceActivity& activity, UltraDesktop::BatteryWarning level) {
     DevicePanelContent content;
     if (!activity.batteryPresent) {
         content.summary = Tr("This computer runs on mains power: it has no battery.");
@@ -2009,7 +2105,13 @@ DevicePanelContent ReadBatteryPanel(const DesktopDeviceActivity& activity) {
     entry.detail = activity.batteryCharging ? Tr("charging") : Tr("on battery");
     entry.highlighted = activity.batteryCharging;
     content.entries.push_back(entry);
-    content.summary = activity.batteryCharging ? Tr("Plugged in and charging.") : Tr("Running on the battery.");
+    // At a warning level: what the warning said. Then how long it lasts
+    // (or charges), where the system says.
+    content.summary = activity.batteryCharging ? Tr("Plugged in and charging.")
+                      : level != UltraDesktop::BatteryWarning::NoWarning ? BatteryAdvice(level)
+                                                                    : Tr("Running on the battery.");
+    const std::string time = BatteryTime(activity);
+    if (!time.empty()) content.summary += " " + time;
     return content;
 }
 
@@ -2092,7 +2194,12 @@ void UltraDesktopWindow::OpenDevicePanel(const std::string& device) {
                                            tasks});
     } else if (device == "battery") {
         panel = std::make_shared<UltraDesktopDevicePanel>(
-            Tr("Battery"), [activity]() { return ReadBatteryPanel(activity); }, std::vector<DevicePanelAction>{tasks});
+            Tr("Battery"),
+            [activity, level = BatteryLevelOf(activity.batteryPercent, settings_.batteryLowPercent,
+                                              settings_.batteryCriticalPercent)]() {
+                return ReadBatteryPanel(activity, level);
+            },
+            std::vector<DevicePanelAction>{tasks});
     } else {
         return;
     }
@@ -2191,6 +2298,11 @@ void UltraDesktopWindow::ShowPinnedMenu(const UCDesktopEntry& entry, int windowX
 std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool vertical, bool desktopsApart) {
     // The desktop organiser: virtual desktops, then the board, clipboard, screenshot.
     organiser_ = MakeGroup("Organiser", vertical, true);
+    {
+        ToolbarAppearance close = organiser_->GetAppearance();
+        close.itemSpacing = kOrganiserSpacing;
+        organiser_->SetAppearance(close);
+    }
     // The desktops lead the organiser, or have a row of their own (the
     // panel layout): RefreshDesktops looks for them on desktopBar_.
     desktopBar_ = desktopsApart ? MakeGroup("Organiser.Desktops", false, true) : organiser_;
@@ -2771,6 +2883,7 @@ void UltraDesktopWindow::OpenAppStarter() {
     hooks.recentShown = static_cast<size_t>(settings_.recentAppsShown);
     hooks.splitAbove = static_cast<size_t>(settings_.appsSplitAbove);
     hooks.display = settings_.appsDisplay;
+    hooks.iconPlate = settings_.appsIconPlate;
     hooks.setDisplay = [this](const std::string& display) {
         settings_.appsDisplay = display;
         SaveSettings();
@@ -3076,6 +3189,13 @@ void UltraDesktopWindow::StartNotifications() {
     // hosts the UltraMessage broker too - and with it the adapter that serves
     // org.freedesktop.Notifications for every application.
     toasts_ = std::make_unique<UltraCanvasNotificationToastHost>();
+    toasts_->SetStyle(ToastStyle());
+    // A battery warning's text or its button: the battery panel.
+    toasts_->onAction = [this](const NotificationToastContent& content, const std::string&) {
+        if (content.notificationId == kBatteryLowToast || content.notificationId == kBatteryCriticalToast) {
+            OpenDevicePanel("battery");
+        }
+    };
     PlaceNotifications();
     if (!toasts_->Connect()) {
         debugOutput << "UltraDesktop: notifications are not shown: " << toasts_->LastError() << std::endl;
@@ -3194,9 +3314,41 @@ void UltraDesktopWindow::CheckSettingsFile() {
     }
     // The battery's badge: shown or taken away, nothing to rebuild.
     if (written.batteryPercent != settings_.batteryPercent) SetBatteryPercentShown(written.batteryPercent);
+    // The warning levels: judged at once against the level last read (a
+    // level raised above it warns now), and the icon's red follows.
+    if (written.batteryLowPercent != settings_.batteryLowPercent ||
+        written.batteryCriticalPercent != settings_.batteryCriticalPercent) {
+        settings_.batteryLowPercent = written.batteryLowPercent;
+        settings_.batteryCriticalPercent = written.batteryCriticalPercent;
+        if (haveLastActivity_) {
+            WatchBattery(lastActivity_);
+            ApplyBattery(lastActivity_);
+        }
+    }
+    // The idle times: the next reading of the idle time goes by them.
+    settings_.idleDimMinutes = written.idleDimMinutes;
+    settings_.idleSuspendBatteryMinutes = written.idleSuspendBatteryMinutes;
+    settings_.idleSuspendMainsMinutes = written.idleSuspendMainsMinutes;
     if (written.trafficIconColors != settings_.trafficIconColors) {
         settings_.trafficIconColors = written.trafficIconColors;
         ApplyTrafficIcons();
+    }
+    // The Apps window (UOS-Settings > Launcher > Display): how it shows the
+    // groups, when a category is split, how many applications Recent shows
+    // and whether the icons stand on a plate. An open window is built again
+    // with them; a closed one opens with them. (Until 0.9.0 of the window
+    // none of these was taken from the file: the desktop kept its own and
+    // wrote them back over the choice with its next save.)
+    if (written.appsDisplay != settings_.appsDisplay || written.appsSplitAbove != settings_.appsSplitAbove ||
+        written.recentAppsShown != settings_.recentAppsShown || written.appsIconPlate != settings_.appsIconPlate) {
+        settings_.appsDisplay = written.appsDisplay;
+        settings_.appsSplitAbove = written.appsSplitAbove;
+        settings_.recentAppsShown = written.recentAppsShown;
+        settings_.appsIconPlate = written.appsIconPlate;
+        if (appStarter_) {
+            appStarter_->SetOptions(settings_.appsDisplay, static_cast<size_t>(settings_.appsSplitAbove),
+                                    static_cast<size_t>(settings_.recentAppsShown), settings_.appsIconPlate);
+        }
     }
     // The traffic graph's span: the panel takes it, open or at its next opening.
     if (written.trafficMinutes != settings_.trafficMinutes) {
@@ -3269,6 +3421,7 @@ void UltraDesktopWindow::FitInfoPanel() {
 }
 
 void UltraDesktopWindow::OnTimer() {
+    WatchIdle();
     CheckSettingsFile();
     CheckDesktopSwitch();
     {
@@ -3316,6 +3469,7 @@ void UltraDesktopWindow::OnTimer() {
         }
     }
     if (apply) {
+        WatchBattery(now);   // also with no info bar to show it on
         ApplyDeviceActivity(now, lastActivity_, haveLastActivity_);
         lastActivity_ = now;
         haveLastActivity_ = true;
@@ -3745,7 +3899,7 @@ void UltraDesktopWindow::UpdateBatteryIcon(const DesktopDeviceActivity& now) {
     if (known && percent > 0) pixels = std::max(pixels, 1);
     const bool full = known && percent >= 100;
     const bool charging = known && now.batteryCharging && !full;
-    const bool low = known && !charging && percent < kBatteryLowPercent;
+    const bool low = known && !charging && percent <= BatteryLowLevel();
     // The fill, the state, the colours and the button: a bar built again
     // (another theme, edge or screen) has a new button to dress.
     const std::string ink = HexOf(Bars().ink);
@@ -3778,13 +3932,167 @@ void UltraDesktopWindow::UpdateBatteryIcon(const DesktopDeviceActivity& now) {
     }
 }
 
+int UltraDesktopWindow::BatteryLowLevel() const {
+    return settings_.batteryLowPercent > 0 ? settings_.batteryLowPercent : kBatteryLowDefault;
+}
+
+void UltraDesktopWindow::WatchBattery(const DesktopDeviceActivity& now) {
+    const BatteryWarning before = batteryWatch_.Raised();
+    const BatteryWarning warning =
+            batteryWatch_.Update(now.batteryPresent, now.batteryPercent, now.batteryCharging,
+                                 settings_.batteryLowPercent, settings_.batteryCriticalPercent);
+    if (warning != BatteryWarning::NoWarning) {
+        ShowBatteryWarning(warning, now);
+    } else if (batteryWatch_.Raised() < before) {
+        // Charging, or clearly above the level again: no longer true.
+        HideBatteryWarnings();
+    }
+}
+
+void UltraDesktopWindow::ShowBatteryWarning(BatteryWarning warning, const DesktopDeviceActivity& now) {
+    const bool critical = warning == BatteryWarning::Critical;
+    const int percent = now.batteryPercent;
+    const std::string summary = critical ? TrF("Battery almost empty: {0}%", percent) : TrF("Battery low: {0}%", percent);
+    // How long it still lasts, where the system says, then what to do.
+    const std::string time = BatteryTime(now);
+    const std::string advice = time.empty() ? BatteryAdvice(warning) : time + " " + BatteryAdvice(warning);
+#ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
+    if (toasts_) {
+        HideBatteryWarnings();   // the second warning takes the first one's place
+        UltraMessage::SystemNotification notification;
+        notification.appId = "org.ultraos.ultradesktop.battery";
+        notification.appName = Tr("Battery");
+        // A warning: the first one's stripe is amber, the second one's -
+        // critical - red.
+        notification.category = "device.warning";
+        notification.summary = summary;
+        notification.body = advice;
+        notification.icon = IconPath(critical ? "battery-critical.svg" : "battery-low.svg");
+        notification.urgency = critical ? "critical" : "normal";
+        notification.actions = {{"default", ""}, {kBatteryDetailsAction, Tr("Battery details...")}};
+        UltraMsgMessage message;
+        message.envelope.id = critical ? kBatteryCriticalToast : kBatteryLowToast;
+        message.envelope.topic = UltraMsgTopics::SystemNotification;
+        message.envelope.from.appId = notification.appId;
+        message.body = UltraMessage::MakeSystemNotification(notification);
+        if (toasts_->Ingest(message)) {
+            // Neither goes by itself: a warning that left after a few
+            // seconds was missed by whoever was not looking. Until it is
+            // closed, or the battery charges (HideBatteryWarnings).
+            toasts_->Keep(message.envelope.id);
+            return;
+        }
+    }
+#endif
+    // No toasts in this build, or none shown: a dialog says it.
+    UltraCanvasAlert::Warning(summary + "\n\n" + advice, Tr("Battery"), nullptr, window_.get());
+}
+
+void UltraDesktopWindow::HideBatteryWarnings() {
+#ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
+    if (!toasts_) return;
+    toasts_->Withdraw(kBatteryLowToast);
+    toasts_->Withdraw(kBatteryCriticalToast);
+#endif
+}
+
+// ===== WHILE NOBODY IS AT THE COMPUTER =====
+
+void UltraDesktopWindow::StartIdleWatch() {
+    std::string manager;
+    if (UltraCanvasSystemPower::HasSystemPowerManager(&manager)) {
+        debugOutput << "UltraDesktop: " << manager << " dims the screen and suspends on idle here" << std::endl;
+        return;
+    }
+    if (UltraCanvasSystemPower::GetIdleSeconds() < 0) {
+        debugOutput << "UltraDesktop: the idle time is not reported here: no dimming, no suspend on idle" << std::endl;
+        return;
+    }
+    managesPower_ = true;
+    // Browsers and players ask org.freedesktop.ScreenSaver for the screen
+    // to stay on; with no desktop environment nobody else answers there.
+    std::string error;
+    if (!UltraCanvasSystemPower::ServeIdleInhibition(&error)) {
+        debugOutput << "UltraDesktop: org.freedesktop.ScreenSaver is not served: " << error << std::endl;
+    }
+}
+
+void UltraDesktopWindow::WatchIdle() {
+    if (!managesPower_) return;
+    if (!idleWatch_.Dimmed() && ++idleTicks_ < kIdleTicks) return;
+    idleTicks_ = 0;
+    const int idle = UltraCanvasSystemPower::GetIdleSeconds();
+    const int dim = settings_.idleDimMinutes;
+    const int battery = settings_.idleSuspendBatteryMinutes;
+    const int mains = settings_.idleSuspendMainsMinutes;
+    // Nothing happens in the first minute, so nothing needs reading in it.
+    if (idle >= 60) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - idleFactsAt_ >= kIdleFactsEvery) {
+            idleFactsAt_ = now;
+            idleOnBattery_ = UltraCanvasSystemPower::IsOnBattery();
+            // A call on the system bus: only when its answer decides something.
+            idleInhibited_ = idleWatch_.AboutToAct(idle, idleOnBattery_, dim, battery, mains) &&
+                             UltraCanvasSystemPower::IsIdleInhibited();
+        }
+    } else {
+        idleInhibited_ = false;
+        idleFactsAt_ = {};
+    }
+    switch (idleWatch_.Update(idle, idleOnBattery_, idleInhibited_, dim, battery, mains)) {
+        case IdleAction::Dim:
+            DimScreen();
+            break;
+        case IdleAction::Restore:
+            RestoreScreen();
+            break;
+        case IdleAction::Suspend: {
+            std::string error;
+            if (!UltraCanvasSystemPower::Suspend(&error)) {
+                debugOutput << "UltraDesktop: not suspended after " << idle << " s without input: " << error
+                            << std::endl;
+            }
+            break;
+        }
+        case IdleAction::NoAction:
+            break;
+    }
+}
+
+void UltraDesktopWindow::DimScreen() {
+    const int now = UltraCanvasSystemPower::GetScreenBrightness();
+    const int dimmed = IdleDimmedBrightness(now);
+    if (dimmed < 0) return;   // no backlight (a monitor of its own), or as dark as it gets
+    std::string error;
+    if (!UltraCanvasSystemPower::SetScreenBrightness(dimmed, &error)) {
+        debugOutput << "UltraDesktop: the screen is not dimmed: " << error << std::endl;
+        return;
+    }
+    brightnessBeforeDim_ = now;
+    // As the backlight took it: its steps are coarser than percent.
+    brightnessDimmed_ = UltraCanvasSystemPower::GetScreenBrightness();
+}
+
+void UltraDesktopWindow::RestoreScreen() {
+    if (brightnessBeforeDim_ < 0) return;
+    const int before = brightnessBeforeDim_;
+    brightnessBeforeDim_ = -1;
+    // Only from where the dimming left it: a brightness key pressed since
+    // is the person's own choice.
+    if (UltraCanvasSystemPower::GetScreenBrightness() != brightnessDimmed_) return;
+    std::string error;
+    if (!UltraCanvasSystemPower::SetScreenBrightness(before, &error)) {
+        debugOutput << "UltraDesktop: the screen's brightness is not restored: " << error << std::endl;
+    }
+}
+
 void UltraDesktopWindow::ApplyBattery(const DesktopDeviceActivity& now) {
     if (!info_) return;
     UpdateBatteryIcon(now);
     auto button = std::dynamic_pointer_cast<UltraCanvasButton>(InfoWidget("battery"));
     if (now.batteryPresent && now.batteryPercent >= 0) {
         const Color color = now.batteryCharging ? kMarkerSaved
-                          : now.batteryPercent < kBatteryLowPercent ? kMarkerOn : kMarkerCount;
+                          : now.batteryPercent <= BatteryLowLevel() ? kMarkerOn : kMarkerCount;
         // Grows inward: "100" would run past the screen's edge. Switched
         // off, the icon's fill and the tooltip still say it.
         if (!settings_.batteryPercent) {
@@ -4306,21 +4614,61 @@ void UltraDesktopWindow::StartSnipShortcut() {
 void UltraDesktopWindow::RefreshTray() {
     if (!info_ || !trayHost_.IsRunning()) return;
     // Switched off in the settings: none, and any shown go.
-    const std::vector<DesktopTrayIcon> icons = settings_.ShowsInfoItem("tray") ? trayHost_.ListIcons()
-                                                                                 : std::vector<DesktopTrayIcon>();
+    trayList_ = settings_.ShowsInfoItem("tray") ? trayHost_.ListIcons() : std::vector<DesktopTrayIcon>();
+    // On the bar: only the programs the person put there (the tray panel's
+    // switch). The others wait behind the "Other" button - every program
+    // that has an icon used to get a place by itself, and filled the bar.
+    std::vector<DesktopTrayIcon> icons;
+    for (const DesktopTrayIcon& icon : trayList_) {
+        if (settings_.TrayIconOnBar(DesktopSettings::TrayProgram(icon.appClass, icon.tooltip))) icons.push_back(icon);
+    }
+    const bool others = icons.size() < trayList_.size();
     std::set<std::string> wanted;
     for (const DesktopTrayIcon& icon : icons) wanted.insert(kTrayPrefix + icon.id);
+    // Every icon's menu, also of those behind the button.
+    trayMenus_.clear();
+    for (const DesktopTrayIcon& icon : trayList_) trayMenus_[kTrayPrefix + icon.id] = icon.menu;
 
     // Gone icons leave the panel.
     for (auto it = trayIcons_.begin(); it != trayIcons_.end();) {
         if (wanted.count(it->first) == 0) {
             info_->RemoveItem(it->first);
             trayTooltips_.erase(it->first);
-            trayMenus_.erase(it->first);
             it = trayIcons_.erase(it);
         } else {
             ++it;
         }
+    }
+
+    // Where the tray's part of the panel ends: before the first service. (It
+    // was "before Email", so with that icon hidden a program's icon landed
+    // under the services, at the bar's foot.)
+    const auto firstService = [this]() {
+        int first = -1;
+        for (const InfoItem& item : DesktopSettings::InfoItems()) {
+            const int at = info_->GetItemIndex(item.id);
+            if (at >= 0 && (first < 0 || at < first)) first = at;
+        }
+        return first;
+    };
+
+    // The button to the others: there while there are any, and the first of
+    // the tray's part.
+    if (others && info_->GetItemIndex(kTrayOther) < 0) {
+        auto other = info_->AddButton(kTrayOther, "", IconPath("other.svg"), [this]() { OpenTrayPanel(); });
+        StyleBarButton(other);
+        other->SetElementSize(Size2Df(static_cast<float>(InfoButtonSize()), static_cast<float>(InfoButtonSize())));
+        other->SetIconSize(InfoIconSize(), InfoIconSize());
+        other->SetTooltip(Tr("Other programs' tray icons"));
+        int to = firstService();
+        for (const auto& [shownId, file] : trayIcons_) {
+            const int at = info_->GetItemIndex(shownId);
+            if (at >= 0 && (to < 0 || at < to)) to = at;
+        }
+        const int from = info_->GetItemIndex(kTrayOther);
+        if (to >= 0 && from > to) info_->MoveItem(from, to);
+    } else if (!others && info_->GetItemIndex(kTrayOther) >= 0) {
+        info_->RemoveItem(kTrayOther);
     }
 
     for (const DesktopTrayIcon& icon : icons) {
@@ -4356,7 +4704,7 @@ void UltraDesktopWindow::RefreshTray() {
             };
             // Above the services, in the order the programs added them.
             const int from = info_->GetItemIndex(itemId);
-            const int to = info_->GetItemIndex("mail");
+            const int to = firstService();
             if (to >= 0 && from > to) info_->MoveItem(from, to);
             trayIcons_[itemId] = icon.iconFile;
         } else {
@@ -4377,12 +4725,14 @@ void UltraDesktopWindow::RefreshTray() {
             }
         }
         if (!button) continue;
-        trayMenus_[itemId] = icon.menu;
         const std::string tooltip = icon.tooltip.empty() ? icon.appClass : icon.tooltip;
         if (trayTooltips_[itemId] != tooltip) {
             trayTooltips_[itemId] = tooltip;
             button->SetTooltip(tooltip);
         }
+    }
+    // A balloon, also of a program whose icon is behind the button.
+    for (const DesktopTrayIcon& icon : trayList_) {
         if (icon.balloonSerial != 0 && trayBalloons_[icon.id] != icon.balloonSerial) {
             trayBalloons_[icon.id] = icon.balloonSerial;
             ShowTrayBalloon(icon);
@@ -4390,6 +4740,55 @@ void UltraDesktopWindow::RefreshTray() {
     }
     info_->InvalidateLayout();
     info_->RequestRedraw();
+    if (trayPanel_ && trayPanel_->IsOpen()) trayPanel_->Refresh();
+}
+
+void UltraDesktopWindow::OpenTrayPanel() {
+    if (!window_ || !info_) return;
+    if (!trayPanel_) {
+        TrayPanelHooks hooks;
+        hooks.list = [this]() {
+            std::vector<TrayPanelEntry> entries;
+            for (const DesktopTrayIcon& icon : trayList_) {
+                TrayPanelEntry entry;
+                entry.id = icon.id;
+                entry.program = DesktopSettings::TrayProgram(icon.appClass, icon.tooltip);
+                entry.name = !icon.appClass.empty() ? icon.appClass : icon.tooltip;
+                entry.detail = icon.tooltip;
+                entry.iconFile = icon.iconFile;
+                entry.onBar = settings_.TrayIconOnBar(entry.program);
+                entries.push_back(std::move(entry));
+            }
+            return entries;
+        };
+        hooks.click = [this](const std::string& id) { trayHost_.Click(id, TrayClick::Left); };
+        hooks.menu = [this](const std::string& id) {
+            // A program that hands its menu over as data gets it drawn
+            // beside the button; the others open their own at the pointer.
+            const std::string itemId = kTrayPrefix + id;
+            const auto menu = trayMenus_.find(itemId);
+            if (menu != trayMenus_.end() && !menu->second.empty()) {
+                const Rect2Df at = InfoWidget(kTrayOther) ? InfoWidget(kTrayOther)->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
+                ShowTrayMenu(id, itemId, static_cast<int>(at.x), static_cast<int>(at.y));
+            } else {
+                trayHost_.Click(id, TrayClick::Right);
+            }
+        };
+        hooks.setOnBar = [this](const std::string& program, bool onBar) {
+            if (settings_.TrayIconOnBar(program) == onBar) return;
+            settings_.SetTrayIconOnBar(program, onBar);
+            SaveSettings();
+            RefreshTray();
+        };
+        trayPanel_ = std::make_shared<UltraDesktopTrayPanel>(std::move(hooks));
+    }
+    if (trayPanel_->IsOpen()) {
+        trayPanel_->Close();
+        return;
+    }
+    info_->ClearItemBadge(kTrayOther);   // a balloon's marker: the icons are looked at now
+    const Rect2Df bounds = InfoWidget(kTrayOther) ? InfoWidget(kTrayOther)->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
+    OpenBeside(*trayPanel_, bounds, 160);
 }
 
 namespace {
@@ -4459,6 +4858,11 @@ void UltraDesktopWindow::ShowTrayBalloon(const DesktopTrayIcon& icon) {
     // until it is clicked.
     if (!info_) return;
     const std::string itemId = kTrayPrefix + icon.id;
+    if (info_->GetItemIndex(itemId) < 0) {
+        // Its icon is behind the "Other" button: the marker is on that.
+        if (info_->GetItemIndex(kTrayOther) >= 0) info_->SetItemBadgeDot(kTrayOther, kMarkerActive);
+        return;
+    }
     info_->SetItemBadgeDot(itemId, kMarkerActive);
     if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(info_->GetWidget(itemId))) {
         const std::string text = title + (icon.balloonText.empty() ? "" : ": " + icon.balloonText);

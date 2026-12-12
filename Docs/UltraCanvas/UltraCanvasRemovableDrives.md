@@ -33,8 +33,8 @@ is the internal contract with the platform backends.
 
 | Call | What it does |
 |---|---|
-| `List(&error)` | The drives plugged in now, by name: `RemovableDrive { id, name, bus, sizeBytes, mountPoints, labels }`. `bus` is `"USB"`, `"SD card"`, `"FireWire"`, `"External"` or `""`; `labels[i]` names `mountPoints[i]`. A drive with nothing mounted (a blank card) is listed too. The system's own drive never is, even a USB disk the computer started from. `error` is set when the system service did not answer. |
-| `SafelyRemove(id, &error)` | Unmount the drive's volumes and power it off or eject it. False with a sentence for the person - most often that a program still has a file open on it. |
+| `List(&error)` | The drives plugged in now, by name: `RemovableDrive { id, name, bus, sizeBytes, mountPoints, labels }`. `bus` is `"USB"`, `"SD card"`, `"FireWire"`, `"External"` or `""` (*SD card* and *External* in the person's language, as is the name *Removable drive* of a drive that gives none); `labels[i]` names `mountPoints[i]`. A drive with nothing mounted (a blank card) is listed too. The system's own drive never is, even a USB disk the computer started from. `error` is set when the system service did not answer. |
+| `SafelyRemove(id, &error)` | Unmount the drive's volumes and power it off or eject it. False with a sentence for the person, in their language (`Tr`) - most often that a program still has a file open on it. What the system itself answered (UDisks' or macOS' own words, the name of the program Windows blames) stays as the system gave it. |
 | `GetBackendName()` | `"udisks2"`, `"win32"`, `"macos"` or `"null"`. |
 
 Both calls are synchronous. Listing is a quick system-service query; removing

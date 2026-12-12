@@ -72,6 +72,8 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.14.0 - Wayland: UltraCanvasSystemPower's idle time from the compositor counts and
+//                  goes back to 0 with a key press
 // Version: 1.13.1 - the Wayland GL check waits 45 s for the child's first frame and reports its
 //                  exit code, so a slow runner and a child that died read apart
 // Version: 1.13.0 - KeepMinimizedWindowsHidden: beside Explorer nothing, on a desktop without it
@@ -93,10 +95,11 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasSystemPower.h"
 
 #include <algorithm>
 #include <atomic>
@@ -2662,6 +2665,26 @@ int main(int argc, char** argv) {
                           std::to_string(exit) + ")");
             }
 #endif
+            // ----- the idle time -----
+            // UltraCanvasSystemPower asks the compositor (ext-idle-notify):
+            // 0 until its notification of a few seconds comes, counting
+            // from there, and 0 again with the next input. A key from
+            // wtype is that input where the run has it on the seat.
+            {
+                const int idle = UltraCanvasSystemPower::GetIdleSeconds();
+                if (idle < 0) {
+                    std::printf("  (idle time: this compositor has no ext-idle-notify)\n");
+                } else {
+                    Check(WaitUntil([]() { return UltraCanvasSystemPower::GetIdleSeconds() >= 5; }, 15000),
+                          "the idle time counts once the compositor reports the seat idle");
+                    const char* keyboard = std::getenv("DESKTOPSHELLTEST_WAYLAND_KEYBOARD");
+                    if (keyboard && std::strcmp(keyboard, "1") == 0) {
+                        const int typed = std::system("wtype -k Shift_L");
+                        Check(typed == 0 && WaitUntil([]() { return UltraCanvasSystemPower::GetIdleSeconds() == 0; }, 5000),
+                              "and is 0 again after a key press");
+                    }
+                }
+            }
             FinishesWithin([&monitor]() { monitor.Stop(); }, 5000, "the monitor stops within seconds");
             Check(!monitor.IsRunning(), "and is stopped");
 

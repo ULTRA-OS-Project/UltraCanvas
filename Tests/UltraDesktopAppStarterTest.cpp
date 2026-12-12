@@ -15,6 +15,10 @@
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a
 // skip would pass for a run.
+// Version: 2.4.1 - an application's name on its tile is in the regular weight
+// Version: 2.4.0 - every tile on one grid of columns, in the cards and across
+//                  the group boxes; the icon's plate only where asked for;
+//                  SetOptions (what UOS-Settings changes while the desktop runs)
 // Version: 2.3.0 - the group boxes are the default display
 // Version: 2.2.0 - the tree beside a list is back, as the switch's third
 //                  display (group boxes, cards, tree); a resize re-lines the
@@ -24,10 +28,11 @@
 //                  pairs; the switch between the two displays
 // Version: 2.0.0 - the cards, the fitted and centred window; the tree view is gone
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasSegmentedControl.h"
@@ -38,6 +43,7 @@
 #include "UltraDesktopAppStarter.h"
 #include "DisplayRequired.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -136,6 +142,39 @@ UltraCanvasContainer* TilesOf(UltraDesktopAppStarter& starter) {
 
 void Frames(const std::shared_ptr<UltraCanvasWindow>& window, int count = 3) {
     for (int frame = 0; frame < count; ++frame) window->UpdateAndRender();
+}
+
+// Where every tile of the window stands, left edge by left edge: the tiles
+// are "appTile:0", "appTile:1" ... in the order they were made.
+std::vector<float> TileLefts(const std::shared_ptr<UltraCanvasWindow>& window) {
+    std::vector<float> lefts;
+    for (int n = 0;; ++n) {
+        auto* tile = window->FindChildById("appTile:" + std::to_string(n));
+        if (!tile) break;
+        lefts.push_back(tile->GetBoundsInWindow().x);
+    }
+    return lefts;
+}
+
+// The tiles stand in one grid of columns: the left edges are a first one
+// plus whole multiples of one pitch - the smallest distance between two
+// columns that are in use. `columns` is how many of them are.
+bool OnOneGrid(std::vector<float> lefts, int* columns = nullptr, float* pitchOut = nullptr) {
+    std::sort(lefts.begin(), lefts.end());
+    std::vector<float> distinct;
+    for (float x : lefts) {
+        if (distinct.empty() || x - distinct.back() > 0.75f) distinct.push_back(x);
+    }
+    if (columns) *columns = static_cast<int>(distinct.size());
+    if (distinct.size() < 2) return false;   // nothing to compare: not a grid shown
+    float pitch = distinct[1] - distinct[0];
+    for (size_t i = 2; i < distinct.size(); ++i) pitch = std::min(pitch, distinct[i] - distinct[i - 1]);
+    if (pitchOut) *pitchOut = pitch;
+    for (float x : distinct) {
+        const float steps = (x - distinct.front()) / pitch;
+        if (std::abs(steps - std::round(steps)) * pitch > 1.0f) return false;
+    }
+    return true;
 }
 
 } // namespace
@@ -262,6 +301,145 @@ int main() {
         starter.Window()->GetWindowSize(widthAfter, heightAfter);
         TEST("the window is sized once, not again with every list",
              widthAfter == width && heightAfter == height);
+    }
+
+    // ----- one grid of columns, in the cards and across the group boxes -----
+    // One application of each kind, and a category of three splits: its
+    // three sub-categories stand side by side, each a heading over one tile.
+    // Each used to be as wide as its heading (140 px at least) and 12 px from
+    // the next, so those tiles stood between the tiles of the categories that
+    // are not split.
+    {
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 2);
+        hooks.display = "groups";
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        const auto& window = starter.Window();
+        starter.ShowApps(Applications(1));
+        Frames(window);
+
+        TEST("a category of three is split into sub-categories side by side",
+             window->FindChildById("appsSub:internet:0") && window->FindChildById("appsSub:internet:2") &&
+             window->FindChildById("appsSection:internet:0") && window->FindChildById("appsSection:internet:2") &&
+             std::abs(window->FindChildById("appsSection:internet:0")->GetBoundsInWindow().y -
+                      window->FindChildById("appsSection:internet:2")->GetBoundsInWindow().y) < 1);
+        int columns = 0;
+        float pitch = 0;
+        const std::vector<float> lefts = TileLefts(window);
+        TEST("every application has a tile", lefts.size() >= 18);
+        TEST("the group boxes' tiles stand in one grid of columns, across the window",
+             OnOneGrid(lefts, &columns, &pitch));
+        TEST("which has more than one box's columns", columns > 4);
+        auto* office = window->FindChildById("appsBox:office");
+        auto* internet = window->FindChildById("appsBox:internet");
+        auto* officeTile = window->FindChildById("appsGrid:office:0");
+        auto* internetTile = window->FindChildById("appsGrid:internet:0");
+        if (office && internet && officeTile && internetTile && pitch > 0) {
+            // Two boxes of one row: the second one's first column is a whole
+            // number of columns after the first one's.
+            const bool sameRow = std::abs(office->GetBoundsInWindow().y - internet->GetBoundsInWindow().y) < 1;
+            const float apart = std::abs(officeTile->GetBoundsInWindow().x - internetTile->GetBoundsInWindow().x);
+            TEST("the box beside another continues its columns",
+                 !sameRow || std::abs(apart / pitch - std::round(apart / pitch)) * pitch <= 1.0f);
+        }
+        // A heading over one tile has that tile's column and, with another
+        // sub-category after it on the line, most of the gap beside it too.
+        auto* firstHeading = window->FindChildById("appsSub:internet:0");
+        auto* firstTiles = window->FindChildById("appsGrid:internet:0");
+        auto* nextHeading = window->FindChildById("appsSub:internet:1");
+        TEST("a sub-category of one application has one column of tiles",
+             firstTiles && window->FindChildById("appTile:0") &&
+             std::abs(firstTiles->GetBoundsInWindow().width -
+                      window->FindChildById("appTile:0")->GetBoundsInWindow().width) < 1);
+        if (firstHeading && firstTiles && nextHeading) {
+            const Rect2Df heading = firstHeading->GetBoundsInWindow();
+            const Rect2Df tiles = firstTiles->GetBoundsInWindow();
+            TEST("its heading reaches into the gap beside it", heading.x + heading.width > tiles.x + tiles.width);
+            TEST("and stops short of the next heading", heading.x + heading.width < nextHeading->GetBoundsInWindow().x);
+        }
+
+        // A narrower and a wider window: the grid is laid out again, a grid still.
+        int w = 0, h = 0;
+        window->GetWindowSize(w, h);
+        for (int width : {700, 905}) {
+            window->SetWindowSize(width, h);
+            if (window->onWindowResize) window->onWindowResize(width, h);
+            Frames(window);
+            TEST("still one grid in a window " + std::to_string(width) + " wide", OnOneGrid(TileLefts(window)));
+        }
+
+        // The cards: a split category's tiles under those of the others.
+        auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
+        if (display) {
+            display->SetSelectedIndex(1);
+            if (display->onSegmentSelected) display->onSegmentSelected(1);
+        }
+        Frames(window);
+        TEST("the cards are shown", window->FindChildById("appsCard:internet") != nullptr);
+        TEST("the cards' tiles stand in one grid of columns", OnOneGrid(TileLefts(window)));
+    }
+
+    // ----- the icon's plate: only where asked for -----
+    {
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 0);
+        TEST("the hooks ask for no plate by default", !hooks.iconPlate);
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        const auto& window = starter.Window();
+        starter.ShowApps(Applications(1));
+        Frames(window);
+        auto* button = window->FindChildById("app:0");
+        TEST("a tile has its button", button != nullptr);
+        auto* named = dynamic_cast<UltraCanvasButton*>(button);
+        TEST("with the application's name in the regular weight, not bold",
+             named && named->GetStyle().fontWeight == FontWeight::Normal);
+        TEST("and no plate behind the icon", window->FindChildById("appPlate:0") == nullptr);
+        const float buttonLeft = button ? button->GetBoundsInWindow().x : 0;
+
+        // UOS-Settings ticks "On a background plate" while the window is open.
+        starter.SetOptions("cards", 0, 8, true);
+        Frames(window);
+        auto* plate = window->FindChildById("appPlate:0");
+        button = window->FindChildById("app:0");
+        TEST("the open window gets its plates", plate != nullptr);
+        if (plate && button) {
+            const Rect2Df plateBox = plate->GetBoundsInWindow();
+            const Rect2Df buttonBox = button->GetBoundsInWindow();
+            TEST("a plate is in the middle of its tile",
+                 std::abs((plateBox.x + plateBox.width / 2) - (buttonBox.x + buttonBox.width / 2)) < 1);
+            TEST("and the tile is where it was", std::abs(buttonBox.x - buttonLeft) < 1);
+        }
+        starter.SetOptions("cards", 0, 8, false);
+        Frames(window);
+        TEST("and loses them again", window->FindChildById("appPlate:0") == nullptr);
+
+        // The display, changed there too: shown, and on the window's switch.
+        starter.SetOptions("groups", 0, 8, false);
+        Frames(window);
+        auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
+        TEST("a display chosen in UOS-Settings is shown", window->FindChildById("appsBox:office") != nullptr &&
+                                                             window->FindChildById("appsCard:office") == nullptr);
+        TEST("and the window's switch shows it", display && display->GetSelectedIndex() == 0);
+        // Sub-categories, changed there: a category of three splits.
+        TEST("no sub-categories while a category is never split",
+             window->FindChildById("appsSub:internet:0") == nullptr);
+        starter.SetOptions("groups", 2, 8, false);
+        Frames(window);
+        TEST("Sub-categories chosen in UOS-Settings split the category",
+             window->FindChildById("appsSub:internet:0") != nullptr);
+    }
+    {
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 0);
+        hooks.iconPlate = true;
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        starter.ShowApps(Applications(1));
+        Frames(starter.Window());
+        TEST("a window opened with the plate asked for has it",
+             starter.Window()->FindChildById("appPlate:0") != nullptr);
     }
 
     // ----- the tree beside a list -----

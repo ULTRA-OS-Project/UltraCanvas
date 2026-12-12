@@ -77,10 +77,17 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `background` | `Color background = Color(252, 252, 253)` |  |
 | `border` | `Color border = Color(0, 0, 0, 46)` |  |
-| `accent` | `Color accent = Colors::Selection` | the stripe on the left |
-| `urgentAccent` | `Color urgentAccent = Color(220, 53, 69)` | ... of a critical one: the Error alert's red |
+| `accent` | `Color accent = Colors::Selection` | the stripe on the left, of a normal one |
+| `lowAccent` | `Color lowAccent = Color(150, 156, 168)` | ... of a low one: it can wait |
+| `warningAccent` | `Color warningAccent = Color(232, 147, 12)` | ... of a warning: the Warning alert's amber |
+| `urgentAccent` | `Color urgentAccent = Color(220, 53, 69)` | ... of a critical one or an error: the Error alert's red |
 | `textPrimary` | `Color textPrimary = Color(24, 28, 35)` |  |
 | `textSecondary` | `Color textSecondary = Color(110, 116, 128)` |  |
+| `buttonColor` | `Color buttonColor = Colors::White` | an action button |
+| `buttonHoverColor` | `Color buttonHoverColor = Color(233, 238, 244)` |  |
+| `buttonBorderColor` | `Color buttonBorderColor = Color(0, 0, 0, 60)` |  |
+| `closeHoverColor` | `Color closeHoverColor = Color(0, 0, 0, 30)` | behind the close button's cross |
+| `closePressedColor` | `Color closePressedColor = Color(0, 0, 0, 60)` |  |
 | `appFontSize` | `float appFontSize = 9.5f` |  |
 | `summaryFontSize` | `float summaryFontSize = 12.0f` |  |
 | `bodyFontSize` | `float bodyFontSize = 10.5f` |  |
@@ -88,6 +95,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `maxHeight` | `int maxHeight = 240` | a longer body is cut off |
 | `padding` | `int padding = 10` |  |
 | `gap` | `int gap = 8` | between two toasts |
+
+Methods: `Light`, `Dark`, `AccentFor`
 
 ### struct `NotificationToastContent`
 
@@ -101,6 +110,7 @@ What a toast shows, read from a `system.notification`.
 | `body` | `std::string body` |  |
 | `iconPath` | `std::string iconPath` | a file; an icon-theme name is not drawn |
 | `urgency` | `std::string urgency = "normal"` | "low" \| "normal" \| "critical" |
+| `tone` | `std::string tone` | What kind of news it is, for the stripe: "" (by urgency), "warning" or "error" - the last part of the notification's category. |
 | `actions` | `std::vector<UltraMessage::NotificationAction> actions` | "default" is the click on the body |
 
 Methods: `FromMessage`, `HasDefaultAction`

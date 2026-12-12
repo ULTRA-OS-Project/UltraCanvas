@@ -26,6 +26,15 @@
 // pointer resting on it holds it), when it is dismissed or acted on from
 // anywhere on the bus, and a replacement updates it in place.
 //
+// Looks: NotificationToastStyle::Light() (the default) and ::Dark() are the two
+// stock styles; a desktop with a dark bar gives its host the dark one, or its
+// own colours. The stripe on the left says how much the notification matters:
+// grey for a low one, the theme's accent for a normal one, amber for a warning
+// and red for a critical one or an error. "Warning" and "error" are the
+// notification's category - one whose last part is ".warning" or ".error"
+// ("device.warning", freedesktop's "device.error") - so an application says it
+// in the message it posts, with no field of its own.
+//
 //   UltraCanvasNotificationToastHost toasts;
 //   toasts.SetScreenMargins(0, 0, rightBarWidth, 0);   // keep clear of the bars
 //   toasts.Connect();                                   // or hosts the broker
@@ -41,6 +50,10 @@
 // UltraCanvas dispatcher when none is installed and an application exists).
 // The ULTRA OS desktop (Apps/UltraDesktop) hosts one.
 //
+// Version: 0.2.0 - a dark style (NotificationToastStyle::Dark) and the stripe by what the
+//                  notification is: lowAccent, warningAccent (NotificationToastContent::tone,
+//                  from the category), the action and close buttons' colours in the style;
+//                  the host's SetStyle restyles the toasts on screen; Keep
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -63,13 +76,22 @@ namespace UltraCanvas {
 
 class UltraCanvasWindowBase;   // UltraCanvasWindow is a per-platform alias of a subclass
 
+struct NotificationToastContent;
+
 struct NotificationToastStyle {
     Color background    = Color(252, 252, 253);
     Color border        = Color(0, 0, 0, 46);
-    Color accent        = Colors::Selection;       // the stripe on the left
-    Color urgentAccent  = Color(220, 53, 69);      // ... of a critical one: the Error alert's red
+    Color accent        = Colors::Selection;       // the stripe on the left, of a normal one
+    Color lowAccent     = Color(150, 156, 168);    // ... of a low one: it can wait
+    Color warningAccent = Color(232, 147, 12);     // ... of a warning: the Warning alert's amber
+    Color urgentAccent  = Color(220, 53, 69);      // ... of a critical one or an error: the Error alert's red
     Color textPrimary   = Color(24, 28, 35);
     Color textSecondary = Color(110, 116, 128);
+    Color buttonColor       = Colors::White;           // an action button
+    Color buttonHoverColor  = Color(233, 238, 244);
+    Color buttonBorderColor = Color(0, 0, 0, 60);
+    Color closeHoverColor   = Color(0, 0, 0, 30);      // behind the close button's cross
+    Color closePressedColor = Color(0, 0, 0, 60);
     float appFontSize     = 9.5f;
     float summaryFontSize = 12.0f;
     float bodyFontSize    = 10.5f;
@@ -77,6 +99,16 @@ struct NotificationToastStyle {
     int   maxHeight = 240;    // a longer body is cut off
     int   padding   = 10;
     int   gap       = 8;      // between two toasts
+
+    // The two stock styles: dark text on a light ground (what a default
+    // constructed style is), and light text on a dark one for a desktop
+    // whose bars are dark.
+    static NotificationToastStyle Light();
+    static NotificationToastStyle Dark();
+    // The stripe's colour for `content`: by its tone, else by its urgency.
+    // A normal one's is `accent` as it stands - the element draws the stock
+    // accent as the theme's.
+    Color AccentFor(const NotificationToastContent& content) const;
 };
 
 // What a toast shows, read from a `system.notification`.
@@ -87,6 +119,9 @@ struct NotificationToastContent {
     std::string body;
     std::string iconPath;         // a file; an icon-theme name is not drawn
     std::string urgency = "normal";   // "low" | "normal" | "critical"
+    // What kind of news it is, for the stripe: "" (by urgency), "warning" or
+    // "error" - the last part of the notification's category.
+    std::string tone;
     std::vector<UltraMessage::NotificationAction> actions;   // "default" is the click on the body
 
     // False when the message is not a well-formed system.notification.
@@ -187,6 +222,10 @@ public:
     void Tick(int64_t nowMs);
     // The pointer is on the toast until `nowMs` + 1.5 s: its time is held.
     void Hold(const std::string& notificationId, int64_t nowMs);
+    // The toast stays until it is closed, acted on or withdrawn, whatever
+    // its urgency - a warning that must not be missed and is not critical.
+    // Until it is replaced: a replacement's time is its urgency's again.
+    void Keep(const std::string& notificationId);
 
     size_t GetToastCount() const { return toasts_.size(); }
     // Newest first.
@@ -204,7 +243,9 @@ public:
     // How long a toast of urgency low / normal stays, ms; 0 = until closed.
     // Critical ones always stay until closed.
     void SetTimeouts(int lowMs, int normalMs);
+    // Also restyles the toasts on screen (the desktop's theme changed).
     void SetStyle(const NotificationToastStyle& style);
+    const NotificationToastStyle& GetStyle() const { return style_; }
     // Off: no windows (tests; a host that draws the toasts itself through
     // the callbacks). On by default.
     void SetWindowsEnabled(bool enabled) { windowsEnabled_ = enabled; }

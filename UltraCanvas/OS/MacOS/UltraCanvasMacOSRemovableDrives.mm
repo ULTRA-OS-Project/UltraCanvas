@@ -12,6 +12,7 @@
 // disk under the container (the IOKit service plane, from the container's
 // synthesized disk up), so a drive with two containers is one entry; a
 // build without DiskArbitration lists one entry per volume, as 1.0.0 did.
+// Version: 1.3.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.2.0 - APFS: grouped by the physical disk, not the container
 // Version: 1.1.0 - one entry per drive (DiskArbitration's whole disk), named
 //                  by its vendor and model, with its size and bus
@@ -20,6 +21,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRemovableDrivesBackend.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
@@ -58,9 +60,9 @@ namespace {
 
     std::string BusOfProtocol(const std::string& protocol) {
         if (protocol == "USB") return "USB";
-        if (protocol == "Secure Digital") return "SD card";
+        if (protocol == "Secure Digital") return TrC("drive connection", "SD card");
         if (protocol == "FireWire") return "FireWire";
-        return "External";
+        return TrC("drive connection", "External");
     }
 
 #ifdef ULTRACANVAS_DRIVES_HAS_DISKARBITRATION
@@ -186,7 +188,7 @@ std::vector<RemovableDrive> List(std::string& error) {
             RemovableDrive drive;
             drive.id = path;
             drive.name = disk.name.empty() ? label : disk.name;
-            drive.bus = disk.bus.empty() ? "External" : disk.bus;
+            drive.bus = disk.bus.empty() ? TrC("drive connection", "External") : disk.bus;
             drive.sizeBytes = disk.size != 0 ? disk.size : volumeSize;
             drive.mountPoints.push_back(path);
             drive.labels.push_back(label);
@@ -204,14 +206,17 @@ bool SafelyRemove(const std::string& id, std::string& error) {
     @autoreleasepool {
         NSURL* url = [NSURL fileURLWithPath:@(id.c_str()) isDirectory:YES];
         if (![[NSFileManager defaultManager] fileExistsAtPath:url.path]) {
-            error = "The drive is no longer plugged in.";
+            error = Tr("The drive is no longer plugged in.");
             return false;
         }
         NSError* failure = nil;
         if ([[NSWorkspace sharedWorkspace] unmountAndEjectDeviceAtURL:url error:&failure]) return true;
         const std::string reason = failure ? ToUtf8(failure.localizedDescription) : std::string();
-        error = "The drive could not be ejected" + (reason.empty() ? std::string(".") : ": " + reason) +
-                " If a program still has a file open on it, close it and try again.";
+        // (macOS' own sentence, in the system's language, ends with its full stop.)
+        error = reason.empty()
+                        ? Tr("The drive could not be ejected. If a program still has a file open on it, close it and try again.")
+                        : TrF("The drive could not be ejected: {0} If a program still has a file open on it, close it and "
+                              "try again.", reason);
         return false;
     }
 }

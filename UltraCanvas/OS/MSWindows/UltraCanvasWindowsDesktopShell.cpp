@@ -56,6 +56,7 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.12.0 - the battery's time to empty (SYSTEM_POWER_STATUS::BatteryLifeTime)
 // Version: 1.11.1 - the loudspeaker's messages go through Tr
 // Version: 1.11.0 - GetPointerPosition (GetCursorPos)
 // Version: 1.10.0 - ShowWindowThumbnail / HideWindowThumbnail: DWM live thumbnails (DwmRegisterThumbnail)
@@ -748,6 +749,12 @@ namespace {
         // reports, shown the same way.
         activity.batteryCharging = (power.BatteryFlag & 8) != 0 ||
                                    (power.ACLineStatus == 1 && activity.batteryPercent >= 100);
+        // Seconds of battery left, as Windows estimates it; (DWORD)-1 while
+        // it has no estimate (on the mains, or just after the plug was pulled).
+        if (!activity.batteryCharging && power.BatteryLifeTime != static_cast<DWORD>(-1) &&
+            power.BatteryLifeTime <= 100u * 3600u) {
+            activity.batterySecondsToEmpty = static_cast<int>(power.BatteryLifeTime);
+        }
     }
 
     // The layout of the window being typed into, named the way X11's layouts
