@@ -1,3 +1,86 @@
+#### 2026-12-12 *0.9.675*
+- **Why a drive was not removed is said in the person's language.** The
+  reasons `UltraCanvasRemovableDrives::SafelyRemove` and `List` give - a
+  program still has a file open, the drive is no longer plugged in, Windows
+  did not let it go, UDisks does not answer - were English in every
+  language, as were the labels *SD card*, *External* and *Removable drive*.
+  They go through `Tr` now (17 texts, translated in the 30 languages); what
+  the system itself answered stays as the system gave it.
+- **The Wi-Fi and Bluetooth texts were read a second time.** An independent
+  pass over the 99 wireless texts in the 30 languages corrected 65 entries:
+  "Bluetooth" left in English in running Chinese text, a paired device
+  "detached" instead of deleted in Japanese, two words for pairing in
+  Russian, "disconnect" readable as "decide" in Indonesian, Windows'
+  settings and its WLAN service under the names Windows shows in Spanish,
+  French, Italian and Portuguese, and single entries in Czech, German,
+  Hungarian, Romanian and Vietnamese. The desktop's own catalogue follows in
+  the same places.
+- **New: `UltraCanvasSystemPower`, for a desktop that has to save power
+  itself.** How long the person has been away (`GetIdleSeconds`), whether a
+  program asked for the screen to stay on (`IsIdleInhibited`: logind's idle
+  inhibitors, and `org.freedesktop.ScreenSaver.Inhibit` once
+  `ServeIdleInhibition` serves it), the screen's backlight
+  (`GetScreenBrightness`, `SetScreenBrightness`), `IsOnBattery`, and
+  `CanSuspend` / `Suspend`. `HasSystemPowerManager` says whether something
+  else already dims and suspends - Windows, macOS, or a desktop
+  environment's power manager on Linux - so a desktop only steps in where
+  nobody else does. Linux backend (the X server's idle counter or, in a
+  Wayland build, the compositor's `ext-idle-notify`; logind;
+  `/sys/class/backlight`). On X11 a program that suspends the X screen
+  saver to keep the screen on counts as an inhibition too. `SystemPowerProbe`
+  (with the tests) prints the readings on the computer it is run on and
+  tries the backlight and the suspend there.
+- **The battery reading says how long it lasts.**
+  `DesktopDeviceActivity::batterySecondsToEmpty` and `batterySecondsToFull`
+  (`UltraCanvasDesktopShell::ReadDeviceActivity`): the time at the rate of
+  the moment, from the battery's energy and power on Linux and from
+  Windows' own estimate (time to empty only), -1 while the system has none.
+  On Linux a wireless mouse's or keyboard's battery is no longer taken for
+  the computer's.
+- **Notification toasts have a dark look, and the stripe says what kind of
+  news it is.** `UltraCanvasNotificationToast` had one light style for every
+  notification, drawn light also beside a dark desktop's bars, and its stripe
+  was the accent colour for everything but a critical one.
+  `NotificationToastStyle::Dark()` is the second stock style beside
+  `Light()`, a style now holds the action and close buttons' colours too, and
+  `UltraCanvasNotificationToastHost::SetStyle` restyles the toasts already
+  on screen. The stripe is grey for a low-priority notification
+  (`lowAccent`), the accent for an ordinary one, amber for a warning
+  (`warningAccent`) and red for a critical one or an error - a warning or an
+  error being a category whose last part says so (`device.warning`,
+  freedesktop's `device.error`), read into `NotificationToastContent::tone`.
+- **A toast can be kept until closed.**
+  `UltraCanvasNotificationToastHost::Keep(id)` holds a toast until it is
+  closed, acted on or withdrawn, whatever its urgency - for a warning that
+  must not be missed and is not critical.
+- **`UltraCanvasWireless`: the reasons a call fails with are translated.**
+  Every `error` a Wi-Fi or Bluetooth call answers with, a status' `error`
+  and a Bluetooth device's `kind` were English text put together with `+`,
+  shown to the person as they were - English in every language. They now go
+  through `Tr` / `TrF` (99 texts in the standard catalogue,
+  `media/locale/<language>/Standard.json`, translated in all 30 languages),
+  with the network's name, the device's address and the system's own message
+  as placeholders ("Could not join {0} - is the password right?"), in the
+  shared half (`core/UltraCanvasWireless.cpp`) and the Linux, Windows and
+  macOS backends. What NetworkManager, BlueZ, Windows or macOS said itself
+  stays in the system's words.
+  - "Wi-Fi / Bluetooth could not be switched on / off" are four whole
+    sentences instead of one glued from halves.
+  - The backends no longer tell "no adapter" from "no answer" by comparing
+    the message text (which a translation would have broken) but by a flag
+    (`FindWifiDevice`, `ReadTree`, `OpenWlan`).
+  - "This build has no Wi-Fi / Bluetooth support" no longer names the header
+    that was missing at build time.
+  - "The system bus is not reachable" (`UltraCanvasLinuxSystemBus.h`), which
+    stands inside those sentences when NetworkManager, BlueZ or UDisks cannot
+    be asked at all, is translated too; only GLib's own message after it is
+    not.
+  - Where a language has one word for joining a network and connecting a
+    device (German, Greek, Spanish, Hungarian, Italian, Japanese, Korean,
+    Norwegian, Dutch, both Portuguese, Swedish, Vietnamese), the Wi-Fi
+    sentences name the network ("... mit dem Netzwerk {0} ..."), so they do
+    not read like the Bluetooth ones.
+
 #### 2026-12-12 *0.9.674*
 - **CI: the macOS Intel row installs its build tools again.** Homebrew builds
   no bottles for x86_64 Macs any more, so *Install build tools (macOS)* had
