@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.2.14*
+- **A theme of its own: System, Light or Dark.** A Theme row under Display in Settings. System follows the desktop, Light and Dark hold for UltraAuthenticator alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-02 *0.2.13*
 - **Recovery uses the machine's UltraAccount sign-in.** The account moved to
   the UltraStore portal (`Docs/UltraAccount/CHANGELOG.md`, 0.2.0), where

@@ -1,1 +1,0 @@
-- **A theme of its own: System, Light or Dark.** A Theme button in the top bar opens the choice. System follows the desktop, Light and Dark hold for UltraFeedback Admin alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).

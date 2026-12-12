@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.15*
+- **A theme of its own: System, Light or Dark.** Settings > Display > Theme. System follows the desktop, Light and Dark hold for UltraSnip alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-25 *0.1.14*
 - **Started again from a terminal, UltraSnip answers in your language.**
   "UltraSnip is already running: handed the request to it." and "... is
