@@ -1,0 +1,60 @@
+{
+  "@language": "en",
+  "@inherited": [
+    "Back",
+    "Forward",
+    "Redo",
+    "Save",
+    "Shown",
+    "Undo"
+  ],
+  "\"{0}\" is not a page of this folder.": "\"{0}\" is not a page of this folder.",
+  "A CLICK ON A LINK": "A CLICK ON A LINK",
+  "A click on a link edits its text": "A click on a link edits its text",
+  "A click on a link follows it": "A click on a link follows it",
+  "Changes not saved": "Changes not saved",
+  "Changes not saved yet": "Changes not saved yet",
+  "Done again": "Done again",
+  "Editing: Enter keeps the text, Shift+Enter starts a new line, Escape drops the change": "Editing: Enter keeps the text, Shift+Enter starts a new line, Escape drops the change",
+  "Edits its text": "Edits its text",
+  "Follows it": "Follows it",
+  "Leads out of this folder: {0}": "Leads out of this folder: {0}",
+  "Leads to \"{0}\", which is not in the folder": "Leads to \"{0}\", which is not in the folder",
+  "Leads to #{0} on this page": "Leads to #{0} on this page",
+  "Leads to {0}": "Leads to {0}",
+  "Left out": "Left out",
+  "Nothing to save": "Nothing to save",
+  "PAGES": "PAGES",
+  "Read from the file again": "Read from the file again",
+  "Read the file again": "Read the file again",
+  "Save {n} page": {
+    "one": "Save {n} page",
+    "other": "Save {n} pages"
+  },
+  "Saved {n} page": {
+    "one": "Saved {n} page",
+    "other": "Saved {n} pages"
+  },
+  "Show in the browser": "Show in the browser",
+  "STYLES AND PICTURES FROM THE WEB": "STYLES AND PICTURES FROM THE WEB",
+  "Text changed; Save writes it to the file": "Text changed; Save writes it to the file",
+  "The saved file, as the system's browser shows it - with its scripts": "The saved file, as the system's browser shows it - with its scripts",
+  "The text is gone from the page; Undo brings it back": "The text is gone from the page; Undo brings it back",
+  "This link leads to \"{0}\", which is not in the folder.": "This link leads to \"{0}\", which is not in the folder.",
+  "THIS PAGE": "THIS PAGE",
+  "This page has changes that are not saved. Read it from its file again and drop them?": "This page has changes that are not saved. Read it from its file again and drop them?",
+  "This page has no place named \"{0}\".": "This page has no place named \"{0}\".",
+  "This text cannot be changed here.": "This text cannot be changed here.",
+  "This text is not in the page's file as it is shown, and cannot be changed here.": "This text is not in the page's file as it is shown, and cannot be changed here.",
+  "Title (the browser tab, search results)": "Title (the browser tab, search results)",
+  "Title changed; Save writes it to the file": "Title changed; Save writes it to the file",
+  "Undone": "Undone",
+  "{0} is no page; it was opened with its own program.": "{0} is no page; it was opened with its own program.",
+  "{0} is not a link to a page.": "{0} is not a link to a page.",
+  "{0} leads out of this folder; it was opened outside UltraPress.": "{0} leads out of this folder; it was opened outside UltraPress.",
+  "{0} was not saved: {1}": "{0} was not saved: {1}",
+  "{n} page has changes that are not saved. Save it before closing?": {
+    "one": "{n} page has changes that are not saved. Save it before closing?",
+    "other": "{n} pages have changes that are not saved. Save them before closing?"
+  }
+}

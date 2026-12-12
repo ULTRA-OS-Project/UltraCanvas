@@ -15,7 +15,11 @@ JavaScript, through UltraSite (styled pages, the default), or WebAssembly,
 whose renderer release follows
 ([`UltraPressDesignProposal.md`](../Research/UltraPressDesignProposal.md),
 [`UltraSiteStaticSitesProposal.md`](../Research/UltraSiteStaticSitesProposal.md)).
-**Last Modified:** 2026-11-17
+A website that already exists - a folder of HTML files - opens too, as it
+is: its pages are shown as a visitor sees them, walked by their own links,
+and their text is edited in place and saved back into the same files (*An
+existing website* below).
+**Last Modified:** 2026-12-12
 **Author:** UltraCanvas Framework / ULTRA OS
 
 UltraPress is the website and shop builder of ULTRA OS: a WordPress-class
@@ -37,6 +41,7 @@ This app versions itself: [`CHANGELOG.md`](CHANGELOG.md).
 UltraPress                    # the start window: open a site folder, or create a new site in one
 UltraPress mysite             # the editor: pages and blocks on the left, the page in the middle, properties on the right
 UltraPress mysite --check     # render every page without a window; element counts and warnings
+UltraPress ~/Sites/bakery     # a folder of HTML files: an existing website, its text edited in place (below)
 ```
 
 `UltraPress` is one program: a command word first (`new`, `check`, `page`,
@@ -116,6 +121,75 @@ colours (`accent`, `ink`, `inkSoft`, `paper`, `paperSoft`, `rule`,
 `night`, `nightSoft`, `onDark`, `tile`) and `fontFamily` reach it through
 `PaletteFromTheme`. Under Emscripten the same renderer is the published
 page; on the desktop it is the editor's preview, pixel for pixel.
+
+## An existing website
+
+```bash
+UltraPress ~/Sites/bakery             # a folder of HTML files: the website editor
+UltraPress ~/Sites/bakery/about.html  # one of its pages: its folder is the site, that page is shown first
+```
+
+A folder that holds no `site.json` but HTML pages is a website that already
+exists - written by hand, by another tool, downloaded from its host.
+UltraPress does not convert it. It opens it as it is
+(`Apps/UltraPress/ui/UltraPressHtmlSiteWindow.h`,
+`engine/UltraPressHtmlSite.h`): *Open a site folder…* in the start window
+takes such a folder as it takes a site, and it is remembered under *Opened
+last* the same way.
+
+**What you see.** The page in the middle, built by the framework's HTML
+reader into real elements with the site's own style sheets and pictures -
+what a visitor sees, without scripts. The pages of the folder are listed at
+the left (every `.html`, `.htm` and `.xhtml` file, folder by folder; hidden
+folders and `node_modules` are left out); a changed page carries a dot until
+it is saved.
+
+**Walking the site.** A click on a link shows the page it leads to - the
+menu works as it does in a browser - and *Back* / *Forward* (Alt+Left,
+Alt+Right) go where a browser's do. A link's address is read as a web
+server would: relative to the page, from the root with a leading `/`,
+against a `<base href>`, a folder as its `index.html`, `about` as
+`about.html`. A `#fragment` scrolls to its place. A link that leaves the
+folder - a web address, `mailto:`, `tel:` - is handed to the system; one
+that leads to a file that is not there is said in the status line under the
+page, which also names where the link under the pointer leads.
+
+**Editing text.** A click on any text that is no link puts a field where
+the text stood, in its font and colour. Type; **Enter** keeps the change,
+**Shift+Enter** starts a new line (a `<br>`), **Escape** drops it; a click
+elsewhere keeps it too. To change the words of a link - the menu's - switch
+*A click on a link* from *Follows it* to *Edits its text*. The page's title
+(the browser tab, search results) is a field in the side column.
+
+**What is written.** Only the characters that differ. The change goes into
+the page's source where the words stand: the markup around them, the
+attributes, the indentation, the entities the author wrote (`&mdash;`), the
+comments and the scripts are byte for byte what they were, and so are the
+file's line ends. Text typed inside bold words or a link stays bold or part
+of the link; what is typed is escaped. *Undo* / *Redo* (Ctrl+Z, Ctrl+Y) go
+through a page's changes step by step. **Save** (Ctrl+S) writes every
+changed page to its file - beside it first, then moved into place - and
+refuses a file that another program changed since it was opened (*Read the
+file again* takes that version). Closing the window over unsaved changes
+asks first. Nothing is uploaded: the folder is yours to publish as before.
+
+**Charsets.** UTF-8 pages are written as they are. A page in Windows-1252 or
+ISO-8859-1 (named in its `<meta>`, or not UTF-8 and unnamed, as browsers
+take it) keeps its bytes; what you type that is not ASCII goes in as a
+numeric reference (`&#233;`), which reads the same whatever the file is
+taken for. A page in another charset (Shift_JIS, ISO-8859-2, UTF-16 ...)
+is shown and walked but not edited; the status line says so.
+
+**Limits.** No JavaScript runs, so what a script builds is not on the page;
+*Show in the browser* opens the saved file in the system's browser for
+that. The page is drawn by the HTML reader, whose CSS is a large subset
+(`Docs/UltraCanvas/UltraCanvasHTMLReader.md`, *Limits*) - a complex layout
+may look simpler than in a browser, and its text is edited all the same.
+Text is what is edited: no formatting is added or removed, no pictures,
+links' addresses, pages or menus are changed, and text deleted from a link
+leaves the link, empty. Style sheets and pictures a page takes from other
+sites are fetched once each (*Styles and pictures from the web: Left out*
+stops that).
 
 ## The two outputs
 

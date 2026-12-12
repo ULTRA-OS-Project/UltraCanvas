@@ -1,5 +1,6 @@
 // Apps/UltraPress/ui/UltraPressStart.cpp
 // See UltraPressStart.h.
+// Version: 0.10.0 - a folder of HTML pages - a website that already exists - is opened like a site
 // Version: 0.9.0 - the title and the hint in a column at the left; the sites opened last as tiles, each with a
 //                  picture of the site (its front page's social card or first picture) and its folder's name
 // Version: 0.8.6 - the form's rows laid out by the page (AddField, AddButton, AddNote)
@@ -11,6 +12,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressStart.h"
 
+#include "UltraPressHtmlSite.h"
 #include "UltraPressModel.h"
 #include "UltraPressPublish.h"
 
@@ -39,10 +41,17 @@ const int kWidth = 980;
 const int kSideWidth = 260;
 const int kRecentShown = 5;
 
-// Whether a folder holds a site: the one file every site has.
+// Whether a folder holds a site of UltraPress's own: the one file every
+// site has.
 bool HoldsSite(const std::string& dir) {
     std::error_code ec;
     return std::filesystem::is_regular_file(PathFromUtf8(dir) / "site.json", ec);
+}
+
+// Whether a folder can be opened: a site, or a website that already exists
+// (HTML pages; the website editor, UltraPressHtmlSiteWindow.h).
+bool CanOpen(const std::string& dir) {
+    return HoldsSite(dir) || HtmlSite::HoldsPages(dir);
 }
 
 // A picture of the site for its tile: the front page's social card
@@ -107,7 +116,7 @@ std::shared_ptr<UltraCanvasStartPage> StartWindow::BuildPage(const std::string& 
     page_->SetTitle("UltraPress");
     page_->SetHint(hint);
     page_->SetRecentTiles("Opened last", recent, [this](const std::string& dir) {
-        if (HoldsSite(dir)) {
+        if (CanOpen(dir)) {
             HandOver(dir);
             return;
         }
@@ -116,7 +125,9 @@ std::shared_ptr<UltraCanvasStartPage> StartWindow::BuildPage(const std::string& 
         if (onSiteGone) onSiteGone(dir);
     }, kRecentShown, kRecentShown, SitePicture);
     page_->AddAction("Open a site folder\xE2\x80\xA6", [this]() { OpenExisting(); },
-                     "A folder with a site.json - one made by UltraPress, or by `ultrapress new`.");
+                     "A folder with a site.json - one made by UltraPress, or by `ultrapress new` - or the folder "
+                     "of a website that already exists: its HTML pages are shown as they are, and their text is "
+                     "edited in place and saved back into the same files.");
 
     // ---- a new site: its name, and the folder it goes into ----
     page_->AddSection("A new site");
@@ -148,9 +159,9 @@ void StartWindow::OpenExisting() {
     if (!suggestion_.empty()) opts.SetInitialDirectory(suggestion_);
     UltraCanvasFileLoader::SelectFolderDialog(opts, [this](DialogResult result, const std::string& dir) {
         if (result != DialogResult::OK || dir.empty()) return;
-        if (!HoldsSite(dir)) {
+        if (!CanOpen(dir)) {
             // Said here, with the way on: the form below makes a site there.
-            Say("\"" + dir + "\" holds no site (no site.json). A new site can be created in it below.", true);
+            Say("\"" + dir + "\" holds no site (no site.json, no HTML pages). A new site can be created in it below.", true);
             suggestion_ = dir;
             if (name_) name_->SetText(NameFromFolder(dir));
             return;
@@ -165,7 +176,7 @@ void StartWindow::CreateNew() {
     if (!suggestion_.empty()) opts.SetInitialDirectory(suggestion_);
     UltraCanvasFileLoader::SelectFolderDialog(opts, [this](DialogResult result, const std::string& dir) {
         if (result != DialogResult::OK || dir.empty()) return;
-        if (HoldsSite(dir)) {
+        if (CanOpen(dir)) {
             Say("\"" + dir + "\" already holds a site; open it instead.", true);
             return;
         }

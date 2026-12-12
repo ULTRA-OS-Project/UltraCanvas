@@ -3,6 +3,8 @@
 // This layer is framework-independent (std C++ only) so it can be unit-tested
 // without linking the UltraCanvas library. The DOM is consumed by
 // HTMLStyleResolver (CSS cascade) and HTMLElementBuilder (native element trees).
+// Version: 1.5.0 - Node::sourceStart / sourceEnd: where a node was read from, so an
+//                  editor can rewrite one text and leave the rest of the file alone
 // Version: 1.4.0 - EscapeText: text made safe to put in HTML (the inverse of DecodeEntities)
 // Version: 1.3.1 - merged: the Lines layout (1.3.0) beside the inline-aware single
 //                  line and the node overload (1.2.1, 1.2.2), made side by side
@@ -14,10 +16,11 @@
 // Version: 1.2.0 - foreign content keeps its vocabulary's case; attribute lookup
 //                  is exact, then ASCII case-insensitive
 // Version: 1.1.0 - doctype and quirksMode
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <vector>
 #include <memory>
@@ -57,6 +60,18 @@ struct Node {
 
     std::vector<NodePtr> children;
     Node* parent = nullptr;
+
+    // Where the parser read the node, as byte offsets into the text it was
+    // given: a Text node's characters as they are written there (entities
+    // not decoded, the whitespace of the file), an Element's start tag from
+    // its '<' to past its '>'. kNoSource for a node that is not in the text -
+    // the html / head / body the parser supplies, a node built by hand. What
+    // an editor needs to change one piece of text and leave every other byte
+    // of the file as it was (HTMLSourceText.h).
+    static constexpr size_t kNoSource = static_cast<size_t>(-1);
+    size_t sourceStart = kNoSource;
+    size_t sourceEnd = kNoSource;
+    bool HasSource() const { return sourceStart != kNoSource && sourceEnd != kNoSource && sourceEnd >= sourceStart; }
 
     bool IsElement() const { return type == NodeType::Element; }
     bool IsElement(const std::string& tagName) const {
