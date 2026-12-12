@@ -345,8 +345,12 @@ scrolls.
 
 On Linux, and on Windows when UltraDesktop runs instead of Explorer, the
 programs' **tray icons** (a chat program, a cloud drive, a VPN client)
-appear here too, above the services. A click opens the program, and a
-right-click opens its menu. On Linux UltraDesktop is then the tray every
+are reached from here too. They are not all put on the bar: the **Other**
+button, above the services, opens a list of them. A click on a program
+there is a click on its icon, a right-click opens its menu, and its switch
+**On the bar** gives the icon a place of its own on the info panel - switch
+it on for the programs you look at often, and leave the rest in the list.
+On the bar, a click opens the program, and a right-click opens its menu. On Linux UltraDesktop is then the tray every
 such program registers with, so another desktop's tray must not be running
 at the same time; the icons' menus are drawn by UltraDesktop, submenus and
 check marks included.
@@ -585,8 +589,9 @@ in again**.
 
 From then on, UltraDesktop is the whole desktop:
 
-- the programs' **tray icons** are on the info panel, and their balloons
-  appear as notifications;
+- the programs' **tray icons** are behind the info panel's **Other**
+  button (and on the bar, for those switched *On the bar* there), and their
+  balloons appear as notifications;
 - a tap of the **Win key** opens **Applications**;
 - **Win+V** opens UltraDesktop's clipboard history;
 - the **wallpaper** covers every monitor, and a monitor you plug in is covered
@@ -736,8 +741,9 @@ monitors: put the taskbar on the top or bottom edge, or make the right-hand
 monitor the primary.
 
 **I can't find the tray icons.** Beside Explorer they are in Explorer's
-taskbar; move the pointer to the bottom edge. Instead of Explorer they are on
-UltraDesktop's info panel.
+taskbar; move the pointer to the bottom edge. Instead of Explorer they are
+behind the **Other** button of UltraDesktop's info panel; a program's icon
+is on the bar itself once its switch *On the bar* is on in that list.
 
 **The taskbar shows no windows.** On macOS that is expected. On Linux, a window
 manager has to be running.

@@ -14,6 +14,7 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.3.0 - trayOnBar: the tray icons with a place on the info bar
 // Version: 1.2.0 - appsIconPlate: off by default, kept across a save
 // Version: 1.1.0 - the Pinned and ULTRA OS app suite groups; appsDisplay
 // Version: 1.0.0
@@ -699,6 +700,25 @@ void TestBatteryAndRamDisc() {
     Check(doubled.FromJson(R"({"hiddenInfoItems":["mail","mail","future-thing"]})", &error) &&
               doubled.hiddenInfoItems == std::vector<std::string>({"mail", "future-thing"}),
           "a repeated id is read once; an id this desktop does not know is kept");
+
+    std::cout << "\nThe tray icons with a place on the info bar\n";
+    DesktopSettings tray;
+    Check(tray.trayOnBar.empty() && !tray.TrayIconOnBar("ChatCube"),
+          "no program's tray icon is on the bar by itself");
+    tray.SetTrayIconOnBar("ChatCube", true);
+    tray.SetTrayIconOnBar("ChatCube", true);
+    tray.SetTrayIconOnBar("Teams", true);
+    tray.SetTrayIconOnBar("", true);
+    Check(tray.trayOnBar == std::vector<std::string>({"ChatCube", "Teams"}), "put there once each, never a nameless one");
+    DesktopSettings trayAgain;
+    Check(trayAgain.FromJson(tray.ToJson(), &error) && trayAgain.TrayIconOnBar("ChatCube") &&
+              trayAgain.TrayIconOnBar("Teams") && !trayAgain.TrayIconOnBar("OneDrive"),
+          "the choice survives a save");
+    trayAgain.SetTrayIconOnBar("ChatCube", false);
+    Check(!trayAgain.TrayIconOnBar("ChatCube") && trayAgain.trayOnBar.size() == 1, "and an icon is taken off again");
+    Check(DesktopSettings::TrayProgram("ChatCube", "ChatCube: 2 unread") == "ChatCube" &&
+              DesktopSettings::TrayProgram("", "Backup") == "Backup",
+          "kept by the program's name, or by the tooltip of a program that gives none");
 }
 
 int main() {

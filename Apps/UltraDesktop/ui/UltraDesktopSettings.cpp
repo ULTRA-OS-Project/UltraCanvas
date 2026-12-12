@@ -5,6 +5,7 @@
 // Version: 0.23.0 - appsIconPlate
 // Version: 0.22.0 - appsDisplay ("groups", "cards" or "tree"; an old appsView "tree" is the tree)
 // Version: 0.21.0 - two more widget kinds: "system" (the system monitor) and "air" (air quality)
+// Version: 0.24.0 - trayOnBar
 // Version: 0.20.1 - InfoItemTitle
 // Version: 0.20.0 - widgets.stocksSource and stocksKeyStamp; the Finnhub key in a vault
 // Version: 0.19.0 - widgets (the weather on the bars, the widget board)
@@ -148,6 +149,9 @@ std::string DesktopSettings::ToJson() const {
     JSONValue hidden = JSONValue::MakeArray();
     for (const std::string& id : hiddenInfoItems) hidden.Append(JSONValue(id));
     root.Set("hiddenInfoItems", std::move(hidden));
+    JSONValue onBar = JSONValue::MakeArray();
+    for (const std::string& program : trayOnBar) onBar.Append(JSONValue(program));
+    root.Set("trayOnBar", std::move(onBar));
     JSONValue icons = JSONValue::MakeObject();
     for (const auto& [name, place] : desktopIcons) {
         JSONValue at = JSONValue::MakeObject();
@@ -265,6 +269,10 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     const JSONValue& hidden = root.Get("hiddenInfoItems");
     for (size_t i = 0; i < hidden.GetSize(); ++i) {
         loaded.SetShowsInfoItem(hidden.At(i).GetString(), false);   // once each
+    }
+    const JSONValue& onBar = root.Get("trayOnBar");
+    for (size_t i = 0; i < onBar.GetSize(); ++i) {
+        loaded.SetTrayIconOnBar(onBar.At(i).GetString(), true);   // once each
     }
     const std::string clock = root.Get("clockStyle").GetString(loaded.clockStyle);
     if (IsClockStyle(clock)) loaded.clockStyle = clock;
@@ -594,6 +602,21 @@ void DesktopSettings::SetShowsInfoItem(const std::string& id, bool shown) {
                               hiddenInfoItems.end());
     }
     if (!shown && showing && !id.empty()) hiddenInfoItems.push_back(id);
+}
+
+bool DesktopSettings::TrayIconOnBar(const std::string& program) const {
+    return std::find(trayOnBar.begin(), trayOnBar.end(), program) != trayOnBar.end();
+}
+
+void DesktopSettings::SetTrayIconOnBar(const std::string& program, bool onBar) {
+    if (program.empty()) return;
+    const bool already = TrayIconOnBar(program);
+    if (onBar && !already) trayOnBar.push_back(program);
+    if (!onBar && already) trayOnBar.erase(std::remove(trayOnBar.begin(), trayOnBar.end(), program), trayOnBar.end());
+}
+
+std::string DesktopSettings::TrayProgram(const std::string& appClass, const std::string& tooltip) {
+    return !appClass.empty() ? appClass : tooltip;
 }
 
 void DesktopSettings::SetPinned(const std::string& key, bool pinned) {

@@ -2,6 +2,10 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.11.0 - the other programs' tray icons wait behind an "Other" button of the info bar
+//                  (OpenTrayPanel) and only those switched on there have a place on the bar
+//                  (DesktopSettings::trayOnBar); they stand above the services also when the
+//                  Email icon is hidden; the organiser's icons 2 px apart, as the info bar's
 // Version: 0.10.5 - the Apps window's settings from UOS-Settings (Launcher > Display) taken over
 //                  live: its display, sub-categories, Recent count and the icons' plate
 // Version: 0.10.4 - the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
@@ -87,6 +91,7 @@
 #include "UltraDesktopTasksWindow.h"
 #include "UltraDesktopVolumePanel.h"
 #include "UltraDesktopTrafficPanel.h"
+#include "UltraDesktopTrayPanel.h"
 #include "UltraDesktopWifiPanel.h"
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
@@ -159,6 +164,9 @@ constexpr int   kBarIcon        = 24;
 constexpr int   kDesktopButtonShort = 26;
 constexpr float kDesktopNumberSize  = 12;
 constexpr float kBarSpacing     = 6;    // between two items of a group (MakeGroup)
+// The organiser's items (the desktops, the boards, the clipboard, Snip, the
+// to-do list) stand as close as the info panel's under them.
+constexpr float kOrganiserSpacing = 2;
 // The running applications when they do not all fit (FitRunningButtons):
 // first the gap shrinks, then the highlight around the icon - the icon
 // itself keeps its size.
@@ -247,6 +255,8 @@ std::string RunningGroupKey(const DesktopWindowInfo& w) {
     return "window:" + std::to_string(w.id);
 }
 const char* const kTrayPrefix = "tray:";
+// The info panel's button to the tray icons that have no place on the bar.
+const char* const kTrayOther = "trayother";
 
 // The window's native handle as the id the desktop shell module takes: an
 // X11 Window is an integer, a HWND or NSWindow a pointer. A template, so the
@@ -561,6 +571,7 @@ void UltraDesktopWindow::BuildLayout() {
     trayIcons_.clear();
     trayTooltips_.clear();
     trayMenus_.clear();
+    if (trayPanel_ && trayPanel_->IsOpen()) trayPanel_->Close();   // its button goes with the panel
     if (trayHost_.IsRunning()) trayDirty_.store(true);
     running_.reset();
     organiser_.reset();
@@ -2193,6 +2204,11 @@ void UltraDesktopWindow::ShowPinnedMenu(const UCDesktopEntry& entry, int windowX
 std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool vertical, bool desktopsApart) {
     // The desktop organiser: virtual desktops, then the board, clipboard, screenshot.
     organiser_ = MakeGroup("Organiser", vertical, true);
+    {
+        ToolbarAppearance close = organiser_->GetAppearance();
+        close.itemSpacing = kOrganiserSpacing;
+        organiser_->SetAppearance(close);
+    }
     // The desktops lead the organiser, or have a row of their own (the
     // panel layout): RefreshDesktops looks for them on desktopBar_.
     desktopBar_ = desktopsApart ? MakeGroup("Organiser.Desktops", false, true) : organiser_;
@@ -4326,21 +4342,61 @@ void UltraDesktopWindow::StartSnipShortcut() {
 void UltraDesktopWindow::RefreshTray() {
     if (!info_ || !trayHost_.IsRunning()) return;
     // Switched off in the settings: none, and any shown go.
-    const std::vector<DesktopTrayIcon> icons = settings_.ShowsInfoItem("tray") ? trayHost_.ListIcons()
-                                                                                 : std::vector<DesktopTrayIcon>();
+    trayList_ = settings_.ShowsInfoItem("tray") ? trayHost_.ListIcons() : std::vector<DesktopTrayIcon>();
+    // On the bar: only the programs the person put there (the tray panel's
+    // switch). The others wait behind the "Other" button - every program
+    // that has an icon used to get a place by itself, and filled the bar.
+    std::vector<DesktopTrayIcon> icons;
+    for (const DesktopTrayIcon& icon : trayList_) {
+        if (settings_.TrayIconOnBar(DesktopSettings::TrayProgram(icon.appClass, icon.tooltip))) icons.push_back(icon);
+    }
+    const bool others = icons.size() < trayList_.size();
     std::set<std::string> wanted;
     for (const DesktopTrayIcon& icon : icons) wanted.insert(kTrayPrefix + icon.id);
+    // Every icon's menu, also of those behind the button.
+    trayMenus_.clear();
+    for (const DesktopTrayIcon& icon : trayList_) trayMenus_[kTrayPrefix + icon.id] = icon.menu;
 
     // Gone icons leave the panel.
     for (auto it = trayIcons_.begin(); it != trayIcons_.end();) {
         if (wanted.count(it->first) == 0) {
             info_->RemoveItem(it->first);
             trayTooltips_.erase(it->first);
-            trayMenus_.erase(it->first);
             it = trayIcons_.erase(it);
         } else {
             ++it;
         }
+    }
+
+    // Where the tray's part of the panel ends: before the first service. (It
+    // was "before Email", so with that icon hidden a program's icon landed
+    // under the services, at the bar's foot.)
+    const auto firstService = [this]() {
+        int first = -1;
+        for (const InfoItem& item : DesktopSettings::InfoItems()) {
+            const int at = info_->GetItemIndex(item.id);
+            if (at >= 0 && (first < 0 || at < first)) first = at;
+        }
+        return first;
+    };
+
+    // The button to the others: there while there are any, and the first of
+    // the tray's part.
+    if (others && info_->GetItemIndex(kTrayOther) < 0) {
+        auto other = info_->AddButton(kTrayOther, "", IconPath("other.svg"), [this]() { OpenTrayPanel(); });
+        StyleBarButton(other);
+        other->SetElementSize(Size2Df(static_cast<float>(InfoButtonSize()), static_cast<float>(InfoButtonSize())));
+        other->SetIconSize(InfoIconSize(), InfoIconSize());
+        other->SetTooltip(Tr("Other programs' tray icons"));
+        int to = firstService();
+        for (const auto& [shownId, file] : trayIcons_) {
+            const int at = info_->GetItemIndex(shownId);
+            if (at >= 0 && (to < 0 || at < to)) to = at;
+        }
+        const int from = info_->GetItemIndex(kTrayOther);
+        if (to >= 0 && from > to) info_->MoveItem(from, to);
+    } else if (!others && info_->GetItemIndex(kTrayOther) >= 0) {
+        info_->RemoveItem(kTrayOther);
     }
 
     for (const DesktopTrayIcon& icon : icons) {
@@ -4376,7 +4432,7 @@ void UltraDesktopWindow::RefreshTray() {
             };
             // Above the services, in the order the programs added them.
             const int from = info_->GetItemIndex(itemId);
-            const int to = info_->GetItemIndex("mail");
+            const int to = firstService();
             if (to >= 0 && from > to) info_->MoveItem(from, to);
             trayIcons_[itemId] = icon.iconFile;
         } else {
@@ -4397,12 +4453,14 @@ void UltraDesktopWindow::RefreshTray() {
             }
         }
         if (!button) continue;
-        trayMenus_[itemId] = icon.menu;
         const std::string tooltip = icon.tooltip.empty() ? icon.appClass : icon.tooltip;
         if (trayTooltips_[itemId] != tooltip) {
             trayTooltips_[itemId] = tooltip;
             button->SetTooltip(tooltip);
         }
+    }
+    // A balloon, also of a program whose icon is behind the button.
+    for (const DesktopTrayIcon& icon : trayList_) {
         if (icon.balloonSerial != 0 && trayBalloons_[icon.id] != icon.balloonSerial) {
             trayBalloons_[icon.id] = icon.balloonSerial;
             ShowTrayBalloon(icon);
@@ -4410,6 +4468,55 @@ void UltraDesktopWindow::RefreshTray() {
     }
     info_->InvalidateLayout();
     info_->RequestRedraw();
+    if (trayPanel_ && trayPanel_->IsOpen()) trayPanel_->Refresh();
+}
+
+void UltraDesktopWindow::OpenTrayPanel() {
+    if (!window_ || !info_) return;
+    if (!trayPanel_) {
+        TrayPanelHooks hooks;
+        hooks.list = [this]() {
+            std::vector<TrayPanelEntry> entries;
+            for (const DesktopTrayIcon& icon : trayList_) {
+                TrayPanelEntry entry;
+                entry.id = icon.id;
+                entry.program = DesktopSettings::TrayProgram(icon.appClass, icon.tooltip);
+                entry.name = !icon.appClass.empty() ? icon.appClass : icon.tooltip;
+                entry.detail = icon.tooltip;
+                entry.iconFile = icon.iconFile;
+                entry.onBar = settings_.TrayIconOnBar(entry.program);
+                entries.push_back(std::move(entry));
+            }
+            return entries;
+        };
+        hooks.click = [this](const std::string& id) { trayHost_.Click(id, TrayClick::Left); };
+        hooks.menu = [this](const std::string& id) {
+            // A program that hands its menu over as data gets it drawn
+            // beside the button; the others open their own at the pointer.
+            const std::string itemId = kTrayPrefix + id;
+            const auto menu = trayMenus_.find(itemId);
+            if (menu != trayMenus_.end() && !menu->second.empty()) {
+                const Rect2Df at = InfoWidget(kTrayOther) ? InfoWidget(kTrayOther)->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
+                ShowTrayMenu(id, itemId, static_cast<int>(at.x), static_cast<int>(at.y));
+            } else {
+                trayHost_.Click(id, TrayClick::Right);
+            }
+        };
+        hooks.setOnBar = [this](const std::string& program, bool onBar) {
+            if (settings_.TrayIconOnBar(program) == onBar) return;
+            settings_.SetTrayIconOnBar(program, onBar);
+            SaveSettings();
+            RefreshTray();
+        };
+        trayPanel_ = std::make_shared<UltraDesktopTrayPanel>(std::move(hooks));
+    }
+    if (trayPanel_->IsOpen()) {
+        trayPanel_->Close();
+        return;
+    }
+    info_->ClearItemBadge(kTrayOther);   // a balloon's marker: the icons are looked at now
+    const Rect2Df bounds = InfoWidget(kTrayOther) ? InfoWidget(kTrayOther)->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
+    OpenBeside(*trayPanel_, bounds, 160);
 }
 
 namespace {
@@ -4479,6 +4586,11 @@ void UltraDesktopWindow::ShowTrayBalloon(const DesktopTrayIcon& icon) {
     // until it is clicked.
     if (!info_) return;
     const std::string itemId = kTrayPrefix + icon.id;
+    if (info_->GetItemIndex(itemId) < 0) {
+        // Its icon is behind the "Other" button: the marker is on that.
+        if (info_->GetItemIndex(kTrayOther) >= 0) info_->SetItemBadgeDot(kTrayOther, kMarkerActive);
+        return;
+    }
     info_->SetItemBadgeDot(itemId, kMarkerActive);
     if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(info_->GetWidget(itemId))) {
         const std::string text = title + (icon.balloonText.empty() ? "" : ": " + icon.balloonText);

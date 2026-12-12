@@ -33,6 +33,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.12.0 - OpenTrayPanel: the other programs' tray icons behind the info bar's "Other" button
 // Version: 0.11.1 - InfoItemHeader: an info-bar icon's menu titled with its name, with an on/off switch
 // Version: 0.11.0 - the widgets: the weather beside the clock (BuildWeatherItem), the weather
 //                  panel, the widget board (ToggleWidgetBoard), widgetHub_ feeding all three
@@ -116,6 +117,7 @@ class UltraDesktopClipboardPanel;
 class UltraDesktopClockPanel;
 class UltraDesktopVolumePanel;
 class UltraDesktopTrafficPanel;
+class UltraDesktopTrayPanel;
 class UltraDesktopWifiPanel;
 class UltraDesktopBluetoothPanel;
 class UltraDesktopDevicePanel;
@@ -482,6 +484,9 @@ private:
     // The tray icons on the info panel follow the host's list.
     void RefreshTray();
     void ShowTrayBalloon(const UltraCanvas::DesktopTrayIcon& icon);
+    // The panel behind the info bar's "Other" button: every tray icon, the
+    // ones on the bar and the ones that wait there, each with its switch.
+    void OpenTrayPanel();
     // An icon whose program hands its menu over as data (Linux): drawn here.
     void ShowTrayMenu(const std::string& iconId, const std::string& itemId, int windowX, int windowY);
 
@@ -658,6 +663,9 @@ private:
     std::vector<std::shared_ptr<UltraCanvas::UltraCanvasWindow>> screenWindows_;
     std::vector<std::shared_ptr<UltraCanvas::UltraCanvasImageElement>> screenWallpapers_;
     std::chrono::steady_clock::time_point nextScreenCheck_{};
+    // The host's last list: every icon, on the bar or behind the button.
+    std::vector<UltraCanvas::DesktopTrayIcon> trayList_;
+    std::shared_ptr<UltraDesktopTrayPanel> trayPanel_;
     std::map<std::string, std::string> trayIcons_;
     std::map<std::string, std::string> trayTooltips_;
     std::map<std::string, uint64_t> trayBalloons_;

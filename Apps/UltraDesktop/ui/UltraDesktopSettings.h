@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.24.0 - trayOnBar: the other programs' tray icons that have a place of their own on the info bar
 // Version: 0.23.0 - appsIconPlate: the Apps window's icons on a plate, or (the default) without one
 // Version: 0.22.0 - appsDisplay: the Apps window as group boxes (the default), cards or a tree
 // Version: 0.21.0 - widget kinds "system" (processor, memory, disk, network) and "air" (air quality
@@ -247,6 +248,17 @@ struct DesktopSettings {
     // The info panel's icons switched off, by InfoItem::id; the others show.
     // An id the desktop does not know is kept, for a newer desktop.
     std::vector<std::string> hiddenInfoItems;
+    // The other programs' tray icons that have a place of their own on the
+    // info panel, by program (TrayProgram). Empty to begin with: a
+    // program's icon is not on the bar by itself - it waits behind the
+    // panel's "Other" button, where a switch puts it on the bar.
+    std::vector<std::string> trayOnBar;
+    bool TrayIconOnBar(const std::string& program) const;
+    void SetTrayIconOnBar(const std::string& program, bool onBar);
+    // What a tray icon's place is kept by: the program's name, or - for a
+    // program that gives none - its tooltip, so the choice outlasts the
+    // session (the icon's own id does not).
+    static std::string TrayProgram(const std::string& appClass, const std::string& tooltip);
     // Where the desktop icons lie, in work-area coordinates, by the entry's
     // name in the Desktop folder. An entry not listed is placed in the
     // first free cell of the grid.

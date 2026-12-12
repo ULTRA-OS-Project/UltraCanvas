@@ -305,10 +305,17 @@ the right-hand monitor the primary.
   volume keys shows.
 - **Tray icons**: where the desktop hosts the notification area - as the
   shell on Windows, and on Linux, where it is the StatusNotifierWatcher the
-  tray programs register with - the programs' icons sit above the services.
-  A click opens the program; a right click opens its menu, which on Linux
-  the program hands over as data and the desktop draws itself, submenus
-  and check marks included.
+  tray programs register with - the programs' icons are reached from the
+  info panel. A program's icon is not on the bar by itself: a dozen programs
+  would fill it. They wait behind the **Other** button, the first of the
+  panel's icons, which opens a small panel with a row for each program: a
+  click on the row is a click on the icon, a right click opens the
+  program's menu, and the switch *On the bar* gives the icon a place of its
+  own on the info panel, above the services (`trayOnBar` in `desktop.json`),
+  or takes it back. The button shows only while an icon waits behind it. A
+  click on an icon on the bar opens the program; a right click opens its
+  menu, which on Linux the program hands over as data and the desktop draws
+  itself, submenus and check marks included.
 
   When the organiser leaves the panel short of room — five or more desktops
   on a 900 px screen — the panel scrolls rather than losing its last items:

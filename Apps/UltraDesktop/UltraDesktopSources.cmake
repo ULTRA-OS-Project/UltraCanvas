@@ -38,6 +38,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetHub.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetViews.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopTrafficPanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopTrayPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWifiPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindowPreviews.cpp

@@ -39,7 +39,7 @@ UOS-Settings opens on this page.
 | **Tool applications** | Whether the windows of UltraClipboard, UltraSnip and UltraToDo - which have buttons of their own on the right bar's tool group - are listed on the taskbar as well: *Only on the tool group* (the default) or *On the taskbar too* (`toolAppsOnTaskbar`). A running desktop re-reads its window list at once. |
 | **Sticker board cards** | How a card of the Sticker board shows its file: *Text only*, *Thumbnail and text* (the default) or *Thumbnail and text in a row* (`categoryBoard.display`: `text`, `thumbnail`, `row`). Also on a card's right-click menu, under *Display*; an open board follows the change at once. |
 | **Hover preview** | The size of the larger picture that opens beside a Sticker board card when the pointer rests on it: *Small*, *Medium* (the default) or *Large* (`categoryBoard.hoverPreview`). Also on a card's right-click menu. |
-| **Start with the desktop** | ChatCube and UltraMail, each a checkbox: started minimized a few seconds after the desktop, unless running already, so messages and mail arrive in the background (`startWithDesktop` in the file). |
+| **Start with the desktop** | A checkbox for each of ChatCube, UltraMail, UltraClipboard, UltraNotifications, UltraSnip and the Sticker board, started a few seconds after the desktop unless running already (`startWithDesktop` in the file). ChatCube and UltraMail start minimized, so messages and mail arrive in the background; UltraClipboard, UltraNotifications and UltraSnip start without a window, so they open at once when asked for; the Sticker board is made ready unseen, its thumbnails made. |
 | **At sign-in** (Windows only) | What this account's sign-in starts. *The Windows desktop*: Explorer, as Windows has it - the way back from either of the others, at once: the taskbar as it was, and a desktop the sign-in started closes (instead of Explorer, Explorer then starts in its place). *UltraDesktop beside Explorer*: UltraDesktop starts at every sign-in - and now, if it is not running - and Explorer's taskbar hides itself. *UltraDesktop instead of Explorer*: from the next sign-in UltraDesktop is the whole desktop, with the programs' tray icons and sign out, restart and shut down; Explorer does not start, unless UltraDesktop fails. Not a setting in the file: it is the account's start at sign-in, through `UltraCanvasDesktopShell::ReplaceSystemDesktop` / `RestoreSystemDesktop`, so the choice always shows what is true. See [UltraDesktop on Windows](../UltraDesktop/README.md#on-windows). |
 
 The Apps window's fields - how it shows its groups, *Sub-categories*,
@@ -62,7 +62,9 @@ too), so the two programs agree on it.
 A tick box for each icon of the desktop's info panel, the icons at the foot
 of its right bar: Email, Notifications, Upload, Download, Internet / LAN,
 VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone, Loudspeaker,
-Battery, Task Manager and the tray icons of other programs. Unticked, the
+Battery, Task Manager and the tray icons of other programs (which of those
+have a place of their own on the bar is chosen on the desktop, behind the
+info panel's *Other* button). Unticked, the
 icon leaves the bar within a second (`hiddenInfoItems` in `desktop.json`);
 what it watches keeps running. The desktop opens this page from *Info bar
 icons...* on the info panel's right-click menu, which also offers *Hide this
