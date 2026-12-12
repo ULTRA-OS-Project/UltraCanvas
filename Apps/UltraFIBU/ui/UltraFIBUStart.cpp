@@ -1,6 +1,8 @@
 // Apps/UltraFIBU/ui/UltraFIBUStart.cpp
 // The start window. See the header for why it asks so little.
 //
+// Version: 0.4.1 - the window takes the page's height again when it changes (a larger text size while it
+//                  is open, a message of more lines); the reason under the form has the room it needs
 // Version: 0.4.0 - the title and the hint in a column at the left; the files opened last as tiles, the name
 //                  under each (its folder's under it where two have the same name); the title "UltraFIBU"
 // Version: 0.3.2 - the form's rows laid out by the page (AddField, AddNote, AddButton)
@@ -84,6 +86,11 @@ std::shared_ptr<UltraCanvasWindow> StartFenster::Bauen(const std::string& hinwei
     config.height = std::max(seite_->PreferredHeight(), kHoehe);
     fenster_ = CreateWindow(config);
     fenster_->AddChild(seite_);
+    // A larger text size while the window is open, a message of more lines:
+    // the page says its height changed, and the window takes it.
+    seite_->onHeightChanged = [this]() {
+        if (fenster_ && seite_) fenster_->SetWindowSize(seite_->Width(), std::max(seite_->PreferredHeight(), kHoehe));
+    };
     return fenster_;
 }
 
@@ -187,6 +194,8 @@ void StartFenster::Pruefen() {
     const std::string grund = Grund();
     anlegenKnopf_->SetDisabled(!grund.empty());
     grund_->SetText(grund);
+    // The reason may be of more lines than the last one: the page fits it.
+    if (seite_) seite_->Refit();
 }
 
 void StartFenster::Melden(const std::string& text, bool fehler) {

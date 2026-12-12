@@ -2,7 +2,8 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
-// Version: 0.15.0 - the Start tab: the UltraOffice logo above the name
+// Version: 0.15.0 - the Start tab: the UltraOffice logo above the name; every text at the theme's size
+//                   (the page measures the tools note itself)
 // Version: 0.14.0 - File > Open recent ends with "More recent files...": the Start tab with all of them shown
 // Version: 0.13.0 - "Show more recent files" beside Open a file: all the recent files kept (up to 50) in a
 //                   scrolled box; File > Open recent the first 12
@@ -295,17 +296,8 @@ void UltraOfficeWindow::BuildStartPage() {
         const std::string note = TrF("The tools are now in panels at the left of each document: open, close and drag "
                                      "them as you like. To have the toolbar at the top again, choose it in {0}, {1}, {2}.",
                                      Tr("Settings"), Tr("General"), Tr("Tools"));
-        // As many 18 px lines as the language's text needs at the note's
-        // 12 px (about 7 px a letter, a CJK one twice that), and one spare.
-        int units = 0;
-        for (size_t i = 0; i < note.size();) {
-            const unsigned char c = static_cast<unsigned char>(note[i]);
-            const size_t length = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
-            units += length >= 3 ? 2 : 1;
-            i += length;
-        }
-        const int lines = 2 + units * 7 / std::max(1, page->ContentWidth());
-        page->AddNote(note, lines * 18);
+        // As tall as the language's text needs in the theme's font: the page measures it.
+        page->AddNote(note, 0);
         page->AddButton(Tr("Settings"), [this]() { ShowSettings(); })->SetIdentifier("office-start-tools-settings");
         page->AddButton(Tr("Hide this note"), [this]() { DismissToolsNote(); })->SetIdentifier("office-start-tools-dismiss");
     }

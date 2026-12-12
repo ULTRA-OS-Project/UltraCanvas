@@ -6,6 +6,8 @@
 // margin at the height asked for or grows with the rows put in it, and
 // the status line takes the theme's error colour for an error and the
 // muted one otherwise. Headless.
+// Version: 1.8.0 - every text at the theme's size and no part cut at a larger one; onHeightChanged; a
+//                  tile's text whole; a picture that cannot be read without the image library started
 // Version: 1.7.0 - a recent tile's name whole and in the theme's font; the rows fitted again on a theme change
 // Version: 1.6.0 - SetLogo: the logo above the title
 // Version: 1.5.0 - on Windows the process ends without its DLL unload
@@ -147,40 +149,55 @@ int main() {
           "without a section the row calls add nothing");
     auto fields = laid->AddSection("Neue Buchhaltung anlegen");
     const int sectionY = static_cast<int>(fields->GetY());
-    Check(fields != nullptr && static_cast<int>(fields->GetHeight()) == 0 && laid->PreferredHeight() == bare + 24 + 6 + 8,
+    // The heading is as tall as its text in the theme's heading size, 24 px at least.
+    auto fieldsHeading = LabelWithText(laid, "Neue Buchhaltung anlegen");
+    const int headingHeight = fieldsHeading ? static_cast<int>(fieldsHeading->GetHeight()) : 0;
+    Check(fieldsHeading && headingHeight >= 24 &&
+              std::abs(fieldsHeading->GetStyle().fontStyle.fontSize - UltraCanvasTheme::Current().FontSize(ThemeTextRole::Heading)) < 0.01,
+          "a section's heading is in the theme's heading size, as tall as that needs");
+    Check(fields != nullptr && static_cast<int>(fields->GetHeight()) == 0 && laid->PreferredHeight() == bare + headingHeight + 6 + 8,
           "a section without a height is empty, and the page has its heading only");
     auto firma = CreateTextInput("firma", 0, 0, 0, 0);
     Check(laid->AddField("Firma", firma, 190) == 0, "the first row is at the section's top");
     Check(firma->GetX() == 190 && firma->GetY() == 0 && static_cast<int>(firma->GetWidth()) == laid->ContentWidth() - 190 &&
-              static_cast<int>(firma->GetHeight()) == UltraCanvasStartPage::RowHeight(),
+              static_cast<int>(firma->GetHeight()) >= UltraCanvasStartPage::RowHeight(),
           "an input without a size gets the rest of the column, a row tall");
-    Check(static_cast<int>(fields->GetHeight()) == UltraCanvasStartPage::RowHeight() &&
-              laid->PreferredHeight() == bare + 24 + 6 + UltraCanvasStartPage::RowHeight() + 8,
+    // A row is RowHeight() tall, taller only where the theme's text needs it.
+    const int row = static_cast<int>(firma->GetHeight());
+    Check(static_cast<int>(fields->GetHeight()) == row &&
+              laid->PreferredHeight() == bare + headingHeight + 6 + row + 8,
           "the section and the page grew by the row");
     auto caption = LabelWithText(fields, "Firma");
     Check(caption != nullptr && caption->GetX() == 0 && caption->GetY() == 0 && static_cast<int>(caption->GetWidth()) == 190,
           "the caption is a label at the left, as wide as asked");
     auto picker = CreateTextInput("beginn", 0, 0, 160, 28);
     const int second = laid->AddField("Geschäftsjahr beginnt am", picker, 190);
-    Check(second == UltraCanvasStartPage::RowHeight() + 10 && picker->GetX() == 190 && picker->GetY() == second &&
+    Check(second == row + 10 && picker->GetY() == second &&
               static_cast<int>(picker->GetWidth()) == 160 && static_cast<int>(picker->GetHeight()) == 28,
           "the next row is a gap lower, and an input with a size keeps it");
+    // A caption that needs more than the width asked for in the theme's
+    // font widens the captions' column for every row of the section.
+    auto longCaption = LabelWithText(fields, "Geschäftsjahr beginnt am");
+    Check(longCaption && picker->GetX() >= 190 && picker->GetX() == longCaption->GetWidth() && firma->GetX() == picker->GetX() &&
+              caption->GetWidth() == longCaption->GetWidth() &&
+              static_cast<int>(firma->GetX() + firma->GetWidth()) == laid->ContentWidth(),
+          "the captions are as wide as asked or as the widest needs, the inputs in line after them");
     const int beforeNote = static_cast<int>(fields->GetHeight());
-    auto note = laid->AddNote("Anschrift und Bankverbindung lassen sich später ergänzen.", 36);
+    auto note = laid->AddNote("Später ergänzen.", 36);
     Check(note != nullptr && note->GetY() == beforeNote + 10 && static_cast<int>(note->GetWidth()) == laid->ContentWidth() &&
               static_cast<int>(note->GetHeight()) == 36 && note->GetFollowTheme(),
           "a note is a muted label across the section, as tall as asked");
     bool created = false;
     auto button = laid->AddButton("Anlegen und speichern unter ...", [&created]() { created = true; }, 300);
     Check(button != nullptr && static_cast<int>(button->GetWidth()) == 300 && button->GetX() == 0 &&
-              static_cast<int>(button->GetHeight()) == UltraCanvasStartPage::RowHeight() &&
+              static_cast<int>(button->GetHeight()) == row &&
               button->GetStyle().fontWeight != FontWeight::Bold,
           "a button is as wide as asked, not bold");
     if (button && button->onClick) button->onClick();
     Check(created, "and its click reaches the callback");
     auto wide = laid->AddButton("Wide", []() {});
     Check(wide != nullptr && static_cast<int>(wide->GetWidth()) == laid->ContentWidth(), "or as wide as the column");
-    Check(fields->GetChildren().size() == 7 && static_cast<int>(fields->GetHeight()) == static_cast<int>(wide->GetY()) + UltraCanvasStartPage::RowHeight() &&
+    Check(fields->GetChildren().size() == 7 && static_cast<int>(fields->GetHeight()) == static_cast<int>(wide->GetY()) + row &&
               laid->PreferredHeight() == sectionY + static_cast<int>(fields->GetHeight()) + 8 + UltraCanvasStartPage::Margin(),
           "every row is in the section, which ends under the last, the page 8 px under it");
     laid->AddStatusLine();
@@ -427,8 +444,9 @@ int main() {
                   name(0)->size.height.value > nameBefore,
               "at a larger text size the name is in it, and its label taller");
         const int grown = grid ? static_cast<int>(grid->GetHeight()) - gridBefore : 0;
-        Check(grown > 0 && open && static_cast<int>(open->GetY()) == openBefore + grown &&
-                  page3->PreferredHeight() == pageBefore + grown && static_cast<int>(page3->GetHeight()) == page3->PreferredHeight(),
+        Check(grown > 0 && open && static_cast<int>(open->GetY()) >= openBefore + grown &&
+                  static_cast<int>(open->GetY()) == static_cast<int>(grid->GetY() + grid->GetHeight()) + 16 &&
+                  page3->PreferredHeight() >= pageBefore + grown && static_cast<int>(page3->GetHeight()) == page3->PreferredHeight(),
               "the rows grew, and the action under them and the page's height with them");
         Check(title && static_cast<int>(title->GetY()) == titleBefore, "the title's column stays where it was");
         UltraCanvasTheme::SetCurrent(before);
@@ -451,6 +469,171 @@ int main() {
                                                             static_cast<int>(fourth->size.height.value) + gap +
                                                             static_cast<int>(0.5f * (fourth->size.height.value + static_cast<float>(gap))),
               "the box shows the tall first row, the second and half of the third");
+    }
+
+    std::printf("Every text at the theme's size, no part cut at a larger one\n");
+    {
+        const UltraCanvasTheme before = UltraCanvasTheme::Current();
+        const double body = before.FontSize(ThemeTextRole::Body);
+        auto sized = std::make_shared<UltraCanvasStartPage>("sized", 620);
+        sized->SetTitle("UltraPress");
+        sized->SetHint("No site is open yet.");
+        sized->SetRecent("Opened last", {"/home/erika/sites/shop"}, nullptr);
+        auto action = sized->AddAction("Open a site folder", [] {}, "A folder with a site.json in it.");
+        auto beside = sized->AddActionBeside("More", [] {});
+        auto tiles = sized->AddTiles("Start something new", {{"New document", "", "", [] {}},
+                                                             {"Eine neue Tabellenkalkulation mit Diagrammvorlagen und "
+                                                              "Beispielrechnungen", "", "", [] {}}}, 3);
+        auto fields = sized->AddSection("A new site");
+        auto input = CreateTextInput("name", 0, 0, 0, 0);
+        sized->AddField("Site name", input, 96);
+        auto dated = CreateTextInput("when", 0, 0, 160, 28);
+        sized->AddField("When", dated, 96);
+        auto note = sized->AddNote("The starter site goes into the folder you choose.", 20);
+        auto button = sized->AddButton("Create it", [] {}, 200);
+        auto status = sized->AddStatusLine();
+        auto* title = dynamic_cast<UltraCanvasLabel*>(sized->FindChildById("sized.title"));
+        auto* hint = dynamic_cast<UltraCanvasLabel*>(sized->FindChildById("sized.hint"));
+        auto* recentHeading = dynamic_cast<UltraCanvasLabel*>(sized->FindChildById("sized.recent"));
+        auto* recent = dynamic_cast<UltraCanvasButton*>(sized->FindChildById("sized.recent0"));
+        auto actionNote = LabelWithText(sized, "A folder with a site.json in it.");
+        auto caption = LabelWithText(fields, "Site name");
+        auto closeTo = [](double a, double b) { return std::abs(a - b) < 0.01; };
+        Check(title && hint && closeTo(title->GetStyle().fontStyle.fontSize, std::round(body * 22.0 / 12.0 * 4.0) / 4.0) &&
+                  closeTo(hint->GetStyle().fontStyle.fontSize, std::round(body * 14.0 / 12.0 * 4.0) / 4.0),
+              "the title and the hint are the theme's body size a fixed number of times over");
+        Check(recentHeading && closeTo(recentHeading->GetStyle().fontStyle.fontSize, before.FontSize(ThemeTextRole::Heading)),
+              "a heading is the theme's heading size");
+        Check(actionNote && note && caption && status && closeTo(actionNote->GetStyle().fontStyle.fontSize, body) &&
+                  closeTo(note->GetStyle().fontStyle.fontSize, body) && closeTo(caption->GetStyle().fontStyle.fontSize, body) &&
+                  closeTo(status->GetStyle().fontStyle.fontSize, body),
+              "the notes, a field's caption and the status line are its body size");
+        Check(action && recent && button && beside && closeTo(action->GetStyle().fontStyle.fontSize, body) &&
+                  closeTo(recent->GetStyle().fontStyle.fontSize, body) && closeTo(button->GetStyle().fontStyle.fontSize, body) &&
+                  closeTo(beside->GetStyle().fontStyle.fontSize, body),
+              "and so is every button's text");
+        // The two tiles: the long text makes its row as tall as it needs.
+        auto* shortText = dynamic_cast<UltraCanvasLabel*>(tiles->FindChildById(tiles->GetChildren()[0]->GetIdentifier() + ".text"));
+        auto* longText = dynamic_cast<UltraCanvasLabel*>(tiles->FindChildById(tiles->GetChildren()[1]->GetIdentifier() + ".text"));
+        auto* longCard = dynamic_cast<UltraCanvasCard*>(tiles->GetChildren()[1].get());
+        auto* shortCard = dynamic_cast<UltraCanvasCard*>(tiles->GetChildren()[0].get());
+        Check(shortText && longText && closeTo(longText->GetStyle().fontStyle.fontSize, body) &&
+                  longText->GetStyle().fontStyle.fontWeight == FontWeight::Bold && longText->size.height.value > 40 &&
+                  shortText->size.height.value == longText->size.height.value && longCard && shortCard &&
+                  longCard->size.height.value == shortCard->size.height.value &&
+                  static_cast<int>(tiles->GetHeight()) == static_cast<int>(longCard->size.height.value),
+              "a tile's text is the body size, bold and whole: its row is as tall as the longest text needs");
+
+        // Top to bottom: no part reaches into the next one.
+        auto inOrder = [&]() {
+            std::vector<UltraCanvasUIElement*> column = {title, hint, recentHeading, recent, action.get(), actionNote.get(),
+                                                         LabelWithText(sized, "Start something new").get(), tiles.get(),
+                                                         LabelWithText(sized, "A new site").get(), fields.get(), status.get()};
+            bool ok = true;
+            for (size_t i = 0; i + 1 < column.size(); ++i)
+                ok = ok && column[i] && column[i + 1] && column[i]->GetY() + column[i]->GetHeight() <= column[i + 1]->GetY();
+            ok = ok && static_cast<int>(status->GetY() + status->GetHeight()) + UltraCanvasStartPage::Margin() == sized->PreferredHeight();
+            // In the section: the caption's row, the note, the button.
+            ok = ok && caption->GetY() + caption->GetHeight() <= note->GetY() && note->GetY() + note->GetHeight() <= button->GetY() &&
+                 button->GetY() + button->GetHeight() <= fields->GetHeight();
+            return ok;
+        };
+        Check(inOrder(), "each part ends before the next begins, the page under the last");
+        Check(beside && action && beside->GetY() == action->GetY() && beside->GetHeight() == action->GetHeight(),
+              "the button beside the action is on its row, as tall as it");
+
+        // The host's text twice as large: every text takes it, every part
+        // is as tall as that needs, and the window is told.
+        const int heightBefore = sized->PreferredHeight();
+        const float rowBefore = action->GetHeight();
+        const float noteBefore = note->GetHeight();
+        const float titleBefore = title->GetHeight();
+        int told = 0;
+        sized->onHeightChanged = [&told]() { ++told; };
+        UltraCanvasTheme large = before;
+        large.fonts.scale = 2.0;
+        UltraCanvasTheme::SetCurrent(large);
+        sized->OnThemeChanged(large);
+        const double largeBody = large.FontSize(ThemeTextRole::Body);
+        Check(closeTo(largeBody, 2 * body) && closeTo(title->GetStyle().fontStyle.fontSize, std::round(largeBody * 22.0 / 12.0 * 4.0) / 4.0) &&
+                  closeTo(recentHeading->GetStyle().fontStyle.fontSize, large.FontSize(ThemeTextRole::Heading)) &&
+                  closeTo(note->GetStyle().fontStyle.fontSize, largeBody) && closeTo(action->GetStyle().fontStyle.fontSize, largeBody) &&
+                  closeTo(longText->GetStyle().fontStyle.fontSize, largeBody),
+              "at twice the text size every text is twice as large");
+        Check(action->GetHeight() > rowBefore && recent->GetHeight() == action->GetHeight() &&
+                  button->GetHeight() == action->GetHeight() && input->GetHeight() == action->GetHeight() &&
+                  beside->GetHeight() == action->GetHeight() && beside->GetY() == action->GetY() &&
+                  note->GetHeight() > noteBefore && title->GetHeight() > titleBefore,
+              "the rows, the note and the title are taller for it");
+        Check(inOrder() && sized->PreferredHeight() > heightBefore && static_cast<int>(sized->GetHeight()) == sized->PreferredHeight(),
+              "still each part ends before the next begins, on a taller page");
+        Check(caption->GetWidth() > 96 && input->GetX() == caption->GetWidth() &&
+                  static_cast<int>(input->GetX() + input->GetWidth()) == sized->ContentWidth() && button->GetWidth() >= 200 &&
+                  static_cast<int>(action->GetWidth() + 10 + beside->GetWidth()) == sized->ContentWidth(),
+              "a caption wider than its column widens it, the input the rest; the buttons keep their row");
+        Check(static_cast<int>(dated->GetWidth()) == 320 && static_cast<int>(dated->GetHeight()) == 56 &&
+                  dated->GetX() == input->GetX(),
+              "an input with a size of its own is twice as large too, in line with the other");
+        Check(told == 1, "and onHeightChanged said so once");
+        UltraCanvasTheme::SetCurrent(before);
+        sized->OnThemeChanged(before);
+        Check(sized->PreferredHeight() == heightBefore && action->GetHeight() == rowBefore && told == 2 && inOrder() &&
+                  static_cast<int>(dated->GetWidth()) == 160 && static_cast<int>(dated->GetHeight()) == 28,
+              "back at the first theme the page is as it was");
+
+        // A title too wide for its column at a very large text size is as
+        // large as fits, never cut.
+        auto column = std::make_shared<UltraCanvasStartPage>("column", 1100, 260);
+        column->SetTitle("UltraOffice");
+        auto* columnTitle = dynamic_cast<UltraCanvasLabel*>(column->FindChildById("column.title"));
+        UltraCanvasTheme huge = before;
+        huge.fonts.scale = 3.0;
+        UltraCanvasTheme::SetCurrent(huge);
+        column->OnThemeChanged(huge);
+        const double hugeBody = huge.FontSize(ThemeTextRole::Body);
+        Check(columnTitle && columnTitle->GetStyle().fontStyle.fontSize < hugeBody * 30.0 / 12.0 - 1 &&
+                  columnTitle->GetStyle().fontStyle.fontSize >= hugeBody - 0.01,
+              "a title wider than its column at that text size is as large as fits, the body size at least");
+        UltraCanvasTheme::SetCurrent(before);
+        column->OnThemeChanged(before);
+
+        // A hint and a message of more lines than their room take them.
+        const int statusY = static_cast<int>(status->GetY());
+        std::string longHint;
+        for (int i = 0; i < 12; ++i) longHint += "The folder that was open last holds no site any more. ";
+        sized->SetHint(longHint);
+        Check(hint->GetHeight() > 70 && static_cast<int>(status->GetY()) > statusY && inOrder() && told == 3,
+              "a hint of more than three lines has them all, and what is under it moves down");
+        const int statusHeight = static_cast<int>(status->GetHeight());
+        sized->Say(longHint, true);
+        Check(static_cast<int>(status->GetHeight()) > statusHeight && inOrder() && told == 4,
+              "a long message makes the status line as tall as it needs");
+        // A text the application changes itself: Refit gives it the room.
+        const float noteHeight = note->GetHeight();
+        note->SetText(longHint);
+        sized->Refit();
+        Check(note->GetHeight() > noteHeight && inOrder() && told == 5, "Refit fits a note whose text the application changed");
+        sized->onHeightChanged = nullptr;
+    }
+
+    std::printf("A picture that cannot be read\n");
+    {
+        // Nothing has started the image library in this process: a file
+        // that is no picture, and one that is not there, are refused - not
+        // a crash in the decoder.
+        const std::filesystem::path broken = std::filesystem::temp_directory_path() / "ultracanvas-startpage-broken.png";
+        {
+            std::ofstream out(broken, std::ios::binary | std::ios::trunc);
+            out << "not a picture";
+        }
+        auto image = std::make_shared<UltraCanvasImageElement>("broken", 32.0f, 32.0f);
+        Check(!image->LoadFromFile(PathToUtf8(broken)), "a file that is no picture is refused");
+        Check(!image->LoadFromFile(PathToUtf8(broken.parent_path() / "ultracanvas-no-such-picture.png")),
+              "and so is a raster file that is not there");
+        auto withLogo = std::make_shared<UltraCanvasStartPage>("broken-logo", 620);
+        Check(withLogo->SetLogo(PathToUtf8(broken), 48) != nullptr, "a logo that cannot be read still has its square");
+        std::error_code ec;
+        std::filesystem::remove(broken, ec);
     }
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);

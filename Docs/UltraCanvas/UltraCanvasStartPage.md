@@ -17,7 +17,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.6.0
+**Version**: 1.7.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -51,13 +51,21 @@ page with their own words and their own "new" fields.
   recent files" at the right of "Open a file...", the action narrowed to
   make room
 - ✅ **A choice as tiles** (`AddTiles`): an icon above each text, clicked as
-  a whole, three to a row
+  a whole, three to a row; the text whole, a row as tall as its longest needs
 - ✅ The **action** as the theme's primary button, with a muted note under it
 - ✅ A **section** for the application's own fields: a heading and a
   container of the named height, the fields placed in it from (0, 0)
 - ✅ A **status line**, muted or in the theme's error colour
 - ✅ Everything follows the framework theme (`UltraCanvasTheme`): light or
   dark, the headings and notes by their label variant
+- ✅ **Every text at the theme's size**: the headings at its heading size,
+  the notes, captions, buttons and tile texts at its body size, the title
+  and the hint a fixed number of times that - Segoe UI 9 on Windows, the
+  host's text scale, an application's own theme
+- ✅ **Nothing cut at a larger text size**: each part is as tall as its text
+  needs in that font (never shorter than it was designed), and when the
+  theme changes the page lays itself out again and says so
+  (`onHeightChanged`), for the window sized to it
 
 ## Header Include
 
@@ -101,6 +109,8 @@ std::shared_ptr<UltraCanvasLabel> AddStatusLine();
 void Say(const std::string& text, bool error);
 
 int PreferredHeight() const;
+std::function<void()> onHeightChanged;   // PreferredHeight() changed after a new layout: size the window again
+void Refit();                            // lay out again, after changing a text the page gave out (a note's)
 int Width() const;
 static int Margin();            // the content column's distance from the edge
 static int SideGap();           // 40: between the title's column and the content's
@@ -202,10 +212,39 @@ page->Say("Creating the site\xE2\x80\xA6", false);                        // mut
   row of short names stays short. The picture and the tooltip's whole path
   tell the rest. The pictures are kept while a file is unchanged, so the
   page rebuilt shows them at once.
-- When the theme changes (`OnThemeChanged`: another font, the host's text
-  size) the rows are fitted to it again and every part under them moves by
-  what that took or gave, the page's height with them. A window sized to
-  `PreferredHeight()` before is the application's to size again.
+- **Sizes.** No text on the page has a size of its own. The section and
+  list headings are the theme's heading size (`ThemeTextRole::Heading`) and
+  the notes, the fields' captions, the status line, the buttons and the
+  tiles' texts its body size, all by following the theme; the title is the
+  body size 22/12 times over and the hint 14/12 (30/12 and 15/12 in a column
+  of their own), which is 22 and 14 pt at the bundled 12 pt font the page
+  was drawn for. The title stays one line and whole: where that size would
+  not fit its column (a narrow side column, a very large text size) it is
+  as large as fits, the body size at least.
+- **Heights.** Each part is as tall as its text needs in that font, measured
+  on a surface of the page's own - so before the page is in a window - and
+  never shorter than at the bundled font: a heading 24 px, a row
+  `RowHeight()`, the hint three lines' room, the note under the action 40 px,
+  the status line 44 px, a note what `AddNote` was given. A hint, a message
+  or a note of more lines than that takes them and moves what is under it.
+- **Widths.** A field's caption wider than the width `AddField` was given
+  widens the captions' column of its section, so the inputs stay in line; a
+  section's button and the button beside the action are as wide as asked and
+  wider where their text needs it; an input with a size of its own is larger
+  by as much as the theme's text is larger than the bundled 12 pt.
+- **A new layout.** The page keeps its parts and lays them out again from
+  the top when the theme changes (`OnThemeChanged`: another font, the host's
+  text size), after `SetHint`, `Say` and `SetLogo`, and on `Refit()` - which
+  an application calls after changing a text the page gave it (the label
+  `AddNote` returns). When that changed `PreferredHeight()`,
+  `onHeightChanged` is called: a window sized to the page sizes itself again
+  (capture the window raw, not as a `shared_ptr`).
+
+```cpp
+page->onHeightChanged = [raw = window.get(), page = page.get()]() {
+    raw->SetWindowSize(page->Width(), page->PreferredHeight());
+};
+```
 
 - `SetLogo` can be called at any time: on a page with a side column only
   the title and the hint move down, on a page without one every part added
@@ -215,11 +254,11 @@ page->Say("Creating the site\xE2\x80\xA6", false);                        // mut
   title stays at the top rather than under an empty square.
 - The page is a container with absolute children; add it to a window at
   (0, 0) and size the window to `Width()` by `PreferredHeight()`.
-- The hint has room for three lines of 14 px text: a folder's full path and
-  what was wrong with it.
+- The hint has room for three lines: a folder's full path and what was
+  wrong with it. A longer one has the lines it needs.
 - A section grows with the rows `AddField`, `AddNote` and `AddButton` put
-  in it, `RowHeight()` tall with 10 px between them, until the next part is
-  added; an input with a width of its own (a date picker, a dropdown) keeps
+  in it, `RowHeight()` tall - taller where the theme's text is larger - with
+  10 px between them, until the next part is added; an input with a width of its own (a date picker, a dropdown) keeps
   its size, one without gets the rest of the column. A section made with a
   height is the application's to lay out from (0, 0) in the container
   `AddSection` returns, `ContentWidth()` wide.
