@@ -149,12 +149,15 @@ So the picker does not depend on being given the foreground:
   request now succeeds after a hooked key as well.
 
 A window of your own that belongs over the picker - UltraSnip's bar - is
-kept above it the same way, for as long as the picker is open:
+kept above it the same way, for as long as the picker is open. Ask once the
+picker is open: on macOS the picker is at the screen saver's level, and the
+window is put one level above it only if the picker is there when it asks
+(otherwise at the floating level, behind the picker):
 
 <!-- doc-check: std::shared_ptr<UltraCanvasWindow> bar; -->
 
 ```cpp
-bar->SetAlwaysOnTop(true);    // before it is shown over the picker
+bar->SetAlwaysOnTop(true);    // after picker->Open, before the bar is shown
 bar->Show();
 bar->RaiseAndFocus();
 // ... and when the picker has closed:
@@ -170,7 +173,7 @@ where the window raises itself back.
 |---|---|
 | Linux (X11), BSD, Windows | A `WindowType::Borderless` window, kept above every other, at the capture's position and size, in physical pixels. Escape and Enter are held for the whole desktop while it is open. |
 | Linux (Wayland) | The same; the capture comes from the desktop portal and there is no window list, so rectangles only. |
-| macOS | A `WindowType::Overlay` window - borderless, above the menu bar and the Dock, on every Space, given the keyboard - placed and sized in points: the capture's pixels over the window's backing scale. The capture is the main display ([UltraCanvasDesktopShell](UltraCanvasDesktopShell.md)). |
+| macOS | A `WindowType::Overlay` window - borderless, above the menu bar and the Dock, on every Space, given the keyboard - placed and sized in points: the capture's pixels over the window's backing scale. The capture is the main display ([UltraCanvasDesktopShell](UltraCanvasDesktopShell.md)). A window put on top with `SetAlwaysOnTop(true)` while the picker is open lies one level above it. |
 | Android, WebAssembly | No capture (`CanCaptureScreen()` false). |
 
 ## Notes

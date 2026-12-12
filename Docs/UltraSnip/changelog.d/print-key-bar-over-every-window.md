@@ -23,3 +23,10 @@
   Enter: the whole screen · Esc: cancel" was placed for a bar without a
   title bar and lay behind the bar the system frames. It is placed below
   where the bar's content really ends.
+- **On a Mac the bar is over the dimmed screen, at the top centre.** The
+  bar was behind the selection, which lies above the menu bar and the Dock
+  there, and it opened where the system put a new window rather than at the
+  top centre: macOS lists no screens to the desktop module, and the bar was
+  then not placed at all. It is put one level above the selection while the
+  screen is dimmed, and placed on the screen its window is on, in points.
+  The hint under the bar is placed in points there too.

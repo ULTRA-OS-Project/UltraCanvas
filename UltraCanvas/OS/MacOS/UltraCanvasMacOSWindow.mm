@@ -1,6 +1,9 @@
 // OS/MacOS/UltraCanvasMacOSWindow.mm
 // Complete macOS window implementation with Cocoa and Cairo
-// Version: 2.14.0 - SetAlwaysOnTop: the floating level, or the normal one again, while the window lives
+// Version: 2.14.0 - SetAlwaysOnTop: the floating level, or the normal one again, while the window lives;
+//                   one level above this application's screen overlay (WindowType::Overlay, the
+//                   screen-area picker) while that is on screen - a bar meant to lie over the
+//                   picker was behind it at the floating level
 // Version: 2.13.0 - a popup's own window with a parent is its child window at its level, not above every
 //                   window: a window put over the parent covers the menu too
 // Version: 2.12.0 - a move closes an open menu (ClosePopupsIfWindowMoved): the title bar's press never
@@ -846,9 +849,32 @@ namespace UltraCanvas {
         }
     }
 
+    // The level of a window kept on top: the floating level, where palettes
+    // live - or, while a screen overlay of this application is on screen
+    // (WindowType::Overlay, the screen-area picker, at the screen saver's
+    // level), one above that. "Above every other window" includes the
+    // picker, which is itself above everything: at the floating level a bar
+    // meant to lie over it (UltraSnip's) was behind it, out of sight for as
+    // long as the screen was dimmed.
+    // An overlay counts from the moment it is made, not only once it is on
+    // screen: a window shown before the application runs is shown when it
+    // does (pendingShow), and UltraSnip opens the picker and its bar so. A
+    // closed overlay has no NSWindow left and counts no more.
+    static NSInteger UCAlwaysOnTopLevel(NSWindow* ownWindow) {
+        NSInteger level = NSFloatingWindowLevel;
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!app) return level;
+        for (const auto& window : app->GetWindows()) {
+            if (!window || window->GetConfig().type != WindowType::Overlay) continue;
+            NSWindow* overlay = (__bridge NSWindow*)window->GetNativeHandle();
+            if (overlay && overlay != ownWindow && [overlay level] >= level) level = [overlay level] + 1;
+        }
+        return level;
+    }
+
     void UltraCanvasMacOSWindow::SetAlwaysOnTop(bool onTop) {
         config_.alwaysOnTop = onTop;
-        if (!_created) return;
+        if (!_created || !nsWindow) return;
         // A window whose type gives it a level of its own keeps it
         switch (config_.type) {
             case WindowType::Desktop:
@@ -862,7 +888,11 @@ namespace UltraCanvas {
                 break;
         }
         @autoreleasepool {
-            [nsWindow setLevel:(onTop ? NSFloatingWindowLevel : NSNormalWindowLevel)];
+            // Over the picker only while the picker is there: the level is
+            // read when this is called, so a bar for the picker is put on
+            // top once the picker is open, and taken off when it has closed
+            const NSInteger level = onTop ? UCAlwaysOnTopLevel(nsWindow) : NSNormalWindowLevel;
+            [nsWindow setLevel:level];
         }
     }
 

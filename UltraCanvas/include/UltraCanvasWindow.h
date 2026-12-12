@@ -451,7 +451,10 @@ namespace UltraCanvas {
         // and is an ordinary window the rest of the time. A window whose
         // type decides its place (a notification, a tooltip, a popup, a lock
         // screen, the desktop) keeps it. Windows, X11 and macOS; elsewhere
-        // only GetConfig().alwaysOnTop changes.
+        // only GetConfig().alwaysOnTop changes. On macOS the floating level,
+        // and one level above the application's WindowType::Overlay window
+        // while that is on screen - read when this is called, so a bar for
+        // the picker is put on top once the picker is open.
         virtual void SetAlwaysOnTop(bool onTop) { config_.alwaysOnTop = onTop; }
         // False while the window lies on another virtual desktop than the
         // one in view - shown, yet not where the person can see it. True

@@ -24,3 +24,11 @@
   program the last input came from). A window that is refused even then is
   lifted over the foreground window all the same (into the topmost windows
   and out again), and a topmost window is raised among the topmost ones.
+- **macOS: a window put on top lies over the screen-area picker.** The
+  picker's window is at the screen saver's level there (above the menu bar
+  and the Dock), and `SetAlwaysOnTop(true)` put a window at the floating
+  level, far below it: a bar meant to lie over the picker was behind it for
+  as long as the screen was dimmed. While a `WindowType::Overlay` window of
+  the application exists, `SetAlwaysOnTop(true)` puts the window one level
+  above it; otherwise at the floating level, as before. The level is read
+  when it is called, so it is called once the picker is open.

@@ -6,6 +6,7 @@
 // UltraCanvasZoomPanImage, a recording in the media viewer). Until there is
 // a snip the window is the bar alone. The window hides itself while a snip
 // is taken, so it is never in the picture, and comes back with the result.
+// Version: 0.6.1 - the bar over the selection on macOS too, at the top centre of its screen
 // Version: 0.6.0 - the Print Screen key brings the bar up over the dimmed screen, as a start
 //                  does (it opened the selection alone); the bar is kept above the selection
 // Version: 0.5.2 - the bar on the screen the mouse pointer is on

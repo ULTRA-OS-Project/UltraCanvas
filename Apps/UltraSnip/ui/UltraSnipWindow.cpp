@@ -1,5 +1,8 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.10.1 - the bar and the hint are placed in the units the window is placed in (points
+//                   on macOS), and on the window's own screen where no screens are listed
+//                   (macOS): the bar opened where the system put it, not at the top centre
 // Version: 0.10.0 - the Print Screen key brings the bar up over the dimmed screen for a new snip,
 //                   as starting UltraSnip does (it opened the selection without the bar); the
 //                   bar is kept above the selection, which is above every window now; a
@@ -106,6 +109,17 @@ std::string ParentFolder(const std::string& path) {
 }
 
 std::string FileName(const std::string& path) { return PathToUtf8(PathFromUtf8(path).filename()); }
+
+// What a window is placed in, per logical pixel: SetWindowPosition,
+// GetContentScreenOrigin and GetScreenBounds count physical pixels on X11
+// and Windows (the device scale) and points on macOS (1) - the ratio of the
+// window's size in those units to its logical size
+float GeometryScale(const UltraCanvasWindow& window) {
+    int nativeWidth = 0, nativeHeight = 0, width = 0, height = 0;
+    window.GetNativeWindowSize(nativeWidth, nativeHeight);
+    window.GetWindowSize(width, height);
+    return nativeWidth > 0 && width > 0 ? static_cast<float>(nativeWidth) / static_cast<float>(width) : 1.0f;
+}
 
 int IndexOf(const int* values, size_t count, int value) {
     for (size_t i = 0; i < count; ++i)
@@ -591,9 +605,14 @@ void UltraSnipWindow::PlaceHintUnderBar() {
     if (!armed_ || !overlay_ || !window_) return;
     int x = 0, y = 0;
     window_->GetContentScreenOrigin(x, y);
-    const float scale = window_->GetDeviceScale() > 0.0f ? window_->GetDeviceScale() : 1.0f;
+    // The bar's content in the units the window is placed in, the top of
+    // the selection in the capture's pixels: both in logical pixels, which
+    // the hint is placed in
+    const float deviceScale = window_->GetDeviceScale() > 0.0f ? window_->GetDeviceScale() : 1.0f;
+    const float contentTop = static_cast<float>(y) / GeometryScale(*window_);
+    const float selectionTop = static_cast<float>(screenBounds_.y) / deviceScale;
     const float unframed = static_cast<float>(kBarTopMargin + kBarHeight + 12);
-    const float below = static_cast<float>(y - screenBounds_.y) / scale + static_cast<float>(kBarHeight + 12);
+    const float below = contentTop - selectionTop + static_cast<float>(kBarHeight + 12);
     overlay_->SetHintTop(std::max(unframed, below));
 }
 
@@ -633,28 +652,36 @@ void UltraSnipWindow::LeaveArmed() {
 // Centred across the screen the mouse pointer is on, at its top - the
 // primary one (the first one without a primary) where the platform does not
 // say where the pointer is: in the pixels of ListScreens, which
-// SetWindowPosition takes
+// SetWindowPosition takes. Where no screens are listed (macOS), the screen
+// the window is on, in the units the window is placed in (points there).
 void UltraSnipWindow::PlaceBarTopCentre() {
     if (!window_) return;
+    int screenX = 0, screenY = 0, screenWidth = 0, screenHeight = 0;
     const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
-    if (screens.empty()) return;
-    DesktopScreenInfo screen = screens.front();
-    for (const DesktopScreenInfo& s : screens)
-        if (s.primary) screen = s;
-    int px = 0, py = 0;
-    if (UltraCanvasDesktopShell::GetPointerPosition(px, py)) {
-        for (const DesktopScreenInfo& s : screens) {
-            if (px >= s.x && px < s.x + s.width && py >= s.y && py < s.y + s.height) {
-                screen = s;
-                break;
+    if (screens.empty()) {
+        window_->GetScreenBounds(screenX, screenY, screenWidth, screenHeight);
+        if (screenWidth <= 0) return;
+    } else {
+        DesktopScreenInfo screen = screens.front();
+        for (const DesktopScreenInfo& s : screens)
+            if (s.primary) screen = s;
+        int px = 0, py = 0;
+        if (UltraCanvasDesktopShell::GetPointerPosition(px, py)) {
+            for (const DesktopScreenInfo& s : screens) {
+                if (px >= s.x && px < s.x + s.width && py >= s.y && py < s.y + s.height) {
+                    screen = s;
+                    break;
+                }
             }
         }
+        screenX = screen.x;
+        screenY = screen.y;
+        screenWidth = screen.width;
     }
     int w = 0, h = 0;
     window_->GetNativeWindowSize(w, h);
-    const float scale = window_->GetDeviceScale() > 0.0f ? window_->GetDeviceScale() : 1.0f;
-    const int x = screen.x + std::max(0, (screen.width - w) / 2);
-    const int y = screen.y + static_cast<int>(std::lround(kBarTopMargin * scale));
+    const int x = screenX + std::max(0, (screenWidth - w) / 2);
+    const int y = screenY + static_cast<int>(std::lround(kBarTopMargin * GeometryScale(*window_)));
     window_->SetWindowPosition(x, y);
 }
 
