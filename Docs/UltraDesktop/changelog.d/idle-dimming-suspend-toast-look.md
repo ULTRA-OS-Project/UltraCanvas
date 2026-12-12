@@ -5,7 +5,9 @@
   moment the person is back; after 15 minutes on the battery the computer
   is suspended (never on mains power unless chosen). A film keeps the
   screen on: the desktop serves `org.freedesktop.ScreenSaver`, which
-  browsers and players ask, and honours logind's idle inhibitors. Beside
+  browsers and players ask, and honours logind's idle inhibitors - and a
+  player that only suspends or resets the X screen saver. In a Wayland
+  session the idle time comes from the compositor. Beside
   another desktop's power manager, and on Windows and macOS, the system
   does this itself and the desktop leaves it alone. The three times are in
   UOS-Settings > Desktop (`idleDimMinutes`, `idleSuspendBatteryMinutes`,

@@ -74,7 +74,7 @@
   "No device's certificate has been trusted yet. A scanner or printer is listed here once it has been reached over HTTPS with a certificate it signed itself.": "Zatím se nedůvěřuje certifikátu žádného zařízení. Skener nebo tiskárna se zde objeví, jakmile se k nim přistoupí přes HTTPS s certifikátem, který si samy podepsaly.",
   "None: no RAM disc button": "Žádný: bez tlačítka RAM disku",
   "Not changed: {0}": "Nezměněno: {0}",
-  "Not used in this session: {0} dims the screen and suspends the computer itself.": "V této relaci se nepoužívá: {0} ztlumuje obrazovku a uspává počítač sám.",
+  "Not used in this session: {0} dims the screen and suspends the computer itself.": "V této relaci se nepoužívá: prostředí {0} ztlumuje obrazovku a uspává počítač samo.",
   "Nothing is registered: no application has shown a notification yet, or the registrations were removed.": "Nic není zaregistrováno: žádná aplikace zatím nezobrazila oznámení, nebo byly registrace odebrány.",
   "Nothing to remove.": "Není co odebrat.",
   "Nothing: a click reaches it only while the bus runs": "Nic: kliknutí se k ní dostane, jen když běží sběrnice",

@@ -1479,8 +1479,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `CanSuspend` / `Suspend`. Core in `core/UltraCanvasSystemPower.cpp`
   (argument checks, the fallback that says "the system does it" on Windows
   and macOS); backend `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
-  server's `IDLETIME` counter, logind over GDBus, `/sys/class/backlight`,
-  `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
+  server's `IDLETIME` counter and its screen saver's state, or the
+  compositor's `ext-idle-notify` in a Wayland build; logind over GDBus,
+  `/sys/class/backlight`, `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
   Used by UltraDesktop (dimming and suspend on idle) and UOS-Settings. See
   `Docs/UltraCanvas/UltraCanvasSystemPower.md`.
 

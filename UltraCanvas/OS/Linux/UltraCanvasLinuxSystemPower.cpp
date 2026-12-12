@@ -10,14 +10,33 @@
 //     extension, in libXext) - milliseconds since the last input event from
 //     any device, the same clock every X11 screensaver reads. Read on a
 //     connection of this file's own, so a program with no window asks too.
-//     A Wayland build has no such counter (ext-idle-notify would be the
-//     way) and reports -1.
+//     A player that calls XResetScreenSaver to keep the screen on (mpv's
+//     heartbeat, `xdg-screensaver reset`) sets this counter back to 0, so
+//     it needs no detecting.
+//     A Wayland build asks the compositor: ext-idle-notify-v1, one
+//     notification of kWaylandIdleSeconds on a connection of this file's
+//     own. The protocol says "idle" and "back", not a number, so the time
+//     reads 0 until the notification comes and counts from there; the
+//     compositor holds the notification back while a window inhibits idle
+//     (zwp_idle_inhibit: a film), so that reads as 0 too. A compositor
+//     without the protocol (GNOME's, which has its own power manager): -1.
 //   - Inhibitors: logind's ListInhibitors, any "idle" lock in "block" mode;
 //     and org.freedesktop.ScreenSaver's Inhibit / UnInhibit, served here on
 //     the session bus by a small thread with its own GLib main context, for
 //     the programs that ask there (Firefox, Chromium, VLC). An inhibition
 //     goes with the program that asked: when its bus name loses its owner
 //     the cookie is forgotten.
+//     X11, a program that suspends the X screen saver instead
+//     (XScreenSaverSuspend: SDL games, older players): the server tells
+//     nobody, but it shows - the saver's timeout passes and the saver is
+//     still off. So while inhibitions are served this file is also the X
+//     screen saver (MIT-SCREEN-SAVER, through libXss where it is installed;
+//     loaded at run time, the build does not need it): a 1x1 window off
+//     the screen stands in for the saver, so nothing is blanked, and the
+//     timeout is kSaverProbeSeconds. The user's own timeout is kept in a
+//     property on the root window and put back at the end - by the next
+//     run if this one dies. Another program already being the saver (a
+//     locker) is left alone; its timeout is read the same way.
 //   - Backlight: the first device under /sys/class/backlight that belongs
 //     to the firmware or the platform (else the first of any type), its
 //     `brightness` out of `max_brightness`. Written directly where the file
@@ -52,12 +71,18 @@
 #include <thread>
 #include <vector>
 #include <dirent.h>
+#include <dlfcn.h>
+#include <poll.h>
 #include <unistd.h>
 
 // Xlib last: its macros (None, Bool, Status, ...) are not for the headers above.
 #ifndef ULTRACANVAS_DISPLAY_WAYLAND
 #include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #include <X11/extensions/sync.h>
+#else
+#include <wayland-client.h>
+#include "ext-idle-notify-v1-client-protocol.h"
 #endif
 
 namespace UltraCanvas {
@@ -182,12 +207,45 @@ namespace {
     // ===== THE IDLE COUNTER =====
 
 #ifndef ULTRACANVAS_DISPLAY_WAYLAND
+    // MIT-SCREEN-SAVER as libXss speaks it. The library is loaded when it is
+    // installed (libXss.so.1 - every desktop has it, a browser needs it);
+    // the build needs neither it nor its header, so the reply's layout and
+    // the two state values are written out here.
+    struct XssInfo {
+        Window window;
+        int state;
+        int kind;
+        unsigned long tilOrSince;
+        unsigned long idle;
+        unsigned long eventMask;
+    };
+    constexpr int kXssSaverOff = 0;
+
+    struct Xss {
+        Bool (*queryExtension)(Display*, int*, int*) = nullptr;
+        Status (*queryInfo)(Display*, Drawable, XssInfo*) = nullptr;
+        void (*setAttributes)(Display*, Drawable, int, int, unsigned int, unsigned int, unsigned int, int,
+                              unsigned int, Visual*, unsigned long, XSetWindowAttributes*) = nullptr;
+        void (*unsetAttributes)(Display*, Drawable) = nullptr;
+        bool usable = false;
+    };
+
+    // The timeout while this program is the X screen saver, and how long
+    // past a timeout the saver may still be off before that means
+    // "suspended" (the server's timer is not exact to the second).
+    constexpr int kSaverProbeSeconds = 20;
+    constexpr int kSaverSlackSeconds = 3;
+    constexpr const char* kSaverBeforeProperty = "_ULTRACANVAS_SCREEN_SAVER_BEFORE";
+
     struct IdleCounter {
         std::mutex mutex;
         bool tried = false;
         Display* display = nullptr;
         XSyncCounter counter = 0;
         bool found = false;
+        Xss xss;
+        bool saverTaken = false;
+        int savedTimeout = 0, savedInterval = 0, savedBlanking = 0, savedExposures = 0;
     };
 
     IdleCounter& Idle() {
@@ -195,11 +253,25 @@ namespace {
         return counter;
     }
 
+    void LoadXss(IdleCounter& idle) {
+        void* library = dlopen("libXss.so.1", RTLD_NOW | RTLD_LOCAL);
+        if (!library) return;
+        Xss& xss = idle.xss;
+        xss.queryExtension = reinterpret_cast<decltype(xss.queryExtension)>(dlsym(library, "XScreenSaverQueryExtension"));
+        xss.queryInfo = reinterpret_cast<decltype(xss.queryInfo)>(dlsym(library, "XScreenSaverQueryInfo"));
+        xss.setAttributes = reinterpret_cast<decltype(xss.setAttributes)>(dlsym(library, "XScreenSaverSetAttributes"));
+        xss.unsetAttributes = reinterpret_cast<decltype(xss.unsetAttributes)>(dlsym(library, "XScreenSaverUnsetAttributes"));
+        int eventBase = 0, errorBase = 0;
+        xss.usable = xss.queryExtension && xss.queryInfo && xss.setAttributes && xss.unsetAttributes &&
+                     xss.queryExtension(idle.display, &eventBase, &errorBase);
+    }
+
     // Under the lock. The connection stays open for the life of the program.
     void OpenIdleCounter(IdleCounter& idle) {
         idle.tried = true;
         idle.display = XOpenDisplay(nullptr);
         if (!idle.display) return;
+        LoadXss(idle);
         int eventBase = 0, errorBase = 0, major = 0, minor = 0;
         if (!XSyncQueryExtension(idle.display, &eventBase, &errorBase) ||
             !XSyncInitialize(idle.display, &major, &minor)) {
@@ -215,6 +287,180 @@ namespace {
             }
         }
         if (counters) XSyncFreeSystemCounterList(counters);
+    }
+
+    std::atomic<bool> g_saverRequestRefused{false};
+    int NoteSaverRefusal(Display*, XErrorEvent*) {
+        g_saverRequestRefused.store(true);
+        return 0;
+    }
+
+    // Under the lock. Become the X screen saver: a window nobody sees in
+    // place of the blanking, and a short timeout, so that "the timeout has
+    // passed and the saver is off" can be seen before the screen would dim.
+    void TakeScreenSaver(IdleCounter& idle) {
+        if (!idle.tried) OpenIdleCounter(idle);
+        if (idle.saverTaken || !idle.display || !idle.xss.usable) return;
+        const Window root = DefaultRootWindow(idle.display);
+
+        // BadAccess when another program is the saver already: noted, not fatal.
+        XSync(idle.display, False);
+        g_saverRequestRefused.store(false);
+        XErrorHandler previous = XSetErrorHandler(NoteSaverRefusal);
+        idle.xss.setAttributes(idle.display, root, -1, -1, 1, 1, 0, CopyFromParent, CopyFromParent,
+                               nullptr, 0, nullptr);
+        XSync(idle.display, False);
+        XSetErrorHandler(previous);
+        if (g_saverRequestRefused.load()) return;
+
+        // The user's own timeout: what an earlier run that died left on the
+        // root window, else what the server has now.
+        const Atom before = XInternAtom(idle.display, kSaverBeforeProperty, False);
+        Atom type = 0;
+        int format = 0;
+        unsigned long items = 0, left = 0;
+        unsigned char* data = nullptr;
+        bool kept = false;
+        if (XGetWindowProperty(idle.display, root, before, 0, 4, False, XA_INTEGER, &type, &format, &items, &left,
+                               &data) == Success && data) {
+            if (type == XA_INTEGER && format == 32 && items == 4) {
+                const long* values = reinterpret_cast<const long*>(data);
+                idle.savedTimeout = static_cast<int>(values[0]);
+                idle.savedInterval = static_cast<int>(values[1]);
+                idle.savedBlanking = static_cast<int>(values[2]);
+                idle.savedExposures = static_cast<int>(values[3]);
+                kept = true;
+            }
+            XFree(data);
+        }
+        if (!kept) {
+            XGetScreenSaver(idle.display, &idle.savedTimeout, &idle.savedInterval, &idle.savedBlanking,
+                            &idle.savedExposures);
+            const long values[4] = {idle.savedTimeout, idle.savedInterval, idle.savedBlanking, idle.savedExposures};
+            XChangeProperty(idle.display, root, before, XA_INTEGER, 32, PropModeReplace,
+                            reinterpret_cast<const unsigned char*>(values), 4);
+        }
+        XSetScreenSaver(idle.display, kSaverProbeSeconds, idle.savedInterval, idle.savedBlanking,
+                        idle.savedExposures);
+        XSync(idle.display, False);
+        idle.saverTaken = true;
+    }
+
+    // Under the lock. The user's timeout back, the stand-in window gone.
+    void ReleaseScreenSaver(IdleCounter& idle) {
+        if (!idle.saverTaken || !idle.display) return;
+        const Window root = DefaultRootWindow(idle.display);
+        XSetScreenSaver(idle.display, idle.savedTimeout, idle.savedInterval, idle.savedBlanking,
+                        idle.savedExposures);
+        idle.xss.unsetAttributes(idle.display, root);
+        XDeleteProperty(idle.display, root, XInternAtom(idle.display, kSaverBeforeProperty, False));
+        XSync(idle.display, False);
+        idle.saverTaken = false;
+    }
+
+    // Under the lock. A program suspended the X screen saver: its timeout
+    // has passed, and it is off all the same. No answer (false) where the
+    // saver has no timeout or libXss is not installed.
+    bool ScreenSaverSuspended(IdleCounter& idle) {
+        if (!idle.tried) OpenIdleCounter(idle);
+        if (!idle.display || !idle.xss.usable) return false;
+        int timeout = 0, interval = 0, blanking = 0, exposures = 0;
+        XGetScreenSaver(idle.display, &timeout, &interval, &blanking, &exposures);
+        if (timeout <= 0) return false;
+        XssInfo info{};
+        if (!idle.xss.queryInfo(idle.display, DefaultRootWindow(idle.display), &info)) return false;
+        return info.state == kXssSaverOff &&
+               info.idle > static_cast<unsigned long>(timeout + kSaverSlackSeconds) * 1000UL;
+    }
+#else
+    // The compositor's idle notification: one of this length, and the time
+    // counts from when it came.
+    constexpr int kWaylandIdleSeconds = 5;
+
+    struct WaylandIdle {
+        std::mutex mutex;
+        bool tried = false;
+        wl_display* display = nullptr;
+        wl_registry* registry = nullptr;
+        wl_seat* seat = nullptr;
+        ext_idle_notifier_v1* notifier = nullptr;
+        ext_idle_notification_v1* notification = nullptr;
+        bool idled = false;
+        std::chrono::steady_clock::time_point idledAt;
+    };
+
+    WaylandIdle& Idle() {
+        static WaylandIdle idle;
+        return idle;
+    }
+
+    void IdleRegistryGlobal(void* data, wl_registry* registry, uint32_t name, const char* protocolName, uint32_t) {
+        WaylandIdle& idle = *static_cast<WaylandIdle*>(data);
+        const std::string what = protocolName ? protocolName : "";
+        if (what == wl_seat_interface.name) {
+            if (!idle.seat) idle.seat = static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, 1));
+        } else if (what == ext_idle_notifier_v1_interface.name) {
+            if (!idle.notifier) {
+                idle.notifier = static_cast<ext_idle_notifier_v1*>(
+                    wl_registry_bind(registry, name, &ext_idle_notifier_v1_interface, 1));
+            }
+        }
+    }
+    void IdleRegistryGlobalRemove(void*, wl_registry*, uint32_t) {}
+    const wl_registry_listener kIdleRegistryListener = {IdleRegistryGlobal, IdleRegistryGlobalRemove};
+
+    void IdleIdled(void* data, ext_idle_notification_v1*) {
+        WaylandIdle& idle = *static_cast<WaylandIdle*>(data);
+        idle.idled = true;
+        idle.idledAt = std::chrono::steady_clock::now();
+    }
+    void IdleResumed(void* data, ext_idle_notification_v1*) {
+        static_cast<WaylandIdle*>(data)->idled = false;
+    }
+    const ext_idle_notification_v1_listener kIdleNotificationListener = {IdleIdled, IdleResumed};
+
+    // Under the lock.
+    void CloseWaylandIdle(WaylandIdle& idle) {
+        if (idle.notification) { ext_idle_notification_v1_destroy(idle.notification); idle.notification = nullptr; }
+        if (idle.notifier) { ext_idle_notifier_v1_destroy(idle.notifier); idle.notifier = nullptr; }
+        if (idle.seat) { wl_seat_destroy(idle.seat); idle.seat = nullptr; }
+        if (idle.registry) { wl_registry_destroy(idle.registry); idle.registry = nullptr; }
+        if (idle.display) { wl_display_disconnect(idle.display); idle.display = nullptr; }
+        idle.idled = false;
+    }
+
+    // Under the lock. The connection stays open for the life of the program.
+    void OpenWaylandIdle(WaylandIdle& idle) {
+        idle.tried = true;
+        idle.display = wl_display_connect(nullptr);
+        if (!idle.display) return;
+        idle.registry = wl_display_get_registry(idle.display);
+        wl_registry_add_listener(idle.registry, &kIdleRegistryListener, &idle);
+        if (wl_display_roundtrip(idle.display) < 0 || !idle.seat || !idle.notifier) {
+            CloseWaylandIdle(idle);
+            return;
+        }
+        idle.notification = ext_idle_notifier_v1_get_idle_notification(
+            idle.notifier, static_cast<uint32_t>(kWaylandIdleSeconds) * 1000u, idle.seat);
+        ext_idle_notification_v1_add_listener(idle.notification, &kIdleNotificationListener, &idle);
+        if (wl_display_roundtrip(idle.display) < 0) CloseWaylandIdle(idle);
+    }
+
+    // Under the lock. What the compositor has sent since the last call,
+    // without waiting for more. False when the connection is lost.
+    bool PumpWaylandIdle(WaylandIdle& idle) {
+        while (wl_display_prepare_read(idle.display) != 0) {
+            if (wl_display_dispatch_pending(idle.display) < 0) return false;
+        }
+        wl_display_flush(idle.display);
+        pollfd descriptor{wl_display_get_fd(idle.display), POLLIN, 0};
+        if (poll(&descriptor, 1, 0) > 0 && (descriptor.revents & POLLIN)) {
+            if (wl_display_read_events(idle.display) < 0) return false;
+        } else {
+            wl_display_cancel_read(idle.display);
+            if (descriptor.revents & (POLLERR | POLLHUP)) return false;
+        }
+        return wl_display_dispatch_pending(idle.display) >= 0;
     }
 #endif
 
@@ -453,7 +699,7 @@ namespace {
 
 std::string BackendName() {
 #ifdef ULTRACANVAS_DISPLAY_WAYLAND
-    return "logind";
+    return "logind+wayland";
 #else
     return "logind+x11";
 #endif
@@ -481,7 +727,19 @@ bool HasSystemPowerManager(std::string& name) {
 
 int IdleSeconds() {
 #ifdef ULTRACANVAS_DISPLAY_WAYLAND
-    return -1;
+    WaylandIdle& idle = Idle();
+    std::lock_guard<std::mutex> lock(idle.mutex);
+    if (!idle.tried) OpenWaylandIdle(idle);
+    if (!idle.notification) return -1;
+    if (!PumpWaylandIdle(idle)) {
+        CloseWaylandIdle(idle);
+        return -1;
+    }
+    if (!idle.idled) return 0;
+    const auto since = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::steady_clock::now() - idle.idledAt).count();
+    const int64_t seconds = static_cast<int64_t>(kWaylandIdleSeconds) + since;
+    return seconds > INT32_MAX ? INT32_MAX : static_cast<int>(seconds);
 #else
     IdleCounter& idle = Idle();
     std::lock_guard<std::mutex> lock(idle.mutex);
@@ -500,6 +758,16 @@ int IdleSeconds() {
 bool IsIdleInhibited(std::string& who) {
     who.clear();
     if (g_serving.load() && Service().Inhibited(who)) return true;
+#ifndef ULTRACANVAS_DISPLAY_WAYLAND
+    {
+        IdleCounter& idle = Idle();
+        std::lock_guard<std::mutex> lock(idle.mutex);
+        if (ScreenSaverSuspended(idle)) {
+            who = "X screen saver";
+            return true;
+        }
+    }
+#endif
 
     std::string ignored;
     GVariant* reply = Ask(G_BUS_TYPE_SYSTEM, kLogind, kLogindPath, kLogindManager, "ListInhibitors", nullptr,
@@ -527,6 +795,15 @@ bool IsIdleInhibited(std::string& who) {
 }
 
 bool ServeIdleInhibition(std::string& error) {
+#ifndef ULTRACANVAS_DISPLAY_WAYLAND
+    // The X screen saver first: it needs no bus, and a session without one
+    // still has programs that suspend it.
+    {
+        IdleCounter& idle = Idle();
+        std::lock_guard<std::mutex> lock(idle.mutex);
+        TakeScreenSaver(idle);
+    }
+#endif
     if (!HaveSessionBus()) {
         error = "there is no session bus";
         return false;
@@ -542,6 +819,11 @@ bool ServeIdleInhibition(std::string& error) {
 void StopServingIdleInhibition() {
     g_serving.store(false);
     Service().Stop();
+#ifndef ULTRACANVAS_DISPLAY_WAYLAND
+    IdleCounter& idle = Idle();
+    std::lock_guard<std::mutex> lock(idle.mutex);
+    ReleaseScreenSaver(idle);
+#endif
 }
 
 int ScreenBrightness() {

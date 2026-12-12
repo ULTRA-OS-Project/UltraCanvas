@@ -7,8 +7,12 @@
   `CanSuspend` / `Suspend`. `HasSystemPowerManager` says whether something
   else already dims and suspends - Windows, macOS, or a desktop
   environment's power manager on Linux - so a desktop only steps in where
-  nobody else does. Linux backend (the X server's idle counter, logind,
-  `/sys/class/backlight`); a Wayland build reports no idle time yet.
+  nobody else does. Linux backend (the X server's idle counter or, in a
+  Wayland build, the compositor's `ext-idle-notify`; logind;
+  `/sys/class/backlight`). On X11 a program that suspends the X screen
+  saver to keep the screen on counts as an inhibition too. `SystemPowerProbe`
+  (with the tests) prints the readings on the computer it is run on and
+  tries the backlight and the suspend there.
 - **The battery reading says how long it lasts.**
   `DesktopDeviceActivity::batterySecondsToEmpty` and `batterySecondsToFull`
   (`UltraCanvasDesktopShell::ReadDeviceActivity`): the time at the rate of

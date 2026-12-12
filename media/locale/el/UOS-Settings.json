@@ -74,7 +74,7 @@
   "No device's certificate has been trusted yet. A scanner or printer is listed here once it has been reached over HTTPS with a certificate it signed itself.": "Δεν έχει θεωρηθεί ακόμη αξιόπιστο κανένα πιστοποιητικό συσκευής. Ένας σαρωτής ή εκτυπωτής εμφανίζεται εδώ μόλις γίνει πρόσβαση σε αυτόν μέσω HTTPS με πιστοποιητικό που έχει υπογράψει ο ίδιος.",
   "None: no RAM disc button": "Κανένας: χωρίς κουμπί δίσκου RAM",
   "Not changed: {0}": "Δεν άλλαξε: {0}",
-  "Not used in this session: {0} dims the screen and suspends the computer itself.": "Δεν χρησιμοποιείται σε αυτή τη συνεδρία: το {0} μειώνει μόνο του τη φωτεινότητα της οθόνης και θέτει τον υπολογιστή σε αναστολή.",
+  "Not used in this session: {0} dims the screen and suspends the computer itself.": "Δεν χρησιμοποιείται σε αυτή τη συνεδρία: το περιβάλλον {0} μειώνει μόνο του τη φωτεινότητα της οθόνης και θέτει τον υπολογιστή σε αναστολή.",
   "Nothing is registered: no application has shown a notification yet, or the registrations were removed.": "Δεν υπάρχει καμία καταχώρηση: καμία εφαρμογή δεν έχει εμφανίσει ακόμη ειδοποίηση ή οι καταχωρήσεις καταργήθηκαν.",
   "Nothing to remove.": "Δεν υπάρχει τίποτα για κατάργηση.",
   "Nothing: a click reaches it only while the bus runs": "Τίποτα: ένα κλικ τη φτάνει μόνο όσο εκτελείται ο δίαυλος",

@@ -27,10 +27,10 @@
 // /sys, one call on the system bus); Suspend returns when the system has
 // accepted the request, not when the computer wakes again.
 //
-// Backends: Linux (the X server's IDLETIME counter for the idle time;
-// logind on the system bus for the inhibitors, the backlight where its file
-// is not writable, and the suspend; /sys/class/backlight and
-// /sys/class/power_supply). A Wayland build reports no idle time yet (-1).
+// Backends: Linux (the X server's IDLETIME counter for the idle time, or
+// the compositor's ext-idle-notify in a Wayland build; logind on the system
+// bus for the inhibitors, the backlight where its file is not writable, and
+// the suspend; /sys/class/backlight and /sys/class/power_supply).
 // On Windows and macOS only HasSystemPowerManager() answers (true); the
 // rest says "not available" (-1, false), as it does everywhere else.
 // Version: 1.0.0
@@ -60,14 +60,18 @@ namespace UltraCanvas {
 
         // ===== HOW LONG THE PERSON HAS BEEN AWAY =====
         // Seconds since the last key press or pointer movement anywhere in
-        // the session; -1 where the backend cannot tell.
+        // the session; -1 where the backend cannot tell. On Wayland the
+        // compositor says "idle" and "back", not a number: the time reads 0
+        // for the first seconds and while a window keeps the screen on, and
+        // counts from when a call noticed - ask about once a second.
         static int GetIdleSeconds();
         // Whether a program asked that the session not be treated as idle -
         // a film playing, a presentation. Both ways a program asks are
         // honoured: logind's idle inhibitors (`systemd-inhibit --what=idle`)
         // and, once ServeIdleInhibition runs, org.freedesktop.ScreenSaver's
         // Inhibit, which browsers and players call. `who` receives the
-        // program's own name for itself.
+        // program's own name for itself. On X11 a suspended X screen saver
+        // (XScreenSaverSuspend) counts too, as "X screen saver".
         static bool IsIdleInhibited(std::string* who = nullptr);
         // Serve org.freedesktop.ScreenSaver (Inhibit, UnInhibit) on the
         // session bus, so that the programs that ask there have somebody to
@@ -76,6 +80,11 @@ namespace UltraCanvas {
         // already serves it - its inhibitions are its own business) or there
         // is no session bus. A program that quits without UnInhibit loses
         // its inhibition. Safe to call twice.
+        // On X11 the caller also becomes the X screen saver until
+        // StopServingIdleInhibition (a window nobody sees in place of the
+        // blanking, a timeout of 20 seconds), which is what lets
+        // IsIdleInhibited see a suspended saver; the user's own timeout is
+        // put back at the end. See the module's documentation.
         static bool ServeIdleInhibition(std::string* error = nullptr);
         static void StopServingIdleInhibition();
 

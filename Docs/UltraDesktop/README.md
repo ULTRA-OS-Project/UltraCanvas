@@ -276,16 +276,24 @@ the right-hand monitor the primary.
     screen to stay on, and honours logind's idle inhibitors
     (`systemd-inhibit --what=idle`). While a program asks, the screen is
     neither dimmed nor the computer suspended; a program that quits loses
-    its say.
+    its say. On X11 a player that only tells the X server counts as well:
+    one that resets the X screen saver every few seconds never lets the
+    idle time grow, and one that suspends it is seen - for that the desktop
+    is the session's X screen saver while it runs (nothing is blanked by
+    the X server meanwhile; the X saver's own timeout is put back when the
+    desktop ends). On Wayland a window's idle inhibition is the
+    compositor's to honour: it reports no idle time while one is shown.
   - **Not beside another power manager.** With GNOME's, Plasma's, Xfce's,
     MATE's or Cinnamon's power manager in the session, and on Windows and
     macOS, the system does this by its own settings and UltraDesktop leaves
     it alone (`UltraCanvasSystemPower::HasSystemPowerManager`); UOS-Settings
     says so on the three fields.
-  - **What it needs.** The idle time comes from the X server (a Wayland
-    build reports none yet, so nothing is dimmed or suspended there); the
+  - **What it needs.** The idle time comes from the X server, or in a
+    Wayland session from the compositor (`ext-idle-notify`: sway, labwc,
+    KWin, Hyprland and the other wlroots compositors; with one that lacks
+    it nothing is dimmed or suspended); the
     backlight is a laptop panel's - a monitor of its own has none, and is
-    left to the X server's own screen blanking; the suspend is logind's. A
+    left to the X server's display power management (DPMS, `xset dpms`); the suspend is logind's. A
     brightness key pressed while the screen is dim is the person's choice
     and is kept.
   - **Once per stretch.** A computer that wakes without anybody touching

@@ -517,7 +517,7 @@
   "The cells the pivot table summarises, their first row naming the fields (such as Sheet1!A1:D40):": "Cellerne, som pivottabellen opsummerer, med feltnavnene i første række (f.eks. Ark1!A1:D40):",
   "The code was not confirmed, or was typed wrongly. Try again.": "Koden blev ikke bekræftet eller blev skrevet forkert. Prøv igen.",
   "The colours of this application:": "Farverne i dette program:",
-  "The computer could not be suspended.": "Computeren kunne ikke sættes i slumre.",
+  "The computer could not be suspended.": "Computeren kunne ikke sættes i slumretilstand.",
   "The device could not be connected.": "Enheden kunne ikke forbindes.",
   "The device could not be disconnected.": "Forbindelsen til enheden kunne ikke afbrydes.",
   "The device could not be paired.": "Enheden kunne ikke parres.",

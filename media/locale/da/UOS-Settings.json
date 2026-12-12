@@ -74,7 +74,7 @@
   "No device's certificate has been trusted yet. A scanner or printer is listed here once it has been reached over HTTPS with a certificate it signed itself.": "Der er endnu ikke betroet nogen enheds certifikat. En scanner eller printer vises her, så snart den er blevet nået via HTTPS med et certifikat, den selv har signeret.",
   "None: no RAM disc button": "Ingen: ingen knap til RAM-disk",
   "Not changed: {0}": "Ikke ændret: {0}",
-  "Not used in this session: {0} dims the screen and suspends the computer itself.": "Bruges ikke i denne session: {0} dæmper selv skærmen og sætter computeren i slumre.",
+  "Not used in this session: {0} dims the screen and suspends the computer itself.": "Bruges ikke i denne session: {0} dæmper selv skærmen og sætter computeren i slumretilstand.",
   "Nothing is registered: no application has shown a notification yet, or the registrations were removed.": "Intet er registreret: ingen applikation har vist en notifikation endnu, eller registreringerne er blevet fjernet.",
   "Nothing to remove.": "Intet at fjerne.",
   "Nothing: a click reaches it only while the bus runs": "Intet: et klik når den kun, mens bussen kører",

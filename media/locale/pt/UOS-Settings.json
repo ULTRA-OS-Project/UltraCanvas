@@ -74,7 +74,7 @@
   "No device's certificate has been trusted yet. A scanner or printer is listed here once it has been reached over HTTPS with a certificate it signed itself.": "Ainda não foi considerado de confiança nenhum certificado de dispositivo. Um scanner ou impressora aparece aqui depois de ter sido acedido por HTTPS com um certificado assinado pelo próprio.",
   "None: no RAM disc button": "Nenhum: sem botão de disco RAM",
   "Not changed: {0}": "Não alterado: {0}",
-  "Not used in this session: {0} dims the screen and suspends the computer itself.": "Não utilizado nesta sessão: {0} escurece o ecrã e suspende o computador por si.",
+  "Not used in this session: {0} dims the screen and suspends the computer itself.": "Não utilizado nesta sessão: {0} escurece o ecrã e suspende o computador por si só.",
   "Nothing is registered: no application has shown a notification yet, or the registrations were removed.": "Não há nada registado: nenhuma aplicação mostrou ainda uma notificação, ou os registos foram removidos.",
   "Nothing to remove.": "Nada para remover.",
   "Nothing: a click reaches it only while the bus runs": "Nada: um clique só chega à aplicação enquanto o bus estiver em execução",

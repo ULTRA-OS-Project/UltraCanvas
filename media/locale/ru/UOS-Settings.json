@@ -74,7 +74,7 @@
   "No device's certificate has been trusted yet. A scanner or printer is listed here once it has been reached over HTTPS with a certificate it signed itself.": "Ещё ни одному сертификату устройства не было оказано доверие. Сканер или принтер появляется здесь после того, как к нему подключились по HTTPS с сертификатом, который он подписал сам.",
   "None: no RAM disc button": "Нет: без кнопки RAM-диска",
   "Not changed: {0}": "Не изменено: {0}",
-  "Not used in this session: {0} dims the screen and suspends the computer itself.": "Не используется в этом сеансе: {0} сам затемняет экран и переводит компьютер в ждущий режим.",
+  "Not used in this session: {0} dims the screen and suspends the computer itself.": "Не используется в этом сеансе: {0} самостоятельно затемняет экран и переводит компьютер в ждущий режим.",
   "Nothing is registered: no application has shown a notification yet, or the registrations were removed.": "Ничего не зарегистрировано: ни одно приложение ещё не показывало уведомлений, либо регистрации были удалены.",
   "Nothing to remove.": "Удалять нечего.",
   "Nothing: a click reaches it only while the bus runs": "Ничего: щелчок доходит до него, только пока работает шина",

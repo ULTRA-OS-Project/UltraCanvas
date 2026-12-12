@@ -547,7 +547,7 @@
   "The spread of each group as a curve, one row each. Reads a column of raw values per group.": "Распределение каждой группы в виде кривой, по строке на группу. Читает столбец исходных значений на группу.",
   "The spread of each group: median, quartiles and range over the values. Reads a column of raw values per group.": "Распределение каждой группы: медиана, квартили и размах. Читает столбец исходных значений на группу.",
   "The system bus is not reachable: {0}": "Системная шина недоступна: {0}",
-  "The system refused ({0}).": "Система отказала ({0}).",
+  "The system refused ({0}).": "Система отклонила запрос ({0}).",
   "The theme could not be saved, so it holds only until the application is closed ({0}).": "Не удалось сохранить тему, поэтому она действует только до закрытия приложения ({0}).",
   "The Wi-Fi adapter could not scan.": "Адаптер Wi-Fi не смог выполнить сканирование.",
   "The Wi-Fi adapter could not scan: {0}": "Адаптер Wi-Fi не смог выполнить сканирование: {0}",
