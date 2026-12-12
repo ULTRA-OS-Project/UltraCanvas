@@ -369,6 +369,7 @@
   "Server, e.g. mastodon.social": "שרת, למשל mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "יש להגדיר את שרת הממסר שבו השתמש המזהה שלך בהגדרות > רשתות > שרת ממסר.",
   "Show all public groups ({0})": "הצגת כל הקבוצות הציבוריות ({0})",
+  "Show only the chats of {0} - click again for all": "הצגת הצ'אטים של {0} בלבד - לחיצה נוספת מציגה את כולם",
   "Show the whole chat again": "הצגת כל הצ'אט שוב",
   "Show when the other side is typing": "להציג כשהצד השני מקליד",
   "Sign in": "התחברות",

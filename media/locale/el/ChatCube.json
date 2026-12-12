@@ -365,6 +365,7 @@
   "Server, e.g. mastodon.social": "Διακομιστής, π.χ. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Ορίστε τον αναμεταδότη που χρησιμοποιούσε το ID σας στις Ρυθμίσεις > Δίκτυα > Αναμεταδότης.",
   "Show all public groups ({0})": "Εμφάνιση όλων των δημόσιων ομάδων ({0})",
+  "Show only the chats of {0} - click again for all": "Εμφάνιση μόνο των συνομιλιών του {0} - κάντε ξανά κλικ για όλες",
   "Show the whole chat again": "Εμφάνιση ξανά όλης της συνομιλίας",
   "Show when the other side is typing": "Εμφάνιση όταν η άλλη πλευρά πληκτρολογεί",
   "Sign in": "Σύνδεση",

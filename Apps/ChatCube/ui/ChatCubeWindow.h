@@ -61,14 +61,19 @@
 //   |          | > Matrix      |    |        |  Telegram account                  |
 //   |          | > Telegram    |    |  -->   |  [ Phone number, e.g. +44 ...    ] |
 //   |          | # IRC         |    |        |  [ Send me the code              ] |
-//   | > Mastodon  (3 new messages · 2 chats) |  [ Sign in with a QR code instead] |
+//   | > Mastodon (3 new messages · 2 chats) v|  [ Sign in with a QR code instead] |
 //   | ● Bob              14:05      |        |  status                            |
 //
-// A messenger that is connected has a row above the chat list instead: its
-// logo and name (a click: its menu - the newest unread chat, a Matrix
-// account's room keys, Sign out) and, in a pill, how many messages are new
-// in how many of its chats ("No new messages" in quiet words otherwise). The
-// pill blinks while one of those messages is less than half an hour old.
+// A messenger that is connected has a row above the chat list instead, and
+// ChatCube's own chats one too from then on. A row's logo and name are a
+// switch: every chat is in the one list while no switch is on, and with
+// some on the list shows the chats of those messengers only. Beside the
+// name a pill says how many messages are new in how many of its chats ("No
+// new messages" in quiet words otherwise), blinking while one of those
+// messages is less than half an hour old - so a messenger the list leaves
+// out still says when something came. The arrow at the end of the row
+// opens its menu: the newest unread chat, a Matrix account's room keys,
+// Sign out.
 // Their chats join the same list, and
 // everything done in a conversation goes to that conversation's provider.
 //
@@ -98,6 +103,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.21 - the rows of the connected messengers are switches: on, the chat list shows that
+//                  messenger's chats only (ToggleNetworkFilter); ChatCube's own row beside them, and an
+//                  arrow at the end of a row for its menu
 // Version: 0.3.20 - one "Add messenger" button, its menu the networks not connected yet; a network signs
 //                  in in a window of its own (ShowAccountForm), which closes once it is signed in - also
 //                  after Telegram's QR code was scanned; a connected messenger's row above the chat list
@@ -320,6 +328,12 @@ private:
     // Their figures - the new messages and the chats they are in - from the
     // chat list, and the blink while one is fresh. Called when the list changes.
     void UpdateNetworkStats();
+    // A row's switch: the chat list shows the chats of the messengers
+    // switched on (none on: every chat). ApplyNetworkFilter puts
+    // networkFilter_ into the list and the switches' colours.
+    void ToggleNetworkFilter(const std::string& providerId);
+    void ApplyNetworkFilter();
+    void SelectActiveRow();
     void ColourNetworkRows();
     // A row's menu: the newest unread chat, a Matrix account's keys, Sign out.
     void ShowNetworkMenu(const std::string& providerId);
@@ -720,7 +734,8 @@ private:
     //   > Telegram                       (3 new messages · 2 chats)
     struct NetworkRow {
         std::string providerId;
-        std::shared_ptr<UltraCanvas::UltraCanvasButton> name;    // the logo and the name; opens the row's menu
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> name;    // the logo and the name: the list's switch for it
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> more;    // the arrow: the row's menu (none: ChatCube's own row)
         std::shared_ptr<UltraCanvas::UltraCanvasBadge>  news;    // the new messages, or that there are none
         int  unread = -1;       // new messages, in all its chats (-1: not counted yet)
         int  chats = 0;         // the chats they are in
@@ -728,6 +743,7 @@ private:
     };
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> networkRows_;
     std::vector<NetworkRow> networkRowList_;
+    std::set<std::string> networkFilter_;   // the rows switched on: the list shows their chats only (none: all)
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> networkRowMenu_;
     uint64_t networkBlinkTimer_ = 0;        // the pills' blink (0: none)
     bool     networkBlinkOn_ = false;       // its lit half

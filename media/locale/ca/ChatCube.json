@@ -365,6 +365,7 @@
   "Server, e.g. mastodon.social": "Servidor, p. ex. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Definiu el retransmissor que feia servir el vostre ID a Configuració > Xarxes > Retransmissor.",
   "Show all public groups ({0})": "Mostra tots els grups públics ({0})",
+  "Show only the chats of {0} - click again for all": "Mostra només els xats de {0} - torna a fer clic per veure'ls tots",
   "Show the whole chat again": "Torna a mostrar tot el xat",
   "Show when the other side is typing": "Mostra quan l'altra banda escriu",
   "Sign in": "Inicia la sessió",

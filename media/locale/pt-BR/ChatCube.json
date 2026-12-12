@@ -330,6 +330,7 @@
   "Server, e.g. mastodon.social": "Servidor, por ex. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Defina o retransmissor que seu ID usava em Configurações > Redes > Retransmissor.",
   "Show all public groups ({0})": "Mostrar todos os grupos públicos ({0})",
+  "Show only the chats of {0} - click again for all": "Mostrar só as conversas de {0} - clique de novo para todas",
   "Show the whole chat again": "Mostrar a conversa inteira de novo",
   "Show when the other side is typing": "Mostrar quando o outro lado está digitando",
   "Sign in": "Entrar",

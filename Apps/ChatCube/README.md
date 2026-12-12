@@ -117,20 +117,26 @@ a back arrow. Building, packaging and what is not there yet:
    of its own, over the main one; the window closes by itself once you are
    signed in (also after the Telegram or Signal QR code was scanned), and
    Escape or its close button puts it away before. A connected messenger
-   leaves the menu and has a row above the chat list instead: its logo and
-   name and, beside them, how many messages are new in how many of its chats
-   (*3 new messages · 2 chats*; *No new messages* otherwise). While one of
-   those messages is less than half an hour old the figures blink. A click
-   on the row opens its menu: *Open the newest unread chat*, *Sign out*,
-   and for Matrix the room keys. With every messenger connected the button
-   goes. A session that ended elsewhere says so in the status line, and the
-   messenger is back in the menu to sign in again.
+   leaves the menu and has a row above the chat list instead - and ChatCube's
+   own chats have one too from then on. The chats of all your messengers
+   are in the one list; a row's logo and name are a switch that narrows it:
+   switch *Telegram* on and the list shows the Telegram chats only, switch
+   *Matrix* on as well and it shows both, switch them off again for every
+   chat. Beside the name the row says how many messages are new in how many
+   of its chats (*3 new messages · 2 chats*; *No new messages* otherwise),
+   and while one of those messages is less than half an hour old the figures
+   blink - so a messenger the list leaves out still shows when something
+   came. The arrow at the end of the row opens its menu: *Open the newest
+   unread chat*, *Sign out*, and for Matrix the room keys. With every
+   messenger connected the button goes. A session that ended elsewhere says
+   so in the status line, and the messenger is back in the menu to sign in
+   again.
    **Matrix** signs in to a Matrix homeserver (`matrix.org`, or your
    own) with your user name and password; your Matrix rooms then sit in the
    same list, and a Matrix ID (`@name:server`) in *Add* or *New group* goes
    there. Encrypted rooms work as in Element, and the rooms ChatCube starts
    are encrypted (*end-to-end encrypted* under the name). Signed in, the
-   Matrix row's menu has **Export keys** / **Import keys**: a
+   menu of the Matrix row (its arrow) has **Export keys** / **Import keys**: a
    passphrase-protected file of the room keys, the one Element reads and
    writes, so a new device can read the messages from before it.
    **Telegram** signs in with your phone number: ChatCube asks for

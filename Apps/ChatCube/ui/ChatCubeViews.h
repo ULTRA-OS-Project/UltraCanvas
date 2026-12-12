@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.9 - the conversation list shows the chats of some providers only (SetProviderFilter):
+//                  Conversations() are its rows, All() every conversation
 // Version: 0.2.8 - MessageListView: the messages' list view, which says when it was scrolled and
 //                  whether its last row's foot is in sight (onScrolled, IsAtEnd, ScrollToEnd)
 // Version: 0.2.7 - the conversation list says who is typing (SetTyping), in place of the last message
@@ -19,7 +21,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -213,8 +215,15 @@ public:
     bool IsPinned(const UltraIMConversation& conversation) const;
     bool IsMarkedUnread(const UltraIMConversation& conversation) const;
 
+    // Only the conversations of these providers are rows (none named: all
+    // of them). The others are kept: Find, Upsert, Remove and All() reach
+    // them, and they are rows again when the filter lets them through.
+    void SetProviderFilter(std::set<std::string> providers);
+    const std::set<std::string>& ProviderFilter() const { return filter_; }
+
     void SetConversations(std::vector<UltraIMConversation> conversations);
-    // Inserts or replaces one, keeping newest first. Returns its row.
+    // Inserts or replaces one, keeping newest first. Returns its row (-1:
+    // the filter keeps it out of the rows).
     int Upsert(const UltraIMConversation& conversation);
     bool Remove(const std::string& conversationId);
     void SetPresence(const std::string& contactId, UltraIMPresence presence);
@@ -222,9 +231,13 @@ public:
     // typing…"), shown in its row in place of the last message; "" clears it.
     void SetTyping(const std::string& conversationId, const std::string& text);
     std::string TypingText(const std::string& conversationId) const;
+    // The row of a conversation (-1: none, or not shown) and the
+    // conversation itself, shown or not.
     int  FindRow(const std::string& conversationId) const;
     const UltraIMConversation* Find(const std::string& conversationId) const;
+    // The rows, in the list's order; and every conversation, shown or not.
     const std::vector<UltraIMConversation>& Conversations() const { return list_; }
+    const std::vector<UltraIMConversation>& All() const { return all_; }
 
     int GetRowCount() const override { return static_cast<int>(list_.size()); }
     int GetColumnCount() const override { return 1; }
@@ -235,7 +248,9 @@ public:
 
 private:
     void Sort();
-    std::vector<UltraIMConversation> list_;
+    std::vector<UltraIMConversation> all_;          // every conversation, sorted
+    std::vector<UltraIMConversation> list_;         // the rows: those of all_ the filter lets through
+    std::set<std::string> filter_;                  // provider ids (empty: no filter)
     std::set<std::string> pinned_;
     std::set<std::string> markedUnread_;
     std::map<std::string, std::string> typing_;     // conversation id -> who is typing, in words

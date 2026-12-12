@@ -365,6 +365,7 @@
   "Server, e.g. mastodon.social": "Palvelin, esim. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Aseta ID:si käyttämä rele kohdassa Asetukset > Verkot > Rele.",
   "Show all public groups ({0})": "Näytä kaikki julkiset ryhmät ({0})",
+  "Show only the chats of {0} - click again for all": "Näytä vain palvelun {0} keskustelut - napsauta uudelleen, niin näet kaikki",
   "Show the whole chat again": "Näytä koko keskustelu uudelleen",
   "Show when the other side is typing": "Näytä, kun toinen osapuoli kirjoittaa",
   "Sign in": "Kirjaudu sisään",

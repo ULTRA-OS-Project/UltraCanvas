@@ -363,6 +363,7 @@
   "Server, e.g. mastodon.social": "Máy chủ, ví dụ mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Hãy đặt máy chủ chuyển tiếp mà ID của bạn đã dùng trong Cài đặt > Mạng > Máy chủ chuyển tiếp.",
   "Show all public groups ({0})": "Hiện tất cả nhóm công khai ({0})",
+  "Show only the chats of {0} - click again for all": "Chỉ hiện các cuộc trò chuyện của {0} - nhấp lại để hiện tất cả",
   "Show the whole chat again": "Hiện lại toàn bộ cuộc trò chuyện",
   "Show when the other side is typing": "Hiển thị khi bên kia đang nhập",
   "Sign in": "Đăng nhập",

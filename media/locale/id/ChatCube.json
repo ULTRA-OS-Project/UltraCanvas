@@ -363,6 +363,7 @@
   "Server, e.g. mastodon.social": "Server, mis. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Atur relay yang dipakai ID Anda di Pengaturan > Jaringan > Relay.",
   "Show all public groups ({0})": "Tampilkan semua grup publik ({0})",
+  "Show only the chats of {0} - click again for all": "Tampilkan hanya obrolan {0} - klik lagi untuk semua",
   "Show the whole chat again": "Tampilkan seluruh obrolan lagi",
   "Show when the other side is typing": "Tampilkan saat pihak lain sedang mengetik",
   "Sign in": "Masuk",

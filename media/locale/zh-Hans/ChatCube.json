@@ -363,6 +363,7 @@
   "Server, e.g. mastodon.social": "服务器，例如 mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "请在“设置 > 网络 > 中继”中设置您的 ID 使用过的中继。",
   "Show all public groups ({0})": "显示所有公开群组（{0}）",
+  "Show only the chats of {0} - click again for all": "仅显示 {0} 的聊天 - 再次点击显示全部",
   "Show the whole chat again": "重新显示整个聊天",
   "Show when the other side is typing": "显示对方正在输入",
   "Sign in": "登录",

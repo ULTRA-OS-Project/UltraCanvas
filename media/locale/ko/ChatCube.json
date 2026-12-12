@@ -363,6 +363,7 @@
   "Server, e.g. mastodon.social": "서버(예: mastodon.social)",
   "Set the relay your ID used in Settings > Networks > Relay.": "ID가 사용하던 릴레이를 설정 > 네트워크 > 릴레이에서 지정하십시오.",
   "Show all public groups ({0})": "공개 그룹 모두 보기 ({0})",
+  "Show only the chats of {0} - click again for all": "{0} 채팅만 표시 - 다시 클릭하면 모두 표시",
   "Show the whole chat again": "전체 채팅 다시 보기",
   "Show when the other side is typing": "상대방이 입력 중일 때 표시",
   "Sign in": "로그인",

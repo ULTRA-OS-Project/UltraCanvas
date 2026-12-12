@@ -363,6 +363,7 @@
   "Server, e.g. mastodon.social": "เซิร์ฟเวอร์ เช่น mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "ตั้งค่ารีเลย์ที่ ID ของคุณเคยใช้ใน การตั้งค่า > เครือข่าย > รีเลย์",
   "Show all public groups ({0})": "แสดงกลุ่มสาธารณะทั้งหมด ({0})",
+  "Show only the chats of {0} - click again for all": "แสดงเฉพาะแชทของ {0} - คลิกอีกครั้งเพื่อแสดงทั้งหมด",
   "Show the whole chat again": "แสดงแชททั้งหมดอีกครั้ง",
   "Show when the other side is typing": "แสดงเมื่ออีกฝ่ายกำลังพิมพ์",
   "Sign in": "ลงชื่อเข้าใช้",

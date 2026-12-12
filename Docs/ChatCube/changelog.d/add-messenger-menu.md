@@ -19,8 +19,16 @@
 - **A connected messenger has a row above the chat list.** Its logo and name,
   and how many messages are new in how many of its chats (*3 new messages ·
   2 chats*, *No new messages* otherwise). While one of those messages is less
-  than half an hour old the figures blink. A click on the row opens its menu:
-  *Open the newest unread chat*, *Sign out*, and for Matrix *Export keys* /
-  *Import keys* (they were buttons in the Matrix form).
+  than half an hour old the figures blink. The arrow at the end of the row
+  opens its menu: *Open the newest unread chat*, *Sign out*, and for Matrix
+  *Export keys* / *Import keys* (they were buttons in the Matrix form).
+- **One list, and switches to narrow it.** The chats of every messenger are
+  in the one list. A row's logo and name are a switch: on, the list shows
+  that messenger's chats only - with those of the other switches that are
+  on - and with none on it shows every chat again. ChatCube's own chats have
+  a row, and so a switch, as soon as another messenger is connected. A
+  messenger the list leaves out still counts and blinks in its row, and a
+  chat of it opened from elsewhere (its newest unread chat, a member's menu,
+  a contact just added) switches it on.
 - `tools/screenshot.sh` clicks where the shorter sidebar has its rows now,
   and writes `add-messenger.png` and `account-window.png`.

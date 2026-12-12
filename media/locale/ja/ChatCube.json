@@ -363,6 +363,7 @@
   "Server, e.g. mastodon.social": "サーバー (例: mastodon.social)",
   "Set the relay your ID used in Settings > Networks > Relay.": "ID が使っていたリレーを 設定 > ネットワーク > リレー で設定してください。",
   "Show all public groups ({0})": "すべての公開グループを表示 ({0})",
+  "Show only the chats of {0} - click again for all": "{0} のチャットだけを表示 - もう一度クリックするとすべて表示",
   "Show the whole chat again": "チャット全体を再表示",
   "Show when the other side is typing": "相手が入力中のときに表示する",
   "Sign in": "サインイン",

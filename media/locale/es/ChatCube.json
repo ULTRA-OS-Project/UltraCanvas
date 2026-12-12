@@ -365,6 +365,7 @@
   "Server, e.g. mastodon.social": "Servidor, p. ej. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Configure el relay que usaba su ID en Ajustes > Redes > Relay.",
   "Show all public groups ({0})": "Mostrar todos los grupos públicos ({0})",
+  "Show only the chats of {0} - click again for all": "Mostrar solo los chats de {0} - haz clic de nuevo para verlos todos",
   "Show the whole chat again": "Mostrar de nuevo todo el chat",
   "Show when the other side is typing": "Mostrar cuando la otra persona está escribiendo",
   "Sign in": "Iniciar sesión",

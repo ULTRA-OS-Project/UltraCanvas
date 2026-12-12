@@ -365,6 +365,7 @@
   "Server, e.g. mastodon.social": "Szerver, pl. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Állítsa be az azonosítója által használt továbbítót itt: Beállítások > Hálózatok > Továbbító.",
   "Show all public groups ({0})": "Összes nyilvános csoport ({0})",
+  "Show only the chats of {0} - click again for all": "Csak a(z) {0} csevegései - újabb kattintásra mind",
   "Show the whole chat again": "Az egész csevegés megjelenítése újra",
   "Show when the other side is typing": "Mutassa, ha a másik fél gépel",
   "Sign in": "Bejelentkezés",

@@ -365,6 +365,7 @@
   "Server, e.g. mastodon.social": "सर्वर, जैसे mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "आपकी ID ने जो रिले उपयोग किया, उसे सेटिंग्स > नेटवर्क > रिले में सेट करें।",
   "Show all public groups ({0})": "सभी सार्वजनिक समूह दिखाएँ ({0})",
+  "Show only the chats of {0} - click again for all": "केवल {0} की चैट दिखाएँ - सभी के लिए फिर से क्लिक करें",
   "Show the whole chat again": "पूरी चैट फिर से दिखाएँ",
   "Show when the other side is typing": "दिखाएँ जब दूसरी ओर टाइप कर रही हो",
   "Sign in": "साइन इन करें",

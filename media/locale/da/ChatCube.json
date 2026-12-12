@@ -365,6 +365,7 @@
   "Server, e.g. mastodon.social": "Server, f.eks. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Angiv det relæ, dit ID brugte, under Indstillinger > Netværk > Relæ.",
   "Show all public groups ({0})": "Vis alle offentlige grupper ({0})",
+  "Show only the chats of {0} - click again for all": "Vis kun chats fra {0} - klik igen for alle",
   "Show the whole chat again": "Vis hele chatten igen",
   "Show when the other side is typing": "Vis, når den anden skriver",
   "Sign in": "Log ind",

@@ -367,6 +367,7 @@
   "Server, e.g. mastodon.social": "Server, např. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Nastavte relay, který vaše ID používalo, v Nastavení > Sítě > Relay.",
   "Show all public groups ({0})": "Zobrazit všechny veřejné skupiny ({0})",
+  "Show only the chats of {0} - click again for all": "Zobrazit jen chaty z {0} - dalším kliknutím zobrazíte všechny",
   "Show the whole chat again": "Znovu zobrazit celý chat",
   "Show when the other side is typing": "Zobrazovat, když druhá strana píše",
   "Sign in": "Přihlásit se",

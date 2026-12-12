@@ -365,6 +365,7 @@
   "Server, e.g. mastodon.social": "Server, bijv. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Stel de relay die uw ID gebruikte in onder Instellingen > Netwerken > Relay.",
   "Show all public groups ({0})": "Alle openbare groepen tonen ({0})",
+  "Show only the chats of {0} - click again for all": "Alleen de chats van {0} tonen - klik opnieuw voor alle",
   "Show the whole chat again": "Weer de hele chat tonen",
   "Show when the other side is typing": "Tonen wanneer de andere kant typt",
   "Sign in": "Aanmelden",

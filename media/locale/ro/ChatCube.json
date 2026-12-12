@@ -367,6 +367,7 @@
   "Server, e.g. mastodon.social": "Server, de ex. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Setați releul folosit de ID-ul dumneavoastră în Setări > Rețele > Releu.",
   "Show all public groups ({0})": "Arată toate grupurile publice ({0})",
+  "Show only the chats of {0} - click again for all": "Arată doar conversațiile din {0} - clic din nou pentru toate",
   "Show the whole chat again": "Arată din nou toată conversația",
   "Show when the other side is typing": "Arată când cealaltă parte tastează",
   "Sign in": "Conectare",

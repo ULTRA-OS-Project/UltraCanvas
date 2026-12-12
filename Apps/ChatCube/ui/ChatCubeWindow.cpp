@@ -143,6 +143,7 @@ constexpr int   kAccountQrSide = 240;         // a QR code to scan, Telegram's a
 // younger than this.
 constexpr int64_t  kFreshMessageMs = 30 * 60 * 1000;
 constexpr unsigned kNetworkBlinkMs = 600;     // each half of that blink
+constexpr int kNetworkArrow = 24;             // the arrow at the end of a messenger's row: its menu
 
 int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -1562,11 +1563,11 @@ void ChatCubeWindow::SetProviderStatus(const std::string& providerId, const std:
     else providerStatus_[providerId] = text;
     RenderStatus();
     // Under the form too, while that network signs in in the account
-    // window; and where its row stands, as the row's tooltip.
+    // window; and where its row stands, as the tooltip of the row's arrow.
     if (!accountNetwork_.empty() && providerId == accountNetwork_) SetAccountStatus(text);
     for (NetworkRow& row : networkRowList_) {
-        if (row.providerId == providerId)
-            row.name->SetTooltip(text.empty() ? NetworkName(providerId) : TrF("{0}: {1}", NetworkName(providerId), text));
+        if (row.providerId == providerId && row.more)
+            row.more->SetTooltip(text.empty() ? NetworkName(providerId) : TrF("{0}: {1}", NetworkName(providerId), text));
     }
 }
 
@@ -1915,8 +1916,7 @@ void ChatCubeWindow::RefreshConversations() {
     UltraIM_FetchConversations([this](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
         fillingList_ = true;
         conversations_->SetConversations(list);
-        const int row = conversations_->FindRow(activeConversation_);
-        if (row >= 0) conversationList_->GetSelection()->Select(row);
+        SelectActiveRow();
         fillingList_ = false;
         UpdateNetworkStats();
     });
@@ -1983,7 +1983,7 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
         // Into one of the groups of the same network it is not in yet.
         if (manage && !contact.empty()) {
             std::vector<MenuItemData> groups;
-            for (const UltraIMConversation& g : conversations_->Conversations()) {
+            for (const UltraIMConversation& g : conversations_->All()) {
                 if (!g.isGroup || g.providerId != c.providerId) continue;
                 if (std::find(g.memberIds.begin(), g.memberIds.end(), contact) != g.memberIds.end()) continue;
                 const std::string groupId = g.conversationId;
@@ -2063,8 +2063,7 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
 void ChatCubeWindow::ApplyMarks() {
     fillingList_ = true;
     conversations_->SetMarks(marks_.pinned, marks_.unread);
-    const int row = conversations_->FindRow(activeConversation_);
-    if (row >= 0) conversationList_->GetSelection()->Select(row);
+    SelectActiveRow();
     fillingList_ = false;
     if (conversationList_) conversationList_->RequestRedraw();
 }
@@ -2072,8 +2071,7 @@ void ChatCubeWindow::ApplyMarks() {
 void ChatCubeWindow::UpsertConversation(const UltraIMConversation& conversation) {
     fillingList_ = true;
     conversations_->Upsert(conversation);
-    const int row = conversations_->FindRow(activeConversation_);
-    if (row >= 0) conversationList_->GetSelection()->Select(row);
+    SelectActiveRow();
     fillingList_ = false;
     if (conversation.conversationId == activeConversation_) UpdateHeader();
     UpdateNetworkStats();
@@ -2181,7 +2179,7 @@ std::string ChatCubeWindow::TypingText(const UltraIMConversation& c) const {
 std::string ChatCubeWindow::MemberName(const UltraIMConversation& group, const std::string& memberId) const {
     const auto named = group.memberNames.find(memberId);
     if (named != group.memberNames.end() && !named->second.empty()) return named->second;
-    for (const UltraIMConversation& c : conversations_->Conversations()) {
+    for (const UltraIMConversation& c : conversations_->All()) {
         if (!c.isGroup && c.providerId == group.providerId && c.directContactId == memberId && !c.title.empty())
             return c.title;
     }
@@ -2190,7 +2188,7 @@ std::string ChatCubeWindow::MemberName(const UltraIMConversation& group, const s
 }
 
 void ChatCubeWindow::MessageMember(const std::string& providerId, const std::string& memberId) {
-    for (const UltraIMConversation& c : conversations_->Conversations()) {
+    for (const UltraIMConversation& c : conversations_->All()) {
         if (!c.isGroup && c.providerId == providerId && c.directContactId == memberId) {
             OpenConversation(c.conversationId);
             return;
@@ -2589,6 +2587,9 @@ void ChatCubeWindow::UpdateNetworkRows() {
         if (NetworkConnected(network.first)) connected.emplace_back(network.first, network.second);
         else if (NetworkAvailable(network.first)) anyToAdd = true;
     }
+    // ChatCube's own chats have a row once another messenger is connected:
+    // with one network there is nothing to choose between.
+    if (!connected.empty()) connected.insert(connected.begin(), {providerId_, NetworkName(providerId_)});
     // Nothing left to add: the button goes, and the group's takes the row.
     if (addMessenger_ && addMessenger_->IsVisible() != anyToAdd) {
         addMessenger_->SetVisible(anyToAdd);
@@ -2600,15 +2601,21 @@ void ChatCubeWindow::UpdateNetworkRows() {
         networkRows_->ClearChildren();
         networkRowList_.clear();
         for (const auto& [id, name] : connected) {
+            const bool own = id == providerId_;
             NetworkRow row;
             row.providerId = id;
             auto line = MakeRow("cc-network-" + id, 6);
-            row.name = MakeIconButton("cc-network-name-" + id, id, name, 160, false, true);
+            // The logo and the name: a switch - on, the chat list shows this
+            // messenger's chats only (with those of the others switched on).
+            row.name = MakeIconButton("cc-network-name-" + id, own ? "group" : id, name, 120, false, true);
+            if (own) {
+                row.name->SetIcon(NormalizePath(GetResourcesDir() + "media/appicon/ChatCube.png"));
+                row.name->SetUseIconAsMask(false);
+            }
             row.name->SetTextAlign(TextAlignment::Left);
             row.name->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-            row.name->SetOnClick([this, id]() { ShowNetworkMenu(id); });
-            const auto said = providerStatus_.find(id);
-            row.name->SetTooltip(said == providerStatus_.end() ? name : TrF("{0}: {1}", name, said->second));
+            row.name->SetOnClick([this, id]() { ToggleNetworkFilter(id); });
+            row.name->SetTooltip(TrF("Show only the chats of {0} - click again for all", name));
             line->AddChild(row.name);
             // How many messages are new, in how many chats: nothing while none is.
             row.news = std::make_shared<UltraCanvasBadge>("cc-network-news-" + id);
@@ -2619,13 +2626,35 @@ void ChatCubeWindow::UpdateNetworkRows() {
             pill.fontSize = 9.0f;
             pill.borderWidth = 1.0f;
             row.news->SetStyle(pill);
-            row.news->SetMargin(0, 6, 0, 0);
             line->AddChild(row.news);
+            // The arrow: the account's menu (ChatCube's own is Edit profile
+            // and the settings, at the top), its tooltip how the account stands.
+            if (own) {
+                row.news->SetMargin(0, kNetworkArrow + 8, 0, 0);
+            } else {
+                row.more = MakeIconButton("cc-network-more-" + id, "chevron-down", "", kNetworkArrow, false, true);
+                row.more->SetIconSize(14, 14);
+                row.more->GetStyle().cornerRadius = 8.0f;
+                row.more->SetMargin(0, 2, 0, 0);
+                row.more->SetOnClick([this, id]() { ShowNetworkMenu(id); });
+                const auto said = providerStatus_.find(id);
+                row.more->SetTooltip(said == providerStatus_.end() ? name : TrF("{0}: {1}", name, said->second));
+                line->AddChild(row.more);
+            }
             networkRows_->AddChild(line);
             networkRowList_.push_back(row);
         }
         networkRows_->SetVisible(!networkRowList_.empty());
         if (sidebar_) sidebar_->InvalidateLayout();
+        // A messenger that went takes its switch with it.
+        std::set<std::string> still;
+        for (const NetworkRow& row : networkRowList_) {
+            if (networkFilter_.count(row.providerId) > 0) still.insert(row.providerId);
+        }
+        if (still != networkFilter_) {
+            networkFilter_ = std::move(still);
+            ApplyNetworkFilter();
+        }
     }
     UpdateNetworkStats();
     if (window_) window_->RequestRedraw();
@@ -2639,7 +2668,7 @@ void ChatCubeWindow::UpdateNetworkStats() {
         int unread = 0;
         int chats = 0;
         bool fresh = false;
-        for (const UltraIMConversation& c : conversations_->Conversations()) {
+        for (const UltraIMConversation& c : conversations_->All()) {
             if (c.providerId != row.providerId || c.unreadCount <= 0) continue;
             unread += c.unreadCount;
             ++chats;
@@ -2677,6 +2706,13 @@ void ChatCubeWindow::UpdateNetworkStats() {
 // between that and its outline alone, the figures staying readable in both.
 void ChatCubeWindow::ColourNetworkRows() {
     for (NetworkRow& row : networkRowList_) {
+        // The switch: on, the name stands on the tint a selected chat has.
+        const bool on = networkFilter_.count(row.providerId) > 0;
+        ButtonStyle& name = row.name->GetStyle();
+        name.normalColor = on ? L().accentSoft : Colors::Transparent;
+        name.borderColor = on ? L().accent : L().line;
+        name.borderWidth = on ? 1.0f : 0.0f;
+        row.name->RequestRedraw();
         BadgeStyle& pill = row.news->GetStyle();
         if (row.unread <= 0) {
             pill.textColor = L().inkMuted;
@@ -2689,6 +2725,32 @@ void ChatCubeWindow::ColourNetworkRows() {
         pill.borderColor = L().accent;
         row.news->SetColor(lit ? L().accent : L().sidebar);
     }
+}
+
+// A row's switch pressed: its messenger's chats alone in the list, with
+// those of the other switches that are on; none on, every chat.
+void ChatCubeWindow::ToggleNetworkFilter(const std::string& providerId) {
+    if (networkFilter_.erase(providerId) == 0) networkFilter_.insert(providerId);
+    ApplyNetworkFilter();
+}
+
+void ChatCubeWindow::ApplyNetworkFilter() {
+    if (!conversations_ || !conversationList_) return;
+    fillingList_ = true;
+    conversations_->SetProviderFilter(networkFilter_);
+    SelectActiveRow();
+    fillingList_ = false;
+    ColourNetworkRows();
+    conversationList_->RequestRedraw();
+}
+
+// The open chat's row selected - or no row, when the list does not show it.
+// Called with fillingList_ set: the selection changing opens nothing.
+void ChatCubeWindow::SelectActiveRow() {
+    if (!conversations_ || !conversationList_) return;
+    const int row = conversations_->FindRow(activeConversation_);
+    if (row >= 0) conversationList_->GetSelection()->Select(row);
+    else conversationList_->GetSelection()->Clear();
 }
 
 void ChatCubeWindow::ShowNetworkMenu(const std::string& providerId) {
@@ -2727,12 +2789,13 @@ void ChatCubeWindow::ShowNetworkMenu(const std::string& providerId) {
     }
     networkRowMenu_->AddItem(MenuItemData::Separator());
     networkRowMenu_->AddItem(MenuItemData::Action(Tr("Sign out"), later([this, providerId]() { SignOutOf(providerId); })));
-    networkRowMenu_->OpenMenuAnchored(WindowRectOf(*found->name), *window_, PopupElementSettings());
+    networkRowMenu_->OpenMenuAnchored(WindowRectOf(found->more ? *found->more : *found->name), *window_,
+                                      PopupElementSettings());
 }
 
 void ChatCubeWindow::OpenNewestUnread(const std::string& providerId) {
     const UltraIMConversation* newest = nullptr;
-    for (const UltraIMConversation& c : conversations_->Conversations()) {
+    for (const UltraIMConversation& c : conversations_->All()) {
         if (c.providerId != providerId || c.unreadCount <= 0) continue;
         if (!newest || c.lastMessageTimeMs > newest->lastMessageTimeMs) newest = &c;
     }
@@ -3377,9 +3440,16 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     emptyHint_->SetVisible(false);
     messagesBox_->SetVisible(true);
     searchRow_->SetVisible(true);
+    // A chat opened from elsewhere (a member's menu, a row's newest unread
+    // chat, a contact just added) while the list shows other messengers
+    // only: its messenger's switch goes on, so the chat is in the list.
+    const UltraIMConversation* opened = conversations_->Find(conversationId);
+    if (opened && !networkFilter_.empty() && networkFilter_.count(opened->providerId) == 0) {
+        networkFilter_.insert(opened->providerId);
+        ApplyNetworkFilter();
+    }
     fillingList_ = true;
-    const int row = conversations_->FindRow(conversationId);
-    if (row >= 0) conversationList_->GetSelection()->Select(row);
+    SelectActiveRow();
     fillingList_ = false;
     UpdateHeader();
 
@@ -5361,8 +5431,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             // up, what came meanwhile stays unread until scrolled down to.
             if (c.conversationId == activeConversation_ && followEnd_) c.unreadCount = 0;
             conversations_->Upsert(c);
-            const int row = conversations_->FindRow(activeConversation_);
-            if (row >= 0) conversationList_->GetSelection()->Select(row);
+            SelectActiveRow();
             fillingList_ = false;
             if (c.conversationId == activeConversation_) UpdateHeader();
             if (c.isGroup) {

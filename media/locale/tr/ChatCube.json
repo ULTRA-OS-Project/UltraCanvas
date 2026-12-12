@@ -365,6 +365,7 @@
   "Server, e.g. mastodon.social": "Sunucu, ör. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Kimliğinizin kullandığı aktarıcıyı Ayarlar > Ağlar > Aktarıcı'da ayarlayın.",
   "Show all public groups ({0})": "Tüm herkese açık grupları göster ({0})",
+  "Show only the chats of {0} - click again for all": "Yalnızca {0} sohbetlerini göster - tümü için yeniden tıklayın",
   "Show the whole chat again": "Tüm sohbeti yeniden göster",
   "Show when the other side is typing": "Karşı taraf yazarken göster",
   "Sign in": "Oturum aç",

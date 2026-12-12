@@ -369,6 +369,7 @@
   "Server, e.g. mastodon.social": "Сервер, например mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Укажите ретранслятор, который использовал ваш ID, в разделе Настройки > Сети > Ретранслятор.",
   "Show all public groups ({0})": "Показать все публичные группы ({0})",
+  "Show only the chats of {0} - click again for all": "Показывать только чаты {0} - нажмите ещё раз, чтобы показать все",
   "Show the whole chat again": "Снова показать весь чат",
   "Show when the other side is typing": "Показывать, когда собеседник печатает",
   "Sign in": "Войти",
