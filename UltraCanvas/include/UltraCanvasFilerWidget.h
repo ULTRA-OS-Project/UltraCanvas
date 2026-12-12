@@ -104,6 +104,8 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.66.0 - onFolderActivated: a host can take a double-click / Enter on a folder over
+//                   (UltraFiler's folder preview hands the step to the display beside it)
 // Version: 1.65.0 - New Folder on a remote drive puts the folder up for renaming once the server
 //                  has made it; a paste, a move and a rename carry the thumbnails along
 //                  (ThumbnailDiskCache::CarryOver); RevealWhenListed, IsEntryOnScreen; Refresh
@@ -2021,6 +2023,16 @@ namespace UltraCanvas {
 
         // ===== CALLBACKS =====
         std::function<void(const FilerEntry&)> onFileActivated;   // double-click / Enter on a file
+        // Double-click / Enter on an entry the widget would enter: a folder,
+        // or an archive it can browse (entry.isArchive). Return true when the
+        // host has done the navigating itself - the widget then stays where
+        // it is; false, or no callback, and it enters the entry as it always
+        // did (SetPath). For a display that is one part of a larger one:
+        // UltraFiler's folder preview hands the step to the folder display
+        // beside it, which moves to the previewed folder while the preview
+        // moves on to the one opened. A shortcut to a folder is followed by
+        // the widget and does not ask.
+        std::function<bool(const FilerEntry&)> onFolderActivated;
         std::function<void(const std::string&)> onPathChanged;    // after SetPath / folder entered
         std::function<void(const std::vector<FilerEntry>&)> onSelectionChanged;
         // After every (re)scan of the shown folder — the listing changed
