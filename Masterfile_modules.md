@@ -765,6 +765,20 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     false rather than guessing.
   See `Docs/UltraCanvas/UltraCanvasMacBundle.md`.
 
+- **UltraCanvasFolderAccess** (`UltraCanvasFolderAccess.h`) — folders a
+  person picked kept reachable across launches. On iOS a folder outside the
+  app's container is reachable only through the document picker
+  (`UltraCanvasNativeDialogs::SelectFolder`) and only until the app quits:
+  `Remember` keeps the access as a security-scoped bookmark and `Restore`
+  opens it again at the next start (`OS/iOS/UltraCanvasiOSFolderAccess.mm`);
+  `Forget` ends it. Elsewhere `Supported()` is false and nothing is kept
+  (`core/UltraCanvasFolderAccess.cpp`). Files a provider has not put on the
+  device: `ReadCloudPlaceholder` (an iCloud `.<name>.icloud` stand-in read as
+  its file, every platform), `NeedsDownload` and `Download` (a coordinated
+  read on iOS, done on the UI thread) - the file display lists and fetches
+  them on open (`FilerEntry::notDownloaded`). Test: `FolderAccessTest`.
+  See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
+
 - **UltraCanvasCompoundFile** (`UltraCanvasCompoundFile.h`) — read-only OLE2
   compound files ([MS-CFB]), the container of the legacy Office formats
   (`.doc`, `.xls`, `.ppt`, `.msg`). In `core/UltraCanvasCompoundFile.cpp`;

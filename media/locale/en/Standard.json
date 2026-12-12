@@ -6,6 +6,7 @@
   "\"{0}\" could not be copied.": "\"{0}\" could not be copied.",
   "\"{0}\" could not be deleted even with administrator permission.": "\"{0}\" could not be deleted even with administrator permission.",
   "\"{0}\" could not be deleted.": "\"{0}\" could not be deleted.",
+  "\"{0}\" could not be downloaded: {1}": "\"{0}\" could not be downloaded: {1}",
   "\"{0}\" could not be installed.": "\"{0}\" could not be installed.",
   "\"{0}\" could not be moved to the Recycle Bin.": "\"{0}\" could not be moved to the Recycle Bin.",
   "\"{0}\" could not be moved to the Trash.": "\"{0}\" could not be moved to the Trash.",
