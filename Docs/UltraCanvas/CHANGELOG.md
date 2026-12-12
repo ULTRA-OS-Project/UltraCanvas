@@ -1,3 +1,89 @@
+#### 2026-12-12 *0.9.674*
+- **CI: the macOS Intel row installs its build tools again.** Homebrew builds
+  no bottles for x86_64 Macs any more, so *Install build tools (macOS)* had
+  begun compiling them: cmake from 4.4.3 to 4.5.1 (a ten-minute `./bootstrap`
+  alone) and ccache with fifteen dependencies, llvm and rust among them. The
+  step ran into its 15 minutes and `build (macos-15-intel)` went red before
+  a line of the project was compiled. On Intel the step now keeps every
+  formula the runner image already has at the version it has, installs only
+  the missing ones (autoconf-archive, automake, nasm), and takes ccache from
+  its own release - one universal binary, pinned by version and SHA-256 -
+  instead of from Homebrew. The arm64 row installs as before. Both rows
+  now end the step by checking that each tool the build calls is on `PATH`.
+- **macOS: files dragged from the Finder can be dropped on a window.** The
+  macOS layer never registered for dragged files, so no `DragEnter`,
+  `DragOver`, `DragLeave` or `Drop` event was ever produced there and
+  nothing could be dropped on any application - a document on UltraOffice,
+  a picture on a page or a slide, files on UltraFiler. The content view
+  (`UltraCanvasView`) now registers for file URLs and answers
+  `NSDraggingDestination`: the window gets the same four events X11, Wayland
+  and Windows deliver, `Drop` with the files' UTF-8 paths in `droppedFiles`
+  (a line each in `dragData`) and the pointer in window coordinates. The
+  source is told the drop is a copy. `DragOver` comes when the pointer
+  moves, not on a timer while it rests. A drag that holds no file - text, a
+  picture's bytes alone - is not taken.
+- **macOS: promised files are taken too.** A picture dragged out of Safari
+  or Photos, an attachment dragged out of Mail, is no file yet: the source
+  promises to write one where the drop tells it to. The view reads the
+  promises (`NSFilePromiseReceiver`), has them written into a folder of the
+  drop's own in the user's temporary folder, off the main thread, and posts
+  `Drop` with their paths when the last has arrived - or after 30 seconds
+  with those that did, should the source never write one. A drag that
+  offers real files is taken at those; the window may be closed while the
+  files arrive.
+- **macOS: files can be dragged out of a window** (`StartNativeFileDrag`,
+  which returned `false` there). An AppKit dragging session with the
+  content view as `NSDraggingSource`: the files as file URLs, the first
+  eight icons piled under the pointer. The target may copy, move or link;
+  `onFinished(accepted, moved)` reports what it did, so a file view rescans
+  its folder after the Finder moved files out of it. UltraFiler's and the
+  desktop's drags therefore reach the Finder and other applications; before,
+  the drag stopped at the window's border. The content view also forgets
+  its window when the window is destroyed, so a drag or a promise that ends
+  later calls nothing. `StartNativeSaveDrag` (the Save dialog's file badge)
+  is still not implemented on macOS.
+- **Pictures pasted and dropped into documents and slides.** A document
+  (`UltraCanvasRichTextEdit`) took a dropped picture file by its extension
+  only and no pasted picture at all; a slide (`UltraCanvasSlideEdit`) took a
+  pasted image and no file. Both now take pictures the same three ways,
+  through one new seam in `UltraCanvasOfficeClipboard.h`:
+  - `OfficePicture`, `IsOfficePictureFile`, `MakeOfficePicture`,
+    `LoadOfficePicture`, `GetClipboardPictures`. A picture is kept in its
+    type when an office file holds it (PNG, JPEG, GIF, BMP, TIFF, SVG, EMF,
+    WMF; WebP in a document) and stored as PNG otherwise (HEIC, AVIF, TGA,
+    QOI, a camera's raw file ...; WebP on a slide), no larger than 4096
+    pixels on its longer side. The bytes decide, not the name: a text file
+    named `.png` is refused, a PNG named `.jpg` is stored as PNG.
+  - **Paste** (`Paste()`, Ctrl+V) in both elements: picture files copied in
+    a file manager come in as the pictures - they pasted as their paths - and
+    an image with no text beside it (a screenshot, *Copy image*) as a
+    picture. `UltraCanvasRichTextEdit::Paste` returned without looking when
+    the clipboard held no text, so an image never reached it. Text with a
+    picture of it beside it still pastes as the text.
+  - **Drop** on a slide: `UltraCanvasSlideEdit` answers `DragEnter` /
+    `DragOver` / `Drop`. Picture files land with their middle where they
+    were let go (beside the slide: in its middle), several a quarter of an
+    inch apart and all selected, the file's name their alternative text;
+    `onFilesDropped` asks the host first. `UCSlideDeckEditor::InsertPictureAt`
+    places a picture's middle on a point and keeps it on the slide.
+  - **Drop** on a document: every picture type the build reads, not a
+    fixed list of extensions. A drop that holds no picture now returns `false` and leaves
+    the caret alone, so it reaches the window (a host opens a dropped
+    document); it was swallowed and moved the caret.
+  - `InsertImageFromFile` / `InsertInlineImageFromFile` read through
+    `LoadOfficePicture`: they stored any file's bytes as a picture, a text
+    file included, and a HEIC or TGA as bytes no word processor shows.
+  Covered in `OfficeClipboardTest`, `SlideEditElementTest` and
+  `RichTextEditElementTest`.
+- **X11: a clipboard that holds only a picture pasted as pages of garbage
+  text.** A program that answers every conversion request with its one
+  flavour (xclip given a PNG does) handed the picture's bytes to
+  `GetClipboardText`, `GetClipboardHtml` and `GetClipboardFiles`, typed
+  `image/png`; the backend took the bytes without looking at the type.
+  `UltraCanvasLinuxClipboard::ReadClipboardData` now refuses an `image/*`
+  answer to a request for anything else, so the text flavours say "no text"
+  and the picture is read as the picture. `ClipboardTargetsTest` holds it.
+
 #### 2026-12-12 *0.9.673*
 - **`UltraCanvasStartPage::SetLogo`: the application's logo above the title.**
   `SetLogo(imagePath, size = 64)` puts an SVG or an image in a square at the
