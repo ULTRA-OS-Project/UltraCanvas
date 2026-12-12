@@ -33,6 +33,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.14.0 - WatchIdle: the screen dimmed and the computer suspended while nobody is at it,
+//                  where the desktop is the one that has to (UltraDesktopIdleWatch.h)
 // Version: 0.13.0 - WatchBattery: the battery warnings at two levels
 // Version: 0.12.0 - OpenTrayPanel: the other programs' tray icons behind the info bar's "Other" button
 // Version: 0.11.1 - InfoItemHeader: an info-bar icon's menu titled with its name, with an on/off switch
@@ -76,6 +78,7 @@
 #pragma once
 
 #include "UltraDesktopBatteryWatch.h"
+#include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopTraffic.h"
 
@@ -402,13 +405,26 @@ private:
     int BatteryLowLevel() const;
     // The battery warnings (UltraDesktopBatteryWatch.h): every reading goes
     // through WatchBattery, which shows the warning a level calls for - a
-    // toast with the level, what to do and "Battery details...", the
-    // second one staying until closed; a warning dialog where the build
-    // has no toasts - and takes it away once the battery charges. Also
-    // with the battery's icon hidden.
+    // toast with the level, how long the battery still lasts, what to do
+    // and "Battery details...", staying until it is closed; a warning
+    // dialog where the build has no toasts - and takes it away once the
+    // battery charges. Also with the battery's icon hidden.
     void WatchBattery(const UltraCanvas::DesktopDeviceActivity& now);
-    void ShowBatteryWarning(BatteryWarning warning, int percent);
+    void ShowBatteryWarning(BatteryWarning warning, const UltraCanvas::DesktopDeviceActivity& now);
     void HideBatteryWarnings();
+    // While nobody is at the computer (UltraDesktopIdleWatch.h): the
+    // screen dimmed after DesktopSettings::idleDimMinutes, the computer
+    // suspended after idleSuspendBatteryMinutes / idleSuspendMainsMinutes.
+    // StartIdleWatch decides once whether that is the desktop's to do -
+    // not beside another desktop's power manager, nor on Windows or macOS
+    // (UltraCanvasSystemPower::HasSystemPowerManager), nor where the idle
+    // time is not reported - and then serves org.freedesktop.ScreenSaver,
+    // so a browser's film keeps the screen on. WatchIdle is the timer's
+    // part; DimScreen keeps the brightness it found for RestoreScreen.
+    void StartIdleWatch();
+    void WatchIdle();
+    void DimScreen();
+    void RestoreScreen();
     // The battery's icon, badge (unless switched off) and tooltip.
     void ApplyBattery(const UltraCanvas::DesktopDeviceActivity& now);
     // The battery's right-click menu: the percentage badge on or off, the
@@ -651,6 +667,16 @@ private:
     // What the battery's icon was last made for (UpdateBatteryIcon).
     std::string batteryIconKey_;
     BatteryWatch batteryWatch_;
+    IdleWatch idleWatch_;
+    bool managesPower_ = false;        // StartIdleWatch: dimming and suspending are the desktop's
+    int idleTicks_ = 0;                // UI timer ticks since the idle time was last read
+    int brightnessBeforeDim_ = -1;     // what RestoreScreen puts back; -1: nothing was dimmed
+    int brightnessDimmed_ = -1;        // what DimScreen set
+    // Battery or mains, and whether a program keeps the screen on: read
+    // again every few seconds while the idle time is past its first minute.
+    std::chrono::steady_clock::time_point idleFactsAt_{};
+    bool idleOnBattery_ = false;
+    bool idleInhibited_ = false;
     std::map<uint64_t, std::string> runningTitles_;
     uint64_t nextRunningItem_ = 0;
     std::shared_ptr<UltraDesktopWindowPreviews> previews_;

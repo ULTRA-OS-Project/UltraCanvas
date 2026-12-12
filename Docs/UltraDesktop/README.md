@@ -231,13 +231,19 @@ the right-hand monitor the primary.
   (`batteryPercent` in `desktop.json`); the tooltip still says it.
 
   **Battery warnings.** When the battery, not charging, has fallen to the
-  first level (25 %) the desktop shows a notification - "Battery low: 25%",
-  what to do, and *Battery details...* - which goes by itself like any
-  notification. At the second level (5 %) it shows "Battery almost empty:
-  5%" in the first one's place, with the red stripe of a critical
-  notification, and that one stays until it is closed or the battery
-  charges. A click on the text or the button opens the battery panel, which
-  then says the same. Each warning comes once in a discharge: again only
+  first level (25 %) the desktop shows a notification with the amber stripe
+  of a warning - "Battery low: 25%", how long the battery still lasts
+  ("About 40 min left."), what to do, and *Battery details...*. At the
+  second level (5 %) it shows "Battery almost empty: 5%" in the first one's
+  place, with the red stripe of a critical notification. Neither goes by
+  itself: each stays until it is closed or the battery charges, so a
+  warning is not missed by whoever was not looking. A click on the text or
+  the button opens the battery panel, which then says the same; the panel
+  also says how long the battery lasts, or how long until it is full while
+  it charges ("Full in about 1 h 10 min."). The time is the system's
+  estimate from the rate of the moment and is left out while there is none
+  (just after the plug is pulled; no time to full on Windows). Each warning
+  comes once in a discharge: again only
   after the battery has charged, or risen three percent above the level;
   a battery already under both levels at the start gets the second only.
   The two levels are UOS-Settings' *First battery warning* and *Second
@@ -249,9 +255,42 @@ the right-hand monitor the primary.
   down (from 25 % while that warning is off). A hidden battery icon still
   warns. Where the build has no notification toasts the warning is a
   dialog. The warnings only say it: what the computer does when the
-  battery is empty - sleep, hibernate, shut down - and how it saves power
-  stay with the operating system (Windows' power plan, UPower and
-  systemd-logind on Linux), also where UltraDesktop is the shell.
+  battery is empty - sleep, hibernate, shut down - and how the processor
+  saves power stay with the operating system (Windows' power plan, UPower
+  and systemd-logind on Linux), also where UltraDesktop is the shell.
+
+  **While nobody is at the computer.** Dimming the screen and suspending
+  on idle are the one part of power saving that, on Linux, is the desktop's
+  job. Where UltraDesktop is the only desktop in the session it does both:
+  after 5 minutes without a key press or a pointer movement the screen is
+  dimmed to 30 % of its brightness, and lit again the moment the person is
+  back; after 15 minutes on the battery the computer is suspended (on mains
+  power: never, unless chosen). The three times are UOS-Settings' *Dim the
+  screen after*, *Suspend on battery after* and *Suspend on mains power
+  after* (Desktop), each one of a few times or *Never* - `idleDimMinutes`,
+  `idleSuspendBatteryMinutes` and `idleSuspendMainsMinutes` in
+  `desktop.json`, 0 for never, else 1 to 1440 minutes; a running desktop
+  follows a change at once. Details:
+  - **A film keeps the screen on.** The desktop serves
+    `org.freedesktop.ScreenSaver`, which browsers and players ask for the
+    screen to stay on, and honours logind's idle inhibitors
+    (`systemd-inhibit --what=idle`). While a program asks, the screen is
+    neither dimmed nor the computer suspended; a program that quits loses
+    its say.
+  - **Not beside another power manager.** With GNOME's, Plasma's, Xfce's,
+    MATE's or Cinnamon's power manager in the session, and on Windows and
+    macOS, the system does this by its own settings and UltraDesktop leaves
+    it alone (`UltraCanvasSystemPower::HasSystemPowerManager`); UOS-Settings
+    says so on the three fields.
+  - **What it needs.** The idle time comes from the X server (a Wayland
+    build reports none yet, so nothing is dimmed or suspended there); the
+    backlight is a laptop panel's - a monitor of its own has none, and is
+    left to the X server's own screen blanking; the suspend is logind's. A
+    brightness key pressed while the screen is dim is the person's choice
+    and is kept.
+  - **Once per stretch.** A computer that wakes without anybody touching
+    it is not sent back to sleep at once: the next suspend comes only
+    after somebody has used it again.
 
   The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
   1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
@@ -629,8 +668,15 @@ buttons and a close button, newest on top, four at most.
   opens the mail); a button does what it says; × dismisses it. The
   application is told either way.
 - A toast goes by itself after 8 seconds (5 for a low-priority one) - not
-  while the pointer rests on it - and a critical one (the second battery warning) stays until
-  closed. Gone from the screen is not gone: the message feed keeps it.
+  while the pointer rests on it - and a critical one stays until closed, as
+  do both battery warnings. Gone from the screen is not gone: the message
+  feed keeps it.
+- The toasts wear the bars' theme - dark beside dark bars, light beside
+  light ones, in the colours of the panels the bars open - and follow a
+  change of theme, also the ones on screen. The stripe on the left says
+  what kind of news it is: grey for a low-priority one, the accent colour
+  for an ordinary one, amber for a warning, red for a critical one or an
+  error (`UltraCanvasNotificationToast`).
 - On a desktop with its own notification server (GNOME, Plasma, dunst, ...)
   that server draws them and the desktop draws nothing, so nothing appears
   twice.
@@ -713,6 +759,9 @@ earlier versions kept under `~/.config` is moved on the first start):
   "batteryPercent": true,
   "batteryLowPercent": 25,
   "batteryCriticalPercent": 5,
+  "idleDimMinutes": 5,
+  "idleSuspendBatteryMinutes": 15,
+  "idleSuspendMainsMinutes": 0,
   "trafficMinutes": 15,
   "trafficIconColors": true,
   "hiddenInfoItems": [ "vpn" ],

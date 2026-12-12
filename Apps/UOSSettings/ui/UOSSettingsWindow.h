@@ -42,6 +42,8 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.22.0 - Desktop: when the screen is dimmed and the computer suspended while nobody
+//                  is at it (idleDim_, idleSuspendBattery_, idleSuspendMains_)
 // Version: 0.21.0 - Desktop: the battery warnings' levels (batteryLow_, batteryCritical_)
 // Version: 0.20.0 - Launcher > Display (BuildLauncherPage): the Apps window's rows, moved
 //                  from Desktop, and App icons (appsIconPlate_)
@@ -189,6 +191,11 @@ private:
     // The battery warnings' levels, or off (DesktopSettings::batteryLowPercent / batteryCriticalPercent).
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> batteryLow_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> batteryCritical_;
+    // After how many minutes without input the screen is dimmed and the computer suspended, or never
+    // (DesktopSettings::idleDimMinutes / idleSuspendBatteryMinutes / idleSuspendMainsMinutes).
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleDim_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleSuspendBattery_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleSuspendMains_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> trafficIcons_;   // coloured icons or the yellow dot
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> traffic_;   // the span of the traffic panel's graph
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> wallpaper_;

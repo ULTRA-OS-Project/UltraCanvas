@@ -2,10 +2,13 @@
 // UltraCanvasNotificationToastHost without windows: which notifications a
 // toast host draws (live, not Silent, nothing shows it yet), the same id and
 // a replacement updating a toast, the visible limit, expiry, the pointer
-// holding a toast, critical ones staying, and what the controls do; then, on
+// holding a toast, critical ones staying, the stripe's colour by tone and
+// urgency in both stock styles, a toast kept until closed, and what the
+// controls do; then, on
 // the private bus, the host drawing what an application posts and answering
 // with system.notification.action / .dismissed, and a dismissal from the
 // application taking the toast away.
+// Version: 0.2.0 - the stock styles and the stripe's colour; Keep
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
@@ -161,6 +164,74 @@ TEST(toasts_expire_hold_and_critical_stays) {
     host.Tick(t0 + 3600 * 1000);
     REQUIRE_EQ(host.GetToastCount(), size_t(1));
     REQUIRE_EQ(host.GetToasts()[0].notificationId, std::string("critical"));
+}
+
+TEST(toasts_stripe_by_tone_and_urgency) {
+    using UltraCanvas::NotificationToastStyle;
+    const NotificationToastStyle light = NotificationToastStyle::Light();
+    const NotificationToastStyle dark = NotificationToastStyle::Dark();
+    // Two looks: the dark one is light text on a dark ground.
+    REQUIRE(light.background == NotificationToastStyle{}.background);
+    REQUIRE(!(dark.background == light.background));
+    REQUIRE(dark.textPrimary.r > dark.background.r);
+    REQUIRE(light.textPrimary.r < light.background.r);
+
+    auto content = [](const std::string& category, const std::string& urgency) {
+        UltraMessage::SystemNotification n;
+        n.appName = "Battery";
+        n.category = category;
+        n.summary = "Battery low";
+        n.urgency = urgency;
+        NotificationToastContent c;
+        UltraMsgMessage m = Notification("b", UltraMessage::MakeSystemNotification(n));
+        NotificationToastContent::FromMessage(m, c);
+        return c;
+    };
+    // The category's last part is the tone, when it is one the stripe knows.
+    REQUIRE_EQ(content("device.warning", "normal").tone, std::string("warning"));
+    REQUIRE_EQ(content("transfer.error", "normal").tone, std::string("error"));
+    REQUIRE_EQ(content("warning", "normal").tone, std::string("warning"));
+    REQUIRE(content("im.received", "normal").tone.empty());
+    REQUIRE(content("", "normal").tone.empty());
+
+    for (const NotificationToastStyle& style : {light, dark}) {
+        REQUIRE(style.AccentFor(content("im.received", "low")) == style.lowAccent);
+        REQUIRE(style.AccentFor(content("im.received", "normal")) == style.accent);
+        REQUIRE(style.AccentFor(content("device.warning", "normal")) == style.warningAccent);
+        REQUIRE(style.AccentFor(content("device.warning", "low")) == style.warningAccent);
+        REQUIRE(style.AccentFor(content("device.error", "normal")) == style.urgentAccent);
+        // Critical is red whatever else it is.
+        REQUIRE(style.AccentFor(content("device.warning", "critical")) == style.urgentAccent);
+        REQUIRE(style.AccentFor(content("", "critical")) == style.urgentAccent);
+    }
+}
+
+TEST(toasts_kept_until_closed) {
+    UltraCanvasNotificationToastHost host;
+    Headless(host);
+    host.SetTimeouts(5000, 8000);
+    REQUIRE(host.Ingest(Notification("warn", Body("Battery low: 25%"))));
+    REQUIRE(host.Ingest(Notification("mail", Body("New mail"))));
+    host.Keep("warn");
+    host.Keep("no-such-toast");   // nothing happens
+    const int64_t now = UltraCanvasNotificationToastHost::NowMs();
+    host.Tick(now + 60000);
+    // The ordinary one's time was up; the kept one is still there.
+    REQUIRE_EQ(host.GetToastCount(), size_t(1));
+    REQUIRE_EQ(host.GetToasts()[0].notificationId, std::string("warn"));
+    // The same notification again is timed by its urgency again.
+    REQUIRE(host.Ingest(Notification("warn", Body("Battery low: 24%"))));
+    host.Tick(UltraCanvasNotificationToastHost::NowMs() + 60000);
+    REQUIRE_EQ(host.GetToastCount(), size_t(0));
+    // Closing a kept one takes it away like any other.
+    REQUIRE(host.Ingest(Notification("warn2", Body("Battery low: 25%"))));
+    host.Keep("warn2");
+    host.Dismiss("warn2");
+    REQUIRE_EQ(host.GetToastCount(), size_t(0));
+
+    // A style given to the host is the one its toasts are built with.
+    host.SetStyle(UltraCanvas::NotificationToastStyle::Dark());
+    REQUIRE(host.GetStyle().background == UltraCanvas::NotificationToastStyle::Dark().background);
 }
 
 TEST(toasts_controls_without_a_bus) {

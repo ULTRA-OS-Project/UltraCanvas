@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.26.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes
 // Version: 0.25.0 - batteryLowPercent, batteryCriticalPercent
 // Version: 0.23.0 - appsIconPlate
 // Version: 0.22.0 - appsDisplay ("groups", "cards" or "tree"; an old appsView "tree" is the tree)
@@ -38,6 +39,7 @@
 
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopBatteryWatch.h"
+#include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopTraffic.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
@@ -146,6 +148,9 @@ std::string DesktopSettings::ToJson() const {
     root.Set("batteryPercent", batteryPercent);
     root.Set("batteryLowPercent", batteryLowPercent);
     root.Set("batteryCriticalPercent", batteryCriticalPercent);
+    root.Set("idleDimMinutes", idleDimMinutes);
+    root.Set("idleSuspendBatteryMinutes", idleSuspendBatteryMinutes);
+    root.Set("idleSuspendMainsMinutes", idleSuspendMainsMinutes);
     root.Set("trafficMinutes", trafficMinutes);
     root.Set("trafficIconColors", trafficIconColors);
     root.Set("toolAppsOnTaskbar", toolAppsOnTaskbar);
@@ -267,6 +272,12 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     loaded.batteryCriticalPercent =
             static_cast<int>(root.Get("batteryCriticalPercent").GetInteger(loaded.batteryCriticalPercent));
     SanitizeBatteryLevels(loaded.batteryLowPercent, loaded.batteryCriticalPercent);
+    loaded.idleDimMinutes = static_cast<int>(root.Get("idleDimMinutes").GetInteger(loaded.idleDimMinutes));
+    loaded.idleSuspendBatteryMinutes =
+            static_cast<int>(root.Get("idleSuspendBatteryMinutes").GetInteger(loaded.idleSuspendBatteryMinutes));
+    loaded.idleSuspendMainsMinutes =
+            static_cast<int>(root.Get("idleSuspendMainsMinutes").GetInteger(loaded.idleSuspendMainsMinutes));
+    SanitizeIdleMinutes(loaded.idleDimMinutes, loaded.idleSuspendBatteryMinutes, loaded.idleSuspendMainsMinutes);
     loaded.trafficIconColors = root.Get("trafficIconColors").GetBoolean(loaded.trafficIconColors);
     if (const int span = static_cast<int>(root.Get("trafficMinutes").GetInteger(loaded.trafficMinutes));
         IsTrafficSpan(span)) {

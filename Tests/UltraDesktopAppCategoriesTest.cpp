@@ -14,6 +14,7 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.5.0 - dimming and suspending on idle: the three times and IdleWatch
 // Version: 1.4.0 - the battery warnings: the two levels and BatteryWatch
 // Version: 1.3.0 - trayOnBar: the tray icons with a place on the info bar
 // Version: 1.2.0 - appsIconPlate: off by default, kept across a save
@@ -24,6 +25,7 @@
 
 #include "UltraDesktopAppCategories.h"
 #include "UltraDesktopBatteryWatch.h"
+#include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopTraffic.h"
 
@@ -779,6 +781,91 @@ void TestBatteryWarnings() {
           "no battery, or a level not read, warns of nothing");
 }
 
+// While nobody is at the computer: the three times kept across a save, and
+// what a reading of the idle time calls for.
+void TestIdleWatch() {
+    std::cout << "\nDimming and suspending on idle\n";
+    DesktopSettings settings;
+    Check(settings.idleDimMinutes == 5 && settings.idleSuspendBatteryMinutes == 15 &&
+                  settings.idleSuspendMainsMinutes == 0,
+          "a new settings file dims after 5 minutes, suspends after 15 on the battery, never on mains power");
+    settings.idleDimMinutes = 0;
+    settings.idleSuspendBatteryMinutes = 30;
+    settings.idleSuspendMainsMinutes = 120;
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.idleDimMinutes == 0 && loaded.idleSuspendBatteryMinutes == 30 &&
+                  loaded.idleSuspendMainsMinutes == 120,
+          "the times, and \"never\", are kept across a save");
+    Check(loaded.FromJson(R"({"idleDimMinutes":-3,"idleSuspendBatteryMinutes":99999})") && loaded.idleDimMinutes == 0 &&
+                  loaded.idleSuspendBatteryMinutes == kIdleLongestMinutes,
+          "a time out of range is brought into it");
+
+    Check(IdleDimmedBrightness(100) == 30 && IdleDimmedBrightness(50) == 15, "a dimmed screen keeps 30 % of its brightness");
+    Check(IdleDimmedBrightness(2) == 1 && IdleDimmedBrightness(1) == -1 && IdleDimmedBrightness(-1) == -1,
+          "never down to nothing, and not at all with no backlight");
+
+    const IdleAction none = IdleAction::NoAction;
+    {
+        IdleWatch watch;   // dim after 5, suspend after 15 on the battery, never on mains
+        Check(watch.Update(10, true, false, 5, 15, 0) == none && watch.Update(299, true, false, 5, 15, 0) == none,
+              "nothing happens before the dimming time");
+        Check(!watch.AboutToAct(299, true, 5, 15, 0) && watch.AboutToAct(300, true, 5, 15, 0),
+              "the inhibitors are only asked for once a time is reached");
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim && watch.Dimmed(), "the screen is dimmed at it");
+        Check(watch.Update(301, true, false, 5, 15, 0) == none && !watch.AboutToAct(600, true, 5, 15, 0),
+              "once, not at every reading after it");
+        Check(watch.Update(899, true, false, 5, 15, 0) == none, "nothing more before the suspend time");
+        Check(watch.Update(900, true, false, 5, 15, 0) == IdleAction::Suspend, "the computer is suspended at it");
+        Check(watch.Update(905, true, false, 5, 15, 0) == none && watch.Update(4000, true, false, 5, 15, 0) == none,
+              "a computer that woke untouched is not suspended again");
+        Check(watch.Update(2, true, false, 5, 15, 0) == IdleAction::Restore && !watch.Dimmed(),
+              "the person's return lights the screen again");
+        Check(watch.Update(3, true, false, 5, 15, 0) == none, "once");
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(900, true, false, 5, 15, 0) == IdleAction::Suspend,
+              "and the next stretch of idleness dims and suspends again");
+    }
+    {
+        IdleWatch watch;
+        Check(watch.Update(3600, false, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(7200, false, false, 5, 15, 0) == none,
+              "on mains power, with \"never\" there, the screen is dimmed and the computer stays on");
+        Check(watch.Update(7201, true, false, 5, 15, 0) == IdleAction::Suspend,
+              "pulling the plug brings the battery's time into force");
+    }
+    {
+        IdleWatch watch;
+        Check(watch.Update(3600, false, false, 5, 15, 60) == IdleAction::Suspend, "mains power has its own time");
+        Check(watch.Update(3601, false, false, 5, 15, 60) == IdleAction::Dim,
+              "a first reading past both times suspends, then dims");
+    }
+    {
+        IdleWatch watch;
+        Check(watch.Update(1000, true, true, 5, 15, 0) == none && !watch.Dimmed(),
+              "a film playing: neither dimmed nor suspended");
+        Check(watch.Update(1001, true, false, 5, 15, 0) == IdleAction::Suspend, "until the film has ended");
+        watch = IdleWatch();
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(400, true, true, 5, 15, 0) == none && watch.Dimmed(),
+              "a screen already dimmed is not lit by a program's wish");
+        Check(watch.Update(1, true, true, 5, 15, 0) == IdleAction::Restore, "only by the person");
+    }
+    {
+        IdleWatch watch;
+        Check(watch.Update(5000, true, false, 0, 0, 0) == none && !watch.AboutToAct(5000, true, 0, 0, 0),
+              "everything set to \"never\": nothing is done");
+        Check(watch.Update(-1, true, false, 5, 15, 0) == none, "nor while the idle time is unknown");
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(301, true, false, 0, 15, 0) == IdleAction::Restore,
+              "dimming switched off while the screen is dim lights it again");
+        Check(watch.Update(300, true, false, 5, 15, 0) == IdleAction::Dim &&
+                      watch.Update(-1, true, false, 5, 15, 0) == IdleAction::Restore,
+              "as does an idle time that can no longer be read");
+        Check(watch.Update(200, true, false, 10, 3, 0) == IdleAction::Suspend && !watch.Dimmed(),
+              "a suspend time shorter than the dimming time suspends an undimmed screen");
+    }
+}
+
 int main() {
     std::cout << "UltraDesktopAppCategoriesTest\n";
     TestFreedesktopCategories();
@@ -797,6 +884,7 @@ int main() {
     TestTraffic();
     TestBatteryAndRamDisc();
     TestBatteryWarnings();
+    TestIdleWatch();
     std::cout << (g_failures == 0 ? "All passed\n" : std::to_string(g_failures) + " failed\n");
     return g_failures == 0 ? 0 : 1;
 }

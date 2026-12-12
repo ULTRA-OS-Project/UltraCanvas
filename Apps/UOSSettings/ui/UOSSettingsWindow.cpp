@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.28.0 - Desktop: "Dim the screen after", "Suspend on battery after", "Suspend on mains
+//                  power after", each a time or never (idleDim_, idleSuspendBattery_, idleSuspendMains_)
 // Version: 0.27.0 - Desktop: the two battery warnings, each at a level or off (batteryLow_, batteryCritical_)
 // Version: 0.26.0 - Launcher > Display: the Apps window's rows moved here from Desktop, and
 //                  App icons - each icon alone or on a background plate (appsIconPlate_)
@@ -54,6 +56,8 @@
 #include "UltraDesktopSettings.h"   // Apps/UltraDesktop: the desktop's settings file
 #include "UltraDesktopTraffic.h"    // the spans of the traffic panel's graph
 #include "UltraDesktopBatteryWatch.h"   // the battery warnings' levels
+#include "UltraDesktopIdleWatch.h"      // the times offered for dimming and suspending
+#include "UltraCanvasSystemPower.h"     // whether something else dims and suspends here
 #include "UltraDesktopWidgetFeeds.h"   // the place search, WeatherPlace
 
 #include "UltraCanvasButton.h"
@@ -1163,6 +1167,30 @@ void UOSSettingsWindow::BuildDesktopPage() {
     };
     addRow("uos-dt-battery-critical-row", Tr("Second battery warning"), batteryCritical_);
 
+    // While nobody is at the computer: when the desktop dims the screen and
+    // when it suspends the computer, on the battery and on mains power.
+    // Each after one of a few times, or never; the items are filled in
+    // RefreshDesktopPage. Where something else does this already - another
+    // desktop's power manager, Windows, macOS - the desktop leaves it alone,
+    // and the fields say so.
+    std::string powerManager;
+    const bool managed = UltraCanvasSystemPower::HasSystemPowerManager(&powerManager);
+    const auto addIdle = [&](std::shared_ptr<UltraCanvasDropdown>& list, const std::string& id,
+                             const std::string& caption) {
+        list = std::make_shared<UltraCanvasDropdown>(id, 0, 0, 220, 28);
+        list->onSelectionChanged = [this](int, const DropdownItem&) {
+            if (!refreshing_) SaveDesktopPage();
+        };
+        if (managed) {
+            list->SetTooltip(TrF("Not used in this session: {0} dims the screen and suspends the computer itself.",
+                                 powerManager));
+        }
+        addRow(id + "-row", caption, list);
+    };
+    addIdle(idleDim_, "uos-dt-idle-dim", Tr("Dim the screen after"));
+    addIdle(idleSuspendBattery_, "uos-dt-idle-suspend-battery", Tr("Suspend on battery after"));
+    addIdle(idleSuspendMains_, "uos-dt-idle-suspend-mains", Tr("Suspend on mains power after"));
+
     // The time the traffic panel's graph covers (a click on the info bar's
     // download or upload icon); the panel has the same choice.
     traffic_ = std::make_shared<UltraCanvasDropdown>("uos-dt-traffic", 0, 0, 220, 28);
@@ -1388,6 +1416,32 @@ void UOSSettingsWindow::RefreshDesktopPage() {
         fillLevels(*batteryCritical_, UltraDesktop::kBatteryCriticalLevels,
                    std::size(UltraDesktop::kBatteryCriticalLevels), settings.batteryCriticalPercent);
     }
+    // "Never", then the times offered and the one the settings hold.
+    const auto fillMinutes = [](UltraCanvasDropdown& list, const int* offered, size_t count, int current) {
+        std::vector<int> times(offered, offered + count);
+        if (current > 0 && std::find(times.begin(), times.end(), current) == times.end()) times.push_back(current);
+        std::sort(times.begin(), times.end());
+        list.ClearItems();
+        list.AddItem(Tr("Never"), "0");
+        int index = 0;
+        for (size_t i = 0; i < times.size(); ++i) {
+            list.AddItem(TrF("{0} min", times[i]), std::to_string(times[i]));
+            if (times[i] == current) index = static_cast<int>(i) + 1;
+        }
+        list.SetSelectedIndex(index, false);
+    };
+    if (idleDim_) {
+        fillMinutes(*idleDim_, UltraDesktop::kIdleDimMinutes, std::size(UltraDesktop::kIdleDimMinutes),
+                    settings.idleDimMinutes);
+    }
+    if (idleSuspendBattery_) {
+        fillMinutes(*idleSuspendBattery_, UltraDesktop::kIdleSuspendMinutes,
+                    std::size(UltraDesktop::kIdleSuspendMinutes), settings.idleSuspendBatteryMinutes);
+    }
+    if (idleSuspendMains_) {
+        fillMinutes(*idleSuspendMains_, UltraDesktop::kIdleSuspendMinutes,
+                    std::size(UltraDesktop::kIdleSuspendMinutes), settings.idleSuspendMainsMinutes);
+    }
     if (trafficIcons_) trafficIcons_->SetSelectedIndex(settings.trafficIconColors ? 0 : 1, false);
     if (traffic_) {
         int index = 0;
@@ -1461,6 +1515,16 @@ void UOSSettingsWindow::SaveDesktopPage() {
     if (batteryLow_) settings.batteryLowPercent = level(*batteryLow_, settings.batteryLowPercent);
     if (batteryCritical_) settings.batteryCriticalPercent = level(*batteryCritical_, settings.batteryCriticalPercent);
     UltraDesktop::SanitizeBatteryLevels(settings.batteryLowPercent, settings.batteryCriticalPercent);
+    // The item's value is its time in minutes, "0" for never.
+    if (idleDim_) settings.idleDimMinutes = level(*idleDim_, settings.idleDimMinutes);
+    if (idleSuspendBattery_) {
+        settings.idleSuspendBatteryMinutes = level(*idleSuspendBattery_, settings.idleSuspendBatteryMinutes);
+    }
+    if (idleSuspendMains_) {
+        settings.idleSuspendMainsMinutes = level(*idleSuspendMains_, settings.idleSuspendMainsMinutes);
+    }
+    UltraDesktop::SanitizeIdleMinutes(settings.idleDimMinutes, settings.idleSuspendBatteryMinutes,
+                                      settings.idleSuspendMainsMinutes);
     if (trafficIcons_) settings.trafficIconColors = trafficIcons_->GetSelectedIndex() != 1;
     if (traffic_) {
         const int index = traffic_->GetSelectedIndex();

@@ -2,6 +2,12 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.14.0 - while nobody is at the computer the screen is dimmed and the computer suspended,
+//                  where no other power manager does it (StartIdleWatch, WatchIdle;
+//                  DesktopSettings::idleDimMinutes / idleSuspendBatteryMinutes /
+//                  idleSuspendMainsMinutes); the toasts in the bars' theme (ToastStyle); the battery
+//                  warnings both stay until closed, the first with an amber stripe, and say how
+//                  long the battery lasts, as does the battery panel
 // Version: 0.13.0 - the battery warnings: a toast when the battery, not charging, falls to the first
 //                  level (25 %) and again, until closed, at the second (5 %) - WatchBattery,
 //                  DesktopSettings::batteryLowPercent / batteryCriticalPercent; the battery's icon
@@ -118,6 +124,7 @@
 #include "UltraCanvasRemovableDrives.h"
 #include "UltraCanvasVideoDevices.h"
 #include "UltraCanvasWireless.h"
+#include "UltraCanvasSystemPower.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasClipboard.h"
@@ -289,7 +296,44 @@ constexpr const char* kWidgetSettingsPage = "desktop/widgets";
 const char* const kBatteryLowToast = "ultradesktop-battery-low";
 const char* const kBatteryCriticalToast = "ultradesktop-battery-critical";
 const char* const kBatteryDetailsAction = "details";
+
+// The toasts in the colours of the panels the bars open: dark beside dark
+// bars, light beside light ones.
+NotificationToastStyle ToastStyle() {
+    const UltraDesktop::PanelPalette& colors = UltraDesktop::PanelColors();
+    NotificationToastStyle style = colors.light ? NotificationToastStyle::Light() : NotificationToastStyle::Dark();
+    style.background = colors.panel;
+    style.border = colors.edge;
+    style.textPrimary = colors.text;
+    style.textSecondary = colors.muted;
+    style.buttonColor = colors.raised;
+    style.buttonHoverColor = colors.raisedHover;
+    style.buttonBorderColor = colors.edge;
+    return style;
+}
 #endif
+
+// The idle time is read once a second (every tick while the screen is
+// dimmed, so that it lights the moment the person is back); battery or
+// mains and the inhibitors every few seconds.
+constexpr int kIdleTicks = 4;
+constexpr std::chrono::seconds kIdleFactsEvery{5};
+
+// "About 40 min left." / "About 2 h 10 min left.", or for a charging
+// battery "Full in about 40 min."; "" when the system gives no time. Under
+// ten minutes to the minute, else to five: the figure is an estimate.
+std::string BatteryTime(const DesktopDeviceActivity& activity) {
+    const bool charging = activity.batteryCharging;
+    const int seconds = charging ? activity.batterySecondsToFull : activity.batterySecondsToEmpty;
+    if (seconds < 0) return {};
+    int minutes = std::max(1, (seconds + 30) / 60);
+    if (minutes >= 10) minutes = (minutes + 2) / 5 * 5;
+    if (minutes < 60) {
+        return charging ? TrF("Full in about {0} min.", minutes) : TrF("About {0} min left.", minutes);
+    }
+    return charging ? TrF("Full in about {0} h {1} min.", minutes / 60, minutes % 60)
+                    : TrF("About {0} h {1} min left.", minutes / 60, minutes % 60);
+}
 
 // What to do about a battery at a warning level: the warning's second
 // line, and the battery panel's summary.
@@ -396,6 +440,10 @@ UltraDesktopWindow::~UltraDesktopWindow() {
 #ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
     toasts_.reset();   // its windows, its bus connection
 #endif
+    // A screen this desktop dimmed is not left dim, and nobody answers
+    // org.freedesktop.ScreenSaver for it any more.
+    RestoreScreen();
+    if (managesPower_) UltraCanvasSystemPower::StopServingIdleInhibition();
     // The poll thread, the shell monitor and the shortcut's thread all hand
     // over through members of this object: stop them before anything else goes.
     StopDevicePoll();
@@ -496,6 +544,7 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
     StartDesktopShortcuts();
     StartSnipShortcut();
     StartDevicePoll();
+    StartIdleWatch();
     // The pairing handler, from the start (see EnsureBluetoothPanel).
     EnsureBluetoothPanel();
     // The programs that start with the desktop: once the desktop is up, so
@@ -626,6 +675,9 @@ void UltraDesktopWindow::BuildLayout() {
 
     // The panels the bars open follow the bars' theme from their next opening.
     SetPanelTheme(settings_.theme);
+#ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
+    if (toasts_) toasts_->SetStyle(ToastStyle());   // the toasts with them, also the ones on screen
+#endif
     if (clockPanel_ && clockPanel_->IsOpen()) clockPanel_->Close();
     if (volumePanel_ && volumePanel_->IsOpen()) volumePanel_->Close();
     if (trafficPanel_ && trafficPanel_->IsOpen()) trafficPanel_->Close();
@@ -2053,10 +2105,13 @@ DevicePanelContent ReadBatteryPanel(const DesktopDeviceActivity& activity, Ultra
     entry.detail = activity.batteryCharging ? Tr("charging") : Tr("on battery");
     entry.highlighted = activity.batteryCharging;
     content.entries.push_back(entry);
-    // At a warning level: what the warning said.
+    // At a warning level: what the warning said. Then how long it lasts
+    // (or charges), where the system says.
     content.summary = activity.batteryCharging ? Tr("Plugged in and charging.")
                       : level != UltraDesktop::BatteryWarning::NoWarning ? BatteryAdvice(level)
                                                                     : Tr("Running on the battery.");
+    const std::string time = BatteryTime(activity);
+    if (!time.empty()) content.summary += " " + time;
     return content;
 }
 
@@ -3134,6 +3189,7 @@ void UltraDesktopWindow::StartNotifications() {
     // hosts the UltraMessage broker too - and with it the adapter that serves
     // org.freedesktop.Notifications for every application.
     toasts_ = std::make_unique<UltraCanvasNotificationToastHost>();
+    toasts_->SetStyle(ToastStyle());
     // A battery warning's text or its button: the battery panel.
     toasts_->onAction = [this](const NotificationToastContent& content, const std::string&) {
         if (content.notificationId == kBatteryLowToast || content.notificationId == kBatteryCriticalToast) {
@@ -3269,6 +3325,10 @@ void UltraDesktopWindow::CheckSettingsFile() {
             ApplyBattery(lastActivity_);
         }
     }
+    // The idle times: the next reading of the idle time goes by them.
+    settings_.idleDimMinutes = written.idleDimMinutes;
+    settings_.idleSuspendBatteryMinutes = written.idleSuspendBatteryMinutes;
+    settings_.idleSuspendMainsMinutes = written.idleSuspendMainsMinutes;
     if (written.trafficIconColors != settings_.trafficIconColors) {
         settings_.trafficIconColors = written.trafficIconColors;
         ApplyTrafficIcons();
@@ -3361,6 +3421,7 @@ void UltraDesktopWindow::FitInfoPanel() {
 }
 
 void UltraDesktopWindow::OnTimer() {
+    WatchIdle();
     CheckSettingsFile();
     CheckDesktopSwitch();
     {
@@ -3881,29 +3942,32 @@ void UltraDesktopWindow::WatchBattery(const DesktopDeviceActivity& now) {
             batteryWatch_.Update(now.batteryPresent, now.batteryPercent, now.batteryCharging,
                                  settings_.batteryLowPercent, settings_.batteryCriticalPercent);
     if (warning != BatteryWarning::NoWarning) {
-        ShowBatteryWarning(warning, now.batteryPercent);
+        ShowBatteryWarning(warning, now);
     } else if (batteryWatch_.Raised() < before) {
         // Charging, or clearly above the level again: no longer true.
         HideBatteryWarnings();
     }
 }
 
-void UltraDesktopWindow::ShowBatteryWarning(BatteryWarning warning, int percent) {
+void UltraDesktopWindow::ShowBatteryWarning(BatteryWarning warning, const DesktopDeviceActivity& now) {
     const bool critical = warning == BatteryWarning::Critical;
+    const int percent = now.batteryPercent;
     const std::string summary = critical ? TrF("Battery almost empty: {0}%", percent) : TrF("Battery low: {0}%", percent);
-    const std::string advice = BatteryAdvice(warning);
+    // How long it still lasts, where the system says, then what to do.
+    const std::string time = BatteryTime(now);
+    const std::string advice = time.empty() ? BatteryAdvice(warning) : time + " " + BatteryAdvice(warning);
 #ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
     if (toasts_) {
         HideBatteryWarnings();   // the second warning takes the first one's place
         UltraMessage::SystemNotification notification;
         notification.appId = "org.ultraos.ultradesktop.battery";
         notification.appName = Tr("Battery");
-        notification.category = "device";
+        // A warning: the first one's stripe is amber, the second one's -
+        // critical - red.
+        notification.category = "device.warning";
         notification.summary = summary;
         notification.body = advice;
         notification.icon = IconPath(critical ? "battery-critical.svg" : "battery-low.svg");
-        // The first goes by itself like any notification; the second
-        // stays until it is closed or the battery charges.
         notification.urgency = critical ? "critical" : "normal";
         notification.actions = {{"default", ""}, {kBatteryDetailsAction, Tr("Battery details...")}};
         UltraMsgMessage message;
@@ -3911,7 +3975,13 @@ void UltraDesktopWindow::ShowBatteryWarning(BatteryWarning warning, int percent)
         message.envelope.topic = UltraMsgTopics::SystemNotification;
         message.envelope.from.appId = notification.appId;
         message.body = UltraMessage::MakeSystemNotification(notification);
-        if (toasts_->Ingest(message)) return;
+        if (toasts_->Ingest(message)) {
+            // Neither goes by itself: a warning that left after a few
+            // seconds was missed by whoever was not looking. Until it is
+            // closed, or the battery charges (HideBatteryWarnings).
+            toasts_->Keep(message.envelope.id);
+            return;
+        }
     }
 #endif
     // No toasts in this build, or none shown: a dialog says it.
@@ -3924,6 +3994,96 @@ void UltraDesktopWindow::HideBatteryWarnings() {
     toasts_->Withdraw(kBatteryLowToast);
     toasts_->Withdraw(kBatteryCriticalToast);
 #endif
+}
+
+// ===== WHILE NOBODY IS AT THE COMPUTER =====
+
+void UltraDesktopWindow::StartIdleWatch() {
+    std::string manager;
+    if (UltraCanvasSystemPower::HasSystemPowerManager(&manager)) {
+        debugOutput << "UltraDesktop: " << manager << " dims the screen and suspends on idle here" << std::endl;
+        return;
+    }
+    if (UltraCanvasSystemPower::GetIdleSeconds() < 0) {
+        debugOutput << "UltraDesktop: the idle time is not reported here: no dimming, no suspend on idle" << std::endl;
+        return;
+    }
+    managesPower_ = true;
+    // Browsers and players ask org.freedesktop.ScreenSaver for the screen
+    // to stay on; with no desktop environment nobody else answers there.
+    std::string error;
+    if (!UltraCanvasSystemPower::ServeIdleInhibition(&error)) {
+        debugOutput << "UltraDesktop: org.freedesktop.ScreenSaver is not served: " << error << std::endl;
+    }
+}
+
+void UltraDesktopWindow::WatchIdle() {
+    if (!managesPower_) return;
+    if (!idleWatch_.Dimmed() && ++idleTicks_ < kIdleTicks) return;
+    idleTicks_ = 0;
+    const int idle = UltraCanvasSystemPower::GetIdleSeconds();
+    const int dim = settings_.idleDimMinutes;
+    const int battery = settings_.idleSuspendBatteryMinutes;
+    const int mains = settings_.idleSuspendMainsMinutes;
+    // Nothing happens in the first minute, so nothing needs reading in it.
+    if (idle >= 60) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - idleFactsAt_ >= kIdleFactsEvery) {
+            idleFactsAt_ = now;
+            idleOnBattery_ = UltraCanvasSystemPower::IsOnBattery();
+            // A call on the system bus: only when its answer decides something.
+            idleInhibited_ = idleWatch_.AboutToAct(idle, idleOnBattery_, dim, battery, mains) &&
+                             UltraCanvasSystemPower::IsIdleInhibited();
+        }
+    } else {
+        idleInhibited_ = false;
+        idleFactsAt_ = {};
+    }
+    switch (idleWatch_.Update(idle, idleOnBattery_, idleInhibited_, dim, battery, mains)) {
+        case IdleAction::Dim:
+            DimScreen();
+            break;
+        case IdleAction::Restore:
+            RestoreScreen();
+            break;
+        case IdleAction::Suspend: {
+            std::string error;
+            if (!UltraCanvasSystemPower::Suspend(&error)) {
+                debugOutput << "UltraDesktop: not suspended after " << idle << " s without input: " << error
+                            << std::endl;
+            }
+            break;
+        }
+        case IdleAction::NoAction:
+            break;
+    }
+}
+
+void UltraDesktopWindow::DimScreen() {
+    const int now = UltraCanvasSystemPower::GetScreenBrightness();
+    const int dimmed = IdleDimmedBrightness(now);
+    if (dimmed < 0) return;   // no backlight (a monitor of its own), or as dark as it gets
+    std::string error;
+    if (!UltraCanvasSystemPower::SetScreenBrightness(dimmed, &error)) {
+        debugOutput << "UltraDesktop: the screen is not dimmed: " << error << std::endl;
+        return;
+    }
+    brightnessBeforeDim_ = now;
+    // As the backlight took it: its steps are coarser than percent.
+    brightnessDimmed_ = UltraCanvasSystemPower::GetScreenBrightness();
+}
+
+void UltraDesktopWindow::RestoreScreen() {
+    if (brightnessBeforeDim_ < 0) return;
+    const int before = brightnessBeforeDim_;
+    brightnessBeforeDim_ = -1;
+    // Only from where the dimming left it: a brightness key pressed since
+    // is the person's own choice.
+    if (UltraCanvasSystemPower::GetScreenBrightness() != brightnessDimmed_) return;
+    std::string error;
+    if (!UltraCanvasSystemPower::SetScreenBrightness(before, &error)) {
+        debugOutput << "UltraDesktop: the screen's brightness is not restored: " << error << std::endl;
+    }
 }
 
 void UltraDesktopWindow::ApplyBattery(const DesktopDeviceActivity& now) {

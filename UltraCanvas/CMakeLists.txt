@@ -807,6 +807,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # The drives a person plugs in and "Safely remove" for them; backends
         # OS/<Platform>/UltraCanvas*RemovableDrives.*, by the platform glob.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRemovableDrives.cpp
+        # How long the person has been away, the backlight and suspend, for a
+        # desktop that is the only one in its session; backend
+        # OS/Linux/UltraCanvasLinuxSystemPower.cpp, by the platform glob.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemPower.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBusyIndicator.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorPicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorSwatchBar.cpp

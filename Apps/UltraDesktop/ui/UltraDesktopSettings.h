@@ -21,6 +21,8 @@
 // Version: 0.14.0 - theme follows the system look (Appearance.conf); lookMigrated:
 //                  the desktop's earlier choice handed to it once
 // Version: 0.13.0 - hiddenInfoItems, InfoItems: each icon of the info bar on or off
+// Version: 0.14.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes: what the
+//                  desktop does while nobody is at the computer
 // Version: 0.13.0 - batteryLowPercent, batteryCriticalPercent: the two battery warnings
 // Version: 0.12.0 - batteryPercent: the battery's percentage badge, on or off
 // Version: 0.11.0 - ramDiscPath "ultrafiler" (kRamDiscFromFiler, the default
@@ -240,6 +242,17 @@ struct DesktopSettings {
     // the first level down. Chosen in UOS-Settings (Desktop).
     int batteryLowPercent = 25;
     int batteryCriticalPercent = 5;
+    // While nobody is at the computer: the screen is dimmed after
+    // idleDimMinutes without a key press or a pointer movement, and the
+    // computer suspended after idleSuspendBatteryMinutes on the battery or
+    // idleSuspendMainsMinutes on mains power. 0 is "never"; else minutes,
+    // 1..1440 (UltraDesktopIdleWatch.h). Only where the desktop is the one
+    // that has to - not beside another desktop's power manager, and not on
+    // Windows or macOS, which do it themselves. Chosen in UOS-Settings
+    // (Desktop).
+    int idleDimMinutes = 5;
+    int idleSuspendBatteryMinutes = 15;
+    int idleSuspendMainsMinutes = 0;
     // The traffic panel's graph: the last 15, 30, 60 or 120 minutes.
     int trafficMinutes = 15;
     // The download and upload icons while data moves: in colour (blue,

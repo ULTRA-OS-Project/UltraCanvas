@@ -184,6 +184,12 @@ namespace UltraCanvas {
         bool batteryPresent = false;
         int  batteryPercent = -1;
         bool batteryCharging = false;
+        // How long the battery lasts at the rate it is drained right now,
+        // and how long until it is full at the rate it is charged, in
+        // seconds; -1 when the system does not say (no rate yet just after
+        // the plug was pulled; no time to full on Windows).
+        int  batterySecondsToEmpty = -1;
+        int  batterySecondsToFull = -1;
 
         std::string keyboardLayout;     // "us", "de", ... the layout in use; "" if unknown
 
