@@ -7,7 +7,9 @@
 // starts - an entry in the computer's own startup list, UltraCanvasLaunchAtLogin),
 // Appearance > Look (system, light or dark, at once), Appearance >
 // Time & date (a 24- or 12-hour clock; the date as day.month.year,
-// year-month-day or month/day/year), Messages > Sending (Enter or Ctrl+Enter
+// year-month-day or month/day/year), Display > Mouse pointer magnification
+// glass (the glass of the screenshot's selection: shown or not, 2x to 6x,
+// its size), Messages > Sending (Enter or Ctrl+Enter
 // sends), Messages > Typing (whether the other side is told I am typing, and
 // whether I see when they are), Networks > Accounts (each network's state,
 // my ChatCube ID to copy, signing out of Matrix and Telegram), Networks >
@@ -16,6 +18,10 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.5.2 - Display > Mouse pointer magnification glass: the glass of the screenshot's
+//                  selection - shown or not, 2x to 6x, its size
+//                  (the tree is 280 wide for the page's name, the window 820); the overview
+//                  names it under Display
 // Version: 0.5.1 - General > Startup: manually, or when the computer starts (in the background)
 // Version: 0.4.8 - the XMPP note: TLS on its own, WebSocket only where that is all
 // Version: 0.4.7 - a note on the IRC account
@@ -32,7 +38,7 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
@@ -50,6 +56,8 @@
 #include "UltraCanvasLaunchAtLogin.h"     // General > Startup
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
 #include "UltraCanvasRadio.h"
+#include "UltraCanvasScreenAreaPicker.h"      // the magnification glass's limits
+#include "UltraCanvasSlider.h"
 #include "UltraCanvasSwitch.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTreeView.h"
@@ -74,13 +82,14 @@ constexpr float kTextFontSize  = 10.0f;   // captions, choices, buttons
 constexpr float kNoteFontSize  = 9.0f;    // the notes at the foot
 constexpr float kTreeFontSize  = 9.5f;
 
-// The window is 720 wide and the tree takes 180, so a page has 540; with
+// The window is 820 wide and the tree takes 280 (its longest page name,
+// "Mouse pointer magnification glass", has to fit), so a page has 540; with
 // its padding that leaves 500 for content. Texts wrap at a fixed width:
 // content measuring needs a render context, which the window does not have
 // while it is first laid out.
-constexpr int kWindowWidth   = 720;
+constexpr int kWindowWidth   = 820;
 constexpr int kWindowHeight  = 540;
-constexpr int kTreeWidth     = 180;
+constexpr int kTreeWidth     = 280;
 constexpr int kPagePadding   = 20;
 constexpr int kTextWidth     = 460;
 constexpr int kNoteWidth     = 440;
@@ -95,6 +104,7 @@ constexpr const char* kPageLook        = "appearance/look";
 constexpr const char* kPageTime        = "appearance/time";
 constexpr const char* kPageDisplay     = "display";
 constexpr const char* kPageFeatures    = "display/features";
+constexpr const char* kPageMagnifier   = "display/magnifier";
 constexpr const char* kPageMessages    = "messages";
 constexpr const char* kPageSending     = "messages/sending";
 constexpr const char* kPageTyping      = "messages/typing";
@@ -144,6 +154,12 @@ struct ChatCubeSettingsWindow::State {
     UltraCanvasRadioGroup             dateGroup;
     // Display > Feature icons: one dropdown a feature, kAllFeatures' order
     std::vector<std::shared_ptr<UltraCanvasDropdown>> featureDrops;
+    // Display > Mouse pointer magnification glass
+    std::shared_ptr<UltraCanvasSwitch> magnifierSwitch;
+    std::vector<std::pair<int, std::shared_ptr<UltraCanvasRadio>>> magnifierFactorRadios;
+    UltraCanvasRadioGroup              magnifierFactorGroup;
+    std::shared_ptr<UltraCanvasSlider> magnifierSizeSlider;
+    std::shared_ptr<UltraCanvasLabel>  magnifierSizeValue;
     // Messages > Sending
     std::shared_ptr<UltraCanvasRadio> enterRadio, ctrlEnterRadio;
     UltraCanvasRadioGroup             sendKeyGroup;
@@ -582,6 +598,104 @@ std::shared_ptr<UltraCanvasContainer> BuildFeaturesPage(State* d) {
     return parts.page;
 }
 
+// ===== DISPLAY > MOUSE POINTER MAGNIFICATION GLASS =====
+
+void UpdateMagnifierSizeLabel(State* d) {
+    if (!d->magnifierSizeValue) return;
+    d->magnifierSizeValue->SetText(std::to_string(d->settings->magnifierSize) + " px");
+    d->magnifierSizeValue->RequestRedraw();
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildMagnifierPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-magnifier", Tr("Mouse pointer magnification glass"),
+                               Tr("While you choose an area of the screen, a small view in a corner shows the "
+                                  "pixels around the pointer enlarged, with a crosshair on the pointer's own pixel:"));
+    d->magnifierSwitch = MakeSwitch("cc-set-magnifier", Tr("Show the magnification glass"),
+                                    d->settings->magnifierEnabled, [d](bool on) {
+        d->settings->magnifierEnabled = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->magnifierSwitch);
+
+    AddBodyCaption(parts, "cc-set-magnifier-factor-caption", Tr("Magnification:"));
+    // One choice for every factor the picker takes
+    const std::vector<std::string> factorTexts = {Tr("2x - twice the size"), Tr("3x - three times the size"),
+                                                  Tr("4x - four times the size"), Tr("5x - five times the size"),
+                                                  Tr("6x - six times the size")};
+    d->magnifierFactorRadios.clear();
+    for (int factor = ScreenArea::kMinMagnifierFactor; factor <= ScreenArea::kMaxMagnifierFactor; ++factor) {
+        const size_t index = static_cast<size_t>(factor - ScreenArea::kMinMagnifierFactor);
+        if (index >= factorTexts.size()) break;
+        auto radio = MakeChoice("cc-set-magnifier-factor-" + std::to_string(factor), factorTexts[index],
+                                d->settings->magnifierFactor == factor);
+        d->magnifierFactorRadios.emplace_back(factor, radio);
+        d->magnifierFactorGroup.AddRadioButton(radio);
+        parts.body->AddChild(radio);
+    }
+    d->magnifierFactorGroup.onSelectionChanged = [d](std::shared_ptr<UltraCanvasRadio> selected) {
+        for (const auto& [factor, radio] : d->magnifierFactorRadios) {
+            if (radio == selected) d->settings->magnifierFactor = factor;
+        }
+        ApplyAndSave(d);
+    };
+
+    // "Window size:  ----o------  180 px"
+    auto sizeRow = std::make_shared<UltraCanvasContainer>("cc-set-magnifier-size-row");
+    sizeRow->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    sizeRow->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    sizeRow->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    sizeRow->size.height = CSSLayout::Dimension::Px(32);
+    sizeRow->SetMargin(10, 0, 0, 0);
+    auto sizeLabel = MakeLabel("cc-set-magnifier-size-label", Tr("Window size:"));
+    // Wider for a longer caption in another language; the slider gives way
+    {
+        CSSLayout::BoxConstraints limits = sizeLabel->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        limits.minWidth = CSSLayout::Dimension::Px(110.0f);
+        sizeLabel->boxConstraints = limits;
+    }
+    sizeRow->AddChild(sizeLabel);
+    d->magnifierSizeSlider = CreateSlider("cc-set-magnifier-size", 0, 0, 200, 24);
+    d->magnifierSizeSlider->SetRange(static_cast<float>(ScreenArea::kMinMagnifierSize),
+                                     static_cast<float>(ScreenArea::kMaxMagnifierSize));
+    d->magnifierSizeSlider->SetStep(10.0f);
+    d->magnifierSizeSlider->SetValue(static_cast<float>(d->settings->magnifierSize));
+    d->magnifierSizeSlider->size.width = CSSLayout::Dimension::Px(200);
+    d->magnifierSizeSlider->size.height = CSSLayout::Dimension::Px(24);
+    d->magnifierSizeSlider->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+    auto sizeChanged = [d](float value) {
+        d->settings->magnifierSize = static_cast<int>(value + 0.5f);
+        UpdateMagnifierSizeLabel(d);
+        ApplyAndSave(d);
+    };
+    d->magnifierSizeSlider->onValueChanging = sizeChanged;
+    d->magnifierSizeSlider->onValueChanged = sizeChanged;
+    sizeRow->AddChild(d->magnifierSizeSlider);
+    d->magnifierSizeValue = MakeLabel("cc-set-magnifier-size-value", "");
+    sizeRow->AddChild(d->magnifierSizeValue);
+    parts.body->AddChild(sizeRow);
+    UpdateMagnifierSizeLabel(d);
+
+    d->resets[kPageMagnifier] = [d]() {
+        const Settings defaults;
+        d->settings->magnifierEnabled = defaults.magnifierEnabled;
+        d->settings->magnifierFactor = defaults.magnifierFactor;
+        d->settings->magnifierSize = defaults.magnifierSize;
+        d->magnifierSwitch->SetChecked(defaults.magnifierEnabled);
+        for (const auto& [factor, radio] : d->magnifierFactorRadios) {
+            if (factor == defaults.magnifierFactor) d->magnifierFactorGroup.SelectButton(radio);
+        }
+        d->magnifierSizeSlider->SetValue(static_cast<float>(defaults.magnifierSize));
+        UpdateMagnifierSizeLabel(d);
+    };
+
+    AddNote(parts, "cc-set-magnifier-note1",
+            Tr("The glass shows while you drag an area; a window is taken with a click, without it."));
+    AddNote(parts, "cc-set-magnifier-note2",
+            Tr("It keeps out of the pointer's way: when the pointer comes near, the glass moves to another "
+               "corner of the screen. A drag passes beneath it."));
+    return parts.page;
+}
+
 // ===== MESSAGES > SENDING =====
 
 std::shared_ptr<UltraCanvasContainer> BuildSendingPage(State* d) {
@@ -879,7 +993,8 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage() {
     AddNote(parts, "cc-set-start-note1",
             Tr("Appearance - the light or the dark look, and how times and dates are written."));
     AddNote(parts, "cc-set-start-note-display",
-            Tr("Display - which feature icons are beside the message field and which behind its + button."));
+            Tr("Display - which feature icons are beside the message field and which behind its + button, "
+               "and the magnification glass for a screenshot's area."));
     AddNote(parts, "cc-set-start-note2",
             Tr("Messages - the key that sends, and whether typing is shown, to the other side and to you."));
     AddNote(parts, "cc-set-start-note3",
@@ -982,6 +1097,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageAppearance, kPageTime, Tr("Time & date"));
     AddTreeNode(d, "settings", kPageDisplay, Tr("Display"));
     AddTreeNode(d, kPageDisplay, kPageFeatures, Tr("Feature icons"));
+    AddTreeNode(d, kPageDisplay, kPageMagnifier, Tr("Mouse pointer magnification glass"));
     AddTreeNode(d, "settings", kPageMessages, Tr("Messages"));
     AddTreeNode(d, kPageMessages, kPageSending, Tr("Sending"));
     AddTreeNode(d, kPageMessages, kPageTyping, Tr("Typing"));
@@ -1007,6 +1123,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageLook, BuildLookPage(d));
     AddPage(d, kPageTime, BuildTimePage(d));
     AddPage(d, kPageFeatures, BuildFeaturesPage(d));
+    AddPage(d, kPageMagnifier, BuildMagnifierPage(d));
     AddPage(d, kPageSending, BuildSendingPage(d));
     AddPage(d, kPageTyping, BuildTypingPage(d));
     AddPage(d, kPageAccounts, BuildAccountsPage(d));

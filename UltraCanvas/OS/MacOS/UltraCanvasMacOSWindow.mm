@@ -1,5 +1,13 @@
 // OS/MacOS/UltraCanvasMacOSWindow.mm
 // Complete macOS window implementation with Cocoa and Cairo
+// Version: 2.15.0 - a window moved (SetWindowPosition) or shown asks for its display's backing
+//                   scale itself and makes its surface anew when it differs, not only when AppKit
+//                   says so: a window placed on another display before it is shown (the
+//                   screen-area picker on a second display) draws at that display's scale
+// Version: 2.14.0 - SetAlwaysOnTop: the floating level, or the normal one again, while the window lives;
+//                   one level above this application's screen overlay (WindowType::Overlay, the
+//                   screen-area picker) while that is on screen - a bar meant to lie over the
+//                   picker was behind it at the floating level
 // Version: 2.13.0 - a popup's own window with a parent is its child window at its level, not above every
 //                   window: a window put over the parent covers the menu too
 // Version: 2.12.0 - a move closes an open menu (ClosePopupsIfWindowMoved): the title bar's press never
@@ -25,7 +33,7 @@
 //   draws compositions gets the input method's pre-edit as TextComposition
 //   events, its candidate window at the caret
 // Version: 2.4.0 - the content view hands VoiceOver the window's elements (children, hit test, focus)
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -754,6 +762,9 @@ namespace UltraCanvas {
             } else {
                 [nsWindow makeKeyAndOrderFront:nil];
             }
+            // On screen now, on the display it was placed on: at that
+            // display's backing scale, should it have been made at another
+            OnWindowDidChangeBackingProperties();
 
             // Ensure the window is not miniaturized
             if ([nsWindow isMiniaturized]) {
@@ -842,6 +853,53 @@ namespace UltraCanvas {
         @autoreleasepool {
             [nsWindow makeKeyAndOrderFront:nil];
             [NSApp activateIgnoringOtherApps:YES];
+        }
+    }
+
+    // The level of a window kept on top: the floating level, where palettes
+    // live - or, while a screen overlay of this application is on screen
+    // (WindowType::Overlay, the screen-area picker, at the screen saver's
+    // level), one above that. "Above every other window" includes the
+    // picker, which is itself above everything: at the floating level a bar
+    // meant to lie over it (UltraSnip's) was behind it, out of sight for as
+    // long as the screen was dimmed.
+    // An overlay counts from the moment it is made, not only once it is on
+    // screen: a window shown before the application runs is shown when it
+    // does (pendingShow), and UltraSnip opens the picker and its bar so. A
+    // closed overlay has no NSWindow left and counts no more.
+    static NSInteger UCAlwaysOnTopLevel(NSWindow* ownWindow) {
+        NSInteger level = NSFloatingWindowLevel;
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!app) return level;
+        for (const auto& window : app->GetWindows()) {
+            if (!window || window->GetConfig().type != WindowType::Overlay) continue;
+            NSWindow* overlay = (__bridge NSWindow*)window->GetNativeHandle();
+            if (overlay && overlay != ownWindow && [overlay level] >= level) level = [overlay level] + 1;
+        }
+        return level;
+    }
+
+    void UltraCanvasMacOSWindow::SetAlwaysOnTop(bool onTop) {
+        config_.alwaysOnTop = onTop;
+        if (!_created || !nsWindow) return;
+        // A window whose type gives it a level of its own keeps it
+        switch (config_.type) {
+            case WindowType::Desktop:
+            case WindowType::Notification:
+            case WindowType::Tooltip:
+            case WindowType::SessionLock:
+            case WindowType::Popup:
+            case WindowType::Overlay:
+                return;
+            default:
+                break;
+        }
+        @autoreleasepool {
+            // Over the picker only while the picker is there: the level is
+            // read when this is called, so a bar for the picker is put on
+            // top once the picker is open, and taken off when it has closed
+            const NSInteger level = onTop ? UCAlwaysOnTopLevel(nsWindow) : NSNormalWindowLevel;
+            [nsWindow setLevel:level];
         }
     }
 
@@ -956,6 +1014,13 @@ namespace UltraCanvas {
                 // of the primary screen
                 [nsWindow setFrameTopLeftPoint:NSMakePoint(x, UCPrimaryScreenHeight() - y)];
             }
+            // Onto a display of another backing scale, perhaps: the surface
+            // is made anew for it now. AppKit says so itself
+            // (windowDidChangeBackingProperties) for a window on screen; one
+            // not shown yet - the screen-area picker, placed on the display
+            // it was captured from before it is shown - is not left waiting
+            // for that. Nothing happens when the scale is the same.
+            OnWindowDidChangeBackingProperties();
         }
     }
 

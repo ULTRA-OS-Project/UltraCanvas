@@ -1,5 +1,8 @@
 // Apps/UltraSnip/ui/UltraSnipRecordingBar.cpp
 // See the header.
+// Version: 0.2.2 - placed in the units a window is placed in: the area and the screen over the
+//                  capture's scale, the bar's size in those units (points on macOS, where the
+//                  bar was placed at twice the distance on a Retina display)
 // Version: 0.2.1 - the bar is as wide as its content at its widest in the language shown
 // Version: 0.2.0 - the texts go through Tr (UltraLocalisation)
 // Version: 0.1.0
@@ -38,7 +41,7 @@ UltraSnipRecordingBar::UltraSnipRecordingBar() = default;
 
 UltraSnipRecordingBar::~UltraSnipRecordingBar() { Close(); }
 
-bool UltraSnipRecordingBar::Open(const Rect2Di& area, const Rect2Di& screen) {
+bool UltraSnipRecordingBar::Open(const Rect2Di& area, const Rect2Di& screen, float pixelsPerUnit) {
     Close();
     WindowConfig config;
     config.title = Tr("Recording");
@@ -92,10 +95,20 @@ bool UltraSnipRecordingBar::Open(const Rect2Di& area, const Rect2Di& screen) {
     // kept only "1:02:...".
     const int barWidth = BarWidth();
     window_->SetWindowSize(barWidth, kBarHeight);
-    const int physW = window_->LogicalToPhysical(barWidth);
-    const int physH = window_->LogicalToPhysical(kBarHeight);
-    const int physGap = window_->LogicalToPhysical(kGap);
-    const Rect2Di at = PlaceBarOutside(area, screen, physW, physH, physGap);
+    // Everything in the units SetWindowPosition takes. The bar's size: its
+    // logical size times what a window's native size is to its logical one
+    // (the device scale on X11 and Windows, 1 on macOS, where a window is
+    // placed in points). The area and the screen: the capture's pixels over
+    // the capture's scale (1 on X11 and Windows).
+    int nativeWidth = 0, nativeHeight = 0, logicalWidth = 0, logicalHeight = 0;
+    window_->GetNativeWindowSize(nativeWidth, nativeHeight);
+    window_->GetWindowSize(logicalWidth, logicalHeight);
+    const float perLogical = nativeWidth > 0 && logicalWidth > 0
+                                 ? static_cast<float>(nativeWidth) / static_cast<float>(logicalWidth)
+                                 : 1.0f;
+    auto native = [perLogical](int logical) { return static_cast<int>(std::lround(logical * perLogical)); };
+    const Rect2Di at = PlaceBarOutside(ToWindowUnits(area, pixelsPerUnit), ToWindowUnits(screen, pixelsPerUnit),
+                                       native(barWidth), native(kBarHeight), native(kGap));
     window_->SetWindowPosition(at.x, at.y);
 
     paused_ = false;

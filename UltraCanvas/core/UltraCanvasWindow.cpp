@@ -1,5 +1,7 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
+// Version: 1.14.1 - a resize event ends with TellMoveWithResize: on X11 a move comes as one, and
+//                  onWindowMove never heard it
 // Version: 1.14.0 - Tab skips the elements inside a hidden container (a closed tool panel's controls)
 // Version: 1.13.0 - HandlePopupEscapeKey: one popup per Escape press; the release closes nothing
 // Version: 1.12.0 - a popup's own window is kept above its window only (its parent), not above every
@@ -31,7 +33,7 @@
 // Version: 1.4.0 - popups composite at their opacity (SetPopupOpacity), mixed with
 //                  the window content beneath, so a popup can fade as a whole
 // Version: 1.3.3 - PerformClose() closes transient child windows so no orphaned modal survives its parent
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"
@@ -621,6 +623,8 @@ namespace UltraCanvas {
                 ClosePopupsIfWindowMoved();
                 _needsPopupHostSync = true;
                 RequestRedraw();
+                // Last: what onWindowMove calls may close this window
+                TellMoveWithResize();
                 return true;
 
             case UCEventType::WindowMove:

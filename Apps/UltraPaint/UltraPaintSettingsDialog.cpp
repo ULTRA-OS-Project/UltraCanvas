@@ -5,6 +5,9 @@
 // notes block at the foot that says what the setting does. The tree's root
 // row is hidden, so Display is the top level; selecting it moves on to its
 // first page.
+// Version: 1.5.1 - the note on the pixel grid gives the rule (magnification times the view's zoom,
+//                  from 8x) rather than 4x alone; the window taller for it
+// Version: 1.5.0 - the magnification glass: 5x and 6x beside 2x, 3x and 4x; the window taller for them
 // Version: 1.4.0 - Display > Theme: the look of UltraPaint alone - System, Light or Dark (SetAppLook)
 // Version: 1.3.0 - the choices wrap a longer translation onto another line (SetLabelWrap)
 // Version: 1.2.0 - every text in the person's language (Tr); the bottom buttons size to their text
@@ -19,7 +22,9 @@
 #include "UltraPaintDialogs.h"   // UltraPaintDialogParts::SizeButtonToText
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
 
@@ -85,7 +90,9 @@ namespace {
 
 UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : UltraCanvasWindow(), settings(s) {
     config_.title = Tr("UltraPaint - Settings");
-    config_.width = 700; config_.height = 480;
+    // Five magnifications above the notes, whose longer translations take
+    // a line or two more than the English
+    config_.width = 700; config_.height = 590;
     config_.minWidth = 600; config_.minHeight = 400;
     config_.resizable = true;
     config_.type = WindowType::Dialog;
@@ -260,9 +267,15 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildMagnifierPa
     auto factorCaption = MakeText(id + "-factor-caption", Tr("Magnification, on top of the view's own zoom:"));
     factorCaption->SetMargin(10, 0, 0, 0);
     body->AddChild(factorCaption);
-    const std::string factorTexts[3] = { Tr("2x - twice the size"), Tr("3x - three times the size"), Tr("4x - four times the size") };
-    for (int i = 0; i < 3; ++i) {
-        const int factor = UltraPaintSettings::kMinMagnifierFactor + i;
+    // One choice for every factor the settings take
+    const std::vector<std::string> factorTexts = { Tr("2x - twice the size"), Tr("3x - three times the size"),
+                                                   Tr("4x - four times the size"), Tr("5x - five times the size"),
+                                                   Tr("6x - six times the size") };
+    const size_t factorCount = std::min(factorTexts.size(), static_cast<size_t>(
+            UltraPaintSettings::kMaxMagnifierFactor - UltraPaintSettings::kMinMagnifierFactor + 1));
+    factorRadios.assign(factorCount, nullptr);
+    for (size_t i = 0; i < factorCount; ++i) {
+        const int factor = UltraPaintSettings::kMinMagnifierFactor + static_cast<int>(i);
         factorRadios[i] = MakeChoice(id + "-factor-" + std::to_string(factor), factorTexts[i],
                                      settings && settings->magnifierFactor == factor);
         factorGroup.AddRadioButton(factorRadios[i]);
@@ -270,8 +283,9 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildMagnifierPa
     }
     factorGroup.onSelectionChanged = [this](std::shared_ptr<UltraCanvasRadio> selected) {
         if (syncing || !selected || !settings) return;
-        for (int i = 0; i < 3; ++i)
-            if (selected == factorRadios[i]) settings->magnifierFactor = UltraPaintSettings::kMinMagnifierFactor + i;
+        for (size_t i = 0; i < factorRadios.size(); ++i)
+            if (selected == factorRadios[i])
+                settings->magnifierFactor = UltraPaintSettings::kMinMagnifierFactor + static_cast<int>(i);
         Changed();
     };
 
@@ -337,8 +351,8 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildMagnifierPa
                "centre pixel clear: that pixel is the one under the pointer."),
             kTextWidth - 10, kNoteFontSize, kNoteTextColor));
     notes->AddChild(MakeText(id + "-note2",
-            Tr("The pixel grid appears in the glass from 8x, so at 4x it shows the pixel edges "
-               "whenever the view itself is at 200 % or more."),
+            Tr("The pixel grid appears in the glass from 8x in all - the magnification times the "
+               "view's own zoom: at 2x with the view at 400 %, at 4x at 200 %, at 6x from 134 %."),
             kTextWidth - 10, kNoteFontSize, kNoteTextColor));
     page->AddChild(notes);
 
@@ -482,8 +496,8 @@ void UltraPaintSettingsDialog::UpdateMagnifierControls() {
     if (!settings) return;
     syncing = true;
     if (magnifierBox) magnifierBox->SetChecked(settings->magnifierEnabled);
-    for (int i = 0; i < 3; ++i)
-        if (factorRadios[i] && settings->magnifierFactor == UltraPaintSettings::kMinMagnifierFactor + i)
+    for (size_t i = 0; i < factorRadios.size(); ++i)
+        if (factorRadios[i] && settings->magnifierFactor == UltraPaintSettings::kMinMagnifierFactor + static_cast<int>(i))
             factorGroup.SelectButton(factorRadios[i]);
     if (sizeSlider) sizeSlider->SetValue(static_cast<float>(settings->magnifierSize));
     if (sizeValue) { sizeValue->SetText(std::to_string(settings->magnifierSize) + " px"); sizeValue->RequestRedraw(); }

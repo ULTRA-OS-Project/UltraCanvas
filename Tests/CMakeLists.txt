@@ -7421,6 +7421,30 @@ else()
     message(STATUS "  WindowCurrentDesktopTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
+# ===== WINDOW POSITION (X11) TEST =====
+# Where an X11 window says it is: GetWindowPosition is the corner of the window
+# manager's frame and GetContentScreenOrigin the content's, a position read and
+# set again leaves the window where it is, a move reaches onWindowMove and
+# GetConfig(), a resize alone does not. With or without a window manager.
+# Skips without DISPLAY.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
+    message(STATUS "  Building WindowPositionX11Test...")
+    add_executable(WindowPositionX11Test
+        ${CMAKE_CURRENT_SOURCE_DIR}/WindowPositionX11Test.cpp
+    )
+    target_include_directories(WindowPositionX11Test PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(WindowPositionX11Test PRIVATE cxx_std_20)
+    target_link_libraries(WindowPositionX11Test PRIVATE UltraCanvas)
+    set_target_properties(WindowPositionX11Test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME WindowPositionX11Test COMMAND WindowPositionX11Test
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: WindowPositionX11Test")
+else()
+    message(STATUS "  WindowPositionX11Test skipped (UltraCanvas target not present, or not X11)")
+endif()
+
 # ===== UNDECODABLE IMAGE TEST =====
 # An image whose header reads but whose pixels do not (a truncated PNG, a HEIC
 # without an HEVC decoder): asking for its pixmap must fail cleanly, not copy

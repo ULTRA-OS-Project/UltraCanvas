@@ -592,6 +592,11 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
     # screenshot button. Not REQUIRED: without it the capture is compiled
     # out (__has_include) and says why.
     find_library(SCREENCAPTUREKIT_FRAMEWORK ScreenCaptureKit)
+    # A recording reads ScreenCaptureKit's stream of one area: its frames
+    # are CoreMedia sample buffers holding CoreVideo pixel buffers. The
+    # video backend links both as well, but only when video is enabled.
+    find_library(COREMEDIA_FRAMEWORK CoreMedia)
+    find_library(COREVIDEO_FRAMEWORK CoreVideo)
     # OpenGL (CGL) backs only the GL surface. Apple has deprecated it since
     # macOS 10.14, so it is looked up only when that surface is wanted, and an
     # SDK without it turns the surface off instead of failing the configure -
@@ -3177,7 +3182,7 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
                 ${UNIFORMTYPEIDENTIFIERS_FRAMEWORK})
     endif()
     foreach(_uc_wireless_fw COREWLAN_FRAMEWORK IOBLUETOOTH_FRAMEWORK CORELOCATION_FRAMEWORK DISKARBITRATION_FRAMEWORK
-                            SCREENCAPTUREKIT_FRAMEWORK)
+                            SCREENCAPTUREKIT_FRAMEWORK COREMEDIA_FRAMEWORK COREVIDEO_FRAMEWORK)
         if(${_uc_wireless_fw})
             target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC ${${_uc_wireless_fw}})
         endif()

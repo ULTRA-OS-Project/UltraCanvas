@@ -72,6 +72,7 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.13.2 - every screen of ListScreens has a scale
 // Version: 1.13.1 - the Wayland GL check waits 45 s for the child's first frame and reports its
 //                  exit code, so a slow runner and a child that died read apart
 // Version: 1.13.0 - KeepMinimizedWindowsHidden: beside Explorer nothing, on a desktop without it
@@ -1902,7 +1903,9 @@ int main(int argc, char** argv) {
         // at all where there is no display.
         const auto screens = UltraCanvasDesktopShell::ListScreens();
         bool sized = true;
-        for (const DesktopScreenInfo& screen : screens) sized = sized && screen.width > 0 && screen.height > 0;
+        for (const DesktopScreenInfo& screen : screens) {
+            sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f;
+        }
         int screenWidth = 0, screenHeight = 0;
         const bool haveScreen = UltraCanvasDesktopShell::GetScreenSize(screenWidth, screenHeight);
         Check(sized && (!haveScreen || (!screens.empty() && screens[0].primary)),

@@ -4,6 +4,7 @@
 // screen capture (with an origin, as a Windows virtual screen has) into
 // straight RGBA, the topmost window under a point, where the recording bar
 // goes, the elapsed-time words, and a file written whole under its UTF-8 name.
+// Version: 0.1.2 - ToWindowUnits
 // Version: 0.1.1 - SnipFilePath
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -107,6 +108,19 @@ int main() {
         Check(bar.x == 0, "PlaceBarOutside: never left of the screen");
         bar = PlaceBarOutside(Rect2Di(900, 300, 400, 100), screen, 280, 44, 12);
         Check(bar.x == 720, "PlaceBarOutside: never right of the screen");
+        // The capture's pixels in the units a window is placed in
+        Rect2Di units = ToWindowUnits(Rect2Di(200, 300, 400, 200), 1.0f);
+        Check(units.x == 200 && units.y == 300 && units.width == 400 && units.height == 200,
+              "ToWindowUnits: pixels stay pixels at a scale of 1");
+        units = ToWindowUnits(Rect2Di(3840, -200, 801, 600), 2.0f);
+        Check(units.x == 1920 && units.y == -100 && units.width == 401 && units.height == 300,
+              "ToWindowUnits: a Retina display's pixels are halved into points, a display beside or above the main one too");
+        units = ToWindowUnits(Rect2Di(10, 20, 30, 40), 0.0f);
+        Check(units.x == 10 && units.width == 30, "ToWindowUnits: no scale counts as 1");
+        // A second display right of the main one, at twice its points: the bar beside an area on it
+        bar = PlaceBarOutside(ToWindowUnits(Rect2Di(3200, 400, 800, 400), 2.0f),
+                              ToWindowUnits(Rect2Di(2880, 0, 3840, 2160), 2.0f), 280, 44, 12);
+        Check(bar.x == 1660 && bar.y == 144, "PlaceBarOutside: above an area on a second display, in points");
     }
     // ---- the file of a new snip ----
     {

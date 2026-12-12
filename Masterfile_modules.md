@@ -1283,7 +1283,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   area of the screen chosen over a frozen capture: dimmed, a rectangle
   dragged or a window clicked, Enter for the window under the pointer or the
   whole screen, Escape to give up; the answer in screen pixels, cropped out
-  of the capture with `ScreenArea::CropToRgba`. Moved from UltraSnip, which
+  of the capture with `ScreenArea::CropToRgba`. A mouse pointer
+  magnification glass in a corner shows the pixels around the pointer
+  enlarged, as UltraPaint's does (`SetMagnifier`: on or off, 2 to 6 times,
+  its size; `SetCoveredArea`: a window of the caller's over the picker that
+  the glass keeps out from under). Moved from UltraSnip, which
   takes its snips with it; ChatCube's screenshot button puts the area into
   the message being written. On macOS placed in points above the menu bar
   (`WindowType::Overlay`). Core in `core/UltraCanvasScreenAreaPicker.cpp`.
@@ -1337,8 +1341,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `OS/Linux/UltraCanvasLinuxDesktopShellSession.cpp`,
   `UltraCanvasLinuxDesktopShellAudio.cpp` and `UltraCanvasLinuxTrayHost.cpp`;
   a null backend elsewhere - except the screen capture on macOS
-  (ScreenCaptureKit, the main display) in
-  `OS/MacOS/UltraCanvasMacOSScreenCapture.mm`; `CanCaptureScreen` says
+  (ScreenCaptureKit, the display the mouse pointer is on) in
+  `OS/MacOS/UltraCanvasMacOSScreenCapture.mm` and its displays and mouse
+  pointer (Quartz Display Services, in points) in
+  `OS/MacOS/UltraCanvasMacOSScreens.cpp`; `CanCaptureScreen` says
   whether a build captures at all. On
   Windows also the standalone **UltraCanvasShellGuard** program
   (`OS/MSWindows/ShellGuard/`), what the sign-in starts when a desktop runs

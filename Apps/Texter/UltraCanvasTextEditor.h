@@ -1,5 +1,7 @@
 // Apps/Texter/UltraCanvasTextEditor.h
 // Complete text editor application with multi-file tabs, autosave, and enhanced features
+// Version: 2.9.3 - ScreenPointFromEvent and ContentContainsScreenPoint: where a dragged-out tab
+//                  was let go, in the screen's own units, and whether that is over this window
 // Version: 2.9.2 - ToggleTheme sets the application's own look, not Appearance.conf
 // Version: 2.9.1 - Go to Line is the library's UltraCanvasGoToLineDialog (Texter's dialogs file is gone)
 // Version: 2.9.0 - the navigator beside a word-processing document (View > Navigator, F5):
@@ -14,7 +16,7 @@
 //                  opened twice across windows
 // Version: 2.3.0 - DialogFileFilters: the Word Processing filter is FileLoader's text document types
 // Version: 2.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -953,6 +955,16 @@ namespace UltraCanvas {
         /// @param screenX Screen X where the drag ended
         /// @param screenY Screen Y where the drag ended
         std::function<void(std::shared_ptr<DocumentTab> doc, int screenX, int screenY)> onTabDraggedOut;
+
+        /// A point of the screen as an event gives it (UCEvent::pointerGlobal,
+        /// the screenX / screenY of onTabDraggedOut: this window's logical
+        /// units) in the units windows are placed and found in - physical
+        /// pixels on X11 and Windows, points on macOS.
+        Point2Di ScreenPointFromEvent(int x, int y) const;
+
+        /// Whether this window's content - not its title bar or borders - is
+        /// at a point of the screen, in the units ScreenPointFromEvent gives.
+        bool ContentContainsScreenPoint(int screenX, int screenY) const;
 
         /// Callback to check if this window can close when empty (i.e. other windows exist)
         /// Return true to allow auto-close, false to keep window open with a new document

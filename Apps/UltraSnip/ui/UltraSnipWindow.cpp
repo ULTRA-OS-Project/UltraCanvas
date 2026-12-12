@@ -1,5 +1,21 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.10.5 - the selection is told where the bar is (SetCoveredArea), also when the bar is
+//                   moved: the magnification glass lies in the corner and gives way to the bar only
+// Version: 0.10.4 - the selection shows the mouse pointer magnification glass as the settings say
+// Version: 0.10.3 - what is placed from the capture's pixels (the hint, the recording bar) goes
+//                   through the capture's scale: right on a Mac's second display, which is
+//                   captured now when the pointer is on it
+// Version: 0.10.2 - while the screen is dimmed the bar opens on a screen the selection covers
+//                   (macOS dims one display); macOS lists its displays and says where the
+//                   pointer is now, so the bar opens on the pointer's display there
+// Version: 0.10.1 - the bar and the hint are placed in the units the window is placed in (points
+//                   on macOS), and on the window's own screen where no screens are listed
+//                   (macOS): the bar opened where the system put it, not at the top centre
+// Version: 0.10.0 - the Print Screen key brings the bar up over the dimmed screen for a new snip,
+//                   as starting UltraSnip does (it opened the selection without the bar); the
+//                   bar is kept above the selection, which is above every window now; a
+//                   cancelled selection puts the window back as it was
 // Version: 0.9.3 - the bar opens at the top centre of the screen the mouse pointer is on
 //                  (the primary where the platform does not say), also when the window
 //                  of a resident UltraSnip comes back
@@ -103,6 +119,17 @@ std::string ParentFolder(const std::string& path) {
 
 std::string FileName(const std::string& path) { return PathToUtf8(PathFromUtf8(path).filename()); }
 
+// What a window is placed in, per logical pixel: SetWindowPosition,
+// GetContentScreenOrigin and GetScreenBounds count physical pixels on X11
+// and Windows (the device scale) and points on macOS (1) - the ratio of the
+// window's size in those units to its logical size
+float GeometryScale(const UltraCanvasWindow& window) {
+    int nativeWidth = 0, nativeHeight = 0, width = 0, height = 0;
+    window.GetNativeWindowSize(nativeWidth, nativeHeight);
+    window.GetWindowSize(width, height);
+    return nativeWidth > 0 && width > 0 ? static_cast<float>(nativeWidth) / static_cast<float>(width) : 1.0f;
+}
+
 int IndexOf(const int* values, size_t count, int value) {
     for (size_t i = 0; i < count; ++i)
         if (values[i] == value) return static_cast<int>(i);
@@ -117,6 +144,7 @@ UltraSnipWindow::~UltraSnipWindow() {
     printKey_.Stop();   // no press reaches a window being taken down
     UltraSnipSettingsDialog::Shutdown();
     if (delayTimer_) app_.StopTimer(delayTimer_);
+    if (hintTimer_) app_.StopTimer(hintTimer_);
     if (recordingTimer_) app_.StopTimer(recordingTimer_);
     recordingBar_.reset();
     if (recorder_) recorder_->Stop();
@@ -160,6 +188,9 @@ bool UltraSnipWindow::Create() {
 
     window->InstallEventFilter("ultrasnip-keys", [this](const UCEvent& event) { return OnKey(event); },
                                {UCEventType::KeyDown});
+    // The bar moved while the screen is dimmed: the hint under it and the
+    // magnification glass beside it follow (nothing while it is not)
+    window->onWindowMove = [this](int, int) { PlaceHintUnderBar(); };
     window->onWindowClosing = [this]() {
         Disarm();
         if (recorder_ && recorder_->IsRecording()) StopRecording();
@@ -404,12 +435,25 @@ void UltraSnipWindow::ApplyPrintKey() {
     if (!taken) std::cerr << "UltraSnip: the Print Screen key stays the system's: " << error << std::endl;
 }
 
-// A snip as Start takes it, with the shape, kind and delay on the bar. One
-// already under way - the screen dimmed for a choice, the delay running, a
-// recording - is left to finish.
+// The bar over the dimmed screen, as starting UltraSnip gives it: the shape
+// last chosen can be dragged out (or a window clicked) at once, and the bar
+// is there to choose another shape, a video or a delay. After the delay on
+// the bar, when there is one, so a menu can be opened first. With the whole
+// screen as the shape there is nothing to choose on the screen: it is taken,
+// as Start takes it. A snip already under way - the screen dimmed for a
+// choice, the delay running, a recording - is left to finish. A snip on
+// show stays UltraSnip's until the new one is taken: cancelled, the window
+// is back as it was, hidden if it was hidden.
 void UltraSnipWindow::OnPrintKey() {
-    if (armed_ || capturing_ || (recorder_ && recorder_->IsRecording())) return;
-    StartCapture(RequestFromControls());
+    if (!window_ || armed_ || capturing_ || (recorder_ && recorder_->IsRecording())) return;
+    const SnipRequest request = RequestFromControls();
+    if (request.mode == SnipMode::FullScreen) {
+        StartCapture(request);
+        return;
+    }
+    armedByKey_ = true;
+    shownBeforeArm_ = window_->IsWindowVisible();
+    BeginArm(request.delaySeconds);
 }
 
 void UltraSnipWindow::OpenSettings() {
@@ -462,22 +506,34 @@ void UltraSnipWindow::Arm() {
         if (hidden && !armed_ && !capturing_) PlaceBarTopCentre();   // once mapped, as ArmNow does
         return;
     }
-    // The screen is taken without the bar on it
+    armedByKey_ = false;
+    BeginArm(0);
+}
+
+// The screen is taken without the bar on it: the window goes, and once it
+// has left the screen and the delay has passed, the screen is frozen
+void UltraSnipWindow::BeginArm(int delaySeconds) {
     capturing_ = true;
-    if (window_->IsWindowVisible()) {
-        window_->Hide();
-        if (delayTimer_) app_.StopTimer(delayTimer_);
-        delayTimer_ = app_.StartTimer(kSettleMs, false, [this](TimerId) {
-            delayTimer_ = 0;
-            ArmNow();
-        });
+    const bool shown = window_->IsWindowVisible();
+    if (shown) window_->Hide();
+    const unsigned wait = (shown ? kSettleMs : 0u) + static_cast<unsigned>(std::max(0, delaySeconds)) * 1000u;
+    if (delayTimer_) app_.StopTimer(delayTimer_);
+    delayTimer_ = 0;
+    if (wait == 0) {
+        ArmNow();
         return;
     }
-    ArmNow();
+    delayTimer_ = app_.StartTimer(wait, false, [this](TimerId) {
+        delayTimer_ = 0;
+        ArmNow();
+    });
 }
 
 void UltraSnipWindow::ArmNow() {
     capturing_ = false;
+    // What the bar said, for a selection that is cancelled over a snip on show
+    statusBeforeArm_ = status_ ? status_->GetText() : std::string();
+    statusErrorBeforeArm_ = statusError_;
     std::string error;
     if (!UltraCanvasDesktopShell::CaptureScreenImage(shot_, &error)) {
         shot_ = DesktopScreenImage();
@@ -487,12 +543,14 @@ void UltraSnipWindow::ArmNow() {
         return;
     }
     screenBounds_ = Rect2Di(shot_.x, shot_.y, shot_.width, shot_.height);
+    screenScale_ = shot_.scale > 0.0f ? shot_.scale : 1.0f;
     overlay_ = std::make_unique<UltraCanvasScreenAreaPicker>();
     overlay_->SetTitle("UltraSnip");
+    overlay_->SetMagnifier(settings_.magnifierEnabled, settings_.magnifierFactor, settings_.magnifierSize);
     overlay_->onSelected = [this](const Rect2Di& area) {
         app_.PostToUIThread([this, area]() {
             overlay_.reset();
-            armed_ = false;
+            LeaveArmed();
             pending_ = RequestFromControls();
             if (pending_.kind == SnipKind::Video) {
                 const std::string reason = UltraSnipRecorder::UnavailableReason();
@@ -507,17 +565,17 @@ void UltraSnipWindow::ArmNow() {
             }
             settings_.Save();
             capturing_ = true;
-            windowWasShown_ = true;
+            // The bar a start brought up is the window the snip returns to.
+            // The Print Screen key's came up for this snip alone: where the
+            // window was hidden, it stays away unless the settings show it
+            // with the result (as after a snip from the desktop's button)
+            windowWasShown_ = !armedByKey_ || shownBeforeArm_;
+            if (!windowWasShown_ && !settings_.showWindowAfterSnip) window_->Hide();
             OnAreaChosen(area);
         });
     };
     overlay_->onCancelled = [this]() {
-        app_.PostToUIThread([this]() {
-            overlay_.reset();
-            armed_ = false;
-            shot_ = DesktopScreenImage();
-            Show();
-        });
+        app_.PostToUIThread([this]() { CancelArmed(); });
     };
     // A click on the dimmed screen raises it over the bar: the bar comes back
     overlay_->onReleased = [this]() {
@@ -532,47 +590,139 @@ void UltraSnipWindow::ArmNow() {
         return;
     }
     armed_ = true;
+    // A snip on show (the Print Screen key over one): the bar alone while
+    // the screen is chosen from, without that snip's actions, which would
+    // leave the hint no room; LeaveArmed brings both back
+    SetCompact(true);
+    if (actions_) actions_->SetVisible(false);
     SetStatus(Tr("Drag an area on the screen now, or choose a delay and click Start."));
     overlay_->SetHintTop(static_cast<float>(kBarTopMargin + kBarHeight + 12));
+    // The selection is above every window: so is the bar while it is up
+    window_->SetAlwaysOnTop(true);
     PlaceBarTopCentre();
     Show();                // after the overlay, so the bar is raised above it
     PlaceBarTopCentre();   // again once mapped: a window manager may place a new window itself
+    // The hint below the bar's content, not behind it: now, and again when
+    // the window manager has framed the bar (X11 does that after the map)
+    PlaceHintUnderBar();
+    if (hintTimer_) app_.StopTimer(hintTimer_);
+    hintTimer_ = app_.StartTimer(kSettleMs, false, [this](TimerId) {
+        hintTimer_ = 0;
+        PlaceHintUnderBar();
+    });
+}
+
+// The bar's content begins under the title bar the system gives the window,
+// so the hint goes below where the content really ends - never higher than
+// under a bar without a frame
+void UltraSnipWindow::PlaceHintUnderBar() {
+    if (!armed_ || !overlay_ || !window_) return;
+    int x = 0, y = 0;
+    window_->GetContentScreenOrigin(x, y);
+    // The bar's content in the units the window is placed in, the top of
+    // the selection in the capture's pixels - over the capture's scale, in
+    // those units too: both in logical pixels, which the hint is placed in
+    const float contentTop = static_cast<float>(y) / GeometryScale(*window_);
+    const float selectionTop = static_cast<float>(screenBounds_.y) / screenScale_ / GeometryScale(*window_);
+    const float unframed = static_cast<float>(kBarTopMargin + kBarHeight + 12);
+    const float below = contentTop - selectionTop + static_cast<float>(kBarHeight + 12);
+    overlay_->SetHintTop(std::max(unframed, below));
+    // Where the bar is over the selection, for the magnification glass: its
+    // content, and above that up to the selection's top edge - the title
+    // bar the system gave it, and the strip over it
+    Rect2Di dimmed;
+    int width = 0, height = 0;
+    window_->GetNativeWindowSize(width, height);
+    if (overlay_->GetPlacement(dimmed) && width > 0 && height > 0) {
+        overlay_->SetCoveredArea(Rect2Di(x, dimmed.y, width, std::max(0, y + height - dimmed.y)));
+    }
 }
 
 void UltraSnipWindow::Disarm() {
     if (!armed_) return;
-    armed_ = false;
-    SetStatus(Tr("Click Start, or press Ctrl+N, to take a snip."));
     if (overlay_) overlay_->Close();
     overlay_.reset();
     shot_ = DesktopScreenImage();
+    LeaveArmed();
+}
+
+void UltraSnipWindow::CancelArmed() {
+    if (!armed_) return;
+    Disarm();
+    // The key's bar goes with the selection where the window was hidden
+    // before; a start's bar stays
+    if (armedByKey_ && !shownBeforeArm_) window_->Hide();
+    else Show();
+}
+
+void UltraSnipWindow::LeaveArmed() {
+    if (!armed_) return;
+    armed_ = false;
+    if (hintTimer_) app_.StopTimer(hintTimer_);
+    hintTimer_ = 0;
+    if (window_) window_->SetAlwaysOnTop(false);
+    UpdateActions();
+    if (result_ != ResultKind::Nothing) {
+        // The snip that was on show, and what was said about it
+        SetStatus(statusBeforeArm_, statusErrorBeforeArm_);
+        SetCompact(false);
+    } else {
+        SetStatus(Tr("Click Start, or press Ctrl+N, to take a snip."));
+    }
 }
 
 // Centred across the screen the mouse pointer is on, at its top - the
 // primary one (the first one without a primary) where the platform does not
-// say where the pointer is: in the pixels of ListScreens, which
-// SetWindowPosition takes
+// say where the pointer is: in the units of ListScreens, which
+// SetWindowPosition takes (pixels on X11 and Windows, points on macOS).
+// While the screen is dimmed the bar belongs over the dimmed picture: of
+// the screens the selection covers only - macOS captures one display, the
+// one the pointer was on, and a bar on the display beside it would stand
+// apart from what it chooses from (the pointer may have moved on since).
+// Where no screens are listed, the screen the window is on.
 void UltraSnipWindow::PlaceBarTopCentre() {
     if (!window_) return;
-    const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
-    if (screens.empty()) return;
-    DesktopScreenInfo screen = screens.front();
-    for (const DesktopScreenInfo& s : screens)
-        if (s.primary) screen = s;
-    int px = 0, py = 0;
-    if (UltraCanvasDesktopShell::GetPointerPosition(px, py)) {
+    int screenX = 0, screenY = 0, screenWidth = 0, screenHeight = 0;
+    std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
+    Rect2Di dimmed;
+    if (armed_ && overlay_ && overlay_->GetPlacement(dimmed)) {
+        std::vector<DesktopScreenInfo> covered;
         for (const DesktopScreenInfo& s : screens) {
-            if (px >= s.x && px < s.x + s.width && py >= s.y && py < s.y + s.height) {
+            if (s.x < dimmed.x + dimmed.width && dimmed.x < s.x + s.width && s.y < dimmed.y + dimmed.height &&
+                dimmed.y < s.y + s.height) {
+                covered.push_back(s);
+            }
+        }
+        if (!covered.empty()) screens = std::move(covered);
+    }
+    if (screens.empty()) {
+        window_->GetScreenBounds(screenX, screenY, screenWidth, screenHeight);
+        if (screenWidth <= 0) return;
+    } else {
+        DesktopScreenInfo screen = screens.front();
+        for (const DesktopScreenInfo& s : screens) {
+            if (s.primary) {
                 screen = s;
                 break;
             }
         }
+        int px = 0, py = 0;
+        if (UltraCanvasDesktopShell::GetPointerPosition(px, py)) {
+            for (const DesktopScreenInfo& s : screens) {
+                if (px >= s.x && px < s.x + s.width && py >= s.y && py < s.y + s.height) {
+                    screen = s;
+                    break;
+                }
+            }
+        }
+        screenX = screen.x;
+        screenY = screen.y;
+        screenWidth = screen.width;
     }
     int w = 0, h = 0;
     window_->GetNativeWindowSize(w, h);
-    const float scale = window_->GetDeviceScale() > 0.0f ? window_->GetDeviceScale() : 1.0f;
-    const int x = screen.x + std::max(0, (screen.width - w) / 2);
-    const int y = screen.y + static_cast<int>(std::lround(kBarTopMargin * scale));
+    const int x = screenX + std::max(0, (screenWidth - w) / 2);
+    const int y = screenY + static_cast<int>(std::lround(kBarTopMargin * GeometryScale(*window_)));
     window_->SetWindowPosition(x, y);
 }
 
@@ -618,6 +768,7 @@ void UltraSnipWindow::TakeScreen() {
         return;
     }
     screenBounds_ = Rect2Di(shot_.x, shot_.y, shot_.width, shot_.height);
+    screenScale_ = shot_.scale > 0.0f ? shot_.scale : 1.0f;
     if (pending_.mode == SnipMode::FullScreen) {
         OnAreaChosen(screenBounds_);
         return;
@@ -626,6 +777,7 @@ void UltraSnipWindow::TakeScreen() {
     if (pending_.mode == SnipMode::Window) windows = ListPickableWindows();
     overlay_ = std::make_unique<UltraCanvasScreenAreaPicker>();
     overlay_->SetTitle("UltraSnip");
+    overlay_->SetMagnifier(settings_.magnifierEnabled, settings_.magnifierFactor, settings_.magnifierSize);
     overlay_->onSelected = [this](const Rect2Di& area) {
         app_.PostToUIThread([this, area]() {
             overlay_.reset();
@@ -728,7 +880,7 @@ void UltraSnipWindow::BeginRecording(const Rect2Di& area) {
         recordingBar_->onPause = [this]() { if (recorder_) recorder_->Pause(); TickRecording(); };
         recordingBar_->onResume = [this]() { if (recorder_) recorder_->Resume(); TickRecording(); };
         recordingBar_->onStop = [this]() { app_.PostToUIThread([this]() { StopRecording(); }); };
-        if (!recordingBar_->Open(area, screenBounds_)) {
+        if (!recordingBar_->Open(area, screenBounds_, screenScale_)) {
             // Without the bar there is no way to stop: do not record blind
             recorder_->Stop();
             recorder_.reset();
@@ -1028,7 +1180,7 @@ void UltraSnipWindow::EditInPaint() {
 bool UltraSnipWindow::OnKey(const UCEvent& event) {
     if (event.type != UCEventType::KeyDown) return false;
     if (armed_ && event.virtualKey == UCKeys::Escape) {
-        Disarm();
+        CancelArmed();
         return true;
     }
     if (event.ctrl && event.virtualKey == UCKeys::N) {

@@ -1,8 +1,22 @@
 // core/UltraCanvasScreenAreaPicker.cpp
 // See the header.
+// Version: 1.3.1 - SetCoveredArea; the glass in the very corner, giving way to what covers it
+// Version: 1.3.0 - the mouse pointer magnification glass: the capture's pixels around the
+//                  pointer four times enlarged in a corner, UltraPaint's glass
+// Version: 1.2.2 - X11, Windows: the window is the capture's size at a display scale above 1
+//                  too. SetWindowSize takes logical pixels and was handed the capture's
+//                  physical ones: at 150 % the frozen screen was shown one and a half times
+//                  too large, running off the screen, and a drag chose other pixels than it showed.
+//                  The frozen picture is laid out in logical pixels on every platform (the
+//                  capture's over the scale; it was given the capture's pixel count)
+// Version: 1.2.1 - macOS: placed and scaled from the capture's own scale
+//                  (DesktopScreenImage::scale), on the display the capture shows
+// Version: 1.2.0 - GetPlacement
+// Version: 1.1.0 - the window kept above every other (alwaysOnTop); Escape and Enter held for the
+//                  whole desktop while it is open (Windows, X11)
 // Version: 1.0.0 - from UltraSnip's overlay 0.4.0 and its capture helpers;
 //                  on macOS placed in points, above the menu bar (WindowType::Overlay)
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScreenAreaPicker.h"
@@ -103,6 +117,17 @@ const Color kPillText(255, 255, 255, 255);
 constexpr float kPillPadX = 10.0f;
 constexpr float kPillPadY = 5.0f;
 constexpr float kPillRadius = 6.0f;
+
+// The magnification glass, as UltraPaint draws its own: a dark square with
+// a light hairline around it, a pixel of the dark between the line and the
+// picture; how far it keeps from the screen's edges, and how near the
+// pointer may come before it moves to another corner
+const Color kGlassBackground(40, 40, 44, 255);
+const Color kGlassBorder(255, 255, 255, 200);
+constexpr float kGlassInset = 2.0f;            // the line and the dark beside it
+constexpr float kGlassMargin = 12.0f;
+constexpr float kGlassAvoidDistance = 48.0f;
+constexpr double kGlassCrosshairGap = 8.0;     // from the pointer's pixel to where a line starts
 } // namespace
 
 // ===== THE MARQUEE =====
@@ -151,7 +176,155 @@ void UltraCanvasScreenAreaSelection::SetPointer(const Point2Di& point) {
     pointerKnown_ = true;
     current_ = point;
     if (mode_ == ScreenAreaMode::Window) hoverWindow_ = WindowUnder(current_);
+    KeepMagnifierClear();
     RequestRedraw();
+}
+
+// ===== THE MAGNIFICATION GLASS =====
+
+void UltraCanvasScreenAreaSelection::SetMagnifier(bool enabled, int factor, int size) {
+    magnifierEnabled_ = enabled;
+    magnifierFactor_ = std::clamp(factor, ScreenArea::kMinMagnifierFactor, ScreenArea::kMaxMagnifierFactor);
+    magnifierSize_ = std::clamp(size, ScreenArea::kMinMagnifierSize, ScreenArea::kMaxMagnifierSize);
+    KeepMagnifierClear();
+    RequestRedraw();
+}
+
+bool UltraCanvasScreenAreaSelection::ShowsMagnifier() const {
+    if (!magnifierEnabled_ || !picture_ || done_) return false;
+    // Where an area is placed to the pixel: a rectangle, and a drag in
+    // Window mode. A window is taken with a click anywhere on it.
+    return dragging_ || (pointerKnown_ && mode_ == ScreenAreaMode::Rectangle);
+}
+
+void UltraCanvasScreenAreaSelection::SetCoveredArea(const Rect2Df& area) {
+    covered_ = area;
+    KeepMagnifierClear();
+    RequestRedraw();
+}
+
+Rect2Df UltraCanvasScreenAreaSelection::MagnifierRectForCorner(int corner) const {
+    const float w = GetWidth(), h = GetHeight();
+    // A screen smaller than the glass and its margins gets a smaller glass
+    const float room = std::min(w, h) - 2 * kGlassMargin;
+    const float size = std::max(0.0f, std::min(static_cast<float>(magnifierSize_), room));
+    const float x = (corner % 2 == 0) ? kGlassMargin : w - size - kGlassMargin;
+    float y = (corner < 2) ? kGlassMargin : h - size - kGlassMargin;
+    // Under what the caller keeps over the picker (a bar), margin and all:
+    // below it in a top corner, above it in a bottom one - as far as the
+    // screen has room for that
+    if (covered_.width > 0 && covered_.height > 0 &&
+        x - kGlassMargin < covered_.x + covered_.width && x + size + kGlassMargin > covered_.x &&
+        y - kGlassMargin < covered_.y + covered_.height && y + size + kGlassMargin > covered_.y) {
+        const float clear = (corner < 2) ? covered_.y + covered_.height + kGlassMargin
+                                         : covered_.y - size - kGlassMargin;
+        y = std::clamp(clear, kGlassMargin, std::max(kGlassMargin, h - size - kGlassMargin));
+    }
+    return Rect2Df(x, y, size, size);
+}
+
+// Out of the pointer's way: when it comes within reach of the glass, the
+// glass moves to the corner farthest from it
+void UltraCanvasScreenAreaSelection::KeepMagnifierClear() {
+    if (!ShowsMagnifier()) return;
+    const Point2Df p(static_cast<float>(current_.x), static_cast<float>(current_.y));
+    auto distance = [&p](const Rect2Df& r) {
+        const float dx = std::max({r.x - p.x, 0.0f, p.x - (r.x + r.width)});
+        const float dy = std::max({r.y - p.y, 0.0f, p.y - (r.y + r.height)});
+        return std::sqrt(dx * dx + dy * dy);
+    };
+    if (distance(MagnifierRectForCorner(magnifierCorner_)) >= kGlassAvoidDistance) return;
+    int best = magnifierCorner_;
+    float bestDistance = -1.0f;
+    for (int c = 0; c < 4; ++c) {
+        const float d = distance(MagnifierRectForCorner(c));
+        if (d > bestDistance) {
+            bestDistance = d;
+            best = c;
+        }
+    }
+    magnifierCorner_ = best;
+}
+
+void UltraCanvasScreenAreaSelection::DrawMagnifier(IRenderContext* ctx, const Rect2Df& hole) {
+    const Rect2Df frame = MagnifierRectForCorner(magnifierCorner_);
+    if (frame.width <= 2 * kGlassInset + 8) return;
+    const int pictureWidth = picture_->GetWidth(), pictureHeight = picture_->GetHeight();
+    if (pictureWidth <= 0 || pictureHeight <= 0 || scale_ <= 0.0f) return;
+
+    ctx->SetFillPaint(kGlassBackground);
+    ctx->FillRectangle(Rect2Dd(frame.x, frame.y, frame.width, frame.height));
+
+    const Rect2Dd inner(frame.x + kGlassInset, frame.y + kGlassInset, frame.width - 2 * kGlassInset,
+                        frame.height - 2 * kGlassInset);
+    const double cx = inner.x + inner.width / 2, cy = inner.y + inner.height / 2;
+    // The pointer's own pixel of the capture, by its centre: what lies at
+    // the centre of the glass
+    const double px = std::clamp(std::floor(current_.x * static_cast<double>(scale_)), 0.0, pictureWidth - 1.0) + 0.5;
+    const double py = std::clamp(std::floor(current_.y * static_cast<double>(scale_)), 0.0, pictureHeight - 1.0) + 0.5;
+    // Logical pixels a capture pixel takes in the glass: the factor on top
+    // of the screen's own size, where a capture pixel is a physical one
+    const double zoom = magnifierFactor_ / static_cast<double>(scale_);
+
+    ctx->PushState();
+    ctx->ClipRect(inner);
+    // The capture at its own pixels - at a display scale of 1 the pixmap
+    // the picture beneath is drawn from, no second copy
+    if (auto pixmap = picture_->GetPixmap(pictureWidth, pictureHeight, ImageFitMode::Fill, 1.0f)) {
+        // The pixels of the capture the glass reaches, whole ones; past the
+        // screen's edge the glass stays dark
+        const double reachX = inner.width / 2 / zoom, reachY = inner.height / 2 / zoom;
+        const double left = std::max(0.0, std::floor(px - reachX));
+        const double top = std::max(0.0, std::floor(py - reachY));
+        const double right = std::min(static_cast<double>(pixmap->GetWidth()), std::ceil(px + reachX));
+        const double bottom = std::min(static_cast<double>(pixmap->GetHeight()), std::ceil(py + reachY));
+        if (right > left && bottom > top) {
+            // Nearest-neighbour: a pixel reads as a pixel
+            const bool smooth = ctx->GetImageSmoothing();
+            ctx->SetImageSmoothing(false);
+            ctx->DrawPartOfPixmap(*pixmap, Rect2Dd(left, top, right - left, bottom - top),
+                                  Rect2Dd(cx + (left - px) * zoom, cy + (top - py) * zoom, (right - left) * zoom,
+                                          (bottom - top) * zoom));
+            ctx->SetImageSmoothing(smooth);
+        }
+    }
+
+    // The rectangle being dragged, magnified along with the pixels: its
+    // edges lie between the pixels it takes and the ones it leaves
+    if (hole.width > 0 && hole.height > 0) {
+        const Rect2Dd band(cx + (hole.x * scale_ - px) * zoom, cy + (hole.y * scale_ - py) * zoom,
+                           hole.width * scale_ * zoom, hole.height * scale_ * zoom);
+        ctx->SetStrokeWidth(3.0);
+        ctx->SetStrokePaint(kFrameShadow);
+        ctx->DrawRectangle(Rect2Dd(band.x - 1, band.y - 1, band.width + 2, band.height + 2));
+        ctx->SetStrokeWidth(1.5);
+        ctx->SetStrokePaint(kFrame);
+        ctx->DrawRectangle(band);
+    }
+
+    // The crosshair on the pointer's pixel: along the diagonals, from a gap
+    // around the pixel outwards. A translucent light line under a
+    // translucent dark one reads on dark and on light pixels alike.
+    const double d = std::sqrt(0.5);
+    const double reach = std::max(inner.width, inner.height);
+    ctx->SetLineDash(UCDashPattern());
+    for (int pass = 0; pass < 2; ++pass) {
+        ctx->SetStrokeWidth(pass == 0 ? 3.0 : 1.0);
+        ctx->SetStrokePaint(pass == 0 ? Color(255, 255, 255, 96) : Color(0, 0, 0, 128));
+        ctx->ClearPath();
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sy = -1; sy <= 1; sy += 2) {
+                ctx->MoveTo(cx + sx * kGlassCrosshairGap * d, cy + sy * kGlassCrosshairGap * d);
+                ctx->LineTo(cx + sx * reach * d, cy + sy * reach * d);
+            }
+        }
+        ctx->Stroke();
+    }
+    ctx->PopState();
+
+    ctx->SetStrokeWidth(1.0);
+    ctx->SetStrokePaint(kGlassBorder);
+    ctx->DrawRectangle(Rect2Dd(frame.x + 0.5, frame.y + 0.5, frame.width - 1, frame.height - 1));
 }
 
 bool UltraCanvasScreenAreaSelection::OnEvent(const UCEvent& event) {
@@ -166,6 +339,7 @@ bool UltraCanvasScreenAreaSelection::OnEvent(const UCEvent& event) {
             if (event.button != UCMouseButton::Left) return false;
             dragging_ = true;
             anchor_ = current_ = event.pointer;
+            KeepMagnifierClear();
             RequestRedraw();
             return true;
         case UCEventType::MouseEnter:   // the overlay opens under the pointer: light its window at once
@@ -173,6 +347,7 @@ bool UltraCanvasScreenAreaSelection::OnEvent(const UCEvent& event) {
             pointerKnown_ = true;
             current_ = event.pointer;
             if (mode_ == ScreenAreaMode::Window && !dragging_) hoverWindow_ = WindowUnder(current_);
+            KeepMagnifierClear();
             RequestRedraw();
             return true;
         case UCEventType::MouseLeave:
@@ -275,14 +450,37 @@ void UltraCanvasScreenAreaSelection::Render(IRenderContext* ctx, const Rect2Df&)
                            ? Tr("Click a window, or drag an area  \xC2\xB7  Enter: the window under the pointer  \xC2\xB7  Esc: cancel")
                            : Tr("Drag an area  \xC2\xB7  Enter: the whole screen  \xC2\xB7  Esc: cancel");
     DrawPill(ctx, hint, w / 2, hintTop_, true);
+    // Over everything else of the marquee: the lines, the label, the hint
+    if (ShowsMagnifier()) DrawMagnifier(ctx, dragging_ ? hole : Rect2Df(0, 0, 0, 0));
     ctx->PopState();
 }
 
 // ===== THE OVERLAY WINDOW =====
 
+#if !defined(__APPLE__)
+namespace {
+
+// The logical size a window is given so that it is `pixels` physical pixels
+// across at `scale`: the pixels over the scale - at a fractional scale that
+// does not divide them, the smallest size that still covers them (a pixel
+// more, never one short of the screen's edge)
+int LogicalCovering(int pixels, float scale) {
+    if (scale <= 0.0f || pixels <= 0) return std::max(1, pixels);
+    auto physical = [scale](int logical) { return static_cast<int>(std::lround(logical * scale)); };
+    int logical = std::max(1, static_cast<int>(std::lround(pixels / scale)));
+    while (logical > 1 && physical(logical - 1) >= pixels) --logical;
+    while (physical(logical) < pixels) ++logical;
+    return logical;
+}
+
+} // namespace
+#endif
+
 UltraCanvasScreenAreaPicker::UltraCanvasScreenAreaPicker() = default;
 
 UltraCanvasScreenAreaPicker::~UltraCanvasScreenAreaPicker() {
+    alive_.reset();
+    ReleaseKeys();
     if (window_) {
         window_->onWindowClosed = nullptr;
         if (open_) window_->Close();
@@ -314,11 +512,28 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     config.type = WindowType::Overlay;
 #else
     config.type = WindowType::Borderless;
+    // Above every window, the one in use too. A program that has not had
+    // the last input - the Print Screen key came through a hook, the
+    // request from another start - is not given the foreground by Windows,
+    // nor by an X11 window manager that guards the focus, and its new
+    // window is put under the one in use: the picker showed around that
+    // window, which stayed bright and kept the mouse and the keyboard.
+    config.alwaysOnTop = true;
 #endif
     config.width = shot.width;
     config.height = shot.height;
     config.x = shot.x;
     config.y = shot.y;
+#if defined(__APPLE__)
+    // A window is placed and sized in points there: the capture's pixels
+    // over its scale, the backing scale of the display it shows - any of
+    // the Mac's displays, and the window is made on that one
+    const float pointScale = shot.scale > 0.0f ? shot.scale : 1.0f;
+    config.x = static_cast<int>(std::lround(shot.x / pointScale));
+    config.y = static_cast<int>(std::lround(shot.y / pointScale));
+    config.width = static_cast<int>(std::lround(shot.width / pointScale));
+    config.height = static_cast<int>(std::lround(shot.height / pointScale));
+#endif
     config.resizable = false;
     config.minimizable = false;
     config.maximizable = false;
@@ -333,24 +548,28 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     shotX_ = shot.x;
     shotY_ = shot.y;
     scale_ = window_->GetDeviceScale() > 0.0f ? window_->GetDeviceScale() : 1.0f;
-    // The window covers the capture's pixels exactly (SetWindowSize takes
-    // physical pixels, as the capture is)
+    // The window covers the capture's pixels: it is placed in physical
+    // pixels, as the capture is, and sized in logical ones (SetWindowSize
+    // gives the window system the logical size times the device scale)
 #if defined(__APPLE__)
-    // ...except on macOS, where a window is placed and sized in points: the
-    // capture's pixels over the backing scale
-    window_->SetWindowPosition(static_cast<int>(std::lround(shot.x / scale_)),
-                               static_cast<int>(std::lround(shot.y / scale_)));
-    window_->SetWindowSize(static_cast<int>(std::lround(shot.width / scale_)),
-                           static_cast<int>(std::lround(shot.height / scale_)));
+    // ...except on macOS, where a window is placed and sized in points. A
+    // logical pixel is a point there, so the capture's scale is the
+    // picture's too - not the scale of the display the window was made on,
+    // which is another one until the window has moved
+    scale_ = pointScale;
+    window_->SetWindowPosition(config.x, config.y);
+    window_->SetWindowSize(config.width, config.height);
 #else
     window_->SetWindowPosition(shot.x, shot.y);
-    window_->SetWindowSize(shot.width, shot.height);
+    window_->SetWindowSize(LogicalCovering(shot.width, scale_), LogicalCovering(shot.height, scale_));
 #endif
 
     const CSSLayout::Position fill{CSSLayout::Dimension::Px(0), CSSLayout::Dimension::Px(0),
                                                CSSLayout::Dimension::Px(0), CSSLayout::Dimension::Px(0)};
-    picture_ = CreateImageElement("screen-area.picture", 0, 0, static_cast<float>(shot.width),
-                                  static_cast<float>(shot.height));
+    // The picture one capture pixel to one pixel of the screen: its size in
+    // logical pixels is the capture's over the scale
+    picture_ = CreateImageElement("screen-area.picture", 0, 0, static_cast<float>(shot.width) / scale_,
+                                  static_cast<float>(shot.height) / scale_);
     picture_->layoutItem.SetPositionType(CSSLayout::PositionType::Absolute).SetPositionInsets(fill);
     picture_->SetFitMode(ImageFitMode::Fill);
     picture_->LoadFromImage(picture);
@@ -360,6 +579,8 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     marquee_->layoutItem.SetPositionType(CSSLayout::PositionType::Absolute).SetPositionInsets(fill);
     marquee_->SetMode(mode);
     marquee_->SetScale(scale_);
+    marquee_->SetPicture(picture);
+    marquee_->SetMagnifier(magnifierEnabled_, magnifierFactor_, magnifierSize_);
     std::vector<UltraCanvasScreenAreaSelection::Window> logical;
     for (const ScreenAreaWindow& w : windows) {
         UltraCanvasScreenAreaSelection::Window ow;
@@ -383,6 +604,7 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     window_->onWindowClosed = [this]() {
         const bool wasOpen = open_;
         open_ = false;
+        ReleaseKeys();
         window_.reset();
         picture_.reset();
         marquee_.reset();
@@ -414,12 +636,44 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     }, {UCEventType::MouseEnter});
     window_->Show();
     window_->RaiseAndFocus();
+    HoldKeys();
     return true;
+}
+
+// Escape and Enter reach the picker wherever the keyboard is: the system may
+// have left it with the window that was in use (see Open), and Escape then
+// went to that window while the picker stayed. Held for the whole desktop
+// while the picker is open and given back when it closes; the window's own
+// key filter still answers where they cannot be held (Wayland, where asking
+// would put a question to the person; macOS, whose overlay has the keyboard).
+void UltraCanvasScreenAreaPicker::HoldKeys() {
+#if !defined(__APPLE__) && !defined(ULTRACANVAS_DISPLAY_WAYLAND)
+    const std::weak_ptr<int> alive = alive_;
+    // On the shortcut's thread: handed to the UI thread, where the picker
+    // may be gone by then
+    const auto press = [this, alive](bool select) {
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([this, alive, select]() {
+            if (alive.expired() || !open_) return;
+            if (!select) Finish(false, Rect2Di());
+            else if (marquee_) marquee_->SelectCurrent();
+        });
+    };
+    escapeKey_.StartExclusive("Escape", [press]() { press(false); });
+    enterKey_.StartExclusive("Return", [press]() { press(true); });
+#endif
+}
+
+void UltraCanvasScreenAreaPicker::ReleaseKeys() {
+    escapeKey_.Stop();
+    enterKey_.Stop();
 }
 
 void UltraCanvasScreenAreaPicker::Finish(bool selected, const Rect2Di& area) {
     if (!open_) return;
     open_ = false;
+    ReleaseKeys();
     if (window_) {
         window_->onWindowClosed = nullptr;
         window_->Close();
@@ -442,7 +696,43 @@ void UltraCanvasScreenAreaPicker::SetHintTop(float top) {
     if (marquee_) marquee_->SetHintTop(top);
 }
 
+void UltraCanvasScreenAreaPicker::SetCoveredArea(const Rect2Di& area) {
+    Rect2Di placement;
+    if (!marquee_ || !GetPlacement(placement)) return;
+    if (area.width <= 0 || area.height <= 0) {
+        marquee_->SetCoveredArea(Rect2Df(0, 0, 0, 0));
+        return;
+    }
+    // From the units a window is placed in to the marquee's logical pixels:
+    // physical pixels over the device scale on X11 and Windows; on macOS a
+    // window is placed in points, which are the logical pixels
+#if defined(__APPLE__)
+    const float perLogical = 1.0f;
+#else
+    const float perLogical = scale_ > 0.0f ? scale_ : 1.0f;
+#endif
+    marquee_->SetCoveredArea(Rect2Df((area.x - placement.x) / perLogical, (area.y - placement.y) / perLogical,
+                                     area.width / perLogical, area.height / perLogical));
+}
+
+void UltraCanvasScreenAreaPicker::SetMagnifier(bool enabled, int factor, int size) {
+    magnifierEnabled_ = enabled;
+    magnifierFactor_ = factor;
+    magnifierSize_ = size;
+    if (marquee_) marquee_->SetMagnifier(enabled, factor, size);
+}
+
+bool UltraCanvasScreenAreaPicker::GetPlacement(Rect2Di& area) const {
+    if (!IsOpen()) return false;
+    int x = 0, y = 0, width = 0, height = 0;
+    window_->GetWindowPosition(x, y);
+    window_->GetNativeWindowSize(width, height);
+    area = Rect2Di(x, y, width, height);
+    return width > 0 && height > 0;
+}
+
 void UltraCanvasScreenAreaPicker::Close() {
+    ReleaseKeys();
     if (!window_) return;
     open_ = false;
     window_->onWindowClosed = nullptr;
