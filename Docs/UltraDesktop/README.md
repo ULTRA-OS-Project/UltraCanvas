@@ -60,7 +60,8 @@ applications narrows the same way at both ends, and each wave starts 4 px
 from the icon next to it - as the right bar's wave does below the
 organiser.
 
-1. **System** — *ULTRA OS settings*, shown as the ULTRA OS logo, and the
+1. **System** — *ULTRA OS settings*, shown as the ULTRA OS logo with its
+   lettering under the emblem, and the
    *app starter*. *ULTRA OS settings* starts **UOS-Settings**, the system's settings application
    (`Docs/UOSSettings/README.md`), which opens on its *Desktop* page.
 2. **Running applications** — one button per application with open
@@ -217,17 +218,87 @@ the right-hand monitor the primary.
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
   | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
-  | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red below 25 %), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
+  | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
   fill is as long as the battery is full, to the pixel (10 pixels, one per
   10 %; complete only at 100 %, at least one while any charge is left),
   drawn on the icon's own pixel grid so it stays sharp. Full: green inside
-  the white outline. Charging: green with a white bolt. Below 25 % on
-  battery: red.
+  the white outline. Charging: green with a white bolt. At the first
+  warning level or below (25 % unless changed) on battery: red.
   The percentage badge can be switched off - *Show the percentage* on the
   battery's right-click menu, or UOS-Settings > Desktop > Battery
   (`batteryPercent` in `desktop.json`); the tooltip still says it.
+
+  **Battery warnings.** When the battery, not charging, has fallen to the
+  first level (25 %) the desktop shows a notification with the amber stripe
+  of a warning - "Battery low: 25%", how long the battery still lasts
+  ("About 40 min left."), what to do, and *Battery details...*. At the
+  second level (5 %) it shows "Battery almost empty: 5%" in the first one's
+  place, with the red stripe of a critical notification. Neither goes by
+  itself: each stays until it is closed or the battery charges, so a
+  warning is not missed by whoever was not looking. A click on the text or
+  the button opens the battery panel, which then says the same; the panel
+  also says how long the battery lasts, or how long until it is full while
+  it charges ("Full in about 1 h 10 min."). The time is the system's
+  estimate from the rate of the moment and is left out while there is none
+  (just after the plug is pulled; no time to full on Windows). Each warning
+  comes once in a discharge: again only
+  after the battery has charged, or risen three percent above the level;
+  a battery already under both levels at the start gets the second only.
+  The two levels are UOS-Settings' *First battery warning* and *Second
+  battery warning* (Desktop; *Battery warnings...* on the battery's
+  right-click menu opens the page), each at one of a few levels or *Off* -
+  `batteryLowPercent` and `batteryCriticalPercent` in `desktop.json`, 0 for
+  off, else 1 to 99 with the second below the first. A running desktop
+  follows a change at once; the battery's icon is red from the first level
+  down (from 25 % while that warning is off). A hidden battery icon still
+  warns. Where the build has no notification toasts the warning is a
+  dialog. The warnings only say it: what the computer does when the
+  battery is empty - sleep, hibernate, shut down - and how the processor
+  saves power stay with the operating system (Windows' power plan, UPower
+  and systemd-logind on Linux), also where UltraDesktop is the shell.
+
+  **While nobody is at the computer.** Dimming the screen and suspending
+  on idle are the one part of power saving that, on Linux, is the desktop's
+  job. Where UltraDesktop is the only desktop in the session it does both:
+  after 5 minutes without a key press or a pointer movement the screen is
+  dimmed to 30 % of its brightness, and lit again the moment the person is
+  back; after 15 minutes on the battery the computer is suspended (on mains
+  power: never, unless chosen). The three times are UOS-Settings' *Dim the
+  screen after*, *Suspend on battery after* and *Suspend on mains power
+  after* (Desktop), each one of a few times or *Never* - `idleDimMinutes`,
+  `idleSuspendBatteryMinutes` and `idleSuspendMainsMinutes` in
+  `desktop.json`, 0 for never, else 1 to 1440 minutes; a running desktop
+  follows a change at once. Details:
+  - **A film keeps the screen on.** The desktop serves
+    `org.freedesktop.ScreenSaver`, which browsers and players ask for the
+    screen to stay on, and honours logind's idle inhibitors
+    (`systemd-inhibit --what=idle`). While a program asks, the screen is
+    neither dimmed nor the computer suspended; a program that quits loses
+    its say. On X11 a player that only tells the X server counts as well:
+    one that resets the X screen saver every few seconds never lets the
+    idle time grow, and one that suspends it is seen - for that the desktop
+    is the session's X screen saver while it runs (nothing is blanked by
+    the X server meanwhile; the X saver's own timeout is put back when the
+    desktop ends). On Wayland a window's idle inhibition is the
+    compositor's to honour: it reports no idle time while one is shown.
+  - **Not beside another power manager.** With GNOME's, Plasma's, Xfce's,
+    MATE's or Cinnamon's power manager in the session, and on Windows and
+    macOS, the system does this by its own settings and UltraDesktop leaves
+    it alone (`UltraCanvasSystemPower::HasSystemPowerManager`); UOS-Settings
+    says so on the three fields.
+  - **What it needs.** The idle time comes from the X server, or in a
+    Wayland session from the compositor (`ext-idle-notify`: sway, labwc,
+    KWin, Hyprland and the other wlroots compositors; with one that lacks
+    it nothing is dimmed or suspended); the
+    backlight is a laptop panel's - a monitor of its own has none, and is
+    left to the X server's display power management (DPMS, `xset dpms`); the suspend is logind's. A
+    brightness key pressed while the screen is dim is the person's choice
+    and is kept.
+  - **Once per stretch.** A computer that wakes without anybody touching
+    it is not sent back to sleep at once: the next suspend comes only
+    after somebody has used it again.
 
   The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
   1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
@@ -257,25 +328,51 @@ the right-hand monitor the primary.
   they are mounted, each with *Safely remove*: its volumes are unmounted once
   everything is written out and the drive is powered off, after which the
   panel says it can be pulled out - or that a program still has a file open
-  on it. Below them, the other USB devices. The list follows what is
+  on it, which it also says in a warning dialog (over the panel, or over the
+  desktop when the panel has closed meanwhile), so that a drive that is not
+  ready is not pulled out unnoticed. While one drive is being removed the
+  other *Safely remove* buttons are grey. A drive's size and mount point
+  stand on a line of their own under its name and button. Below them, the
+  other USB devices. The list follows what is
   plugged in while the panel is open. Through UDisks2 on Linux,
   Windows' "Safely Remove Hardware", and Finder's Eject on macOS.
 - **Wi-Fi**: the Wi-Fi panel beside the bar - Wi-Fi on a switch, the network
-  joined, and the networks in reach with their signal and security. *Connect*
-  joins a saved or open network at once and asks for the password of a new
-  one (kept only once the network has been joined, so a mistyped password is
-  not saved); *Disconnect* leaves the network, *Forget* deletes its saved
-  password, *Scan* looks again, *Traffic* opens UltraNetMonitor. The list is
-  read again every five seconds while the panel is open. Through
+  joined, and the networks in reach, each with its signal, security and
+  state on a line of its own under its name and buttons ("connecting..."
+  while it is being joined), and the signal again as a bar of five
+  sections under its *Connect* / *Disconnect* button: one section lit for
+  each fifth of the signal's strength, to be read at a glance. *Connect*
+  joins a saved or open network at once; on a new one that needs a password
+  it opens the password field in the list, directly under that network's
+  name, with *Join* and *Cancel* beside it (the password is kept only once
+  the network has been joined, so a mistyped one is not saved). *Disconnect*
+  leaves the network, *Forget* deletes its saved password, *Scan* looks
+  again, *Traffic* opens UltraNetMonitor. Whatever fails - a wrong password,
+  a network out of reach, a switch that does not move - says why in a
+  warning dialog over the panel, which stays open under it; after a wrong
+  password the field is back under the network for another try, and a
+  failure that comes after the panel was closed still shows its dialog. The
+  list is read again every five seconds while the panel is open (it stands
+  still while a password is typed). The status line at the panel's foot is
+  as tall as its text, up to five lines. Through
   NetworkManager on Linux, Windows' Wi-Fi service, and CoreWLAN on macOS,
   which shows network names only once Location Services allows UltraDesktop
   (the panel says so until then). On Windows and macOS *System settings*
   opens the system's own page.
 - **Bluetooth**: the Bluetooth panel - Bluetooth on a switch, *My devices*
   with *Connect* / *Disconnect* and *Remove* (unpair), the device's kind and,
-  where it reports it, its battery, and *Add device*, which looks for devices
-  in pairing mode for a minute and lists them with *Pair* (pair, trust,
-  connect). Through BlueZ on Linux, the Bluetooth API on Windows, IOBluetooth
+  where it reports it, its battery on a line of their own under its name and
+  buttons, and *Add device*, which looks for devices in pairing mode for a
+  minute and lists them with *Pair* (pair, trust, connect). Where the
+  system reports how strongly a device is received (BlueZ on Linux, while
+  it looks for devices), the device's first button has the same bar of five
+  sections under it as a Wi-Fi network's, and every row is as tall while
+  any has one. The row of a
+  device being paired, connected, disconnected or removed says so in that
+  line ("Keyboard · connecting..."). Whatever fails -
+  a pairing, a connection, the switch - says why in a warning dialog over the
+  panel, as in the Wi-Fi panel; a pairing refused in the panel's own prompt
+  does not. Through BlueZ on Linux, the Bluetooth API on Windows, IOBluetooth
   on macOS. Windows switches Bluetooth on and off only in its own settings,
   which *System settings* opens, and shows its own prompt when a device wants
   a code. On Linux and macOS the panel shows the code itself: the six digits
@@ -292,10 +389,17 @@ the right-hand monitor the primary.
   volume keys shows.
 - **Tray icons**: where the desktop hosts the notification area - as the
   shell on Windows, and on Linux, where it is the StatusNotifierWatcher the
-  tray programs register with - the programs' icons sit above the services.
-  A click opens the program; a right click opens its menu, which on Linux
-  the program hands over as data and the desktop draws itself, submenus
-  and check marks included.
+  tray programs register with - the programs' icons are reached from the
+  info panel. A program's icon is not on the bar by itself: a dozen programs
+  would fill it. They wait behind the **Other** button, the first of the
+  panel's icons, which opens a small panel with a row for each program: a
+  click on the row is a click on the icon, a right click opens the
+  program's menu, and the switch *On the bar* gives the icon a place of its
+  own on the info panel, above the services (`trayOnBar` in `desktop.json`),
+  or takes it back. The button shows only while an icon waits behind it. A
+  click on an icon on the bar opens the program; a right click opens its
+  menu, which on Linux the program hands over as data and the desktop draws
+  itself, submenus and check marks included.
 
   When the organiser leaves the panel short of room — five or more desktops
   on a 900 px screen — the panel scrolls rather than losing its last items:
@@ -419,20 +523,35 @@ UOS-Settings is followed within a second.
     desktop's settings); *Back to …* - or dragging it back - returns it to
     the category its own name gives it.
   - **Sub-categories.** A category with more than eight applications (UOS-
-    Settings > Desktop > *Sub-categories*) is split into its kinds - Web
+    Settings > Launcher > Display > *Sub-categories*) is split into its kinds - Web
     browsers, Email, Painting, Photos, Text editors; for Games 3D, Retro,
     Board games, Adventure, Strategy and Simulation - with *Other* last.
   - **A card per category.** Each category is a card: a coloured bar at its
     left edge (teal for Recent, Office, Graphics and CAD, red for Internet,
     Video and Audio, amber for Games, Tools, System and the folders), the
     category's name over the number of applications in it, and its
-    applications to the right as tiles - the icon on a plate, the name under
+    applications to the right as tiles - the icon, the name under
     it on two lines (then "…"; the tooltip has the whole name). A split
     category shows each sub-category's heading over its own tiles, inside
     the card.
+  - **One grid.** Every tile of a display stands in one grid of columns. A
+    sub-category takes the columns its tiles stand in and the next one
+    beside it starts on a column again, so the tiles of one line stand under
+    those of the line above whatever the headings' lengths. A heading has
+    its tiles' columns and the gap after them; a longer one ends in "…" and
+    its tooltip has it whole. The group boxes share their
+    columns across the window: a box across it holds twice the columns of
+    one of two side by side, at the same places, and between two tiles is
+    what lies between the last tile of the left box and the first of the
+    right one. The tiles of the group boxes take the width that leaves
+    (104 px at least); the cards' are 104 px wide.
+  - **Icons with or without a plate.** An icon stands alone, or on a plate -
+    a light rounded square behind it, white in the light look: UOS-Settings
+    > Launcher > Display > *App icons* (`appsIconPlate` in the desktop's
+    settings, off unless chosen). The icon is in the same place either way.
   - **Three displays.** The switch at the window's top left - *Group
     boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
-    UOS-Settings > Desktop > *Apps window*; kept as `appsDisplay` in the
+    UOS-Settings > Launcher > Display > *Apps window*; kept as `appsDisplay` in the
     desktop's settings, the group boxes unless chosen otherwise; a settings
     file from before 0.18.0 whose `appsView` was the tree opens on the tree).
     *Cards* is the card per category above. *Tree* shows the groups as a
@@ -452,9 +571,10 @@ UOS-Settings is followed within a second.
   - **Names and lines.** A name too long for its tile goes on two lines
     after a space, `-`, `.` or `_`, or where a small letter meets a capital
     (*Ultra / Clipboard*, *SmartHome / Center*). A resize that changes how
-    many tiles a line holds lays the tiles out again, so a group that no
-    longer fits on one line - the suite's, in a narrow window - takes
-    another.
+    many tiles a line holds - for the group boxes, whose tiles follow the
+    window's width, any change of that width - lays the tiles out again, so
+    a group that no longer fits on one line - the suite's, in a narrow
+    window - takes another.
   - **Sized to its content.** The window opens centred on the screen and as
     high as its cards need, staying at least one taskbar's thickness away
     from every edge of the screen; with more applications than that holds,
@@ -556,8 +676,15 @@ buttons and a close button, newest on top, four at most.
   opens the mail); a button does what it says; × dismisses it. The
   application is told either way.
 - A toast goes by itself after 8 seconds (5 for a low-priority one) - not
-  while the pointer rests on it - and a critical one (battery low) stays until
-  closed. Gone from the screen is not gone: the message feed keeps it.
+  while the pointer rests on it - and a critical one stays until closed, as
+  do both battery warnings. Gone from the screen is not gone: the message
+  feed keeps it.
+- The toasts wear the bars' theme - dark beside dark bars, light beside
+  light ones, in the colours of the panels the bars open - and follow a
+  change of theme, also the ones on screen. The stripe on the left says
+  what kind of news it is: grey for a low-priority one, the accent colour
+  for an ordinary one, amber for a warning, red for a critical one or an
+  error (`UltraCanvasNotificationToast`).
 - On a desktop with its own notification server (GNOME, Plasma, dunst, ...)
   that server draws them and the desktop draws nothing, so nothing appears
   twice.
@@ -638,6 +765,11 @@ earlier versions kept under `~/.config` is moved on the first start):
   "theme": "dark",
   "dropFilesOn": "board",
   "batteryPercent": true,
+  "batteryLowPercent": 25,
+  "batteryCriticalPercent": 5,
+  "idleDimMinutes": 5,
+  "idleSuspendBatteryMinutes": 15,
+  "idleSuspendMainsMinutes": 0,
   "trafficMinutes": 15,
   "trafficIconColors": true,
   "hiddenInfoItems": [ "vpn" ],

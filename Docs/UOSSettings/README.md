@@ -32,12 +32,21 @@ UOS-Settings opens on this page.
 | **Traffic icons** | How the desktop's download and upload icons show that data moves: *Blue and orange while data moves* (the default - the icon itself in its direction's colour, the bar's own colour when idle) or *Yellow dot while data moves* (`trafficIconColors`). A running desktop follows the change at once. |
 | **Dropped files** | Where files dropped on the wallpaper go: the Sticker board's Unsorted category (the default) or the Desktop folder, shown as icons. |
 | **Battery** | The battery on the right bar: *Icon and percentage* (the default, the percentage as a badge on the icon) or *Icon only* - the icon's fill shows the level either way, and its tooltip the percentage. Also on the battery's right-click menu in UltraDesktop. |
+| **First battery warning**, **Second battery warning** | When the desktop warns that the battery runs low: the first notification when the battery, not charging, has fallen to this level (*At 25%* by default; 15, 20, 30, 40 or 50 %), the second at the lower one (*At 5%* by default; 3, 8 or 10 %). Both stay until closed or until the battery charges. *Off* switches a warning off. A running desktop follows the change at once (`batteryLowPercent`, `batteryCriticalPercent`); the battery's icon is red from the first level down. |
+| **Dim the screen after**, **Suspend on battery after**, **Suspend on mains power after** | What the desktop does while nobody is at the computer: after this long without a key press or a pointer movement the screen is dimmed (*5 min* by default; 1, 2, 10, 15 or 30), and the computer suspended - on the battery (*15 min* by default; 5, 10, 30, 60 or 120) and on mains power (*Never* by default). *Never* switches one off. A running desktop follows the change at once (`idleDimMinutes`, `idleSuspendBatteryMinutes`, `idleSuspendMainsMinutes`). Used where UltraDesktop is the only desktop in the session: beside another desktop's power manager, and on Windows and macOS, the system does this by its own settings, and the three fields say so in their tooltip. |
 | **Wallpaper** | The picture behind the desktop; empty is the framework's picture. *Browse...* opens the file dialog. |
 | **RAM disc** | The folder the desktop's drive button opens; empty, no button (the default on Windows). |
 | **File manager** | The program the desktop's folder buttons start. |
 | **Virtual desktops** | How many the organiser offers (1-9); asked of the window manager, which may offer another number. |
-| **Start with the desktop** | ChatCube and UltraMail, each a checkbox: started minimized a few seconds after the desktop, unless running already, so messages and mail arrive in the background (`startWithDesktop` in the file). |
+| **Tool applications** | Whether the windows of UltraClipboard, UltraSnip and UltraToDo - which have buttons of their own on the right bar's tool group - are listed on the taskbar as well: *Only on the tool group* (the default) or *On the taskbar too* (`toolAppsOnTaskbar`). A running desktop re-reads its window list at once. |
+| **Sticker board cards** | How a card of the Sticker board shows its file: *Text only*, *Thumbnail and text* (the default) or *Thumbnail and text in a row* (`categoryBoard.display`: `text`, `thumbnail`, `row`). Also on a card's right-click menu, under *Display*; an open board follows the change at once. |
+| **Hover preview** | The size of the larger picture that opens beside a Sticker board card when the pointer rests on it: *Small*, *Medium* (the default) or *Large* (`categoryBoard.hoverPreview`). Also on a card's right-click menu. |
+| **Start with the desktop** | A checkbox for each of ChatCube, UltraMail, UltraClipboard, UltraNotifications, UltraSnip and the Sticker board, started a few seconds after the desktop unless running already (`startWithDesktop` in the file). ChatCube and UltraMail start minimized, so messages and mail arrive in the background; UltraClipboard, UltraNotifications and UltraSnip start without a window, so they open at once when asked for; the Sticker board is made ready unseen, its thumbnails made. |
 | **At sign-in** (Windows only) | What this account's sign-in starts. *The Windows desktop*: Explorer, as Windows has it - the way back from either of the others, at once: the taskbar as it was, and a desktop the sign-in started closes (instead of Explorer, Explorer then starts in its place). *UltraDesktop beside Explorer*: UltraDesktop starts at every sign-in - and now, if it is not running - and Explorer's taskbar hides itself. *UltraDesktop instead of Explorer*: from the next sign-in UltraDesktop is the whole desktop, with the programs' tray icons and sign out, restart and shut down; Explorer does not start, unless UltraDesktop fails. Not a setting in the file: it is the account's start at sign-in, through `UltraCanvasDesktopShell::ReplaceSystemDesktop` / `RestoreSystemDesktop`, so the choice always shows what is true. See [UltraDesktop on Windows](../UltraDesktop/README.md#on-windows). |
+
+The Apps window's fields - how it shows its groups, *Sub-categories*,
+*Recent shows* and *App icons* - are not on this page: see
+[Launcher > Display](#launcher--display).
 
 A dropdown is saved when it changes, a text field when it is left or Return
 is pressed. The fields go to UltraDesktop's settings file -
@@ -55,7 +64,9 @@ too), so the two programs agree on it.
 A tick box for each icon of the desktop's info panel, the icons at the foot
 of its right bar: Email, Notifications, Upload, Download, Internet / LAN,
 VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone, Loudspeaker,
-Battery, Task Manager and the tray icons of other programs. Unticked, the
+Battery, Task Manager and the tray icons of other programs (which of those
+have a place of their own on the bar is chosen on the desktop, behind the
+info panel's *Other* button). Unticked, the
 icon leaves the bar within a second (`hiddenInfoItems` in `desktop.json`);
 what it watches keeps running. The desktop opens this page from *Info bar
 icons...* on the info panel's right-click menu, which also offers *Hide this
@@ -96,6 +107,23 @@ The desktop takes every change over within a second. It opens this page
 from *Widget settings...* on the weather's right-click menu and under the
 widget board's *Add widget*. The cards themselves - the feeds, the symbols -
 are chosen on the board.
+
+### Launcher > Display
+
+How the launcher - the desktop's Apps window, which lists every installed
+application - shows them. In `desktop.json` like the Desktop page's fields;
+a running desktop takes a change over within a second, an open Apps window
+included.
+
+| Field | What it does |
+|---|---|
+| **Apps window** | The groups as *Group boxes* (the default), *Cards* or *Tree and list* (`appsDisplay`: `groups`, `cards`, `tree`). The switch at the Apps window's top left sets the same. |
+| **Sub-categories** | Above how many applications a category is split into its kinds - Web browsers, Painting, Board games - or *Never* (`appsSplitAbove`, 8 by default). |
+| **Recent shows** | How many of the applications started last *Recently used apps* shows (`recentAppsShown`, 8 by default). |
+| **App icons** | *On a background plate*, a tick box: ticked, each application's icon stands on a light rounded square - white in the light look; unticked, the default, the icon stands alone (`appsIconPlate`). The icons are in the same places either way. |
+
+The first three were on the Desktop page before this one existed.
+`UOS-Settings --page launcher/display` opens the window here.
 
 ### Language
 

@@ -23,6 +23,8 @@
 // an untrusted device connect - go to the handler. Without a handler no agent is
 // registered and a device that needs a code does not pair; the error says
 // so.
+// Version: 1.4.0 - the reasons a call fails with and a device's kind are
+//   translated (Tr); what NetworkManager or BlueZ said stays as they said it
 // Version: 1.3.0 - the agent is registered again whenever BlueZ appears on
 //                  the bus (bluetoothd restarted or started late)
 // Version: 1.2.0 - the default agent: registered when the handler is set,
@@ -34,6 +36,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWirelessBackend.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #if defined(__linux__) && !defined(__ANDROID__)
 
@@ -105,10 +108,13 @@ namespace {
         std::string name;
     };
 
-    bool FindWifiDevice(WifiDevice& device, std::string& error) {
+    // `noAdapter`: set when NetworkManager answered and has no Wi-Fi
+    // device - an answer, where a NetworkManager that is silent is none.
+    bool FindWifiDevice(WifiDevice& device, std::string& error, bool* noAdapter = nullptr) {
+        if (noAdapter) *noAdapter = false;
         GVariant* reply = Call(kNM, kNMPath, kNM, "GetDevices", nullptr, G_VARIANT_TYPE("(ao)"), error);
         if (!reply) {
-            error = "NetworkManager does not answer (" + error + ").";
+            error = TrF("NetworkManager does not answer ({0}).", error);
             return false;
         }
         for (const std::string& path : PathList(reply)) {
@@ -117,7 +123,8 @@ namespace {
             device.name = GetString(kNM, path, kNMDevice, "Interface");
             return true;
         }
-        error = "There is no Wi-Fi adapter.";
+        error = Tr("There is no Wi-Fi adapter.");
+        if (noAdapter) *noAdapter = true;
         return false;
     }
 
@@ -242,26 +249,33 @@ namespace {
         std::map<std::string, std::string> devicePaths;   // address -> object path
     };
 
+    // What a device is, in the person's language, from the icon name BlueZ
+    // gives it; "" for one it has no name for.
     std::string KindOfIcon(const std::string& icon) {
-        static const std::map<std::string, std::string> kinds = {
-            {"audio-headphones", "Headphones"}, {"audio-headset", "Headset"},
-            {"audio-card", "Speaker"},           {"audio-speakers", "Speaker"},
-            {"input-keyboard", "Keyboard"},      {"input-mouse", "Mouse"},
-            {"input-tablet", "Tablet"},          {"input-gaming", "Game controller"},
-            {"phone", "Phone"},                  {"computer", "Computer"},
-            {"camera-video", "Camera"},          {"camera-photo", "Camera"},
-            {"printer", "Printer"},              {"multimedia-player", "Media player"},
-            {"network-wireless", "Network"},     {"scanner", "Scanner"},
-        };
-        auto found = kinds.find(icon);
-        return found == kinds.end() ? "" : found->second;
+        if (icon == "audio-headphones") return TrC("device kind", "Headphones");
+        if (icon == "audio-headset") return TrC("device kind", "Headset");
+        if (icon == "audio-card" || icon == "audio-speakers") return TrC("device kind", "Speaker");
+        if (icon == "input-keyboard") return TrC("device kind", "Keyboard");
+        if (icon == "input-mouse") return TrC("device kind", "Mouse");
+        if (icon == "input-tablet") return TrC("device kind", "Tablet");
+        if (icon == "input-gaming") return TrC("device kind", "Game controller");
+        if (icon == "phone") return TrC("device kind", "Phone");
+        if (icon == "computer") return TrC("device kind", "Computer");
+        if (icon == "camera-video" || icon == "camera-photo") return TrC("device kind", "Camera");
+        if (icon == "printer") return TrC("device kind", "Printer");
+        if (icon == "multimedia-player") return TrC("device kind", "Media player");
+        if (icon == "network-wireless") return TrC("device kind", "Network");
+        if (icon == "scanner") return TrC("device kind", "Scanner");
+        return "";
     }
 
-    bool ReadTree(BlueZTree& tree, std::string& error) {
+    // `noAdapter`: as FindWifiDevice's.
+    bool ReadTree(BlueZTree& tree, std::string& error, bool* noAdapter = nullptr) {
+        if (noAdapter) *noAdapter = false;
         GVariant* reply = Call(kBlueZ, "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", nullptr,
                                G_VARIANT_TYPE("(a{oa{sa{sv}}})"), error);
         if (!reply) {
-            error = "BlueZ does not answer (" + error + ").";
+            error = TrF("BlueZ does not answer ({0}).", error);
             return false;
         }
         GVariant* objects = g_variant_get_child_value(reply, 0);
@@ -329,7 +343,8 @@ namespace {
             tree.devices.push_back(std::move(entry.device));
         }
         if (tree.adapterPath.empty()) {
-            error = "There is no Bluetooth adapter.";
+            error = Tr("There is no Bluetooth adapter.");
+            if (noAdapter) *noAdapter = true;
             return false;
         }
         return true;
@@ -341,7 +356,7 @@ namespace {
         for (const auto& [known, path] : tree.devicePaths) {
             if (g_ascii_strcasecmp(known.c_str(), address.c_str()) == 0) return path;
         }
-        error = "The device " + address + " is not known to Bluetooth; look for devices first.";
+        error = TrF("The device {0} is not known to Bluetooth; look for devices first.", address);
         return "";
     }
 
@@ -624,9 +639,10 @@ std::string BackendName() { return "networkmanager+bluez"; }
 WirelessWifiStatus ReadWifi() {
     WirelessWifiStatus status;
     WifiDevice device;
-    if (!FindWifiDevice(device, status.error)) {
+    bool noAdapter = false;
+    if (!FindWifiDevice(device, status.error, &noAdapter)) {
         // No adapter is an answer; no NetworkManager is not.
-        status.available = status.error == "There is no Wi-Fi adapter.";
+        status.available = noAdapter;
         return status;
     }
     status.available = true;
@@ -672,7 +688,8 @@ bool RequestWifiScan(std::string& error) {
 
 bool SetWifiEnabled(bool enabled, std::string& error) {
     if (!SetProperty(kNM, kNMPath, kNM, "WirelessEnabled", g_variant_new_boolean(enabled), error)) {
-        error = std::string("Wi-Fi could not be switched ") + (enabled ? "on" : "off") + ": " + error;
+        error = enabled ? TrF("Wi-Fi could not be switched on: {0}", error)
+                        : TrF("Wi-Fi could not be switched off: {0}", error);
         return false;
     }
     return true;
@@ -690,7 +707,7 @@ bool ConnectWifi(const std::string& ssid, const std::string& passphrase, std::st
                                g_variant_new("(ooo)", path.c_str(), device.path.c_str(), "/"),
                                G_VARIANT_TYPE("(o)"), error);
         if (!reply) {
-            error = "Could not join " + ssid + ": " + error;
+            error = TrF("Could not join the network {0}: {1}", ssid, error);
             return false;
         }
         const gchar* active = nullptr;
@@ -698,7 +715,7 @@ bool ConnectWifi(const std::string& ssid, const std::string& passphrase, std::st
         const std::string activePath = active;
         g_variant_unref(reply);
         if (WaitForActivation(activePath)) return true;
-        error = "Could not join " + ssid + ". If its password changed, forget the network and join it again.";
+        error = TrF("Could not join {0}. If its password changed, forget the network and join it again.", ssid);
         return false;
     }
 
@@ -708,16 +725,17 @@ bool ConnectWifi(const std::string& ssid, const std::string& passphrase, std::st
         if (ap.ssid == ssid && (best.path.empty() || ap.strength > best.strength)) best = ap;
     }
     if (best.path.empty()) {
-        error = ssid + " is not in reach. Scan again, or move closer to it.";
+        error = TrF("{0} is not in reach. Scan again, or move closer to it.", ssid);
         return false;
     }
     const std::string security = SecurityOf(best);
     if (security == "Enterprise") {
-        error = ssid + " asks for a user name and certificate (WPA Enterprise), which this panel cannot set up yet.";
+        error = TrF("{0} asks for a user name and certificate (WPA Enterprise), which this panel cannot set up yet.",
+                    ssid);
         return false;
     }
     if (security != "Open" && passphrase.empty()) {
-        error = ssid + " needs its password.";
+        error = TrF("{0} needs its password.", ssid);
         return false;
     }
 
@@ -746,7 +764,7 @@ bool ConnectWifi(const std::string& ssid, const std::string& passphrase, std::st
                            g_variant_new("(a{sa{sv}}oo)", &settings, device.path.c_str(), best.path.c_str()),
                            G_VARIANT_TYPE("(oo)"), error);
     if (!reply) {
-        error = "Could not join " + ssid + ": " + error;
+        error = TrF("Could not join the network {0}: {1}", ssid, error);
         return false;
     }
     const gchar* connection = nullptr;
@@ -759,8 +777,8 @@ bool ConnectWifi(const std::string& ssid, const std::string& passphrase, std::st
 
     std::string ignored;
     CallVoid(kNM, connectionPath, kNMConnection, "Delete", nullptr, ignored);
-    error = security == "Open" ? "Could not join " + ssid + "."
-                               : "Could not join " + ssid + " - is the password right?";
+    error = security == "Open" ? TrF("Could not join {0}.", ssid)
+                               : TrF("Could not join {0} - is the password right?", ssid);
     return false;
 }
 
@@ -768,7 +786,7 @@ bool DisconnectWifi(std::string& error) {
     WifiDevice device;
     if (!FindWifiDevice(device, error)) return false;
     if (!CallVoid(kNM, device.path, kNMDevice, "Disconnect", nullptr, error)) {
-        error = "Could not leave the network: " + error;
+        error = TrF("Could not leave the network: {0}", error);
         return false;
     }
     return true;
@@ -779,12 +797,12 @@ bool ForgetWifi(const std::string& ssid, std::string& error) {
     for (const auto& [path, saved] : ReadSavedWifi()) {
         if (saved != ssid) continue;
         if (!CallVoid(kNM, path, kNMConnection, "Delete", nullptr, error)) {
-            error = "Could not forget " + ssid + ": " + error;
+            error = TrF("Could not forget {0}: {1}", ssid, error);
             return false;
         }
         any = true;
     }
-    if (!any) error = ssid + " is not saved.";
+    if (!any) error = TrF("{0} is not saved.", ssid);
     return any;
 }
 
@@ -793,8 +811,9 @@ bool ForgetWifi(const std::string& ssid, std::string& error) {
 WirelessBluetoothStatus ReadBluetooth() {
     WirelessBluetoothStatus status;
     BlueZTree tree;
-    if (!ReadTree(tree, status.error)) {
-        status.available = status.error == "There is no Bluetooth adapter.";
+    bool noAdapter = false;
+    if (!ReadTree(tree, status.error, &noAdapter)) {
+        status.available = noAdapter;
         return status;
     }
     status.available = true;
@@ -814,9 +833,10 @@ bool SetBluetoothPowered(bool powered, std::string& error) {
     if (!ReadTree(tree, error)) return false;
     if (!SetProperty(kBlueZ, tree.adapterPath, kAdapter, "Powered", g_variant_new_boolean(powered), error)) {
         if (error.find("Blocked") != std::string::npos || error.find("rfkill") != std::string::npos) {
-            error = "Bluetooth is switched off by the computer's wireless switch or key (rfkill).";
+            error = Tr("Bluetooth is switched off by the computer's wireless switch or key (rfkill).");
         } else {
-            error = std::string("Bluetooth could not be switched ") + (powered ? "on" : "off") + ": " + error;
+            error = powered ? TrF("Bluetooth could not be switched on: {0}", error)
+                            : TrF("Bluetooth could not be switched off: {0}", error);
         }
         return false;
     }
@@ -827,12 +847,12 @@ bool StartBluetoothDiscovery(std::string& error) {
     BlueZTree tree;
     if (!ReadTree(tree, error)) return false;
     if (!tree.powered) {
-        error = "Switch Bluetooth on first.";
+        error = Tr("Switch Bluetooth on first.");
         return false;
     }
     if (!CallVoid(kBlueZ, tree.adapterPath, kAdapter, "StartDiscovery", nullptr, error) &&
         error.find("InProgress") == std::string::npos && error.find("in progress") == std::string::npos) {
-        error = "Could not look for devices: " + error;
+        error = TrF("Could not look for devices: {0}", error);
         return false;
     }
     error.clear();
@@ -869,7 +889,7 @@ bool ConnectBluetoothDevice(const std::string& address, std::string& error) {
     const std::string path = DevicePath(address, tree, error);
     if (path.empty()) return false;
     if (!CallVoid(kBlueZ, path, kDevice, "Connect", nullptr, error, kConnectTimeoutMs)) {
-        error = "Could not connect: " + error + ". Is the device switched on and in reach?";
+        error = TrF("Could not connect: {0}. Is the device switched on and in reach?", error);
         return false;
     }
     return true;
@@ -896,11 +916,12 @@ bool PairBluetoothDevice(const std::string& address, std::string& error) {
         error.find("Already Exists") == std::string::npos) {
         SetPairingPath("");
         if (error.find("Authentication") != std::string::npos) {
-            error = agent ? "The code was not confirmed, or was typed wrongly. Try again."
-                          : "The device wants a code confirmed or typed, which nothing here can show. "
-                            "Pair it with bluetoothctl, then connect it here.";
+            // Two sentences, two texts: the extractor reads one literal a call.
+            error = agent ? Tr("The code was not confirmed, or was typed wrongly. Try again.")
+                          : Tr("The device wants a code confirmed or typed, which nothing here can show.") + " " +
+                                Tr("Pair it with bluetoothctl, then connect it here.");
         } else {
-            error = "Could not pair: " + error + ". Is the device in pairing mode?";
+            error = TrF("Could not pair: {0}. Is the device in pairing mode?", error);
         }
         return false;
     }
@@ -909,7 +930,7 @@ bool PairBluetoothDevice(const std::string& address, std::string& error) {
     const bool connected = CallVoid(kBlueZ, path, kDevice, "Connect", nullptr, error, kConnectTimeoutMs);
     SetPairingPath("");
     if (!connected) {
-        error = "Paired, but could not connect: " + error;
+        error = TrF("Paired, but could not connect: {0}", error);
         return false;
     }
     return true;
@@ -920,7 +941,7 @@ bool DisconnectBluetoothDevice(const std::string& address, std::string& error) {
     const std::string path = DevicePath(address, tree, error);
     if (path.empty()) return false;
     if (!CallVoid(kBlueZ, path, kDevice, "Disconnect", nullptr, error, kConnectTimeoutMs)) {
-        error = "Could not disconnect: " + error;
+        error = TrF("Could not disconnect: {0}", error);
         return false;
     }
     return true;
@@ -931,7 +952,7 @@ bool RemoveBluetoothDevice(const std::string& address, std::string& error) {
     const std::string path = DevicePath(address, tree, error);
     if (path.empty()) return false;
     if (!CallVoid(kBlueZ, tree.adapterPath, kAdapter, "RemoveDevice", g_variant_new("(o)", path.c_str()), error)) {
-        error = "Could not remove the device: " + error;
+        error = TrF("Could not remove the device: {0}", error);
         return false;
     }
     return true;
@@ -953,7 +974,7 @@ void PairingHandlerChanged(bool present) {
 bool HasSystemSettings(WirelessRadio) { return false; }
 
 bool OpenSystemSettings(WirelessRadio, std::string& error) {
-    error = "On Linux the desktop's own panels are the settings.";
+    error = Tr("On Linux the desktop's own panels are the settings.");
     return false;
 }
 

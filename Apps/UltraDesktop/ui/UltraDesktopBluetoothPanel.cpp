@@ -1,5 +1,13 @@
 // Apps/UltraDesktop/ui/UltraDesktopBluetoothPanel.cpp
 // The Bluetooth panel. See the header.
+// Version: 0.6.0 - a device's signal as the bar of five sections under its
+//   first button, where the backend reports one (rssiDbm)
+// Version: 0.5.0 - the row of the device being paired, connected,
+//   disconnected or removed says so in its info line, as the Wi-Fi row of
+//   the network being joined does
+// Version: 0.4.0 - a device's kind and battery on a line of their own, under
+//                  its name and buttons; what failed in a warning dialog;
+//                  the status line grows with its text
 // Version: 0.3.0 - pairings and connections a device starts: the panel
 //                  opens itself for them (requestOpen)
 // Version: 0.2.0 - the pairing prompt
@@ -7,6 +15,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopBluetoothPanel.h"
+#include "UltraDesktopPanelRow.h"
 #include "UltraDesktopPanelTheme.h"
 
 #include "UltraCanvasApplication.h"
@@ -19,6 +28,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <chrono>
 #include <future>
 #include <mutex>
@@ -35,13 +45,23 @@ constexpr int kInnerWidth = kPanelWidth - 28;
 constexpr unsigned kRefreshMs = 5000;
 constexpr unsigned kDiscoveringRefreshMs = 2000;
 
-std::string Detail(const WirelessBluetoothDevice& device) {
+// `acting`: what is being done to the device right now ("connecting..."),
+// "" when nothing is - said in the row itself, as the Wi-Fi panel's row of
+// the network being joined does, not only in the status line at the foot.
+std::string Detail(const WirelessBluetoothDevice& device, const std::string& acting) {
     std::string text = device.kind.empty() ? Tr("Device") : device.kind;
-    // Connected or not is the row's colour and its button; the line keeps
-    // its room for the battery.
+    if (!acting.empty()) return text + " · " + acting;
+    // Connected or not is the row's colour and its button.
     if (device.batteryPercent) text += " · " + TrF("battery {0}%", *device.batteryPercent);
     if (!device.paired && device.rssiDbm) text += " · " + std::to_string(*device.rssiDbm) + " dBm";
     return text;
+}
+
+// A device's signal as the 0..100 the rows' bar takes: -40 dBm (beside the
+// computer) and better is all of it, -100 dBm none - but a device that is
+// seen at all has some.
+int SignalPercent(int rssiDbm) {
+    return std::clamp((rssiDbm + 100) * 100 / 60, 1, 100);
 }
 
 std::shared_ptr<UltraCanvasButton> SmallButton(const std::string& id, const std::string& text, int width) {
@@ -269,7 +289,7 @@ void UltraDesktopBluetoothPanel::Build(UltraCanvasWindow& window) {
     window.AddChild(state_);
 
     list_ = CreateScrollableContainer("bt.list", 0, 0, kInnerWidth, 200, true, false);
-    list_->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    list_->layout.SetFlexColumn().SetFlexGap(kPanelRowGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     list_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
     window.AddChild(list_);
 
@@ -304,17 +324,20 @@ void UltraDesktopBluetoothPanel::Build(UltraCanvasWindow& window) {
     promptYes_->onClick = [this]() { Later([this]() { AnswerPrompt(true); }); };
     answers->AddChild(promptYes_);
     promptNo_ = SmallButton("bt.promptNo", Tr("Cancel"), 64);
-    promptNo_->onClick = [this]() { Later([this]() { AnswerPrompt(false); }); };
+    promptNo_->onClick = [this]() {
+        Later([this]() {
+            // The person's own "no": the pairing it ends is not a failure
+            // to warn about.
+            declined_ = true;
+            AnswerPrompt(false);
+        });
+    };
     answers->AddChild(promptNo_);
     promptRow_->AddChild(answers);
     promptRow_->SetVisible(false);
     window.AddChild(promptRow_);
 
-    message_ = CreateLabel("bt.message", 0, 0, kInnerWidth, 34, "");
-    message_->SetFontSize(9.0f);
-    message_->SetTextColor(PanelColors().muted);
-    message_->SetWrap(TextWrap::WrapWord);
-    message_->layoutItem.SetFlexShrink(0.0f);
+    message_ = MakePanelMessage("bt.message", kInnerWidth);
     window.AddChild(message_);
 
     auto footer = std::make_shared<UltraCanvasContainer>("bt.footer");
@@ -338,8 +361,12 @@ void UltraDesktopBluetoothPanel::Build(UltraCanvasWindow& window) {
         auto settings = SmallButton("bt.settings", Tr("System settings"), 120);
         settings->onClick = [this]() {
             std::string error;
-            if (!UltraCanvasWireless::OpenSystemSettings(WirelessRadio::Bluetooth, &error)) SetMessage(error, true);
-            else Later([this]() { Close(); });
+            if (!UltraCanvasWireless::OpenSystemSettings(WirelessRadio::Bluetooth, &error)) {
+                SetMessage(error, true);
+                Later([this, error]() { Warn(error); });
+            } else {
+                Later([this]() { Close(); });
+            }
         };
         footer->AddChild(settings);
     }
@@ -394,8 +421,8 @@ void UltraDesktopBluetoothPanel::Later(std::function<void()> task) {
 
 void UltraDesktopBluetoothPanel::SetMessage(const std::string& text, bool error) {
     if (!message_) return;
-    message_->SetText(text);
-    message_->SetTextColor(error ? PanelColors().error : PanelColors().muted);
+    SetPanelMessage(*message_, text, error);
+    if (auto* window = Window()) window->InvalidateLayout();
 }
 
 void UltraDesktopBluetoothPanel::Refresh() {
@@ -452,30 +479,21 @@ void UltraDesktopBluetoothPanel::AddSectionLabel(const std::string& id, const st
     list_->AddChild(label);
 }
 
-void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& device, int index) {
+void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& device, int index, bool signals) {
     const std::string id = "bt.dev" + std::to_string(index);
-    auto row = CreateContainer(id, 0, 0, 0, 46);
-    row->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(46));
-    row->layoutItem.SetFlexShrink(0.0f);
-    row->SetBackgroundColor(device.connected ? PanelColors().rowHighlighted : PanelColors().row);
-    row->SetBorders(0, Colors::Transparent, 6);
-    row->SetPadding(4, 8);
-
-    auto texts = std::make_shared<UltraCanvasContainer>(id + ".texts");
-    texts->layout.SetFlexColumn().SetFlexGap(1).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    texts->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    auto name = CreateLabel(id + ".name", 0, 0, 150, 18, device.name);
-    name->SetTextColor(PanelColors().text);
-    name->SetFontSize(10.0f);
-    if (device.connected) name->SetFontWeight(FontWeight::Bold);
-    name->SetTooltip(device.address);
-    texts->AddChild(name);
-    auto detail = CreateLabel(id + ".detail", 0, 0, 150, 16, Detail(device));
-    detail->SetTextColor(PanelColors().muted);
-    detail->SetFontSize(8.5f);
-    texts->AddChild(detail);
-    row->AddChild(texts);
+    const std::string acting = device.address == acting_ ? actingText_ : std::string();
+    const PanelRow made = MakePanelRow(id, device.name, Detail(device, acting), device.connected);
+    const auto& row = made.row;
+    const auto& line = made.line;
+    made.name->SetTooltip(device.address);
+    // The device's first button, with its signal under it where the
+    // backend reports one (BlueZ while it looks for devices). While any
+    // row has the bar every row is as tall, so the list stays even.
+    if (signals) MakeRoomForSignal(made);
+    const auto addFirst = [&](const std::shared_ptr<UltraCanvasButton>& button) {
+        if (device.rssiDbm) AddButtonOverSignal(made, id + ".signal", button, SignalPercent(*device.rssiDbm));
+        else line->AddChild(button);
+    };
 
     const std::string address = device.address;
     const std::string label = device.name;
@@ -487,11 +505,11 @@ void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& dev
                     std::string error;
                     UltraCanvasWireless::PairBluetoothDevice(address, &error);
                     return error;
-                });
+                }, address, TrC("Bluetooth device", "pairing..."));
             });
         };
         pair->SetDisabled(busy_ || !status_.powered);
-        row->AddChild(pair);
+        addFirst(pair);
     } else {
         const bool connected = device.connected;
         auto toggle = SmallButton(id + ".link", connected ? Tr("Disconnect") : Tr("Connect"), connected ? 84 : 72);
@@ -502,11 +520,12 @@ void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& dev
                     if (connected) UltraCanvasWireless::DisconnectBluetoothDevice(address, &error);
                     else UltraCanvasWireless::ConnectBluetoothDevice(address, &error);
                     return error;
-                });
+                }, address, connected ? TrC("Bluetooth device", "disconnecting...")
+                                      : TrC("Bluetooth device", "connecting..."));
             });
         };
         toggle->SetDisabled(busy_ || !status_.powered);
-        row->AddChild(toggle);
+        addFirst(toggle);
         auto remove = SmallButton(id + ".remove", Tr("Remove"), 64);
         remove->SetTooltip(Tr("Unpair: the device has to be paired again to be used"));
         remove->onClick = [this, address, label]() {
@@ -515,11 +534,11 @@ void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& dev
                     std::string error;
                     UltraCanvasWireless::RemoveBluetoothDevice(address, &error);
                     return error;
-                });
+                }, address, TrC("Bluetooth device", "removing..."));
             });
         };
         remove->SetDisabled(busy_);
-        row->AddChild(remove);
+        line->AddChild(remove);
     }
     list_->AddChild(row);
 }
@@ -527,10 +546,14 @@ void UltraDesktopBluetoothPanel::AddDeviceRow(const WirelessBluetoothDevice& dev
 void UltraDesktopBluetoothPanel::RebuildList() {
     if (!list_) return;
     std::ostringstream signature;
-    signature << busy_ << '|' << status_.powered << '|' << status_.discovering << '\n';
+    signature << busy_ << '|' << status_.powered << '|' << status_.discovering << '|' << acting_ << '|' << actingText_
+              << '\n';
+    bool signals = false;   // a device reports its signal's strength
     for (const WirelessBluetoothDevice& d : status_.devices) {
         signature << d.address << '|' << d.name << '|' << d.paired << '|' << d.connected << '|'
-                  << d.batteryPercent.value_or(-1) << '\n';
+                  << d.batteryPercent.value_or(-1) << '|'
+                  << (d.rssiDbm ? SignalSections(SignalPercent(*d.rssiDbm)) : -1) << '\n';
+        signals = signals || d.rssiDbm.has_value();
     }
     if (signature.str() == listSignature_) return;
     listSignature_ = signature.str();
@@ -542,13 +565,13 @@ void UltraDesktopBluetoothPanel::RebuildList() {
         if (!device.paired) continue;
         if (!anyPaired) AddSectionLabel("bt.paired", Tr("My devices"));
         anyPaired = true;
-        AddDeviceRow(device, index++);
+        AddDeviceRow(device, index++, signals);
     }
     for (const WirelessBluetoothDevice& device : status_.devices) {
         if (device.paired) continue;
         if (!anyFound) AddSectionLabel("bt.found", Tr("Found nearby - put a device in pairing mode, then Pair"));
         anyFound = true;
-        AddDeviceRow(device, index++);
+        AddDeviceRow(device, index++, signals);
     }
     if (!anyPaired && !anyFound && status_.adapterPresent) {
         auto none = CreateLabel("bt.none", 0, 0, kInnerWidth - 20, 40,
@@ -564,9 +587,13 @@ void UltraDesktopBluetoothPanel::RebuildList() {
     list_->RequestRedraw();
 }
 
-void UltraDesktopBluetoothPanel::Act(const std::string& busyText, std::function<std::string()> action) {
+void UltraDesktopBluetoothPanel::Act(const std::string& busyText, std::function<std::string()> action,
+                                     const std::string& device, const std::string& deviceText) {
     if (busy_) return;
     busy_ = true;
+    declined_ = false;
+    acting_ = device;
+    actingText_ = deviceText;
     SetMessage(busyText, false);
     Apply(status_);
     work_.Run<std::pair<std::string, WirelessBluetoothStatus>>(
@@ -576,15 +603,24 @@ void UltraDesktopBluetoothPanel::Act(const std::string& busyText, std::function<
         },
         [this](std::pair<std::string, WirelessBluetoothStatus> result) {
             busy_ = false;
+            acting_.clear();
+            actingText_.clear();
             status_ = std::move(result.second);
             haveStatus_ = true;
-            if (!result.first.empty()) debugOutput << "UltraDesktop: Bluetooth: " << result.first << std::endl;
+            const std::string& error = result.first;
+            if (!error.empty()) debugOutput << "UltraDesktop: Bluetooth: " << error << std::endl;
             if (IsOpen()) {
-                SetMessage(result.first, !result.first.empty());
+                SetMessage(error, !error.empty());
                 listSignature_.clear();
                 Apply(status_);
             }
             if (onChanged_) onChanged_();
+            // What failed, in a warning dialog - also when the panel has
+            // closed meanwhile, since pairing takes its time. Not a pairing
+            // the person refused in the prompt: that one they ended themselves.
+            const bool declined = declined_;
+            declined_ = false;
+            if (!error.empty() && !declined) Warn(error);
         });
 }
 

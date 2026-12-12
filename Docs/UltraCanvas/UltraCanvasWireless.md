@@ -57,7 +57,13 @@ std::thread([]() {
 ```
 
 Every call that changes something answers `false` with a sentence for the
-person in `error` ("Could not join HomeNet - is the password right?").
+person in `error` ("Could not join HomeNet - is the password right?"). The
+sentence is in the person's language (`Tr`, the standard catalogue
+`media/locale/<language>/Standard.json`), as are a status' `error` and a
+Bluetooth device's `kind` ("Headphones", "Keyboard"): show them as they
+are. Only what the system itself said - the part after the colon in
+"Could not connect: ..." (NetworkManager, BlueZ, Windows, macOS) - stays in
+the system's words.
 
 ## Wi-Fi
 

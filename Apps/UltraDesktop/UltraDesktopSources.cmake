@@ -23,6 +23,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClipboardPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDevicePanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelRow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelTheme.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPopupPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopSettings.cpp
@@ -37,6 +38,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetHub.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetViews.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopTrafficPanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopTrayPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWifiPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindowPreviews.cpp

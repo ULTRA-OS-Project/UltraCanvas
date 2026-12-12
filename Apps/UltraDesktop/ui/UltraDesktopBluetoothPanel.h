@@ -9,6 +9,14 @@
 // While a device pairs, a prompt row shows the code to type on it, asks
 // whether the code it shows matches, or takes its PIN - the panel is the
 // process's pairing handler (UltraCanvasWireless::SetPairingHandler).
+// A device's row is the Wi-Fi panel's (UltraDesktopPanelRow): its name with
+// the buttons, and under them a line of its own for its kind and battery.
+// A change that fails - a pairing, a connection, the switch - says why in a
+// warning dialog over the panel (UltraDesktopPopupPanel::Warn), except a
+// pairing the person refused in the prompt.
+// Version: 0.6.0 - AddDeviceRow: the signal bar under a device's first button
+// Version: 0.5.0 - a row says what is being done to its device
+// Version: 0.4.0 - the info line under the name and buttons; what failed in a warning dialog
 // Version: 0.3.0 - requestOpen: pairings and connections a device starts
 // Version: 0.2.0 - the pairing prompt
 // Version: 0.1.0
@@ -52,9 +60,14 @@ private:
     void Refresh();
     void Apply(const UltraCanvas::WirelessBluetoothStatus& status);
     void RebuildList();
-    void AddDeviceRow(const UltraCanvas::WirelessBluetoothDevice& device, int index);
+    // `signals`: a device of the list reports its signal, so every row has room for the bar.
+    void AddDeviceRow(const UltraCanvas::WirelessBluetoothDevice& device, int index, bool signals);
     void AddSectionLabel(const std::string& id, const std::string& text);
-    void Act(const std::string& busyText, std::function<std::string()> action);
+    // `device` and `deviceText`: the address of the device the change is
+    // about and what its row says meanwhile ("connecting..."); "" for a
+    // change that is about no device.
+    void Act(const std::string& busyText, std::function<std::string()> action, const std::string& device = {},
+             const std::string& deviceText = {});
     void SetMessage(const std::string& text, bool error);
     void Later(std::function<void()> task);
     void RestartTimer(unsigned intervalMs);
@@ -81,6 +94,10 @@ private:
     bool busy_ = false;
     bool reading_ = false;
     bool loading_ = false;
+    // The person answered the pairing prompt with "no" during this change.
+    bool declined_ = false;
+    std::string acting_;        // address of the device a change is running for, "" when none
+    std::string actingText_;    // ... and what its row says meanwhile
     std::string listSignature_;
     UltraCanvas::TimerId timer_ = 0;
     unsigned timerInterval_ = 0;

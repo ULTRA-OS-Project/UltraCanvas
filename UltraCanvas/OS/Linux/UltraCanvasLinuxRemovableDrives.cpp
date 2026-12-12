@@ -12,11 +12,13 @@
 //     every unlocked container, then Drive.PowerOff - or Eject for a disc or
 //     a card reader that cannot power off. polkit lets the active local
 //     session do all of it without a password.
+// Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
 // Last Modified: 2026-10-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRemovableDrivesBackend.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #if defined(__linux__) && !defined(__ANDROID__)
 
@@ -88,7 +90,7 @@ namespace {
         GVariant* reply = Call(kUDisks, kUDisksPath, "org.freedesktop.DBus.ObjectManager", "GetManagedObjects",
                                nullptr, G_VARIANT_TYPE("(a{oa{sa{sv}}})"), error);
         if (!reply) {
-            error = "UDisks does not answer (" + error + ").";
+            error = TrF("UDisks does not answer ({0}).", error);
             return false;
         }
         GVariant* objects = g_variant_get_child_value(reply, 0);
@@ -160,7 +162,7 @@ namespace {
 
     std::string BusName(const std::string& bus) {
         if (bus == "usb") return "USB";
-        if (bus == "sdio") return "SD card";
+        if (bus == "sdio") return TrC("drive connection", "SD card");
         if (bus == "ieee1394") return "FireWire";
         return "";
     }
@@ -214,7 +216,7 @@ bool SafelyRemove(const std::string& id, std::string& error) {
     if (!ReadTree(tree, error)) return false;
     auto found = tree.drives.find(id);
     if (found == tree.drives.end()) {
-        error = "The drive is no longer plugged in.";
+        error = Tr("The drive is no longer plugged in.");
         return false;
     }
     const DriveObject& drive = found->second;
@@ -228,9 +230,9 @@ bool SafelyRemove(const std::string& id, std::string& error) {
                       kUnmountTimeoutMs)) {
             const std::string where = block.mountPoints.front();
             if (error.find("busy") != std::string::npos || error.find("Busy") != std::string::npos) {
-                error = "A program still has a file open on " + where + ". Close it and try again.";
+                error = TrF("A program still has a file open on {0}. Close it and try again.", where);
             } else {
-                error = "Could not unmount " + where + ": " + error;
+                error = TrF("Could not unmount {0}: {1}", where, error);
             }
             return false;
         }
@@ -241,7 +243,7 @@ bool SafelyRemove(const std::string& id, std::string& error) {
         GVariantBuilder options;
         g_variant_builder_init(&options, G_VARIANT_TYPE("a{sv}"));
         if (!CallVoid(kUDisks, block.path, kEncrypted, "Lock", g_variant_new("(a{sv})", &options), error)) {
-            error = "Could not lock the encrypted volume: " + error;
+            error = TrF("Could not lock the encrypted volume: {0}", error);
             return false;
         }
     }

@@ -1,5 +1,8 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasNotificationToast.cpp
 // See include/Plugins/UltraMessage/UltraCanvasNotificationToast.h.
+// Version: 0.3.0 - NotificationToastStyle::Light / Dark / AccentFor; the stripe by tone and urgency;
+//                  the buttons' colours from the style; the host's SetStyle restyles the toasts on
+//                  screen; Keep
 // Version: 0.2.0 - the stock accent stripe drawn as the theme's accent
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -64,7 +67,47 @@ std::string IconFile(const std::string& icon) {
     return std::filesystem::is_regular_file(PathFromUtf8(path), ec) ? path : std::string();
 }
 
+// "device.warning" -> "warning", "transfer.error" -> "error": the last part of
+// a category when it is one of the two the stripe has a colour for.
+std::string ToneOf(const std::string& category) {
+    const size_t dot = category.rfind('.');
+    const std::string last = dot == std::string::npos ? category : category.substr(dot + 1);
+    return last == "warning" || last == "error" ? last : std::string();
+}
+
 } // namespace
+
+// ===========================================================================
+// Style
+// ===========================================================================
+
+NotificationToastStyle NotificationToastStyle::Light() {
+    return NotificationToastStyle{};
+}
+
+NotificationToastStyle NotificationToastStyle::Dark() {
+    NotificationToastStyle style;
+    style.background = Color(38, 42, 50);
+    style.border = Color(255, 255, 255, 40);
+    style.lowAccent = Color(120, 126, 138);
+    style.warningAccent = Color(240, 165, 40);
+    style.urgentAccent = Color(235, 80, 95);
+    style.textPrimary = Color(236, 239, 244);
+    style.textSecondary = Color(160, 167, 180);
+    style.buttonColor = Color(58, 63, 74);
+    style.buttonHoverColor = Color(74, 80, 93);
+    style.buttonBorderColor = Color(255, 255, 255, 50);
+    style.closeHoverColor = Color(255, 255, 255, 36);
+    style.closePressedColor = Color(255, 255, 255, 70);
+    return style;
+}
+
+Color NotificationToastStyle::AccentFor(const NotificationToastContent& content) const {
+    if (content.urgency == "critical" || content.tone == "error") return urgentAccent;
+    if (content.tone == "warning") return warningAccent;
+    if (content.urgency == "low") return lowAccent;
+    return accent;
+}
 
 // ===========================================================================
 // Content
@@ -83,6 +126,7 @@ bool NotificationToastContent::FromMessage(const UltraMsgMessage& message, Notif
     out.body = Clip(n.body, kMaxBodyBytes);
     out.iconPath = IconFile(n.icon);
     out.urgency = n.urgency.empty() ? std::string("normal") : n.urgency;
+    out.tone = ToneOf(n.category);
     out.actions = n.actions;
     return true;
 }
@@ -140,8 +184,8 @@ void UltraCanvasNotificationToast::Build() {
     close_ = std::make_shared<UltraCanvasButton>(GetIdentifier() + "-close", 20.0f, 20.0f, "");
     ButtonStyle closeStyle = close_->GetStyle();
     closeStyle.normalColor = Colors::Transparent;
-    closeStyle.hoverColor = Color(0, 0, 0, 30);
-    closeStyle.pressedColor = Color(0, 0, 0, 60);
+    closeStyle.hoverColor = s.closeHoverColor;
+    closeStyle.pressedColor = s.closePressedColor;
     closeStyle.borderWidth = 0;
     closeStyle.cornerRadius = 10.0f;
     closeStyle.useIconAsMask = true;
@@ -201,7 +245,9 @@ void UltraCanvasNotificationToast::SetContent(const NotificationToastContent& co
 
 void UltraCanvasNotificationToast::ApplyContent() {
     const NotificationToastStyle& s = style_;
-    SetBorderLeft(3, content_.urgency == "critical" ? s.urgentAccent : UltraCanvasTheme::Accented(s.accent));
+    // The stock accent is drawn as the theme's; the others are what they say.
+    const Color stripe = s.AccentFor(content_);
+    SetBorderLeft(3, stripe == s.accent ? UltraCanvasTheme::Accented(s.accent) : stripe);
 
     app_->SetText(content_.appName);
     const bool hasIcon = !content_.iconPath.empty() && icon_->LoadFromFile(content_.iconPath);
@@ -226,9 +272,9 @@ void UltraCanvasNotificationToast::ApplyContent() {
             GetIdentifier() + "-action-" + std::to_string(actionButtons_.size()), width, 24.0f, label);
         button->SetFontSize(10.0f);
         button->SetCornerRadius(4.0f);
-        button->SetColors(Colors::White, Color(233, 238, 244));
+        button->SetColors(s.buttonColor, s.buttonHoverColor);
         button->SetTextColors(s.textPrimary);
-        button->SetBorder(1.0f, Color(0, 0, 0, 60));
+        button->SetBorder(1.0f, s.buttonBorderColor);
         button->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         const std::string actionId = action.id;
         button->SetOnClick([this, actionId]() { if (onAction) onAction(actionId); });
@@ -436,6 +482,13 @@ void UltraCanvasNotificationToastHost::Hold(const std::string& notificationId, i
     if (index >= 0) toasts_[static_cast<size_t>(index)].heldUntilMs = nowMs + kHoldMs;
 }
 
+void UltraCanvasNotificationToastHost::Keep(const std::string& notificationId) {
+    const int index = FindToast(notificationId);
+    if (index < 0) return;
+    toasts_[static_cast<size_t>(index)].expiresMs = 0;
+    UpdateTimer();
+}
+
 void UltraCanvasNotificationToastHost::Tick(int64_t nowMs) {
     bool removed = false;
     for (size_t i = toasts_.size(); i-- > 0;) {
@@ -487,6 +540,15 @@ void UltraCanvasNotificationToastHost::SetTimeouts(int lowMs, int normalMs) {
 
 void UltraCanvasNotificationToastHost::SetStyle(const NotificationToastStyle& style) {
     style_ = style;
+    for (auto& toast : toasts_) {
+        if (!toast.element) continue;
+        toast.element->SetStyle(style_);
+        if (toast.window) {
+            toast.window->SetBackgroundColor(style_.background);
+            toast.window->RequestRedraw();
+        }
+    }
+    Restack();
 }
 
 void UltraCanvasNotificationToastHost::Remove(size_t index) {

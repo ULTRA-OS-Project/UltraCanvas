@@ -807,6 +807,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # The drives a person plugs in and "Safely remove" for them; backends
         # OS/<Platform>/UltraCanvas*RemovableDrives.*, by the platform glob.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRemovableDrives.cpp
+        # How long the person has been away, the backlight and suspend, for a
+        # desktop that is the only one in its session; backend
+        # OS/Linux/UltraCanvasLinuxSystemPower.cpp, by the platform glob.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemPower.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBusyIndicator.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorPicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorSwatchBar.cpp
@@ -2104,7 +2108,8 @@ if(ULTRACANVAS_PLATFORM STREQUAL "Linux" AND ULTRACANVAS_WAYLAND)
     # wayland-protocols does not carry, and ext-workspace (the virtual
     # desktops), which it carries only from 1.39, and the window capture
     # (ext-foreign-toplevel-list, ext-image-capture-source,
-    # ext-image-copy-capture: a taskbar's window pictures), from 1.37.
+    # ext-image-copy-capture: a taskbar's window pictures), from 1.37, and
+    # ext-idle-notify (UltraCanvasSystemPower's idle time), from 1.27.
     set(_ultracanvas_wayland_protocols
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml
@@ -2116,6 +2121,7 @@ if(ULTRACANVAS_PLATFORM STREQUAL "Linux" AND ULTRACANVAS_WAYLAND)
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-foreign-toplevel-list-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-image-capture-source-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-image-copy-capture-v1.xml
+        ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-idle-notify-v1.xml
     )
     foreach(_xml IN LISTS _ultracanvas_wayland_protocols)
         get_filename_component(_name ${_xml} NAME_WE)

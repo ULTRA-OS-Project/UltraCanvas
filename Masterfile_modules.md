@@ -1468,6 +1468,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   unmountAndEjectDeviceAtURL`). See
   `Docs/UltraCanvas/UltraCanvasRemovableDrives.md`.
 
+- **UltraCanvasSystemPower** (`UltraCanvasSystemPower.h`) — what a desktop
+  needs to save power while nobody is at the computer, where it is the only
+  desktop in its session. `HasSystemPowerManager` (Windows, macOS, or a
+  desktop environment's power manager on the session bus: then the caller
+  keeps its hands off); `GetIdleSeconds`; `IsIdleInhibited` (logind's idle
+  inhibitors, and `org.freedesktop.ScreenSaver.Inhibit` once
+  `ServeIdleInhibition` serves it); `GetScreenBrightness` /
+  `SetScreenBrightness` (the backlight, 1..100); `IsOnBattery`;
+  `CanSuspend` / `Suspend`. Core in `core/UltraCanvasSystemPower.cpp`
+  (argument checks, the fallback that says "the system does it" on Windows
+  and macOS); backend `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
+  server's `IDLETIME` counter and its screen saver's state, or the
+  compositor's `ext-idle-notify` in a Wayland build; logind over GDBus,
+  `/sys/class/backlight`, `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
+  Used by UltraDesktop (dimming and suspend on idle) and UOS-Settings. See
+  `Docs/UltraCanvas/UltraCanvasSystemPower.md`.
+
 - **UltraCanvasClipboardHistory** (`UltraCanvasClipboardHistory.h`,
   `UltraCanvasClipboardHistoryView.h`; library `UltraClipboardHistory`) — the
   clipboard history of ULTRA OS: every copy (files, images, text with its
