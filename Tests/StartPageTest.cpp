@@ -6,6 +6,7 @@
 // margin at the height asked for or grows with the rows put in it, and
 // the status line takes the theme's error colour for an error and the
 // muted one otherwise. Headless.
+// Version: 1.7.0 - a recent tile's name whole and in the theme's font; the rows fitted again on a theme change
 // Version: 1.6.0 - SetLogo: the logo above the title
 // Version: 1.5.0 - on Windows the process ends without its DLL unload
 // Version: 1.4.0 - StartPageRecentTiles: a name of the caller's under a tile
@@ -367,6 +368,89 @@ int main() {
         Check(next && next->GetY() > open->GetY(), "and the next part goes under them");
         std::error_code ec;
         std::filesystem::remove(file, ec);
+    }
+
+    std::printf("A recent tile's name, whole and in the theme's font\n");
+    {
+        const UltraCanvasTheme before = UltraCanvasTheme::Current();
+        auto page3 = std::make_shared<UltraCanvasStartPage>("names", 1100, 260);
+        const std::string longName =
+            "75245 - Vollmacht Hausverwaltung Mustermann und Partner Rechtsanwaltsgesellschaft "
+            "Jahresabschlussunterlagen_und_Nebenkostenabrechnung_2026_final_ueberarbeitet";
+        // Two rows of three: the long name in the first, short ones in the second.
+        page3->SetRecentTiles("Recent", {"/home/erika/" + longName + ".odt", "/home/erika/Brief.odt", "/home/erika/Budget.ods",
+                                         "/home/erika/a.odt", "/home/erika/b.odt"},
+                              nullptr, 6, 3);
+        auto open = page3->AddAction("Open a file", [] {});
+        auto card = [&](int i) { return dynamic_cast<UltraCanvasCard*>(page3->FindChildById("names.recent" + std::to_string(i))); };
+        auto name = [&](int i) {
+            return dynamic_cast<UltraCanvasLabel*>(page3->FindChildById("names.recent" + std::to_string(i) + ".name"));
+        };
+        auto* grid = dynamic_cast<UltraCanvasContainer*>(page3->FindChildById("names.recent-tiles"));
+        Check(name(0) && name(0)->GetText() == longName && name(0)->GetStyle().wrap == TextWrap::WrapWordChar,
+              "a long name is shown whole, wrapped - inside a word too, where one is longer than a line");
+        Check(name(0) && name(1) && name(0)->GetFollowTheme() &&
+                  std::abs(name(0)->GetStyle().fontStyle.fontSize - before.FontSize(ThemeTextRole::Body)) < 0.01 &&
+                  name(0)->GetStyle().fontStyle.fontFamily == before.Font(ThemeTextRole::Body).fontFamily,
+              "in the theme's body font and size, which it follows");
+        const float line = name(3) ? name(3)->size.height.value : 0.0f;
+        Check(name(0) && name(3) && line > 0 && name(0)->size.height.value >= 4 * line,
+              "the long name's label is as many lines tall as it has, a short one a line");
+        Check(card(0) && card(1) && card(2) && card(0)->size.height.value == card(1)->size.height.value &&
+                  card(1)->size.height.value == card(2)->size.height.value && name(1) &&
+                  name(1)->size.height.value == name(0)->size.height.value,
+              "every tile of its row is as tall as it");
+        Check(card(0) && card(3) && card(4) && card(3)->size.height.value == card(4)->size.height.value &&
+                  card(3)->size.height.value < card(0)->size.height.value &&
+                  card(0)->size.height.value - card(3)->size.height.value == name(0)->size.height.value - line,
+              "the row of short names stays short: a row is as tall as its own longest name needs");
+        Check(grid && card(0) && card(3) && static_cast<int>(grid->GetHeight()) ==
+                  static_cast<int>(card(0)->size.height.value + card(3)->size.height.value) + UltraCanvasStartPage::TileGap(),
+              "the grid holds both rows and the gap between them");
+        Check(grid && open && static_cast<int>(open->GetY()) == static_cast<int>(grid->GetY() + grid->GetHeight()) + 16 &&
+                  static_cast<int>(page3->GetHeight()) == page3->PreferredHeight(),
+              "the next part starts under the grid, however tall the names made it");
+
+        // A theme with larger text: the names take its size, the rows grow
+        // and what is under them moves down.
+        const float nameBefore = name(0) ? name(0)->size.height.value : 0.0f;
+        const int gridBefore = grid ? static_cast<int>(grid->GetHeight()) : 0;
+        const int openBefore = open ? static_cast<int>(open->GetY()) : 0;
+        const int pageBefore = page3->PreferredHeight();
+        auto* title = dynamic_cast<UltraCanvasLabel*>(page3->FindChildById("names.title"));
+        const int titleBefore = title ? static_cast<int>(title->GetY()) : -1;
+        UltraCanvasTheme larger = before;
+        larger.fonts.scale = 1.5;
+        UltraCanvasTheme::SetCurrent(larger);
+        page3->OnThemeChanged(larger);
+        Check(name(0) && std::abs(name(0)->GetStyle().fontStyle.fontSize - larger.FontSize(ThemeTextRole::Body)) < 0.01 &&
+                  name(0)->size.height.value > nameBefore,
+              "at a larger text size the name is in it, and its label taller");
+        const int grown = grid ? static_cast<int>(grid->GetHeight()) - gridBefore : 0;
+        Check(grown > 0 && open && static_cast<int>(open->GetY()) == openBefore + grown &&
+                  page3->PreferredHeight() == pageBefore + grown && static_cast<int>(page3->GetHeight()) == page3->PreferredHeight(),
+              "the rows grew, and the action under them and the page's height with them");
+        Check(title && static_cast<int>(title->GetY()) == titleBefore, "the title's column stays where it was");
+        UltraCanvasTheme::SetCurrent(before);
+        page3->OnThemeChanged(before);
+        Check(grid && static_cast<int>(grid->GetHeight()) == gridBefore && open && static_cast<int>(open->GetY()) == openBefore &&
+                  page3->PreferredHeight() == pageBefore,
+              "and back at the first theme everything is as it was");
+
+        // In a scrolled box: two rows and half of the third, each as tall as it is.
+        auto boxed = std::make_shared<UltraCanvasStartPage>("boxed", 1100, 260);
+        std::vector<std::string> many = {"/home/erika/" + longName + ".odt"};
+        for (int i = 1; i < 12; ++i) many.push_back("/home/erika/Brief " + std::to_string(i) + ".odt");
+        boxed->SetRecentTiles("Recent", many, nullptr, 12, 3, nullptr, 2.5f);
+        auto* box = dynamic_cast<UltraCanvasContainer*>(boxed->FindChildById("boxed.recent-scroll"));
+        auto* first = dynamic_cast<UltraCanvasCard*>(boxed->FindChildById("boxed.recent0"));
+        auto* fourth = dynamic_cast<UltraCanvasCard*>(boxed->FindChildById("boxed.recent3"));
+        const int gap = UltraCanvasStartPage::TileGap();
+        Check(box && first && fourth && first->size.height.value > fourth->size.height.value &&
+                  static_cast<int>(box->GetHeight()) == static_cast<int>(first->size.height.value) + gap +
+                                                            static_cast<int>(fourth->size.height.value) + gap +
+                                                            static_cast<int>(0.5f * (fourth->size.height.value + static_cast<float>(gap))),
+              "the box shows the tall first row, the second and half of the third");
     }
 
     std::printf("%d checks, %d failures\n", g_checks, g_failures);

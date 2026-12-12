@@ -1,5 +1,7 @@
 // UltraCanvas/core/UltraCanvasStartPage.cpp
 // See include/UltraCanvasStartPage.h.
+// Version: 1.6.0 - a recent tile's name in the theme's font, whole at any length: a row of tiles is as
+//                  tall as its longest name needs, and fitted again when the theme changes
 // Version: 1.5.0 - SetLogo: the application's logo above the title
 // Version: 1.4.0 - SetRecentTiles with StartPageRecentTiles (nameFor)
 // Version: 1.3.0 - AddActionBeside; recent tiles in a scrolled box past visibleRows
@@ -15,9 +17,11 @@
 #include "UltraCanvasFilePreviews.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasTextLayoutCache.h"
 #include "UltraCanvasTheme.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <map>
 
@@ -32,7 +36,6 @@ const int kRowGap = 10;
 const int kHeadingHeight = 24;
 const int kSideTitleHeight = 40;
 const int kSideHintHeight = 160;   // eight lines of 15 px in a column of its own
-const int kTileNameHeight = 40;    // two lines of 12 px under a recent file's picture
 const int kTileTextHeight = 40;    // two lines of 13 px under a tile's icon
 const int kTileIcon = 40;
 const int kLogoGap = 12;           // between the logo and the title under it
@@ -171,6 +174,7 @@ std::shared_ptr<UltraCanvasImageElement> UltraCanvasStartPage::SetLogo(const std
             // One column: everything under the logo moves with the title.
             for (const auto& part : GetChildren()) move(part);
             y_ += delta;
+            recent_.top += delta;
         }
     }
     logoHeight_ = taken;
@@ -227,6 +231,52 @@ int UltraCanvasStartPage::TileWidth(int perRow) const {
 }
 
 namespace {
+
+// How tall `text` is in `font`, wrapped at `width` where a word ends and
+// inside a word too long for a line. Measured on a surface of its own, so a
+// page not yet in a window can ask; where there is none, by the letters.
+int WrappedTextHeight(IRenderContext* ctx, const std::string& text, const FontStyle& font, int width) {
+    const std::string measured = text.empty() ? std::string("Ag") : text;
+    if (ctx) {
+        TextLayoutKey key;
+        key.text = measured;
+        key.font = font;
+        key.wrap = TextWrap::WrapWordChar;
+        key.align = TextAlignment::Center;
+        key.width = width;
+        key.insertHyphens = false;
+        UltraCanvasTextLayoutCache layout;
+        if (layout.Get(ctx, key)) {
+            const int height = static_cast<int>(std::ceil(layout->GetLayoutHeight()));
+            if (height > 0) return height;
+        }
+    }
+    // A point is 4/3 px; a letter about half its size wide (a CJK one the
+    // whole), a line 1.4 of it tall.
+    const double px = font.fontSize * 4.0 / 3.0;
+    double units = 0;
+    for (size_t i = 0; i < measured.size();) {
+        const unsigned char c = static_cast<unsigned char>(measured[i]);
+        const size_t length = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        units += length >= 3 ? 1.0 : 0.55;
+        i += length;
+    }
+    const int lines = std::max(1, static_cast<int>(std::ceil(units * px / std::max(1, width))));
+    return static_cast<int>(std::ceil(lines * px * 1.4));
+}
+
+// The name under a recent file's picture: in the theme's body font, which it
+// follows, centred and wrapped onto as many lines as it has - the page gives
+// it the height (FitRecentTiles).
+std::shared_ptr<UltraCanvasLabel> TileName(const std::string& id, const std::string& text, int width) {
+    auto label = CreateLabel(id, 0, 0, width, 0, text);
+    label->SetWrap(TextWrap::WrapWordChar);
+    label->SetInsertHyphens(false);   // a name broken inside a word reads as it is written
+    label->SetAlignment(TextAlignment::Center, VerticalAlignment::Top);
+    label->layoutItem.SetFlexShrink(0);
+    Follow(label, LabelVariant::Body);
+    return label;
+}
 
 // A tile's text: centred, wrapping onto a second line; the tooltip has it whole.
 std::shared_ptr<UltraCanvasLabel> TileText(const std::string& id, const std::string& text, int width, int height,
@@ -305,14 +355,25 @@ void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std:
     const int barRoom = scrolled ? 16 : 0;
     const int gridWidth = ContentWidth() - barRoom;
     const int tileWidth = std::max(40, (gridWidth - (perRow - 1) * TileGap()) / perRow);
-    const float padding = CardStyle::FromTheme().padding;
+    const CardStyle cardStyle = CardStyle::FromTheme();
+    const float padding = cardStyle.padding;
     const int pictureWidth = std::max(24, tileWidth - static_cast<int>(2 * padding));
     const int pictureHeight = pictureWidth * 5 / 4;   // a page standing up
-    const int tileHeight = static_cast<int>(2 * padding) + pictureHeight + 6 + kTileNameHeight;
-    const int gridHeight = rows * tileHeight + (rows - 1) * TileGap();
+    // The tiles' heights, the grid's and the box's come from the names
+    // (FitRecentTiles, below): a row is as tall as its longest name needs.
     auto grid = CreateContainer(GetIdentifier() + ".recent-tiles", scrolled ? 0.0f : static_cast<float>(ContentLeft()),
-                                scrolled ? 0.0f : static_cast<float>(y_), static_cast<float>(gridWidth),
-                                static_cast<float>(gridHeight));
+                                scrolled ? 0.0f : static_cast<float>(y_), static_cast<float>(gridWidth), 0.0f);
+    recent_ = RecentTiles();
+    recent_.grid = grid;
+    recent_.perRow = perRow;
+    recent_.visibleRows = scrolled ? visibleRows : 0.0f;
+    recent_.gridWidth = gridWidth;
+    recent_.tileWidth = tileWidth;
+    recent_.nameWidth = pictureWidth;
+    // What a tile is besides its name: the card's padding, the picture and
+    // the gap the card keeps between its parts.
+    recent_.tileBase = static_cast<int>(2 * padding) + pictureHeight + static_cast<int>(std::ceil(cardStyle.gap));
+    recent_.top = y_;
     grid->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(static_cast<float>(TileGap()));
     std::vector<std::pair<std::string, std::weak_ptr<UltraCanvasImageElement>>> pending;
     for (int i = 0; i < count; ++i) {
@@ -323,7 +384,7 @@ void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std:
         // picture and the tooltip's whole path tell: two lines hold more of it.
         const std::string stem = PathToUtf8(PathFromUtf8(entry).stem());
         const std::string id = GetIdentifier() + ".recent" + std::to_string(i);
-        auto card = TileCard(id, tileWidth, tileHeight, entry, name, [onPick, entry]() { if (onPick) onPick(entry); });
+        auto card = TileCard(id, tileWidth, recent_.tileBase, entry, name, [onPick, entry]() { if (onPick) onPick(entry); });
         auto picture = std::make_shared<UltraCanvasImageElement>(id + ".picture", static_cast<float>(pictureWidth),
                                                                  static_cast<float>(pictureHeight));
         picture->SetFitMode(ImageFitMode::Contain);
@@ -345,17 +406,15 @@ void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std:
         card->AddContent(picture);
         ClickAsCard(picture, card);
         const std::string shownName = options.nameFor ? options.nameFor(entry) : (stem.empty() ? name : stem);
-        auto label = TileText(id + ".name", shownName, tileWidth - static_cast<int>(2 * padding), kTileNameHeight, 12, false);
+        auto label = TileName(id + ".name", shownName, recent_.nameWidth);
         card->AddContent(label);
         ClickAsCard(label, card);
         grid->AddChild(card);
+        recent_.tiles.push_back({card, label});
     }
-    int shownHeight = gridHeight;
     if (scrolled) {
-        shownHeight = static_cast<int>(visibleRows * static_cast<float>(tileHeight + TileGap()));
         auto box = std::make_shared<UltraCanvasContainer>(GetIdentifier() + ".recent-scroll", static_cast<float>(ContentLeft()),
-                                                          static_cast<float>(y_), static_cast<float>(ContentWidth()),
-                                                          static_cast<float>(shownHeight));
+                                                          static_cast<float>(y_), static_cast<float>(ContentWidth()), 0.0f);
         ContainerStyle style = box->GetContainerStyle();
         style.autoShowScrollbars = true;
         style.forceShowVerticalScrollbar = false;
@@ -363,11 +422,86 @@ void UltraCanvasStartPage::SetRecentTiles(const std::string& heading, const std:
         box->SetContainerStyle(style);
         box->AddChild(grid);
         AddChild(box);
+        recent_.box = box;
     } else {
         AddChild(grid);
     }
-    Grow(shownHeight + 16);
+    recent_.shown = FitRecentTiles();
+    Grow(recent_.shown + 16);
     DrawPicturesLater(std::move(pending), 0, pictureWidth, pictureHeight);
+}
+
+int UltraCanvasStartPage::FitRecentTiles() {
+    auto grid = recent_.grid.lock();
+    if (!grid) return 0;
+    const int count = static_cast<int>(recent_.tiles.size());
+    const int perRow = std::max(1, recent_.perRow);
+    const int rows = (count + perRow - 1) / perRow;
+    // Each name's height in the font its label has now, at a width a little
+    // under the label's: a name that only just fits a line here may not on
+    // the window's own surface, and one line too many is better than one cut.
+    std::unique_ptr<IRenderContext> measure = CreateRenderContext(Size2Di(std::max(1, recent_.nameWidth), 1), nullptr);
+    std::vector<int> rowName(static_cast<size_t>(rows), 0);
+    for (int i = 0; i < count; ++i) {
+        auto label = recent_.tiles[static_cast<size_t>(i)].second.lock();
+        if (!label) continue;
+        const int height = WrappedTextHeight(measure.get(), label->GetText(), label->GetStyle().fontStyle,
+                                             std::max(8, recent_.nameWidth - 2));
+        int& tallest = rowName[static_cast<size_t>(i / perRow)];
+        tallest = std::max(tallest, height);
+    }
+    // Every tile of a row as tall as the row's longest name needs.
+    int gridHeight = 0;
+    std::vector<int> rowHeight(static_cast<size_t>(rows), 0);
+    for (int row = 0; row < rows; ++row) {
+        rowHeight[static_cast<size_t>(row)] = recent_.tileBase + rowName[static_cast<size_t>(row)];
+        gridHeight += rowHeight[static_cast<size_t>(row)] + (row > 0 ? TileGap() : 0);
+    }
+    for (int i = 0; i < count; ++i) {
+        const size_t row = static_cast<size_t>(i / perRow);
+        if (auto card = recent_.tiles[static_cast<size_t>(i)].first.lock()) {
+            card->SetElementSize(CSSLayout::Dimension::Px(static_cast<float>(recent_.tileWidth)),
+                                 CSSLayout::Dimension::Px(static_cast<float>(rowHeight[row])));
+        }
+        if (auto label = recent_.tiles[static_cast<size_t>(i)].second.lock()) {
+            label->SetElementSize(CSSLayout::Dimension::Px(static_cast<float>(recent_.nameWidth)),
+                                  CSSLayout::Dimension::Px(static_cast<float>(rowName[row])));
+        }
+    }
+    grid->SetElementSize(Size2Df(static_cast<float>(recent_.gridWidth), static_cast<float>(gridHeight)));
+    int shown = gridHeight;
+    if (auto box = recent_.box.lock()) {
+        // The whole rows asked for, and the part of the next that says there
+        // is more.
+        const int whole = std::min(rows, static_cast<int>(recent_.visibleRows));
+        const float part = recent_.visibleRows - static_cast<float>(whole);
+        shown = 0;
+        for (int row = 0; row < whole; ++row) shown += rowHeight[static_cast<size_t>(row)] + TileGap();
+        if (whole < rows) shown += static_cast<int>(part * static_cast<float>(rowHeight[static_cast<size_t>(whole)] + TileGap()));
+        box->SetElementSize(Size2Df(static_cast<float>(ContentWidth()), static_cast<float>(shown)));
+    }
+    return shown;
+}
+
+void UltraCanvasStartPage::OnThemeChanged(const UltraCanvasTheme& theme) {
+    UltraCanvasContainer::OnThemeChanged(theme);
+    // The names follow the theme's font: their tiles are fitted to it again,
+    // and what is under them moves by what that took or gave.
+    if (recent_.grid.expired()) return;
+    const int shown = FitRecentTiles();
+    const int delta = shown - recent_.shown;
+    if (delta == 0) return;
+    const float under = static_cast<float>(recent_.top + recent_.shown);
+    const auto grid = recent_.grid.lock();
+    const auto box = recent_.box.lock();
+    for (const auto& part : GetChildren()) {
+        if (part == title_ || part == hint_ || part == logo_ || part == grid || part == box) continue;
+        if (part->GetY() < under) continue;
+        part->SetElementAbsolutePosition(Point2Df(part->GetX(), part->GetY() + static_cast<float>(delta)));
+    }
+    recent_.shown = shown;
+    y_ += delta;
+    Grow(0);
 }
 
 std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddActionBeside(const std::string& text,

@@ -17,7 +17,7 @@ window (a site folder) and UltraFIBU's (a bookkeeping file) are both this
 page with their own words and their own "new" fields.
 
 **File Location**: `include/UltraCanvasStartPage.h`
-**Version**: 1.5.0
+**Version**: 1.6.0
 **Base Class**: `UltraCanvasContainer`
 **Author**: UltraCanvas Framework
 
@@ -38,6 +38,10 @@ page with their own words and their own "new" fields.
 - ✅ **Recent files as tiles** (`SetRecentTiles`): a picture of each file
   from the file preview providers, drawn one per tick after the page shows
   (an icon of the caller's until then), the name under it, a row of six
+- ✅ **A tile's name whole, at any length, in the theme's font**: wrapped
+  onto as many lines as it has (inside a word too long for one, without a
+  hyphen the name does not have), every tile of a row as tall as the row's
+  longest name needs; fitted again when the theme's font or text size changes
 - ✅ **More recent files in a scrolled box**: `SetRecentTiles`' `visibleRows`
   puts more rows than that in a box with a scrollbar (2.5: two rows and half
   of the third, which says there is more)
@@ -189,10 +193,19 @@ page->Say("Creating the site\xE2\x80\xA6", false);                        // mut
 
 ## Notes
 
-- A recent tile shows the file's name without its extension (two lines of
-  12 px), the picture and the tooltip's whole path telling the rest. The
-  pictures are kept while a file is unchanged, so the page rebuilt shows
-  them at once.
+- A recent tile shows the file's name without its extension, whole: in
+  the theme's body font (`ThemeTextRole::Body`, which the label follows),
+  centred, on as many lines as it needs. The page measures the names when
+  the tiles are made - on a surface of its own, so before it is in a
+  window - and gives every tile of a row the height of the row's longest
+  name; `PreferredHeight()` and the parts added after count with that. A
+  row of short names stays short. The picture and the tooltip's whole path
+  tell the rest. The pictures are kept while a file is unchanged, so the
+  page rebuilt shows them at once.
+- When the theme changes (`OnThemeChanged`: another font, the host's text
+  size) the rows are fitted to it again and every part under them moves by
+  what that took or gave, the page's height with them. A window sized to
+  `PreferredHeight()` before is the application's to size again.
 
 - `SetLogo` can be called at any time: on a page with a side column only
   the title and the hint move down, on a page without one every part added

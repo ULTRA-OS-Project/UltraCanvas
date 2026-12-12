@@ -66,6 +66,8 @@
 //   branded->SetTitle("UltraOffice");
 //   branded->SetLogo("media/appicon/UltraOffice.svg", 72);
 //
+// Version: 1.6.0 - a recent tile's name in the theme's body font, whole at any length: a row of tiles is as
+//                  tall as its longest name needs, and is fitted again when the theme changes (OnThemeChanged)
 // Version: 1.5.0 - SetLogo: the application's logo above the title
 // Version: 1.4.0 - StartPageRecentTiles: SetRecentTiles with a name of the caller's under each tile (nameFor)
 // Version: 1.3.0 - AddActionBeside; SetRecentTiles' visibleRows: more rows in a box with a scrollbar
@@ -83,6 +85,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace UltraCanvas {
@@ -144,6 +147,11 @@ namespace UltraCanvas {
         // page is shown; `iconFor`'s icon until then, or for good where none
         // can be drawn) above its name without the extension, the whole entry
         // as the tooltip. At most `shown` of them; nothing is added for an empty list.
+        // The name is in the theme's body font and shown whole, on as many
+        // lines as it needs (broken inside a word too long for one): every
+        // tile of a row is as tall as the row's longest name asks, and when
+        // the theme changes the rows are fitted to its font again, the parts
+        // under them moving with it.
         // With `visibleRows`, more rows than that are in a box that tall
         // (2.5: two rows and half of the third, so it shows there is more)
         // with a scrollbar.
@@ -210,6 +218,9 @@ namespace UltraCanvas {
         // What the window holding the page should be, for everything added.
         int PreferredHeight() const;
         int Width() const { return width_; }
+
+        // The theme changed: the recent tiles are fitted to its font again.
+        void OnThemeChanged(const UltraCanvasTheme& theme) override;
         // The margin the content column keeps from the page's edge, and the
         // column's width: for a field laid out beside the page's own parts.
         static int Margin() { return 24; }
@@ -225,6 +236,26 @@ namespace UltraCanvas {
         // Makes the current section `height` taller (and the page with it)
         // and returns the y the new row goes at; -1 without a section.
         int GrowSection(int height);
+        // Gives each row of recent tiles the height its longest name needs,
+        // the grid and its scrolled box theirs, and returns the height the
+        // block takes on the page.
+        int FitRecentTiles();
+
+        // The recent files as tiles, kept for fitting them again.
+        struct RecentTiles {
+            std::weak_ptr<UltraCanvasContainer> grid;
+            std::weak_ptr<UltraCanvasContainer> box;   // the scrolled box around it, if any
+            std::vector<std::pair<std::weak_ptr<UltraCanvasUIElement>, std::weak_ptr<UltraCanvasLabel>>> tiles;   // card, name
+            int perRow = 1;
+            float visibleRows = 0.0f;
+            int gridWidth = 0;
+            int tileWidth = 0;
+            int nameWidth = 0;
+            int tileBase = 0;   // a tile without its name: padding, picture, gap
+            int top = 0;        // where the block starts on the page
+            int shown = 0;      // the height it takes there
+        };
+        RecentTiles recent_;
 
         int width_;
         int sideWidth_ = 0;
