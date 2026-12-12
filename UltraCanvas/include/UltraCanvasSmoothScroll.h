@@ -34,12 +34,20 @@
 // a zoom that steps *additively* (UltraCanvasVectorElement), where the write
 // callback re-solves the pan from an anchor captured at the start of the
 // gesture.
+//
+// A touchpad's scroll arrives as a dense stream of wheel events, each as
+// large as a notch: UltraCanvasWheelZoomStep, last in this header, weighs a
+// wheel zoom's step by the time since the event before.
+// Version: 1.1.0 - UltraCanvasWheelZoomStep: a touchpad's stream of wheel events zooms by a
+//                  third of a notch each
 // Version: 1.0.0 - the history starts here; earlier changes are in the framework changelog
-// Last Modified: 2026-10-29
+// Last Modified: 2026-12-12
 #pragma once
 
 #include "UltraCanvasTimer.h"
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <functional>
 
 namespace UltraCanvas {
@@ -175,6 +183,56 @@ namespace UltraCanvas {
         double appliedLog = 0.0;
         StepApplier applyStep;
         std::function<void()> requestRepaint;
+    };
+
+// ===== WHEEL ZOOM STEP =====
+// A wheel notch is one zoom step. A touchpad's two-finger scroll is not
+// notches, but every platform delivers it as if it were: a dense stream of
+// wheel events, dozens a second, each counted as a whole notch (X11 and
+// Wayland turn a few pixels of finger travel into one, Win32 and AppKit send
+// one per frame of the gesture). A short swipe therefore zoomed several times
+// further than the wheel it was mistaken for.
+//
+// The event carries nothing that tells the two apart, so this goes by what
+// both have - the time since the wheel event before. Events a notch's
+// interval apart or more are notches and count in full; closer together they
+// are a stream, and each counts for its share of that interval, down to a
+// third of a notch. A zoom keeps one of these and raises its notch factor to
+// the weight:
+//
+//   // wheel handler
+//   const double factor = wheelZoomStep.Factor(1.1, event.timestamp);
+//   SetZoom(event.wheelDelta > 0 ? zoom * factor : zoom / factor);
+    class UltraCanvasWheelZoomStep {
+    public:
+        // Wheel events this far apart or more are notches of a wheel.
+        static constexpr double kNotchIntervalMs = 60.0;
+        // What one event of a dense stream counts for, at the least.
+        static constexpr double kStreamWeight = 1.0 / 3.0;
+
+        // The share of one notch the wheel event at `when` stands for:
+        // 1 on its own, kStreamWeight in the middle of a touchpad's stream.
+        double Weight(std::chrono::steady_clock::time_point when) {
+            double weight = 1.0;
+            if (hasLast) {
+                const double ms =
+                        std::chrono::duration<double, std::milli>(when - last).count();
+                if (ms >= 0.0 && ms < kNotchIntervalMs)
+                    weight = std::max(kStreamWeight, ms / kNotchIntervalMs);
+            }
+            hasLast = true;
+            last = when;
+            return weight;
+        }
+
+        // A notch's zoom factor (above 1), weighted for the event at `when`.
+        double Factor(double notchFactor, std::chrono::steady_clock::time_point when) {
+            return std::pow(notchFactor, Weight(when));
+        }
+
+    private:
+        std::chrono::steady_clock::time_point last;
+        bool hasLast = false;
     };
 
 } // namespace UltraCanvas

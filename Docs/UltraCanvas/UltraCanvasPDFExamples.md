@@ -121,10 +121,13 @@ To open one file full size in a window of its own, see
 - **Zoom by wheel and keyboard**: the wheel zooms about the pointer — the page
   point under the cursor stays under it — and `+` / `-` step, `0` fits the
   page, `1` is 100 % and `W` fits the width. Which of zoom and scroll the plain
-  wheel does is `SetWheelAction`; the other one is always the same wheel with
-  Ctrl held, so both stay reachable either way. The default is
-  `WheelAction::Scroll` (so Ctrl+wheel zooms); `UltraCanvasMediaViewer` sets
-  `Zoom`, matching its image surface, where the plain wheel has always zoomed.
+  wheel does is `SetWheelAction`. Ctrl+wheel (Cmd+wheel) zooms either way, and
+  where the plain wheel zooms, Shift+wheel scrolls, so both stay reachable.
+  The default is `WheelAction::Scroll`; `UltraCanvasMediaViewer` sets `Zoom`,
+  matching its image surface, where the plain wheel has always zoomed. A
+  touchpad's dense stream of wheel events zooms by a third of a notch each
+  (`UltraCanvasWheelZoomStep`), and steps that arrive between two frames add
+  up (`GetPendingZoom`).
 - **Search**: case/whole-word/page-range options, hit overlays, active-hit
   highlight, next/prev stepping (F3 / Shift+F3).
 - **Interaction**: mouse-wheel scroll, click-drag panning.
@@ -244,6 +247,7 @@ void     ZoomToFit();              // Fit Page
 void     ZoomToWidth();            // Fit Width
 void     ZoomActualSize();         // 100%
 float    GetZoomPercent() const;   // effective on-screen scale, as a percentage
+float    GetPendingZoom() const;   // the scale asked for last; GetZoom() follows on the next frame
 
 // Zoom keeping the page point under `local` (element-local pixels) in place —
 // what the wheel does. Outside the page it zooms about the viewport centre.
@@ -251,7 +255,8 @@ void SetZoomAt(float scale, const Point2Di& local);
 void ZoomInAt(const Point2Di& local);    // 1.1x step, the wheel's
 void ZoomOutAt(const Point2Di& local);
 
-// What the plain wheel does over the page; Ctrl+wheel always does the other.
+// What the plain wheel does over the page. Ctrl+wheel always zooms; with
+// Zoom, Shift+wheel scrolls.
 enum class WheelAction { Scroll, Zoom };
 void        SetWheelAction(WheelAction a);   // default: Scroll
 WheelAction GetWheelAction() const;

@@ -547,6 +547,16 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   would cut it off.
   The viewer provides zoom, rotation, color adjustments, slideshow, and
   per-kind views for documents, spreadsheets, models, audio and video.
+  **Zooming the previewed file** - a PDF or another document shown as pages,
+  a picture, a drawing: the **mouse wheel** over it zooms about the pointer,
+  and so does **Ctrl+wheel**; over a PDF, **Shift+wheel** scrolls the page
+  and turns pages at its edges. A touchpad's two-finger scroll zooms in
+  steps down to a third the size of a wheel notch's. From the keyboard, **Ctrl++**
+  and **Ctrl+-** step in and out and **Ctrl+0** goes back to the fit (Cmd on
+  a Mac), wherever the focus is - it stays in the file display after the
+  click that selected the file. Once the preview has been clicked into, the
+  bare **+** / **-** / **0** / **1** (actual size) work as well, and are not
+  taken for the file display's type-ahead.
   A file with real transparency - an alpha channel that is used, or a vector
   document (SVG) - shows a strip of backdrop colours right under the picture:
   greys and colours to click, and the checkered swatch to go back to the

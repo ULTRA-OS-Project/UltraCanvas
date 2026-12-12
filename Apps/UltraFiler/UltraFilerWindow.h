@@ -81,6 +81,7 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.48.0 - PreviewZooms, PreviewHasKeyboard: Ctrl++ / Ctrl+- / Ctrl+0 zoom the previewed file
 // Version: 1.47.0 - a folder uploads as a tree (QueueRemoteFolderUpload; merged into a folder on
 //                  the drive, a subfolder is made only when the drive does not list it); a failed transfer asks
 //                  Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files
@@ -132,7 +133,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -1137,6 +1138,13 @@ private:
     // marquee drag or Ctrl+A with Ctrl held - a multiple selection being
     // gathered, which leaves the detail pane as it is.
     static bool SelectionChangedWithCtrl();
+    // The pane shows a file that zooms: a picture, a drawing, a PDF or
+    // another document shown as pages, an e-book. What Ctrl++ / Ctrl+- /
+    // Ctrl+0 act on (the "ufl-preview-zoom" filter).
+    bool PreviewZooms() const;
+    // The keyboard focus is in the preview - it was clicked into - so its own
+    // zoom keys (+ / - / 0 / 1) are its to take, not the type-ahead's.
+    bool PreviewHasKeyboard() const;
     // Opens `path` in the media viewer for the preview pane and remembers the
     // file as it was when opened (size and modification time, stamped before
     // the viewer reads it) for ReloadChangedPreview. `asCopy`: a remote file's

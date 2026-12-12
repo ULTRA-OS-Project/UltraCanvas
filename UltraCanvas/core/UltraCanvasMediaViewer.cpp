@@ -1,6 +1,8 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.38.0 - ZoomIn / ZoomOut / ZoomToFit are public (were the toolbar's ZoomInAction ...);
+//                   a touchpad's stream of wheel events zooms the picture by a third of a notch each
 // Version: 1.37.0 - full screen (SetFullScreen; the toolbar's button, F11, Display > Full screen in the
 //                   right-click menu ShowContextMenu; Escape ends it, its release swallowed); the
 //                   slideshow button shows pause while it plays; a click on the picture pauses it
@@ -93,7 +95,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-12-09
+// Last Modified: 2026-12-12
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -1548,7 +1550,10 @@ bool UltraCanvasMediaSurface::HandleWheelZoom(const UCEvent& event) {
                       });
     }
     zoomCursor = Point2Di(event.pointer.x, event.pointer.y);
-    zoomAnim.ZoomBy((event.wheelDelta > 0) ? 1.15 : (1.0 / 1.15), zoom, 0.05, 64.0);
+    // A notch of a wheel is one step; a touchpad's stream of events is a
+    // share of one each (UltraCanvasWheelZoomStep).
+    const double step = wheelZoomStep.Factor(1.15, event.timestamp);
+    zoomAnim.ZoomBy((event.wheelDelta > 0) ? step : (1.0 / step), zoom, 0.05, 64.0);
     return true;
 }
 
@@ -2008,19 +2013,19 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     toolbar->AddSeparator("mv_sep2");
 
     IconOnly(toolbar->AddButton("mv_zoomout", "", ViewerIconPath("zoom-out.svg"),
-                                 [this] { ZoomOutAction(); }),
+                                 [this] { ZoomOut(); }),
              "Zoom out (-)");
     toolbar->AddDropdownButton("mv_zoom", "",
             { "Fit", "25%", "50%", "75%", "100%", "150%", "200%", "400%" },
             [this](const std::string& s) {
-                if (s == "Fit") ZoomFitAction();
+                if (s == "Fit") ZoomToFit();
                 else            ZoomPercentAction(std::atof(s.c_str()));
             })->SetTooltip(Tr("Zoom level"));
     IconOnly(toolbar->AddButton("mv_zoomin", "", ViewerIconPath("zoom-in.svg"),
-                                 [this] { ZoomInAction(); }),
+                                 [this] { ZoomIn(); }),
              "Zoom in (+)");
     IconOnly(toolbar->AddButton("mv_fit", "", ViewerIconPath("zoom-fit.svg"),
-                                 [this] { ZoomFitAction(); }),
+                                 [this] { ZoomToFit(); }),
              "Fit to window");
     toolbar->AddSeparator("mv_sep3");
     IconOnly(toolbar->AddButton("mv_rotl", "", ViewerIconPath("rotate-left.svg"),
@@ -5037,7 +5042,7 @@ UltraCanvasVectorElement* UltraCanvasMediaViewer::ActiveVectorView() const {
     return static_cast<UltraCanvasVectorElement*>(vectorView.get());
 }
 
-void UltraCanvasMediaViewer::ZoomInAction() {
+void UltraCanvasMediaViewer::ZoomIn() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (activeKind == MediaKind::Document && pdfView) {
         static_cast<UltraCanvasPDFView*>(pdfView.get())->ZoomIn();
@@ -5052,7 +5057,7 @@ void UltraCanvasMediaViewer::ZoomInAction() {
     if (activeKind == MediaKind::Image && surface) surface->ZoomBy(1.25);
 }
 
-void UltraCanvasMediaViewer::ZoomOutAction() {
+void UltraCanvasMediaViewer::ZoomOut() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (activeKind == MediaKind::Document && pdfView) {
         static_cast<UltraCanvasPDFView*>(pdfView.get())->ZoomOut();
@@ -5067,7 +5072,7 @@ void UltraCanvasMediaViewer::ZoomOutAction() {
     if (activeKind == MediaKind::Image && surface) surface->ZoomBy(1.0 / 1.25);
 }
 
-void UltraCanvasMediaViewer::ZoomFitAction() {
+void UltraCanvasMediaViewer::ZoomToFit() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (activeKind == MediaKind::Document && pdfView) {
         static_cast<UltraCanvasPDFView*>(pdfView.get())->ZoomToFit();
@@ -6512,9 +6517,9 @@ void UltraCanvasMediaViewer::ShowContextMenu(const Point2Di& windowPoint) {
     display.push_back(full);
     if (tools.zoom) {
         display.push_back(MenuItemData::Separator());
-        display.push_back(MenuItemData::ActionWithShortcut(Tr("Zoom In"), "+", [this] { ZoomInAction(); }));
-        display.push_back(MenuItemData::ActionWithShortcut(Tr("Zoom Out"), "-", [this] { ZoomOutAction(); }));
-        display.push_back(MenuItemData::Action(Tr("Fit"), [this] { ZoomFitAction(); }));
+        display.push_back(MenuItemData::ActionWithShortcut(Tr("Zoom In"), "+", [this] { ZoomIn(); }));
+        display.push_back(MenuItemData::ActionWithShortcut(Tr("Zoom Out"), "-", [this] { ZoomOut(); }));
+        display.push_back(MenuItemData::Action(Tr("Fit"), [this] { ZoomToFit(); }));
     }
     contextMenu->AddItem(MenuItemData::Submenu(Tr("Display"), display));
 
