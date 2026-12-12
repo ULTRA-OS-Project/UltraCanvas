@@ -723,7 +723,8 @@ jobs:
       # source tree. =====
       - name: Install build tools (macOS)
         if: runner.os == 'macOS'
-        # Normally under 30 s; Homebrew's own auto-update can add minutes.
+        # Normally under 30 s on arm64; Homebrew's own auto-update can add
+        # minutes, and the Intel row builds two small formulae from source.
         timeout-minutes: 15
         run: |
           # The GitHub macOS runner image pre-taps aws/tap (for aws-sam-cli).
@@ -739,7 +740,59 @@ jobs:
           # Build tools only. The libraries the apps link and package-macos.sh
           # bundles come from vcpkg, two steps down, built for
           # MACOSX_DEPLOYMENT_TARGET; these are what its ports need on macOS.
-          brew install cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm
+          if [ "$(uname -m)" = arm64 ]; then
+            brew install cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm
+          else
+            # Intel. Homebrew stopped building bottles for x86_64 Macs in
+            # September 2026, so there `brew install` compiles whatever is
+            # missing or newer than the runner image has. On 2026-12-12 that
+            # was cmake (4.4.3 on the image, 4.5.1 in Homebrew: a ten-minute
+            # ./bootstrap before its make) and ccache with 15 dependencies,
+            # llvm, rust and openssl among them - the step ran into its
+            # 15 minutes and the row went red with no line of ours compiled.
+            #
+            # So: a formula the image already has is kept at the version it
+            # has, only a missing one is installed (autoconf-archive and
+            # automake, each a configure and a short make), and ccache does
+            # not come from Homebrew at all.
+            export HOMEBREW_NO_INSTALL_UPGRADE=1
+            export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+            export HOMEBREW_NO_INSTALL_CLEANUP=1
+            missing=""
+            # (pkg-config by its formula's real name, which is what
+            # `brew list` knows it as.)
+            for formula in cmake pkgconf autoconf autoconf-archive automake libtool nasm; do
+              if brew list --versions "$formula" >/dev/null 2>&1; then
+                echo "kept: $(brew list --versions "$formula")"
+              else
+                missing="$missing $formula"
+              fi
+            done
+            if [ -n "$missing" ]; then
+              echo "installing:$missing"
+              # Unquoted on purpose: a list of formula names.
+              brew install $missing
+            fi
+            # ccache: the binary of its own release (one universal file that
+            # links libc++ and libSystem alone), pinned by version and
+            # checksum. A new version is a new pair of lines here.
+            ccache_version=4.14.4
+            ccache_sha256=de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
+            ccache_dir="$RUNNER_TEMP/ccache-$ccache_version-darwin"
+            curl -fsSL --connect-timeout 20 --retry 5 --retry-all-errors --retry-delay 10 \
+              -o "$RUNNER_TEMP/ccache-darwin.tar.gz" \
+              "https://github.com/ccache/ccache/releases/download/v$ccache_version/ccache-$ccache_version-darwin.tar.gz"
+            echo "$ccache_sha256  $RUNNER_TEMP/ccache-darwin.tar.gz" | shasum -a 256 -c -
+            tar -xzf "$RUNNER_TEMP/ccache-darwin.tar.gz" -C "$RUNNER_TEMP"
+            # Run it once: a file that does not start is found here.
+            "$ccache_dir/ccache" --version
+            echo "$ccache_dir" >> "$GITHUB_PATH"
+          fi
+          # Every later step calls these by name; say here, not twenty
+          # minutes into the build, that one of them is not there.
+          for tool in cmake pkg-config autoconf automake glibtool nasm; do
+            command -v "$tool" >/dev/null || { echo "::error::$tool is not on PATH after the install"; exit 1; }
+          done
           # libcurl: use Apple's system libcurl (SecureTransport-family
           # backend) — already present on every macOS install, so we add
           # no extra dependency for UltraNet on this platform.
