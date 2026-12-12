@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.14 - the conversation list's rows are the chats of the providers its filter names
 // Version: 0.2.13 - MessageListView: says when it was scrolled (after the paint, posted) and whether
 //                   the last row's foot is in sight; ScrollToEnd reaches the foot of a row taller than the view
 // Version: 0.2.12 - a location (an openstreetmap.org link with a marker) as a map card: the map
@@ -25,7 +26,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -922,29 +923,48 @@ bool ConversationListModel::IsMarkedUnread(const UltraIMConversation& conversati
     return markedUnread_.count(MarkKey(conversation)) > 0;
 }
 
+// Every conversation in the list's order, then the rows: those the filter
+// lets through.
 void ConversationListModel::Sort() {
-    std::stable_sort(list_.begin(), list_.end(), [this](const UltraIMConversation& a, const UltraIMConversation& b) {
+    std::stable_sort(all_.begin(), all_.end(), [this](const UltraIMConversation& a, const UltraIMConversation& b) {
         const bool pa = IsPinned(a), pb = IsPinned(b);
         if (pa != pb) return pa;
         if (a.lastMessageTimeMs != b.lastMessageTimeMs) return a.lastMessageTimeMs > b.lastMessageTimeMs;
         return a.title < b.title;
     });
+    if (filter_.empty()) {
+        list_ = all_;
+        return;
+    }
+    list_.clear();
+    for (const UltraIMConversation& c : all_) {
+        if (filter_.count(c.providerId) > 0) list_.push_back(c);
+    }
+}
+
+void ConversationListModel::SetProviderFilter(std::set<std::string> providers) {
+    if (providers == filter_) return;
+    filter_ = std::move(providers);
+    Sort();
+    NotifyDataChanged();
 }
 
 void ConversationListModel::SetConversations(std::vector<UltraIMConversation> conversations) {
-    list_ = std::move(conversations);
+    all_ = std::move(conversations);
     Sort();
     NotifyDataChanged();
 }
 
 int ConversationListModel::Upsert(const UltraIMConversation& conversation) {
-    const int row = FindRow(conversation.conversationId);
-    if (row >= 0) {
-        const UltraIMPresence presence = list_[static_cast<size_t>(row)].presence;
-        list_[static_cast<size_t>(row)] = conversation;
-        if (conversation.presence == UltraIMPresence::Unknown) list_[static_cast<size_t>(row)].presence = presence;
+    const auto known = std::find_if(all_.begin(), all_.end(), [&](const UltraIMConversation& c) {
+        return c.conversationId == conversation.conversationId;
+    });
+    if (known != all_.end()) {
+        const UltraIMPresence presence = known->presence;
+        *known = conversation;
+        if (conversation.presence == UltraIMPresence::Unknown) known->presence = presence;
     } else {
-        list_.push_back(conversation);
+        all_.push_back(conversation);
     }
     Sort();
     NotifyDataChanged();
@@ -952,14 +972,20 @@ int ConversationListModel::Upsert(const UltraIMConversation& conversation) {
 }
 
 bool ConversationListModel::Remove(const std::string& conversationId) {
-    const int row = FindRow(conversationId);
-    if (row < 0) return false;
-    list_.erase(list_.begin() + row);
+    const auto known = std::find_if(all_.begin(), all_.end(), [&](const UltraIMConversation& c) {
+        return c.conversationId == conversationId;
+    });
+    if (known == all_.end()) return false;
+    all_.erase(known);
+    Sort();
     NotifyDataChanged();
     return true;
 }
 
 void ConversationListModel::SetPresence(const std::string& contactId, UltraIMPresence presence) {
+    for (UltraIMConversation& c : all_) {
+        if (c.directContactId == contactId) c.presence = presence;
+    }
     for (size_t i = 0; i < list_.size(); ++i) {
         if (list_[i].directContactId == contactId) {
             list_[i].presence = presence;
@@ -991,8 +1017,10 @@ int ConversationListModel::FindRow(const std::string& conversationId) const {
 }
 
 const UltraIMConversation* ConversationListModel::Find(const std::string& conversationId) const {
-    const int row = FindRow(conversationId);
-    return row < 0 ? nullptr : &list_[static_cast<size_t>(row)];
+    for (const UltraIMConversation& c : all_) {
+        if (c.conversationId == conversationId) return &c;
+    }
+    return nullptr;
 }
 
 ListDataValue ConversationListModel::GetData(const ListIndex& index, ListDataRole role) const {

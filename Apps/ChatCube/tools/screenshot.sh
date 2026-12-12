@@ -23,7 +23,9 @@
 # kept, "edited" beside the time), search.png (the search field over the
 # chat, its matches), menu.png (Bob's chat right-clicked
 # in the list), group-menu.png (a group's menu, its Members and Bob's own
-# items open), feature-menu.png (the + beside the field: the features
+# items open), add-messenger.png (the Add messenger button's menu: the
+# networks not connected yet, logo and name) and account-window.png (the
+# first of them chosen: the window it signs in in), feature-menu.png (the + beside the field: the features
 # behind it), screenshot-picker.png and screenshot-staged.png (Screenshot
 # in that menu: the screen to choose an area from, then the picture in the
 # composer) and profile.png (Edit profile). Needs: a built ChatCube and
@@ -36,6 +38,8 @@
 # (ChatCubeWindow.cpp: Build*): a change to the sign-in card or the sidebar
 # moves them, and the pictures then show where the clicks landed.
 #
+# Version: 0.1.17 - the chat list four rows higher (one row of buttons: Group and Add messenger);
+#                  add-messenger.png and account-window.png: that button's menu and the sign-in window
 # Version: 0.1.16 - the messages a row higher (the kinds moved into the search row)
 # Version: 0.1.15 - feature-menu.png: the + menu; Screenshot is behind the + by default
 # Version: 0.1.14 - screenshot-picker.png and screenshot-staged.png: the screenshot button (xinput drag)
@@ -57,7 +61,7 @@
 # Version: 0.1.2 - the card's fields 21 pixels higher ("Recover my ChatCube ID" under the button)
 # Version: 0.1.1 - the e-mail and phone on the sign-in card; profile.png, the Edit profile window
 # Version: 0.1.0
-# Last Modified: 2026-11-23
+# Last Modified: 2026-12-12
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -151,7 +155,7 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     # then the composer at the bottom of the window (one row high while
     # empty: y 601 to 646, clicked at its centre).
     "$XINPUT" click 120 69 type "$BOB" key Return sleep 3000
-    "$XINPUT" click 160 342 sleep 1500
+    "$XINPUT" click 160 167 sleep 1500
     "$XINPUT" click 600 623 type "Hi Bob, is the new look on your side too?" key Return sleep 3500
     "$XINPUT" type "It has avatars and a dark theme now." key Return sleep 3500
     import -window root "$OUT/chat.png"
@@ -175,16 +179,24 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     import -window root "$OUT/search.png"
     "$XINPUT" click 967 77 sleep 1500
     # The chat with Bob right-clicked in the list: its menu (Escape closes it).
-    "$XINPUT" rclick 160 336 sleep 1200
+    "$XINPUT" rclick 160 161 sleep 1200
     import -window root "$OUT/menu.png"
     "$XINPUT" key Escape sleep 600
     # A group with Bob (the Group button, its name and members, Enter), then
     # its menu with Members and the items for Bob open by hovering.
-    "$XINPUT" click 57 111 sleep 800 click 158 316 type "ULTRA OS questions" \
-        click 158 354 type "$BOB" key Return sleep 3000
-    "$XINPUT" rclick 160 402 sleep 1200 move 230 513 sleep 1200 move 420 513 move 470 541 sleep 1200
+    "$XINPUT" click 57 111 sleep 800 click 158 151 type "ULTRA OS questions" \
+        click 158 189 type "$BOB" key Return sleep 3000
+    "$XINPUT" rclick 160 227 sleep 1200 move 230 338 sleep 1200 move 420 338 move 470 366 sleep 1200
     import -window root "$OUT/group-menu.png"
     "$XINPUT" key Escape sleep 300 key Escape sleep 300 key Escape sleep 600
+    # Add messenger: its menu (the networks not connected yet), then the first
+    # of them - the window it signs in in, over the main one (Escape, with a
+    # field of it clicked, closes it).
+    "$XINPUT" click 230 111 sleep 1200
+    import -window root "$OUT/add-messenger.png"
+    "$XINPUT" click 200 148 sleep 2000
+    import -window root "$OUT/account-window.png"
+    "$XINPUT" click 499 132 key Escape sleep 800
     # The + beside the field: its menu (feature-menu.png); Screenshot in it
     # (behind the + by default): ChatCube hides, the frozen
     # screen to choose from (screenshot-picker.png), an area dragged, and the
@@ -201,4 +213,4 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     kill $app
     sleep 1
 '
-echo "screenshot.sh: $out/signin.png, empty.png, chat.png, message-menu.png, reply-bar.png, reply.png, edit.png, edited.png, search.png, menu.png, group-menu.png, feature-menu.png, screenshot-picker.png, screenshot-staged.png, profile.png (logs in $work)"
+echo "screenshot.sh: $out/signin.png, empty.png, chat.png, message-menu.png, reply-bar.png, reply.png, edit.png, edited.png, search.png, menu.png, group-menu.png, add-messenger.png, account-window.png, feature-menu.png, screenshot-picker.png, screenshot-staged.png, profile.png (logs in $work)"

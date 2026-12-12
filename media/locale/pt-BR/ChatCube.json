@@ -26,6 +26,7 @@
   "Add ChatCube to UltraAuthenticator to finish: scan the code in Edit profile.": "Adicione o ChatCube ao UltraAuthenticator para concluir: escaneie o código em Editar perfil.",
   "Add members": "Adicionar membros",
   "Add members to {0}": "Adicionar membros a {0}",
+  "Add messenger": "Adicionar mensageiro",
   "Add the contact": "Adicionar o contato",
   "Add to group": "Adicionar ao grupo",
   "Add your e-mail address and phone number: they are how you get your account back.": "Adicione seu endereço de e-mail e número de telefone: é com eles que você recupera sua conta.",
@@ -74,6 +75,7 @@
   "Confirm": "Confirmar",
   "Confirm your e-mail address first.": "Confirme seu endereço de e-mail primeiro.",
   "Confirmed": "Confirmado",
+  "Connect another messenger": "Conectar outro mensageiro",
   "connected": "conectado",
   "Connected.": "Conectado.",
   "Connecting to {0}…": "Conectando a {0}…",
@@ -196,10 +198,7 @@
   "Making your ChatCube ID…": "Criando seu ChatCube ID…",
   "Mark as read": "Marcar como lida",
   "Mark as unread": "Marcar como não lida",
-  "Mastodon account": "Conta do Mastodon",
   "Mastodon: enter your server, e.g. mastodon.social.": "Mastodon: informe seu servidor, por ex. mastodon.social.",
-  "Mastodon: signed in as {0}": "Mastodon: conectado como {0}",
-  "Matrix account": "Conta do Matrix",
   "Matrix room keys": "Chaves de sala do Matrix",
   "Matrix, Telegram and Mastodon join the same list. Each network is an UltraIM module beside the program (Plugins/UltraIM).": "Matrix, Telegram e Mastodon entram na mesma lista. Cada rede é um módulo UltraIM ao lado do programa (Plugins/UltraIM).",
   "Matrix: could not write {0}": "Matrix: não foi possível gravar {0}",
@@ -207,7 +206,6 @@
   "Matrix: exporting the room keys…": "Matrix: exportando as chaves de sala…",
   "Matrix: importing the room keys…": "Matrix: importando as chaves de sala…",
   "Matrix: room keys saved to {0}": "Matrix: chaves de sala salvas em {0}",
-  "Matrix: signed in as {0}": "Matrix: conectado como {0}",
   "Matrix: this ChatCube was built without end-to-end encryption.": "Matrix: este ChatCube foi compilado sem criptografia de ponta a ponta.",
   "Matrix: {0}": "Matrix: {0}",
   "Matrix: {n} room key imported": {
@@ -236,6 +234,7 @@
   "Nickname": "Apelido",
   "No camera": "Sem câmera",
   "No messages yet": "Nenhuma mensagem ainda",
+  "No new messages": "Nenhuma mensagem nova",
   "No password - this computer signs in by itself": "Sem senha - este computador entra sozinho",
   "Nobody is blocked.": "Ninguém está bloqueado.",
   "Not confirmed yet - open the link we e-mailed you, then:": "Ainda não confirmado - abra o link que enviamos por e-mail e depois:",
@@ -259,6 +258,7 @@
   "Only the group's owner changes a public group's name and description.": "Só o dono muda o nome e a descrição de um grupo público.",
   "Open a section on the left and choose the page to set:": "Abra uma seção à esquerda e escolha a página a configurar:",
   "Open the folder": "Abrir a pasta",
+  "Open the newest unread chat": "Abrir a conversa não lida mais recente",
   "Opening the chat…": "Abrindo o chat…",
   "Opening the key vault…": "Abrindo o cofre de chaves…",
   "Organization, e.g. chat.zulip.org": "Organização, por ex. chat.zulip.org",
@@ -330,6 +330,7 @@
   "Server, e.g. mastodon.social": "Servidor, por ex. mastodon.social",
   "Set the relay your ID used in Settings > Networks > Relay.": "Defina o retransmissor que seu ID usava em Configurações > Redes > Retransmissor.",
   "Show all public groups ({0})": "Mostrar todos os grupos públicos ({0})",
+  "Show only the chats of {0} - click again for all": "Mostrar só as conversas de {0} - clique de novo para todas",
   "Show the whole chat again": "Mostrar a conversa inteira de novo",
   "Show when the other side is typing": "Mostrar quando o outro lado está digitando",
   "Sign in": "Entrar",
@@ -359,9 +360,7 @@
   "Sticker": "Figurinha",
   "System - the computer's look, light or dark": "Sistema - o visual do computador, claro ou escuro",
   "Take {0} out of {1}?": "Tirar {0} de {1}?",
-  "Telegram account": "Conta do Telegram",
   "Telegram: enter your phone number with its country code, or sign in with a QR code.": "Telegram: digite seu número de telefone com o código do país, ou entre com um código QR.",
-  "Telegram: signed in": "Telegram: conectado",
   "Tell the other side while I am typing": "Avisar o outro lado enquanto estou digitando",
   "The 6-digit code UltraAuthenticator shows": "O código de 6 dígitos que o UltraAuthenticator mostra",
   "The addresses of the people to add (@name:server), separated by commas:": "Os endereços das pessoas a adicionar (@nome:servidor), separados por vírgulas:",
@@ -389,8 +388,6 @@
   "The key that sends what is typed in the message field:": "A tecla que envia o que é digitado no campo de mensagem:",
   "The key to your ChatCube ID is encrypted with your password, so without it nobody can read the key - not even from a copy of the files. ChatCube asks for it at every start. Keep it safe: nobody can recover it for you.": "A chave do seu ChatCube ID é criptografada com sua senha, então sem ela ninguém consegue ler a chave - nem mesmo de uma cópia dos arquivos. O ChatCube a pede a cada inicialização. Guarde-a em segurança: ninguém pode recuperá-la para você.",
   "the local network": "a rede local",
-  "The Mastodon module was not found (Plugins/UltraIM).": "O módulo Mastodon não foi encontrado (Plugins/UltraIM).",
-  "The Matrix module was not found (Plugins/UltraIM).": "O módulo Matrix não foi encontrado (Plugins/UltraIM).",
   "The microphone could not be opened.": "Não foi possível abrir o microfone.",
   "The microphone could not be opened: {0}": "Não foi possível abrir o microfone: {0}",
   "The networks ChatCube talks through, and where each stands:": "As redes pelas quais o ChatCube se comunica, e a situação de cada uma:",
@@ -409,7 +406,7 @@
   "The same again": "A mesma de novo",
   "The send button beside the field sends either way, with the pictures and files waiting above it.": "O botão de enviar ao lado do campo envia de qualquer forma, com as imagens e arquivos que aguardam acima dele.",
   "the session ended - sign in again": "a sessão terminou - entre de novo",
-  "The Telegram module was not found (Plugins/UltraIM).": "O módulo Telegram não foi encontrado (Plugins/UltraIM).",
+  "The sign-in window could not be opened.": "Não foi possível abrir a janela de login.",
   "The text is on the clipboard.": "O texto está na área de transferência.",
   "The two new passwords are not the same.": "As duas novas senhas não são iguais.",
   "The two passwords are not the same.": "As duas senhas não são iguais.",
@@ -504,8 +501,11 @@
   "{0}: enter the server and your nickname.": "{0}: digite o servidor e seu apelido.",
   "{0}: enter the server, your account and your password.": "{0}: informe o servidor, sua conta e sua senha.",
   "{0}: enter your address and your password.": "{0}: informe seu endereço e sua senha.",
-  "{0}: signed in as {1}": "{0}: conectado como {1}",
   "{0}: {1}": "{0}: {1}",
+  "{n} chat": {
+    "one": "{n} conversa",
+    "other": "{n} conversas"
+  },
   "{n} found": {
     "one": "{n} encontrados",
     "other": "{n} encontrados"
@@ -513,6 +513,10 @@
   "{n} member": {
     "one": "{n} membro",
     "other": "{n} membros"
+  },
+  "{n} new message": {
+    "one": "{n} mensagem nova",
+    "other": "{n} mensagens novas"
   },
   "{n} new message - go to it": {
     "one": "{n} mensagem nova - ir até ela",
