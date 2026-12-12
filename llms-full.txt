@@ -34217,7 +34217,9 @@ On Windows the drag carries a private clipboard format that the target
 answers through `IDataObject::SetData`; on X11 it speaks XDS
 (`XdndDirectSave0`), so a file manager that does too names its folder the
 same way. A drop on anything that names no folder changes nothing. macOS has
-no native drag source yet: there the badge stops at the dialog's border.
+no such drag yet (`StartNativeSaveDrag`; files that exist are dragged out
+there, a file still to be saved is not): there the badge stops at the
+dialog's border.
 
 The icon is an element of its own, `UltraCanvasFileDragIcon`
 (`UltraCanvasFileDragIcon.h`), for any other save box that wants one. It
@@ -37943,15 +37945,17 @@ whole display when it is its own folder — exactly as a drag from another
 application is framed (see [Drops from elsewhere](#drops-from-elsewhere)).
 
 **Leaving the window** hands the same set over to the native OS drag (XDND on
-Linux, OLE `DoDragDrop` on Windows), so it can be dropped on any other
-application — an external file manager, an editor, another window of this
-application, … There the drop target performs the copy or move itself; when it
-reports a move the source folder is rescanned automatically. During that part
-of the drag the cursor shows whether the target accepts a copy or a move (hold
-Shift to suggest a move on Linux, Ctrl/Shift on Windows) and Escape cancels.
-On a platform with no native drag implementation (currently macOS) the
-window-wide drag simply keeps running instead of being dropped, so the gesture
-is never lost — it just cannot reach another application there.
+Linux, OLE `DoDragDrop` on Windows, an AppKit dragging session on macOS), so
+it can be dropped on any other application — an external file manager, an
+editor, another window of this application, … There the drop target performs
+the copy or move itself; when it reports a move the source folder is rescanned
+automatically. During that part of the drag the cursor shows whether the
+target accepts a copy or a move (hold Shift to suggest a move on Linux,
+Ctrl/Shift on Windows; on macOS the Finder moves within a volume and copies
+across volumes, Option makes it a copy) and Escape cancels. Where the native
+drag cannot start (no implementation on the platform, or the system refuses
+it) the window-wide drag simply keeps running instead of being dropped, so the
+gesture is never lost — it just cannot reach another application then.
 
 ### Drops from elsewhere
 
@@ -72173,6 +72177,13 @@ editor->InsertInlineImageFromFile("/path/logo.png", "Logo");
 editor->InsertInlineImageFromMemory("icon.png", "image/png", bytes, "warning");
 ```
 
+The two `...FromFile` calls read the file through `LoadOfficePicture`
+(`UltraCanvasOfficeClipboard.h`): PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF
+and WMF are stored as they are; any other picture this build reads (HEIC,
+AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
+pixels on its longer side; a file that is no picture is refused (`false`),
+whatever its name says.
+
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC
 OBJECT REPLACEMENT CHARACTER. That placeholder gives the picture one character's
@@ -72496,10 +72507,14 @@ Automation on Windows (Narrator, NVDA, JAWS) and NSAccessibility on macOS
 Press inside the selection and drag: the text moves to where the drop caret
 shows, and stays selected; hold Ctrl at the drop to copy it instead. One undo
 step takes the move back. A press inside the selection that does not move is
-an ordinary click. Image files dropped from another application are inserted
-where they are dropped, as pictures in the line; `onFilesDropped` lets a host
-take other files (or all of them). `enableDragAndDrop = false` turns dragging
-the selection off. The editing core's `MoveRange(range, target, copy)` does the
+an ordinary click. Picture files dropped from another application are
+inserted where they are dropped, as pictures in the line - every type
+`IsOfficePictureFile` names, read as `InsertInlineImageFromFile` reads them;
+`onFilesDropped` lets a host take other files (or all of them). A drop that
+holds no picture is not handled (the event returns `false` and the caret
+stays where it was), so it reaches the element's parents and the window's
+event filters: UltraOffice opens a dropped document in a tab that way.
+`enableDragAndDrop = false` turns dragging the selection off. The editing core's `MoveRange(range, target, copy)` does the
 move.
 
 ## Find and replace
@@ -72582,6 +72597,13 @@ the text. The element also keeps the styled blocks in a process-local buffer:
 a paste whose clipboard text still matches what was copied uses them, so
 copy/paste **inside the application loses nothing** (between two documents the
 pictures come along; notes, comments and bookmarks stay behind).
+
+Pictures paste as pictures in the line at the caret
+(`GetClipboardPictures`, `UltraCanvasOfficeClipboard.h`): picture files
+copied in a file manager - the files, not their paths - and an image with no
+text beside it (a screenshot, a picture copied in a browser or a drawing
+program). Text with a picture of it beside it (a spreadsheet's cells, a
+browser's selection) pastes as the text.
 
 A paste from another application uses its HTML when it offers some
 (`UCRichDocument::FromHTML`, which reads it through the HTMLReader's
@@ -77347,6 +77369,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSlideEdit.md
 - [Pictures and charts](#pictures-and-charts)
 - [The slide sorter and the notes](#the-slide-sorter-and-the-notes)
 - [Copy and paste](#copy-and-paste)
+  - [Pictures from files](#pictures-from-files)
 - [Accessibility](#accessibility)
 - [Drawing and print](#drawing-and-print)
 - [Text and tables in place](#text-and-tables-in-place)
@@ -77408,7 +77431,7 @@ a step: `change` edits a copy of the slide.
 | Shapes | `MoveSelection`, `NudgeSelection`, `SetShapeBox`, `SetSelectionBox`, `SetShapeRotation`, `DeleteSelection`, `DuplicateSelection`, `BringToFront`, `SendToBack`, `BringForward`, `SendBackward`, `SetShapeText` |
 | Pictures | `SetPictureCropBox`, `SetPictureCrop`, `ResetPictureCrop`, `PictureFullBox` |
 | Charts | `SetShapeChart`, `ChartDataRows`, `ChartWithDataRows` |
-| Inserting | `InsertTextBox`, `InsertGeometry` (a preset outline), `InsertPicture` (bytes, kept in `deck.pictures`), `InsertShape`, `InsertTable` |
+| Inserting | `InsertTextBox`, `InsertGeometry` (a preset outline), `InsertPicture` (bytes, kept in `deck.pictures`; in the middle of the slide) and `InsertPictureAt` (its middle on a point, kept on the slide), `InsertShape`, `InsertTable` |
 | Text | `SetShapeText` (plain lines), `FormatSelectedText` (every run and paragraph of the selected shapes, table cells too), `AllSelectedText` (a toggle's state) |
 | Tables | `TableCellBox`, `TableCellAt`, `InsertTableRow`, `DeleteTableRow`, `InsertTableColumn`, `DeleteTableColumn` |
 | Clipboard | `CopySelection`, `CutSelection`, `Paste` (in place, or offset on the slide the shapes came from) |
@@ -77546,10 +77569,41 @@ came from. Anything copied since pastes through
 | a chart copied from a spreadsheet (the office clipboard) | a chart shape holding its data, as large as it was (`InsertChart`) |
 | cells: an HTML table that is the whole fragment, or tab-separated text | a table in the banded look holding the cells' text, a bold, italic or right-aligned cell kept (`InsertTable(box, cells)`) |
 | a document's selection (HTML) | a text box keeping bold, italic, underline, colour, size, alignment and list items (`InsertFormattedTextBox`) |
+| picture files copied in a file manager | a picture each - the files, not their paths - a quarter of an inch apart, all selected, the file's name the alternative text (`GetClipboardPictures`, `InsertPictureAt`) |
 | a picture (an image flavour and no text) | a picture, its proportions kept (`InsertPicture`) |
 | plain text | a text box, a paragraph a line, in the deck's body font |
 
 Each is one undo step and lands in the middle of the slide.
+
+### Pictures from files
+
+Picture files dropped on the element from another program become pictures
+on the slide being edited, their middle where they were let go (in the
+middle of the slide when they were let go beside it - on the strip, on the
+desk round the slide), several a quarter of an inch apart and all selected.
+`onFilesDropped(paths)` asks the host first; returning `true` takes the drop.
+A drop that holds no picture, and any drop on the slide sorter, is not
+handled, so it reaches the element's parents and the window (UltraOffice
+opens a dropped document in a tab).
+
+A picture comes in through `OfficePicture` (`UltraCanvasOfficeClipboard.h`)
+whichever way it arrives - a drop, a paste, a host's Insert picture:
+
+```cpp
+#include "UltraCanvasOfficeClipboard.h"
+OfficePicture picture;
+if (IsOfficePictureFile(path) && LoadOfficePicture(path, OfficePictureUse::Slide, picture))
+    edit->Editor().InsertPictureAt(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
+                                   picture.widthPx, picture.heightPx,
+                                   edit->Editor().SlideWidth() / 2, edit->Editor().SlideHeight() / 2, picture.title);
+```
+
+| Function | What it does |
+|---|---|
+| `IsOfficePictureFile(path)` | whether the name is a picture's: the types kept as they are, and every bitmap type `UltraCanvasFileLoader` reads |
+| `MakeOfficePicture(bytes, hint, use, picture)` | the bytes as a picture: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF kept as they are (WebP too in a document; a deck gets it as PNG, which PowerPoint reads), anything else this build decodes stored as PNG, no larger than `kOfficePictureMaxSide` (4096) pixels; `false` for bytes that are no picture. `hint` is a file name (its stem becomes `title`) or a clipboard format |
+| `LoadOfficePicture(path, use, picture)` | the same from a file (a UTF-8 path) |
+| `GetClipboardPictures(use, pictures)` | what a paste takes as pictures: copied picture files, else the clipboard's image when no text is beside it |
 
 ```cpp
 #include "UltraCanvasOfficeClipboard.h"
@@ -77644,7 +77698,13 @@ row inserted under the header takes the body rows' look.
   with Ctrl+Shift+G; crop mode's left handle cropping half a picture (one
   step, drawn so); the sorter's click, Ctrl+click, Shift+click, a drag of two
   slides, Ctrl+D, Delete, a right-click and a double-click; a double-click on
-  a chart asking for its data.
+  a chart asking for its data; picture files dropped on the slide (where
+  they were let go, one undo step), beside it, among other files, with the
+  host asked first, and on the sorter.
+- `Tests/OfficeClipboardTest.cpp` - what pastes as what, and the pictures:
+  which files are pictures, a picture kept in its type or stored as PNG, a
+  file that is none refused, a clipboard image and copied picture files
+  pasted into a document and onto a slide, `InsertPictureAt`.
 - `Tests/PresentationPrintTest.cpp` - a slide drawn into a rectangle and
   nothing around it, prompt text, pages and the PDF.
 
@@ -124032,7 +124092,8 @@ already.
   moves the selected icons together (kept in `desktopIcons` by the entries'
   names) until the pointer is over another program's window (the windows
   the Task Manager lists, read when the drag starts): the icons go back and
-  the files continue as a native file drag (XDND on X11, OLE on Windows),
+  the files continue as a native file drag (XDND on X11, OLE on Windows, an
+  AppKit dragging session on macOS),
   which that program takes; one that moved them makes their icons go. A
   right click offers, for the whole selection, *Open*, *Show in the file
   manager*, *Rename* (one icon), *Delete* (into the trash, after one
@@ -127570,18 +127631,6 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
-
-==============================================================================
-FILE: Docs/UltraPress/changelog.d/start-window-text-size.md
-==============================================================================
-
-- **The start window follows the text size.** Every text in it is the
-  theme's size, and the window takes the page's height again when that
-  changes - a larger text size while it is open, a message of more lines.
-  A field's caption is never cut: its column widens for it ("Site name" at
-  a large text size), and one too long for half the row - a longer wording
-  in another language - is on two lines. (Framework:
-  `UltraCanvasStartPage` 1.7.1, `onHeightChanged`.)
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/README.md
