@@ -13,14 +13,16 @@
 //     0,0; a display left of or above it lies at negative coordinates. They
 //     are the units UltraCanvasMacOSWindow places and sizes a window in
 //     (SetWindowPosition, GetScreenBounds), so a rectangle from here goes
-//     to a window as it is. They are not the capture's pixels: a Retina
-//     display has its backing scale times as many (CaptureScreenImage).
+//     to a window as it is. They are not the capture's pixels: a display
+//     has `scale` times as many (DesktopScreenInfo::scale, its backing
+//     scale: the current mode's pixels across over its points across).
 //   - Which displays: the active ones. Of displays that mirror one another
 //     macOS lists one; a display that is asleep or closed is left out.
 //   - `number` stays 0: macOS numbers no display for the person.
 //
 // An embedded host (a window manager inside the program) answers before
 // macOS does, as in the fallback backend this replaces.
+// Version: 1.1.0 - DesktopScreenInfo::scale: the display's backing scale
 // Version: 1.0.0
 // Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
@@ -32,6 +34,7 @@
 #include <CoreGraphics/CoreGraphics.h>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -44,6 +47,19 @@ namespace {
 constexpr uint32_t kMaxDisplays = 32;
 
 int Whole(CGFloat value) { return static_cast<int>(std::lround(value)); }
+
+// Pixels per point of the display's current mode: 2 on a Retina display, 1
+// where the mode does not say
+float BackingScale(CGDirectDisplayID display) {
+    float scale = 1.0f;
+    if (CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display)) {
+        const size_t points = CGDisplayModeGetWidth(mode);
+        const size_t pixels = CGDisplayModeGetPixelWidth(mode);
+        if (points > 0 && pixels > 0) scale = static_cast<float>(pixels) / static_cast<float>(points);
+        CGDisplayModeRelease(mode);
+    }
+    return scale;
+}
 
 } // namespace
 
@@ -71,6 +87,7 @@ std::vector<DesktopScreenInfo> ListScreens() {
         screen.width = Whole(bounds.size.width);
         screen.height = Whole(bounds.size.height);
         screen.primary = displays[i] == mainDisplay;
+        screen.scale = BackingScale(displays[i]);
         if (screen.width > 0 && screen.height > 0) screens.push_back(screen);
     }
     return screens;

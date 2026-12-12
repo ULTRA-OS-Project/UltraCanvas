@@ -33,14 +33,16 @@
 //
 // Screen pixels are the pixels of UltraCanvasDesktopShell::ListScreens and
 // of the capture. On macOS windows are placed in points, which ListScreens
-// counts there too, and the capture is the main display in its own pixels;
-// the picker turns one into the other with the window's backing scale and
-// opens above the menu bar and the Dock. GetPlacement says where the picker
-// lies in the units of ListScreens on every platform.
+// counts there too, and the capture is one display in its own pixels - the
+// one the mouse pointer is on; the picker turns one into the other with
+// the capture's scale (DesktopScreenImage::scale) and opens on that
+// display, above the menu bar and the Dock. GetPlacement says where the
+// picker lies in the units of ListScreens on every platform.
 //
 // Moved here from UltraSnip (Apps/UltraSnip/ui/UltraSnipOverlay.*,
 // UltraSnipCapture.*), which it serves along with ChatCube's screenshot
 // button. Docs: Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md
+// Version: 1.2.1 - macOS: the picker opens on the display the capture shows (any of them)
 // Version: 1.2.0 - GetPlacement: the screen rectangle the picker covers, in the units windows
 //                  are placed in (a bar kept above it goes onto a monitor it covers)
 // Version: 1.1.0 - the picker's window is kept above every other, and Escape and Enter are held
@@ -187,7 +189,7 @@ public:
     // The rectangle of the screen the open picker covers, in the units a
     // window is placed in and UltraCanvasDesktopShell::ListScreens counts:
     // the capture's pixels on X11 and Windows, points on macOS, where the
-    // capture is the main display alone. A window kept above the picker
+    // capture is one display. A window kept above the picker
     // belongs on a monitor this touches. False while the picker is closed.
     bool GetPlacement(Rect2Di& area) const;
 

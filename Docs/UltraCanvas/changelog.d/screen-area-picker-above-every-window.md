@@ -43,9 +43,26 @@
   it at negative coordinates; no permission is asked and any thread may
   call. The units are points - what a window is placed and sized in on
   macOS - so a rectangle of `ListScreens` goes to `SetWindowPosition` as it
-  is on every platform. The capture there still counts the main display's
-  own pixels (its backing scale times as many on a Retina display).
+  is on every platform. A capture there counts a display's own pixels (its
+  backing scale times as many on a Retina display).
+- **`DesktopScreenInfo::scale` and `DesktopScreenImage::scale`**: the
+  capture's pixels per unit of `ListScreens`. 1 everywhere but on macOS,
+  where it is a display's backing scale: a monitor of `ListScreens` times
+  its `scale` is that monitor in the pixels `CaptureScreenImage` and
+  `CaptureScreenArea` count, and a capture's `x`, `y`, `width`, `height`
+  over its `scale` is where the picture lies in the units a window is
+  placed in. A caller no longer needs a window's backing scale to get from
+  one to the other.
+- **macOS captures the display the mouse pointer is on.** `CaptureScreen`
+  and `CaptureScreenImage` took the main display whatever the person was
+  looking at, so nothing on a second display could be captured. They take
+  the display under the pointer (the main one where that cannot be told),
+  and `CaptureScreenArea` takes its rectangle from the display it lies on.
+  One display at a time: each has pixels of its own, and a window cannot
+  span two while *Displays have separate Spaces* is on. The screen-area
+  picker opens on the captured display, placed and scaled from the
+  capture's `scale`.
 - **`UltraCanvasScreenAreaPicker::GetPlacement`**: the rectangle of the
   screen the open picker covers, in the units of `ListScreens` - for a
   window kept above the picker, which belongs on a monitor the picker
-  covers (macOS: the main display alone).
+  covers (macOS: one display).

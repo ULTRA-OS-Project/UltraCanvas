@@ -1,5 +1,7 @@
 // core/UltraCanvasScreenAreaPicker.cpp
 // See the header.
+// Version: 1.2.1 - macOS: placed and scaled from the capture's own scale
+//                  (DesktopScreenImage::scale), on the display the capture shows
 // Version: 1.2.0 - GetPlacement
 // Version: 1.1.0 - the window kept above every other (alwaysOnTop); Escape and Enter held for the
 //                  whole desktop while it is open (Windows, X11)
@@ -331,6 +333,16 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     config.height = shot.height;
     config.x = shot.x;
     config.y = shot.y;
+#if defined(__APPLE__)
+    // A window is placed and sized in points there: the capture's pixels
+    // over its scale, the backing scale of the display it shows - any of
+    // the Mac's displays, and the window is made on that one
+    const float pointScale = shot.scale > 0.0f ? shot.scale : 1.0f;
+    config.x = static_cast<int>(std::lround(shot.x / pointScale));
+    config.y = static_cast<int>(std::lround(shot.y / pointScale));
+    config.width = static_cast<int>(std::lround(shot.width / pointScale));
+    config.height = static_cast<int>(std::lround(shot.height / pointScale));
+#endif
     config.resizable = false;
     config.minimizable = false;
     config.maximizable = false;
@@ -348,12 +360,13 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     // The window covers the capture's pixels exactly (SetWindowSize takes
     // physical pixels, as the capture is)
 #if defined(__APPLE__)
-    // ...except on macOS, where a window is placed and sized in points: the
-    // capture's pixels over the backing scale
-    window_->SetWindowPosition(static_cast<int>(std::lround(shot.x / scale_)),
-                               static_cast<int>(std::lround(shot.y / scale_)));
-    window_->SetWindowSize(static_cast<int>(std::lround(shot.width / scale_)),
-                           static_cast<int>(std::lround(shot.height / scale_)));
+    // ...except on macOS, where a window is placed and sized in points. A
+    // logical pixel is a point there, so the capture's scale is the
+    // picture's too - not the scale of the display the window was made on,
+    // which is another one until the window has moved
+    scale_ = pointScale;
+    window_->SetWindowPosition(config.x, config.y);
+    window_->SetWindowSize(config.width, config.height);
 #else
     window_->SetWindowPosition(shot.x, shot.y);
     window_->SetWindowSize(shot.width, shot.height);

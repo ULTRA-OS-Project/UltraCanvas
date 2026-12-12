@@ -1312,7 +1312,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `OS/Linux/UltraCanvasLinuxDesktopShellSession.cpp`,
   `UltraCanvasLinuxDesktopShellAudio.cpp` and `UltraCanvasLinuxTrayHost.cpp`;
   a null backend elsewhere - except the screen capture on macOS
-  (ScreenCaptureKit, the main display) in
+  (ScreenCaptureKit, the display the mouse pointer is on) in
   `OS/MacOS/UltraCanvasMacOSScreenCapture.mm` and its displays and mouse
   pointer (Quartz Display Services, in points) in
   `OS/MacOS/UltraCanvasMacOSScreens.cpp`; `CanCaptureScreen` says

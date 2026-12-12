@@ -3,7 +3,9 @@
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
 // Version: 0.10.5 - the other monitors get wallpaper windows only where the desktop shell has a
-//                  backend: macOS lists its displays now and has no desktop window to cover them with
+//                  backend: macOS lists its displays now and has no desktop window to cover them
+//                  with; there a display whose size changes leaves the desktop's window as it is
+//                  (FollowPrimaryScreen made a new one)
 // Version: 0.10.4 - the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
 // Version: 0.10.3 - an info-bar icon's menu is titled with its name ("USB", "Wi-Fi") and has a switch
 //                  in the title that hides or shows the icon, the menu staying open; "Hide this icon" is gone
@@ -4115,6 +4117,22 @@ void UltraDesktopWindow::FollowPrimaryScreen() {
     const DesktopScreenInfo area = DesktopAreaNow(oneOfSeveral);
     if (area.width <= 0 || area.height <= 0) return;
     if (area.x == area_.x && area.y == area_.y && area.width == area_.width && area.height == area_.height) return;
+    if (!UltraCanvasDesktopShell::IsAvailable()) {
+        // Without a backend (macOS) the desktop is an ordinary window on
+        // the system's own desktop: it stays where the person put it, and a
+        // new one would open somewhere else, the old one closing under
+        // their hands. What is measured from the screen follows - the
+        // panels' and previews' bounds, the toasts' corner - and the bars
+        // are built anew only when the info panel changes its form.
+        const bool wasCompact = CompactInfoPanel();
+        area_ = area;
+        if (CompactInfoPanel() != wasCompact) {
+            BuildLayout();
+            RefreshDesktops();
+        }
+        PlaceNotifications();
+        return;
+    }
     auto fresh = CreateDesktopWindow(area, oneOfSeveral);
     if (!fresh) {
         debugOutput << "UltraDesktop: no window for the primary monitor at " << area.x << "," << area.y << std::endl;

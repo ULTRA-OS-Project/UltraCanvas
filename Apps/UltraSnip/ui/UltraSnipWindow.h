@@ -6,6 +6,7 @@
 // UltraCanvasZoomPanImage, a recording in the media viewer). Until there is
 // a snip the window is the bar alone. The window hides itself while a snip
 // is taken, so it is never in the picture, and comes back with the result.
+// Version: 0.6.2 - screenScale_: the capture's scale, for what is placed from its pixels
 // Version: 0.6.1 - the bar over the selection on macOS too, at the top centre of its screen
 // Version: 0.6.0 - the Print Screen key brings the bar up over the dimmed screen, as a start
 //                  does (it opened the selection alone); the bar is kept above the selection
@@ -172,6 +173,7 @@ private:
     UltraCanvas::TimerId hintTimer_ = 0;                // PlaceHintUnderBar once the bar has its frame
     UltraCanvas::DesktopScreenImage shot_;              // the frozen screen
     UltraCanvas::Rect2Di screenBounds_;                 // where the shot lies
+    float screenScale_ = 1.0f;                          // the shot's pixels per unit a window is placed in
     std::unique_ptr<UltraCanvas::UltraCanvasScreenAreaPicker> overlay_;   // the dimmed screen
     std::unique_ptr<UltraSnipRecorder> recorder_;
     std::unique_ptr<UltraSnipRecordingBar> recordingBar_;

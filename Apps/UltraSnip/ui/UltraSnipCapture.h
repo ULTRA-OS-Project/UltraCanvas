@@ -2,6 +2,7 @@
 // The arithmetic of a snip, with no window in sight so a test can run it:
 // where the recording bar goes so it stays out of the recording, the file a
 // snip goes to, and a file written whole under its UTF-8 name.
+// Version: 0.2.1 - ToWindowUnits
 // Version: 0.2.0 - RectBetween, ClipRect, CropToRgba, TopmostWindowAt and SnipWindowBounds moved to
 //                  the framework (UltraCanvasScreenAreaPicker.h), named here as before
 // Version: 0.1.1 - SnipFilePath
@@ -28,6 +29,13 @@ using UltraCanvas::ScreenArea::RectBetween;
 using UltraCanvas::ScreenArea::ClipRect;
 using UltraCanvas::ScreenArea::CropToRgba;
 using UltraCanvas::ScreenArea::TopmostWindowAt;
+
+// A rectangle of the capture's pixels in the units a window is placed in:
+// over `pixelsPerUnit`, the capture's scale (DesktopScreenImage::scale) - 1
+// on X11 and Windows, where a window is placed in pixels, a display's
+// backing scale on macOS, where it is placed in points. Anything not above
+// 0 counts as 1.
+UltraCanvas::Rect2Di ToWindowUnits(const UltraCanvas::Rect2Di& pixels, float pixelsPerUnit);
 
 // Where a bar of barWidth x barHeight goes so it does not lie over
 // `region`: centred above it with `gap` between, else below it, else at the

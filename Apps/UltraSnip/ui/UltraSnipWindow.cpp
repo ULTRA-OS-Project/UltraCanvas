@@ -1,8 +1,11 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.10.3 - what is placed from the capture's pixels (the hint, the recording bar) goes
+//                   through the capture's scale: right on a Mac's second display, which is
+//                   captured now when the pointer is on it
 // Version: 0.10.2 - while the screen is dimmed the bar opens on a screen the selection covers
-//                   (macOS dims the main display alone); macOS lists its displays and says
-//                   where the pointer is now, so the bar opens on the pointer's display there
+//                   (macOS dims one display); macOS lists its displays and says where the
+//                   pointer is now, so the bar opens on the pointer's display there
 // Version: 0.10.1 - the bar and the hint are placed in the units the window is placed in (points
 //                   on macOS), and on the window's own screen where no screens are listed
 //                   (macOS): the bar opened where the system put it, not at the top centre
@@ -534,6 +537,7 @@ void UltraSnipWindow::ArmNow() {
         return;
     }
     screenBounds_ = Rect2Di(shot_.x, shot_.y, shot_.width, shot_.height);
+    screenScale_ = shot_.scale > 0.0f ? shot_.scale : 1.0f;
     overlay_ = std::make_unique<UltraCanvasScreenAreaPicker>();
     overlay_->SetTitle("UltraSnip");
     overlay_->onSelected = [this](const Rect2Di& area) {
@@ -609,11 +613,10 @@ void UltraSnipWindow::PlaceHintUnderBar() {
     int x = 0, y = 0;
     window_->GetContentScreenOrigin(x, y);
     // The bar's content in the units the window is placed in, the top of
-    // the selection in the capture's pixels: both in logical pixels, which
-    // the hint is placed in
-    const float deviceScale = window_->GetDeviceScale() > 0.0f ? window_->GetDeviceScale() : 1.0f;
+    // the selection in the capture's pixels - over the capture's scale, in
+    // those units too: both in logical pixels, which the hint is placed in
     const float contentTop = static_cast<float>(y) / GeometryScale(*window_);
-    const float selectionTop = static_cast<float>(screenBounds_.y) / deviceScale;
+    const float selectionTop = static_cast<float>(screenBounds_.y) / screenScale_ / GeometryScale(*window_);
     const float unframed = static_cast<float>(kBarTopMargin + kBarHeight + 12);
     const float below = contentTop - selectionTop + static_cast<float>(kBarHeight + 12);
     overlay_->SetHintTop(std::max(unframed, below));
@@ -657,9 +660,10 @@ void UltraSnipWindow::LeaveArmed() {
 // say where the pointer is: in the units of ListScreens, which
 // SetWindowPosition takes (pixels on X11 and Windows, points on macOS).
 // While the screen is dimmed the bar belongs over the dimmed picture: of
-// the screens the selection covers only - macOS captures the main display
-// alone, and a bar on the display beside it would stand apart from what it
-// chooses from. Where no screens are listed, the screen the window is on.
+// the screens the selection covers only - macOS captures one display, the
+// one the pointer was on, and a bar on the display beside it would stand
+// apart from what it chooses from (the pointer may have moved on since).
+// Where no screens are listed, the screen the window is on.
 void UltraSnipWindow::PlaceBarTopCentre() {
     if (!window_) return;
     int screenX = 0, screenY = 0, screenWidth = 0, screenHeight = 0;
@@ -748,6 +752,7 @@ void UltraSnipWindow::TakeScreen() {
         return;
     }
     screenBounds_ = Rect2Di(shot_.x, shot_.y, shot_.width, shot_.height);
+    screenScale_ = shot_.scale > 0.0f ? shot_.scale : 1.0f;
     if (pending_.mode == SnipMode::FullScreen) {
         OnAreaChosen(screenBounds_);
         return;
@@ -858,7 +863,7 @@ void UltraSnipWindow::BeginRecording(const Rect2Di& area) {
         recordingBar_->onPause = [this]() { if (recorder_) recorder_->Pause(); TickRecording(); };
         recordingBar_->onResume = [this]() { if (recorder_) recorder_->Resume(); TickRecording(); };
         recordingBar_->onStop = [this]() { app_.PostToUIThread([this]() { StopRecording(); }); };
-        if (!recordingBar_->Open(area, screenBounds_)) {
+        if (!recordingBar_->Open(area, screenBounds_, screenScale_)) {
             // Without the bar there is no way to stop: do not record blind
             recorder_->Stop();
             recorder_.reset();

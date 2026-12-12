@@ -32,7 +32,17 @@
   desktop module lists the Mac's displays and says where the pointer is
   now, so the bar opens on the display the pointer is on, as on Windows and
   X11.
+- **A Mac's second display can be snipped.** Only the main display - the
+  one with the menu bar - was ever captured, dimmed and chosen from. The
+  display the mouse pointer is on is taken now: move the pointer to the
+  display you want before you start (or before the delay runs out), and the
+  dimmed picture, the bar and the hint open there. *Full screen* takes that
+  display; a recording records the area on it, with its bar beside the
+  area. One display at a time, as with the system's own selection.
 - **The bar stays with the dimmed screen.** While the screen is dimmed the
-  bar opens on a screen the selection covers. On a Mac that is the main
-  display, the only one captured: with the pointer on a second display the
-  bar would have opened there, beside the picture it chooses from.
+  bar opens on a screen the selection covers, also when the pointer has
+  moved to another display since.
+- **On a Retina Mac the recording bar is beside the area.** It was placed
+  from the capture's pixels where macOS places a window in points - at
+  twice the distance from the corner, usually off the area. It is placed in
+  points there now.

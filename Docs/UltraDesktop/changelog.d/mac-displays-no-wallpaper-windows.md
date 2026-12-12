@@ -8,3 +8,8 @@
 - On a Mac the desktop knows the main display's size now: its panels stay
   on that display, and the info panel takes its compact form on a display
   under 960 points high.
+- On a Mac a display whose size changes (another resolution, another main
+  display) leaves the desktop's window where it is. Knowing the size, the
+  desktop would have opened a new window for it and closed the one in use,
+  as it does where it covers a monitor; it only measures its panels and
+  notices anew there.
