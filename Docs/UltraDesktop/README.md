@@ -257,7 +257,12 @@ the right-hand monitor the primary.
   they are mounted, each with *Safely remove*: its volumes are unmounted once
   everything is written out and the drive is powered off, after which the
   panel says it can be pulled out - or that a program still has a file open
-  on it. Below them, the other USB devices. The list follows what is
+  on it, which it also says in a warning dialog (over the panel, or over the
+  desktop when the panel has closed meanwhile), so that a drive that is not
+  ready is not pulled out unnoticed. While one drive is being removed the
+  other *Safely remove* buttons are grey. A drive's size and mount point
+  stand on a line of their own under its name and button. Below them, the
+  other USB devices. The list follows what is
   plugged in while the panel is open. Through UDisks2 on Linux,
   Windows' "Safely Remove Hardware", and Finder's Eject on macOS.
 - **Wi-Fi**: the Wi-Fi panel beside the bar - Wi-Fi on a switch, the network
@@ -285,7 +290,9 @@ the right-hand monitor the primary.
   with *Connect* / *Disconnect* and *Remove* (unpair), the device's kind and,
   where it reports it, its battery on a line of their own under its name and
   buttons, and *Add device*, which looks for devices in pairing mode for a
-  minute and lists them with *Pair* (pair, trust, connect). Whatever fails -
+  minute and lists them with *Pair* (pair, trust, connect). The row of a
+  device being paired, connected, disconnected or removed says so in that
+  line ("Keyboard · connecting..."). Whatever fails -
   a pairing, a connection, the switch - says why in a warning dialog over the
   panel, as in the Wi-Fi panel; a pairing refused in the panel's own prompt
   does not. Through BlueZ on Linux, the Bluetooth API on Windows, IOBluetooth

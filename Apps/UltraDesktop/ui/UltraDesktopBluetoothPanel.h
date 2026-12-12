@@ -14,6 +14,7 @@
 // A change that fails - a pairing, a connection, the switch - says why in a
 // warning dialog over the panel (UltraDesktopPopupPanel::Warn), except a
 // pairing the person refused in the prompt.
+// Version: 0.5.0 - a row says what is being done to its device
 // Version: 0.4.0 - the info line under the name and buttons; what failed in a warning dialog
 // Version: 0.3.0 - requestOpen: pairings and connections a device starts
 // Version: 0.2.0 - the pairing prompt
@@ -60,7 +61,11 @@ private:
     void RebuildList();
     void AddDeviceRow(const UltraCanvas::WirelessBluetoothDevice& device, int index);
     void AddSectionLabel(const std::string& id, const std::string& text);
-    void Act(const std::string& busyText, std::function<std::string()> action);
+    // `device` and `deviceText`: the address of the device the change is
+    // about and what its row says meanwhile ("connecting..."); "" for a
+    // change that is about no device.
+    void Act(const std::string& busyText, std::function<std::string()> action, const std::string& device = {},
+             const std::string& deviceText = {});
     void SetMessage(const std::string& text, bool error);
     void Later(std::function<void()> task);
     void RestartTimer(unsigned intervalMs);
@@ -89,6 +94,8 @@ private:
     bool loading_ = false;
     // The person answered the pairing prompt with "no" during this change.
     bool declined_ = false;
+    std::string acting_;        // address of the device a change is running for, "" when none
+    std::string actingText_;    // ... and what its row says meanwhile
     std::string listSignature_;
     UltraCanvas::TimerId timer_ = 0;
     unsigned timerInterval_ = 0;

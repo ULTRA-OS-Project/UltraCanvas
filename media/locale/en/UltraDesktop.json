@@ -80,7 +80,8 @@
     "weekday|Th",
     "weekday|Tu",
     "weekday|We",
-    "Window"
+    "Window",
+    "{0} needs its password."
   ],
   "\"{0}\" cannot be a file's name.": "\"{0}\" cannot be a file's name.",
   "\"{0}\" was not deleted: {1}": "\"{0}\" was not deleted: {1}",
@@ -131,6 +132,10 @@
   "Birch": "Birch",
   "Bluetooth": "Bluetooth",
   "Bluetooth cannot be reached.": "Bluetooth cannot be reached.",
+  "Bluetooth device|connecting...": "connecting...",
+  "Bluetooth device|disconnecting...": "disconnecting...",
+  "Bluetooth device|pairing...": "pairing...",
+  "Bluetooth device|removing...": "removing...",
   "Bluetooth is off.": "Bluetooth is off.",
   "Bluetooth: no adapter": "Bluetooth: no adapter",
   "Bluetooth: off": "Bluetooth: off",
@@ -682,7 +687,6 @@
   "{0} grains/m³": "{0} grains/m³",
   "{0} in the last {1}": "{0} in the last {1}",
   "{0} items": "{0} items",
-  "{0} needs its password.": "{0} needs its password.",
   "{0} of {1} applications": "{0} of {1} applications",
   "{0} processor threads": "{0} processor threads",
   "{0} · {1}": "{0} · {1}",
