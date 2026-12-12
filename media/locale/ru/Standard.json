@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "Не удалось скопировать «{0}».",
   "\"{0}\" could not be deleted even with administrator permission.": "Не удалось удалить «{0}» даже с правами администратора.",
   "\"{0}\" could not be deleted.": "Не удалось удалить «{0}».",
+  "\"{0}\" could not be downloaded: {1}": "Не удалось загрузить «{0}»: {1}",
   "\"{0}\" could not be installed.": "Не удалось установить «{0}».",
   "\"{0}\" could not be moved to the Recycle Bin.": "Не удалось переместить «{0}» в корзину.",
   "\"{0}\" could not be moved to the Trash.": "Не удалось переместить «{0}» в корзину.",

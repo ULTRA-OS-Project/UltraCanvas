@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.67.0 - a file iCloud has not put on the device lists under its own name (iOS) and is
+//                  downloaded before it opens (FolderAccess::Download)
 // Version: 1.66.0 - New Folder on a remote drive goes into rename once the server has made it
 //                  and it is listed; a pasted, moved or renamed entry takes its thumbnails along
 //                  (ThumbnailDiskCache::CarryOver) instead of having them decoded again;
@@ -229,6 +231,7 @@
 #include "UltraCanvasDrawnMarks.h"
 #include "HTMLReader/HTMLDocument.h"   // HTML::DecodeEntities (the text preview)
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasFolderAccess.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasFileLoader.h"
@@ -3661,6 +3664,36 @@ namespace UltraCanvas {
             e.path = PathToUtf8(it->path());
             e.isSymlink = it->is_symlink(ec);   // d_type, no extra syscall
             e.isHidden = !e.name.empty() && e.name[0] == '.';
+
+#ifdef ULTRACANVAS_IOS
+            // iCloud Drive keeps a file it has not put on the device as a
+            // hidden stand-in, ".Name.ext.icloud": list it as the file it
+            // stands for, which ActivateEntry fetches before opening.
+            if (e.isHidden) {
+                std::string cloudName;
+                uint64_t cloudSize = 0;
+                if (FolderAccess::ReadCloudPlaceholder(e.path, cloudName, cloudSize)) {
+                    const fs::path real = it->path().parent_path() / PathFromUtf8(cloudName);
+                    std::error_code rec;
+                    if (fs::exists(real, rec)) continue;   // listed in its own right
+                    e.name = cloudName;
+                    e.path = PathToUtf8(real);
+                    e.isHidden = false;
+                    e.isSymlink = false;
+                    e.size = cloudSize;
+                    e.notDownloaded = true;
+                    struct stat cst{};
+                    if (::stat(PathToUtf8(it->path()).c_str(), &cst) == 0) {
+                        e.modifiedTime = cst.st_mtime;
+                        e.createdTime = cst.st_ctime;
+                    }
+                    e.extension = LowerExtension(e.name);
+                    ApplyEntryTypeInfo(e);
+                    out.push_back(std::move(e));
+                    continue;
+                }
+            }
+#endif
 
             // A dot name is hidden on every platform - skip it before paying
             // for the metadata call. Entries hidden by attribute (Windows) or
@@ -17360,6 +17393,35 @@ namespace UltraCanvas {
         // control does nothing. (Folders and archives entered above, filter
         // or not; a Hide filter never lists such a file in the first place.)
         if (!EntryPassesFileTypeFilter(e)) return;
+        if (FetchBeforeOpening(e, [this](const FilerEntry& here) { OpenActivatedEntry(here); }))
+            return;
+        OpenActivatedEntry(e);
+    }
+
+    bool UltraCanvasFilerWidget::FetchBeforeOpening(
+            const FilerEntry& e, std::function<void(const FilerEntry&)> open) {
+        // A file iCloud (or another provider) has not put on the device is
+        // fetched first, and opened once it is here: nothing could read it
+        // before. The view lists it again afterwards, as the file it now is.
+        if (!e.notDownloaded && !FolderAccess::NeedsDownload(e.path)) return false;
+        ShowLaunchPointer();
+        auto alive = thumbAlive;
+        FolderAccess::Download(e.path, [this, alive, e, open = std::move(open)](
+                                               bool ok, const std::string& why) {
+            if (!alive->load()) return;
+            if (!ok) {
+                ReportError(TrF("\"{0}\" could not be downloaded: {1}", e.name, why));
+                return;
+            }
+            FilerEntry here = e;
+            here.notDownloaded = false;
+            Refresh();
+            if (open) open(here);
+        });
+        return true;
+    }
+
+    void UltraCanvasFilerWidget::OpenActivatedEntry(const FilerEntry& e) {
         if (onFileActivated) {
             onFileActivated(e);
             return;
@@ -17375,6 +17437,8 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasFilerWidget::OpenEntryWithOS(const FilerEntry& e) {
+        if (FetchBeforeOpening(e, [this](const FilerEntry& here) { OpenEntryWithOS(here); }))
+            return;
         std::error_code ec;
         // An application bundle is a directory, and launching it is the
         // platform's business: the "Other application" launch path already

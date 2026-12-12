@@ -409,9 +409,9 @@ its own.
 - **UltraFiler's folders from the Files app, driven:** *+ Drive > Folder
   from the Files app...* and the bookmarks that bring them back
   (`UltraCanvasFolderAccess`) are compiled, but no CI step can pick a folder
-  in the simulator's picker, so they have not been seen working yet. An
-  iCloud file not downloaded to the device lists but does not open until the
-  Files app has fetched it.
+  in the simulator's picker, so they have not been seen working yet. Nor has
+  the download of an iCloud file on open (`FolderAccess::Download`): the
+  simulator has no iCloud account in CI.
 - **The App Store:** the export compliance answer
   (`ITSAppUsesNonExemptEncryption`) is the app owner's: what an app encrypts,
   and with what, is theirs to declare. The x86_64 simulator build has only

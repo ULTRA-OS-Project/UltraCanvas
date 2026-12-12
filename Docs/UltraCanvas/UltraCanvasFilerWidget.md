@@ -56,6 +56,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Desktop entries (.desktop)](#desktop-entries-desktop)
   - [macOS shortcuts and application bundles](#macos-shortcuts-and-application-bundles)
   - [What the host sees](#what-the-host-sees)
+  - [Files not on the device (iOS)](#files-not-on-the-device-ios)
 - [Selection info bar](#selection-info-bar)
   - [Showing the line in the host's status bar](#showing-the-line-in-the-hosts-status-bar)
 - [Files in use](#files-in-use)
@@ -1263,6 +1264,19 @@ and `FilerEntry::linkDisplayName` carry the result to the application.
 target is not here, or is not a file at all (a shell item, a web address) — so
 an application that can run Windows programs itself (`onFileActivated`) uses
 it to launch the real target.
+
+### Files not on the device (iOS)
+
+iCloud Drive keeps a file it has not downloaded as a hidden stand-in,
+`.Report.pdf.icloud`. On iOS the view lists it as `Report.pdf`, with the size
+the stand-in records, and sets `FilerEntry::notDownloaded`. Opening it —
+double-click, Enter, *Open with* the default application — downloads it first
+(`FolderAccess::Download`, with the busy pointer), lists the folder again and
+then opens it, through `onFileActivated` as any file; the entry the host
+receives has `notDownloaded` false. A file some other provider lists under
+its own name before fetching it (`FolderAccess::NeedsDownload`) is fetched the
+same way. A failure goes to `onError`. See
+[`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
 
 Because an icon is the file's identity rather than a courtesy preview, it is
 held apart from the content thumbnails: the two have **separate memory

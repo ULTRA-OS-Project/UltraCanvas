@@ -21,11 +21,27 @@
 // The bookmarks are the program's own state (iOS: its user defaults), never a
 // file the user sees. All calls belong on the UI thread.
 //
+// Files a cloud provider has not put on the device. iCloud keeps a file it
+// has not downloaded as a hidden stand-in, ".Report.pdf.icloud";
+// ReadCloudPlaceholder reads one as the file it stands for (a file display
+// lists it under its own name), NeedsDownload says whether a path is such a
+// file, and Download fetches it - through a coordinated read, which makes
+// iCloud or any other provider (a server the Files app knows) deliver it.
+//
+//     if (FolderAccess::NeedsDownload(path)) {
+//         FolderAccess::Download(path, [path](bool ok, const std::string& why) {
+//             if (ok) Open(path); else Report(why);
+//         });
+//     }
+//
+// Version: 1.1.0 - ReadCloudPlaceholder, NeedsDownload, Download: iCloud files not on the device
 // Version: 1.0.0
 // Last Modified: 2026-12-10
 // Author: UltraCanvas Framework
 #pragma once
 
+#include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -52,6 +68,27 @@ namespace FolderAccess {
     // provider removed - is forgotten. The first call opens them; later ones
     // answer from what is open.
     std::vector<std::string> Restore();
+
+    // An iCloud placeholder - a hidden ".<name>.icloud" file, the stand-in
+    // iCloud keeps for a file it has not downloaded - read as what it stands
+    // for: true with the file's name and size (from the placeholder's
+    // property list, else the name from the file name and a size of 0).
+    // False for any other file. Reads the file; no Apple API, so it answers
+    // on every platform (a Mac disk copied elsewhere carries them too).
+    bool ReadCloudPlaceholder(const std::string& placeholderPath,
+                              std::string& name, uint64_t& size);
+
+    // Is `path` a file a cloud provider keeps elsewhere and has not put on
+    // this device - its placeholder beside it, or a provider that says it is
+    // not downloaded? Always false where Download has nothing to do.
+    bool NeedsDownload(const std::string& path);
+
+    // Fetches `path` to the device, off the UI thread. `done` runs on the UI
+    // thread: true once the file can be read, or false and why (offline, the
+    // provider refused, five minutes without an answer). Where nothing needs
+    // downloading `done` runs at once with true.
+    void Download(const std::string& path,
+                  std::function<void(bool ok, const std::string& error)> done);
 
 } // namespace FolderAccess
 } // namespace UltraCanvas

@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "„{0}” nem másolható.",
   "\"{0}\" could not be deleted even with administrator permission.": "„{0}” rendszergazdai engedéllyel sem törölhető.",
   "\"{0}\" could not be deleted.": "„{0}” nem törölhető.",
+  "\"{0}\" could not be downloaded: {1}": "„{0}” nem tölthető le: {1}",
   "\"{0}\" could not be installed.": "„{0}” nem telepíthető.",
   "\"{0}\" could not be moved to the Recycle Bin.": "„{0}” nem helyezhető át a Lomtárba.",
   "\"{0}\" could not be moved to the Trash.": "„{0}” nem helyezhető át a Lomtárba.",

@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "לא ניתן היה להעתיק את \"{0}\".",
   "\"{0}\" could not be deleted even with administrator permission.": "לא ניתן היה למחוק את \"{0}\" גם עם הרשאת מנהל.",
   "\"{0}\" could not be deleted.": "לא ניתן היה למחוק את \"{0}\".",
+  "\"{0}\" could not be downloaded: {1}": "לא ניתן היה להוריד את \"{0}\": {1}",
   "\"{0}\" could not be installed.": "לא ניתן היה להתקין את \"{0}\".",
   "\"{0}\" could not be moved to the Recycle Bin.": "לא ניתן היה להעביר את \"{0}\" לסל המיחזור.",
   "\"{0}\" could not be moved to the Trash.": "לא ניתן היה להעביר את \"{0}\" לאשפה.",

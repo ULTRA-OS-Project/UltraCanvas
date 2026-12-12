@@ -70,19 +70,78 @@ calls answer from what is open.
 `Forget(path)` stops keeping a folder and ends this launch's access to it:
 move any display out of it first, since nothing there can be read after.
 
+## Files not on the device
+
+iCloud Drive keeps a file it has not downloaded as a hidden stand-in beside
+where the file would be: `.Report.pdf.icloud`, a property list with the
+file's name and size. Opening the path `Report.pdf` fails until the file is
+fetched. `FolderAccess` reads the stand-in and fetches the file:
+
+```cpp
+#include "UltraCanvasFolderAccess.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+using namespace UltraCanvas;
+
+// A listing: the stand-in shown as the file it stands for.
+bool ListAs(const std::string& placeholder, std::string& name, uint64_t& size) {
+    return FolderAccess::ReadCloudPlaceholder(placeholder, name, size);
+}
+
+// Opening: fetched first when it is not here.
+void OpenDocument(const std::string& path) {
+    if (!FolderAccess::NeedsDownload(path)) {
+        std::cout << "open " << path << "\n";
+        return;
+    }
+    FolderAccess::Download(path, [path](bool ok, const std::string& why) {
+        if (ok) std::cout << "open " << path << "\n";      // on the UI thread
+        else std::cout << "not downloaded: " << why << "\n";
+    });
+}
+```
+
+- `ReadCloudPlaceholder` reads the file, with no Apple API, so it answers on
+  every platform (a Mac disk copied elsewhere carries stand-ins too). The name
+  recorded in it wins over the one in the file name, unless it is not a plain
+  name; an unreadable one still stands for the file its name gives, size 0.
+- `NeedsDownload` (iOS) is true when the stand-in is there and the file is
+  not, or when the provider reports the file not current
+  (`NSURLUbiquitousItemDownloadingStatusKey`) - which covers providers other
+  than iCloud that list a file under its own name before fetching it.
+- `Download` (iOS) asks iCloud to start (`startDownloadingUbiquitousItemAtURL`)
+  and makes a coordinated read (`NSFileCoordinator`) off the UI thread, which
+  has any provider deliver the file. `done` runs on the UI thread: true once
+  the file can be read, false with the provider's reason (offline, the
+  account signed out), or after five minutes without an answer. Elsewhere it
+  calls `done(true, "")` at once and `NeedsDownload` is false.
+
+The file display (`UltraCanvasFilerWidget`) does this on iOS: a stand-in is
+listed under the file's name and size with `FilerEntry::notDownloaded` set,
+and opening it - double-click, Enter, *Open with* the default application -
+fetches it first, with the busy pointer, and opens it once it is here. A
+failure goes to `onError`.
+
 ## Notes
 
 - **The program's own state.** The bookmarks are in the app's user defaults
   (`UltraCanvasFolderAccess`), not in a file the person sees: nothing to load
   or save through `UltraCanvasFileLoader`.
 - **The UI thread.** Every call belongs there, as the picker does.
-- **iCloud files not on the device.** A listing shows them, but reading one
-  that iCloud has not downloaded yet fails until the Files app has fetched it.
-- **Implementation.** `core/UltraCanvasFolderAccess.cpp` (nothing to keep)
-  and `OS/iOS/UltraCanvasiOSFolderAccess.mm` (bookmarks), after Apple's
-  *Providing access to directories*.
+- **Not downloaded is not opened.** Only opening fetches: a thumbnail, a
+  copy or *Open with* another application of a file not on the device reads
+  nothing until it has been opened once (or fetched in the Files app).
+- **Implementation.** `core/UltraCanvasFolderAccess.cpp` (the stand-in
+  reader; nothing to keep or fetch elsewhere) and
+  `OS/iOS/UltraCanvasiOSFolderAccess.mm` (bookmarks, the coordinated read),
+  after Apple's *Providing access to directories* and *File Coordination*.
+- **Test.** `Tests/FolderAccessTest.cpp`: the stand-in reader and the
+  answers off iOS.
 
 ## Used by
 
 UltraFiler on iOS: *+ Drive > Folder from the Files app...* and the tree's
-*Files app* section.
+*Files app* section; the file display's download of an iCloud file on open.

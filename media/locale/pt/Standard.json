@@ -7,6 +7,7 @@
   "\"{0}\" could not be copied.": "Não foi possível copiar \"{0}\".",
   "\"{0}\" could not be deleted even with administrator permission.": "Não foi possível eliminar \"{0}\", nem mesmo com permissões de administrador.",
   "\"{0}\" could not be deleted.": "Não foi possível eliminar \"{0}\".",
+  "\"{0}\" could not be downloaded: {1}": "Não foi possível transferir \"{0}\": {1}",
   "\"{0}\" could not be installed.": "Não foi possível instalar \"{0}\".",
   "\"{0}\" could not be moved to the Recycle Bin.": "Não foi possível mover \"{0}\" para a Reciclagem.",
   "\"{0}\" could not be moved to the Trash.": "Não foi possível mover \"{0}\" para o lixo.",

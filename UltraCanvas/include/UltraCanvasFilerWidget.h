@@ -104,6 +104,7 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.66.0 - FilerEntry::notDownloaded: an iCloud file not on the device, fetched before it opens
 // Version: 1.65.0 - New Folder on a remote drive puts the folder up for renaming once the server
 //                  has made it; a paste, a move and a rename carry the thumbnails along
 //                  (ThumbnailDiskCache::CarryOver); RevealWhenListed, IsEntryOnScreen; Refresh
@@ -689,6 +690,10 @@ namespace UltraCanvas {
         // on disk, but it is drawn with the application's icon, named by the
         // application, and activated by launching it.
         bool isBundle    = false;
+        // A file a cloud provider (iCloud Drive) keeps elsewhere and has not
+        // put on this device: listed under its own name and size from the
+        // provider's stand-in, and fetched before it is opened (iOS).
+        bool notDownloaded = false;
         std::string linkTarget;
         // The name a shortcut calls itself, when that is not its file name:
         // a desktop entry's `Name=` ("Firefox Web Browser" for a file called
@@ -3701,6 +3706,13 @@ namespace UltraCanvas {
 
         void HandleItemClick(int index, bool ctrl, bool shift);
         void ActivateEntry(size_t index);          // double-click / Enter
+        void OpenActivatedEntry(const FilerEntry& e);   // ActivateEntry's last step: host or OS
+        // A file a cloud provider has not put on the device (notDownloaded,
+        // or FolderAccess::NeedsDownload): fetches it and calls `open` with
+        // it once it is here, and answers true; false, doing nothing, for any
+        // other file.
+        bool FetchBeforeOpening(const FilerEntry& e,
+                                std::function<void(const FilerEntry&)> open);
         void OpenContextMenu(const Point2Di& localPoint);
         std::vector<size_t> SelectionOrItem(int index) const;
         void SelectionToClipboard(bool cut);

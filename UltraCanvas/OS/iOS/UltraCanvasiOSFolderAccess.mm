@@ -12,6 +12,13 @@
 // process: access lasts while it is not stopped, and Forget stops it.
 // Apple: "Providing access to directories" (UIDocumentPickerViewController,
 // minimal bookmarks).
+//
+// A file iCloud (or another provider) has not put on the device is fetched
+// by a coordinated read: NSFileCoordinator makes the provider deliver the
+// file before its accessor runs, on a queue of its own, and gives up after
+// five minutes. An iCloud file is asked for first as well
+// (startDownloadingUbiquitousItemAtURL), which starts the transfer at once.
+// Version: 1.1.0 - NeedsDownload and Download: a coordinated read fetches a file not on the device
 // Version: 1.0.0
 // Last Modified: 2026-12-10
 // Author: UltraCanvas Framework
@@ -23,6 +30,8 @@
 
 #import <Foundation/Foundation.h>
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -186,6 +195,65 @@ namespace FolderAccess {
             for (NSString* key in s_order) paths.emplace_back(key.UTF8String);
         }
         return paths;
+    }
+
+    bool NeedsDownload(const std::string& path) {
+        @autoreleasepool {
+            NSString* nsPath = ToNS(path);
+            if (nsPath.length == 0) return false;
+            // iCloud's stand-in beside it: ".<name>.icloud".
+            NSString* placeholder = [[nsPath stringByDeletingLastPathComponent]
+                    stringByAppendingPathComponent:[NSString stringWithFormat:@".%@.icloud",
+                                                    nsPath.lastPathComponent]];
+            NSFileManager* files = [NSFileManager defaultManager];
+            if (![files fileExistsAtPath:nsPath] && [files fileExistsAtPath:placeholder])
+                return true;
+            // A provider that lists the file under its own name but has not
+            // fetched it: the ubiquitous-item status says so.
+            NSURL* url = [NSURL fileURLWithPath:nsPath];
+            NSString* status = nil;
+            if ([url getResourceValue:&status forKey:NSURLUbiquitousItemDownloadingStatusKey error:nil] &&
+                status && ![status isEqualToString:NSURLUbiquitousItemDownloadingStatusCurrent])
+                return true;
+            return false;
+        }
+    }
+
+    void Download(const std::string& path,
+                  std::function<void(bool ok, const std::string& error)> done) {
+        auto callback = std::make_shared<std::function<void(bool, const std::string&)>>(
+                std::move(done));
+        @autoreleasepool {
+            NSURL* url = [NSURL fileURLWithPath:ToNS(path)];
+            // Started at once for an iCloud file; an error only means it is
+            // not one, and the coordinated read below still fetches it.
+            [[NSFileManager defaultManager] startDownloadingUbiquitousItemAtURL:url error:nil];
+            NSFileCoordinator* coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+            // A provider that never answers (offline, a server away) must not
+            // hold the open for ever.
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)300 * NSEC_PER_SEC),
+                           dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                [coordinator cancel];
+            });
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                __block bool ok = false;
+                NSError* error = nil;
+                [coordinator coordinateReadingItemAtURL:url
+                                                options:0
+                                                  error:&error
+                                             byAccessor:^(NSURL* readable) {
+                    ok = [[NSFileManager defaultManager] isReadableFileAtPath:readable.path];
+                }];
+                std::string why;
+                if (!ok) {
+                    why = error ? std::string(error.localizedDescription.UTF8String)
+                                : std::string("The file could not be downloaded.");
+                }
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (*callback) (*callback)(ok, why);
+                });
+            });
+        }
     }
 
 } // namespace FolderAccess
