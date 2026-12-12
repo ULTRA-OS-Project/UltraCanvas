@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.67.0 - onFolderActivated: a folder opened in the display (double-click / Enter) asks
+//                  the host first, which may take the step over (ActivateEntry)
 // Version: 1.66.0 - New Folder on a remote drive goes into rename once the server has made it
 //                  and it is listed; a pasted, moved or renamed entry takes its thumbnails along
 //                  (ThumbnailDiskCache::CarryOver) instead of having them decoded again;
@@ -17343,6 +17345,10 @@ namespace UltraCanvas {
             enters = false;
 #endif
         if (enters) {
+            // A host that shows this display beside another may take the
+            // step over (onFolderActivated); otherwise the folder is entered
+            // here.
+            if (onFolderActivated && onFolderActivated(e)) return;
             SetPath(e.path);
             return;
         }

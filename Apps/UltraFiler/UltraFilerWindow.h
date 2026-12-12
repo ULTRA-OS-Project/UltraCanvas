@@ -81,6 +81,10 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.48.0 - OpenFolderFromPreview: a folder opened in the folder preview moves the folder
+//                  display to the folder the pane showed, the opened one selected in it - the
+//                  path bar, Back / Forward and the folder tree follow - and the pane on to
+//                  the opened folder (FinishPendingPreviewStep where a drive lists later)
 // Version: 1.47.0 - a folder uploads as a tree (QueueRemoteFolderUpload; merged into a folder on
 //                  the drive, a subfolder is made only when the drive does not list it); a failed transfer asks
 //                  Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files
@@ -1212,6 +1216,25 @@ private:
     // detail pane currently shows, and the pane - having nothing left to
     // preview - folds away.
     void PromoteFolderPreview();
+    // A folder opened in the folder preview (double-click or Enter on it
+    // there) takes the whole window one level down: the folder display
+    // moves to the folder the pane was showing - so the path bar, Back /
+    // Forward and the folder tree follow, as for any navigation, the tree
+    // bringing its row into view - with the opened folder selected in it,
+    // and the pane moves on to the opened folder. The display and the pane therefore always stand one level
+    // apart, the pane showing what is selected beside it, and every further
+    // folder opened in the pane repeats the step. True when the step was
+    // taken here; false leaves the entry to the pane, which then enters it
+    // in place - an archive, which the display does not preview as a
+    // folder, is browsed that way.
+    bool OpenFolderFromPreview(const FilerEntry& entry);
+    // The second half of that step where the display could not select the
+    // opened folder at once - a drive's folder whose listing arrives later:
+    // run when the active display has listed a folder, it selects the
+    // folder waited for (which brings the pane up on it), or lets the wait
+    // go when the display has moved elsewhere or something was selected
+    // meanwhile.
+    void FinishPendingPreviewStep();
     // Mirrors the preview toggle into every tab's filer: while the preview is
     // on, deleting the previewed file hands the selection to the neighbouring
     // entry, so the pane shows that file instead of folding away.
@@ -1744,6 +1767,17 @@ private:
     TimerId folderPreviewDelayTimer = InvalidTimerId;
     std::string pendingFolderPreviewPath;
     std::string folderPreviewReadyPath;
+    // OpenFolderFromPreview at work: the folder display is being moved and
+    // its selection set, and UpdatePreviewPane stands back until both are
+    // done - it would fold the pane away on the selection the navigation
+    // clears and bring it back a moment later, under the very double-click
+    // being handled inside it.
+    bool previewStepInProgress = false;
+    // The step's second half still owed (FinishPendingPreviewStep): the
+    // folder the display was moved to, and the folder to select in it once
+    // it is listed. Both empty when nothing is waited for.
+    std::string pendingPreviewStepParent;
+    std::string pendingPreviewStepFolder;
     // The file the preview pane last opened in the media viewer, as it was
     // then (its size and modification time, UltraCanvasFileStamp.h), and
     // when; the timer applies a change the throttle or a playing video held

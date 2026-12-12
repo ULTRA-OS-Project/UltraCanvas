@@ -65,6 +65,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.60.0 - a folder opened in the folder preview takes the window one level down: the
+//                  folder display moves to the folder the pane showed, the opened one selected
+//                  in it, and the pane shows the opened folder (OpenFolderFromPreview)
 // Version: 1.59.1 - iOS: an .app is never a bundle to launch or hide (macOS only)
 // Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
 //                  failed upload or download asks Retry / Skip / Skip all / Stop; a file
@@ -1586,8 +1589,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // a second filer widget in small-thumbnail mode. It is for looking, so
     // the hover icon menu stays off (the context menu still offers
     // everything); activating a file in it opens that file with the OS
-    // default application, and a double-clicked subfolder is entered right
-    // in the pane.
+    // default application, and a subfolder opened in it takes the whole
+    // window one level down (OpenFolderFromPreview): the folder display
+    // moves to the folder the pane showed and the pane to the subfolder.
     folderPreview = CreateFilerWidget("ufl-folder-preview", 0, 0, 0, 0);
     // Selecting a folder on a remote drive previews it like a local one;
     // without this the pane would ask the local filesystem and show nothing.
@@ -1617,6 +1621,13 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     folderPreview->onFileActivated = [this](const FilerEntry& entry) {
         if (OpenInUltraViewer(entry)) return;
         if (folderPreview) folderPreview->OpenEntryWithOS(entry);
+    };
+    // A folder opened in the pane is a step of the whole window, not of the
+    // pane alone: left to itself the pane moved on while the folder display,
+    // the path bar and the folder tree stayed where they were, and nothing
+    // on screen said where the pane had got to.
+    folderPreview->onFolderActivated = [this](const FilerEntry& entry) {
+        return OpenFolderFromPreview(entry);
     };
     // Work done through the pane's context menu (a paste, a delete, ...) is
     // work done in that folder, exactly as in the main folder display - the
@@ -7591,7 +7602,10 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
     // A drive's folder being fetched, or fetched again: what it waits for is
     // said on the status bar, not over the files.
     tab->filer->onListingPendingChanged = [this, tab](const std::string&) {
-        if (IsActiveTab(tab)) UpdateStatusBar();
+        if (!IsActiveTab(tab)) return;
+        UpdateStatusBar();
+        // The listing a folder opened in the folder preview waited for.
+        FinishPendingPreviewStep();
     };
     tab->filer->onFolderRefreshed = [this, tab]() {
         // The folder listing changed (a file operation, a drop, a rename):
@@ -7605,6 +7619,10 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
             searchInput->SetText(tab->filer->GetNameFilter());
         }
         UpdateStatusBar();
+        // A folder opened in the folder preview whose parent this display
+        // has only now listed (a drive) is selected here, which is what
+        // brings the pane up on it.
+        FinishPendingPreviewStep();
         UpdatePreviewPane();
     };
     tab->filer->onFileActivated = [this, tab](const FilerEntry& entry) {
@@ -10258,8 +10276,92 @@ void UltraFilerWindow::PromoteFolderPreview() {
     }
 }
 
+bool UltraFilerWindow::OpenFolderFromPreview(const FilerEntry& entry) {
+    if (!filer || !folderPreview || !previewShown || !previewShowsFolder) return false;
+    // A folder selected in the folder display is what the pane previews; an
+    // archive selected there is not, so the pane could not follow it - it
+    // is browsed in the pane, as before.
+    if (!entry.isDirectory || entry.path.empty()) return false;
+    // Copies: the navigation below re-lists both displays, and `entry` is
+    // the pane's.
+    const std::string parent = folderPreview->GetPath();
+    const std::string opened = entry.path;
+    if (parent.empty() || parent == opened) return false;
+
+    pendingPreviewStepParent.clear();
+    pendingPreviewStepFolder.clear();
+    CancelFolderPreviewTimer();
+
+    // The folder display one level down - Back / Forward, the path bar and
+    // the folder tree follow it (HandlePathChanged) - and the opened folder
+    // selected in it. The pane is left alone meanwhile.
+    previewStepInProgress = true;
+    NavigateTo(parent);
+    const bool arrived = filer && filer->GetPath() == parent;
+    const bool selected = arrived && filer->SelectPath(opened);
+    previewStepInProgress = false;
+
+    if (!arrived) {
+        // The display went elsewhere (or nowhere): the pane shows whatever
+        // is selected there now, and enters the folder itself.
+        UpdatePreviewPane();
+        return false;
+    }
+    // The tree has selected the folder the display moved to. Elsewhere it
+    // leaves its scroll position to the user, who navigates in the display
+    // and sees it move; this step was made in the pane, and a tree whose
+    // selected row is out of view would look as though it had not followed.
+    if (folderTree && TreeFollowsActiveDisplay())
+        folderTree->ScrollTo(folderTree->FindNode(parent));
+    if (selected) {
+        // This IS the double-click, so the wait that keeps a double-click
+        // in the folder display from flashing a preview does not apply: the
+        // pane moves on to the opened folder at once.
+        folderPreviewReadyPath = opened;
+        UpdatePreviewPane();
+        return true;
+    }
+    // The display does not list the folder yet: a drive's folder arrives
+    // later, and the pane has nothing selected to show until it does. The
+    // selection is made when the listing is in (FinishPendingPreviewStep).
+    pendingPreviewStepParent = parent;
+    pendingPreviewStepFolder = opened;
+    UpdatePreviewPane();
+    FinishPendingPreviewStep();   // the listing may be complete after all
+    return true;
+}
+
+void UltraFilerWindow::FinishPendingPreviewStep() {
+    if (pendingPreviewStepFolder.empty() || previewStepInProgress) return;
+    // Taken off the books first: the selection made below reports itself
+    // (onSelectionChanged), and nothing it starts may find the step still
+    // owed.
+    const std::string parent = std::move(pendingPreviewStepParent);
+    const std::string opened = std::move(pendingPreviewStepFolder);
+    pendingPreviewStepParent.clear();
+    pendingPreviewStepFolder.clear();
+    // The display moved on, or something was chosen in it meanwhile: the
+    // step is the user's no longer.
+    if (!filer || filer->GetPath() != parent || !filer->GetSelectionIndices().empty())
+        return;
+    // Ready before the selection is made: the selection is what brings the
+    // pane up (onSelectionChanged -> UpdatePreviewPane), and it does so
+    // without the double-click wait.
+    folderPreviewReadyPath = opened;
+    if (filer->SelectPath(opened)) return;
+    folderPreviewReadyPath.clear();
+    // Not listed. Fetched, and the folder is not in it: nothing to wait
+    // for. Still being fetched: the next listing comes back here.
+    if (filer->GetListingPendingStatus().empty()) return;
+    pendingPreviewStepParent = parent;
+    pendingPreviewStepFolder = opened;
+}
+
 void UltraFilerWindow::UpdatePreviewPane() {
     if (!split || !preview || !folderPreview) return;
+    // A folder opened in the pane is moving the folder display: the pane is
+    // brought up to date once, when that is done (OpenFolderFromPreview).
+    if (previewStepInProgress) return;
     // What the selection calls for: a single media file fills the pane with
     // the media viewer, a single folder with the folder preview filer
     // (showing that folder's content), anything else folds the pane away.
