@@ -1,3 +1,45 @@
+#### 2026-12-12 *0.8.15*
+- **An existing website opens, and its text is edited where it stands.** A
+  folder of HTML files - `UltraPress <folder>`, one of its `.html` files, or
+  *Open a site folder…* in the start window - opens in the new website
+  editor: the page is shown as a visitor sees it, with the site's own style
+  sheets and pictures (no scripts), and the folder's pages are listed at the
+  left.
+  - **The site is walked by its own links.** A click on a link - the menu -
+    shows the page it leads to; Back and Forward (Alt+Left, Alt+Right) work
+    as in a browser; `#fragments` scroll; a link out of the folder goes to
+    the system, a link to nothing is said in the status line.
+  - **A click on text edits it in place.** Enter keeps the change,
+    Shift+Enter starts a new line, Escape drops it. *A click on a link:
+    Edits its text* makes the menu's words editable too; the page's title is
+    a field in the side column.
+  - **Save writes only what changed.** The words go into the file's source
+    where they stand; the markup, attributes, indentation, entities,
+    comments, scripts and line ends are byte for byte what they were. Undo
+    and Redo per page (Ctrl+Z, Ctrl+Y), Save for all changed pages (Ctrl+S),
+    a question before closing over unsaved changes, and a file changed by
+    another program since it was opened is not overwritten.
+  - **Charsets.** UTF-8 as it is; Windows-1252 and ISO-8859-1 pages keep
+    their bytes and take new non-ASCII characters as numeric references;
+    pages in other charsets are shown but not edited.
+- **The whole program is translatable.** The block editor, the start window,
+  the media library and the messages the engine reports (a site that cannot
+  be opened, saved, published or uploaded; what a check finds; an import's
+  warnings) go through `Tr` like the website editor's: 255 texts in the
+  English catalogue `media/locale/en/UltraPress.json`, on the base sets
+  *Web* and *Text*, so that 44 of them - Publish, Draft, Hero, Bulleted
+  list, Cancel - are already translated in every language. A block type's
+  title and description, a page's status and a new block's sample text are
+  shown in the program's language; the names in the site's files (`hero`,
+  `draft`) stay as they are.
+  - The command line, the console's diagnostics, the starter site and
+    everything written into a published page stay as written: they are a
+    terminal's and the site's, not the window's.
+- **Fixed: UltraPress never found its catalogue.** The application started
+  its localisation under the path it was run by (`argv[0]`) where a name is
+  expected, so `media/locale/<language>/UltraPress.json` was looked for
+  under a name no file has. It starts as `UltraPress` now.
+
 #### 2026-12-12 *0.8.14*
 - **The look is chosen from three: System, Light or Dark.** The side column's button only flipped
   between light and dark, and once pressed there was no way back to following the desktop. It now
