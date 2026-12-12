@@ -4,6 +4,7 @@
 // import question a dropped file asks and the password a *.ucd is saved with. Each is an UltraCanvasWindow built
 // out of framework elements (spinners, dropdowns, text input, colour picker,
 // buttons) and reports through callbacks.
+// Version: 1.9.0 - UltraPaintDialogParts::LookColor: a colour of the light design, or the theme's role under a dark look
 // Version: 1.8.0 - UltraPaintImagePickerDialog: a grid of thumbnails to pick an image from
 // Version: 1.7.0 - every text in the person's language; BlendModeDisplayName for the blend-mode lists
 // Version: 1.6.0 - Scale Image: the resampling method and Sharpen after scaling
@@ -24,6 +25,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasColorPicker.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasRasterDocument.h"   // UCScaleImageOptions
 
 #include <functional>
@@ -242,6 +244,13 @@ namespace UltraPaintDialogParts {
     // A blend mode's name as a list shows it, in the person's language
     // (RasterBlendModeName is the English one).
     std::string BlendModeDisplayName(RasterBlendMode mode);
+    // UltraPaint's light look is its own design; under a dark look the same
+    // place takes the theme's role, so the bars, the desk behind the image
+    // and the dialogs are one dark look with the framework's elements.
+    inline Color LookColor(const Color& light, Color ThemeRoles::* dark) {
+        const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+        return theme.dark ? theme.roles.*dark : light;
+    }
 }
 
 } // namespace UltraCanvas

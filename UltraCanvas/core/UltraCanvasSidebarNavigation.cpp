@@ -1,6 +1,8 @@
 // core/UltraCanvasSidebarNavigation.cpp
 // The navigation column: sections, items, selection, keyboard, scrolling,
 // compact mode (UltraCanvasSidebarNavigation.h).
+// Version: 1.1.0 - icons as a mask in the item's text colour (SidebarStyle::iconsAsMask), but an item's whose
+//                  iconInOwnColors is set
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasSidebarNavigation.h"
@@ -141,6 +143,9 @@ namespace UltraCanvas {
     }
     void UltraCanvasSidebarNavigation::SetItemIcon(const std::string& id, const std::string& iconPath) {
         if (SidebarItem* item = Find(id)) { item->iconPath = iconPath; RequestRedraw(); }
+    }
+    void UltraCanvasSidebarNavigation::SetItemIconInOwnColors(const std::string& id, bool ownColors) {
+        if (SidebarItem* item = Find(id)) { item->iconInOwnColors = ownColors; RequestRedraw(); }
     }
     void UltraCanvasSidebarNavigation::SetItemTooltip(const std::string& id, const std::string& tooltip) {
         if (SidebarItem* item = Find(id)) item->tooltip = tooltip;
@@ -331,7 +336,9 @@ namespace UltraCanvas {
 
         if (auto icon = IconFor(item)) {
             if (!item.enabled) ctx->SetAlpha(0.45);
-            ctx->DrawImage(*icon, Rect2Dd(x, cy - style.iconSize / 2.0f, style.iconSize, style.iconSize), ImageFitMode::Contain);
+            const Rect2Dd iconRect(x, cy - style.iconSize / 2.0f, style.iconSize, style.iconSize);
+            if (style.iconsAsMask && !item.iconInOwnColors) ctx->DrawMask(text, *icon, iconRect, ImageFitMode::Contain);
+            else ctx->DrawImage(*icon, iconRect, ImageFitMode::Contain);
             if (!item.enabled) ctx->SetAlpha(1.0);
         }
         if (compact) {

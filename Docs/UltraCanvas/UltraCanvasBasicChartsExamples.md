@@ -112,6 +112,7 @@ window->AddChild(chartRow);
 | `SetRotateXAxisLabels(true, 45.0f)` | slanted x labels, for long or many labels |
 | `SetShowGrid(bool)`, `SetGridColor(color)` | the grid lines (on by default) |
 | `SetShowAxes(bool)` | the axes and their labels (on by default) |
+| `SetAxisColor(color)`, `SetPlotBorderColor(color)`, `SetValueLabelColor(color)` | the axes, their labels and the title (black by default), the plot rectangle's outline (a mid grey) and the numbers at the points or over the bars (black) — the ink and the line of the surface a chart sits on, for a chart on a dark one |
 | `SetBackgroundColor(color)`, `SetPlotAreaColor(color)` | the whole element (white by default; the element's own background, so `UltraCanvasUIElement::SetBackgroundColor` sets the same colour), and the plot rectangle |
 | `SetEmptyMessage(text, detail)`, `SetEmptyMessageColor(color)` | what the chart says, centred on its background, while it has no points — "No data to display" unless set; `detail` is an optional smaller line under it, and an empty `text` and `detail` leave the background alone |
 | `SetEmptyIcon(path, iconColor, badgeColor)` | an icon over that message: 32 px, or 28 px on a 54 px rounded badge when `badgeColor` is not transparent; `iconColor` paints a single-colour icon in that colour, transparent draws it as it is; an empty `path` takes it away |

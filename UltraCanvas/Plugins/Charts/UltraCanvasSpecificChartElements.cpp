@@ -1,5 +1,6 @@
 // Plugins/Charts/UltraCanvasSpecificChartElements.cpp
 // Specific chart element implementations with aligned X-axis positioning
+// Version: 1.3.1 - a horizontal bar chart's category labels in the chart's axisColor
 // Version: 1.3.0 - bars: the value axis reaches 0 before it is padded; a
 //                  horizontal orientation; a fixed value range; value labels
 // Version: 1.2.0 - zoomed line/area/scatter clip to the plot and hover only
@@ -336,8 +337,8 @@ namespace UltraCanvas {
         }
         if (!ctx || !dataSource || dataSource->GetPointCount() == 0) return;
 
-        ctx->SetStrokePaint(Color(0, 0, 0, 255));
-        ctx->SetTextPaint(Color(0, 0, 0, 255));
+        ctx->SetStrokePaint(axisColor);
+        ctx->SetTextPaint(axisColor);
         ctx->SetFontSize(10.0f);
 
         // The categories down the left, each centred on its row and ending

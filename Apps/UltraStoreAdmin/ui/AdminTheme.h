@@ -8,6 +8,9 @@
 // page uses: a wrapping text, a heading, a caption, a styled button, a
 // plain row or column, a surface, and Field (a labelled control). Nothing
 // here paints; the elements do.
+// Version: 0.3.0 - a dark look: each colour is a function (Panel(), TextSecondary() ...) - the design's token
+//                  under a light look, the theme's role under a dark one - and every element styled here is
+//                  styled again when the look changes
 // Version: 0.2.0 - the shop design's tokens, fonts and pills
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -18,36 +21,89 @@
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasTheme.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <string>
 
 namespace UltraStoreAdmin::Ui::Theme {
 
-// ===== colours (the design's tokens) =====
-inline const UltraCanvas::Color kPageBackground {255, 255, 255};   // the ground
-inline const UltraCanvas::Color kSurface        {255, 255, 255};
-inline const UltraCanvas::Color kSurfaceSoft    {248, 250, 252};   // #F8FAFC
-inline const UltraCanvas::Color kSurfaceMuted   {241, 245, 249};   // #F1F5F9
-inline const UltraCanvas::Color kBorder         {226, 232, 240};   // #E2E8F0
-inline const UltraCanvas::Color kBorderStrong   {203, 213, 225};   // #CBD5E1
-inline const UltraCanvas::Color kTextPrimary    { 15,  23,  42};   // #0F172A, the ink
-inline const UltraCanvas::Color kTextBody       { 51,  65,  85};   // #334155
-inline const UltraCanvas::Color kTextSecondary  {100, 116, 139};   // #64748B
-inline const UltraCanvas::Color kTextMuted      {148, 163, 184};   // #94A3B8
-inline const UltraCanvas::Color kAccent         { 37,  99, 235};   // #2563EB
-inline const UltraCanvas::Color kAccentHover    { 29,  78, 216};
-inline const UltraCanvas::Color kAccentPressed  { 30,  64, 175};
-inline const UltraCanvas::Color kAccentSoft     {219, 234, 254};   // #DBEAFE
-inline const UltraCanvas::Color kAccentSoftText { 29,  78, 216};
-inline const UltraCanvas::Color kRowHover       {241, 245, 249};
-inline const UltraCanvas::Color kRowSelected    {219, 234, 254};
-inline const UltraCanvas::Color kDanger         {220,  38,  38};
-inline const UltraCanvas::Color kDangerHover    {185,  28,  28};
-inline const UltraCanvas::Color kDangerPressed  {153,  27,  27};
-inline const UltraCanvas::Color kSuccess        { 21, 128,  61};
-inline const UltraCanvas::Color kTrack          {226, 232, 240};
+// ===== colours =====
+// The light look is the design's tokens, as they are. The dark look is the
+// framework theme's roles (UltraCanvasTheme.h), so the surfaces here and the
+// elements that style themselves (fields, lists, the sidebar) are one dark
+// look, with the design's status colours lifted to read on a dark panel.
+// Which of the two is the desktop's, Appearance.conf's over it, or the look
+// chosen for this program alone (Settings > Display > Theme). Each colour is
+// a function read when an element is styled, and handed over uncalled where
+// an element is to keep it (a Tone): UltraCanvasThemeFollow calls it again
+// when the look changes, so an open window turns dark or light at once.
+using Tone = UltraCanvas::UltraCanvasThemeFollow::Tone;
+
+inline const UltraCanvas::ThemeRoles& Roles() { return UltraCanvas::UltraCanvasTheme::Current().roles; }
+inline bool Dark() { return UltraCanvas::UltraCanvasTheme::Current().dark; }
+// The design's token under a light look, the theme's role under a dark one.
+inline UltraCanvas::Color Look(const UltraCanvas::Color& light, UltraCanvas::Color UltraCanvas::ThemeRoles::* dark) {
+    return Dark() ? Roles().*dark : light;
+}
+// The design's token under a light look, a colour of its hue made for a dark panel under a dark one.
+inline UltraCanvas::Color Look(const UltraCanvas::Color& light, const UltraCanvas::Color& dark) {
+    return Dark() ? dark : light;
+}
+// A colour moved toward white (by > 0) or black (by < 0).
+inline UltraCanvas::Color Shade(const UltraCanvas::Color& c, int by) {
+    auto step = [by](uint8_t v) { return static_cast<uint8_t>(std::max(0, std::min(255, static_cast<int>(v) + by))); };
+    return UltraCanvas::Color(step(c.r), step(c.g), step(c.b), c.a);
+}
+// The text that reads on a filled surface: white, or a near-black ink where
+// white does not reach 4.5:1 (the lighter red of a dark look).
+inline UltraCanvas::Color InkOn(const UltraCanvas::Color& fill) {
+    const UltraCanvas::Color white(255, 255, 255, 255);
+    return UltraCanvas::UltraCanvasTheme::Contrast(white, fill) >= 4.5 ? white : UltraCanvas::Color(16, 20, 28, 255);
+}
+
+inline UltraCanvas::Color PageBackground() { return Look({255, 255, 255}, &UltraCanvas::ThemeRoles::ground); }   // the ground
+inline UltraCanvas::Color Panel()          { return Look({255, 255, 255}, &UltraCanvas::ThemeRoles::panel); }    // a surface
+inline UltraCanvas::Color PanelSoft()      { return Look({248, 250, 252}, &UltraCanvas::ThemeRoles::well); }     // #F8FAFC, every other row
+inline UltraCanvas::Color PanelMuted()     { return Look({241, 245, 249}, &UltraCanvas::ThemeRoles::ground); }   // #F1F5F9
+inline UltraCanvas::Color Border()         { return Look({226, 232, 240}, &UltraCanvas::ThemeRoles::line); }     // #E2E8F0
+inline UltraCanvas::Color BorderStrong()   { return Look({203, 213, 225}, &UltraCanvas::ThemeRoles::lineStrong); } // #CBD5E1
+inline UltraCanvas::Color TextPrimary()    { return Look({ 15,  23,  42}, &UltraCanvas::ThemeRoles::ink); }      // #0F172A, the ink
+inline UltraCanvas::Color TextBody()       { return Look({ 51,  65,  85}, &UltraCanvas::ThemeRoles::ink); }      // #334155
+inline UltraCanvas::Color TextSecondary()  { return Look({100, 116, 139}, &UltraCanvas::ThemeRoles::inkMuted); } // #64748B
+inline UltraCanvas::Color TextMuted()      { return Look({148, 163, 184}, &UltraCanvas::ThemeRoles::inkFaint); } // #94A3B8
+inline UltraCanvas::Color Accent()         { return Look({ 37,  99, 235}, &UltraCanvas::ThemeRoles::accent); }   // #2563EB
+inline UltraCanvas::Color AccentHover()    { return Look({ 29,  78, 216}, &UltraCanvas::ThemeRoles::accentHover); }
+inline UltraCanvas::Color AccentPressed()  { return Dark() ? Shade(Roles().accentHover, 20) : UltraCanvas::Color(30, 64, 175); }
+inline UltraCanvas::Color OnAccent()       { return Look({255, 255, 255}, &UltraCanvas::ThemeRoles::onAccent); }
+inline UltraCanvas::Color AccentSoft()     { return Look({219, 234, 254}, &UltraCanvas::ThemeRoles::accentSoft); } // #DBEAFE
+inline UltraCanvas::Color AccentSoftText() { return Look({ 29,  78, 216}, UltraCanvas::Color(147, 197, 253)); }  // blue text on a surface
+inline UltraCanvas::Color RowHover()       { return Look({241, 245, 249}, &UltraCanvas::ThemeRoles::hover); }
+inline UltraCanvas::Color RowSelected()    { return Look({219, 234, 254}, &UltraCanvas::ThemeRoles::accentSoft); }
+inline UltraCanvas::Color Danger()         { return Look({220,  38,  38}, &UltraCanvas::ThemeRoles::danger); }
+inline UltraCanvas::Color DangerHover()    { return Dark() ? Shade(Roles().danger, 18) : UltraCanvas::Color(185, 28, 28); }
+inline UltraCanvas::Color DangerPressed()  { return Dark() ? Shade(Roles().danger, -24) : UltraCanvas::Color(153, 27, 27); }
+inline UltraCanvas::Color OnDanger()       { return Dark() ? InkOn(Roles().danger) : UltraCanvas::Color(255, 255, 255); }
+inline UltraCanvas::Color Positive()       { return Look({ 21, 128,  61}, UltraCanvas::Color( 74, 222, 128)); }  // published
+inline UltraCanvas::Color Warning()        { return Look({180,  83,   9}, UltraCanvas::Color(251, 191,  36)); }  // not published yet
+inline UltraCanvas::Color Track()          { return Look({226, 232, 240}, &UltraCanvas::ThemeRoles::lineStrong); } // behind a share bar
+// A filled button that cannot be pressed: the design's pale tint, or the
+// fill most of the way to the dark panel.
+inline UltraCanvas::Color Faded(const UltraCanvas::Color& fill, const UltraCanvas::Color& lightTint) {
+    return Dark() ? fill.Blend(Roles().panel, 0.6f) : lightTint;
+}
+
+// The three an element keeps (UltraCanvasThemeFollow): set now, and again
+// when the look changes.
+template <class E> void Fill(const std::shared_ptr<E>& e, Tone tone) { UltraCanvas::UltraCanvasThemeFollow::Fill(e, tone); }
+template <class E> void Ink(const std::shared_ptr<E>& e, Tone tone) { UltraCanvas::UltraCanvasThemeFollow::Ink(e, tone); }
+template <class E> void Frame(const std::shared_ptr<E>& e, float width, Tone tone, float radius = 0.0f) {
+    UltraCanvas::UltraCanvasThemeFollow::Frame(e, width, tone, radius);
+}
 
 // ===== type =====
 inline const char* kDisplayFont = "Manrope";
@@ -87,11 +143,11 @@ inline std::string Icon(const char* name) {
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Text(const std::string& id, const std::string& text,
                                                            float size = 13.0f,
                                                            UltraCanvas::FontWeight weight = UltraCanvas::FontWeight::Normal,
-                                                           const UltraCanvas::Color& color = kTextPrimary,
+                                                           Tone color = TextPrimary,
                                                            const char* family = kBodyFont) {
     auto label = std::make_shared<UltraCanvas::UltraCanvasLabel>(id, text);
     label->SetFont(family, size, weight);
-    label->SetTextColor(color);
+    Ink(label, color);
     label->SetWrap(UltraCanvas::TextWrap::WrapWordChar);
     label->SetAlignment(UltraCanvas::TextAlignment::Left, UltraCanvas::VerticalAlignment::Top);
     return Pin(label);
@@ -99,11 +155,11 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Text(const std::string& id
 
 // A page's heading, in Manrope.
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Heading(const std::string& id, const std::string& text) {
-    return Text(id, text, 24.0f, UltraCanvas::FontWeight::Bold, kTextPrimary, kDisplayFont);
+    return Text(id, text, 24.0f, UltraCanvas::FontWeight::Bold, TextPrimary, kDisplayFont);
 }
 
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Caption(const std::string& id, const std::string& text) {
-    return Text(id, text, 12.0f, UltraCanvas::FontWeight::Normal, kTextSecondary);
+    return Text(id, text, 12.0f, UltraCanvas::FontWeight::Normal, TextSecondary);
 }
 
 // Primary: the accent, white text. Secondary: white with a border. Danger:
@@ -117,40 +173,45 @@ inline UltraCanvas::ButtonStyle ButtonStyleFor(ButtonKind kind) {
     s.fontFamily   = kBodyFont;
     s.fontSize     = 13.0f;
     s.fontWeight   = UltraCanvas::FontWeight::Bold;
-    s.focusedColor = kAccent;
+    s.focusedColor = Accent();
     switch (kind) {
         case ButtonKind::Primary:
-            s.normalColor = kAccent; s.hoverColor = kAccentHover; s.pressedColor = kAccentPressed;
-            s.disabledColor = UltraCanvas::Color(191, 205, 235, 255);
-            s.normalTextColor = s.hoverTextColor = s.pressedTextColor = s.disabledTextColor = UltraCanvas::Colors::White;
-            s.borderColor = kAccent;
+            s.normalColor = Accent(); s.hoverColor = AccentHover(); s.pressedColor = AccentPressed();
+            s.disabledColor = Faded(Accent(), UltraCanvas::Color(191, 205, 235, 255));
+            s.normalTextColor = s.hoverTextColor = s.pressedTextColor = OnAccent();
+            s.disabledTextColor = Dark() ? OnAccent().Blend(s.disabledColor, 0.35f) : OnAccent();
+            s.borderColor = Accent();
             break;
         case ButtonKind::Danger:
-            s.normalColor = kDanger; s.hoverColor = kDangerHover; s.pressedColor = kDangerPressed;
-            s.disabledColor = UltraCanvas::Color(240, 180, 180, 255);
-            s.normalTextColor = s.hoverTextColor = s.pressedTextColor = s.disabledTextColor = UltraCanvas::Colors::White;
-            s.borderColor = kDanger;
+            s.normalColor = Danger(); s.hoverColor = DangerHover(); s.pressedColor = DangerPressed();
+            s.disabledColor = Faded(Danger(), UltraCanvas::Color(240, 180, 180, 255));
+            s.normalTextColor = s.hoverTextColor = s.pressedTextColor = OnDanger();
+            s.disabledTextColor = Dark() ? OnDanger().Blend(s.disabledColor, 0.35f) : OnDanger();
+            s.borderColor = Danger();
             break;
         case ButtonKind::Secondary:
-            s.normalColor = kSurface; s.hoverColor = kRowHover; s.pressedColor = kRowSelected;
-            s.disabledColor = kSurfaceMuted;
-            s.normalTextColor = s.hoverTextColor = s.pressedTextColor = kTextPrimary;
-            s.disabledTextColor = kTextMuted;
-            s.borderColor = kBorderStrong;
+            s.normalColor = Panel(); s.hoverColor = RowHover(); s.pressedColor = RowSelected();
+            s.disabledColor = PanelMuted();
+            s.normalTextColor = s.hoverTextColor = s.pressedTextColor = TextPrimary();
+            s.disabledTextColor = TextMuted();
+            s.borderColor = BorderStrong();
             break;
     }
     return s;
 }
 
+// The kind's style on a button, and again from the new theme when the look changes.
+inline void Style(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& b, ButtonKind kind) {
+    UltraCanvas::UltraCanvasThemeFollow::Style(b, "style", [kind](UltraCanvas::UltraCanvasButton& x, const UltraCanvas::UltraCanvasTheme&) {
+        x.SetStyle(ButtonStyleFor(kind));
+    });
+}
+
 inline std::shared_ptr<UltraCanvas::UltraCanvasButton> Button(const std::string& id, const std::string& text,
                                                               float width, ButtonKind kind = ButtonKind::Secondary) {
     auto b = UltraCanvas::CreateButton(id, 0, 0, width, kControlHeight, text);
-    b->SetStyle(ButtonStyleFor(kind));
+    Style(b, kind);
     return Pin(b);
-}
-
-inline void Style(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& b, ButtonKind kind) {
-    if (b) b->SetStyle(ButtonStyleFor(kind));
 }
 
 // A container that arranges and never scrolls.
@@ -178,11 +239,11 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Column(const std::stri
     return Pin(col);
 }
 
-// A white rounded surface with the design's corners, a column.
+// A rounded surface with the design's corners, a column: white, or the dark look's panel.
 inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Surface(const std::string& id, float gap = kInnerGap) {
     auto col = Column(id, gap);
-    col->SetBackgroundColor(kSurface);
-    col->SetBorders(1.0f, kBorder, kSurfaceRadius);
+    Fill(col, Panel);
+    Frame(col, 1.0f, Border, kSurfaceRadius);
     col->SetPadding(20.0f);
     return col;
 }
@@ -192,7 +253,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Field(const std::strin
                                                                 const std::shared_ptr<UltraCanvas::UltraCanvasUIElement>& control,
                                                                 bool grow = false) {
     auto row = Row(id, kGap);
-    auto text = Text(id + ".label", label, 13.0f, UltraCanvas::FontWeight::Normal, kTextBody);
+    auto text = Text(id + ".label", label, 13.0f, UltraCanvas::FontWeight::Normal, TextBody);
     text->SetElementSize(UltraCanvas::CSSLayout::Dimension::Px(180), UltraCanvas::CSSLayout::Dimension::Auto());
     row->AddChild(text);
     Pin(control);

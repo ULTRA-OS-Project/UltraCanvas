@@ -17,6 +17,9 @@
 //
 // Self-rendered (no child widgets), like UltraCanvasToolbar and the chips.
 //
+// Version: 1.2.0 - SidebarStyle::iconsAsMask, SetIconsAsMask: line icons in the item's text colour, so black
+//                  icons show on a dark look; SidebarItem::iconInOwnColors, SetItemIconInOwnColors keep a
+//                  coloured icon out of it
 // Version: 1.1.0 - SidebarStyle::FromTheme, ApplyTheme: the sidebar follows the theme; a SetStyle by hand stops
 //                  the following
 // Version: 1.0.0
@@ -40,6 +43,7 @@ namespace UltraCanvas {
         std::string badgeText;       // "3", "new"; empty for none
         std::string tooltip;         // shown in compact mode; the label when empty
         bool enabled = true;
+        bool iconInOwnColors = false;   // a coloured icon: never drawn as a mask (SidebarStyle::iconsAsMask)
     };
 
     struct SidebarSection {
@@ -67,6 +71,9 @@ namespace UltraCanvas {
         float itemPaddingH         = 10.0f;     // inside an item row
         float iconSize             = 18.0f;
         float iconGap              = 10.0f;
+        // Icons drawn as a mask in the item's text colour, not as pictures:
+        // for a set of black line icons, which would not show on a dark look
+        bool iconsAsMask           = false;
         float cornerRadius         = 6.0f;
         float indicatorWidth       = 3.0f;
         float badgeHeight          = 18.0f;
@@ -122,6 +129,7 @@ namespace UltraCanvas {
         void SetItemEnabled(const std::string& id, bool enabled);
         void SetItemLabel(const std::string& id, const std::string& label);
         void SetItemIcon(const std::string& id, const std::string& iconPath);
+        void SetItemIconInOwnColors(const std::string& id, bool ownColors);
         void SetItemTooltip(const std::string& id, const std::string& tooltip);
         void SetSectionTitle(int sectionIndex, const std::string& title);
 
@@ -146,6 +154,11 @@ namespace UltraCanvas {
         void SetStyle(const SidebarStyle& newStyle);
         void ApplyTheme(const UltraCanvasTheme& theme) override { SetStyle(SidebarStyle::FromTheme(theme, style)); }
         const SidebarStyle& GetStyle() const { return style; }
+        // Every icon in the item's text colour (SidebarStyle::iconsAsMask),
+        // but an item's whose iconInOwnColors is set.
+        // Not a SetStyle: the sidebar keeps following the theme
+        void SetIconsAsMask(bool asMask) { style.iconsAsMask = asMask; RequestRedraw(); }
+        bool GetIconsAsMask() const { return style.iconsAsMask; }
         SidebarStyle& GetStyle() { return style; }
 
         // ----- callbacks -----
