@@ -4941,6 +4941,45 @@ if(LIBARCHIVE_TEST_FOUND)
     )
     message(STATUS "    Test registered: VirtualFSExtractSafetyTest")
 
+    # ===== VIRTUALFS TRUNCATED ARCHIVE TEST =====
+    # An archive cut inside an entry: the walk ends at the entry that cannot
+    # be passed over, and what lies behind it is a read error, not "no such
+    # entry".
+    message(STATUS "  Building VirtualFSTruncatedArchiveTest...")
+    add_executable(VirtualFSTruncatedArchiveTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/VirtualFSTruncatedArchiveTest.cpp
+        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSManager.cpp
+        ${ULTRACANVAS_ROOT}/VirtualFS/core/VirtualFSCompression.cpp
+        ${ULTRACANVAS_ROOT}/VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
+        ${ULTRACANVAS_ROOT}/UltraCanvas/third_party/miniz/miniz.c
+    )
+    target_include_directories(VirtualFSTruncatedArchiveTest PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${ULTRACANVAS_ROOT}/VirtualFS/include
+        ${ULTRACANVAS_ROOT}/VirtualFS/include/VirtualFS
+        ${ULTRACANVAS_ROOT}/VirtualFS/providers
+        ${ULTRACANVAS_ROOT}/UltraCanvas/third_party/miniz
+        ${LIBARCHIVE_TEST_INCLUDE_DIRS}
+    )
+    target_compile_definitions(VirtualFSTruncatedArchiveTest PRIVATE
+        VIRTUALFS_HAS_LIBARCHIVE
+        VIRTUALFS_HAS_MINIZ
+    )
+    target_link_libraries(VirtualFSTruncatedArchiveTest PRIVATE
+        ${LIBARCHIVE_TEST_LIBRARIES}
+        pthread
+    )
+    target_compile_features(VirtualFSTruncatedArchiveTest PRIVATE cxx_std_17)
+    set_target_properties(VirtualFSTruncatedArchiveTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(
+        NAME VirtualFSTruncatedArchiveTest
+        COMMAND VirtualFSTruncatedArchiveTest ${CMAKE_BINARY_DIR}/vfs-truncated-archive-test-out
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    message(STATUS "    Test registered: VirtualFSTruncatedArchiveTest")
+
     # A file taken out of an archive keeps its dates: ExtractFile and
     # ExtractAll give it the entry's modification date (and follow
     # preserveTimestamps), from a ZIP, a 7z and a tar; a packed file's date
