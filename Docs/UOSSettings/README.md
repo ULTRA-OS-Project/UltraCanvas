@@ -97,6 +97,23 @@ from *Widget settings...* on the weather's right-click menu and under the
 widget board's *Add widget*. The cards themselves - the feeds, the symbols -
 are chosen on the board.
 
+### Launcher > Display
+
+How the launcher - the desktop's Apps window, which lists every installed
+application - shows them. In `desktop.json` like the Desktop page's fields;
+a running desktop takes a change over within a second, an open Apps window
+included.
+
+| Field | What it does |
+|---|---|
+| **Apps window** | The groups as *Group boxes* (the default), *Cards* or *Tree and list* (`appsDisplay`: `groups`, `cards`, `tree`). The switch at the Apps window's top left sets the same. |
+| **Sub-categories** | Above how many applications a category is split into its kinds - Web browsers, Painting, Board games - or *Never* (`appsSplitAbove`, 8 by default). |
+| **Recent shows** | How many of the applications started last *Recently used apps* shows (`recentAppsShown`, 8 by default). |
+| **App icons** | *On a background plate*, a tick box: ticked, each application's icon stands on a light rounded square - white in the light look; unticked, the default, the icon stands alone (`appsIconPlate`). The icons are in the same places either way. |
+
+The first three were on the Desktop page before this one existed.
+`UOS-Settings --page launcher/display` opens the window here.
+
 ### Language
 
 The language every application shows its menus, buttons and messages in:

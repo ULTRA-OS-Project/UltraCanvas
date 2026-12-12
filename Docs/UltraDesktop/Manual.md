@@ -130,8 +130,10 @@ it is showing.
   - **Cards**: a card per category;
   - **Tree**: the categories as a tree beside a list of the chosen one's
     programs.
-  The window remembers the choice; UOS-Settings > Desktop > **Apps window**
-  sets it too.
+  The window remembers the choice; UOS-Settings > Launcher > Display >
+  **Apps window** sets it too. **App icons** on the same page puts each
+  icon on a light background plate; without it, the default, the icon
+  stands alone.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
   where the Start menu would open.

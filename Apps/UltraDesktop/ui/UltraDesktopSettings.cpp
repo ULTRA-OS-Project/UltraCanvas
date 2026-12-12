@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.23.0 - appsIconPlate
 // Version: 0.22.0 - appsDisplay ("groups", "cards" or "tree"; an old appsView "tree" is the tree)
 // Version: 0.21.0 - two more widget kinds: "system" (the system monitor) and "air" (air quality)
 // Version: 0.20.1 - InfoItemTitle
@@ -219,6 +220,7 @@ std::string DesktopSettings::ToJson() const {
     root.Set("startWithDesktop", std::move(startup));
     root.Set("startupDefaults", startupDefaults);
     root.Set("appsDisplay", appsDisplay);
+    root.Set("appsIconPlate", appsIconPlate);
     root.Set("appsSplitAbove", appsSplitAbove);
     root.Set("recentAppsShown", recentAppsShown);
     JSONValue recent = JSONValue::MakeArray();
@@ -378,6 +380,7 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     if (!root.Contains("appsDisplay") && root.Get("appsView").GetString("") == "tree") loaded.appsDisplay = "tree";
     const std::string display = root.Get("appsDisplay").GetString(loaded.appsDisplay);
     if (display == "cards" || display == "groups" || display == "tree") loaded.appsDisplay = display;
+    loaded.appsIconPlate = root.Get("appsIconPlate").GetBoolean(loaded.appsIconPlate);
     const int split = static_cast<int>(root.Get("appsSplitAbove").GetInteger(loaded.appsSplitAbove));
     loaded.appsSplitAbove = split <= 0 ? 0 : std::clamp(split, 2, 50);
     const int shown = static_cast<int>(root.Get("recentAppsShown").GetInteger(loaded.recentAppsShown));

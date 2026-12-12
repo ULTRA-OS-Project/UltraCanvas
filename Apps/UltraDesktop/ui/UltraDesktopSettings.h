@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.23.0 - appsIconPlate: the Apps window's icons on a plate, or (the default) without one
 // Version: 0.22.0 - appsDisplay: the Apps window as group boxes (the default), cards or a tree
 // Version: 0.21.0 - widget kinds "system" (processor, memory, disk, network) and "air" (air quality
 //                  at the weather's place)
@@ -287,7 +288,10 @@ struct DesktopSettings {
     // category) or "tree" (the groups as a tree beside a list). A file from
     // before 0.18.0 carries "appsView" instead; its "tree" is read as the
     // tree display, anything else as the default, the group boxes.
+    // appsIconPlate: each application's icon on a plate - a light rounded
+    // square, white in the light look - or, the default, the icon alone.
     std::string appsDisplay = "groups";
+    bool appsIconPlate = false;
     int appsSplitAbove = 8;
     int recentAppsShown = 8;
     std::vector<std::string> recentApps;

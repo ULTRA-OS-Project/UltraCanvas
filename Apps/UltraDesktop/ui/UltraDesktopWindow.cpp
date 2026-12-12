@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.10.5 - the Apps window's settings from UOS-Settings (Launcher > Display) taken over
+//                  live: its display, sub-categories, Recent count and the icons' plate
 // Version: 0.10.4 - the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
 // Version: 0.10.3 - an info-bar icon's menu is titled with its name ("USB", "Wi-Fi") and has a switch
 //                  in the title that hides or shows the icon, the menu staying open; "Hide this icon" is gone
@@ -2771,6 +2773,7 @@ void UltraDesktopWindow::OpenAppStarter() {
     hooks.recentShown = static_cast<size_t>(settings_.recentAppsShown);
     hooks.splitAbove = static_cast<size_t>(settings_.appsSplitAbove);
     hooks.display = settings_.appsDisplay;
+    hooks.iconPlate = settings_.appsIconPlate;
     hooks.setDisplay = [this](const std::string& display) {
         settings_.appsDisplay = display;
         SaveSettings();
@@ -3197,6 +3200,23 @@ void UltraDesktopWindow::CheckSettingsFile() {
     if (written.trafficIconColors != settings_.trafficIconColors) {
         settings_.trafficIconColors = written.trafficIconColors;
         ApplyTrafficIcons();
+    }
+    // The Apps window (UOS-Settings > Launcher > Display): how it shows the
+    // groups, when a category is split, how many applications Recent shows
+    // and whether the icons stand on a plate. An open window is built again
+    // with them; a closed one opens with them. (Until 0.9.0 of the window
+    // none of these was taken from the file: the desktop kept its own and
+    // wrote them back over the choice with its next save.)
+    if (written.appsDisplay != settings_.appsDisplay || written.appsSplitAbove != settings_.appsSplitAbove ||
+        written.recentAppsShown != settings_.recentAppsShown || written.appsIconPlate != settings_.appsIconPlate) {
+        settings_.appsDisplay = written.appsDisplay;
+        settings_.appsSplitAbove = written.appsSplitAbove;
+        settings_.recentAppsShown = written.recentAppsShown;
+        settings_.appsIconPlate = written.appsIconPlate;
+        if (appStarter_) {
+            appStarter_->SetOptions(settings_.appsDisplay, static_cast<size_t>(settings_.appsSplitAbove),
+                                    static_cast<size_t>(settings_.recentAppsShown), settings_.appsIconPlate);
+        }
     }
     // The traffic graph's span: the panel takes it, open or at its next opening.
     if (written.trafficMinutes != settings_.trafficMinutes) {

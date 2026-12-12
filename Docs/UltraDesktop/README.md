@@ -419,20 +419,35 @@ UOS-Settings is followed within a second.
     desktop's settings); *Back to …* - or dragging it back - returns it to
     the category its own name gives it.
   - **Sub-categories.** A category with more than eight applications (UOS-
-    Settings > Desktop > *Sub-categories*) is split into its kinds - Web
+    Settings > Launcher > Display > *Sub-categories*) is split into its kinds - Web
     browsers, Email, Painting, Photos, Text editors; for Games 3D, Retro,
     Board games, Adventure, Strategy and Simulation - with *Other* last.
   - **A card per category.** Each category is a card: a coloured bar at its
     left edge (teal for Recent, Office, Graphics and CAD, red for Internet,
     Video and Audio, amber for Games, Tools, System and the folders), the
     category's name over the number of applications in it, and its
-    applications to the right as tiles - the icon on a plate, the name under
+    applications to the right as tiles - the icon, the name under
     it on two lines (then "…"; the tooltip has the whole name). A split
     category shows each sub-category's heading over its own tiles, inside
     the card.
+  - **One grid.** Every tile of a display stands in one grid of columns. A
+    sub-category takes the columns its tiles stand in and the next one
+    beside it starts on a column again, so the tiles of one line stand under
+    those of the line above whatever the headings' lengths. A heading has
+    its tiles' columns and the gap after them; a longer one ends in "…" and
+    its tooltip has it whole. The group boxes share their
+    columns across the window: a box across it holds twice the columns of
+    one of two side by side, at the same places, and between two tiles is
+    what lies between the last tile of the left box and the first of the
+    right one. The tiles of the group boxes take the width that leaves
+    (104 px at least); the cards' are 104 px wide.
+  - **Icons with or without a plate.** An icon stands alone, or on a plate -
+    a light rounded square behind it, white in the light look: UOS-Settings
+    > Launcher > Display > *App icons* (`appsIconPlate` in the desktop's
+    settings, off unless chosen). The icon is in the same place either way.
   - **Three displays.** The switch at the window's top left - *Group
     boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
-    UOS-Settings > Desktop > *Apps window*; kept as `appsDisplay` in the
+    UOS-Settings > Launcher > Display > *Apps window*; kept as `appsDisplay` in the
     desktop's settings, the group boxes unless chosen otherwise; a settings
     file from before 0.18.0 whose `appsView` was the tree opens on the tree).
     *Cards* is the card per category above. *Tree* shows the groups as a
@@ -452,9 +467,10 @@ UOS-Settings is followed within a second.
   - **Names and lines.** A name too long for its tile goes on two lines
     after a space, `-`, `.` or `_`, or where a small letter meets a capital
     (*Ultra / Clipboard*, *SmartHome / Center*). A resize that changes how
-    many tiles a line holds lays the tiles out again, so a group that no
-    longer fits on one line - the suite's, in a narrow window - takes
-    another.
+    many tiles a line holds - for the group boxes, whose tiles follow the
+    window's width, any change of that width - lays the tiles out again, so
+    a group that no longer fits on one line - the suite's, in a narrow
+    window - takes another.
   - **Sized to its content.** The window opens centred on the screen and as
     high as its cards need, staying at least one taskbar's thickness away
     from every edge of the screen; with more applications than that holds,

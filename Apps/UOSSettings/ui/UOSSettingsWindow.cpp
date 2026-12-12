@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.26.0 - Launcher > Display: the Apps window's rows moved here from Desktop, and
+//                  App icons - each icon alone or on a background plate (appsIconPlate_)
 // Version: 0.25.0 - Desktop: the Apps window as group boxes, cards or a tree (appsDisplay_)
 // Version: 0.24.1 - Desktop > Info bar: the note names the switch in an icon's menu, not "Hide this icon"
 // Version: 0.24.0 - Desktop > Widgets: the weather's place, units and refresh, the stocks source and the Finnhub key
@@ -146,6 +148,8 @@ namespace {
     constexpr const char* kPageDesktop        = "desktop";
     constexpr const char* kPageInfoBar        = "desktop/info-bar";
     constexpr const char* kPageWidgets        = "desktop/widgets";
+    constexpr const char* kSectionLauncher    = "launcher";
+    constexpr const char* kPageLauncherDisplay = "launcher/display";
     constexpr const char* kSectionFileDialogs = "file-dialogs";
     constexpr const char* kPageLastFolder     = "file-dialogs/last-folder";
     constexpr const char* kSectionAppearance  = "appearance";
@@ -365,6 +369,8 @@ bool UOSSettingsWindow::Create() {
     AddTreeNode("settings", kPageDesktop, Tr("Desktop"));
     AddTreeNode(kPageDesktop, kPageInfoBar, Tr("Info bar"));
     AddTreeNode(kPageDesktop, kPageWidgets, Tr("Widgets"));
+    AddTreeNode("settings", kSectionLauncher, Tr("Launcher"));
+    AddTreeNode(kSectionLauncher, kPageLauncherDisplay, Tr("Display"));
     AddTreeNode("settings", kPageLanguage, Tr("Language"));
     AddTreeNode("settings", kSectionFileDialogs, Tr("File dialogs"));
     AddTreeNode(kSectionFileDialogs, kPageLastFolder, Tr("Last used folder"));
@@ -381,6 +387,7 @@ bool UOSSettingsWindow::Create() {
     BuildDesktopPage();
     BuildInfoBarPage();
     BuildWidgetsPage();
+    BuildLauncherPage();
     BuildLastFolderPage();
     BuildLanguagePage();
     BuildLookPage();
@@ -396,6 +403,7 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageDesktop) RefreshDesktopPage();
         if (pageId == kPageInfoBar) RefreshInfoBarPage();
         if (pageId == kPageWidgets) RefreshWidgetsPage();
+        if (pageId == kPageLauncherDisplay) RefreshLauncherPage();
         if (pageId == kPageCertificates) RefreshCertificatesPage();
         if (pageId == kPageLook) RefreshLookPage();
         if (pageId == kPageEmoji) RefreshEmojiPage();
@@ -403,9 +411,10 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageRegistrations) RefreshNotificationsPage();
     };
     // Opens on the desktop's page - what the desktop's settings button is
-    // usually pressed for - with the File dialogs section open below it.
-    // Show() shows the window.
+    // usually pressed for - with the Launcher and File dialogs sections open
+    // below it. Show() shows the window.
     Finish(kPageDesktop, /*show=*/false);
+    if (TreeNode* section = tree->FindNode(kSectionLauncher)) tree->ExpandNode(section);
     if (TreeNode* section = tree->FindNode(kSectionFileDialogs)) tree->ExpandNode(section);
     SelectPage(kPageDesktop);
     return true;
@@ -506,6 +515,166 @@ void UOSSettingsWindow::SaveInfoBarPage() {
         return;
     }
     if (infoBarStatus_) infoBarStatus_->SetText(TrF("Saved to {0}", path));
+}
+
+// ===== LAUNCHER > DISPLAY =====
+
+void UOSSettingsWindow::BuildLauncherPage() {
+    auto page = std::make_shared<UltraCanvasContainer>("uos-page-launcher");
+    page->layout.SetFlexColumn().SetFlexGap(0)
+                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    {
+        ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
+        cs.autoShowScrollbars = true;
+        cs.autoShowHorizontalScrollbar = false;
+        page->SetContainerStyle(cs);
+    }
+
+    auto title = MakeLabel("uos-la-title", Tr("Display"), TitleFontSize());
+    title->SetFontWeight(FontWeight::Bold);
+    page->AddChild(title);
+    auto caption = MakeText("uos-la-caption",
+            Tr("The launcher - the desktop's Apps window, which lists every installed "
+               "application: how it shows them."));
+    caption->SetMargin(6, 0, 0, 0);
+    page->AddChild(caption);
+
+    auto body = std::make_shared<UltraCanvasContainer>("uos-la-body");
+    body->layout.SetFlexColumn().SetFlexGap(8)
+                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    body->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    body->SetMargin(14, 0, 0, 0);
+
+    // caption | field, the captions in one column (FitCaptionColumn).
+    std::vector<std::shared_ptr<UltraCanvasLabel>> captions;
+    auto addRow = [&](const std::string& id, const std::string& captionText,
+                      const std::shared_ptr<UltraCanvasUIElement>& field) {
+        auto row = std::make_shared<UltraCanvasContainer>(id);
+        row->layout.SetFlexRow().SetFlexGap(8)
+                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->size.height = CSSLayout::Dimension::Px(30);
+        auto label = MakeLabel(id + "-label", captionText);
+        captions.push_back(label);
+        row->AddChild(label);
+        field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        field->size.width = CSSLayout::Dimension::Px(0);
+        row->AddChild(field);
+        body->AddChild(row);
+    };
+
+    // How the window shows the groups, when a category is split into its
+    // sub-categories, and how many applications Recent shows. (On the
+    // Desktop page until 0.26.0; the identifiers are the ones they had.)
+    appsDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appsdisplay", 0, 0, 200, 28);
+    appsDisplay_->AddItem(Tr("Group boxes"), "groups");
+    appsDisplay_->AddItem(Tr("Cards"), "cards");
+    appsDisplay_->AddItem(Tr("Tree and list"), "tree");
+    appsDisplay_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-dt-appsdisplay-row", Tr("Apps window"), appsDisplay_);
+
+    appsSplit_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appssplit", 0, 0, 200, 28);
+    for (int above : kAppsSplitChoices) {
+        appsSplit_->AddItem(above == 0 ? Tr("Never") : TrF("Above {0} applications", std::to_string(above)),
+                            std::to_string(above));
+    }
+    appsSplit_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-dt-appssplit-row", Tr("Sub-categories"), appsSplit_);
+
+    recentShown_ = std::make_shared<UltraCanvasDropdown>("uos-dt-recent", 0, 0, 120, 28);
+    for (int shown : kRecentShownChoices) recentShown_->AddItem(std::to_string(shown), std::to_string(shown));
+    recentShown_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-dt-recent-row", Tr("Recent shows"), recentShown_);
+
+    // Each application's icon alone - the default - or on a plate: a light
+    // rounded square behind it, white in the light look.
+    appsIconPlate_ = std::make_shared<UltraCanvasCheckbox>("uos-la-iconplate", 0, 0, 420, 26,
+                                                           Tr("On a background plate"));
+    appsIconPlate_->SetTooltip(Tr("A light rounded square behind each application's icon - white in the light look. Off: the icon alone."));
+    appsIconPlate_->onStateChanged = [this](CheckedState, CheckedState) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-la-iconplate-row", Tr("App icons"), appsIconPlate_);
+
+    FitCaptionColumn(captions);
+    page->AddChild(body);
+
+    launcherStatus_ = MakeLabel("uos-la-status", "", TextFontSize(), MutedTextColor());
+    launcherStatus_->SetMargin(10, 0, 0, 0);
+    page->AddChild(launcherStatus_);
+
+    auto spacer = std::make_shared<UltraCanvasContainer>("uos-la-spacer");
+    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    spacer->size.height = CSSLayout::Dimension::Px(24);
+    page->AddChild(spacer);
+    page->AddChild(MakeNotes("uos-la-note", {
+            Tr("The Apps window sorts the applications into Office, Internet, "
+               "Graphics, Video, Audio, CAD, Games, Tools and System, after the "
+               "ones started last (Recent) and the ULTRA OS app suite. A category "
+               "with more applications than the Sub-categories choice is split into "
+               "its kinds - Web browsers, Painting, Board games. Apps window shows "
+               "them as group boxes, with your taskbar's pins first, as a card per "
+               "category, or as a tree beside a list; the switch at the window's top "
+               "left changes it too."),
+            Tr("App icons: each application's icon alone, or on a background plate - a "
+               "light rounded square, white in the light look. The icons stand in the "
+               "same columns either way."),
+            Tr("Changes are saved at once, and a running desktop takes them over "
+               "within a second - an open Apps window too.")}));
+
+    pages[kPageLauncherDisplay] = page;
+    pageArea->AddChild(page);
+}
+
+void UOSSettingsWindow::RefreshLauncherPage() {
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    const bool read = settings.Load(path, &error);
+    refreshing_ = true;
+    if (appsDisplay_) {
+        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "cards" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
+                                       false);
+    }
+    if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
+    if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
+    if (appsIconPlate_) appsIconPlate_->SetChecked(settings.appsIconPlate);
+    refreshing_ = false;
+    if (launcherStatus_) {
+        launcherStatus_->SetText(read ? TrF("Settings file: {0}", path)
+                                      : TrF("The settings file could not be read: {0}", error));
+    }
+}
+
+void UOSSettingsWindow::SaveLauncherPage() {
+    if (refreshing_) return;
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    if (path.empty()) return;
+    // Read, change, write: only the Apps window's choices are this page's.
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    settings.Load(path, &error);
+    if (appsDisplay_) {
+        const int chosen = appsDisplay_->GetSelectedIndex();
+        settings.appsDisplay = chosen == 1 ? "cards" : chosen == 2 ? "tree" : "groups";
+    }
+    if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
+    if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);
+    if (appsIconPlate_) settings.appsIconPlate = appsIconPlate_->IsChecked();
+    if (!settings.Save(path, &error)) {
+        if (launcherStatus_) launcherStatus_->SetText(TrF("Not saved: {0}", error));
+        return;
+    }
+    if (launcherStatus_) launcherStatus_->SetText(TrF("Saved to {0}", path));
 }
 
 // ===== DESKTOP > WIDGETS =====
@@ -1034,34 +1203,6 @@ void UOSSettingsWindow::BuildDesktopPage() {
     };
     addRow("uos-dt-toolapps-row", Tr("Tool applications"), toolApps_);
 
-    // The Apps window: how it shows the groups, when a category is split
-    // into its sub-categories, and how many applications Recent shows.
-    appsDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appsdisplay", 0, 0, 200, 28);
-    appsDisplay_->AddItem(Tr("Group boxes"), "groups");
-    appsDisplay_->AddItem(Tr("Cards"), "cards");
-    appsDisplay_->AddItem(Tr("Tree and list"), "tree");
-    appsDisplay_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-appsdisplay-row", Tr("Apps window"), appsDisplay_);
-
-    appsSplit_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appssplit", 0, 0, 200, 28);
-    for (int above : kAppsSplitChoices) {
-        appsSplit_->AddItem(above == 0 ? Tr("Never") : TrF("Above {0} applications", std::to_string(above)),
-                            std::to_string(above));
-    }
-    appsSplit_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-appssplit-row", Tr("Sub-categories"), appsSplit_);
-
-    recentShown_ = std::make_shared<UltraCanvasDropdown>("uos-dt-recent", 0, 0, 120, 28);
-    for (int shown : kRecentShownChoices) recentShown_->AddItem(std::to_string(shown), std::to_string(shown));
-    recentShown_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-recent-row", Tr("Recent shows"), recentShown_);
-
     // The Sticker board: how a card shows its file, and the size of the
     // preview that opens when the pointer rests on one.
     boardDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-boarddisplay", 0, 0, 220, 28);
@@ -1147,14 +1288,6 @@ void UOSSettingsWindow::BuildDesktopPage() {
                "empty, no button. The file manager is the program its folder buttons start. "
                "Virtual desktops are asked of the window manager, which may offer a "
                "different number."),
-            Tr("The Apps window sorts the applications into Office, Internet, "
-               "Graphics, Video, Audio, CAD, Games, Tools and System, after the "
-               "ones started last (Recent) and the ULTRA OS app suite. A category "
-               "with more applications than the Sub-categories choice is split into "
-               "its kinds - Web browsers, Painting, Board games. Apps window shows "
-               "them as group boxes, with your taskbar's pins first, as a card per "
-               "category, or as a tree beside a list; the switch at the window's top "
-               "left changes it too."),
             Tr("A program that starts with the desktop opens minimized a few seconds "
                "after it - unless it is running already - and keeps working in the "
                "background: ChatCube receives messages, UltraMail fetches mail and "
@@ -1228,12 +1361,6 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     if (filer_) filer_->SetText(settings.filerProgram);
     if (desktops_) desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
     if (toolApps_) toolApps_->SetSelectedIndex(settings.toolAppsOnTaskbar ? 1 : 0, false);
-    if (appsDisplay_) {
-        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "cards" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
-                                       false);
-    }
-    if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
-    if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
     if (boardDisplay_) {
         const std::string& display = settings.categoryBoard.display;
         boardDisplay_->SetSelectedIndex(display == "text" ? 0 : display == "row" ? 2 : 1, false);
@@ -1297,12 +1424,6 @@ void UOSSettingsWindow::SaveDesktopPage() {
     if (filer_ && !filer_->GetText().empty()) settings.filerProgram = filer_->GetText();
     if (desktops_) settings.virtualDesktops = std::clamp(desktops_->GetSelectedIndex() + 1, 1, 9);
     if (toolApps_) settings.toolAppsOnTaskbar = toolApps_->GetSelectedIndex() == 1;
-    if (appsDisplay_) {
-        const int chosen = appsDisplay_->GetSelectedIndex();
-        settings.appsDisplay = chosen == 1 ? "cards" : chosen == 2 ? "tree" : "groups";
-    }
-    if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
-    if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);
     if (boardDisplay_) {
         const int index = boardDisplay_->GetSelectedIndex();
         settings.categoryBoard.display = index == 0 ? "text" : index == 2 ? "row" : "thumbnail";

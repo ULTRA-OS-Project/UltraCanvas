@@ -14,9 +14,10 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.2.0 - appsIconPlate: off by default, kept across a save
 // Version: 1.1.0 - the Pinned and ULTRA OS app suite groups; appsDisplay
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopAppCategories.h"
@@ -448,6 +449,7 @@ void TestSettings() {
     settings.appsSplitAbove = 12;
     settings.recentAppsShown = 6;
     settings.appsDisplay = "groups";
+    settings.appsIconPlate = true;
 
     DesktopSettings loaded;
     Check(loaded.FromJson(settings.ToJson()), "the settings read back");
@@ -457,6 +459,11 @@ void TestSettings() {
           "the threshold and Recent's count survive a save");
     Check(loaded.appsDisplay == "groups", "the Apps window's display survives a save");
     Check(DesktopSettings().appsDisplay == "groups", "the Apps window shows group boxes by default");
+    Check(loaded.appsIconPlate, "the icons' plate survives a save");
+    Check(!DesktopSettings().appsIconPlate, "the Apps window's icons stand on no plate by default");
+    DesktopSettings before;
+    Check(before.FromJson(R"({"appsDisplay":"cards"})") && !before.appsIconPlate,
+          "a settings file from before the choice has no plate either");
 
     DesktopSettings odd;
     Check(odd.FromJson(R"({"appsView":"cards","appsSplitAbove":1,"recentAppsShown":99})"), "odd values read");
