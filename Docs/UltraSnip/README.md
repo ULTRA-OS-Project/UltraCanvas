@@ -19,13 +19,22 @@ bar, or press `Super+Shift+S` in any window: the screen freezes and you drag
 out the area. The button's right-click menu has the other shapes and the
 recordings.
 
-**With the Print Screen key.** While UltraSnip runs, Print Screen starts a
-snip with the shape, kind and delay chosen on its bar, as *Start* does. The
-key is taken from the system for it: on Windows it no longer opens the
-Snipping Tool then (a low-level keyboard hook swallows it), and Alt+Print
-Screen and Win+Print Screen stay the system's. *Settings > Behaviour > After
-a snip* switches it off. When UltraSnip is not running, Print Screen is the
-system's again.
+**With the Print Screen key.** While UltraSnip runs, Print Screen brings its
+bar up at the top centre of the screen, over the screen frozen and dimmed -
+what starting UltraSnip gives you (see *From the window*): drag out the area
+at once, or click a window, with the shape last chosen; or choose another
+shape, a video or a delay on the bar first. Escape or a right click puts
+everything back as it was - the bar goes again where UltraSnip's window was
+hidden, and a snip that was on show is on show again. The selection lies
+over every window, the one you were working in too, and Escape and Enter
+reach it whichever window had the keyboard. With a delay chosen on the bar
+the delay passes before the screen is frozen, so a menu can be opened
+first; with *Full screen* as the shape the whole screen is taken at once,
+there being nothing to choose. The key is taken from the system for it: on
+Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
+swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
+*Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
+running, Print Screen is the system's again.
 
 **In the background.** UltraDesktop starts `UltraSnip --background` with
 the desktop (ticked by default in its *Start with the desktop* menu): no

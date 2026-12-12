@@ -11,7 +11,7 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.0.0 - moved here from UltraSnip (its overlay and capture helpers)
+**Version**: 1.1.0 - above every window, with Escape and Enter held for it while it is open
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -23,6 +23,9 @@ chosen area into the message being written.
   rectangle
 - ✅ Keys: **Enter** or **Space** takes the window under the pointer (Window
   mode) or the whole screen; **Escape** or a right click gives up
+- ✅ Over everything, whatever had the keyboard: the picker's window is kept
+  above every other, and Escape and Enter are held for the whole desktop
+  while it is open (Windows, X11) - see *Above every window*
 - ✅ The pure arithmetic in `ScreenArea` - the rectangle between two drag
   corners, a clip, the crop into straight RGBA, the topmost window under a
   point - usable and testable without a window
@@ -122,11 +125,50 @@ dragged rectangle and its size, the crosshair, the lit window and the hint.
 The picker builds it; it is public for a caller that shows a capture in a
 window of its own.
 
+## Above every window
+
+A picker is often asked for by a key no window was given - Print Screen
+through `UltraCanvasGlobalShortcut::StartExclusive` - or by another start of
+the program handing its request on. The program has then not had the last
+input, and Windows, like an X11 window manager that guards the focus, does
+not give its new window the foreground: the window is put under the one in
+use, without the keyboard. A picker opened so showed *around* the window in
+use, which stayed bright and kept the mouse, and Escape went to that window.
+
+So the picker does not depend on being given the foreground:
+
+- its window is kept above every other (`WindowConfig::alwaysOnTop`:
+  `WS_EX_TOPMOST`, `_NET_WM_STATE_ABOVE`), the one in use included;
+- while it is open, **Escape** and **Enter** are held for the whole desktop
+  (`UltraCanvasGlobalShortcut::StartExclusive`, on Windows and X11) and
+  given back when it closes, so they reach the picker wherever the keyboard
+  is. Space stays the window's own key. On Wayland a held key would put a
+  question to the person, and on macOS the overlay has the keyboard: there
+  the window's own keys answer;
+- it still asks for the foreground (`RaiseAndFocus`), and on Windows that
+  request now succeeds after a hooked key as well.
+
+A window of your own that belongs over the picker - UltraSnip's bar - is
+kept above it the same way, for as long as the picker is open:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasWindow> bar; -->
+
+```cpp
+bar->SetAlwaysOnTop(true);    // before it is shown over the picker
+bar->Show();
+bar->RaiseAndFocus();
+// ... and when the picker has closed:
+bar->SetAlwaysOnTop(false);
+```
+
+A click on the picker raises it over that window again; `onReleased` is
+where the window raises itself back.
+
 ## Platforms
 
 | Platform | Placement |
 |---|---|
-| Linux (X11), BSD, Windows | A `WindowType::Borderless` window at the capture's position and size, in physical pixels. |
+| Linux (X11), BSD, Windows | A `WindowType::Borderless` window, kept above every other, at the capture's position and size, in physical pixels. Escape and Enter are held for the whole desktop while it is open. |
 | Linux (Wayland) | The same; the capture comes from the desktop portal and there is no window list, so rectangles only. |
 | macOS | A `WindowType::Overlay` window - borderless, above the menu bar and the Dock, on every Space, given the keyboard - placed and sized in points: the capture's pixels over the window's backing scale. The capture is the main display ([UltraCanvasDesktopShell](UltraCanvasDesktopShell.md)). |
 | Android, WebAssembly | No capture (`CanCaptureScreen()` false). |

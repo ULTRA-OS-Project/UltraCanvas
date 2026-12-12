@@ -1,10 +1,11 @@
 // OS/Linux/UltraCanvasX11Window.h
 // Linux platform implementation for UltraCanvas Framework
+// Version: 1.5.0 - SetAlwaysOnTop (_NET_WM_STATE_ABOVE while the window lives)
 // Version: 1.4.0 - IsOnCurrentDesktop / MoveToCurrentDesktop (_NET_WM_DESKTOP)
 // Version: 1.3.0 - a destructor, which releases the native half
 // Version: 1.2.0 - SetNativeWindowShape
 // Version: 1.1.0 - per-monitor HiDPI (deviceScale) support
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -79,6 +80,7 @@ namespace UltraCanvas {
         virtual void Show() override;
         virtual void Hide() override;
         virtual void RaiseAndFocus() override;
+        void SetAlwaysOnTop(bool onTop) override;
         bool IsOnCurrentDesktop() const override;
         bool MoveToCurrentDesktop() override;
         virtual void SetWindowTitle(const std::string& title) override;

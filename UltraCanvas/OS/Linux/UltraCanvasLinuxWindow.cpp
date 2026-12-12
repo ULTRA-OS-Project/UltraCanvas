@@ -1,5 +1,8 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
+// Version: 1.12.0 - SetAlwaysOnTop: _NET_WM_STATE_ABOVE added or removed while the window lives - asked
+//                   of the window manager when the window is mapped, written to the property it reads
+//                   at the next map when it is not
 // Version: 1.11.0 - RaiseAndFocus brings a window on another virtual desktop to the one in view
 //                   first (MoveToCurrentDesktop, IsOnCurrentDesktop): asked only to activate it,
 //                   a window manager marked it "wants attention" where it lay, or changed the desktop
@@ -20,7 +23,7 @@
 // Version: 1.3.0 - WindowType::Notification: EWMH notification type, above,
 //                  sticky, out of taskbars, input hint off
 // Version: 1.2.0 - per-monitor HiDPI: physical surface/window, hybrid DPI detect
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -1343,6 +1346,75 @@ namespace UltraCanvas {
 
         XFlush(display);
 //        XSetInputFocus(display, xWindow, RevertToParent, CurrentTime);
+    }
+
+    void UltraCanvasLinuxWindow::SetAlwaysOnTop(bool onTop) {
+        config_.alwaysOnTop = onTop;
+        auto application = UltraCanvasApplication::GetInstance();
+        Display* display = application ? application->GetDisplay() : nullptr;
+        if (xWindow == 0 || !display) {
+            return;
+        }
+        // A window whose type decides its place keeps it: the desktop below
+        // everything; a notification and a lock screen above it; a tooltip
+        // and a popup are not the window manager's to stack at all.
+        switch (config_.type) {
+            case WindowType::Desktop:
+            case WindowType::Notification:
+            case WindowType::Tooltip:
+            case WindowType::SessionLock:
+            case WindowType::Popup:
+                return;
+            default:
+                break;
+        }
+
+        Atom stateAtom = XInternAtom(display, "_NET_WM_STATE", False);
+        Atom aboveAtom = XInternAtom(display, "_NET_WM_STATE_ABOVE", False);
+        if (_windowVisible) {
+            // Mapped, the property is the window manager's: it is asked to
+            // add or remove the state (EWMH: 1 adds, 0 removes).
+            XEvent event;
+            std::memset(&event, 0, sizeof(event));
+            event.xclient.type = ClientMessage;
+            event.xclient.message_type = stateAtom;
+            event.xclient.display = display;
+            event.xclient.window = xWindow;
+            event.xclient.format = 32;
+            event.xclient.data.l[0] = onTop ? 1 : 0;
+            event.xclient.data.l[1] = static_cast<long>(aboveAtom);
+            event.xclient.data.l[2] = 0;
+            event.xclient.data.l[3] = 1; // source indication: application
+            XSendEvent(display, DefaultRootWindow(display), False,
+                       SubstructureRedirectMask | SubstructureNotifyMask, &event);
+        } else {
+            // Not mapped, the manager reads the property when the window is
+            // mapped next: the state is put there, or taken out, beside
+            // whatever else the property holds.
+            std::vector<Atom> states;
+            Atom actualType = 0;
+            int actualFormat = 0;
+            unsigned long count = 0, remaining = 0;
+            unsigned char* data = nullptr;
+            if (XGetWindowProperty(display, xWindow, stateAtom, 0, 64, False, XA_ATOM, &actualType, &actualFormat,
+                                   &count, &remaining, &data) == 0 && data) {
+                if (actualType == XA_ATOM && actualFormat == 32) {
+                    const Atom* atoms = reinterpret_cast<const Atom*>(data);
+                    for (unsigned long i = 0; i < count; ++i) {
+                        if (atoms[i] != aboveAtom) states.push_back(atoms[i]);
+                    }
+                }
+                XFree(data);
+            }
+            if (onTop) states.push_back(aboveAtom);
+            if (states.empty()) {
+                XDeleteProperty(display, xWindow, stateAtom);
+            } else {
+                XChangeProperty(display, xWindow, stateAtom, XA_ATOM, 32, PropModeReplace,
+                                reinterpret_cast<unsigned char*>(states.data()), static_cast<int>(states.size()));
+            }
+        }
+        XFlush(display);
     }
 
     void UltraCanvasLinuxWindow::DoResizeNative() {

@@ -1,5 +1,7 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
+// Version: 2.18.0 - SetAlwaysOnTop: WindowConfig::alwaysOnTop changed while the window lives (a bar
+//                   over the screen-area picker, which is itself kept above every window)
 // Version: 2.17.0 - HandlePopupEscapeKey: Escape closes one popup per press, and its release
 //                   closes nothing (it closed the next popup, a submenu's parent menu, too)
 // Version: 2.16.0 - WindowType::Popup with a parentWindow is kept above that window only;
@@ -36,7 +38,7 @@
 //                  beneath it, so one can fade in or out as a whole
 // Version: 2.3.0 - WindowType::Notification (a toast: above everything, never focused)
 // Version: 2.2.0 - window drag overlay (content drawn above all elements)
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -442,6 +444,15 @@ namespace UltraCanvas {
         // activate it marks it "wants attention" where it lies, or changes
         // the desktop under them. On X11; elsewhere the system decides.
         virtual void RaiseAndFocus() = 0;
+        // Kept above every other window from now on, or no longer: what
+        // WindowConfig::alwaysOnTop asks for when the window is made,
+        // changed while it lives - a bar that belongs over a window itself
+        // kept above everything (UltraSnip's, over the screen-area picker)
+        // and is an ordinary window the rest of the time. A window whose
+        // type decides its place (a notification, a tooltip, a popup, a lock
+        // screen, the desktop) keeps it. Windows, X11 and macOS; elsewhere
+        // only GetConfig().alwaysOnTop changes.
+        virtual void SetAlwaysOnTop(bool onTop) { config_.alwaysOnTop = onTop; }
         // False while the window lies on another virtual desktop than the
         // one in view - shown, yet not where the person can see it. True
         // for a window on every desktop, one not shown, and wherever the

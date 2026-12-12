@@ -1,0 +1,26 @@
+- **The screen-area picker opened behind the window in use.** Asked for by a
+  key no window was given (Print Screen through
+  `UltraCanvasGlobalShortcut::StartExclusive`) or by another start of the
+  program, the picker's window was put under the foreground window and had
+  no keyboard: the screen dimmed around that window, a drag began only
+  outside it, Escape went elsewhere. `UltraCanvasScreenAreaPicker` 1.1.0
+  keeps its window above every other (`alwaysOnTop`) and holds Escape and
+  Enter for the whole desktop while it is open (Windows, X11), giving them
+  back when it closes. UltraSnip and ChatCube's screenshot button get it
+  without a change.
+- **`UltraCanvasWindowBase::SetAlwaysOnTop(bool)`**: what
+  `WindowConfig::alwaysOnTop` asks for when a window is made, changed while
+  it lives - `HWND_TOPMOST` / `HWND_NOTOPMOST` on Windows,
+  `_NET_WM_STATE_ABOVE` on X11 (asked of the window manager when the window
+  is mapped, written to the property it reads at the next map when it is
+  not), the floating level on macOS. For a window that belongs over the
+  picker only while the picker is open (UltraSnip's bar). A window whose
+  type decides its place (a notification, a tooltip, a popup, a lock screen,
+  the desktop) keeps it.
+- **Windows: `RaiseAndFocus` takes the foreground after a hooked key.**
+  Where `SetForegroundWindow` was refused and attaching to the foreground
+  thread's input did not help either, the window is given the foreground by
+  an input of the program's own (an empty mouse event, which makes it the
+  program the last input came from). A window that is refused even then is
+  lifted over the foreground window all the same (into the topmost windows
+  and out again), and a topmost window is raised among the topmost ones.

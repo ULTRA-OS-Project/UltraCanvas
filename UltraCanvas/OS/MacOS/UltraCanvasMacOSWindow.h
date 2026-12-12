@@ -1,5 +1,6 @@
 // OS/MacOS/UltraCanvasMacOSWindow.h
 // macOS window implementation with Cocoa/Cairo support
+// Version: 2.8.0 - SetAlwaysOnTop: the floating level or the normal one, while the window lives
 // Version: 2.7.0 - a destructor, which releases the native half
 // Version: 2.6.0 - SetTransientParent: a dialog is a child window of its parent's NSWindow
 //   while both are shown (AttachToParentWindow / DetachFromParentWindow)
@@ -8,7 +9,7 @@
 //   NSTextInputClient, and an element that draws compositions gets
 //   TextComposition events (InterpretKeyDown, the Ime* callbacks)
 // Version: 2.3.0 - GetContentView() for the VoiceOver (NSAccessibility) bridge
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -141,6 +142,7 @@ namespace UltraCanvas {
         void GetNativeWindowSize(int& w, int& h) const override { w = config_.width; h = config_.height; }
         NSWindow* GetNSWindowHandle() const;
         void RaiseAndFocus() override;
+        void SetAlwaysOnTop(bool onTop) override;
         // Records the parent and, for a dialog already on screen, makes it
         // the parent's child window now (Show() does it otherwise).
         void SetTransientParent(UltraCanvasWindowBase* parent) override;

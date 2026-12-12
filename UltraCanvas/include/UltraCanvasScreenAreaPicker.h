@@ -20,6 +20,17 @@
 // it (UltraSnip and ChatCube wait a moment after hiding: the window system
 // takes the window off the screen after the call returns).
 //
+// The picker is over everything and answers whatever had the keyboard. Its
+// window is kept above every other (WindowConfig::alwaysOnTop): asked for by
+// a key no window was given - Print Screen through a hook - the program has
+// not had the last input, and Windows and many X11 window managers then
+// leave a new window under the one in use, without the keyboard. For the
+// same reason Escape and Enter are held for the whole desktop while the
+// picker is open (UltraCanvasGlobalShortcut, on Windows and X11), so they
+// reach it wherever the keyboard is. A window of the program's own that
+// belongs over the picker (a bar) is kept above it with
+// UltraCanvasWindowBase::SetAlwaysOnTop(true) and raised after Open.
+//
 // Screen pixels are the pixels of UltraCanvasDesktopShell::ListScreens and
 // of the capture. On macOS windows are placed in points; the picker turns
 // one into the other with the window's backing scale and opens above the
@@ -28,8 +39,11 @@
 // Moved here from UltraSnip (Apps/UltraSnip/ui/UltraSnipOverlay.*,
 // UltraSnipCapture.*), which it serves along with ChatCube's screenshot
 // button. Docs: Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md
+// Version: 1.1.0 - the picker's window is kept above every other, and Escape and Enter are held
+//                  for it while it is open: it answers after a key that no window had (the
+//                  Print Screen key through a hook), when the system leaves the keyboard elsewhere
 // Version: 1.0.0 - from UltraSnip's overlay 0.4.0 and its capture helpers
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASSCREENAREAPICKER_H
@@ -179,6 +193,9 @@ public:
 
 private:
     void Finish(bool selected, const Rect2Di& area);
+    // Escape and Enter for the whole desktop while the picker is open
+    void HoldKeys();
+    void ReleaseKeys();
 
     std::string title_ = "Screenshot";
     std::shared_ptr<UltraCanvasWindow> window_;
@@ -187,6 +204,11 @@ private:
     bool open_ = false;
     int shotX_ = 0, shotY_ = 0;
     float scale_ = 1.0f;
+    UltraCanvasGlobalShortcut escapeKey_;
+    UltraCanvasGlobalShortcut enterKey_;
+    // Gone with the picker: what a key press handed to the UI thread asks
+    // before it touches the picker
+    std::shared_ptr<int> alive_ = std::make_shared<int>(0);
 };
 
 } // namespace UltraCanvas

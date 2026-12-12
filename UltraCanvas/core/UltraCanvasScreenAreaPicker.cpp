@@ -1,8 +1,10 @@
 // core/UltraCanvasScreenAreaPicker.cpp
 // See the header.
+// Version: 1.1.0 - the window kept above every other (alwaysOnTop); Escape and Enter held for the
+//                  whole desktop while it is open (Windows, X11)
 // Version: 1.0.0 - from UltraSnip's overlay 0.4.0 and its capture helpers;
 //                  on macOS placed in points, above the menu bar (WindowType::Overlay)
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScreenAreaPicker.h"
@@ -283,6 +285,8 @@ void UltraCanvasScreenAreaSelection::Render(IRenderContext* ctx, const Rect2Df&)
 UltraCanvasScreenAreaPicker::UltraCanvasScreenAreaPicker() = default;
 
 UltraCanvasScreenAreaPicker::~UltraCanvasScreenAreaPicker() {
+    alive_.reset();
+    ReleaseKeys();
     if (window_) {
         window_->onWindowClosed = nullptr;
         if (open_) window_->Close();
@@ -314,6 +318,13 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     config.type = WindowType::Overlay;
 #else
     config.type = WindowType::Borderless;
+    // Above every window, the one in use too. A program that has not had
+    // the last input - the Print Screen key came through a hook, the
+    // request from another start - is not given the foreground by Windows,
+    // nor by an X11 window manager that guards the focus, and its new
+    // window is put under the one in use: the picker showed around that
+    // window, which stayed bright and kept the mouse and the keyboard.
+    config.alwaysOnTop = true;
 #endif
     config.width = shot.width;
     config.height = shot.height;
@@ -383,6 +394,7 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     window_->onWindowClosed = [this]() {
         const bool wasOpen = open_;
         open_ = false;
+        ReleaseKeys();
         window_.reset();
         picture_.reset();
         marquee_.reset();
@@ -414,12 +426,44 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
     }, {UCEventType::MouseEnter});
     window_->Show();
     window_->RaiseAndFocus();
+    HoldKeys();
     return true;
+}
+
+// Escape and Enter reach the picker wherever the keyboard is: the system may
+// have left it with the window that was in use (see Open), and Escape then
+// went to that window while the picker stayed. Held for the whole desktop
+// while the picker is open and given back when it closes; the window's own
+// key filter still answers where they cannot be held (Wayland, where asking
+// would put a question to the person; macOS, whose overlay has the keyboard).
+void UltraCanvasScreenAreaPicker::HoldKeys() {
+#if !defined(__APPLE__) && !defined(ULTRACANVAS_DISPLAY_WAYLAND)
+    const std::weak_ptr<int> alive = alive_;
+    // On the shortcut's thread: handed to the UI thread, where the picker
+    // may be gone by then
+    const auto press = [this, alive](bool select) {
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([this, alive, select]() {
+            if (alive.expired() || !open_) return;
+            if (!select) Finish(false, Rect2Di());
+            else if (marquee_) marquee_->SelectCurrent();
+        });
+    };
+    escapeKey_.StartExclusive("Escape", [press]() { press(false); });
+    enterKey_.StartExclusive("Return", [press]() { press(true); });
+#endif
+}
+
+void UltraCanvasScreenAreaPicker::ReleaseKeys() {
+    escapeKey_.Stop();
+    enterKey_.Stop();
 }
 
 void UltraCanvasScreenAreaPicker::Finish(bool selected, const Rect2Di& area) {
     if (!open_) return;
     open_ = false;
+    ReleaseKeys();
     if (window_) {
         window_->onWindowClosed = nullptr;
         window_->Close();
@@ -443,6 +487,7 @@ void UltraCanvasScreenAreaPicker::SetHintTop(float top) {
 }
 
 void UltraCanvasScreenAreaPicker::Close() {
+    ReleaseKeys();
     if (!window_) return;
     open_ = false;
     window_->onWindowClosed = nullptr;

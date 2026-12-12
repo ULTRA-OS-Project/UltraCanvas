@@ -1,5 +1,6 @@
 // OS/MacOS/UltraCanvasMacOSWindow.mm
 // Complete macOS window implementation with Cocoa and Cairo
+// Version: 2.14.0 - SetAlwaysOnTop: the floating level, or the normal one again, while the window lives
 // Version: 2.13.0 - a popup's own window with a parent is its child window at its level, not above every
 //                   window: a window put over the parent covers the menu too
 // Version: 2.12.0 - a move closes an open menu (ClosePopupsIfWindowMoved): the title bar's press never
@@ -25,7 +26,7 @@
 //   draws compositions gets the input method's pre-edit as TextComposition
 //   events, its candidate window at the caret
 // Version: 2.4.0 - the content view hands VoiceOver the window's elements (children, hit test, focus)
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -842,6 +843,26 @@ namespace UltraCanvas {
         @autoreleasepool {
             [nsWindow makeKeyAndOrderFront:nil];
             [NSApp activateIgnoringOtherApps:YES];
+        }
+    }
+
+    void UltraCanvasMacOSWindow::SetAlwaysOnTop(bool onTop) {
+        config_.alwaysOnTop = onTop;
+        if (!_created) return;
+        // A window whose type gives it a level of its own keeps it
+        switch (config_.type) {
+            case WindowType::Desktop:
+            case WindowType::Notification:
+            case WindowType::Tooltip:
+            case WindowType::SessionLock:
+            case WindowType::Popup:
+            case WindowType::Overlay:
+                return;
+            default:
+                break;
+        }
+        @autoreleasepool {
+            [nsWindow setLevel:(onTop ? NSFloatingWindowLevel : NSNormalWindowLevel)];
         }
     }
 
