@@ -2,6 +2,9 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.12.0 - the settings button shows the ULTRA OS logo with its lettering under the emblem
+//                  (ultraos-logo-text-dark.png / -light.png, 384 x 234) instead of the emblem
+//                  alone, as large as the bar lets it be (BuildSystemGroup)
 // Version: 0.11.0 - the other programs' tray icons wait behind an "Other" button of the info bar
 //                  (OpenTrayPanel) and only those switched on there have a place on the bar
 //                  (DesktopSettings::trayOnBar); they stand above the services also when the
@@ -172,10 +175,12 @@ constexpr float kOrganiserSpacing = 2;
 // itself keeps its size.
 constexpr float kRunningSpacingTight = 2;
 constexpr int   kRunningButtonTight  = 32;
-// The settings button shows the ULTRA OS logo (384 x 200), wider than an icon.
-constexpr int   kLogoButtonWide = 64;
+// The settings button shows the ULTRA OS logo with its lettering under it
+// (ultraos-logo-text-*.png, 384 x 234), larger than an icon: as wide as an
+// upright bar lets it be, as high as a lying one does.
 constexpr int   kLogoWidth      = 384;
-constexpr int   kLogoHeight     = 200;
+constexpr int   kLogoHeight     = 234;
+constexpr int   kLogoMargin     = 1;    // around the logo, inside its button
 constexpr int   kInfoButton     = 36;   // the info panel's items, fourteen of them
 constexpr int   kInfoIcon       = 20;
 // Below this height the info panel's items are smaller, and what still does
@@ -354,12 +359,12 @@ const BarPalette kDarkBars{
     Color(74, 74, 74, 255),    Color(20, 20, 20, 255),    Color(110, 110, 110, 255),
     Color(150, 150, 150, 255), Color(255, 255, 255, 255), Color(120, 120, 120, 255),
     Color(0, 0, 0, 255),       Color(255, 255, 255, 255), Color(255, 255, 255, 140),
-    "ultraos-logo-dark.png"};
+    "ultraos-logo-text-dark.png"};
 const BarPalette kLightBars{
     Color(218, 218, 222, 255), Color(244, 244, 246, 255), Color(196, 196, 202, 255),
     Color(170, 176, 190, 255), Color(32, 32, 36, 255),    Color(160, 160, 166, 255),
     Color(250, 250, 250, 255), Color(20, 20, 20, 255),    Color(20, 20, 20, 140),
-    "ultraos-logo-light.png"};
+    "ultraos-logo-text-light.png"};
 } // namespace
 
 const BarPalette& UltraDesktopWindow::Bars() const {
@@ -1118,16 +1123,24 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildSystemGroup(bool ve
                                                                          bool clearGround) {
     // 1. System: ULTRA OS settings and the app starter.
     auto system = MakeGroup("Taskbar.System", vertical, false, clearGround);
-    // The ULTRA OS logo in its own colours, wider than the other items: it
-    // is twice as wide as it is high. The variant drawn for the theme's
-    // ground.
+    // The ULTRA OS logo in its own colours, the lettering under the emblem,
+    // larger than the other items so that the lettering can be read: across
+    // the whole of an upright bar, as high as a lying one. The variant drawn
+    // for the theme's ground.
     auto settingsButton = AddBarButton(system, "settings", Tr("ULTRA OS settings"), IconPath(Bars().logo),
                                        [this]() { OpenSystemSettings(); });
     settingsButton->SetUseIconAsMask(false);
-    const int logoBox = vertical ? kBarThickness - 4 : kLogoButtonWide;
-    const int logoWidth = logoBox - 4;
-    settingsButton->SetElementSize(Size2Df(static_cast<float>(logoBox), static_cast<float>(kBarButton)));
-    settingsButton->SetIconSize(logoWidth, logoWidth * kLogoHeight / kLogoWidth);
+    // An upright bar gives the logo its whole width. A lying one (the
+    // taskbar on the top or bottom edge, the dock layout's strip) has an
+    // item's height for it; the panel layout's header, with no bar around
+    // it (clearGround), the bar's thickness.
+    const int room = vertical || clearGround ? kBarThickness - 2 * kLogoMargin : kBarButton;
+    const int logoWidth = vertical ? room - 2 * kLogoMargin
+                                   : (room - 2 * kLogoMargin) * kLogoWidth / kLogoHeight;
+    const int logoHeight = logoWidth * kLogoHeight / kLogoWidth;
+    settingsButton->SetElementSize(Size2Df(static_cast<float>(logoWidth + 2 * kLogoMargin),
+                                           static_cast<float>(logoHeight + 2 * kLogoMargin)));
+    settingsButton->SetIconSize(logoWidth, logoHeight);
     settingsButton->onContextMenu = [this](int x, int y) { ShowSettingsButtonMenu(x, y); };
     if (withApps) {
         AddBarButton(system, "apps", Tr("Applications"), IconPath("apps.svg"),

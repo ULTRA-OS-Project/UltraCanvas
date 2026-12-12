@@ -47,10 +47,17 @@ Changelog and version: [`Docs/UltraDesktop/CHANGELOG.md`](../../Docs/UltraDeskto
 
 Bar icons are in `media/icons/desktop/` — monochrome SVGs the toolbar tints
 through the icon mask. The settings button is the exception: the ULTRA OS
-logo in its own colours, `ultraos-logo-dark.png` (drawn for a dark ground,
-the one the bar uses) with `ultraos-logo-light.png` beside it for a light
-ground (UOS-Settings shows that one over its page tree); it is twice as wide as high, so its button is wider than the others
-(64 px on a horizontal bar, the bar's width less a margin on a vertical one).
+logo in its own colours with the "ULTRA OS" lettering under the emblem,
+`ultraos-logo-text-dark.png` (drawn for a dark ground: white "ULTRA", red
+"OS") and `ultraos-logo-text-light.png` (for a light ground), each 384 x 234.
+The lettering's strokes are drawn heavier than in the full-size logo
+(`media/images/UOS_logo_white.png`), because the bar shows it about 5 px
+high. The button is larger than the others so that it can be read: the
+whole width of a vertical bar (48 px), an item's height on a horizontal one
+(62 x 38), the bar's thickness in the panel layout's header (78 x 48). The
+emblem alone stays beside them as `ultraos-logo-dark.png` /
+`ultraos-logo-light.png` (384 x 200; UOS-Settings shows the light one over
+its page tree).
 
 ## Data flow
 
