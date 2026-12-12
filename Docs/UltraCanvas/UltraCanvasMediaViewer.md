@@ -368,13 +368,39 @@ pane) keeps the key for its own Print.
 Images and PDF pages zoom the same way: the **mouse wheel** zooms about the
 pointer — what is under the cursor stays under it — and the keyboard steps with
 `+` / `-`, fits with `0` and shows actual size with `1` (the PDF view adds `W`
-for fit-width). The info bar reports the resulting zoom for both. The other
-wheel action stays on Ctrl+wheel: Ctrl+wheel scrolls the PDF page and turns
-pages at its edges.
+for fit-width). The info bar reports the resulting zoom for both.
+**Ctrl+wheel** (Cmd+wheel) zooms as well, whatever the plain wheel is set to
+do — it is the gesture a browser and a PDF reader zoom with. While the plain
+wheel zooms, **Shift+wheel** scrolls the PDF page and turns pages at its
+edges.
 
 ```cpp
 viewer->SetDocumentWheelZoom(false);   // plain wheel scrolls the PDF instead
 ```
+
+A **touchpad's** two-finger scroll arrives as a dense stream of wheel events,
+each as large as a notch, so it used to zoom several times further than a
+wheel. Wheel events closer together than a notch's interval (60 ms) count for
+their share of it, a third of a notch at the least
+([`UltraCanvasWheelZoomStep`](UltraCanvasSmoothScroll.md#a-touchpad-is-not-a-wheel)),
+for pictures and PDF pages alike.
+
+The + / - / 0 keys reach the viewer only while it — or nothing — has the
+keyboard focus. A host that hides the toolbar and keeps the focus itself (a
+preview pane beside a file list, as in UltraFiler) gives the zoom its own keys
+and calls the viewer:
+
+```cpp
+if (viewer->GetAvailableTools().zoom) {   // the shown file zooms
+    viewer->ZoomIn();      // one step in  - the toolbar's button, the + key
+    viewer->ZoomOut();     // one step out
+    viewer->ZoomToFit();   // back to the fit - the 0 key
+}
+```
+
+They act on whichever view is showing: the image surface, the PDF view (a
+PDF, a word-processing document, a deck's slides), the drawing view, or an
+e-book's text scale.
 
 ## Backdrop under transparent images
 

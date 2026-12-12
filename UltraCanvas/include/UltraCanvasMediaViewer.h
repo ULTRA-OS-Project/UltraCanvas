@@ -88,6 +88,11 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.38.0 - ZoomIn / ZoomOut / ZoomToFit are public, for a host with its own zoom keys
+//                   (UltraFiler's preview pane); Ctrl+wheel zooms a PDF page whatever the plain
+//                   wheel does, and Shift+wheel scrolls it while the plain wheel zooms; a
+//                   touchpad's stream of wheel events zooms a picture and a PDF page by a third
+//                   of a notch each (UltraCanvasWheelZoomStep)
 // Version: 1.37.0 - full screen (SetFullScreen / IsFullScreen / ToggleFullScreen, onFullScreenChanged):
 //                  the toolbar's button, F11 and Display > Full screen in the new right-click menu
 //                  (ShowContextMenu), Escape ends it; the slideshow button shows pause while it
@@ -160,7 +165,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-12-09
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -479,6 +484,8 @@ private:
     // maths a single one used (see UltraCanvasSmoothScroll.h).
     UltraCanvasSmoothZoom zoomAnim;
     Point2Di zoomCursor;
+    // A touchpad's stream of wheel events zooms by a share of a notch each.
+    UltraCanvasWheelZoomStep wheelZoomStep;
     double panX = 0.0, panY = 0.0;
     int    rotationQuarters = 0;
     bool   flipH = false, flipV = false;
@@ -729,10 +736,24 @@ public:
     int   GetPDFThumbnailWidth() const { return pdfThumbWidthPx; }
     float GetPDFThumbnailWidthFraction() const { return pdfThumbWidthFraction; }
 
+    // ===== ZOOM =====
+    // One step in, one step out, and back to the fit - what the toolbar's
+    // zoom buttons and the + / - / 0 keys do, on whichever view is showing:
+    // the image surface, the PDF view (a PDF, a word-processing document, a
+    // deck's slides), the drawing view, or an e-book's text scale. For a host
+    // that hides the toolbar and keeps the keyboard focus itself (a preview
+    // pane beside a file list): it gives the zoom its own keys and calls
+    // these. Nothing happens where the shown file does not zoom
+    // (GetAvailableTools().zoom says whether it does).
+    void ZoomIn();
+    void ZoomOut();
+    void ZoomToFit();
+
     // ===== DOCUMENT ZOOM =====
     // Whether the plain mouse wheel zooms the PDF page (the default, matching
-    // the image surface, where the wheel has always zoomed) or scrolls it. The
-    // other action stays on Ctrl+wheel either way.
+    // the image surface, where the wheel has always zoomed) or scrolls it.
+    // Ctrl+wheel zooms either way; while the plain wheel zooms, Shift+wheel
+    // scrolls the page and turns pages at its edges.
     void SetDocumentWheelZoom(bool zoom);
     bool GetDocumentWheelZoom() const { return documentWheelZoom; }
 
@@ -1039,11 +1060,7 @@ private:
     void FinishVideoSave();
     void StopVideoSave();   // cancels and waits: the viewer is going away
     void HandleDroppedFiles(const std::vector<std::string>& files);
-    // Zoom toolbar actions route to the PDF view, the e-book view, the vector
-    // drawing view or the image surface, depending on which is showing.
-    void ZoomInAction();
-    void ZoomOutAction();
-    void ZoomFitAction();
+    // The zoom box's percentage, routed like ZoomIn / ZoomOut / ZoomToFit.
     void ZoomPercentAction(double percent);
     // The vector drawing view while it is the one showing, else null.
     UltraCanvasVectorElement* ActiveVectorView() const;
