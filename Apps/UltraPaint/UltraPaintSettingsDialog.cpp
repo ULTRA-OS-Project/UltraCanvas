@@ -122,7 +122,7 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
     config_.type = WindowType::Dialog;
     config_.deleteOnClose = true;
     layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    SetBackgroundColor(DialogGround());   // the tree, the pages and the bottom bar cover it, and follow the look
+    SetBackgroundColor(DialogGround());
 
     // ----- settings-page tree | page area -----
     auto content = std::make_shared<UltraCanvasContainer>("ups-content");
@@ -194,7 +194,7 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
                   .SetFlexJustifyContent(CSSLayout::JustifyContent::SpaceBetween);
     bottom->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     bottom->SetPadding(8, 12, 8, 12);
-    UltraCanvasThemeFollow::Fill(bottom, DialogGround);
+    // no fill of its own: the window's ground, which follows the theme
     UltraCanvasThemeFollow::Style(bottom, "line", [](UltraCanvasContainer& b, const UltraCanvasTheme&) {
         b.SetBorderTop(1, BottomLine());
     });
