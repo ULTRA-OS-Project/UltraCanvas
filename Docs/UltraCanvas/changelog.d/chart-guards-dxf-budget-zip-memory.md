@@ -6,9 +6,9 @@
 - **DXF: the budget of block references counts what they draw.** It counted
   records, weighted by their length in the file, so a long polyline or hatch
   inside a block used the budget up several times faster than what it adds
-  to the drawing. It now counts elements, points and path commands: 250,000
-  plain elements as before, or sixteen million points. Past it the import
-  reports `INSERT(drawing too large)` as before.
+  to the drawing. It now counts elements, points and path commands (64
+  points as one element). Past it the import reports
+  `INSERT(drawing too large)` as before.
 - **The eBook reader and the spreadsheet reader open a zip in memory through
   the framework's read callback** (`UltraCanvasZipMemoryRead.h`,
   `UCZipReadMemory`), as `UCZipPackageReader` does: miniz's own adds an
