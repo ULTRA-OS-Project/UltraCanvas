@@ -5,6 +5,7 @@
 // notes block at the foot that says what the setting does. The tree's root
 // row is hidden, so Display is the top level; selecting it moves on to its
 // first page.
+// Version: 1.5.0 - a dark look: the dialog's colours are the theme's roles under a dark theme and follow a change (UltraCanvasThemeFollow); its light look is unchanged
 // Version: 1.4.0 - Display > Theme: the look of UltraPaint alone - System, Light or Dark (SetAppLook)
 // Version: 1.3.0 - the choices wrap a longer translation onto another line (SetLabelWrap)
 // Version: 1.2.0 - every text in the person's language (Tr); the bottom buttons size to their text
@@ -16,6 +17,7 @@
 
 #include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraPaintDialogs.h"   // UltraPaintDialogParts::SizeButtonToText
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -32,10 +34,43 @@ namespace {
     constexpr int   kTextWidth     = 400;
     constexpr int   kControlHeight = 22;
 
-    const Color kTextColor      = Color(40, 40, 44, 255);
-    const Color kNoteTextColor  = Color(96, 96, 104, 255);
-    const Color kNoteBackground = Color(244, 245, 248, 255);
-    const Color kNoteAccent     = Color(160, 176, 200, 255);
+    // The dialog's light colours are its own; under a dark look the theme's
+    // roles. Each is a function, read when an element is styled and again
+    // when the look changes (UltraCanvasThemeFollow) - the look can be
+    // changed on this dialog's own Theme page.
+    using UltraPaintDialogParts::LookColor;
+    using Tone = UltraCanvasThemeFollow::Tone;
+    Color TextColor()      { return LookColor(Color( 40,  40,  44, 255), &ThemeRoles::ink); }
+    Color NoteTextColor()  { return LookColor(Color( 96,  96, 104, 255), &ThemeRoles::inkMuted); }
+    Color NoteBackground() { return LookColor(Color(244, 245, 248, 255), &ThemeRoles::well); }
+    Color NoteAccent()     { return LookColor(Color(160, 176, 200, 255), &ThemeRoles::lineStrong); }
+    Color DialogGround()   { return LookColor(Color(249, 249, 251, 255), &ThemeRoles::ground); }
+    Color TreeGround()     { return LookColor(Color(243, 243, 246, 255), &ThemeRoles::well); }
+    Color PageGround()     { return LookColor(Color(255, 255, 255, 255), &ThemeRoles::panel); }
+    Color BottomLine()     { return LookColor(Color(225, 225, 230, 255), &ThemeRoles::line); }
+
+    // A note box under a page: a soft ground with a bar down its left edge.
+    void StyleNotes(const std::shared_ptr<UltraCanvasContainer>& notes) {
+        UltraCanvasThemeFollow::Fill(notes, NoteBackground);
+        UltraCanvasThemeFollow::Style(notes, "bar", [](UltraCanvasContainer& n, const UltraCanvasTheme&) {
+            n.SetBorderLeft(3, NoteAccent());
+        });
+    }
+
+    // A radio's or a checkbox's label in the dialog's text colour and size:
+    // the theme over the element first (a style set by hand stops it
+    // following), then the dialog's own.
+    template <typename Toggle>
+    void StyleToggle(const std::shared_ptr<Toggle>& toggle) {
+        UltraCanvasThemeFollow::Style(toggle, "style", [](Toggle& t, const UltraCanvasTheme& theme) {
+            t.ApplyTheme(theme);
+            auto style = t.GetVisualStyle();
+            style.base.fontSize       = kTextFontSize;
+            style.base.textColor      = TextColor();
+            style.base.textHoverColor = TextColor();
+            t.SetVisualStyle(style);
+        });
+    }
 
     // Page ids double as tree node ids.
     constexpr const char* kPageDisplay   = "display";
@@ -44,11 +79,11 @@ namespace {
     constexpr const char* kPageTheme     = "display/theme";
 
     std::shared_ptr<UltraCanvasLabel> MakeLabel(const std::string& id, const std::string& text,
-                                                float fontSize = kTextFontSize, const Color& color = kTextColor) {
+                                                float fontSize = kTextFontSize, Tone color = TextColor) {
         auto l = std::make_shared<UltraCanvasLabel>(id, 0, 0, 0, 20);
         l->SetText(text);
         l->SetFontSize(fontSize);
-        l->SetTextColor(color);
+        UltraCanvasThemeFollow::Ink(l, color);
         l->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         l->size.width  = CSSLayout::Dimension::Auto();
         l->size.height = CSSLayout::Dimension::Auto();
@@ -58,7 +93,7 @@ namespace {
     // A paragraph: word-wrapped at `width`, as tall as its lines.
     std::shared_ptr<UltraCanvasLabel> MakeText(const std::string& id, const std::string& text,
                                                int width = kTextWidth, float fontSize = kTextFontSize,
-                                               const Color& color = kTextColor) {
+                                               Tone color = TextColor) {
         auto l = MakeLabel(id, text, fontSize, color);
         l->SetWrap(TextWrap::WrapWord);
         l->size.width = CSSLayout::Dimension::Px(width);
@@ -67,11 +102,7 @@ namespace {
 
     std::shared_ptr<UltraCanvasRadio> MakeChoice(const std::string& id, const std::string& text, bool checked) {
         auto radio = UltraCanvasRadio::Create(id, -1, -1, text, checked);
-        RadioVisualStyle style = radio->GetVisualStyle();
-        style.base.fontSize       = kTextFontSize;
-        style.base.textColor      = kTextColor;
-        style.base.textHoverColor = kTextColor;
-        radio->SetVisualStyle(style);
+        StyleToggle(radio);
         // A longer translation wraps onto a second line instead of being cut off
         radio->SetLabelWrap(true);
         radio->size.width  = CSSLayout::Dimension::Px(kTextWidth);
@@ -91,7 +122,7 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
     config_.type = WindowType::Dialog;
     config_.deleteOnClose = true;
     layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    SetBackgroundColor(Color(249, 249, 251, 255));
+    SetBackgroundColor(DialogGround());   // the tree, the pages and the bottom bar cover it, and follow the look
 
     // ----- settings-page tree | page area -----
     auto content = std::make_shared<UltraCanvasContainer>("ups-content");
@@ -103,7 +134,7 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
     tree->SetRowHeight(24);
     tree->SetSelectionMode(TreeSelectionMode::Single);
     tree->SetLineStyle(TreeLineStyle::NoLine);
-    tree->SetBackgroundColor(Color(243, 243, 246, 255));
+    UltraCanvasThemeFollow::Fill(tree, TreeGround);
     // A section (Display) has no page of its own: selecting it moves on to
     // its first page.
     tree->SetShowFirstChildOnExpand(true);
@@ -140,7 +171,7 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
     pageArea = std::make_shared<UltraCanvasContainer>("ups-pages");
     pageArea->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     pageArea->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    pageArea->SetBackgroundColor(Color(255, 255, 255, 255));
+    UltraCanvasThemeFollow::Fill(pageArea, PageGround);
     content->AddChild(pageArea);
 
     auto page = BuildMagnifierPage();
@@ -163,7 +194,10 @@ UltraPaintSettingsDialog::UltraPaintSettingsDialog(UltraPaintSettings* s) : Ultr
                   .SetFlexJustifyContent(CSSLayout::JustifyContent::SpaceBetween);
     bottom->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     bottom->SetPadding(8, 12, 8, 12);
-    bottom->SetBorderTop(1, Color(225, 225, 230, 255));
+    UltraCanvasThemeFollow::Fill(bottom, DialogGround);
+    UltraCanvasThemeFollow::Style(bottom, "line", [](UltraCanvasContainer& b, const UltraCanvasTheme&) {
+        b.SetBorderTop(1, BottomLine());
+    });
 
     auto restore = std::make_shared<UltraCanvasButton>("ups-restore", 0, 0, 150, 28, Tr("Restore defaults"));
     restore->SetFontSize(kTextFontSize);
@@ -240,10 +274,7 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildMagnifierPa
     magnifierBox = std::make_shared<UltraCanvasCheckbox>(id + "-enabled", 0, 0,
             static_cast<float>(kTextWidth), static_cast<float>(kControlHeight), Tr("Show the magnification glass"));
     magnifierBox->SetFontSize(kTextFontSize);
-    CheckboxVisualStyle boxStyle = magnifierBox->GetVisualStyle();
-    boxStyle.base.textColor      = kTextColor;
-    boxStyle.base.textHoverColor = kTextColor;
-    magnifierBox->SetVisualStyle(boxStyle);
+    StyleToggle(magnifierBox);
     magnifierBox->SetLabelWrap(true);   // a longer translation wraps instead of being cut off
     magnifierBox->size.width  = CSSLayout::Dimension::Px(kTextWidth);
     magnifierBox->size.height = CSSLayout::Dimension::Auto();
@@ -328,18 +359,17 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildMagnifierPa
     auto notes = std::make_shared<UltraCanvasContainer>(id + "-notes");
     notes->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Start);
     notes->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    notes->SetBackgroundColor(kNoteBackground);
-    notes->SetBorderLeft(3, kNoteAccent);
+    StyleNotes(notes);
     notes->SetPadding(10, 12, 10, 12);
     notes->AddChild(MakeText(id + "-note1",
             Tr("The glass sits in a corner of the canvas and moves to another one when the pointer "
                "comes near it, so it never covers the spot being selected. Its crosshair leaves the "
                "centre pixel clear: that pixel is the one under the pointer."),
-            kTextWidth - 10, kNoteFontSize, kNoteTextColor));
+            kTextWidth - 10, kNoteFontSize, NoteTextColor));
     notes->AddChild(MakeText(id + "-note2",
             Tr("The pixel grid appears in the glass from 8x, so at 4x it shows the pixel edges "
                "whenever the view itself is at 200 % or more."),
-            kTextWidth - 10, kNoteFontSize, kNoteTextColor));
+            kTextWidth - 10, kNoteFontSize, NoteTextColor));
     page->AddChild(notes);
 
     UpdateMagnifierControls();
@@ -388,18 +418,17 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildPalettePage
     auto notes = std::make_shared<UltraCanvasContainer>(id + "-notes");
     notes->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Start);
     notes->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    notes->SetBackgroundColor(kNoteBackground);
-    notes->SetBorderLeft(3, kNoteAccent);
+    StyleNotes(notes);
     notes->SetPadding(10, 12, 10, 12);
     notes->AddChild(MakeText(id + "-note1",
             Tr("A small triangle in the corner of a button marks a group. A click on the button "
                "picks the tool it shows; a click in the bar picks that tool. A tool's shortcut "
                "key picks it as well."),
-            kTextWidth - 10, kNoteFontSize, kNoteTextColor));
+            kTextWidth - 10, kNoteFontSize, NoteTextColor));
     notes->AddChild(MakeText(id + "-note2",
             Tr("With the static toolbar the button stays highlighted while any tool of its group "
                "is in use, and the bar marks which one."),
-            kTextWidth - 10, kNoteFontSize, kNoteTextColor));
+            kTextWidth - 10, kNoteFontSize, NoteTextColor));
     page->AddChild(notes);
 
     UpdatePaletteControls();
@@ -449,10 +478,9 @@ std::shared_ptr<UltraCanvasContainer> UltraPaintSettingsDialog::BuildThemePage()
     auto notes = std::make_shared<UltraCanvasContainer>(id + "-notes");
     notes->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Start);
     notes->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    notes->SetBackgroundColor(kNoteBackground);
-    notes->SetBorderLeft(3, kNoteAccent);
+    StyleNotes(notes);
     notes->SetPadding(10, 12, 10, 12);
-    notes->AddChild(MakeText(id + "-note1", AppLookNote(), kTextWidth - 10, kNoteFontSize, kNoteTextColor));
+    notes->AddChild(MakeText(id + "-note1", AppLookNote(), kTextWidth - 10, kNoteFontSize, NoteTextColor));
     page->AddChild(notes);
     return page;
 }

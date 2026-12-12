@@ -16,6 +16,7 @@
 #include "UltraPaintTools.h"   // PaintOptionWidgets
 #include "UltraCanvasRasterLayer.h"
 #include "UltraCanvasFormLayout.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -386,7 +387,9 @@ UltraPaintPasswordDialog::UltraPaintPasswordDialog(bool protectedNow, bool hideP
     confirmInput->onEnterPressed = [this](const std::string&) { Accept(); return true; };
 
     message = CreateLabel("upw-message", 0, 0, 0, 20, "");
-    message->SetTextColor(Color(176, 32, 32, 255));
+    UltraCanvasThemeFollow::Style(message, "ink", [](UltraCanvasLabel& l, const UltraCanvasTheme&) {
+        l.SetTextColor(LookColor(Color(176, 32, 32, 255), &ThemeRoles::danger));
+    });
     message->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     AddChild(message);
     if (!available) {
@@ -478,7 +481,9 @@ UltraPaintImportDialog::UltraPaintImportDialog(const UltraPaintImportRequest& re
         if (text.empty()) return;
         auto sub = CreateLabel(id, 0, 0, 0, 18, text);
         sub->SetFontSize(11);
-        sub->SetTextColor(Color(90, 90, 100, 255));
+        UltraCanvasThemeFollow::Style(sub, "ink", [](UltraCanvasLabel& l, const UltraCanvasTheme&) {
+            l.SetTextColor(LookColor(Color(90, 90, 100, 255), &ThemeRoles::inkMuted));
+        });
         sub->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         AddChild(sub);
     };

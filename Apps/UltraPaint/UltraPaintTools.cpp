@@ -4,6 +4,7 @@
 // airbrush, eraser, clone, smudge, dodge, burn), fill, gradient, the lines
 // (line, polyline, arrow, curve), shapes (rectangle, ellipse), text, zoom
 // and pan.
+// Version: 1.3.3 - a hint under the controls keeps its quiet grey when the look changes (the theme's faint ink under a dark look)
 // Version: 1.3.2 - every text a person reads goes through Tr / TrF: tool names and hints,
 //                  option labels and their items, status messages and undo labels
 // Version: 1.3.1 - no UltraCanvasApplication.h: its font list went with the Text tool's options
@@ -27,6 +28,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasSpinner.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -148,7 +150,11 @@ void AddCaption(UltraCanvasContainer& panel, const std::string& id, const std::s
     // bold, so it does not read as one more heading in the card.
     auto lbl = CreateLabel(id, 0, 0, 0, 20, text);
     lbl->SetFontSize(10.5f);
-    lbl->SetTextColor(Color(104, 112, 125, 255));
+    // its own grey, the theme's faint ink under a dark look - set again when
+    // the look changes, which would otherwise put the theme's ink over it
+    UltraCanvasThemeFollow::Style(lbl, "ink", [](UltraCanvasLabel& l, const UltraCanvasTheme& theme) {
+        l.SetTextColor(theme.dark ? theme.roles.inkFaint : Color(104, 112, 125, 255));
+    });
     lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     panel.AddChild(lbl);
 }

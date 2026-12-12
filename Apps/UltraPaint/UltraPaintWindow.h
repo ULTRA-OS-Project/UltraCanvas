@@ -11,6 +11,7 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.8.0 - ApplyLook: what the window styled by hand follows a change of the look
 // Version: 2.7.0 - ImageSizeOf: the size of the image open from a file (MobilePC's emulator
 //                  test asks it after handing UltraPaint a picture)
 // Version: 2.6.0 - DocumentFonts: the image's fonts for the text bar's font list
@@ -151,6 +152,10 @@ private:
     // The palette rows under the picker into the settings file.
     void RememberPalettes();
     void BuildStatusBar();
+    // What this window styled by hand, in the look in force: called when the
+    // theme changes (the desktop's look, or Settings > Display > Theme).
+    void ApplyLook();
+    void StylePaletteRows();
     void InstallShortcuts();
     std::string IconPath(const std::string& file) const;
     // A menu entry's icon: the 16 px set (media/icons/ultrapaint/16).
@@ -527,6 +532,15 @@ private:
     std::shared_ptr<UltraCanvasSlider>         layerOpacity;
     std::shared_ptr<UltraCanvasDropdown>       layerBlend;
     std::shared_ptr<UltraCanvasContainer>      statusBar;
+    // For ApplyLook: the pieces a theme change styles again.
+    std::shared_ptr<UltraCanvasGroupBox>       colourCard;
+    std::shared_ptr<UltraCanvasToolbar>        layerButtons;
+    struct StartButton {
+        std::shared_ptr<UltraCanvasButton> button;
+        Color face, hover;          // its pastel under a light look
+    };
+    std::vector<StartButton>                   startButtons;
+    int                                        themeHandler = 0;   // UltraCanvasTheme::AddChangeHandler's id
     std::shared_ptr<UltraCanvasLabel>          statusPos, statusZoom, statusSize, statusHint;
     std::shared_ptr<UltraCanvasButton>         undoButton, redoButton;
     // The palette's slots, one per tool group (UltraPaintWindow.cpp:
