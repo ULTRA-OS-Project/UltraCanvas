@@ -68,7 +68,8 @@
 // Version: 1.60.0 - a folder opened in the folder preview takes the window one level down: the
 //                  folder display moves to the folder the pane showed, the opened one selected
 //                  in it, and the pane shows the opened folder (OpenFolderFromPreview); the
-//                  path bar's parent folders are #D0D2D4 by default
+//                  path bar's parent folders are #D0D2D4 by default; Home, Computer, split view,
+//                  History and Favorites draw their icons as tall as Reload's
 // Version: 1.59.1 - iOS: an .app is never a bundle to launch or hide (macOS only)
 // Version: 1.59.0 - FTP and the other drives: a pasted or dropped folder uploads as a tree; a
 //                  failed upload or download asks Retry / Skip / Skip all / Stop; a file
@@ -3117,6 +3118,19 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // No new-tab button here: the tab strip above carries its own "+" at the
     // end of the tab list.
 
+    // The icons of the row's flat buttons - Home, Computer, the split view,
+    // History and Favorites - come out as tall as Reload's, 15 px. A tool
+    // button draws its icon in a 15 px box, which Reload's drawing fills;
+    // the house, the monitor and the heart leave a margin inside theirs
+    // (18 to 19 of its 24 units drawn), so at 15 px they stood 11 to 12 px
+    // tall beside it. Their boxes are sized for the drawing to reach 15 px.
+    // The clock and the split screen do fill their box - they were Reload's
+    // height all along - but in hairlines half as heavy, which is what made
+    // them read smaller: the row uses their heavier copies (*-bold.svg).
+    constexpr int kNavIconHouse = 19;     // 19 of 24 units drawn
+    constexpr int kNavIconMonitor = 19;   // 18 of 24, its lines 2 wide
+    constexpr int kNavIconHeart = 19;     // 19.3 of 24
+
     // Home and Computer lead the row: the two places every walk through the
     // folders starts from. Both are flat, unlike the framed arrow buttons
     // that step through the history and the folders.
@@ -3127,6 +3141,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
         const std::string dir = UserHomeDir();
         if (!dir.empty()) NavigateTo(dir);
     });
+    home->SetIconSize(kNavIconHouse, kNavIconHouse);
     home->SetTooltip(Tr("Home folder"));
     StyleFlatToolButton(home);
     row->AddChild(home);
@@ -3136,6 +3151,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // leading node open it.
     auto computer = MakeToolButton("ufl-computer", "", "computer.svg", 30,
             [this]() { SetComputerPageVisible(true); });
+    computer->SetIconSize(kNavIconMonitor, kNavIconMonitor);
     computer->SetTooltip(Tr("Computer: drives and main folders"));
     StyleFlatToolButton(computer);
     row->AddChild(computer);
@@ -3174,7 +3190,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // The split screen: two folder displays side by side in place of the
     // tree and the one display, each with a tree button and a breadcrumb of
     // its own (SetSplitViewVisible). Pressed while on.
-    splitViewButton = MakeToolButton("ufl-split-view", "", "split-screen.svg", 30,
+    splitViewButton = MakeToolButton("ufl-split-view", "", "split-screen-bold.svg", 30,
             [this]() { SetSplitViewVisible(!splitViewShown); });
     splitViewButton->SetTooltip(Tr("Split view: two folder displays side by side"));
     StyleToggleButton(splitViewButton, splitViewShown);
@@ -3182,7 +3198,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
 
     // The clock: shows the History view (Files / Folders / Apps) in place of
     // the folder tree and folder display, and hides it again.
-    historyButton = MakeToolButton("ufl-history", "", "clock-five.svg", 30,
+    historyButton = MakeToolButton("ufl-history", "", "clock-five-bold.svg", 30,
             [this]() { SetHistoryVisible(!historyShown); });
     historyButton->SetTooltip(Tr("History"));
     StyleToggleButton(historyButton, historyShown);
@@ -3192,6 +3208,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildNavigationRow() {
     // place of the folder tree and folder display, and hides it again.
     favoritesButton = MakeToolButton("ufl-favorites", "", "rating-heart-on.svg", 30,
             [this]() { SetFavoritesVisible(!favoritesShown); });
+    favoritesButton->SetIconSize(kNavIconHeart, kNavIconHeart);
     favoritesButton->SetTooltip(Tr("Favorites"));
     StyleToggleButton(favoritesButton, favoritesShown);
     row->AddChild(favoritesButton);
