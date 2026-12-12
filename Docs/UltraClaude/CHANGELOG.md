@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.4.4*
+- **A theme of its own: System, Light or Dark.** A Theme button in the toolbar opens the choice. System follows the desktop, Light and Dark hold for UltraClaude alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-11 *0.4.3*
 - **The `claude` CLI connects through the proxy every ULTRA OS application
   shares.** It makes its own connections, so the proxy settings reached it

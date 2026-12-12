@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.24.9*
+- **A theme of its own: System, Light or Dark.** Konfiguration > Theme in the menu bar. System follows the desktop, Light and Dark hold for UltraFIBU alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-05 *0.24.8*
 - **A wider start window with the bookkeepings as tiles.** "UltraFIBU" and
   the reason the window is showing sit in a column at the left. The five

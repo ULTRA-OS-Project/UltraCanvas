@@ -1,3 +1,6 @@
+#### 2026-12-12 *1.0.20*
+- **A theme of its own: System, Light or Dark.** A Theme row in the settings dialog behind the viewer's gear. System follows the desktop, Light and Dark hold for UltraViewer alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-10 *1.0.19*
 - **Full screen.** The new button beside the slideshow controls, **F11**, or
   *Display > Full screen* in the menu a right-click on the picture opens

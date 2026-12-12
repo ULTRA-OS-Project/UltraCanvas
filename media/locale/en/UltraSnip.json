@@ -6,6 +6,7 @@
   ],
   "@inherited": [
     "Could not save {0}",
+    "Display",
     "File type",
     "Pause",
     "Pictures",

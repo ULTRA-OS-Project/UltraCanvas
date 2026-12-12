@@ -1,5 +1,6 @@
 // Apps/FontFinder/ui/FontFinderWindow.cpp
 // See FontFinderWindow.h.
+// Version: 0.2.0 - Display > Theme under the filters: System, Light or Dark for FontFinder alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FontFinderWindow.h"
@@ -7,6 +8,7 @@
 #include "FontFinderBuiltin.h"
 #include "core/FontPairing.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasBadge.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCard.h"
@@ -428,6 +430,16 @@ std::shared_ptr<UltraCanvasContainer> FontFinderWindow::BuildFilters() {
         ApplyFilter();
     };
     column->AddChild(hideInstalled_);
+
+    // FontFinder has no settings window: its own look - System, Light or
+    // Dark, whatever the desktop shows - is chosen here, under the filters.
+    auto displayTitle = Line("ff.display.title", Tr("Display"), smallSize, LabelVariant::Muted, FontWeight::Bold);
+    displayTitle->SetMargin(10, 0, 0, 0);
+    column->AddChild(displayTitle);
+    column->AddChild(Line("ff.display.theme", AppLookCaption(), smallSize, LabelVariant::Muted));
+    auto look = CreateAppLookDropdown("ff.theme", 0, kControlHeight);
+    look->SetTooltip(AppLookNote());
+    column->AddChild(look);
     return column;
 }
 

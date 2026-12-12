@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.2.4*
+- **A theme of its own: System, Light or Dark.** Display > Theme in the Settings dialog. System follows the desktop, Light and Dark hold for UltraSocial alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-14 *0.2.3*
 - **Discord.** UltraSocial posts to a Discord channel through a channel
   webhook: create one under the channel's settings → Integrations → Webhooks

@@ -2,6 +2,7 @@
 // The Settings page: the channel, the texts' language, the servers, the keys
 // the user trusts beside the compiled-in ones, and what the store knows
 // about this machine, its folder and the catalog it has.
+// Version: 0.4.0 - Display > Theme: System, Light or Dark for UltraStore alone
 // Version: 0.3.1 - the last labels through Tr: the title, Catalog, Channel, Stable,
 //                  Servers, Save, Revert, Proxy settings
 // Version: 0.3.0 - Proxy settings: the shared dialog, for the proxy the catalog,
@@ -15,7 +16,9 @@
 
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasAppSettings.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasProxySettingsDialog.h"
 
 #include <algorithm>
@@ -153,6 +156,14 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     account->AddChild(Theme::Caption("usS.accountHint",
         Tr("Empty uses the account service the catalog names (account_url). A service of your own is for a test store; the session kept in the store folder belongs to the service it came from.")));
     scroll->AddChild(account);
+
+    // ----- display: the store's own look, whatever the desktop shows -----
+    auto display = Theme::Surface("usS.display", Theme::kGap);
+    display->AddChild(Theme::Text("usS.display.title", Tr("Display"), 14.0f, FontWeight::Bold));
+    display->AddChild(FieldRow("usS.themeRow", AppLookCaption(),
+                               Theme::Pin(CreateAppLookDropdown("usS.theme", 160, Theme::kControlHeight))));
+    display->AddChild(Theme::Caption("usS.themeHint", AppLookNote()));
+    scroll->AddChild(display);
 
     // ----- this machine and the store -----
     auto info = Theme::Surface("usS.info", Theme::kGap);

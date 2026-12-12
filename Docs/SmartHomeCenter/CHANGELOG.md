@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.2*
+- **A theme of its own: System, Light or Dark.** A Theme card on the Settings page. System follows the desktop, Light and Dark hold for SmartHome Center alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-10-22 *0.1.1*
 - **A Network page.** The navigation gains *Network*: the module's map of
   the radios (`SmartHomeNetworkTopology`), every device a card with its

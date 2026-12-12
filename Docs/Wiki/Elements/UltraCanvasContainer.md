@@ -21,7 +21,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasCheckbox](../../UltraCanvas/UltraCanvasCheckbox.md)
 - [UltraCanvasImagePerformanceTest](../../UltraCanvas/UltraCanvasImagePerformanceTest.md)
 - [UltraCanvasToolbarExamples](../../UltraCanvas/UltraCanvasToolbarExamples.md)
-- [UltraCanvasSlideshowExamples](../../UltraCanvas/UltraCanvasSlideshowExamples.md)
+- [UltraCanvasAppLookChoice](../../UltraCanvas/UltraCanvasAppLookChoice.md)
 
 ## Creating it
 

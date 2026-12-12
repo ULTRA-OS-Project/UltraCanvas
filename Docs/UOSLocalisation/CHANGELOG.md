@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.1.1*
+- **A theme of its own: System, Light or Dark.** A Theme row under the editor. System follows the desktop, Light and Dark hold for UOS-Localisation alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-22 *0.1.0*
 - **UOS-Localisation, the ULTRA OS translation editor.** The localisation
   editor leaves UOS-Settings, where it was the *Language > Translations*
