@@ -17,8 +17,10 @@
 // the next start offers them back. A template opens as a new, untitled
 // document (UltraOfficeTemplates.h). The Settings window
 // (UltraOfficeSettingsDialog.h, File > Settings, Ctrl+,) sets what
-// UltraOfficeSettings.h names.
+// UltraOfficeSettings.h names. Files dropped on the window open in tabs of
+// their kind; pictures dropped on a document or a slide go into it.
 //
+// Version: 0.11.0 - HandleDroppedFiles: files dropped on the window open in tabs
 // Version: 0.10.0 - ShowAllRecentFiles, RecentFilesExpanded
 // Version: 0.9.0 - recentExpanded_: "Show more recent files" on the Start tab
 // Version: 0.8.0 - startLayout_: the Start tab's columns follow the window's width
@@ -71,6 +73,10 @@ public:
     void Initialize(const std::vector<std::string>& paths);
     // Opens files in tabs of their kind; a file already open comes forward.
     void OpenPaths(const std::vector<std::string>& paths);
+    // Files dropped on the window (UTF-8 paths): those that are no pictures
+    // open as OpenPaths opens them, and the drop is used up (true). A drop
+    // of pictures alone is left to the document or slide under it (false).
+    bool HandleDroppedFiles(const std::vector<std::string>& paths);
 
     // New, empty documents.
     void NewDocument(OfficeKind kind);
