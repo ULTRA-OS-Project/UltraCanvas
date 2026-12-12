@@ -400,6 +400,7 @@
   "Wi-Fi is off.": "Wi-Fi jest wyłączone.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi jest wyłączone: wyłączył je przełącznik lub klawisz łączności bezprzewodowej komputera.",
   "Wi-Fi network|connected": "połączono",
+  "Wi-Fi network|connecting...": "łączenie...",
   "Wi-Fi network|open": "otwarta",
   "Wi-Fi network|saved": "zapisana",
   "Wi-Fi: connected": "Wi-Fi: połączono",

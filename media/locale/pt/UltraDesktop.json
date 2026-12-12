@@ -397,6 +397,7 @@
   "Wi-Fi is off.": "O Wi-Fi está desligado.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "O Wi-Fi está desligado: foi desligado pelo interruptor ou pela tecla de rede sem fios do computador.",
   "Wi-Fi network|connected": "ligada",
+  "Wi-Fi network|connecting...": "a ligar...",
   "Wi-Fi network|open": "aberta",
   "Wi-Fi network|saved": "guardada",
   "Wi-Fi: connected": "Wi-Fi: ligado",

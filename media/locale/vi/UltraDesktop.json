@@ -394,6 +394,7 @@
   "Wi-Fi is off.": "Wi-Fi đang tắt.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi đang tắt: công tắc hoặc phím không dây của máy tính đã tắt nó.",
   "Wi-Fi network|connected": "đã kết nối",
+  "Wi-Fi network|connecting...": "đang kết nối...",
   "Wi-Fi network|open": "mở",
   "Wi-Fi network|saved": "đã lưu",
   "Wi-Fi: connected": "Wi-Fi: đã kết nối",

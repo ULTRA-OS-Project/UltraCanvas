@@ -394,6 +394,7 @@
   "Wi-Fi is off.": "Wi-Fi ปิดอยู่",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi ปิดอยู่: ถูกปิดด้วยสวิตช์หรือปุ่มไร้สายของคอมพิวเตอร์",
   "Wi-Fi network|connected": "เชื่อมต่อแล้ว",
+  "Wi-Fi network|connecting...": "กำลังเชื่อมต่อ...",
   "Wi-Fi network|open": "เปิด",
   "Wi-Fi network|saved": "บันทึกไว้",
   "Wi-Fi: connected": "Wi-Fi: เชื่อมต่อแล้ว",

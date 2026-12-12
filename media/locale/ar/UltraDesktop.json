@@ -409,6 +409,7 @@
   "Wi-Fi is off.": "Wi-Fi متوقف.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi متوقف: مفتاح اللاسلكي في الحاسوب أو زره يوقفه.",
   "Wi-Fi network|connected": "متصلة",
+  "Wi-Fi network|connecting...": "جارٍ الاتصال...",
   "Wi-Fi network|open": "مفتوحة",
   "Wi-Fi network|saved": "محفوظة",
   "Wi-Fi: connected": "Wi-Fi: متصل",

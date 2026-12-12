@@ -394,6 +394,7 @@
   "Wi-Fi is off.": "Wi-Fi가 꺼져 있습니다.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi가 꺼져 있습니다. 컴퓨터의 무선 스위치나 키로 꺼진 상태입니다.",
   "Wi-Fi network|connected": "연결됨",
+  "Wi-Fi network|connecting...": "연결 중...",
   "Wi-Fi network|open": "개방형",
   "Wi-Fi network|saved": "저장됨",
   "Wi-Fi: connected": "Wi-Fi: 연결됨",

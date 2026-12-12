@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopPopupPanel.cpp
 // The bars' popup panels' shared window. See the header.
+// Version: 0.4.0 - Warn
 // Version: 0.3.0 - HoldOpen: the panel stays under a dialog of its own
 // Version: 0.2.0 - SetParentWindow (the desktop window places the panel on Wayland)
 // Version: 0.1.1 - SetScreenArea
@@ -12,6 +13,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasEvent.h"
+#include "UltraCanvasModalDialog.h"
 
 #include <algorithm>
 
@@ -26,6 +28,7 @@ UltraDesktopPopupPanel::UltraDesktopPopupPanel(std::string title, int width, int
     : title_(std::move(title)), width_(width), height_(height) {}
 
 UltraDesktopPopupPanel::~UltraDesktopPopupPanel() {
+    *alive_ = false;
     if (window_) {
         window_->onWindowClosed = nullptr;
         window_->onWindowBlur = nullptr;
@@ -116,6 +119,26 @@ void UltraDesktopPopupPanel::HoldOpen(bool hold) {
     if (held_ == hold) return;
     held_ = hold;
     if (!hold && IsOpen()) window_->RaiseAndFocus();
+}
+
+void UltraDesktopPopupPanel::Warn(const std::string& text, std::function<void()> after) {
+    // The dialog takes the focus, which would close the panel under it.
+    HoldOpen(true);
+    std::shared_ptr<bool> alive = alive_;
+    UltraCanvasDialogManager::ShowMessage(
+        text, title_, DialogType::Warning, DialogButtons::OK,
+        [this, alive, after = std::move(after)](DialogResult) {
+            if (!*alive) return;
+            auto* app = UltraCanvasApplicationBase::GetCurrent();
+            if (!app) return;
+            // Once the dialog has gone: the focus is the panel's again.
+            app->PostToUIThread([this, alive, after]() {
+                if (!*alive) return;
+                HoldOpen(false);
+                if (after) after();
+            });
+        },
+        IsOpen() ? window_.get() : parent_);
 }
 
 bool UltraDesktopPopupPanel::OnKey(const UCEvent& event) {

@@ -1,11 +1,13 @@
 // Apps/UltraDesktop/ui/UltraDesktopWifiPanel.cpp
 // The Wi-Fi panel. See the header.
+// Version: 0.4.0 - The status line grows with its text (two lines to five); the rows and the warning dialog shared with the Bluetooth panel
 // Version: 0.3.0 - A network's signal and state on a line of its own, under its name and buttons; "connecting..." in the row
 // Version: 0.2.0 - The password field under the network's name; a failure in a warning dialog
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWifiPanel.h"
+#include "UltraDesktopPanelRow.h"
 #include "UltraDesktopPanelTheme.h"
 
 #include "UltraCanvasApplication.h"
@@ -13,7 +15,6 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSwitch.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
@@ -32,13 +33,6 @@ constexpr int kPanelWidth = 360;
 constexpr int kPanelHeight = 470;
 constexpr int kInnerWidth = kPanelWidth - 28;
 constexpr unsigned kRefreshMs = 5000;
-// A network's row: its name with the buttons, and under them, at the row's
-// whole width, its signal, security and state - beside the buttons that
-// line was cut off ("82% signal · WPA2 · co...").
-constexpr int kRowLine = 26;     // the name and the buttons
-constexpr int kRowDetail = 16;   // signal, security, state
-constexpr int kRowHeight = 4 + kRowLine + 2 + kRowDetail + 4;
-constexpr int kRowGap = 4;
 constexpr int kEntryHeight = 28;
 constexpr int kEntryBelow = 8;   // under the password field, inside its network's card
 
@@ -64,7 +58,6 @@ UltraDesktopWifiPanel::UltraDesktopWifiPanel(std::function<void()> onChanged, st
       openMonitor_(std::move(openMonitor)) {}
 
 UltraDesktopWifiPanel::~UltraDesktopWifiPanel() {
-    *alive_ = false;
     if (auto* app = UltraCanvasApplication::GetInstance()) {
         if (timer_) app->StopTimer(timer_);
         if (scrollTimer_) app->StopTimer(scrollTimer_);
@@ -110,15 +103,11 @@ void UltraDesktopWifiPanel::Build(UltraCanvasWindow& window) {
     window.AddChild(state_);
 
     list_ = CreateScrollableContainer("wifi.list", 0, 0, kInnerWidth, 200, true, false);
-    list_->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    list_->layout.SetFlexColumn().SetFlexGap(kPanelRowGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     list_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
     window.AddChild(list_);
 
-    message_ = CreateLabel("wifi.message", 0, 0, kInnerWidth, 34, "");
-    message_->SetFontSize(9.0f);
-    message_->SetTextColor(PanelColors().muted);
-    message_->SetWrap(TextWrap::WrapWord);
-    message_->layoutItem.SetFlexShrink(0.0f);
+    message_ = MakePanelMessage("wifi.message", kInnerWidth);
     window.AddChild(message_);
 
     auto footer = std::make_shared<UltraCanvasContainer>("wifi.footer");
@@ -142,8 +131,12 @@ void UltraDesktopWifiPanel::Build(UltraCanvasWindow& window) {
         auto settings = SmallButton("wifi.settings", Tr("System settings"), 120);
         settings->onClick = [this]() {
             std::string error;
-            if (!UltraCanvasWireless::OpenSystemSettings(WirelessRadio::WiFi, &error)) SetMessage(error, true);
-            else Later([this]() { Close(); });
+            if (!UltraCanvasWireless::OpenSystemSettings(WirelessRadio::WiFi, &error)) {
+                SetMessage(error, true);
+                Later([this, error]() { Warn(error); });
+            } else {
+                Later([this]() { Close(); });
+            }
         };
         footer->AddChild(settings);
     }
@@ -184,8 +177,8 @@ void UltraDesktopWifiPanel::Later(std::function<void()> task) {
 
 void UltraDesktopWifiPanel::SetMessage(const std::string& text, bool error) {
     if (!message_) return;
-    message_->SetText(text);
-    message_->SetTextColor(error ? PanelColors().error : PanelColors().muted);
+    SetPanelMessage(*message_, text, error);
+    if (auto* window = Window()) window->InvalidateLayout();
 }
 
 void UltraDesktopWifiPanel::Refresh(bool scan) {
@@ -277,33 +270,11 @@ void UltraDesktopWifiPanel::RebuildList() {
                                 network.ssid == passwordFor_;
             // The network being joined says so in its own row.
             const bool joining = busy_ && !joining_.empty() && !network.connected && network.ssid == joining_;
-            auto row = CreateContainer(id, 0, 0, 0, kRowHeight);
-            row->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-            row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kRowHeight));
-            row->layoutItem.SetFlexShrink(0.0f);
-            row->SetBackgroundColor(asking ? Colors::Transparent
-                                           : network.connected ? PanelColors().rowHighlighted : PanelColors().row);
-            row->SetBorders(0, Colors::Transparent, 6);
-            row->SetPadding(4, 8);
-
-            // The name, which gives way to the buttons beside it...
-            auto line = CreateContainer(id + ".line", 0, 0, 0, kRowLine);
-            line->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-            line->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kRowLine));
-            line->layoutItem.SetFlexShrink(0.0f);
-            auto name = CreateLabel(id + ".name", 0, 0, 150, 18, network.ssid);
-            name->SetTextColor(PanelColors().text);
-            name->SetFontSize(10.0f);
-            if (network.connected) name->SetFontWeight(FontWeight::Bold);
-            name->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-            line->AddChild(name);
-            // ...and under both, at the row's whole width, what there is to
-            // say about the network.
-            auto detail = CreateLabel(id + ".detail", 0, 0, 150, kRowDetail, Detail(network, joining));
-            detail->SetTextColor(joining ? PanelColors().text : PanelColors().muted);
-            detail->SetFontSize(8.5f);
-            detail->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kRowDetail));
-            detail->layoutItem.SetFlexShrink(0.0f);
+            const PanelRow made = MakePanelRow(id, network.ssid, Detail(network, joining), network.connected);
+            const auto& row = made.row;
+            const auto& line = made.line;
+            if (asking) row->SetBackgroundColor(Colors::Transparent);   // the card's ground shows
+            if (joining) made.detail->SetTextColor(PanelColors().text);
 
             const WirelessNetwork copy = network;
             if (network.connected) {
@@ -343,8 +314,6 @@ void UltraDesktopWifiPanel::RebuildList() {
                 forget->SetDisabled(busy_);
                 line->AddChild(forget);
             }
-            row->AddChild(line);
-            row->AddChild(detail);
             if (asking) {
                 askingIndex = position;
                 auto card = std::make_shared<UltraCanvasContainer>(id + ".card");
@@ -402,8 +371,8 @@ void UltraDesktopWifiPanel::ShowPasswordRow(int index) {
     scrollTimer_ = app->StartTimer(30, false, [this, index](TimerId) {
         scrollTimer_ = 0;
         if (!list_ || !password_) return;
-        const int top = index * (kRowHeight + kRowGap);
-        const int bottom = top + kRowHeight + kEntryHeight + kEntryBelow + 2;   // and the card's frame
+        const int top = index * (kPanelRowHeight + kPanelRowGap);
+        const int bottom = top + kPanelRowHeight + kEntryHeight + kEntryBelow + 2;   // and the card's frame
         const int shown = list_->GetContentArea().height;
         const int scrolled = list_->GetVerticalScrollPosition();
         if (top < scrolled) list_->ScrollToVertical(top);
@@ -441,27 +410,14 @@ void UltraDesktopWifiPanel::Act(const std::string& busyText, std::function<std::
             if (onChanged_) onChanged_();
             // Also when the panel has closed meanwhile: joining takes its
             // time, and a failure must not pass unseen.
-            if (!error.empty()) Warn(error);
+            if (!error.empty()) {
+                // Once the warning is read, the focus is the password
+                // field's again when one is open.
+                Warn(error, [this]() {
+                    if (IsOpen() && password_) password_->SetFocus(true);
+                });
+            }
         });
-}
-
-void UltraDesktopWifiPanel::Warn(const std::string& text) {
-    // The dialog takes the focus, which would close the panel under it.
-    HoldOpen(true);
-    std::shared_ptr<bool> alive = alive_;
-    UltraCanvasDialogManager::ShowMessage(
-        text, "Wi-Fi", DialogType::Warning, DialogButtons::OK,
-        [this, alive](DialogResult) {
-            if (!*alive) return;
-            // Once the dialog has gone: the focus is the panel's again, and
-            // the password field's when one is open.
-            Later([this, alive]() {
-                if (!*alive) return;
-                HoldOpen(false);
-                if (IsOpen() && password_) password_->SetFocus(true);
-            });
-        },
-        IsOpen() ? Window() : ParentWindow());
 }
 
 void UltraDesktopWifiPanel::Connect(const WirelessNetwork& network) {

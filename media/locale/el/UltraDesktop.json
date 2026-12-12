@@ -397,6 +397,7 @@
   "Wi-Fi is off.": "Το Wi-Fi είναι απενεργοποιημένο.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Το Wi-Fi είναι απενεργοποιημένο: το έχει κλείσει ο διακόπτης ή το πλήκτρο ασύρματης λειτουργίας του υπολογιστή.",
   "Wi-Fi network|connected": "συνδεδεμένο",
+  "Wi-Fi network|connecting...": "σύνδεση...",
   "Wi-Fi network|open": "ανοιχτό",
   "Wi-Fi network|saved": "αποθηκευμένο",
   "Wi-Fi: connected": "Wi-Fi: συνδεδεμένο",

@@ -397,6 +397,7 @@
   "Wi-Fi is off.": "Wi-Fi on pois päältä.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi on pois päältä: tietokoneen langattoman yhteyden kytkin tai näppäin on kytkenyt sen pois.",
   "Wi-Fi network|connected": "yhdistetty",
+  "Wi-Fi network|connecting...": "yhdistetään...",
   "Wi-Fi network|open": "avoin",
   "Wi-Fi network|saved": "tallennettu",
   "Wi-Fi: connected": "Wi-Fi: yhdistetty",

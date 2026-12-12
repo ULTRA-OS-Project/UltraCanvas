@@ -397,6 +397,7 @@
   "Wi-Fi is off.": "Wi-Fi kapalı.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi kapalı: bilgisayarın kablosuz anahtarı veya tuşu onu kapatmış.",
   "Wi-Fi network|connected": "bağlı",
+  "Wi-Fi network|connecting...": "bağlanıyor...",
   "Wi-Fi network|open": "açık",
   "Wi-Fi network|saved": "kayıtlı",
   "Wi-Fi: connected": "Wi-Fi: bağlı",

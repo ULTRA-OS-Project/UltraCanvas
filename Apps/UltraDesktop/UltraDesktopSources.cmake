@@ -23,6 +23,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClipboardPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDevicePanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelRow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelTheme.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPopupPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopSettings.cpp

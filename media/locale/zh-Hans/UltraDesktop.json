@@ -394,6 +394,7 @@
   "Wi-Fi is off.": "Wi-Fi 已关闭。",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi 已关闭：计算机的无线开关或按键将其关闭了。",
   "Wi-Fi network|connected": "已连接",
+  "Wi-Fi network|connecting...": "正在连接…",
   "Wi-Fi network|open": "开放",
   "Wi-Fi network|saved": "已保存",
   "Wi-Fi: connected": "Wi-Fi：已连接",

@@ -9,6 +9,12 @@
 // While a device pairs, a prompt row shows the code to type on it, asks
 // whether the code it shows matches, or takes its PIN - the panel is the
 // process's pairing handler (UltraCanvasWireless::SetPairingHandler).
+// A device's row is the Wi-Fi panel's (UltraDesktopPanelRow): its name with
+// the buttons, and under them a line of its own for its kind and battery.
+// A change that fails - a pairing, a connection, the switch - says why in a
+// warning dialog over the panel (UltraDesktopPopupPanel::Warn), except a
+// pairing the person refused in the prompt.
+// Version: 0.4.0 - the info line under the name and buttons; what failed in a warning dialog
 // Version: 0.3.0 - requestOpen: pairings and connections a device starts
 // Version: 0.2.0 - the pairing prompt
 // Version: 0.1.0
@@ -81,6 +87,8 @@ private:
     bool busy_ = false;
     bool reading_ = false;
     bool loading_ = false;
+    // The person answered the pairing prompt with "no" during this change.
+    bool declined_ = false;
     std::string listSignature_;
     UltraCanvas::TimerId timer_ = 0;
     unsigned timerInterval_ = 0;

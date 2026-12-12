@@ -400,6 +400,7 @@
   "Wi-Fi is off.": "Wi-Fi je vypnutá.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi je vypnutá: vypíná ji přepínač nebo klávesa bezdrátové sítě na počítači.",
   "Wi-Fi network|connected": "připojeno",
+  "Wi-Fi network|connecting...": "připojuje se...",
   "Wi-Fi network|open": "nezabezpečená",
   "Wi-Fi network|saved": "uložená",
   "Wi-Fi: connected": "Wi-Fi: připojeno",

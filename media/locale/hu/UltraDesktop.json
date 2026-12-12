@@ -397,6 +397,7 @@
   "Wi-Fi is off.": "A Wi-Fi ki van kapcsolva.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "A Wi-Fi ki van kapcsolva: a számítógép vezeték nélküli kapcsolója vagy billentyűje kapcsolta ki.",
   "Wi-Fi network|connected": "csatlakoztatva",
+  "Wi-Fi network|connecting...": "csatlakozás...",
   "Wi-Fi network|open": "nyílt",
   "Wi-Fi network|saved": "mentett",
   "Wi-Fi: connected": "Wi-Fi: csatlakoztatva",

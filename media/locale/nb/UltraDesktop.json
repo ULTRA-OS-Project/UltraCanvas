@@ -397,6 +397,7 @@
   "Wi-Fi is off.": "Wi-Fi er av.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi er av: datamaskinens trådløsbryter eller -tast har slått det av.",
   "Wi-Fi network|connected": "tilkoblet",
+  "Wi-Fi network|connecting...": "kobler til...",
   "Wi-Fi network|open": "åpent",
   "Wi-Fi network|saved": "lagret",
   "Wi-Fi: connected": "Wi-Fi: tilkoblet",

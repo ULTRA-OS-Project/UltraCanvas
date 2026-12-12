@@ -397,6 +397,7 @@
   "Wi-Fi is off.": "La Wi-Fi està desactivada.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "La Wi-Fi està desactivada: l'interruptor o la tecla de xarxa sense fil de l'ordinador la té apagada.",
   "Wi-Fi network|connected": "connectada",
+  "Wi-Fi network|connecting...": "s'està connectant…",
   "Wi-Fi network|open": "oberta",
   "Wi-Fi network|saved": "desada",
   "Wi-Fi: connected": "Wi-Fi: connectada",

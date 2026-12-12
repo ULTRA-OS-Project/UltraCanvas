@@ -397,6 +397,7 @@
   "Wi-Fi is off.": "Wi-Fi बंद है।",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi बंद है: कंप्यूटर के वायरलेस स्विच या कुंजी ने इसे बंद किया है।",
   "Wi-Fi network|connected": "कनेक्टेड",
+  "Wi-Fi network|connecting...": "कनेक्ट हो रहा है...",
   "Wi-Fi network|open": "खुला",
   "Wi-Fi network|saved": "सहेजा गया",
   "Wi-Fi: connected": "Wi-Fi: कनेक्टेड",

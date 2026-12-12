@@ -394,6 +394,7 @@
   "Wi-Fi is off.": "Wi-Fi はオフです。",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi はオフです: コンピューターのワイヤレススイッチまたはキーでオフになっています。",
   "Wi-Fi network|connected": "接続済み",
+  "Wi-Fi network|connecting...": "接続中...",
   "Wi-Fi network|open": "オープン",
   "Wi-Fi network|saved": "保存済み",
   "Wi-Fi: connected": "Wi-Fi: 接続済み",

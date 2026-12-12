@@ -400,6 +400,7 @@
   "Wi-Fi is off.": "Wi-Fi вимкнено.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi вимкнено: його вимкнено перемикачем або клавішею бездротового зв'язку на комп'ютері.",
   "Wi-Fi network|connected": "підключено",
+  "Wi-Fi network|connecting...": "підключення...",
   "Wi-Fi network|open": "відкрита",
   "Wi-Fi network|saved": "збережена",
   "Wi-Fi: connected": "Wi-Fi: підключено",

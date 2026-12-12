@@ -13,6 +13,7 @@
 // has closed meanwhile), and a failed password is asked for again. Every
 // call runs off the UI thread (UltraDesktopPanelWork); the list is read
 // again every few seconds while the panel is open.
+// Version: 0.4.0 - The status line grows with its text (two lines to five); the rows and the warning dialog shared with the Bluetooth panel
 // Version: 0.3.0 - A network's signal and state on a line of its own, under its name and buttons; "connecting..." in the row
 // Version: 0.2.0 - The password field under the network's name; a failure in a warning dialog
 // Version: 0.1.0
@@ -70,8 +71,6 @@ private:
                                                                           const std::string& ssid);
     // Bring the password field, the `index`th row's, into the list's view.
     void ShowPasswordRow(int index);
-    // A warning dialog over the panel, which stays open under it.
-    void Warn(const std::string& text);
     void SetMessage(const std::string& text, bool error);
     // After the click that asked for it has finished: a row's own button
     // must not be destroyed while its handler runs.
@@ -91,8 +90,6 @@ private:
     std::string listSignature_;
     UltraCanvas::TimerId timer_ = 0;
     UltraCanvas::TimerId scrollTimer_ = 0;
-    // False once the panel is gone: a dialog's answer can come after it.
-    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 
     std::shared_ptr<UltraCanvas::UltraCanvasSwitch> power_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> state_;

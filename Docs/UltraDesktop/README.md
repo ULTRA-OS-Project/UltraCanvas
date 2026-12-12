@@ -275,16 +275,20 @@ the right-hand monitor the primary.
   password the field is back under the network for another try, and a
   failure that comes after the panel was closed still shows its dialog. The
   list is read again every five seconds while the panel is open (it stands
-  still while a password is typed). Through
+  still while a password is typed). The status line at the panel's foot is
+  as tall as its text, up to five lines. Through
   NetworkManager on Linux, Windows' Wi-Fi service, and CoreWLAN on macOS,
   which shows network names only once Location Services allows UltraDesktop
   (the panel says so until then). On Windows and macOS *System settings*
   opens the system's own page.
 - **Bluetooth**: the Bluetooth panel - Bluetooth on a switch, *My devices*
   with *Connect* / *Disconnect* and *Remove* (unpair), the device's kind and,
-  where it reports it, its battery, and *Add device*, which looks for devices
-  in pairing mode for a minute and lists them with *Pair* (pair, trust,
-  connect). Through BlueZ on Linux, the Bluetooth API on Windows, IOBluetooth
+  where it reports it, its battery on a line of their own under its name and
+  buttons, and *Add device*, which looks for devices in pairing mode for a
+  minute and lists them with *Pair* (pair, trust, connect). Whatever fails -
+  a pairing, a connection, the switch - says why in a warning dialog over the
+  panel, as in the Wi-Fi panel; a pairing refused in the panel's own prompt
+  does not. Through BlueZ on Linux, the Bluetooth API on Windows, IOBluetooth
   on macOS. Windows switches Bluetooth on and off only in its own settings,
   which *System settings* opens, and shows its own prompt when a device wants
   a code. On Linux and macOS the panel shows the code itself: the six digits

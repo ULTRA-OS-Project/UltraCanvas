@@ -400,6 +400,7 @@
   "Wi-Fi is off.": "Wi-Fi выключен.",
   "Wi-Fi is off: the computer's wireless switch or key has it off.": "Wi-Fi выключен: его отключает переключатель или клавиша беспроводной связи компьютера.",
   "Wi-Fi network|connected": "подключена",
+  "Wi-Fi network|connecting...": "подключение...",
   "Wi-Fi network|open": "открытая",
   "Wi-Fi network|saved": "сохранена",
   "Wi-Fi: connected": "Wi-Fi: подключено",
