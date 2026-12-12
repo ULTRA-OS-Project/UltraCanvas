@@ -35,6 +35,7 @@
 #include "UltraCrypt/UltraCryptX509.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextUtils.h"
+#include "TestProcessExit.h"
 
 #include <cstdio>
 #include <cstring>
@@ -1902,5 +1903,7 @@ int main() {
     TestRsaEcdsa();
 
     std::printf("\n%d checks, %d failure(s)\n", g_checks, g_failures);
-    return g_failures == 0 ? 0 : 1;
+    // On Windows without the DLL unload: the process printed its result and
+    // then never ended (PR #1514, the hang TestProcessExit.h describes).
+    return UltraCanvasTest::EndTest(g_failures == 0 ? 0 : 1);
 }
