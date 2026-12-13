@@ -1,5 +1,6 @@
 // Apps/UltraAIApp/UltraAISettingsWidgets.cpp
 // The settings pages' shared parts (UltraAISettingsWidgets.h).
+// Version: 0.2.1 - FrameWithRule
 // Version: 0.2.0 - the theme's roles, followed on a theme change (FollowKitLook)
 // Version: 0.1.0
 // Last Modified: 2026-12-13
@@ -158,6 +159,12 @@ void StyleCheckbox(const std::shared_ptr<UltraCanvasCheckbox>& box) {
     FollowKitLook(box, [](UltraCanvasUIElement& e) {
         ApplyCheckboxLook(static_cast<UltraCanvasCheckbox&>(e));
     });
+}
+
+void FrameWithRule(const std::shared_ptr<UltraCanvasUIElement>& element) {
+    if (!element) return;
+    element->SetBorders(1.0f, Rule());
+    FollowKitLook(element, [](UltraCanvasUIElement& e) { e.SetBordersColor(Rule()); });
 }
 
 std::shared_ptr<UltraCanvasCheckbox> MakeCheckbox(

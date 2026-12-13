@@ -1,14 +1,17 @@
 // Apps/UltraAIApp/UltraAITranslatorDialog.cpp
+// Version: 0.1.2 - its texts go through Tr; its frames follow the theme (FrameWithRule)
 // Version: 0.1.1 - says what a colibri endpoint waits for (WatchColibriWait)
 // Version: 0.1.0
 
 #include "UltraAITranslatorDialog.h"
 #include "UltraAIColibriPage.h"   // WatchColibriWait
 #include "UltraAISettingsDialog.h"
+#include "UltraAISettingsWidgets.h"   // FrameWithRule
 
 #include "UltraAI.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasContainer.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -66,7 +69,7 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
     using UltraCanvas::CSSLayout::AlignItems;
 
     DialogConfig cfg;
-    cfg.title      = "UltraAI — Translation";
+    cfg.title      = Tr("UltraAI — Translation");
     cfg.width      = kW;
     cfg.height     = kH;
     cfg.dialogType = DialogType::Custom;        // drop the icon/message chrome
@@ -93,7 +96,7 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
     topRow->AddChild(endpointPicker_);
 
     auto settingsBtn = std::make_shared<UltraCanvasButton>("tr-settings", 0, 0, 130, 28);
-    settingsBtn->SetText("⚙  Settings");
+    settingsBtn->SetText("⚙  " + Tr("Settings"));
     settingsBtn->size.width = Dimension::Px(130);
     settingsBtn->layoutItem.SetFlexShrink(0);
     settingsBtn->onClick = [this]() { OnOpenSettings(); };
@@ -103,15 +106,14 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
     // ===== Instruction line =====
     auto hint = std::make_shared<UltraCanvasLabel>(
         "tr-hint", 0, 0, 0, 18,
-        "Pick an endpoint, enter one text per line, set the target language "
-        "and press Run.");
+        Tr("Pick an endpoint, enter one text per line, set the target language and press Run."));
     hint->size.height = Dimension::Px(18);
     hint->layoutItem.SetFlexShrink(0);
     AddChild(hint);
 
     // ===== Source text (grows) =====
     auto textLbl = std::make_shared<UltraCanvasLabel>(
-        "tr-text-lbl", 0, 0, 0, 18, "Texts (one per line)");
+        "tr-text-lbl", 0, 0, 0, 18, Tr("Texts (one per line)"));
     textLbl->size.height = Dimension::Px(18);
     textLbl->layoutItem.SetFlexShrink(0);
     AddChild(textLbl);
@@ -120,9 +122,9 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
     input_->SetEditingMode(TextAreaEditingMode::PlainText);
     input_->SetWordWrap(true);
     input_->SetPlaceholder("ich bin der schnelle fuchs");
-    // Thin border so the area reads as a distinct box, matching the grey
-    // border on the single-line Target/Source fields below.
-    input_->SetBorders(1.0f, Color(200, 200, 200, 255));
+    // A thin frame so the area reads as a box of its own, as the
+    // single-line Target/Source fields below; in the theme's line colour.
+    SettingsWidgets::FrameWithRule(input_);
     input_->layoutItem.SetFlexGrow(1);
     AddChild(input_);
 
@@ -148,7 +150,7 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
         return col;
     };
 
-    auto tgtCol = makeColumn("tr-tgt", "Target (BCP-47)", 140);
+    auto tgtCol = makeColumn("tr-tgt", Tr("Target (BCP-47)"), 140);
     targetInput_ = std::make_shared<UltraCanvasTextInput>("tr-tgt", 0, 0, 0, 28);
     targetInput_->SetText("fr");
     targetInput_->size.height = Dimension::Px(28);
@@ -162,9 +164,9 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
     tgtCol->AddChild(targetLangDropdown_);
     opts->AddChild(tgtCol);
 
-    auto srcCol = makeColumn("tr-src", "Source (empty = detect)", 220);
+    auto srcCol = makeColumn("tr-src", Tr("Source (empty = detect)"), 220);
     sourceInput_ = std::make_shared<UltraCanvasTextInput>("tr-src", 0, 0, 0, 28);
-    sourceInput_->SetPlaceholder("auto-detect");
+    sourceInput_->SetPlaceholder(Tr("auto-detect"));
     sourceInput_->size.height = Dimension::Px(28);
     sourceInput_->layoutItem.SetFlexShrink(0);
     srcCol->AddChild(sourceInput_);
@@ -175,11 +177,11 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
     srcCol->AddChild(sourceLangDropdown_);
     opts->AddChild(srcCol);
 
-    auto fmtCol = makeColumn("tr-fmt", "Formality", 150);
+    auto fmtCol = makeColumn("tr-fmt", Tr("Formality"), 150);
     formalityPicker_ = std::make_shared<UltraCanvasDropdown>("tr-formality", 0, 0, 0, 28);
-    formalityPicker_->AddItem("Default");
-    formalityPicker_->AddItem("Formal");
-    formalityPicker_->AddItem("Informal");
+    formalityPicker_->AddItem(Tr("Default"));
+    formalityPicker_->AddItem(Tr("Formal"));
+    formalityPicker_->AddItem(Tr("Informal"));
     formalityPicker_->SetSelectedIndex(0);
     formalityPicker_->size.height = Dimension::Px(28);
     formalityPicker_->layoutItem.SetFlexShrink(0);
@@ -189,7 +191,7 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
 
     // ===== Result (grows) =====
     auto resultLbl = std::make_shared<UltraCanvasLabel>(
-        "tr-result-lbl", 0, 0, 0, 18, "Result");
+        "tr-result-lbl", 0, 0, 0, 18, Tr("Result"));
     resultLbl->size.height = Dimension::Px(18);
     resultLbl->layoutItem.SetFlexShrink(0);
     AddChild(resultLbl);
@@ -198,7 +200,7 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
     result_->SetReadOnly(true);
     result_->SetCaretVisible(false);   // read-only result: no blinking caret
     result_->SetWordWrap(true);
-    result_->SetBorders(1.0f, Color(200, 200, 200, 255));   // match the input box
+    SettingsWidgets::FrameWithRule(result_);   // as the input box
     result_->layoutItem.SetFlexGrow(1);
     AddChild(result_);
 
@@ -209,7 +211,7 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
     actionRow->layoutItem.SetFlexShrink(0);
 
     runButton_ = std::make_shared<UltraCanvasButton>("tr-run", 0, 0, 120, 30);
-    runButton_->SetText("Run");
+    runButton_->SetText(Tr("Run"));
     runButton_->size.width = Dimension::Px(120);
     runButton_->layoutItem.SetFlexShrink(0);
     runButton_->onClick = [this]() { OnRun(); };
@@ -220,7 +222,7 @@ void UltraAITranslatorDialog::CreateTranslatorDialog() {
     actionRow->AddChild(statusLabel_);
 
     auto closeBtn = std::make_shared<UltraCanvasButton>("tr-close", 0, 0, 90, 30);
-    closeBtn->SetText("Close");
+    closeBtn->SetText(Tr("Close"));
     closeBtn->size.width = Dimension::Px(90);
     closeBtn->layoutItem.SetFlexShrink(0);
     closeBtn->onClick = [this]() { CloseDialog(DialogResult::Close); };
@@ -237,9 +239,9 @@ void UltraAITranslatorDialog::RebuildEndpointPicker(const std::string& selectId)
 
     endpointPicker_->ClearItems();
     if (translationEndpoints_.empty()) {
-        endpointPicker_->AddItem("(no translation endpoint — open Settings)");
+        endpointPicker_->AddItem(Tr("(no translation endpoint — open Settings)"));
         endpointPicker_->SetSelectedIndex(0, false);
-        SetStatus("No translation endpoint configured. Click Settings to add one.");
+        SetStatus(Tr("No translation endpoint configured. Click Settings to add one."));
         return;
     }
     // Keep the caller's endpoint selected (by its stable id) across a rebuild;
@@ -325,7 +327,7 @@ void UltraAITranslatorDialog::OnEndpointChanged() {
     const std::string wantTarget = targetInput_ ? targetInput_->GetText() : "";
     targetLangDropdown_->ClearItems();
     sourceLangDropdown_->ClearItems();
-    sourceLangDropdown_->AddItem("Auto-detect", "");   // empty code => detect
+    sourceLangDropdown_->AddItem(Tr("Auto-detect"), "");   // empty code => detect
     int targetSel = -1;
     for (size_t i = 0; i < langs.size(); ++i) {
         const auto& [code, name] = langs[i];
@@ -343,7 +345,7 @@ void UltraAITranslatorDialog::OnRun() {
 
     int idx = endpointPicker_ ? endpointPicker_->GetSelectedIndex() : -1;
     if (idx < 0 || idx >= static_cast<int>(translationEndpoints_.size())) {
-        SetStatus("No translation endpoint configured. Click Settings to add one.");
+        SetStatus(Tr("No translation endpoint configured. Click Settings to add one."));
         return;
     }
     const Endpoint endpoint = translationEndpoints_[static_cast<size_t>(idx)];
@@ -358,10 +360,10 @@ void UltraAITranslatorDialog::OnRun() {
         default: req.formality = TranslationFormality::Default;  break;
     }
     if (req.texts.empty()) {
-        SetStatus("Provide at least one input line."); return;
+        SetStatus(Tr("Provide at least one input line.")); return;
     }
     if (req.targetLanguage.empty()) {
-        SetStatus("Provide a target language."); return;
+        SetStatus(Tr("Provide a target language.")); return;
     }
 
     // ToTextLLMConfig builds a ProviderConfig (== TranslatorConfig) from the
@@ -369,12 +371,13 @@ void UltraAITranslatorDialog::OnRun() {
     TranslatorConfig cfg = ToTextLLMConfig(endpoint);
 
     running_ = true;
-    if (runButton_) runButton_->SetText("Running...");
+    // A button never ends in "…" (AGENTS.md); the status line says what runs.
+    if (runButton_) runButton_->SetText(Tr("Running"));
     if (result_) result_->SetText("");
     // Name the endpoint the user picked (e.g. "ai.ultraos.eu"), not its
     // provider id — the server being contacted is the endpoint, not "openai".
     const std::string epLabel = endpoint.name.empty() ? endpoint.id : endpoint.name;
-    SetStatus("Contacting " + epLabel + "...");
+    SetStatus(TrF("Contacting {0}…", epLabel));
 
     // A colibri endpoint translates through colibri's chat, which can take
     // minutes to load its model first: say what the wait is until the
@@ -385,37 +388,46 @@ void UltraAITranslatorDialog::OnRun() {
     });
 
     // A real provider takes seconds per batch; keep the window responsive.
+    // The worker hands back the translations and the provider's own
+    // message; what the dialog says is put into words on the UI thread.
     std::thread worker([this, alive = uiAlive_, cfg, req, waiting]() {
-        std::string body;
-        std::string status = "Done";
+        std::string translations;
+        std::string message;          // the provider's, when it failed
+        bool createFailed = false;
+        bool failed = false;
 
         Error createError;
         auto tr = CreateTranslator(cfg, &createError);
         if (!tr) {
-            status = "Failed to create Translator";
-            body   = createError.message.empty()
-                ? "Could not create the translator." : createError.message;
+            createFailed = true;
+            message = createError.message;
         } else {
             auto resp = tr->Translate(req);
             std::ostringstream os;
             for (const auto& r : resp.results) {
                 os << r.text << "\n\n";
             }
-            if (!resp.error.IsOk()) {
-                const std::string msg = resp.error.message.empty()
-                    ? "Translation failed." : resp.error.message;
-                os << msg << "\n";
-                status = "Error: " + msg;
-            }
-            body = os.str();
+            translations = os.str();
+            failed  = !resp.error.IsOk();
+            message = resp.error.message;
         }
         // Cleared before the result is posted, so a wait message posted
         // earlier is not shown over it.
         waiting->store(false);
 
-        auto deliver = [this, alive, body, status]() {
+        auto deliver = [this, alive, translations, message, createFailed, failed]() {
             if (!alive->load()) return;      // the dialog is gone
-            OnRunFinished(body, status);
+            if (createFailed) {
+                OnRunFinished(message.empty() ? Tr("Could not create the translator.") : message,
+                              Tr("The translator could not be created."));
+                return;
+            }
+            if (failed) {
+                const std::string why = message.empty() ? Tr("Translation failed.") : message;
+                OnRunFinished(translations + why + "\n", TrF("Error: {0}", why));
+                return;
+            }
+            OnRunFinished(translations, Tr("Done"));
         };
         auto* app = UltraCanvasApplicationBase::GetCurrent();
         if (app) app->PostToUIThread(std::move(deliver));
@@ -429,7 +441,7 @@ void UltraAITranslatorDialog::OnRunFinished(const std::string& result,
     if (result_) result_->SetText(result);
     SetStatus(status);
     running_ = false;
-    if (runButton_) runButton_->SetText("Run");
+    if (runButton_) runButton_->SetText(Tr("Run"));
 }
 
 void UltraAITranslatorDialog::SetStatus(const std::string& text) {

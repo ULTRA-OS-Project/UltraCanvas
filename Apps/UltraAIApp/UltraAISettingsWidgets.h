@@ -11,6 +11,7 @@
 // (SettingsPageKit::FollowKitLook), so the window is dark on a dark desktop
 // and switches with Display > Theme while it is open. The type sizes and
 // the page geometry stay UltraAI's own: the pages are laid out for them.
+// Version: 0.2.1 - FrameWithRule
 // Version: 0.2.0 - the colours are the theme's roles (TextColor() ...), not a
 //                  light look's fixed colours; every element follows a theme change
 // Version: 0.1.0
@@ -106,6 +107,12 @@ std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> MakeCheckbox(
 // A checkbox built elsewhere (a grid of them) in the window's text size and
 // ink, following the theme as the ones above.
 void StyleCheckbox(const std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>& box);
+
+// A one-pixel frame in the theme's line colour around a box - a text area
+// among plain labels (the chat and translation dialogs' transcript, input
+// and result) - taken again when the theme changes. A fixed grey frame
+// glares on the dark look.
+void FrameWithRule(const std::shared_ptr<UltraCanvas::UltraCanvasUIElement>& element);
 
 // A "label above input" field group; the input is handed back through `out`.
 std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeField(

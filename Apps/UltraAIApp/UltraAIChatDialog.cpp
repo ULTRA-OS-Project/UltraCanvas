@@ -1,4 +1,5 @@
 // Apps/UltraAIApp/UltraAIChatDialog.cpp
+// Version: 0.3.2 - its texts go through Tr; its frames follow the theme (FrameWithRule)
 // Version: 0.3.1 - says what a colibri request waits for (WatchColibriWait)
 // Version: 0.3.0 - the playground panel
 // Version: 0.1.0
@@ -88,10 +89,18 @@ constexpr const char* kToolsPlaceholder =
     R"([{"name": "get_weather", "description": "Weather for a city", )"
     R"("parameters": {"type": "object", "properties": {"city": {"type": "string"}}}}])";
 
-constexpr const char* kGreeting =
-    "**UltraAI Chat**\n\nPick an endpoint above and type a message. Replies "
-    "stream in live; attach images or files with the 📎 button. \"New chat\" "
-    "clears the conversation.\n\n---\n\n";
+// The transcript's opening text, in the person's language.
+std::string Greeting() {
+    return "**" + Tr("UltraAI Chat") + "**\n\n" +
+           Tr("Pick an endpoint above and type a message. Replies stream in live; attach "
+              "images or files with the 📎 button. \"New chat\" clears the conversation.") +
+           "\n\n---\n\n";
+}
+
+// A transcript heading: "**You**", "**Assistant**".
+std::string Heading(const std::string& text) {
+    return "**" + text + "**\n\n";
+}
 
 } // namespace
 
@@ -107,7 +116,7 @@ void UltraAIChatDialog::CreateChatDialog() {
     using UltraCanvas::CSSLayout::AlignItems;
 
     DialogConfig cfg;
-    cfg.title      = "UltraAI — Chat";
+    cfg.title      = Tr("UltraAI — Chat");
     cfg.width      = kW;
     cfg.height     = kH;
     cfg.dialogType = DialogType::Custom;        // drop the icon/message chrome
@@ -140,14 +149,14 @@ void UltraAIChatDialog::CreateChatDialog() {
     topRow->AddChild(playgroundButton_);
 
     auto settingsBtn = std::make_shared<UltraCanvasButton>("chat-settings", 0, 0, 130, 28);
-    settingsBtn->SetText("⚙  Settings");
+    settingsBtn->SetText("⚙  " + Tr("Settings"));
     settingsBtn->size.width = Dimension::Px(130);
     settingsBtn->layoutItem.SetFlexShrink(0);
     settingsBtn->onClick = [this]() { OnOpenSettings(); };
     topRow->AddChild(settingsBtn);
 
     auto newChatBtn = std::make_shared<UltraCanvasButton>("chat-new", 0, 0, 120, 28);
-    newChatBtn->SetText("New chat");
+    newChatBtn->SetText(Tr("New chat"));
     newChatBtn->size.width = Dimension::Px(120);
     newChatBtn->layoutItem.SetFlexShrink(0);
     newChatBtn->onClick = [this]() { OnNewChat(); };
@@ -163,8 +172,8 @@ void UltraAIChatDialog::CreateChatDialog() {
     transcript_->SetReadOnly(true);
     transcript_->SetCaretVisible(false);   // read-only transcript: no blinking caret, still selectable
     transcript_->SetWordWrap(true);
-    transcript_->SetText(kGreeting);
-    transcript_->SetBorders(1.0f, Color(200, 200, 200, 255));
+    transcript_->SetText(Greeting());
+    SettingsWidgets::FrameWithRule(transcript_);
     transcript_->layoutItem.SetFlexGrow(1);
     AddChild(transcript_);
 
@@ -178,9 +187,9 @@ void UltraAIChatDialog::CreateChatDialog() {
     input_ = std::make_shared<UltraCanvasTextArea>("chat-input", 0, 0, 0, 90);
     input_->SetEditingMode(TextAreaEditingMode::PlainText);   // plain text, not markdown
     input_->SetWordWrap(true);
-    input_->SetPlaceholder("Type a message...  (Enter sends, Shift+Enter for a new line)");
+    input_->SetPlaceholder(Tr("Type a message…  (Enter sends, Shift+Enter for a new line)"));
     input_->size.height = Dimension::Px(90);
-    input_->SetBorders(1.0f, Color(200, 200, 200, 255));
+    SettingsWidgets::FrameWithRule(input_);
     input_->layoutItem.SetFlexShrink(0);
     // Enter sends, Shift+Enter starts a new line - the text area hands the key
     // to onBeforeKeyDown before it would insert the line break.
@@ -199,7 +208,7 @@ void UltraAIChatDialog::CreateChatDialog() {
     actionRow->layoutItem.SetFlexShrink(0);
 
     auto attachBtn = std::make_shared<UltraCanvasButton>("chat-attach", 0, 0, 130, 30);
-    attachBtn->SetText("📎  Attach");
+    attachBtn->SetText("📎  " + Tr("Attach"));
     attachBtn->size.width = Dimension::Px(130);
     attachBtn->layoutItem.SetFlexShrink(0);
     attachBtn->onClick = [this]() { OnAttach(); };
@@ -210,14 +219,14 @@ void UltraAIChatDialog::CreateChatDialog() {
     actionRow->AddChild(statusLabel_);
 
     sendButton_ = std::make_shared<UltraCanvasButton>("chat-send", 0, 0, 120, 30);
-    sendButton_->SetText("Send");
+    sendButton_->SetText(Tr("Send"));
     sendButton_->size.width = Dimension::Px(120);
     sendButton_->layoutItem.SetFlexShrink(0);
     sendButton_->onClick = [this]() { OnSend(); };
     actionRow->AddChild(sendButton_);
 
     auto closeBtn = std::make_shared<UltraCanvasButton>("chat-close", 0, 0, 90, 30);
-    closeBtn->SetText("Close");
+    closeBtn->SetText(Tr("Close"));
     closeBtn->size.width = Dimension::Px(90);
     closeBtn->layoutItem.SetFlexShrink(0);
     closeBtn->onClick = [this]() { CloseDialog(DialogResult::Close); };
@@ -233,9 +242,9 @@ void UltraAIChatDialog::RebuildEndpointPicker(const std::string& selectId) {
 
     endpointPicker_->ClearItems();
     if (chatEndpoints_.empty()) {
-        endpointPicker_->AddItem("(no chat endpoint — open Settings)");
+        endpointPicker_->AddItem(Tr("(no chat endpoint — open Settings)"));
         endpointPicker_->SetSelectedIndex(0, false);
-        SetStatus("No chat endpoint configured. Click Settings to add one.");
+        SetStatus(Tr("No chat endpoint configured. Click Settings to add one."));
         return;
     }
     // Keep the caller's endpoint selected (by its stable id) across a rebuild;
@@ -255,7 +264,7 @@ void UltraAIChatDialog::RebuildEndpointPicker(const std::string& selectId) {
 void UltraAIChatDialog::OnSend() {
     if (sending_) return;
     if (chatEndpoints_.empty()) {
-        SetStatus("No chat endpoint configured. Click Settings to add one.");
+        SetStatus(Tr("No chat endpoint configured. Click Settings to add one."));
         return;
     }
 
@@ -265,7 +274,7 @@ void UltraAIChatDialog::OnSend() {
 
     const std::string text = input_ ? input_->GetText() : "";
     if (text.empty() && pending_.empty()) {
-        SetStatus(pendingToolCalls_.empty() ? "Type a message or attach a file first."
+        SetStatus(pendingToolCalls_.empty() ? Tr("Type a message or attach a file first.")
                                             : Tr("Type the tool's result first."));
         return;
     }
@@ -290,7 +299,7 @@ void UltraAIChatDialog::OnSend() {
             messages_.push_back(std::move(tm));
         }
         pendingToolCalls_.clear();
-        AppendTranscript("**" + Tr("Tool result") + "**\n\n" + text + "\n\n**Assistant**\n\n");
+        AppendTranscript(Heading(Tr("Tool result")) + text + "\n\n" + Heading(Tr("Assistant")));
         if (input_) input_->SetText("");
         assistantAccum_.clear();
         StartStream(endpoint);
@@ -333,13 +342,13 @@ void UltraAIChatDialog::OnSend() {
 
     // Echo the user turn into the transcript.
     std::ostringstream turn;
-    turn << "**You**\n\n" << (text.empty() ? "*(no text)*" : text) << "\n";
+    turn << Heading(Tr("You")) << (text.empty() ? "*" + Tr("(no text)") + "*" : text) << "\n";
     if (!pending_.empty()) {
         turn << "\n";
         for (const auto& a : pending_) turn << "📎 " << a.filename << "  ";
         turn << "\n";
     }
-    turn << "\n**Assistant**\n\n";
+    turn << "\n" << Heading(Tr("Assistant"));
     AppendTranscript(turn.str());
 
     // Reset the composer.
@@ -367,8 +376,9 @@ void UltraAIChatDialog::StartStream(const Endpoint& endpoint) {
     lastUsage_ = TokenUsage{};
 
     sending_ = true;
-    if (sendButton_) sendButton_->SetText("Sending...");
-    SetStatus("Contacting " + epLabel + "...");
+    // A button never ends in "…" (AGENTS.md); the status line says what runs.
+    if (sendButton_) sendButton_->SetText(Tr("Sending"));
+    SetStatus(TrF("Contacting {0}…", epLabel));
 
     // A local colibri can take minutes to load a large model before the
     // first word: until something comes back, the status line says what the
@@ -392,14 +402,17 @@ void UltraAIChatDialog::StartStream(const Endpoint& endpoint) {
         auto llm = CreateTextLLM(chatCfg, &createError);
         if (!llm) {
             waiting->store(false);
-            std::string msg = createError.message.empty()
-                ? "Could not create the provider."
-                : createError.message;
+            // Translated on the UI thread, as every text the dialog shows.
+            const std::string msg = createError.message;
             if (createError.providerCode == "needs-install") {
-                post([this, endpoint, msg]() { OnNeedsLocalModel(endpoint, msg); });
+                post([this, endpoint, msg]() {
+                    OnNeedsLocalModel(endpoint, msg.empty() ? Tr("Could not create the provider.") : msg);
+                });
                 return;
             }
-            post([this, msg]() { OnStreamFinished(msg); });
+            post([this, msg]() {
+                OnStreamFinished(msg.empty() ? Tr("Could not create the provider.") : msg);
+            });
             return;
         }
 
@@ -415,13 +428,14 @@ void UltraAIChatDialog::StartStream(const Endpoint& endpoint) {
                     break;
                 }
                 case StreamEventKind::Error: {
-                    std::string m = ev.error.message.empty()
-                        ? "Stream error." : ev.error.message;
+                    const std::string m = ev.error.message;
                     if (ev.error.providerCode == "needs-install") {
-                        post([this, endpoint, m]() { OnNeedsLocalModel(endpoint, m); });
+                        post([this, endpoint, m]() {
+                            OnNeedsLocalModel(endpoint, m.empty() ? Tr("Stream error.") : m);
+                        });
                         break;
                     }
-                    post([this, m]() { OnStreamFinished(m); });
+                    post([this, m]() { OnStreamFinished(m.empty() ? Tr("Stream error.") : m); });
                     break;
                 }
                 case StreamEventKind::ToolCallEnd: {
@@ -463,15 +477,15 @@ void UltraAIChatDialog::OnNeedsLocalModel(const Endpoint& endpoint, const std::s
     // The turn is not over: the transcript keeps its "Assistant" heading and
     // the conversation its last user message, so a resend continues it.
     sending_ = false;
-    if (sendButton_) sendButton_->SetText("Send");
+    if (sendButton_) sendButton_->SetText(Tr("Send"));
     SetStatus(message);
     stream_.reset();
-    UltraAILocalModelDialog::Show(this, "Chat", "textllm", endpoint.defaultModel,
+    UltraAILocalModelDialog::Show(this, Tr("Chat"), "textllm", endpoint.defaultModel,
         [this, alive = uiAlive_, endpoint](const std::string& modelId) {
             if (!alive->load()) return;
             Endpoint resolved = endpoint;
             if (resolved.defaultModel.empty()) resolved.defaultModel = modelId;
-            SetStatus("Model installed; sending...");
+            SetStatus(Tr("Model installed; sending…"));
             StartStream(resolved);
         });
 }
@@ -526,8 +540,8 @@ void UltraAIChatDialog::OnStreamFinished(const std::string& errorMessage) {
     streamToolCalls_.clear();
 
     sending_ = false;
-    if (sendButton_) sendButton_->SetText("Send");
-    if (!errorMessage.empty()) SetStatus("Error: " + errorMessage);
+    if (sendButton_) sendButton_->SetText(Tr("Send"));
+    if (!errorMessage.empty()) SetStatus(TrF("Error: {0}", errorMessage));
     else ShowUsage();
     stream_.reset();
 }
@@ -557,11 +571,11 @@ void UltraAIChatDialog::ShowUsage() {
 
 void UltraAIChatDialog::OnAttach() {
     FileDialogOptions opts;
-    opts.SetTitle("Attach a file")
+    opts.SetTitle(Tr("Attach a file"))
         .SetParentWindow(this)
-        .AddFilter("Images", std::vector<std::string>{"png", "jpg", "jpeg", "gif", "webp", "bmp"})
-        .AddFilter("Documents", std::vector<std::string>{"pdf", "txt", "md", "json", "csv"})
-        .AddFilter("All files", "*");
+        .AddFilter(Tr("Images"), std::vector<std::string>{"png", "jpg", "jpeg", "gif", "webp", "bmp"})
+        .AddFilter(Tr("Documents"), std::vector<std::string>{"pdf", "txt", "md", "json", "csv"})
+        .AddFilter(Tr("All files"), "*");
 
     UltraCanvasFileLoader::OpenFileDialog(
         opts, [this, alive = uiAlive_](DialogResult result, const std::string& path) {
@@ -570,8 +584,9 @@ void UltraAIChatDialog::OnAttach() {
 
             auto res = UltraCanvasFileLoader::LoadFile(path);
             if (!res.success) {
-                SetStatus("Could not read " + BaseName(path) +
-                          (res.error.empty() ? "" : ": " + res.error));
+                SetStatus(res.error.empty()
+                              ? TrF("Could not read {0}.", BaseName(path))
+                              : TrF("Could not read {0}: {1}", BaseName(path), res.error));
                 return;
             }
             Attachment a;
@@ -582,21 +597,21 @@ void UltraAIChatDialog::OnAttach() {
             a.bytes    = std::move(res.bytes);
             pending_.push_back(std::move(a));
             RefreshAttachmentChips();
-            SetStatus("Attached " + BaseName(path) + " — send to include it.");
+            SetStatus(TrF("Attached {0} — send to include it.", BaseName(path)));
         });
 }
 
 void UltraAIChatDialog::OnNewChat() {
-    if (sending_) { SetStatus("Wait for the current reply to finish."); return; }
+    if (sending_) { SetStatus(Tr("Wait for the current reply to finish.")); return; }
     messages_.clear();
     pending_.clear();
     assistantAccum_.clear();
     pendingToolCalls_.clear();
     streamToolCalls_.clear();
     chatUsage_ = TokenUsage{};
-    if (transcript_) transcript_->SetText(kGreeting);
+    if (transcript_) transcript_->SetText(Greeting());
     RefreshAttachmentChips();
-    SetStatus("New conversation.");
+    SetStatus(Tr("New conversation."));
 }
 
 void UltraAIChatDialog::OnOpenSettings() {
@@ -684,7 +699,7 @@ void UltraAIChatDialog::CreatePlaygroundPanel() {
         area->SetEditingMode(TextAreaEditingMode::PlainText);
         area->SetWordWrap(true);
         area->SetPlaceholder(placeholder);
-        area->SetBorders(1.0f, Color(200, 200, 200, 255));
+        SettingsWidgets::FrameWithRule(area);
         area->layoutItem.SetFlexGrow(1);
         col->AddChild(area);
         return col;
@@ -812,7 +827,7 @@ bool UltraAIChatDialog::ApplyPlayground(ChatRequest& req, const Endpoint& endpoi
 void UltraAIChatDialog::RefreshAttachmentChips() {
     if (!chipsLabel_) return;
     if (pending_.empty()) { chipsLabel_->SetText(""); return; }
-    std::string s = "Attachments:  ";
+    std::string s = Tr("Attachments:") + "  ";
     for (const auto& a : pending_) s += "📎 " + a.filename + "   ";
     chipsLabel_->SetText(s);
 }
