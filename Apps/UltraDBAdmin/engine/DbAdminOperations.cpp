@@ -240,8 +240,9 @@ bool RenameObjectPlan(SqlEngine engine, const std::string& schema, const std::st
         // sp_rename takes the object as text and the new name bare: it is
         // passed as a string, never written into the SQL as a name.
         out.beginText = "BEGIN TRANSACTION";
-        out.statements.push_back("EXEC sp_rename " + StringLiteral(QualifiedName(engine, schema, name)) + ", " +
-                                 StringLiteral(newName));
+        // N'...': a name beyond the server's code page survives.
+        out.statements.push_back("EXEC sp_rename " + SqlLiteral(UltraDbValue(QualifiedName(engine, schema, name)), engine) +
+                                 ", " + SqlLiteral(UltraDbValue(newName), engine));
         out.notes.push_back("A view, procedure or trigger that names the object by its old name stops working: "
                             "SQL Server does not rewrite them.");
         return true;
@@ -552,12 +553,12 @@ OperationPlan MaintenancePlan(SqlEngine engine, Maintenance task, const std::str
         switch (task) {
             case Maintenance::IntegrityCheck:
                 plan.statements.push_back(table.empty() ? std::string("DBCC CHECKDB WITH NO_INFOMSGS")
-                                                        : "DBCC CHECKTABLE(" + StringLiteral(target) + ") WITH NO_INFOMSGS");
+                                                        : "DBCC CHECKTABLE(" + SqlLiteral(UltraDbValue(target), engine) + ") WITH NO_INFOMSGS");
                 break;
             case Maintenance::QuickCheck:
                 plan.statements.push_back(table.empty()
                                               ? std::string("DBCC CHECKDB WITH PHYSICAL_ONLY, NO_INFOMSGS")
-                                              : "DBCC CHECKTABLE(" + StringLiteral(target) +
+                                              : "DBCC CHECKTABLE(" + SqlLiteral(UltraDbValue(target), engine) +
                                                     ") WITH PHYSICAL_ONLY, NO_INFOMSGS");
                 break;
             case Maintenance::Analyze:

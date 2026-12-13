@@ -92,7 +92,14 @@ std::string RegisteredName(const ConnectionSpec& spec);
 // Browse page - and Stop cancels exactly the console's statement.
 std::string ConsoleName(const ConnectionSpec& spec);
 
-// The connection id a registered name - RegisteredName's or ConsoleName's -
+// A MongoDB connection's session on `database`, another database of the same
+// server: the document calls work on a session's own database
+// (ConnectionStore::RegisterDatabase). The spec's own database is
+// RegisteredName.
+std::string DatabaseSessionName(const ConnectionSpec& spec, const std::string& database);
+
+// The connection id a registered name - RegisteredName's, ConsoleName's or
+// DatabaseSessionName's -
 // is for; "" for a name that is not the app's. The SQL log's filter.
 std::string ConnectionIdOf(const std::string& registeredName);
 
@@ -148,6 +155,13 @@ public:
     // query running on the old settings finishes on them, and the next one
     // opens a session with the new.
     UltraDbResult Register(const ConnectionSpec& spec) const;
+
+    // A MongoDB connection's session on another `database` of its server,
+    // signed in where the connection signs in (its database, else admin),
+    // registered once under DatabaseSessionName; `name` is the session's.
+    // The spec's own database (or an empty one) is its RegisteredName.
+    // Register and Remove close these, so they follow the spec's settings.
+    UltraDbResult RegisterDatabase(const ConnectionSpec& spec, const std::string& database, std::string& name) const;
 
     // A new id: "c" followed by 16 hex digits of randomness.
     static std::string NewId();

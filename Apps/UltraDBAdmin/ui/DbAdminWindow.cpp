@@ -156,6 +156,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     tabs_->AddTab("Relations", BuildRelationsPage());
     tabs_->AddTab("Routines", BuildRoutinesPage());
     tabs_->AddTab("Server", BuildServerPage());
+    tabs_->AddTab("Documents", BuildDocumentsPage());
     tabs_->SetTabIcon(kBrowseTab, IconPath("tab-browse"));
     tabs_->SetTabIcon(kStructureTab, IconPath("tab-structure"));
     tabs_->SetTabIcon(kSqlTab, IconPath("tab-sql"));
@@ -163,6 +164,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     tabs_->SetTabIcon(kRelationsTab, IconPath("tab-relations"));
     tabs_->SetTabIcon(kRoutinesTab, IconPath("tab-routines"));
     tabs_->SetTabIcon(kServerTab, IconPath("tab-server"));
+    tabs_->SetTabIcon(kDocumentsTab, IconPath("tab-documents"));
     tabs_->SetActiveTab(kBrowseTab);
     tabs_->onTabChange = [this](int, int index) { OnPageShown(index); };
     FillWith(cardPane, tabs_);
@@ -1011,6 +1013,9 @@ void DbAdminWindow::OnNodeSelected(TreeNode* node) {
     UpdateSearchBar();
     OnPageShown(tabs_->GetActiveTab());
     if (ref->kind != NodeRef::Kind::Object) return;
+    // A MongoDB collection holds documents, not rows: the Documents tab.
+    const ConnectionSpec* spec = store_.Find(ref->connectionId);
+    if (spec && spec->IsMongo()) { OpenDocuments(*ref); return; }
     OpenFromTree(*ref);
 }
 

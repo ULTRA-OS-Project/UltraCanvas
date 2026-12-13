@@ -11,9 +11,12 @@
 //   StatementModel    - what each statement of a console script did;
 //   LogModel          - the SQL log: every statement the app ran, newest last;
 //   SearchHitModel    - where a search across the tables found its text;
-//   RoutineModel      - a schema's triggers, functions and procedures.
+//   RoutineModel      - a schema's triggers, functions and procedures;
+//   DocumentModel     - a page of a MongoDB collection's documents: _id and
+//                       the document on one line.
 // A cell is CellText (engine/DbAdminFormat.h): NULL is not an empty string, a
 // blob says how big it is. Its tooltip is the longer text.
+// Version: 0.5.0 - DocumentModel
 // Version: 0.4.0 - RoutineModel
 // Version: 0.3.0 - staged new rows shown after the rows read
 // Version: 0.2.0 - LogModel, SearchHitModel
@@ -21,6 +24,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "DbAdminDocuments.h"
 #include "DbAdminEditBuffer.h"
 #include "DbAdminRoutines.h"
 #include "DbAdminSearch.h"
@@ -222,6 +226,26 @@ public:
 
 private:
     std::vector<RoutineInfo> routines_;
+};
+
+class DocumentModel : public UltraCanvas::IListModel {
+public:
+    enum Field { IdField = 0, DocumentField, ColumnCount };
+
+    int GetRowCount() const override { return static_cast<int>(documents_.size()); }
+    int GetColumnCount() const override { return ColumnCount; }
+    UltraCanvas::ListDataValue GetData(const UltraCanvas::ListIndex& index,
+                                       UltraCanvas::ListDataRole role) const override;
+    bool SetData(const UltraCanvas::ListIndex&, UltraCanvas::ListDataRole,
+                 const UltraCanvas::ListDataValue&) override { return false; }
+    UltraCanvas::ListColumnDef GetColumnDef(int column) const override;
+
+    void Replace(std::vector<std::string> documents);
+    void Clear() { Replace({}); }
+    const std::string* At(int row) const;   // the document's JSON as read; nullptr out of range
+
+private:
+    std::vector<std::string> documents_;
 };
 
 // What one statement did, in a few words: "12 rows", "3 rows affected",

@@ -45,6 +45,13 @@
 //               a monitor: charts of its sessions, statements, rows, cache
 //               and traffic, read every 2 seconds while they are shown;
 //               SQLite's file: its pages, journal mode, encoding, versions.
+//   Documents - a MongoDB collection picked in the tree: its documents a
+//               page at a time, narrowed by a filter and ordered by a sort
+//               typed as JSON, counted; the one selected shown as JSON to
+//               edit and Save (replaced whole, found by its _id), Delete, or
+//               New to insert one (DbAdminDocuments). MongoDB runs no SQL:
+//               on its connections the tree's menu offers the documents,
+//               Drop collection and Server.
 // Search, Relations and Routines work on the schema the tree's selection is
 // in, Server on its connection; the last three read it when they are shown.
 // And imports: Browse's Import... puts the rows of a CSV file or a workbook
@@ -63,6 +70,7 @@
 // PostToUIThread, guarded by a token that dies with the window. A result for
 // something no longer shown - another table was picked meanwhile - is
 // recognised by its generation number and dropped.
+// Version: 0.6.0 - SQL Server connections; the Documents tab for MongoDB collections
 // Version: 0.5.0 - the Server tab's monitor charts; completion in the SQL editor; data compare;
 //                  connections through a relay, and the browser build that has nothing else
 // Version: 0.4.0 - the Relations, Routines and Server tabs
@@ -158,6 +166,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildRelationsPage();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildRoutinesPage();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildServerPage();
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildDocumentsPage();
 
     // ===== BACKGROUND =====
     // Runs `work` on the job queue; the function it returns runs on the UI
@@ -350,6 +359,8 @@ private:
 
     // ===== TREE MENU AND OPERATIONS =====
     void ShowTreeMenu(UltraCanvas::TreeNode* node, const UltraCanvas::UCEvent& event);
+    // A MongoDB connection's menu: its documents, Drop collection, Server.
+    void ShowDocumentTreeMenu(const NodeRef& ref, const std::function<void()>& select);
     std::vector<UltraCanvas::MenuItemData> MaintenanceItems(const NodeRef& ref, const std::string& schema,
                                                             const std::string& table);
     // Why `spec` takes no change now, or "": read only.
@@ -413,6 +424,17 @@ private:
     void ReadServer();
     void StopServerSession(bool terminate); // the selected session's query, or the session
     void UpdateServerBar();
+    // Documents (DbAdminWindowDocuments.cpp)
+    void OpenDocuments(const NodeRef& ref);     // a collection of a MongoDB connection
+    void FindDocuments(size_t page);            // the filter and sort typed, page `page`
+    void CountDocuments();
+    void ShowDocument(int row);                 // its JSON in the editor; -1: none
+    void NewDocument();
+    void SaveDocument();
+    void DeleteDocument();
+    void DropCollection(const NodeRef& ref);
+    void UpdateDocumentsBar();
+    int SelectedDocument() const;               // -1: none
     ServerView ChosenServerView() const;
     void ReadMonitor(bool restart);         // one reading of the status, on a worker
     void ShowMonitor();                     // the charts, from monitor_
@@ -622,6 +644,30 @@ private:
     std::string relationsSummary_;
     bool relationsLoading_ = false;
     uint64_t relationsGen_ = 0;
+
+    // Documents
+    std::shared_ptr<DocumentModel> documentModel_;
+    std::shared_ptr<UltraCanvas::UltraCanvasListView> documentView_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextArea> documentText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> documentFilter_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> documentSort_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> documentFindButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> documentPrevButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> documentNextButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> documentNewButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> documentSaveButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> documentDeleteButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> documentsInfo_;
+    NodeRef documentsRef_;                      // the collection shown; connectionId "" for none
+    std::string documentsSession_;              // the registered session on its database
+    DocumentQuery documentsQuery_;              // as last run
+    size_t documentsPage_ = 0;
+    int64_t documentsCount_ = -1;               // -1: not counted
+    std::string documentEditing_;               // the document as read; "" for a new one
+    bool documentNew_ = false;                  // the editor holds a new document
+    bool documentsBusy_ = false;
+    std::string documentsSummary_;
+    uint64_t documentsGen_ = 0;
 
     // Routines
     std::shared_ptr<RoutineModel> routineModel_;

@@ -35,6 +35,7 @@ add_executable(UltraDBAdmin
     engine/DbAdminCompletion.cpp
     engine/DbAdminCompare.cpp
     engine/DbAdminConnections.cpp
+    engine/DbAdminDocuments.cpp
     engine/DbAdminDump.cpp
     engine/DbAdminEditBuffer.cpp
     engine/DbAdminExport.cpp
@@ -65,6 +66,7 @@ add_executable(UltraDBAdmin
     ui/DbAdminStructureDialog.cpp
     ui/DbAdminTheme.cpp
     ui/DbAdminWindow.cpp
+    ui/DbAdminWindowDocuments.cpp
     ui/DbAdminWindowObjects.cpp
     ui/DbAdminWindowSchema.cpp
 )

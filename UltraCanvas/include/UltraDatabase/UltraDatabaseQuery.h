@@ -88,7 +88,8 @@ std::vector<UltraDbScriptStatement> UltraDb_MysqlScriptStatements(const std::str
 
 // The batches of a SQL Server script as UltraDb_ExecBatch cuts it on such a
 // connection - at the lines holding only GO, as sqlcmd cuts it - each from
-// its first token to its last, and past its GO line (`terminatorEnd`). A GO
+// its first token to its last, and to the end of its GO line, before its
+// line break (`terminatorEnd`). A GO
 // with a repeat count is one span; space and comments alone are none.
 std::vector<UltraDbScriptStatement> UltraDb_MssqlScriptBatches(const std::string& script);
 

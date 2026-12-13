@@ -1,0 +1,393 @@
+// Apps/UltraDBAdmin/ui/DbAdminWindowDocuments.cpp
+// The window's fourth source: the Documents tab, where a MongoDB collection
+// picked in the tree is read a page at a time (DbAdminDocuments), and the
+// tree's menu on a MongoDB connection. A collection of another database than
+// the connection's own is read on a session of that database
+// (ConnectionStore::RegisterDatabase). Every read and write runs on the job
+// queue; the editor holds the document selected as JSON, and Save replaces
+// it whole, found by its _id - never by what else it holds.
+// DbAdminWindow.h says what the window is.
+// Version: 0.1.0
+// Author: UltraCanvas Framework / ULTRA OS
+#include "DbAdminWindow.h"
+
+#include "DbAdminWindowParts.h"
+
+#include "UltraCanvasListSelection.h"
+#include "UltraCanvasModalDialog.h"
+
+#include <utility>
+
+using namespace UltraCanvas;
+
+namespace UltraDBAdmin {
+
+using namespace window;
+
+namespace {
+
+const char* const kNewDocument = "{\n  \"name\": \"\"\n}\n";
+
+} // namespace
+
+std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildDocumentsPage() {
+    auto page = MakeTabPage("dbaDocumentsPage");
+    auto bar = MakeToolbar("dbaDocumentsBar");
+    documentFilter_ = CreateTextInput("dbaDocumentFilter", 0, 0, 260, kControlHeight);
+    documentFilter_->layoutItem.SetFlexShrink(1);
+    documentFilter_->SetFollowTheme(true);
+    documentFilter_->SetShowValidationState(false);
+    documentFilter_->SetPlaceholder("filter: {\"status\": \"open\"}");
+    documentFilter_->SetTooltip("A JSON object, as MongoDB's find takes it; empty for every document");
+    documentFilter_->onEnterPressed = [this](const std::string&) { FindDocuments(0); return true; };
+    bar->AddChild(documentFilter_);
+    documentSort_ = CreateTextInput("dbaDocumentSort", 0, 0, 150, kControlHeight);
+    documentSort_->layoutItem.SetFlexShrink(1);
+    documentSort_->SetFollowTheme(true);
+    documentSort_->SetShowValidationState(false);
+    documentSort_->SetPlaceholder("sort: {\"_id\": -1}");
+    documentSort_->SetTooltip("A JSON object: 1 ascending, -1 descending; empty for the store's order");
+    documentSort_->onEnterPressed = [this](const std::string&) { FindDocuments(0); return true; };
+    bar->AddChild(documentSort_);
+    documentFindButton_ = MakeActionButton("dbaDocumentFind", "Find", "filter", "Read the documents the filter finds");
+    documentFindButton_->SetOnClick([this]() { FindDocuments(0); });
+    bar->AddChild(documentFindButton_);
+    documentPrevButton_ = MakeActionButton("dbaDocumentPrev", "", "previous", "The page before");
+    documentPrevButton_->SetOnClick([this]() { if (documentsPage_ > 0) FindDocuments(documentsPage_ - 1); });
+    bar->AddChild(documentPrevButton_);
+    documentNextButton_ = MakeActionButton("dbaDocumentNext", "", "next", "The page after");
+    documentNextButton_->SetOnClick([this]() { FindDocuments(documentsPage_ + 1); });
+    bar->AddChild(documentNextButton_);
+    bar->AddChild(MakeBarDivider("dbaDocumentsDivider"));
+    documentNewButton_ = MakeActionButton("dbaDocumentNew", "New", "add", "Write a new document below and Save it");
+    documentNewButton_->SetOnClick([this]() { NewDocument(); });
+    bar->AddChild(documentNewButton_);
+    documentSaveButton_ = MakeActionButton("dbaDocumentSave", "Save", "apply",
+                                           "Insert the new document, or replace the one selected with the text below");
+    documentSaveButton_->SetOnClick([this]() { SaveDocument(); });
+    bar->AddChild(documentSaveButton_);
+    documentDeleteButton_ = MakeActionButton("dbaDocumentDelete", "Delete", "delete", "Delete the selected document",
+                                             ButtonRole::Danger);
+    documentDeleteButton_->SetOnClick([this]() { DeleteDocument(); });
+    bar->AddChild(documentDeleteButton_);
+    documentsInfo_ = MakeBarStatus("dbaDocumentsInfo");
+    bar->AddChild(documentsInfo_);
+    page->AddChild(bar);
+    PinToolbar(bar);
+
+    auto split = CreateVerticalSplitPane("dbaDocumentsSplit", 0, 0, 0, 0);
+    split->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
+    split->SetSplitPaneStyle(PaneStyle());
+    auto listPane = split->AddPane(2.0);
+    auto textPane = split->AddPane(3.0);
+    split->SetPaneMinSize(0, 80);
+    split->SetPaneMinSize(1, 80);
+    MakePlainColumn(listPane);
+    MakePlainColumn(textPane);
+
+    documentModel_ = std::make_shared<DocumentModel>();
+    documentView_ = MakeList("dbaDocuments", documentModel_);
+    documentView_->onSelectionChanged = [this](const std::vector<int>& rows) {
+        ShowDocument(rows.empty() ? -1 : rows.front());
+    };
+    FillWith(listPane, documentView_);
+
+    documentText_ = std::make_shared<UltraCanvasTextArea>("dbaDocumentText");
+    documentText_->ApplyCodeStyle("JSON");
+    documentText_->SetBorders(1.0f, UltraCanvasTheme::Current().roles.line, 6.0f);
+    documentText_->SetWordWrap(true);
+    documentText_->SetReadOnly(true);
+    FillWith(textPane, documentText_);
+    FillWith(page, split);
+    UpdateDocumentsBar();
+    return page;
+}
+
+int DbAdminWindow::SelectedDocument() const {
+    IListSelection* selection = documentView_ ? documentView_->GetSelection() : nullptr;
+    if (!selection) return -1;
+    const std::vector<int> rows = selection->GetSelectedRows();
+    return rows.empty() ? -1 : rows.front();
+}
+
+void DbAdminWindow::OpenDocuments(const NodeRef& ref) {
+    const ConnectionSpec* spec = store_.Find(ref.connectionId);
+    if (!spec || !spec->IsMongo()) return;
+    const bool same = documentsRef_.connectionId == ref.connectionId && documentsRef_.schema == ref.schema &&
+                      documentsRef_.name == ref.name;
+    tabs_->SetActiveTab(kDocumentsTab);
+    if (same && !documentsSession_.empty()) return;
+    std::string session;
+    const UltraDbResult registered = store_.RegisterDatabase(*spec, ref.schema, session);
+    if (!registered) { SetStatus(registered.message, true); return; }
+    documentsRef_ = ref;
+    documentsSession_ = session;
+    documentFilter_->SetText("");
+    documentSort_->SetText("");
+    FindDocuments(0);
+}
+
+void DbAdminWindow::FindDocuments(size_t page) {
+    if (documentsRef_.connectionId.empty() || documentsSession_.empty()) { UpdateDocumentsBar(); return; }
+    DocumentQuery query;
+    query.filter = documentFilter_->GetText();
+    query.sort = documentSort_->GetText();
+    query.pageSize = kDocumentPageSize;
+    std::string problem = CheckJsonObject(query.filter, "The filter");
+    if (problem.empty()) problem = CheckJsonObject(query.sort, "The sort");
+    if (!problem.empty()) {
+        documentsSummary_ = "Not read: " + problem;
+        UpdateDocumentsBar();
+        return;
+    }
+    // A new filter is counted again; the next page of the same is not.
+    const bool recount = query.filter != documentsQuery_.filter || page == 0;
+    documentsQuery_ = query;
+    const uint64_t generation = ++documentsGen_;
+    documentsBusy_ = true;
+    documentsSummary_.clear();
+    UpdateDocumentsBar();
+    const std::string session = documentsSession_;
+    const std::string collection = documentsRef_.name;
+    Background([this, session, collection, query, page, generation]() -> std::function<void()> {
+        std::vector<std::string> documents;
+        const UltraDbResult result = UltraDBAdmin::FindDocuments(session, collection, query, page, documents);
+        return [this, result, documents, page, generation]() mutable {
+            if (generation != documentsGen_) return;
+            documentsBusy_ = false;
+            if (!result) {
+                documentsSummary_ = "Not read: " + OneLine(result.message);
+                UpdateDocumentsBar();
+                return;
+            }
+            documentsPage_ = page;
+            if (documentView_->GetSelection()) documentView_->GetSelection()->Clear();
+            const size_t shown = documents.size();
+            documentModel_->Replace(std::move(documents));
+            documentNew_ = false;
+            ShowDocument(-1);
+            const size_t first = page * static_cast<size_t>(kDocumentPageSize);
+            documentsSummary_ = shown == 0 ? (page == 0 ? std::string("No documents") : std::string("No more documents"))
+                                           : std::to_string(first + 1) + "-" + std::to_string(first + shown);
+            UpdateDocumentsBar();
+        };
+    });
+    if (recount) CountDocuments();
+}
+
+void DbAdminWindow::CountDocuments() {
+    documentsCount_ = -1;
+    const std::string session = documentsSession_;
+    const std::string collection = documentsRef_.name;
+    const DocumentQuery query = documentsQuery_;
+    Background([this, session, collection, query]() -> std::function<void()> {
+        int64_t count = -1;
+        const UltraDbResult result = UltraDBAdmin::CountDocuments(session, collection, query, count);
+        return [this, result, count, session, collection, query]() {
+            // Still the collection and filter shown: paging keeps the count.
+            if (session != documentsSession_ || collection != documentsRef_.name ||
+                query.filter != documentsQuery_.filter)
+                return;
+            documentsCount_ = result ? count : -1;
+            UpdateDocumentsBar();
+        };
+    });
+}
+
+void DbAdminWindow::ShowDocument(int row) {
+    const std::string* document = documentModel_->At(row);
+    if (row >= 0) documentNew_ = false;
+    if (!documentNew_) {
+        documentEditing_ = document ? *document : std::string();
+        documentText_->SetText(document ? IndentJson(*document) : std::string(), false);
+    }
+    UpdateDocumentsBar();
+}
+
+void DbAdminWindow::NewDocument() {
+    if (documentsRef_.connectionId.empty()) return;
+    if (documentView_->GetSelection()) documentView_->GetSelection()->Clear();
+    documentNew_ = true;
+    documentEditing_.clear();
+    documentText_->SetText(kNewDocument, false);
+    documentText_->SetFocus(true);
+    UpdateDocumentsBar();
+}
+
+void DbAdminWindow::SaveDocument() {
+    const ConnectionSpec* spec = store_.Find(documentsRef_.connectionId);
+    if (!spec || documentsBusy_) return;
+    const std::string blocked = WriteBlockReason(*spec);
+    if (!blocked.empty()) { SetStatus(blocked, true); return; }
+    if (!documentNew_ && documentEditing_.empty()) return;
+    const std::string edited = documentText_->GetText();
+    const std::string problem = CheckJsonObject(edited, "The document");
+    if (!problem.empty()) { SetStatus(problem, true); return; }
+    const std::string original = documentNew_ ? std::string() : documentEditing_;
+    const std::string session = documentsSession_;
+    const std::string collection = documentsRef_.name;
+    const size_t page = documentsPage_;
+    auto write = [this, session, collection, original, edited, page]() {
+        documentsBusy_ = true;
+        UpdateDocumentsBar();
+        const uint64_t generation = documentsGen_;
+        Background([this, session, collection, original, edited, page, generation]() -> std::function<void()> {
+            std::string message;
+            const UltraDbResult result = UltraDBAdmin::SaveDocument(session, collection, original, edited, message);
+            return [this, result, message, page, generation]() {
+                documentsBusy_ = false;
+                if (!result) { SetStatus(result.message, true); UpdateDocumentsBar(); return; }
+                SetStatus(message);
+                if (generation == documentsGen_) FindDocuments(page);
+            };
+        });
+    };
+    // A production database's documents are not changed without a word.
+    if (spec->production) {
+        UltraCanvasDialogManager::ShowConfirmation(
+            std::string(original.empty() ? "Insert this document into " : "Replace this document of ") +
+                documentsRef_.schema + "." + collection + " on the production connection " + spec->name + "?",
+            original.empty() ? "Insert a document" : "Replace a document",
+            [write](bool confirmed) { if (confirmed) write(); }, window_.get());
+        return;
+    }
+    write();
+}
+
+void DbAdminWindow::DeleteDocument() {
+    const ConnectionSpec* spec = store_.Find(documentsRef_.connectionId);
+    const std::string* document = documentModel_->At(SelectedDocument());
+    if (!spec || !document || documentsBusy_) return;
+    const std::string blocked = WriteBlockReason(*spec);
+    if (!blocked.empty()) { SetStatus(blocked, true); return; }
+    const std::string doomed = *document;
+    const std::string session = documentsSession_;
+    const std::string collection = documentsRef_.name;
+    const size_t page = documentsPage_;
+    UltraCanvasDialogManager::ShowConfirmation(
+        "Delete the document " + DocumentId(doomed) + " from " + documentsRef_.schema + "." + collection + "?" +
+            (spec->production ? " This is the production connection " + spec->name + "." : std::string()),
+        "Delete a document",
+        [this, doomed, session, collection, page](bool confirmed) {
+            if (!confirmed) return;
+            documentsBusy_ = true;
+            UpdateDocumentsBar();
+            Background([this, doomed, session, collection, page]() -> std::function<void()> {
+                int64_t deleted = 0;
+                const UltraDbResult result = UltraDBAdmin::DeleteDocument(session, collection, doomed, deleted);
+                return [this, result, deleted, page]() {
+                    documentsBusy_ = false;
+                    if (!result) { SetStatus(result.message, true); UpdateDocumentsBar(); return; }
+                    SetStatus(deleted == 1 ? "Deleted the document."
+                                           : "No document had that _id any more: it was deleted meanwhile.");
+                    FindDocuments(page);
+                };
+            });
+        },
+        window_.get());
+}
+
+void DbAdminWindow::DropCollection(const NodeRef& ref) {
+    const ConnectionSpec* spec = store_.Find(ref.connectionId);
+    if (!spec) return;
+    const std::string blocked = WriteBlockReason(*spec);
+    if (!blocked.empty()) { SetStatus(blocked, true); return; }
+    std::string session;
+    const UltraDbResult registered = store_.RegisterDatabase(*spec, ref.schema, session);
+    if (!registered) { SetStatus(registered.message, true); return; }
+    const std::string label = ref.schema + "." + ref.name;
+    UltraCanvasDialogManager::ShowConfirmation(
+        "Drop the collection " + label + " with every document and index it holds? It cannot be undone." +
+            (spec->production ? " This is the production connection " + spec->name + "." : std::string()),
+        "Drop a collection",
+        [this, ref, session, label](bool confirmed) {
+            if (!confirmed) return;
+            SetStatus("Dropping " + label + "…");
+            Background([this, ref, session, label]() -> std::function<void()> {
+                const UltraDbResult result = UltraDb_DocDropCollection(session, ref.name);
+                return [this, ref, result, label]() {
+                    if (!result) { SetStatus(result.message, true); return; }
+                    SetStatus("Dropped " + label + ".");
+                    if (documentsRef_.connectionId == ref.connectionId && documentsRef_.schema == ref.schema &&
+                        documentsRef_.name == ref.name) {
+                        documentsRef_ = NodeRef();
+                        documentsSession_.clear();
+                        documentModel_->Clear();
+                        documentsSummary_.clear();
+                        documentsCount_ = -1;
+                        ShowDocument(-1);
+                    }
+                    RefreshSelected();
+                };
+            });
+        },
+        window_.get());
+}
+
+void DbAdminWindow::UpdateDocumentsBar() {
+    if (!documentFindButton_) return;
+    const ConnectionSpec* spec = store_.Find(documentsRef_.connectionId);
+    const bool open = spec && !documentsSession_.empty();
+    const std::string blocked = spec ? WriteBlockReason(*spec) : std::string();
+    const bool selected = documentModel_->At(SelectedDocument()) != nullptr;
+    documentFilter_->SetDisabled(!open);
+    documentSort_->SetDisabled(!open);
+    documentFindButton_->SetDisabled(!open || documentsBusy_);
+    documentPrevButton_->SetDisabled(!open || documentsBusy_ || documentsPage_ == 0);
+    documentNextButton_->SetDisabled(!open || documentsBusy_ ||
+                                     documentModel_->GetRowCount() < static_cast<int>(kDocumentPageSize));
+    documentNewButton_->SetDisabled(!open || documentsBusy_ || !blocked.empty());
+    documentSaveButton_->SetDisabled(!open || documentsBusy_ || !blocked.empty() || (!documentNew_ && !selected));
+    documentDeleteButton_->SetDisabled(!open || documentsBusy_ || !blocked.empty() || !selected || documentNew_);
+    if (!blocked.empty())
+        for (auto* button : {documentNewButton_.get(), documentSaveButton_.get(), documentDeleteButton_.get()})
+            button->SetTooltip(blocked);
+    // Read only until there is something to write: a new document, or a
+    // document picked on a connection that may be written.
+    documentText_->SetReadOnly(!open || !blocked.empty() || (!documentNew_ && !selected));
+    std::string text;
+    if (!open) {
+        text = "Pick a collection of a MongoDB connection in the tree.";
+    } else {
+        text = documentsRef_.schema + "." + documentsRef_.name + ": ";
+        if (documentsBusy_) text += "reading…";
+        else text += documentsSummary_.empty() ? std::string("-") : documentsSummary_;
+        if (documentsCount_ >= 0) text += " of " + Grouped(documentsCount_);
+        if (documentNew_) text += " - a new document below, not saved yet";
+    }
+    documentsInfo_->SetText(text);
+    documentsInfo_->SetTooltip(text);
+    documentsInfo_->SetTextColor(documentsSummary_.rfind("Not read", 0) == 0 ? ErrorColor() : StatusColor());
+}
+
+void DbAdminWindow::ShowDocumentTreeMenu(const NodeRef& ref, const std::function<void()>& select) {
+    const ConnectionSpec* spec = store_.Find(ref.connectionId);
+    if (!spec) return;
+    const std::string blocked = WriteBlockReason(*spec);
+    if (ref.kind == NodeRef::Kind::Object) {
+        menu_->AddItem(MenuItemData::Action("Documents", IconPath("tab-documents"),
+                                            [this, ref]() { OpenDocuments(ref); }));
+        menu_->AddItem(MenuItemData::Action("Copy name", IconPath("copy"), [this, ref]() { CopyName(ref); }));
+        menu_->AddItem(MenuItemData::Separator());
+        MenuItemData drop = MenuItemData::Action("Drop collection", IconPath("delete"),
+                                                 [this, ref]() { DropCollection(ref); });
+        if (!blocked.empty()) { drop.enabled = false; drop.tooltip = blocked; }
+        menu_->AddItem(drop);
+        return;
+    }
+    if (ref.kind == NodeRef::Kind::Connection)
+        menu_->AddItem(MenuItemData::Action("Server", IconPath("tab-server"), [this, select]() {
+            select();
+            tabs_->SetActiveTab(kServerTab);
+            OnPageShown(kServerTab);
+        }));
+    menu_->AddItem(MenuItemData::Action("Refresh", IconPath("refresh"), [this, select]() { select(); RefreshSelected(); }));
+    if (ref.kind == NodeRef::Kind::Connection) {
+        menu_->AddItem(MenuItemData::Action("Edit connection", IconPath("edit"), [this, select]() { select(); EditConnection(); }));
+        menu_->AddItem(MenuItemData::Action("Remove connection", IconPath("delete"),
+                                            [this, select]() { select(); RemoveConnection(); }));
+    }
+    menu_->AddItem(MenuItemData::Action("Copy name", IconPath("copy"), [this, ref]() { CopyName(ref); }));
+}
+
+} // namespace UltraDBAdmin

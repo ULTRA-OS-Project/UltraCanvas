@@ -75,6 +75,22 @@ std::string Locked(const std::string& sql) {
 
 } // namespace
 
+TEST(mssql_script_batches_split_at_go) {
+    const std::string script = "-- setup\nCREATE TABLE t (a int);\nINSERT INTO t VALUES (1);\n  go  \n"
+                               "CREATE PROCEDURE p AS SELECT 'GO';\nGO 2\n/* only a comment */\nGO\nSELECT 2";
+    const std::vector<UltraDbScriptStatement> batches = UltraDb_MssqlScriptBatches(script);
+    REQUIRE_EQ(batches.size(), static_cast<size_t>(3));
+    REQUIRE_EQ(script.substr(batches[0].begin, batches[0].end - batches[0].begin),
+               std::string("CREATE TABLE t (a int);\nINSERT INTO t VALUES (1);"));
+    REQUIRE_EQ(script.substr(batches[0].end, batches[0].terminatorEnd - batches[0].end),
+               std::string("\n  go  "));                                        // to the end of its GO line
+    REQUIRE_EQ(script.substr(batches[1].begin, batches[1].end - batches[1].begin),
+               std::string("CREATE PROCEDURE p AS SELECT 'GO';"));          // GO in a string is text
+    REQUIRE_EQ(script.substr(batches[2].begin), std::string("SELECT 2"));     // a comment alone is no batch
+    REQUIRE_EQ(batches[2].terminatorEnd, script.size());
+    REQUIRE(UltraDb_MssqlScriptBatches("  -- nothing\nGO\n").empty());
+}
+
 TEST(mssql_row_lock_becomes_table_hints) {
     REQUIRE_EQ(Locked("SELECT naechste FROM sequenz WHERE name = ? FOR UPDATE"),
                std::string("SELECT naechste FROM sequenz WITH (UPDLOCK, ROWLOCK) WHERE name = ?"));

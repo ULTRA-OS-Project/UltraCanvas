@@ -321,6 +321,12 @@ void DbAdminWindow::ShowTreeMenu(TreeNode* node, const UCEvent& event) {
     };
     menu_ = std::make_shared<UltraCanvasMenu>("dbaTreeMenu", 0, 0, 240, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
+    if (spec->IsMongo()) {
+        ShowDocumentTreeMenu(ref, select);
+        PopupElementSettings settings;
+        menu_->OpenMenu(event.pointerWindow, *window_, settings);
+        return;
+    }
 
     if (ref.kind == NodeRef::Kind::Connection || ref.kind == NodeRef::Kind::Schema) {
         // SQLite's schema is its file's "main": the connection's actions are its.
