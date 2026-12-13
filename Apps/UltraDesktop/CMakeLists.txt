@@ -27,6 +27,7 @@ add_executable(UltraDesktop
     main.cpp
     ${ULTRADESKTOP_UI_SOURCES}
 )
+ultracanvas_single_instance(UltraDesktop)
 
 # Export dynamic symbols so on-demand plugin modules resolve core symbols
 # when the core is linked statically, as the other applications do.

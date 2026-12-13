@@ -16,6 +16,13 @@
 ;   - Finish page: "Use UltraDesktop as my Windows desktop" (off unless
 ;     ticked) runs UltraDesktop --use-as-desktop - the switch UOS-Settings
 ;     and the desktop's own menu turn off again.
+;   - One desktop at a time: a desktop running when the files are copied is
+;     closed first (its files could not be replaced, and the new one would
+;     run beside it) and started again afterwards the way it ran - the
+;     session's shell, the sign-in's desktop beside Explorer, or by hand.
+;     UltraDesktop itself hands a second start over to the one running
+;     (UltraCanvasSingleInstance), so the finish page's choice never opens
+;     another.
 ;   - "UltraDesktop" works in Run boxes (App Paths): Task Manager's "Run new
 ;     task" is the way back for a desktop that stopped responding
 ;     (UltraDesktop --restore-desktop).
@@ -37,6 +44,9 @@
 ;   UC_REMOVE     the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE    the licence text shown before installing
 ;   UC_ICON       optional: the installer's icon (.ico)
+; Version: 0.5.0 - a running desktop is closed before the files are copied
+;                  and started again after; the finish-page checkbox label
+;                  fits on its one line
 ; Version: 0.4.0 - the directory page warns about a folder holding another package's DLLs
 ; Version: 0.3.0 - the uninstaller removes the notification identities (the
 ;                  AppUserModelId and activator CLSID keys the list names)
@@ -57,6 +67,7 @@ ManifestDPIAware true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !include "StrFunc.nsh"
+${StrStr}
 ${UnStrStr}
 
 !define PRODUCT "UltraCanvas"
@@ -71,6 +82,7 @@ ${UnStrStr}
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 
 Name "${PRODUCT}"
+Var DesktopWasRunning
 OutFile "${UC_OUTFILE}"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\UltraCanvas"
@@ -118,6 +130,7 @@ VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 
 ; ===== INSTALL =====
 Section "${PRODUCT}"
+  Call CloseRunningDesktop
   SetOutPath "$INSTDIR"
   File /r "${UC_DIST}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -146,6 +159,8 @@ Section "${PRODUCT}"
   IfFileExists "$INSTDIR\UltraDesktop.exe" 0 +3
     WriteRegStr HKCU "${APP_PATHS_KEY}" "" "$INSTDIR\UltraDesktop.exe"
     WriteRegStr HKCU "${APP_PATHS_KEY}" "Path" "$INSTDIR"
+  ; The desktop closed above, back the way it ran.
+  Call StartDesktopAgain
 SectionEnd
 
 ; The folder chosen on the directory page. Installing into a folder that
@@ -177,7 +192,85 @@ folderAsk:
 folderFine:
 FunctionEnd
 
-; The finish page's choice: switched over, and the desktop started now.
+; A desktop that runs while the files are replaced: its files are in use,
+; and the new desktop would start beside it. Closed here, and how it ran
+; noted in $DesktopWasRunning for StartDesktopAgain - "shell" (the
+; session's shell, through UltraCanvasShellGuard), "session" (started by
+; the sign-in beside Explorer) or "plain" (started by hand); empty when
+; none ran. As the shell, the guard goes first: it would start the desktop
+; again, or Explorer, the moment the desktop ended. The desktop is asked to
+; close before it is ended, so what it keeps is saved.
+Function CloseRunningDesktop
+  StrCpy $DesktopWasRunning ""
+  Call IsDesktopRunning
+  Pop $0
+  StrCmp $0 "1" 0 closeDone
+  StrCpy $DesktopWasRunning "plain"
+  ReadRegStr $1 HKCU "${RUN_KEY}" "UltraCanvas Desktop"
+  StrCmp $1 "" +2
+    StrCpy $DesktopWasRunning "session"
+  ReadRegStr $1 HKCU "${WINLOGON_KEY}" "Shell"
+  ${StrStr} $2 $1 "UltraCanvasShellGuard.exe"
+  StrCmp $2 "" closeAsk
+    StrCpy $DesktopWasRunning "shell"
+    nsExec::Exec 'taskkill /F /IM UltraCanvasShellGuard.exe'
+    Pop $0
+closeAsk:
+  DetailPrint "Closing the running UltraDesktop"
+  nsExec::Exec 'taskkill /IM UltraDesktop.exe'
+  Pop $0
+  StrCpy $3 0
+closeWait:
+  Call IsDesktopRunning
+  Pop $0
+  StrCmp $0 "1" 0 closeDone
+  IntOp $3 $3 + 1
+  IntCmp $3 10 closeForce 0 closeForce   ; five seconds to close
+  Sleep 500
+  Goto closeWait
+closeForce:
+  nsExec::Exec 'taskkill /F /IM UltraDesktop.exe'
+  Pop $0
+  Sleep 1000
+closeDone:
+FunctionEnd
+
+; Pushes "1" when an UltraDesktop runs in this session, else "0".
+Function IsDesktopRunning
+  nsExec::ExecToStack 'tasklist /FI "IMAGENAME eq UltraDesktop.exe" /NH'
+  Pop $R0   ; exit code
+  Pop $R1   ; what it printed
+  ${StrStr} $R2 $R1 "UltraDesktop.exe"
+  StrCmp $R2 "" 0 +3
+    Push "0"
+    Return
+  Push "1"
+FunctionEnd
+
+; The desktop CloseRunningDesktop closed, started the way it ran: what the
+; sign-in starts (the shell setting, the Run entry), or the desktop alone.
+Function StartDesktopAgain
+  StrCmp $DesktopWasRunning "" againDone
+  IfFileExists "$INSTDIR\UltraDesktop.exe" 0 againDone
+  StrCmp $DesktopWasRunning "shell" 0 againSession
+    ReadRegStr $0 HKCU "${WINLOGON_KEY}" "Shell"
+    StrCmp $0 "" againPlain
+    Exec $0
+    Goto againDone
+againSession:
+  StrCmp $DesktopWasRunning "session" 0 againPlain
+    ReadRegStr $0 HKCU "${RUN_KEY}" "UltraCanvas Desktop"
+    StrCmp $0 "" againPlain
+    Exec $0
+    Goto againDone
+againPlain:
+  Exec '"$INSTDIR\UltraDesktop.exe"'
+againDone:
+FunctionEnd
+
+; The finish page's choice: switched over, and the desktop started now. A
+; desktop already running takes the start over (UltraCanvasSingleInstance)
+; and becomes the sign-in's desktop; no second one opens.
 Function UseUltraDesktop
   IfFileExists "$INSTDIR\UltraDesktop.exe" 0 +2
     Exec '"$INSTDIR\UltraDesktop.exe" --use-as-desktop'
