@@ -21,11 +21,12 @@
 // item followed the pointer, and every later press was swallowed as the
 // drag's end. The press now ends at a move with no button held, and a new
 // press ends a drag still under way.
-// Version: 1.1.0 - a press that ended in another window
+// Version: 1.1.0 - a press that ended in another window; a toggle that acts on the release
 // Version: 1.0.0
 // Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
+#include "UltraCanvasButton.h"
 #include "UltraCanvasToolbar.h"
 #include "UltraCanvasWindow.h"
 
@@ -235,6 +236,30 @@ void TestDragEndedElsewhere() {
           "a move with no button held ends a drag where it was");
 }
 
+void TestToggleOnRelease() {
+    std::printf("A toggle that acts on the release (a taskbar window button)\n");
+    UltraCanvasButton button("toggle", 0, 0, 40, 40);
+    button.SetCanToggled(true);
+    button.SetToggleOnRelease(true);
+    int toggles = 0;
+    bool last = false;
+    button.onToggle = [&](bool on) { ++toggles; last = on; };
+    const auto at = [](UCEventType type, int x, int y) { return Pointer(type, x, y); };
+
+    button.OnEvent(at(UCEventType::MouseDown, 20, 20));
+    Check(toggles == 0 && !button.IsPressed(), "the press alone changes nothing");
+    button.OnEvent(at(UCEventType::MouseUp, 20, 20));
+    Check(toggles == 1 && last && button.IsPressed(), "the release over it switches it on");
+
+    button.OnEvent(at(UCEventType::MouseDown, 20, 20));
+    button.OnEvent(at(UCEventType::MouseUp, 200, 20));
+    Check(toggles == 1 && button.IsPressed(), "a release off the button changes nothing");
+
+    button.OnEvent(at(UCEventType::MouseDown, 20, 20));
+    button.OnEvent(at(UCEventType::MouseUp, 20, 20));
+    Check(toggles == 2 && !last && !button.IsPressed(), "the next click switches it off");
+}
+
 } // namespace
 
 int main() {
@@ -244,6 +269,7 @@ int main() {
     TestClickMovesNothing();
     TestReleaseElsewhere();
     TestDragEndedElsewhere();
+    TestToggleOnRelease();
     std::printf(g_failures == 0 ? "ALL PASSED\n" : "%d FAILURE(S)\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

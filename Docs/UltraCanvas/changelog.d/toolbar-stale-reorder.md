@@ -10,3 +10,7 @@
 - **`UCEvent::heldButtons`**: a `MouseMove` carries the mouse buttons held
   as it moved (`UCMouseButton` values or'ed together) on Windows (`MK_*`)
   and X11 (the motion's state), and `-1` where the platform does not say.
+- **`UltraCanvasButton::SetToggleOnRelease`**: a toggle button that changes,
+  and calls `onToggle`, when the press ends over it, as a plain button
+  clicks, instead of as it begins. A press that becomes a drag, or that ends
+  off the button, changes nothing.

@@ -8,7 +8,10 @@
   as the drag's end. Applications seemed not to come forward, except through
   Alt+Tab. The bar now ends the press as soon as the mouse moves with no
   button held, or at the next press (framework: `UltraCanvasToolbar`,
-  `UCEvent::heldButtons`).
+  `UCEvent::heldButtons`). A taskbar window button now acts when the mouse
+  button is released, as Windows' own taskbar does, so the window comes up
+  after the click is over and dragging a button switches nothing
+  (`UltraCanvasButton::SetToggleOnRelease`).
 - **One desktop per user.** A second start of UltraDesktop - the sign-in's
   and one from a menu or a terminal, or an old build still running after an
   update - now quits, and a newer build takes over from an older one. With

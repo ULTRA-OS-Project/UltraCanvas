@@ -1,5 +1,7 @@
 // include/UltraCanvasButton.h
 // Interactive button component with styling options
+// Version: 2.17.0 - SetToggleOnRelease: a toggle that changes when the press ends over it, not
+//                  when it begins (a taskbar button, which a drag must not switch)
 // Version: 2.16.0 - PrimaryStyle / SecondaryStyle: the theme's accent, not the fixed blue
 // Version: 2.15.0 - a one-character label ("+", a check mark) is centred on its ink (DrawTextCentredOnInk)
 // Version: 2.14.0 - the two- and one-colour SetColors / SetTextColors derive the other states for the look
@@ -20,7 +22,7 @@
 // Version: 2.7.1 - GetIconWidth / GetIconHeight
 // Version: 2.7.0 - onDoubleClick
 // Version: 2.6.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -192,6 +194,8 @@ namespace UltraCanvas {
 
         // State
         bool canToggled = false;
+        bool toggleOnRelease = false;
+        bool toggleArmed = false;   // pressed, toggling when the release comes over it
         bool canAcceptFocus = true;
         // Grow-to-fit: the width the caller gave the button, and the width
         // it was grown to (or -1 when it is at its given width).
@@ -245,6 +249,17 @@ namespace UltraCanvas {
         // to reorder its items - resets the pressed look of a plain button and
         // leaves a toggle's state alone.
         bool CanToggle() const { return canToggled; }
+        // A toggle that changes - and calls onToggle - when the press ends
+        // over it, as a plain button clicks, instead of as it begins. What a
+        // taskbar's window button wants: the window it brings up comes after
+        // the release, which stays with the bar, and a press that becomes a
+        // drag (a toolbar reordering its items takes the release) or ends
+        // off the button changes nothing.
+        void SetToggleOnRelease(bool onRelease) {
+            toggleOnRelease = onRelease;
+            toggleArmed = false;
+        }
+        bool TogglesOnRelease() const { return toggleOnRelease; }
         // ===== SPLIT BUTTON METHODS =====
         void SetSplitEnabled(bool enabled);
         void SetSplitRatio(float primaryRatio = 0.75f);

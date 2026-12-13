@@ -2,7 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
-// Version: 0.15.0 - Alt+Tab opens an overview of the open windows, the most recently used first
+// Version: 0.15.0 - a taskbar window button acts on the release (SetToggleOnRelease); Alt+Tab opens an overview of the open windows, the most recently used first
 //                  (SwitchWindows, UltraDesktopWindowSwitcher), where the desktop owns the session
 // Version: 0.14.1 - the other monitors get wallpaper windows only where the desktop shell has a
 //                  backend: macOS lists its displays now and has no desktop window to cover them
@@ -3598,6 +3598,10 @@ void UltraDesktopWindow::RefreshWindows() {
             button = AddBarToggle(running_, group.itemId, first.title, iconFile,
                                   iconFile.empty() ? group.letter : std::string(),
                                   [this, key](bool on) { OnRunningToggled(key, on); });
+            // On the release, as Windows' own taskbar does: the window it
+            // brings up comes after the click is over, and a drag to put the
+            // button elsewhere switches nothing.
+            button->SetToggleOnRelease(true);
             // The application's own icon in its own colours, as the pins
             // and the tray show it; only the bar's glyphs and the letter
             // fallback are tinted through the mask.
