@@ -4,6 +4,8 @@
 Sibling of `UltraCanvas` (UI), `UltraNet` (networking) and `UltraAI`
 (AI capabilities).
 
+![UltraCanvas modules, the applications on UltraDatabase and the database engines it supports](UltraDatabaseOverview.svg)
+
 UltraDatabase gives every ULTRA OS app one central place to define,
 open and use database connections — embedded or networked — behind a
 single, safe, uniform API. Apps name a connection once and query it
@@ -19,7 +21,7 @@ the app code hard-codes.
 > statements, transactions and versioned migrations are built and tested —
 > `UltraCanvas/{include,core}/UltraDatabase/`, library target `UltraDatabase`
 > (`libultradatabase.a`), test suite `Tests/UltraDatabase`
-> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 103 tests, the PostgreSQL and MySQL
+> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 106 tests, the PostgreSQL and MySQL
 > ones against a live server where one is configured). The **PostgreSQL**
 > driver (`UltraDatabasePostgresDriver.cpp`, over libpq) is built whenever
 > libpq is found at configure time; it takes `?` placeholders, verifies TLS by
@@ -28,7 +30,9 @@ the app code hard-codes.
 > **MySQL / MariaDB** driver (`UltraDatabaseMysqlDriver.cpp`, over MariaDB
 > Connector/C) is built whenever libmariadb is found, and speaks to MariaDB
 > and MySQL servers alike: the same `?` placeholders, as server-side prepared
-> statements, TLS verified by default, the password from UltraVault. Async
+> statements, TLS verified by default, the password from UltraVault. Its
+> driver id is `"mysql"` or `"mariadb"` - the same driver under either name -
+> and CI runs its tests against both servers: MySQL 8 and the MariaDB LTS. Async
 > queries and pooling described below are still the Stage 2/3 plan.
 
 ---
@@ -315,6 +319,15 @@ database its user may see (but the server's own: `mysql`,
 `information_schema`; a column's default comes back as it would be written
 in the DDL on both servers (`'none'`, `0`, `current_timestamp()`), whatever
 each reports. Names are quoted with backticks.
+
+**MariaDB.** Open a MariaDB server with `driver = "mariadb"` (or `"mysql"`:
+the same driver). What only MariaDB has works through the same calls: a
+sequence (10.3+) is listed as `UltraDbObjectKind::Sequence` and read with
+`SELECT NEXTVAL(seq)`; `INSERT ... RETURNING` and `DELETE ... RETURNING`
+(10.5+) are run with `UltraDb_Query`, which hands back their rows; the
+`UUID` and `INET6` types are `Text`, bound and read as their text form; a
+`DEFAULT NEXTVAL(seq)` or `DEFAULT (expression)` column reports that
+expression as its default.
 
 `UltraDb_ListConnections()` lists the registered connection names. A driver
 that cannot introspect answers `Unsupported`. On PostgreSQL the column
@@ -664,7 +677,7 @@ headless data module usable from any ULTRA OS process.
 | SSH tunnels (`UltraDatabaseTunnel.h`, `UltraDatabaseSshTunnel.h`) | Implemented (PostgreSQL, MySQL / MariaDB) |
 | Relay (`UltraDatabaseRelay.h`: the `relay` driver, `UltraDbRelayServer` with its limits and statement time-out, a program's own sign-in, `UltraDatabaseRelayUltraNet.h`) | Implemented |
 | Encryption at rest for SQLite (`UltraDatabaseEncryption.h`) | Implemented |
-| Test suite (103 tests) | Passing |
+| Test suite (106 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI) | Passing |
 | Connection pool | Planned (Stage 2) |
 | PostgreSQL driver (libpq) | Implemented — built when libpq is found; TLS `verify-full` by default; password from UltraVault |
 | MySQL / MariaDB driver (libmariadb) | Implemented — built when libmariadb is found; server-side prepared statements; TLS verified by default; password from UltraVault; `LOAD DATA LOCAL` off |

@@ -2657,6 +2657,34 @@ jobs:
           ULTRADB_TEST_TUNNEL_REQUIRED: 1
         run: ctest --output-on-failure 2>&1 | tee ctest.log
 
+      # The MySQL / MariaDB driver's tests ran above against the runner's
+      # MySQL 8; the driver's MariaDB-only paths (sequences, RETURNING, the
+      # UUID and INET6 types, MariaDB's COLUMN_DEFAULT and its settings and
+      # status views) need a MariaDB server. The UltraDatabaseTests binary
+      # just built runs again against one - the current LTS, in a container
+      # on 127.0.0.1:3307, beside the MySQL on its socket - with its
+      # connections opened under the driver id "mariadb".
+      # ULTRADB_TEST_MYSQL_FLAVOUR makes a run that reached MySQL instead
+      # fail; _REQUIRED makes one that reached nothing fail.
+      - name: Run the database tests against MariaDB (Linux)
+        if: runner.os == 'Linux'
+        working-directory: build
+        run: |
+          set -euo pipefail
+          docker run -d --name ultradb-mariadb -p 127.0.0.1:3307:3306 \
+            -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=ultradb_ci \
+            mariadb:lts >/dev/null
+          for i in $(seq 60); do
+            docker exec ultradb-mariadb healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec ultradb-mariadb mariadb -uroot -e 'SELECT VERSION()'
+          ULTRADB_TEST_MYSQL_HOST=127.0.0.1 ULTRADB_TEST_MYSQL_PORT=3307 ULTRADB_TEST_MYSQL_USER=root \
+          ULTRADB_TEST_MYSQL_DB=ultradb_ci ULTRADB_TEST_MYSQL_DRIVER=mariadb \
+          ULTRADB_TEST_MYSQL_FLAVOUR=mariadb ULTRADB_TEST_MYSQL_REQUIRED=1 \
+            ./UltraDatabaseTests 2>&1 | tee ultradatabase-mariadb.log
+          docker rm -f ultradb-mariadb >/dev/null
+
       # "Run unit tests" runs DesktopShellTest with no display, where the X11
       # backend has nothing to talk to - so the monitor's and a global
       # shortcut's Stop() went untested, and hung for good on any display
