@@ -11,6 +11,10 @@
   Telegram's animated stickers (Lottie, .tgs), drawn by rlottie. The chat
   repaints only while one is in sight. A ChatCube built without rlottie
   shows the sticker's still picture instead, or the emoji itself, large.
+- **Animated stickers play on Windows and macOS too.** MSYS2 and Homebrew
+  have no rlottie, so those builds showed the still picture. ChatCube now
+  builds the copy of rlottie bundled in `UltraCanvas/third_party/rlottie`
+  wherever the system has none; Linux keeps using `librlottie-dev`.
 - **Video stickers show their picture.** A Telegram sticker that is a video
   (.webm) showed an empty box once its file had come; it shows its preview
   picture, or its emoji.

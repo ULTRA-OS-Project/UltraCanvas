@@ -466,6 +466,10 @@ Version: `Docs/ChatCube/CHANGELOG.md` (first line).
 ### Animated stickers
 
 Telegram's animated stickers and animated emoji (`.tgs`, Lottie) play in
-their bubble when ChatCube is built with rlottie (`librlottie-dev` on
-Debian / Ubuntu); CMake reports `ChatCube: rlottie ...` when it found it.
-Without it they show the sticker's still picture, or the emoji itself.
+their bubble, drawn by rlottie. CMake uses the system's rlottie where there
+is one (`librlottie-dev` on Debian / Ubuntu) and reports
+`ChatCube: rlottie <version>`; elsewhere (Windows / MSYS2, macOS: neither
+packages it) it builds the copy in `UltraCanvas/third_party/rlottie` with
+ChatCube and reports `ChatCube: rlottie BUNDLED`. `-DCHATCUBE_BUNDLED_RLOTTIE=OFF`
+leaves that copy out; ChatCube then shows the sticker's still picture, or
+the emoji itself.
