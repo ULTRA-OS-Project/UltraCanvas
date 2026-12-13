@@ -11,6 +11,9 @@
   `providerOptions["autostart"]` starts it with colibri's own launcher.
   `ReadColibriSetup`, `ProbeColibriServer`, `StartColibriServer` and
   `StopColibriServer` give an application its setup, its state and start /
-  stop. It routes as local, after `local` and `llama-cpp`; the default route
+  stop; `ProbeColibriServerFor` asks the server a config names (what a
+  request is waiting for), and `ColibriChatPageAnswers` /
+  `ColibriChatPageCommand` say whether colibri's own chat page runs and how
+  to start it. It routes as local, after `local` and `llama-cpp`; the default route
   takes it only where colibri is set up, so elsewhere it goes on to `qwen`
   as before.

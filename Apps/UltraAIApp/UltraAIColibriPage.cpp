@@ -1,5 +1,6 @@
 // Apps/UltraAIApp/UltraAIColibriPage.cpp
 // The settings window's "Colibri" page (UltraAIColibriPage.h).
+// Version: 0.2.0 - WatchColibriWait; "Open colibri's chat" only when the page answers
 // Version: 0.1.0
 // Last Modified: 2026-12-13
 // Author: UltraAI Module
@@ -15,8 +16,10 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <chrono>
+#include <optional>
 #include <thread>
 #include <utility>
+#include <variant>
 
 namespace UltraAIApp {
 
@@ -83,6 +86,100 @@ std::string ColibriServerText(const ColibriServerStatus& status) {
 
 #endif
 
+// ===== WHILE A REQUEST WAITS =====
+
+namespace {
+
+// What the wait is, as WatchColibriWait reports it.
+enum class WaitKind { Starting, Loading, Restarting, Answering };
+
+// "1:05": the minutes and seconds of the wait so far.
+std::string Elapsed(std::chrono::steady_clock::duration wait) {
+    const long long seconds = std::chrono::duration_cast<std::chrono::seconds>(wait).count();
+    const long long rest = seconds % 60;
+    return std::to_string(seconds / 60) + (rest < 10 ? ":0" : ":") + std::to_string(rest);
+}
+
+std::string WaitText(WaitKind kind, const std::string& soFar) {
+    switch (kind) {
+        case WaitKind::Starting:
+            return TrF("Starting colibri - {0} so far.", soFar);
+        case WaitKind::Loading:
+            return TrF("colibri is loading its model - {0} so far; the largest take minutes.", soFar);
+        case WaitKind::Restarting:
+            return TrF("colibri is starting its engine again - {0} so far.", soFar);
+        case WaitKind::Answering:
+            break;
+    }
+    return TrF("colibri is working on the answer - {0} so far.", soFar);
+}
+
+} // namespace
+
+void WatchColibriWait(const UltraAI::TextLLMConfig& config,
+                      std::shared_ptr<std::atomic<bool>> alive,
+                      std::shared_ptr<std::atomic<bool>> waiting,
+                      std::function<void(const std::string&)> show) {
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+    if (config.providerId != "colibri" || !alive || !waiting || !show) return;
+    // The provider starts colibri itself only for its own setup's server,
+    // never for an endpoint that names another address.
+    bool autostart = false;
+    if (auto it = config.providerOptions.find("autostart");
+        it != config.providerOptions.end() && config.baseUrl.empty()) {
+        if (const bool* on = std::get_if<bool>(&it->second)) autostart = *on;
+    }
+    std::thread([config, alive, waiting, show = std::move(show), autostart]() {
+        using Clock = std::chrono::steady_clock;
+        const auto begin = Clock::now();
+        // Sleep up to `ms`, waking as soon as the answer has come or the
+        // dialog has closed; whether to go on.
+        auto stillWaiting = [&](int ms) {
+            for (int slept = 0; slept < ms; slept += 100) {
+                if (!waiting->load() || !alive->load()) return false;
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+            return waiting->load() && alive->load();
+        };
+        // A ready colibri with a small model answers within a moment: say
+        // nothing until the wait is one a person notices.
+        if (!stillWaiting(1500)) return;
+        for (;;) {
+            const ColibriServerStatus status = UltraAI::ProbeColibriServerFor(config);
+            if (!waiting->load() || !alive->load()) return;
+            std::optional<WaitKind> kind;
+            switch (status.state) {
+                case ColibriServerState::Loading:    kind = WaitKind::Loading; break;
+                case ColibriServerState::Restarting: kind = WaitKind::Restarting; break;
+                case ColibriServerState::Ready:      kind = WaitKind::Answering; break;
+                // Nothing listening: the provider is starting it, or it has
+                // already said that it is not running.
+                case ColibriServerState::NotRunning:
+                    if (autostart) kind = WaitKind::Starting;
+                    break;
+                case ColibriServerState::NotColibri:
+                case ColibriServerState::Unreachable:
+                    break;
+            }
+            if (kind) {
+                const std::string soFar = Elapsed(Clock::now() - begin);
+                OnUiThread([alive, waiting, show, k = *kind, soFar]() {
+                    if (alive->load() && waiting->load()) show(WaitText(k, soFar));
+                });
+            }
+            if (!stillWaiting(2000)) return;
+        }
+    }).detach();
+#else
+    (void)config;
+    (void)alive;
+    (void)waiting;
+    (void)show;
+#endif
+}
+
+// ===== THE PAGE =====
+
 UltraAIColibriPage::UltraAIColibriPage(std::shared_ptr<std::atomic<bool>> alive)
     : alive_(std::move(alive)) {}
 
@@ -132,7 +229,7 @@ std::shared_ptr<UltraCanvasContainer> UltraAIColibriPage::Build(UltraCanvasWindo
             });
     parts.body->AddChild(autostartBox_);
 
-    statusLabel_ = MakeText("uai-col-status", "", kTextWidth, kNoteFontSize, kNoteTextColor);
+    statusLabel_ = MakeText("uai-col-status", "", kTextWidth, kNoteFontSize, NoteTextColor());
     parts.body->AddChild(statusLabel_);
 
     AddNote(parts, "uai-col-note1",
@@ -178,7 +275,9 @@ void UltraAIColibriPage::SetBusy(bool busy) {
                                   status_.state != ColibriServerState::NotRunning);
     }
     if (stopButton_) stopButton_->SetDisabled(busy || !canLaunch || !(ready || loading));
-    if (chatButton_) chatButton_->SetDisabled(!ready || setup_.browserUrl.empty());
+    // colibri's chat page is a server of its own: `coli serve` runs without
+    // it, and a button that opened a page that does not load would mislead.
+    if (chatButton_) chatButton_->SetDisabled(!ready || !chatPageUp_);
 #else
     (void)busy;
 #endif
@@ -193,10 +292,12 @@ void UltraAIColibriPage::Refresh() {
 #ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
 
 void UltraAIColibriPage::Show(const ColibriSetup& setup, bool haveSetup,
-                              const std::string& setupError, const ColibriServerStatus& status) {
-    setup_     = setup;
-    haveSetup_ = haveSetup;
-    status_    = status;
+                              const std::string& setupError, const ColibriServerStatus& status,
+                              bool chatPageUp) {
+    setup_      = setup;
+    haveSetup_  = haveSetup;
+    status_     = status;
+    chatPageUp_ = chatPageUp;
     std::string setupText;
     if (!haveSetup) {
         setupText = setup.found
@@ -213,7 +314,13 @@ void UltraAIColibriPage::Show(const ColibriSetup& setup, bool haveSetup,
             : TrF("Set up with {0} on {1}, in {2}.", model, setup.backend, setup.setupHome);
     }
     if (setupLabel_) setupLabel_->SetText(setupText);
-    if (serverLabel_) serverLabel_->SetText(ColibriServerText(status));
+    std::string serverText = ColibriServerText(status);
+    if (status.state == ColibriServerState::Ready && !chatPageUp && !setup.browserUrl.empty()) {
+        serverText += " " + TrF("Its own chat page does not answer at {0}: colibri was started "
+                                "without it (coli serve). The command \"{1}\" starts the page "
+                                "beside it.", setup.browserUrl, UltraAI::ColibriChatPageCommand(setup));
+    }
+    if (serverLabel_) serverLabel_->SetText(serverText);
 }
 
 void UltraAIColibriPage::ProbeOnThread(bool afterStart, std::string doneText) {
@@ -231,16 +338,19 @@ void UltraAIColibriPage::ProbeOnThread(bool afterStart, std::string doneText) {
             const bool haveSetup = UltraAI::ReadColibriSetup(setup, &setupError);
             const ColibriServerStatus status = UltraAI::ProbeColibriServer(
                 haveSetup ? setup.baseUrl : std::string(), {}, nullptr, 2000);
+            const bool chatPageUp = haveSetup && status.state == ColibriServerState::Ready &&
+                                    UltraAI::ColibriChatPageAnswers(setup);
             // After a start: Python starting up (the port still closed, a
             // minute at most), then the model loading (up to 20 minutes).
             const bool waiting = afterStart && elapsedS() < 20 * 60 &&
                 (status.state == ColibriServerState::Loading ||
                  status.state == ColibriServerState::Restarting ||
                  (status.state == ColibriServerState::NotRunning && elapsedS() < 60));
-            OnUiThread([this, alive, busy, setup, haveSetup, setupError, status, waiting, doneText]() {
+            OnUiThread([this, alive, busy, setup, haveSetup, setupError, status, chatPageUp,
+                        waiting, doneText]() {
                 if (!waiting) busy->store(false);
                 if (!alive->load()) return;
-                Show(setup, haveSetup, setupError, status);
+                Show(setup, haveSetup, setupError, status, chatPageUp);
                 SetBusy(waiting);
                 if (!waiting && !doneText.empty()) SetStatus(doneText);
             });
@@ -296,7 +406,7 @@ void UltraAIColibriPage::OnStop() {
 
 void UltraAIColibriPage::OnOpenChat() {
 #ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
-    if (!setup_.browserUrl.empty()) OpenURL(setup_.browserUrl);
+    if (chatPageUp_ && !setup_.browserUrl.empty()) OpenURL(setup_.browserUrl);
 #endif
 }
 

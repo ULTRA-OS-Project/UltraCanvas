@@ -4,8 +4,17 @@
 // page - with the control factories every page builds from. Lifted out of
 // UltraAISettingsWindow.cpp so the Local models page (UltraAILocalModelsPage)
 // and the window's own pages are built from the same parts.
+//
+// The colours are the theme's roles, read as functions when an element is
+// built - the framework settings kit's (UltraCanvasSettingsPageKit.h) - and
+// every element built here takes them again when the theme changes
+// (SettingsPageKit::FollowKitLook), so the window is dark on a dark desktop
+// and switches with Display > Theme while it is open. The type sizes and
+// the page geometry stay UltraAI's own: the pages are laid out for them.
+// Version: 0.2.0 - the colours are the theme's roles (TextColor() ...), not a
+//                  light look's fixed colours; every element follows a theme change
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 #pragma once
 
@@ -13,7 +22,9 @@
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasSettingsPageKit.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
 
 #include <functional>
 #include <memory>
@@ -28,12 +39,23 @@ inline constexpr float kTextFontSize  = 10.0f;
 inline constexpr float kNoteFontSize  = 9.0f;
 inline constexpr float kTreeFontSize  = 9.0f;
 
-inline const UltraCanvas::Color kTextColor      = UltraCanvas::Color(40, 40, 44, 255);
-inline const UltraCanvas::Color kNoteTextColor  = UltraCanvas::Color(96, 96, 104, 255);
-inline const UltraCanvas::Color kNoteBackground = UltraCanvas::Color(244, 245, 248, 255);
-inline const UltraCanvas::Color kNoteAccent     = UltraCanvas::Color(160, 176, 200, 255);
-inline const UltraCanvas::Color kLocalColor     = UltraCanvas::Color(30, 120, 60, 255);
-inline const UltraCanvas::Color kCloudColor     = UltraCanvas::Color(170, 90, 20, 255);
+// ----- the theme's roles, as the framework's settings kit reads them -----
+inline UltraCanvas::Color TextColor()        { return UltraCanvas::SettingsPageKit::TextColor(); }
+inline UltraCanvas::Color NoteTextColor()    { return UltraCanvas::SettingsPageKit::NoteTextColor(); }
+inline UltraCanvas::Color NoteBackground()   { return UltraCanvas::SettingsPageKit::NoteBackground(); }
+inline UltraCanvas::Color NoteAccent()       { return UltraCanvas::SettingsPageKit::NoteAccent(); }
+inline UltraCanvas::Color WindowBackground() { return UltraCanvas::SettingsPageKit::WindowBackground(); }
+inline UltraCanvas::Color TreeBackground()   { return UltraCanvas::SettingsPageKit::TreeBackground(); }
+inline UltraCanvas::Color PageBackground()   { return UltraCanvas::SettingsPageKit::PageBackground(); }
+inline UltraCanvas::Color Rule()             { return UltraCanvas::SettingsPageKit::Rule(); }
+// "Runs here" green and "cloud" amber (the Default providers page): chosen
+// for the light look, turned over for a dark one.
+inline UltraCanvas::Color LocalColor() {
+    return UltraCanvas::UltraCanvasTheme::Current().ForThisLook(UltraCanvas::Color(30, 120, 60, 255));
+}
+inline UltraCanvas::Color CloudColor() {
+    return UltraCanvas::UltraCanvasTheme::Current().ForThisLook(UltraCanvas::Color(170, 90, 20, 255));
+}
 
 // Page geometry: the window is 720 wide, the tree takes 180, so a page
 // has 540; with its padding that leaves ~500 for content. Texts are
@@ -47,15 +69,17 @@ inline constexpr int kControlHeight = 22;
 
 // ===== TEXT =====
 
+// A colour that is one of the roles above (TextColor(), NoteTextColor())
+// follows the theme as that role; any other colour stays as given.
 std::shared_ptr<UltraCanvas::UltraCanvasLabel> MakeLabel(
     const std::string& id, const std::string& text,
-    float fontSize = kTextFontSize, const UltraCanvas::Color& color = kTextColor);
+    float fontSize = kTextFontSize, const UltraCanvas::Color& color = TextColor());
 
 // Wrapped text at a fixed width (content measuring needs a render context,
 // which the window does not have while it is first laid out).
 std::shared_ptr<UltraCanvas::UltraCanvasLabel> MakeText(
     const std::string& id, const std::string& text, int width = kTextWidth,
-    float fontSize = kTextFontSize, const UltraCanvas::Color& color = kTextColor);
+    float fontSize = kTextFontSize, const UltraCanvas::Color& color = TextColor());
 
 // ===== PAGE SKELETON =====
 
@@ -78,6 +102,10 @@ std::shared_ptr<UltraCanvas::UltraCanvasButton> MakeButton(
 std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> MakeCheckbox(
     const std::string& id, const std::string& text, int width, bool checked,
     std::function<void(bool)> onChange);
+
+// A checkbox built elsewhere (a grid of them) in the window's text size and
+// ink, following the theme as the ones above.
+void StyleCheckbox(const std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>& box);
 
 // A "label above input" field group; the input is handed back through `out`.
 std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeField(

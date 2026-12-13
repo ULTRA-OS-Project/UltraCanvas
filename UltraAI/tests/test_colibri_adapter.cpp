@@ -4,10 +4,12 @@
 // probe (not running, loading, restarting, ready, another server, a key
 // wanted), the chat with the served model filled in, waiting while the
 // model loads, looking for the server again after a failed call, streaming,
-// an explicit base URL, capabilities, factory registration, and when the
-// default route may take colibri. Where the build can run colibri's
-// launcher and a Python 3 is there, a fake launcher is started and
-// stopped, and started on a first request (autostart).
+// an explicit base URL, capabilities, factory registration, when the
+// default route may take colibri, probing the server a config names, and
+// whether colibri's own chat page answers.
+// Where the build can run colibri's launcher and a Python 3 is there, a
+// fake launcher is started and stopped, and started on a first request
+// (autostart).
 //
 // Plain asserts, as the other adapter tests; nlohmann/json inspects the
 // recorded request bodies.
@@ -547,6 +549,70 @@ void TestDefaultRoute() {
     EXPECT_TRUE(ColibriTakesDefaultRoute(cfg, &error));
 }
 
+void TestProbeFor() {
+    // The server a config points at, found as the provider finds it: what
+    // an application shows while a request waits.
+    TempSetup temp("probe-for");
+    temp.Write("coli", "");
+    temp.Write("setup.json", SetupJson(8127, PathToUtf8(temp.folder / "coli")).dump());
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptError(TransportError(ErrorCode::Timeout, "timed out"));
+    ColibriServerStatus s = ProbeColibriServerFor(ConfigFor(temp), transport);
+    EXPECT_TRUE(s.state == ColibriServerState::Loading);
+    EXPECT_EQ(transport->Requests()[0].url, std::string("http://127.0.0.1:8127/health"));
+
+    // A given address is asked whatever server answers there.
+    TextLLMConfig cfg = ConfigFor(temp);
+    cfg.baseUrl = "http://gpu-box.lan:9000/v1";
+    transport->ScriptResponse(JsonResponse(200, json{{"status", "ok"}}, "nginx"));
+    transport->ScriptResponse(ModelsOf("kimi-k3-colibri"));
+    s = ProbeColibriServerFor(cfg, transport);
+    EXPECT_TRUE(s.state == ColibriServerState::Ready);
+    EXPECT_EQ(transport->Requests()[1].url, std::string("http://gpu-box.lan:9000/health"));
+}
+
+void TestChatPage() {
+    ColibriSetup setup;
+    ParseColibriSetup(SetupJson(8123, "/opt/colibri/c/coli").dump(), setup);
+    EXPECT_EQ(setup.browserUrl, std::string("http://127.0.0.1:8913/"));
+    EXPECT_EQ(ColibriChatPageCommand(setup),
+              std::string("coli ui --port 8913 --backend http://127.0.0.1:8123"));
+    {   // `coli start`: the page is there.
+        auto transport = std::make_shared<ScriptedTransport>();
+        TransportResponse page;
+        page.statusCode = 200;
+        page.headers    = {{"Content-Type", "text/html; charset=utf-8"}};
+        page.body       = "<!doctype html><html><head><title>Colibr\xC3\xAC</title>";
+        transport->ScriptResponse(page);
+        EXPECT_TRUE(ColibriChatPageAnswers(setup, transport));
+        EXPECT_EQ(transport->Requests()[0].url, std::string("http://127.0.0.1:8913/"));
+        EXPECT_EQ(transport->Requests()[0].method, std::string("GET"));
+    }
+    {   // `coli serve`: nothing listens on the page's port.
+        auto transport = std::make_shared<ScriptedTransport>();
+        transport->ScriptError(TransportError(ErrorCode::NetworkError, "connection refused"));
+        EXPECT_TRUE(!ColibriChatPageAnswers(setup, transport));
+    }
+    {   // Another program on that port.
+        auto transport = std::make_shared<ScriptedTransport>();
+        TransportResponse other;
+        other.statusCode = 200;
+        other.headers    = {{"Content-Type", "text/html"}};
+        other.body       = "<html><title>Grafana</title></html>";
+        transport->ScriptResponse(other);
+        EXPECT_TRUE(!ColibriChatPageAnswers(setup, transport));
+    }
+    {   // colibri's defaults: the plain command; no address, no page.
+        ColibriSetup defaults;
+        ParseColibriSetup(SetupJson(8000, "/opt/colibri/c/coli").dump(), defaults);
+        EXPECT_EQ(ColibriChatPageCommand(defaults), std::string("coli ui"));
+        ColibriSetup none;
+        auto transport = std::make_shared<ScriptedTransport>();
+        EXPECT_TRUE(!ColibriChatPageAnswers(none, transport));
+        EXPECT_TRUE(transport->Requests().empty());
+    }
+}
+
 // ===== the launcher =====
 
 // A stand-in for colibri's `coli`: it notes how it was called and answers
@@ -638,6 +704,8 @@ int main() {
     TestExplicitBaseUrl();
     TestRegistration();
     TestDefaultRoute();
+    TestProbeFor();
+    TestChatPage();
     TestLauncher();
     std::cout << "test_colibri_adapter: all passed\n";
     return 0;

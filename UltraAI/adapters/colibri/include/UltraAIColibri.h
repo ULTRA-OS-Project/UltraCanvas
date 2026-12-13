@@ -60,6 +60,8 @@
 // and translator (UltraAIRouting.h). The default route (no provider named)
 // takes it only where colibri is set up (ColibriTakesDefaultRoute), so
 // on a computer without it the route goes on to "qwen" as before.
+// Version: 0.1.2 - ColibriChatPageAnswers, ColibriChatPageCommand
+// Version: 0.1.1 - ProbeColibriServerFor
 // Version: 0.1.0
 // Last Modified: 2026-12-13
 // Author: UltraAI Module
@@ -168,6 +170,23 @@ ColibriServerStatus ProbeColibriServer(const std::string& baseUrl,
 // application translates its own).
 const char* ColibriServerStateName(ColibriServerState state);
 
+// Whether colibri's own chat page answers at `setup.browserUrl`: its root
+// is asked, and colibri's page is HTTP 200 and HTML that names colibri.
+// The page is a server of its own beside the API (ui/server.py, on the
+// API's port + 790): `coli start` and `coli web` start it, `coli serve`
+// does not, and `coli ui` adds it to a server that runs. False when the
+// setup has no address for it. Blocks for up to `timeoutMs`; for a worker
+// thread. `transport` null = the production transport.
+bool ColibriChatPageAnswers(const ColibriSetup& setup,
+                            std::shared_ptr<ITransport> transport = nullptr,
+                            int timeoutMs = 1500);
+
+// The command that starts colibri's chat page beside a server that runs
+// without it: "coli ui" for the default port 8000, with --port and
+// --backend for another ("coli ui --port 8913 --backend
+// http://127.0.0.1:8123").
+std::string ColibriChatPageCommand(const ColibriSetup& setup);
+
 // ===== starting and stopping =====
 
 struct ColibriLaunchOptions {
@@ -214,6 +233,16 @@ std::unique_ptr<ITextLLM> CreateColibriTextLLM(
     const TextLLMConfig& config,
     Error* outError = nullptr,
     std::shared_ptr<ITransport> transport = nullptr);
+
+// What answers where a colibri provider made from `config` looks: the
+// address found as the provider finds it (baseUrl, else colibri's setup,
+// else the default), its key when one is configured, colibri required
+// unless the address was given. For an application that says what a
+// request is waiting for - colibri starting, loading its model - while it
+// waits. Blocks up to `timeoutMs`; for a worker thread.
+ColibriServerStatus ProbeColibriServerFor(const TextLLMConfig& config,
+                                          std::shared_ptr<ITransport> transport = nullptr,
+                                          int timeoutMs = 2000);
 
 // Whether the default route may take colibri for `config`: its setup is
 // there and finished (setup.json, in providerOptions["setup_home"] or

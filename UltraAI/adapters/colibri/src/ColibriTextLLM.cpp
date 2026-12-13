@@ -4,6 +4,7 @@
 // it serves, waits while it loads (and starts it, when asked to), and
 // looks for it again after a call that failed, since the user may stop it,
 // start it, or switch it to another model at any time.
+// Version: 0.1.1 - ProbeColibriServerFor: the server a config points at, found as the provider finds it
 // Version: 0.1.0
 // Last Modified: 2026-12-13
 // Author: UltraAI Module
@@ -85,6 +86,33 @@ Error MakeError(ErrorCode code, std::string message, std::string providerCode) {
     error.message      = std::move(message);
     error.providerCode = std::move(providerCode);
     return error;
+}
+
+// Where a provider made from `config` looks for colibri: the configured
+// address (whatever answers there), else the one in colibri's setup, else
+// the default; and the key, when one is configured.
+struct Target {
+    bool configured = false;      // baseUrl was given
+    ColibriSetup setup;
+    bool haveSetup = false;
+    std::string setupError;
+    std::string baseUrl;
+    std::string key;
+};
+
+Target FindTarget(const TextLLMConfig& config) {
+    Target target;
+    target.configured = !config.baseUrl.empty();
+    target.haveSetup  = ReadColibriSetup(target.setup, &target.setupError,
+                                         OptionString(config.providerOptions, kOptSetupHome));
+    target.baseUrl = target.configured ? colibri_detail::NormalizeBaseUrl(config.baseUrl)
+                                       : (target.haveSetup ? target.setup.baseUrl : std::string());
+    if (target.baseUrl.empty()) target.baseUrl = kColibriDefaultBaseUrl;
+    if (!config.apiKey.empty() || !config.apiKeyVaultRef.empty()) {
+        Error ignored;
+        target.key = ResolveApiKey(config, &ignored);
+    }
+    return target;
 }
 
 // An error after which the server is looked for again: it stopped, it was
@@ -196,20 +224,13 @@ private:
         // not destroyed, until the adapter is.
         if (inner_) retired_.push_back(std::move(inner_));
 
-        const bool configured = !config_.baseUrl.empty();
-        ColibriSetup setup;
-        std::string setupError;
-        const bool haveSetup =
-            ReadColibriSetup(setup, &setupError, OptionString(config_.providerOptions, kOptSetupHome));
-        std::string baseUrl = configured ? colibri_detail::NormalizeBaseUrl(config_.baseUrl)
-                                         : (haveSetup ? setup.baseUrl : std::string());
-        if (baseUrl.empty()) baseUrl = kColibriDefaultBaseUrl;
-
-        std::string key;
-        if (!config_.apiKey.empty() || !config_.apiKeyVaultRef.empty()) {
-            Error ignored;
-            key = ResolveApiKey(config_, &ignored);
-        }
+        const Target target = FindTarget(config_);
+        const bool configured          = target.configured;
+        const ColibriSetup& setup      = target.setup;
+        const bool haveSetup           = target.haveSetup;
+        const std::string& setupError  = target.setupError;
+        const std::string& baseUrl     = target.baseUrl;
+        const std::string& key         = target.key;
 
         ColibriServerStatus status =
             ProbeColibriServer(baseUrl, key, transport_, kProbeTimeoutMs, /*requireColibri=*/!configured);
@@ -386,6 +407,13 @@ std::unique_ptr<ITextLLM> CreateColibriTextLLM(const TextLLMConfig& config, Erro
                                                std::shared_ptr<ITransport> transport) {
     if (!EnsureTransport(transport, outError)) return nullptr;
     return std::make_unique<ColibriTextLLM>(config, std::move(transport));
+}
+
+ColibriServerStatus ProbeColibriServerFor(const TextLLMConfig& config,
+                                          std::shared_ptr<ITransport> transport, int timeoutMs) {
+    const Target target = FindTarget(config);
+    return ProbeColibriServer(target.baseUrl, target.key, std::move(transport), timeoutMs,
+                              /*requireColibri=*/!target.configured);
 }
 
 bool ColibriTakesDefaultRoute(const TextLLMConfig& config, Error* outError) {

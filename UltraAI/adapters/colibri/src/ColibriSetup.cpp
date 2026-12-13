@@ -3,6 +3,7 @@
 // keeps setup.json and what is in it, what its server is doing (probed over
 // HTTP), and running its launcher to start and stop it. The chat itself is
 // ColibriTextLLM.cpp.
+// Version: 0.1.1 - ColibriChatPageAnswers, ColibriChatPageCommand
 // Version: 0.1.0
 // Last Modified: 2026-12-13
 // Author: UltraAI Module
@@ -270,6 +271,37 @@ const char* ColibriServerStateName(ColibriServerState state) {
         case ColibriServerState::Unreachable: return "Unreachable";
     }
     return "";
+}
+
+bool ColibriChatPageAnswers(const ColibriSetup& setup, std::shared_ptr<ITransport> transport,
+                            int timeoutMs) {
+    if (setup.browserUrl.empty()) return false;
+    if (!transport) transport = ProductionTransport();
+    if (!transport) return false;
+    TransportRequest request;
+    request.method    = "GET";
+    request.url       = setup.browserUrl;
+    request.timeoutMs = timeoutMs;
+    Error error;
+    const TransportResponse page = transport->Request(request, &error);
+    if (!error.IsOk() || page.statusCode != 200) return false;
+    // "<title>Colibrì</title>": another program on that port serves
+    // something else.
+    return Lowered(page.GetHeader("content-type")).rfind("text/html", 0) == 0 &&
+           Lowered(page.body).find("colibr") != std::string::npos;
+}
+
+std::string ColibriChatPageCommand(const ColibriSetup& setup) {
+    // `coli ui` defaults: the page on 8790, the server at 127.0.0.1:8000.
+    const int apiPort = setup.port > 0 ? setup.port : 8000;
+    std::string command = "coli ui";
+    if (const int chatPort = ChatPortFor(apiPort); chatPort != 8790) {
+        command += " --port " + std::to_string(chatPort);
+    }
+    const std::string baseUrl = setup.baseUrl.empty() ? std::string(kColibriDefaultBaseUrl)
+                                                      : setup.baseUrl;
+    if (baseUrl != kColibriDefaultBaseUrl) command += " --backend " + baseUrl;
+    return command;
 }
 
 ColibriServerStatus ProbeColibriServer(const std::string& baseUrl, const std::string& apiKey,

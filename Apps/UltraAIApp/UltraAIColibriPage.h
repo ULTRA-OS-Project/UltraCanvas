@@ -22,6 +22,10 @@
 // PostToUIThread; a report that comes after the window closed does
 // nothing. After Start, the page asks the server again every two seconds
 // until the model is in, so it shows Loading, then Ready.
+//
+// WatchColibriWait, below, is the chat and translation dialogs': what a
+// request to colibri is waiting for, while it waits.
+// Version: 0.2.0 - WatchColibriWait
 // Version: 0.1.0
 // Last Modified: 2026-12-13
 // Author: UltraAI Module
@@ -31,6 +35,8 @@
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
+
+#include "UltraAITextLLM.h"   // UltraAI::TextLLMConfig
 
 #ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
 #include "UltraAIColibri.h"
@@ -52,6 +58,21 @@ namespace UltraAIApp {
 // "Ready at http://127.0.0.1:8000 - serves glm-5.2-colibri", ...
 std::string ColibriServerText(const UltraAI::ColibriServerStatus& status);
 #endif
+
+// While a request to colibri waits for its first words - colibri starting,
+// loading a model that can take minutes, reading its experts from the disk
+// for the first answer - say what it is waiting for. For a `config` whose
+// provider is "colibri" (anything else: nothing happens), a thread of its
+// own asks the server every two seconds (UltraAI::ProbeColibriServerFor)
+// and hands `show`, on the UI thread, a line with the time so far:
+// "colibri is loading its model - 1:20 so far; the largest take minutes."
+// It stops once `waiting` is false - the caller clears it at the first
+// event of the answer and when the request ends - or `alive` is (the
+// dialog closed); `show` is not called after either.
+void WatchColibriWait(const UltraAI::TextLLMConfig& config,
+                      std::shared_ptr<std::atomic<bool>> alive,
+                      std::shared_ptr<std::atomic<bool>> waiting,
+                      std::function<void(const std::string&)> show);
 
 class UltraAIColibriPage {
 public:
@@ -85,9 +106,12 @@ private:
     void SetBusy(bool busy);
 
 #ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
-    // Show what a worker found.
+    // Show what a worker found. `chatPageUp`: colibri's own chat page
+    // answers (UltraAI::ColibriChatPageAnswers) - not when it was started
+    // with `coli serve`.
     void Show(const UltraAI::ColibriSetup& setup, bool haveSetup,
-              const std::string& setupError, const UltraAI::ColibriServerStatus& status);
+              const std::string& setupError, const UltraAI::ColibriServerStatus& status,
+              bool chatPageUp);
     // Ask the server on a thread of its own; `afterStart`: keep asking while
     // the model loads.
     void ProbeOnThread(bool afterStart, std::string doneText);
@@ -95,6 +119,7 @@ private:
     UltraAI::ColibriSetup        setup_;
     UltraAI::ColibriServerStatus status_;
     bool                         haveSetup_ = false;
+    bool                         chatPageUp_ = false;
 #endif
 
     std::shared_ptr<std::atomic<bool>> alive_;

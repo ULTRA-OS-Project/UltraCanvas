@@ -1,8 +1,11 @@
 // Apps/UltraAIApp/UltraAIChatDialog.cpp
+// Version: 0.3.1 - says what a colibri request waits for (WatchColibriWait)
 // Version: 0.3.0 - the playground panel
 // Version: 0.1.0
 
 #include "UltraAIChatDialog.h"
+
+#include "UltraAIColibriPage.h"   // WatchColibriWait
 
 #include "UltraAILocalModelDialog.h"
 #include "UltraAISettingsDialog.h"
@@ -367,7 +370,15 @@ void UltraAIChatDialog::StartStream(const Endpoint& endpoint) {
     if (sendButton_) sendButton_->SetText("Sending...");
     SetStatus("Contacting " + epLabel + "...");
 
-    std::thread worker([this, alive = uiAlive_, chatCfg, req, endpoint]() {
+    // A local colibri can take minutes to load a large model before the
+    // first word: until something comes back, the status line says what the
+    // wait is ("loading its model - 1:20 so far") rather than "Contacting".
+    auto waiting = std::make_shared<std::atomic<bool>>(true);
+    WatchColibriWait(chatCfg, uiAlive_, waiting, [this](const std::string& text) {
+        SetStatus(text);
+    });
+
+    std::thread worker([this, alive = uiAlive_, chatCfg, req, endpoint, waiting]() {
         auto post = [alive](std::function<void()> fn) {
             auto* app = UltraCanvasApplicationBase::GetCurrent();
             auto guarded = [alive, fn = std::move(fn)]() {
@@ -380,6 +391,7 @@ void UltraAIChatDialog::StartStream(const Endpoint& endpoint) {
         Error createError;
         auto llm = CreateTextLLM(chatCfg, &createError);
         if (!llm) {
+            waiting->store(false);
             std::string msg = createError.message.empty()
                 ? "Could not create the provider."
                 : createError.message;
@@ -391,7 +403,11 @@ void UltraAIChatDialog::StartStream(const Endpoint& endpoint) {
             return;
         }
 
-        auto cb = [this, post, endpoint](const StreamEvent& ev) {
+        auto cb = [this, post, endpoint, waiting](const StreamEvent& ev) {
+            // Whatever comes back first ends the wait: set before the event
+            // is posted, so a wait message posted earlier is not shown
+            // after it.
+            waiting->store(false);
             switch (ev.kind) {
                 case StreamEventKind::TextDelta: {
                     std::string d = ev.textDelta;
@@ -438,6 +454,7 @@ void UltraAIChatDialog::StartStream(const Endpoint& endpoint) {
         while (handle && !handle->IsDone()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
+        waiting->store(false);
     });
     worker.detach();
 }

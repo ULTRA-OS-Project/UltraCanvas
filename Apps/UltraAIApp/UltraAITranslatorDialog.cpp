@@ -1,7 +1,9 @@
 // Apps/UltraAIApp/UltraAITranslatorDialog.cpp
+// Version: 0.1.1 - says what a colibri endpoint waits for (WatchColibriWait)
 // Version: 0.1.0
 
 #include "UltraAITranslatorDialog.h"
+#include "UltraAIColibriPage.h"   // WatchColibriWait
 #include "UltraAISettingsDialog.h"
 
 #include "UltraAI.h"
@@ -374,8 +376,16 @@ void UltraAITranslatorDialog::OnRun() {
     const std::string epLabel = endpoint.name.empty() ? endpoint.id : endpoint.name;
     SetStatus("Contacting " + epLabel + "...");
 
+    // A colibri endpoint translates through colibri's chat, which can take
+    // minutes to load its model first: say what the wait is until the
+    // translation comes back.
+    auto waiting = std::make_shared<std::atomic<bool>>(true);
+    WatchColibriWait(cfg, uiAlive_, waiting, [this](const std::string& text) {
+        SetStatus(text);
+    });
+
     // A real provider takes seconds per batch; keep the window responsive.
-    std::thread worker([this, alive = uiAlive_, cfg, req]() {
+    std::thread worker([this, alive = uiAlive_, cfg, req, waiting]() {
         std::string body;
         std::string status = "Done";
 
@@ -399,6 +409,9 @@ void UltraAITranslatorDialog::OnRun() {
             }
             body = os.str();
         }
+        // Cleared before the result is posted, so a wait message posted
+        // earlier is not shown over it.
+        waiting->store(false);
 
         auto deliver = [this, alive, body, status]() {
             if (!alive->load()) return;      // the dialog is gone

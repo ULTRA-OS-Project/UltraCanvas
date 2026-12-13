@@ -404,8 +404,14 @@ looks for the server again; construction does no I/O at all.
 --no-browser`, `coli stop --port N`) with the setup's Python 3
 (`py -3`, `python` or `python3` on Windows, as colibri's `coli.cmd` looks
 for one), `COLI_SETUP_HOME` and no colours; `ProbeColibriServer(baseUrl)`
-says what answers. `ReadColibriSetup` reads the setup (model, backend,
-address, colibri's own chat page at the API port + 790). The launcher needs
+says what answers, and `ProbeColibriServerFor(config)` asks the server a
+config would use - what an application shows while a request waits
+("loading its model"). `ReadColibriSetup` reads the setup (model, backend,
+address, colibri's own chat page at the API port + 790); that page is a
+server of its own, which `coli serve` does not start:
+`ColibriChatPageAnswers(setup)` says whether it answers, and
+`ColibriChatPageCommand(setup)` gives the `coli ui` command that adds it.
+The launcher needs
 the UltraCanvas core in the build (`RunProcessCaptured`;
 `ColibriCanRunLauncher()`); a standalone UltraAI build reports that it
 cannot run it.
