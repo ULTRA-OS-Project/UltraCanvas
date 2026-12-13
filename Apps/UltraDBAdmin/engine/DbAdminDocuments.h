@@ -16,13 +16,22 @@
 // written as on its way back ({"$numberLong": "5"} stays a 64-bit integer, a
 // plain 5 becomes a 32-bit one), so the editor shows each document's own text,
 // only indented (IndentJson): no number is parsed and written again.
+//
+// Export and import move documents to and from a file as that same text:
+// JSON Lines (a document a line, mongoexport's own) or a JSON array
+// (mongoexport --jsonArray), so a file either tool wrote reads here, and the
+// other way round.
+// Version: 0.2.0 - export to and import from JSON Lines and JSON arrays
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include <UltraDatabase/UltraDatabase.h>
 
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -73,5 +82,46 @@ std::string IndentJson(const std::string& json);
 // `json` on one line, white space outside strings dropped, cut to `max`
 // bytes (on a character boundary) with "…" - the list's preview.
 std::string OneLineJson(const std::string& json, size_t max);
+
+// ===== Export and import =====
+
+enum class DocumentFileFormat {
+    JsonLines,   // a document a line (.jsonl, .ndjson) - mongoexport's default
+    JsonArray    // one JSON array of documents (.json) - mongoexport --jsonArray
+};
+
+// The format a file's name asks for: .json an array, any other a line each.
+DocumentFileFormat DocumentFileFormatOf(const std::string& path);
+
+// The documents the query's filter finds, in its sort, written to `path` as
+// relaxed Extended JSON, read through a cursor a page at a time. The file is
+// written beside its name and moved there when complete. `cancel` stops it
+// between pages (nothing is left behind); `progress` hears the count after
+// each page. Call it on a worker.
+UltraDbResult ExportDocuments(const std::string& session, const std::string& collection, const DocumentQuery& query,
+                              const std::string& path, DocumentFileFormat format, size_t& written,
+                              const std::atomic<bool>* cancel = nullptr,
+                              const std::function<void(size_t)>& progress = nullptr);
+
+// The documents a file holds, each as its text: a JSON array of objects, or
+// objects one after another (a line each, as mongoexport writes them). A
+// UTF-8 byte order mark is skipped. False with `error` naming the document
+// and its line when the file is neither.
+bool SplitDocuments(const std::string& text, std::vector<std::string>& out, std::string& error);
+
+struct DocumentImport {
+    size_t inserted = 0;
+    size_t duplicates = 0;   // left out: the collection already had their _id (or another unique key)
+};
+
+// `documents` inserted in turn into `collection`. One whose _id - or another
+// unique key - the collection already has is left out and counted, as
+// mongoimport does; any other failure stops the import there, the message
+// naming the document. `cancel` stops it between documents; `progress`
+// hears how many were done. Call it on a worker.
+UltraDbResult ImportDocuments(const std::string& session, const std::string& collection,
+                              const std::vector<std::string>& documents, DocumentImport& out,
+                              const std::atomic<bool>* cancel = nullptr,
+                              const std::function<void(size_t)>& progress = nullptr);
 
 } // namespace UltraDBAdmin

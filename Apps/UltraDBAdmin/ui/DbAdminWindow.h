@@ -49,9 +49,12 @@
 //               page at a time, narrowed by a filter and ordered by a sort
 //               typed as JSON, counted; the one selected shown as JSON to
 //               edit and Save (replaced whole, found by its _id), Delete, or
-//               New to insert one (DbAdminDocuments). MongoDB runs no SQL:
-//               on its connections the tree's menu offers the documents,
-//               Drop collection and Server.
+//               New to insert one (DbAdminDocuments); Export writes the
+//               filter's documents to JSON Lines or a JSON array, Import
+//               inserts a file's, those already there left out. MongoDB
+//               runs no SQL: on its connections the tree's menu offers the
+//               documents, their export and import, Drop collection and
+//               Server.
 // Search, Relations and Routines work on the schema the tree's selection is
 // in, Server on its connection; the last three read it when they are shown.
 // And imports: Browse's Import... puts the rows of a CSV file or a workbook
@@ -70,6 +73,7 @@
 // PostToUIThread, guarded by a token that dies with the window. A result for
 // something no longer shown - another table was picked meanwhile - is
 // recognised by its generation number and dropped.
+// Version: 0.7.0 - the Documents tab's Export and Import
 // Version: 0.6.0 - SQL Server connections; the Documents tab for MongoDB collections
 // Version: 0.5.0 - the Server tab's monitor charts; completion in the SQL editor; data compare;
 //                  connections through a relay, and the browser build that has nothing else
@@ -432,6 +436,14 @@ private:
     void NewDocument();
     void SaveDocument();
     void DeleteDocument();
+    void ExportDocuments();                     // the filter's documents, in its sort, to a file
+    void ImportDocuments();                     // a file's documents into the collection shown
+    // `work` on the job queue, `label` ("Exporting to orders.jsonl") and its
+    // count in the status bar meanwhile; Stop asks it to end. Its message is
+    // the status once done; with `reread`, the page is read again.
+    using DocumentsWork =
+        std::function<UltraDbResult(const std::atomic<bool>*, const std::function<void(size_t)>&, std::string&)>;
+    void RunDocumentsTransfer(const std::string& label, bool reread, DocumentsWork work);
     void DropCollection(const NodeRef& ref);
     void UpdateDocumentsBar();
     int SelectedDocument() const;               // -1: none
@@ -657,6 +669,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton> documentNewButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> documentSaveButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> documentDeleteButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> documentExportButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> documentImportButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> documentStopButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> documentsInfo_;
     NodeRef documentsRef_;                      // the collection shown; connectionId "" for none
     std::string documentsSession_;              // the registered session on its database
@@ -667,6 +682,8 @@ private:
     bool documentNew_ = false;                  // the editor holds a new document
     std::string documentReselect_;              // the _id to select again once the page is read
     bool documentsBusy_ = false;
+    bool documentsTransfer_ = false;            // an export or an import is running
+    std::shared_ptr<std::atomic<bool>> documentsStop_ = std::make_shared<std::atomic<bool>>(false);
     std::string documentsSummary_;
     uint64_t documentsGen_ = 0;
 

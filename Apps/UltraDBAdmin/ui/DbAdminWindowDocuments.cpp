@@ -5,16 +5,22 @@
 // the connection's own is read on a session of that database
 // (ConnectionStore::RegisterDatabase). Every read and write runs on the job
 // queue; the editor holds the document selected as JSON, and Save replaces
-// it whole, found by its _id - never by what else it holds.
+// it whole, found by its _id - never by what else it holds. Export and
+// Import move the documents to and from a file, on the job queue too, with
+// a Stop.
 // DbAdminWindow.h says what the window is.
+// Version: 0.2.0 - Export and Import
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminWindow.h"
 
 #include "DbAdminWindowParts.h"
 
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasFileLoader.h"
 #include "UltraCanvasListSelection.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasPathUtf8.h"
 
 #include <utility>
 
@@ -27,6 +33,15 @@ using namespace window;
 namespace {
 
 const char* const kNewDocument = "{\n  \"name\": \"\"\n}\n";
+
+// The file types a collection is written to and read from: no media format,
+// so FileLoader's inventory has none - the dialogs name them.
+void AddDocumentFileTypes(FileDialogOptions& options) {
+    options.AddFilter("JSON Lines (a document per line)", std::vector<std::string>{"jsonl", "ndjson"});
+    options.AddFilter("JSON (an array of documents)", std::vector<std::string>{"json"});
+}
+
+std::string FileName(const std::string& path) { return PathToUtf8(PathFromUtf8(path).filename()); }
 
 } // namespace
 
@@ -70,6 +85,18 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildDocumentsPage() {
                                              ButtonRole::Danger);
     documentDeleteButton_->SetOnClick([this]() { DeleteDocument(); });
     bar->AddChild(documentDeleteButton_);
+    bar->AddChild(MakeBarDivider("dbaDocumentsTransferDivider"));
+    documentExportButton_ = MakeActionButton("dbaDocumentExport", "Export", "export",
+                                             "Write the documents the filter finds, in its sort, to a file");
+    documentExportButton_->SetOnClick([this]() { ExportDocuments(); });
+    bar->AddChild(documentExportButton_);
+    documentImportButton_ = MakeActionButton("dbaDocumentImport", "Import", "import",
+                                             "Insert the documents of a JSON Lines or JSON file");
+    documentImportButton_->SetOnClick([this]() { ImportDocuments(); });
+    bar->AddChild(documentImportButton_);
+    documentStopButton_ = MakeActionButton("dbaDocumentStop", "", "stop", "Stop the export or import");
+    documentStopButton_->SetOnClick([this]() { *documentsStop_ = true; });
+    bar->AddChild(documentStopButton_);
     documentsInfo_ = MakeBarStatus("dbaDocumentsInfo");
     bar->AddChild(documentsInfo_);
     page->AddChild(bar);
@@ -295,6 +322,140 @@ void DbAdminWindow::DeleteDocument() {
         window_.get());
 }
 
+void DbAdminWindow::ExportDocuments() {
+    if (documentsRef_.connectionId.empty() || documentsSession_.empty() || documentsTransfer_) return;
+    // What the bar shows is what is written: the filter and sort as typed.
+    DocumentQuery query;
+    query.filter = documentFilter_->GetText();
+    query.sort = documentSort_->GetText();
+    std::string problem = CheckJsonObject(query.filter, "The filter");
+    if (problem.empty()) problem = CheckJsonObject(query.sort, "The sort");
+    if (!problem.empty()) { SetStatus("Not exported: " + problem, true); return; }
+    const std::string label = documentsRef_.schema + "." + documentsRef_.name;
+    FileDialogOptions options;
+    options.SetTitle("Export " + label)
+        .SetDefaultFileName(documentsRef_.name + ".jsonl")
+        .SetParentWindow(window_.get());
+    AddDocumentFileTypes(options);
+    const std::string session = documentsSession_;
+    const std::string collection = documentsRef_.name;
+    UltraCanvasFileLoader::SaveFileDialog(options, [this, session, collection, query](DialogResult result,
+                                                                                      const std::string& path) {
+        if (result != DialogResult::OK || path.empty() || documentsTransfer_) return;
+        const std::string name = FileName(path);
+        RunDocumentsTransfer("Exporting to " + name, false,
+                             [session, collection, query, path, name](const std::atomic<bool>* stop,
+                                                                      const std::function<void(size_t)>& progress,
+                                                                      std::string& message) {
+                                 size_t written = 0;
+                                 const UltraDbResult r =
+                                     UltraDBAdmin::ExportDocuments(session, collection, query, path,
+                                                                   DocumentFileFormatOf(path), written, stop, progress);
+                                 if (r)
+                                     message = "Exported " + Grouped(static_cast<int64_t>(written)) +
+                                               (written == 1 ? " document" : " documents") + " to " + name + ".";
+                                 return r;
+                             });
+    });
+}
+
+void DbAdminWindow::ImportDocuments() {
+    const ConnectionSpec* spec = store_.Find(documentsRef_.connectionId);
+    if (!spec || documentsSession_.empty() || documentsTransfer_) return;
+    const std::string blocked = WriteBlockReason(*spec);
+    if (!blocked.empty()) { SetStatus(blocked, true); return; }
+    const std::string label = documentsRef_.schema + "." + documentsRef_.name;
+    FileDialogOptions options;
+    options.SetTitle("Import documents into " + label).SetParentWindow(window_.get());
+    AddDocumentFileTypes(options);
+    options.AddFilter("All files", std::vector<std::string>{"*"});
+    const std::string id = spec->id;
+    const std::string session = documentsSession_;
+    const std::string collection = documentsRef_.name;
+    UltraCanvasFileLoader::OpenFileDialog(options, [this, id, session, collection, label](DialogResult result,
+                                                                                          const std::string& path) {
+        if (result != DialogResult::OK || path.empty()) return;
+        const std::string name = FileName(path);
+        SetStatus("Reading " + name + "…");
+        // FileLoader reads it, and unpacks a .gz.
+        Background([this, id, session, collection, label, path, name]() -> std::function<void()> {
+            const FileBytesResult file = UltraCanvasFileLoader::LoadFile(path);
+            std::vector<std::string> documents;
+            std::string error = file.success ? std::string() : file.error;
+            if (file.success)
+                SplitDocuments(std::string(file.bytes.begin(), file.bytes.end()), documents, error);
+            return [this, id, session, collection, label, name, documents, error]() {
+                const ConnectionSpec* spec = store_.Find(id);
+                if (!spec) return;
+                if (!error.empty()) { SetStatus(name + " cannot be imported: " + error, true); return; }
+                if (documents.empty()) { SetStatus(name + " holds no documents.", true); return; }
+                const size_t count = documents.size();
+                auto run = [this, session, collection, name, documents]() {
+                    if (documentsTransfer_) return;
+                    RunDocumentsTransfer(
+                        "Importing " + name, true,
+                        [session, collection, documents](const std::atomic<bool>* stop,
+                                                         const std::function<void(size_t)>& progress,
+                                                         std::string& message) {
+                            DocumentImport done;
+                            UltraDbResult r =
+                                UltraDBAdmin::ImportDocuments(session, collection, documents, done, stop, progress);
+                            const std::string inserted = Grouped(static_cast<int64_t>(done.inserted));
+                            if (r) {
+                                message = "Imported " + inserted + (done.inserted == 1 ? " document" : " documents");
+                                if (done.duplicates > 0)
+                                    message += "; left out " + Grouped(static_cast<int64_t>(done.duplicates)) +
+                                               " whose _id (or another unique key) the collection already had";
+                                message += ".";
+                            } else {
+                                // What went in before it stopped stays in.
+                                r.message += r.code == UltraDbResultCode::Cancelled ? ": " : " - ";
+                                r.message += inserted + " inserted before it, " +
+                                             Grouped(static_cast<int64_t>(done.duplicates)) + " left out as already there";
+                            }
+                            return r;
+                        });
+                };
+                UltraCanvasDialogManager::ShowConfirmation(
+                    "Insert the " + Grouped(static_cast<int64_t>(count)) +
+                        (count == 1 ? " document of " : " documents of ") + name + " into " + label +
+                        "? A document whose _id the collection already has is left out." +
+                        (spec->production ? " This is the production connection " + spec->name + "." : std::string()),
+                    "Import documents", [run](bool confirmed) { if (confirmed) run(); }, window_.get());
+            };
+        });
+    });
+}
+
+void DbAdminWindow::RunDocumentsTransfer(const std::string& label, bool reread, DocumentsWork work) {
+    documentsTransfer_ = true;
+    documentsStop_ = std::make_shared<std::atomic<bool>>(false);
+    const std::shared_ptr<std::atomic<bool>> stop = documentsStop_;
+    UpdateDocumentsBar();
+    SetStatus(label + "…");
+    std::weak_ptr<char> alive = alive_;
+    auto progress = [this, alive, label](size_t done) {
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app || alive.expired()) return;
+        app->PostToUIThread([this, alive, label, done]() {
+            if (!alive.expired() && documentsTransfer_)
+                SetStatus(label + "… " + Grouped(static_cast<int64_t>(done)));
+        });
+    };
+    Background([this, stop, progress, reread, work]() -> std::function<void()> {
+        std::string message;
+        const UltraDbResult result = work(stop.get(), progress, message);
+        return [this, result, message, reread]() {
+            documentsTransfer_ = false;
+            if (result.code == UltraDbResultCode::Cancelled) SetStatus(result.message + ".");
+            else if (!result) SetStatus(result.message, true);
+            else SetStatus(message);
+            UpdateDocumentsBar();
+            if (reread) FindDocuments(0);
+        };
+    });
+}
+
 void DbAdminWindow::DropCollection(const NodeRef& ref) {
     const ConnectionSpec* spec = store_.Find(ref.connectionId);
     if (!spec) return;
@@ -347,8 +508,12 @@ void DbAdminWindow::UpdateDocumentsBar() {
     documentNewButton_->SetDisabled(!open || documentsBusy_ || !blocked.empty());
     documentSaveButton_->SetDisabled(!open || documentsBusy_ || !blocked.empty() || (!documentNew_ && !selected));
     documentDeleteButton_->SetDisabled(!open || documentsBusy_ || !blocked.empty() || !selected || documentNew_);
+    documentExportButton_->SetDisabled(!open || documentsBusy_ || documentsTransfer_);
+    documentImportButton_->SetDisabled(!open || documentsBusy_ || documentsTransfer_ || !blocked.empty());
+    documentStopButton_->SetDisabled(!documentsTransfer_);
     if (!blocked.empty())
-        for (auto* button : {documentNewButton_.get(), documentSaveButton_.get(), documentDeleteButton_.get()})
+        for (auto* button : {documentNewButton_.get(), documentSaveButton_.get(), documentDeleteButton_.get(),
+                             documentImportButton_.get()})
             button->SetTooltip(blocked);
     // Read only until there is something to write: a new document, or a
     // document picked on a connection that may be written.
@@ -376,6 +541,16 @@ void DbAdminWindow::ShowDocumentTreeMenu(const NodeRef& ref, const std::function
     if (ref.kind == NodeRef::Kind::Object) {
         menu_->AddItem(MenuItemData::Action("Documents", IconPath("tab-documents"),
                                             [this, ref]() { OpenDocuments(ref); }));
+        menu_->AddItem(MenuItemData::Action("Export documents", IconPath("export"), [this, ref]() {
+            OpenDocuments(ref);
+            ExportDocuments();
+        }));
+        MenuItemData import = MenuItemData::Action("Import documents", IconPath("import"), [this, ref]() {
+            OpenDocuments(ref);
+            ImportDocuments();
+        });
+        if (!blocked.empty()) { import.enabled = false; import.tooltip = blocked; }
+        menu_->AddItem(import);
         menu_->AddItem(MenuItemData::Action("Copy name", IconPath("copy"), [this, ref]() { CopyName(ref); }));
         menu_->AddItem(MenuItemData::Separator());
         MenuItemData drop = MenuItemData::Action("Drop collection", IconPath("delete"),

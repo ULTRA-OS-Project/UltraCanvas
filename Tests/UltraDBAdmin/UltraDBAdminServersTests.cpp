@@ -10,10 +10,13 @@
 // server and, on a live one, a page read with a filter and a sort, counted,
 // a document inserted, replaced by its _id (and refused a new _id) and
 // deleted, and a collection of another database reached through the
-// connection's per-database session (ConnectionStore::RegisterDatabase).
+// connection's per-database session (ConnectionStore::RegisterDatabase);
+// a collection exported to JSON Lines and a JSON array and imported again,
+// its types kept and the documents already there left out.
 // The servers of Tests/UltraDatabase/test_mssql.h, from ULTRADB_TEST_MSSQL_*
 // and ULTRADB_TEST_MONGO_*; without them the live parts SKIP, unless _REQUIRED
 // is set.
+// Version: 0.2.0 - the Documents tab's export and import
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminConnections.h"
@@ -26,12 +29,17 @@
 #include "DbAdminStructureEdit.h"
 #include "DbAdminTablePager.h"
 
+#include "UltraCanvasPathUtf8.h"
+
 #include <UltraDatabase/UltraDatabase.h>
 #include <UltraVault/UltraVault.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <system_error>
 #include <string>
 #include <vector>
 
@@ -53,6 +61,27 @@ void Check(bool ok, const std::string& what) {
 void Section(const char* name) { std::printf("%s\n", name); }
 
 bool Contains(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
+
+// A file's bytes, or "" when it cannot be read.
+std::string ReadAll(const std::string& path) {
+    std::string out;
+    std::FILE* f = UltraCanvas::OpenFileUtf8(path, "rb");
+    if (!f) return out;
+    char buffer[4096];
+    size_t n = 0;
+    while ((n = std::fread(buffer, 1, sizeof(buffer), f)) > 0) out.append(buffer, n);
+    std::fclose(f);
+    return out;
+}
+
+void WriteAll(const std::string& path, const std::string& bytes) {
+    std::FILE* f = UltraCanvas::OpenFileUtf8(path, "wb");
+    if (!f) return;
+    std::fwrite(bytes.data(), 1, bytes.size(), f);
+    std::fclose(f);
+}
+
+size_t Lines(const std::string& text) { return static_cast<size_t>(std::count(text.begin(), text.end(), '\n')); }
 
 std::string Env(const char* key, const char* fallback) {
     const char* v = std::getenv(key);
@@ -338,6 +367,35 @@ void TestDocumentHelpers() {
     Check(Contains(CheckJsonObject("{a: 1}", "The sort"), "The sort: "), "a syntax error is said");
 }
 
+void TestDocumentFiles() {
+    Section("MongoDB: documents in a file");
+    Check(DocumentFileFormatOf("/tmp/a.json") == DocumentFileFormat::JsonArray, ".json is an array");
+    Check(DocumentFileFormatOf("/tmp/a.JSON") == DocumentFileFormat::JsonArray, "in any case");
+    Check(DocumentFileFormatOf("/tmp/a.jsonl") == DocumentFileFormat::JsonLines &&
+              DocumentFileFormatOf("/tmp/a.ndjson") == DocumentFileFormat::JsonLines,
+          ".jsonl and .ndjson a line each");
+    std::vector<std::string> docs;
+    std::string error;
+    Check(SplitDocuments("{\"a\": 1}\n{\"b\": \"}{\"}\n\n", docs, error) && docs.size() == 2 && docs[1] == "{\"b\": \"}{\"}",
+          "JSON Lines, a brace inside a string kept");
+    Check(SplitDocuments("\xEF\xBB\xBF [ {\"a\": [1, {\"x\": 2}]} ,\n {\"b\": 2} ]\n", docs, error) && docs.size() == 2 &&
+              docs[0] == "{\"a\": [1, {\"x\": 2}]}",
+          "an array, after a BOM");
+    Check(SplitDocuments("{\"a\": 1}{\"b\": 2}", docs, error) && docs.size() == 2, "objects back to back");
+    Check(SplitDocuments("  \n", docs, error) && docs.empty(), "an empty file holds none");
+    Check(SplitDocuments("[]", docs, error) && docs.empty(), "nor an empty array");
+    Check(!SplitDocuments("{\"a\": 1}\n{\"b\": 2", docs, error) && Contains(error, "document 2 (line 2)") &&
+              docs.empty(),
+          "an unfinished one is named: " + error);
+    Check(!SplitDocuments("{\"a\": 1}\n\n42\n", docs, error) && Contains(error, "document 2 (line 3)"),
+          "a value that is no object: " + error);
+    Check(!SplitDocuments("[{\"a\": 1} {\"b\": 2}]", docs, error) && Contains(error, "a , or the array's ]"),
+          "a comma missing in an array: " + error);
+    Check(!SplitDocuments("[{\"a\": 1}", docs, error) && Contains(error, "] is missing"), "an array not closed");
+    Check(!SplitDocuments("[{\"a\": 1}] x", docs, error) && Contains(error, "after the array's end"),
+          "text after the array");
+}
+
 void TestDocumentsLive() {
     Section("MongoDB: the Documents tab (live)");
     const bool required = std::getenv("ULTRADB_TEST_MONGO_REQUIRED") != nullptr;
@@ -422,6 +480,74 @@ void TestDocumentsLive() {
     }
     UltraDb_DocDropCollection(session, collection);
 
+    // Export and import: a line each and an array, the types kept, what is
+    // there already left out.
+    {
+        UltraDb_DocDropCollection(session, collection);
+        for (int i = 1; i <= 7; ++i)
+            UltraDb_DocInsert(session, collection,
+                              R"({"_id": ?, "n": {"$numberLong": "9007199254740993"}, "at": {"$date": "2024-05-01T10:00:00Z"},)"
+                              R"( "kind": ?, "text": "line\nbreak, \"quoted\" Grüße"})",
+                              {UltraDbValue(i), UltraDbValue(i % 2 ? "odd" : "even")});
+        const std::filesystem::path dir = std::filesystem::temp_directory_path() / u8"dbadmin-dokumente-ü";
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        const std::string lines = UltraCanvas::PathToUtf8(dir / u8"orders-ü.jsonl");
+        const std::string array = UltraCanvas::PathToUtf8(dir / u8"orders-ü.json");
+        DocumentQuery odd;
+        odd.filter = R"({"kind": "odd"})";
+        odd.sort = R"({"_id": -1})";
+        size_t written = 0;
+        Check(ExportDocuments(session, collection, odd, lines, DocumentFileFormatOf(lines), written).success &&
+                  written == 4,
+              "the filter's documents exported a line each");
+        const std::string text = ReadAll(lines);
+        Check(Lines(text) == 4 && text.rfind("{ \"_id\" : 7,", 0) == 0, "in the sort's order, a line each:\n" + text);
+        Check(!std::filesystem::exists(UltraCanvas::PathFromUtf8(lines + ".part")), "nothing left beside it");
+        DocumentQuery all;
+        Check(ExportDocuments(session, collection, all, array, DocumentFileFormatOf(array), written).success &&
+                  written == 7,
+              "every document exported as an array");
+        std::vector<std::string> fromArray;
+        std::string splitError;
+        Check(SplitDocuments(ReadAll(array), fromArray, splitError) && fromArray.size() == 7,
+              "the array reads back: " + splitError);
+
+        const std::string copy = collection + "_copy";
+        UltraDb_DocDropCollection(session, copy);
+        DocumentImport done;
+        Check(ImportDocuments(session, copy, fromArray, done).success && done.inserted == 7 && done.duplicates == 0,
+              "imported into another collection");
+        std::vector<std::string> back;
+        UltraDb_DocFind(session, copy, R"({"_id": 3})", {}, UltraDbFindOptions(), back);
+        Check(back.size() == 1 && Contains(back[0], "9007199254740993") && Contains(back[0], "$date") &&
+                  Contains(back[0], "Grüße") && Contains(back[0], "line\\nbreak"),
+              "a 64-bit number, a date and the text kept: " + (back.empty() ? std::string() : back[0]));
+        std::vector<std::string> fromLines;
+        SplitDocuments(ReadAll(lines), fromLines, splitError);
+        fromLines.push_back(R"({"_id": 100, "kind": "new"})");
+        Check(ImportDocuments(session, copy, fromLines, done).success && done.inserted == 1 && done.duplicates == 4,
+              "imported again: the ones already there left out");
+        const UltraDbResult broken =
+            ImportDocuments(session, copy, {R"({"_id": 200})", R"({"_id": {"$bogus": 1}})", R"({"_id": 201})"}, done);
+        Check(!broken && Contains(broken.message, "document 2") && done.inserted == 1,
+              "a document the server refuses stops it there: " + broken.message);
+        std::atomic<bool> stop{true};
+        Check(ImportDocuments(session, copy, {R"({"_id": 300})"}, done, &stop).code == UltraDbResultCode::Cancelled &&
+                  done.inserted == 0,
+              "a stop before the first writes nothing");
+        const std::string stopped = UltraCanvas::PathToUtf8(dir / "stopped.jsonl");
+        Check(ExportDocuments(session, collection, all, stopped, DocumentFileFormat::JsonLines, written, &stop).code ==
+                      UltraDbResultCode::Cancelled &&
+                  !std::filesystem::exists(UltraCanvas::PathFromUtf8(stopped)) &&
+                  !std::filesystem::exists(UltraCanvas::PathFromUtf8(stopped + ".part")),
+              "a stopped export leaves no file");
+        WriteAll(lines, "");
+        UltraDb_DocDropCollection(session, copy);
+        UltraDb_DocDropCollection(session, collection);
+        std::filesystem::remove_all(dir, ec);
+    }
+
     // Another database of the server, through its own session.
     std::string other;
     Check(store.RegisterDatabase(*kept, database + "_other", other).success &&
@@ -446,6 +572,7 @@ int main() {
     TestMssqlDialect();
     TestMssqlLive();
     TestDocumentHelpers();
+    TestDocumentFiles();
     TestDocumentsLive();
     std::printf("\n%d checks, %d failure(s)\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
+// Version: 0.4.1 - the empty window and a new connection name SQL Server and MongoDB
 // Version: 0.4.0 - the relay: its sign-in, a ticket brought back to the page
 // Version: 0.3.0 - tabs of open objects, the tree's operations, Search, the SQL log, Run statement,
 //                 Explain, snippets, auto-commit, the typed row form; the cell editor follows the grid
@@ -58,6 +59,7 @@ using namespace window;
 DbAdminWindow::~DbAdminWindow() {
     // Nothing posted from now on reaches the window; then the threads end.
     *exportStop_ = true;
+    *documentsStop_ = true;
     if (auto* app = UltraCanvasApplication::GetInstance()) {
         if (logTimer_) app->StopTimer(logTimer_);
         if (cellTimer_) app->StopTimer(cellTimer_);
@@ -220,7 +222,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
         });
     }
     if (!storeNote_.empty()) SetStatus(storeNote_, true);
-    else if (store_.All().empty()) SetStatus("No connections yet - Add connection names a SQLite file, a PostgreSQL or a MySQL / MariaDB server.");
+    else if (store_.All().empty()) SetStatus("No connections yet - Add connection names a SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server.");
     else SetStatus(std::to_string(store_.All().size()) + " connections. Expand one to see its tables.");
     return true;
 }
@@ -276,7 +278,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildToolbar() {
     bar->AddChild(title);
     bar->AddChild(MakeBarDivider("dbaTitleDivider"));
 
-    auto add = MakeActionButton("dbaAdd", "Add connection", "add", "A SQLite file, a PostgreSQL or a MySQL / MariaDB server",
+    auto add = MakeActionButton("dbaAdd", "Add connection", "add", "A SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server",
                                 ButtonRole::Primary);
     add->SetOnClick([this]() { AddConnection(); });
     bar->AddChild(add);
@@ -1220,7 +1222,9 @@ std::string DbAdminWindow::SaveConnection(const ConnectionSpec& spec, const Conn
     }
     UpdateSqlBar();
     UpdateEditBar();               // auto-commit, read only: the bar says what holds now
-    SetStatus(saved.name + (edited ? " saved." : " added. Expand it to see its tables."));
+    SetStatus(saved.name + (edited ? " saved."
+                                    : saved.IsMongo() ? " added. Expand it to see its databases and collections."
+                                                      : " added. Expand it to see its tables."));
     return std::string();
 }
 
