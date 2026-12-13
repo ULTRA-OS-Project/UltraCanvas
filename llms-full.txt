@@ -28537,9 +28537,9 @@ second or two is fine.
 | `ListApplications(iconSize)` | Every menu-visible desktop entry in the standard `applications` directories (`XDG_DATA_HOME`, then `XDG_DATA_DIRS`), one per desktop-file id — a user's entry shadows the system's, and a hidden user entry hides it — sorted by name, `iconFile` resolved at `iconSize`. Entries whose `TryExec` is not installed are left out. On Windows the Start menu's shortcuts instead (`%APPDATA%` and `%ProgramData%` `\Microsoft\Windows\Start Menu\Programs`), the user's shadowing the machine's of the same name: named as the folder's `desktop.ini` names them, programs only (no uninstallers, help files or web links), `program` the shortcut's target, `startupWMClass` its name (so `MatchApplication` finds its windows), `shortcutPath` the `.lnk`, `iconFile` a PNG of its icon. Then the Microsoft Store (packaged) applications, which have no shortcut there: the shell's *Applications* folder (`FOLDERID_AppsFolder`, what the Start menu's list is made of), each entry with its `appUserModelId` (`Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`), its display name and a PNG of the tile icon the shell gives it, `program` empty. On macOS the application bundles in `~/Applications`, `/Applications`, `/Applications/Utilities`, `/System/Applications` and `/System/Applications/Utilities`, and one level of subfolders below them (`/Applications/Adobe Photoshop 2025/…`); agents and background-only bundles (`LSUIElement`, `LSBackgroundOnly`) left out, a bundle identifier listed once (the user's copy first): named as Finder names it (localized), `genericName` the bundle's `CFBundleName`, `program`, `exec` and `shortcutPath` the bundle, `startupWMClass` its bundle identifier, `categories` its `LSApplicationCategoryType` (`public.app-category.productivity`) when it declares one, `iconFile` a PNG of the icon Finder shows, at twice `iconSize`. |
 | `LaunchApplication(entry, files, &error)` | Start it detached through `DesktopEntryCommand`; a `Terminal=true` entry is wrapped in the terminal the machine has. An entry with a `shortcutPath` is opened the way Explorer opens the shortcut — files, if any, go to its `program`. While no Explorer taskbar runs (the desktop is the shell), a shortcut to a bare `explorer.exe` — the Start menu's *File Explorer* — opens *This PC*: started with nothing to open, Explorer would take over as the session's desktop. An entry with an `appUserModelId` is started through `IApplicationActivationManager`, as the Start menu starts it (`shell:AppsFolder\<id>` when that is not there); it takes no files and refuses them with a reason. On macOS an application bundle is started through `NSWorkspace openApplicationAtURL` and brought to the front, as Finder starts it; a failure macOS reports later is logged. |
 | `LaunchProgram(name, args, &error)` / `FindProgram(name)` | A program by name — `"UltraFiler"` — looked for next to this executable first (a build tree, a bundle), then on `PATH`. On macOS, where each application is a bundle of its own, `<name>.app` beside this application's bundle and in `~/Applications` and `/Applications` comes before `PATH`. An application hosted in this program that stands in for the name ([UltraCanvasHostedApps](UltraCanvasHostedApps.md#standing-in-for-a-program), MobilePC's UltraFiler) is started instead, with the arguments; `FindProgram` does not report it. |
-| `MatchApplication(window, applications)` | The desktop entry a window (`DesktopWindowInfo`) belongs to, among `ListApplications()`: on Windows first the entry whose `appUserModelId` is the window's (a Store application: Calculator's window is Calculator's entry), then the entry whose `StartupWMClass` is the window's `WM_CLASS`, else whose program, icon name or name the class or instance spells, case aside (`Gimp-2.10` is `gimp-2.10`'s). `nullptr` when none matches. UltraDesktop's clipboard panel uses it to know what the window being pasted into takes. |
-| `FindApplicationIcon(appId, size)` | The icon file of an application known only by its id - the `appId` a notification or a message names: on Windows the AppUserModelID's icon through `shell:AppsFolder`, as the Start menu shows it (also for a Store application with no desktop entry); elsewhere, or when Windows has none, `FindDesktopIconFile(appId, size)` (an icon-theme name or the desktop entry's). Empty when none is found. |
-| `OpenApplication(appId, &error)` | Brings an application known only by its id in front - what a notification's *Open* does when it offers nothing itself: a window whose AppUserModelID, WM_CLASS or name is the id is activated; else the application is started - on Windows through `shell:AppsFolder` by its AppUserModelID (Store and desktop applications alike), elsewhere the `ListApplications` entry whose AppUserModelID, `StartupWMClass`, program, icon name or name is the id. False with the reason. |
+| `MatchApplication(window, applications)` | The desktop entry a window (`DesktopWindowInfo`) belongs to, among `ListApplications()`: on Windows first the entry whose `appUserModelId` is the window's (a Store application: Calculator's window is Calculator's entry), then the entry whose `StartupWMClass` is the window's `WM_CLASS`, else whose program, icon name or name the class or instance spells, case aside (`Gimp-2.10` is `gimp-2.10`'s). A class or instance that is a reverse-DNS id with no entry of its own (`org.ultraos.ultramail`, an UltraCanvas application's bus id) is then read by its parts after the domain (`ultramail`), the last first, as `FindApplicationIcon` reads an id. `nullptr` when none matches. UltraDesktop's clipboard panel uses it to know what the window being pasted into takes. |
+| `FindApplicationIcon(appId, size)` | The icon file of an application known only by its id - the `appId` a notification or a message names: on Windows the AppUserModelID's icon through `shell:AppsFolder`, as the Start menu shows it (also for a Store application with no desktop entry); elsewhere, or when Windows has none, `FindDesktopIconFile(appId, size)` (an icon-theme name or the desktop entry's); failing that, the icon of the `ListApplications` entry whose AppUserModelID, `StartupWMClass` (the window class), program, icon name or name is the id - or, for a reverse-DNS id such as an UltraCanvas application's bus id (`org.ultraos.ultramail`), one of its parts after the domain (`ultramail`), the last first. The list is read at most once a minute. Empty when none is found. |
+| `OpenApplication(appId, &error)` | Brings an application known only by its id in front - what a notification's *Open* does when it offers nothing itself: a window whose AppUserModelID, WM_CLASS or name is the id is activated; else the application is started - on Windows through `shell:AppsFolder` by its AppUserModelID (Store and desktop applications alike), elsewhere the `ListApplications` entry whose AppUserModelID, `StartupWMClass`, program, icon name or name is the id. A reverse-DNS id such as an UltraCanvas application's bus id (`org.ultraos.ultramail`) also names a window or an entry by one of its parts after the domain (`ultramail`), the last first, as `FindApplicationIcon` does. False with the reason. |
 
 ### In place of the system's desktop
 
@@ -60611,8 +60611,16 @@ screens.
 
 ## 6. Notes
 
-- An icon is drawn when the notification names a file (a path or `file://`
-  URI); an icon-theme name is not resolved yet.
+- Every toast shows the icon of the application that sent it, before its
+  name. `NotificationToastContent::FromMessage` takes the icon the
+  notification names - a path, a `file://` URI or an icon-theme name
+  (`mail-unread`, looked up with `FindDesktopIconFile`) - and, when it names
+  none that can be found, the sending application's own icon:
+  `UltraCanvasDesktopShell::FindApplicationIcon` by the notification's
+  `appId` (on Windows its AppUserModelID, as the Start menu shows it), then
+  the bus sender's id, then the application's name. The result is a file in
+  `iconPath` (drawn at 18 px), or "" when nothing is found - then the header
+  shows the name alone. `appId` keeps who sent it.
 - Earlier, `core/UltraCanvasToast.cpp` was an unfinished in-app toast draft
   that never compiled (its header was never committed); it was removed when
   this element replaced it.
@@ -122678,93 +122686,6 @@ change is kept in the settings folder and shows at the next start.
 | `main.cpp` | The command line and the single instance |
 
 ==============================================================================
-FILE: Docs/UltraSnip/changelog.d/magnification-glass.md
-==============================================================================
-
-- **A magnification glass while you choose an area.** A small square in a
-  corner of the dimmed screen shows the pixels around the pointer four
-  times enlarged, with a crosshair on the pointer's own pixel, as UltraPaint
-  does for its rectangle selection - so the corners of a snip can be put on
-  a pixel. The rectangle you drag is drawn in it too, and the glass moves
-  to another corner when the pointer comes near.
-- **Settings > Display > Mouse pointer magnification glass.** Whether the
-  glass shows, how much it enlarges - 2x, 3x, 4x, 5x or 6x - and how large
-  it is. The settings window is wider for the page's name.
-- **The glass lies in the very corner.** With the bar open it sat about
-  100 pixels down from the top of the screen. It is now beside the bar, in
-  the corner itself, and goes below the bar only where the bar reaches that
-  far (a narrow screen, a large display scale); it follows when the bar is
-  moved. On Linux the hint line under the bar follows a moved bar too - a
-  move was not told to the bar there (the framework's `onWindowMove`, now
-  told on X11 as well).
-- **The glass's settings page in every language.** Its texts were in
-  English and German only; the other 29 languages have machine drafts, as
-  the rest of their catalogues. Greek and Danish write pixels the way their
-  catalogues do everywhere else.
-
-==============================================================================
-FILE: Docs/UltraSnip/changelog.d/print-key-bar-over-every-window.md
-==============================================================================
-
-- **Print Screen showed the selection behind the window in use.** With
-  UltraSnip resident on the desktop, the key dimmed the screen around the
-  window you were working in: that window stayed bright, a drag began only
-  outside it, and Escape did nothing - it went to that window, which still
-  had the keyboard. The system does not hand the foreground to a program
-  whose key came through a hook, and put the selection under the window in
-  use. The selection is now kept above every window, and Escape and Enter
-  are held for it while it is open, so it answers wherever the keyboard was
-  (the framework's `UltraCanvasScreenAreaPicker`; the same holds for a snip
-  from the desktop's button and Super+Shift+S).
-- **Print Screen brings up the bar.** The key opened the selection with its
-  hint and nothing else; it now gives what starting UltraSnip gives: the bar
-  at the top centre of the screen over the dimmed screen. Drag at once with
-  the shape last chosen, or choose another shape, a video or a delay first.
-  A delay chosen on the bar passes before the screen is frozen; with *Full
-  screen* as the shape the whole screen is taken at once, as before.
-- **Escape puts everything back.** A selection the key opened and Escape (or
-  a right click) cancelled leaves UltraSnip's window as it was: hidden again
-  where it was hidden, a snip that was on show on show again, the bar's line
-  of news saying what it said. A cancelled selection used to leave "Drag an
-  area on the screen now" on the bar.
-- **The selection's hint is under the bar, not behind it.** "Drag an area ·
-  Enter: the whole screen · Esc: cancel" was placed for a bar without a
-  title bar and lay behind the bar the system frames. It is placed below
-  where the bar's content really ends.
-- **On a Mac the bar is over the dimmed screen, at the top centre.** The
-  bar was behind the selection, which lies above the menu bar and the Dock
-  there, and it opened where the system put a new window rather than at the
-  top centre: macOS listed no screens to the desktop module, and the bar was
-  then not placed at all. It is put one level above the selection while the
-  screen is dimmed and placed in points, as is the hint under it. The
-  desktop module lists the Mac's displays and says where the pointer is
-  now, so the bar opens on the display the pointer is on, as on Windows and
-  X11.
-- **A Mac's second display can be snipped.** Only the main display - the
-  one with the menu bar - was ever captured, dimmed and chosen from. The
-  display the mouse pointer is on is taken now: move the pointer to the
-  display you want before you start (or before the delay runs out), and the
-  dimmed picture, the bar and the hint open there. *Full screen* takes that
-  display; a recording records the area on it, with its bar beside the
-  area. One display at a time, as with the system's own selection.
-- **The bar stays with the dimmed screen.** While the screen is dimmed the
-  bar opens on a screen the selection covers, also when the pointer has
-  moved to another display since.
-- **On a Retina Mac the recording bar is beside the area.** It was placed
-  from the capture's pixels where macOS places a window in points - at
-  twice the distance from the corner, usually off the area. It is placed in
-  points there now.
-- **The dimmed screen is no longer magnified at 125 %, 150 % or 200 %.**
-  With the display scaled (Windows' *Scale*, a HiDPI X11 desktop) the frozen
-  screen was shown that much too large and ran off the screen's right and
-  bottom edges, so what you dragged over was not what the snip held. It is
-  shown at its real size now, pixel for pixel.
-- **Recording on a Mac takes less of the processor.** Every frame of a
-  recording was a screenshot of the whole display, cut down to the area. A
-  recording now reads a stream of the area alone; its first frames, and all
-  of them where macOS refuses the stream, are taken as before.
-
-==============================================================================
 FILE: Docs/FontFinder/README.md
 ==============================================================================
 
@@ -123240,20 +123161,6 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
-
-==============================================================================
-FILE: Docs/UltraPaint/changelog.d/magnifier-5x-6x.md
-==============================================================================
-
-- **The magnification glass enlarges up to six times.** *Settings > Display
-  > Mouse pointer magnification glass* stopped at 4x; it now offers 5x and
-  6x as well, as UltraSnip's glass does. The settings window is taller for
-  the two choices, which are in all 31 languages.
-- **The note on the pixel grid fits every magnification.** It gave the
-  view's zoom at which the grid appears in the glass for 4x only. It now
-  says the rule - the magnification times the view's zoom, from 8x - with
-  2x, 4x and 6x as examples. The settings window is taller again, so the
-  note is not cut off in a longer language.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -125292,24 +125199,15 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/mac-displays-no-wallpaper-windows.md
+FILE: Docs/UltraDesktop/changelog.d/notification-toast-app-icon.md
 ==============================================================================
 
-- **On a Mac with two displays the desktop stays one window.** The desktop
-  module lists the Mac's displays now (it listed none), and UltraDesktop
-  covers every monitor but its own with a wallpaper window - which is an
-  ordinary window on macOS, where UltraDesktop runs as a program on the
-  system's desktop. The wallpaper windows are opened only where the desktop
-  module has a backend (X11, Wayland, Windows, Android's desktop mode); on a
-  Mac the second display is left to macOS, as before.
-- On a Mac the desktop knows the main display's size now: its panels stay
-  on that display, and the info panel takes its compact form on a display
-  under 960 points high.
-- On a Mac a display whose size changes (another resolution, another main
-  display) leaves the desktop's window where it is. Knowing the size, the
-  desktop would have opened a new window for it and closed the one in use,
-  as it does where it covers a monitor; it only measures its panels and
-  notices anew there.
+- **A notification shows the icon of the application that sent it.** The
+  toast in the top-right corner had the application's name, but its icon
+  only when the notification named an image file - so a notification from
+  most applications, and a tray icon's balloon, came without one. Every
+  toast now has the sending application's icon before its name; a balloon
+  shows the tray icon's own picture.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

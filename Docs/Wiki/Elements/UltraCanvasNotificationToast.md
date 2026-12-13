@@ -108,7 +108,8 @@ What a toast shows, read from a `system.notification`.
 | `appName` | `std::string appName` |  |
 | `summary` | `std::string summary` |  |
 | `body` | `std::string body` |  |
-| `iconPath` | `std::string iconPath` | a file; an icon-theme name is not drawn |
+| `appId` | `std::string appId` | the sending application's id (the notification's, else the bus sender's) |
+| `iconPath` | `std::string iconPath` | The icon drawn before the application's name, as a file: the one the notification names (a path, a file:// URI or an icon-theme name), else the sending application's own icon; "" when neither is found. |
 | `urgency` | `std::string urgency = "normal"` | "low" \| "normal" \| "critical" |
 | `tone` | `std::string tone` | What kind of news it is, for the stripe: "" (by urgency), "warning" or "error" - the last part of the notification's category. |
 | `actions` | `std::vector<UltraMessage::NotificationAction> actions` | "default" is the click on the body |
