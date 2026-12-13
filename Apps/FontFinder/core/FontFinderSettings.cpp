@@ -31,6 +31,7 @@ FontFinderSettings FontFinderSettings::Load(const std::string& folder) {
     const JSONValue v = UltraCanvas::JSON::ParseFile(UltraCanvas::PathToUtf8(file), &parse);
     if (!parse.success || !v.IsObject()) return settings;
     settings.sampleText = v.Get("sampleText").GetString();
+    settings.listShowsName = v.Get("listShows").GetString() == "name";
     settings.sampleSize = static_cast<int>(
         std::clamp<int64_t>(v.Get("sampleSize").GetInteger(settings.sampleSize), kMinSampleSize, kMaxSampleSize));
     settings.sort = v.Get("sort").GetString() == "newest" ? FontSort::Newest : FontSort::Name;
@@ -46,6 +47,7 @@ bool FontFinderSettings::Save(const std::string& folder) const {
     if (folder.empty()) return false;
     JSONValue v = JSONValue::MakeObject();
     v.Set("sampleText", sampleText);
+    v.Set("listShows", listShowsName ? "name" : "text");
     v.Set("sampleSize", sampleSize);
     v.Set("sort", sort == FontSort::Newest ? "newest" : "name");
     v.Set("subset", subset);

@@ -128,6 +128,8 @@ private:
     // and the strip's whole width at it.
     float PreviewScale(const FontFamilyEntry& family, float size) const;
     float PreviewWidth(const FontFamilyEntry& family, float size) const;     // every card this wide; false when they already are
+    // What a sample shows: the user's text, or the name (cards, by the setting).
+    std::string SampleTextFor(const std::string& id, const FontFamilyEntry& family) const;
     void UpdateSampleText();        // the sample labels in place, as the user types
     void UpdateCardState(const std::string& id);
     void Select(const std::string& id);
@@ -149,6 +151,7 @@ private:
     void Install(const std::string& id);
     void Remove(const std::string& id);
     void ShowLicence(const std::string& id);
+    void ShowInfo(const std::string& id);     // the info button: source, files
     // Installed (on the system or by FontFinder) or tried here: the engine draws it.
     bool CanDraw(const FontFamilyEntry& family) const {
         return drawable_.count(family.id) != 0 || installed_.OnSystem(family);
@@ -208,6 +211,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> script_;
     std::vector<std::string> scriptIds_;       // the dropdown's rows: "" then the subsets
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> sort_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> cardText_;
     std::shared_ptr<UltraCanvas::UltraCanvasSwitch> variable_;
     std::shared_ptr<UltraCanvas::UltraCanvasSwitch> hideInstalled_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> notice_;

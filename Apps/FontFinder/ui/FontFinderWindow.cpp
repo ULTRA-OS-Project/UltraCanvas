@@ -476,6 +476,22 @@ std::shared_ptr<UltraCanvasContainer> FontFinderWindow::BuildFilters() {
     auto look = CreateAppLookDropdown("ff.theme", 0, kControlHeight);
     look->SetTooltip(AppLookNote());
     column->AddChild(look);
+
+    // What a card shows: the family's name, or the text typed above the list
+    // (a family's page shows that text either way).
+    column->AddChild(Line("ff.display.cards", Tr("Cards show"), smallSize, LabelVariant::Muted));
+    cardText_ = CreateDropdown("ff.cardtext", 0, 0, 0, kControlHeight);
+    cardText_->AddItem(Tr("Your text"));
+    cardText_->AddItem(Tr("The font's name"));
+    cardText_->SetSelectedIndex(settings_.listShowsName ? 1 : 0, false);
+    cardText_->SetTooltip(Tr("Your own text, typed above the list, or each font's name. "
+                             "A font's page shows your text either way."));
+    cardText_->layoutItem.SetFlexShrink(0);
+    cardText_->onSelectionChanged = [this](int index, const DropdownItem&) {
+        settings_.listShowsName = index == 1;
+        UpdateSampleText();
+    };
+    column->AddChild(cardText_);
     return column;
 }
 
@@ -786,8 +802,7 @@ std::shared_ptr<UltraCanvasUIElement> FontFinderWindow::BuildSample(const FontFa
                                                                     float sampleSize) {
     const float size = sampleSize > 0.0f ? sampleSize : static_cast<float>(settings_.sampleSize);
     if (CanDraw(family)) {
-        const std::string text = settings_.sampleText.empty() ? family.name : settings_.sampleText;
-        auto label = FontLine(id, text, family.name, size);
+        auto label = FontLine(id, SampleTextFor(id, family), family.name, size);
         label->size.width = CSSLayout::Dimension::Px(width);
         sampleLabels_.push_back(label.get());
         sampleIds_.push_back(family.id);
@@ -904,14 +919,20 @@ void FontFinderWindow::UpdateCardState(const std::string& id) {
     }
 }
 
+std::string FontFinderWindow::SampleTextFor(const std::string& id, const FontFamilyEntry& family) const {
+    // A card - in the list, or a suggestion on a family's page - shows the
+    // family's name when the setting says so; everything else the user's text.
+    const bool card = id.rfind("ff.card.", 0) == 0 || id.rfind("ff.detail.pair.", 0) == 0;
+    if (card && settings_.listShowsName) return family.name;
+    if (!settings_.sampleText.empty()) return settings_.sampleText;
+    return id.rfind("ff.compare.", 0) == 0 ? ComparisonText() : family.name;
+}
+
 void FontFinderWindow::UpdateSampleText() {
     for (size_t i = 0; i < sampleLabels_.size(); ++i) {
         const FontFamilyEntry* family = FindFamily(sampleIds_[i]);
         if (!family) continue;
-        std::string text = settings_.sampleText;
-        if (text.empty())
-            text = sampleLabels_[i]->GetIdentifier().rfind("ff.compare.", 0) == 0 ? ComparisonText() : family->name;
-        sampleLabels_[i]->SetText(text);
+        sampleLabels_[i]->SetText(SampleTextFor(sampleLabels_[i]->GetIdentifier(), *family));
     }
 }
 
@@ -963,6 +984,16 @@ void FontFinderWindow::BuildDetail() {
     close->SetThemeVariant(ButtonVariant::Standard);
     close->SetFollowTheme(true);
     close->onClick = [this]() { Select(""); };
+    auto info = CreateButton("ff.detail.info", 0, 0, 28, 28, "");
+    info->SetIcon(Icon("dialog/information.svg"));
+    info->SetIconPosition(ButtonIconPosition::Center);
+    info->SetIconSize(16, 16);
+    info->SetUseIconAsMask(true);
+    info->SetTooltip(Tr("About this font: where it comes from, its files"));
+    info->SetThemeVariant(ButtonVariant::Standard);
+    info->SetFollowTheme(true);
+    info->onClick = [this]() { ShowInfo(selected_); };
+    top->AddChild(info);
     top->AddChild(close);
     detail_->AddChild(top);
     if (!family->designers.empty())
@@ -1008,12 +1039,17 @@ void FontFinderWindow::BuildDetail() {
         for (const auto& [weight, caption] : SampleWeights(*family)) add(weight, false, caption);
         if (family->HasItalic()) add(FontWeight::Normal, true, Tr("Italic"));
         // The letters and figures of the alphabet, as a character set at a glance.
-        auto alphabet = FontLine("ff.detail.alphabet",
-                                 "ABCDEFGHIJKLM NOPQRSTUVWXYZ abcdefghijklm nopqrstuvwxyz 0123456789 &?!@", family->name, 18);
-        alphabet->SetWrap(TextWrap::WrapWord);
-        alphabet->size.width = CSSLayout::Dimension::Px(inner);
-        alphabet->size.height = CSSLayout::Dimension::Auto();
-        detail_->AddChild(alphabet);
+        auto characters = [&](const std::string& id, const std::string& text) {
+            auto line = FontLine(id, text, family->name, 18);
+            line->SetWrap(TextWrap::WrapWord);
+            line->size.width = CSSLayout::Dimension::Px(inner);
+            line->size.height = CSSLayout::Dimension::Auto();
+            detail_->AddChild(line);
+        };
+        characters("ff.detail.alphabet", "ABCDEFGHIJKLM NOPQRSTUVWXYZ abcdefghijklm nopqrstuvwxyz");
+        // The figures, the punctuation and the signs, each group a line of its own.
+        characters("ff.detail.figures", "0123456789 ,;_<>=?");
+        characters("ff.detail.symbols", "\xC2\xB0!\"\xC2\xA7$%&/(){}[]+-~\xE2\x82\xAC@|");   // degree, section, euro in UTF-8
     } else {
         detail_->AddChild(BuildSample(*family, "ff.detail.preview", inner));
         detail_->AddChild(Wrapped("ff.detail.trying",
@@ -1266,6 +1302,50 @@ void FontFinderWindow::ShowLicence(const std::string& id) {
             UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window_.get());
         });
     });
+}
+
+void FontFinderWindow::ShowInfo(const std::string& id) {
+    const FontFamilyEntry* family = FindFamily(id);
+    if (!family) return;
+    std::string text;
+    auto add = [&text](const std::string& caption, const std::string& value) {
+        if (value.empty()) return;
+        text += caption + ": " + value + "\n";
+    };
+    add(Tr("Family"), family->name);
+    add(Tr("Designers"), JoinStrings(family->designers, ", "));
+    add(Tr("Licence"), LicenseLabel(family->license));
+    add(Tr("Published"), family->dateAdded);
+    add(Tr("Original project"), family->repository);
+    add(Tr("Published in"), family->upstream);
+    add(Tr("Served by"), Tr("the ULTRA OS font mirror: every file checked against its SHA-256"));
+    add(Tr("Size"), SizeLabel(family->size));
+    if (!family->files.empty()) {
+        text += "\n" + TrN("{n} file", "{n} files", static_cast<long long>(family->files.size())) + "\n";
+        for (const FontFileEntry& file : family->files) {
+            text += "\n" + (file.fullName.empty() ? file.name : file.fullName) + "\n";
+            add("  " + Tr("File"), file.name);
+            add("  " + Tr("Outlines"), file.outlines);
+            add("  " + Tr("PostScript name"), file.postScriptName);
+            add("  " + Tr("Size"), SizeLabel(file.size));
+            add("  " + Tr("Original file"), file.upstreamUrl);
+            add("  SHA-256", file.sha256);
+        }
+    }
+    DialogConfig config;
+    config.title = TrF("About {0}", family->name);
+    config.width = 680;
+    config.height = 520;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    if (!dialog) return;
+    dialog->SetIconVisible(false);
+    dialog->SetMessage(TrF("Where {0} comes from, and its files.", family->name));
+    auto area = std::make_shared<UltraCanvasTextArea>("ff.info.text", 0, 0, 640, 380);
+    area->SetText(text, false);
+    area->SetWordWrap(true);
+    area->SetReadOnly(true);
+    dialog->AddDialogElement(area);
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window_.get());
 }
 
 // ===========================================================================
