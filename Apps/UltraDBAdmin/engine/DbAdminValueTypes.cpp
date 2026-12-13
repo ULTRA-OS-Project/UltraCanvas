@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminValueTypes.cpp
+// Version: 0.3.0 - SQL Server: bit, uniqueidentifier, datetime2, binary types; GETDATE(), NEWID()
 // Version: 0.2.0 - MySQL / MariaDB: UTC_TIMESTAMP(), UUID()
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -69,16 +70,17 @@ ValueKind KindOfColumn(const UltraDbColumnSchema& column) {
             default:                   return ValueKind::Any;
         }
     }
-    if (type == "bool" || type == "boolean") return ValueKind::Boolean;
-    if (Has(type, "blob") || type == "bytea") return ValueKind::Blob;
-    if (type == "uuid") return ValueKind::Uuid;
+    if (type == "bool" || type == "boolean" || type == "bit") return ValueKind::Boolean;
+    if (Has(type, "blob") || type == "bytea" || Has(type, "binary") || type == "image") return ValueKind::Blob;
+    if (type == "uuid" || type == "uniqueidentifier") return ValueKind::Uuid;
     if (StartsWith(type, "json")) return ValueKind::Json;
-    if (StartsWith(type, "timestamp") || type == "datetime") return ValueKind::Timestamp;
+    if (StartsWith(type, "timestamp") || StartsWith(type, "datetime") || type == "smalldatetime")
+        return ValueKind::Timestamp;
     if (type == "date") return ValueKind::Date;
     if (StartsWith(type, "time")) return ValueKind::Time;
     if (Has(type, "int") || type == "serial" || type == "bigserial" || type == "smallserial") return ValueKind::Integer;
     if (StartsWith(type, "numeric") || StartsWith(type, "decimal") || Has(type, "real") || Has(type, "double") ||
-        Has(type, "float") || type == "money")
+        Has(type, "float") || Has(type, "money"))
         return ValueKind::Decimal;
     if (Has(type, "char") || Has(type, "text") || Has(type, "clob") || type == "citext" || type == "name")
         return ValueKind::Text;
@@ -153,6 +155,17 @@ std::vector<ValueFunction> ValueFunctions(SqlEngine engine, ValueKind kind) {
     const bool mysql = engine == SqlEngine::MySql;
     std::vector<ValueFunction> out;
     const bool any = kind == ValueKind::Any || kind == ValueKind::Text;
+    if (engine == SqlEngine::SqlServer) {   // T-SQL's own: no CURRENT_DATE, no TRUE
+        if (kind == ValueKind::Timestamp || any) {
+            out.push_back({"Now (SYSDATETIME())", "SYSDATETIME()"});
+            out.push_back({"Now, in UTC (SYSUTCDATETIME())", "SYSUTCDATETIME()"});
+        }
+        if (kind == ValueKind::Date || any) out.push_back({"Today (CAST(SYSDATETIME() AS date))", "CAST(SYSDATETIME() AS date)"});
+        if (kind == ValueKind::Time || any) out.push_back({"This time (CAST(SYSDATETIME() AS time))", "CAST(SYSDATETIME() AS time)"});
+        if (kind == ValueKind::Uuid || any) out.push_back({"A new UUID (NEWID())", "NEWID()"});
+        if (any) out.push_back({"The user (SUSER_SNAME())", "SUSER_SNAME()"});
+        return out;
+    }
     if (kind == ValueKind::Timestamp || any) {
         out.push_back({"Now (CURRENT_TIMESTAMP)", "CURRENT_TIMESTAMP"});
         if (sqlite) out.push_back({"Now, local time", "datetime('now', 'localtime')"});
@@ -171,7 +184,7 @@ std::vector<ValueFunction> ValueFunctions(SqlEngine engine, ValueKind kind) {
 }
 
 bool IsValueFunction(const std::string& sql) {
-    for (const SqlEngine engine : {SqlEngine::Sqlite, SqlEngine::Postgres, SqlEngine::MySql})
+    for (const SqlEngine engine : {SqlEngine::Sqlite, SqlEngine::Postgres, SqlEngine::MySql, SqlEngine::SqlServer})
         for (const ValueKind kind : {ValueKind::Any, ValueKind::Timestamp, ValueKind::Date, ValueKind::Time, ValueKind::Uuid})
             for (const auto& function : ValueFunctions(engine, kind))
                 if (function.sql == sql) return true;

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminConnections.cpp
+// Version: 0.6.0 - SQL Server connections (EngineOf)
 // Version: 0.5.0 - relay connections (UltraDatabaseRelay.h); without a vault, secrets in memory
 // Version: 0.4.0 - SSH tunnels: the bastion in the list, its secrets in the vault
 // Version: 0.3.0 - EngineOf
@@ -161,7 +162,10 @@ std::string ConnectionIdOf(const std::string& registeredName) {
 }
 
 SqlEngine EngineOf(const ConnectionSpec& spec) {
-    return spec.IsSqlite() ? SqlEngine::Sqlite : spec.IsMysql() ? SqlEngine::MySql : SqlEngine::Postgres;
+    return spec.IsSqlite()      ? SqlEngine::Sqlite
+           : spec.IsMysql()     ? SqlEngine::MySql
+           : spec.IsSqlServer() ? SqlEngine::SqlServer
+                                : SqlEngine::Postgres;
 }
 
 std::string Describe(const ConnectionSpec& spec) {

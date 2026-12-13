@@ -2413,6 +2413,9 @@ void DbAdminWindow::PreviewStructure() {
                            : engine == SqlEngine::MySql
                                ? "Apply runs these one by one: MySQL commits each ALTER TABLE, so if one fails, "
                                  "those before it stay done."
+                           : engine == SqlEngine::SqlServer
+                               ? "Apply runs these in one transaction (BEGIN TRANSACTION ... COMMIT): if one fails, "
+                                 "the table stays as it was."
                                : "Apply runs these in one transaction: if one fails, the table stays as it was.",
                            sql);
         };
@@ -3033,6 +3036,12 @@ void DbAdminWindow::RunSql(RunScope scope) {
         }
         script = ExplainSql(EngineOf(*spec),
                             script.substr(spans[0].begin, spans[0].end - spans[0].begin));
+        if (script.empty()) {
+            sqlInfo_->SetText("SQL Server shows a plan only in a session switched to it (SET SHOWPLAN_ALL ON): "
+                              "Explain is not offered on SQL Server.");
+            sqlInfo_->SetTextColor(StatusColor());
+            return;
+        }
     }
     SqlRunner* runner = RunnerFor(*spec);
     const std::string id = spec->id;
@@ -3060,7 +3069,10 @@ const CompletionCatalog* DbAdminWindow::CompletionCatalogFor(const ConnectionSpe
     // engine's default one.
     std::string connectionId, schema;
     if (!SchemaScope(connectionId, schema) || connectionId != spec.id || schema.empty())
-        schema = spec.IsSqlite() ? "main" : EngineOf(spec) == SqlEngine::MySql ? spec.database : "public";
+        schema = spec.IsSqlite()                              ? "main"
+                 : EngineOf(spec) == SqlEngine::MySql     ? spec.database
+                 : EngineOf(spec) == SqlEngine::SqlServer ? "dbo"
+                                                          : "public";
     const std::string key = spec.id + "/" + schema;
     const auto found = completionCatalogs_.find(key);
     if (found != completionCatalogs_.end()) return found->second.get();

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminStructureDialog.cpp
+// Version: 0.4.0 - SQL Server types
 // Version: 0.3.0 - how a form works under its buttons
 // Version: 0.2.0 - MySQL / MariaDB types
 // Version: 0.1.0
@@ -37,7 +38,13 @@ const std::vector<std::string>& CommonTypes(SqlEngine engine) {
     static const std::vector<std::string> mysql = {
         "int", "bigint", "decimal(12,2)", "double", "varchar(255)", "text", "tinyint(1)",
         "date", "datetime", "timestamp", "json", "blob"};
-    return engine == SqlEngine::Sqlite ? sqlite : engine == SqlEngine::MySql ? mysql : postgres;
+    static const std::vector<std::string> mssql = {
+        "int", "bigint", "decimal(12,2)", "float", "nvarchar(255)", "nvarchar(max)", "bit",
+        "date", "datetime2", "datetimeoffset", "uniqueidentifier", "varbinary(max)"};
+    return engine == SqlEngine::Sqlite      ? sqlite
+           : engine == SqlEngine::MySql     ? mysql
+           : engine == SqlEngine::SqlServer ? mssql
+                                            : postgres;
 }
 
 std::shared_ptr<UltraCanvasModalDialog> MakeDialog(const std::string& title, int height) {
@@ -193,12 +200,16 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
     type->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     type->SetText(current.type);
     const bool mysql = edit.Engine() == SqlEngine::MySql;
+    const bool mssql = edit.Engine() == SqlEngine::SqlServer;
     type->SetPlaceholder(sqlite  ? "none: SQLite takes any value"
                          : mysql ? "varchar(80), int, decimal(12,2)…"
+                         : mssql ? "nvarchar(80), int, decimal(12,2)…"
                                  : "text, integer, numeric(12,2)…");
     type->SetTooltip("As the database spells it. A changed type converts the values: " +
                      std::string(sqlite  ? "by SQLite's type affinity."
                                  : mysql ? "MySQL's MODIFY COLUMN converts them itself."
+                                 : mssql ? "SQL Server's ALTER COLUMN converts them itself; a default is changed "
+                                           "with SQL, as it is a constraint of its own."
                                          : "with CAST(column AS type)."));
     form->type = type.get();
     typeLine->AddChild(type);
@@ -228,7 +239,9 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
     auto expression = CreateTextInput("dbcDefault", 0, 0, 0, kRowHeight);
     expression->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     expression->SetText(current.defaultExpression);
-    expression->SetPlaceholder(edit.Engine() == SqlEngine::Postgres ? "0, 'text', now()" : "0, 'text', CURRENT_TIMESTAMP");
+    expression->SetPlaceholder(edit.Engine() == SqlEngine::Postgres    ? "0, 'text', now()"
+                               : edit.Engine() == SqlEngine::SqlServer ? "0, N'text', SYSDATETIME()"
+                                                                       : "0, 'text', CURRENT_TIMESTAMP");
     expression->SetTooltip("SQL, as written after DEFAULT: a string needs its quotes.");
     form->defaultExpression = expression.get();
     defaultLine->AddChild(expression);

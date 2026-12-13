@@ -12,6 +12,7 @@
 //
 // Plain text, no ODBC: compiled into every build, so the suite tests it even
 // where the driver itself is not built.
+// Version: 0.3.0 - the batches as spans of the script (UltraDb_MssqlScriptBatches)
 // Version: 0.2.0 - SELECT ... FOR UPDATE given as table hints (MssqlRowLocks)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -143,6 +144,46 @@ std::vector<std::string> MssqlBatches(const std::string& sql) {
         i = past > i ? past : i + 1;
     }
     emit(n, 1);
+    return out;
+}
+
+// Each batch as a span of the script: from its first token (space and
+// comments before it are not part of it) to its last, and past its GO line.
+std::vector<UltraDbScriptStatement> MssqlBatchSpans(const std::string& sql) {
+    std::vector<UltraDbScriptStatement> out;
+    const size_t n = sql.size();
+    size_t batchStart = 0;
+    auto emit = [&](size_t end, size_t terminatorEnd) {
+        size_t b = batchStart;
+        while (b < end) {   // past space and comments
+            if (IsSpace(sql[b])) { ++b; continue; }
+            const bool comment = (sql[b] == '-' && b + 1 < end && sql[b + 1] == '-') ||
+                                 (sql[b] == '/' && b + 1 < end && sql[b + 1] == '*');
+            if (!comment) break;
+            b = MssqlSkip(sql, b);
+        }
+        if (b >= end) return;
+        size_t e = end;
+        while (e > b && IsSpace(sql[e - 1])) --e;
+        out.push_back({ b, e, terminatorEnd });
+    };
+    size_t i = 0;
+    while (i < n) {
+        if (i == 0 || sql[i - 1] == '\n') {
+            size_t eol = sql.find('\n', i);
+            if (eol == std::string::npos) eol = n;
+            int count = 1;
+            if (IsGoLine(sql.substr(i, eol - i), count)) {
+                emit(i, eol);
+                batchStart = eol < n ? eol + 1 : n;
+                i = batchStart;
+                continue;
+            }
+        }
+        const size_t past = MssqlSkip(sql, i);
+        i = past > i ? past : i + 1;
+    }
+    emit(n, n);
     return out;
 }
 
@@ -298,3 +339,7 @@ UltraDbResult MssqlRowLocks(const std::string& sql, std::string& out) {
 }
 
 } // namespace ultradb_internal
+
+std::vector<UltraDbScriptStatement> UltraDb_MssqlScriptBatches(const std::string& script) {
+    return ultradb_internal::MssqlBatchSpans(script);
+}

@@ -14,6 +14,7 @@
 // row count is of the filtered rows. A value is bound as text and the
 // database converts it to the column's type, as an edit's value is
 // (DbAdminEditBuffer.h): "100" compares as a number with a number column.
+// Version: 0.3.0 - SQL Server: OFFSET ... FETCH, an ORDER BY always
 // Version: 0.2.0 - filters per column
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -98,6 +99,9 @@ public:
     UltraDbResult QuerySql(std::string& sql, UltraDbParams& params) const;
 
 private:
+    // " LIMIT ? OFFSET ?", or SQL Server's " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY".
+    std::string PageClause() const;
+
     std::string        connection_;
     UltraDbTableSchema table_;
     size_t             pageSize_;

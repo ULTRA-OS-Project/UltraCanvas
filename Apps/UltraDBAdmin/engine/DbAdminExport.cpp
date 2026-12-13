@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminExport.cpp
+// Version: 0.5.0 - SQL Server: [names], N'text', 0x blobs, bits as 1 / 0, BEGIN TRANSACTION
 // Version: 0.4.0 - MySQL: names in backticks, strings escaped as mysqldump escapes them; MysqlPreamble
 // Version: 0.3.0 - a postamble before COMMIT
 // Version: 0.2.0 - RowsText, QuotedName
@@ -84,10 +85,13 @@ std::string JsonValue(const UltraDbValue& value) {
 std::string SqlLiteral(const UltraDbValue& value, SqlEngine engine) {
     switch (value.Type()) {
         case UltraDbType::Null:   return "NULL";
-        case UltraDbType::Boolean:   return value.AsBool() ? "TRUE" : "FALSE";
+        case UltraDbType::Boolean:
+            if (engine == SqlEngine::SqlServer) return value.AsBool() ? "1" : "0";   // bit: T-SQL has no TRUE
+            return value.AsBool() ? "TRUE" : "FALSE";
         case UltraDbType::Int:    return value.AsString();
         case UltraDbType::Double: return Finite(value) ? value.AsString() : "NULL";
         case UltraDbType::Blob:
+            if (engine == SqlEngine::SqlServer) return "0x" + Hex(value.AsBlob());
             return engine != SqlEngine::Postgres ? "X'" + Hex(value.AsBlob()) + "'"
                                                  : "decode('" + Hex(value.AsBlob()) + "', 'hex')";
         case UltraDbType::Text: {
@@ -109,7 +113,9 @@ std::string SqlLiteral(const UltraDbValue& value, SqlEngine engine) {
                 }
                 return out + "'";
             }
-            std::string out = "'";
+            // N'...' on SQL Server: without the N, text outside the
+            // database's code page would be turned into question marks.
+            std::string out = engine == SqlEngine::SqlServer ? "N'" : "'";
             for (const char c : value.AsString()) {
                 if (c == '\'') out += '\'';
                 out += c;
@@ -192,12 +198,20 @@ bool ExportWriter::Open(const std::string& path, const ExportOptions& options, c
         case ExportFormat::Json:
             return Put("[", error);
         case ExportFormat::Sql:
-            return Put(options_.preamble + (options_.preamble.empty() ? "" : "\n") + "BEGIN;\n", error);
+            return Put(options_.preamble + (options_.preamble.empty() ? "" : "\n") + (options_.engine == SqlEngine::SqlServer ? "BEGIN TRANSACTION;\n" : "BEGIN;\n"), error);
     }
     return true;
 }
 
 std::string QuotedName(SqlEngine engine, const std::string& name) {
+    if (engine == SqlEngine::SqlServer) {   // [name], a ']' doubled
+        std::string out = "[";
+        for (const char c : name) {
+            if (c == ']') out += ']';
+            out += c;
+        }
+        return out + "]";
+    }
     const char quote = engine == SqlEngine::MySql ? '`' : '"';
     std::string out(1, quote);
     for (const char c : name) {

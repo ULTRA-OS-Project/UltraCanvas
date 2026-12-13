@@ -104,7 +104,10 @@ UltraDbResult TablePager::WhereSql(std::string& sql, UltraDbParams& params) cons
         // statement's text means something else under NO_BACKSLASH_ESCAPES.
         const bool mysql = engine_ == SqlEngine::MySql;
         const char escape = mysql ? '!' : '\\';
-        const std::string asText = "CAST(" + column + (mysql ? " AS CHAR)" : " AS TEXT)");
+        const std::string asText = "CAST(" + column +
+                                   (mysql                               ? " AS CHAR)"
+                                    : engine_ == SqlEngine::SqlServer ? " AS NVARCHAR(MAX))"
+                                                                      : " AS TEXT)");
         const std::string like = std::string(engine_ == SqlEngine::Postgres ? " ILIKE" : " LIKE") + " ? ESCAPE '" +
                                  std::string(1, escape) + "'";
         std::string term;
@@ -154,10 +157,14 @@ UltraDbResult TablePager::CountRows(int64_t& out) const {
     return r;
 }
 
+std::string TablePager::PageClause() const {
+    return engine_ == SqlEngine::SqlServer ? " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY" : " LIMIT ? OFFSET ?";
+}
+
 UltraDbResult TablePager::PageSql(std::string& out) const {
     UltraDbParams params;
     UltraDbResult r = QuerySql(out, params);
-    if (r) out += " LIMIT ? OFFSET ?";
+    if (r) out += PageClause();
     return r;
 }
 
@@ -194,6 +201,9 @@ UltraDbResult TablePager::QuerySql(std::string& out, UltraDbParams& params) cons
     if (!r) return r;
     out = "SELECT * FROM " + name + where;
     if (!order.empty()) out += " ORDER BY " + order;
+    // SQL Server pages with OFFSET ... FETCH, which needs an ORDER BY: a
+    // table with neither key nor sort column gets the server's own order.
+    else if (engine_ == SqlEngine::SqlServer) out += " ORDER BY (SELECT NULL)";
     return UltraDbResult::Ok();
 }
 
@@ -203,9 +213,17 @@ UltraDbResult TablePager::LoadPage(size_t index, UltraDbResultSet& out) const {
     UltraDbParams params;
     UltraDbResult r = QuerySql(sql, params);
     if (!r) return r;
-    sql += " LIMIT ? OFFSET ?";
-    params.push_back(static_cast<int64_t>(pageSize_));
-    params.push_back(static_cast<int64_t>(index * pageSize_));
+    sql += PageClause();
+    // LIMIT ? OFFSET ? takes the size first; OFFSET ? ROWS FETCH NEXT ? the
+    // offset.
+    const int64_t size = static_cast<int64_t>(pageSize_), offset = static_cast<int64_t>(index * pageSize_);
+    if (engine_ == SqlEngine::SqlServer) {
+        params.push_back(offset);
+        params.push_back(size);
+    } else {
+        params.push_back(size);
+        params.push_back(offset);
+    }
     return UltraDb_Query(connection_, sql, params, out);
 }
 

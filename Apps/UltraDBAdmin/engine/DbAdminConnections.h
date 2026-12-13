@@ -8,6 +8,7 @@
 // its user and its host key (the fingerprint the user trusted) are kept in
 // the list; the SSH password or private key, and the key's passphrase, in
 // the vault beside the database password (UltraDatabaseTunnel.h).
+// Version: 0.5.0 - Microsoft SQL Server and MongoDB connections; IsSqlServer, IsMongo
 // Version: 0.4.0 - SSH tunnels
 // Version: 0.3.0 - MySQL / MariaDB connections; EngineOf
 // Version: 0.2.0 - auto-commit per connection
@@ -32,7 +33,7 @@ namespace UltraDBAdmin {
 struct ConnectionSpec {
     std::string id;                 // generated; ASCII, so it can name a vault key
     std::string name;               // what the tree shows
-    std::string driver = "sqlite";  // "sqlite", "postgresql" or "mysql" (MariaDB too)
+    std::string driver = "sqlite";  // "sqlite", "postgresql", "mysql" (MariaDB too), "sqlserver" or "mongodb"
     std::string database;           // SQLite: the file; a server: the database
     std::string host;               // a server only; a socket directory (PostgreSQL) or socket file (MySQL) works too
     int         port = 0;           // 0: the driver's default
@@ -69,11 +70,16 @@ struct ConnectionSpec {
     bool IsMysql() const {
         return driver == "mysql" || driver == "mariadb" || (IsRelay() && relayEngine == "mysql");
     }
+    bool IsSqlServer() const { return driver == "sqlserver" || driver == "mssql"; }
+    // A document database: no SQL, no tables - its collections are shown
+    // in the document view (DbAdminDocuments.h).
+    bool IsMongo() const { return driver == "mongodb" || driver == "mongo"; }
     // A file on this computer, not a server or a relay.
     bool IsLocalFile() const { return driver == "sqlite" || driver == "sqlite3"; }
 };
 
-// The dialect `spec` speaks.
+// The dialect `spec` speaks; a MongoDB connection speaks none (IsMongo) and
+// gets Postgres here, which nothing SQL is asked of.
 SqlEngine EngineOf(const ConnectionSpec& spec);
 
 // The name a spec is registered under in UltraDatabase: the session the

@@ -1,6 +1,7 @@
 // include/UltraDatabase/UltraDatabaseQuery.h
 // The query surface. Values are always passed separately from SQL text and
 // bound by the driver, so user input never becomes part of a SQL string.
+// Version: 0.6.0 - UltraDb_MssqlScriptBatches
 // Version: 0.5.0 - UltraDb_MysqlScriptStatements
 // Version: 0.4.0 - statement observers: every statement reported as it ends
 // Version: 0.3.0
@@ -84,6 +85,12 @@ struct UltraDbScriptStatement {
     size_t terminatorEnd = 0;
 };
 std::vector<UltraDbScriptStatement> UltraDb_MysqlScriptStatements(const std::string& script);
+
+// The batches of a SQL Server script as UltraDb_ExecBatch cuts it on such a
+// connection - at the lines holding only GO, as sqlcmd cuts it - each from
+// its first token to its last, and past its GO line (`terminatorEnd`). A GO
+// with a repeat count is one span; space and comments alone are none.
+std::vector<UltraDbScriptStatement> UltraDb_MssqlScriptBatches(const std::string& script);
 
 // ---- Cancelling ------------------------------------------------------------
 

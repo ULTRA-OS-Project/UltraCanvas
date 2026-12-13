@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminDump.cpp
+// Version: 0.3.0 - SQL Server: refused (Export or BACKUP DATABASE instead)
 // Version: 0.2.0 - MySQL / MariaDB: SHOW CREATE TABLE, rows, triggers between DELIMITER lines, views
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -523,6 +524,10 @@ UltraDbResult DumpSchema(const std::string& connection, SqlEngine engine, const 
     std::vector<UltraDbObjectSummary> objects;
     UltraDbResult result = UltraDb_ListObjects(connection, schema, objects);
     if (!result) return result;
+    if (engine == SqlEngine::SqlServer)
+        return UltraDbResult::Error(UltraDbResultCode::Unsupported,
+                                    "A dump of a SQL Server schema is not written here: use Export on each table, or "
+                                    "SQL Server's own backup (BACKUP DATABASE) or sqlpackage.");
     PartFile file;
     if (!file.Open(path)) return FileError(path, "it cannot be written there");
     result = engine == SqlEngine::Sqlite

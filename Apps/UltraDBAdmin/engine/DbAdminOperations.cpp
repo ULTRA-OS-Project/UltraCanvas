@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminOperations.cpp
+// Version: 0.3.0 - SQL Server: sp_rename, SELECT ... INTO, IDENTITY, DBCC and statistics
 // Version: 0.2.0 - MySQL / MariaDB: DDL outside transactions, TRUNCATE / DELETE, RENAME TABLE,
 //                 CREATE TABLE ... LIKE, AUTO_INCREMENT, CHECK / ANALYZE / OPTIMIZE TABLE
 // Version: 0.1.0
@@ -85,6 +86,13 @@ bool IsMysqlIntegerType(const std::string& type) {
 // MySQL commits before and after every statement that defines something,
 // whatever transaction it is in: a plan of such statements runs them one by
 // one, and says so.
+// SQL Server's integer types: what IDENTITY numbers (decimal(p, 0) too,
+// which this form does not offer).
+bool IsMssqlIntegerType(const std::string& type) {
+    static const std::set<std::string> integers = {"tinyint", "smallint", "int", "bigint"};
+    return integers.count(Lower(type)) > 0;
+}
+
 void NoTransaction(OperationPlan& plan, const char* what) {
     plan.transaction = false;
     plan.notes.push_back(std::string("MySQL commits ") + what + " as it runs: there is no undoing it with a rollback.");
@@ -100,7 +108,7 @@ std::string PlanText(const OperationPlan& plan) {
     std::string text;
     for (const auto& note : plan.notes) text += "-- " + note + "\n";
     if (!plan.notes.empty()) text += "\n";
-    if (plan.transaction) text += "BEGIN;\n";
+    if (plan.transaction) text += plan.beginText + ";\n";
     for (const auto& statement : plan.statements) text += statement + ";\n";
     if (plan.transaction) text += "COMMIT;\n";
     return text;
@@ -143,6 +151,21 @@ OperationPlan EmptyTablePlan(SqlEngine engine, const std::string& schema, const 
                              bool restartNumbering) {
     OperationPlan plan;
     const std::string target = QualifiedName(engine, schema, table);
+    if (engine == SqlEngine::SqlServer) {
+        plan.beginText = "BEGIN TRANSACTION";
+        if (restartNumbering) {
+            // TRUNCATE starts IDENTITY again; it runs inside a transaction
+            // and is undone with it.
+            plan.statements.push_back("TRUNCATE TABLE " + target);
+            plan.notes.push_back("TRUNCATE runs no triggers and starts an IDENTITY column again at its seed. A table "
+                                 "a foreign key refers to is refused.");
+        } else {
+            plan.statements.push_back("DELETE FROM " + target);
+            plan.notes.push_back("DELETE runs the table's DELETE triggers and foreign key actions for every row; "
+                                 "IDENTITY goes on where it was.");
+        }
+        return plan;
+    }
     if (engine == SqlEngine::MySql) {
         // TRUNCATE starts AUTO_INCREMENT again and cannot help it; DELETE
         // keeps the counter.
@@ -187,6 +210,7 @@ OperationPlan DropObjectPlan(SqlEngine engine, const std::string& schema, const 
     }
     plan.statements.push_back(std::string("DROP ") + what + " " + QualifiedName(engine, schema, name));
     if (engine == SqlEngine::MySql) NoTransaction(plan, "a DROP");
+    if (engine == SqlEngine::SqlServer) plan.beginText = "BEGIN TRANSACTION";
     if (kind == UltraDbObjectKind::Table)
         plan.notes.push_back(engine == SqlEngine::Sqlite
                                  ? "The table goes with its rows, indexes and triggers."
@@ -211,6 +235,16 @@ bool RenameObjectPlan(SqlEngine engine, const std::string& schema, const std::st
     if (engine == SqlEngine::Sqlite && kind != UltraDbObjectKind::Table) {
         error = "SQLite renames only a table; drop the view and create it again under the new name.";
         return false;
+    }
+    if (engine == SqlEngine::SqlServer) {
+        // sp_rename takes the object as text and the new name bare: it is
+        // passed as a string, never written into the SQL as a name.
+        out.beginText = "BEGIN TRANSACTION";
+        out.statements.push_back("EXEC sp_rename " + StringLiteral(QualifiedName(engine, schema, name)) + ", " +
+                                 StringLiteral(newName));
+        out.notes.push_back("A view, procedure or trigger that names the object by its old name stops working: "
+                            "SQL Server does not rewrite them.");
+        return true;
     }
     if (engine == SqlEngine::MySql) {
         // RENAME TABLE renames a view too; a sequence (MariaDB) is a table there.
@@ -270,6 +304,18 @@ bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const Sqli
     const std::string copy = QualifiedName(engine, table.schema, newName);
     const std::string columns = WritableColumns(engine, table);
 
+    if (engine == SqlEngine::SqlServer) {
+        // SELECT ... INTO makes the table from the original's columns, their
+        // types, NULLs and IDENTITY; WHERE 1 = 0 makes it empty.
+        out.beginText = "BEGIN TRANSACTION";
+        const std::string all = columns.empty() ? std::string("*") : columns;   // a computed column is left out
+        out.statements.push_back("SELECT " + all + " INTO " + copy + " FROM " + original + (withData ? "" : " WHERE 1 = 0"));
+        out.notes.push_back("SELECT ... INTO copies the columns, their types and IDENTITY, not the primary key, the "
+                            "indexes, the defaults or the constraints: add them to the copy in Structure.");
+        if (!table.triggers.empty())
+            out.notes.push_back("The table's triggers are not copied: each is bound to the original table.");
+        return true;
+    }
     if (engine == SqlEngine::MySql) {
         // LIKE copies the columns, their defaults, the indexes and
         // AUTO_INCREMENT; InnoDB moves the counter past the rows inserted.
@@ -382,6 +428,11 @@ bool CreateTablePlan(SqlEngine engine, const std::string& schema, const std::str
             error = "An identity column is smallint, integer or bigint: " + counted->name + " is " + counted->type + ".";
             return false;
         }
+        if (engine == SqlEngine::SqlServer && !IsMssqlIntegerType(counted->type)) {
+            error = "IDENTITY numbers a tinyint, smallint, int or bigint column: " + counted->name + " is " +
+                    counted->type + ".";
+            return false;
+        }
         if (engine == SqlEngine::MySql && !IsMysqlIntegerType(counted->type)) {
             error = "AUTO_INCREMENT numbers an integer column: " + counted->name + " is " + counted->type + ".";
             return false;
@@ -395,9 +446,10 @@ bool CreateTablePlan(SqlEngine engine, const std::string& schema, const std::str
         std::string definition = "\n    " + QuotedName(engine, column.name);
         if (!column.type.empty()) definition += " " + column.type;
         if (&column == counted) {
-            definition += engine == SqlEngine::Sqlite   ? " PRIMARY KEY AUTOINCREMENT"
-                          : engine == SqlEngine::MySql ? " AUTO_INCREMENT"
-                                                       : " GENERATED BY DEFAULT AS IDENTITY";
+            definition += engine == SqlEngine::Sqlite      ? " PRIMARY KEY AUTOINCREMENT"
+                          : engine == SqlEngine::MySql     ? " AUTO_INCREMENT"
+                          : engine == SqlEngine::SqlServer ? " IDENTITY(1, 1)"
+                                                           : " GENERATED BY DEFAULT AS IDENTITY";
         }
         if (column.notNull) definition += " NOT NULL";
         if (column.hasDefault) {
@@ -414,6 +466,7 @@ bool CreateTablePlan(SqlEngine engine, const std::string& schema, const std::str
     sql += "\n)";
     out.statements.push_back(sql);
     if (engine == SqlEngine::MySql) out.transaction = false;   // one statement; MySQL commits it as it runs
+    if (engine == SqlEngine::SqlServer) out.beginText = "BEGIN TRANSACTION";
     if (key.empty())
         out.notes.push_back("No primary key: Browse shows its rows but cannot edit them, as it addresses a row by its key.");
     return true;
@@ -427,6 +480,12 @@ std::vector<Maintenance> MaintenanceTasks(SqlEngine engine, bool table) {
         return table ? std::vector<Maintenance>{Maintenance::Analyze}
                      : std::vector<Maintenance>{Maintenance::IntegrityCheck, Maintenance::QuickCheck,
                                                 Maintenance::Analyze, Maintenance::Optimize, Maintenance::Vacuum};
+    // SQL Server's: DBCC's checks, statistics, an index rebuild of a table.
+    if (engine == SqlEngine::SqlServer)
+        return table ? std::vector<Maintenance>{Maintenance::IntegrityCheck, Maintenance::QuickCheck,
+                                                Maintenance::Analyze, Maintenance::Optimize}
+                     : std::vector<Maintenance>{Maintenance::IntegrityCheck, Maintenance::QuickCheck,
+                                                Maintenance::Analyze};
     // MySQL's maintenance statements name their tables: offered on one.
     if (engine == SqlEngine::MySql)
         return table ? std::vector<Maintenance>{Maintenance::IntegrityCheck, Maintenance::QuickCheck,
@@ -454,16 +513,28 @@ const char* MaintenanceAbout(Maintenance task, SqlEngine engine) {
                          "free disk again as the file takes, and holds the database meanwhile"
                        : "Reclaims the space dead rows take and refreshes the planner's statistics (VACUUM (ANALYZE))";
         case Maintenance::Analyze:
-            return "Gathers the statistics the query planner chooses indexes by";
+            return engine == SqlEngine::SqlServer
+                       ? "Gathers the statistics the query planner chooses indexes by (UPDATE STATISTICS; on the "
+                         "database, sp_updatestats)"
+                       : "Gathers the statistics the query planner chooses indexes by";
         case Maintenance::IntegrityCheck:
+            if (engine == SqlEngine::SqlServer)
+                return "Reads every page, row and index and reports what is damaged (DBCC CHECKTABLE, or CHECKDB "
+                       "on the database)";
             return engine == SqlEngine::MySql
                        ? "Reads the table and its indexes and reports what is damaged (CHECK TABLE); \"OK\" when nothing is"
                        : "Reads every page, row and index of the database and reports what is damaged; \"ok\" when nothing is";
         case Maintenance::QuickCheck:
+            if (engine == SqlEngine::SqlServer)
+                return "The integrity check of the pages alone, not of what the rows hold (WITH PHYSICAL_ONLY): "
+                       "much faster";
             return engine == SqlEngine::MySql
                        ? "CHECK TABLE ... QUICK: the rows are not scanned for wrong links"
                        : "The integrity check without checking that indexes match their tables: much faster";
         case Maintenance::Optimize:
+            if (engine == SqlEngine::SqlServer)
+                return "Rebuilds the table's indexes, giving back the space deleted rows left (ALTER INDEX ALL "
+                       "... REBUILD)";
             return engine == SqlEngine::MySql
                        ? "Rebuilds the table and its indexes, giving back the space deleted rows left (OPTIMIZE TABLE)"
                        : "Lets SQLite analyze what it finds worth analyzing (PRAGMA optimize)";
@@ -475,6 +546,31 @@ OperationPlan MaintenancePlan(SqlEngine engine, Maintenance task, const std::str
                               const std::string& table) {
     OperationPlan plan;
     plan.transaction = false;    // VACUUM cannot run in a transaction, and the rest need none
+    if (engine == SqlEngine::SqlServer) {
+        // DBCC takes the table as a string; the database is the connection's.
+        const std::string target = table.empty() ? std::string() : QualifiedName(engine, schema, table);
+        switch (task) {
+            case Maintenance::IntegrityCheck:
+                plan.statements.push_back(table.empty() ? std::string("DBCC CHECKDB WITH NO_INFOMSGS")
+                                                        : "DBCC CHECKTABLE(" + StringLiteral(target) + ") WITH NO_INFOMSGS");
+                break;
+            case Maintenance::QuickCheck:
+                plan.statements.push_back(table.empty()
+                                              ? std::string("DBCC CHECKDB WITH PHYSICAL_ONLY, NO_INFOMSGS")
+                                              : "DBCC CHECKTABLE(" + StringLiteral(target) +
+                                                    ") WITH PHYSICAL_ONLY, NO_INFOMSGS");
+                break;
+            case Maintenance::Analyze:
+                plan.statements.push_back(table.empty() ? std::string("EXEC sp_updatestats")
+                                                        : "UPDATE STATISTICS " + target);
+                break;
+            case Maintenance::Optimize:
+                if (!table.empty()) plan.statements.push_back("ALTER INDEX ALL ON " + target + " REBUILD");
+                break;
+            case Maintenance::Vacuum: break;   // SQLite's and PostgreSQL's
+        }
+        return plan;
+    }
     if (engine == SqlEngine::MySql) {
         if (table.empty()) return plan;   // each names its table
         const std::string target = QualifiedName(engine, schema, table);

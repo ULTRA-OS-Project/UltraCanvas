@@ -84,6 +84,7 @@ size_t MssqlSkip(const std::string& sql, size_t i);
 // inside text, a name or a comment. Each batch trimmed and repeated as its
 // GO count says; batches of only space and comments dropped.
 std::vector<std::string> MssqlBatches(const std::string& sql);
+std::vector<UltraDbScriptStatement> MssqlBatchSpans(const std::string& sql);
 
 // A SELECT ending in FOR UPDATE - what UltraDb_RowLockSuffix appends on every
 // server engine - rewritten for SQL Server, which has no such clause: the
