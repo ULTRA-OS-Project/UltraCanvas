@@ -14,6 +14,7 @@
 #include "UltraCanvasCard.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasInstalledFonts.h"
 #include "UltraCanvasLabel.h"
@@ -118,6 +119,18 @@ std::shared_ptr<UltraCanvasLabel> FontLine(const std::string& id, const std::str
     label->SetStyle(style);
     label->layoutItem.SetFlexShrink(0);
     return label;
+}
+
+// Whether the mirror's preview strip has no ink at all: a font made to draw
+// nothing (Adobe Blank) gives a transparent strip.
+bool PreviewIsBlank(const std::string& path) {
+    auto image = UCImage::Load(path, false);
+    auto pixmap = image ? image->GetPixmap() : nullptr;
+    if (!pixmap || !pixmap->IsValid()) return false;
+    for (int y = 0; y < pixmap->GetHeight(); ++y)
+        for (int x = 0; x < pixmap->GetWidth(); ++x)
+            if ((pixmap->GetPixel(x, y) >> 24) != 0) return false;
+    return true;
 }
 
 // The cards' grid: once laid out it says how wide its content really came
@@ -276,8 +289,10 @@ bool FontFinderWindow::Create() {
     // The cards fill the width the grid really has, scrollbar or none.
     grid->onArranged = [this](float content) { return content > 0.0f && FitCards(CardWidthFor(content)); };
     grid_ = grid;
+    // Rows packed at the top: with align-content's default (stretch) a short
+    // list shared the empty height out among its rows, opening gaps below them.
     grid_->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap)
-        .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        .SetFlexAlignItems(CSSLayout::AlignItems::Start).SetFlexAlignContent(CSSLayout::AlignContent::Start);
     grid_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     VerticalOnly(*grid_);
     grid_->SetPadding(2, 16, 18, 2);   // room for the scrollbar and the cards' borders
@@ -801,6 +816,15 @@ std::shared_ptr<UltraCanvasUIElement> FontFinderWindow::BuildSample(const FontFa
                                                                     const std::string& id, float width,
                                                                     float sampleSize) {
     const float size = sampleSize > 0.0f ? sampleSize : static_cast<float>(settings_.sampleSize);
+    if (blank_.count(family.id)) {
+        // Nothing to see in it: say so, rather than leave the card empty.
+        // One line, not wrapped: a wrapped label measures tall before it has
+        // its width, and the grid's row kept that height.
+        auto note = Line(id, Tr("This font has no visible characters."), FontSizeOf(ThemeTextRole::Small),
+                         LabelVariant::Muted);
+        note->size.width = CSSLayout::Dimension::Px(width);
+        return note;
+    }
     if (CanDraw(family)) {
         auto label = FontLine(id, SampleTextFor(id, family), family.name, size);
         label->size.width = CSSLayout::Dimension::Px(width);
@@ -1010,6 +1034,11 @@ void FontFinderWindow::BuildDetail() {
     if (!family->designers.empty())
         detail_->AddChild(Wrapped("ff.detail.designers", TrF("by {0}", JoinStrings(family->designers, ", ")), body,
                                   LabelVariant::Muted));
+    if (blank_.count(family->id))
+        detail_->AddChild(Wrapped("ff.detail.blank",
+                                  Tr("This font has no visible characters: it draws nothing, by design. "
+                                     "Programs use such a font to hold a place for text that is not shown yet."),
+                                  smallSize, LabelVariant::Muted));
 
     auto actions = Row("ff.detail.actions", kControlHeight, 10);
     detailAction_ = Pill("ff.detail.action", Tr("Install"), true, 120);
@@ -1032,9 +1061,13 @@ void FontFinderWindow::BuildDetail() {
     detail_->AddChild(detailStatus_);
     UpdateCardState(family->id);
 
-    // The samples: in the font once it can be drawn here, else the strip.
-    detail_->AddChild(Line("ff.detail.samples.title", Tr("Samples"), body, LabelVariant::Heading, FontWeight::Bold));
-    if (CanDraw(*family)) {
+    // The samples: in the font once it can be drawn here, else the strip;
+    // none for a font that draws nothing (the note above says so).
+    const bool blank = blank_.count(family->id) != 0;
+    if (!blank)
+        detail_->AddChild(Line("ff.detail.samples.title", Tr("Samples"), body, LabelVariant::Heading, FontWeight::Bold));
+    if (blank) {
+    } else if (CanDraw(*family)) {
         const std::string text = settings_.sampleText.empty() ? family->name : settings_.sampleText;
         const float sampleSize = static_cast<float>(std::min(settings_.sampleSize, 48));
         int n = 0;
@@ -1123,7 +1156,8 @@ void FontFinderWindow::BuildDetail() {
 // Downloads and installs
 // ===========================================================================
 void FontFinderWindow::RequestPreview(const FontFamilyEntry& family) {
-    if (!family.preview.present || CanDraw(family) || previews_.count(family.id) ||
+    // Fetched for a family drawn as text too: its strip tells a blank font.
+    if (!family.preview.present || previews_.count(family.id) ||
         previewAsked_.count(family.id))
         return;
     previewAsked_.insert(family.id);
@@ -1141,6 +1175,20 @@ void FontFinderWindow::RequestPreview(const FontFamilyEntry& family) {
 
 void FontFinderWindow::OnPreviewReady(const std::string& id, const std::string& path) {
     previews_[id] = path;
+    if (PreviewIsBlank(path)) {
+        // A font with nothing to draw: its card, its page and a suggestion
+        // of it say so instead.
+        blank_.insert(id);
+        const FontFamilyEntry* family = FindFamily(id);
+        const auto card = cards_.find(id);
+        if (family && card != cards_.end()) {
+            card->second.sample->ClearChildren();
+            card->second.sample->AddChild(BuildSample(*family, card->second.card->GetIdentifier() + ".sample",
+                                                      cardWidth_ - kCardPadding));
+        }
+        if (id == selected_ || detail_->FindChildById("ff.detail.pair." + id + ".sample")) BuildDetail();
+        return;
+    }
     auto load = [&path](UltraCanvasUIElement* element) {
         if (auto* image = dynamic_cast<UltraCanvasImageElement*>(element)) image->LoadFromFile(path);
     };

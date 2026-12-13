@@ -127,6 +127,8 @@
   "the ULTRA OS font mirror: every file checked against its SHA-256": "ULTRA-OS-Schriftenspiegel, jede Datei gegen ihre SHA-256 geprüft",
   "Thin": "Dünn",
   "This computer has this font already.": "Dieser Computer hat diese Schrift bereits.",
+  "This font has no visible characters.": "Diese Schrift hat keine sichtbaren Zeichen.",
+  "This font has no visible characters: it draws nothing, by design. Programs use such a font to hold a place for text that is not shown yet.": "Diese Schrift hat keine sichtbaren Zeichen: Sie zeichnet absichtlich nichts. Programme verwenden eine solche Schrift als Platzhalter für Text, der noch nicht angezeigt wird.",
   "This FontFinder trusts no key to check the font list with.": "Dieser FontFinder vertraut keinem Schlüssel, mit dem er die Schriftenliste prüfen könnte.",
   "This FontFinder was built without the cryptography that checks the font list.": "Dieser FontFinder wurde ohne die Kryptografie erstellt, die die Schriftenliste prüft.",
   "Tibetan": "Tibetisch",

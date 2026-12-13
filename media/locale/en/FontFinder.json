@@ -150,6 +150,8 @@
   "the ULTRA OS font mirror: every file checked against its SHA-256": "the ULTRA OS font mirror: every file checked against its SHA-256",
   "Thin": "Thin",
   "This computer has this font already.": "This computer has this font already.",
+  "This font has no visible characters.": "This font has no visible characters.",
+  "This font has no visible characters: it draws nothing, by design. Programs use such a font to hold a place for text that is not shown yet.": "This font has no visible characters: it draws nothing, by design. Programs use such a font to hold a place for text that is not shown yet.",
   "This FontFinder trusts no key to check the font list with.": "This FontFinder trusts no key to check the font list with.",
   "This FontFinder was built without the cryptography that checks the font list.": "This FontFinder was built without the cryptography that checks the font list.",
   "Tibetan": "Tibetan",

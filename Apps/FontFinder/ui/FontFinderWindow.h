@@ -177,6 +177,7 @@ private:
 
     InstallState installed_;
     std::set<std::string> drawable_;           // families this program can draw (installed or tried)
+    std::set<std::string> blank_;              // fonts whose preview has no ink: nothing to see
     std::set<std::string> trying_;             // downloading to try
     std::map<std::string, std::string> busy_;  // installing / removing: id -> what the card says
     std::set<std::string> previewAsked_;
