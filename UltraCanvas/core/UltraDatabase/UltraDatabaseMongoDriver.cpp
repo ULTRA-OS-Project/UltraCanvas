@@ -21,13 +21,16 @@
 //  5. **Cancelling.** Each operation carries the connection's comment; a
 //     cancel finds the connection's running operations by it ($currentOp)
 //     and ends them (killOp) - which a user may do to its own without any
-//     extra privilege.
+//     extra privilege. An update or a replace carries it only from libmongoc
+//     1.22: 1.21 (Ubuntu 22.04's) puts the option inside each update
+//     statement, which the server refuses ("update.updates.comment is an
+//     unknown field") - there such a write cannot be cancelled.
 //  6. **Threads.** A client pool: every call takes a client of its own, so a
 //     cursor, a cancel and a query run side by side.
 //
 // Built only when libmongoc is found (ULTRADATABASE_HAS_MONGO); without it
 // the driver is not registered, and a "mongodb" connection says so.
-// Version: 0.1.0
+// Version: 0.1.1
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDatabase/UltraDatabaseCore.h"
@@ -134,6 +137,15 @@ std::string StringAt(const bson_t* doc, const char* path) {
     if (!bson_iter_init(&iter, doc) || !bson_iter_find_descendant(&iter, path, &found)) return {};
     if (BSON_ITER_HOLDS_UTF8(&found)) return bson_iter_utf8(&found, nullptr);
     return ValueJson(&found);
+}
+
+// Whether an update or a replace may carry "comment" among its options:
+// libmongoc before 1.22 sends it inside each update statement, where the
+// server refuses it. Asked of the library loaded, not the headers built on.
+bool UpdateTakesComment() {
+    static const bool takes = mongoc_get_major_version() > 1 ||
+                              (mongoc_get_major_version() == 1 && mongoc_get_minor_version() >= 22);
+    return takes;
 }
 
 // `what` ("the filter") parsed; "" is an empty document.
@@ -515,7 +527,8 @@ public:
         Doc query, change;
         if (!Parse(filter, "the filter", query, r) || !Parse(update, "the update", change, r)) return r;
         ULTRADB_MONGO_COLLECTION(collection);
-        Doc opts(BCON_NEW("upsert", BCON_BOOL(upsert), "comment", BCON_UTF8(tag_.c_str())));
+        Doc opts(BCON_NEW("upsert", BCON_BOOL(upsert)));
+        if (UpdateTakesComment()) BSON_APPEND_UTF8(opts.b, "comment", tag_.c_str());
         bson_t reply;
         bson_error_t e;
         bool ok = false;

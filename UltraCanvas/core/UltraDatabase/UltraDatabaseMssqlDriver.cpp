@@ -34,6 +34,7 @@
 //
 // Built only when the build found ODBC (ULTRADATABASE_HAS_MSSQL); without it
 // the driver is not registered, and a "sqlserver" connection says so.
+// Version: 0.2.1 - a failed call with only 01000 records reports them (unixODBC's "Can't open lib")
 // Version: 0.2.0 - row locks: UltraDb_RowLockSuffix is " FOR UPDATE", turned into table hints
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -160,7 +161,9 @@ UltraDbResultCode MapError(const Diagnostic& d) {
 
 // The error ODBC recorded on `handle`, as UltraDbResult. The first record
 // that is an error, not a message the server printed (state 01000), decides
-// the code; every message goes into the text.
+// the code; every message goes into the text. A failed call with nothing
+// but 01000 records still says what they say: unixODBC reports a driver it
+// cannot load ("Can't open lib 'FreeTDS'") under that state.
 UltraDbResult Fail(SQLSMALLINT type, SQLHANDLE handle, const std::string& context) {
     const std::vector<Diagnostic> all = Diagnostics(type, handle);
     const Diagnostic* first = nullptr;
@@ -170,8 +173,12 @@ UltraDbResult Fail(SQLSMALLINT type, SQLHANDLE handle, const std::string& contex
         if (first == nullptr) first = &d;
         text += ": " + d.message;
     }
-    if (first == nullptr)
-        return UltraDbResult::Error(UltraDbResultCode::Unknown, text + " (the ODBC driver said no more)", kDriverId);
+    if (first == nullptr) {
+        for (const Diagnostic& d : all)
+            if (!d.message.empty()) text += ": " + d.message;
+        if (text == context) text += " (the ODBC driver said no more)";
+        return UltraDbResult::Error(UltraDbResultCode::Unknown, text, kDriverId);
+    }
     UltraDbResult r = UltraDbResult::Error(MapError(*first), text, kDriverId);
     r.sqlState = first->state;
     return r;

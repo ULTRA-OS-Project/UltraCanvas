@@ -1195,6 +1195,10 @@ jobs:
           # libmongoc the MongoDB driver's client.
           scripts/ci-apt.sh install libsqlite3-dev libpq-dev libmariadb-dev
           scripts/ci-apt.sh install unixodbc-dev tdsodbc libmongoc-dev
+          # tdsodbc registers itself with unixODBC only when debconf says so,
+          # and its default is no: without this "FreeTDS" is a name unixODBC
+          # cannot load ("Can't open lib 'FreeTDS'").
+          odbcinst -q -d -n FreeTDS >/dev/null 2>&1 || sudo odbcinst -i -d -f /usr/share/tdsodbc/odbcinst.ini
           # libarchive: VirtualFS's archive provider, which UltraFiler's
           # archive browsing and UltraStore's installer unpack with. Named
           # rather than relied on from the image for the same reason: without

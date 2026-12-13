@@ -20,8 +20,10 @@
     `UltraDb_DocCommand`, indexes and cursors. Values are bound into the JSON
     as `?` (`UltraDb_DocBindJson`), so a value cannot add a field or an
     operator; replica sets and `mongodb+srv` (Atlas) addresses; cancelling
-    through `killOp`; a read-only connection refuses every write, `$out` /
-    `$merge` and every command that is not a read; the databases,
+    through `killOp` (an update or a replace only from libmongoc 1.22 - with
+    1.21, Ubuntu 22.04's, it goes untagged, since that version puts the tag
+    where the server refuses it); a read-only connection refuses every
+    write, `$out` / `$merge` and every command that is not a read; the databases,
     collections, indexes and sampled fields through the introspection calls,
     and the server views.
   - `IUltraDbConnection` gains `Documents()` (a document store, `nullptr` for
@@ -31,7 +33,9 @@
   - 23 new tests (129 in all): the `GO` splitter and the JSON binding without
     a server, and the rest against SQL Server 2022 (over FreeTDS and over
     Microsoft's ODBC Driver 18) and MongoDB 7. Linux CI installs
-    `unixodbc-dev`, `tdsodbc` and `libmongoc-dev`, checks that both drivers
+    `unixodbc-dev`, `tdsodbc` and `libmongoc-dev`, registers FreeTDS with
+    unixODBC (Ubuntu's `tdsodbc` does not by default - a connection then
+    reports unixODBC's "Can't open lib 'FreeTDS'"), checks that both drivers
     were configured in, and runs the suite against both servers in
     containers.
   - `Docs/Modules/UltraDatabase/UltraDatabaseOverview.svg` shows SQL Server

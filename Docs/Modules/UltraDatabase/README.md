@@ -346,7 +346,10 @@ SQL Server and FreeTDS, or the one named in `options["odbc_driver"]`;
 is refused. With no `user` it signs in as the program's Windows (or
 Kerberos) user. `UltraDbTls::VerifyFull`, the default, verifies the
 server's certificate - which FreeTDS cannot do, so with FreeTDS it is
-refused and `Require` (encrypted, not verified) has to be asked for. Scripts
+refused and `Require` (encrypted, not verified) has to be asked for. On
+Debian and Ubuntu the `tdsodbc` package registers FreeTDS with unixODBC only
+when asked, so `odbcinst -q -d` may not list it; `sudo odbcinst -i -d -f
+/usr/share/tdsodbc/odbcinst.ini` registers it. Scripts
 are cut at `GO` lines as `sqlcmd` cuts them, `GO 5` included. A schema is a
 SQL Server schema (`dbo`, ...) of the connection's database; names are
 quoted with brackets. `decimal`, `money`, dates and times come back as
@@ -404,7 +407,9 @@ takes the next value, as Extended JSON (`{"$numberLong": "36"}`, a string
 escaped), so a value cannot add a field or an operator of its own. Every
 call is reported to the statement observers, without its values.
 `UltraDb_DocOpenCursor` reads a large result a page at a time, and
-`UltraDb_CancelQuery` ends the connection's running operations (`killOp`).
+`UltraDb_CancelQuery` ends the connection's running operations (`killOp`)
+- an update or a replace only from libmongoc 1.22 on: 1.21 (Ubuntu 22.04's)
+cannot tag one so that it can be found.
 A read-only connection refuses every writing call, a pipeline with `$out`
 or `$merge`, and every command that is not a read. The introspection calls
 work too: the databases are the schemas, the collections and views the
