@@ -9,3 +9,9 @@
   checkbox is one line high, so "(switch back any time in UOS-Settings)"
   was cut off; the label is now "Use UltraDesktop as my Windows desktop"
   and the way back is in the page text above it.
+- **Uninstalling no longer waits on a stuck shell guard.** As the session's
+  shell, UltraCanvasShellGuard starts Explorer once UltraDesktop has closed
+  and only then frees its file; the uninstaller waited up to twenty seconds
+  for that, and left the file behind when the guard hung. It now waits five,
+  then ends the guard (not the Explorer it started) and starts Explorer
+  itself if none runs, so the file goes and the session keeps a desktop.

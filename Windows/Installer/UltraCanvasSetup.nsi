@@ -44,6 +44,9 @@
 ;   UC_REMOVE     the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE    the licence text shown before installing
 ;   UC_ICON       optional: the installer's icon (.ico)
+; Version: 0.5.1 - the uninstaller ends a shell guard that has not finished
+;                  within five seconds (Explorer started if none runs)
+;                  instead of waiting twenty seconds for it
 ; Version: 0.5.0 - a running desktop is closed before the files are copied
 ;                  and started again after; the finish-page checkbox label
 ;                  fits on its one line
@@ -296,16 +299,41 @@ Section "Uninstall"
   DeleteRegValue HKCU "${RUN_KEY}" "UltraCanvas Desktop"
 
   ; As the session's shell, the guard starts Explorer once UltraDesktop has
-  ; closed, and holds its own file until then: up to 20 s for it to finish.
+  ; closed, then ends, and holds its own file until then: five seconds for
+  ; it to finish. A guard still there after that (its desktop hung, or it
+  ; did) is ended - without its children (no /T): the Explorer it started
+  ; is one of them - and Explorer is started here unless one runs, so the
+  ; session is never left without a desktop.
   StrCpy $2 0
   guard_wait:
     ClearErrors
     Delete "$INSTDIR\UltraCanvasShellGuard.exe"
     IfErrors 0 guard_gone
     IntOp $2 $2 + 1
-    IntCmp $2 40 guard_gone
+    IntCmp $2 10 guard_end
     Sleep 500
     Goto guard_wait
+  guard_end:
+    DetailPrint "Ending UltraCanvasShellGuard"
+    nsExec::Exec 'taskkill /F /IM UltraCanvasShellGuard.exe'
+    Pop $0
+    nsExec::ExecToStack 'tasklist /FI "IMAGENAME eq explorer.exe" /NH'
+    Pop $0
+    Pop $1
+    ${UnStrStr} $3 $1 "explorer.exe"
+    StrCmp $3 "" 0 guard_retry
+      Exec '"$WINDIR\explorer.exe"'
+  guard_retry:
+    ; The file is free once the process has gone: a few seconds at most.
+    StrCpy $2 0
+  guard_retry_loop:
+    Sleep 500
+    ClearErrors
+    Delete "$INSTDIR\UltraCanvasShellGuard.exe"
+    IfErrors 0 guard_gone
+    IntOp $2 $2 + 1
+    IntCmp $2 10 guard_gone
+    Goto guard_retry_loop
   guard_gone:
 
   RMDir /r "$SMPROGRAMS\${PRODUCT}"
