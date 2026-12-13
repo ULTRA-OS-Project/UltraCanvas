@@ -60385,6 +60385,27 @@ cases:
 - a row names an ID its sources do not contain;
 - the Python derivation no longer gives the CLSID that the C++ test pins.
 
+A program that another one starts needs an AppUserModelID of its own for
+this. UltraFeedback, which *Report a problem* in UltraTexter starts, travels
+in UltraTexter's package of one application (`package-win-msix.sh --app`).
+Started there as a plain process it ran under UltraTexter's ID: its toasts were
+headed *UltraTexter*, and a click on one after it quit went to an activator
+the package did not have. So:
+
+- the package of one application makes each companion that is an application
+  of the suite (`scripts/companion_programs.txt`) one of its own
+  applications too, hidden from the Start menu (`AppListEntry="none"`), with
+  its activator declared as above;
+- `UltraCanvasDesktopShell::LaunchProgram`, from a package, starts a program
+  the manifest makes an application of as that application
+  (`IApplicationActivationManager`, the arguments passed on), so it runs
+  under `<package family name>!<its Id>`. A program the manifest does not
+  name, or one Windows refuses to start that way, starts as a plain process,
+  as before.
+
+The suite's package lists every application, so there UltraDesktop starts
+UltraFiler, and UltraTexter starts UltraFeedback, the same way.
+
 None of this has run on Windows yet: toasts from the package, and clicks on
 them after the program has quit, are still to be tried.
 
@@ -100910,8 +100931,8 @@ work as for the suite. What differs:
 
 | | The suite | `--app Texter` |
 |---|---|---|
-| Files | everything in `dist/` | `Texter.exe` and what it loads (below) |
-| Start menu | one entry for each application | one entry, **UltraTexter** |
+| Files | everything in `dist/` | `Texter.exe`, `UltraFeedback.exe` and what they load (below) |
+| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one) |
 | Version | the framework's (`Docs/UltraCanvas/CHANGELOG.md`) | the application's own (`Docs/Texter/CHANGELOG.md`): 1.94 becomes 1.94.0.0 |
 | Identity | `ULTRAOSDevelopment.UltraCanvas`, or the suite product's from Partner Center | `ULTRAOSDevelopment.UltraTexter`, or the UltraTexter product's from Partner Center |
 | Package name | UltraCanvas | UltraTexter (`MSIX_DISPLAY_NAME` for another) |
@@ -100921,7 +100942,16 @@ the way `scripts/package-store-app.sh` cuts an application out for
 UltraStore:
 
 - the program, and its console companion (`Texter.com`);
-- the DLLs its import table reaches inside `dist/`, and theirs in turn
+- `UltraFeedback.exe`, beside it: *Report a problem* starts it by name from
+  the program's own folder, and a package without it answered *UltraFeedback
+  could not be started*. `scripts/companion_programs.txt` lists the programs
+  carried this way; `dist/` without one fails the layout. It is an
+  application of the package as well, hidden from the Start menu
+  (`AppListEntry="none"`) and with its toast activator, and UltraTexter
+  starts it as that application, under its own AppUserModelID - see *From
+  the MSIX package* in
+  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md);
+- the DLLs the import tables of these reach inside `dist/`, and theirs in turn
   (`scripts/pe_imports.py`);
 - every plug-in family under `Plugins/` except UltraIM, which is ChatCube's,
   with the DLLs they import;
@@ -121711,12 +121741,20 @@ UltraOffice and UltraClipboard does exactly that, with the
 application and its version filled in.
 
 Those applications start `UltraFeedback` by name: beside their own executable
-first, then on the `PATH` (`UltraCanvasDesktopShell::LaunchProgram`). A
-package that carries one of them therefore carries UltraFeedback in the same
-folder, or the entry answers *UltraFeedback could not be started*.
+first, then - run from a CMake build tree, as an IDE debugs them - in the
+tree's other output folders (`build/`, `build/bin/`, their `Debug/` ...), then
+on the `PATH` (`UltraCanvasDesktopShell::LaunchProgram`). A package that
+carries one of them therefore carries UltraFeedback in the same folder, or the
+entry answers *UltraFeedback could not be started*.
 `package-linux.sh` refuses to make a package where a program started by name
 was built and left out; `package-win.sh` and `package-macos.sh` take it with
-the other applications.
+the other applications. The packages of one application for a store carry it
+beside the application's executable, as `scripts/companion_programs.txt`
+lists it: UltraStore's (`scripts/package-store-app.sh`; on macOS the bundle
+`package-macos.sh --store-app` cuts, with UltraFeedback in its
+`Contents/MacOS/`) and the Microsoft Store's (`package-win-msix.sh --app`).
+In a CMake build every application with *Report a problem* depends on the
+UltraFeedback target, so building one of them alone builds it too.
 
 ## Hearing of an answer
 
@@ -121734,6 +121772,18 @@ the other applications.
 Drafts kept while offline, and a notification while UltraFeedback is not
 running (the email covers that). The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
+
+==============================================================================
+FILE: Docs/UltraFeedback/changelog.d/started-from-store-packages.md
+==============================================================================
+
+- **Started from the store packages and from a debug build.** *Report a
+  problem* found no UltraFeedback in UltraStore's and the Microsoft Store's
+  package of one application, nor beside UltraPaint, ArtCreator, UltraOffice
+  and UltraClipboard in a CMake build tree, where it is in `bin/`. The
+  packages carry it beside the application now (`scripts/companion_programs.txt`),
+  and the lookup searches the build tree's output folders (the framework's
+  changelog).
 
 ==============================================================================
 FILE: Docs/UltraFeedbackAdmin/README.md
@@ -125354,23 +125404,6 @@ format, an SDK's version, a project moved to another SDK), and the guides
 The version is the first line of `Docs/UltraCanvasStart/CHANGELOG.md`, read by
 `cmake/UltraCanvasVersion.cmake` into `ULTRACANVASSTART_VERSION`. Every change
 to the application gets a new entry there.
-
-==============================================================================
-FILE: Docs/UltraCanvasStart/changelog.d/dark-look.md
-==============================================================================
-
-- **A dark look.** Under a dark desktop, or with the Theme button set to
-  Dark, UltraCanvasStart kept the light page, white cards and light buttons
-  of its design, with the theme's white text on them: most of the window
-  could not be read. The window, the stepper, the cards and their rules, the
-  texts and links, the buttons, fields and pickers, the Markdown views with
-  their code chips, both consoles, the Tools step's rows and the Guide and
-  Report dialogs now take the theme's colours under a dark look, and the
-  whole window changes at once when the look does - the desktop's, or the
-  one picked with the Theme button. The light look is unchanged
-  (`UltraCanvasStartTheme.h` 0.4.0: each colour is a function, the design's
-  constant under a light look and the theme's role under a dark one, kept on
-  its element with `UltraCanvasThemeFollow`).
 
 ==============================================================================
 FILE: Docs/UltraMail/AccountSetup.md
