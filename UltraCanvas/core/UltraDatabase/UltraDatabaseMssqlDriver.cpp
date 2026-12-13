@@ -34,6 +34,7 @@
 //
 // Built only when the build found ODBC (ULTRADATABASE_HAS_MSSQL); without it
 // the driver is not registered, and a "sqlserver" connection says so.
+// Version: 0.2.0 - row locks: UltraDb_RowLockSuffix is " FOR UPDATE", turned into table hints
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -800,7 +801,10 @@ public:
             stmt_.h = SQL_NULL_HSTMT;
             return Fail(SQL_HANDLE_DBC, session_->dbc, "could not allocate a statement");
         }
-        std::u16string text = Wide(sql);
+        std::string locked;
+        const UltraDbResult rewritten = ultradb_internal::MssqlRowLocks(sql, locked);
+        if (!rewritten) return rewritten;
+        std::u16string text = Wide(locked);
         if (!SQL_SUCCEEDED(SQLPrepareW(stmt_.h, WidePtr(text), static_cast<SQLINTEGER>(text.size()))))
             return Fail(SQL_HANDLE_STMT, stmt_.h, "prepare failed");
         SQLSMALLINT count = 0;
@@ -870,6 +874,11 @@ public:
 
     std::string DriverName() const override { return kDriverId; }
     std::string BeginTransactionSql() const override { return "BEGIN TRANSACTION"; }
+    // The same clause as PostgreSQL's and MySQL's, so a caller writes one
+    // SELECT for every engine: T-SQL has no such clause, and every statement
+    // this driver runs goes through MssqlRowLocks, which turns it into a
+    // WITH (UPDLOCK, ROWLOCK) hint after each table - or refuses it.
+    std::string RowLockSuffix() const override { return " FOR UPDATE"; }
 
     // [name], a ']' inside doubled - what SQL Server takes whatever
     // QUOTED_IDENTIFIER is set to.
@@ -1034,11 +1043,14 @@ private:
 
     UltraDbResult PrepareLocked(const std::string& sql, SQLHSTMT& stmt, SQLSMALLINT& paramCount) {
         stmt = SQL_NULL_HSTMT;
+        std::string locked;
+        const UltraDbResult rewritten = ultradb_internal::MssqlRowLocks(sql, locked);
+        if (!rewritten) return rewritten;
         if (!SQL_SUCCEEDED(SQLAllocHandle(SQL_HANDLE_STMT, session_->dbc, &stmt))) {
             stmt = SQL_NULL_HSTMT;
             return Fail(SQL_HANDLE_DBC, session_->dbc, "could not allocate a statement");
         }
-        std::u16string text = Wide(sql);
+        std::u16string text = Wide(locked);
         if (!SQL_SUCCEEDED(SQLPrepareW(stmt, WidePtr(text), static_cast<SQLINTEGER>(text.size())))) {
             UltraDbResult r = Fail(SQL_HANDLE_STMT, stmt, "prepare failed");
             SQLFreeHandle(SQL_HANDLE_STMT, stmt);
@@ -1056,12 +1068,15 @@ private:
     UltraDbResult RunLocked(const std::string& sql, const UltraDbParams& params, UltraDbResultSet& out,
                             bool* returnsRows, bool cancellable) {
         out.Clear();
+        std::string locked;
+        const UltraDbResult rewritten = ultradb_internal::MssqlRowLocks(sql, locked);
+        if (!rewritten) return rewritten;
         Stmt stmt;
         if (!SQL_SUCCEEDED(SQLAllocHandle(SQL_HANDLE_STMT, session_->dbc, &stmt.h))) {
             stmt.h = SQL_NULL_HSTMT;
             return Fail(SQL_HANDLE_DBC, session_->dbc, "could not allocate a statement");
         }
-        std::u16string text = Wide(sql);
+        std::u16string text = Wide(locked);
         BoundParams bound;
         SQLRETURN executed;
         if (params.empty()) {

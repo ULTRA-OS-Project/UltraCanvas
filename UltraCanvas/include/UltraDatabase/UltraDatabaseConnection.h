@@ -3,6 +3,7 @@
 // refer to it by that name everywhere else. Registration does not open a
 // socket/file; the connection is opened lazily on first use (Stage 1 keeps a
 // single physical connection per name — pooling arrives in Stage 2).
+// Version: 0.2.1 - UltraDb_RowLockSuffix on SQL Server
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -39,7 +40,12 @@ UltraDbResult UltraDb_OpenConnection(const std::string& name);
 
 // The clause this connection's engine needs to lock a row being read for
 // update ("" or " FOR UPDATE"). Callers that read a counter and write it back
-// append this to the SELECT; see IUltraDbConnection::RowLockSuffix.
+// append this to the SELECT; see IUltraDbConnection::RowLockSuffix. On SQL
+// Server, which has no FOR UPDATE, the driver turns it into a
+// WITH (UPDLOCK, ROWLOCK) hint after each table of the SELECT's FROM; a
+// SELECT it cannot place the hints in (a subquery or a function in FROM, a
+// UNION, a table with hints of its own) is refused with Unsupported - never
+// run unlocked. So the one SELECT works on every engine.
 std::string UltraDb_RowLockSuffix(const std::string& connection);
 
 struct UltraDbConnectionInfo {

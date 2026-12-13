@@ -63,6 +63,43 @@ TEST(mssql_batches_ignore_go_in_text_and_comments) {
     REQUIRE_EQ(Batches("GOTO done\ndone:\nSELECT 1 AS go").size(), (size_t)1);
 }
 
+// ===== ROW LOCKS (no server) =====
+
+namespace {
+
+std::string Locked(const std::string& sql) {
+    std::string out;
+    const UltraDbResult r = ultradb_internal::MssqlRowLocks(sql, out);
+    return r.success ? out : "REFUSED";
+}
+
+} // namespace
+
+TEST(mssql_row_lock_becomes_table_hints) {
+    REQUIRE_EQ(Locked("SELECT naechste FROM sequenz WHERE name = ? FOR UPDATE"),
+               std::string("SELECT naechste FROM sequenz WITH (UPDLOCK, ROWLOCK) WHERE name = ?"));
+    // Schema, brackets, an alias (with or without AS), joins and lists.
+    REQUIRE_EQ(Locked("select a.x from [dbo].[t one] as a join dbo.u b on b.id = a.id, v for update;"),
+               std::string("select a.x from [dbo].[t one] as a WITH (UPDLOCK, ROWLOCK) join dbo.u b WITH (UPDLOCK, ROWLOCK) "
+                           "on b.id = a.id, v WITH (UPDLOCK, ROWLOCK);"));
+    REQUIRE_EQ(Locked("SELECT n FROM t LEFT OUTER JOIN u ON u.k = t.k WHERE t.k IN (SELECT k FROM w) ORDER BY n FOR UPDATE"),
+               std::string("SELECT n FROM t WITH (UPDLOCK, ROWLOCK) LEFT OUTER JOIN u WITH (UPDLOCK, ROWLOCK) ON u.k = t.k "
+                           "WHERE t.k IN (SELECT k FROM w) ORDER BY n"));
+    // Text, names and comments are not read as clauses.
+    REQUIRE_EQ(Locked("SELECT 'FROM x' AS [from] FROM t /* FROM y */ WHERE c = 'for update' FOR UPDATE"),
+               std::string("SELECT 'FROM x' AS [from] FROM t WITH (UPDLOCK, ROWLOCK) /* FROM y */ WHERE c = 'for update'"));
+    // Without FOR UPDATE nothing changes; T-SQL's own cursor FOR UPDATE neither.
+    REQUIRE_EQ(Locked("SELECT * FROM t"), std::string("SELECT * FROM t"));
+    REQUIRE_EQ(Locked("DECLARE c CURSOR FOR SELECT * FROM t FOR UPDATE"),
+               std::string("DECLARE c CURSOR FOR SELECT * FROM t FOR UPDATE"));
+    // What cannot carry the hint is refused, never run unlocked.
+    REQUIRE_EQ(Locked("SELECT * FROM (SELECT 1 AS a) s FOR UPDATE"), std::string("REFUSED"));
+    REQUIRE_EQ(Locked("SELECT a FROM t UNION SELECT a FROM u FOR UPDATE"), std::string("REFUSED"));
+    REQUIRE_EQ(Locked("SELECT * FROM t WITH (NOLOCK) FOR UPDATE"), std::string("REFUSED"));
+    REQUIRE_EQ(Locked("SELECT * FROM dbo.f(1) FOR UPDATE"), std::string("REFUSED"));
+    REQUIRE_EQ(Locked("SELECT 1 FOR UPDATE"), std::string("REFUSED"));
+}
+
 // ===== AGAINST A SERVER =====
 
 TEST(mssql_values_round_trip) {
@@ -382,4 +419,54 @@ TEST(mssql_driver_ids_and_no_documents) {
     UltraDb_RegisterConnection(cfg);
     REQUIRE(UltraDb_OpenConnection("mssql_test_bad").code == UltraDbResultCode::InvalidArgument);
     UltraDb_CloseConnection("mssql_test_bad");
+}
+
+TEST(mssql_row_lock_serialises_a_counter) {
+    if (!ultradb_test::OpenMssqlTestConnection(kConn)) return;
+    const char* other = "mssql_test_lock";
+    if (!ultradb_test::OpenMssqlTestConnection(other)) return;
+    REQUIRE_EQ(UltraDb_RowLockSuffix(kConn), std::string(" FOR UPDATE"));
+    REQUIRE(UltraDb_Exec(kConn, "IF OBJECT_ID('ut_counter') IS NOT NULL DROP TABLE ut_counter; "
+                                "CREATE TABLE ut_counter(name nvarchar(20) PRIMARY KEY, next_value int NOT NULL); "
+                                "INSERT INTO ut_counter VALUES ('invoice', 1), ('order', 1)").success);
+    const std::string select = "SELECT next_value FROM ut_counter WHERE name = ?" + UltraDb_RowLockSuffix(kConn);
+    // The first transaction holds the row...
+    UltraDbHandle first = UltraDb_Begin(kConn);
+    UltraDbResultSet rs;
+    REQUIRE(UltraDb_QueryInTx(first, select, { "invoice" }, rs).success);
+    REQUIRE_EQ(rs.Row(0)["next_value"].AsInt64(), int64_t(1));
+    // ...so the second one's locking read waits for it,
+    std::atomic<bool> read{false};
+    int64_t seen = 0;
+    std::thread second([&] {
+        UltraDbHandle tx = UltraDb_Begin(other);
+        UltraDbResultSet r2;
+        if (UltraDb_QueryInTx(tx, select, { "invoice" }, r2).success && !r2.Empty()) seen = r2.Row(0)["next_value"].AsInt64();
+        read = true;
+        UltraDb_ExecInTx(tx, "UPDATE ut_counter SET next_value = next_value + 1 WHERE name = ?", { "invoice" });
+        UltraDb_Commit(tx);
+    });
+    // ...while a plain read and another row stay free.
+    const char* reader = "mssql_test_reader";
+    if (!ultradb_test::OpenMssqlTestConnection(reader)) return;
+    UltraDbResultSet plain;
+    REQUIRE(UltraDb_Query(reader, "SELECT next_value FROM ut_counter WHERE name = ?", { "invoice" }, plain).success);
+    UltraDbHandle third = UltraDb_Begin(reader);
+    REQUIRE(UltraDb_QueryInTx(third, select, { "order" }, plain).success);
+    REQUIRE(UltraDb_Rollback(third).success);
+    UltraDb_CloseConnection(reader);
+    std::this_thread::sleep_for(std::chrono::milliseconds(800));
+    REQUIRE(!read);
+    REQUIRE(UltraDb_ExecInTx(first, "UPDATE ut_counter SET next_value = next_value + 1 WHERE name = ?", { "invoice" }).success);
+    REQUIRE(UltraDb_Commit(first).success);
+    second.join();
+    REQUIRE(read);
+    REQUIRE_EQ(seen, int64_t(2));   // the committed value, not the one both would have read
+    REQUIRE(UltraDb_Query(kConn, "SELECT next_value FROM ut_counter WHERE name = 'invoice'", {}, rs).success);
+    REQUIRE_EQ(rs.Row(0)["next_value"].AsInt64(), int64_t(3));
+    // A SELECT the lock cannot be placed in is refused, not run unlocked.
+    UltraDbResult r = UltraDb_Query(kConn, "SELECT * FROM (SELECT 1 AS a) s" + UltraDb_RowLockSuffix(kConn), {}, rs);
+    REQUIRE(r.code == UltraDbResultCode::Unsupported);
+    UltraDb_CloseConnection(other);
+    UltraDb_Exec(kConn, "DROP TABLE ut_counter");
 }

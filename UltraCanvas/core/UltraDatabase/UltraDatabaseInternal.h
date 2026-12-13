@@ -85,6 +85,15 @@ size_t MssqlSkip(const std::string& sql, size_t i);
 // GO count says; batches of only space and comments dropped.
 std::vector<std::string> MssqlBatches(const std::string& sql);
 
+// A SELECT ending in FOR UPDATE - what UltraDb_RowLockSuffix appends on every
+// server engine - rewritten for SQL Server, which has no such clause: the
+// clause taken off and WITH (UPDLOCK, ROWLOCK) put after each table of its
+// FROM, so each row it reads is locked until the transaction ends, as
+// PostgreSQL and MySQL lock them. Any other text comes back unchanged;
+// a FOR UPDATE that cannot be placed (a subquery in FROM, a UNION, a table
+// with hints of its own) is Unsupported, never run without its lock.
+UltraDbResult MssqlRowLocks(const std::string& sql, std::string& out);
+
 // Rewrite UltraDatabase's `?` placeholders into PostgreSQL's `$1, $2, ...`,
 // leaving a `?` inside a string literal, a quoted identifier, a dollar-quoted
 // body or a comment untouched. Declared here so the suite can test it even in

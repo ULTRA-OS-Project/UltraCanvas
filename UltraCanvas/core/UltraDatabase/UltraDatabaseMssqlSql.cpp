@@ -6,8 +6,13 @@
 // SQL Server runs as one unit: CREATE PROCEDURE / VIEW / TRIGGER must each be
 // the only statement of theirs, which is why scripts are written with GO.
 //
+// And a SELECT ... FOR UPDATE - the row lock UltraDb_RowLockSuffix gives
+// every server engine - turned into what SQL Server takes instead: a
+// WITH (UPDLOCK, ROWLOCK) hint after each table it reads.
+//
 // Plain text, no ODBC: compiled into every build, so the suite tests it even
 // where the driver itself is not built.
+// Version: 0.2.0 - SELECT ... FOR UPDATE given as table hints (MssqlRowLocks)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
@@ -139,6 +144,157 @@ std::vector<std::string> MssqlBatches(const std::string& sql) {
     }
     emit(n, 1);
     return out;
+}
+
+// ===== ROW LOCKS =====
+
+namespace {
+
+enum class TokKind { Word, Name, Text, Punct };
+
+struct Tok {
+    TokKind kind;
+    size_t begin, end;   // in the statement
+    int depth;           // parentheses around it
+    std::string upper;   // a word, upper-cased
+};
+
+bool IsWordChar(char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '@' || c == '#' || c == '$' ||
+           static_cast<unsigned char>(c) >= 0x80;
+}
+
+std::vector<Tok> Tokens(const std::string& sql) {
+    std::vector<Tok> out;
+    int depth = 0;
+    const size_t n = sql.size();
+    size_t i = 0;
+    while (i < n) {
+        const char c = sql[i];
+        if (IsSpace(c)) { ++i; continue; }
+        const size_t past = MssqlSkip(sql, i);
+        if (past > i) {
+            if (c == '[' || c == '"') out.push_back({ TokKind::Name, i, past, depth, {} });
+            else if (c == '\'') out.push_back({ TokKind::Text, i, past, depth, {} });
+            // a comment: nothing
+            i = past;
+            continue;
+        }
+        if ((c == 'N' || c == 'n') && i + 1 < n && sql[i + 1] == '\'') {   // N'...'
+            const size_t end = MssqlSkip(sql, i + 1);
+            out.push_back({ TokKind::Text, i, end, depth, {} });
+            i = end;
+            continue;
+        }
+        if (IsWordChar(c)) {
+            size_t j = i;
+            while (j < n && IsWordChar(sql[j])) ++j;
+            std::string upper = sql.substr(i, j - i);
+            for (char& ch : upper) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+            out.push_back({ TokKind::Word, i, j, depth, upper });
+            i = j;
+            continue;
+        }
+        if (c == ')') --depth;
+        out.push_back({ TokKind::Punct, i, i + 1, depth, std::string(1, c) });
+        if (c == '(') ++depth;
+        ++i;
+    }
+    return out;
+}
+
+bool IsWord(const Tok& t, const char* word) { return t.kind == TokKind::Word && t.upper == word; }
+bool IsPunct(const Tok& t, char c) { return t.kind == TokKind::Punct && t.upper[0] == c; }
+
+// Words that end a table reference (no alias is spelled like them).
+bool EndsTableRef(const Tok& t) {
+    static const char* const words[] = { "WHERE", "GROUP", "HAVING", "ORDER", "OPTION", "FOR", "JOIN", "INNER",
+                                         "LEFT", "RIGHT", "FULL", "CROSS", "OUTER", "ON", "WITH", "UNION",
+                                         "EXCEPT", "INTERSECT", "APPLY", "PIVOT", "UNPIVOT", "TABLESAMPLE",
+                                         "WINDOW", "INTO" };
+    if (t.kind != TokKind::Word) return false;
+    for (const char* w : words)
+        if (t.upper == w) return true;
+    return false;
+}
+
+UltraDbResult NoLock(const std::string& why) {
+    return UltraDbResult::Error(UltraDbResultCode::Unsupported,
+                                "SQL Server locks rows with a table hint, and this SELECT ... FOR UPDATE "
+                                "cannot be given one: " + why,
+                                "sqlserver");
+}
+
+} // namespace
+
+const char* const kMssqlRowLockHint = " WITH (UPDLOCK, ROWLOCK)";
+
+UltraDbResult MssqlRowLocks(const std::string& sql, std::string& out) {
+    out = sql;
+    std::vector<Tok> t = Tokens(sql);
+    while (!t.empty() && IsPunct(t.back(), ';')) t.pop_back();
+    const size_t n = t.size();
+    if (n < 3 || !IsWord(t[n - 2], "FOR") || !IsWord(t[n - 1], "UPDATE") || t[n - 2].depth != 0) return UltraDbResult::Ok();
+    // DECLARE ... CURSOR FOR SELECT ... FOR UPDATE is T-SQL's own: left alone.
+    if (!IsWord(t[0], "SELECT")) return UltraDbResult::Ok();
+    const size_t last = n - 2;   // the FOR
+    std::vector<size_t> inserts;
+    bool inFrom = false, expectTable = false, sawFrom = false;
+    for (size_t i = 1; i < last; ++i) {
+        const Tok& k = t[i];
+        if (k.depth != 0) continue;
+        if (IsWord(k, "UNION") || IsWord(k, "EXCEPT") || IsWord(k, "INTERSECT"))
+            return NoLock("it combines several SELECTs");
+        if (IsWord(k, "APPLY") || IsWord(k, "PIVOT") || IsWord(k, "UNPIVOT"))
+            return NoLock("it uses " + k.upper);
+        if (IsWord(k, "INTO")) return NoLock("it is a SELECT ... INTO");
+        if (IsWord(k, "FROM")) {
+            if (sawFrom) return NoLock("it has more than one FROM");
+            inFrom = sawFrom = expectTable = true;
+            continue;
+        }
+        if (!inFrom) continue;
+        if (IsWord(k, "WHERE") || IsWord(k, "GROUP") || IsWord(k, "HAVING") || IsWord(k, "ORDER") ||
+            IsWord(k, "OPTION") || IsWord(k, "WINDOW")) {
+            inFrom = expectTable = false;
+            continue;
+        }
+        if (IsWord(k, "JOIN") || IsPunct(k, ',')) { expectTable = true; continue; }
+        if (!expectTable) continue;   // an ON condition, a join's kind
+        // A table: a name of up to four parts, then an alias.
+        if (IsPunct(k, '(')) return NoLock("it reads from a subquery");
+        if (k.kind != TokKind::Word && k.kind != TokKind::Name) return NoLock("a table could not be read");
+        size_t j = i;
+        while (j + 2 < last && IsPunct(t[j + 1], '.') && (t[j + 2].kind == TokKind::Word || t[j + 2].kind == TokKind::Name))
+            j += 2;
+        if (j + 1 < last && IsPunct(t[j + 1], '(')) return NoLock("it reads from a table-valued function");
+        if (j + 1 < last && IsWord(t[j + 1], "AS")) {
+            j += 2;
+            if (j >= last) return NoLock("an alias is missing");
+        } else if (j + 1 < last && ((t[j + 1].kind == TokKind::Word && !EndsTableRef(t[j + 1])) ||
+                                    t[j + 1].kind == TokKind::Name)) {
+            j += 1;
+        }
+        if (j + 1 < last && IsWord(t[j + 1], "WITH")) return NoLock("a table already has hints of its own");
+        inserts.push_back(t[j].end);
+        expectTable = false;
+        i = j;
+    }
+    if (inserts.empty()) return NoLock("it reads no table");
+    // The text with each hint after its table, and FOR UPDATE taken off.
+    std::string rewritten;
+    size_t from = 0;
+    for (size_t at : inserts) {
+        rewritten.append(sql, from, at - from);
+        rewritten += kMssqlRowLockHint;
+        from = at;
+    }
+    size_t cut = t[last].begin;
+    while (cut > from && IsSpace(sql[cut - 1])) --cut;
+    rewritten.append(sql, from, cut - from);
+    rewritten.append(sql, t[n - 1].end, std::string::npos);   // what followed: a ';', a comment
+    out = rewritten;
+    return UltraDbResult::Ok();
 }
 
 } // namespace ultradb_internal

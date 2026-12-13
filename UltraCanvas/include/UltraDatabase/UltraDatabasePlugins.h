@@ -112,7 +112,8 @@ public:
     // COMMITTED will happily let both transactions read the old value, so it
     // needs an explicit row lock. Empty by default, because a driver that
     // serialises writers wants no clause at all - and because SQLite rejects
-    // "FOR UPDATE" outright.
+    // "FOR UPDATE" outright. SQL Server's driver answers " FOR UPDATE" too
+    // and rewrites the clause into table hints itself (MssqlRowLocks).
     virtual std::string RowLockSuffix() const { return std::string(); }
 
     // A name quoted for this engine's SQL text. The default is the SQL
