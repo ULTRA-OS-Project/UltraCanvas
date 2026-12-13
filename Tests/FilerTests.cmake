@@ -340,6 +340,34 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FilerFollowsUploadsTest")
 endif()
 
+# FilerFtpServerTest - UltraFiler's remote drives against a real FTP server:
+# the commands a batch of uploads puts on the wire (one listing of the folder
+# after the last, not one per file), mayExist, a refused upload reaching
+# onTransferFailed, DropQueuedTransfers. Skips unless ULTRAFILER_FTP_TEST_URL
+# names a server (Tests/ftp_test_server.py starts one). Needs UltraCloud.
+if(TARGET UltraCanvas AND TARGET UltraCloudUI)
+    message(STATUS "  Building FilerFtpServerTest...")
+    add_executable(FilerFtpServerTest
+        ${_FT_DIR}/FilerFtpServerTest.cpp
+        ${_FT_DIR}/../Apps/UltraFiler/UltraFilerRemoteDrives.cpp
+        ${_FT_DIR}/../Apps/UltraFiler/UltraFilerDeviceProvider.cpp
+    )
+    target_include_directories(FilerFtpServerTest PRIVATE
+        ${_FT_INCLUDE_DIR}
+        ${_FT_DIR}/../Apps/UltraFiler
+    )
+    target_compile_features(FilerFtpServerTest PRIVATE cxx_std_20)
+    target_compile_definitions(FilerFtpServerTest PRIVATE ULTRAFILER_HAS_ULTRACLOUD=1)
+    # UltraCloudUI before the core library, as for UltraFiler itself.
+    target_link_libraries(FilerFtpServerTest PRIVATE UltraCloudUI UltraCanvas)
+    set_target_properties(FilerFtpServerTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME FilerFtpServerTest COMMAND FilerFtpServerTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: FilerFtpServerTest")
+endif()
+
 # ===== FILE REMOVAL TEST =====
 # UltraCanvasFileRemoval, the delete under the Filer's: files, folders, trees
 # with links (removed as links), and why a removal failed. On Windows the four
