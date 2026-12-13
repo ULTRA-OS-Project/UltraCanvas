@@ -1,17 +1,21 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
+// Version: 0.5.0 - the magnification glass (display.magnifier.*)
 // Version: 0.4.0 - features.<key> (field, menu, off) and features.emoji-set
 // Version: 0.3.1 - ChatMarks under "chats.pinned" and "chats.unread"
 // Version: 0.3.0 - the relay server (networks.relay)
 // Version: 0.2.0 - the look is system, light or dark
 // Version: 0.1.0
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettings.h"
 
 #include "UltraCanvasAppSettings.h"
+#include "UltraCanvasScreenAreaPicker.h"   // the magnification glass's limits
 #include "UltraLocalisation/UltraLocalisation.h"
+
+#include <algorithm>
 
 namespace ChatCube {
 
@@ -55,6 +59,12 @@ void Settings::Load() {
                                      defaults.features.Get(f)));
     }
     emojiSet = file.GetString("features.emoji-set", defaults.emojiSet);
+    magnifierEnabled = file.GetBool("display.magnifier.enabled", defaults.magnifierEnabled);
+    magnifierFactor = std::clamp(file.GetInt("display.magnifier.factor", defaults.magnifierFactor),
+                                 UltraCanvas::ScreenArea::kMinMagnifierFactor,
+                                 UltraCanvas::ScreenArea::kMaxMagnifierFactor);
+    magnifierSize = std::clamp(file.GetInt("display.magnifier.size", defaults.magnifierSize),
+                               UltraCanvas::ScreenArea::kMinMagnifierSize, UltraCanvas::ScreenArea::kMaxMagnifierSize);
 }
 
 bool Settings::Save() const {
@@ -70,6 +80,9 @@ bool Settings::Save() const {
     file.Set("networks.relay", relayServer);
     for (Feature f : kAllFeatures) file.Set(std::string("features.") + FeatureKey(f), PlaceKey(features.Get(f)));
     file.Set("features.emoji-set", emojiSet);
+    file.Set("display.magnifier.enabled", magnifierEnabled);
+    file.Set("display.magnifier.factor", magnifierFactor);
+    file.Set("display.magnifier.size", magnifierSize);
     return file.Save();
 }
 

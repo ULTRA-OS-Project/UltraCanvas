@@ -20,16 +20,54 @@
 // it (UltraSnip and ChatCube wait a moment after hiding: the window system
 // takes the window off the screen after the call returns).
 //
+// The picker is over everything and answers whatever had the keyboard. Its
+// window is kept above every other (WindowConfig::alwaysOnTop): asked for by
+// a key no window was given - Print Screen through a hook - the program has
+// not had the last input, and Windows and many X11 window managers then
+// leave a new window under the one in use, without the keyboard. For the
+// same reason Escape and Enter are held for the whole desktop while the
+// picker is open (UltraCanvasGlobalShortcut, on Windows and X11), so they
+// reach it wherever the keyboard is. A window of the program's own that
+// belongs over the picker (a bar) is kept above it with
+// UltraCanvasWindowBase::SetAlwaysOnTop(true) and raised after Open.
+//
 // Screen pixels are the pixels of UltraCanvasDesktopShell::ListScreens and
-// of the capture. On macOS windows are placed in points; the picker turns
-// one into the other with the window's backing scale and opens above the
-// menu bar and the Dock.
+// of the capture. On macOS windows are placed in points, which ListScreens
+// counts there too, and the capture is one display in its own pixels - the
+// one the mouse pointer is on; the picker turns one into the other with
+// the capture's scale (DesktopScreenImage::scale) and opens on that
+// display, above the menu bar and the Dock. GetPlacement says where the
+// picker lies in the units of ListScreens on every platform.
+//
+// The mouse pointer magnification glass - UltraPaint's, for the same end: a
+// square in a corner of the screen that shows the capture's pixels around
+// the pointer enlarged, with a crosshair on the pointer's own pixel and the
+// rectangle being dragged drawn over them, so a corner of the area can be
+// put on a pixel. It shows while an area is chosen (Rectangle mode, and a
+// drag in Window mode), takes no click - a drag passes beneath it - and
+// moves to another corner when the pointer comes near. On by default, four
+// times the screen's size, 180 logical pixels across; SetMagnifier changes
+// that or turns it off. It lies in the very corner; a caller with a window
+// of its own over the picker (a bar) says where that is (SetCoveredArea),
+// and a corner the window reaches gives way to it.
 //
 // Moved here from UltraSnip (Apps/UltraSnip/ui/UltraSnipOverlay.*,
 // UltraSnipCapture.*), which it serves along with ChatCube's screenshot
 // button. Docs: Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md
+// Version: 1.3.1 - SetCoveredArea: the glass lies in the very corner and gives way only to what
+//                  the caller keeps over the picker (it started where the hint starts)
+// Version: 1.3.0 - the mouse pointer magnification glass (SetMagnifier), as UltraPaint has it
+// Version: 1.2.2 - X11, Windows: at a display scale above 1 (125 %, 150 %, 200 %) the picker is
+//                  the size of the capture and shows it one pixel to one; it was that many
+//                  times too large, and a drag chose other pixels than it showed
+// Version: 1.2.1 - macOS: the picker opens on the display the capture shows (any of them)
+// Version: 1.2.0 - GetPlacement: the screen rectangle the picker covers, in the units windows
+//                  are placed in (a bar kept above it goes onto a monitor it covers)
+// Version: 1.1.0 - the picker's window is kept above every other, and Escape and Enter are held
+//                  for it while it is open: it answers after a key that no window had (the
+//                  Print Screen key through a hook), when the system leaves the keyboard elsewhere
 // Version: 1.0.0 - from UltraSnip's overlay 0.4.0 and its capture helpers
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASSCREENAREAPICKER_H
@@ -38,6 +76,7 @@
 #include "UltraCanvasClipboardDib.h"
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasWindow.h"
 
@@ -83,6 +122,18 @@ bool CropToRgba(const DesktopScreenImage& shot, const Rect2Di& area, ClipboardDi
 // topmost window under `point`; -1 when none is
 int TopmostWindowAt(const std::vector<ScreenAreaWindow>& windows, const Point2Di& point);
 
+// The mouse pointer magnification glass: how large the square may be
+// (logical pixels) and how many times the screen's size it shows. The sizes
+// are UltraPaint's; the factor goes further (UltraPaint's ends at four, on
+// top of a view that zooms itself) and starts at four times, a pixel being
+// all a corner of a snip is placed by.
+constexpr int kMinMagnifierSize = 100;
+constexpr int kMaxMagnifierSize = 400;
+constexpr int kDefaultMagnifierSize = 180;
+constexpr int kMinMagnifierFactor = 2;
+constexpr int kMaxMagnifierFactor = 6;
+constexpr int kDefaultMagnifierFactor = 4;
+
 // The windows Window mode offers: every window of
 // UltraCanvasDesktopShell::ListWindows that is not minimized and not kept
 // out of the taskbar, with its bounds, bottom first. Empty where the
@@ -112,6 +163,18 @@ public:
     void SetScale(float scale) { scale_ = scale; }
     // Where the hint line starts from the top (logical)
     void SetHintTop(float top) { hintTop_ = top; RequestRedraw(); }
+    // What the caller keeps over the marquee - a bar - in the element's
+    // (logical) coordinates; empty for nothing. A corner of the glass that
+    // would lie under it lies below it (a top corner) or above it.
+    void SetCoveredArea(const Rect2Df& area);
+    // The capture, one pixel of it `scale` to a logical pixel: what the
+    // magnification glass enlarges. Without it there is no glass.
+    void SetPicture(std::shared_ptr<UCImage> picture) { picture_ = std::move(picture); RequestRedraw(); }
+    // The magnification glass: whether it shows, how many times the
+    // screen's size (2 to 6) and how large the square is (100 to 400
+    // logical pixels); out-of-range values are brought into range
+    void SetMagnifier(bool enabled, int factor = ScreenArea::kDefaultMagnifierFactor,
+                      int size = ScreenArea::kDefaultMagnifierSize);
 
     // A selection: the rectangle in the element's (logical) coordinates
     std::function<void(const Rect2Df&)> onSelected;
@@ -132,6 +195,14 @@ private:
     void DrawPill(IRenderContext* ctx, const std::string& text, float centreX, float y, bool below);
     int WindowUnder(const Point2Di& point) const;
     bool Finish(const Rect2Df& rect);
+    // The glass: whether it shows now, where it lies in `corner` (0 top
+    // left, 1 top right, 2 bottom left, 3 bottom right), the move out of
+    // the pointer's way, and its picture with `hole` (the rectangle being
+    // dragged, logical; empty for none) over it
+    bool ShowsMagnifier() const;
+    Rect2Df MagnifierRectForCorner(int corner) const;
+    void KeepMagnifierClear();
+    void DrawMagnifier(IRenderContext* ctx, const Rect2Df& hole);
 
     ScreenAreaMode mode_ = ScreenAreaMode::Rectangle;
     std::vector<Window> windows_;
@@ -143,6 +214,12 @@ private:
     Point2Di current_;
     int hoverWindow_ = -1;
     bool done_ = false;
+    std::shared_ptr<UCImage> picture_;
+    bool magnifierEnabled_ = true;
+    int magnifierFactor_ = ScreenArea::kDefaultMagnifierFactor;
+    int magnifierSize_ = ScreenArea::kDefaultMagnifierSize;
+    int magnifierCorner_ = 1;
+    Rect2Df covered_;
 };
 
 class UltraCanvasScreenAreaPicker {
@@ -165,9 +242,27 @@ public:
     // The shape the marquee takes while it is open
     void SetMode(ScreenAreaMode mode);
     void SetHintTop(float top);
+    // The mouse pointer magnification glass (see the top of this file):
+    // shown or not, how many times the screen's size (2 to 6, 4 unless
+    // set) and the square's size in logical pixels (100 to 400, 180 unless
+    // set). Before Open or while open.
+    void SetMagnifier(bool enabled, int factor = ScreenArea::kDefaultMagnifierFactor,
+                      int size = ScreenArea::kDefaultMagnifierSize);
+    // The rectangle of the screen a window of the caller's covers over the
+    // open picker (a bar), in the units of GetPlacement - what a window is
+    // placed in; with its frame, if the system gave it one. The glass keeps
+    // out from under it. An empty rectangle: nothing is over the picker.
+    // While open; again whenever that window moves.
+    void SetCoveredArea(const Rect2Di& area);
     bool IsOpen() const { return window_ != nullptr && open_; }
+    // The rectangle of the screen the open picker covers, in the units a
+    // window is placed in and UltraCanvasDesktopShell::ListScreens counts:
+    // the capture's pixels on X11 and Windows, points on macOS, where the
+    // capture is one display. A window kept above the picker
+    // belongs on a monitor this touches. False while the picker is closed.
+    bool GetPlacement(Rect2Di& area) const;
 
-    // The chosen rectangle in screen pixels (as ListScreens counts them).
+    // The chosen rectangle in screen pixels (the capture's).
     // Called after the picker window has closed; the picker may be destroyed
     // from a task posted to the UI thread, not from inside the callback.
     std::function<void(const Rect2Di&)> onSelected;
@@ -179,6 +274,9 @@ public:
 
 private:
     void Finish(bool selected, const Rect2Di& area);
+    // Escape and Enter for the whole desktop while the picker is open
+    void HoldKeys();
+    void ReleaseKeys();
 
     std::string title_ = "Screenshot";
     std::shared_ptr<UltraCanvasWindow> window_;
@@ -187,6 +285,14 @@ private:
     bool open_ = false;
     int shotX_ = 0, shotY_ = 0;
     float scale_ = 1.0f;
+    bool magnifierEnabled_ = true;
+    int magnifierFactor_ = ScreenArea::kDefaultMagnifierFactor;
+    int magnifierSize_ = ScreenArea::kDefaultMagnifierSize;
+    UltraCanvasGlobalShortcut escapeKey_;
+    UltraCanvasGlobalShortcut enterKey_;
+    // Gone with the picker: what a key press handed to the UI thread asks
+    // before it touches the picker
+    std::shared_ptr<int> alive_ = std::make_shared<int>(0);
 };
 
 } // namespace UltraCanvas

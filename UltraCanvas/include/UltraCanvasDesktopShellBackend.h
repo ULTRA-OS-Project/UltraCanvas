@@ -3,6 +3,8 @@
 // backend. Applications include UltraCanvasDesktopShell.h instead; this
 // header exists so OS/<Platform>/UltraCanvas*DesktopShell.cpp and the shared
 // core agree on one set of entry points.
+// Version: 1.14.0 - macOS: GetScreenSize, ListScreens and GetPointerPosition native
+//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
 // Version: 1.13.0 - GetPointerPosition
 // Version: 1.12.0 - EmbeddedHost: an in-program window manager answers where
 //                  no native backend does (Android's desktop mode)
@@ -19,7 +21,7 @@
 // Version: 1.4.0 - DesktopReplacement::Instead, the tray host, EndSession
 // Version: 1.3.0 - the Windows backend; ListNativeApplications;
 //                  in place of the system's desktop
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASDESKTOPSHELLBACKEND_H
@@ -47,6 +49,11 @@
         // from
         // OS/MacOS/UltraCanvasMacOSScreenCapture.mm
         #define ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE 1
+        // ...and its displays and the mouse pointer are asked natively
+        // (Quartz Display Services): GetScreenSize, ListScreens and
+        // GetPointerPosition come from
+        // OS/MacOS/UltraCanvasMacOSScreens.cpp
+        #define ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS 1
     #endif
 #endif
 
@@ -112,7 +119,7 @@ namespace DesktopShellBackend {
     bool GetScreenSize(int& width, int& height);
     // Every monitor, any order; empty when the platform tells none apart.
     std::vector<DesktopScreenInfo> ListScreens();
-    // Where the mouse pointer is, in the pixels of ListScreens; false (with
+    // Where the mouse pointer is, in the units of ListScreens; false (with
     // 0,0) where the platform does not say.
     bool GetPointerPosition(int& x, int& y);
     bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom);

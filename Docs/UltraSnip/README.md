@@ -19,13 +19,22 @@ bar, or press `Super+Shift+S` in any window: the screen freezes and you drag
 out the area. The button's right-click menu has the other shapes and the
 recordings.
 
-**With the Print Screen key.** While UltraSnip runs, Print Screen starts a
-snip with the shape, kind and delay chosen on its bar, as *Start* does. The
-key is taken from the system for it: on Windows it no longer opens the
-Snipping Tool then (a low-level keyboard hook swallows it), and Alt+Print
-Screen and Win+Print Screen stay the system's. *Settings > Behaviour > After
-a snip* switches it off. When UltraSnip is not running, Print Screen is the
-system's again.
+**With the Print Screen key.** While UltraSnip runs, Print Screen brings its
+bar up at the top centre of the screen, over the screen frozen and dimmed -
+what starting UltraSnip gives you (see *From the window*): drag out the area
+at once, or click a window, with the shape last chosen; or choose another
+shape, a video or a delay on the bar first. Escape or a right click puts
+everything back as it was - the bar goes again where UltraSnip's window was
+hidden, and a snip that was on show is on show again. The selection lies
+over every window, the one you were working in too, and Escape and Enter
+reach it whichever window had the keyboard. With a delay chosen on the bar
+the delay passes before the screen is frozen, so a menu can be opened
+first; with *Full screen* as the shape the whole screen is taken at once,
+there being nothing to choose. The key is taken from the system for it: on
+Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
+swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
+*Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
+running, Print Screen is the system's again.
 
 **In the background.** UltraDesktop starts `UltraSnip --background` with
 the desktop (ticked by default in its *Start with the desktop* menu): no
@@ -39,9 +48,12 @@ bar up at once, over the dimmed screen; should the running copy not answer
 own instead of saying that UltraSnip is already running.
 
 **From the window.** Start UltraSnip from the applications: its bar opens
-at the top centre of the screen the mouse pointer is on (on Wayland and macOS,
-which do not say where the pointer is, the primary screen), over the screen
-already dimmed. Until there is a snip its window is just its bar. Choose the shape and the kind (icons;
+at the top centre of the screen the mouse pointer is on, over the screen
+already dimmed. On Wayland, which does not say where the pointer is, that is
+the primary screen. On a Mac one display is dimmed and chosen from - the one
+the mouse pointer is on, a second display as well as the main one - and the
+bar opens on it; to snip another display, move the pointer there first.
+Until there is a snip its window is just its bar. Choose the shape and the kind (icons;
 each names itself in its tooltip) and the delay, and click *Start*
 (Ctrl+N):
 
@@ -58,6 +70,22 @@ in the picture, and comes back with the result.
 **From a prompt.** `UltraSnip --rectangle`, `--window` or `--screen` takes
 that snip at once; add `--video` for a recording and `--delay 3` (5, 10) for
 a wait. When UltraSnip is already running the request goes to it.
+
+## The magnification glass
+
+While you choose an area, a small square in a corner of the dimmed screen
+shows the pixels around the pointer four times enlarged, with a crosshair on
+the pointer's own pixel - the glass UltraPaint shows for its rectangle
+selection. It lies in the very corner: beside the bar, or below it where the
+bar reaches that far. Put the pointer where the area is to begin by looking at the
+glass, press, and drag: the rectangle is drawn in the glass too, so you see
+exactly which pixels the snip takes at the corner you are placing. When the
+pointer comes near the glass it moves to another corner; a drag passes
+beneath it. It shows for *Rectangle*, and while you drag an area with
+*Window* as the shape.
+
+*Settings > Display > Mouse pointer magnification glass* sets how much it
+enlarges (2x to 6x), how large it is, and whether it shows at all.
 
 ## Pictures
 
@@ -110,6 +138,7 @@ is saved.
 | Pictures > File type | The type a picture is written as. The useful ones come first - PNG, JPEG XL, AVIF, HEIC, WebP, JPEG - each greyed when this build cannot write it, and *Another type* lists every other picture type this build writes. *Settings for .type* opens the type's own quality and compression settings, the same ones the framework's Save dialog keeps for every application. The clipboard always gets a PNG. A type the build cannot write falls back to PNG and says so. |
 | Pictures > Saving | Whether every picture is written as it is taken, whether it goes to the clipboard, and the folder it is written to (*Choose folder*, or back to Pictures/Screenshots). |
 | Videos > Recording | The recording's container - MP4 with H.264, Matroska with H.264, WebM with VP9, each greyed when the build's FFmpeg lacks the encoder - the frame rate (5 to 60 a second) and the folder. |
+| Display > Mouse pointer magnification glass | The glass that shows the pixels around the pointer enlarged while you choose an area (see *The magnification glass*): whether it shows, how much it enlarges - 2x, 3x, 4x, 5x or 6x; 4x unless you change it - and how large it is (100 to 400 pixels, 180 at first). |
 | Behaviour > After a snip | Whether the UltraSnip window appears with the result after a snip started from the desktop's button, the shortcut or the command line, or stays out of the way: the picture is saved and copied and nothing appears (a recording still shows its bar). A snip taken from the window always returns to it. |
 
 ## Languages
@@ -134,7 +163,7 @@ change is kept in the settings folder and shows at the next start.
 |---|---|
 | `ui/UltraSnipTypes.h` | The request: shape, kind, delay, as JSON between starts |
 | `ui/UltraSnipCapture.*` | No UI: where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
-| `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the after-snip behaviour; the paths of a new snip |
+| `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the after-snip behaviour, the magnification glass; the paths of a new snip |
 | `ui/UltraSnipSettingsDialog.*` | The settings window: `UltraCanvasTreeView` of pages on the left, a page of `UltraCanvasRadio` / `UltraCanvasCheckbox` / `UltraCanvasSlider` / `UltraCanvasDropdown` controls on the right, the notes block at the foot - UltraFiler's settings window's skeleton |
 | *(framework)* `UltraCanvasScreenAreaPicker` | The selection: a borderless window the size of the screen showing the frozen capture (`UltraCanvasImageElement`) under the marquee element (the dimming, the rectangle and its size, the crosshair, the outlined window, the hint). It was `ui/UltraSnipOverlay.*`; it moved to the framework so ChatCube's screenshot button uses the same one - `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md` |
 | `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate into `VideoFXFrameRecorder`; the clock that leaves pauses out |

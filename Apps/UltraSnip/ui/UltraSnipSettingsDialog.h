@@ -1,9 +1,11 @@
 // Apps/UltraSnip/ui/UltraSnipSettingsDialog.h
 // UltraSnip's settings window, laid out as UltraFiler's: a tree of settings
 // pages on the left (Pictures > File type, Pictures > Saving, Videos >
-// Recording, Behaviour > After a snip) and the chosen page on the right,
+// Recording, Behaviour > After a snip, Display > Theme, Display > Mouse
+// pointer magnification glass) and the chosen page on the right,
 // with the page's "Restore defaults" and Close at the foot. Every change
 // applies at once (onChanged) and is saved; there is nothing to confirm.
+// Version: 0.2.0 - Display > Mouse pointer magnification glass
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once

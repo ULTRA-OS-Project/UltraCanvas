@@ -1,5 +1,7 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
+// Version: 2.15.1 - a tab dragged out and let go over its own window stays in that window instead
+//                  of opening a new one; ScreenPointFromEvent, ContentContainsScreenPoint
 // Version: 2.15.0 - the theme is this program's own choice: View > Theme (System, Light, Dark) and Toggle Theme set the
 //                  application's look (SetAppLook) instead of writing Appearance.conf, which changed every application
 // Version: 2.14.1 - Go to Line brings the status bar's Line / Col up to date
@@ -42,7 +44,7 @@
 // Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
 //                  and shortcut colours
 // Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -84,6 +86,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cerrno>
+#include <cmath>
 #include <unordered_set>
 #include <map>
 #include <fmt/os.h>
@@ -1126,6 +1129,13 @@ namespace {
                 return false;
             }
 
+            // Let go over this window itself: there is nowhere to move it to,
+            // the tab stays where it was
+            const Point2Di drop = ScreenPointFromEvent(screenX, screenY);
+            if (ContentContainsScreenPoint(drop.x, drop.y)) {
+                return false;
+            }
+
             // Extract the document without save prompts
             auto doc = ExtractDocument(tabIndex);
             if (!doc) {
@@ -2074,6 +2084,30 @@ namespace {
 
         UpdateStatusBar();
         return doc;
+    }
+
+    Point2Di UltraCanvasTextEditor::ScreenPointFromEvent(int x, int y) const {
+        // The window's native size over its logical one is the step between
+        // the two units: the display scale on X11 and Windows, 1 on macOS
+        int logicalWidth = 0, logicalHeight = 0, nativeWidth = 0, nativeHeight = 0;
+        GetWindowSize(logicalWidth, logicalHeight);
+        GetNativeWindowSize(nativeWidth, nativeHeight);
+        if (logicalWidth <= 0 || logicalHeight <= 0 || nativeWidth <= 0 || nativeHeight <= 0) {
+            return Point2Di(x, y);
+        }
+        return Point2Di(
+            static_cast<int>(std::lround(static_cast<double>(x) * nativeWidth / logicalWidth)),
+            static_cast<int>(std::lround(static_cast<double>(y) * nativeHeight / logicalHeight)));
+    }
+
+    bool UltraCanvasTextEditor::ContentContainsScreenPoint(int screenX, int screenY) const {
+        // The content's corner and the content's size, both in the screen's
+        // units: the window's position is its frame's corner
+        int left = 0, top = 0, width = 0, height = 0;
+        GetContentScreenOrigin(left, top);
+        GetNativeWindowSize(width, height);
+        return screenX >= left && screenX < left + width &&
+               screenY >= top && screenY < top + height;
     }
 
     int UltraCanvasTextEditor::AcceptDocument(std::shared_ptr<DocumentTab> doc) {

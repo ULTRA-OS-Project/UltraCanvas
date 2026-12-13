@@ -1,5 +1,6 @@
 // Apps/UltraSnip/ui/UltraSnipCapture.cpp
 // See the header.
+// Version: 0.3.1 - ToWindowUnits
 // Version: 0.3.0 - RectBetween, ClipRect, CropToRgba and TopmostWindowAt moved to the framework
 //                  (core/UltraCanvasScreenAreaPicker.cpp)
 // Version: 0.2.0 - the error texts go through Tr (UltraLocalisation)
@@ -21,6 +22,12 @@
 using namespace UltraCanvas;
 
 namespace UltraSnip {
+
+Rect2Di ToWindowUnits(const Rect2Di& pixels, float pixelsPerUnit) {
+    const float per = pixelsPerUnit > 0.0f ? pixelsPerUnit : 1.0f;
+    auto unit = [per](int value) { return static_cast<int>(std::lround(static_cast<float>(value) / per)); };
+    return Rect2Di(unit(pixels.x), unit(pixels.y), unit(pixels.width), unit(pixels.height));
+}
 
 Rect2Di PlaceBarOutside(const Rect2Di& region, const Rect2Di& screen, int barWidth, int barHeight, int gap) {
     int x = region.x + (region.width - barWidth) / 2;

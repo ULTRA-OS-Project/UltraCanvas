@@ -1,5 +1,8 @@
 // OS/Linux/UltraCanvasLinuxApplication.cpp
 // Complete Linux application implementation with all methods
+// Version: 1.14.1 - a window that appeared (MapNotify) or that the window manager has framed
+//                   (_NET_FRAME_EXTENTS) takes its position into its config: where it appeared is
+//                   no move, and the frame's corner is not the content's
 // Version: 1.14.0 - the destructor destroys the windows first, while the display still stands
 // Version: 1.13.0 - the desktop's look (DetectHostAppearanceNative): XSETTINGS fetched and
 //                   its manager's PropertyNotify heard, the config folders watched
@@ -8,7 +11,7 @@
 // Version: 1.10.0 - a held key is one press, its repeats, and one release: detectable
 //                   auto-repeat, and the fake releases dropped where the server lacks it
 // Version: 1.9.0 - Property events of a clipboard copy sent in pieces go to the clipboard
-// Last Modified: 2026-10-17
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxAccessibility.h"
@@ -755,6 +758,9 @@ namespace UltraCanvas {
             }
 
             case MapNotify: {
+                // Where the window appeared is where it is: the first move
+                // is a change of this place
+                if (targetWindow) targetWindow->RefreshConfigPosition();
                 event.type = UCEventType::WindowRepaint;
                 break;
             }
@@ -768,6 +774,13 @@ namespace UltraCanvas {
                 // we believe the window is minimized, becomes an event, so the
                 // initial NormalState written at first map is not a "restore".
                 event.type = UCEventType::Unknown;
+                // The window manager framed the window, or changed the frame:
+                // the window's position is the frame's corner, which this
+                // moves although the content stays where it is
+                static Atom frameExtentsAtom = XInternAtom(GetDisplay(), "_NET_FRAME_EXTENTS", False);
+                if (targetWindow && xEvent.xproperty.atom == frameExtentsAtom) {
+                    targetWindow->RefreshConfigPosition();
+                }
                 static Atom wmStateAtom = XInternAtom(GetDisplay(), "WM_STATE", False);
                 if (targetWindow && xEvent.xproperty.atom == wmStateAtom &&
                     xEvent.xproperty.state == PropertyNewValue) {

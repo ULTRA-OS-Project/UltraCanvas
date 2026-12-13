@@ -1,5 +1,12 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
+// Version: 2.18.2 - GetWindowPosition and onWindowMove give the outer frame's corner on X11 as on
+//                   Windows and macOS (the content's corner is GetContentScreenOrigin), and a
+//                   move brings GetConfig()'s x and y along there too
+// Version: 2.18.1 - onWindowMove is told a move on X11 too (TellMoveWithResize: the backend's hook,
+//                   called once a resize event has been taken)
+// Version: 2.18.0 - SetAlwaysOnTop: WindowConfig::alwaysOnTop changed while the window lives (a bar
+//                   over the screen-area picker, which is itself kept above every window)
 // Version: 2.17.0 - HandlePopupEscapeKey: Escape closes one popup per press, and its release
 //                   closes nothing (it closed the next popup, a submenu's parent menu, too)
 // Version: 2.16.0 - WindowType::Popup with a parentWindow is kept above that window only;
@@ -36,7 +43,7 @@
 //                  beneath it, so one can fade in or out as a whole
 // Version: 2.3.0 - WindowType::Notification (a toast: above everything, never focused)
 // Version: 2.2.0 - window drag overlay (content drawn above all elements)
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -190,7 +197,9 @@ namespace UltraCanvas {
         // WindowType::Desktop only: the part of the screen it covers, in
         // physical pixels of the whole virtual screen - one monitor of
         // UltraCanvasDesktopShell::ListScreens(), say. Empty (the default):
-        // the primary monitor on Windows, the whole screen on X11.
+        // the primary monitor on Windows, the whole screen on X11. macOS has
+        // no desktop window: the type is an ordinary window there and the
+        // area is not used.
         Rect2Di desktopArea;
     };
 
@@ -340,6 +349,10 @@ namespace UltraCanvas {
         std::function<bool()> onWindowClosing;
         std::function<void()> onWindowClosed;
         std::function<void(int, int)> onWindowResize;
+        // The window was moved, by the person or by the program: its new
+        // position as GetWindowPosition gives it - the outer frame's corner,
+        // which GetConfig()'s x and y hold by then. Not on Wayland, where a
+        // window is not told where it is
         std::function<void(int, int)> onWindowMove;
         std::function<void()> onWindowFocus;
         std::function<void()> onWindowBlur;
@@ -442,6 +455,18 @@ namespace UltraCanvas {
         // activate it marks it "wants attention" where it lies, or changes
         // the desktop under them. On X11; elsewhere the system decides.
         virtual void RaiseAndFocus() = 0;
+        // Kept above every other window from now on, or no longer: what
+        // WindowConfig::alwaysOnTop asks for when the window is made,
+        // changed while it lives - a bar that belongs over a window itself
+        // kept above everything (UltraSnip's, over the screen-area picker)
+        // and is an ordinary window the rest of the time. A window whose
+        // type decides its place (a notification, a tooltip, a popup, a lock
+        // screen, the desktop) keeps it. Windows, X11 and macOS; elsewhere
+        // only GetConfig().alwaysOnTop changes. On macOS the floating level,
+        // and one level above the application's WindowType::Overlay window
+        // while that is on screen - read when this is called, so a bar for
+        // the picker is put on top once the picker is open.
+        virtual void SetAlwaysOnTop(bool onTop) { config_.alwaysOnTop = onTop; }
         // False while the window lies on another virtual desktop than the
         // one in view - shown, yet not where the person can see it. True
         // for a window on every desktop, one not shown, and wherever the
@@ -641,10 +666,11 @@ namespace UltraCanvas {
         std::string GetWindowTitle() const { return config_.title; }
 
         /// Get the actual screen position of the window in native screen
-        /// coordinates. Platform backends override this to query the live
-        /// geometry (the cached config position can be stale on platforms that
-        /// don't report window moves, e.g. X11); the default returns the last
-        /// configured position.
+        /// coordinates: the corner of its outer frame (the title bar's), the
+        /// position SetWindowPosition takes - one read here and set again
+        /// leaves the window where it is. Platform backends override this to
+        /// query the live geometry; the default returns the last configured
+        /// position.
         virtual void GetWindowPosition(int& x, int& y) const {
             x = config_.x;
             y = config_.y;
@@ -652,8 +678,8 @@ namespace UltraCanvas {
 
         /// Screen position, in native screen pixels, of the top-left corner of
         /// the window's CONTENT - where window coordinate (0, 0) is drawn.
-        /// Differs from GetWindowPosition() where that reports the outer frame
-        /// (Windows: the title bar and borders). Screen readers and other
+        /// Differs from GetWindowPosition(), which reports the outer frame
+        /// (the title bar and borders), by that frame. Screen readers and other
         /// assistive technology are told where elements are through this.
         virtual void GetContentScreenOrigin(int& x, int& y) const {
             GetWindowPosition(x, y);
@@ -759,6 +785,11 @@ namespace UltraCanvas {
 //        virtual void HandleCloseEvent();
         void HandleResizeEvent(int width, int height);
         void HandleMoveEvent(int x, int y);
+        // For a backend that learns a move with the resize event (X11's
+        // ConfigureNotify, a move and a resize alike): called once that
+        // event has been taken, it tells onWindowMove when the window is
+        // somewhere else than at the event before
+        virtual void TellMoveWithResize() {}
 
         // ===== PROTECTED HELPER METHODS =====
         // Puts the drop shadow `pe`'s popup asks for (GetPopupShadow) on the

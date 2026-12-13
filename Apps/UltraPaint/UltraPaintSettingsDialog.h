@@ -5,6 +5,7 @@
 // once through onChanged and is saved right away; the window has only a
 // Close button. Built out of framework elements like the other dialogs and
 // shown through UltraPaintWindow::ShowDialog.
+// Version: 1.3.0 - the magnification glass: 5x and 6x beside 2x, 3x and 4x
 // Version: 1.2.0 - Display > Theme: System, Light or Dark for UltraPaint alone
 // Version: 1.1.0 - Display > Tool palette: an adaptive or a static toolbar
 // Version: 1.0.0
@@ -26,6 +27,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
 
@@ -61,7 +63,8 @@ private:
 
     // Display > Mouse pointer magnification glass
     std::shared_ptr<UltraCanvasCheckbox> magnifierBox;
-    std::shared_ptr<UltraCanvasRadio>    factorRadios[3];   // 2x, 3x, 4x
+    // One a factor, kMinMagnifierFactor first: 2x, 3x, 4x, 5x, 6x
+    std::vector<std::shared_ptr<UltraCanvasRadio>> factorRadios;
     UltraCanvasRadioGroup                factorGroup;
     std::shared_ptr<UltraCanvasSlider>   sizeSlider;
     std::shared_ptr<UltraCanvasLabel>    sizeValue;

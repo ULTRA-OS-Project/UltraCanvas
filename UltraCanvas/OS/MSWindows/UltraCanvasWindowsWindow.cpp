@@ -1,5 +1,9 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.cpp
 // Complete Windows window implementation with Cairo rendering
+// Version: 1.16.0 - SetAlwaysOnTop (HWND_TOPMOST / HWND_NOTOPMOST while the window lives); RaiseAndFocus
+//                   keeps a topmost window at the top of the topmost ones, takes the foreground with
+//                   an empty input of its own when Windows still refuses it, and lifts a window that
+//                   was refused over the foreground window all the same
 // Version: 1.15.0 - RaiseAndFocus restores a minimised window and puts it on top of the others
 //                   even where Windows refuses this program the foreground, then asks for the
 //                   foreground through the foreground window's thread
@@ -31,7 +35,7 @@
 // Version: 1.2.0 - WindowType::Notification: topmost, out of the taskbar, never activated
 // Version: 1.1.1 - window icon pixels converted to straight alpha
 // Version: 1.1.0 - Per-Monitor HiDPI: physical surface/window, WM_DPICHANGED
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasWindow.h"
@@ -879,8 +883,12 @@ namespace {
         // activation elsewhere), and a window shown then stays where it was
         // put - under the window in the foreground, under the desktop's own
         // window too. Not the desktop window, which is held at the bottom.
+        // A topmost window goes to the top of the topmost ones (HWND_TOP
+        // would do the same; HWND_TOPMOST says it without relying on it).
+        const bool topmost = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
         if (config_.type != WindowType::Desktop) {
-            SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            SetWindowPos(hwnd, topmost ? HWND_TOPMOST : HWND_TOP, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
 
         if (!SetForegroundWindow(hwnd)) {
@@ -895,7 +903,52 @@ namespace {
                 AttachThreadInput(ownThread, foregroundThread, FALSE);
             }
         }
+        if (GetForegroundWindow() != hwnd) {
+            // Still refused (SetForegroundWindow can report success and only
+            // flash the taskbar button): Windows gives the foreground to the
+            // program the last input came from, so an input of this
+            // program's own - a mouse event that moves nothing and presses
+            // nothing - makes it that program. What the screen-area picker
+            // needs after the Print Screen key, which a low-level hook took
+            // before any window had it: without the foreground the picker
+            // has no keyboard, and Escape went to the window behind it.
+            INPUT nothing = {};
+            nothing.type = INPUT_MOUSE;
+            SendInput(1, &nothing, sizeof(INPUT));
+            SetForegroundWindow(hwnd);
+        }
+        if (GetForegroundWindow() != hwnd && !topmost && config_.type != WindowType::Desktop) {
+            // No foreground after all (a program running elevated has it):
+            // the window is at least seen. Windows keeps the window of a
+            // program without the foreground under the foreground window
+            // even when asked for HWND_TOP; into the topmost windows and out
+            // again leaves it above every window that is not topmost.
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
         SetFocus(hwnd);
+    }
+
+    void UltraCanvasWindowsWindow::SetAlwaysOnTop(bool onTop) {
+        config_.alwaysOnTop = onTop;
+        if (!_created || !hwnd) return;
+        // A window whose type decides its place keeps it: the desktop at the
+        // bottom, a toast, a tooltip, a lock screen and a popup without a
+        // parent above everything, a popup with one above its owner only.
+        switch (config_.type) {
+            case WindowType::Desktop:
+            case WindowType::Notification:
+            case WindowType::Tooltip:
+            case WindowType::SessionLock:
+            case WindowType::Popup:
+                return;
+            default:
+                break;
+        }
+        // Not topmost any more, the window stays above the windows that
+        // never were (HWND_NOTOPMOST puts it at their top).
+        SetWindowPos(hwnd, onTop ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
     void UltraCanvasWindowsWindow::SetTransientParent(UltraCanvasWindowBase* parent) {
