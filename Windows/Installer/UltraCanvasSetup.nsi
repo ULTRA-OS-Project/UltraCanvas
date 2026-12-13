@@ -20,7 +20,7 @@
 ;     closed first (its files could not be replaced, and the new one would
 ;     run beside it) and started again afterwards the way it ran - the
 ;     session's shell, the sign-in's desktop beside Explorer, or by hand.
-;     UltraDesktop itself hands a second start over to the one running
+;     UltraDesktop itself quits when started a second time
 ;     (UltraCanvasSingleInstance), so the finish page's choice never opens
 ;     another.
 ;   - "UltraDesktop" works in Run boxes (App Paths): Task Manager's "Run new
@@ -294,9 +294,9 @@ againPlain:
 againDone:
 FunctionEnd
 
-; The finish page's choice: switched over, and the desktop started now. A
-; desktop already running takes the start over (UltraCanvasSingleInstance)
-; and becomes the sign-in's desktop; no second one opens.
+; The finish page's choice: switched over, and the desktop started now. With
+; a desktop already running, this start quits (UltraCanvasSingleInstance):
+; no second one opens.
 Function UseUltraDesktop
   IfFileExists "$INSTDIR\UltraDesktop.exe" 0 +2
     Exec '"$INSTDIR\UltraDesktop.exe" --use-as-desktop'

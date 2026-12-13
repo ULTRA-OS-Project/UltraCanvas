@@ -18,7 +18,6 @@
 // UltraCanvasShellGuard, which brings Explorer back should it fail);
 // --restore-desktop undoes either - the way back the installer's
 // uninstaller and a stuck user (Ctrl+Shift+Esc, Run new task) take.
-// Version: 0.3.0 - one desktop per user (UltraCanvasSingleInstance)
 // Version: 0.2.0 - --use-instead-of-explorer, --shell
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -31,8 +30,6 @@
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasModalDialog.h"
-#include "UltraCanvasSingleInstance.h"
-#include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasUtils.h"
 
 #include <csignal>
@@ -243,18 +240,6 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    // One desktop per user. A second start - the installer's finish page, a
-    // Start menu entry, the sign-in while one already runs - hands over to
-    // the desktop running and quits; asked for as the sign-in's desktop, it
-    // makes the running one that (it closes when switched back). As the
-    // session's shell it runs whatever the answer: UltraCanvasShellGuard
-    // takes a shell that quits for a failed desktop and starts Explorer.
-    UltraCanvasSingleInstance instance("org.ultraos.ultradesktop", "UltraDesktop");
-    JSONValue request = JSONValue::MakeObject();
-    if (sessionDesktop) request.Set("session", JSONValue(true));
-    const UltraCanvasSingleInstance::Start start = instance.Claim(request);
-    if (start == UltraCanvasSingleInstance::Start::HandedOff && !shellSession) return EXIT_SUCCESS;
-
     UltraCanvasApplication app;
 
 #ifdef __linux__
@@ -271,12 +256,6 @@ int main(int argc, char* argv[]) {
             debugOutput << "Failed to initialize the UltraCanvas application" << std::endl;
             return EXIT_FAILURE;
         }
-        if (start == UltraCanvasSingleInstance::Start::AlreadyRunning && !shellSession) {
-            // Another desktop holds the lock but did not answer (busy). A
-            // start by the sign-in quits quietly; one by hand says why.
-            if (sessionDesktop) return EXIT_SUCCESS;
-            return UltraCanvasSingleInstance::RunAlreadyRunningAlert(app, "UltraDesktop");
-        }
         app.SetDefaultWindowIcon(NormalizePath(GetResourcesDir() + "media/appicon/UltraDesktop.png"));
         UltraCanvasDialogManager::SetUseNativeDialogs(true);
 
@@ -290,13 +269,7 @@ int main(int argc, char* argv[]) {
             exitCode = EXIT_FAILURE;
         } else {
             desktop.Show();
-            // The desktop is already on screen beneath the windows, so a later
-            // start brings nothing forward; it only passes on the sign-in role.
-            instance.Listen([&desktop](const JSONValue& later) {
-                if (later.Get("session").GetBoolean()) desktop.SetSessionDesktop(true);
-            });
             app.Run();
-            instance.Close();   // no later start reaches the desktop as it goes
         }
     } catch (const std::exception& e) {
         debugOutput << "Unhandled exception: " << e.what() << std::endl;
