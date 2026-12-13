@@ -8,6 +8,7 @@
 # Defines ULTRADESKTOP_UI_DIR and ULTRADESKTOP_UI_SOURCES (absolute paths).
 # A new source goes here, not into either CMakeLists.txt.
 #
+# Version: 0.4.0 - Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher)
 # Version: 0.3.0 - the system monitor's readings (UltraDesktopSystemReading)
 # Version: 0.2.0 - the widgets: the weather panel, the widget board and their data
 # Version: 0.1.0
@@ -42,4 +43,5 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWifiPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindowPreviews.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindowSwitcher.cpp
 )

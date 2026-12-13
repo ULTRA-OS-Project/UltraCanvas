@@ -14,8 +14,16 @@
 // Headless: a window with nothing native behind it, the toolbar laid out by
 // hand, and the pointer events pushed through the window's filters the way
 // the application's dispatch pushes them.
+//
+// A press whose release went to another window - an UltraDesktop taskbar
+// button brings its application up over the pointer as it is pressed - left
+// the item a drag candidate: the next move over the bar started a drag, the
+// item followed the pointer, and every later press was swallowed as the
+// drag's end. The press now ends at a move with no button held, and a new
+// press ends a drag still under way.
+// Version: 1.1.0 - a press that ended in another window
 // Version: 1.0.0
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"
@@ -129,7 +137,11 @@ struct Fixture {
         return Point2Di(static_cast<int>(b.x + b.width / 2), static_cast<int>(b.y + b.height / 2));
     }
 
-    void Send(UCEventType type, const Point2Di& at) { window->Deliver(Pointer(type, at.x, at.y)); }
+    bool Send(UCEventType type, const Point2Di& at, int heldButtons = -1) {
+        UCEvent event = Pointer(type, at.x, at.y);
+        event.heldButtons = heldButtons;
+        return window->Deliver(event);
+    }
 };
 
 void TestDragPastOneNeighbour() {
@@ -181,6 +193,48 @@ void TestClickMovesNothing() {
           "moves nothing and reports nothing");
 }
 
+void TestReleaseElsewhere() {
+    std::printf("A press whose release went to another window\n");
+    Fixture f;
+    const Point2Di a = f.SlotCentre(0), c = f.SlotCentre(2);
+    f.Send(UCEventType::MouseDown, a);
+    // No release here: the pointer comes back over the bar with no button
+    // held, far from where it was pressed.
+    const bool taken = f.Send(UCEventType::MouseMove, c, 0);
+    Check(!taken && Order(f.toolbar) == "a,b,c" && !f.toolbar->IsReorderingItem(),
+          "a move with no button held starts no drag");
+    f.Send(UCEventType::MouseMove, Point2Di(c.x + 20, c.y), static_cast<int>(UCMouseButton::Left));
+    Check(Order(f.toolbar) == "a,b,c" && !f.toolbar->IsReorderingItem(), "nor does the move after it");
+    Check(!f.Send(UCEventType::MouseDown, c), "the next press reaches the item");
+    f.Send(UCEventType::MouseUp, c);
+    Check(f.reorderCalls == 0, "and nothing was reported");
+}
+
+void TestDragEndedElsewhere() {
+    std::printf("A drag whose release went to another window\n");
+    Fixture f;
+    const Point2Di a = f.SlotCentre(0), b = f.SlotCentre(1), c = f.SlotCentre(2);
+    f.Send(UCEventType::MouseDown, a);
+    f.Send(UCEventType::MouseMove, b);
+    Check(f.toolbar->IsReorderingItem(), "the drag is under way");
+    f.LayOut();
+    // The release went elsewhere; the next thing the bar sees is a press.
+    const bool taken = f.Send(UCEventType::MouseDown, c);
+    Check(!taken, "a new press is not swallowed as the drag's end");
+    Check(f.reorderCalls == 1 && f.from == 0 && f.to == 1 && Order(f.toolbar) == "b,a,c",
+          "the drag ends where it was, and says so once");
+    f.Send(UCEventType::MouseUp, c);
+    Check(f.reorderCalls == 1 && Order(f.toolbar) == "b,a,c", "the click after it moves nothing");
+
+    Fixture g;
+    g.Send(UCEventType::MouseDown, g.SlotCentre(0));
+    g.Send(UCEventType::MouseMove, g.SlotCentre(1));
+    g.LayOut();
+    g.Send(UCEventType::MouseMove, g.SlotCentre(2), 0);
+    Check(!g.toolbar->IsReorderingItem() && g.reorderCalls == 1 && Order(g.toolbar) == "b,a,c",
+          "a move with no button held ends a drag where it was");
+}
+
 } // namespace
 
 int main() {
@@ -188,6 +242,8 @@ int main() {
     TestDragPastOneNeighbour();
     TestDragOnAcrossLayouts();
     TestClickMovesNothing();
+    TestReleaseElsewhere();
+    TestDragEndedElsewhere();
     std::printf(g_failures == 0 ? "ALL PASSED\n" : "%d FAILURE(S)\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }
