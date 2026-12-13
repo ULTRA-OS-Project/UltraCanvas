@@ -168,8 +168,16 @@ screens.
 
 ## 6. Notes
 
-- An icon is drawn when the notification names a file (a path or `file://`
-  URI); an icon-theme name is not resolved yet.
+- Every toast shows the icon of the application that sent it, before its
+  name. `NotificationToastContent::FromMessage` takes the icon the
+  notification names - a path, a `file://` URI or an icon-theme name
+  (`mail-unread`, looked up with `FindDesktopIconFile`) - and, when it names
+  none that can be found, the sending application's own icon:
+  `UltraCanvasDesktopShell::FindApplicationIcon` by the notification's
+  `appId` (on Windows its AppUserModelID, as the Start menu shows it), then
+  the bus sender's id, then the application's name. The result is a file in
+  `iconPath` (drawn at 18 px), or "" when nothing is found - then the header
+  shows the name alone. `appId` keeps who sent it.
 - Earlier, `core/UltraCanvasToast.cpp` was an unfinished in-app toast draft
   that never compiled (its header was never committed); it was removed when
   this element replaced it.

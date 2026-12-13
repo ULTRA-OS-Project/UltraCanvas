@@ -50,6 +50,9 @@
 // UltraCanvas dispatcher when none is installed and an application exists).
 // The ULTRA OS desktop (Apps/UltraDesktop) hosts one.
 //
+// Version: 0.3.0 - the sending application's icon on every toast: an icon-theme name is
+//                  resolved, and one that names no icon shows its application's
+//                  (NotificationToastContent::appId, FindApplicationIcon)
 // Version: 0.2.0 - a dark style (NotificationToastStyle::Dark) and the stripe by what the
 //                  notification is: lowAccent, warningAccent (NotificationToastContent::tone,
 //                  from the category), the action and close buttons' colours in the style;
@@ -117,7 +120,11 @@ struct NotificationToastContent {
     std::string appName;
     std::string summary;
     std::string body;
-    std::string iconPath;         // a file; an icon-theme name is not drawn
+    std::string appId;            // the sending application's id (the notification's, else the bus sender's)
+    // The icon drawn before the application's name, as a file: the one the
+    // notification names (a path, a file:// URI or an icon-theme name), else
+    // the sending application's own icon; "" when neither is found.
+    std::string iconPath;
     std::string urgency = "normal";   // "low" | "normal" | "critical"
     // What kind of news it is, for the stripe: "" (by urgency), "warning" or
     // "error" - the last part of the notification's category.

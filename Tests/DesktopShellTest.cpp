@@ -1864,6 +1864,31 @@ int main(int argc, char** argv) {
             Check(apps[1].name == "My Writer", "the user's entry shadows the system's");
             Check(apps[1].comment == "Writes", "the entry's fields come through");
         }
+
+        // A notification's application by the id it posts on the bus: an
+        // UltraCanvas application's reverse-DNS id names its window class,
+        // whose entry has the icon (an icon theme has no "org.ultraos.mailer").
+        const fs::path mailerIcon = scratch / "icons" / "Mailer.svg";
+        WriteFile(mailerIcon, "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/>");
+        WriteFile(scratch / "system/applications/Mailer.desktop",
+                  "[Desktop Entry]\nType=Application\nName=Ultra Mailer\nExec=true\nStartupWMClass=Mailer\n"
+                  "Icon=" + PathToUtf8(mailerIcon) + "\n");
+        const std::string byBusId = UltraCanvasDesktopShell::FindApplicationIcon("org.ultraos.mailer", 32);
+        std::error_code same;
+        Check(!byBusId.empty() && fs::equivalent(PathFromUtf8(byBusId), mailerIcon, same),
+              "a bus id finds its application's icon by the window class: " + byBusId);
+        Check(UltraCanvasDesktopShell::FindApplicationIcon("MAILER", 32) == byBusId,
+              "the window class itself, in any case");
+        Check(UltraCanvasDesktopShell::FindApplicationIcon("org.ultraos.nobody", 32).empty(),
+              "an id no application has finds nothing");
+        // ... and a notification's Open starts it by the same id (Exec=true:
+        // nothing runs that stays).
+        std::string openWhy;
+        Check(UltraCanvasDesktopShell::OpenApplication("org.ultraos.mailer", &openWhy),
+              "a bus id starts its application by the window class" + (openWhy.empty() ? "" : ": " + openWhy));
+        openWhy.clear();
+        Check(!UltraCanvasDesktopShell::OpenApplication("org.ultraos.nobody", &openWhy) && !openWhy.empty(),
+              "an id no application has is not started, with the reason: " + openWhy);
     }
 
 #endif
@@ -1898,6 +1923,13 @@ int main(int argc, char** argv) {
         Check(match("kate-editor", "kate") == "Kate", "StartupWMClass wins over a later guess");
         Check(match("xterm", "xterm") == "(none)", "a window of no listed application has none");
         Check(match("", "") == "(none)", "nor has a window with no class");
+        // A window classed by an UltraCanvas application's bus id: its
+        // application by the id's last part, the entry's StartupWMClass.
+        Check(match("org.ultraos.ultrapaint", "") == "UltraPaint",
+              "a bus id as the class names its application (got " + match("org.ultraos.ultrapaint", "") + ")");
+        Check(match("", "org.ultraos.kate") == "Kate", "so does one as the instance, by the program");
+        Check(match("org.ultraos.nobody", "") == "(none)", "a bus id no application has names none");
+        Check(match("ultraos.kate", "") == "(none)", "a two-part name is not split (no domain to drop)");
     }
 
     // ===== THE SCREENSHOT NAME =====

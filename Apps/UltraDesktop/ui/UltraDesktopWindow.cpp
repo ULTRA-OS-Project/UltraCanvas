@@ -4871,6 +4871,7 @@ void UltraDesktopWindow::ShowTrayBalloon(const DesktopTrayIcon& icon) {
         notification.appName = icon.appClass;
         notification.summary = title;
         notification.body = icon.balloonText;
+        notification.icon = icon.iconFile;   // the tray icon's own picture, else the application's
         UltraMsgMessage message;
         message.envelope.id = "tray-" + icon.id + "-" + std::to_string(icon.balloonSerial);
         message.envelope.topic = UltraMsgTopics::SystemNotification;

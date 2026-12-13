@@ -349,9 +349,14 @@ namespace UltraCanvas {
         // ("5319275a.WhatsAppDesktop_cv1g1gvanyjgm!App",
         // "Telegram.TelegramDesktop"), whose icon is the one the Start menu
         // shows; elsewhere, and when Windows lists nothing under it, an
-        // icon-theme name or desktop-entry id ("telegram"). "" when none is
-        // found. Cached for the process; the first look for an id can take
-        // a moment on Windows (the shell is asked).
+        // icon-theme name or desktop-entry id ("telegram"); failing that,
+        // the entry of ListApplications whose AppUserModelID, StartupWMClass
+        // (the window class), program, icon name or name is the id - or, for
+        // a reverse-DNS id such as an UltraCanvas application's bus id
+        // ("org.ultraos.ultramail"), one of its parts after the domain
+        // ("ultramail"), the last first. "" when none is found. Cached for
+        // the process (the applications list for a minute); the first look
+        // for an id can take a moment (the shell is asked, the list is read).
         static std::string FindApplicationIcon(const std::string& appId, int size = 48);
         // Brings the application known only by `appId` - what a notification
         // names its sender with - in front: a window of it that is open is
@@ -359,8 +364,12 @@ namespace UltraCanvas {
         // application is started - on Windows through the Applications
         // folder by its AppUserModelID, as the Start menu starts it;
         // elsewhere the entry of ListApplications whose AppUserModelID,
-        // StartupWMClass, program, icon name or name is the id. False with
-        // the reason when there is nothing to bring forward or start.
+        // StartupWMClass, program, icon name or name is the id. A
+        // reverse-DNS id ("org.ultraos.ultramail", an UltraCanvas
+        // application's bus id) also names a window or entry by one of its
+        // parts after the domain ("ultramail"), the last first, as
+        // FindApplicationIcon does. False with the reason when there is
+        // nothing to bring forward or start.
         static bool OpenApplication(const std::string& appId, std::string* error = nullptr);
 
         // ===== VIRTUAL DESKTOPS =====
@@ -485,8 +494,11 @@ namespace UltraCanvas {
         // The application a window belongs to, among `applications`
         // (ListApplications): the entry whose StartupWMClass is the window's
         // WM_CLASS, else whose program, icon name or name the window's class
-        // or instance spells (case aside: "Gimp-2.10" is gimp-2.10's).
-        // nullptr when none matches.
+        // or instance spells (case aside: "Gimp-2.10" is gimp-2.10's). A
+        // class or instance that is a reverse-DNS id with no entry of its
+        // own ("org.ultraos.ultramail", an UltraCanvas application's bus id)
+        // is then read by its parts after the domain ("ultramail"), the last
+        // first, as FindApplicationIcon reads an id. nullptr when none matches.
         static const UCDesktopEntry* MatchApplication(const DesktopWindowInfo& window,
                                                       const std::vector<UCDesktopEntry>& applications);
         // Start an application from its entry, detached: the launcher is never

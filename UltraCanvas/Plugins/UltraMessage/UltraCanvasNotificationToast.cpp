@@ -1,5 +1,8 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasNotificationToast.cpp
 // See include/Plugins/UltraMessage/UltraCanvasNotificationToast.h.
+// Version: 0.4.0 - the sending application's icon: an icon-theme name and a file:// URI are
+//                  resolved, and a notification that names no icon shows its application's
+//                  (UltraCanvasDesktopShell::FindApplicationIcon by appId / sender / name); 18 px
 // Version: 0.3.0 - NotificationToastStyle::Light / Dark / AccentFor; the stripe by tone and urgency;
 //                  the buttons' colours from the style; the host's SetStyle restyles the toasts on
 //                  screen; Keep
@@ -11,11 +14,14 @@
 #include "UltraCanvasTheme.h"
 #include "UltraMessage/UltraMessageUltraCanvas.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDesktopEntry.h"   // FindDesktopIconFile: an icon-theme name's file
+#include "UltraCanvasDesktopShell.h"   // FindApplicationIcon: the sending application's icon
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <filesystem>
 
@@ -30,6 +36,7 @@ constexpr size_t kMaxBodyBytes = 600;
 constexpr size_t kMaxActionButtons = 3;
 constexpr int64_t kHoldMs = 1500;
 constexpr unsigned int kTickMs = 250;
+constexpr int kIconLookupSize = 32;   // the size asked of an icon theme; drawn at 18 px
 
 std::string Str(const JSONValue& body, const char* key) {
     const JSONValue* v = body.Find(key);
@@ -51,20 +58,55 @@ std::string OneLine(std::string text) {
     return text;
 }
 
-// The icon a notification names, as a file this element can draw: a path or
-// a file:// URI. An icon-theme name ("mail-unread") is not resolved here.
-std::string IconFile(const std::string& icon) {
-    std::string path = icon;
-    if (path.rfind("file://", 0) == 0) path = path.substr(7);
-    if (path.empty() || path[0] != '/') {
-#ifdef _WIN32
-        if (path.size() < 3 || path[1] != ':') return std::string();
-#else
-        return std::string();
-#endif
-    }
+int HexValue(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+bool IsRegularFile(const std::string& path) {
     std::error_code ec;
-    return std::filesystem::is_regular_file(PathFromUtf8(path), ec) ? path : std::string();
+    return !path.empty() && std::filesystem::is_regular_file(PathFromUtf8(path), ec);
+}
+
+// The icon a notification names, as a file this element can draw: a path, a
+// file:// URI (decoded), or an icon-theme name looked up in the installed
+// themes ("mail-unread"). "" when it names none that exists.
+std::string IconFile(const std::string& icon) {
+    if (icon.empty()) return std::string();
+    if (icon.rfind("file://", 0) == 0) {
+        std::string path;
+        for (size_t i = 7; i < icon.size(); ++i) {
+            if (icon[i] == '%' && i + 2 < icon.size() && HexValue(icon[i + 1]) >= 0 && HexValue(icon[i + 2]) >= 0) {
+                path += static_cast<char>(HexValue(icon[i + 1]) * 16 + HexValue(icon[i + 2]));
+                i += 2;
+            } else {
+                path += icon[i];
+            }
+        }
+        if (path.rfind("localhost/", 0) == 0) path = path.substr(9);
+        // file:///C:/... names a Windows drive.
+        if (path.size() > 3 && path[0] == '/' && path[2] == ':') path = path.substr(1);
+        return IsRegularFile(path) ? path : std::string();
+    }
+    const bool absolute = icon[0] == '/' || icon[0] == '\\' || (icon.size() > 2 && icon[1] == ':');
+    if (absolute) return IsRegularFile(icon) ? icon : std::string();
+    const std::string file = FindDesktopIconFile(icon, kIconLookupSize);
+    return IsRegularFile(file) ? file : std::string();
+}
+
+// The icon of the application that sent the notification, when the
+// notification names none that can be drawn: by its application id (an
+// AppUserModelID on Windows, an icon-theme or desktop-entry name elsewhere),
+// then by the bus endpoint that posted it, then by its name.
+std::string SenderIconFile(const std::vector<std::string>& ids) {
+    for (const std::string& id : ids) {
+        if (id.empty()) continue;
+        const std::string file = UltraCanvasDesktopShell::FindApplicationIcon(id, kIconLookupSize);
+        if (IsRegularFile(file)) return file;
+    }
+    return std::string();
 }
 
 // "device.warning" -> "warning", "transfer.error" -> "error": the last part of
@@ -124,7 +166,14 @@ bool NotificationToastContent::FromMessage(const UltraMsgMessage& message, Notif
                                                                : message.envelope.from.appId;
     out.summary = Clip(OneLine(n.summary), kMaxSummaryBytes);
     out.body = Clip(n.body, kMaxBodyBytes);
+    out.appId = !n.appId.empty() ? n.appId : message.envelope.from.appId;
     out.iconPath = IconFile(n.icon);
+    if (out.iconPath.empty()) {
+        std::string lowerName = n.appName;
+        std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        out.iconPath = SenderIconFile({n.appId, message.envelope.from.appId, n.appName, lowerName});
+    }
     out.urgency = n.urgency.empty() ? std::string("normal") : n.urgency;
     out.tone = ToneOf(n.category);
     out.actions = n.actions;
@@ -165,7 +214,7 @@ void UltraCanvasNotificationToast::Build() {
     header_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     header_->size.height = CSSLayout::Dimension::Px(20);
 
-    icon_ = std::make_shared<UltraCanvasImageElement>(GetIdentifier() + "-icon", 16.0f, 16.0f);
+    icon_ = std::make_shared<UltraCanvasImageElement>(GetIdentifier() + "-icon", 18.0f, 18.0f);
     icon_->SetFitMode(ImageFitMode::Contain);
     icon_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     icon_->SetVisible(false);
