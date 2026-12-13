@@ -103,6 +103,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.23 - a chat opens at once: the messages of the chats opened lately and of the newest
+//                   few are kept (keptChats_, PrefetchChats), a chat not kept shows its newest page
+//                   first; what is new is fetched behind them (ShowFetchedMessages)
 // Version: 0.3.22 - the hover action bar over a message (MessageActionAllowed, OnMessageAction)
 // Version: 0.3.21 - the rows of the connected messengers are switches: on, the chat list shows that
 //                  messenger's chats only (ToggleNetworkFilter); ChatCube's own row beside them, and an
@@ -477,6 +480,32 @@ private:
     void RunSearch();
     void ClearSearch(bool reload);
     void LoadMessages();
+
+    // ---- the chats' messages kept ------------------------------------------------
+    // Opening a chat shows its messages at once when they are kept here: the
+    // chats opened lately, and the newest few of the list, fetched in the
+    // background once it is there. A chat not kept shows its newest page
+    // first (a short fetch) and the rest of its history after it; either
+    // way the network is asked for what is new, and the chat follows.
+    struct KeptChat {
+        std::vector<UltraIMMessage> messages;   // oldest first, as shown
+        uint64_t used = 0;                      // when last opened or kept, for the oldest to go
+    };
+    void KeepMessages(const std::string& conversationId, std::vector<UltraIMMessage> messages);
+    // The open chat's rows as they are (not while a search shows its matches).
+    void KeepShownMessages();
+    // A message that came, changed or went in a chat that is kept and not open.
+    void UpdateKept(const UltraIMEvent& e);
+    // A fetch's answer for the open chat: in place of what is shown, at its
+    // end when the reader was there, else where they were reading.
+    void ShowFetchedMessages(const std::vector<UltraIMMessage>& list);
+    // The newest chats of the list not kept yet, one after the other.
+    void PrefetchChats();
+    void PrefetchNext();
+    std::map<std::string, KeptChat> keptChats_;
+    uint64_t keptClock_ = 0;
+    std::deque<std::string> prefetchQueue_;
+    bool prefetching_ = false;
 
     // ---- recordings ------------------------------------------------------------
     // The microphone: a bar in the composer while it records (its length, x

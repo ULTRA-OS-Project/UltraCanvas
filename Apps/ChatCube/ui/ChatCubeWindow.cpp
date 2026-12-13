@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.16 - switching chats is instant: the messages of the chats opened lately and of the
+//                   newest few of the list are kept and shown at once, a chat not kept shows its
+//                   newest 40 before the rest; the history fetched behind them replaces them
 // Version: 0.3.15 - the hover action bar over a message: Reply, Edit, Copy and Delete as icons over the
 //                   bubble's top right corner (OnMessageAction; Delete asks for me or for everyone
 //                   when both can be done)
@@ -1930,6 +1933,8 @@ void ChatCubeWindow::RefreshConversations() {
         SelectActiveRow();
         fillingList_ = false;
         UpdateNetworkStats();
+        // The newest chats' messages, so they open at once.
+        PrefetchChats();
     });
 }
 
@@ -2360,6 +2365,7 @@ void ChatCubeWindow::AskToLeave(const std::string& conversationId) {
 }
 
 void ChatCubeWindow::CloseConversationView() {
+    KeepShownMessages();
     FinishVoiceRecording(false);
     CloseVideoRecorder(false);
     StopVoicePlayback();
@@ -3428,6 +3434,7 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     // What belonged to the chat before stays with it: a reply or an edit
     // under way, a recording, a voice message playing, a search.
     if (conversationId != activeConversation_) {
+        KeepShownMessages();
         FinishVoiceRecording(false);
         CloseVideoRecorder(false);
         StopVoicePlayback();
@@ -3470,19 +3477,178 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     if (window_) window_->RequestRedraw();
 }
 
+namespace {
+// A chat not kept opens with its newest messages first - a screenful and
+// more, which most networks have at hand - and the rest of the history
+// (kHistoryPage) comes behind them.
+constexpr int kFirstPage = 40;
+constexpr int kHistoryPage = 200;
+// How many chats' messages are kept, and how many of the newest chats are
+// fetched in the background once the list is there.
+constexpr size_t kKeptChats = 40;
+constexpr size_t kPrefetchChats = 8;
+} // namespace
+
 void ChatCubeWindow::LoadMessages() {
     const std::string conversationId = activeConversation_;
     if (conversationId.empty()) return;
     const int serial = ++searchSerial_;
-    UltraIM_FetchMessages(activeProvider_, conversationId, "", 200,
-                          [this, conversationId, serial](const UltraIMResult& r, const std::vector<UltraIMMessage>& list) {
-        // The user moved on, or searched meanwhile.
-        if (conversationId != activeConversation_ || serial != searchSerial_) return;
-        if (!r) SetStatus(TrF("Could not load the messages: {0}", r.message));
-        messages_->SetMessages(list);
+    const std::string provider = activeProvider_;
+    auto history = [this, conversationId, serial, provider]() {
+        UltraIM_FetchMessages(provider, conversationId, "", kHistoryPage,
+                              [this, conversationId, serial](const UltraIMResult& r, const std::vector<UltraIMMessage>& list) {
+            if (r) KeepMessages(conversationId, list);
+            // The user moved on, or searched meanwhile.
+            if (conversationId != activeConversation_ || serial != searchSerial_) return;
+            if (!r) {
+                SetStatus(TrF("Could not load the messages: {0}", r.message));
+                if (messages_->GetRowCount() > 0) return;      // what is shown stays
+            }
+            ShowFetchedMessages(list);
+        });
+    };
+    // Kept: at once, and what is new behind it.
+    auto kept = keptChats_.find(conversationId);
+    if (kept != keptChats_.end() && !kept->second.messages.empty()) {
+        kept->second.used = ++keptClock_;
+        messages_->SetMessages(kept->second.messages);
         ScrollToEnd();
-        for (const UltraIMMessage& m : list) EnsureVideoPreview(m);
+        for (const UltraIMMessage& m : kept->second.messages) EnsureVideoPreview(m);
+        history();
+        return;
+    }
+    // Not kept: the newest page first, then the rest of the history.
+    UltraIM_FetchMessages(provider, conversationId, "", kFirstPage,
+                          [this, conversationId, serial, history](const UltraIMResult& r,
+                                                                  const std::vector<UltraIMMessage>& list) {
+        if (conversationId != activeConversation_ || serial != searchSerial_) return;
+        if (r) ShowFetchedMessages(list);
+        // A short history is all there: no second fetch for it.
+        if (r && static_cast<int>(list.size()) < kFirstPage) {
+            KeepMessages(conversationId, list);
+            return;
+        }
+        history();
     });
+}
+
+void ChatCubeWindow::ShowFetchedMessages(const std::vector<UltraIMMessage>& list) {
+    // Scrolled up, reading: stay as far from the end as before - what came
+    // is older history above, or something new below.
+    const bool atEnd = followEnd_;
+    const MessageListView::ScrollMetrics before = messageList_->GetScrollMetrics();
+    const int fromEnd = before.maxScroll - before.scrollOffset;
+    messages_->SetMessages(list);
+    if (atEnd) {
+        ScrollToEnd();
+    } else {
+        const MessageListView::ScrollMetrics after = messageList_->GetScrollMetrics();
+        messageList_->SetVerticalScrollOffset(std::max(0, after.maxScroll - fromEnd));
+    }
+    for (const UltraIMMessage& m : list) EnsureVideoPreview(m);
+    if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::KeepMessages(const std::string& conversationId, std::vector<UltraIMMessage> messages) {
+    if (conversationId.empty()) return;
+    KeptChat& kept = keptChats_[conversationId];
+    kept.messages = std::move(messages);
+    kept.used = ++keptClock_;
+    // The chat looked at longest ago goes first.
+    while (keptChats_.size() > kKeptChats) {
+        auto oldest = keptChats_.begin();
+        for (auto it = keptChats_.begin(); it != keptChats_.end(); ++it) {
+            if (it->second.used < oldest->second.used) oldest = it;
+        }
+        if (oldest->first == activeConversation_) break;
+        keptChats_.erase(oldest);
+    }
+}
+
+void ChatCubeWindow::KeepShownMessages() {
+    if (activeConversation_.empty() || !searchText_.empty() || shownKind_ != UltraIMSearchKind::AnyKind) return;
+    std::vector<UltraIMMessage> shown;
+    for (const MessageRow& r : messages_->Rows()) {
+        if (r.kind == MessageRow::Kind::Message) shown.push_back(r.message);
+    }
+    // Nothing fetched yet (a chat left before its first page came): nothing
+    // to keep, and what was kept before stays.
+    if (shown.empty()) return;
+    KeepMessages(activeConversation_, std::move(shown));
+}
+
+void ChatCubeWindow::UpdateKept(const UltraIMEvent& e) {
+    if (e.conversationId == activeConversation_) return;     // the rows are kept when it is left
+    auto kept = keptChats_.find(e.conversationId);
+    if (kept == keptChats_.end()) return;
+    std::vector<UltraIMMessage>& list = kept->second.messages;
+    auto same = [&e](const UltraIMMessage& m) {
+        return (!e.message.clientMessageId.empty() && m.clientMessageId == e.message.clientMessageId) ||
+               (!e.message.messageId.empty() && m.messageId == e.message.messageId);
+    };
+    switch (e.type) {
+        case UltraIMEventType::MessageReceive:
+        case UltraIMEventType::MessageUpdate: {
+            auto it = std::find_if(list.begin(), list.end(), same);
+            if (it != list.end()) {
+                *it = e.message;
+            } else if (e.type == UltraIMEventType::MessageReceive) {
+                auto at = std::upper_bound(list.begin(), list.end(), e.message,
+                                           [](const UltraIMMessage& a, const UltraIMMessage& b) {
+                                               return a.timestampMs < b.timestampMs;
+                                           });
+                list.insert(at, e.message);
+            }
+            break;
+        }
+        case UltraIMEventType::MessageDelivered:
+            for (UltraIMMessage& m : list) {
+                if (same(m)) m.deliveryStatus = std::max(m.deliveryStatus, e.deliveryStatus);
+            }
+            break;
+        case UltraIMEventType::MessageDelete:
+            list.erase(std::remove_if(list.begin(), list.end(), same), list.end());
+            break;
+        case UltraIMEventType::ConversationRemove:
+            keptChats_.erase(kept);
+            break;
+        default:
+            break;
+    }
+}
+
+void ChatCubeWindow::PrefetchChats() {
+    // The newest chats of the list, as it shows them, that are not kept.
+    for (const UltraIMConversation& c : conversations_->Conversations()) {
+        if (prefetchQueue_.size() >= kPrefetchChats) break;
+        if (keptChats_.count(c.conversationId) ||
+            std::find(prefetchQueue_.begin(), prefetchQueue_.end(), c.conversationId) != prefetchQueue_.end())
+            continue;
+        prefetchQueue_.push_back(c.conversationId);
+    }
+    if (!prefetching_) PrefetchNext();
+}
+
+void ChatCubeWindow::PrefetchNext() {
+    prefetching_ = false;
+    while (!prefetchQueue_.empty()) {
+        const std::string conversationId = prefetchQueue_.front();
+        prefetchQueue_.pop_front();
+        // Opened meanwhile, or kept by then: its own fetch has it.
+        if (conversationId == activeConversation_ || keptChats_.count(conversationId)) continue;
+        const std::string provider = ProviderOf(conversationId);
+        if (provider.empty()) continue;
+        prefetching_ = true;
+        // One at a time, the newest page only: the network's other work
+        // (the open chat) is not kept waiting.
+        UltraIM_FetchMessages(provider, conversationId, "", kFirstPage,
+                              [this, conversationId](const UltraIMResult& r, const std::vector<UltraIMMessage>& list) {
+            if (r && !list.empty() && conversationId != activeConversation_ && !keptChats_.count(conversationId))
+                KeepMessages(conversationId, list);
+            PrefetchNext();
+        });
+        return;
+    }
 }
 
 void ChatCubeWindow::UpdateHeader() {
@@ -5461,6 +5627,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
     const bool matrix = e.providerId == matrixProviderId_;
     const bool mastodon = e.providerId == mastodonProviderId_;
     const bool telegram = e.providerId == telegramProviderId_;
+    UpdateKept(e);
     switch (e.type) {
         case UltraIMEventType::MessageReceive:
             // Their message is here: they are no longer typing it.

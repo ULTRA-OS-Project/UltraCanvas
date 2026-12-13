@@ -1,5 +1,7 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.4 - FetchMessages reads TDLib's database first (only_local) and asks the network only
+//                  for what it does not hold: a chat opens without waiting on round trips
 // Version: 0.2.3 - a Lottie sticker's file (.tgs) is fetched by itself, as a picture's is, for the app to play
 // Version: 0.2.2 - an animated emoji (messageAnimatedEmoji) comes as a sticker: its preview picture, or
 //                  its emoji; a sticker's preview that is an animation itself is not fetched
@@ -2040,11 +2042,16 @@ void TelegramProvider::FetchMessages(const std::string& conversationId, const st
     if (limit <= 0) limit = 50;
     // TDLib answers a page with what it has at hand, often fewer than asked:
     // ask again from the oldest until the page is full or history ends.
+    // What its database holds first (no network: milliseconds), the network
+    // only for what it does not hold - each network round costs a round trip,
+    // and a chat that waited for ten of them took seconds to open.
     struct Page {
         std::vector<UltraIMMessage> messages;   // newest first
         int64_t before = 0;
         int wanted = 0;
-        int rounds = 0;
+        int rounds = 0;                         // network rounds
+        int localRounds = 0;
+        bool local = true;
     };
     auto page = std::make_shared<Page>();
     page->before = ToId(beforeMessageId);
@@ -2053,7 +2060,8 @@ void TelegramProvider::FetchMessages(const std::string& conversationId, const st
     *next = [this, chatId, page, next, onResult]() {
         const int64_t from = page->messages.empty() ? page->before : ToId(page->messages.back().messageId);
         const int ask = std::min(100, page->wanted - static_cast<int>(page->messages.size()) + 1);
-        Client()->Send(Request::GetChatHistory(chatId, from, ask), [this, chatId, page, next, onResult](const TdObject& a) {
+        Client()->Send(Request::GetChatHistory(chatId, from, ask, page->local),
+                       [this, chatId, page, next, onResult](const TdObject& a) {
             if (IsError(a)) {
                 onResult(UltraIMResult::Error(UltraIMResultCode::NetworkError, ErrorText(a)), {});
                 *next = nullptr;
@@ -2080,7 +2088,15 @@ void TelegramProvider::FetchMessages(const std::string& conversationId, const st
                 }
             }
             FlushDownloads();
-            if (added && static_cast<int>(page->messages.size()) < page->wanted && ++page->rounds < 10) {
+            const bool short_ = static_cast<int>(page->messages.size()) < page->wanted;
+            if (page->local) {
+                // The database has no more of it: the network for the rest.
+                if (!added || ++page->localRounds >= 20) page->local = false;
+                if (short_) {
+                    (*next)();
+                    return;
+                }
+            } else if (added && short_ && ++page->rounds < 10) {
                 (*next)();
                 return;
             }

@@ -1,5 +1,6 @@
 // Plugins/UltraIM/telegram/TelegramRequests.cpp
 // Telegram provider - the TDLib requests it sends
+// Version: 0.1.9 - GetChatHistory: onlyLocal
 // Version: 0.1.7 - AddProxy, DisableProxy, GetProxies, RemoveProxy, SetNetworkAvailable
 // Version: 0.1.6 - GetSupergroupMembers
 // Version: 0.1.5 - SetChatTitle, AddChatMembers, RemoveChatMember, LeaveChat, DeleteChatHistory, GetBasicGroupFullInfo
@@ -153,13 +154,13 @@ TdObject GetChat(int64_t chatId) {
     return o;
 }
 
-TdObject GetChatHistory(int64_t chatId, int64_t fromMessageId, int32_t limit) {
+TdObject GetChatHistory(int64_t chatId, int64_t fromMessageId, int32_t limit, bool onlyLocal) {
     TdObject o = Make("getChatHistory");
     o.Set("chat_id", TdObject(chatId));
     o.Set("from_message_id", TdObject(fromMessageId));
     o.Set("offset", TdObject(0));
     o.Set("limit", TdObject(static_cast<int64_t>(limit)));
-    o.Set("only_local", TdObject(false));
+    o.Set("only_local", TdObject(onlyLocal));
     return o;
 }
 
