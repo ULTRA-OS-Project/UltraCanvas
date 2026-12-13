@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.10.0 - the display switch as icons (cards first, the default),
+//                   the group headings smaller
 // Version: 0.9.1 - an application's name on its tile in the regular weight,
 //                  not bold: bold is the headings'
 // Version: 0.9.0 - every tile on one grid of columns: a sub-category takes
@@ -247,6 +249,17 @@ bool SameApplications(const AppList& a, const AppList& b) {
     return true;
 }
 
+// A display's name as kept: "groups" or "tree", anything else the default,
+// "cards".
+std::string ChosenDisplay(const std::string& display) {
+    return display == "groups" || display == "tree" ? display : "cards";
+}
+
+// A display's segment in the switch: cards, group boxes, the tree.
+int DisplayIndex(const std::string& display) {
+    return display == "groups" ? 1 : display == "tree" ? 2 : 0;
+}
+
 std::shared_ptr<UltraCanvasLabel> MakeHeading(const std::string& id, const std::string& text, float size,
                                               const Color& color) {
     auto label = CreateLabel(id, text);
@@ -308,24 +321,29 @@ void UltraDesktopAppStarter::Open() {
     head->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     head->layoutItem.SetFlexShrink(0.0f);
     head->size.height = CSSLayout::Dimension::Px(kHeadHeight);
-    display_ = hooks_.display == "cards" || hooks_.display == "tree" ? hooks_.display : "groups";
+    display_ = ChosenDisplay(hooks_.display);
     // As wide as its captions, in whichever language.
+    // An icon per display, each naming itself in its tooltip.
     displaySwitch_ = std::make_shared<UltraCanvasSegmentedControl>("appsDisplay");
     displaySwitch_->SetWidthMode(SegmentWidthMode::FitContent);
     {
         SegmentedControlStyle style = displaySwitch_->GetStyle();
-        style.paddingHorizontal = 14;
+        style.paddingHorizontal = 10;
+        style.iconAsMask = true;  // the icons in the segments' text colour
         displaySwitch_->SetStyle(style);
     }
     displaySwitch_->size.height = CSSLayout::Dimension::Px(28);
-    // Group boxes, cards, the tree: in this order.
-    displaySwitch_->AddSegment(Tr("Group boxes"));
-    displaySwitch_->AddSegment(Tr("Cards"));
-    displaySwitch_->AddSegment(Tr("Tree"));
-    displaySwitch_->SetSelectedIndex(display_ == "groups" ? 0 : display_ == "tree" ? 2 : 1);
-    displaySwitch_->SetTooltip(Tr("The groups in titled boxes, a card per category, or the categories as a tree beside a list"));
+    // Cards, group boxes, the tree: in this order (DisplayIndex).
+    const std::string icons = GetResourcesDir() + "media/icons/menu/";
+    displaySwitch_->AddSegment("", NormalizePath(icons + "apps-cards.svg"));
+    displaySwitch_->AddSegment("", NormalizePath(icons + "apps-groups.svg"));
+    displaySwitch_->AddSegment("", NormalizePath(icons + "apps-tree.svg"));
+    displaySwitch_->SetSegmentTooltip(0, Tr("Cards: a card per category"));
+    displaySwitch_->SetSegmentTooltip(1, Tr("Group boxes: the groups in titled boxes"));
+    displaySwitch_->SetSegmentTooltip(2, Tr("Tree: the categories as a tree beside a list"));
+    displaySwitch_->SetSelectedIndex(DisplayIndex(display_));
     displaySwitch_->onSegmentSelected = [this](int index) {
-        SetDisplay(index == 0 ? "groups" : index == 2 ? "tree" : "cards");
+        SetDisplay(index == 1 ? "groups" : index == 2 ? "tree" : "cards");
     };
     displaySwitch_->layoutItem.SetFlexShrink(0.0f);
     head->AddChild(displaySwitch_);
@@ -437,7 +455,7 @@ void UltraDesktopAppStarter::ApplyLook() {
 }
 
 void UltraDesktopAppStarter::SetDisplay(const std::string& display) {
-    const std::string chosen = display == "cards" || display == "tree" ? display : "groups";
+    const std::string chosen = ChosenDisplay(display);
     if (chosen == display_) return;
     display_ = chosen;
     if (hooks_.setDisplay) hooks_.setDisplay(display_);
@@ -450,7 +468,7 @@ void UltraDesktopAppStarter::SetDisplay(const std::string& display) {
 
 void UltraDesktopAppStarter::SetOptions(const std::string& display, size_t splitAbove, size_t recentShown,
                                         bool iconPlate) {
-    const std::string chosen = display == "cards" || display == "tree" ? display : "groups";
+    const std::string chosen = ChosenDisplay(display);
     const bool displayChanged = chosen != display_;
     if (!displayChanged && splitAbove == hooks_.splitAbove && recentShown == hooks_.recentShown &&
         iconPlate == hooks_.iconPlate) {
@@ -465,7 +483,7 @@ void UltraDesktopAppStarter::SetOptions(const std::string& display, size_t split
         // As the window's own switch does it, but for telling the desktop,
         // which is where this comes from.
         display_ = chosen;
-        if (displaySwitch_) displaySwitch_->SetSelectedIndex(display_ == "groups" ? 0 : display_ == "tree" ? 2 : 1);
+        if (displaySwitch_) displaySwitch_->SetSelectedIndex(DisplayIndex(display_));
         if (tilesScroll_) tilesScroll_->ScrollToVertical(0);
     }
     Rebuild();
@@ -647,7 +665,7 @@ float UltraDesktopAppStarter::BuildCards(UltraCanvasContainer* scroll, const std
                       .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
         titles->size.width = CSSLayout::Dimension::Px(kTitleWidth);
         titles->layoutItem.SetFlexShrink(0.0f).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto title = MakeHeading("appsTitle:" + group.key, AppGroupDisplayName(group), 16, roles.ink);
+        auto title = MakeHeading("appsTitle:" + group.key, AppGroupDisplayName(group), 13, roles.ink);
         title->SetWrap(TextWrap::WrapWord);
         title->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
         titles->AddChild(title);

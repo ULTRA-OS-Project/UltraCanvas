@@ -114,10 +114,10 @@ public:
         size_t recentShown = 8;
         size_t splitAbove = 8;
         // How the window shows the groups (DesktopSettings::appsDisplay):
-        // "groups" (group boxes, the default), "cards" or "tree" (a tree
-        // beside a list), and the person's switch between them, remembered
-        // for the next time.
-        std::string display = "groups";
+        // "cards" (the default), "groups" (group boxes) or "tree" (a tree
+        // beside a list), and the person's switch between them - three
+        // icons, in that order - remembered for the next time.
+        std::string display = "cards";
         std::function<void(const std::string& display)> setDisplay;
         // Each icon on a plate - a light rounded square behind it, white in
         // the light look (DesktopSettings::appsIconPlate) - or, the default,

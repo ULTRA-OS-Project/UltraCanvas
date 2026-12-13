@@ -1,6 +1,7 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.28.1 - Launcher > Display: Cards first in the Apps window's choices (the default)
 // Version: 0.28.0 - Desktop: "Dim the screen after", "Suspend on battery after", "Suspend on mains
 //                  power after", each a time or never (idleDim_, idleSuspendBattery_, idleSuspendMains_)
 // Version: 0.27.0 - Desktop: the two battery warnings, each at a level or off (batteryLow_, batteryCritical_)
@@ -576,8 +577,8 @@ void UOSSettingsWindow::BuildLauncherPage() {
     // sub-categories, and how many applications Recent shows. (On the
     // Desktop page until 0.26.0; the identifiers are the ones they had.)
     appsDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appsdisplay", 0, 0, 200, 28);
-    appsDisplay_->AddItem(Tr("Group boxes"), "groups");
     appsDisplay_->AddItem(Tr("Cards"), "cards");
+    appsDisplay_->AddItem(Tr("Group boxes"), "groups");
     appsDisplay_->AddItem(Tr("Tree and list"), "tree");
     appsDisplay_->onSelectionChanged = [this](int, const DropdownItem&) {
         if (!refreshing_) SaveLauncherPage();
@@ -648,7 +649,7 @@ void UOSSettingsWindow::RefreshLauncherPage() {
     const bool read = settings.Load(path, &error);
     refreshing_ = true;
     if (appsDisplay_) {
-        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "cards" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
+        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "groups" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
                                        false);
     }
     if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
@@ -671,7 +672,7 @@ void UOSSettingsWindow::SaveLauncherPage() {
     settings.Load(path, &error);
     if (appsDisplay_) {
         const int chosen = appsDisplay_->GetSelectedIndex();
-        settings.appsDisplay = chosen == 1 ? "cards" : chosen == 2 ? "tree" : "groups";
+        settings.appsDisplay = chosen == 1 ? "groups" : chosen == 2 ? "tree" : "cards";
     }
     if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
     if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);

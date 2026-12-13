@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.25.0 - appsDisplay: cards is the default
 // Version: 0.24.0 - trayOnBar: the other programs' tray icons that have a place of their own on the info bar
 // Version: 0.23.0 - appsIconPlate: the Apps window's icons on a plate, or (the default) without one
 // Version: 0.22.0 - appsDisplay: the Apps window as group boxes (the default), cards or a tree
@@ -317,14 +318,14 @@ struct DesktopSettings {
     // the recently started ones Recent shows (1..24); and the history
     // itself: the started applications' PinKeys, the latest first, at most
     // kRecentAppsKept. appsDisplay is how the window shows the groups:
-    // "groups" (a group box per group: Pinned, Recent, the ULTRA OS app
-    // suite, the categories two side by side), "cards" (a card per
-    // category) or "tree" (the groups as a tree beside a list). A file from
-    // before 0.18.0 carries "appsView" instead; its "tree" is read as the
-    // tree display, anything else as the default, the group boxes.
+    // "cards" (a card per category; the default), "groups" (a group box
+    // per group: Pinned, Recent, the ULTRA OS app suite, the categories two
+    // side by side) or "tree" (the groups as a tree beside a list). A file
+    // from before 0.18.0 carries "appsView" instead; its "tree" is read as
+    // the tree display, anything else as the default, the cards.
     // appsIconPlate: each application's icon on a plate - a light rounded
     // square, white in the light look - or, the default, the icon alone.
-    std::string appsDisplay = "groups";
+    std::string appsDisplay = "cards";
     bool appsIconPlate = false;
     int appsSplitAbove = 8;
     int recentAppsShown = 8;
