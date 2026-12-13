@@ -1,3 +1,42 @@
+#### 2026-12-13 *0.1.3*
+- **A font with nothing to see says so.** A family whose preview has no ink
+  at all (Adobe Blank, made to draw nothing) shows *This font has no visible
+  characters.* on its card instead of an empty space, and its page explains
+  why such a font exists and leaves out the empty samples.
+- A short list - a search with a few results - keeps its cards together at
+  the top: the empty height below was shared out among the rows, opening
+  gaps between them.
+- A click anywhere on a card opens the family's page, the drawn name
+  included: a family not yet on this computer shows its name as a picture
+  from the mirror, and that picture kept the click for itself. The same holds
+  for the suggestions under *Goes well with*.
+- With a family's page open, a lone column of cards no longer runs on under
+  the page. The cards are fitted to the width the grid really has once it is
+  laid out: less the scrollbar when there is one, the whole width when the
+  list is short enough to need none.
+- A family not yet on this computer is shown as large as one drawn as text:
+  its preview strip is scaled so its letters match the sample size (it was
+  fitted into a box about a fifth smaller, and shrunk again when the name was
+  long). A name too long for the card is cut at the end, as text is.
+- The cards' list, a family's page and the comparison show their scrollbar
+  only when there is something to scroll: it was always there, taking its
+  width from the cards even for a single family.
+- **Shorter cards**: Install (Update, Remove) sits at the card's top right
+  beside the name, with the green *Installed* badge before it for a family
+  FontFinder installed; the row of its own under the sample is gone, so a
+  card is only as tall as its name and its sample. The suggestions under
+  *Goes well with* carry *Compare* there too.
+- **A family's page shows the figures and signs** under the alphabet, each
+  group on a line of its own: `0123456789 ,;_<>=?` and
+  `°!"§$%&/(){}[]+-~€@|`.
+- **An info button** beside the page's close button: where the family comes
+  from (its original project and the google/fonts folder it was published
+  in), its designers, licence and date, and each file with its outlines,
+  PostScript name, size, original address and SHA-256.
+- **Display > Cards show**: your text or the font's name. With the font's
+  name the cards keep their names while you type, and the family's page
+  shows your text. Kept for the next start.
+
 #### 2026-12-12 *0.1.2*
 - **A theme of its own: System, Light or Dark.** Display > Theme under the filters in the left column. System follows the desktop, Light and Dark hold for FontFinder alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
