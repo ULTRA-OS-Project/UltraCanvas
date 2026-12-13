@@ -14,6 +14,7 @@
 #include "UltraCanvasCard.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasInstalledFonts.h"
 #include "UltraCanvasLabel.h"
@@ -58,6 +59,9 @@ constexpr float kControlHeight = 30.0f;
 constexpr float kGap = 14.0f;
 constexpr size_t kMaxCompare = 4;           // families side by side at most
 constexpr float kCompareMinWidth = 240.0f;  // a comparison column's least width
+// The mirror draws a preview strip's text at this share of the strip's height
+// (Server/FontMirror/fontmirror/previews.py, render_preview: int(height * 0.62)).
+constexpr float kPreviewEmShare = 0.62f;
 
 const ThemeRoles& Roles() { return UltraCanvasTheme::Current().roles; }
 float FontSizeOf(ThemeTextRole role) { return static_cast<float>(UltraCanvasTheme::Current().FontSize(role)); }
@@ -115,6 +119,48 @@ std::shared_ptr<UltraCanvasLabel> FontLine(const std::string& id, const std::str
     label->SetStyle(style);
     label->layoutItem.SetFlexShrink(0);
     return label;
+}
+
+// Whether the mirror's preview strip has no ink at all: a font made to draw
+// nothing (Adobe Blank) gives a transparent strip.
+bool PreviewIsBlank(const std::string& path) {
+    auto image = UCImage::Load(path, false);
+    auto pixmap = image ? image->GetPixmap() : nullptr;
+    if (!pixmap || !pixmap->IsValid()) return false;
+    for (int y = 0; y < pixmap->GetHeight(); ++y)
+        for (int x = 0; x < pixmap->GetWidth(); ++x)
+            if ((pixmap->GetPixel(x, y) >> 24) != 0) return false;
+    return true;
+}
+
+// The cards' grid: once laid out it says how wide its content really came
+// out - less the scrollbar when there is one, the whole width when there is
+// none - and the cards are fitted to that and laid out again.
+class CardGrid : public UltraCanvasContainer {
+public:
+    using UltraCanvasContainer::UltraCanvasContainer;
+    // The content width; true when the cards were resized for it.
+    std::function<bool(float)> onArranged;
+
+    void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override {
+        UltraCanvasContainer::Arrange(finalRect, ctx);
+        // Twice at most: refitted cards can bring the scrollbar once, and
+        // narrower cards are only ever taller, so it then stays.
+        for (int pass = 0; pass < 2 && onArranged &&
+                           onArranged(static_cast<float>(GetContentArea().width)); ++pass)
+            UltraCanvasContainer::Arrange(finalRect, ctx);
+    }
+};
+
+// Scrolls up and down, the bar only when the content is taller. Not
+// SetShowHorizontalScrollbar(false): that turns automatic bars off, and the
+// vertical one then showed (and took its track) even for a single card.
+void VerticalOnly(UltraCanvasContainer& container) {
+    ContainerStyle style = container.GetContainerStyle();
+    style.autoShowScrollbars = true;
+    style.autoShowHorizontalScrollbar = false;
+    style.forceShowHorizontalScrollbar = false;
+    container.SetContainerStyle(style);
 }
 
 std::shared_ptr<UltraCanvasButton> Pill(const std::string& id, const std::string& text, bool primary,
@@ -239,11 +285,16 @@ bool FontFinderWindow::Create() {
     body->layout.SetFlexRow().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     body->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
 
-    grid_ = CreateScrollableContainer("ff.grid", 0, 0, 0, 0);
+    auto grid = std::make_shared<CardGrid>("ff.grid", 0, 0, 0, 0);
+    // The cards fill the width the grid really has, scrollbar or none.
+    grid->onArranged = [this](float content) { return content > 0.0f && FitCards(CardWidthFor(content)); };
+    grid_ = grid;
+    // Rows packed at the top: with align-content's default (stretch) a short
+    // list shared the empty height out among its rows, opening gaps below them.
     grid_->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap)
-        .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        .SetFlexAlignItems(CSSLayout::AlignItems::Start).SetFlexAlignContent(CSSLayout::AlignContent::Start);
     grid_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    grid_->SetShowHorizontalScrollbar(false);
+    VerticalOnly(*grid_);
     grid_->SetPadding(2, 16, 18, 2);   // room for the scrollbar and the cards' borders
     body->AddChild(grid_);
 
@@ -251,14 +302,14 @@ bool FontFinderWindow::Create() {
     compareView_->layout.SetFlexRow().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
     compareView_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     compareView_->SetPadding(2, 16, 18, 2);
-    compareView_->SetShowHorizontalScrollbar(false);
+    VerticalOnly(*compareView_);
     compareView_->SetVisible(false);
     body->AddChild(compareView_);
 
     detail_ = CreateScrollableContainer("ff.detail", 0, 0, kDetailWidth, 0);
     detail_->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     detail_->layoutItem.SetFlexShrink(0);
-    detail_->SetShowHorizontalScrollbar(false);
+    VerticalOnly(*detail_);
     detail_->SetPadding(16, 18, 18, 16);
     detail_->SetVisible(false);
     body->AddChild(detail_);
@@ -266,7 +317,7 @@ bool FontFinderWindow::Create() {
     window->AddChild(main);
 
     windowWidth_ = config.width;
-    cardWidth_ = CardWidth();
+    cardWidth_ = CardWidthFor(GridRoom());
     window->onWindowResize = [this](int width, int) {
         windowWidth_ = width;
         LayoutCards();
@@ -440,6 +491,22 @@ std::shared_ptr<UltraCanvasContainer> FontFinderWindow::BuildFilters() {
     auto look = CreateAppLookDropdown("ff.theme", 0, kControlHeight);
     look->SetTooltip(AppLookNote());
     column->AddChild(look);
+
+    // What a card shows: the family's name, or the text typed above the list
+    // (a family's page shows that text either way).
+    column->AddChild(Line("ff.display.cards", Tr("Cards show"), smallSize, LabelVariant::Muted));
+    cardText_ = CreateDropdown("ff.cardtext", 0, 0, 0, kControlHeight);
+    cardText_->AddItem(Tr("Your text"));
+    cardText_->AddItem(Tr("The font's name"));
+    cardText_->SetSelectedIndex(settings_.listShowsName ? 1 : 0, false);
+    cardText_->SetTooltip(Tr("Your own text, typed above the list, or each font's name. "
+                             "A font's page shows your text either way."));
+    cardText_->layoutItem.SetFlexShrink(0);
+    cardText_->onSelectionChanged = [this](int index, const DropdownItem&) {
+        settings_.listShowsName = index == 1;
+        UpdateSampleText();
+    };
+    column->AddChild(cardText_);
     return column;
 }
 
@@ -682,26 +749,55 @@ void FontFinderWindow::AddCards(size_t from, size_t to) {
     }
 }
 
-float FontFinderWindow::CardWidth() const {
+float FontFinderWindow::GridRoom() const {
     float room = static_cast<float>(windowWidth_) - kMainPadding - kGridPadding;
     if (left_) room -= left_->size.width.value;
     if (detail_ && detail_->IsVisible()) room -= kDetailWidth + kGap;
+    // A first guess, before the layout: a shown scrollbar takes its track
+    // from the content on top of the padding (UltraCanvasContainer::Arrange).
+    // CardGrid measures the real width afterwards.
+    if (grid_) room -= static_cast<float>(grid_->GetContainerStyle().scrollbarStyle.trackSize);
+    return room;
+}
+
+float FontFinderWindow::CardWidthFor(float room) {
     const int columns = std::max(1, static_cast<int>((room + kGap) / (kCardWidth + kGap)));
     return std::max(kCardWidth, std::floor((room - kGap * static_cast<float>(columns - 1)) / static_cast<float>(columns)));
 }
 
 void FontFinderWindow::LayoutCards() {
-    const float width = CardWidth();
-    if (std::abs(width - cardWidth_) < 0.5f) return;
+    if (FitCards(CardWidthFor(GridRoom()))) grid_->InvalidateLayout();
+}
+
+float FontFinderWindow::PreviewScale(const FontFamilyEntry& family, float size) const {
+    const int pixels = catalog_ ? catalog_->previewScale : 2;
+    // The strip's em in logical pixels, as the mirror rounded it.
+    const float em = std::floor(static_cast<float>(family.preview.height * pixels) * kPreviewEmShare) /
+                     static_cast<float>(pixels);
+    return em > 0.0f ? size / em : 1.0f;
+}
+
+float FontFinderWindow::PreviewWidth(const FontFamilyEntry& family, float size) const {
+    return static_cast<float>(family.preview.width) * PreviewScale(family, size);
+}
+
+bool FontFinderWindow::FitCards(float width) {
+    if (std::abs(width - cardWidth_) < 0.5f) return false;
     cardWidth_ = width;
     for (auto& [id, parts] : cards_) {
         parts.card->size.width = CSSLayout::Dimension::Px(width);
         // The sample follows: a label or a strip as wide as the card's inside.
-        for (const auto& child : parts.sample->GetChildren())
-            child->size.width = CSSLayout::Dimension::Px(width - kCardPadding);
+        // A strip no wider than itself.
+        const FontFamilyEntry* family = FindFamily(id);
+        for (const auto& child : parts.sample->GetChildren()) {
+            float inner = width - kCardPadding;
+            if (family && dynamic_cast<UltraCanvasImageElement*>(child.get()))
+                inner = std::min(inner, PreviewWidth(*family, static_cast<float>(settings_.sampleSize)));
+            child->size.width = CSSLayout::Dimension::Px(inner);
+        }
         parts.card->InvalidateLayout();
     }
-    grid_->InvalidateLayout();
+    return true;
 }
 
 void FontFinderWindow::UpdateCounts() {
@@ -720,20 +816,31 @@ std::shared_ptr<UltraCanvasUIElement> FontFinderWindow::BuildSample(const FontFa
                                                                     const std::string& id, float width,
                                                                     float sampleSize) {
     const float size = sampleSize > 0.0f ? sampleSize : static_cast<float>(settings_.sampleSize);
+    if (blank_.count(family.id)) {
+        // Nothing to see in it: say so, rather than leave the card empty.
+        // One line, not wrapped: a wrapped label measures tall before it has
+        // its width, and the grid's row kept that height.
+        auto note = Line(id, Tr("This font has no visible characters."), FontSizeOf(ThemeTextRole::Small),
+                         LabelVariant::Muted);
+        note->size.width = CSSLayout::Dimension::Px(width);
+        return note;
+    }
     if (CanDraw(family)) {
-        const std::string text = settings_.sampleText.empty() ? family.name : settings_.sampleText;
-        auto label = FontLine(id, text, family.name, size);
+        auto label = FontLine(id, SampleTextFor(id, family), family.name, size);
         label->size.width = CSSLayout::Dimension::Px(width);
         sampleLabels_.push_back(label.get());
         sampleIds_.push_back(family.id);
         return label;
     }
     if (family.preview.present) {
-        // The strip is the family's name, drawn at the mirror; scaled to the
-        // sample size, in the theme's ink.
-        const float height = size * 1.25f;
-        auto image = CreateImageElement(id, 0, 0, width, height);
-        image->SetFitMode(ImageFitMode::Contain);
+        // The strip is the family's name, drawn at the mirror, in the theme's
+        // ink; scaled so its letters are as big as a sample drawn as text at
+        // this size. A name too long for the card is cut at the end, as the
+        // text's is, not shrunk.
+        const float scale = PreviewScale(family, size);
+        const float height = static_cast<float>(family.preview.height) * scale;
+        auto image = CreateImageElement(id, 0, 0, std::min(width, PreviewWidth(family, size)), height);
+        image->SetFitMode(ImageFitMode::Cover);
         image->SetImagePosition({ImageAxisPosition::Fraction(0.0f), ImageAxisPosition::Fraction(0.5f)});
         image->SetMaskColor(Roles().ink);
         image->layoutItem.SetFlexShrink(0);
@@ -760,16 +867,28 @@ std::shared_ptr<UltraCanvasCard> FontFinderWindow::BuildCard(const FontFamilyEnt
     if (selected_ == family.id) card->SetSelected(true);
 
     auto sampleBox = Column(id + ".samplebox", 0);
-    sampleBox->SetPadding(4, 0, 4, 0);
+    sampleBox->SetPadding(2, 0, 0, 0);
     sampleBox->AddChild(BuildSample(family, id + ".sample", cardWidth_ - kCardPadding));
     card->AddContent(sampleBox);
 
-    auto action = card->AddActionButton(id + ".action", Tr("Install"), [this, fid = family.id]() {
+    // The button and the Installed badge at the header's right, beside the
+    // name: no row of its own under the sample, so a card is no taller than
+    // its name and its sample.
+    auto trailing = Row(id + ".trailing", 28, 8);
+    trailing->size.width = CSSLayout::Dimension::Auto();
+    auto badge = CreateBadge(id + ".badge", 0, 0, Tr("Installed"), BadgeVariant::Successful);
+    badge->SetVisible(false);
+    trailing->AddChild(badge);
+    auto action = CreateButton(id + ".action", 0, 0, 72, 28, Tr("Install"));
+    action->layoutItem.SetFlexShrink(0);
+    action->onClick = [this, fid = family.id]() {
         const FontFamilyEntry* f = FindFamily(fid);
         if (!f) return;
         if (installed_.Owned(*f) && !NeedsUpdateHere(*f)) Remove(fid);
         else Install(fid);
-    });
+    };
+    trailing->AddChild(action);
+    card->SetTrailing(trailing);
     const std::string fid = family.id;
     card->onClick = [this, fid]() { Select(fid); };
 
@@ -777,6 +896,7 @@ std::shared_ptr<UltraCanvasCard> FontFinderWindow::BuildCard(const FontFamilyEnt
     parts.card = card.get();
     parts.sample = sampleBox.get();
     parts.action = action.get();
+    parts.badge = badge.get();
     cards_[family.id] = parts;
     UpdateCardState(family.id);
     return card;
@@ -805,11 +925,9 @@ void FontFinderWindow::UpdateCardState(const std::string& id) {
     const auto it = cards_.find(id);
     if (it != cards_.end()) {
         setAction(it->second.action);
-        if (installed_.Installed(*family))
-            it->second.card->SetTrailing(CreateBadge(it->second.card->GetIdentifier() + ".badge", 0, 0,
-                                                     Tr("Installed"), BadgeVariant::Successful));
-        else
-            it->second.card->SetTrailing(nullptr);
+        // The badge says Installed where the button does not already.
+        if (it->second.badge)
+            it->second.badge->SetVisible(installed_.Installed(*family) && installed_.Owned(*family));
     }
     if (id == selected_) {
         setAction(detailAction_.get());
@@ -836,14 +954,20 @@ void FontFinderWindow::UpdateCardState(const std::string& id) {
     }
 }
 
+std::string FontFinderWindow::SampleTextFor(const std::string& id, const FontFamilyEntry& family) const {
+    // A card - in the list, or a suggestion on a family's page - shows the
+    // family's name when the setting says so; everything else the user's text.
+    const bool card = id.rfind("ff.card.", 0) == 0 || id.rfind("ff.detail.pair.", 0) == 0;
+    if (card && settings_.listShowsName) return family.name;
+    if (!settings_.sampleText.empty()) return settings_.sampleText;
+    return id.rfind("ff.compare.", 0) == 0 ? ComparisonText() : family.name;
+}
+
 void FontFinderWindow::UpdateSampleText() {
     for (size_t i = 0; i < sampleLabels_.size(); ++i) {
         const FontFamilyEntry* family = FindFamily(sampleIds_[i]);
         if (!family) continue;
-        std::string text = settings_.sampleText;
-        if (text.empty())
-            text = sampleLabels_[i]->GetIdentifier().rfind("ff.compare.", 0) == 0 ? ComparisonText() : family->name;
-        sampleLabels_[i]->SetText(text);
+        sampleLabels_[i]->SetText(SampleTextFor(sampleLabels_[i]->GetIdentifier(), *family));
     }
 }
 
@@ -895,11 +1019,26 @@ void FontFinderWindow::BuildDetail() {
     close->SetThemeVariant(ButtonVariant::Standard);
     close->SetFollowTheme(true);
     close->onClick = [this]() { Select(""); };
+    auto info = CreateButton("ff.detail.info", 0, 0, 28, 28, "");
+    info->SetIcon(Icon("dialog/information.svg"));
+    info->SetIconPosition(ButtonIconPosition::Center);
+    info->SetIconSize(16, 16);
+    info->SetUseIconAsMask(true);
+    info->SetTooltip(Tr("About this font: where it comes from, its files"));
+    info->SetThemeVariant(ButtonVariant::Standard);
+    info->SetFollowTheme(true);
+    info->onClick = [this]() { ShowInfo(selected_); };
+    top->AddChild(info);
     top->AddChild(close);
     detail_->AddChild(top);
     if (!family->designers.empty())
         detail_->AddChild(Wrapped("ff.detail.designers", TrF("by {0}", JoinStrings(family->designers, ", ")), body,
                                   LabelVariant::Muted));
+    if (blank_.count(family->id))
+        detail_->AddChild(Wrapped("ff.detail.blank",
+                                  Tr("This font has no visible characters: it draws nothing, by design. "
+                                     "Programs use such a font to hold a place for text that is not shown yet."),
+                                  smallSize, LabelVariant::Muted));
 
     auto actions = Row("ff.detail.actions", kControlHeight, 10);
     detailAction_ = Pill("ff.detail.action", Tr("Install"), true, 120);
@@ -922,9 +1061,13 @@ void FontFinderWindow::BuildDetail() {
     detail_->AddChild(detailStatus_);
     UpdateCardState(family->id);
 
-    // The samples: in the font once it can be drawn here, else the strip.
-    detail_->AddChild(Line("ff.detail.samples.title", Tr("Samples"), body, LabelVariant::Heading, FontWeight::Bold));
-    if (CanDraw(*family)) {
+    // The samples: in the font once it can be drawn here, else the strip;
+    // none for a font that draws nothing (the note above says so).
+    const bool blank = blank_.count(family->id) != 0;
+    if (!blank)
+        detail_->AddChild(Line("ff.detail.samples.title", Tr("Samples"), body, LabelVariant::Heading, FontWeight::Bold));
+    if (blank) {
+    } else if (CanDraw(*family)) {
         const std::string text = settings_.sampleText.empty() ? family->name : settings_.sampleText;
         const float sampleSize = static_cast<float>(std::min(settings_.sampleSize, 48));
         int n = 0;
@@ -940,12 +1083,17 @@ void FontFinderWindow::BuildDetail() {
         for (const auto& [weight, caption] : SampleWeights(*family)) add(weight, false, caption);
         if (family->HasItalic()) add(FontWeight::Normal, true, Tr("Italic"));
         // The letters and figures of the alphabet, as a character set at a glance.
-        auto alphabet = FontLine("ff.detail.alphabet",
-                                 "ABCDEFGHIJKLM NOPQRSTUVWXYZ abcdefghijklm nopqrstuvwxyz 0123456789 &?!@", family->name, 18);
-        alphabet->SetWrap(TextWrap::WrapWord);
-        alphabet->size.width = CSSLayout::Dimension::Px(inner);
-        alphabet->size.height = CSSLayout::Dimension::Auto();
-        detail_->AddChild(alphabet);
+        auto characters = [&](const std::string& id, const std::string& text) {
+            auto line = FontLine(id, text, family->name, 18);
+            line->SetWrap(TextWrap::WrapWord);
+            line->size.width = CSSLayout::Dimension::Px(inner);
+            line->size.height = CSSLayout::Dimension::Auto();
+            detail_->AddChild(line);
+        };
+        characters("ff.detail.alphabet", "ABCDEFGHIJKLM NOPQRSTUVWXYZ abcdefghijklm nopqrstuvwxyz");
+        // The figures, the punctuation and the signs, each group a line of its own.
+        characters("ff.detail.figures", "0123456789 ,;_<>=?");
+        characters("ff.detail.symbols", "\xC2\xB0!\"\xC2\xA7$%&/(){}[]+-~\xE2\x82\xAC@|");   // degree, section, euro in UTF-8
     } else {
         detail_->AddChild(BuildSample(*family, "ff.detail.preview", inner));
         detail_->AddChild(Wrapped("ff.detail.trying",
@@ -1008,7 +1156,8 @@ void FontFinderWindow::BuildDetail() {
 // Downloads and installs
 // ===========================================================================
 void FontFinderWindow::RequestPreview(const FontFamilyEntry& family) {
-    if (!family.preview.present || CanDraw(family) || previews_.count(family.id) ||
+    // Fetched for a family drawn as text too: its strip tells a blank font.
+    if (!family.preview.present || previews_.count(family.id) ||
         previewAsked_.count(family.id))
         return;
     previewAsked_.insert(family.id);
@@ -1026,6 +1175,20 @@ void FontFinderWindow::RequestPreview(const FontFamilyEntry& family) {
 
 void FontFinderWindow::OnPreviewReady(const std::string& id, const std::string& path) {
     previews_[id] = path;
+    if (PreviewIsBlank(path)) {
+        // A font with nothing to draw: its card, its page and a suggestion
+        // of it say so instead.
+        blank_.insert(id);
+        const FontFamilyEntry* family = FindFamily(id);
+        const auto card = cards_.find(id);
+        if (family && card != cards_.end()) {
+            card->second.sample->ClearChildren();
+            card->second.sample->AddChild(BuildSample(*family, card->second.card->GetIdentifier() + ".sample",
+                                                      cardWidth_ - kCardPadding));
+        }
+        if (id == selected_ || detail_->FindChildById("ff.detail.pair." + id + ".sample")) BuildDetail();
+        return;
+    }
     auto load = [&path](UltraCanvasUIElement* element) {
         if (auto* image = dynamic_cast<UltraCanvasImageElement*>(element)) image->LoadFromFile(path);
     };
@@ -1200,6 +1363,50 @@ void FontFinderWindow::ShowLicence(const std::string& id) {
     });
 }
 
+void FontFinderWindow::ShowInfo(const std::string& id) {
+    const FontFamilyEntry* family = FindFamily(id);
+    if (!family) return;
+    std::string text;
+    auto add = [&text](const std::string& caption, const std::string& value) {
+        if (value.empty()) return;
+        text += caption + ": " + value + "\n";
+    };
+    add(Tr("Family"), family->name);
+    add(Tr("Designers"), JoinStrings(family->designers, ", "));
+    add(Tr("Licence"), LicenseLabel(family->license));
+    add(Tr("Published"), family->dateAdded);
+    add(Tr("Original project"), family->repository);
+    add(Tr("Published in"), family->upstream);
+    add(Tr("Served by"), Tr("the ULTRA OS font mirror: every file checked against its SHA-256"));
+    add(Tr("Size"), SizeLabel(family->size));
+    if (!family->files.empty()) {
+        text += "\n" + TrN("{n} file", "{n} files", static_cast<long long>(family->files.size())) + "\n";
+        for (const FontFileEntry& file : family->files) {
+            text += "\n" + (file.fullName.empty() ? file.name : file.fullName) + "\n";
+            add("  " + Tr("File"), file.name);
+            add("  " + Tr("Outlines"), file.outlines);
+            add("  " + Tr("PostScript name"), file.postScriptName);
+            add("  " + Tr("Size"), SizeLabel(file.size));
+            add("  " + Tr("Original file"), file.upstreamUrl);
+            add("  SHA-256", file.sha256);
+        }
+    }
+    DialogConfig config;
+    config.title = TrF("About {0}", family->name);
+    config.width = 680;
+    config.height = 520;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    if (!dialog) return;
+    dialog->SetIconVisible(false);
+    dialog->SetMessage(TrF("Where {0} comes from, and its files.", family->name));
+    auto area = std::make_shared<UltraCanvasTextArea>("ff.info.text", 0, 0, 640, 380);
+    area->SetText(text, false);
+    area->SetWordWrap(true);
+    area->SetReadOnly(true);
+    dialog->AddDialogElement(area);
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window_.get());
+}
+
 // ===========================================================================
 // Goes well with
 // ===========================================================================
@@ -1219,8 +1426,9 @@ void FontFinderWindow::BuildPairings(const FontFamilyEntry& family, float width)
         card->size.width = CSSLayout::Dimension::Px(width);
         card->layoutItem.SetFlexShrink(0).SetFlexGrow(0);
         card->AddContent(BuildSample(partner, id + ".sample", width - kCardPadding, 28.0f));
-        card->AddActionButton(id + ".compare", Tr("Compare"),
-                              [this, a = family.id, b = partner.id]() { CompareWith(a, b); });
+        auto compare = CreateButton(id + ".compare", 0, 0, 72, 28, Tr("Compare"));
+        compare->onClick = [this, a = family.id, b = partner.id]() { CompareWith(a, b); };
+        card->SetTrailing(compare);   // beside the name, as on the list's cards
         card->onClick = [this, pid = partner.id]() { Select(pid); };
         detail_->AddChild(card);
         RequestPreview(partner);
@@ -1303,9 +1511,7 @@ void FontFinderWindow::BuildCompare() {
 
     // The grid's room, shared out among the columns, with a little to spare
     // for their borders.
-    float room = static_cast<float>(windowWidth_) - kMainPadding - kGridPadding - 8.0f;
-    if (left_) room -= left_->size.width.value;
-    if (detail_ && detail_->IsVisible()) room -= kDetailWidth + kGap;
+    const float room = GridRoom() - 8.0f;
     const float count = static_cast<float>(compare_.size());
     const float width = std::max(kCompareMinWidth, std::floor((room - kGap * (count - 1.0f)) / count));
     const float inner = width - 32.0f;

@@ -1,5 +1,6 @@
 // core/UltraCanvasImageElement.cpp
 // Image display component with loading, caching, and transformation support
+// Version: 1.13.0 - a press it does not use goes on to the parent (see the header)
 // Version: 1.12.0 - SetMaskColor: the picture's coverage filled with one colour
 // Version: 1.11.0 - LoadFromPixmap
 // Version: 1.10.0 - a right-click goes to onContextMenu, never to onClick
@@ -282,8 +283,10 @@ namespace UltraCanvas {
         }        
         switch (event.type) {
             case UCEventType::MouseDown:
-                HandleMouseDown(event);
-                return true;
+                // A press the image has no use for is its parent's: a picture
+                // in a card or a list row lets the card or the row answer.
+                pressTaken = HandleMouseDown(event);
+                return pressTaken;
 
             case UCEventType::MouseMove: {
                 const bool inside = Contains(event.pointer);
@@ -302,9 +305,13 @@ namespace UltraCanvas {
                 }
                 break;
 
-            case UCEventType::MouseUp:
+            case UCEventType::MouseUp: {
+                // The release goes where the press went.
+                const bool took = pressTaken;
+                pressTaken = false;
                 HandleMouseUp(event);
-                return true;
+                return took;
+            }
 
             default:
                 break;
@@ -467,22 +474,28 @@ namespace UltraCanvas {
         ctx->DrawText(text, textPos);
     }
 
-    void UltraCanvasImageElement::HandleMouseDown(const UCEvent &event) {
-        if (!Contains(event.pointer)) return;
+    bool UltraCanvasImageElement::HandleMouseDown(const UCEvent &event) {
+        if (!Contains(event.pointer)) return false;
         // A right-click asks for the menu: a linked picture does not open.
+        // Without a menu of its own the parent may offer one.
         if (event.button == UCMouseButton::Right) {
-            if (onContextMenu) onContextMenu(event);
-            return;
+            if (!onContextMenu) return false;
+            onContextMenu(event);
+            return true;
         }
 
+        bool used = false;
         if (clickable && onClick) {
             onClick();
+            used = true;
         }
 
         if (draggable) {
             isDragging = true;
             dragStartPos = Point2Di(event.pointer.x, event.pointer.y);
+            used = true;
         }
+        return used;
     }
 
     void UltraCanvasImageElement::HandleMouseMove(const UCEvent &event) {

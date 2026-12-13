@@ -1,5 +1,8 @@
 // include/UltraCanvasImageElement.h
 // Image display component with loading, caching, and transformation support
+// Version: 1.13.0 - a press the image does not use (not clickable, not draggable, no
+//                  context menu) goes on to its parent: a picture inside a card or a row
+//                  no longer swallows the click meant for it
 // Version: 1.12.0 - SetMaskColor: the picture drawn as a mask in one colour (its alpha kept), so a black
 //                  line icon can be shown in the theme's ink; SetTintColor keeps its multiply
 // Version: 1.11.0 - LoadFromPixmap: a picture already made (a file's icon or thumbnail)
@@ -12,7 +15,7 @@
 // Version: 1.4.0 - ImagePosition moved to UltraCanvasCommonTypes.h (FitImageRect)
 // Version: 1.3.0 - SetImageRepeat: the image tiles across the element (either axis)
 // Version: 1.2.0 - SetImagePosition: where the fitted image sits in the element
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -83,6 +86,7 @@ private:
     bool draggable = false;
     Point2Di dragStartPos;
     bool isDragging = false;
+    bool pressTaken = false;   // this image used the press, so the release is its own too
     
     // Error handling
     std::string errorMessage;
@@ -275,7 +279,7 @@ private:
     void DrawImagePlaceholder(IRenderContext* ctx, const Rect2Di& rect, const std::string& text,
                               const Color& bgColor = Color(240, 240, 240));
 
-    void HandleMouseDown(const UCEvent& event);
+    bool HandleMouseDown(const UCEvent& event);   // true when the press was used
     void HandleMouseMove(const UCEvent& event);
     void HandleMouseUp(const UCEvent& event);
 };
