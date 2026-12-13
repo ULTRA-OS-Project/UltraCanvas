@@ -77,7 +77,9 @@ a wait. When UltraSnip is already running the request goes to it.
 With two or more monitors connected, *Full screen* asks which: the screen
 freezes, dimmed, and a small window at the centre of the monitor the
 pointer is on shows one panel a monitor - that monitor's part of the
-frozen screen, and its number under it - and *All*:
+frozen screen, and its number under it - and *All*. Each monitor's number
+is also drawn large in its middle on the dimmed screen, as display
+settings show them, so the panels and the screens match:
 
 | | |
 |---|---|

@@ -1,7 +1,8 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
 // Version: 0.11.0 - Full screen with two or more monitors connected: a panel a monitor (1, 2, 3 ...,
-//                   its part of the capture on it) and All, over the frozen screen dimmed
+//                   its part of the capture on it) and All, over the frozen screen dimmed, each
+//                   monitor's number drawn large in its middle there (SetScreenMarks)
 // Version: 0.10.5 - the selection is told where the bar is (SetCoveredArea), also when the bar is
 //                   moved: the magnification glass lies in the corner and gives way to the bar only
 // Version: 0.10.4 - the selection shows the mouse pointer magnification glass as the settings say
@@ -835,6 +836,10 @@ void UltraSnipWindow::OpenScreenChooser(const std::vector<SnipScreen>& screens) 
     overlay_->onReleased = [this]() {
         if (screenChooser_) screenChooser_->Raise();
     };
+    // Each monitor's number large in its middle, as on the panels
+    std::vector<ScreenAreaMark> marks;
+    for (const SnipScreen& screen : screens) marks.push_back({screen.pixels, std::to_string(screen.number)});
+    overlay_->SetScreenMarks(marks);
     if (!overlay_->Open(shot_, SnipMode::Rectangle, {}, &error)) {
         // Without the dimmed screen the panels are still a choice
         overlay_.reset();

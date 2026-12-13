@@ -51,9 +51,18 @@
 // of its own over the picker (a bar) says where that is (SetCoveredArea),
 // and a corner the window reaches gives way to it.
 //
+// Screen marks: SetScreenMarks puts a large label in the middle of each
+// rectangle it is given - a monitor's, numbered 1, 2, 3 - over the dimmed
+// screen, so a choice of monitor made in a window of the caller's beside the
+// picker can be matched with the screens. Under the rectangle being dragged
+// and the hint; none unless set.
+//
 // Moved here from UltraSnip (Apps/UltraSnip/ui/UltraSnipOverlay.*,
 // UltraSnipCapture.*), which it serves along with ChatCube's screenshot
 // button. Docs: Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md
+// Version: 1.4.0 - SetScreenMarks: a large number (or any short text) drawn in the middle of each
+//                  monitor of the dimmed screen, as display settings identify them - for a choice
+//                  of monitor made beside the picker (UltraSnip's Full screen with several)
 // Version: 1.3.1 - SetCoveredArea: the glass lies in the very corner and gives way only to what
 //                  the caller keeps over the picker (it started where the hint starts)
 // Version: 1.3.0 - the mouse pointer magnification glass (SetMagnifier), as UltraPaint has it
@@ -100,6 +109,13 @@ struct ScreenAreaWindow {
     uint64_t id = 0;
     std::string title;
     Rect2Di bounds;
+};
+
+// A label drawn large in the middle of a rectangle of the screen (screen
+// pixels, the capture's): a monitor and its number
+struct ScreenAreaMark {
+    Rect2Di bounds;
+    std::string text;
 };
 
 namespace ScreenArea {
@@ -159,6 +175,13 @@ public:
     // is lit at once
     void SetMode(ScreenAreaMode mode);
     void SetWindows(std::vector<Window> windows) { windows_ = std::move(windows); }
+    // A label drawn large in the middle of each rectangle (logical
+    // coordinates): a monitor's number. Empty for none.
+    struct Mark {
+        Rect2Df bounds;
+        std::string text;
+    };
+    void SetMarks(std::vector<Mark> marks) { marks_ = std::move(marks); RequestRedraw(); }
     // Logical to physical pixels, for the size label
     void SetScale(float scale) { scale_ = scale; }
     // Where the hint line starts from the top (logical)
@@ -193,6 +216,7 @@ public:
 private:
     void DrawDim(IRenderContext* ctx, const Rect2Df& hole);
     void DrawPill(IRenderContext* ctx, const std::string& text, float centreX, float y, bool below);
+    void DrawMarks(IRenderContext* ctx);
     int WindowUnder(const Point2Di& point) const;
     bool Finish(const Rect2Df& rect);
     // The glass: whether it shows now, where it lies in `corner` (0 top
@@ -206,6 +230,7 @@ private:
 
     ScreenAreaMode mode_ = ScreenAreaMode::Rectangle;
     std::vector<Window> windows_;
+    std::vector<Mark> marks_;
     float scale_ = 1.0f;
     float hintTop_ = 16.0f;
     bool dragging_ = false;
@@ -254,6 +279,11 @@ public:
     // out from under it. An empty rectangle: nothing is over the picker.
     // While open; again whenever that window moves.
     void SetCoveredArea(const Rect2Di& area);
+    // Labels drawn large in the middle of rectangles of the screen (screen
+    // pixels, the capture's) - each monitor's number, so a choice of
+    // monitor beside the picker can be told apart on the screen. Before
+    // Open or while open; empty for none.
+    void SetScreenMarks(const std::vector<ScreenAreaMark>& marks);
     bool IsOpen() const { return window_ != nullptr && open_; }
     // The rectangle of the screen the open picker covers, in the units a
     // window is placed in and UltraCanvasDesktopShell::ListScreens counts:
@@ -288,6 +318,8 @@ private:
     bool magnifierEnabled_ = true;
     int magnifierFactor_ = ScreenArea::kDefaultMagnifierFactor;
     int magnifierSize_ = ScreenArea::kDefaultMagnifierSize;
+    std::vector<ScreenAreaMark> marks_;
+    void PassMarks();   // marks_ to the marquee, in its coordinates
     UltraCanvasGlobalShortcut escapeKey_;
     UltraCanvasGlobalShortcut enterKey_;
     // Gone with the picker: what a key press handed to the UI thread asks
