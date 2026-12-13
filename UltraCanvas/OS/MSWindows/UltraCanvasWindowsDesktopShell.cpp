@@ -56,6 +56,8 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.13.0 - LaunchPackageProgram: from an MSIX package a program of the
+//                  package starts as the application the manifest declares for it
 // Version: 1.12.0 - the battery's time to empty (SYSTEM_POWER_STATUS::BatteryLifeTime)
 // Version: 1.11.1 - the loudspeaker's messages go through Tr
 // Version: 1.11.0 - GetPointerPosition (GetCursorPos)
@@ -79,7 +81,7 @@
 // Version: 1.2.0 - DesktopReplacement::Instead, EndSession, LaunchShortcut;
 //                  our own Shell_TrayWnd is not Explorer's taskbar
 // Version: 1.1.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 // IVirtualDesktopManager, DWMWA_CLOAKED and the cloaking events are declared
@@ -101,6 +103,7 @@
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasNativeFileIcons.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasDebug.h"
 #include "UltraCanvasShellLink.h"
 #include "UltraCanvasUtils.h"           // LaunchDetachedProcess
 #include "UltraCanvasWindowsDesktopShellInternal.h"
@@ -2015,6 +2018,53 @@ bool LaunchPackagedApplication(const std::string& appUserModelId, std::string& e
     std::snprintf(code, sizeof code, "0x%08lX", static_cast<unsigned long>(hr));
     error = "\"" + appUserModelId + "\" could not be started (error " + code + ").";
     return false;
+}
+
+bool LaunchPackageProgram(const std::string& program, const std::vector<std::string>& arguments) {
+    if (!WindowsPackage::IsRunningFromPackage()) return false;
+    const std::string appId = WindowsPackage::ApplicationIdOfProgram(PathFromUtf8(program));
+    if (appId.empty()) return false;
+    const std::wstring appUserModelId = WindowsPackage::CurrentPackageFamilyName() + L"!" + Widen(appId);
+    // The arguments as one command line, quoted to the rule CommandLineToArgvW
+    // and the C runtime read it by (as LaunchDetachedProcess joins them).
+    std::wstring commandLine;
+    for (const std::string& argument : arguments) {
+        if (!commandLine.empty()) commandLine += L' ';
+        const std::wstring wide = Widen(argument);
+        if (!wide.empty() && wide.find_first_of(L" \t\"") == std::wstring::npos) {
+            commandLine += wide;
+            continue;
+        }
+        commandLine += L'"';
+        size_t backslashes = 0;
+        for (wchar_t c : wide) {
+            if (c == L'\\') { ++backslashes; continue; }
+            if (c == L'"') commandLine.append(backslashes * 2 + 1, L'\\');
+            else commandLine.append(backslashes, L'\\');
+            backslashes = 0;
+            commandLine += c;
+        }
+        commandLine.append(backslashes * 2, L'\\');
+        commandLine += L'"';
+    }
+    ComScope com;
+    IApplicationActivationManager* manager = nullptr;
+    HRESULT hr = CoCreateInstance(kClsidApplicationActivationManager, nullptr, CLSCTX_LOCAL_SERVER,
+                                  __uuidof(IApplicationActivationManager), reinterpret_cast<void**>(&manager));
+    if (SUCCEEDED(hr)) {
+        DWORD processId = 0;
+        hr = manager->ActivateApplication(appUserModelId.c_str(), commandLine.empty() ? nullptr : commandLine.c_str(),
+                                          AO_NONE, &processId);
+        Release(manager);
+    }
+    if (FAILED(hr)) {
+        char code[16] = {};
+        std::snprintf(code, sizeof code, "0x%08lX", static_cast<unsigned long>(hr));
+        debugOutput << "UltraCanvas: " << Narrow(appUserModelId) << " could not be started as the package's application ("
+                    << code << "); starting " << program << " as a process" << std::endl;
+        return false;
+    }
+    return true;
 }
 
 bool LaunchShortcut(const std::string& shortcutPath, std::string& error) {

@@ -8,7 +8,9 @@
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
 // Version: 1.15.1 - FindProgram looks in a CMake build tree's other output
 //                  folders (build/, build/bin/, Debug/ ...) after this executable's;
-//                  LaunchProgram from a build tree on Windows puts this folder on PATH
+//                  LaunchProgram from a build tree on Windows puts this folder on PATH,
+//                  and from an MSIX package starts a program the manifest makes an
+//                  application of as that application (LaunchPackageProgram)
 // Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
 // Version: 1.14.0 - GetPointerPosition
 // Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
@@ -876,6 +878,14 @@ bool UltraCanvasDesktopShell::LaunchProgram(const std::string& program,
         if (error) *error = "\"" + program + "\" is not installed next to this application or on the PATH.";
         return false;
     }
+#if defined(_WIN32)
+    // A program of this MSIX package that the manifest makes an application
+    // of (UltraFeedback beside UltraTexter) starts as that application, under
+    // its own AppUserModelID: started as a plain process it ran under its
+    // parent's, so its toasts were headed with the parent's name and a click
+    // on one after it quit reached no activator of its own.
+    if (DesktopShellBackend::LaunchPackageProgram(path, arguments)) return true;
+#endif
     std::vector<std::string> argv{path};
     argv.insert(argv.end(), arguments.begin(), arguments.end());
     std::vector<std::pair<std::string, std::string>> environment;

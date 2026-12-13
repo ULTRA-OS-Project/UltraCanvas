@@ -72,6 +72,7 @@ class App:
     description: str          # its desktop entry's Comment=; "" without one
     file_types: List[FileTypes] = field(default_factory=list)
     notification_id: str = ""   # its UltraMessage application ID, when it has a toast activator
+    hidden: bool = False        # no Start menu entry: a companion in the package of one application
 
     @property
     def app_id(self) -> str:
@@ -414,8 +415,14 @@ def copy_dist(dist: str, layout: str) -> None:
 #     suite every application starts by name, beside its .exe where
 #     LaunchProgram looks first - UltraFeedback, behind "Report a problem",
 #     which the package left out, so the entry answered "UltraFeedback could
-#     not be started". Each is a program of the package without a Start menu
-#     entry of its own.
+#     not be started". Each that is an application of the suite is one of the
+#     package's too, hidden from the Start menu (AppListEntry="none"): an
+#     application of its own, LaunchProgram starts it as that application
+#     (UltraCanvasDesktopShell, LaunchPackageProgram), under its own
+#     AppUserModelID, and its toast activator is declared with it - started
+#     as a plain process it ran under the application that started it, its
+#     toasts headed with that one's name, and a click on one after it quit
+#     reached no activator.
 # Not the other programs: an application that starts another one of the suite
 # (UltraDesktop its applications, UOS-Settings the tools) does not find it in
 # a package of its own.
@@ -518,6 +525,16 @@ def copy_app(dist: str, layout: str, exe: str, companions: List[str]) -> int:
     return len(copied)
 
 
+def add_companions(apps: List[App], everything: List[App], companions: List[str]) -> None:
+    """With --app: each companion that is an application of the suite joins
+    `apps` hidden from the Start menu, with its toast activator."""
+    for companion in companions:
+        found = next((app for app in everything if app.exe == companion), None)
+        if found is not None:
+            found.hidden = True
+            apps.append(found)
+
+
 def build_manifest(apps: List[App], identity_name: str, publisher: str,
                    publisher_display_name: str, display_name: str,
                    description: str, version: str, arch: str,
@@ -567,13 +584,17 @@ def build_manifest(apps: List[App], identity_name: str, publisher: str,
             "Executable": f"{app.exe}.exe",
             "EntryPoint": "Windows.FullTrustApplication",
         })
-        ET.SubElement(application, q("uap:VisualElements"), {
+        visual = {
             "DisplayName": app.display_name,
             "Description": app.description,
             "BackgroundColor": "transparent",
             "Square150x150Logo": f"Assets\\{app.app_id}\\Square150x150Logo.png",
             "Square44x44Logo": f"Assets\\{app.app_id}\\Square44x44Logo.png",
-        })
+        }
+        if app.hidden:
+            # In the package, started by its application, not from Start.
+            visual["AppListEntry"] = "none"
+        ET.SubElement(application, q("uap:VisualElements"), visual)
         extensions = None
         if app.file_types or app.notification_id:
             extensions = ET.SubElement(application, q("Extensions"))
@@ -709,12 +730,14 @@ def main() -> None:
     if not apps:
         fail(f"no application in {args.dist}/ - nothing for the Start menu")
     if args.app:
-        apps = [app for app in apps if app.exe == args.app]
+        everything = apps
+        apps = [app for app in everything if app.exe == args.app]
         if not apps:
             fail(f"{args.app}.exe is not an application in {args.dist}/ "
                  "(a GUI program, or one with a desktop entry)")
         if args.app_display_name:
             apps[0].display_name = args.app_display_name
+        add_companions(apps, everything, companion_programs(args.app))
     elif args.app_display_name:
         fail("--app-display-name names the application of --app")
     for app in apps:
@@ -751,7 +774,9 @@ def main() -> None:
     for app in apps:
         render_app_assets(magick, app.icon, os.path.join(assets, app.app_id))
         print(f"  {app.display_name}: {app.exe}.exe, Id {app.app_id}, "
-              f"icon {os.path.basename(app.icon)}")
+              f"icon {os.path.basename(app.icon)}"
+              + (", not in the Start menu" if app.hidden else "")
+              + (f", toast activator {app.notification_id}" if app.notification_id else ""))
 
     manifest = build_manifest(
         apps, args.identity_name, publisher, args.publisher_display_name,

@@ -22,3 +22,17 @@
     it loads, check them and run its `--version` from the package; a suite
     without it fails the package instead of shipping a menu entry with
     nothing to start.
+- **UltraFeedback's toasts in UltraTexter's MSIX belong to UltraFeedback.**
+  Started by *Report a problem* as a plain process, it ran under UltraTexter's
+  AppUserModelID: its toasts were headed *UltraTexter*, and a click on one
+  after it quit reached no activator, since the package declared none for it.
+  - `scripts/make_msix_layout.py --app` makes each companion that is an
+    application of the suite an application of the package too, hidden from
+    the Start menu (`AppListEntry="none"`), with its toast activator
+    (`windows.comServer`, `windows.toastNotificationActivation`).
+  - `UltraCanvasDesktopShell::LaunchProgram`, from an MSIX package, starts a
+    program the manifest makes an application of as that application
+    (`IApplicationActivationManager::ActivateApplication`, the arguments
+    passed on), under its own AppUserModelID; anything else, or a refusal,
+    starts a plain process as before. `WindowsPackage::ApplicationIdOfProgram`
+    finds the program's `<Application>` in the installed manifest.

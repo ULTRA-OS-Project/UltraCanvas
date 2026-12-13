@@ -140,6 +140,27 @@ cases:
 - a row names an ID its sources do not contain;
 - the Python derivation no longer gives the CLSID that the C++ test pins.
 
+A program that another one starts needs an AppUserModelID of its own for
+this. UltraFeedback, which *Report a problem* in UltraTexter starts, travels
+in UltraTexter's package of one application (`package-win-msix.sh --app`).
+Started there as a plain process it ran under UltraTexter's ID: its toasts were
+headed *UltraTexter*, and a click on one after it quit went to an activator
+the package did not have. So:
+
+- the package of one application makes each companion that is an application
+  of the suite (`scripts/companion_programs.txt`) one of its own
+  applications too, hidden from the Start menu (`AppListEntry="none"`), with
+  its activator declared as above;
+- `UltraCanvasDesktopShell::LaunchProgram`, from a package, starts a program
+  the manifest makes an application of as that application
+  (`IApplicationActivationManager`, the arguments passed on), so it runs
+  under `<package family name>!<its Id>`. A program the manifest does not
+  name, or one Windows refuses to start that way, starts as a plain process,
+  as before.
+
+The suite's package lists every application, so there UltraDesktop starts
+UltraFiler, and UltraTexter starts UltraFeedback, the same way.
+
 None of this has run on Windows yet: toasts from the package, and clicks on
 them after the program has quit, are still to be tried.
 
