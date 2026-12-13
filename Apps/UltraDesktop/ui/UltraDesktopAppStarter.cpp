@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.10.1 - a drop of applications and other files at once says
+//                   both in the status: how many were added, which were not
 // Version: 0.10.0 - the display switch as icons (cards first, the default),
 //                   the group headings smaller (their size a choice, the
 //                   card's heading); the settings button at the head's right
@@ -1496,17 +1498,18 @@ int UltraDesktopAppStarter::AddFiles(const std::vector<std::string>& paths, cons
         ComposeApps();
         RebuildSoon();
     }
-    if (status_) {
+    if (status_ && (added > 0 || !refused.empty())) {
+        // Both halves of a mixed drop: what was added, and what was not.
+        std::string text;
+        if (added > 0) text = TrN("1 application added", "{n} applications added", static_cast<long long>(added));
         if (!refused.empty()) {
             std::string names;
             for (const std::string& name : refused) names += (names.empty() ? "" : ", ") + name;
-            // Kept through the rebuild only when one comes (something added).
-            notice_ = added > 0 ? TrF("Not an application: {0}", names) : std::string();
-            status_->SetText(TrF("Not an application: {0}", names));
-        } else if (added > 0) {
-            notice_ = TrN("1 application added", "{n} applications added", static_cast<long long>(added));
-            status_->SetText(notice_);
+            text += (text.empty() ? "" : " · ") + TrF("Not an application: {0}", names);
         }
+        // Kept through the rebuild only when one comes (something added).
+        notice_ = added > 0 ? text : std::string();
+        status_->SetText(text);
     }
     return added;
 }

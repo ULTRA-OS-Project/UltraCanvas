@@ -15,6 +15,7 @@
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a
 // skip would pass for a run.
+// Version: 2.6.1 - a mixed drop: the status says how many were added too
 // Version: 2.6.0 - applications dropped on the window are added (AddFiles),
 //                  removed (RemoveApp), Properties and the start options
 // Version: 2.5.0 - the cards are the default display and the switch's first
@@ -751,6 +752,8 @@ int main() {
         auto* status = dynamic_cast<UltraCanvasLabel*>(window->FindChildById("appsStatus"));
         TEST("the status names the file that is no application",
              status && status->GetText().find("readme.txt") != std::string::npos);
+        TEST("and, in the same line, says how many were added",
+             status && status->GetText().find("2 applications added") != std::string::npos);
 
         // Properties of the dropped program.
         UCDesktopEntry tool_;
