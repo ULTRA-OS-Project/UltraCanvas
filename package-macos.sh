@@ -29,6 +29,9 @@
 #                        Written as each app's LSMinimumSystemVersion; fails
 #                        if a binary in the suite needs a newer macOS. Unset,
 #                        each app gets the newest minimum its binaries declare
+#   UC_MACOS_ARCH        The architecture the build was made for, arm64 or
+#                        x86_64, when it is not this machine's (CI's x86_64
+#                        suite is built on Apple silicon). Names the images
 #   APPLE_SIGN_ID        Override the default code-signing identity
 #   APPLE_ID             Apple ID email (for --notarize)
 #   APPLE_TEAM_ID        Apple Developer Team ID (for --notarize)
@@ -135,6 +138,22 @@ BUILD_LIB_DIR=""
 if [ -d "$BUILD_DIR/lib" ]; then
     BUILD_LIB_DIR="$(cd "$BUILD_DIR/lib" && pwd -P)"
 fi
+
+# The architecture the images are named for: the one the build was made for.
+# That is this machine's unless UC_MACOS_ARCH says otherwise - CI builds the
+# x86_64 suite on an Apple silicon runner. Checked against the shared core,
+# so an image never carries the name of an architecture it does not hold.
+PKG_ARCH="${UC_MACOS_ARCH:-$(uname -m)}"
+for core in "$BUILD_DIR/lib/libUltraCanvas.1.dylib" "$BUILD_DIR/lib/libUltraCanvas.dylib"; do
+    [ -f "$core" ] || continue
+    core_archs=$(lipo -archs "$core")
+    if [ "$core_archs" != "$PKG_ARCH" ]; then
+        echo "Error: $core is built for $core_archs, but the package is for $PKG_ARCH"
+        echo "  (set UC_MACOS_ARCH to the architecture the build was configured for)"
+        exit 1
+    fi
+    break
+done
 
 # True when $1 is a library this script bundles: one under the dependency
 # prefix or Homebrew's, or one the build made (the shared core). Spelled out
@@ -1970,7 +1989,7 @@ create_dmg() {
             open_step="3. Open $base from Applications."
         fi
         cat > "$staging/Unsigned build - read me.txt" <<README
-UltraCanvas $VERSION ($(uname -m)) - unsigned build
+UltraCanvas $VERSION (${PKG_ARCH}) - unsigned build
 
 This disk image comes from a pull request or a manual build. Its apps are
 signed ad hoc, not with the project's Developer ID, and Apple has not
@@ -2051,13 +2070,13 @@ if $CREATE_DMG; then
         DMG_VOLNAME="UltraCanvas $VERSION (unsigned)"
     fi
     create_dmg "$SUITE_DIR" "$OUTPUT_DIR" \
-        "UCDemo-MacOS-${VERSION}-$(uname -m)${DMG_SUFFIX}.dmg" "$DMG_VOLNAME"
+        "UCDemo-MacOS-${VERSION}-${PKG_ARCH}${DMG_SUFFIX}.dmg" "$DMG_VOLNAME"
     # UltraCanvasStart on its own: named like the SDK archives, after the
     # framework version, in its own folder (the suite's artifact upload
     # takes every image in $OUTPUT_DIR).
     if $START_APP; then
         create_dmg "$STANDALONE_APP" "$START_OUTPUT_DIR" \
-            "UltraCanvasStart-MacOS-${VERSION}-$(uname -m)${DMG_SUFFIX}.dmg" \
+            "UltraCanvasStart-MacOS-${VERSION}-${PKG_ARCH}${DMG_SUFFIX}.dmg" \
             "UltraCanvasStart $VERSION${DMG_SUFFIX:+ (unsigned)}"
     fi
 fi
@@ -2120,7 +2139,7 @@ fi
 rm -f "$MIN_MACOS_LOG"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {
-        echo "### macOS suite sizes ($(uname -m))"
+        echo "### macOS suite sizes (${PKG_ARCH})"
         echo ""
         echo "$SIZE_TABLE"
     } >> "$GITHUB_STEP_SUMMARY"

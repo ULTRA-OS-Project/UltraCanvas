@@ -465,9 +465,13 @@ a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
 either, only when asked for: a pull request labelled `ci:intel`, or a Build dispatch
 with its `intel` input (a release dispatch with it set is the only release
-that carries x86_64 macOS archives). Its runner is five to ten times slower
-than the rest and held the scarce macOS runners for up to three hours a
-run. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
+that carries x86_64 macOS archives). It is built on the Apple silicon
+runner, not on GitHub's Intel one (which ends in 2027, has no Homebrew
+bottles any more, and took up to three hours a run): the row is told its
+architecture (`UC_MACOS_ARCH`, CMake's `CMAKE_APPLE_SILICON_PROCESSOR`),
+Rosetta runs its tests, and a step reads the architecture back from what
+was built. It is still a second whole macOS build on the scarce macOS
+runners, so it stays opt-in. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
 that row alone to keep its ccache and vcpkg libraries warm - a pull request
 restores only main's caches, and without it every `ci:intel` run started
 cold, about three and a half hours; build-result.yml leaves those runs out
