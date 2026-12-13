@@ -1,3 +1,70 @@
+#### 2026-12-13 *0.9.677*
+- **CI: the macOS Intel row is built on the Apple silicon runner.** GitHub's
+  Intel macOS runners end in 2027, Homebrew builds no bottles for them any
+  more, and the row took up to three hours there. `build (macos-15-intel)`
+  keeps its name, label (`ci:intel`) and caches and now runs on `macos-15`:
+  one step tells the build its architecture - `UC_MACOS_ARCH` for
+  `scripts/macos-deps.sh` (the `x64-osx-ultracanvas` triplet, host tools
+  for the runner), `package-macos.sh` and the store packagers (the archive
+  names), CMake's own `CMAKE_APPLE_SILICON_PROCESSOR` for every CMake
+  project of the job, the `x86_64-apple-darwin` target for cargo - and
+  Rosetta runs the tests. A new step on both macOS rows reads the
+  architecture back from every program and library that was built, and
+  `package-macos.sh` refuses to name an image for an architecture its
+  binaries are not built for. `MacOS/deps/README.md` has the same steps for
+  a developer's Apple silicon Mac. One bundled library needed a change for
+  it: pango's meson build adds Objective-C on macOS, and in a cross build
+  meson takes compilers only from the file vcpkg writes, which named C and
+  C++ alone - an overlay of vcpkg's pango port (`MacOS/deps/ports/pango`)
+  names the language.
+- **Rust crates follow the build's architecture on macOS.** Corrosion built
+  the Vectorizer's and the Matrix provider's crates for rustc's own host; an
+  x86_64 build on Apple silicon got arm64 crates the linker refused.
+  `cmake/UltraCanvasRust.cmake` names cargo's target when the build is for
+  the other architecture.
+- **CI: one script installs the macOS build tools**
+  (`scripts/ci-macos-tools.sh`), for the Build workflow's macOS rows and the
+  iOS build. It keeps the formulae the runner image has at their versions,
+  installs only the missing ones, takes ccache and ninja from their own
+  releases (pinned by SHA-256) on an Intel Mac, where Homebrew would compile
+  them, and fails the step when a tool is not on `PATH` afterwards. A plain
+  `brew install` upgraded whatever the image had on every run.
+- **whisper-server: the macOS x64 build is made on the Apple silicon
+  runner** (`CMAKE_OSX_ARCHITECTURES=x86_64`, as before, with CMake told the
+  processor) and its smoke test runs under Rosetta; the archive's
+  architecture is read back before it is packed.
+- **`UltraCanvasTextFormatBar`: the line-spacing and letter-spacing icons
+  show under a dark theme.** The two small icons in front of the spacing
+  fields were tinted with the muted ink; a tint multiplies, so the dark line
+  art stayed dark on a dark bar and could hardly be seen - in every
+  application that shows the bar (UltraPaint's Text tool, Texter). Under a
+  dark theme they are drawn as a mask in the muted ink; under a light theme
+  they are as they were.
+- **A wheel event says how far the wheel or the touchpad really moved:
+  `UCEvent::wheelNotches`.** `wheelDelta` is whole steps, so a precision
+  touchpad's or a free-spinning wheel's small step was rounded up to a whole
+  notch on every platform. The Windows layer now also passes
+  `WM_MOUSEWHEEL` / `WM_MOUSEHWHEEL`'s delta over `WHEEL_DELTA` and the macOS
+  layer a trackpad's points (40 to a notch) as a fraction of a notch;
+  `wheelDelta` is unchanged. The field is 0 where the platform reports whole
+  steps only or counts them itself (X11, Wayland, the web, Android, iOS, a
+  classic wheel on macOS).
+  - `UltraCanvasWheelZoomStep::Factor(notchFactor, event)` /
+    `Weight(event)` zoom by that travel where the event has it and by the
+    timing between events where it has not; `ZoomsIn(event)` is the
+    direction. `UltraCanvasPDFView` and the media viewer's picture zoom this
+    way, so a two-finger swipe on Windows and macOS zooms by the distance the
+    fingers moved and not by a guess from the event rate.
+- **Media viewer: the info bar could not be read under a light theme, and a
+  narrow pane cut the zoom off.** The bar is dark in either theme, but its
+  text followed the application's theme and took a light theme's dark ink -
+  dark grey on near-black in UltraFiler's preview pane. The info text, the
+  bar's buttons (Details, Unlock, Repair, Settings), the adjustment sliders'
+  captions and the Details panel's palette caption now keep the dark look.
+  - The zoom is a label of its own at the right of the info text
+    (`MV_InfoZoom`) that does not shrink: a narrow pane shortens the info
+    text, and the zoom stays readable. The info text no longer ends in it.
+
 #### 2026-12-12 *0.9.676*
 - **Colours an application sets by hand follow a change of look
   (`UltraCanvasThemeFollow.h`).** An element that follows the theme takes its
