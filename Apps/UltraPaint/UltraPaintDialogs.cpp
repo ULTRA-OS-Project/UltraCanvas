@@ -1,6 +1,8 @@
 // Apps/UltraPaint/UltraPaintDialogs.cpp
 // New Image, Scale Image / Canvas Size, Layer Properties, Import, Colour to
 // Alpha and Password Protection windows.
+// Version: 1.7.1 - the image picker keeps its rows of tiles together at the top when the window is
+//                  taller than they are
 // Version: 1.7.0 - every text in the person's language (Tr); Colour to Alpha's buttons size to their text
 // Version: 1.6.0 - Scale Image: Resampling (Lanczos 3 ... Nearest) and Sharpen after scaling
 // Version: 1.5.0 - "Open in new tab" in place of "Open new window"
@@ -715,8 +717,11 @@ UltraPaintImagePickerDialog::UltraPaintImagePickerDialog(const std::string& titl
     layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
     auto grid = std::make_shared<UltraCanvasContainer>("upk-grid", 0, 0, 0, 0);
+    // Rows at the top: align-content's default (stretch) shares a taller
+    // window's free height among the rows, opening gaps between them.
     grid->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+                .SetFlexAlignItems(CSSLayout::AlignItems::Start)
+                .SetFlexAlignContent(CSSLayout::AlignContent::Start);
     grid->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     AddChild(grid);
 
