@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.10.2 - the boxed cards' sub-category names smaller (8.5 px, was
+//                   11) and centred over their boxes
 // Version: 0.10.1 - a drop of applications and other files at once says
 //                   both in the status: how many were added, which were not
 // Version: 0.10.0 - the display switch as icons (cards first, the default),
@@ -97,12 +99,12 @@ constexpr float kSubHeadingClear = 10;  // at least this far from the next sub-c
 constexpr float kBoxHeader = 26;
 // The cards' "boxed" style: a sub-category's box - its padding at the sides
 // and the foot, its name's line on top, the room between two boxes, its
-// corners and its name's size.
+// corners and its name's size; the name is centred over the box.
 constexpr float kSubBoxPad = 6;
-constexpr float kSubBoxTitle = 20;
+constexpr float kSubBoxTitle = 17;
 constexpr float kSubBoxGap = 8;
 constexpr float kSubBoxRadius = 8;
-constexpr float kSubBoxTitleSize = 11;
+constexpr float kSubBoxTitleSize = 8.5f;   // a quiet caption, a quarter below the tiles' names
 constexpr float kBoxPadding = 8;
 // A tile: the icon (on its plate, where the person chose one), two lines of
 // the name under it. kTileWidth is a card's tile and the narrowest a group
@@ -969,10 +971,9 @@ float UltraDesktopAppStarter::AddBoxedSections(UltraCanvasContainer* into, const
             sub->SetFontSize(kSubBoxTitleSize);
             sub->SetFontWeight(FontWeight::Bold);
             sub->SetTextColor(roles.inkMuted);
-            sub->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
+            sub->SetAlignment(TextAlignment::Center, VerticalAlignment::Middle);
             sub->size.height = CSSLayout::Dimension::Px(kSubBoxTitle);
             sub->layoutItem.SetFlexShrink(0.0f);
-            sub->SetMargin(0, 0, 0, 2);
             sub->SetTooltip(title);
             part->AddChild(sub);
         }

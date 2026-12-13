@@ -8,6 +8,6 @@
 - **The cards' look is a choice.** *Card style* shows a split category's
   sub-categories side by side under their names (Classic, as before) or
   each in a box of its own, a little lighter than the window, with its name
-  small on top. *Card headings* sets the size of a category's name on its
+  small and centred on top. *Card headings* sets the size of a category's name on its
   card; it is smaller by default now (13 px, was 16 px). An open Apps window
   follows a change at once.

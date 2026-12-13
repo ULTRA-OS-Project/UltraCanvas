@@ -15,6 +15,7 @@
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a
 // skip would pass for a run.
+// Version: 2.6.2 - a boxed sub-category's name small and centred
 // Version: 2.6.1 - a mixed drop: the status says how many were added too
 // Version: 2.6.0 - applications dropped on the window are added (AddFiles),
 //                  removed (RemoveApp), Properties and the start options
@@ -659,6 +660,11 @@ int main() {
             const Rect2Df tileBounds = tiles->GetBoundsInWindow();
             TEST("its name on top, inside it", headingBounds.y >= boxBounds.y &&
                                                headingBounds.y + headingBounds.height <= tileBounds.y + 1);
+            auto* label = dynamic_cast<UltraCanvasLabel*>(heading);
+            TEST("its name small and centred over it",
+                 label && label->GetStyle().fontStyle.fontSize < 10.0f &&
+                     label->GetStyle().horizontalAlign == TextAlignment::Center &&
+                     std::abs((headingBounds.x + headingBounds.width / 2) - (boxBounds.x + boxBounds.width / 2)) < 2.0f);
             TEST("its tiles inside it", tileBounds.x > boxBounds.x &&
                                         tileBounds.x + tileBounds.width < boxBounds.x + boxBounds.width &&
                                         tileBounds.y + tileBounds.height < boxBounds.y + boxBounds.height);
