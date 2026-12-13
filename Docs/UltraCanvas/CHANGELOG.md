@@ -1,3 +1,46 @@
+#### 2026-12-13 *0.9.680*
+- **`UltraCanvasDesktopShell::FindApplicationIcon` finds an UltraCanvas
+  application by the id it posts on the bus.** It looked an id up only as an
+  icon-theme name (and on Windows as an AppUserModelID), so a notification
+  from UltraMail (`org.ultraos.ultramail`), ChatCube or any application whose
+  id is not an icon name came without an icon - on the desktop's toasts and
+  in UltraNotifications' list alike. When those find nothing it now looks in
+  `ListApplications` for the entry whose AppUserModelID, `StartupWMClass`
+  (the window class), program, icon name or name is the id or, for a
+  reverse-DNS id, one of its parts after the domain (`ultramail`), the last
+  first, and takes that entry's icon. The list is read at most once a minute.
+  Covered by `DesktopShellTest`.
+- **`UltraCanvasDesktopShell::MatchApplication` knows a window classed by a
+  bus id.** It matched a window's class and instance against an entry's
+  `StartupWMClass`, program, icon name and name as they stand, so a window
+  whose class is a reverse-DNS id with no entry under it - an UltraCanvas
+  application's bus id (`org.ultraos.ultramail`), a Flatpak's - belonged to
+  no application in UltraDesktop's window list. When those passes find
+  nothing, the id's parts after the domain (`ultramail`), the last first,
+  are tried the same way, as `FindApplicationIcon` and `OpenApplication`
+  read an id. Covered by `DesktopShellTest`.
+- **A notification toast shows the icon of the application that sent it.**
+  `UltraCanvasNotificationToast` drew an icon only when the notification
+  named an image file, so most toasts on the ULTRA OS desktop - a
+  freedesktop notification names an icon-theme name, a Windows one or a
+  tray balloon none at all - had the application's name alone. The icon the
+  notification names is now looked up when it is an icon-theme name (and a
+  `file://` URI is decoded), and a notification that names none shows its
+  application's own icon (`UltraCanvasDesktopShell::FindApplicationIcon` by
+  its `appId`, the bus sender, then its name), as UltraNotifications' list
+  already did. The icon is 18 px; `NotificationToastContent::appId` is new.
+  Covered by `Tests/UltraMessage/test_toasts.cpp`; see *Notes* in
+  `Docs/UltraCanvas/UltraCanvasNotificationToast.md`.
+- **`UltraCanvasDesktopShell::OpenApplication` starts an UltraCanvas
+  application by the id it posts on the bus.** A notification's *Open* from
+  an application that offered no action of its own - UltraMail
+  (`org.ultraos.ultramail`) while it was not running - failed with "not an
+  application this desktop can start", because its id matched no window
+  class and no entry. A reverse-DNS id now also names a window or a
+  `ListApplications` entry by one of its parts after the domain
+  (`ultramail`, the window class), the last first, as `FindApplicationIcon`
+  does; the two share the matching. Covered by `DesktopShellTest`.
+
 #### 2026-12-13 *0.9.679*
 - **CI: the macOS Intel row installs its build tools again.** Homebrew builds
   no bottles for x86_64 Macs any more, so *Install build tools (macOS)* had
