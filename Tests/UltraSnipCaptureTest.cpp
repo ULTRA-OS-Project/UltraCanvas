@@ -202,10 +202,10 @@ int main() {
                 p[2] = 50;
                 p[3] = 255;
             }
-        const ClipboardDib::RgbaImage small = ShrinkToFit(image, 2, 2);
-        Check(small.width == 2 && small.height == 1 && small.IsValid(), "ShrinkToFit: fits, proportions kept");
-        Check(small.IsValid() && small.pixels[0] == 200 && small.pixels[1] == 0 && small.pixels[4] == 0 &&
-                  small.pixels[5] == 100 && small.pixels[2] == 50 && small.pixels[3] == 255,
+        const ClipboardDib::RgbaImage shrunk = ShrinkToFit(image, 2, 2);
+        Check(shrunk.width == 2 && shrunk.height == 1 && shrunk.IsValid(), "ShrinkToFit: fits, proportions kept");
+        Check(shrunk.IsValid() && shrunk.pixels[0] == 200 && shrunk.pixels[1] == 0 && shrunk.pixels[4] == 0 &&
+                  shrunk.pixels[5] == 100 && shrunk.pixels[2] == 50 && shrunk.pixels[3] == 255,
               "ShrinkToFit: each pixel the average of those it covers");
         const ClipboardDib::RgbaImage same = ShrinkToFit(image, 10, 10);
         Check(same.width == 4 && same.height == 2, "ShrinkToFit: a picture that fits stays as it is");

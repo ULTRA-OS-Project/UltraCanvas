@@ -34,8 +34,8 @@ constexpr float kNumberFontSize = 18.0f;
 std::shared_ptr<UCImage> Thumbnail(const DesktopScreenImage& shot, const Rect2Di& area) {
     ClipboardDib::RgbaImage image;
     if (!CropToRgba(shot, area, image)) return nullptr;
-    const ClipboardDib::RgbaImage small = ShrinkToFit(image, kThumbWidth, kThumbHeight);
-    return UCImage::FromRgba(small.pixels.data(), small.width, small.height);
+    const ClipboardDib::RgbaImage shrunk = ShrinkToFit(image, kThumbWidth, kThumbHeight);
+    return UCImage::FromRgba(shrunk.pixels.data(), shrunk.width, shrunk.height);
 }
 } // namespace
 
