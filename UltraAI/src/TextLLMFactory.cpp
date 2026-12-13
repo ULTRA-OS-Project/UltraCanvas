@@ -3,8 +3,9 @@
 // Adapters self-register via UltraAI::RegisterTextLLMProvider; the mock
 // adapter installs itself the first time CreateTextLLM is called so callers
 // always have a baseline provider available.
+// Version: 0.2.0 - the colibri provider
 // Version: 0.1.0
-// Last Modified: 2026-05-08
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAITextLLM.h"
@@ -27,6 +28,9 @@
 #endif
 #ifdef ULTRAAI_HAS_LOCAL_ADAPTER
 #include "UltraAILocal.h"
+#endif
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+#include "UltraAIColibri.h"
 #endif
 
 #include <map>
@@ -89,6 +93,14 @@ struct Registry {
             providers["local"] =
                 [](const TextLLMConfig& cfg, Error* err) {
                     return CreateLocalTextLLM(cfg, err);
+                };
+        }
+#endif
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+        if (providers.find("colibri") == providers.end()) {
+            providers["colibri"] =
+                [](const TextLLMConfig& cfg, Error* err) {
+                    return CreateColibriTextLLM(cfg, err);
                 };
         }
 #endif
