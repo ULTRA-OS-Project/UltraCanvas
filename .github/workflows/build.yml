@@ -1182,6 +1182,9 @@ jobs:
           scripts/ci-apt.sh install libcurl4-openssl-dev libpsl-dev libssh2-1-dev
           # libsodium: cryptographic backend for UltraCrypt
           scripts/ci-apt.sh install libsodium-dev
+          # rlottie: ChatCube plays Telegram's animated stickers and emoji
+          # (.tgs, Lottie) with it; without it they show a still picture
+          scripts/ci-apt.sh install librlottie-dev
           # UltraMail's OpenPGP: GPGME, and GnuPG for its tests (S/MIME uses
           # libssl-dev, which libcurl4-openssl-dev brings)
           scripts/ci-apt.sh install libgpgme-dev gnupg libssl-dev

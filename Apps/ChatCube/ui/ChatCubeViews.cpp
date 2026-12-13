@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.16 - a Lottie sticker or animated emoji (Telegram's .tgs) plays in its bubble through
+//                   rlottie (ChatCubeLottie), the list repainting while one is in sight
 // Version: 0.2.15 - the hover action bar over a message (Reply, Edit, Copy, Delete as icons, drawn
 //                   as UltraFiler's icon menu over a file); a sticker or an animated emoji whose
 //                   file is no picture (a Telegram .tgs, a .webm) shows its preview picture, or its
@@ -36,6 +38,7 @@
 #include "ChatCubeViews.h"
 #include "ChatCubeTheme.h"
 #include "ChatCubeLocationWindow.h"
+#include "ChatCubeLottie.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasImage.h"
@@ -196,13 +199,23 @@ std::string StatusWords(UltraIMDeliveryStatus status) {
 // there is none), a file's name and size, a voice message's length.
 const std::string& PicturePath(const UltraIMMessage& m);
 
+// A sticker that is a Lottie animation this ChatCube can play (a Telegram
+// .tgs, here): its file; "" for any other message.
+const std::string& LottiePath(const UltraIMMessage& m) {
+    static const std::string none;
+    const UltraIMAttachment& a = m.attachment;
+    if (m.type != UltraIMMessageType::Sticker || a.localPath.empty() || !LottieAvailable()) return none;
+    return a.mimeType == "application/x-tgsticker" || IsLottieFile(a.localPath) ? a.localPath : none;
+}
+
 std::string MessageText(const UltraIMMessage& m) {
     const UltraIMAttachment& a = m.attachment;
     switch (m.type) {
         case UltraIMMessageType::Text:        return m.text;
         case UltraIMMessageType::Image:       return m.text;
         case UltraIMMessageType::Video:       return m.text;
-        case UltraIMMessageType::Sticker:     return PicturePath(m).empty() ? m.text : std::string();
+        case UltraIMMessageType::Sticker:
+            return PicturePath(m).empty() && LottiePath(m).empty() ? m.text : std::string();
         case UltraIMMessageType::File: {
             std::string line = a.fileName.empty() ? Tr("File") : a.fileName;
             if (a.fileSizeBytes > 0) line += "  " + FormatSize(a.fileSizeBytes);
@@ -352,7 +365,8 @@ bool LocationOf(const UltraIMMessage& message, MapPlace& place) {
 
 bool HasPicture(const UltraIMMessage& message) {
     return message.type == UltraIMMessageType::Image || message.type == UltraIMMessageType::Video ||
-           (message.type == UltraIMMessageType::Sticker && !PicturePath(message).empty()) ||
+           (message.type == UltraIMMessageType::Sticker &&
+            (!PicturePath(message).empty() || !LottiePath(message).empty())) ||
            (message.type == UltraIMMessageType::File && !PicturePath(message).empty());
 }
 
@@ -799,7 +813,14 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
             DrawMap(ctx, box, at, place.zoom, &at, true);
             ctx->DrawFilledRectangle(box, Colors::Transparent, 1.0f, m.isOwn ? Color(0, 0, 0, 40) : look.line, 0.0f);
         }
-        const bool painted = location || PaintPicture(ctx, PicturePath(m), box, kPictureRadius);
+        // A Lottie sticker plays; the list repaints while one is in sight.
+        const std::string& lottie = location ? std::string() : LottiePath(m);
+        bool painted = false;
+        if (!lottie.empty() && PaintLottie(ctx, lottie, box)) {
+            painted = true;
+            animating_ = true;
+        }
+        if (!painted) painted = location || PaintPicture(ctx, PicturePath(m), box, kPictureRadius);
         if (!painted) {
             ctx->DrawFilledRectangle(box, look.well, 0.0f, Colors::Transparent, kPictureRadius);
             std::string waiting;
@@ -937,6 +958,16 @@ void MessageListView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
     UltraCanvasListView::Render(ctx, dirtyRect);
     // Over the rows, in the clip the list left for them.
     PaintActionBar(ctx);
+    // A sticker playing in sight: paint again when its next frame is due.
+    if (bubbles_ && bubbles_->TakeAnimating() && repaintTimer_ == InvalidTimerId) {
+        if (auto* app = UltraCanvasApplication::GetInstance()) {
+            repaintTimer_ = app->StartTimer(static_cast<unsigned int>(LottieFrameIntervalMs()), false,
+                                            [this](TimerId) {
+                                                repaintTimer_ = InvalidTimerId;
+                                                RequestRedraw();
+                                            });
+        }
+    }
     const int offset = GetVerticalScrollOffset();
     if (offset == reportedOffset_ || !onScrolled) return;
     reportedOffset_ = offset;
@@ -1028,6 +1059,8 @@ void PaintActionGlyph(IRenderContext* ctx, MessageAction action, const Rect2Di& 
 
 MessageListView::~MessageListView() {
     StopFlash();
+    if (repaintTimer_ != InvalidTimerId)
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(repaintTimer_);
 }
 
 void MessageListView::SetActionBarEnabled(bool enabled) {

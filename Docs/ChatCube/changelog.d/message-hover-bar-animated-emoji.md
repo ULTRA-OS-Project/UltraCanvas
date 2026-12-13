@@ -5,10 +5,12 @@
   words) is greyed, and its tooltip says so. Copy answers with a check mark
   that flashes on its button; Delete asks *for me* or *for everyone* in a
   small menu when both can be done. The right-click menu stays as it was.
-- **Telegram's animated emoji.** An emoji sent alone, which Telegram plays as
-  an animation, showed as "[AnimatedEmoji - not shown in ChatCube yet]". It
-  now shows as a sticker: its picture where Telegram sends one that can be
-  drawn, otherwise the emoji itself, large. The animation does not play yet.
-- **Animated and video stickers show their picture.** A Telegram sticker
-  that is a Lottie animation (.tgs) or a video (.webm) showed an empty box
-  once its file had come; it shows its preview picture, or its emoji.
+- **Telegram's animated emoji and stickers play.** An emoji sent alone,
+  which Telegram plays as an animation, showed as "[AnimatedEmoji - not
+  shown in ChatCube yet]". It now plays in its bubble, looping, as do
+  Telegram's animated stickers (Lottie, .tgs), drawn by rlottie. The chat
+  repaints only while one is in sight. A ChatCube built without rlottie
+  shows the sticker's still picture instead, or the emoji itself, large.
+- **Video stickers show their picture.** A Telegram sticker that is a video
+  (.webm) showed an empty box once its file had come; it shows its preview
+  picture, or its emoji.

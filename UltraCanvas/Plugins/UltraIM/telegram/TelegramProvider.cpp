@@ -1,5 +1,6 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.3 - a Lottie sticker's file (.tgs) is fetched by itself, as a picture's is, for the app to play
 // Version: 0.2.2 - an animated emoji (messageAnimatedEmoji) comes as a sticker: its preview picture, or
 //                  its emoji; a sticker's preview that is an animation itself is not fetched
 // Version: 0.2.1 - a failed step sets the connection state before it answers the caller (SetState, then
@@ -1575,11 +1576,17 @@ void TelegramProvider::FetchMedia(Chat& chat, const UltraIMMessage& message) {
     const UltraIMAttachment& a = message.attachment;
     // A picture comes by itself; a video, a file or a voice note is large,
     // so its preview picture comes and the rest waits to be asked for.
+    // A Lottie sticker or animated emoji (.tgs) is a few kilobytes, and
+    // the app plays it: it comes by itself too.
     const bool picture = message.type == UltraIMMessageType::Image ||
-                         (message.type == UltraIMMessageType::Sticker && a.mimeType == "image/webp");
+                         (message.type == UltraIMMessageType::Sticker &&
+                          (a.mimeType == "image/webp" || a.mimeType == "application/x-tgsticker"));
     if (picture && !a.isDownloaded)
         WantFile(media.fileId, {FileUse::Kind::MessageContent, chat.id, message.messageId}, kPriorityMedia);
-    if (!picture && a.thumbnailPath.empty())
+    // A Lottie sticker's preview picture comes as well: an app that cannot
+    // play the animation shows it instead.
+    const bool lottie = message.type == UltraIMMessageType::Sticker && a.mimeType == "application/x-tgsticker";
+    if ((!picture || lottie) && a.thumbnailPath.empty())
         WantFile(media.thumbnailId, {FileUse::Kind::MessageThumbnail, chat.id, message.messageId}, kPriorityMedia);
 }
 

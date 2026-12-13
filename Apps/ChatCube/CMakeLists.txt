@@ -4,6 +4,7 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.9 - ChatCubeLottie.cpp: Lottie stickers and animated emoji played through rlottie, when found
 # Version: 0.1.8 - ChatCubeFeatures.cpp, ChatCubeEmoji.cpp, ChatCubeLocationWindow.cpp: the feature icons
 # Version: 0.1.7 - Android: libChatCube.so with the providers linked in (android/)
 # Version: 0.1.6 - ChatCubeGroupWindow.cpp (the group editor)
@@ -31,6 +32,7 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeFeatures.cpp
     ui/ChatCubeEmoji.cpp
     ui/ChatCubeLocationWindow.cpp
+    ui/ChatCubeLottie.cpp
     ui/ChatCubeControls.cpp
     ui/ChatCubeProfileWindow.cpp
     ui/ChatCubeGroupWindow.cpp
@@ -87,6 +89,21 @@ target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_LIBRARY} UltraIM UltraRTC U
 if(TARGET VideoFX)
     target_link_libraries(ChatCube PRIVATE VideoFX)
     target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAS_VIDEOFX=1)
+endif()
+# Telegram's animated stickers and animated emoji (.tgs, Lottie) play
+# through rlottie, and its zlib unpacks them; without rlottie they show
+# their preview picture or their emoji.
+find_package(PkgConfig QUIET)
+if(PKG_CONFIG_FOUND)
+    pkg_check_modules(CHATCUBE_RLOTTIE QUIET IMPORTED_TARGET rlottie)
+endif()
+find_package(ZLIB QUIET)
+if(CHATCUBE_RLOTTIE_FOUND AND ZLIB_FOUND)
+    target_link_libraries(ChatCube PRIVATE PkgConfig::CHATCUBE_RLOTTIE ZLIB::ZLIB)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAS_RLOTTIE=1)
+    message(STATUS "  ChatCube: rlottie ${CHATCUBE_RLOTTIE_VERSION} (animated stickers play)")
+else()
+    message(STATUS "  ChatCube: rlottie NOT FOUND (animated stickers show their preview picture)")
 endif()
 find_package(Threads REQUIRED)
 target_link_libraries(ChatCube PRIVATE Threads::Threads)

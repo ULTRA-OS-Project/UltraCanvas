@@ -462,3 +462,10 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `tools/screenshot.sh`, `tools/xinput.c` | screenshots of the app under Xvfb, driven through XTest |
 
 Version: `Docs/ChatCube/CHANGELOG.md` (first line).
+
+### Animated stickers
+
+Telegram's animated stickers and animated emoji (`.tgs`, Lottie) play in
+their bubble when ChatCube is built with rlottie (`librlottie-dev` on
+Debian / Ubuntu); CMake reports `ChatCube: rlottie ...` when it found it.
+Without it they show the sticker's still picture, or the emoji itself.

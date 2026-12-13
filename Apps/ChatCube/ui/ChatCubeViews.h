@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.11 - a Lottie sticker plays in its bubble: TakeAnimating, the list's repaint timer
 // Version: 0.2.10 - MessageListView: the hover action bar over a bubble's top right corner (Reply,
 //                   Edit, Copy, Delete, as UltraFiler's icon menu over a file); BubbleRect
 // Version: 0.2.9 - the conversation list shows the chats of some providers only (SetProviderFilter):
@@ -164,6 +165,9 @@ public:
     // Where a row's bubble was last painted, relative to the row's top left.
     // False for a row not painted yet, or one that is no message.
     bool BubbleRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
+    // A sticker played (a Lottie animation) in the rows painted since the
+    // last call: the list paints again when its next frame is due.
+    bool TakeAnimating() { const bool was = animating_; animating_ = false; return was; }
 
 private:
     int BubbleMaxWidth() const;
@@ -177,6 +181,7 @@ private:
     std::map<std::string, int> measured_;               // client id -> height at viewWidth_
     std::map<std::string, UltraCanvas::Rect2Di> media_; // client id -> what MediaRect answers
     std::map<std::string, UltraCanvas::Rect2Di> bubble_; // client id -> what BubbleRect answers
+    bool animating_ = false;
 };
 
 // What the hover action bar over a message offers.
@@ -255,6 +260,7 @@ private:
     int flashAction_ = -1;
     std::chrono::steady_clock::time_point flashStart_{};
     UltraCanvas::TimerId flashTimer_ = UltraCanvas::InvalidTimerId;
+    UltraCanvas::TimerId repaintTimer_ = UltraCanvas::InvalidTimerId;   // a sticker's next frame
 };
 
 // ============================================================================
