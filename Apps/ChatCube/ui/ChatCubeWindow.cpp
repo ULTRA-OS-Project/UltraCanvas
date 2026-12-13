@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.15 - the hover action bar over a message: Reply, Edit, Copy and Delete as icons over the
+//                   bubble's top right corner (OnMessageAction; Delete asks for me or for everyone
+//                   when both can be done)
 // Version: 0.3.14 - the screenshot's selection shows the magnification glass as Settings > Display says
 // Version: 0.3.13 - a chat scrolled up is not pulled down by a message received or sent; a round
 //                   Down button over the messages' bottom right corner goes back to the newest, and
@@ -1081,6 +1084,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     };
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
         ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y);
+    };
+    // Over the bubble under the pointer: Reply, Edit, Copy and Delete as
+    // icons, as UltraFiler shows its icon menu over a file.
+    messageList_->SetBubbles(bubbles_);
+    messageList_->actionEnabled = [this](int row, MessageAction action) { return MessageActionAllowed(row, action); };
+    messageList_->onMessageAction = [this](int row, MessageAction action, const Point2Di& at) {
+        OnMessageAction(row, action, at);
     };
     // The list, and over its bottom right corner the Down button: shown while
     // the chat is scrolled up, blinking when messages came below meanwhile.
@@ -4992,6 +5002,64 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
     }
     PopupElementSettings settings;
     messageMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+}
+
+bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
+    const auto& rows = messages_->Rows();
+    if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
+        return false;
+    const UltraIMMessage& message = rows[static_cast<size_t>(row)].message;
+    switch (action) {
+        case MessageAction::Reply:  return CanReply(message);
+        case MessageAction::Edit:   return CanEdit(message);
+        case MessageAction::Copy:   return !message.text.empty();
+        case MessageAction::Delete: {
+            const UltraIMDeleteChoices choices =
+                UltraIM_GetDeleteChoices(activeProvider_, message.conversationId, message.messageId);
+            return choices.forMe || choices.forEveryone;
+        }
+    }
+    return false;
+}
+
+void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2Di& at) {
+    if (!MessageActionAllowed(row, action)) return;
+    const UltraIMMessage message = messages_->Rows()[static_cast<size_t>(row)].message;
+    switch (action) {
+        case MessageAction::Reply:
+            StartReply(message);
+            return;
+        case MessageAction::Edit:
+            StartEdit(message);
+            return;
+        case MessageAction::Copy:
+            if (SetClipboardText(message.text)) {
+                messageList_->FlashAction(row, MessageAction::Copy);
+                SetStatus(Tr("The text is on the clipboard."));
+            }
+            return;
+        case MessageAction::Delete: {
+            const UltraIMDeleteChoices choices =
+                UltraIM_GetDeleteChoices(activeProvider_, message.conversationId, message.messageId);
+            if (!(choices.forMe && choices.forEveryone)) {
+                DeleteMessage(message, choices.forEveryone ? UltraIMDeleteScope::ForEveryone : UltraIMDeleteScope::ForMe);
+                return;
+            }
+            // Both can be done: which one, in a menu under the button.
+            if (!window_) return;
+            messageMenu_ = std::make_shared<UltraCanvasMenu>("cc-message-delete-menu", 0, 0, 200, 0);
+            messageMenu_->SetMenuType(MenuType::PopupMenu);
+            messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for me"), [this, message]() {
+                DeleteMessage(message, UltraIMDeleteScope::ForMe);
+            }));
+            messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for everyone"), [this, message]() {
+                DeleteMessage(message, UltraIMDeleteScope::ForEveryone);
+            }));
+            PopupElementSettings settings;
+            messageMenu_->OpenMenu(at, *window_, settings);
+            return;
+        }
+    }
 }
 
 void ChatCubeWindow::SaveAttachment(const UltraIMMessage& message) {

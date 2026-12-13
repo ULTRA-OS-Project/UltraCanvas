@@ -1,5 +1,7 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.2 - an animated emoji (messageAnimatedEmoji) comes as a sticker: its preview picture, or
+//                  its emoji; a sticker's preview that is an animation itself is not fetched
 // Version: 0.2.1 - a failed step sets the connection state before it answers the caller (SetState, then
 //                  Finish), so the caller reads the new state at once
 // Version: 0.2.0 - the shared proxy setting reaches TDLib: told before its parameters (addProxy /
@@ -1796,6 +1798,13 @@ bool TelegramProvider::MessageFrom(const TdObject& message, UltraIMMessage& out)
         out.type = UltraIMMessageType::Sticker;
         out.text = content["sticker"]["emoji"].GetString();
         AttachmentFrom(content, out, media);
+    } else if (type == "messageAnimatedEmoji") {
+        // An emoji sent alone, which Telegram plays as an animation: a
+        // sticker (its first frame as a picture where one can be drawn),
+        // the emoji itself where it has none.
+        out.type = UltraIMMessageType::Sticker;
+        out.text = content["emoji"].GetString();
+        AttachmentFrom(content, out, media);
     } else if (type == "messageBasicGroupChatCreate" || type == "messageSupergroupChatCreate") {
         out.type = UltraIMMessageType::SystemEvent;
         out.text = who + " created the group \"" + content["title"].GetString() + "\"";
@@ -1883,10 +1892,14 @@ void TelegramProvider::AttachmentFrom(const TdObject& content, UltraIMMessage& o
         file = FileFrom(vn["voice"]);
         a.durationSeconds = static_cast<double>(TdInt(vn["duration"]));
         a.mimeType = vn["mime_type"].GetString("audio/ogg");
-    } else if (type == "messageSticker") {
-        const TdObject& st = content["sticker"];
+    } else if (type == "messageSticker" || type == "messageAnimatedEmoji") {
+        const TdObject& st = type == "messageSticker" ? content["sticker"] : content["animated_emoji"]["sticker"];
         file = FileFrom(st["sticker"]);
-        thumbnail = FileFrom(st["thumbnail"]["file"]);
+        // Its preview picture, when it is one: an animated sticker's can be
+        // an animation itself (Lottie, a video), which nothing here draws.
+        const std::string preview = TdType(st["thumbnail"]["format"]);
+        if (preview != "thumbnailFormatTgs" && preview != "thumbnailFormatWebm" && preview != "thumbnailFormatMpeg4")
+            thumbnail = FileFrom(st["thumbnail"]["file"]);
         a.width = static_cast<int>(TdInt(st["width"]));
         a.height = static_cast<int>(TdInt(st["height"]));
         const std::string format = TdType(st["format"]);

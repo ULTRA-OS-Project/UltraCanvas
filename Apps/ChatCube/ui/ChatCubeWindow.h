@@ -103,6 +103,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.22 - the hover action bar over a message (MessageActionAllowed, OnMessageAction)
 // Version: 0.3.21 - the rows of the connected messengers are switches: on, the chat list shows that
 //                  messenger's chats only (ToggleNetworkFilter); ChatCube's own row beside them, and an
 //                  arrow at the end of a row for its menu
@@ -520,6 +521,10 @@ private:
     // everyone - as far as its messenger's rules allow now
     // (UltraIM_GetDeleteChoices).
     void ShowMessageMenu(int row, int windowX, int windowY);
+    // The hover action bar over a message (MessageListView): whether a
+    // button does something for that row's message, and what it does.
+    bool MessageActionAllowed(int row, MessageAction action) const;
+    void OnMessageAction(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow);
     // The message's file copied to where the user says, fetched first when
     // it is not on this computer yet.
     void SaveAttachment(const UltraIMMessage& message);

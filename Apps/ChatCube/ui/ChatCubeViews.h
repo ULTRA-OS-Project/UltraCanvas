@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.10 - MessageListView: the hover action bar over a bubble's top right corner (Reply,
+//                   Edit, Copy, Delete, as UltraFiler's icon menu over a file); BubbleRect
 // Version: 0.2.9 - the conversation list shows the chats of some providers only (SetProviderFilter):
 //                  Conversations() are its rows, All() every conversation
 // Version: 0.2.8 - MessageListView: the messages' list view, which says when it was scrolled and
@@ -30,9 +32,12 @@
 #include "UltraCanvasListDelegate.h"
 #include "UltraCanvasListModel.h"
 #include "UltraCanvasListView.h"
+#include "UltraCanvasTimer.h"
 #include "UltraIM/UltraIMTypes.h"
 
+#include <chrono>
 #include <functional>
+#include <memory>
 #include <map>
 #include <set>
 #include <string>
@@ -156,6 +161,9 @@ public:
     // relative to the row's top left (the space of a click's posInCell).
     // False for a row with nothing to open.
     bool MediaRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
+    // Where a row's bubble was last painted, relative to the row's top left.
+    // False for a row not painted yet, or one that is no message.
+    bool BubbleRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
 
 private:
     int BubbleMaxWidth() const;
@@ -168,7 +176,11 @@ private:
     std::string playing_;
     std::map<std::string, int> measured_;               // client id -> height at viewWidth_
     std::map<std::string, UltraCanvas::Rect2Di> media_; // client id -> what MediaRect answers
+    std::map<std::string, UltraCanvas::Rect2Di> bubble_; // client id -> what BubbleRect answers
 };
+
+// What the hover action bar over a message offers.
+enum class MessageAction { Reply, Edit, Copy, Delete };
 
 // The list the messages are shown in: an UltraCanvasListView that says when
 // its rows were scrolled - by the reader (the wheel, the scrollbar, a finger,
@@ -195,10 +207,54 @@ public:
     // view has its size, once it has it.
     void ScrollToEnd();
 
+    // ---- the hover action bar --------------------------------------------
+    // Over the top right corner of the bubble under the pointer, as a
+    // tooltip sits: Reply, Edit, Copy and Delete as small icons, like
+    // UltraFiler's icon menu over a file. A button the message does not allow
+    // (actionEnabled false) is greyed and does nothing; a press on one calls
+    // onMessageAction with the row and where the button is in the window
+    // (for a menu under it). The bar needs the bubbles' delegate to know
+    // where a bubble is (SetBubbles). Copy answers by itself: its button
+    // flashes with a check mark (FlashAction).
+    std::function<bool(int row, MessageAction action)> actionEnabled;
+    std::function<void(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow)>
+        onMessageAction;
+    void SetBubbles(std::shared_ptr<MessageBubbleDelegate> bubbles) { bubbles_ = std::move(bubbles); }
+    void SetActionBarEnabled(bool enabled);
+    void FlashAction(int row, MessageAction action);
+    ~MessageListView() override;
+
     void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
+    bool OnEvent(const UltraCanvas::UCEvent& event) override;
 
 private:
+    struct ActionHit {
+        UltraCanvas::Rect2Di rect;   // element-local
+        MessageAction action;
+        bool enabled;
+    };
+    // Where the bar over a row goes (element-local); false when the row has
+    // no bubble painted, or it is out of sight.
+    bool ActionBarRect(int row, UltraCanvas::Rect2Di& bar) const;
+    // The rows' area (element-local, less the scrollbar) and the row at an
+    // element-local y in it (-1: none).
+    UltraCanvas::Rect2Di RowsArea() const;
+    int RowAt(int y) const;
+    void PaintActionBar(UltraCanvas::IRenderContext* ctx);
+    void StopFlash();
+
     int reportedOffset_ = -1;   // the scroll offset onScrolled was last told of
+    std::shared_ptr<MessageBubbleDelegate> bubbles_;
+    bool actionBar_ = true;
+    int barRow_ = -1;                       // the row the bar was painted for
+    std::vector<ActionHit> barHits_;        // its buttons, as painted
+    int hotAction_ = -1;                    // the button under the pointer
+    int pressedAction_ = -1;                // the button pressed, until the release
+    // Copy's answer: the button flashes the accent with a check mark.
+    int flashRow_ = -1;
+    int flashAction_ = -1;
+    std::chrono::steady_clock::time_point flashStart_{};
+    UltraCanvas::TimerId flashTimer_ = UltraCanvas::InvalidTimerId;
 };
 
 // ============================================================================
