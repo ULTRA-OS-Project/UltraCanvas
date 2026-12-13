@@ -1,3 +1,12 @@
+#### 2026-12-13 *0.1.3*
+- **Started from the store packages and from a debug build.** *Report a
+  problem* found no UltraFeedback in UltraStore's and the Microsoft Store's
+  package of one application, nor beside UltraPaint, ArtCreator, UltraOffice
+  and UltraClipboard in a CMake build tree, where it is in `bin/`. The
+  packages carry it beside the application now (`scripts/companion_programs.txt`),
+  and the lookup searches the build tree's output folders (the framework's
+  changelog).
+
 #### 2026-12-12 *0.1.2*
 - **A theme of its own: System, Light or Dark.** A Theme button in the top bar opens the choice. System follows the desktop, Light and Dark hold for UltraFeedback alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
