@@ -99,7 +99,13 @@ struct Registry {
 #ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
         if (providers.find("colibri") == providers.end()) {
             providers["colibri"] =
-                [](const TextLLMConfig& cfg, Error* err) {
+                [](const TextLLMConfig& cfg, Error* err) -> std::unique_ptr<ITextLLM> {
+                    // The default route takes colibri only where it is set
+                    // up: it stands before "qwen", and every computer
+                    // without colibri would otherwise end there.
+                    if (cfg.providerId.empty() && !ColibriTakesDefaultRoute(cfg, err)) {
+                        return nullptr;
+                    }
                     return CreateColibriTextLLM(cfg, err);
                 };
         }

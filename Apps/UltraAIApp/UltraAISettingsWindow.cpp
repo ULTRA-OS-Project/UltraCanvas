@@ -8,6 +8,9 @@
 // block, the notes that explain the setting. A page's "Restore defaults"
 // button sits at the left end of the bottom bar, opposite Close. A page
 // taller than the window scrolls, vertically, as UOS-Settings' pages do.
+// Version: 0.7.0 - Services > Colibri: colibri's setup and server, Start / Stop, an
+//                  endpoint for it (UltraAIColibriPage); "colibri" in the endpoint
+//                  editor's Fetch models
 // Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraAI alone (MakeAppLookPage)
 // Version: 0.5.0 - every page scrolls when it is taller than the window (the
 //                  Local models page lost its notes under the bottom bar); the
@@ -17,7 +20,7 @@
 // Version: 0.3.0 - the Model topics page
 // Version: 0.2.0 - the Local models page; the local provider's models in the endpoint editor
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAISettingsWindow.h"
@@ -25,6 +28,7 @@
 #include "UltraAI.h"
 #include "UltraAILocalRuntime.h"
 #include "UltraAIAppSettings.h"
+#include "UltraAIColibriPage.h"
 #include "UltraAILocalModelsPage.h"
 #include "UltraAITopicsPage.h"
 #include "UltraAISettingsWidgets.h"
@@ -79,6 +83,7 @@ namespace {
     constexpr const char* kPageLocalAndCloud    = "services/local-and-cloud";
     constexpr const char* kPageLocalModels      = "services/local-models";
     constexpr const char* kPageTopics           = "services/topics";
+    constexpr const char* kPageColibri          = "services/colibri";
     constexpr const char* kPageProxy            = "services/proxy";
     constexpr const char* kPageAccounts         = "accounts";
     constexpr const char* kPageEndpointEditor   = "accounts/editor";
@@ -120,6 +125,7 @@ namespace {
         std::shared_ptr<UltraCanvasCheckbox>  cloudFallbackBox;
         std::shared_ptr<UltraAILocalModelsPage> localModels;
         std::shared_ptr<UltraAITopicsPage>      topics;
+        std::shared_ptr<UltraAIColibriPage>     colibri;
 
         // Inline endpoint editor (the one reusable "accounts/editor" page).
         std::shared_ptr<UltraCanvasTextInput> epName;
@@ -194,6 +200,23 @@ namespace {
                                      : kind == "cloud" ? kCloudColor
                                                        : kNoteTextColor);
         }
+    }
+
+    // Put the Default providers page's choices back in step with the
+    // settings, after another page changed them (Services > Colibri).
+    void SyncDefaultProviderRows(DialogState* d) {
+        const auto& settings = UltraAIAppSettings::Instance();
+        for (auto& row : d->serviceRows) {
+            if (!row.dropdown) continue;
+            const std::string chosen = settings.DefaultProviderFor(row.cap);
+            for (size_t i = 0; i < row.providerIds.size(); ++i) {
+                if (row.providerIds[i] == chosen) {
+                    row.dropdown->SetSelectedIndex(static_cast<int>(i), /*runNotifications=*/false);
+                    break;
+                }
+            }
+        }
+        ApplyAndSave(d);
     }
 
     // ===== PAGES =====
@@ -565,6 +588,7 @@ namespace {
         // shown: an engine may have stopped, a service may have installed.
         if (target == kPageLocalModels && d->localModels) d->localModels->Refresh();
         if (target == kPageTopics && d->topics) d->topics->Refresh();
+        if (target == kPageColibri && d->colibri) d->colibri->Refresh();
         UpdateRestoreButton(d);
     }
 
@@ -763,6 +787,41 @@ namespace {
         }
 
         const std::string baseUrl = d->epBaseUrl ? d->epBaseUrl->GetText() : "";
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+        // colibri serves one model: ask its server (the setup's address when
+        // the Base URL is empty) which one.
+        if (provider == "colibri") {
+            d->epFetching = true;
+            if (d->epStatus) d->epStatus->SetText(Tr("Asking colibri which model it serves…"));
+            std::thread([d, alive = d->alive, baseUrl]() {
+                ColibriSetup setup;
+                const bool haveSetup = baseUrl.empty() && ReadColibriSetup(setup);
+                const ColibriServerStatus status = ProbeColibriServer(
+                    baseUrl.empty() ? (haveSetup ? setup.baseUrl : std::string()) : baseUrl,
+                    {}, nullptr, 3000, /*requireColibri=*/baseUrl.empty());
+                auto deliver = [d, alive, status]() {
+                    if (!alive->load()) return;    // the window is gone
+                    d->epFetching = false;
+                    d->epModels.clear();
+                    if (status.state == ColibriServerState::Ready && !status.modelId.empty()) {
+                        Endpoint::DiscoveredModel dm;
+                        dm.name = status.modelId;
+                        dm.task = "chat";   // data, compared: stays English
+                        d->epModels.push_back(std::move(dm));
+                    }
+                    PopulateModelDropdown(d);
+                    // The model may stay empty: the adapter asks the server
+                    // each time it starts, so a model switched in colibri's
+                    // setup is followed.
+                    if (d->epStatus) d->epStatus->SetText(ColibriServerText(status));
+                };
+                auto* app = UltraCanvasApplicationBase::GetCurrent();
+                if (app) app->PostToUIThread(std::move(deliver));
+                else deliver();
+            }).detach();
+            return;
+        }
+#endif
         if (baseUrl.empty()) {
             if (d->epStatus)
                 d->epStatus->SetText(Tr("Set a Base URL first (e.g. https://ai.ultraos.eu)."));
@@ -852,6 +911,7 @@ namespace {
         AddTreeNode(d, kPageServices, kPageDefaultProviders, Tr("Default providers"));
         AddTreeNode(d, kPageServices, kPageLocalModels, Tr("Local models"));
         AddTreeNode(d, kPageServices, kPageTopics, Tr("Model topics"));
+        AddTreeNode(d, kPageServices, kPageColibri, Tr("Colibri"));
         AddTreeNode(d, kPageServices, kPageLocalAndCloud, Tr("Local & cloud"));
         AddTreeNode(d, "settings", kPageAccounts, Tr("Accounts"));
         // Accounts' children — "New endpoint" plus one node per endpoint — are
@@ -887,6 +947,13 @@ namespace {
         AddPage(d, kPageTopics, d->topics->Build(d->window.get()));
         d->resets[kPageTopics] = {Tr("Restore defaults"), 150, [d]() {
             if (d->topics) d->topics->RestoreDefaults();
+        }};
+        d->colibri = std::make_shared<UltraAIColibriPage>(d->alive);
+        AddPage(d, kPageColibri, d->colibri->Build(d->window.get()));
+        d->colibri->onEndpointsChanged = [d]() { RebuildEndpointNodes(d, ""); };
+        d->colibri->onDefaultsChanged  = [d]() { SyncDefaultProviderRows(d); };
+        d->resets[kPageColibri] = {Tr("Restore default"), 150, [d]() {
+            if (d->colibri) d->colibri->RestoreDefaults();
         }};
         AddPage(d, kPageLocalAndCloud, BuildLocalAndCloudPage(d));
         // Every provider is reached over UltraNet, so through this proxy; a
@@ -986,6 +1053,7 @@ void UltraAISettingsWindow::Show(UltraCanvasWindowBase* parent, Page page) {
         case Page::DefaultProviders: pageId = kPageDefaultProviders; break;
         case Page::LocalModels:      pageId = kPageLocalModels; break;
         case Page::Topics:           pageId = kPageTopics; break;
+        case Page::Colibri:          pageId = kPageColibri; break;
         case Page::LocalAndCloud:    pageId = kPageLocalAndCloud; break;
         case Page::Endpoints:        pageId = kNodeNewEndpoint; break;
         default: break;

@@ -57,7 +57,9 @@
 //
 // Registered as provider id "colibri" with runsLocally = true, after
 // "local" and "llama-cpp" in UltraAI's local-first routing for textllm
-// and translator (UltraAIRouting.h).
+// and translator (UltraAIRouting.h). The default route (no provider named)
+// takes it only where colibri is set up (ColibriTakesDefaultRoute), so
+// on a computer without it the route goes on to "qwen" as before.
 // Version: 0.1.0
 // Last Modified: 2026-12-13
 // Author: UltraAI Module
@@ -212,5 +214,11 @@ std::unique_ptr<ITextLLM> CreateColibriTextLLM(
     const TextLLMConfig& config,
     Error* outError = nullptr,
     std::shared_ptr<ITransport> transport = nullptr);
+
+// Whether the default route may take colibri for `config`: its setup is
+// there and finished (setup.json, in providerOptions["setup_home"] or
+// ColibriSetupHome()). Reads one small file, asks no server. When false,
+// `outError` says why; a provider named "colibri" is always created.
+bool ColibriTakesDefaultRoute(const TextLLMConfig& config, Error* outError = nullptr);
 
 } // namespace UltraAI

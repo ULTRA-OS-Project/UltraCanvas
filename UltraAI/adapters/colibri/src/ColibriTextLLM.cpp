@@ -388,4 +388,27 @@ std::unique_ptr<ITextLLM> CreateColibriTextLLM(const TextLLMConfig& config, Erro
     return std::make_unique<ColibriTextLLM>(config, std::move(transport));
 }
 
+bool ColibriTakesDefaultRoute(const TextLLMConfig& config, Error* outError) {
+    ColibriSetup setup;
+    std::string setupError;
+    if (!ReadColibriSetup(setup, &setupError, OptionString(config.providerOptions, kOptSetupHome))) {
+        if (outError) {
+            *outError = MakeError(ErrorCode::ModelNotFound,
+                                  "colibri is not set up on this computer (" + setupError + ")",
+                                  "not-installed");
+        }
+        return false;
+    }
+    if (!setup.ready) {
+        if (outError) {
+            *outError = MakeError(ErrorCode::ModelNotFound,
+                                  "colibri's setup has not finished (" +
+                                      (setup.status.empty() ? std::string("no status") : setup.status) + ")",
+                                  "not-installed");
+        }
+        return false;
+    }
+    return true;
+}
+
 } // namespace UltraAI

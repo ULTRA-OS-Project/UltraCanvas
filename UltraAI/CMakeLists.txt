@@ -159,7 +159,9 @@ if(ULTRAAI_BUILD_ADAPTERS)
     endif()
     if(TARGET UltraAI_AdapterColibri)
         target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterColibri)
-        target_compile_definitions(UltraAI_Core PRIVATE ULTRAAI_HAS_COLIBRI_ADAPTER=1)
+        # PUBLIC: an application offers colibri's start, stop and status
+        # (UltraAIColibri.h) only in a build that has it.
+        target_compile_definitions(UltraAI_Core PUBLIC ULTRAAI_HAS_COLIBRI_ADAPTER=1)
     endif()
     if(TARGET UltraAI_AdapterComfyUI)
         target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterComfyUI)

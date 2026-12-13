@@ -114,7 +114,9 @@ private:
 
 // Build a TextLLMConfig (a ProviderConfig) from an endpoint. Sets the
 // provider id, base URL, default model and the vault ref for the key; the
-// network adapter resolves the key from UltraVault at call time.
+// network adapter resolves the key from UltraVault at call time. A colibri
+// endpoint also carries providerOptions["autostart"] when the user allowed
+// it (UltraAIAppSettings::colibriAutostart).
 UltraAI::TextLLMConfig ToTextLLMConfig(const Endpoint& e);
 
 // Result of a /v1/model/info query against an endpoint's server.

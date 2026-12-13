@@ -4,9 +4,10 @@
 // probe (not running, loading, restarting, ready, another server, a key
 // wanted), the chat with the served model filled in, waiting while the
 // model loads, looking for the server again after a failed call, streaming,
-// an explicit base URL, capabilities, and factory registration. Where the
-// build can run colibri's launcher and a Python 3 is there, a fake launcher
-// is started and stopped, and started on a first request (autostart).
+// an explicit base URL, capabilities, factory registration, and when the
+// default route may take colibri. Where the build can run colibri's
+// launcher and a Python 3 is there, a fake launcher is started and
+// stopped, and started on a first request (autostart).
 //
 // Plain asserts, as the other adapter tests; nlohmann/json inspects the
 // recorded request bodies.
@@ -525,6 +526,27 @@ void TestRegistration() {
     EXPECT_TRUE(IsLocalProvider("colibri"));
 }
 
+void TestDefaultRoute() {
+    // The default route takes colibri only where it is set up, so a
+    // computer without it goes on to "qwen".
+    TempSetup temp("route");
+    TextLLMConfig cfg;
+    cfg.providerOptions["setup_home"] = temp.Path();
+    Error error;
+    EXPECT_TRUE(!ColibriTakesDefaultRoute(cfg, &error));
+    EXPECT_EQ(error.providerCode, std::string("not-installed"));
+
+    temp.Write("coli", "");
+    temp.Write("setup.json",
+               SetupJson(8126, PathToUtf8(temp.folder / "coli"), "download").dump());
+    error = {};
+    EXPECT_TRUE(!ColibriTakesDefaultRoute(cfg, &error));
+    EXPECT_TRUE(error.message.find("download") != std::string::npos);
+
+    temp.Write("setup.json", SetupJson(8126, PathToUtf8(temp.folder / "coli")).dump());
+    EXPECT_TRUE(ColibriTakesDefaultRoute(cfg, &error));
+}
+
 // ===== the launcher =====
 
 // A stand-in for colibri's `coli`: it notes how it was called and answers
@@ -615,6 +637,7 @@ int main() {
     TestStreaming();
     TestExplicitBaseUrl();
     TestRegistration();
+    TestDefaultRoute();
     TestLauncher();
     std::cout << "test_colibri_adapter: all passed\n";
     return 0;
