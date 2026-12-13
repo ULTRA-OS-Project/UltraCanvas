@@ -44,6 +44,8 @@
 ;   UC_REMOVE     the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE    the licence text shown before installing
 ;   UC_ICON       optional: the installer's icon (.ico)
+; Version: 0.5.2 - the uninstaller also closes a desktop still running (one
+;                  started by hand) before removing the files
 ; Version: 0.5.1 - the uninstaller ends a shell guard that has not finished
 ;                  within five seconds (Explorer started if none runs)
 ;                  instead of waiting twenty seconds for it
@@ -219,36 +221,57 @@ Function CloseRunningDesktop
     nsExec::Exec 'taskkill /F /IM UltraCanvasShellGuard.exe'
     Pop $0
 closeAsk:
-  DetailPrint "Closing the running UltraDesktop"
-  nsExec::Exec 'taskkill /IM UltraDesktop.exe'
-  Pop $0
-  StrCpy $3 0
-closeWait:
-  Call IsDesktopRunning
-  Pop $0
-  StrCmp $0 "1" 0 closeDone
-  IntOp $3 $3 + 1
-  IntCmp $3 10 closeForce 0 closeForce   ; five seconds to close
-  Sleep 500
-  Goto closeWait
-closeForce:
-  nsExec::Exec 'taskkill /F /IM UltraDesktop.exe'
-  Pop $0
-  Sleep 1000
+  Call EndDesktop
 closeDone:
 FunctionEnd
 
+; The same two functions for setup and for the uninstaller, whose own
+; functions carry "un." (and use StrFunc's UnStrStr).
+!macro DESKTOP_PROCESS_FUNCTIONS UN
 ; Pushes "1" when an UltraDesktop runs in this session, else "0".
-Function IsDesktopRunning
+Function ${UN}IsDesktopRunning
   nsExec::ExecToStack 'tasklist /FI "IMAGENAME eq UltraDesktop.exe" /NH'
   Pop $R0   ; exit code
   Pop $R1   ; what it printed
-  ${StrStr} $R2 $R1 "UltraDesktop.exe"
+  !if "${UN}" == ""
+    ${StrStr} $R2 $R1 "UltraDesktop.exe"
+  !else
+    ${UnStrStr} $R2 $R1 "UltraDesktop.exe"
+  !endif
   StrCmp $R2 "" 0 +3
     Push "0"
     Return
   Push "1"
 FunctionEnd
+
+; Closes every running UltraDesktop: asked first, so what it keeps is
+; saved, and ended after five seconds. A shell guard must be gone before
+; (it starts an ended desktop again).
+Function ${UN}EndDesktop
+  Call ${UN}IsDesktopRunning
+  Pop $0
+  StrCmp $0 "1" 0 endDone
+  DetailPrint "Closing the running UltraDesktop"
+  nsExec::Exec 'taskkill /IM UltraDesktop.exe'
+  Pop $0
+  StrCpy $3 0
+endWait:
+  Call ${UN}IsDesktopRunning
+  Pop $0
+  StrCmp $0 "1" 0 endDone
+  IntOp $3 $3 + 1
+  IntCmp $3 10 endForce 0 endForce   ; five seconds to close
+  Sleep 500
+  Goto endWait
+endForce:
+  nsExec::Exec 'taskkill /F /IM UltraDesktop.exe'
+  Pop $0
+  Sleep 1000
+endDone:
+FunctionEnd
+!macroend
+!insertmacro DESKTOP_PROCESS_FUNCTIONS ""
+!insertmacro DESKTOP_PROCESS_FUNCTIONS "un."
 
 ; The desktop CloseRunningDesktop closed, started the way it ran: what the
 ; sign-in starts (the shell setting, the Run entry), or the desktop alone.
@@ -335,6 +358,11 @@ Section "Uninstall"
     IntCmp $2 10 guard_gone
     Goto guard_retry_loop
   guard_gone:
+
+  ; A desktop still running - one started by hand, which the switch back
+  ; above does not close, or one that hung - holds its files: closed like
+  ; setup does, now that no guard is left to start it again.
+  Call un.EndDesktop
 
   RMDir /r "$SMPROGRAMS\${PRODUCT}"
 

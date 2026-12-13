@@ -15,3 +15,9 @@
   for that, and left the file behind when the guard hung. It now waits five,
   then ends the guard (not the Explorer it started) and starts Explorer
   itself if none runs, so the file goes and the session keeps a desktop.
+- **Uninstalling closes a desktop started by hand.** Switching back to the
+  Windows desktop closes only the desktop the sign-in started; one started
+  from the Start menu kept running, its files stayed in use, and they were
+  left in the folder. The uninstaller now closes it the way setup does -
+  asked first, ended after five seconds - once the shell guard is gone, so
+  nothing starts it again.
