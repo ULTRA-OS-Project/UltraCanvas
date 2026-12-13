@@ -843,16 +843,28 @@ std::shared_ptr<UltraCanvasCard> FontFinderWindow::BuildCard(const FontFamilyEnt
     if (selected_ == family.id) card->SetSelected(true);
 
     auto sampleBox = Column(id + ".samplebox", 0);
-    sampleBox->SetPadding(4, 0, 4, 0);
+    sampleBox->SetPadding(2, 0, 0, 0);
     sampleBox->AddChild(BuildSample(family, id + ".sample", cardWidth_ - kCardPadding));
     card->AddContent(sampleBox);
 
-    auto action = card->AddActionButton(id + ".action", Tr("Install"), [this, fid = family.id]() {
+    // The button and the Installed badge at the header's right, beside the
+    // name: no row of its own under the sample, so a card is no taller than
+    // its name and its sample.
+    auto trailing = Row(id + ".trailing", 28, 8);
+    trailing->size.width = CSSLayout::Dimension::Auto();
+    auto badge = CreateBadge(id + ".badge", 0, 0, Tr("Installed"), BadgeVariant::Successful);
+    badge->SetVisible(false);
+    trailing->AddChild(badge);
+    auto action = CreateButton(id + ".action", 0, 0, 72, 28, Tr("Install"));
+    action->layoutItem.SetFlexShrink(0);
+    action->onClick = [this, fid = family.id]() {
         const FontFamilyEntry* f = FindFamily(fid);
         if (!f) return;
         if (installed_.Owned(*f) && !NeedsUpdateHere(*f)) Remove(fid);
         else Install(fid);
-    });
+    };
+    trailing->AddChild(action);
+    card->SetTrailing(trailing);
     const std::string fid = family.id;
     card->onClick = [this, fid]() { Select(fid); };
 
@@ -860,6 +872,7 @@ std::shared_ptr<UltraCanvasCard> FontFinderWindow::BuildCard(const FontFamilyEnt
     parts.card = card.get();
     parts.sample = sampleBox.get();
     parts.action = action.get();
+    parts.badge = badge.get();
     cards_[family.id] = parts;
     UpdateCardState(family.id);
     return card;
@@ -888,11 +901,9 @@ void FontFinderWindow::UpdateCardState(const std::string& id) {
     const auto it = cards_.find(id);
     if (it != cards_.end()) {
         setAction(it->second.action);
-        if (installed_.Installed(*family))
-            it->second.card->SetTrailing(CreateBadge(it->second.card->GetIdentifier() + ".badge", 0, 0,
-                                                     Tr("Installed"), BadgeVariant::Successful));
-        else
-            it->second.card->SetTrailing(nullptr);
+        // The badge says Installed where the button does not already.
+        if (it->second.badge)
+            it->second.badge->SetVisible(installed_.Installed(*family) && installed_.Owned(*family));
     }
     if (id == selected_) {
         setAction(detailAction_.get());
@@ -1367,8 +1378,9 @@ void FontFinderWindow::BuildPairings(const FontFamilyEntry& family, float width)
         card->size.width = CSSLayout::Dimension::Px(width);
         card->layoutItem.SetFlexShrink(0).SetFlexGrow(0);
         card->AddContent(BuildSample(partner, id + ".sample", width - kCardPadding, 28.0f));
-        card->AddActionButton(id + ".compare", Tr("Compare"),
-                              [this, a = family.id, b = partner.id]() { CompareWith(a, b); });
+        auto compare = CreateButton(id + ".compare", 0, 0, 72, 28, Tr("Compare"));
+        compare->onClick = [this, a = family.id, b = partner.id]() { CompareWith(a, b); };
+        card->SetTrailing(compare);   // beside the name, as on the list's cards
         card->onClick = [this, pid = partner.id]() { Select(pid); };
         detail_->AddChild(card);
         RequestPreview(partner);

@@ -194,6 +194,7 @@ private:
         UltraCanvas::UltraCanvasCard* card = nullptr;
         UltraCanvas::UltraCanvasContainer* sample = nullptr;
         UltraCanvas::UltraCanvasButton* action = nullptr;
+        UltraCanvas::UltraCanvasUIElement* badge = nullptr;   // Installed, beside the button
     };
     std::map<std::string, CardParts> cards_;
     std::vector<UltraCanvas::UltraCanvasLabel*> sampleLabels_;   // in the cards and the page
