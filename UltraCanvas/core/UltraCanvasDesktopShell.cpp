@@ -6,6 +6,8 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.17.1 - a file's change time as a long long in the icon cache key: std::to_string
+//                   was ambiguous with Windows' file clock
 // Version: 1.17.0 - LaunchApplication with DesktopLaunchOptions (as administrator, a Windows
 //                  compatibility mode); ApplicationEntryFromFile
 // Version: 1.16.0 - macOS takes its displays and the mouse pointer from
@@ -937,8 +939,8 @@ std::string FileIconPng(const std::string& path, int size) {
     if (!NativeFileIconAvailable(path)) return {};
     std::error_code ec;
     const auto changed = fs::last_write_time(PathFromUtf8(path), ec);
-    const std::string key = path + "|" + std::to_string(ec ? 0 : changed.time_since_epoch().count()) + "|" +
-                            std::to_string(size);
+    const long long stamp = ec ? 0LL : static_cast<long long>(changed.time_since_epoch().count());
+    const std::string key = path + "|" + std::to_string(stamp) + "|" + std::to_string(size);
     const std::string dir = DiskCache::Directory("launcher-icons");
     if (dir.empty()) return {};
     char name[32];
