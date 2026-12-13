@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.17 - the kept chats are saved to disk, encrypted, and read again at the start, so chats
+//                   open at once after a restart; none on disk with a password or code sign-in, and a
+//                   messenger's go when it is signed out of
 // Version: 0.3.16 - switching chats is instant: the messages of the chats opened lately and of the
 //                   newest few of the list are kept and shown at once, a chat not kept shows its
 //                   newest 40 before the rest; the history fetched behind them replaces them
@@ -65,6 +68,7 @@
 #include "ChatCubeWindow.h"
 #include "ChatCubeControls.h"
 #include "ChatCubeGroupWindow.h"
+#include "ChatCubeKeptChats.h"
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeTheme.h"
 
@@ -276,6 +280,7 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
       profileWindow_(std::make_unique<ChatCubeProfileWindow>(providerId_)),
       groupWindow_(std::make_unique<ChatCubeGroupWindow>()) {
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
+    keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
     profileWindow_->onSaved = [this](const std::string& text) { SetStatus(text); };
     // The editor's actions that ask first are this window's.
     groupWindow_->onStatus = [this](const std::string& text) { SetStatus(text); };
@@ -296,6 +301,9 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
 }
 
 ChatCubeWindow::~ChatCubeWindow() {
+    // What is kept goes to disk as it is now, the open chat with it.
+    KeepShownMessages();
+    SaveKept();
     // Nothing comes back to the window from here on; what is still queued
     // to send goes, then the sending thread ends.
     *alive_ = false;
@@ -313,6 +321,7 @@ ChatCubeWindow::~ChatCubeWindow() {
         if (screenshotTimer_) app->StopTimer(screenshotTimer_);
         if (blinkTimer_) app->StopTimer(blinkTimer_);
         if (networkBlinkTimer_) app->StopTimer(networkBlinkTimer_);
+        if (keptSaveTimer_) app->StopTimer(keptSaveTimer_);
     }
     CloseAccountWindow();
     if (mapTilesListener_) MapTiles::RemoveListener(mapTilesListener_);
@@ -3554,6 +3563,7 @@ void ChatCubeWindow::KeepMessages(const std::string& conversationId, std::vector
     KeptChat& kept = keptChats_[conversationId];
     kept.messages = std::move(messages);
     kept.used = ++keptClock_;
+    ScheduleKeptSave();
     // The chat looked at longest ago goes first.
     while (keptChats_.size() > kKeptChats) {
         auto oldest = keptChats_.begin();
@@ -3613,11 +3623,83 @@ void ChatCubeWindow::UpdateKept(const UltraIMEvent& e) {
             keptChats_.erase(kept);
             break;
         default:
-            break;
+            return;
+    }
+    ScheduleKeptSave();
+}
+
+bool ChatCubeWindow::KeptOnDisk() const {
+    // Signed in with a password or a code, whoever has the computer must
+    // not read the chats without it: nothing goes to disk then.
+    return KeptChatsFile::Available() &&
+           UltraIM_GetSignInProtection(providerId_) == UltraIMSignInProtection::DeviceKey;
+}
+
+void ChatCubeWindow::LoadKeptFromDisk() {
+    if (keptLoaded_) return;
+    keptLoaded_ = true;
+    KeptChatsFile file(keptFolder_);
+    if (!KeptOnDisk()) {
+        file.Remove();      // one written before a password was chosen
+        return;
+    }
+    KeptMessages chats;
+    if (!file.Load(chats)) return;
+    // Oldest first, so the order they were looked at in stays; what was
+    // kept in this run already is newer than the file.
+    for (auto& [conversationId, messages] : chats) {
+        if (keptChats_.count(conversationId)) continue;
+        // The chat open already, still waiting on its first page: at once.
+        if (conversationId == activeConversation_ && messages_->GetRowCount() == 0 && searchText_.empty() &&
+            shownKind_ == UltraIMSearchKind::AnyKind) {
+            messages_->SetMessages(messages);
+            ScrollToEnd();
+        }
+        KeptChat& kept = keptChats_[conversationId];
+        kept.messages = std::move(messages);
+        kept.used = ++keptClock_;
     }
 }
 
+void ChatCubeWindow::ScheduleKeptSave() {
+    if (keptSaveTimer_ || !keptLoaded_) return;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) return;
+    // A little after the change, once for a burst of them.
+    keptSaveTimer_ = app->StartTimer(10000, false, [this](TimerId) {
+        keptSaveTimer_ = 0;
+        SaveKept();
+    });
+}
+
+void ChatCubeWindow::SaveKept() {
+    if (!keptLoaded_) return;       // the file not read yet: it is not to be overwritten
+    KeptChatsFile file(keptFolder_);
+    if (!KeptOnDisk()) {
+        file.Remove();
+        return;
+    }
+    std::vector<std::pair<uint64_t, std::string>> order;
+    for (const auto& [id, kept] : keptChats_) order.emplace_back(kept.used, id);
+    std::sort(order.begin(), order.end());
+    KeptMessages chats;
+    for (const auto& [used, id] : order) chats.emplace_back(id, keptChats_[id].messages);
+    file.Save(chats);
+}
+
+void ChatCubeWindow::ForgetKeptOf(const std::string& providerId) {
+    for (auto it = keptChats_.begin(); it != keptChats_.end();) {
+        const std::vector<UltraIMMessage>& list = it->second.messages;
+        const bool theirs = (!list.empty() && list.front().providerId == providerId) ||
+                            ProviderOf(it->first) == providerId;
+        it = theirs ? keptChats_.erase(it) : std::next(it);
+    }
+    prefetchQueue_.clear();
+    SaveKept();
+}
+
 void ChatCubeWindow::PrefetchChats() {
+    LoadKeptFromDisk();
     // The newest chats of the list, as it shows them, that are not kept.
     for (const UltraIMConversation& c : conversations_->Conversations()) {
         if (prefetchQueue_.size() >= kPrefetchChats) break;
@@ -5597,6 +5679,8 @@ std::vector<ChatCubeSettingsWindow::Account> ChatCubeWindow::Accounts() const {
 
 void ChatCubeWindow::SignOutOf(const std::string& providerId) {
     if (providerId == providerId_) return;      // a ChatCube ID has nothing to sign out of
+    // Its chats leave the disk with it (ProviderOf still knows them here).
+    ForgetKeptOf(providerId);
     UltraIM_SignOut(providerId);
     // Its conversations leave the list, the open one with them.
     std::vector<std::string> gone;

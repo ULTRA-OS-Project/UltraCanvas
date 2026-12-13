@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.17 - a message's date tooltip shows under its bubble, only while the pointer is on the
+//                   bubble: above the pointer it covered the action bar
 // Version: 0.2.16 - a Lottie sticker or animated emoji (Telegram's .tgs) plays in its bubble through
 //                   rlottie (ChatCubeLottie), the list repainting while one is in sight
 // Version: 0.2.15 - the hover action bar over a message (Reply, Edit, Copy, Delete as icons, drawn
@@ -1173,6 +1175,33 @@ void MessageListView::PaintActionBar(IRenderContext* ctx) {
     }
 }
 
+void MessageListView::ShowDateTip(int row, const Point2Di& pointer) {
+    Rect2Di bubble;
+    const Rect2Di cell = row >= 0 ? GetCellRect(row, 0) : Rect2Di();
+    const bool onBubble = row >= 0 && bubbles_ && bubbles_->BubbleRect(GetModel(), row, bubble) &&
+                          Rect2Di(cell.x + bubble.x, cell.y + bubble.y, bubble.width, bubble.height).Contains(pointer);
+    if (!onBubble) {
+        if (tipRow_ >= 0) UltraCanvasTooltipManager::HideTooltip();
+        tipRow_ = -1;
+        return;
+    }
+    if (row == tipRow_) return;
+    tipRow_ = row;
+    const std::string text = GetTooltipTextAt(row, 0);
+    if (text.empty() || !GetWindow()) return;
+    // The manager puts a tooltip above the pointer - over the bar at the
+    // bubble's top. Here its top is a little under the bubble's foot: told
+    // once to measure it, then where its body goes (the same text, so no
+    // second layout).
+    const Point2Df origin = GetPositionInWindow();
+    const int footY = static_cast<int>(origin.y) + cell.y + bubble.y + bubble.height;
+    const int x = static_cast<int>(origin.x) + pointer.x;
+    UltraCanvasTooltipManager::UpdateAndShowTooltip(GetWindow(), text, Point2Di(x, footY));
+    const int height = UltraCanvasTooltipManager::GetTooltipSize().height;
+    const int offsetY = UltraCanvasTooltipManager::GetStyle().offsetY;
+    UltraCanvasTooltipManager::UpdateAndShowTooltip(GetWindow(), text, Point2Di(x, footY + 6 + offsetY + height));
+}
+
 void MessageListView::FlashAction(int row, MessageAction action) {
     auto* app = UltraCanvasApplication::GetInstance();
     if (!app) return;
@@ -1206,6 +1235,7 @@ bool MessageListView::OnEvent(const UCEvent& event) {
         const int action = hot >= 0 ? static_cast<int>(barHits_[static_cast<size_t>(hot)].action) : -1;
         if (action == hotAction_) return;
         hotAction_ = action;
+        tipRow_ = -1;      // the button's tooltip in place of the date's
         if (hot >= 0) {
             const ActionHit& hit = barHits_[static_cast<size_t>(hot)];
             std::string words = ActionWords(hit.action);
@@ -1236,10 +1266,12 @@ bool MessageListView::OnEvent(const UCEvent& event) {
                 barRow_ = row;
                 RequestRedraw();
             }
+            ShowDateTip(row, event.pointer);
             return handled;
         }
         case UCEventType::MouseLeave:
             setHot(-1, event);
+            ShowDateTip(-1, event.pointer);
             pressedAction_ = -1;
             if (barRow_ >= 0) {
                 barRow_ = -1;

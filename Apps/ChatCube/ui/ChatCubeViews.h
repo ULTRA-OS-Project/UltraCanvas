@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.12 - a message's date tooltip under its bubble, never over the action bar (ShowDateTip)
 // Version: 0.2.11 - a Lottie sticker plays in its bubble: TakeAnimating, the list's repaint timer
 // Version: 0.2.10 - MessageListView: the hover action bar over a bubble's top right corner (Reply,
 //                   Edit, Copy, Delete, as UltraFiler's icon menu over a file); BubbleRect
@@ -224,7 +225,12 @@ public:
     std::function<bool(int row, MessageAction action)> actionEnabled;
     std::function<void(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow)>
         onMessageAction;
-    void SetBubbles(std::shared_ptr<MessageBubbleDelegate> bubbles) { bubbles_ = std::move(bubbles); }
+    // Also takes over the rows' tooltip (when, and how far our message got):
+    // shown under the bubble, where it cannot cover the bar over its top.
+    void SetBubbles(std::shared_ptr<MessageBubbleDelegate> bubbles) {
+        bubbles_ = std::move(bubbles);
+        SetShowItemTooltips(false);
+    }
     void SetActionBarEnabled(bool enabled);
     void FlashAction(int row, MessageAction action);
     ~MessageListView() override;
@@ -247,6 +253,8 @@ private:
     int RowAt(int y) const;
     void PaintActionBar(UltraCanvas::IRenderContext* ctx);
     void StopFlash();
+    // The date tooltip of the bubble under the pointer (row -1: none).
+    void ShowDateTip(int row, const UltraCanvas::Point2Di& pointer);
 
     int reportedOffset_ = -1;   // the scroll offset onScrolled was last told of
     std::shared_ptr<MessageBubbleDelegate> bubbles_;
@@ -254,6 +262,7 @@ private:
     int barRow_ = -1;                       // the row the bar was painted for
     std::vector<ActionHit> barHits_;        // its buttons, as painted
     int hotAction_ = -1;                    // the button under the pointer
+    int tipRow_ = -1;                       // the row whose date tooltip shows
     int pressedAction_ = -1;                // the button pressed, until the release
     // Copy's answer: the button flashes the accent with a check mark.
     int flashRow_ = -1;

@@ -14,3 +14,6 @@
 - **Video stickers show their picture.** A Telegram sticker that is a video
   (.webm) showed an empty box once its file had come; it shows its preview
   picture, or its emoji.
+- **The date tooltip no longer covers the tool bar.** A message's tooltip
+  (its date, and how far our message got) opens under the bubble, and only
+  while the pointer is on the bubble.

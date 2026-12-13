@@ -103,6 +103,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.24 - the kept chats saved to disk, encrypted (ChatCubeKeptChats): they open at once after a
+//                   restart too; none on disk while ChatCube signs in with a password or a code
 // Version: 0.3.23 - a chat opens at once: the messages of the chats opened lately and of the newest
 //                   few are kept (keptChats_, PrefetchChats), a chat not kept shows its newest page
 //                   first; what is new is fetched behind them (ShowFetchedMessages)
@@ -502,6 +504,18 @@ private:
     // The newest chats of the list not kept yet, one after the other.
     void PrefetchChats();
     void PrefetchNext();
+    // On disk too (ChatCubeKeptChats.h), encrypted, while ChatCube signs in
+    // without a password - with one, or a code, nothing is kept there:
+    // read once, when the chat list first comes; written a little after a
+    // change and when the window closes.
+    bool KeptOnDisk() const;
+    void LoadKeptFromDisk();
+    void ScheduleKeptSave();
+    void SaveKept();
+    void ForgetKeptOf(const std::string& providerId);
+    std::string keptFolder_;
+    bool keptLoaded_ = false;
+    UltraCanvas::TimerId keptSaveTimer_ = 0;
     std::map<std::string, KeptChat> keptChats_;
     uint64_t keptClock_ = 0;
     std::deque<std::string> prefetchQueue_;

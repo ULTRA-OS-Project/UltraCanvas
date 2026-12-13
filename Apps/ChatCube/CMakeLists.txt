@@ -4,6 +4,7 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.10 - ChatCubeKeptChats.cpp: the kept chats on disk, encrypted with UltraCrypt
 # Version: 0.1.9 - ChatCubeLottie.cpp: Lottie stickers and animated emoji played through rlottie, when found
 # Version: 0.1.8 - ChatCubeFeatures.cpp, ChatCubeEmoji.cpp, ChatCubeLocationWindow.cpp: the feature icons
 # Version: 0.1.7 - Android: libChatCube.so with the providers linked in (android/)
@@ -33,6 +34,7 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeEmoji.cpp
     ui/ChatCubeLocationWindow.cpp
     ui/ChatCubeLottie.cpp
+    ui/ChatCubeKeptChats.cpp
     ui/ChatCubeControls.cpp
     ui/ChatCubeProfileWindow.cpp
     ui/ChatCubeGroupWindow.cpp
@@ -104,6 +106,12 @@ if(CHATCUBE_RLOTTIE_FOUND AND ZLIB_FOUND)
     message(STATUS "  ChatCube: rlottie ${CHATCUBE_RLOTTIE_VERSION} (animated stickers play)")
 else()
     message(STATUS "  ChatCube: rlottie NOT FOUND (animated stickers show their preview picture)")
+endif()
+# The kept chats are saved encrypted with UltraCrypt; without it they stay
+# in memory only.
+if(TARGET UltraCrypt)
+    target_link_libraries(ChatCube PRIVATE UltraCrypt)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAS_ULTRACRYPT=1)
 endif()
 find_package(Threads REQUIRED)
 target_link_libraries(ChatCube PRIVATE Threads::Threads)
