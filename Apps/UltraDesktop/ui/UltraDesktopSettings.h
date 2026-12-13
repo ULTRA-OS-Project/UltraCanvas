@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.26.0 - appsCardStyle, appsCardHeadingSize: the cards' look
 // Version: 0.25.0 - appsDisplay: cards is the default
 // Version: 0.24.0 - trayOnBar: the other programs' tray icons that have a place of their own on the info bar
 // Version: 0.23.0 - appsIconPlate: the Apps window's icons on a plate, or (the default) without one
@@ -326,6 +327,15 @@ struct DesktopSettings {
     // appsIconPlate: each application's icon on a plate - a light rounded
     // square, white in the light look - or, the default, the icon alone.
     std::string appsDisplay = "cards";
+    // The cards' look: "classic" (a category's sub-categories side by side
+    // under their headings; the default) or "boxed" (each sub-category in a
+    // box of its own, a little lighter than the window, its name small on
+    // top); and the size of a card's heading, the category's name, in px
+    // (kAppsCardHeadingMin..kAppsCardHeadingMax).
+    std::string appsCardStyle = "classic";
+    int appsCardHeadingSize = 13;
+    static constexpr int kAppsCardHeadingMin = 10;
+    static constexpr int kAppsCardHeadingMax = 24;
     bool appsIconPlate = false;
     int appsSplitAbove = 8;
     int recentAppsShown = 8;

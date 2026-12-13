@@ -27,11 +27,15 @@
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Schwarzweiß: Noto Emoji, in der Farbe des umgebenden Textes gezeichnet – ruhiger und die kleinere der beiden Schriften.",
   "Browse...": "Durchsuchen …",
   "Button": "Schaltfläche",
+  "Card headings": "Kartenüberschriften",
+  "Card style": "Kartenstil",
+  "Card style and Card headings: how the cards show a split category - its sub-categories side by side under their names, or each in a box of its own - and how large the category's name is on its card. The settings button at the Apps window's top right opens this page.": "Kartenstil und Kartenüberschriften: wie die Karten eine aufgeteilte Kategorie zeigen - ihre Unterkategorien nebeneinander unter ihren Namen oder jede in einem eigenen Feld - und wie groß der Name der Kategorie auf ihrer Karte ist. Die Einstellungsschaltfläche oben rechts im Anwendungsfenster öffnet diese Seite.",
   "Cards": "Karten",
   "Changes are saved at once - a text field when you leave it or press Return - and a running desktop takes them over within a second.": "Änderungen werden sofort gespeichert – ein Textfeld, wenn Sie es verlassen oder die Eingabetaste drücken – und ein laufender Schreibtisch übernimmt sie innerhalb einer Sekunde.",
   "Changes are saved at once, and a running desktop takes them over within a second - an open Apps window too.": "Änderungen werden sofort gespeichert, und ein laufender Schreibtisch übernimmt sie innerhalb einer Sekunde – auch ein geöffnetes Apps-Fenster.",
   "Choose a wallpaper": "Hintergrundbild auswählen",
   "Choose for each application whether it shares the common folder (Global) or keeps its own (Individual):": "Wählen Sie für jede Anwendung, ob sie den gemeinsamen Ordner nutzt (Global) oder einen eigenen behält (Individuell):",
+  "Classic": "Klassisch",
   "Click starts": "Ein Klick startet",
   "Colour: Noto Color Emoji, the same pictures on every computer.": "Farbe: Noto Color Emoji, dieselben Bilder auf jedem Computer.",
   "Contrast:": "Kontrast:",
@@ -120,6 +124,7 @@
   "Sticker board (Unsorted)": "Stickertafel (Unsortiert)",
   "Sticker board cards": "Karten der Stickertafel",
   "Sub-categories": "Unterkategorien",
+  "Sub-categories in boxes": "Unterkategorien in Feldern",
   "Suspend on battery after": "Energiesparmodus im Akkubetrieb nach",
   "Suspend on mains power after": "Energiesparmodus im Netzbetrieb nach",
   "System follows the computer: Windows' and macOS' light or dark mode and accent, the desktop's theme and fonts on Linux. A choice here is for every UltraCanvas application and comes before the computer's.": "„System“ folgt dem Computer: dem hellen oder dunklen Modus und der Akzentfarbe von Windows und macOS, dem Design und den Schriften des Schreibtischs unter Linux. Eine Auswahl hier gilt für jede UltraCanvas-Anwendung und hat Vorrang vor der des Computers.",
@@ -169,5 +174,6 @@
   "What Windows keeps for each application whose notifications were shown: its name and icon, and the program a click on one of its notifications starts. The uninstaller removes it; a folder unpacked from the ZIP package has no uninstaller, so remove it here before deleting the folder.": "Was Windows für jede Anwendung aufbewahrt, deren Benachrichtigungen angezeigt wurden: ihren Namen und ihr Symbol sowie das Programm, das ein Klick auf eine ihrer Benachrichtigungen startet. Das Deinstallationsprogramm entfernt es; ein aus dem ZIP-Paket entpackter Ordner hat kein Deinstallationsprogramm, entfernen Sie es also hier, bevor Sie den Ordner löschen.",
   "Where the file dialog of an application opens when the application does not ask for a folder itself - \"Attach file\" in UltraMail, for one.": "Wo der Dateidialog einer Anwendung öffnet, wenn die Anwendung nicht selbst einen Ordner vorgibt – zum Beispiel „Datei anhängen“ in UltraMail.",
   "Written to Appearance.conf in the UltraCanvas settings folder; a running application follows it within a moment, as it follows a change of the desktop.": "Wird in Appearance.conf im UltraCanvas-Einstellungsordner geschrieben; eine laufende Anwendung folgt nach einem Augenblick, so wie sie einer Änderung des Schreibtischs folgt.",
-  "Your name, for the catalogues you edit": "Ihr Name für die Kataloge, die Sie bearbeiten"
+  "Your name, for the catalogues you edit": "Ihr Name für die Kataloge, die Sie bearbeiten",
+  "{0} px": "{0} px"
 }

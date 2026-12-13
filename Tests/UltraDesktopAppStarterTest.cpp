@@ -15,6 +15,9 @@
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a
 // skip would pass for a run.
+// Version: 2.5.0 - the cards are the default display and the switch's first
+//                  segment (cards, group boxes, tree); the settings button;
+//                  the cards' boxed style and heading size (SetCardLook)
 // Version: 2.4.1 - an application's name on its tile is in the regular weight
 // Version: 2.4.0 - every tile on one grid of columns, in the cards and across
 //                  the group boxes; the icon's plate only where asked for;
@@ -189,19 +192,21 @@ int main() {
     UltraCanvasApplication app;
     if (!app.Initialize("UltraDesktopAppStarterTest")) SKIP_ALL("application would not initialise");
 
-    // ----- the default display: the group boxes -----
+    // ----- the default display: the cards -----
     {
         UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 0);
         hooks.display = UltraDesktopAppStarter::Hooks{}.display;
-        TEST("the hooks ask for the group boxes by default", hooks.display == "groups");
+        TEST("the hooks ask for the cards by default", hooks.display == "cards");
         UltraDesktopAppStarter starter(hooks);
         starter.Open();
         if (!starter.Window()) SKIP_ALL("window could not be created");
         starter.ShowApps(Applications(1));
         Frames(starter.Window());
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(starter.Window()->FindChildById("appsDisplay"));
-        TEST("the switch shows the group boxes, the first", display && display->GetSelectedIndex() == 0);
-        TEST("and the window shows them", starter.Window()->FindChildById("appsBox:office") != nullptr);
+        TEST("the switch shows the cards, the first", display && display->GetSelectedIndex() == 0);
+        TEST("and the window shows them", starter.Window()->FindChildById("appsCard:office") != nullptr);
+        TEST("no settings button without Hooks::openSettings",
+             starter.Window()->FindChildById("appsSettings") == nullptr);
     }
 
     // ----- a few applications: the cards, and a window that fits them -----
@@ -219,7 +224,7 @@ int main() {
         TEST("nor a list beside one", window->FindChildById("appsList") == nullptr);
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
         TEST("a switch between group boxes, cards and the tree", display && display->GetSegmentCount() == 3);
-        TEST("on the cards, the second, as the hooks ask", display && display->GetSelectedIndex() == 1);
+        TEST("on the cards, the first, as the hooks ask", display && display->GetSelectedIndex() == 0);
         TEST("no group boxes in the cards", window->FindChildById("appsBox:office") == nullptr);
         auto* filter = dynamic_cast<UltraCanvasTextInput*>(window->FindChildById("appsFilter"));
         TEST("the filter box has a magnifier in it",
@@ -372,8 +377,8 @@ int main() {
         // The cards: a split category's tiles under those of the others.
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
         if (display) {
-            display->SetSelectedIndex(1);
-            if (display->onSegmentSelected) display->onSegmentSelected(1);
+            display->SetSelectedIndex(0);
+            if (display->onSegmentSelected) display->onSegmentSelected(0);
         }
         Frames(window);
         TEST("the cards are shown", window->FindChildById("appsCard:internet") != nullptr);
@@ -421,7 +426,7 @@ int main() {
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
         TEST("a display chosen in UOS-Settings is shown", window->FindChildById("appsBox:office") != nullptr &&
                                                              window->FindChildById("appsCard:office") == nullptr);
-        TEST("and the window's switch shows it", display && display->GetSelectedIndex() == 0);
+        TEST("and the window's switch shows it", display && display->GetSelectedIndex() == 1);
         // Sub-categories, changed there: a category of three splits.
         TEST("no sub-categories while a category is never split",
              window->FindChildById("appsSub:internet:0") == nullptr);
@@ -512,7 +517,7 @@ int main() {
         Frames(window);
 
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
-        TEST("the switch shows the group boxes chosen, the first", display && display->GetSelectedIndex() == 0);
+        TEST("the switch shows the group boxes chosen, the second", display && display->GetSelectedIndex() == 1);
         TEST("no cards in the group boxes", window->FindChildById("appsCard:office") == nullptr);
         TEST("no Pinned box without pins", window->FindChildById("appsBox:pinned") == nullptr);
         auto* recent = dynamic_cast<UltraCanvasGroupBox*>(window->FindChildById("appsBox:recent"));
@@ -575,8 +580,8 @@ int main() {
         // (The switch rebuilds the page a moment later, on the UI thread's
         // queue, which this test does not run: a new list rebuilds it now.)
         if (display) {
-            display->SetSelectedIndex(1);
-            if (display->onSegmentSelected) display->onSegmentSelected(1);
+            display->SetSelectedIndex(0);
+            if (display->onSegmentSelected) display->onSegmentSelected(0);
         }
         Frames(window);
         TEST("the switch to the cards is kept", kept == "cards");
@@ -592,6 +597,86 @@ int main() {
         TEST("the switch to the tree is kept", kept == "tree");
         TEST("and the tree is shown, the cards gone", window->FindChildById("appsTree") != nullptr &&
                                                          window->FindChildById("appsCard:office") == nullptr);
+    }
+
+    // ----- the settings button, and the cards' look -----
+    {
+        int opened = 0;
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 2);   // a category of three splits
+        TEST("the cards are classic by default", hooks.cardStyle == "classic");
+        TEST("with 13 px headings", hooks.headingSize == 13);
+        hooks.openSettings = [&opened]() { ++opened; };
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        const auto& window = starter.Window();
+        starter.ShowApps(Applications(1));
+        Frames(window);
+        auto* settings = dynamic_cast<UltraCanvasButton*>(window->FindChildById("appsSettings"));
+        auto* filter = window->FindChildById("appsFilter");
+        TEST("a settings button", settings != nullptr);
+        if (settings && filter) {
+            const Rect2Df gear = settings->GetBoundsInWindow();
+            const Rect2Df field = filter->GetBoundsInWindow();
+            TEST("on the search field's line", std::abs((gear.y + gear.height / 2) - (field.y + field.height / 2)) < 2);
+            TEST("right of it", gear.x > field.x + field.width);
+            int w = 0, h = 0;
+            window->GetWindowSize(w, h);
+            TEST("at the head's right end", gear.x + gear.width > w - 20);
+            if (settings->onClick) settings->onClick();
+            TEST("which opens the settings", opened == 1);
+        }
+        auto* title = dynamic_cast<UltraCanvasLabel*>(window->FindChildById("appsTitle:internet"));
+        TEST("a card's heading at 13 px", title && std::abs(title->GetStyle().fontStyle.fontSize - 13.0f) < 0.01f);
+        auto* section = dynamic_cast<UltraCanvasContainer*>(window->FindChildById("appsSection:internet:0"));
+        TEST("a classic sub-category has no box", section && section->GetBackgroundColor().a == 0);
+
+        starter.SetCardLook("boxed", 18);
+        Frames(window);
+        title = dynamic_cast<UltraCanvasLabel*>(window->FindChildById("appsTitle:internet"));
+        TEST("the heading size chosen is taken", title && std::abs(title->GetStyle().fontStyle.fontSize - 18.0f) < 0.01f);
+        section = dynamic_cast<UltraCanvasContainer*>(window->FindChildById("appsSection:internet:0"));
+        auto* card = dynamic_cast<UltraCanvasContainer*>(window->FindChildById("appsCard:internet"));
+        TEST("a boxed sub-category has a box", section && section->GetBackgroundColor().a > 0);
+        if (section && card) {
+            const Color box = section->GetBackgroundColor();
+            const Color panel = card->GetBackgroundColor();
+            TEST("of another shade than its card", box.r != panel.r || box.g != panel.g || box.b != panel.b);
+        }
+        auto* heading = window->FindChildById("appsSub:internet:0");
+        auto* tiles = window->FindChildById("appsGrid:internet:0");
+        if (section && heading && tiles) {
+            const Rect2Df boxBounds = section->GetBoundsInWindow();
+            const Rect2Df headingBounds = heading->GetBoundsInWindow();
+            const Rect2Df tileBounds = tiles->GetBoundsInWindow();
+            TEST("its name on top, inside it", headingBounds.y >= boxBounds.y &&
+                                               headingBounds.y + headingBounds.height <= tileBounds.y + 1);
+            TEST("its tiles inside it", tileBounds.x > boxBounds.x &&
+                                        tileBounds.x + tileBounds.width < boxBounds.x + boxBounds.width &&
+                                        tileBounds.y + tileBounds.height < boxBounds.y + boxBounds.height);
+        }
+        auto* next = window->FindChildById("appsSection:internet:1");
+        if (section && next) {
+            const Rect2Df a = section->GetBoundsInWindow();
+            const Rect2Df b = next->GetBoundsInWindow();
+            TEST("two boxes do not overlap", a.x + a.width <= b.x || b.x + b.width <= a.x ||
+                                             a.y + a.height <= b.y || b.y + b.height <= a.y);
+        }
+        // Every box inside its card.
+        bool inside = true;
+        for (int s = 0; s < 8; ++s) {
+            auto* part = window->FindChildById("appsSection:internet:" + std::to_string(s));
+            if (!part || !card) break;
+            const Rect2Df p = part->GetBoundsInWindow();
+            const Rect2Df c = card->GetBoundsInWindow();
+            if (p.x < c.x || p.x + p.width > c.x + c.width || p.y < c.y || p.y + p.height > c.y + c.height) inside = false;
+        }
+        TEST("every box inside its card", inside);
+
+        starter.SetCardLook("classic", 13);
+        Frames(window);
+        section = dynamic_cast<UltraCanvasContainer*>(window->FindChildById("appsSection:internet:0"));
+        TEST("and classic again: no box", section && section->GetBackgroundColor().a == 0);
     }
 
     std::cerr << std::endl << (testCount - failCount) << "/" << testCount << " passed" << std::endl;

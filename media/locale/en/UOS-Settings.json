@@ -61,12 +61,16 @@
   "Blue and orange while data moves": "Blue and orange while data moves",
   "Browse...": "Browse...",
   "Button": "Button",
+  "Card headings": "Card headings",
+  "Card style": "Card style",
+  "Card style and Card headings: how the cards show a split category - its sub-categories side by side under their names, or each in a box of its own - and how large the category's name is on its card. The settings button at the Apps window's top right opens this page.": "Card style and Card headings: how the cards show a split category - its sub-categories side by side under their names, or each in a box of its own - and how large the category's name is on its card. The settings button at the Apps window's top right opens this page.",
   "Cards": "Cards",
   "Celsius, km/h": "Celsius, km/h",
   "Changes are saved at once - a text field when you leave it or press Return - and a running desktop takes them over within a second.": "Changes are saved at once - a text field when you leave it or press Return - and a running desktop takes them over within a second.",
   "Changes are saved at once, and a running desktop takes them over within a second - an open Apps window too.": "Changes are saved at once, and a running desktop takes them over within a second - an open Apps window too.",
   "Choose a wallpaper": "Choose a wallpaper",
   "Choose for each application whether it shares the common folder (Global) or keeps its own (Individual):": "Choose for each application whether it shares the common folder (Global) or keeps its own (Individual):",
+  "Classic": "Classic",
   "Click starts": "Click starts",
   "Colour: Noto Color Emoji, the same pictures on every computer.": "Colour: Noto Color Emoji, the same pictures on every computer.",
   "Contrast:": "Contrast:",
@@ -184,6 +188,7 @@
   "Sticker board (Unsorted)": "Sticker board (Unsorted)",
   "Sticker board cards": "Sticker board cards",
   "Sub-categories": "Sub-categories",
+  "Sub-categories in boxes": "Sub-categories in boxes",
   "Suspend on battery after": "Suspend on battery after",
   "Suspend on mains power after": "Suspend on mains power after",
   "System follows the computer: Windows' and macOS' light or dark mode and accent, the desktop's theme and fonts on Linux. A choice here is for every UltraCanvas application and comes before the computer's.": "System follows the computer: Windows' and macOS' light or dark mode and accent, the desktop's theme and fonts on Linux. A choice here is for every UltraCanvas application and comes before the computer's.",
@@ -248,5 +253,6 @@
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.",
   "Yellow dot while data moves": "Yellow dot while data moves",
   "Your name, for the catalogues you edit": "Your name, for the catalogues you edit",
-  "{0} found: choose one": "{0} found: choose one"
+  "{0} found: choose one": "{0} found: choose one",
+  "{0} px": "{0} px"
 }

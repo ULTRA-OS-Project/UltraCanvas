@@ -1,7 +1,10 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
 // Version: 0.10.0 - the display switch as icons (cards first, the default),
-//                   the group headings smaller
+//                   the group headings smaller (their size a choice, the
+//                   card's heading); the settings button at the head's right
+//                   end; the cards' "boxed" style - each sub-category in a
+//                   box of its own
 // Version: 0.9.1 - an application's name on its tile in the regular weight,
 //                  not bold: bold is the headings'
 // Version: 0.9.0 - every tile on one grid of columns: a sub-category takes
@@ -83,6 +86,14 @@ constexpr float kSubHeadingIndent = 8;  // a sub-category's heading, in from its
 constexpr float kSubHeadingClear = 10;  // at least this far from the next sub-category's heading
 // A group box: the caption strip over the tiles, the padding round them.
 constexpr float kBoxHeader = 26;
+// The cards' "boxed" style: a sub-category's box - its padding at the sides
+// and the foot, its name's line on top, the room between two boxes, its
+// corners and its name's size.
+constexpr float kSubBoxPad = 6;
+constexpr float kSubBoxTitle = 20;
+constexpr float kSubBoxGap = 8;
+constexpr float kSubBoxRadius = 8;
+constexpr float kSubBoxTitleSize = 11;
 constexpr float kBoxPadding = 8;
 // A tile: the icon (on its plate, where the person chose one), two lines of
 // the name under it. kTileWidth is a card's tile and the narrowest a group
@@ -362,6 +373,27 @@ void UltraDesktopAppStarter::Open() {
     status_->SetTextColor(Roles().inkMuted);
     status_->layoutItem.SetFlexShrink(0.0f);
     head->AddChild(status_);
+    // The launcher's settings (UOS-Settings > Launcher > Display), at the
+    // head's right end: a gear, drawn in the text colour.
+    if (hooks_.openSettings) {
+        settingsButton_ = std::make_shared<UltraCanvasButton>("appsSettings", 0, 0, 28, 28, "");
+        settingsButton_->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/menu/settings.svg"));
+        settingsButton_->SetIconSize(18, 18);
+        settingsButton_->SetUseIconAsMask(true);
+        settingsButton_->SetIconMaskColor(Roles().ink);
+        ButtonStyle style = settingsButton_->GetStyle();
+        style.normalColor = Colors::Transparent;
+        style.hoverColor = Roles().hover;
+        style.pressedColor = Roles().pressed;
+        style.borderWidth = 0;
+        style.cornerRadius = 6;
+        settingsButton_->SetStyle(style);
+        settingsButton_->SetTooltip(Tr("Settings of the Apps window"));
+        settingsButton_->layoutItem.SetFlexShrink(0.0f);
+        auto open = hooks_.openSettings;
+        settingsButton_->onClick = [open]() { open(); };
+        head->AddChild(settingsButton_);
+    }
     page->AddChild(head);
 
     body_ = CreateContainer("appsBody", 0, 0, 0, 0);
@@ -447,11 +479,28 @@ void UltraDesktopAppStarter::Open() {
 void UltraDesktopAppStarter::ApplyLook() {
     if (!open_ || !window_) return;
     if (status_) status_->SetTextColor(Roles().inkMuted);
+    if (settingsButton_) {
+        settingsButton_->SetIconMaskColor(Roles().ink);
+        ButtonStyle style = settingsButton_->GetStyle();
+        style.hoverColor = Roles().hover;
+        style.pressedColor = Roles().pressed;
+        settingsButton_->SetStyle(style);
+    }
     // The cards, the tiles, the tree's list and the drag label take the
     // theme as they are made: made again.
     HideDragLabel();
     lookChanged_ = true;
     RebuildSoon();
+}
+
+void UltraDesktopAppStarter::SetCardLook(const std::string& cardStyle, int headingSize) {
+    const std::string style = cardStyle == "boxed" ? "boxed" : "classic";
+    if (style == hooks_.cardStyle && headingSize == hooks_.headingSize) return;
+    hooks_.cardStyle = style;
+    hooks_.headingSize = headingSize;
+    // Only the cards show either; the other displays take them when the
+    // person switches to the cards.
+    if (open_ && window_ && display_ == "cards") Rebuild();
 }
 
 void UltraDesktopAppStarter::SetDisplay(const std::string& display) {
@@ -665,7 +714,8 @@ float UltraDesktopAppStarter::BuildCards(UltraCanvasContainer* scroll, const std
                       .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
         titles->size.width = CSSLayout::Dimension::Px(kTitleWidth);
         titles->layoutItem.SetFlexShrink(0.0f).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto title = MakeHeading("appsTitle:" + group.key, AppGroupDisplayName(group), 13, roles.ink);
+        auto title = MakeHeading("appsTitle:" + group.key, AppGroupDisplayName(group),
+                                 static_cast<float>(std::clamp(hooks_.headingSize, 8, 32)), roles.ink);
         title->SetWrap(TextWrap::WrapWord);
         title->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
         titles->AddChild(title);
@@ -684,7 +734,8 @@ float UltraDesktopAppStarter::BuildCards(UltraCanvasContainer* scroll, const std
                      .SetFlexAlignItems(CSSLayout::AlignItems::Start)
                      .SetFlexAlignContent(CSSLayout::AlignContent::Center);
         tiles->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-        const float tilesHeight = AddSections(tiles.get(), group, grid.tile, grid.gap, grid.perLine);
+        const float tilesHeight = AddSections(tiles.get(), group, grid.tile, grid.gap, grid.perLine,
+                                              hooks_.cardStyle == "boxed");
         card->AddChild(tiles);
         scroll->AddChild(card);
         if (cardsHeight > 0) cardsHeight += kCardGap;
@@ -760,7 +811,7 @@ float UltraDesktopAppStarter::BuildGroupBoxes(UltraCanvasContainer* scroll, cons
 }
 
 float UltraDesktopAppStarter::AddSections(UltraCanvasContainer* into, const AppGroup& group, float tileWidth,
-                                          float gap, int perLine) {
+                                          float gap, int perLine, bool boxed) {
     // A grid of tiles - or, where the category is split, one grid under
     // each sub-category's heading, the sub-categories side by side for as
     // long as a line holds them, so three of one application each take one
@@ -785,6 +836,7 @@ float UltraDesktopAppStarter::AddSections(UltraCanvasContainer* into, const AppG
     grid.tile = tileWidth;
     grid.gap = gap;
     grid.perLine = std::max(1, perLine);
+    if (boxed) return AddBoxedSections(into, group, grid.tile, grid.gap, grid.perLine);
     const float between = std::min(grid.gap, std::max(0.0f, kSubHeadingClear - kSubHeadingIndent));
     const float reach = grid.gap - between;
     into->layout.SetFlexGap(kGap, between);
@@ -828,6 +880,81 @@ float UltraDesktopAppStarter::AddSections(UltraCanvasContainer* into, const AppG
             part->AddChild(sub);
         }
         auto tiles = CreateContainer("appsGrid:" + group.key + ":" + std::to_string(s), 0, 0, 0, 0);
+        tiles->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap, grid.gap)
+                     .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        tiles->layoutItem.SetFlexShrink(0.0f);
+        tiles->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
+        tiles->size.width = CSSLayout::Dimension::Px(tilesWidth);
+        for (size_t index : section.apps) tiles->AddChild(MakeTile(index, grid.tile));
+        part->AddChild(tiles);
+        into->AddChild(part);
+    }
+    return tilesHeight + lineHeight;
+}
+
+float UltraDesktopAppStarter::AddBoxedSections(UltraCanvasContainer* into, const AppGroup& group,
+                                               float tileWidth, float gap, int perLine) {
+    // Each sub-category in a box of its own - the window's ground lifted
+    // halfway to the card, so a little lighter than the window around the
+    // card and set off from the card itself, with a hairline - its name
+    // small on top. A box is its tiles' columns wide and its padding; the
+    // boxes stand side by side, kSubBoxGap apart, as many as the width of
+    // `perLine` columns holds, and they are not held to the card's columns.
+    // A section without a name (a group that is not split) has no box.
+    const ThemeRoles& roles = Roles();
+    TileGrid grid;
+    grid.tile = tileWidth;
+    grid.gap = gap;
+    grid.perLine = std::max(1, perLine);
+    const float room = grid.Span(grid.perLine);
+    const float chrome = 2 * kSubBoxPad + 2;   // the padding and the hairlines across a box
+    const Color fill = roles.ground.Blend(roles.panel, 0.5f);
+    into->layout.SetFlexGap(kSubBoxGap, kSubBoxGap);
+    float tilesHeight = 0, lineHeight = 0, lineWidth = 0;
+    for (size_t s = 0; s < group.sections.size(); ++s) {
+        const AppSection& section = group.sections[s];
+        const bool titled = !section.title.empty();
+        const int count = static_cast<int>(section.apps.size());
+        // As many columns as the line holds with the box around them.
+        const int most = titled
+                ? std::max(1, static_cast<int>((room - chrome + grid.gap) / grid.Pitch()))
+                : grid.perLine;
+        const int columns = std::max(1, std::min(most, count));
+        const int lines = (count + columns - 1) / columns;
+        const float tilesWidth = grid.Span(columns);
+        const float width = tilesWidth + (titled ? chrome : 0.0f);
+        float height = static_cast<float>(lines) * (kTileHeight + kGap) - kGap;
+        if (titled) height += kSubBoxTitle + kSubBoxPad + 2;
+        if (lineWidth > 0 && lineWidth + kSubBoxGap + width > room) {
+            tilesHeight += lineHeight + kSubBoxGap;
+            lineWidth = 0;
+            lineHeight = 0;
+        }
+        lineWidth += (lineWidth > 0 ? kSubBoxGap : 0.0f) + width;
+        lineHeight = std::max(lineHeight, height);
+
+        const std::string id = group.key + ":" + std::to_string(s);
+        auto part = CreateContainer("appsSection:" + id, 0, 0, 0, 0);
+        part->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        part->size.width = CSSLayout::Dimension::Px(width);
+        part->layoutItem.SetFlexShrink(0.0f);
+        if (titled) {
+            part->SetBackgroundColor(fill);
+            part->SetBorders(1, roles.line, kSubBoxRadius);
+            part->SetPadding(0, kSubBoxPad, kSubBoxPad, kSubBoxPad);
+            const std::string title = AppSubcategoryDisplayName(section.title);
+            auto sub = CreateLabel("appsSub:" + id, title);
+            sub->SetFontSize(kSubBoxTitleSize);
+            sub->SetFontWeight(FontWeight::Bold);
+            sub->SetTextColor(roles.inkMuted);
+            sub->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
+            sub->size.height = CSSLayout::Dimension::Px(kSubBoxTitle);
+            sub->layoutItem.SetFlexShrink(0.0f);
+            sub->SetMargin(0, 0, 0, 2);
+            sub->SetTooltip(title);
+            part->AddChild(sub);
+        }
+        auto tiles = CreateContainer("appsGrid:" + id, 0, 0, 0, 0);
         tiles->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap, grid.gap)
                      .SetFlexAlignItems(CSSLayout::AlignItems::Start);
         tiles->layoutItem.SetFlexShrink(0.0f);

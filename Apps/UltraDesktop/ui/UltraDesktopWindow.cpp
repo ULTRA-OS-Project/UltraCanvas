@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.14.2 - the Apps window: its settings button opens UOS-Settings on Launcher > Display;
+//                  the cards' style and heading size taken over from there
 // Version: 0.14.1 - the other monitors get wallpaper windows only where the desktop shell has a
 //                  backend: macOS lists its displays now and has no desktop window to cover them
 //                  with; there a display whose size changes leaves the desktop's window as it is
@@ -2888,6 +2890,9 @@ void UltraDesktopWindow::OpenAppStarter() {
     hooks.splitAbove = static_cast<size_t>(settings_.appsSplitAbove);
     hooks.display = settings_.appsDisplay;
     hooks.iconPlate = settings_.appsIconPlate;
+    hooks.cardStyle = settings_.appsCardStyle;
+    hooks.headingSize = settings_.appsCardHeadingSize;
+    hooks.openSettings = [this]() { OpenSystemSettings("launcher/display"); };
     hooks.setDisplay = [this](const std::string& display) {
         settings_.appsDisplay = display;
         SaveSettings();
@@ -3353,6 +3358,13 @@ void UltraDesktopWindow::CheckSettingsFile() {
             appStarter_->SetOptions(settings_.appsDisplay, static_cast<size_t>(settings_.appsSplitAbove),
                                     static_cast<size_t>(settings_.recentAppsShown), settings_.appsIconPlate);
         }
+    }
+    // The cards' style and heading size (the same page).
+    if (written.appsCardStyle != settings_.appsCardStyle ||
+        written.appsCardHeadingSize != settings_.appsCardHeadingSize) {
+        settings_.appsCardStyle = written.appsCardStyle;
+        settings_.appsCardHeadingSize = written.appsCardHeadingSize;
+        if (appStarter_) appStarter_->SetCardLook(settings_.appsCardStyle, settings_.appsCardHeadingSize);
     }
     // The traffic graph's span: the panel takes it, open or at its next opening.
     if (written.trafficMinutes != settings_.trafficMinutes) {

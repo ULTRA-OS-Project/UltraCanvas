@@ -39,6 +39,10 @@
 // of time (Preload, a little after it starts), and a later Open shows that
 // list at once and reads it again behind it. One click starts an
 // application; a right click pins it to the taskbar or unpins it.
+// Version: 0.10.0 - the display switch as icons, the cards first and the
+//                   default; a settings button (Hooks::openSettings); the
+//                   cards' style and heading size (Hooks::cardStyle,
+//                   Hooks::headingSize, SetCardLook)
 // Version: 0.9.0 - one grid of columns for every tile (a sub-category takes
 //                  its tiles' columns; the group boxes share them across the
 //                  window); the icon's plate is a choice (Hooks::iconPlate,
@@ -80,6 +84,7 @@
 #include <vector>
 
 namespace UltraCanvas {
+    class UltraCanvasButton;
     class UltraCanvasContainer;
     class UltraCanvasMenu;
     class UltraCanvasTextInput;
@@ -123,6 +128,17 @@ public:
         // the light look (DesktopSettings::appsIconPlate) - or, the default,
         // the icon alone.
         bool iconPlate = false;
+        // The cards' look (DesktopSettings::appsCardStyle,
+        // appsCardHeadingSize): "classic" (the sub-categories side by side
+        // under their headings) or "boxed" (each sub-category in a box a
+        // little lighter than the window, its name small on top), and the
+        // size of a card's heading, the category's name, in px.
+        std::string cardStyle = "classic";
+        int headingSize = 13;
+        // The settings button at the head's right end: the launcher's page
+        // of the system settings (UOS-Settings > Launcher > Display). Unset,
+        // the window has no settings button.
+        std::function<void()> openSettings;
         // The taskbar's pins (history keys, in the taskbar's order): the
         // group boxes' Pinned group, shown only when there are any.
         std::function<std::vector<std::string>()> pinned;
@@ -158,6 +174,8 @@ public:
     // opening, and an open window is built again with them - nothing is
     // told back to the desktop, which is where they come from.
     void SetOptions(const std::string& display, size_t splitAbove, size_t recentShown, bool iconPlate);
+    // The same for the cards' look (Hooks::cardStyle, Hooks::headingSize).
+    void SetCardLook(const std::string& cardStyle, int headingSize);
 
     // Show these applications in place of the ones the window read for
     // itself: the window's own loader calls this, and so does a host - or a
@@ -168,7 +186,7 @@ public:
     // The window the page lives in, once Open() has made one: for a host
     // that places or raises it, and for a test that looks the page's
     // elements up by their identifiers ("appsFilter", "appsDisplay",
-    // "appsTree", "appsList", "appsTiles", a category's "appsCard:<key>", "appsTitle:<key>" and
+    // "appsSettings", "appsTree", "appsList", "appsTiles", a category's "appsCard:<key>", "appsTitle:<key>" and
     // "appsCount:<key>"; in the group boxes a group's "appsBox:<key>" -
     // "pinned", "recent", "suite", "office" - and a row's "appsRow:<n>"; a
     // group's sub-category "appsSection:<key>:<n>", its heading
@@ -198,8 +216,14 @@ private:
     // `gap` apart - a grid per section under its heading where the group is
     // split, the sections side by side for as long as a line holds them,
     // each on the columns its tiles stand in. Returns their height.
+    // `boxed` (the cards' "boxed" style): each titled section in a box of
+    // its own, a little lighter than the window, its heading small on top;
+    // the boxes are packed by width, `perLine` columns' worth a line.
     float AddSections(UltraCanvas::UltraCanvasContainer* into, const AppGroup& group, float tileWidth,
-                      float gap, int perLine);
+                      float gap, int perLine, bool boxed = false);
+    // AddSections' boxed half.
+    float AddBoxedSections(UltraCanvas::UltraCanvasContainer* into, const AppGroup& group, float tileWidth,
+                           float gap, int perLine);
     // How wide a card, or a row of group boxes, is in a window
     // `windowWidth` wide.
     float PageWidthOf(int windowWidth) const;
@@ -283,6 +307,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> displaySwitch_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filterBox_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> settingsButton_;   // Hooks::openSettings
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> body_;
     // The tree display: the group tree, the list beside it, and which

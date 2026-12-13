@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.29.0 - Launcher > Display: Card style (classic, or the sub-categories in boxes) and
+//                  Card headings (the category names' size)
 // Version: 0.28.1 - Launcher > Display: Cards first in the Apps window's choices (the default)
 // Version: 0.28.0 - Desktop: "Dim the screen after", "Suspend on battery after", "Suspend on mains
 //                  power after", each a time or never (idleDim_, idleSuspendBattery_, idleSuspendMains_)
@@ -109,6 +111,8 @@ namespace {
     // how many applications Recent shows.
     constexpr int kAppsSplitChoices[] = {0, 4, 6, 8, 10, 12, 16, 20};
     constexpr int kRecentShownChoices[] = {4, 6, 8, 10, 12, 16, 24};
+    // The size of a card's heading, the category's name, in px.
+    constexpr int kCardHeadingChoices[] = {10, 11, 12, 13, 14, 16, 18, 20, 24};
 
     template <size_t N>
     int NearestChoice(const int (&choices)[N], int value) {
@@ -612,6 +616,26 @@ void UOSSettingsWindow::BuildLauncherPage() {
     };
     addRow("uos-la-iconplate-row", Tr("App icons"), appsIconPlate_);
 
+    // The cards' look: the sub-categories side by side under their headings
+    // (classic), or each in a box of its own with its name small on top; and
+    // how large a card's heading - the category's name - is.
+    appsCardStyle_ = std::make_shared<UltraCanvasDropdown>("uos-la-cardstyle", 0, 0, 200, 28);
+    appsCardStyle_->AddItem(Tr("Classic"), "classic");
+    appsCardStyle_->AddItem(Tr("Sub-categories in boxes"), "boxed");
+    appsCardStyle_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-la-cardstyle-row", Tr("Card style"), appsCardStyle_);
+
+    appsCardHeading_ = std::make_shared<UltraCanvasDropdown>("uos-la-cardheading", 0, 0, 120, 28);
+    for (int size : kCardHeadingChoices) {
+        appsCardHeading_->AddItem(TrF("{0} px", std::to_string(size)), std::to_string(size));
+    }
+    appsCardHeading_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-la-cardheading-row", Tr("Card headings"), appsCardHeading_);
+
     FitCaptionColumn(captions);
     page->AddChild(body);
 
@@ -632,6 +656,10 @@ void UOSSettingsWindow::BuildLauncherPage() {
                "them as group boxes, with your taskbar's pins first, as a card per "
                "category, or as a tree beside a list; the switch at the window's top "
                "left changes it too."),
+            Tr("Card style and Card headings: how the cards show a split category - its "
+               "sub-categories side by side under their names, or each in a box of its "
+               "own - and how large the category's name is on its card. The settings "
+               "button at the Apps window's top right opens this page."),
             Tr("App icons: each application's icon alone, or on a background plate - a "
                "light rounded square, white in the light look. The icons stand in the "
                "same columns either way."),
@@ -655,6 +683,10 @@ void UOSSettingsWindow::RefreshLauncherPage() {
     if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
     if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
     if (appsIconPlate_) appsIconPlate_->SetChecked(settings.appsIconPlate);
+    if (appsCardStyle_) appsCardStyle_->SetSelectedIndex(settings.appsCardStyle == "boxed" ? 1 : 0, false);
+    if (appsCardHeading_) {
+        appsCardHeading_->SetSelectedIndex(NearestChoice(kCardHeadingChoices, settings.appsCardHeadingSize), false);
+    }
     refreshing_ = false;
     if (launcherStatus_) {
         launcherStatus_->SetText(read ? TrF("Settings file: {0}", path)
@@ -677,6 +709,10 @@ void UOSSettingsWindow::SaveLauncherPage() {
     if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
     if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);
     if (appsIconPlate_) settings.appsIconPlate = appsIconPlate_->IsChecked();
+    if (appsCardStyle_) settings.appsCardStyle = appsCardStyle_->GetSelectedIndex() == 1 ? "boxed" : "classic";
+    if (appsCardHeading_) {
+        settings.appsCardHeadingSize = ChoiceAt(kCardHeadingChoices, appsCardHeading_->GetSelectedIndex(), 13);
+    }
     if (!settings.Save(path, &error)) {
         if (launcherStatus_) launcherStatus_->SetText(TrF("Not saved: {0}", error));
         return;

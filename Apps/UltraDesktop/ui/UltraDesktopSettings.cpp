@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.27.0 - appsCardStyle ("classic" or "boxed"), appsCardHeadingSize
 // Version: 0.26.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes
 // Version: 0.25.0 - batteryLowPercent, batteryCriticalPercent
 // Version: 0.23.0 - appsIconPlate
@@ -234,6 +235,8 @@ std::string DesktopSettings::ToJson() const {
     root.Set("startupDefaults", startupDefaults);
     root.Set("appsDisplay", appsDisplay);
     root.Set("appsIconPlate", appsIconPlate);
+    root.Set("appsCardStyle", appsCardStyle);
+    root.Set("appsCardHeadingSize", appsCardHeadingSize);
     root.Set("appsSplitAbove", appsSplitAbove);
     root.Set("recentAppsShown", recentAppsShown);
     JSONValue recent = JSONValue::MakeArray();
@@ -408,6 +411,10 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     const std::string display = root.Get("appsDisplay").GetString(loaded.appsDisplay);
     if (display == "cards" || display == "groups" || display == "tree") loaded.appsDisplay = display;
     loaded.appsIconPlate = root.Get("appsIconPlate").GetBoolean(loaded.appsIconPlate);
+    const std::string cardStyle = root.Get("appsCardStyle").GetString(loaded.appsCardStyle);
+    if (cardStyle == "classic" || cardStyle == "boxed") loaded.appsCardStyle = cardStyle;
+    const int heading = static_cast<int>(root.Get("appsCardHeadingSize").GetInteger(loaded.appsCardHeadingSize));
+    loaded.appsCardHeadingSize = std::clamp(heading, kAppsCardHeadingMin, kAppsCardHeadingMax);
     const int split = static_cast<int>(root.Get("appsSplitAbove").GetInteger(loaded.appsSplitAbove));
     loaded.appsSplitAbove = split <= 0 ? 0 : std::clamp(split, 2, 50);
     const int shown = static_cast<int>(root.Get("recentAppsShown").GetInteger(loaded.recentAppsShown));
