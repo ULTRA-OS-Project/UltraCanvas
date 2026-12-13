@@ -100,10 +100,14 @@ VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 ; The one choice that changes more than a folder, so it is asked last, off
-; unless ticked, and says how to undo it.
+; unless ticked, and says how to undo it. The checkbox is one line high (MUI2
+; does not wrap it), so its label stays short and the way back is in the
+; page text above it.
+!define MUI_FINISHPAGE_TEXT "${PRODUCT} has been installed on your computer.$\r$\n$\r$\nTick the box below to use UltraDesktop as your Windows desktop. You can switch back to the Windows desktop any time in UOS-Settings.$\r$\n$\r$\nClick Finish to close Setup."
+!define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
-!define MUI_FINISHPAGE_RUN_TEXT "Use UltraDesktop as my Windows desktop (switch back any time in UOS-Settings)"
+!define MUI_FINISHPAGE_RUN_TEXT "Use UltraDesktop as my Windows desktop"
 !define MUI_FINISHPAGE_RUN_FUNCTION UseUltraDesktop
 !insertmacro MUI_PAGE_FINISH
 
