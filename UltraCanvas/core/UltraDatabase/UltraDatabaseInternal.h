@@ -2,6 +2,7 @@
 // Internal shared declarations for the UltraDatabase core: the connection
 // manager (registry + handle tables) and the built-in SQLite driver
 // accessor. Not a public header.
+// Version: 0.5.0 - the SQL Server driver's internals; the MongoDB driver
 // Version: 0.4.0 - the encrypting SQLite VFS's internals (UltraDatabaseSqliteCipher.cpp)
 // Version: 0.3.0 - the MySQL / MariaDB driver's internals
 // Version: 0.2.0
@@ -47,6 +48,12 @@ IUltraDbDriverPlugin* BuiltinPostgresDriver();
 // otherwise.
 IUltraDbDriverPlugin* BuiltinMysqlDriver();
 
+// The SQL Server driver, when the build found ODBC; nullptr otherwise.
+IUltraDbDriverPlugin* BuiltinMssqlDriver();
+
+// The MongoDB driver, when the build found libmongoc; nullptr otherwise.
+IUltraDbDriverPlugin* BuiltinMongoDriver();
+
 // The "relay" driver (UltraDatabaseRelay.h), always built: it needs no
 // library, only the transport an application installs.
 IUltraDbDriverPlugin* BuiltinRelayDriver();
@@ -66,6 +73,18 @@ std::vector<std::string> MysqlStatements(const std::string& sql);
 // The same statements as where they are in `sql` (UltraDb_MysqlScriptStatements).
 std::vector<UltraDbScriptStatement> MysqlStatementSpans(const std::string& sql);
 
+// What T-SQL treats as text, a name or a comment, starting at `i` - a '...'
+// or "..." string, a [name] (a doubled closing character standing for one),
+// a -- comment, a nested /* */ comment - and the index just past it, or `i`
+// itself when none starts there. See UltraDatabaseMssqlSql.cpp.
+size_t MssqlSkip(const std::string& sql, size_t i);
+
+// A T-SQL script cut into its batches as sqlcmd cuts it: at the lines that
+// hold only GO (any case, an optional repeat count and -- comment), never
+// inside text, a name or a comment. Each batch trimmed and repeated as its
+// GO count says; batches of only space and comments dropped.
+std::vector<std::string> MssqlBatches(const std::string& sql);
+
 // Rewrite UltraDatabase's `?` placeholders into PostgreSQL's `$1, $2, ...`,
 // leaving a `?` inside a string literal, a quoted identifier, a dollar-quoted
 // body or a comment untouched. Declared here so the suite can test it even in
@@ -76,6 +95,11 @@ std::string PostgresPlatzhalter(const std::string& sql);
 // semicolons outside text, comments and SQL-standard function bodies. Each
 // trimmed, without its ';'; empty ones dropped. For UltraDb_ExecBatch.
 std::vector<std::string> PostgresAnweisungen(const std::string& sql);
+
+// One value as MongoDB Canonical Extended JSON, as UltraDb_DocBindJson binds
+// it: a JSON string, {"$numberLong": ...}, {"$numberDouble": ...},
+// {"$binary": ...}, true / false / null. UltraDatabaseDocumentJson.cpp.
+std::string DocumentJsonValue(const UltraDbValue& value);
 
 // Expand a leading "~" in a filesystem path to $HOME (used by the SQLite
 // driver for database paths).
@@ -133,6 +157,15 @@ UltraDbResult MysqlListObjects(IUltraDbConnection& conn, const std::string& sche
 UltraDbResult MysqlDescribeTable(IUltraDbConnection& conn, const std::string& schema,
                                  const std::string& table, UltraDbTableSchema& out);
 
+// How values of a SQL Server column come back, by its type's name (sys.types).
+UltraDbType MssqlValueTypeForType(const std::string& type);
+
+UltraDbResult MssqlListSchemas(IUltraDbConnection& conn, std::vector<std::string>& out);
+UltraDbResult MssqlListObjects(IUltraDbConnection& conn, const std::string& schema,
+                               std::vector<UltraDbObjectSummary>& out);
+UltraDbResult MssqlDescribeTable(IUltraDbConnection& conn, const std::string& schema,
+                                 const std::string& table, UltraDbTableSchema& out);
+
 // ---- Server administration, per engine (UltraDatabaseServerViews.cpp) ----
 // Plain SQL over the connection interface, in the columns
 // UltraDatabaseServer.h fixes; the drivers' ServerSessions / ServerSettings /
@@ -152,6 +185,15 @@ UltraDbResult MysqlServerStatus(IUltraDbConnection& conn, UltraDbResultSet& out)
 std::string MysqlStopSessionSql(int64_t id, bool endSession);
 // `ownSession` is the asking connection's thread id, refused as a target.
 UltraDbResult MysqlStopSession(IUltraDbConnection& conn, int64_t id, bool endSession, int64_t ownSession,
+                               bool& stopped);
+
+UltraDbResult MssqlServerSessions(IUltraDbConnection& conn, UltraDbResultSet& out);
+UltraDbResult MssqlServerSettings(IUltraDbConnection& conn, const std::string& filter, UltraDbResultSet& out);
+UltraDbResult MssqlServerSizes(IUltraDbConnection& conn, const std::string& schema, UltraDbResultSet& out);
+UltraDbResult MssqlServerStatus(IUltraDbConnection& conn, UltraDbResultSet& out);
+// Unsupported for a query alone: SQL Server stops one only by ending its session.
+UltraDbResult MssqlStopSessionSql(int64_t id, bool endSession, std::string& sql);
+UltraDbResult MssqlStopSession(IUltraDbConnection& conn, int64_t id, bool endSession, int64_t ownSession,
                                bool& stopped);
 
 } // namespace ultradb_internal

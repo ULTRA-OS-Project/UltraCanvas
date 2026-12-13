@@ -16,6 +16,11 @@
 //
 // Plain SQL over the connection interface, every value bound, so this file
 // compiles - and stays compiled - in a build with neither client library.
+// SQL Server from its dynamic management views (sys.dm_exec_sessions,
+// _requests, _connections and dm_os_performance_counters) and
+// sys.configurations. It stops a query only by ending its session (KILL),
+// so stopping the query alone is answered Unsupported.
+// Version: 0.3.0 - SQL Server
 // Version: 0.2.0 - the server's status (UltraDb_ServerStatus)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -279,6 +284,162 @@ UltraDbResult MysqlStopSession(IUltraDbConnection& conn, int64_t id, bool endSes
     if (!r) return r;
     if (rows.Empty() || rows.Row(0)["n"].AsInt64() == 0) return UltraDbResult::Ok();
     r = conn.ExecuteDirect(MysqlStopSessionSql(id, endSession), {}, rows);
+    if (!r) return r;
+    stopped = true;
+    return UltraDbResult::Ok();
+}
+
+// ===== SQL SERVER =====
+
+namespace {
+
+// `text` for LIKE ... ESCAPE '!' in T-SQL, contained anywhere: there '['
+// opens a character class too, so it is escaped with %, _ and !.
+std::string MssqlContainsPattern(const std::string& text) {
+    std::string out = "%";
+    for (char c : text) {
+        if (c == '%' || c == '_' || c == '!' || c == '[') out.push_back('!');
+        out.push_back(c);
+    }
+    out.push_back('%');
+    return out;
+}
+
+} // namespace
+
+UltraDbResult MssqlServerSessions(IUltraDbConnection& conn, UltraDbResultSet& out) {
+    // Without VIEW SERVER STATE the views hold the login's own sessions.
+    return conn.ExecuteDirect(
+        "SELECT CAST(s.session_id AS BIGINT) AS id, s.login_name AS [user],"
+        "       ISNULL(DB_NAME(s.database_id), '') AS [database], ISNULL(s.program_name, '') AS application,"
+        "       ISNULL(c.client_net_address, ISNULL(s.host_name, '')) AS client,"
+        "       CASE WHEN r.session_id IS NOT NULL THEN 'active'"
+        "            WHEN s.open_transaction_count > 0 THEN 'idle in transaction' ELSE 'idle' END AS state,"
+        "       CAST(DATEDIFF(SECOND, ISNULL(r.start_time, s.last_request_start_time), GETDATE()) AS BIGINT) AS running,"
+        "       ISNULL(r.wait_type, '') AS waiting, ISNULL(t.text, '') AS query,"
+        "       CAST(CASE WHEN s.session_id = @@SPID THEN 1 ELSE 0 END AS BIT) AS this_session"
+        "  FROM sys.dm_exec_sessions s"
+        "  LEFT JOIN sys.dm_exec_requests r ON r.session_id = s.session_id"
+        "  LEFT JOIN sys.dm_exec_connections c ON c.session_id = s.session_id AND c.parent_connection_id IS NULL"
+        " OUTER APPLY sys.dm_exec_sql_text(ISNULL(r.sql_handle, c.most_recent_sql_handle)) t"
+        " WHERE s.is_user_process = 1"
+        " ORDER BY CASE WHEN r.session_id IS NULL THEN 1 ELSE 0 END, running DESC",
+        {}, out);
+}
+
+UltraDbResult MssqlServerSettings(IUltraDbConnection& conn, const std::string& filter, UltraDbResultSet& out) {
+    const std::string pattern = MssqlContainsPattern(filter);
+    // A value set but not yet in use waits for RECONFIGURE or a restart.
+    return conn.ExecuteDirect(
+        "SELECT name, CONVERT(NVARCHAR(100), value_in_use) AS value, '' AS unit,"
+        "       CASE WHEN is_advanced = 1 THEN 'advanced' ELSE 'basic' END AS category,"
+        "       CAST(description AS NVARCHAR(400)) AS description,"
+        "       CASE WHEN CONVERT(NVARCHAR(100), value) <> CONVERT(NVARCHAR(100), value_in_use)"
+        "            THEN N'configured ' + CONVERT(NVARCHAR(100), value) +"
+        "                 CASE WHEN is_dynamic = 1 THEN N', after RECONFIGURE' ELSE N', after a restart' END"
+        "            ELSE '' END AS source"
+        "  FROM sys.configurations"
+        " WHERE name LIKE ? ESCAPE '!' OR CAST(description AS NVARCHAR(400)) LIKE ? ESCAPE '!'"
+        " ORDER BY name",
+        { pattern, pattern }, out);
+}
+
+UltraDbResult MssqlServerSizes(IUltraDbConnection& conn, const std::string& schema, UltraDbResultSet& out) {
+    // Every database's files where the login may see them (sys.master_files),
+    // else the connection's own database alone.
+    const char* const tables =
+        " UNION ALL "
+        "SELECT 'table', SCHEMA_NAME(o.schema_id) + '.' + o.name,"
+        "       CAST(SUM(p.used_page_count) * 8192 AS BIGINT),"
+        "       CAST(SUM(CASE WHEN p.index_id IN (0, 1) THEN p.used_page_count ELSE 0 END) * 8192 AS BIGINT),"
+        "       CAST(SUM(CASE WHEN p.index_id > 1 THEN p.used_page_count ELSE 0 END) * 8192 AS BIGINT)"
+        "  FROM sys.dm_db_partition_stats p JOIN sys.objects o ON o.object_id = p.object_id"
+        " WHERE o.type = 'U' AND SCHEMA_NAME(o.schema_id) = ?"
+        " GROUP BY o.schema_id, o.name"
+        " ORDER BY kind, bytes DESC";
+    UltraDbResult r = conn.ExecuteDirect(
+        std::string("SELECT 'database' AS kind, DB_NAME(database_id) AS name,"
+                    "       CAST(SUM(CAST(size AS BIGINT)) * 8192 AS BIGINT) AS bytes,"
+                    "       CAST(SUM(CASE WHEN type = 0 THEN CAST(size AS BIGINT) ELSE 0 END) * 8192 AS BIGINT) AS data_bytes,"
+                    "       CAST(NULL AS BIGINT) AS index_bytes"
+                    "  FROM sys.master_files GROUP BY database_id") + tables,
+        { schema }, out);
+    if (r) return r;
+    return conn.ExecuteDirect(
+        std::string("SELECT 'database' AS kind, DB_NAME() AS name,"
+                    "       CAST(SUM(CAST(size AS BIGINT)) * 8192 AS BIGINT) AS bytes,"
+                    "       CAST(SUM(CASE WHEN type = 0 THEN CAST(size AS BIGINT) ELSE 0 END) * 8192 AS BIGINT) AS data_bytes,"
+                    "       CAST(NULL AS BIGINT) AS index_bytes"
+                    "  FROM sys.database_files") + tables,
+        { schema }, out);
+}
+
+UltraDbResult MssqlServerStatus(IUltraDbConnection& conn, UltraDbResultSet& out) {
+    // The "/sec" counters are running totals; the server divides them only
+    // when a monitor asks for a rate. Needs VIEW SERVER STATE (2022: VIEW
+    // SERVER PERFORMANCE STATE).
+    UltraDbResultSet counters;
+    UltraDbResult r = conn.ExecuteDirect(
+        "SELECT RTRIM(counter_name) AS name, CAST(cntr_value AS BIGINT) AS value"
+        "  FROM sys.dm_os_performance_counters"
+        " WHERE (object_name LIKE '%:General Statistics' AND counter_name = 'User Connections')"
+        "    OR (object_name LIKE '%:SQL Statistics' AND counter_name = 'Batch Requests/sec')"
+        "    OR (object_name LIKE '%:Databases' AND counter_name = 'Transactions/sec' AND instance_name = '_Total')"
+        "    OR (object_name LIKE '%:Buffer Manager' AND counter_name IN ('Page lookups/sec', 'Page reads/sec'))",
+        {}, counters);
+    if (!r) return r;
+    UltraDbResultSet active;
+    r = conn.ExecuteDirect(
+        "SELECT CAST(COUNT(*) AS BIGINT) AS n FROM sys.dm_exec_requests r"
+        "  JOIN sys.dm_exec_sessions s ON s.session_id = r.session_id"
+        " WHERE s.is_user_process = 1 AND r.session_id <> @@SPID",
+        {}, active);
+    if (!r) return r;
+    out.Clear();
+    out.SetColumns({ "name", "value", "counter" });
+    auto add = [&](const char* name, const char* counter, bool isCounter) {
+        for (const auto& row : counters)
+            if (row["name"].AsString() == counter) {
+                out.AddRow({ UltraDbValue(name), UltraDbValue(row["value"].AsInt64()), UltraDbValue(isCounter) });
+                return;
+            }
+    };
+    add("connections", "User Connections", false);
+    if (!active.Empty())
+        out.AddRow({ UltraDbValue("active"), UltraDbValue(active.Row(0)["n"].AsInt64()), UltraDbValue(false) });
+    add("queries", "Batch Requests/sec", true);
+    add("transactions", "Transactions/sec", true);
+    add("cache_reads", "Page lookups/sec", true);
+    add("disk_reads", "Page reads/sec", true);
+    return UltraDbResult::Ok();
+}
+
+UltraDbResult MssqlStopSessionSql(int64_t id, bool endSession, std::string& sql) {
+    sql.clear();
+    if (!endSession)
+        return UltraDbResult::Error(UltraDbResultCode::Unsupported,
+                                    "SQL Server stops another session's query only by ending the session (KILL)",
+                                    "sqlserver");
+    sql = "KILL " + std::to_string(id);
+    return UltraDbResult::Ok();
+}
+
+UltraDbResult MssqlStopSession(IUltraDbConnection& conn, int64_t id, bool endSession, int64_t ownSession,
+                               bool& stopped) {
+    stopped = false;
+    std::string sql;
+    UltraDbResult r = MssqlStopSessionSql(id, endSession, sql);
+    if (!r) return r;
+    r = IsThisSession(id, ownSession);
+    if (!r) return r;
+    UltraDbResultSet rows;
+    r = conn.ExecuteDirect("SELECT CAST(COUNT(*) AS BIGINT) AS n FROM sys.dm_exec_sessions"
+                           " WHERE session_id = ? AND is_user_process = 1", { id }, rows);
+    if (!r) return r;
+    if (rows.Empty() || rows.Row(0)["n"].AsInt64() == 0) return UltraDbResult::Ok();
+    r = conn.ExecuteDirect(sql, {}, rows);
+    // 6102: the login may not KILL - not stopped, an answer rather than an error.
+    if (!r && r.message.find("permission") != std::string::npos) return UltraDbResult::Ok();
     if (!r) return r;
     stopped = true;
     return UltraDbResult::Ok();

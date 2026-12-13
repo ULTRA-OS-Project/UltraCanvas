@@ -8,8 +8,10 @@
 #
 # `<ultracanvas-dir>` is the UltraCanvas/ directory of the checkout (the one
 # holding core/ and include/). The Postgres and MySQL files are always in the
-# list: without ULTRADATABASE_HAS_POSTGRES / ULTRADATABASE_HAS_MYSQL they
+# list, as are the SQL Server and MongoDB ones: without
+# ULTRADATABASE_HAS_POSTGRES / _MYSQL / _MSSQL / _MONGO they
 # compile to the stubs the manager's EnsureBuiltins() links against.
+# Version: 0.5.0 - the SQL Server (ODBC) and MongoDB drivers, the document API
 # Version: 0.4.0 - the encrypting SQLite VFS (UltraDatabaseEncryption.h)
 # Version: 0.3.0 - the relay (UltraDatabaseRelay.h): its wire format, driver and server
 # Version: 0.2.0 - the MySQL / MariaDB driver, the server views
@@ -29,6 +31,11 @@ function(ultradatabase_sources out_var ultracanvas_dir)
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseMysqlDriver.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseMysqlSql.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseMysqlSchema.cpp
+        ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseMssqlDriver.cpp
+        ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseMssqlSql.cpp
+        ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseMssqlSchema.cpp
+        ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseMongoDriver.cpp
+        ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseDocumentJson.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseServerViews.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseRelayJson.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseRelayClient.cpp

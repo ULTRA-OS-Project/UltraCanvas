@@ -18,6 +18,7 @@
 //   UltraDb_Query("app", "SELECT name FROM t WHERE id = ?", { 1 }, rs);
 //
 // See Docs/Modules/UltraDatabase/README.md for the full concept.
+// Version: 0.6.0 - UltraDatabaseDocument.h (MongoDB); the SQL Server driver
 // Version: 0.5.0 - UltraDatabaseEncryption.h
 // Version: 0.4.0 - UltraDatabaseTunnel.h; UltraDatabaseRelay.h
 // Version: 0.3.0 - UltraDatabaseServer.h
@@ -32,6 +33,7 @@
 #include "UltraDatabaseTransaction.h"
 #include "UltraDatabaseMigrate.h"
 #include "UltraDatabaseSchema.h"
+#include "UltraDatabaseDocument.h"
 #include "UltraDatabaseServer.h"
 #include "UltraDatabaseTunnel.h"
 #include "UltraDatabaseRelay.h"

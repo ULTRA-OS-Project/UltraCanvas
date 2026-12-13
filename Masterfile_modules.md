@@ -2324,8 +2324,9 @@ given machine. See `Docs/Modules/UltraNet/README.md`.
 Unified database access layer. Central registry of **named connections**
 that apps define once and reference everywhere; the backing engine is a
 configuration detail. Bundles **SQLite** for zero-config embedded storage
-and adds other engines (PostgreSQL, MySQL/MariaDB, MSSQL, Redis, MongoDB,
-DuckDB) as driver plug-ins under `Plugins/UltraDatabase/` via the
+and adds other engines (PostgreSQL, MySQL/MariaDB, Microsoft SQL Server and
+MongoDB built in where their client library is found; Redis and DuckDB
+planned) as driver plug-ins under `Plugins/UltraDatabase/` via the
 `IDatabaseDriverPlugin` interface — the core binary does not change to add
 an engine.
 
@@ -2340,7 +2341,7 @@ UltraDatabase elements must comply with the same rules as UltraNet:
   transaction / cursor / async operations return `UltraDbHandle`
 
 Like UltraNet, it encapsulates open-source libraries (bundled SQLite,
-`libpq`, `libmariadb`, ODBC, `hiredis`) so a backing library can be
+`libpq`, `libmariadb`, ODBC, `libmongoc`, `hiredis`) so a backing library can be
 extended or replaced without changing callers.
 
 **Available Functions (Core, Tier 1):**
@@ -2373,6 +2374,13 @@ extended or replaced without changing callers.
   each, within its limits and a statement time-out, every statement audited; `UltraDb_UseUltraNetRelay()` in
   `UltraDatabaseRelayUltraNet.h` is a transport over UltraNet's WebSocket -
   how UltraDBAdmin's browser build reaches its databases)
+- `UltraDb_DocInsert`, `UltraDb_DocInsertMany`, `UltraDb_DocFind`,
+  `UltraDb_DocCount`, `UltraDb_DocUpdate`, `UltraDb_DocDelete`,
+  `UltraDb_DocAggregate`, `UltraDb_DocCommand`, `UltraDb_DocListCollections`,
+  `UltraDb_DocDropCollection`, `UltraDb_DocCreateIndex`,
+  `UltraDb_DocOpenCursor` / `UltraDb_DocFetch` / `UltraDb_DocCloseCursor`,
+  `UltraDb_DocBindJson` (`UltraDatabaseDocument.h`: a document store's verbs,
+  values bound into the JSON as `?` - MongoDB)
 
 **Driver Categories (Tier 2 / Tier 3, located under `Plugins/UltraDatabase/`):**
 - Relational (SQL): PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
@@ -2385,8 +2393,12 @@ Store, and any other UltraCanvas-based application that needs local or
 networked storage. It depends on UltraVault for credentials and,
 optionally, on UltraNet for TLS transport to networked engines.
 
-**Implementation status (this branch):** Stage 1 implemented, and the
-PostgreSQL and MySQL / MariaDB drivers from Stage 2. The SQLite core, the
+**Implementation status (this branch):** Stage 1 implemented, the
+PostgreSQL and MySQL / MariaDB drivers from Stage 2, and the Microsoft SQL
+Server driver (`UltraDatabaseMssqlDriver.cpp`, over ODBC with Microsoft's
+ODBC Driver 18 / 17 or FreeTDS, built wherever an ODBC driver manager is
+found) and the MongoDB driver (`UltraDatabaseMongoDriver.cpp`, over
+libmongoc, built wherever it is found) from Stage 3. The SQLite core, the
 connection registry, parameterized queries, prepared statements,
 transactions and versioned migrations are built and tested
 (`UltraCanvas/{include,core}/UltraDatabase/`, `Tests/UltraDatabase`); the
@@ -2399,8 +2411,7 @@ PostgreSQL. Also built: schema introspection, server administration
 (`UltraDatabaseServer.h`: sessions, settings, sizes, stopping a session,
 the status a monitor samples), SSH tunnels, the relay,
 streaming cursors, per-statement scripts and cancelling. Still the Stage 2/3
-plan: the other drivers (MSSQL, Redis, MongoDB, DuckDB), async queries,
-pooling and at-rest encryption. Details in
+plan: the other drivers (Redis, DuckDB), async queries and pooling. Details in
 `Docs/Modules/UltraDatabase/README.md`.
 
 ### **7. UltraWin**
