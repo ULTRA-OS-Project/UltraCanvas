@@ -123280,6 +123280,14 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/UltraPaint/changelog.d/image-picker-rows.md
+==============================================================================
+
+- The image picker (templates, stickers and the like) keeps its rows of
+  tiles together at the top when its window is taller than they are; the
+  rows used to spread apart over the window.
+
+==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -125314,6 +125322,14 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/widget-board-rows.md
+==============================================================================
+
+- The widget board keeps its cards' rows together at the top: with a few
+  cards on a tall board, the empty height was shared out among the rows,
+  opening gaps between them.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
