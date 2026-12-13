@@ -1,4 +1,6 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterStyle.cpp
+// Version: 0.3.0 - a dark look: cards, texts, buttons, switches, inputs and tables take their colours from the
+//                  look in force and again when it changes (UltraCanvasThemeFollow)
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterStyle.h"
@@ -149,22 +151,41 @@ std::shared_ptr<UltraCanvasContainer> ScrollColumn(const std::string& id, float 
     return c;
 }
 
-void PaintDeviceBadge(UltraCanvasContainer& badge, UltraCanvasImageElement& icon, const DeviceView& view) {
-    badge.SetBackgroundColor(view.online ? SmartHomeCategoryColor(view.info.Category) : kFaint);
-    icon.SetTintColor(Colors::White);
+void PaintDeviceBadge(const std::shared_ptr<UltraCanvasContainer>& badge,
+                      const std::shared_ptr<UltraCanvasImageElement>& icon, const DeviceView& view) {
+    // The category's colour is the same in both looks; the grey of a device
+    // that does not answer is the look's.
+    const bool online = view.online;
+    const Color category = SmartHomeCategoryColor(view.info.Category);
+    UltraCanvasThemeFollow::Style(badge, "fill", [online, category](UltraCanvasContainer& b, const UltraCanvasTheme&) {
+        b.SetBackgroundColor(online ? category : Palette::Faint());
+    });
+    UltraCanvasThemeFollow::Style(icon, "tint", [](UltraCanvasImageElement& i, const UltraCanvasTheme&) {
+        i.SetTintColor(Colors::White);
+    });
+}
+
+void PaintToneBadge(const std::shared_ptr<UltraCanvasContainer>& badge,
+                    const std::shared_ptr<UltraCanvasImageElement>& icon, const Tone& tone) {
+    UltraCanvasThemeFollow::Style(badge, "fill", [tone](UltraCanvasContainer& b, const UltraCanvasTheme&) {
+        b.SetBackgroundColor(tone.Soft());
+    });
+    UltraCanvasThemeFollow::Style(icon, "tint", [tone](UltraCanvasImageElement& i, const UltraCanvasTheme&) {
+        i.SetTintColor(tone.Fg());
+    });
 }
 
 void Card(const std::shared_ptr<UltraCanvasContainer>& c, float padding) {
-    c->SetBackgroundColor(kSurface);
-    c->SetBorders(1.0f, kBorder, 14.0f);
+    Fill(c, Palette::Surface);
+    Frame(c, 1.0f, Palette::Border, 14.0f);
     c->SetPadding(padding);
 }
 
 std::shared_ptr<UltraCanvasLabel> Text(const std::string& id, const std::string& text, float size,
-                                       const Color& color, bool bold, float height) {
+                                       Look color, bool bold, float height) {
     auto label = CreateLabel(id, 0, 0, 0, height > 0 ? height : size + 10, text);
     label->SetFontSize(size);
-    label->SetTextColor(color);
+    Ink(label, color);
     if (bold) label->SetFontWeight(FontWeight::Bold);
     label->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height > 0 ? height : size + 10));
     label->layoutItem.SetFlexShrink(0);
@@ -172,7 +193,7 @@ std::shared_ptr<UltraCanvasLabel> Text(const std::string& id, const std::string&
 }
 
 std::shared_ptr<UltraCanvasLabel> Paragraph(const std::string& id, const std::string& text, float size,
-                                            const Color& color, int lines) {
+                                            Look color, int lines) {
     auto label = Text(id, text, size, color, false, static_cast<float>(lines) * (size + 7.0f));
     label->SetWrap(TextWrap::WrapWord);
     label->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
@@ -180,7 +201,40 @@ std::shared_ptr<UltraCanvasLabel> Paragraph(const std::string& id, const std::st
 }
 
 std::shared_ptr<UltraCanvasLabel> Caption(const std::string& id, const std::string& text) {
-    return Text(id, text, 11, kFaint, true, 18);
+    return Text(id, text, 11, Palette::Faint, true, 18);
+}
+
+void StyleButton(const std::shared_ptr<UltraCanvasButton>& button, ButtonKind kind) {
+    // A button follows the theme, which puts its own colours on it at every
+    // change of look; these go over them, here and after each change.
+    UltraCanvasThemeFollow::Style(button, "kind", [kind](UltraCanvasButton& b, const UltraCanvasTheme&) {
+        switch (kind) {
+            case ButtonKind::Primary:
+                b.SetColors(Palette::Accent(), Palette::AccentHover(), Palette::AccentPressed(), Palette::AccentFaded());
+                b.SetTextColors(Palette::OnAccent());
+                b.SetBorder(0, Colors::Transparent);
+                b.SetIconMaskColor(Palette::OnAccent());
+                break;
+            case ButtonKind::Secondary:
+                b.SetColors(Palette::Button(), Palette::Hover(), Palette::Pressed(), Palette::Button());
+                b.SetTextColors(Palette::Ink());
+                b.SetBorder(1, Palette::ControlEdge());
+                b.SetIconMaskColor(Palette::Muted());
+                break;
+            case ButtonKind::Danger:
+                b.SetColors(Palette::Button(), kAlarm.Soft(), Turned(Color(250, 220, 220)), Palette::Button());
+                b.SetTextColors(kAlarm.Fg());
+                b.SetBorder(1, kAlarm.Edge());
+                b.SetIconMaskColor(kAlarm.Fg());
+                break;
+            case ButtonKind::Quiet:
+                b.SetColors(Colors::Transparent, Palette::Hover());
+                b.SetTextColors(Palette::Muted(), Palette::Ink());
+                b.SetBorder(0, Colors::Transparent);
+                b.SetIconMaskColor(Palette::Muted());
+                break;
+        }
+    });
 }
 
 std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::string& text, ButtonKind kind,
@@ -189,46 +243,33 @@ std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::
     b->SetFontSize(height >= 38 ? 14 : 13);
     b->SetCornerRadius(height >= 38 ? 10 : 8);
     b->SetPadding(0, 16);
-    switch (kind) {
-        case ButtonKind::Primary:
-            b->SetColors(kAccent, Color(56, 82, 214), Color(46, 68, 190), Color(170, 180, 220));
-            b->SetTextColors(Colors::White);
-            b->SetBorder(0, Colors::Transparent);
-            b->SetIconMaskColor(Colors::White);
-            break;
-        case ButtonKind::Secondary:
-            b->SetColors(kSurface, kHover, Color(228, 232, 240), kSurface);
-            b->SetTextColors(kInk);
-            b->SetBorder(1, kBorder);
-            b->SetIconMaskColor(kMuted);
-            break;
-        case ButtonKind::Danger:
-            b->SetColors(kSurface, kAlarm.soft, Color(250, 220, 220), kSurface);
-            b->SetTextColors(kAlarm.fg);
-            b->SetBorder(1, kAlarm.border);
-            b->SetIconMaskColor(kAlarm.fg);
-            break;
-        case ButtonKind::Quiet:
-            b->SetColors(Colors::Transparent, kHover);
-            b->SetTextColors(kMuted, kInk);
-            b->SetBorder(0, Colors::Transparent);
-            b->SetIconMaskColor(kMuted);
-            break;
-    }
+    StyleButton(b, kind);
     b->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
     b->layoutItem.SetFlexShrink(0);
     return b;
 }
 
+void StyleSwitch(const std::shared_ptr<UltraCanvasSwitch>& s) {
+    // A style set by hand no longer follows the theme, so the theme goes on
+    // first each time and the window's track colours over it. Under a dark
+    // look the thumb is the ink - white on either track - since the theme's
+    // raised thumb is told from its track by a border this switch has not.
+    UltraCanvasThemeFollow::Style(s, "style", [](UltraCanvasSwitch& sw, const UltraCanvasTheme& theme) {
+        sw.ApplyTheme(theme);
+        SwitchVisualStyle style = sw.GetVisualStyle();
+        style.trackOnColor = Palette::Accent();
+        style.trackOffColor = Palette::SwitchOff();
+        style.trackBorderColor = Colors::Transparent;
+        style.thumbBorderColor = Colors::Transparent;
+        if (theme.dark) style.thumbColor = theme.roles.ink;
+        sw.SetVisualStyle(style);
+    });
+}
+
 std::shared_ptr<UltraCanvasSwitch> MakeSwitch(const std::string& id, bool on) {
     auto s = UltraCanvasSwitch::Create(id, 0, 0, "", on);
     s->SetTrackSize(46, 26);
-    SwitchVisualStyle style = s->GetVisualStyle();
-    style.trackOnColor = kAccent;
-    style.trackOffColor = Color(214, 219, 230);
-    style.trackBorderColor = Colors::Transparent;
-    style.thumbBorderColor = Colors::Transparent;
-    s->SetVisualStyle(style);
+    StyleSwitch(s);
     Fixed(s, 48, 28);
     return s;
 }
@@ -236,16 +277,21 @@ std::shared_ptr<UltraCanvasSwitch> MakeSwitch(const std::string& id, bool on) {
 std::shared_ptr<UltraCanvasTextInput> MakeInput(const std::string& id, const std::string& text,
                                                 const std::string& placeholder) {
     auto input = CreateTextInput(id, 0, 0, 240, 36);
-    TextInputStyle style = input->GetStyle();
-    style.backgroundColor = kSurface;
-    style.borderColor = kBorder;
-    style.focusBorderColor = kAccent;
-    style.textColor = kInk;
-    style.placeholderColor = kFaint;
-    style.borderRadius = 8;
-    style.paddingLeft = style.paddingRight = 10;
-    style.fontStyle.fontSize = 14;
-    input->SetStyle(style);
+    // The theme first (a style set by hand no longer follows it), the
+    // window's shape and colours over it: a white field with a quiet border
+    // under a light look, the theme's well and strong line under a dark one.
+    UltraCanvasThemeFollow::Style(input, "style", [](UltraCanvasTextInput& in, const UltraCanvasTheme& theme) {
+        TextInputStyle style = TextInputStyle::FromTheme(theme, in.GetStyle());
+        style.backgroundColor = Pick({255, 255, 255}, &ThemeRoles::well);
+        style.borderColor = Palette::ControlEdge();
+        style.focusBorderColor = Palette::Accent();
+        style.textColor = Palette::Ink();
+        style.placeholderColor = Palette::Faint();
+        style.borderRadius = 8;
+        style.paddingLeft = style.paddingRight = 10;
+        style.fontStyle.fontSize = 14;
+        in.SetStyle(style);
+    });
     input->SetText(text);
     input->SetPlaceholder(placeholder);
     input->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(36));
@@ -254,26 +300,37 @@ std::shared_ptr<UltraCanvasTextInput> MakeInput(const std::string& id, const std
 }
 
 void StyleTable(const std::shared_ptr<UltraCanvasListView>& list) {
-    ListViewStyle style;
-    style.headerBackgroundColor = Color(247, 248, 251);
-    style.headerTextColor = kMuted;
-    style.headerFontSize = 11;
-    style.headerHeight = 34;
-    style.gridLineColor = Color(238, 240, 245);
-    style.showGridLines = false;
-    style.alternateRowColors = true;
-    style.alternateRowColor = Color(250, 251, 253);
-    style.selectionBackgroundColor = kAccentSoft;
-    style.hoverBackgroundColor = Color(244, 246, 250);
-    style.showHeader = true;
-    list->SetStyle(style);
+    // A style set by hand no longer follows the theme: it is built again
+    // from the look in force when that changes, the delegate's ink with it.
+    UltraCanvasThemeFollow::Style(list, "style", [](UltraCanvasListView& view, const UltraCanvasTheme& theme) {
+        ListViewStyle style;
+        style.backgroundColor = Palette::Surface();
+        style.headerBackgroundColor = Palette::TableHeader();
+        style.headerTextColor = Palette::Muted();
+        style.headerFontSize = 11;
+        style.headerHeight = 34;
+        style.gridLineColor = Palette::TableLine();
+        style.showGridLines = false;
+        style.alternateRowColors = true;
+        style.alternateRowColor = Palette::TableStripe();
+        style.selectionBackgroundColor = Palette::AccentSoft();
+        style.hoverBackgroundColor = Palette::TableHover();
+        if (theme.dark) {
+            style.focusRingOnSelectionColor = theme.roles.ink;
+            style.scrollbarStyle = ScrollbarStyle::FromTheme(theme, style.scrollbarStyle);
+        }
+        style.showHeader = true;
+        style.rowHeight = view.GetStyle().rowHeight;   // SetRowHeight's, which a new style would reset
+        view.SetStyle(style);
+        view.SetBackgroundColor(Palette::Surface());
+        if (auto* delegate = dynamic_cast<UltraCanvasDefaultListDelegate*>(view.GetDelegate())) {
+            delegate->SetTextColor(Palette::Ink());
+            delegate->SetSelectedTextColor(Palette::Accent());
+            delegate->SetFontSize(13);
+            delegate->SetTextPadding(12);
+        }
+    });
     list->SetBorders(0.0f, Colors::Transparent);   // the card around it is the frame
-    if (auto* delegate = dynamic_cast<UltraCanvasDefaultListDelegate*>(list->GetDelegate())) {
-        delegate->SetTextColor(kInk);
-        delegate->SetSelectedTextColor(kAccent);
-        delegate->SetFontSize(13);
-        delegate->SetTextPadding(12);
-    }
 }
 
 } // namespace SmartHomeCenter

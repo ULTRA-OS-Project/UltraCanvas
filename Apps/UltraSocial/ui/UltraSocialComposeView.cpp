@@ -1,9 +1,12 @@
 // Apps/UltraSocial/ui/UltraSocialComposeView.cpp
+// Version: 0.4.0 - a dark look: the counters, the status pills, the media
+//                  chips and every text take their colours from the look in
+//                  force, and again when it changes
 // Version: 0.3.0 - a gear in the toolbar opens Settings, as on the start page
 // Version: 0.2.0 - UltraMail's look: toolbar, cards, network avatars, a
 //                  flex layout that follows the window
 // Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialComposeView.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
@@ -14,6 +17,7 @@
 
 #include "UltraCanvasChip.h"
 #include "UltraCanvasImageElement.h"
+#include "UltraCanvasThemeFollow.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -31,32 +35,38 @@ constexpr float kActionHeight     = 30.0f;    // Post / Post later
 constexpr float kRowAvatar        = 20.0f;    // avatars in the history / scheduled rows
 constexpr float kScheduledMaxH    = 168.0f;   // the queue scrolls past this
 
-// Red for a failed post's reason - UltraMail's "scam" red.
-const Color kErrorText {185, 28, 28};
-
-// The pill counter beside an account: blue while the draft fits the
-// network's limit, orange once it does not.
-void StyleCounter(const std::shared_ptr<UltraCanvasBadge>& badge, bool over) {
-    BadgeStyle s = badge->GetStyle();
-    s.textColor  = over ? Theme::kWarningText : Theme::kAccent;
+// A pill's size and type, with the text colour given, over the badge as the
+// look in force styles it.
+void StylePill(UltraCanvasBadge& badge, const UltraCanvasTheme& theme, const Color& textColor) {
+    badge.ApplyTheme(theme);
+    BadgeStyle s = badge.GetStyle();
+    s.textColor  = textColor;
     s.fontSize   = Theme::kSizeSmall;
     s.height     = 18.0f;
     s.paddingH   = 7.0f;
-    badge->SetStyle(s);
-    badge->SetColor(over ? Theme::kWarningTint : Theme::kAccentSoft);
+    badge.SetStyle(s);
 }
 
-// A small status pill ("Posted", "Failed", "retry 2").
+// The pill counter beside an account: blue while the draft fits the
+// network's limit, orange once it does not. Kept with the badge, so a change
+// of look colours it again (a later call, for the other state, replaces it).
+void StyleCounter(const std::shared_ptr<UltraCanvasBadge>& badge, bool over) {
+    UltraCanvasThemeFollow::Style(badge, "style", [over](UltraCanvasBadge& b, const UltraCanvasTheme& theme) {
+        StylePill(b, theme, over ? Theme::WarningTintInk() : Theme::AccentInk());
+        b.SetColor(over ? Theme::WarningTint() : Theme::AccentSoft());
+    });
+}
+
+// A small status pill ("Posted", "Failed", "retry 2"). The two colours are
+// the light look's; a dark look takes their hue for a dark card.
 std::shared_ptr<UltraCanvasBadge> MakePill(const std::string& id, const std::string& text,
                                            const Color& tint, const Color& textColor) {
     auto badge = CreateBadge(id, 0, 0, text);
-    BadgeStyle s = badge->GetStyle();
-    s.textColor = textColor;
-    s.fontSize  = Theme::kSizeSmall;
-    s.height    = 18.0f;
-    s.paddingH  = 7.0f;
-    badge->SetStyle(s);
-    badge->SetColor(tint);
+    UltraCanvasThemeFollow::Style(badge, "style",
+        [tint, textColor](UltraCanvasBadge& b, const UltraCanvasTheme& theme) {
+            StylePill(b, theme, Theme::TintInk(textColor, tint));
+            b.SetColor(Theme::Tint(tint));
+        });
     badge->layoutItem.SetFlexShrink(0);
     return badge;
 }
@@ -81,7 +91,7 @@ std::shared_ptr<UltraCanvasContainer> MakeCardHeader(
     header->AddChild(Theme::MakeHeading(id + "Title", heading));
     header->AddStretchSpacer(1);
     if (outNote) {
-        *outNote = Theme::MakeText(id + "Note", "", Theme::kSizeSecondary, Theme::kTextMuted);
+        *outNote = Theme::MakeText(id + "Note", "", Theme::kSizeSecondary, Theme::TextMuted);
         header->AddChild(*outNote);
     }
     return header;
@@ -156,7 +166,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildToolbar() {
     logo->SetFitMode(ImageFitMode::Contain);
     toolbar->AddChild(logo);
     toolbar->AddChild(Theme::MakeText("svTitle", "UltraSocial", Theme::kSizeTitle,
-                                      Theme::kTextPrimary, FontWeight::Bold));
+                                      Theme::TextPrimary, FontWeight::Bold));
     toolbar->AddStretchSpacer(1);
 
     auto addAccount = Theme::MakeButton("svAddAccount", "Add account", false,
@@ -202,7 +212,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildComposeCard() {
     // What adapting the draft will do on the chosen networks ("text shortened
     // to 300 characters"). Hidden while there is nothing to say.
     warnings_ = Theme::MakeWrapped("svWarnings", "", Theme::kSizeSecondary,
-                                   Theme::kWarningText);
+                                   Theme::WarningText);
     warnings_->layoutItem.SetFlexShrink(0);
     warnings_->SetVisible(false);
     card->AddChild(warnings_);
@@ -246,7 +256,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildTargetsCard() {
     card->AddChild(MakeCardHeader("svTargetsHead", "Post to"));
     targetsHint_ = Theme::MakeWrapped("svTargetsHint",
         "Tick the accounts this post goes to. Each counter is that network's limit.",
-        Theme::kSizeSecondary, Theme::kTextSecondary);
+        Theme::kSizeSecondary, Theme::TextSecondary);
     targetsHint_->layoutItem.SetFlexShrink(0);
     card->AddChild(targetsHint_);
 
@@ -308,7 +318,7 @@ void ComposeView::SetScheduled(const std::vector<ScheduledItem>& items) {
     if (items.empty()) {
         scheduled_->AddChild(Theme::MakeWrapped("svNoScheduled",
             "Nothing queued. \"Post later…\" puts a post here until its time comes.",
-            Theme::kSizeSecondary, Theme::kTextMuted));
+            Theme::kSizeSecondary, Theme::TextMuted));
         return;
     }
 
@@ -324,14 +334,14 @@ void ComposeView::SetScheduled(const std::vector<ScheduledItem>& items) {
         Fill(who);
         Theme::NoScrollbars(who);
         who->AddChild(Theme::MakeText(id + "Handle", item.handle, Theme::kSizeBody,
-                                      Theme::kTextPrimary));
+                                      Theme::TextPrimary));
         who->AddChild(Theme::MakeText(id + "When", item.when, Theme::kSizeSmall,
-                                      Theme::kTextSecondary));
+                                      Theme::TextSecondary));
         row->AddChild(who);
 
         if (item.attempts > 0) {
             auto retry = MakePill(id + "Retry", "retry " + std::to_string(item.attempts),
-                                  Theme::kWarningTint, Theme::kWarningText);
+                                  Color(255, 237, 213), Color(194, 65, 12));
             retry->SetTooltip(item.lastError.empty()
                                   ? std::string("The last attempt failed; UltraSocial tries again later.")
                                   : "Last attempt: " + item.lastError);
@@ -357,7 +367,7 @@ void ComposeView::SetAccounts(const std::vector<Account>& accounts) {
     if (accounts.empty()) {
         targets_->AddChild(Theme::MakeWrapped("svNoAccounts",
             "No accounts yet - use \"Add account\" to connect one.",
-            Theme::kSizeBody, Theme::kTextMuted));
+            Theme::kSizeBody, Theme::TextMuted));
         UpdateCounters();
         return;
     }
@@ -416,16 +426,19 @@ void ComposeView::RebuildMediaChips() {
                                PathToUtf8(PathFromUtf8(path).filename()),
                                /*closable=*/true);
         chip->SetIcon(Theme::IconPath("image.svg"));
-        ChipStyle style = chip->GetStyle();
-        style.fillColor      = Theme::kAccentSoft;
-        style.hoverFillColor = Theme::kRowSelected;
-        style.borderColor    = Theme::kRowSelected;
-        style.textColor      = Theme::kAccentPressed;
-        style.height         = 24.0f;
-        style.cornerRadius   = 12.0f;
-        style.iconSize       = 14.0f;
-        style.fontStyle.fontSize = Theme::kSizeSecondary;
-        chip->SetStyle(style);
+        UltraCanvasThemeFollow::Style(chip, "style", [](UltraCanvasChip& c, const UltraCanvasTheme& theme) {
+            c.ApplyTheme(theme);   // the look's colours first: the design's go over them
+            ChipStyle style = c.GetStyle();
+            style.fillColor      = Theme::AccentSoft();
+            style.hoverFillColor = Theme::AccentSoftStrong();
+            style.borderColor    = Theme::AccentSoftStrong();
+            style.textColor      = Theme::AccentInkStrong();
+            style.height         = 24.0f;
+            style.cornerRadius   = 12.0f;
+            style.iconSize       = 14.0f;
+            style.fontStyle.fontSize = Theme::kSizeSecondary;
+            c.SetStyle(style);
+        });
         chip->SetTooltip(path);
         chip->onClose = [this, path]() {
             mediaPaths_.erase(
@@ -470,7 +483,7 @@ void ComposeView::SetHistory(const std::vector<HistoryItem>& items) {
     if (items.empty()) {
         history_->AddChild(Theme::MakeWrapped("svNoHistory",
             "No posts yet. Each post appears here, one row per account, with a "
-            "link to it.", Theme::kSizeSecondary, Theme::kTextMuted));
+            "link to it.", Theme::kSizeSecondary, Theme::TextMuted));
         return;
     }
 
@@ -485,23 +498,23 @@ void ComposeView::SetHistory(const std::vector<HistoryItem>& items) {
                           ? MakePill(id + "State", "Posted", Color(220, 252, 231),
                                      Color(21, 128, 61))
                           : MakePill(id + "State", "Failed", Color(254, 226, 226),
-                                     kErrorText));
+                                     Color(185, 28, 28)));
         row->AddChild(Theme::MakeNetworkAvatar(id + "Avatar", item.network, kRowAvatar));
         auto handle = Theme::MakeText(id + "Handle", item.handle, Theme::kSizeBody,
-                                      Theme::kTextPrimary, FontWeight::Bold);
+                                      Theme::TextPrimary, FontWeight::Bold);
         handle->layoutItem.SetFlexShrink(0);
         row->AddChild(handle);
 
         auto excerpt = item.succeeded
             ? Theme::MakeText(id + "Text", OneLine(item.text), Theme::kSizeBody,
-                              Theme::kTextSecondary)
-            : Theme::MakeText(id + "Text", OneLine(item.error), Theme::kSizeBody, kErrorText);
+                              Theme::TextSecondary)
+            : Theme::MakeText(id + "Text", OneLine(item.error), Theme::kSizeBody, Theme::ErrorText);
         excerpt->SetTooltip(item.succeeded ? item.text : item.error);
         Fill(excerpt);
         row->AddChild(excerpt);
 
         auto when = Theme::MakeText(id + "When", item.when, Theme::kSizeSmall,
-                                    Theme::kTextMuted);
+                                    Theme::TextMuted);
         when->layoutItem.SetFlexShrink(0);
         row->AddChild(when);
 

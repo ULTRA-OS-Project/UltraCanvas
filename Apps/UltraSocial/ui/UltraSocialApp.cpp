@@ -1,4 +1,6 @@
 // Apps/UltraSocial/ui/UltraSocialApp.cpp
+// Version: 0.4.0 - a dark look: the window's ground is the look's, and
+//                  changes with it
 // Version: 0.3.0 - set up as standard: the servers and app registrations
 //                  sign-in uses come from Settings (the gear on the start
 //                  page and in the toolbar), not from every add-account form
@@ -7,7 +9,7 @@
 //                  reaches the connector; the data folder is made private
 //                  and the database is ultrasocial.db
 // Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialApp.h"
 
@@ -25,6 +27,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"           // OpenURL
 
 #include <cstdio>
@@ -79,8 +82,11 @@ std::shared_ptr<UltraCanvasWindow> UltraSocialApp::CreateMainWindow() {
     config.title  = "UltraSocial " ULTRASOCIAL_VERSION;
     config.width  = 1000;
     config.height = 700;
-    config.backgroundColor = Theme::kPageBackground;
+    config.backgroundColor = Theme::PageBackground();
     window_ = CreateWindow(config);
+    // The design's near-white page, or the dark look's ground - again when
+    // the look changes while the window is open.
+    UltraCanvasThemeFollow::Fill(window_, Theme::PageBackground);
 
     // Start page - the only thing on screen until the first account exists:
     // logo, app name and the "Add social account" button, as in UltraMail.

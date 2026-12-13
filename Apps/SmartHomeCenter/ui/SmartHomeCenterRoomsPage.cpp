@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterRoomsPage.cpp
+// Version: 0.3.0 - a dark look: the room list's rows take the colours of the look in force
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterPages.h"
@@ -80,8 +81,8 @@ std::shared_ptr<UltraCanvasContainer> RoomsPage::Build() {
     Fixed(head, -1, 52);
     head->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     auto titles = Column("shcRoomTitles", 2);
-    roomTitle = Text("shcRoomName", "", 20, kInk, true, 28);
-    roomDetail = Text("shcRoomDetail", "", 12, kMuted, false, 18);
+    roomTitle = Text("shcRoomName", "", 20, Palette::Ink, true, 28);
+    roomDetail = Text("shcRoomDetail", "", 12, Palette::Muted, false, 18);
     titles->AddChild(roomTitle);
     titles->AddChild(roomDetail);
     Grow(titles);
@@ -111,7 +112,7 @@ std::shared_ptr<UltraCanvasContainer> RoomsPage::Build() {
     auto move = Row("shcRoomMove", 10);
     Fixed(move, -1, 38);
     move->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto moveLabel = Text("shcRoomMoveLabel", "Move selected to", 13, kMuted, false, 20);
+    auto moveLabel = Text("shcRoomMoveLabel", "Move selected to", 13, Palette::Muted, false, 20);
     Fixed(moveLabel, 150, 20);
     move->AddChild(moveLabel);
     moveTo = std::make_shared<UltraCanvasDropdown>("shcRoomMoveTo", 220, 34);
@@ -180,13 +181,13 @@ void RoomsPage::RebuildRoomList() {
         row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         row->SetPadding(0, 12);
         row->SetBorderRadius(10);
-        row->SetBackgroundColor(selected ? kAccentSoft : kSurface);
+        Fill(row, selected ? Palette::AccentSoft : Palette::Surface);
         row->SetMouseCursor(UCMouseCursor::Hand);
-        auto label = Text("shcRoomEntryName_" + key, e.name, 14, selected ? kAccent : kInk, selected, 20);
+        auto label = Text("shcRoomEntryName_" + key, e.name, 14, selected ? Palette::Accent : Palette::Ink, selected, 20);
         Grow(label);
         label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
         row->AddChild(label);
-        auto n = Text("shcRoomEntryCount_" + key, std::to_string(e.devices), 12, kMuted, false, 20);
+        auto n = Text("shcRoomEntryCount_" + key, std::to_string(e.devices), 12, Palette::Muted, false, 20);
         n->SetAlignment(TextAlignment::Right);
         Fixed(n, 30, 20);
         row->AddChild(n);

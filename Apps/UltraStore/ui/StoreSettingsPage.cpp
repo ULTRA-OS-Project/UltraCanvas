@@ -2,6 +2,7 @@
 // The Settings page: the channel, the texts' language, the servers, the keys
 // the user trusts beside the compiled-in ones, and what the store knows
 // about this machine, its folder and the catalog it has.
+// Version: 0.4.1 - a dark look: the list fields (servers, keys) take the look in force and follow a change
 // Version: 0.4.0 - Display > Theme: System, Light or Dark for UltraStore alone
 // Version: 0.3.1 - the last labels through Tr: the title, Catalog, Channel, Stable,
 //                  Servers, Save, Revert, Proxy settings
@@ -57,13 +58,15 @@ std::shared_ptr<UltraCanvasTextArea> ListArea(const std::string& id, float heigh
     area->SetShowLineNumbers(false);
     area->SetHighlightSyntax(false);
     area->SetFontSize(12.0f);
-    area->GetStyle().borderColor = Theme::kBorder;
-    area->GetStyle().backgroundColor = Theme::kPageBackground;
     area->GetStyle().textPadding = 6.0f;
     // The frame is the element's own: the style's colours paint the text and
-    // its gutter, not the box.
-    area->SetBackgroundColor(Theme::kPageBackground);
-    area->SetBorders(1.0f, Theme::kBorder, 4.0f);
+    // its gutter, not the box. In the look in force, and again when it changes.
+    UltraCanvasThemeFollow::Style(area, "look", [](UltraCanvasTextArea& a, const UltraCanvasTheme&) {
+        a.GetStyle().borderColor = Theme::FieldBorder();
+        a.GetStyle().backgroundColor = Theme::Field();
+        a.SetBackgroundColor(Theme::Field());
+        a.SetBorders(1.0f, Theme::FieldBorder(), 4.0f);
+    });
     return area;
 }
 

@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterControls.cpp
+// Version: 0.3.0 - a dark look: the sliders and the sensor's reading keep their colours through a change of look
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterControls.h"
@@ -45,7 +46,7 @@ void DeviceControls::Build(const DeviceView& v) {
         auto row = Row(Id("Row_" + key), 10);
         Fixed(row, -1, 32);
         row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto label = Text(Id("RowLabel_" + key), caption, 14, kInk, false, 22);
+        auto label = Text(Id("RowLabel_" + key), caption, 14, Palette::Ink, false, 22);
         Grow(label);
         label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
         row->AddChild(label);
@@ -53,12 +54,14 @@ void DeviceControls::Build(const DeviceView& v) {
         return row;
     };
     auto bigValue = [&](const std::string& text) {
-        value = Text(Id("Value"), text, 34, kInk, true, 46);
+        value = Text(Id("Value"), text, 34, Palette::Ink, true, 46);
         panel->AddChild(value);
     };
     auto slider = [&](const std::string& key, float min, float max) {
         auto s = CreateHorizontalSlider(Id("Slider_" + key), 0, 0, 280, 28, min, max);
-        s->SetColors(Color(226, 230, 239), kAccent, kSurface);
+        UltraCanvasThemeFollow::Style(s, "colors", [](UltraCanvasSlider& sl, const UltraCanvasTheme&) {
+            sl.SetColors(Palette::SliderTrack(), Palette::Accent(), Palette::SliderHandle());
+        });
         s->SetTrackHeight(6);
         s->SetHandleSize(20);
         s->SetValueDisplay(SliderValueDisplay::NoDisplay);
@@ -93,7 +96,7 @@ void DeviceControls::Build(const DeviceView& v) {
 
     if (!v.online) {
         panel->AddChild(Paragraph(Id("Offline"), "This device is not answering. Check its power, or that it is in range.",
-                                  13, kAlarm.fg, 2));
+                                  13, Palette::Alarm, 2));
         panel->InvalidateLayout();
         return;
     }
@@ -141,7 +144,7 @@ void DeviceControls::Build(const DeviceView& v) {
             auto minus = MakeButton(Id("Minus"), "−", ButtonKind::Secondary, 36);
             minus->SetPadding(0, 0);
             Fixed(minus, 40, 36);
-            target = Text(Id("Target"), FormatTemperature(t.TargetTemperature), 16, kInk, true, 24);
+            target = Text(Id("Target"), FormatTemperature(t.TargetTemperature), 16, Palette::Ink, true, 24);
             target->SetAlignment(TextAlignment::Center);
             Fixed(target, 86, 24);
             auto plus = MakeButton(Id("Plus"), "+", ButtonKind::Secondary, 36);
@@ -206,7 +209,7 @@ void DeviceControls::Build(const DeviceView& v) {
             }
             break;
         default:
-            panel->AddChild(Paragraph(Id("None"), "This kind of device has no controls here yet.", 13, kMuted, 1));
+            panel->AddChild(Paragraph(Id("None"), "This kind of device has no controls here yet.", 13, Palette::Muted, 1));
             break;
     }
     panel->InvalidateLayout();
@@ -244,7 +247,7 @@ bool DeviceControls::Update(const DeviceView& v) {
     if (v.kind == DeviceKind::ClimateSensor && value) value->SetText(v.value);
     if (v.kind == DeviceKind::BinarySensor && value) {
         value->SetText(v.state);
-        value->SetTextColor(v.alert ? kAlarm.fg : v.active ? kSense.fg : kInk);
+        Ink(value, v.alert ? Palette::Alarm : v.active ? Palette::Sense : Palette::Ink);
     }
     updating = false;
     panel->RequestRedraw();

@@ -1,6 +1,7 @@
 // Apps/UltraStore/ui/StoreWindow.cpp
 // The shell, the pages and the app page after the shop design; the jobs are
 // in StoreJobs.cpp, the settings page in StoreSettingsPage.cpp.
+// Version: 0.7.0 - a dark look: the shell, the cards, the hero, the pills and the status line take the look in force and follow a change
 // Version: 0.6.2 - Open starts the app on its runtime layer (PlanLaunch)
 // Version: 0.6.1 - Report a problem on the app page, the outcome of a report
 // Version: 0.6.0 - the categories by their names in the person's language, from the catalog's fixed list
@@ -134,10 +135,10 @@ std::shared_ptr<UltraCanvasBadge> Badge(const std::string& id, const std::string
 // A fact as a small grey pill: "30-day free trial", "PEGI 3".
 std::shared_ptr<UltraCanvasContainer> FactPill(const std::string& id, const std::string& text) {
     auto pill = Theme::Row(id, 0);
-    pill->SetBackgroundColor(Theme::kSurfaceMuted);
+    Theme::Fill(pill, Theme::PanelMuted);
     pill->SetBorderRadius(14.0f);
     pill->SetPadding(5.0f, 12.0f);
-    auto label = Theme::Text(id + ".text", text, 13.0f, FontWeight::Bold, Theme::kTextBody);
+    auto label = Theme::Text(id + ".text", text, 13.0f, FontWeight::Bold, Theme::TextBody);
     label->SetWrap(TextWrap::WrapNone);
     pill->AddChild(label);
     return pill;
@@ -150,7 +151,7 @@ std::shared_ptr<UltraCanvasContainer> FactLine(const std::string& id, const std:
     auto key = Theme::Caption(id + ".key", label);
     key->SetElementSize(CSSLayout::Dimension::Px(96), CSSLayout::Dimension::Auto());
     row->AddChild(key);
-    auto text = Theme::Text(id + ".value", value, 14.0f, FontWeight::Normal, Theme::kTextPrimary);
+    auto text = Theme::Text(id + ".value", value, 14.0f, FontWeight::Normal, Theme::TextPrimary);
     text->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(text);
     return row;
@@ -180,13 +181,14 @@ std::shared_ptr<UltraCanvasContainer> MakeGrid(const std::string& id) {
 }
 
 // The design's card: 20 px corners, a 60 px icon, Manrope for the title.
+// In the look in force: read when a card is styled, and again on a change.
 CardStyle CardStyleFor(float radius = Theme::kCardRadius, float padding = Theme::kCardPadding, float iconSize = 60.0f) {
     CardStyle style = CardStyle::Default();
-    style.backgroundColor = Theme::kSurface;
-    style.hoverBackgroundColor = Theme::kSurfaceSoft;
-    style.selectedBackgroundColor = Theme::kAccentFaint;
-    style.borderColor = Theme::kBorder;
-    style.highlightBorderColor = Theme::kAccent;
+    style.backgroundColor = Theme::Panel();
+    style.hoverBackgroundColor = Theme::PanelSoft();
+    style.selectedBackgroundColor = Theme::AccentFaint();
+    style.borderColor = Theme::Border();
+    style.highlightBorderColor = Theme::Accent();
     style.cornerRadius = radius;
     style.padding = padding;
     style.gap = 12.0f;
@@ -197,9 +199,16 @@ CardStyle CardStyleFor(float radius = Theme::kCardRadius, float padding = Theme:
     style.titleFont.fontWeight = FontWeight::Bold;
     style.subtitleFont.fontFamily = Theme::kBodyFont;
     style.subtitleFont.fontSize = 13.0;
-    style.titleColor = Theme::kTextPrimary;
-    style.subtitleColor = Theme::kTextSecondary;
+    style.titleColor = Theme::TextPrimary();
+    style.subtitleColor = Theme::TextSecondary();
     return style;
+}
+
+// A card's style from a function of the look, set now and again when the
+// look changes: `make()` returns the style for the theme in force.
+template <class Make>
+void CardLook(const std::shared_ptr<UltraCanvasCard>& card, Make make) {
+    UltraCanvasThemeFollow::Style(card, "style", [make](UltraCanvasCard& c, const UltraCanvasTheme&) { c.SetStyle(make()); });
 }
 
 std::string OsLabel(OS os) {
@@ -258,7 +267,7 @@ bool StoreWindow::Create() {
     config.height = std::max(kMinHeight, settings_.windowHeight);
     config.minWidth = kMinWidth;
     config.minHeight = kMinHeight;
-    config.backgroundColor = Theme::kPageBackground;
+    config.backgroundColor = Theme::PageBackground();
     window_ = CreateWindow(config);
     if (!window_) return false;
 
@@ -304,19 +313,20 @@ void StoreWindow::BuildHeader() {
     header_ = Theme::Row("usHeader", Theme::kGap);
     header_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::kHeaderHeight));
     header_->SetPadding(0, Theme::kPagePadding);
-    header_->SetBackgroundColor(Theme::kSurface);
+    Theme::Fill(header_, Theme::Panel);
 
     // The wordmark: the app icon and "UltraStore" in Manrope; it is the way
     // home from anywhere.
     logoButton_ = Theme::Button("usLogo", "UltraStore", 164, Theme::ButtonKind::Ghost, 48);
-    {
+    UltraCanvasThemeFollow::Style(logoButton_, "style", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
         ButtonStyle s = Theme::ButtonStyleFor(Theme::ButtonKind::Ghost, 48);
         s.fontFamily = Theme::kDisplayFont;
         s.fontSize = 21.0f;
         s.fontWeight = FontWeight::Bold;
-        s.normalTextColor = s.hoverTextColor = s.pressedTextColor = Theme::kTextPrimary;
-        logoButton_->SetStyle(s);
-    }
+        s.normalTextColor = s.hoverTextColor = s.pressedTextColor = Theme::TextPrimary();
+        s.useIconAsMask = false;   // the app icon in its own colours under either look
+        b.SetStyle(s);
+    });
     logoButton_->SetIcon(Theme::AppIcon("UltraStore.png"));
     logoButton_->SetIconSize(36, 36);
     logoButton_->SetTooltip(TrF("UltraStore {0} - the ULTRA OS app store", ULTRASTORE_VERSION));
@@ -336,7 +346,14 @@ void StoreWindow::BuildHeader() {
     nav->AddChild(MakeNavButton(kInstalled, Tr("Installed"), 96));
     nav->AddChild(MakeNavButton(kUpdates, Tr("Updates"), 92));
     updatesBadge_ = Badge("usNav.updates.badge", "0", BadgeVariant::Neutral);
-    updatesBadge_->SetColor(Theme::kTextPrimary);
+    // The counter is the ink with white digits; under a dark look the white ink with the ground's colour for them.
+    UltraCanvasThemeFollow::Style(updatesBadge_, "look", [](UltraCanvasBadge& b, const UltraCanvasTheme&) {
+        b.SetColor(Theme::TextPrimary());
+        BadgeStyle s = b.GetStyle();
+        s.textColor = Theme::Look(Colors::White, &ThemeRoles::ground);
+        b.SetStyle(s);
+        b.SetFollowTheme(true);   // a style set by hand stops the following: the theme's font goes on reaching it
+    });
     updatesBadge_->SetVisible(false);
     nav->AddChild(updatesBadge_);
     header_->AddChild(nav);
@@ -344,7 +361,7 @@ void StoreWindow::BuildHeader() {
     // The search pill: it fills the middle, and turns Discover into the
     // results while it holds text.
     searchInput_ = Theme::Pin(CreateTextInput("usSearch", 0, 0, 240, Theme::kControlHeight + 4));
-    searchInput_->SetStyle(Theme::SearchStyle(searchInput_->GetStyle()));
+    Theme::SearchLook(searchInput_);
     searchInput_->SetFontSize(15.0f);
     searchInput_->SetPlaceholder(Tr("Search apps, publishers, tags"));
     searchInput_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -455,7 +472,7 @@ void StoreWindow::ApplyHeaderLevel(int level) {
 
 void StoreWindow::BuildShell() {
     root_ = Theme::Column("usRoot", 0);
-    root_->SetBackgroundColor(Theme::kPageBackground);
+    Theme::Fill(root_, Theme::PageBackground);
 
     BuildHeader();
 
@@ -483,7 +500,7 @@ void StoreWindow::BuildShell() {
             auto group = Theme::Column("usC.cat", Theme::kInnerGap);
             group->AddChild(Theme::Eyebrow("usC.cat.title", Tr("Category")));
             categoryChips_ = Theme::Pin(CreateChipGroup("usCategoryChips", 0, 0, 0, 0));
-            categoryChips_->SetChipStyle(Theme::ChipStyleFor());
+            Theme::ChipLook(categoryChips_);
             categoryChips_->SetSpacing(6.0f);
             categoryChips_->SetSelectionMode(ChipGroupSelectionMode::Single);
             categoryChips_->SetAllowNoSelection(false);
@@ -498,7 +515,7 @@ void StoreWindow::BuildShell() {
             auto group = Theme::Column("usC.price", Theme::kInnerGap);
             group->AddChild(Theme::Eyebrow("usC.price.title", Tr("Price")));
             auto segment = Theme::Row("usC.price.seg", 2.0f);
-            segment->SetBackgroundColor(Theme::kSurfaceMuted);
+            Theme::Fill(segment, Theme::PanelMuted);
             segment->SetBorderRadius(Theme::kControlHeight / 2.0f);
             segment->SetPadding(4.0f);
             for (const auto& [key, label] : std::vector<std::pair<std::string, std::string>>{{"all", Tr("All")}, {"free", Tr("Free")}, {"paid", Tr("Paid")}}) {
@@ -598,6 +615,13 @@ void StoreWindow::BuildShell() {
         settings_.downloadsHeight = static_cast<int>(height);
         settings_.Save();
     };
+    // The panel takes the theme by itself, but its detail text ("Nothing
+    // queued") is a label that follows the theme too and is walked after the
+    // panel: it would turn from the muted ink to the ink on a change of look.
+    // The panel's style once more, after the walk.
+    UltraCanvasThemeFollow::Style(downloads_, "detail", [](UltraCanvasCollapsiblePanel& p, const UltraCanvasTheme&) {
+        p.SetFollowTheme(true);
+    });
     auto panelBody = downloads_->GetBody();
     panelBody->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     panelBody->SetPadding(8.0f);
@@ -619,7 +643,7 @@ void StoreWindow::BuildShell() {
     statusRow->layoutItem.SetFlexShrink(0);
     statusRow->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::kStatusHeight));
     statusRow->SetPadding(0, Theme::kPagePadding);
-    statusRow->SetBackgroundColor(Theme::kSurfaceSoft);
+    Theme::Fill(statusRow, Theme::PanelSoft);
     statusLabel_ = Theme::Caption("usStatus", "");
     statusLabel_->SetWrap(TextWrap::WrapNone);
     statusLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -671,7 +695,7 @@ void StoreWindow::LayoutForSize(float width, float height) {
 void StoreWindow::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextSecondary);
+    Theme::Ink(statusLabel_, isError ? Theme::Danger : Theme::TextSecondary);
     statusLabel_->RequestRedraw();
 }
 
@@ -1024,16 +1048,18 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeHero(const AppListing& l)
     const Component& app = *l.app;
     const std::string base = catalogState_.fetchedFrom;
     auto card = Theme::Pin(CreateCard("usH"));
-    CardStyle style = CardStyleFor(Theme::kCardRadius, 32.0f);
-    style.backgroundColor = Theme::kAccentFaint;
-    style.hoverBackgroundColor = Theme::kAccentSoft;
-    card->SetStyle(style);
+    CardLook(card, []() {
+        CardStyle style = CardStyleFor(Theme::kCardRadius, 32.0f);
+        style.backgroundColor = Theme::AccentFaint();
+        style.hoverBackgroundColor = Theme::AccentSoft();
+        return style;
+    });
     auto hero = Theme::Row("usH.row", 32.0f);
     hero->layout.SetFlexAlignItems(CSSLayout::AlignItems::Start);
 
     auto text = Theme::Column("usH.text", Theme::kGap);
     text->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    text->AddChild(Theme::Eyebrow("usH.eyebrow", Tr("Featured app"), Theme::kAccentSoftText));
+    text->AddChild(Theme::Eyebrow("usH.eyebrow", Tr("Featured app"), Theme::AccentSoftText));
 
     auto nameRow = Theme::Row("usH.nameRow", Theme::kGap);
     nameRow->AddChild(MakePicture("usH.icon", ResolveCatalogUrl(base, app.icon), 72, 72));
@@ -1048,7 +1074,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeHero(const AppListing& l)
     text->AddChild(nameRow);
 
     const std::string summary = app.summary.Text(lang_);
-    if (!summary.empty()) text->AddChild(Theme::Text("usH.summary", summary, 16.0f, FontWeight::Normal, Theme::kTextBody));
+    if (!summary.empty()) text->AddChild(Theme::Text("usH.summary", summary, 16.0f, FontWeight::Normal, Theme::TextBody));
 
     auto actions = Theme::Row("usH.actions", Theme::kInnerGap, true);
     for (auto& button : PrimaryActions(l, "usH")) actions->AddChild(button);
@@ -1067,8 +1093,8 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeHero(const AppListing& l)
         const std::string url = ResolveCatalogUrl(base, app.screenshots.front());
         if (!url.empty()) {
             auto shot = MakePicture("usH.shot", url, 440, 275);
-            shot->SetBackgroundColor(Theme::kSurface);
-            shot->SetBorders(1.0f, Theme::kBorder, Theme::kRowRadius);
+            Theme::Fill(shot, Theme::Panel);
+            Theme::Frame(shot, 1.0f, Theme::Border, Theme::kRowRadius);
             shot->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
             hero->AddChild(shot);
         }
@@ -1110,11 +1136,11 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeWhyStrip() {
     };
     int n = 0;
     for (const Reason& r : reasons) {
-        auto tile = Theme::Surface("usWhy." + std::to_string(n++), 6.0f, Theme::kSurfaceSoft);
+        auto tile = Theme::Surface("usWhy." + std::to_string(n++), 6.0f, Theme::PanelSoft);
         tile->SetElementSize(CSSLayout::Dimension::Px(Theme::kCardWidth - 40.0f), CSSLayout::Dimension::Auto());
         tile->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-        tile->AddChild(Theme::Text("usWhy." + std::to_string(n) + ".title", r.title, 16.0f, FontWeight::Bold, Theme::kTextPrimary, Theme::kDisplayFont));
-        tile->AddChild(Theme::Text("usWhy." + std::to_string(n) + ".text", r.text, 13.0f, FontWeight::Normal, Theme::kTextBody));
+        tile->AddChild(Theme::Text("usWhy." + std::to_string(n) + ".title", r.title, 16.0f, FontWeight::Bold, Theme::TextPrimary, Theme::kDisplayFont));
+        tile->AddChild(Theme::Text("usWhy." + std::to_string(n) + ".text", r.text, 13.0f, FontWeight::Normal, Theme::TextBody));
         grid->AddChild(tile);
     }
     section->AddChild(grid);
@@ -1122,12 +1148,12 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeWhyStrip() {
 }
 
 std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeCodeRow() {
-    auto surface = Theme::Surface("usCode", Theme::kInnerGap, Theme::kSurfaceSoft);
-    surface->AddChild(Theme::Text("usCode.title", Tr("Have a partner or discount code?"), 16.0f, FontWeight::Bold, Theme::kTextPrimary, Theme::kDisplayFont));
+    auto surface = Theme::Surface("usCode", Theme::kInnerGap, Theme::PanelSoft);
+    surface->AddChild(Theme::Text("usCode.title", Tr("Have a partner or discount code?"), 16.0f, FontWeight::Bold, Theme::TextPrimary, Theme::kDisplayFont));
     surface->AddChild(Theme::Caption("usCode.hint", TrF("A code from a partner's QR code or page, or a discount code: the prices show what it takes off, for {0} days, and the partner is credited when you buy.", StoreSettings::kCodeDays)));
     auto row = Theme::Row("usCode.row", Theme::kInnerGap, true);
     codeInput_ = Theme::Pin(CreateTextInput("usCode.input", 0, 0, 220, Theme::kControlHeight));
-    codeInput_->SetStyle(Theme::SearchStyle(codeInput_->GetStyle()));
+    Theme::SearchLook(codeInput_);
     codeInput_->SetPlaceholder(TrC("discount code", "Code"));
     codeInput_->SetText(settings_.code);
     row->AddChild(codeInput_);
@@ -1152,8 +1178,8 @@ void StoreWindow::RebuildDiscover() {
     if (note.empty() && !catalog_) note = catalogNote_;
     else if (note.empty() && !ServerNote().empty() && !localCatalog_) note = ServerNote();
     if (!note.empty()) {
-        auto surface = Theme::Surface("usD.note", 4.0f, Theme::kSurfaceSoft);
-        surface->AddChild(Theme::Text("usD.note.text", note, 14.0f, FontWeight::Normal, Theme::kTextBody));
+        auto surface = Theme::Surface("usD.note", 4.0f, Theme::PanelSoft);
+        surface->AddChild(Theme::Text("usD.note.text", note, 14.0f, FontWeight::Normal, Theme::TextBody));
         discoverBody_->AddChild(surface);
     }
     if (catalog_ && !search_.empty()) {
@@ -1314,7 +1340,7 @@ void StoreWindow::RebuildInstalled() {
         // Installed, but the catalog does not know it (another channel, a
         // local catalog, or withdrawn and gone): still shown, still removable.
         auto card = Theme::Pin(CreateCard(id, rec.id, TrF("Installed {0} · not in the current catalog", rec.version)));
-        card->SetStyle(CardStyleFor());
+        CardLook(card, []() { return CardStyleFor(); });
         card->SetElementSize(CSSLayout::Dimension::Px(Theme::kCardWidth), CSSLayout::Dimension::Auto());
         card->AddContent(Theme::Caption(id + ".folder", rec.folder));
         if (!rec.entry.empty()) {
@@ -1393,9 +1419,9 @@ void StoreWindow::FillGrid(const std::shared_ptr<UltraCanvasContainer>& grid, co
     grid->ClearChildren();
     if (apps.empty()) {
         if (!emptyText.empty()) {
-            auto empty = Theme::Surface(idPrefix + ".empty", 0, Theme::kSurfaceSoft);
+            auto empty = Theme::Surface(idPrefix + ".empty", 0, Theme::PanelSoft);
             empty->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-            auto label = Theme::Text(idPrefix + ".empty.text", emptyText, 14.0f, FontWeight::Normal, Theme::kTextSecondary);
+            auto label = Theme::Text(idPrefix + ".empty.text", emptyText, 14.0f, FontWeight::Normal, Theme::TextSecondary);
             label->SetAlignment(TextAlignment::Center, VerticalAlignment::Top);
             empty->AddChild(label);
             grid->AddChild(empty);
@@ -1533,7 +1559,7 @@ std::shared_ptr<UltraCanvasCard> StoreWindow::MakeAppCard(const AppListing& l, c
     std::string meta = PublisherName(app);
     if (const std::string category = CategoryOf(app); !category.empty()) meta += (meta.empty() ? "" : " · ") + CategoryName(category);
     auto card = Theme::Pin(CreateCard(id, app.name, meta));
-    card->SetStyle(CardStyleFor());
+    CardLook(card, []() { return CardStyleFor(); });
     card->SetElementSize(CSSLayout::Dimension::Px(Theme::kCardWidth), CSSLayout::Dimension::Auto());
 
     const std::string iconUrl = ResolveCatalogUrl(catalogState_.fetchedFrom, app.icon);
@@ -1548,12 +1574,12 @@ std::shared_ptr<UltraCanvasCard> StoreWindow::MakeAppCard(const AppListing& l, c
     std::shared_ptr<UltraCanvasBadge> badge;
     if (l.updateAvailable && Bought(app.id) && !PurchaseOf(app.id).Covers(l.resolution.release->date)) badge = Badge(id + ".badge", Tr("New purchase"), BadgeVariant::Warning);
     else if (l.updateAvailable) badge = Badge(id + ".badge", Tr("Update"), BadgeVariant::Warning);
-    else if (Bought(app.id) && !l.Installed()) { badge = Badge(id + ".badge", Tr("Bought"), BadgeVariant::Successful); badge->SetColor(Theme::kSuccess); }
+    else if (Bought(app.id) && !l.Installed()) { badge = Badge(id + ".badge", Tr("Bought"), BadgeVariant::Successful); badge->SetColor(Color(21, 128, 61)); }   // the design's green under either look: the badge's white text reads on it
     else if (!l.Available()) badge = Badge(id + ".badge", Tr("Not for this system"), BadgeVariant::Neutral);
     if (badge) card->SetTrailing(badge);
 
     const std::string summary = app.summary.Text(lang_);
-    if (!summary.empty()) card->AddContent(Theme::Text(id + ".summary", summary, 14.0f, FontWeight::Normal, Theme::kTextBody));
+    if (!summary.empty()) card->AddContent(Theme::Text(id + ".summary", summary, 14.0f, FontWeight::Normal, Theme::TextBody));
     std::string state = StateLine(l);
     if (!l.Installed() && app.pricing.model != PricingModel::Free && app.pricing.trialDays > 0 && !Bought(app.id))
         state += " · " + TrN("{n}-day free trial", "{n}-day free trial", app.pricing.trialDays);
@@ -1563,7 +1589,7 @@ std::shared_ptr<UltraCanvasCard> StoreWindow::MakeAppCard(const AppListing& l, c
     // one action on the right; the rest of the actions are on the app page.
     const bool free = app.pricing.model == PricingModel::Free;
     auto price = Theme::Text(id + ".price", l.Installed() ? Tr("Installed") : PriceText(app), 15.0f, FontWeight::Bold,
-                             l.Installed() || free ? Theme::kSuccess : Theme::kTextPrimary);
+                             l.Installed() || free ? Theme::Positive : Theme::TextPrimary);
     price->SetWrap(TextWrap::WrapNone);
     price->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     card->AddAction(price);
@@ -1592,10 +1618,12 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeAppRow(const AppListing& 
     if (!date.empty()) line += (line.empty() ? "" : " · ") + PrettyDate(date);
     if (app.pricing.model != PricingModel::Free) line += (line.empty() ? "" : " · ") + PriceText(app);
     auto card = Theme::Pin(CreateCard(id, std::to_string(number) + "   " + app.name, line));
-    CardStyle style = CardStyleFor(Theme::kRowRadius, 12.0f, 44.0f);
-    style.titleFont.fontSize = 16.0;
-    style.gap = 0.0f;
-    card->SetStyle(style);
+    CardLook(card, []() {
+        CardStyle style = CardStyleFor(Theme::kRowRadius, 12.0f, 44.0f);
+        style.titleFont.fontSize = 16.0;
+        style.gap = 0.0f;
+        return style;
+    });
     const std::string iconUrl = ResolveCatalogUrl(catalogState_.fetchedFrom, app.icon);
     if (!iconUrl.empty()) {
         const auto known = picturePaths_.find(iconUrl);
@@ -1622,11 +1650,13 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeAppLink(const AppListing&
     line = Shorten(line, 38);
     line += (line.empty() ? "" : " · ") + PriceText(app);
     auto card = Theme::Pin(CreateCard(id, app.name, line));
-    CardStyle style = CardStyleFor(Theme::kRowRadius, 8.0f, 40.0f);
-    style.titleFont.fontSize = 14.0;
-    style.borderWidth = 0.0f;
-    style.gap = 0.0f;
-    card->SetStyle(style);
+    CardLook(card, []() {
+        CardStyle style = CardStyleFor(Theme::kRowRadius, 8.0f, 40.0f);
+        style.titleFont.fontSize = 14.0;
+        style.borderWidth = 0.0f;
+        style.gap = 0.0f;
+        return style;
+    });
     const std::string iconUrl = ResolveCatalogUrl(catalogState_.fetchedFrom, app.icon);
     if (!iconUrl.empty()) {
         const auto known = picturePaths_.find(iconUrl);
@@ -1685,7 +1715,7 @@ void StoreWindow::RebuildDetails() {
             crumbs->AddChild(cat);
         }
         crumbs->AddChild(Theme::Caption("usX.crumb.sep2", "  /  "));
-        crumbs->AddChild(Theme::Text("usX.crumb.name", app->name, 13.0f, FontWeight::Bold, Theme::kTextPrimary));
+        crumbs->AddChild(Theme::Text("usX.crumb.name", app->name, 13.0f, FontWeight::Bold, Theme::TextPrimary));
         detailsBody_->AddChild(crumbs);
     }
 
@@ -1701,7 +1731,7 @@ void StoreWindow::RebuildDetails() {
         auto names = Theme::Column("usX.names", 4.0f);
         names->AddChild(Theme::Title("usX.name", app->name));
         const std::string summary = app->summary.Text(lang_);
-        if (!summary.empty()) names->AddChild(Theme::Text("usX.summary", summary, 16.0f, FontWeight::Normal, Theme::kTextBody));
+        if (!summary.empty()) names->AddChild(Theme::Text("usX.summary", summary, 16.0f, FontWeight::Normal, Theme::TextBody));
         if (!app->publisher.empty()) {
             const Publisher* publisher = PublisherOf(*app);
             const std::string name = PublisherName(*app);
@@ -1714,7 +1744,7 @@ void StoreWindow::RebuildDetails() {
                 row->AddChild(link);
                 names->AddChild(row);
             } else {
-                names->AddChild(Theme::Text("usX.publisher", name, 14.0f, FontWeight::Bold, Theme::kAccentSoftText));
+                names->AddChild(Theme::Text("usX.publisher", name, 14.0f, FontWeight::Bold, Theme::AccentSoftText));
             }
         }
         middle->AddChild(names);
@@ -1761,7 +1791,7 @@ void StoreWindow::RebuildDetails() {
             }
             if (reportOpen_) {
                 reportForm_ = Theme::Surface("usX.reportForm", Theme::kInnerGap);
-                reportForm_->AddChild(Theme::Text("usX.reportForm.title", Tr("Report a problem with this app"), 13.0f, FontWeight::Bold, Theme::kTextPrimary));
+                reportForm_->AddChild(Theme::Text("usX.reportForm.title", Tr("Report a problem with this app"), 13.0f, FontWeight::Bold, Theme::TextPrimary));
                 reportForm_->AddChild(Theme::Caption("usX.reportForm.hint", Tr("The store's operator reads it; the merchant sees the report, never who sent it. You learn the outcome here.")));
                 reportKind_ = Theme::Pin(CreateDropdown("usX.reportKind", 0, 0, 220, Theme::kControlHeight));
                 reportKind_->AddItem(Tr("It crashes"), "crash");
@@ -1779,8 +1809,8 @@ void StoreWindow::RebuildDetails() {
                 reportText_->SetShowLineNumbers(false);
                 reportText_->SetHighlightSyntax(false);
                 reportText_->SetFontSize(12.0f);
-                reportText_->SetBackgroundColor(Theme::kPageBackground);
-                reportText_->SetBorders(1.0f, Theme::kBorder, 4.0f);
+                Theme::Fill(reportText_, Theme::Field);
+                Theme::Frame(reportText_, 1.0f, Theme::FieldBorder, 4.0f);
                 reportForm_->AddChild(reportText_);
                 auto buttons = Theme::Row("usX.reportButtons", Theme::kInnerGap, true);
                 auto send = Theme::Button("usX.reportSend", Tr("Send"), 90, Theme::ButtonKind::Primary);
@@ -1814,7 +1844,7 @@ void StoreWindow::RebuildDetails() {
 
         // The release facts.
         const Release* release = l.resolution.release ? l.resolution.release : app->Newest(channel_);
-        auto facts2 = Theme::Surface("usX.release.facts", 10.0f, Theme::kSurfaceSoft);
+        auto facts2 = Theme::Surface("usX.release.facts", 10.0f, Theme::PanelSoft);
         facts2->SetElementSize(CSSLayout::Dimension::Px(Theme::kInfoWidth), CSSLayout::Dimension::Auto());
         if (release) {
             facts2->AddChild(FactLine("usX.f.version", Tr("Version"), release->version));
@@ -1849,8 +1879,8 @@ void StoreWindow::RebuildDetails() {
             const std::string url = ResolveCatalogUrl(base, shot);
             if (url.empty()) continue;
             auto image = MakePicture("usX.shot" + std::to_string(n++), url, 440, 275);
-            image->SetBackgroundColor(Theme::kSurfaceSoft);
-            image->SetBorders(1.0f, Theme::kBorder, Theme::kRowRadius);
+            Theme::Fill(image, Theme::PanelSoft);
+            Theme::Frame(image, 1.0f, Theme::Border, Theme::kRowRadius);
             strip->AddChild(image);
         }
         section->AddChild(strip);
@@ -1868,7 +1898,7 @@ void StoreWindow::RebuildDetails() {
         const std::string description = app->description.Text(lang_);
         if (!description.empty()) {
             auto section = Theme::Section("usX.about", Tr("About this app"));
-            section->AddChild(Theme::Text("usX.about.text", description, 15.0f, FontWeight::Normal, Theme::kTextBody));
+            section->AddChild(Theme::Text("usX.about.text", description, 15.0f, FontWeight::Normal, Theme::TextBody));
             main->AddChild(section);
         }
 
@@ -1877,7 +1907,7 @@ void StoreWindow::RebuildDetails() {
             auto section = Theme::Section("usX.new", TrF("What's new in {0}", release->version));
             const std::string notes = release->notes.Text(lang_);
             section->AddChild(Theme::Text("usX.new.notes", notes.empty() ? Tr("The publisher gave no release notes.") : notes, 15.0f, FontWeight::Normal,
-                                          notes.empty() ? Theme::kTextSecondary : Theme::kTextBody));
+                                          notes.empty() ? Theme::TextSecondary : Theme::TextBody));
             // The version history: the releases before this one.
             std::vector<const Release*> earlier;
             for (const Release& r : app->releases) {
@@ -1886,7 +1916,7 @@ void StoreWindow::RebuildDetails() {
                 earlier.push_back(&r);
             }
             if (!earlier.empty()) {
-                auto history = Theme::Surface("usX.history", 6.0f, Theme::kSurfaceSoft);
+                auto history = Theme::Surface("usX.history", 6.0f, Theme::PanelSoft);
                 history->AddChild(Theme::Eyebrow("usX.history.title", Tr("Version history")));
                 int n = 0;
                 for (const Release* r : earlier) {
@@ -1896,7 +1926,7 @@ void StoreWindow::RebuildDetails() {
                     if (r->channel == "beta") line += " · " + Tr("beta");
                     const std::string rnotes = r->notes.Text(lang_);
                     if (!rnotes.empty()) line += " - " + Shorten(rnotes, 118);
-                    history->AddChild(Theme::Text("usX.history." + std::to_string(n++), line, 13.0f, FontWeight::Normal, Theme::kTextBody));
+                    history->AddChild(Theme::Text("usX.history." + std::to_string(n++), line, 13.0f, FontWeight::Normal, Theme::TextBody));
                 }
                 if (earlier.size() > kVersionHistoryCount) history->AddChild(Theme::Caption("usX.history.more", TrN("and {n} earlier release", "and {n} earlier releases", static_cast<long long>(earlier.size() - kVersionHistoryCount))));
                 section->AddChild(history);
@@ -1925,7 +1955,7 @@ void StoreWindow::RebuildDetails() {
                 row->AddChild(texts);
                 if (step.package && step.package->size) {
                     auto size = Theme::Text("usX.step" + std::to_string(n) + ".size", FormatBytes(step.package->size), 14.0f, FontWeight::Bold,
-                                            step.alreadyInstalled ? Theme::kTextMuted : Theme::kTextPrimary);
+                                            step.alreadyInstalled ? Theme::TextMuted : Theme::TextPrimary);
                     size->SetWrap(TextWrap::WrapNone);
                     row->AddChild(size);
                 }

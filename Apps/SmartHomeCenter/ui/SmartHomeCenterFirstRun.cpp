@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterFirstRun.cpp
+// Version: 0.3.0 - a dark look: the texts take the colours of the look in force
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterPages.h"
@@ -47,7 +48,7 @@ std::shared_ptr<UltraCanvasContainer> FirstRunPage::Build() {
     Fixed(card, 640, 520);
     page->AddChild(card);
 
-    stepText = Text("shcFirstRunStep", "", 12, kAccent, true, 18);
+    stepText = Text("shcFirstRunStep", "", 12, Palette::Accent, true, 18);
     card->AddChild(stepText);
     auto stepsHolder = Column("shcFirstRunSteps", 0);
     Grow(stepsHolder);
@@ -56,7 +57,7 @@ std::shared_ptr<UltraCanvasContainer> FirstRunPage::Build() {
     auto step = [&](const std::string& key, const std::string& title) {
         auto s = Column("shcFirstRun_" + key, 12);
         Grow(s);
-        s->AddChild(Text("shcFirstRunTitle_" + key, title, 22, kInk, true, 32));
+        s->AddChild(Text("shcFirstRunTitle_" + key, title, 22, Palette::Ink, true, 32));
         stepsHolder->AddChild(s);
         steps.push_back(s);
         return s;
@@ -66,28 +67,28 @@ std::shared_ptr<UltraCanvasContainer> FirstRunPage::Build() {
     auto welcome = step("welcome", "Welcome to SmartHome Center");
     welcome->AddChild(Paragraph("shcFirstRunWelcome",
         "Every light, switch, thermostat, lock, blind and sensor of the home in one window - over Matter, Thread, "
-        "Zigbee, Z-Wave and KNX, run on this computer with no cloud in between.", 14, kInk, 3));
+        "Zigbee, Z-Wave and KNX, run on this computer with no cloud in between.", 14, Palette::Ink, 3));
     welcome->AddChild(Paragraph("shcFirstRunWelcomeHome", host.IsDemoHome()
         ? "No radio adapter was found, so this is the demo home: 30 simulated devices in 8 rooms that answer like "
           "real ones. Nothing here switches anything in your home. The next steps work the same as for a real home."
         : "A few questions, then your home: where it is, which rooms it has, and the radios to find its devices with.",
-        14, kMuted, 4));
+        14, Palette::Muted, 4));
 
     // 2. Where.
     auto where = step("where", "Where is the home?");
     where->AddChild(Paragraph("shcFirstRunWhereNote",
         "Only for sunrise and sunset in automations (\"blinds down at sunset\"). It is worked out here and goes "
-        "nowhere else. Degrees, with a dot; you can change it later in Settings.", 14, kMuted, 3));
+        "nowhere else. Degrees, with a dot; you can change it later in Settings.", 14, Palette::Muted, 3));
     auto coords = Row("shcFirstRunCoords", 10);
     Fixed(coords, -1, 38);
     coords->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto latLabel = Text("shcFirstRunLatLabel", "Latitude", 13, kMuted, false, 20);
+    auto latLabel = Text("shcFirstRunLatLabel", "Latitude", 13, Palette::Muted, false, 20);
     Fixed(latLabel, 76, 20);
     coords->AddChild(latLabel);
     latitude = MakeInput("shcFirstRunLat", "", "52.52");
     Fixed(latitude, 130, 36);
     coords->AddChild(latitude);
-    auto lonLabel = Text("shcFirstRunLonLabel", "Longitude", 13, kMuted, false, 20);
+    auto lonLabel = Text("shcFirstRunLonLabel", "Longitude", 13, Palette::Muted, false, 20);
     Fixed(lonLabel, 86, 20);
     coords->AddChild(lonLabel);
     longitude = MakeInput("shcFirstRunLon", "", "13.405");
@@ -99,7 +100,7 @@ std::shared_ptr<UltraCanvasContainer> FirstRunPage::Build() {
     auto rooms = step("rooms", "Which rooms does it have?");
     rooms->AddChild(Paragraph("shcFirstRunRoomsNote",
         "Tick the ones to start with; rooms can be added, renamed and removed any time on the Rooms page.",
-        14, kMuted, 2));
+        14, Palette::Muted, 2));
     roomsHolder = CreateContainer("shcFirstRunRoomBoxes");
     roomsHolder->layout.SetFlex(CSSLayout::FlexDirection::Row, CSSLayout::FlexWrap::Wrap).SetFlexGap(8);
     roomsHolder->layout.SetFlexAlignContent(CSSLayout::AlignContent::Start);   // rows together at the top
@@ -111,7 +112,7 @@ std::shared_ptr<UltraCanvasContainer> FirstRunPage::Build() {
     auto radioStep = step("radios", "Radios and devices");
     radioStep->AddChild(Paragraph("shcFirstRunRadiosNote",
         "Devices are found through these. A USB stick or a gateway that was plugged in after SmartHome Center "
-        "started is found the next time it starts.", 14, kMuted, 3));
+        "started is found the next time it starts.", 14, Palette::Muted, 3));
     auto list = Column("shcFirstRunRadioList", 6);
     list->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     list->layoutItem.SetFlexShrink(0);

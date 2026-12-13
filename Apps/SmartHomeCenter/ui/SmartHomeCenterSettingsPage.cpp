@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterSettingsPage.cpp
+// Version: 0.4.0 - a dark look: the texts take the colours of the look in force
 // Version: 0.3.0 - a Theme card: System, Light or Dark for SmartHome Center alone
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -41,7 +42,7 @@ void FillRadioList(const std::shared_ptr<UltraCanvasContainer>& list, const std:
         auto row = Row(key, 10);
         Fixed(row, -1, 26);
         row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto name = Text(key + "Name", radio.what, 13, built ? kInk : kFaint, false, 20);
+        auto name = Text(key + "Name", radio.what, 13, built ? Palette::Ink : Palette::Faint, false, 20);
         Grow(name);
         row->AddChild(name);
         auto state = CreateBadge(key + "State", 0, 0,
@@ -74,17 +75,17 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
     auto where = card("shcSetWhere", "WHERE THE HOME IS", 168);
     where->AddChild(Paragraph("shcSetWhereNote",
         "Used for sunrise and sunset in automations, worked out on this computer - the location goes nowhere else. "
-        "Degrees, north and east positive (Berlin is 52.52, 13.405).", 13, kMuted, 2));
+        "Degrees, north and east positive (Berlin is 52.52, 13.405).", 13, Palette::Muted, 2));
     auto coords = Row("shcSetCoords", 10);
     Fixed(coords, -1, 38);
     coords->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto latLabel = Text("shcSetLatLabel", "Latitude", 13, kMuted, false, 20);
+    auto latLabel = Text("shcSetLatLabel", "Latitude", 13, Palette::Muted, false, 20);
     Fixed(latLabel, 76, 20);
     coords->AddChild(latLabel);
     latitude = MakeInput("shcSetLat", "", "52.52");
     Fixed(latitude, 120, 36);
     coords->AddChild(latitude);
-    auto lonLabel = Text("shcSetLonLabel", "Longitude", 13, kMuted, false, 20);
+    auto lonLabel = Text("shcSetLonLabel", "Longitude", 13, Palette::Muted, false, 20);
     Fixed(lonLabel, 86, 20);
     coords->AddChild(lonLabel);
     longitude = MakeInput("shcSetLon", "", "13.405");
@@ -93,7 +94,7 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
     auto save = MakeButton("shcSetLocationSave", "Save", ButtonKind::Primary, 36);
     save->SetOnClick([this]() { SaveLocation(); });
     coords->AddChild(save);
-    sunText = Text("shcSetSun", "", 13, kInk, false, 20);
+    sunText = Text("shcSetSun", "", 13, Palette::Ink, false, 20);
     Grow(sunText);
     sunText->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
     coords->AddChild(sunText);
@@ -101,11 +102,11 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
 
     // The home's data.
     auto data = card("shcSetData", "THE HOME'S DATA", 176);
-    storeText = Paragraph("shcSetStore", "", 13, kInk, 2);
+    storeText = Paragraph("shcSetStore", "", 13, Palette::Ink, 2);
     data->AddChild(storeText);
     data->AddChild(Paragraph("shcSetKept",
         "Kept: rooms, names, scenes, automations; sensor history for 90 days; the last 20 000 events of the log.",
-        13, kMuted, 1));
+        13, Palette::Muted, 1));
     auto backup = MakeButton("shcSetBackup", "Export a backup…", ButtonKind::Secondary, 36);
     backup->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
     backup->SetOnClick([this]() { ExportBackup(); });
@@ -115,7 +116,7 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
     auto radioCard = card("shcSetRadios", "RADIOS", 290);
     radioCard->AddChild(Paragraph("shcSetRadiosNote",
         "Which ways of talking to devices this build carries. Adapters are looked for when SmartHome Center starts.",
-        13, kMuted, 1));
+        13, Palette::Muted, 1));
     radios = Column("shcSetRadioList", 6);
     radios->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     radios->layoutItem.SetFlexShrink(0);
@@ -123,7 +124,7 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
 
     // The application's own look, whatever the desktop shows.
     auto lookCard = card("shcSetTheme", "THEME", 158);
-    lookCard->AddChild(Paragraph("shcSetThemeNote", AppLookNote(), 13, kMuted, 2));
+    lookCard->AddChild(Paragraph("shcSetThemeNote", AppLookNote(), 13, Palette::Muted, 2));
     auto look = CreateAppLookDropdown("shcSetThemeChoice", 200, 32);
     look->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
     lookCard->AddChild(look);
