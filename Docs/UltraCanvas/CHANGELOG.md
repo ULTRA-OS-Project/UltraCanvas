@@ -1,3 +1,83 @@
+#### 2026-12-13 *0.9.682*
+- **UltraDatabase: MariaDB is tested as MariaDB, not only as MySQL.** The
+  MySQL / MariaDB driver (MariaDB Connector/C) always registered both driver
+  ids, `"mysql"` and `"mariadb"`, and kept MariaDB-only paths (sequences,
+  `COLUMN_DEFAULT` written as SQL, the settings and status views of
+  `UltraDatabaseServer.h`), but CI ran its tests against MySQL 8 alone, so
+  none of them had ever met a MariaDB server. Linux CI now runs the
+  `UltraDatabaseTests` binary a second time, against the MariaDB LTS in a
+  container, with its connections opened as `"mariadb"`; all 106 tests pass
+  there and on MariaDB 10.11.
+  - New tests: `mysql_server_is_the_flavour_asked_for` (with
+    `ULTRADB_TEST_MYSQL_FLAVOUR`, a MariaDB run that reached MySQL fails),
+    `mysql_mariadb_driver_id_is_the_same_driver`, and
+    `mariadb_sequences_returning_types_and_defaults`: a sequence is listed as
+    a sequence and advanced with `NEXTVAL`, `INSERT ... RETURNING` and
+    `DELETE ... RETURNING` hand their rows back from a prepared statement, the
+    `UUID` and `INET6` types (10.7+) round-trip as text, and a column's
+    default reads back as the SQL it was declared with (`'it''s'`, an
+    expression, `NEXTVAL(...)`, none for `DEFAULT NULL`).
+  - `Tests/UltraDatabase/test_mysql.h` takes the driver id from
+    `ULTRADB_TEST_MYSQL_DRIVER` (default `"mysql"`).
+  - `Docs/Modules/UltraDatabase/UltraDatabaseOverview.svg`: a diagram of the
+    framework's modules, the applications on UltraDatabase and the engines it
+    supports, shown at the top of the module's README.
+- **UltraDatabase: row locks on SQL Server.** `UltraDb_RowLockSuffix` is
+  `" FOR UPDATE"` on SQL Server as on PostgreSQL and MySQL, and the driver
+  rewrites every `SELECT ... FOR UPDATE` it prepares, runs or opens as a
+  cursor into table hints - `WITH (UPDLOCK, ROWLOCK)` after each table it
+  reads - since T-SQL has no `FOR UPDATE` and refuses locking hints in
+  `OPTION (TABLE HINT(...))`. A statement whose tables cannot be found for
+  certain (`UNION`, `APPLY`, `INTO`, a subquery in `FROM`, ...) is refused
+  with `Unsupported` rather than run unlocked, so code that relies on row
+  locks - UltraFIBU's number sequences - is protected on SQL Server without
+  a change.
+- **UltraDatabase: `UltraDb_MssqlScriptBatches`.** A SQL Server script's
+  `GO` batches as `UltraDb_ExecBatch` cuts them, for an editor that runs the
+  batch under the caret (UltraDBAdmin's SQL tab).
+- **UltraDatabase: Microsoft SQL Server and MongoDB drivers.** Two engines
+  of Stage 3 are built into the module wherever their client library is
+  found at configure time.
+  - **SQL Server** (`driver = "sqlserver"` or `"mssql"`,
+    `UltraDatabaseMssqlDriver.cpp`): over ODBC, with Microsoft's ODBC Driver
+    18 / 17 for SQL Server or FreeTDS, whichever is installed
+    (`options["odbc_driver"]` names one). `?` parameters are bound, never
+    pasted; TLS verified by default (FreeTDS, which cannot verify, is refused
+    unless `Require` is asked for); the password from UltraVault; scripts cut
+    at `GO` lines as `sqlcmd` cuts them; streaming cursors, cancelling
+    (`SQLCancel`), a read-only connection that rolls back and refuses any
+    statement that wrote, migrations, the introspection of
+    `UltraDatabaseSchema.h` and the server views of `UltraDatabaseServer.h`
+    (`KILL` to stop a session), SSH tunnels.
+  - **MongoDB** (`driver = "mongodb"` or `"mongo"`,
+    `UltraDatabaseMongoDriver.cpp`): over the MongoDB C driver (libmongoc,
+    Apache-2.0), used through the new document calls of
+    `UltraDatabaseDocument.h` - `UltraDb_DocInsert`, `UltraDb_DocFind`,
+    `UltraDb_DocUpdate`, `UltraDb_DocDelete`, `UltraDb_DocAggregate`,
+    `UltraDb_DocCommand`, indexes and cursors. Values are bound into the JSON
+    as `?` (`UltraDb_DocBindJson`), so a value cannot add a field or an
+    operator; replica sets and `mongodb+srv` (Atlas) addresses; cancelling
+    through `killOp` (an update or a replace only from libmongoc 1.22 - with
+    1.21, Ubuntu 22.04's, it goes untagged, since that version puts the tag
+    where the server refuses it); a read-only connection refuses every
+    write, `$out` / `$merge` and every command that is not a read; the databases,
+    collections, indexes and sampled fields through the introspection calls,
+    and the server views.
+  - `IUltraDbConnection` gains `Documents()` (a document store, `nullptr` for
+    SQL engines) and `CreateVersionTableSql()` (the migrations table in the
+    engine's own DDL); a SQL engine answers the document calls with
+    `Unsupported`, MongoDB answers SQL the same way.
+  - 23 new tests (129 in all): the `GO` splitter and the JSON binding without
+    a server, and the rest against SQL Server 2022 (over FreeTDS and over
+    Microsoft's ODBC Driver 18) and MongoDB 7. Linux CI installs
+    `unixodbc-dev`, `tdsodbc` and `libmongoc-dev`, registers FreeTDS with
+    unixODBC (Ubuntu's `tdsodbc` does not by default - a connection then
+    reports unixODBC's "Can't open lib 'FreeTDS'"), checks that both drivers
+    were configured in, and runs the suite against both servers in
+    containers.
+  - `Docs/Modules/UltraDatabase/UltraDatabaseOverview.svg` shows SQL Server
+    and MongoDB as supported.
+
 #### 2026-12-13 *0.9.681*
 - **UltraCanvasImageElement** (1.13.0): a press the picture has no use for -
   not clickable, not draggable, no context menu - is no longer taken: it goes
