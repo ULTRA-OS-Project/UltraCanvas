@@ -1,5 +1,7 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.5 - a message that was not sent says why: TDLib's error (code and words) rides on the
+//                  MessageDelivered event's errorText, from a refused send and from updateMessageSendFailed
 // Version: 0.2.4 - FetchMessages reads TDLib's database first (only_local) and asks the network only
 //                  for what it does not hold: a chat opens without waiting on round trips
 // Version: 0.2.3 - a Lottie sticker's file (.tgs) is fetched by itself, as a picture's is, for the app to play
@@ -113,6 +115,27 @@ bool IsError(const TdObject& o) {
 
 std::string ErrorText(const TdObject& o) {
     return o["message"].GetString("TDLib error " + std::to_string(o["code"].GetInteger(0)));
+}
+
+// Why a message was not sent, for the person who asks: Telegram's code and
+// its words ("400 PHOTO_INVALID_DIMENSIONS"). From an error object, or from
+// updateMessageSendFailed - whose error is an object since TDLib 1.8.20 and
+// error_code / error_message before.
+std::string SendErrorText(const TdObject& error) {
+    const int64_t code = error["code"].GetInteger(0);
+    const std::string words = error["message"].GetString();
+    if (words.empty()) return code ? "TDLib error " + std::to_string(code) : std::string();
+    return code ? std::to_string(code) + " " + words : words;
+}
+
+std::string SendFailedText(const TdObject& update) {
+    std::string why = SendErrorText(update["error"]);
+    if (why.empty()) {
+        const int64_t code = update["error_code"].GetInteger(0);
+        const std::string words = update["error_message"].GetString();
+        why = code ? std::to_string(code) + (words.empty() ? "" : " " + words) : words;
+    }
+    return why;
 }
 
 std::string Trim(const std::string& s) {
@@ -1242,6 +1265,7 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
                 e.conversationId = m.conversationId;
                 e.message = m;
                 e.deliveryStatus = m.deliveryStatus;
+                if (failed) e.errorText = SendFailedText(update);
                 events.push_back(e);
                 if (!failed) {
                     // And the message itself, as the echo of our own.
@@ -2537,6 +2561,7 @@ UltraIMResult TelegramProvider::SendContent(const std::string& conversationId, c
             e.message.clientMessageId = clientId;
             e.message.messageId = clientId;
             e.deliveryStatus = UltraIMDeliveryStatus::Failed;
+            e.errorText = SendErrorText(sent);
             Emit(e);
             return;
         }

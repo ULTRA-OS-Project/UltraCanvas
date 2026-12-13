@@ -103,6 +103,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.25 - a message that was not sent says why: sendFailures_ (the network's words), its
+//                   report (ShowSendFailure) on a click on its bubble or from its right-click menu
 // Version: 0.3.24 - the kept chats saved to disk, encrypted (ChatCubeKeptChats): they open at once after a
 //                   restart too; none on disk while ChatCube signs in with a password or a code
 // Version: 0.3.23 - a chat opens at once: the messages of the chats opened lately and of the newest
@@ -520,6 +522,25 @@ private:
     uint64_t keptClock_ = 0;
     std::deque<std::string> prefetchQueue_;
     bool prefetching_ = false;
+
+    // ---- messages that were not sent -----------------------------------------
+    // Why each of our messages was not sent, by its client id: the network's
+    // own words (UltraIMEvent::errorText) or ChatCube's, and when. Kept while
+    // ChatCube runs; a message that failed before shows without a reason.
+    struct SendFailure {
+        std::string providerId;
+        std::string conversationId;
+        std::string reason;
+        int64_t     whenMs = 0;
+    };
+    std::map<std::string, SendFailure> sendFailures_;
+    void NoteSendFailure(const std::string& clientId, const std::string& providerId,
+                         const std::string& conversationId, const std::string& reason);
+    std::string SendFailureReason(const std::string& clientId) const;
+    // The report: what was sent, where, when, and the reason - as text to
+    // copy into a bug report - and a dialog that shows it.
+    std::string SendFailureReport(const UltraIMMessage& message) const;
+    void ShowSendFailure(const UltraIMMessage& message);
 
     // ---- recordings ------------------------------------------------------------
     // The microphone: a bar in the composer while it records (its length, x

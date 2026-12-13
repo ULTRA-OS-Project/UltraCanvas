@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.18 - a message that was not sent says why: the network's words in the status line and
+//                   its tooltip, and on a click on its bubble (or "Why was it not sent?" in its menu) a
+//                   report of what, where, when and why, to read or copy
 // Version: 0.3.17 - the kept chats are saved to disk, encrypted, and read again at the start, so chats
 //                   open at once after a restart; none on disk with a password or code sign-in, and a
 //                   messenger's go when it is signed out of
@@ -1034,6 +1037,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     pane->AddChild(emptyHint_);
 
     messages_ = std::make_shared<MessageListModel>();
+    messages_->failureReason = [this](const std::string& clientId) { return SendFailureReason(clientId); };
     bubbles_ = std::make_shared<MessageBubbleDelegate>();
     // A bubble measured while painting came out another height than laid
     // out: lay the list out again once this frame is done.
@@ -1070,6 +1074,16 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onScrolled = [this](bool atEnd) { OnMessagesScrolled(atEnd); };
     // A click on a picture, or on a file's bubble, opens it.
     messageList_->onCellClicked = [this](int row, int, const Point2Di& posInCell) {
+        // Our message that was not sent: the report, why.
+        const auto& all = messages_->Rows();
+        Rect2Di bubble;
+        if (row >= 0 && row < static_cast<int>(all.size()) && all[static_cast<size_t>(row)].kind == MessageRow::Kind::Message &&
+            all[static_cast<size_t>(row)].message.isOwn &&
+            all[static_cast<size_t>(row)].message.deliveryStatus == UltraIMDeliveryStatus::Failed &&
+            bubbles_->BubbleRect(messages_.get(), row, bubble) && bubble.Contains(posInCell)) {
+            ShowSendFailure(all[static_cast<size_t>(row)].message);
+            return;
+        }
         Rect2Di media;
         if (!bubbles_->MediaRect(messages_.get(), row, media) || !media.Contains(posInCell)) return;
         const auto& rows = messages_->Rows();
@@ -3951,9 +3965,10 @@ void ChatCubeWindow::SendText(const std::string& text, const std::string& replyT
     sendQueue_->Post([this, provider, conversation, text, options]() {
         const UltraIMResult r = UltraIM_SendText(provider, conversation, text, options);
         if (r) return;
-        OnUI([this, id = options.clientMessageId, why = r.message]() {
+        OnUI([this, id = options.clientMessageId, why = r.message, provider, conversation]() {
+            NoteSendFailure(id, provider, conversation, why);
             messages_->UpdateStatus(id, UltraIMDeliveryStatus::Failed);
-            SetStatus(TrF("Not sent: {0}", why));
+            SetStatus(TrF("Not sent: {0} - click the message for the details.", why));
         });
     });
 }
@@ -4554,12 +4569,180 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
         else if (kind == UltraIMMessageType::Video) r = UltraIM_SendVideo(provider, conversation, path, caption, options);
         else r = UltraIM_SendFile(provider, conversation, path, options);   // a recording, where no voice messages
         if (r) return;
-        OnUI([this, id = message.clientMessageId, why = r.message]() {
+        OnUI([this, id = message.clientMessageId, why = r.message, provider, conversation]() {
+            NoteSendFailure(id, provider, conversation, why);
             messages_->ClearTransfer(id);
             messages_->UpdateStatus(id, UltraIMDeliveryStatus::Failed);
-            SetStatus(TrF("Not sent: {0}", why));
+            SetStatus(TrF("Not sent: {0} - click the message for the details.", why));
         });
     });
+}
+
+// ============================================================================
+// MESSAGES THAT WERE NOT SENT
+// ============================================================================
+
+namespace {
+
+// What the reason most likely means, for the networks' usual refusals; empty
+// when there is nothing to add to the network's own words.
+std::string SendFailureHint(const std::string& reason) {
+    auto has = [&reason](const char* word) { return reason.find(word) != std::string::npos; };
+    if (has("PHOTO_INVALID") || has("IMAGE_PROCESS_FAILED") || has("PHOTO_EXT_INVALID") ||
+        has("PHOTO_SAVE_FILE_INVALID"))
+        return Tr("Telegram did not take the picture as a photo (its size, shape or format). "
+                  "Sent as a file, it usually goes.");
+    if (has("SEND_PHOTOS_FORBIDDEN") || has("SEND_MEDIA_FORBIDDEN") || has("SEND_DOCS_FORBIDDEN") ||
+        has("SEND_PLAIN_FORBIDDEN") || has("Not enough rights") || has("CHAT_WRITE_FORBIDDEN") || has("M_FORBIDDEN"))
+        return Tr("This chat does not let you send this kind of message.");
+    if (has("USER_IS_BLOCKED") || has("YOU_BLOCKED_USER") || has("PRIVACY") || has("PEER_ID_INVALID"))
+        return Tr("The other person does not take messages from you: blocked, or by their privacy settings.");
+    if (has("FLOOD_WAIT") || has("Too Many Requests") || has("M_LIMIT_EXCEEDED") || has("HTTP 429") ||
+        reason.rfind("429", 0) == 0)
+        return Tr("Too many messages in a short time: the network asks you to wait a while before sending again.");
+    if (has("FILE_PART") || has("FILE_REFERENCE") || has("There is no file") || has("Can't open") ||
+        has("Failed to open") || has("No such file") || has("FILE_ID_INVALID"))
+        return Tr("The file could not be read or uploaded completely. Check that it is still there and send it again.");
+    if (has("No answer") || has("Timeout") || has("timed out") || has("NETWORK") || has("Connection"))
+        return Tr("The network did not answer. Check the connection and send it again.");
+    return std::string();
+}
+
+const char* OperatingSystemName() {
+#if defined(__ANDROID__)
+    return "Android";
+#elif defined(_WIN32)
+    return "Windows";
+#elif defined(__APPLE__)
+    return "macOS";
+#elif defined(__linux__)
+    return "Linux";
+#else
+    return "unknown system";
+#endif
+}
+
+std::string MessageKindWords(const UltraIMMessage& m) {
+    switch (m.type) {
+        case UltraIMMessageType::Text:        return Tr("text");
+        case UltraIMMessageType::Image:       return Tr("picture");
+        case UltraIMMessageType::File:        return Tr("file");
+        case UltraIMMessageType::Sticker:     return Tr("sticker");
+        case UltraIMMessageType::Audio:       return Tr("voice message or sound");
+        case UltraIMMessageType::Video:       return Tr("video");
+        case UltraIMMessageType::SystemEvent: return Tr("event");
+    }
+    return std::string();
+}
+
+} // namespace
+
+void ChatCubeWindow::NoteSendFailure(const std::string& clientId, const std::string& providerId,
+                                     const std::string& conversationId, const std::string& reason) {
+    if (clientId.empty()) return;
+    SendFailure& failure = sendFailures_[clientId];
+    failure.providerId = providerId;
+    failure.conversationId = conversationId;
+    // A later report without words keeps the earlier one's.
+    if (!reason.empty() || failure.reason.empty()) failure.reason = reason;
+    failure.whenMs = NowMs();
+    if (messages_) {
+        // Its tooltip says why from now on.
+        if (const UltraIMMessage* shown = messages_->FindMessage(clientId)) messages_->Upsert(*shown);
+    }
+}
+
+std::string ChatCubeWindow::SendFailureReason(const std::string& clientId) const {
+    auto it = sendFailures_.find(clientId);
+    return it != sendFailures_.end() ? it->second.reason : std::string();
+}
+
+std::string ChatCubeWindow::SendFailureReport(const UltraIMMessage& message) const {
+    auto it = sendFailures_.find(message.clientMessageId);
+    const SendFailure* failure = it != sendFailures_.end() ? &it->second : nullptr;
+    const std::string provider = failure && !failure->providerId.empty() ? failure->providerId
+                               : !message.providerId.empty() ? message.providerId : activeProvider_;
+    const std::string conversationId = failure && !failure->conversationId.empty() ? failure->conversationId
+                                                                                   : message.conversationId;
+    std::ostringstream out;
+#ifdef CHATCUBE_VERSION
+    out << "ChatCube " << CHATCUBE_VERSION << " (" << OperatingSystemName() << ")\n";
+#else
+    out << "ChatCube (" << OperatingSystemName() << ")\n";
+#endif
+    out << Tr("Network") << ": " << NetworkName(provider) << " (" << provider << ")\n";
+    const UltraIMConversation* chat = conversations_ ? conversations_->Find(conversationId) : nullptr;
+    out << Tr("Chat") << ": " << (chat && !chat->title.empty() ? chat->title : conversationId);
+    if (chat && chat->isGroup) out << " (" << Tr("group") << ")";
+    out << "\n";
+    out << Tr("Message") << ": " << MessageKindWords(message);
+    const UltraIMAttachment& a = message.attachment;
+    if (message.type != UltraIMMessageType::Text) {
+        std::string name = a.fileName;
+        if (name.empty() && !a.localPath.empty()) name = PathToUtf8(PathFromUtf8(a.localPath).filename());
+        if (!name.empty()) out << ", " << name;
+        if (a.fileSizeBytes > 0) out << ", " << FormatSize(a.fileSizeBytes);
+        if (!a.mimeType.empty()) out << ", " << a.mimeType;
+        if (a.width > 0 && a.height > 0) out << ", " << a.width << " x " << a.height;
+    } else {
+        out << ", " << TrF("{0} characters", std::to_string(message.text.size()));
+    }
+    out << "\n";
+    if (!a.localPath.empty()) {
+        std::error_code ec;
+        const bool there = std::filesystem::is_regular_file(PathFromUtf8(a.localPath), ec);
+        out << Tr("File") << ": " << a.localPath << " (" << (there ? Tr("still there") : Tr("no longer there")) << ")\n";
+    }
+    if (!message.replyTo.messageId.empty()) out << Tr("In reply to") << ": " << message.replyTo.messageId << "\n";
+    const int64_t when = message.timestampMs > 0 ? message.timestampMs : (failure ? failure->whenMs : 0);
+    if (when > 0) out << Tr("Sent at") << ": " << FormatDate(when) << " " << FormatTime(when) << "\n";
+    if (failure && failure->whenMs > 0)
+        out << Tr("Failed at") << ": " << FormatDate(failure->whenMs) << " " << FormatTime(failure->whenMs) << "\n";
+    out << Tr("Reason") << ": ";
+    if (failure && !failure->reason.empty()) out << failure->reason;
+    else if (failure) out << Tr("the network gave none");
+    else out << Tr("not known - it failed before ChatCube was started this time");
+    out << "\n";
+    out << Tr("Message id") << ": " << message.clientMessageId;
+    if (message.messageId != message.clientMessageId && !message.messageId.empty()) out << " / " << message.messageId;
+    out << "\n";
+    return out.str();
+}
+
+void ChatCubeWindow::ShowSendFailure(const UltraIMMessage& message) {
+    if (!window_) return;
+    const std::string reason = SendFailureReason(message.clientMessageId);
+    const std::string report = SendFailureReport(message);
+    // The reason as code: its underscores (PHOTO_INVALID_DIMENSIONS) are not
+    // read as Markdown emphasis.
+    std::string quoted = reason;
+    quoted.erase(std::remove(quoted.begin(), quoted.end(), '`'), quoted.end());
+    std::string text = reason.empty() ? Tr("The network did not say why.")
+                                      : TrF("The network answered: {0}", "`" + quoted + "`");
+    const std::string hint = SendFailureHint(reason);
+    if (!hint.empty()) text += "\n\n" + hint;
+
+    DialogConfig config;
+    config.title = "ChatCube";
+    config.heading = Tr("This message was not sent");
+    config.message = text;
+    // The report as it is copied, in a code block: the network's codes keep
+    // their underscores, unread as Markdown.
+    config.details = "```\n" + report + "```";
+    config.dialogType = DialogType::Warning;
+    config.buttons = DialogButtons::NoButtons;
+    config.width = 600;
+    config.height = 420;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    if (!dialog) return;
+    dialog->AddCustomButton(Tr("Copy report"), DialogResult::Yes);
+    dialog->AddCustomButton(Tr("Close"), DialogResult::Close, DialogButtonRole::Default);
+    dialog->SetFollowTheme(true);
+    std::weak_ptr<bool> alive = alive_;
+    UltraCanvasDialogManager::ShowDialog(dialog, [this, report, alive](DialogResult result) {
+        if (auto a = alive.lock(); !a || !*a) return;
+        if (result == DialogResult::Yes && SetClipboardText(report)) SetStatus(Tr("The report is on the clipboard."));
+    }, window_.get());
 }
 
 void ChatCubeWindow::OpenAttachment(int row) {
@@ -5211,6 +5394,11 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
     messageMenu_ = std::make_shared<UltraCanvasMenu>("cc-message-menu", 0, 0, 220, 0);
     messageMenu_->SetMenuType(MenuType::PopupMenu);
     int entries = 0;
+    if (message.isOwn && message.deliveryStatus == UltraIMDeliveryStatus::Failed) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Why was it not sent?"), [this, message]() { ShowSendFailure(message); }));
+        messageMenu_->AddItem(MenuItemData::Separator());
+        ++entries;
+    }
     if (CanReply(message)) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Reply"), [this, message]() { StartReply(message); }));
         ++entries;
@@ -5743,7 +5931,11 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 if (transfer && transfer->done == 0 && e.deliveryStatus != UltraIMDeliveryStatus::Sending)
                     messages_->ClearTransfer(e.message.clientMessageId);
             }
-            if (e.deliveryStatus == UltraIMDeliveryStatus::Failed) SetStatus(Tr("A message could not be sent."));
+            if (e.deliveryStatus == UltraIMDeliveryStatus::Failed) {
+                NoteSendFailure(e.message.clientMessageId, e.providerId, e.conversationId, e.errorText);
+                SetStatus(e.errorText.empty() ? Tr("A message could not be sent - click it for the details.")
+                                              : TrF("Not sent: {0} - click the message for the details.", e.errorText));
+            }
             break;
         case UltraIMEventType::ConversationUpdate: {
             fillingList_ = true;

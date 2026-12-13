@@ -1,5 +1,7 @@
 // Plugins/UltraIM/matrix/MatrixProvider.cpp
 // Matrix as an UltraIM provider
+// Version: 0.2.7 - a message that was not sent says why (the server's errcode and words, HTTP status) in
+//                  the MessageDelivered event's errorText
 // Version: 0.2.6 - the pictures: m.room.avatar and the members' avatar_url fetched as thumbnails (the
 //                  authenticated media API, else the one before it), on conversations, contacts, messages
 // Version: 0.2.5 - TransferProgress for media going up to and coming down from the content repository
@@ -104,6 +106,16 @@ UltraIMResult HttpError(const MatrixResponse& r, UltraIMResultCode fallback) {
     else if (r.errcode == "M_NOT_FOUND" || r.status == 404) code = UltraIMResultCode::NotFound;
     else if (r.errcode == "M_LIMIT_EXCEEDED") code = UltraIMResultCode::RateLimited;
     return UltraIMResult::Error(code, r.error.empty() ? "The homeserver refused the request" : r.error);
+}
+
+// Why a send failed, for the person who asks: the HTTP status, the
+// server's errcode and its words ("HTTP 403 M_FORBIDDEN: ..."), or the
+// transfer's error when the request never completed.
+std::string WhyFailed(const MatrixResponse& r) {
+    std::string why = r.status ? "HTTP " + std::to_string(r.status) : std::string("No answer from the homeserver");
+    if (!r.errcode.empty()) why += " " + r.errcode;
+    if (!r.error.empty()) why += ": " + r.error;
+    return why;
 }
 
 } // namespace
@@ -1591,8 +1603,10 @@ UltraIMResult MatrixProvider::SendText(const std::string& conversationId, const 
     // message to the server, and our echo comes back carrying it.
     const std::string path = std::string(kClient) + "/rooms/" + PathSegment(conversationId) +
                              "/send/m.room.message/" + PathSegment(clientId);
-    auto delivered = [this, conversationId, clientId](UltraIMDeliveryStatus status, const std::string& eventId) {
+    auto delivered = [this, conversationId, clientId](UltraIMDeliveryStatus status, const std::string& eventId,
+                                                      const std::string& why = std::string()) {
         UltraIMEvent event;
+        event.errorText = why;
         event.type = UltraIMEventType::MessageDelivered;
         event.providerId = providerId_;
         event.conversationId = conversationId;
@@ -1605,7 +1619,7 @@ UltraIMResult MatrixProvider::SendText(const std::string& conversationId, const 
     auto send = [http, path, body, delivered]() {
         http->Request("PUT", path, &body, 30000, [delivered](const MatrixResponse& r) {
             if (r.Ok()) delivered(UltraIMDeliveryStatus::Sent, r.body["event_id"].GetString());
-            else delivered(UltraIMDeliveryStatus::Failed, std::string());
+            else delivered(UltraIMDeliveryStatus::Failed, std::string(), WhyFailed(r));
         });
     };
     if (encrypted) {
@@ -1614,13 +1628,13 @@ UltraIMResult MatrixProvider::SendText(const std::string& conversationId, const 
             if (invited) {
                 MatrixResponse joined = http->Await("POST", std::string(kClient) + "/join/" + PathSegment(conversationId),
                                                     nullptr, 20000);
-                if (!joined.Ok()) return delivered(UltraIMDeliveryStatus::Failed, std::string());
+                if (!joined.Ok()) return delivered(UltraIMDeliveryStatus::Failed, std::string(), WhyFailed(joined));
             }
             std::string eventId, error;
             if (SendEncrypted(http, conversationId, clientId, "m.room.message", body, eventId, error))
                 delivered(UltraIMDeliveryStatus::Sent, eventId);
             else
-                delivered(UltraIMDeliveryStatus::Failed, std::string());
+                delivered(UltraIMDeliveryStatus::Failed, std::string(), error);
         });
         return UltraIMResult::Ok();
     }
@@ -1632,7 +1646,7 @@ UltraIMResult MatrixProvider::SendText(const std::string& conversationId, const 
     http->Request("POST", std::string(kClient) + "/join/" + PathSegment(conversationId), nullptr, 20000,
                   [send, delivered](const MatrixResponse& r) {
         if (r.Ok()) send();
-        else delivered(UltraIMDeliveryStatus::Failed, std::string());
+        else delivered(UltraIMDeliveryStatus::Failed, std::string(), WhyFailed(r));
     });
     return UltraIMResult::Ok();
 }

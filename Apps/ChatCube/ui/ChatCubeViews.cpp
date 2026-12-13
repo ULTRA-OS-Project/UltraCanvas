@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.18 - a message that was not sent: its tooltip says why, when the window knows, and that a
+//                   click shows the report
 // Version: 0.2.17 - a message's date tooltip shows under its bubble, only while the pointer is on the
 //                   bubble: above the pointer it covered the action bar
 // Version: 0.2.16 - a Lottie sticker or animated emoji (Telegram's .tgs) plays in its bubble through
@@ -543,7 +545,13 @@ ListDataValue MessageListModel::GetData(const ListIndex& index, ListDataRole rol
     if (role == ListDataRole::ToolTipRole && r.kind == MessageRow::Kind::Message) {
         // When, and for our own message how far it got.
         std::string tip = FormatDate(r.message.timestampMs) + " " + FormatTime(r.message.timestampMs);
-        if (r.message.isOwn) tip += "\n" + StatusWords(r.message.deliveryStatus);
+        if (r.message.isOwn && r.message.deliveryStatus == UltraIMDeliveryStatus::Failed) {
+            const std::string why = failureReason ? failureReason(r.message.clientMessageId) : std::string();
+            tip += "\n" + (why.empty() ? StatusWords(r.message.deliveryStatus) : TrF("Not sent: {0}", why));
+            tip += "\n" + Tr("Click for the details");
+        } else if (r.message.isOwn) {
+            tip += "\n" + StatusWords(r.message.deliveryStatus);
+        }
         if (r.message.isEdited) tip += "\n" + Tr("edited");
         return tip;
     }

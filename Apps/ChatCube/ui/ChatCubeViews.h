@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.13 - MessageListModel::failureReason: a message that was not sent says why in its tooltip
 // Version: 0.2.12 - a message's date tooltip under its bubble, never over the action bar (ShowDateTip)
 // Version: 0.2.11 - a Lottie sticker plays in its bubble: TakeAnimating, the list's repaint timer
 // Version: 0.2.10 - MessageListView: the hover action bar over a bubble's top right corner (Reply,
@@ -115,6 +116,10 @@ public:
     void SetTransfer(const std::string& clientId, const Transfer& transfer);
     void ClearTransfer(const std::string& clientId);
     const Transfer* TransferOf(const std::string& clientId) const;
+
+    // Why our message with this client id was not sent, for its tooltip
+    // (empty: not known); the window keeps the reasons.
+    std::function<std::string(const std::string& clientId)> failureReason;
 
     const std::vector<MessageRow>& Rows() const { return rows_; }
 
