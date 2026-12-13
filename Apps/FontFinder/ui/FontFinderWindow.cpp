@@ -58,6 +58,9 @@ constexpr float kControlHeight = 30.0f;
 constexpr float kGap = 14.0f;
 constexpr size_t kMaxCompare = 4;           // families side by side at most
 constexpr float kCompareMinWidth = 240.0f;  // a comparison column's least width
+// The mirror draws a preview strip's text at this share of the strip's height
+// (Server/FontMirror/fontmirror/previews.py, render_preview: int(height * 0.62)).
+constexpr float kPreviewEmShare = 0.62f;
 
 const ThemeRoles& Roles() { return UltraCanvasTheme::Current().roles; }
 float FontSizeOf(ThemeTextRole role) { return static_cast<float>(UltraCanvasTheme::Current().FontSize(role)); }
@@ -729,14 +732,32 @@ void FontFinderWindow::LayoutCards() {
     if (FitCards(CardWidthFor(GridRoom()))) grid_->InvalidateLayout();
 }
 
+float FontFinderWindow::PreviewScale(const FontFamilyEntry& family, float size) const {
+    const int pixels = catalog_ ? catalog_->previewScale : 2;
+    // The strip's em in logical pixels, as the mirror rounded it.
+    const float em = std::floor(static_cast<float>(family.preview.height * pixels) * kPreviewEmShare) /
+                     static_cast<float>(pixels);
+    return em > 0.0f ? size / em : 1.0f;
+}
+
+float FontFinderWindow::PreviewWidth(const FontFamilyEntry& family, float size) const {
+    return static_cast<float>(family.preview.width) * PreviewScale(family, size);
+}
+
 bool FontFinderWindow::FitCards(float width) {
     if (std::abs(width - cardWidth_) < 0.5f) return false;
     cardWidth_ = width;
     for (auto& [id, parts] : cards_) {
         parts.card->size.width = CSSLayout::Dimension::Px(width);
         // The sample follows: a label or a strip as wide as the card's inside.
-        for (const auto& child : parts.sample->GetChildren())
-            child->size.width = CSSLayout::Dimension::Px(width - kCardPadding);
+        // A strip no wider than itself.
+        const FontFamilyEntry* family = FindFamily(id);
+        for (const auto& child : parts.sample->GetChildren()) {
+            float inner = width - kCardPadding;
+            if (family && dynamic_cast<UltraCanvasImageElement*>(child.get()))
+                inner = std::min(inner, PreviewWidth(*family, static_cast<float>(settings_.sampleSize)));
+            child->size.width = CSSLayout::Dimension::Px(inner);
+        }
         parts.card->InvalidateLayout();
     }
     return true;
@@ -767,11 +788,14 @@ std::shared_ptr<UltraCanvasUIElement> FontFinderWindow::BuildSample(const FontFa
         return label;
     }
     if (family.preview.present) {
-        // The strip is the family's name, drawn at the mirror; scaled to the
-        // sample size, in the theme's ink.
-        const float height = size * 1.25f;
-        auto image = CreateImageElement(id, 0, 0, width, height);
-        image->SetFitMode(ImageFitMode::Contain);
+        // The strip is the family's name, drawn at the mirror, in the theme's
+        // ink; scaled so its letters are as big as a sample drawn as text at
+        // this size. A name too long for the card is cut at the end, as the
+        // text's is, not shrunk.
+        const float scale = PreviewScale(family, size);
+        const float height = static_cast<float>(family.preview.height) * scale;
+        auto image = CreateImageElement(id, 0, 0, std::min(width, PreviewWidth(family, size)), height);
+        image->SetFitMode(ImageFitMode::Cover);
         image->SetImagePosition({ImageAxisPosition::Fraction(0.0f), ImageAxisPosition::Fraction(0.5f)});
         image->SetMaskColor(Roles().ink);
         image->layoutItem.SetFlexShrink(0);

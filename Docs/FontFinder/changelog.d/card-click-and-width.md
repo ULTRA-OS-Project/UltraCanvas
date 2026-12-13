@@ -6,3 +6,7 @@
   the page. The cards are fitted to the width the grid really has once it is
   laid out: less the scrollbar when there is one, the whole width when the
   list is short enough to need none.
+- A family not yet on this computer is shown as large as one drawn as text:
+  its preview strip is scaled so its letters match the sample size (it was
+  fitted into a box about a fifth smaller, and shrunk again when the name was
+  long). A name too long for the card is cut at the end, as text is.

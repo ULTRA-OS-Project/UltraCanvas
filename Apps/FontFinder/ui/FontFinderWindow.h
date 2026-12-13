@@ -123,7 +123,11 @@ private:
     float GridRoom() const;   // a guess at the grid's width for cards, before the layout
     static float CardWidthFor(float room);
     void LayoutCards();
-    bool FitCards(float width);     // every card this wide; false when they already are
+    bool FitCards(float width);
+    // A preview strip drawn so its letters match text at `size`: the factor,
+    // and the strip's whole width at it.
+    float PreviewScale(const FontFamilyEntry& family, float size) const;
+    float PreviewWidth(const FontFamilyEntry& family, float size) const;     // every card this wide; false when they already are
     void UpdateSampleText();        // the sample labels in place, as the user types
     void UpdateCardState(const std::string& id);
     void Select(const std::string& id);
