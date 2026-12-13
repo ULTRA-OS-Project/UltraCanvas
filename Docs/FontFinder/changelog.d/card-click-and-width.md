@@ -10,3 +10,6 @@
   its preview strip is scaled so its letters match the sample size (it was
   fitted into a box about a fifth smaller, and shrunk again when the name was
   long). A name too long for the card is cut at the end, as text is.
+- The cards' list, a family's page and the comparison show their scrollbar
+  only when there is something to scroll: it was always there, taking its
+  width from the cards even for a single family.

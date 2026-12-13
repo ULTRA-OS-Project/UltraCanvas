@@ -139,6 +139,17 @@ public:
     }
 };
 
+// Scrolls up and down, the bar only when the content is taller. Not
+// SetShowHorizontalScrollbar(false): that turns automatic bars off, and the
+// vertical one then showed (and took its track) even for a single card.
+void VerticalOnly(UltraCanvasContainer& container) {
+    ContainerStyle style = container.GetContainerStyle();
+    style.autoShowScrollbars = true;
+    style.autoShowHorizontalScrollbar = false;
+    style.forceShowHorizontalScrollbar = false;
+    container.SetContainerStyle(style);
+}
+
 std::shared_ptr<UltraCanvasButton> Pill(const std::string& id, const std::string& text, bool primary,
                                         float minWidth = 88.0f) {
     auto button = CreateButton(id, 0, 0, minWidth, kControlHeight, text);
@@ -262,18 +273,13 @@ bool FontFinderWindow::Create() {
     body->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
 
     auto grid = std::make_shared<CardGrid>("ff.grid", 0, 0, 0, 0);
-    ContainerStyle gridStyle = grid->GetContainerStyle();
-    gridStyle.forceShowVerticalScrollbar = true;   // as CreateScrollableContainer
-    gridStyle.forceShowHorizontalScrollbar = false;
-    gridStyle.autoShowScrollbars = true;
-    grid->SetContainerStyle(gridStyle);
     // The cards fill the width the grid really has, scrollbar or none.
     grid->onArranged = [this](float content) { return content > 0.0f && FitCards(CardWidthFor(content)); };
     grid_ = grid;
     grid_->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap)
         .SetFlexAlignItems(CSSLayout::AlignItems::Start);
     grid_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    grid_->SetShowHorizontalScrollbar(false);
+    VerticalOnly(*grid_);
     grid_->SetPadding(2, 16, 18, 2);   // room for the scrollbar and the cards' borders
     body->AddChild(grid_);
 
@@ -281,14 +287,14 @@ bool FontFinderWindow::Create() {
     compareView_->layout.SetFlexRow().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
     compareView_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     compareView_->SetPadding(2, 16, 18, 2);
-    compareView_->SetShowHorizontalScrollbar(false);
+    VerticalOnly(*compareView_);
     compareView_->SetVisible(false);
     body->AddChild(compareView_);
 
     detail_ = CreateScrollableContainer("ff.detail", 0, 0, kDetailWidth, 0);
     detail_->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     detail_->layoutItem.SetFlexShrink(0);
-    detail_->SetShowHorizontalScrollbar(false);
+    VerticalOnly(*detail_);
     detail_->SetPadding(16, 18, 18, 16);
     detail_->SetVisible(false);
     body->AddChild(detail_);
