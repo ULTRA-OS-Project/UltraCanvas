@@ -410,6 +410,12 @@ def copy_dist(dist: str, layout: str) -> None:
 #   - the media the framework and the application read (APP_MEDIA), not the
 #     demo's samples, videos and 3D scenes;
 #   - cacert.pem (HTTPS) and UltraCanvas-Package.ini (which build this is).
+#   - the companions (scripts/companion_programs.txt): the programs of the
+#     suite every application starts by name, beside its .exe where
+#     LaunchProgram looks first - UltraFeedback, behind "Report a problem",
+#     which the package left out, so the entry answered "UltraFeedback could
+#     not be started". Each is a program of the package without a Start menu
+#     entry of its own.
 # Not the other programs: an application that starts another one of the suite
 # (UltraDesktop its applications, UOS-Settings the tools) does not find it in
 # a package of its own.
@@ -428,21 +434,41 @@ PLUGIN_FAMILY_OWNER = {"UltraIM": "ChatCube"}
 APP_FILES = ["cacert.pem", "UltraCanvas-Package.ini"]
 APP_MODULE_FOLDERS = ["lib", "etc"]
 
+COMPANION_LIST = os.path.join(REPO_ROOT, "scripts", "companion_programs.txt")
 
-def copy_app(dist: str, layout: str, exe: str) -> int:
-    """The package layout of one application: `exe` and what it loads, out of
-    dist/. Returns how many DLLs the import tables brought along."""
+
+def companion_programs(exe: str) -> List[str]:
+    """scripts/companion_programs.txt: the programs carried beside `exe`."""
+    names = []
+    with open(COMPANION_LIST, encoding="utf-8") as f:
+        for line in f:
+            words = line.split("#", 1)[0].split()
+            if words and words[0] != exe:
+                names.append(words[0])
+    return names
+
+
+def copy_app(dist: str, layout: str, exe: str, companions: List[str]) -> int:
+    """The package layout of one application: `exe`, the `companions` beside
+    it, and what they load, out of dist/. Returns how many DLLs the import
+    tables brought along."""
     if os.path.exists(layout):
         shutil.rmtree(layout)
     os.makedirs(layout)
+    for companion in companions:
+        if not os.path.isfile(os.path.join(dist, companion + ".exe")):
+            fail(f"{dist}/ has no {companion}.exe, which a package of one application carries "
+                 f"beside it (scripts/companion_programs.txt: the applications start it by name) - "
+                 f"build {companion} and run package-win.sh again")
 
     # The program, and its console companion where it has one
-    # (cmake/UltraCanvasWindowsGuiApp.cmake).
+    # (cmake/UltraCanvasWindowsGuiApp.cmake); then the companions, likewise.
     roots = []
-    for name in (exe + ".exe", exe + ".com"):
-        if os.path.isfile(os.path.join(dist, name)):
-            shutil.copy2(os.path.join(dist, name), os.path.join(layout, name))
-            roots.append(os.path.join(layout, name))
+    for program in [exe] + companions:
+        for name in (program + ".exe", program + ".com"):
+            if os.path.isfile(os.path.join(dist, name)):
+                shutil.copy2(os.path.join(dist, name), os.path.join(layout, name))
+                roots.append(os.path.join(layout, name))
 
     plugins = os.path.join(dist, "Plugins")
     if os.path.isdir(plugins):
@@ -704,7 +730,10 @@ def main() -> None:
         package_icon = (os.path.join(appicon_dir, args.package_icon) if args.package_icon
                         else apps[0].icon)
         print(f"Copying {args.app} and what it loads from {args.dist}/ to {args.layout}/")
-        count = copy_app(args.dist, args.layout, args.app)
+        companions = companion_programs(args.app)
+        count = copy_app(args.dist, args.layout, args.app, companions)
+        for companion in companions:
+            print(f"  Beside it: {companion}.exe")
         print(f"  {count} DLLs by the import tables")
     else:
         display_name = args.display_name or "UltraCanvas"

@@ -122,6 +122,7 @@
 #include <utility>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasUtils.h"   // GetExecutableDir
 #include "DisplayRequired.h"
 
 #if defined(_WIN32)
@@ -1730,6 +1731,37 @@ int main(int argc, char** argv) {
         std::string error;
         Check(!UltraCanvasDesktopShell::LaunchProgram("no-such-program-ultracanvas", {}, &error) && !error.empty(),
               "launching an unknown program fails with a reason: " + error);
+
+        // A program in the build tree's other output folder is found: this
+        // test runs from the tree (build/bin/, or build/ with the DLLs on
+        // Windows), and a probe put in the other one stands for UltraFeedback
+        // in build/bin/ seen from UltraPaint in build/ - which "Report a
+        // problem" did not find.
+        const fs::path here = PathFromUtf8(GetExecutableDir());
+        fs::path root;
+        for (fs::path dir = here; !dir.empty() && root.empty(); dir = dir.parent_path()) {
+            if (fs::exists(dir / "CMakeCache.txt")) root = dir;
+            if (dir == dir.parent_path()) break;
+        }
+        if (root.empty()) {
+            std::printf("  (not run from a CMake build tree: the build-tree lookup is not checked)\n");
+        } else {
+            std::error_code ec;
+            const fs::path other = fs::equivalent(here, root, ec) ? root / "bin" : root;
+            const std::string name = "uc-buildtree-probe-" + std::to_string(std::rand());
+#if defined(_WIN32)
+            const fs::path probe = other / (name + ".exe");
+            WriteFile(probe, "MZ");
+#else
+            const fs::path probe = other / name;
+            WriteFile(probe, "#!/bin/sh\n");
+            fs::permissions(probe, fs::perms::owner_all, fs::perm_options::replace, ec);
+#endif
+            const std::string found = UltraCanvasDesktopShell::FindProgram(name);
+            Check(!found.empty() && fs::equivalent(PathFromUtf8(found), probe, ec),
+                  "a program in the build tree's other output folder (" + PathToUtf8(other) + ") is found: " + found);
+            fs::remove(probe, ec);
+        }
     }
 
     // ===== APPLICATIONS =====

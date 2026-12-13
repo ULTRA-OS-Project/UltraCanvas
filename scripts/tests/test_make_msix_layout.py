@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """What scripts/make_msix_layout.py --app puts in the package of one
-application: its program, the DLLs the import tables reach from it, from the
+application: its program, the companions beside it (UltraFeedback, behind
+"Report a problem"), the DLLs the import tables reach from them, from the
 plug-ins and from the run-time modules, the media the framework reads - and
 not the other programs, their DLLs, another application's plug-in family or
 the demo's samples. Also the four-part version of a two-part one (Texter's),
@@ -88,7 +89,7 @@ class CopyApp(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             dist = make_dist(root)
             target = os.path.join(root, "layout")
-            count = layout.copy_app(dist, target, "Texter")
+            count = layout.copy_app(dist, target, "Texter", [])
             self.assertEqual(files(target), {
                 "Texter.exe", "Texter.com",
                 "libUltraCanvas.dll", "libcairo-2.dll",         # the program's closure
@@ -100,11 +101,34 @@ class CopyApp(unittest.TestCase):
             })
             self.assertEqual(count, 4)
 
+    def test_the_companions_go_beside_it(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            write(os.path.join(dist, "UltraFeedback.exe"),
+                  program(["libUltraCanvas.dll", "feedback.dll"]))
+            write(os.path.join(dist, "feedback.dll"), build_pe(["KERNEL32.dll"]))
+            target = os.path.join(root, "layout")
+            layout.copy_app(dist, target, "Texter", ["UltraFeedback"])
+            found = files(target)
+            self.assertIn("UltraFeedback.exe", found)
+            self.assertIn("feedback.dll", found)        # the companion's closure
+            self.assertNotIn("ChatCube.exe", found)
+
+    def test_a_companion_dist_lacks_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            with self.assertRaises(SystemExit):
+                layout.copy_app(dist, os.path.join(root, "layout"), "Texter", ["UltraFeedback"])
+
+    def test_the_companion_list(self):
+        self.assertEqual(layout.companion_programs("Texter"), ["UltraFeedback"])
+        self.assertEqual(layout.companion_programs("UltraFeedback"), [])
+
     def test_chatcube_keeps_its_plugin_family(self):
         with tempfile.TemporaryDirectory() as root:
             dist = make_dist(root)
             target = os.path.join(root, "layout")
-            layout.copy_app(dist, target, "ChatCube")
+            layout.copy_app(dist, target, "ChatCube", [])
             found = files(target)
             self.assertIn("Plugins/UltraIM/ultraim_direct.dll", found)
             self.assertIn("im.dll", found)
@@ -116,7 +140,7 @@ class CopyApp(unittest.TestCase):
             dist = make_dist(root)
             target = os.path.join(root, "layout")
             write(os.path.join(target, "left-over.dll"))
-            layout.copy_app(dist, target, "Texter")
+            layout.copy_app(dist, target, "Texter", [])
             self.assertNotIn("left-over.dll", files(target))
 
 
