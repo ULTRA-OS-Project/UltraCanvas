@@ -733,27 +733,16 @@ std::vector<UCDesktopEntry> UltraCanvasDesktopShell::ListApplications(int iconSi
     return apps;
 }
 
-const UCDesktopEntry* UltraCanvasDesktopShell::MatchApplication(const DesktopWindowInfo& window,
-                                                                const std::vector<UCDesktopEntry>& applications) {
-    auto lower = [](std::string text) {
-        std::transform(text.begin(), text.end(), text.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return text;
-    };
-    // Windows: the AppUserModelID names the application outright - a Store
-    // application has no program file to match.
-    if (!window.appUserModelId.empty()) {
-        const std::string id = lower(window.appUserModelId);
-        for (const UCDesktopEntry& entry : applications) {
-            if (!entry.appUserModelId.empty() && lower(entry.appUserModelId) == id) return &entry;
-        }
-    }
-    const std::string appClass = lower(window.appClass);
-    const std::string appName = lower(window.appName);
+namespace {
+
+// MatchApplication's passes for a window whose class and instance are
+// `appClass` and `appName`, lower-cased.
+const UCDesktopEntry* MatchWindowSpelling(const std::string& appClass, const std::string& appName,
+                                          const std::vector<UCDesktopEntry>& applications) {
     if (appClass.empty() && appName.empty()) return nullptr;
     auto spells = [&](const std::string& value) {
         if (value.empty()) return false;
-        const std::string candidate = lower(value);
+        const std::string candidate = LowerAscii(value);
         return candidate == appClass || candidate == appName;
     };
     // The entry that says which windows are its own decides; the rest is
@@ -764,7 +753,7 @@ const UCDesktopEntry* UltraCanvasDesktopShell::MatchApplication(const DesktopWin
     for (const UCDesktopEntry& entry : applications) {
         // The file name, not the stem: "gimp-2.10" has no extension to lose.
         std::string program = entry.program.empty() ? std::string() : PathToUtf8(PathFromUtf8(entry.program).filename());
-        if (program.size() > 4 && lower(program.substr(program.size() - 4)) == ".exe") program.resize(program.size() - 4);
+        if (program.size() > 4 && LowerAscii(program.substr(program.size() - 4)) == ".exe") program.resize(program.size() - 4);
         if (spells(program)) return &entry;
     }
     for (const UCDesktopEntry& entry : applications) {
@@ -772,6 +761,35 @@ const UCDesktopEntry* UltraCanvasDesktopShell::MatchApplication(const DesktopWin
     }
     for (const UCDesktopEntry& entry : applications) {
         if (spells(entry.name)) return &entry;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+const UCDesktopEntry* UltraCanvasDesktopShell::MatchApplication(const DesktopWindowInfo& window,
+                                                                const std::vector<UCDesktopEntry>& applications) {
+    // Windows: the AppUserModelID names the application outright - a Store
+    // application has no program file to match.
+    if (!window.appUserModelId.empty()) {
+        const std::string id = LowerAscii(window.appUserModelId);
+        for (const UCDesktopEntry& entry : applications) {
+            if (!entry.appUserModelId.empty() && LowerAscii(entry.appUserModelId) == id) return &entry;
+        }
+    }
+    const std::string appClass = LowerAscii(window.appClass);
+    const std::string appName = LowerAscii(window.appName);
+    if (const UCDesktopEntry* entry = MatchWindowSpelling(appClass, appName, applications)) return entry;
+    // A window whose class is a reverse-DNS id - an UltraCanvas
+    // application's bus id ("org.ultraos.ultramail"), a Flatpak's
+    // ("org.gnome.Nautilus") - and no entry under it: one of the id's parts
+    // after the domain ("ultramail"), the last first, as FindApplicationIcon
+    // and OpenApplication read an id. The class's parts before the
+    // instance's.
+    for (const std::string& id : {appClass, appName}) {
+        const std::vector<std::string> names = ApplicationIdNames(id);
+        for (size_t i = 1; i < names.size(); ++i)   // [0] is the id itself, tried above
+            if (const UCDesktopEntry* entry = MatchWindowSpelling(names[i], names[i], applications)) return entry;
     }
     return nullptr;
 }

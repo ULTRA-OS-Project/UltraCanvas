@@ -462,8 +462,11 @@ namespace UltraCanvas {
         // The application a window belongs to, among `applications`
         // (ListApplications): the entry whose StartupWMClass is the window's
         // WM_CLASS, else whose program, icon name or name the window's class
-        // or instance spells (case aside: "Gimp-2.10" is gimp-2.10's).
-        // nullptr when none matches.
+        // or instance spells (case aside: "Gimp-2.10" is gimp-2.10's). A
+        // class or instance that is a reverse-DNS id with no entry of its
+        // own ("org.ultraos.ultramail", an UltraCanvas application's bus id)
+        // is then read by its parts after the domain ("ultramail"), the last
+        // first, as FindApplicationIcon reads an id. nullptr when none matches.
         static const UCDesktopEntry* MatchApplication(const DesktopWindowInfo& window,
                                                       const std::vector<UCDesktopEntry>& applications);
         // Start an application from its entry, detached: the launcher is never

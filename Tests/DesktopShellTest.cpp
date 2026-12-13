@@ -1890,6 +1890,13 @@ int main(int argc, char** argv) {
         Check(match("kate-editor", "kate") == "Kate", "StartupWMClass wins over a later guess");
         Check(match("xterm", "xterm") == "(none)", "a window of no listed application has none");
         Check(match("", "") == "(none)", "nor has a window with no class");
+        // A window classed by an UltraCanvas application's bus id: its
+        // application by the id's last part, the entry's StartupWMClass.
+        Check(match("org.ultraos.ultrapaint", "") == "UltraPaint",
+              "a bus id as the class names its application (got " + match("org.ultraos.ultrapaint", "") + ")");
+        Check(match("", "org.ultraos.kate") == "Kate", "so does one as the instance, by the program");
+        Check(match("org.ultraos.nobody", "") == "(none)", "a bus id no application has names none");
+        Check(match("ultraos.kate", "") == "(none)", "a two-part name is not split (no domain to drop)");
     }
 
     // ===== THE SCREENSHOT NAME =====
