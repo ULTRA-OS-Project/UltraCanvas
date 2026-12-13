@@ -324,9 +324,14 @@ namespace UltraCanvas {
         // ("5319275a.WhatsAppDesktop_cv1g1gvanyjgm!App",
         // "Telegram.TelegramDesktop"), whose icon is the one the Start menu
         // shows; elsewhere, and when Windows lists nothing under it, an
-        // icon-theme name or desktop-entry id ("telegram"). "" when none is
-        // found. Cached for the process; the first look for an id can take
-        // a moment on Windows (the shell is asked).
+        // icon-theme name or desktop-entry id ("telegram"); failing that,
+        // the entry of ListApplications whose AppUserModelID, StartupWMClass
+        // (the window class), program, icon name or name is the id - or, for
+        // a reverse-DNS id such as an UltraCanvas application's bus id
+        // ("org.ultraos.ultramail"), one of its parts after the domain
+        // ("ultramail"), the last first. "" when none is found. Cached for
+        // the process (the applications list for a minute); the first look
+        // for an id can take a moment (the shell is asked, the list is read).
         static std::string FindApplicationIcon(const std::string& appId, int size = 48);
         // Brings the application known only by `appId` - what a notification
         // names its sender with - in front: a window of it that is open is

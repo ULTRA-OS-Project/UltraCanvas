@@ -299,13 +299,91 @@ bool UltraCanvasDesktopShell::KillWindowProcess(uint64_t id, std::string* error)
     if (error) *error = reason;
     return false;
 }
+namespace {
+
+std::string LowerAscii(std::string text) {
+    for (char& ch : text) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    return text;
+}
+
+// The names an application id may stand for in the applications list: the
+// id itself, then - for a reverse-DNS id ("org.ultraos.ultramail",
+// "org.ultraos.ultradesktop.battery") - its parts after the domain, the last
+// first ("ultramail"; "battery", "ultradesktop"). Lower-cased.
+std::vector<std::string> ApplicationIdNames(const std::string& appId) {
+    std::vector<std::string> names{LowerAscii(appId)};
+    std::vector<std::string> parts;
+    size_t start = 0;
+    while (start <= appId.size()) {
+        const size_t dot = appId.find('.', start);
+        parts.push_back(LowerAscii(appId.substr(start, dot == std::string::npos ? std::string::npos : dot - start)));
+        if (dot == std::string::npos) break;
+        start = dot + 1;
+    }
+    for (size_t i = parts.size(); parts.size() >= 3 && i-- > 2;)
+        if (!parts[i].empty()) names.push_back(parts[i]);
+    return names;
+}
+
+// The icon file of the entry in the applications list that `appId` names:
+// its AppUserModelID, StartupWMClass (the window class its windows carry),
+// program, icon name or name is one of ApplicationIdNames, the id's own
+// matches before its parts'. The list is read at most once a minute; the
+// answers are kept with the list they came from.
+std::string ApplicationListIconFile(const std::string& appId, int size) {
+    static std::mutex mutex;
+    static std::vector<UCDesktopEntry> apps;
+    static int listSize = 0;
+    static std::chrono::steady_clock::time_point listedAt;
+    static std::map<std::string, std::string> answers;   // lower-cased id -> file ("" = none)
+    constexpr auto kRelist = std::chrono::minutes(1);
+
+    std::lock_guard<std::mutex> lock(mutex);
+    const auto now = std::chrono::steady_clock::now();
+    const std::string key = LowerAscii(appId);
+    const bool fresh = listSize == size && now - listedAt < kRelist;
+    if (fresh) {
+        auto known = answers.find(key);
+        if (known != answers.end()) return known->second;
+    } else {
+        apps = UltraCanvasDesktopShell::ListApplications(size);
+        listSize = size;
+        listedAt = now;
+        answers.clear();
+    }
+    std::string file;
+    for (const std::string& name : ApplicationIdNames(appId)) {
+        auto is = [&](const std::string& value) { return !value.empty() && LowerAscii(value) == name; };
+        for (const UCDesktopEntry& entry : apps) {
+            if (entry.iconFile.empty()) continue;
+            const std::string program = entry.program.empty() ? std::string()
+                                        : PathToUtf8(PathFromUtf8(entry.program).stem());
+            if (is(entry.appUserModelId) || is(entry.startupWMClass) || is(program) || is(entry.iconName) ||
+                is(entry.name)) {
+                file = entry.iconFile;
+                break;
+            }
+        }
+        if (!file.empty()) break;
+    }
+    answers[key] = file;
+    return file;
+}
+
+} // namespace
+
 std::string UltraCanvasDesktopShell::FindApplicationIcon(const std::string& appId, int size) {
     if (appId.empty()) return std::string();
 #ifdef _WIN32
     std::string file = DesktopShellBackend::AppUserModelIdIconFile(appId, size);
     if (!file.empty()) return file;
 #endif
-    return FindDesktopIconFile(appId, size);
+    std::string themed = FindDesktopIconFile(appId, size);
+    if (!themed.empty()) return themed;
+    // An UltraCanvas application on the bus ("org.ultraos.ultramail"), or
+    // one whose id is not an icon name: its entry in the applications list,
+    // by the window class or program its id names.
+    return ApplicationListIconFile(appId, size);
 }
 
 bool UltraCanvasDesktopShell::OpenApplication(const std::string& appId, std::string* error) {

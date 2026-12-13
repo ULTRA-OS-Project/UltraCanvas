@@ -1831,6 +1831,23 @@ int main(int argc, char** argv) {
             Check(apps[1].name == "My Writer", "the user's entry shadows the system's");
             Check(apps[1].comment == "Writes", "the entry's fields come through");
         }
+
+        // A notification's application by the id it posts on the bus: an
+        // UltraCanvas application's reverse-DNS id names its window class,
+        // whose entry has the icon (an icon theme has no "org.ultraos.mailer").
+        const fs::path mailerIcon = scratch / "icons" / "Mailer.svg";
+        WriteFile(mailerIcon, "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/>");
+        WriteFile(scratch / "system/applications/Mailer.desktop",
+                  "[Desktop Entry]\nType=Application\nName=Ultra Mailer\nExec=true\nStartupWMClass=Mailer\n"
+                  "Icon=" + PathToUtf8(mailerIcon) + "\n");
+        const std::string byBusId = UltraCanvasDesktopShell::FindApplicationIcon("org.ultraos.mailer", 32);
+        std::error_code same;
+        Check(!byBusId.empty() && fs::equivalent(PathFromUtf8(byBusId), mailerIcon, same),
+              "a bus id finds its application's icon by the window class: " + byBusId);
+        Check(UltraCanvasDesktopShell::FindApplicationIcon("MAILER", 32) == byBusId,
+              "the window class itself, in any case");
+        Check(UltraCanvasDesktopShell::FindApplicationIcon("org.ultraos.nobody", 32).empty(),
+              "an id no application has finds nothing");
     }
 
 #endif
