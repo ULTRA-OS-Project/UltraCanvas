@@ -120,6 +120,7 @@ private:
     void UpdateCounts();
     // The cards' width: as many columns of at least 280 px as the grid has
     // room for, sharing its width; again when the window or the page changes it.
+    float GridRoom() const;   // the grid's width for cards: less padding, page and scrollbar
     float CardWidth() const;
     void LayoutCards();
     void UpdateSampleText();        // the sample labels in place, as the user types
