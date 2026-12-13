@@ -117,15 +117,24 @@ std::shared_ptr<UltraCanvasLabel> FontLine(const std::string& id, const std::str
     return label;
 }
 
-// A preview strip is a picture, and a picture takes the press for itself:
-// the card under it would never hear of it. The strip answers with the card's
-// own click, so the whole card opens the family's page.
-void ClickThrough(UltraCanvasUIElement* sample, const std::function<void()>& onClick) {
-    if (auto* image = dynamic_cast<UltraCanvasImageElement*>(sample)) {
-        image->SetClickable(true);
-        image->onClick = onClick;
+// The cards' grid: once laid out it says how wide its content really came
+// out - less the scrollbar when there is one, the whole width when there is
+// none - and the cards are fitted to that and laid out again.
+class CardGrid : public UltraCanvasContainer {
+public:
+    using UltraCanvasContainer::UltraCanvasContainer;
+    // The content width; true when the cards were resized for it.
+    std::function<bool(float)> onArranged;
+
+    void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override {
+        UltraCanvasContainer::Arrange(finalRect, ctx);
+        // Twice at most: refitted cards can bring the scrollbar once, and
+        // narrower cards are only ever taller, so it then stays.
+        for (int pass = 0; pass < 2 && onArranged &&
+                           onArranged(static_cast<float>(GetContentArea().width)); ++pass)
+            UltraCanvasContainer::Arrange(finalRect, ctx);
     }
-}
+};
 
 std::shared_ptr<UltraCanvasButton> Pill(const std::string& id, const std::string& text, bool primary,
                                         float minWidth = 88.0f) {
@@ -249,7 +258,15 @@ bool FontFinderWindow::Create() {
     body->layout.SetFlexRow().SetFlexGap(kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     body->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
 
-    grid_ = CreateScrollableContainer("ff.grid", 0, 0, 0, 0);
+    auto grid = std::make_shared<CardGrid>("ff.grid", 0, 0, 0, 0);
+    ContainerStyle gridStyle = grid->GetContainerStyle();
+    gridStyle.forceShowVerticalScrollbar = true;   // as CreateScrollableContainer
+    gridStyle.forceShowHorizontalScrollbar = false;
+    gridStyle.autoShowScrollbars = true;
+    grid->SetContainerStyle(gridStyle);
+    // The cards fill the width the grid really has, scrollbar or none.
+    grid->onArranged = [this](float content) { return content > 0.0f && FitCards(CardWidthFor(content)); };
+    grid_ = grid;
     grid_->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap)
         .SetFlexAlignItems(CSSLayout::AlignItems::Start);
     grid_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
@@ -276,7 +293,7 @@ bool FontFinderWindow::Create() {
     window->AddChild(main);
 
     windowWidth_ = config.width;
-    cardWidth_ = CardWidth();
+    cardWidth_ = CardWidthFor(GridRoom());
     window->onWindowResize = [this](int width, int) {
         windowWidth_ = width;
         LayoutCards();
@@ -696,22 +713,24 @@ float FontFinderWindow::GridRoom() const {
     float room = static_cast<float>(windowWidth_) - kMainPadding - kGridPadding;
     if (left_) room -= left_->size.width.value;
     if (detail_ && detail_->IsVisible()) room -= kDetailWidth + kGap;
-    // A shown scrollbar takes its track from the content on top of the
-    // padding (UltraCanvasContainer::Arrange): without it a lone column of
-    // cards ran on under the family's page.
+    // A first guess, before the layout: a shown scrollbar takes its track
+    // from the content on top of the padding (UltraCanvasContainer::Arrange).
+    // CardGrid measures the real width afterwards.
     if (grid_) room -= static_cast<float>(grid_->GetContainerStyle().scrollbarStyle.trackSize);
     return room;
 }
 
-float FontFinderWindow::CardWidth() const {
-    const float room = GridRoom();
+float FontFinderWindow::CardWidthFor(float room) {
     const int columns = std::max(1, static_cast<int>((room + kGap) / (kCardWidth + kGap)));
     return std::max(kCardWidth, std::floor((room - kGap * static_cast<float>(columns - 1)) / static_cast<float>(columns)));
 }
 
 void FontFinderWindow::LayoutCards() {
-    const float width = CardWidth();
-    if (std::abs(width - cardWidth_) < 0.5f) return;
+    if (FitCards(CardWidthFor(GridRoom()))) grid_->InvalidateLayout();
+}
+
+bool FontFinderWindow::FitCards(float width) {
+    if (std::abs(width - cardWidth_) < 0.5f) return false;
     cardWidth_ = width;
     for (auto& [id, parts] : cards_) {
         parts.card->size.width = CSSLayout::Dimension::Px(width);
@@ -720,7 +739,7 @@ void FontFinderWindow::LayoutCards() {
             child->size.width = CSSLayout::Dimension::Px(width - kCardPadding);
         parts.card->InvalidateLayout();
     }
-    grid_->InvalidateLayout();
+    return true;
 }
 
 void FontFinderWindow::UpdateCounts() {
@@ -780,8 +799,7 @@ std::shared_ptr<UltraCanvasCard> FontFinderWindow::BuildCard(const FontFamilyEnt
 
     auto sampleBox = Column(id + ".samplebox", 0);
     sampleBox->SetPadding(4, 0, 4, 0);
-    auto sample = BuildSample(family, id + ".sample", cardWidth_ - kCardPadding);
-    sampleBox->AddChild(sample);
+    sampleBox->AddChild(BuildSample(family, id + ".sample", cardWidth_ - kCardPadding));
     card->AddContent(sampleBox);
 
     auto action = card->AddActionButton(id + ".action", Tr("Install"), [this, fid = family.id]() {
@@ -792,7 +810,6 @@ std::shared_ptr<UltraCanvasCard> FontFinderWindow::BuildCard(const FontFamilyEnt
     });
     const std::string fid = family.id;
     card->onClick = [this, fid]() { Select(fid); };
-    ClickThrough(sample.get(), card->onClick);
 
     CardParts parts;
     parts.card = card.get();
@@ -1082,10 +1099,8 @@ void FontFinderWindow::TryFamily(const FontFamilyEntry& family) {
                 const FontFamilyEntry* family = FindFamily(id);
                 if (card != cards_.end() && family) {
                     card->second.sample->ClearChildren();
-                    auto sample = BuildSample(*family, card->second.card->GetIdentifier() + ".sample",
-                                              cardWidth_ - kCardPadding);
-                    ClickThrough(sample.get(), card->second.card->onClick);
-                    card->second.sample->AddChild(sample);
+                    card->second.sample->AddChild(BuildSample(*family, card->second.card->GetIdentifier() + ".sample",
+                                                              cardWidth_ - kCardPadding));
                 }
             } else if (!ok) {
                 std::cerr << "FontFinder: " << error << "\n";
@@ -1141,10 +1156,8 @@ void FontFinderWindow::Install(const std::string& id) {
                 const FontFamilyEntry* family = FindFamily(id);
                 if (card != cards_.end() && family) {
                     card->second.sample->ClearChildren();
-                    auto sample = BuildSample(*family, card->second.card->GetIdentifier() + ".sample",
-                                              cardWidth_ - kCardPadding);
-                    ClickThrough(sample.get(), card->second.card->onClick);
-                    card->second.sample->AddChild(sample);
+                    card->second.sample->AddChild(BuildSample(*family, card->second.card->GetIdentifier() + ".sample",
+                                                              cardWidth_ - kCardPadding));
                 }
             }
             UpdateCardState(id);
@@ -1243,12 +1256,10 @@ void FontFinderWindow::BuildPairings(const FontFamilyEntry& family, float width)
         auto card = CreateCard(id, partner.name, note);
         card->size.width = CSSLayout::Dimension::Px(width);
         card->layoutItem.SetFlexShrink(0).SetFlexGrow(0);
-        auto sample = BuildSample(partner, id + ".sample", width - kCardPadding, 28.0f);
-        card->AddContent(sample);
+        card->AddContent(BuildSample(partner, id + ".sample", width - kCardPadding, 28.0f));
         card->AddActionButton(id + ".compare", Tr("Compare"),
                               [this, a = family.id, b = partner.id]() { CompareWith(a, b); });
         card->onClick = [this, pid = partner.id]() { Select(pid); };
-        ClickThrough(sample.get(), card->onClick);
         detail_->AddChild(card);
         RequestPreview(partner);
     }

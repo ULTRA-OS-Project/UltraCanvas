@@ -120,9 +120,10 @@ private:
     void UpdateCounts();
     // The cards' width: as many columns of at least 280 px as the grid has
     // room for, sharing its width; again when the window or the page changes it.
-    float GridRoom() const;   // the grid's width for cards: less padding, page and scrollbar
-    float CardWidth() const;
+    float GridRoom() const;   // a guess at the grid's width for cards, before the layout
+    static float CardWidthFor(float room);
     void LayoutCards();
+    bool FitCards(float width);     // every card this wide; false when they already are
     void UpdateSampleText();        // the sample labels in place, as the user types
     void UpdateCardState(const std::string& id);
     void Select(const std::string& id);
