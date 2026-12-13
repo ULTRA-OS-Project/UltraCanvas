@@ -4,7 +4,10 @@
 //                   the group headings smaller (their size a choice, the
 //                   card's heading); the settings button at the head's right
 //                   end; the cards' "boxed" style - each sub-category in a
-//                   box of its own
+//                   box of its own; applications dropped on the window are
+//                   added (AddFiles), Remove from Apps window (RemoveApp, the
+//                   Delete key), Properties (ShowProperties) and the start
+//                   options every start uses
 // Version: 0.9.1 - an application's name on its tile in the regular weight,
 //                  not bold: bold is the headings'
 // Version: 0.9.0 - every tile on one grid of columns: a sub-category takes
@@ -28,6 +31,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopAppStarter.h"
+#include "UltraDesktopAppProperties.h"
 
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
@@ -39,6 +43,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasListView.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasTextInput.h"
@@ -52,7 +57,9 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <map>
 #include <mutex>
+#include <set>
 #include <thread>
 
 using namespace UltraCanvas;
@@ -446,6 +453,13 @@ void UltraDesktopAppStarter::Open() {
     }
     window_->InstallEventFilter("appsDrag", [this](const UCEvent& event) { return OnPointerEvent(event); },
                                 {UCEventType::MouseDown, UCEventType::MouseMove, UCEventType::MouseUp});
+    // Programs, shortcuts and desktop entries dragged in from a file manager
+    // or the desktop are added; the Delete key removes the focused tile's
+    // application.
+    window_->InstallEventFilter("appsDropIn", [this](const UCEvent& event) { return OnDropEvent(event); },
+                                {UCEventType::DragEnter, UCEventType::DragOver, UCEventType::Drop});
+    window_->InstallEventFilter("appsKeys", [this](const UCEvent& event) { return OnKeyEvent(event); },
+                                {UCEventType::KeyDown});
 
     // A host that brings its own list (Hooks::applications) is the only
     // source: nothing is read from disk, and the list kept between openings
@@ -471,7 +485,7 @@ void UltraDesktopAppStarter::Open() {
     }
     if (!fresh) {
         work_.Run<AppList>([]() { return ReadApplications(); }, [this](AppList apps) {
-            if (!SameApplications(apps, apps_)) ShowApps(std::move(apps));
+            if (!SameApplications(apps, sourceApps_)) ShowApps(std::move(apps));
         });
     }
 }
@@ -548,7 +562,8 @@ void UltraDesktopAppStarter::Raise() {
 
 void UltraDesktopAppStarter::ShowApps(AppList apps) {
     if (!open_ || !window_ || !apps) return;
-    apps_ = std::move(apps);
+    sourceApps_ = std::move(apps);
+    ComposeApps();
     Rebuild();
 }
 
@@ -601,6 +616,11 @@ void UltraDesktopAppStarter::Rebuild() {
         if (IsCategoryGroup(group.category)) shown += group.count;
     }
     status_->SetText(TrF("{0} of {1} applications", std::to_string(shown), std::to_string(apps_->size())));
+    // What was just added or removed says so, once, in place of the count.
+    if (!notice_.empty()) {
+        status_->SetText(notice_);
+        notice_.clear();
+    }
 
     // A pane is kept only while it is the thing on screen, there is
     // something to show in it and the theme has not changed under it.
@@ -1188,6 +1208,21 @@ void UltraDesktopAppStarter::ShowAppMenu(const UCDesktopEntry& entry, int window
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(entry.name));
     menu_->AddItem(MenuItemData::Action(Tr("Open"), [this, entry]() { Launch(entry); }));
+    if (UltraCanvasDesktopShell::CanLaunchAsAdministrator() && entry.appUserModelId.empty()) {
+        menu_->AddItem(MenuItemData::Action(Tr("Run as administrator"), [this, entry]() {
+            DesktopLaunchOptions options = hooks_.startOptions ? hooks_.startOptions(KeyOf(entry)) : DesktopLaunchOptions();
+            options.asAdministrator = true;
+            std::string error;
+            const bool started = hooks_.launch ? hooks_.launch(entry, options, &error)
+                                               : UltraCanvasDesktopShell::LaunchApplication(entry, {}, options, &error);
+            if (!started) {
+                if (status_) status_->SetText(TrF("Could not start {0}: {1}", entry.name, error));
+                return;
+            }
+            if (hooks_.started) hooks_.started(entry);
+            if (window_) window_->Close();
+        }));
+    }
     if (hooks_.isPinned && hooks_.setPinned) {
         const bool pinned = hooks_.isPinned(entry);
         menu_->AddItem(MenuItemData::Action(pinned ? Tr("Unpin from taskbar") : Tr("Pin to taskbar"),
@@ -1237,6 +1272,12 @@ void UltraDesktopAppStarter::ShowAppMenu(const UCDesktopEntry& entry, int window
             menu_->AddItem(MenuItemData::Action(TrF("Back to {0}", title), [this, entry]() { MoveApp(entry, ""); }));
         }
     }
+    if (hooks_.hide || hooks_.removeAdded) {
+        menu_->AddItem(MenuItemData::Separator());
+        menu_->AddItem(MenuItemData::Action(Tr("Remove from Apps window"), [this, entry]() { RemoveApp(entry); }));
+    }
+    menu_->AddItem(MenuItemData::Separator());
+    menu_->AddItem(MenuItemData::Action(Tr("Properties..."), [this, entry]() { ShowProperties(entry); }));
     PopupElementSettings settings;
     menu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
 }
@@ -1389,9 +1430,146 @@ bool UltraDesktopAppStarter::OnPointerEvent(const UCEvent& event) {
     }
 }
 
+std::string UltraDesktopAppStarter::KeyOf(const UCDesktopEntry& entry) const {
+    return hooks_.keyOf ? hooks_.keyOf(entry) : entry.exec + "|" + entry.name;
+}
+
+void UltraDesktopAppStarter::ComposeApps() {
+    if (!sourceApps_) return;
+    std::set<std::string> hidden;
+    if (hooks_.hidden) {
+        for (const std::string& key : hooks_.hidden()) hidden.insert(key);
+    }
+    auto list = std::make_shared<std::vector<UCDesktopEntry>>();
+    list->reserve(sourceApps_->size());
+    std::set<std::string> keys;
+    for (const UCDesktopEntry& entry : *sourceApps_) {
+        const std::string key = KeyOf(entry);
+        if (hidden.count(key)) continue;
+        keys.insert(key);
+        list->push_back(entry);
+    }
+    // The dropped ones: made into entries once (an icon may be read from the
+    // file), each listed unless it is installed already or was hidden.
+    addedPathOf_.clear();
+    bool addedAny = false;
+    if (hooks_.added) {
+        for (const std::string& path : hooks_.added()) {
+            auto made = addedEntries_.find(path);
+            if (made == addedEntries_.end()) {
+                UCDesktopEntry entry;
+                if (!UltraCanvasDesktopShell::ApplicationEntryFromFile(path, entry, kTileIcon)) continue;
+                made = addedEntries_.emplace(path, std::move(entry)).first;
+            }
+            const std::string key = KeyOf(made->second);
+            if (hidden.count(key) || !keys.insert(key).second) continue;
+            addedPathOf_[key] = path;
+            list->push_back(made->second);
+            addedAny = true;
+        }
+    }
+    if (addedAny) {
+        // Among the installed ones, by name, as they are read.
+        std::stable_sort(list->begin(), list->end(), [](const UCDesktopEntry& a, const UCDesktopEntry& b) {
+            return Lower(a.name) < Lower(b.name);
+        });
+    }
+    apps_ = list;
+}
+
+int UltraDesktopAppStarter::AddFiles(const std::vector<std::string>& paths, const std::string& groupKey) {
+    int added = 0;
+    std::vector<std::string> refused;
+    for (const std::string& path : paths) {
+        UCDesktopEntry entry;
+        if (!UltraCanvasDesktopShell::ApplicationEntryFromFile(path, entry, kTileIcon)) {
+            refused.push_back(PathToUtf8(PathFromUtf8(path).filename()));
+            continue;
+        }
+        addedEntries_[path] = entry;
+        if (hooks_.add) hooks_.add(path);
+        // Dropped on a category: there, as a drag between categories puts it.
+        if (!groupKey.empty() && hooks_.setMoved) hooks_.setMoved(KeyOf(entry), groupKey);
+        ++added;
+    }
+    if (added > 0) {
+        ComposeApps();
+        RebuildSoon();
+    }
+    if (status_) {
+        if (!refused.empty()) {
+            std::string names;
+            for (const std::string& name : refused) names += (names.empty() ? "" : ", ") + name;
+            // Kept through the rebuild only when one comes (something added).
+            notice_ = added > 0 ? TrF("Not an application: {0}", names) : std::string();
+            status_->SetText(TrF("Not an application: {0}", names));
+        } else if (added > 0) {
+            notice_ = TrN("1 application added", "{n} applications added", static_cast<long long>(added));
+            status_->SetText(notice_);
+        }
+    }
+    return added;
+}
+
+void UltraDesktopAppStarter::RemoveApp(const UCDesktopEntry& entry) {
+    const std::string key = KeyOf(entry);
+    const auto added = addedPathOf_.find(key);
+    if (added != addedPathOf_.end() && hooks_.removeAdded) {
+        hooks_.removeAdded(added->second);
+        addedEntries_.erase(added->second);
+    } else if (hooks_.hide) {
+        hooks_.hide(key);
+    } else {
+        return;
+    }
+    ComposeApps();
+    RebuildSoon();
+    notice_ = TrF("{0} removed from the Apps window", entry.name);
+    if (status_) status_->SetText(notice_);
+}
+
+void UltraDesktopAppStarter::ShowProperties(const UCDesktopEntry& entry) {
+    if (!window_) return;
+    if (properties_ && properties_->IsCreated()) properties_->Close();
+    AppPropertiesRequest request;
+    request.entry = entry;
+    const std::string key = KeyOf(entry);
+    if (hooks_.startOptions) request.options = hooks_.startOptions(key);
+    request.added = addedPathOf_.count(key) > 0;
+    if (hooks_.setStartOptions) {
+        auto set = hooks_.setStartOptions;
+        request.onSave = [set, key](const DesktopLaunchOptions& options) { set(key, options); };
+    }
+    properties_ = ShowAppProperties(window_.get(), request);
+}
+
+bool UltraDesktopAppStarter::OnDropEvent(const UCEvent& event) {
+    if (event.type == UCEventType::DragEnter || event.type == UCEventType::DragOver) return true;
+    if (event.type != UCEventType::Drop || event.droppedFiles.empty()) return false;
+    const Point2Df point(static_cast<float>(event.pointerWindow.x), static_cast<float>(event.pointerWindow.y));
+    AddFiles(event.droppedFiles, GroupAt(point));
+    return true;
+}
+
+bool UltraDesktopAppStarter::OnKeyEvent(const UCEvent& event) {
+    if (event.virtualKey != UCKeys::Delete || !window_ || !apps_) return false;
+    UltraCanvasUIElement* focused = window_->GetFocusedElement();
+    if (!focused) return false;
+    for (const auto& [tile, index] : tileApps_) {
+        if (focused == tile || focused->GetParentContainer() == tile) {
+            RemoveApp((*apps_)[index]);
+            return true;
+        }
+    }
+    return false;
+}
+
 void UltraDesktopAppStarter::Launch(const UCDesktopEntry& entry) {
     std::string error;
-    if (!UltraCanvasDesktopShell::LaunchApplication(entry, {}, &error)) {
+    const DesktopLaunchOptions options = hooks_.startOptions ? hooks_.startOptions(KeyOf(entry)) : DesktopLaunchOptions();
+    const bool started = hooks_.launch ? hooks_.launch(entry, options, &error)
+                                       : UltraCanvasDesktopShell::LaunchApplication(entry, {}, options, &error);
+    if (!started) {
         debugOutput << "UltraDesktop: could not start " << entry.name << ": " << error << std::endl;
         if (status_) status_->SetText(TrF("Could not start {0}: {1}", entry.name, error));
         return;

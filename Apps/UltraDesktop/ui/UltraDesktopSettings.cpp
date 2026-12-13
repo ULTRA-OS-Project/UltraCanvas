@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.28.0 - hiddenApps, addedApps, appStartOptions
 // Version: 0.27.0 - appsCardStyle ("classic" or "boxed"), appsCardHeadingSize
 // Version: 0.26.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes
 // Version: 0.25.0 - batteryLowPercent, batteryCriticalPercent
@@ -245,6 +246,21 @@ std::string DesktopSettings::ToJson() const {
     JSONValue moves = JSONValue::MakeObject();
     for (const auto& [key, group] : appMoves) moves.Set(key, group);
     root.Set("appMoves", std::move(moves));
+    JSONValue hiddenList = JSONValue::MakeArray();
+    for (const std::string& key : hiddenApps) hiddenList.Append(JSONValue(key));
+    root.Set("hiddenApps", std::move(hiddenList));
+    JSONValue added = JSONValue::MakeArray();
+    for (const std::string& path : addedApps) added.Append(JSONValue(path));
+    root.Set("addedApps", std::move(added));
+    JSONValue starts = JSONValue::MakeObject();
+    for (const auto& [key, options] : appStartOptions) {
+        if (!options.Any()) continue;
+        JSONValue one = JSONValue::MakeObject();
+        one.Set("asAdministrator", options.asAdministrator);
+        one.Set("compatibilityMode", options.compatibilityMode);
+        starts.Set(key, std::move(one));
+    }
+    root.Set("appStartOptions", std::move(starts));
     JSONSerializeOptions options;
     options.pretty = true;
     return JSON::Serialize(root, options);
@@ -434,6 +450,27 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
         for (const auto& [key, value] : moves.GetMembers()) {
             const std::string group = value.GetString();
             if (!key.empty() && !group.empty()) loaded.appMoves[key] = group;
+        }
+    }
+    // A list of unique, non-empty strings.
+    auto readList = [&root](const char* name, std::vector<std::string>& into) {
+        const JSONValue& list = root.Get(name);
+        if (!list.IsArray()) return;
+        for (size_t i = 0; i < list.GetSize(); ++i) {
+            const std::string value = list.At(i).GetString();
+            if (!value.empty() && std::find(into.begin(), into.end(), value) == into.end()) into.push_back(value);
+        }
+    };
+    readList("hiddenApps", loaded.hiddenApps);
+    readList("addedApps", loaded.addedApps);
+    const JSONValue& starts = root.Get("appStartOptions");
+    if (starts.IsObject()) {
+        for (const auto& [key, value] : starts.GetMembers()) {
+            if (key.empty() || !value.IsObject()) continue;
+            AppStartOptions options;
+            options.asAdministrator = value.Get("asAdministrator").GetBoolean(false);
+            options.compatibilityMode = value.Get("compatibilityMode").GetString("");
+            if (options.Any()) loaded.appStartOptions[key] = options;
         }
     }
     *this = std::move(loaded);

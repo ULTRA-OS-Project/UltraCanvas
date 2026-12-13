@@ -2,6 +2,9 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.14.3 - the Apps window: applications dropped on it, removed from it, and how each
+//                  starts (hiddenApps, addedApps, appStartOptions); removed ones shown again
+//                  from UOS-Settings
 // Version: 0.14.2 - the Apps window: its settings button opens UOS-Settings on Launcher > Display;
 //                  the cards' style and heading size taken over from there
 // Version: 0.14.1 - the other monitors get wallpaper windows only where the desktop shell has a
@@ -2909,6 +2912,47 @@ void UltraDesktopWindow::OpenAppStarter() {
         }
         SaveSettings();
     };
+    // Removed from the window, dropped on it, and how each starts.
+    hooks.hidden = [this]() { return settings_.hiddenApps; };
+    hooks.hide = [this](const std::string& key) {
+        if (key.empty()) return;
+        auto& hidden = settings_.hiddenApps;
+        if (std::find(hidden.begin(), hidden.end(), key) == hidden.end()) hidden.push_back(key);
+        SaveSettings();
+    };
+    hooks.added = [this]() { return settings_.addedApps; };
+    hooks.add = [this](const std::string& path) {
+        auto& added = settings_.addedApps;
+        if (path.empty() || std::find(added.begin(), added.end(), path) != added.end()) return;
+        added.push_back(path);
+        SaveSettings();
+    };
+    hooks.removeAdded = [this](const std::string& path) {
+        auto& added = settings_.addedApps;
+        added.erase(std::remove(added.begin(), added.end(), path), added.end());
+        SaveSettings();
+    };
+    hooks.startOptions = [this](const std::string& key) {
+        DesktopLaunchOptions options;
+        const auto found = settings_.appStartOptions.find(key);
+        if (found != settings_.appStartOptions.end()) {
+            options.asAdministrator = found->second.asAdministrator;
+            options.compatibilityMode = found->second.compatibilityMode;
+        }
+        return options;
+    };
+    hooks.setStartOptions = [this](const std::string& key, const DesktopLaunchOptions& options) {
+        if (key.empty()) return;
+        if (options.Any()) {
+            DesktopSettings::AppStartOptions kept;
+            kept.asAdministrator = options.asAdministrator;
+            kept.compatibilityMode = options.compatibilityMode;
+            settings_.appStartOptions[key] = kept;
+        } else {
+            settings_.appStartOptions.erase(key);
+        }
+        SaveSettings();
+    };
     appStarter_ = std::make_shared<UltraDesktopAppStarter>(std::move(hooks));
     appStarter_->Open();
 }
@@ -3359,6 +3403,9 @@ void UltraDesktopWindow::CheckSettingsFile() {
                                     static_cast<size_t>(settings_.recentAppsShown), settings_.appsIconPlate);
         }
     }
+    // The applications shown again there ("Show removed applications"): an
+    // open window lists them at its next opening.
+    if (written.hiddenApps != settings_.hiddenApps) settings_.hiddenApps = written.hiddenApps;
     // The cards' style and heading size (the same page).
     if (written.appsCardStyle != settings_.appsCardStyle ||
         written.appsCardHeadingSize != settings_.appsCardHeadingSize) {

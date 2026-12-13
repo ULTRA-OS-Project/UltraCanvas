@@ -1,6 +1,7 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.30.0 - Launcher > Display: Removed apps, and a button that shows them again
 // Version: 0.29.0 - Launcher > Display: Card style (classic, or the sub-categories in boxes) and
 //                  Card headings (the category names' size)
 // Version: 0.28.1 - Launcher > Display: Cards first in the Apps window's choices (the default)
@@ -636,6 +637,35 @@ void UOSSettingsWindow::BuildLauncherPage() {
     };
     addRow("uos-la-cardheading-row", Tr("Card headings"), appsCardHeading_);
 
+    // The applications removed from the Apps window (its right-click menu):
+    // how many, and a button that lists them all again.
+    {
+        auto field = std::make_shared<UltraCanvasContainer>("uos-la-removed");
+        field->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        removedApps_ = MakeLabel("uos-la-removed-count", "", TextFontSize());
+        removedApps_->layoutItem.SetFlexShrink(0);
+        field->AddChild(removedApps_);
+        showRemovedApps_ = std::make_shared<UltraCanvasButton>("uos-la-removed-show", 0, 0, 150, 28,
+                                                                Tr("Show them again"));
+        showRemovedApps_->SetFontSize(TextFontSize());
+        showRemovedApps_->layoutItem.SetFlexShrink(0);
+        showRemovedApps_->SetOnClick([this]() {
+            const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+            if (path.empty()) return;
+            UltraDesktop::DesktopSettings settings;
+            std::string error;
+            settings.Load(path, &error);
+            settings.hiddenApps.clear();
+            if (!settings.Save(path, &error) && launcherStatus_) {
+                launcherStatus_->SetText(TrF("Not saved: {0}", error));
+                return;
+            }
+            RefreshLauncherPage();
+        });
+        field->AddChild(showRemovedApps_);
+        addRow("uos-la-removed-row", Tr("Removed apps"), field);
+    }
+
     FitCaptionColumn(captions);
     page->AddChild(body);
 
@@ -656,6 +686,10 @@ void UOSSettingsWindow::BuildLauncherPage() {
                "them as group boxes, with your taskbar's pins first, as a card per "
                "category, or as a tree beside a list; the switch at the window's top "
                "left changes it too."),
+            Tr("Removed apps: the applications you removed from the Apps window with its "
+               "right-click menu - they stay installed. Show them again lists them all "
+               "again. An application you dropped on the Apps window is added to it; "
+               "removing it lets it go."),
             Tr("Card style and Card headings: how the cards show a split category - its "
                "sub-categories side by side under their names, or each in a box of its "
                "own - and how large the category's name is on its card. The settings "
@@ -684,6 +718,12 @@ void UOSSettingsWindow::RefreshLauncherPage() {
     if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
     if (appsIconPlate_) appsIconPlate_->SetChecked(settings.appsIconPlate);
     if (appsCardStyle_) appsCardStyle_->SetSelectedIndex(settings.appsCardStyle == "boxed" ? 1 : 0, false);
+    if (removedApps_) {
+        removedApps_->SetText(settings.hiddenApps.empty()
+                ? Tr("None")
+                : TrN("1 application", "{n} applications", static_cast<long long>(settings.hiddenApps.size())));
+    }
+    if (showRemovedApps_) showRemovedApps_->SetDisabled(settings.hiddenApps.empty());
     if (appsCardHeading_) {
         appsCardHeading_->SetSelectedIndex(NearestChoice(kCardHeadingChoices, settings.appsCardHeadingSize), false);
     }

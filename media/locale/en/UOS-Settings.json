@@ -18,6 +18,7 @@
     "Left",
     "Network",
     "Never",
+    "None",
     "Normal",
     "Not saved: {0}",
     "Notifications",
@@ -34,6 +35,10 @@
   ],
   "\"The Windows desktop\", or \"Switch back to the Windows desktop\" on the desktop's settings button, brings Explorer back at once. If the desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", UltraDesktop --restore-desktop.": "\"The Windows desktop\", or \"Switch back to the Windows desktop\" on the desktop's settings button, brings Explorer back at once. If the desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", UltraDesktop --restore-desktop.",
   "\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button.": "\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button.",
+  "1 application": {
+    "one": "1 application",
+    "other": "{n} applications"
+  },
   "A choice": "A choice",
   "A device with a certificate a certificate authority vouches for is never listed: it is checked the ordinary way.": "A device with a certificate a certificate authority vouches for is never listed: it is checked the ordinary way.",
   "A field": "A field",
@@ -162,6 +167,8 @@
   "Registered for this Windows account:": "Registered for this Windows account:",
   "Registrations": "Registrations",
   "Remove all": "Remove all",
+  "Removed apps": "Removed apps",
+  "Removed apps: the applications you removed from the Apps window with its right-click menu - they stay installed. Show them again lists them all again. An application you dropped on the Apps window is added to it; removing it lets it go.": "Removed apps: the applications you removed from the Apps window with its right-click menu - they stay installed. Show them again lists them all again. An application you dropped on the Apps window is added to it; removing it lets it go.",
   "Removed {n} registration.": {
     "one": "Removed {n} registration.",
     "other": "Removed {n} registrations."
@@ -182,6 +189,7 @@
   "Settings file: {0}": "Settings file: {0}",
   "Share prices": "Share prices",
   "Show the weather beside the clock": "Show the weather beside the clock",
+  "Show them again": "Show them again",
   "Small": "Small",
   "Source": "Source",
   "Start with the desktop": "Start with the desktop",

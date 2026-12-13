@@ -3,6 +3,10 @@
   "@translated-by": "machine draft 2026-11-05, reviewed by -",
   "\"The Windows desktop\", or \"Switch back to the Windows desktop\" on the desktop's settings button, brings Explorer back at once. If the desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", UltraDesktop --restore-desktop.": "„Der Windows-Schreibtisch“ oder „Zurück zum Windows-Schreibtisch“ an der Einstellungsschaltfläche des Schreibtischs holt Explorer sofort zurück. Falls der Schreibtisch einmal nicht reagiert: Ctrl+Shift+Esc, „Neuen Task ausführen“, UltraDesktop --restore-desktop.",
   "\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button.": "„ultrafiler“: UltraFiler zeigt seine RAM-Disk oder bietet an, eine anzulegen. Ein Ordner: Dieser Ordner wird geöffnet. Leer: keine Schaltfläche für die RAM-Disk.",
+  "1 application": {
+    "one": "{n} Anwendung",
+    "other": "{n} Anwendungen"
+  },
   "A choice": "Eine Auswahl",
   "A device with a certificate a certificate authority vouches for is never listed: it is checked the ordinary way.": "Ein Gerät mit einem Zertifikat, für das eine Zertifizierungsstelle bürgt, wird nie aufgeführt: Es wird auf dem üblichen Weg geprüft.",
   "A field": "Ein Feld",
@@ -106,6 +110,8 @@
   "Registered for this Windows account:": "Für dieses Windows-Konto registriert:",
   "Registrations": "Registrierungen",
   "Remove all": "Alle entfernen",
+  "Removed apps": "Entfernte Apps",
+  "Removed apps: the applications you removed from the Apps window with its right-click menu - they stay installed. Show them again lists them all again. An application you dropped on the Apps window is added to it; removing it lets it go.": "Entfernte Apps: die Anwendungen, die Sie über das Kontextmenü aus dem Anwendungsfenster entfernt haben - sie bleiben installiert. Wieder anzeigen listet sie alle wieder auf. Eine Anwendung, die Sie auf das Anwendungsfenster ziehen, wird hinzugefügt; Entfernen gibt sie wieder frei.",
   "Removed {n} registration.": {
     "one": "{n} Registrierung entfernt.",
     "other": "{n} Registrierungen entfernt."
@@ -119,6 +125,7 @@
   "Saved. Every application follows it now.": "Gespeichert. Alle Anwendungen folgen dem jetzt.",
   "Second battery warning": "Zweite Akkuwarnung",
   "Settings file: {0}": "Einstellungsdatei: {0}",
+  "Show them again": "Wieder anzeigen",
   "Small": "Klein",
   "Start with the desktop": "Mit dem Schreibtisch starten",
   "Sticker board (Unsorted)": "Stickertafel (Unsortiert)",

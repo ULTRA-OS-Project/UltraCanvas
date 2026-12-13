@@ -42,7 +42,11 @@
 // Version: 0.10.0 - the display switch as icons, the cards first and the
 //                   default; a settings button (Hooks::openSettings); the
 //                   cards' style and heading size (Hooks::cardStyle,
-//                   Hooks::headingSize, SetCardLook)
+//                   Hooks::headingSize, SetCardLook); applications dropped on
+//                   the window are added (Hooks::added, AddFiles), Remove from
+//                   Apps window (Hooks::hidden, RemoveApp, the Delete key),
+//                   Properties with how an application starts (Hooks::
+//                   startOptions, ShowProperties)
 // Version: 0.9.0 - one grid of columns for every tile (a sub-category takes
 //                  its tiles' columns; the group boxes share them across the
 //                  window); the icon's plate is a choice (Hooks::iconPlate,
@@ -73,6 +77,7 @@
 #include "UltraDesktopPanelWork.h"
 
 #include "UltraCanvasDesktopEntry.h"
+#include "UltraCanvasDesktopShell.h"   // DesktopLaunchOptions
 
 #include "UltraCanvasWindow.h"
 
@@ -139,6 +144,27 @@ public:
         // of the system settings (UOS-Settings > Launcher > Display). Unset,
         // the window has no settings button.
         std::function<void()> openSettings;
+        // Applications removed from the window (DesktopSettings::hiddenApps,
+        // by keyOf): not listed. hide(key) removes one; the application
+        // itself stays installed.
+        std::function<std::vector<std::string>()> hidden;
+        std::function<void(const std::string& key)> hide;
+        // Programs, shortcuts and desktop entries dropped on the window
+        // (DesktopSettings::addedApps, by path): listed beside the installed
+        // ones. add(path) keeps a new one, removeAdded(path) lets one go -
+        // "Remove from Apps window" on an added application.
+        std::function<std::vector<std::string>()> added;
+        std::function<void(const std::string& path)> add;
+        std::function<void(const std::string& path)> removeAdded;
+        // How an application starts (DesktopSettings::appStartOptions, by
+        // keyOf): as administrator, in a compatibility mode. Properties shows
+        // and sets it; every start from the window uses it.
+        std::function<UltraCanvas::DesktopLaunchOptions(const std::string& key)> startOptions;
+        std::function<void(const std::string& key, const UltraCanvas::DesktopLaunchOptions&)> setStartOptions;
+        // Starts an application - the framework's LaunchApplication with the
+        // options, when unset. A test hands one in that starts nothing.
+        std::function<bool(const UltraCanvas::UCDesktopEntry&, const UltraCanvas::DesktopLaunchOptions&,
+                           std::string* error)> launch;
         // The taskbar's pins (history keys, in the taskbar's order): the
         // group boxes' Pinned group, shown only when there are any.
         std::function<std::vector<std::string>()> pinned;
@@ -176,6 +202,24 @@ public:
     void SetOptions(const std::string& display, size_t splitAbove, size_t recentShown, bool iconPlate);
     // The same for the cards' look (Hooks::cardStyle, Hooks::headingSize).
     void SetCardLook(const std::string& cardStyle, int headingSize);
+
+    // Files dropped on the window (or handed in by a test): every one that
+    // is an application - a desktop entry, a shortcut, a program, an .app
+    // bundle - is added (Hooks::add) and, dropped on a category
+    // (`groupKey`), put there; the rest are named in the status. Returns
+    // how many were added.
+    int AddFiles(const std::vector<std::string>& paths, const std::string& groupKey = "");
+    // "Remove from Apps window": an added application is let go of
+    // (Hooks::removeAdded), an installed one hidden (Hooks::hide).
+    void RemoveApp(const UltraCanvas::UCDesktopEntry& entry);
+    // The application's Properties (UltraDesktopAppProperties.h): its
+    // window, kept while it is open, for a test to look into.
+    void ShowProperties(const UltraCanvas::UCDesktopEntry& entry);
+    const std::shared_ptr<UltraCanvas::UltraCanvasWindow>& PropertiesWindow() const { return properties_; }
+    // The applications listed now - the installed ones less those removed,
+    // with the ones dropped on the window - in the order the window keeps
+    // them.
+    const AppList& Applications() const { return apps_; }
 
     // Show these applications in place of the ones the window read for
     // itself: the window's own loader calls this, and so does a host - or a
@@ -251,6 +295,15 @@ private:
     // filter box would move under the pointer.
     void FitWindow(float cardsHeight);
     void Launch(const UltraCanvas::UCDesktopEntry& entry);
+    // The history key of an entry: Hooks::keyOf, else its command and name.
+    std::string KeyOf(const UltraCanvas::UCDesktopEntry& entry) const;
+    // apps_ from sourceApps_: the hidden ones out, the added ones in.
+    void ComposeApps();
+    // Files dropped from another program (the window's event filter): AddFiles
+    // on the category under the pointer.
+    bool OnDropEvent(const UltraCanvas::UCEvent& event);
+    // The Delete key on a focused tile: RemoveApp.
+    bool OnKeyEvent(const UltraCanvas::UCEvent& event);
     void ShowAppMenu(const UltraCanvas::UCDesktopEntry& entry, int windowX, int windowY);
 
     // ----- Dragging an application to another category -----
@@ -303,7 +356,12 @@ private:
     int tileNo_ = 0;                  // the next tile's number, for its identifiers
     bool fitted_ = false;    // FitWindow has sized this opening's window
     int builtLines_ = 0;     // LineLayoutOf the width the tiles were laid out for
-    AppList apps_;
+    AppList apps_;           // what the window lists (ComposeApps)
+    AppList sourceApps_;     // the installed applications, as read or handed in
+    std::map<std::string, std::string> addedPathOf_;                    // key -> the dropped file
+    std::map<std::string, UltraCanvas::UCDesktopEntry> addedEntries_;   // path -> its entry, made once
+    std::shared_ptr<UltraCanvas::UltraCanvasWindow> properties_;
+    std::string notice_;     // the status after the next rebuild: what was added or removed
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> displaySwitch_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filterBox_;

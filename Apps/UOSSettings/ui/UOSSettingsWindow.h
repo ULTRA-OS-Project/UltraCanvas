@@ -42,6 +42,8 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.24.0 - Launcher > Display: Removed apps - how many, and Show them again
+//                  (removedApps_, showRemovedApps_)
 // Version: 0.23.0 - Launcher > Display: the cards' style and heading size (appsCardStyle_,
 //                  appsCardHeading_)
 // Version: 0.22.0 - Desktop: when the screen is dimmed and the computer suspended while nobody
@@ -222,6 +224,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> appsIconPlate_; // each icon on a background plate
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsCardStyle_;   // the cards: classic or boxed sub-categories
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsCardHeading_; // the cards' heading size, px
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> removedApps_;         // how many are removed from the Apps window
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> showRemovedApps_;    // shows them all again
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> launcherStatus_;
     // Desktop > Widgets.
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> weatherOnBar_;

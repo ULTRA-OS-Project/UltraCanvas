@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.27.0 - the Apps window: hiddenApps, addedApps, appStartOptions
 // Version: 0.26.0 - appsCardStyle, appsCardHeadingSize: the cards' look
 // Version: 0.25.0 - appsDisplay: cards is the default
 // Version: 0.24.0 - trayOnBar: the other programs' tray icons that have a place of their own on the info bar
@@ -345,6 +346,26 @@ struct DesktopSettings {
     // window: PinKey -> the category's key ("office", "games", or
     // "folder:<Start-menu folder>").
     std::map<std::string, std::string> appMoves;
+    // Applications the person removed from the Apps window (PinKeys): not
+    // listed until they are shown again (UOS-Settings > Launcher > Display).
+    // The application itself stays installed.
+    std::vector<std::string> hiddenApps;
+    // Programs, shortcuts and desktop entries the person dropped on the Apps
+    // window, by their path (UltraCanvasDesktopShell::ApplicationEntryFromFile
+    // makes their entries); listed beside the installed ones until removed.
+    std::vector<std::string> addedApps;
+    // How an application starts, from its Properties (PinKey -> options): as
+    // administrator, and on Windows in a compatibility mode ("WIN7RTM" ...).
+    struct AppStartOptions {
+        bool asAdministrator = false;
+        std::string compatibilityMode;
+        bool Any() const { return asAdministrator || !compatibilityMode.empty(); }
+        bool operator==(const AppStartOptions& o) const {
+            return asAdministrator == o.asAdministrator && compatibilityMode == o.compatibilityMode;
+        }
+        bool operator!=(const AppStartOptions& o) const { return !(*this == o); }
+    };
+    std::map<std::string, AppStartOptions> appStartOptions;
 
     // "<config dir>/ultraos/desktop.json": $XDG_CONFIG_HOME, else ~/.config
     // (%APPDATA% on Windows, ~/Library/Application Support on macOS - the
