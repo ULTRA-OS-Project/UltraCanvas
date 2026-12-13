@@ -3548,6 +3548,20 @@ if(TARGET UltraCanvasLaTeX)
     endforeach()
 endif()
 
+# "Report a problem" starts UltraFeedback by name (UltraCanvasDesktopShell::
+# LaunchProgram, which looks beside the running executable and then in the
+# build tree's other output folders). Another build-order dependency, not a
+# link: building and debugging one of these apps alone in an IDE builds the
+# report window with it, so the menu entry has something to start.
+if(TARGET UltraFeedback)
+    foreach(_uc_app Texter UltraTexter UltraPaint ArtCreator UltraOffice UltraClipboard)
+        if(TARGET ${_uc_app})
+            add_dependencies(${_uc_app} UltraFeedback)
+        endif()
+    endforeach()
+    unset(_uc_app)
+endif()
+
 # ===== PACKAGE CONFIGURATION =====
 # UltraCanvasConfig.cmake, its version file and the UltraCanvasTargets export
 # are generated and installed by UltraCanvas/CMakeLists.txt ("INSTALLATION AND

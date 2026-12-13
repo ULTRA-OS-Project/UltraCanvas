@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """What scripts/make_msix_layout.py --app puts in the package of one
-application: its program, the DLLs the import tables reach from it, from the
+application: its program, the companions beside it (UltraFeedback, behind
+"Report a problem"), the DLLs the import tables reach from them, from the
 plug-ins and from the run-time modules, the media the framework reads - and
 not the other programs, their DLLs, another application's plug-in family or
 the demo's samples. Also the four-part version of a two-part one (Texter's),
@@ -88,7 +89,7 @@ class CopyApp(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             dist = make_dist(root)
             target = os.path.join(root, "layout")
-            count = layout.copy_app(dist, target, "Texter")
+            count = layout.copy_app(dist, target, "Texter", [])
             self.assertEqual(files(target), {
                 "Texter.exe", "Texter.com",
                 "libUltraCanvas.dll", "libcairo-2.dll",         # the program's closure
@@ -100,11 +101,34 @@ class CopyApp(unittest.TestCase):
             })
             self.assertEqual(count, 4)
 
+    def test_the_companions_go_beside_it(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            write(os.path.join(dist, "UltraFeedback.exe"),
+                  program(["libUltraCanvas.dll", "feedback.dll"]))
+            write(os.path.join(dist, "feedback.dll"), build_pe(["KERNEL32.dll"]))
+            target = os.path.join(root, "layout")
+            layout.copy_app(dist, target, "Texter", ["UltraFeedback"])
+            found = files(target)
+            self.assertIn("UltraFeedback.exe", found)
+            self.assertIn("feedback.dll", found)        # the companion's closure
+            self.assertNotIn("ChatCube.exe", found)
+
+    def test_a_companion_dist_lacks_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            with self.assertRaises(SystemExit):
+                layout.copy_app(dist, os.path.join(root, "layout"), "Texter", ["UltraFeedback"])
+
+    def test_the_companion_list(self):
+        self.assertEqual(layout.companion_programs("Texter"), ["UltraFeedback"])
+        self.assertEqual(layout.companion_programs("UltraFeedback"), [])
+
     def test_chatcube_keeps_its_plugin_family(self):
         with tempfile.TemporaryDirectory() as root:
             dist = make_dist(root)
             target = os.path.join(root, "layout")
-            layout.copy_app(dist, target, "ChatCube")
+            layout.copy_app(dist, target, "ChatCube", [])
             found = files(target)
             self.assertIn("Plugins/UltraIM/ultraim_direct.dll", found)
             self.assertIn("im.dll", found)
@@ -116,7 +140,7 @@ class CopyApp(unittest.TestCase):
             dist = make_dist(root)
             target = os.path.join(root, "layout")
             write(os.path.join(target, "left-over.dll"))
-            layout.copy_app(dist, target, "Texter")
+            layout.copy_app(dist, target, "Texter", [])
             self.assertNotIn("left-over.dll", files(target))
 
 
@@ -157,6 +181,44 @@ class Manifest(unittest.TestCase):
             # Its file types come along: Explorer's "Open with".
             self.assertIn(".md", [t.text for t in applications[0].iter(
                 "{http://schemas.microsoft.com/appx/manifest/uap/windows10}FileType")])
+
+    def test_a_companion_is_a_hidden_application_with_its_activator(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            write(os.path.join(dist, "UltraFeedback.exe"), program(["libUltraCanvas.dll"]))
+            everything = layout.find_apps(dist, layout.REPO_ROOT)
+            apps = [app for app in everything if app.exe == "Texter"]
+            layout.add_companions(apps, everything, ["UltraFeedback"])
+            for app in apps:
+                app.description = app.description or app.display_name
+            ns = {"m": "http://schemas.microsoft.com/appx/manifest/foundation/windows10",
+                  "uap": "http://schemas.microsoft.com/appx/manifest/uap/windows10",
+                  "com": "http://schemas.microsoft.com/appx/manifest/com/windows10",
+                  "desktop": "http://schemas.microsoft.com/appx/manifest/desktop/windows10"}
+            package = layout.build_manifest(
+                apps, "ULTRAOSDevelopment.UltraTexter", "CN=Test", "Test", "UltraTexter", "Test",
+                "1.94.0.0", "x64", "10.0.18362.0", "10.0.26100.0").getroot()
+            applications = package.findall("m:Applications/m:Application", ns)
+            self.assertEqual([a.get("Executable") for a in applications], ["Texter.exe", "UltraFeedback.exe"])
+            # Texter in the Start menu, UltraFeedback not.
+            self.assertIsNone(applications[0].find("uap:VisualElements", ns).get("AppListEntry"))
+            self.assertEqual(applications[1].find("uap:VisualElements", ns).get("AppListEntry"), "none")
+            # UltraFeedback's toasts: its activator, under the CLSID
+            # RegisterNotificationActivator serves.
+            class_id = layout.notification_activator_class_id("org.ultraos.ultrafeedback")
+            server = applications[1].find(".//com:ExeServer", ns)
+            self.assertEqual(server.get("Executable"), "UltraFeedback.exe")
+            self.assertEqual(server.find("com:Class", ns).get("Id"), class_id)
+            toast = applications[1].find(".//desktop:ToastNotificationActivation", ns)
+            self.assertEqual(toast.get("ToastActivatorCLSID"), class_id)
+
+    def test_a_companion_that_is_no_application_is_only_a_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            everything = layout.find_apps(dist, layout.REPO_ROOT)
+            apps = [app for app in everything if app.exe == "Texter"]
+            layout.add_companions(apps, everything, ["videofx"])
+            self.assertEqual([app.exe for app in apps], ["Texter"])
 
     def written(self, apps):
         tree = layout.build_manifest(

@@ -745,6 +745,61 @@ bool UltraCanvasDesktopShell::LaunchApplication(const UCDesktopEntry& entry,
     return ok;
 }
 
+namespace {
+
+// The program `program` in `folder`, or "" - on Windows its .exe too.
+std::string ProgramInFolder(const fs::path& folder, const std::string& program) {
+    const fs::path candidate = folder / PathFromUtf8(program);
+    if (IsExecutableFile(candidate)) return PathToUtf8(candidate);
+#if defined(_WIN32)
+    const fs::path candidateExe = folder / PathFromUtf8(program + ".exe");
+    if (IsExecutableFile(candidateExe)) return PathToUtf8(candidateExe);
+#endif
+    return "";
+}
+
+// The other folders a CMake build tree puts programs in, when `here` - this
+// executable's folder - is one of them; empty anywhere else. A build tree
+// does not keep its programs in one folder: most land at its top
+// (CMAKE_RUNTIME_OUTPUT_DIRECTORY), some in bin/ (UltraTexter, UltraFeedback),
+// and a multi-config generator (Visual Studio, Xcode) adds Debug/, Release/
+// ... under each. So UltraPaint, debugged from build/, did not find the
+// UltraFeedback beside it in build/bin/, and "Report a problem" answered
+// that UltraFeedback could not be started. The tree is recognised by its
+// CMakeCache.txt, so an installed program never looks in its parent folder.
+std::vector<fs::path> BuildTreeFolders(const fs::path& here) {
+    std::error_code ec;
+    fs::path root;
+    fs::path dir = here;
+    for (int up = 0; up < 3 && !dir.empty(); ++up) {
+        if (fs::is_regular_file(dir / "CMakeCache.txt", ec)) {
+            root = dir;
+            break;
+        }
+        const fs::path parent = dir.parent_path();
+        if (parent == dir) break;
+        dir = parent;
+    }
+    if (root.empty()) return {};
+    std::string config;
+    const std::string leaf = PathToUtf8(here.filename());
+    for (const char* name : {"Debug", "Release", "RelWithDebInfo", "MinSizeRel"}) {
+        if (leaf == name) config = leaf;
+    }
+    std::vector<fs::path> folders{root, root / "bin"};
+    if (!config.empty()) {
+        folders.push_back(root / PathFromUtf8(config));
+        folders.push_back(root / "bin" / PathFromUtf8(config));
+    }
+    std::vector<fs::path> others;
+    for (const fs::path& folder : folders) {
+        if (!fs::equivalent(folder, here, ec)) others.push_back(folder);
+    }
+    return others;
+}
+
+} // namespace
+
 std::string UltraCanvasDesktopShell::FindProgram(const std::string& program) {
     if (program.empty()) return "";
     std::error_code ec;
@@ -752,16 +807,19 @@ std::string UltraCanvasDesktopShell::FindProgram(const std::string& program) {
     if (given.is_absolute() || program.find('/') != std::string::npos) {
         return IsExecutableFile(given) ? PathToUtf8(given) : "";
     }
-    // Next to this executable first: a build tree, or a bundle where the
-    // family of applications is installed together.
+    // Next to this executable first: a package or a bundle where the family
+    // of applications is installed together, or where a store package
+    // carries the program its application starts (UltraFeedback, behind
+    // "Report a problem" - scripts/companion_programs.txt).
     const std::string here = GetExecutableDir();
     if (!here.empty()) {
-        const fs::path sibling = PathFromUtf8(here) / given;
-        if (IsExecutableFile(sibling)) return PathToUtf8(sibling);
-#if defined(_WIN32)
-        const fs::path siblingExe = PathFromUtf8(here) / PathFromUtf8(program + ".exe");
-        if (IsExecutableFile(siblingExe)) return PathToUtf8(siblingExe);
-#endif
+        const std::string sibling = ProgramInFolder(PathFromUtf8(here), program);
+        if (!sibling.empty()) return sibling;
+        // Then the build tree's other output folders, when this runs from one.
+        for (const fs::path& folder : BuildTreeFolders(PathFromUtf8(here))) {
+            const std::string built = ProgramInFolder(folder, program);
+            if (!built.empty()) return built;
+        }
     }
 #if defined(__APPLE__)
     {
@@ -815,10 +873,30 @@ bool UltraCanvasDesktopShell::LaunchProgram(const std::string& program,
         if (error) *error = "\"" + program + "\" is not installed next to this application or on the PATH.";
         return false;
     }
+#if defined(_WIN32)
+    // A program of this MSIX package that the manifest makes an application
+    // of (UltraFeedback beside UltraTexter) starts as that application, under
+    // its own AppUserModelID: started as a plain process it ran under its
+    // parent's, so its toasts were headed with the parent's name and a click
+    // on one after it quit reached no activator of its own.
+    if (DesktopShellBackend::LaunchPackageProgram(path, arguments)) return true;
+#endif
     std::vector<std::string> argv{path};
     argv.insert(argv.end(), arguments.begin(), arguments.end());
+    std::vector<std::pair<std::string, std::string>> environment;
+#if defined(_WIN32)
+    // A build tree keeps the DLLs (libUltraCanvas.dll ...) at its top, beside
+    // most programs, not in bin/: a program found in another of its folders
+    // than this one is given this executable's folder on its PATH, as
+    // Windows searches no other program's folder for its DLLs.
+    const std::string here = GetExecutableDir();
+    if (!here.empty() && !BuildTreeFolders(PathFromUtf8(here)).empty()) {
+        const std::string inherited = EnvString("PATH");
+        environment.emplace_back("PATH", inherited.empty() ? here : here + ";" + inherited);
+    }
+#endif
     std::string reason;
-    const bool ok = LaunchDetachedProcess(argv, "", reason);
+    const bool ok = LaunchDetachedProcess(argv, "", environment, reason);
     if (!ok && error) *error = reason;
     return ok;
 }

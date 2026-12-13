@@ -464,7 +464,9 @@ namespace UltraCanvas {
                                       const std::vector<std::string>& files = {},
                                       std::string* error = nullptr);
         // Start a program by name - "UltraFiler" - looked up next to this
-        // executable first (a build tree, a bundle), then on PATH. On macOS,
+        // executable first (a package, a bundle), then - when this runs from
+        // a CMake build tree - in the tree's other output folders (build/,
+        // build/bin/, their Debug/ ...), then on PATH. On macOS,
         // where every application is a bundle of its own, the <name>.app
         // beside this application's bundle and in ~/Applications and
         // /Applications are tried before PATH. An application hosted in this

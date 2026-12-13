@@ -21,7 +21,9 @@
 #   --start-dir DIR    Where that goes (default: dist-start)
 #   --store-app NAME   Also cut the app NAME out of the suite on its own, as
 #                      --start-app does UltraCanvasStart, for UltraStore
-#                      (scripts/package-store-app.sh zips it); repeatable
+#                      (scripts/package-store-app.sh zips it), with the
+#                      programs of scripts/companion_programs.txt (UltraFeedback)
+#                      in its Contents/MacOS/; repeatable
 #   --store-dir DIR    Where those go (default: dist-store-macos)
 #
 # Environment variables:
@@ -810,8 +812,21 @@ codesign_bundle() {
         case "$(file -b "$module")" in Mach-O*) sign_code "$module" ;; esac
     done < <(find "$app_bundle/Contents/PlugIns" -type f -print0 2>/dev/null)
 
-    # Sign the main executable with hardened runtime + secure timestamp
-    sign_code "$app_bundle/Contents/MacOS/"*
+    # Sign the main executable with hardened runtime + secure timestamp.
+    # A companion beside it (an app on its own for the store carries
+    # UltraFeedback there) is a program of its own and gets its own app's
+    # entitlements: without disable-library-validation the hardened runtime
+    # would not let it load the bundle's dylibs.
+    local exe main
+    main="$(basename "$app_bundle" .app)"
+    for exe in "$app_bundle/Contents/MacOS/"*; do
+        if [ "$(basename "$exe")" != "$main" ] && \
+           [ -f "$APP_ENTITLEMENTS_DIR/$(basename "$exe").entitlements" ]; then
+            sign_code --entitlements "$APP_ENTITLEMENTS_DIR/$(basename "$exe").entitlements" "$exe"
+        else
+            sign_code "$exe"
+        fi
+    done
 
     # Sign the outer bundle with hardened runtime, secure timestamp, and the
     # app's entitlements (write_app_entitlements)
@@ -1428,12 +1443,23 @@ finish_suite() {
 # loads (scripts/package-store-app.sh zips the bundle). Its Resources keep
 # the translations and the emoji fonts besides (STORE_MEDIA), and its
 # plug-ins - UltraNet's under PlugIns/UltraNet/ - come along with their
-# closure.
+# closure. So do the companions (STANDALONE_COMPANIONS, from
+# scripts/companion_programs.txt): the programs an app starts by name,
+# UltraFeedback behind "Report a problem". In the suite UltraFeedback.app is
+# beside the app and UltraCanvasDesktopShell::FindProgram finds it there; an
+# app on its own has nothing beside it, and the menu entry answered
+# "UltraFeedback could not be started". Each companion's executable goes in
+# the app's Contents/MacOS/, next to the app's own, where FindProgram looks
+# first: it shares the bundle's Frameworks/ and Resources/ (the same media),
+# so it costs its executable and the few dylibs only it loads.
 STANDALONE_FW_REF="@executable_path/../Frameworks"
 STANDALONE_MEDIA=(fonts icons appicon lib microtex)
 STORE_MEDIA=(fonts icons appicon lib locale emoji microtex)
 STANDALONE_APP=""
 LAST_STANDALONE_APP=""
+# The programs build_standalone_app puts beside the app's executable; set for
+# --store-app only (UltraCanvasStart has no "Report a problem").
+STANDALONE_COMPANIONS=""
 # How long the proof run of an app on its own may take (build_standalone_app).
 STANDALONE_RUN_LIMIT=30
 
@@ -1458,6 +1484,23 @@ build_standalone_app() {
     cp -R "$src_app" "$app"
     mkdir -p "$fw"
 
+    # The companions, out of their own bundles in the suite. Their load
+    # commands point at the suite's Frameworks/ from the same depth as the
+    # app's, so the closure and the rewrite below treat them like it.
+    local companion companions=""
+    for companion in $STANDALONE_COMPANIONS; do
+        [ "$companion" = "$exe_name" ] && continue
+        if [ ! -x "$SUITE_DIR/$companion.app/Contents/MacOS/$companion" ]; then
+            echo "Error: $companion.app is not in the suite - a package of one application carries" >&2
+            echo "  $companion beside it (scripts/companion_programs.txt): build $companion" >&2
+            exit 1
+        fi
+        cp "$SUITE_DIR/$companion.app/Contents/MacOS/$companion" "$contents/MacOS/$companion"
+        chmod 755 "$contents/MacOS/$companion"
+        companions+=" $companion"
+        echo "  Beside it: Contents/MacOS/$companion"
+    done
+
     # The resources it loads, nothing else.
     local res="$contents/Resources" entry name keep m
     rm -rf "$res/Docs" "$res/DemoApp"
@@ -1476,6 +1519,7 @@ build_standalone_app() {
     local queue_file count=0 current dep
     queue_file=$(mktemp)
     echo "$contents/MacOS/$exe_name" > "$queue_file"
+    for companion in $companions; do echo "$contents/MacOS/$companion" >> "$queue_file"; done
     # Every plug-in, the ones in PlugIns/UltraNet/ too.
     while IFS= read -r -d '' current; do
         case "$(file -b "$current")" in Mach-O*) echo "$current" >> "$queue_file" ;; esac
@@ -1537,6 +1581,9 @@ build_standalone_app() {
         done
     done < <(find "$contents/MacOS" "$contents/PlugIns" "$fw" -type f -print0 2>/dev/null)
     install_name_tool -add_rpath "$STANDALONE_FW_REF" "$contents/MacOS/$exe_name"
+    for companion in $companions; do
+        install_name_tool -add_rpath "$STANDALONE_FW_REF" "$contents/MacOS/$companion"
+    done
 
     # Every reference now resolves inside the bundle or to the system.
     local errors=0
@@ -1587,38 +1634,43 @@ build_standalone_app() {
     # loader refusing a library fails the package either way; for any other
     # app than UltraCanvasStart, not answering is not a failure: every
     # reference was checked against the bundle above.
-    echo "  Running the packaged application..."
-    local run_out run_pid run_status=0 waited=0
-    run_out=$(mktemp)
-    "$contents/MacOS/$exe_name" --version > "$run_out" 2>&1 < /dev/null &
-    run_pid=$!
-    while kill -0 "$run_pid" 2>/dev/null && [ "$waited" -lt "$STANDALONE_RUN_LIMIT" ]; do
-        sleep 1
-        waited=$((waited + 1))
+    # Each companion is run the same way, from the bundle it is now in.
+    local run_name run_out run_pid run_status waited
+    for run_name in "$exe_name" $companions; do
+        echo "  Running the packaged $run_name..."
+        run_status=0
+        waited=0
+        run_out=$(mktemp)
+        "$contents/MacOS/$run_name" --version > "$run_out" 2>&1 < /dev/null &
+        run_pid=$!
+        while kill -0 "$run_pid" 2>/dev/null && [ "$waited" -lt "$STANDALONE_RUN_LIMIT" ]; do
+            sleep 1
+            waited=$((waited + 1))
+        done
+        if kill -0 "$run_pid" 2>/dev/null; then
+            kill "$run_pid" 2>/dev/null || true
+            sleep 2
+            kill -9 "$run_pid" 2>/dev/null || true
+        fi
+        wait "$run_pid" 2>/dev/null || run_status=$?
+        if grep -q 'Library not loaded\|Symbol not found' "$run_out"; then
+            echo "  ERROR: $run_name does not load from the $exe_name bundle:" >&2
+            cat "$run_out" >&2
+            rm -f "$run_out"
+            exit 1
+        fi
+        if [ "$run_status" -eq 0 ]; then
+            head -1 "$run_out"
+        elif [ "$run_name" = "UltraCanvasStart" ]; then
+            echo "  ERROR: $run_name --version ended with status $run_status:" >&2
+            cat "$run_out" >&2
+            rm -f "$run_out"
+            exit 1
+        else
+            echo "  $run_name did not answer --version (status $run_status; stopped after ${STANDALONE_RUN_LIMIT}s if it was still running) - its references were checked against the bundle above"
+        fi
+        rm -f "$run_out"
     done
-    if kill -0 "$run_pid" 2>/dev/null; then
-        kill "$run_pid" 2>/dev/null || true
-        sleep 2
-        kill -9 "$run_pid" 2>/dev/null || true
-    fi
-    wait "$run_pid" 2>/dev/null || run_status=$?
-    if grep -q 'Library not loaded\|Symbol not found' "$run_out"; then
-        echo "  ERROR: $exe_name does not load from its bundle:" >&2
-        cat "$run_out" >&2
-        rm -f "$run_out"
-        exit 1
-    fi
-    if [ "$run_status" -eq 0 ]; then
-        head -1 "$run_out"
-    elif [ "$exe_name" = "UltraCanvasStart" ]; then
-        echo "  ERROR: $exe_name --version ended with status $run_status:" >&2
-        cat "$run_out" >&2
-        rm -f "$run_out"
-        exit 1
-    else
-        echo "  $exe_name did not answer --version (status $run_status; stopped after ${STANDALONE_RUN_LIMIT}s if it was still running) - its references were checked against the bundle above"
-    fi
-    rm -f "$run_out"
 
     if $NOTARIZE; then
         notarize_bundle "$app"
@@ -1947,9 +1999,11 @@ if $START_APP; then
 fi
 if [ "${#STORE_APPS[@]}" -gt 0 ]; then
     rm -rf "$STORE_OUTPUT_DIR"
+    STANDALONE_COMPANIONS="$(sed -e 's/#.*//' "$SCRIPT_DIR/scripts/companion_programs.txt" | awk 'NF { print $1 }')"
     for store_app in "${STORE_APPS[@]}"; do
         build_standalone_app "$store_app" "$STORE_OUTPUT_DIR" "${STORE_MEDIA[@]}"
     done
+    STANDALONE_COMPANIONS=""
 fi
 
 # ── DMG creation ────────────────────────────────────────────────────────────

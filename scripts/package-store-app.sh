@@ -32,23 +32,31 @@
 #            <App>/<App>             the launcher (lib/ on the path, the module folders
 #                                    of libvips, libheif and ImageMagick) - the entry
 #            <App>/bin/<App>         the executable
+#            <App>/bin/UltraFeedback the programs it starts by name (COMPANIONS below)
 #            <App>/bin/Plugins/...   the plug-in families it loads (below)
 #            <App>/lib/              what the loader resolves inside the suite's lib/
 #            <App>/share/media/      the media the framework loads (MEDIA below)
 #            <App>/share/<App>/      the application's own data, where the suite has it
 #            The runtime: lib/, bin/Plugins/, share/media/, etc/ at the top.
 #   Windows  dist/ (package-win.sh)                ->  dist-store/<id>-<v>-windows-<arch>.zip
-#            <App>/<App>.exe and .com, the DLLs their import tables reach inside
-#            dist/, Plugins/<family>/ with theirs, cacert.pem, Resources/media,
+#            <App>/<App>.exe and .com, UltraFeedback.exe (COMPANIONS below), the
+#            DLLs their import tables reach inside dist/, Plugins/<family>/ with theirs, cacert.pem, Resources/media,
 #            the uc-diagnose launchers, data/ for UltraFIBU
 #            The runtime: the core DLL and its closure, Plugins/, Resources/media
 #            at the top.
 #   macOS    dist-store-macos/ (package-macos.sh --store-app <App>)
 #                                                  ->  dist-store/<id>-<v>-macos-<arch>.zip
-#            <App>.app with a Contents/Frameworks/ of its own, signed (and
-#            notarized with --notarize) there; this script zips it as it is.
+#            <App>.app with a Contents/Frameworks/ of its own and UltraFeedback
+#            in Contents/MacOS/ beside the app, signed (and notarized with
+#            --notarize) there; this script zips it as it is.
 #            An app on macOS is always on its own: `open` passes no
 #            environment, so neither --runtime nor --on-runtime applies.
+#
+# Companions: the programs the application starts by name that have to be
+# beside its executable - UltraFeedback, behind "Report a problem" - as
+# scripts/companion_programs.txt lists them, each with the libraries it loads.
+# A suite without one fails the package; --companions names them instead
+# ("none" for none). Not in the runtime.
 #
 # Plug-in families: every folder under the suite's Plugins/ goes with every
 # application, except UltraIM - ChatCube's network providers and TDLib, some
@@ -82,10 +90,13 @@
 #   --id ID           the store id
 #   --version V       the version
 #   --plugins LIST    the plug-in families, space-separated, or "none"
+#   --companions LIST the programs carried beside the application, space-
+#                     separated, or "none" (default: scripts/companion_programs.txt)
 #   --media LIST      the media folders, space-separated (default: MEDIA below)
 #   ARCH=<label>      the architecture label (default as the suite packagers
 #                     derive it: x86_64 or arm64)
 #
+# Version: 1.2.0 - the companions (UltraFeedback) beside the application
 # Version: 1.1.0 - the runtime (--runtime) and an app on it (--on-runtime);
 #                  macOS from package-macos.sh --store-app
 # Version: 1.0.0 - the first version: Linux and Windows
@@ -107,6 +118,8 @@ STORE_ID=""
 PKG_VERSION=""
 PLUGINS_ARG=""
 PLUGINS_GIVEN=false
+COMPANIONS_ARG=""
+COMPANIONS_GIVEN=false
 # The media the framework loads at run time: the UI's typeface and the other
 # bundled fonts, the widget icons, the application icons, media/lib (the
 # default window icon and the cursors), the translations and the emoji fonts.
@@ -124,6 +137,7 @@ while [ $# -gt 0 ]; do
         --id)         STORE_ID="$2"; shift 2 ;;
         --version)    PKG_VERSION="$2"; shift 2 ;;
         --plugins)    PLUGINS_ARG="$2"; PLUGINS_GIVEN=true; shift 2 ;;
+        --companions) COMPANIONS_ARG="$2"; COMPANIONS_GIVEN=true; shift 2 ;;
         --media)      read -r -a MEDIA <<< "$2"; shift 2 ;;
         -h|--help)    usage; exit 0 ;;
         -*) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -148,6 +162,26 @@ else
     esac
     $ON_RUNTIME && MODE="on-runtime"
 fi
+
+# The programs carried beside the application (scripts/companion_programs.txt),
+# not the application itself; a newline-separated string, not an array (the
+# empty array of macOS's bash 3.2 is unbound under set -u).
+COMPANIONS=""
+if [ "$MODE" != "runtime" ]; then
+    if $COMPANIONS_GIVEN; then
+        [ "$COMPANIONS_ARG" = "none" ] || COMPANIONS="$(printf '%s\n' $COMPANIONS_ARG)"
+    else
+        COMPANIONS="$(sed -e 's/#.*//' "$SCRIPT_DIR/companion_programs.txt" | awk 'NF { print $1 }')"
+    fi
+    COMPANIONS="$(printf '%s\n' "$COMPANIONS" | awk -v app="$APP" 'NF && $1 != app')"
+fi
+# missing_companion NAME WHERE: the error for a companion the suite lacks.
+missing_companion() {
+    echo "Error: $2 is not in the suite, and a package of one application carries $1 beside it" >&2
+    echo "  (scripts/companion_programs.txt - the applications start it by name):" >&2
+    echo "  build $1 and package the suite again, or pass --companions none to leave it out" >&2
+    exit 1
+}
 
 # ── The versions ─────────────────────────────────────────────────────────────
 
@@ -521,13 +555,23 @@ if [ "$OS" = "linux" ]; then
         mkdir -p "$PKG/bin" "$PKG/lib"
         cp "$SOURCE/bin/$APP" "$PKG/bin/$APP"
         chmod 755 "$PKG/bin/$APP"
+        # The companions beside it in bin/, where LaunchProgram looks first;
+        # started by the application, they inherit the launcher's library path.
+        for companion in $COMPANIONS; do
+            [ -x "$SOURCE/bin/$companion" ] || missing_companion "$companion" "bin/$companion"
+            cp "$SOURCE/bin/$companion" "$PKG/bin/$companion"
+            chmod 755 "$PKG/bin/$companion"
+            echo "  Beside it: bin/$companion"
+        done
         write_launcher "$PKG"
         mapfile -t PLUGIN_LIST < <(copy_plugins "$PKG" "$APP" "$EXCLUDE")
         echo "  Plug-ins: ${PLUGIN_LIST[*]:-none}${EXCLUDE:+ (and those of the runtime)}"
 
         echo "Collecting libraries..."
         COLLECTED=0
-        mapfile -t ROOTS < <(printf '%s\n' "$PKG/bin/$APP"; elf_files "$PKG/bin/Plugins")
+        mapfile -t ROOTS < <(printf '%s\n' "$PKG/bin/$APP"
+                             for companion in $COMPANIONS; do printf '%s\n' "$PKG/bin/$companion"; done
+                             elf_files "$PKG/bin/Plugins")
         collect true "$PKG/lib" "${EXCLUDE:+$EXCLUDE/lib}" "${ROOTS[@]}"
         # The run-time modules of the libraries in the app's own lib/: all of
         # them for an app on its own, those the runtime does not carry for
@@ -669,7 +713,16 @@ elif [ "$OS" = "windows" ]; then
         # The console companion, where the application has one
         # (cmake/UltraCanvasWindowsGuiApp.cmake).
         if [ -f "$SOURCE/$APP.com" ]; then cp "$SOURCE/$APP.com" "$PKG/$APP.com"; fi
-        mapfile -t ROOTS < <(printf '%s\n' "$PKG/$APP.exe"; copy_win_plugins "$PKG" "$APP" "$EXCLUDE")
+        # The companions beside it, where LaunchProgram looks first.
+        for companion in $COMPANIONS; do
+            [ -f "$SOURCE/$companion.exe" ] || missing_companion "$companion" "$companion.exe"
+            cp "$SOURCE/$companion.exe" "$PKG/$companion.exe"
+            if [ -f "$SOURCE/$companion.com" ]; then cp "$SOURCE/$companion.com" "$PKG/$companion.com"; fi
+            echo "  Beside it: $companion.exe"
+        done
+        mapfile -t ROOTS < <(printf '%s\n' "$PKG/$APP.exe"
+                             for companion in $COMPANIONS; do printf '%s\n' "$PKG/$companion.exe"; done
+                             copy_win_plugins "$PKG" "$APP" "$EXCLUDE")
         echo "Collecting DLLs..."
         closure_into "$PKG" "${ROOTS[@]}"
         if [ -n "$EXCLUDE" ]; then
@@ -729,6 +782,17 @@ else
         echo "Error: $APP.app does not verify (codesign --verify --deep --strict) - package-macos.sh signs it" >&2
         exit 1
     fi
+    # package-macos.sh --store-app puts the companions in Contents/MacOS/,
+    # beside the app's executable, sharing its Frameworks/.
+    for companion in $COMPANIONS; do
+        if [ ! -x "$PKG/$APP.app/Contents/MacOS/$companion" ]; then
+            echo "Error: $APP.app has no Contents/MacOS/$companion, which a package of one application" >&2
+            echo "  carries (scripts/companion_programs.txt): cut it again with ./package-macos.sh --store-app $APP" >&2
+            echo "  from a suite that has $companion, or pass --companions none" >&2
+            exit 1
+        fi
+        echo "  Beside it: Contents/MacOS/$companion"
+    done
     MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PKG/$APP.app/Contents/Info.plist" 2>/dev/null || true)
     ENTRY="$APP.app"
     RUN=("$PKG/$APP.app/Contents/MacOS/$APP")
@@ -742,7 +806,37 @@ fi
 # Windows would not start (0xC0000135 a DLL not found, 0xC000007B a wrong
 # image, of which the shell keeps the low byte, and 127). Any other failure -
 # no display on a build machine, an option the program reads differently -
-# is a warning: the closure check above stands either way.
+# is a warning: the closure check above stands either way. The companions are
+# run the same way, as the application starts them: on Linux with the library
+# path its launcher set.
+# run_version NAME EXE ENV... -- COMMAND...
+run_version() {
+    local name="$1" exe="$2"; shift 2
+    local launch=(env) status=0 out load_failure=false
+    while [ "$1" != "--" ]; do launch+=("$1"); shift; done
+    shift
+    if ! grep -aq -- '--version' "$exe"; then
+        echo "  ($name does not answer --version: the check above is the proof)"
+        return 0
+    fi
+    echo "Running the packaged $name${RUN_RUNTIME_DIR:+ on the staged runtime}..."
+    launch+=(timeout 30)
+    out=$("${launch[@]}" "$@" --version 2>&1 < /dev/null) || status=$?
+    case "$OS" in
+        linux) grep -q 'error while loading shared libraries' <<< "$out" && load_failure=true ;;
+        macos) grep -q 'Library not loaded' <<< "$out" && load_failure=true ;;
+        *)     case "$status" in 53|123|127) load_failure=true ;; esac ;;
+    esac
+    if $load_failure; then
+        echo "Error: the packaged $name does not start (exit status $status):" >&2
+        printf '%s\n' "$out" >&2
+        exit 1
+    elif [ "$status" -eq 0 ]; then
+        echo "  $(printf '%s\n' "$out" | head -1)"
+    else
+        echo "  Warning: $name --version ended with status $status (not a missing library): $(printf '%s\n' "$out" | head -1)"
+    fi
+}
 if [ -n "$ENTRY" ]; then
     EXE="$PKG/bin/$APP"
     [ "$OS" = "windows" ] && EXE="$PKG/$APP.exe"
@@ -751,33 +845,23 @@ if [ -n "$ENTRY" ]; then
         # Without a time limit a program that reads the option otherwise
         # would sit with its window open (macOS has no timeout of its own).
         echo "  (no timeout command here: the packaged application is not run)"
-    elif grep -aq -- '--version' "$EXE"; then
-        echo "Running the packaged application${RUN_RUNTIME_DIR:+ on the staged runtime}..."
-        # The environment the store would add, where it adds any.
-        launch=(env)
-        if [ -n "$RUN_RUNTIME_DIR" ]; then
-            launch+=("$RUN_LIBRARY_PATH" "ULTRACANVAS_RUNTIME_DIR=$RUN_RUNTIME_DIR")
-        fi
-        launch+=(timeout 30)
-        status=0
-        out=$("${launch[@]}" "${RUN[@]}" --version 2>&1 < /dev/null) || status=$?
-        load_failure=false
-        case "$OS" in
-            linux) grep -q 'error while loading shared libraries' <<< "$out" && load_failure=true ;;
-            macos) grep -q 'Library not loaded' <<< "$out" && load_failure=true ;;
-            *)     case "$status" in 53|123|127) load_failure=true ;; esac ;;
-        esac
-        if $load_failure; then
-            echo "Error: the packaged $APP does not start (exit status $status):" >&2
-            printf '%s\n' "$out" >&2
-            exit 1
-        elif [ "$status" -eq 0 ]; then
-            echo "  $(printf '%s\n' "$out" | head -1)"
-        else
-            echo "  Warning: $APP --version ended with status $status (not a missing library): $(printf '%s\n' "$out" | head -1)"
-        fi
     else
-        echo "  ($APP does not answer --version: the check above is the proof)"
+        # The environment the store would add, where it adds any.
+        RUN_ENV=()
+        if [ -n "$RUN_RUNTIME_DIR" ]; then
+            RUN_ENV+=("$RUN_LIBRARY_PATH" "ULTRACANVAS_RUNTIME_DIR=$RUN_RUNTIME_DIR")
+        fi
+        run_version "$APP" "$EXE" ${RUN_ENV[@]+"${RUN_ENV[@]}"} -- "${RUN[@]}"
+        for companion in $COMPANIONS; do
+            case "$OS" in
+                linux)   run_version "$companion" "$PKG/bin/$companion" \
+                             ${RUN_ENV[@]+"${RUN_ENV[@]}"} "LD_LIBRARY_PATH=$CHECK_PATH" -- "$PKG/bin/$companion" ;;
+                windows) run_version "$companion" "$PKG/$companion.exe" \
+                             ${RUN_ENV[@]+"${RUN_ENV[@]}"} -- "$PKG/$companion.exe" ;;
+                *)       run_version "$companion" "$PKG/$APP.app/Contents/MacOS/$companion" \
+                             -- "$PKG/$APP.app/Contents/MacOS/$companion" ;;
+            esac
+        done
     fi
 fi
 

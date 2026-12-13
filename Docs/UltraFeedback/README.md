@@ -95,12 +95,20 @@ UltraOffice and UltraClipboard does exactly that, with the
 application and its version filled in.
 
 Those applications start `UltraFeedback` by name: beside their own executable
-first, then on the `PATH` (`UltraCanvasDesktopShell::LaunchProgram`). A
-package that carries one of them therefore carries UltraFeedback in the same
-folder, or the entry answers *UltraFeedback could not be started*.
+first, then - run from a CMake build tree, as an IDE debugs them - in the
+tree's other output folders (`build/`, `build/bin/`, their `Debug/` ...), then
+on the `PATH` (`UltraCanvasDesktopShell::LaunchProgram`). A package that
+carries one of them therefore carries UltraFeedback in the same folder, or the
+entry answers *UltraFeedback could not be started*.
 `package-linux.sh` refuses to make a package where a program started by name
 was built and left out; `package-win.sh` and `package-macos.sh` take it with
-the other applications.
+the other applications. The packages of one application for a store carry it
+beside the application's executable, as `scripts/companion_programs.txt`
+lists it: UltraStore's (`scripts/package-store-app.sh`; on macOS the bundle
+`package-macos.sh --store-app` cuts, with UltraFeedback in its
+`Contents/MacOS/`) and the Microsoft Store's (`package-win-msix.sh --app`).
+In a CMake build every application with *Report a problem* depends on the
+UltraFeedback target, so building one of them alone builds it too.
 
 ## Hearing of an answer
 

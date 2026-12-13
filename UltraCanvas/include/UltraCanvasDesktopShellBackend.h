@@ -149,6 +149,14 @@ namespace DesktopShellBackend {
     // application's tile, a desktop program's shortcut icon - as a cached
     // PNG file; "" when the shell lists no application under it.
     std::string AppUserModelIdIconFile(const std::string& appUserModelId, int size);
+    // From an MSIX package: start `program` (a full path), with `arguments`,
+    // as the application the package manifest declares for it, so it runs
+    // under its own AppUserModelID - its toasts headed with its own name and
+    // a click on one reaching its own activator. False, having started
+    // nothing, outside a package, for a program the manifest makes no
+    // application of, or when Windows refuses: the caller starts it as a
+    // plain process then.
+    bool LaunchPackageProgram(const std::string& program, const std::vector<std::string>& arguments);
 #endif
 
     // In place of the system's desktop (UltraCanvasDesktopShell.h). The core
