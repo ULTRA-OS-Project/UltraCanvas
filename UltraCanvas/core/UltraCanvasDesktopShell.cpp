@@ -6,11 +6,6 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
-// Version: 1.15.1 - FindProgram looks in a CMake build tree's other output
-//                  folders (build/, build/bin/, Debug/ ...) after this executable's;
-//                  LaunchProgram from a build tree on Windows puts this folder on PATH,
-//                  and from an MSIX package starts a program the manifest makes an
-//                  application of as that application (LaunchPackageProgram)
 // Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
 // Version: 1.14.0 - GetPointerPosition
 // Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
@@ -30,7 +25,7 @@
 // Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
 // Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
 // Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-12-13
+// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
