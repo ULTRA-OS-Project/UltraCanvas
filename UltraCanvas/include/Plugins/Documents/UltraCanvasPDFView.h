@@ -4,6 +4,7 @@
 // wheel (about the pointer) and with the keyboard (+ / - / 0 / 1 / W), and the
 // thumbnail strip sizes its pages either relative to the view's width or at a
 // fixed pixel width (SetThumbnailWidthMode).
+// Version: 1.12.0 - the wheel zooms by the travel the event measured (UCEvent::wheelNotches)
 // Version: 1.11.0 - Ctrl+wheel always zooms; with WheelAction::Zoom, Shift+wheel scrolls;
 //                   a touchpad's stream of wheel events zooms by a third of a notch each;
 //                   GetPendingZoom

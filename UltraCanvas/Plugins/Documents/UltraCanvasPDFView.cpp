@@ -1,5 +1,7 @@
 // Plugins/Documents/UltraCanvasPDFView.cpp
 // UI element rendering a PDF document via the IPDFDocument backend.
+// Version: 1.12.0 - the wheel zooms by the travel the event measured (UCEvent::wheelNotches:
+//                   Windows, macOS), by its timing where the platform gives none
 // Version: 1.11.0 - Ctrl+wheel zooms whatever the plain wheel does; where the plain wheel
 //                   zooms (WheelAction::Zoom), Shift+wheel scrolls; a touchpad's stream of
 //                   wheel events zooms by a third of a notch each (UltraCanvasWheelZoomStep);
@@ -1345,11 +1347,12 @@ bool UltraCanvasPDFView::OnEvent(const UCEvent& event) {
                     (wheelAction_ == WheelAction::Zoom && !event.shift);
             if (zooming) {
                 // A notch of a wheel is one step; a touchpad's stream of
-                // events is a share of one each (UltraCanvasWheelZoomStep).
+                // events is a share of one each - the travel the event
+                // measured, or its timing's share (UltraCanvasWheelZoomStep).
                 const float step = static_cast<float>(
-                        wheelZoomStep_.Factor(kWheelZoomStep, event.timestamp));
-                SetZoomAt(event.wheelDelta > 0 ? GetPendingZoom() * step
-                                               : GetPendingZoom() / step,
+                        wheelZoomStep_.Factor(kWheelZoomStep, event));
+                SetZoomAt(UltraCanvasWheelZoomStep::ZoomsIn(event) ? GetPendingZoom() * step
+                                                                   : GetPendingZoom() / step,
                           event.pointer);
             } else {
                 ScrollBy(0, event.wheelDelta > 0 ? -40 : 40);

@@ -11,12 +11,20 @@
 //    large as a notch. Events closer together than a notch's interval count
 //    for their share of it, a third at the least (UltraCanvasWheelZoomStep),
 //    so a swipe no longer zooms several times further than a wheel.
+//  - Where the platform measures how far the wheel or the touchpad moved
+//    (UCEvent::wheelNotches: Windows, macOS), the step is exactly that share
+//    of a notch, however the events are timed.
 //  - Zoom steps that arrive between two frames add up: each starts from the
 //    zoom asked for last (GetPendingZoom), not from the last frame's.
 //  - The media viewer's ZoomIn / ZoomOut / ZoomToFit reach the PDF view, for
 //    a host that gives the zoom its own keys.
+//  - The viewer's info bar is dark in either theme, so its text stays light:
+//    left following a light theme, the label took the theme's dark ink. The
+//    zoom is a label of its own (MV_InfoZoom) that does not shrink, so a
+//    narrow pane no longer cuts it off the end of the info text.
 //
 // Runs headless: nothing is drawn, so the zoom read back is the pending one.
+// Version: 1.1.0 - the measured travel (UCEvent::wheelNotches); the info bar's look and zoom label
 // Version: 1.0.0
 // Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
@@ -24,6 +32,8 @@
 #include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasImage.h"
+#include "UltraCanvasLabel.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasPathUtf8.h"
 #ifdef ULTRACANVAS_PLUGIN_PDF
 #include "Plugins/Documents/UltraCanvasPDFView.h"
@@ -75,14 +85,44 @@ void TestWheelZoomStep() {
     Check(Near(factor.Factor(1.1, t0), 1.1), "a notch zooms by the notch factor");
     Check(Near(factor.Factor(1.1, After(t0, 8)), std::pow(1.1, 1.0 / 3.0)),
           "an event of a stream by its cube root");
+
+    // An event that measured its travel counts for exactly that, whatever
+    // its timing; one that did not goes by the timing.
+    auto wheel = [&](int delta, float measured, int ms) {
+        UCEvent event;
+        event.type = UCEventType::MouseWheel;
+        event.wheelDelta = delta;
+        event.wheelNotches = measured;
+        event.timestamp = After(t0, ms);
+        return event;
+    };
+    UltraCanvasWheelZoomStep measured;
+    Check(Near(measured.Weight(wheel(1, 0.125f, 1000)), 0.125),
+          "a touchpad's eighth of a notch: an eighth");
+    Check(Near(measured.Weight(wheel(1, 0.125f, 1004)), 0.125),
+          "4 ms later: still an eighth, not the stream's third");
+    Check(Near(measured.Weight(wheel(-2, -2.5f, 1008)), 2.5),
+          "a wheel spun fast, two and a half notches down: all of them");
+    Check(Near(measured.Weight(wheel(1, 1.0f, 2000)), 1.0), "a wheel's detent: a notch");
+    Check(Near(measured.Weight(wheel(1, 0.0f, 2010)), 1.0 / 3.0),
+          "no measure, 10 ms later: the timing's third");
+    Check(Near(measured.Weight(wheel(1, 0.0f, 3000)), 1.0), "no measure, after a pause: a notch");
+    Check(Near(measured.Factor(1.1, wheel(1, 0.5f, 4000)), std::sqrt(1.1)),
+          "half a notch zooms by the notch factor's square root");
+    Check(UltraCanvasWheelZoomStep::ZoomsIn(wheel(1, 0.2f, 0)), "measured travel up zooms in");
+    Check(!UltraCanvasWheelZoomStep::ZoomsIn(wheel(-1, -0.2f, 0)), "measured travel down zooms out");
+    Check(UltraCanvasWheelZoomStep::ZoomsIn(wheel(1, 0.0f, 0)), "no measure: wheelDelta up zooms in");
+    Check(!UltraCanvasWheelZoomStep::ZoomsIn(wheel(-1, 0.0f, 0)), "no measure: wheelDelta down zooms out");
 }
 
 #ifdef ULTRACANVAS_PLUGIN_PDF
 
-UCEvent Wheel(int delta, Clock::time_point when, bool ctrl = false, bool shift = false) {
+UCEvent Wheel(int delta, Clock::time_point when, bool ctrl = false, bool shift = false,
+              float measured = 0.0f) {
     UCEvent event;
     event.type = UCEventType::MouseWheel;
     event.wheelDelta = delta;
+    event.wheelNotches = measured;
     // Over the page area, right of where a thumbnail strip would be.
     event.pointer = Point2Di(300, 300);
     event.pointerWindow = event.pointer;
@@ -148,6 +188,21 @@ void TestPDFViewWheel(const std::string& pdf) {
     for (int i = 0; i < 12; ++i) view.OnEvent(Wheel(-1, After(t3, i * 8)));
     Check(Near(view.GetPendingZoom(), 1.0, 0.01), "the same stream the other way: back at 100 %");
 
+    // A platform that measures the travel (Windows, macOS): the same dense
+    // stream, each event a tenth of a notch - twelve make 1.2 notches,
+    // whatever the timing says.
+    const Clock::time_point t4 = After(t0, 40000);
+    view.SetZoom(1.0f);
+    for (int i = 0; i < 12; ++i) view.OnEvent(Wheel(1, After(t4, i * 8), false, false, 0.1f));
+    const double travelled = view.GetPendingZoom();
+    Check(Near(travelled, std::pow(1.1, 1.2), 0.01),
+          "twelve measured tenths of a notch: 1.2 notches (" + std::to_string(travelled) + ")");
+    for (int i = 0; i < 12; ++i) view.OnEvent(Wheel(-1, After(t4, 500 + i * 8), false, false, -0.1f));
+    Check(Near(view.GetPendingZoom(), 1.0, 0.01), "and back by the same travel: at 100 %");
+    // A wheel spun fast reports several notches in one event.
+    view.OnEvent(Wheel(3, After(t4, 2000), false, false, 3.0f));
+    Check(Near(view.GetPendingZoom(), std::pow(1.1, 3), 0.01), "three notches in one event: three steps");
+
     // Steps between two frames add up - nothing is drawn here at all.
     view.SetZoom(1.0f);
     view.ZoomIn();
@@ -185,6 +240,50 @@ void TestViewerZoom(const std::string& pdf) {
 
 #endif // ULTRACANVAS_PLUGIN_PDF
 
+// The info bar under a light theme the elements follow, as in UltraFiler.
+void TestInfoBarLook(const std::string& file) {
+    std::cout << "UltraCanvasMediaViewer: the info bar under a light theme\n";
+    const UltraCanvasTheme before = UltraCanvasTheme::Current();
+    const bool followed = UltraCanvasUIElement::FollowThemeByDefault();
+    UltraCanvasUIElement::SetFollowThemeByDefault(true);
+    UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
+    {
+        auto viewer = CreateMediaViewer("viewer", 0, 0, 330, 600);
+        viewer->SetGrabFocusOnAttach(false);
+        viewer->SetTopBarsVisible(false);
+        if (!file.empty()) viewer->OpenFile(file);
+
+        auto* bar = viewer->FindChildById("MV_Bottom");
+        auto* info = dynamic_cast<UltraCanvasLabel*>(viewer->FindChildById("MV_InfoLabel"));
+        auto* zoom = dynamic_cast<UltraCanvasLabel*>(viewer->FindChildById("MV_InfoZoom"));
+        Check(bar && info && zoom, "the bar, its info text and its zoom label are there");
+        if (bar && info && zoom) {
+            auto readable = [&](UltraCanvasLabel* label) {
+                return UltraCanvasTheme::Contrast(label->GetStyle().textColor,
+                                                  bar->GetBackgroundColor()) >= 4.5;
+            };
+            Check(readable(info), "the info text reads on the dark bar");
+            Check(readable(zoom), "the zoom reads on the dark bar");
+            Check(!info->GetFollowTheme() && !zoom->GetFollowTheme(),
+                  "neither follows the application's theme");
+            // The theme comes round again (a host change, the settings).
+            viewer->OnThemeChanged(UltraCanvasTheme::Light());
+            Check(readable(info) && readable(zoom), "they still read after a theme change");
+
+            Check(info->GetText().find('%') == std::string::npos,
+                  "the info text carries no zoom of its own (\"" + info->GetText() + "\")");
+            if (!file.empty()) {
+                Check(zoom->IsVisible() && !zoom->GetText().empty() && zoom->GetText().back() == '%',
+                      "a PDF's zoom is in the zoom label (\"" + zoom->GetText() + "\")");
+            } else {
+                Check(!zoom->IsVisible(), "nothing shown: the zoom label is down");
+            }
+        }
+    }
+    UltraCanvasTheme::SetCurrent(before);
+    UltraCanvasUIElement::SetFollowThemeByDefault(followed);
+}
+
 } // namespace
 
 int main() {
@@ -198,7 +297,10 @@ int main() {
             std::filesystem::path(PathFromUtf8(UC_FIXTURE_DIR)) / "pdf-blue-square.pdf");
     TestPDFViewWheel(pdf);
     TestViewerZoom(pdf);
+    TestInfoBarLook(pdf);
+    TestInfoBarLook(std::string());
 #else
+    TestInfoBarLook(std::string());
     std::cout << "  (built without the PDF view: only the step weighting is checked)\n";
 #endif
 

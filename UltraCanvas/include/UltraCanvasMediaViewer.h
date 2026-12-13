@@ -88,6 +88,10 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.39.0 - the info bar keeps the dark look under a light theme (its text was dark on the
+//                   dark bar) and shows the zoom in a label of its own, which a narrow pane no
+//                   longer cuts off; the wheel zooms a picture by the travel the event measured
+//                   (UCEvent::wheelNotches)
 // Version: 1.38.0 - ZoomIn / ZoomOut / ZoomToFit are public, for a host with its own zoom keys
 //                   (UltraFiler's preview pane); Ctrl+wheel zooms a PDF page whatever the plain
 //                   wheel does, and Shift+wheel scrolls it while the plain wheel zooms; a
@@ -992,6 +996,9 @@ private:
     // bitmap, none for anything else.
     MediaAdjustments SurfaceAdjustmentsFor(const std::string& path) const;
     void UpdateInfoBar();
+    // The info bar's zoom label: "128%", or down when percent is 0 (what is
+    // shown does not zoom).
+    void SetInfoZoom(double percent);
     // The shown video's technical facts: its headers read once per file
     // (ReadVideoFileInfo), with what the playback backend reports filling the
     // gaps of a container that reader does not know (WMV, MPEG-TS).
@@ -1169,6 +1176,7 @@ private:
     std::shared_ptr<UltraCanvasColorSwatchBar> backdropBar;   // under the picture
     std::shared_ptr<UltraCanvasContainer>    bottomBar;
     std::shared_ptr<UltraCanvasLabel>        infoLabel;
+    std::shared_ptr<UltraCanvasLabel>        zoomLabel;     // the zoom, right of the info text: never cut off
     bool audioOpened = false;   // the player opened the recording on show (Save as)
     bool videoOpened = false;   // ... and the video on show
     std::shared_ptr<VideoSaveJob> videoSaveJob;   // a video being saved (StartVideoSave)

@@ -1,6 +1,10 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.39.0 - the info bar, the adjustment captions and the palette caption keep the dark look
+//                   in either theme (KeepDarkChrome): following a light theme, the info text was
+//                   dark on the dark bar; the zoom is a label of its own (MV_InfoZoom) that does
+//                   not shrink; the wheel zooms the picture by the travel the event measured
 // Version: 1.38.0 - ZoomIn / ZoomOut / ZoomToFit are public (were the toolbar's ZoomInAction ...);
 //                   a touchpad's stream of wheel events zooms the picture by a third of a notch each
 // Version: 1.37.0 - full screen (SetFullScreen; the toolbar's button, F11, Display > Full screen in the
@@ -296,6 +300,24 @@ static std::shared_ptr<UltraCanvasButton> IconOnly(std::shared_ptr<UltraCanvasBu
         b->SetTooltip(tooltip);
     }
     return b;
+}
+
+// The look of the viewer's dark chrome (the path bar, the info bar, the
+// Details panel): the dark look's colours in either theme, the desktop's font.
+static UltraCanvasTheme DarkChromeLook() {
+    UltraCanvasTheme look = UltraCanvasTheme::Current();
+    look.dark = true;
+    look.roles = UltraCanvasTheme::Dark().roles;
+    return look;
+}
+
+// An element of that chrome takes the dark look and keeps it: applied by
+// hand, so the element stops following the application's theme. Left
+// following, a label on the dark info bar took a light theme's dark ink and
+// could not be read, and a button there stood white on the bar.
+static void KeepDarkChrome(UltraCanvasUIElement& element) {
+    element.ApplyTheme(DarkChromeLook());
+    element.SetFollowTheme(false);
 }
 
 // The image's error message, cut to what a person can use: libvips reports a
@@ -1551,9 +1573,10 @@ bool UltraCanvasMediaSurface::HandleWheelZoom(const UCEvent& event) {
     }
     zoomCursor = Point2Di(event.pointer.x, event.pointer.y);
     // A notch of a wheel is one step; a touchpad's stream of events is a
-    // share of one each (UltraCanvasWheelZoomStep).
-    const double step = wheelZoomStep.Factor(1.15, event.timestamp);
-    zoomAnim.ZoomBy((event.wheelDelta > 0) ? step : (1.0 / step), zoom, 0.05, 64.0);
+    // share of one each - the travel the event measured, or its timing's
+    // share (UltraCanvasWheelZoomStep).
+    const double step = wheelZoomStep.Factor(1.15, event);
+    zoomAnim.ZoomBy(UltraCanvasWheelZoomStep::ZoomsIn(event) ? step : (1.0 / step), zoom, 0.05, 64.0);
     return true;
 }
 
@@ -1859,6 +1882,7 @@ std::shared_ptr<UltraCanvasUIElement> UltraCanvasMediaViewer::BuildAdjustSlider(
 
     auto lbl = std::make_shared<UltraCanvasLabel>(id + "_lbl", 0, 0, 124, 16, caption);
     lbl->SetFontSize(11);
+    KeepDarkChrome(*lbl);
     lbl->SetTextColor(Color(210, 210, 216, 255));
     lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     box->AddChild(lbl);
@@ -1910,11 +1934,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     breadcrumb = std::make_shared<UltraCanvasBreadcrumb>("MV_Breadcrumb", 0, 0, 0, 30);
     {
         const Color barColor(30, 30, 36, 255);
-        // the dark look's colours, the desktop's font
-        UltraCanvasTheme darkLook = UltraCanvasTheme::Current();
-        darkLook.dark = true;
-        darkLook.roles = UltraCanvasTheme::Dark().roles;
-        BreadcrumbStyle bs = BreadcrumbStyle::FromTheme(darkLook, BreadcrumbStyle::Arrow());
+        BreadcrumbStyle bs = BreadcrumbStyle::FromTheme(DarkChromeLook(), BreadcrumbStyle::Arrow());
         bs.currentItemBackgroundColor = Color(0, 120, 215, 255);   // #0078D7, UltraFiler's default
         bs.currentItemTextColor = Colors::White;
         bs.separatorColor = barColor;
@@ -2416,9 +2436,22 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
 
     infoLabel = std::make_shared<UltraCanvasLabel>("MV_InfoLabel", 0, 0, 0, 20, Tr("No media"));
     infoLabel->SetFontSize(11);
+    KeepDarkChrome(*infoLabel);
     infoLabel->SetTextColor(Color(200, 200, 206, 255));
     infoLabel->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     bottomBar->AddChild(infoLabel);
+
+    // The zoom, a label of its own that does not shrink: at the end of the
+    // info text it was the first thing a narrow pane (UltraFiler's preview)
+    // cut off, and it is the one figure there that changes under the hand.
+    // Up only while what is shown has a zoom (UpdateInfoBar).
+    zoomLabel = std::make_shared<UltraCanvasLabel>("MV_InfoZoom", 0, 0, 0, 20, "");
+    zoomLabel->SetFontSize(11);
+    KeepDarkChrome(*zoomLabel);
+    zoomLabel->SetTextColor(Color(200, 200, 206, 255));
+    zoomLabel->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    zoomLabel->SetVisible(false);
+    bottomBar->AddChild(zoomLabel);
 
     // Up only while the shown file is password-protected and not unlocked:
     // in the info bar, so a host that hides the top bars (a preview pane)
@@ -2433,6 +2466,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     unlockButton->onClick = [this] { Unlock(); };
     unlockButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     unlockButton->SetVisible(false);
+    KeepDarkChrome(*unlockButton);
     bottomBar->AddChild(unlockButton);
 
     // Up only while the shown video is damaged in a way Repair can put right:
@@ -2447,6 +2481,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     repairButton->onClick = [this] { RepairVideo(); };
     repairButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     repairButton->SetVisible(false);
+    KeepDarkChrome(*repairButton);
     bottomBar->AddChild(repairButton);
 
     auto detailsBtn = std::make_shared<UltraCanvasButton>("MV_Details", 0, 0, 28, 20, "");
@@ -2458,6 +2493,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     detailsBtn->SetTooltip(Tr("Details"));
     detailsBtn->onClick = [this] { ToggleDetails(); };
     detailsBtn->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    KeepDarkChrome(*detailsBtn);
     bottomBar->AddChild(detailsBtn);
 
     // The host's settings (SetSettingsAction); up only once there are some.
@@ -2471,6 +2507,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     settingsButton->onClick = [this] { if (settingsAction) settingsAction(); };
     settingsButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     settingsButton->SetVisible(false);
+    KeepDarkChrome(*settingsButton);
     bottomBar->AddChild(settingsButton);
     AddChild(bottomBar);
 
@@ -2540,6 +2577,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
                            .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         caption->SetFontSize(11);
         caption->SetFontWeight(FontWeight::Bold);
+        KeepDarkChrome(*caption);
         caption->SetTextColor(Color(220, 220, 228, 255));
         caption->SetMargin(0, textInset, 0, textInset);
         caption->SetVisible(false);
@@ -5336,9 +5374,32 @@ const VideoFileInfo& UltraCanvasMediaViewer::ShownVideoInfo(const std::string& p
     return shownVideoInfo;
 }
 
+void UltraCanvasMediaViewer::SetInfoZoom(double percent) {
+    if (!zoomLabel) return;
+    std::string text;
+    if (percent > 0.0) {
+        char zbuf[32];
+        snprintf(zbuf, sizeof(zbuf), "%.0f%%", percent);
+        text = zbuf;
+    }
+    const bool show = !text.empty();
+    if (zoomLabel->GetText() == text && zoomLabel->IsVisible() == show) return;
+    zoomLabel->SetText(text);
+    zoomLabel->SetVisible(show);
+    if (bottomBar) bottomBar->InvalidateLayout();
+}
+
 void UltraCanvasMediaViewer::UpdateInfoBar() {
     UpdateZoomBox();
     if (!infoLabel) return;
+    // Whichever branch below shows something that zooms says how far; the
+    // rest leave the zoom label down.
+    double zoomPercent = 0.0;
+    struct ZoomAtExit {
+        UltraCanvasMediaViewer* viewer;
+        double& percent;
+        ~ZoomAtExit() { viewer->SetInfoZoom(percent); }
+    } zoomAtExit{this, zoomPercent};
     if (playlist.empty()) {
         // "No media" is for a viewer that was asked for nothing; one with a
         // file on its way names it.
@@ -5422,11 +5483,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
         if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
-        if (pv->HasDocument()) {
-            char zbuf[32];
-            snprintf(zbuf, sizeof(zbuf), "%.0f%%", pv->GetZoomPercent());
-            os << "   \xC2\xB7   " << zbuf;
-        }
+        if (pv->HasDocument()) zoomPercent = pv->GetZoomPercent();
         infoLabel->SetText(os.str());
         return;
     }
@@ -5564,11 +5621,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
         if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
-        if (vv && vv->GetDocument()) {
-            char zbuf[32];
-            snprintf(zbuf, sizeof(zbuf), "%.0f%%", vv->GetZoom() * 100.0);
-            os << "   \xC2\xB7   " << zbuf;
-        }
+        if (vv && vv->GetDocument()) zoomPercent = vv->GetZoom() * 100.0;
         infoLabel->SetText(os.str());
         return;
     }
@@ -5613,9 +5666,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 
     os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
 
-    char zbuf[32];
-    snprintf(zbuf, sizeof(zbuf), "%.0f%%", surface->GetZoomPercent());
-    os << "   \xC2\xB7   " << zbuf;
+    zoomPercent = surface->GetZoomPercent();
 
     int rot = surface->GetRotationQuarters();
     if (rot != 0) os << "   \xC2\xB7   " << (rot * 90) << "\xC2\xB0";

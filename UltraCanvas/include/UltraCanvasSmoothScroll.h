@@ -37,13 +37,18 @@
 //
 // A touchpad's scroll arrives as a dense stream of wheel events, each as
 // large as a notch: UltraCanvasWheelZoomStep, last in this header, weighs a
-// wheel zoom's step by the time since the event before.
+// wheel zoom's step by how far the event says the wheel moved
+// (UCEvent::wheelNotches) and, where the platform does not say, by the time
+// since the event before.
+// Version: 1.2.0 - UltraCanvasWheelZoomStep takes the event: its wheelNotches where the platform
+//                  measures the travel (Windows, macOS), the timing where it does not
 // Version: 1.1.0 - UltraCanvasWheelZoomStep: a touchpad's stream of wheel events zooms by a
 //                  third of a notch each
 // Version: 1.0.0 - the history starts here; earlier changes are in the framework changelog
 // Last Modified: 2026-12-12
 #pragma once
 
+#include "UltraCanvasEvent.h"
 #include "UltraCanvasTimer.h"
 #include <algorithm>
 #include <chrono>
@@ -193,16 +198,19 @@ namespace UltraCanvas {
 // one per frame of the gesture). A short swipe therefore zoomed several times
 // further than the wheel it was mistaken for.
 //
-// The event carries nothing that tells the two apart, so this goes by what
-// both have - the time since the wheel event before. Events a notch's
-// interval apart or more are notches and count in full; closer together they
-// are a stream, and each counts for its share of that interval, down to a
-// third of a notch. A zoom keeps one of these and raises its notch factor to
-// the weight:
+// Where the platform measures the travel, the event says how far it was
+// (UCEvent::wheelNotches: Windows, macOS) and the step is exactly that share
+// of a notch. Where it does not (X11's wheel buttons, the platforms that
+// count notches themselves), nothing in the event tells a touchpad from a
+// wheel, so this goes by what both have - the time since the wheel event
+// before. Events a notch's interval apart or more are notches and count in
+// full; closer together they are a stream, and each counts for its share of
+// that interval, down to a third of a notch. A zoom keeps one of these and
+// raises its notch factor to the weight:
 //
 //   // wheel handler
-//   const double factor = wheelZoomStep.Factor(1.1, event.timestamp);
-//   SetZoom(event.wheelDelta > 0 ? zoom * factor : zoom / factor);
+//   const double factor = wheelZoomStep.Factor(1.1, event);
+//   SetZoom(UltraCanvasWheelZoomStep::ZoomsIn(event) ? zoom * factor : zoom / factor);
     class UltraCanvasWheelZoomStep {
     public:
         // Wheel events this far apart or more are notches of a wheel.
@@ -210,8 +218,9 @@ namespace UltraCanvas {
         // What one event of a dense stream counts for, at the least.
         static constexpr double kStreamWeight = 1.0 / 3.0;
 
-        // The share of one notch the wheel event at `when` stands for:
-        // 1 on its own, kStreamWeight in the middle of a touchpad's stream.
+        // The share of one notch the wheel event at `when` stands for, by
+        // its timing alone: 1 on its own, kStreamWeight in the middle of a
+        // touchpad's stream.
         double Weight(std::chrono::steady_clock::time_point when) {
             double weight = 1.0;
             if (hasLast) {
@@ -225,9 +234,34 @@ namespace UltraCanvas {
             return weight;
         }
 
+        // The notches the wheel event stands for: what it measured
+        // (wheelNotches, a fraction for a touchpad's step and more than one
+        // for a wheel spun fast), or its timing's share where the platform
+        // gave none.
+        double Weight(const UCEvent& event) {
+            if (event.wheelNotches != 0.0f) {
+                // the timing starts afresh after a measured event
+                hasLast = true;
+                last = event.timestamp;
+                return std::fabs(static_cast<double>(event.wheelNotches));
+            }
+            return Weight(event.timestamp);
+        }
+
         // A notch's zoom factor (above 1), weighted for the event at `when`.
         double Factor(double notchFactor, std::chrono::steady_clock::time_point when) {
             return std::pow(notchFactor, Weight(when));
+        }
+        // ... and for the wheel event itself: the one a wheel handler calls.
+        double Factor(double notchFactor, const UCEvent& event) {
+            return std::pow(notchFactor, Weight(event));
+        }
+
+        // Which way the wheel event zooms: away from the user is in. The
+        // measured travel decides where there is one - wheelDelta is its
+        // rounding and agrees.
+        static bool ZoomsIn(const UCEvent& event) {
+            return event.wheelNotches != 0.0f ? event.wheelNotches > 0.0f : event.wheelDelta > 0;
         }
 
     private:

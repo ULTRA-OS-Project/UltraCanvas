@@ -380,10 +380,16 @@ viewer->SetDocumentWheelZoom(false);   // plain wheel scrolls the PDF instead
 
 A **touchpad's** two-finger scroll arrives as a dense stream of wheel events,
 each as large as a notch, so it used to zoom several times further than a
-wheel. Wheel events closer together than a notch's interval (60 ms) count for
-their share of it, a third of a notch at the least
-([`UltraCanvasWheelZoomStep`](UltraCanvasSmoothScroll.md#a-touchpad-is-not-a-wheel)),
+wheel. On Windows and macOS each event says how far the fingers moved
+(`UCEvent::wheelNotches`) and zooms by exactly that share of a notch; where
+the platform does not measure it, wheel events closer together than a notch's
+interval (60 ms) count for their share of it, a third of a notch at the least
+([`UltraCanvasWheelZoomStep`](UltraCanvasSmoothScroll.md#a-touchpad-is-not-a-wheel)) -
 for pictures and PDF pages alike.
+
+The zoom is shown at the right end of the info bar, in a label of its own
+beside Details (`MV_InfoZoom`): it does not shrink, so a narrow pane cuts the
+info text short, not the zoom.
 
 The + / - / 0 keys reach the viewer only while it — or nothing — has the
 keyboard focus. A host that hides the toolbar and keeps the focus itself (a

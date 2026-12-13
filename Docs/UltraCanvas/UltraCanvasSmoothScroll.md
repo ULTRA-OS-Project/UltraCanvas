@@ -215,13 +215,9 @@ pixels of finger travel into one, Win32 and AppKit send one per frame of the
 gesture). A short swipe therefore zoomed several times further than the wheel
 it was mistaken for.
 
-The event carries nothing that tells the two apart, so
-`UltraCanvasWheelZoomStep` goes by what both have: the time since the wheel
-event before (`UCEvent::timestamp`). Events a notch's interval apart or more
-(`kNotchIntervalMs`, 60 ms) are notches and count in full; closer together
-they are a stream, and each counts for its share of that interval, down to a
-third of a notch (`kStreamWeight`). A zoom keeps one of these and raises its
-notch factor to the weight:
+`UltraCanvasWheelZoomStep` gives each wheel event the share of a notch it
+stands for. A zoom keeps one of these and raises its notch factor to that
+weight:
 
 ```cpp
 class MySteppedZoomView : public UltraCanvasUIElement {
@@ -233,17 +229,35 @@ public:
 
     bool OnEvent(const UCEvent& event) override {
         if (event.type != UCEventType::MouseWheel) return UltraCanvasUIElement::OnEvent(event);
-        // 1.1 for a notch, its cube root in the middle of a touchpad's stream
-        const double factor = wheelZoomStep.Factor(1.1, event.timestamp);
-        zoomLevel = event.wheelDelta > 0 ? zoomLevel * factor : zoomLevel / factor;
+        // 1.1 for a notch, less for a touchpad's small step
+        const double factor = wheelZoomStep.Factor(1.1, event);
+        zoomLevel = UltraCanvasWheelZoomStep::ZoomsIn(event) ? zoomLevel * factor
+                                                             : zoomLevel / factor;
         RequestRedraw();
         return true;
     }
 };
 ```
 
-`Weight(when)` alone returns the share, for a zoom that is not a factor. The
-media viewer's image surface and `UltraCanvasPDFView` zoom this way.
+Where the weight comes from depends on what the platform says about the
+event:
+
+| The event | Platforms | Weight |
+|---|---|---|
+| measured its travel: `UCEvent::wheelNotches` is not 0 | Windows (`WM_MOUSEWHEEL`'s delta over `WHEEL_DELTA`), macOS (a trackpad's points, 40 to a notch) | exactly that travel: `0.125` for an eighth of a notch, `3` for a wheel spun three notches in one event - whatever the timing |
+| did not: `wheelNotches` is 0 | X11 (wheel buttons), Wayland and the web (they count notches themselves), Android, iOS, a classic wheel on macOS, an event made by hand | by the time since the wheel event before (`UCEvent::timestamp`): a notch's interval apart or more (`kNotchIntervalMs`, 60 ms) is a notch and counts in full; closer together the events are a stream, and each counts for its share of that interval, down to a third of a notch (`kStreamWeight`) |
+
+`ZoomsIn(event)` is the direction: the measured travel's sign where there is
+one, `wheelDelta`'s otherwise (they agree - `wheelDelta` is the travel rounded
+to whole steps, never to 0).
+
+`Weight(event)` alone returns the share, for a zoom that is not a factor;
+`Weight(when)` and `Factor(notchFactor, when)` go by the timing only, for a
+caller that has no event. The media viewer's image surface and
+`UltraCanvasPDFView` zoom through `Factor(notchFactor, event)`.
+
+`wheelNotches` is there for any handler that moves by an amount. One that
+moves by steps - a list scrolling three lines a notch - keeps to `wheelDelta`.
 
 ---
 
