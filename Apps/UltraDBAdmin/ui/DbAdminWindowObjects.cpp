@@ -321,6 +321,12 @@ void DbAdminWindow::ShowTreeMenu(TreeNode* node, const UCEvent& event) {
     };
     menu_ = std::make_shared<UltraCanvasMenu>("dbaTreeMenu", 0, 0, 240, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
+    if (spec->IsMongo()) {
+        ShowDocumentTreeMenu(ref, select);
+        PopupElementSettings settings;
+        menu_->OpenMenu(event.pointerWindow, *window_, settings);
+        return;
+    }
 
     if (ref.kind == NodeRef::Kind::Connection || ref.kind == NodeRef::Kind::Schema) {
         // SQLite's schema is its file's "main": the connection's actions are its.
@@ -578,7 +584,7 @@ void DbAdminWindow::CompareData(const NodeRef& ref) {
             const std::string table = last->right.table + " on " + target->name;
             ConfirmOperation(target->id, "Make " + table + " the same",
                              "These statements make " + table + " hold what the compared table holds, as one "
-                             "transaction" + (target->IsSqlite() || EngineOf(*target) == SqlEngine::Postgres
+                             "transaction" + (target->IsSqlite() || EngineOf(*target) != SqlEngine::MySql
                                                   ? "."
                                                   : " (InnoDB tables; others keep what ran before a failure)."),
                              plan, "Make it the same", ButtonRole::Danger,
@@ -687,7 +693,8 @@ void DbAdminWindow::EmptyTable(const NodeRef& ref) {
         if (!spec) return;
         const SqlEngine engine = EngineOf(*spec);
         bool numbered = engine == SqlEngine::Sqlite ? source.sequence >= 0 : false;
-        for (const auto& column : table.columns) numbered = numbered || (engine == SqlEngine::Postgres && column.autoIncrement);
+        const bool identity = engine == SqlEngine::Postgres || engine == SqlEngine::SqlServer;
+        for (const auto& column : table.columns) numbered = numbered || (identity && column.autoIncrement);
         OperationDialogSpec dialog;
         dialog.title = "Empty " + ref.schema + "." + ref.name;
         dialog.intro = ProductionNote(*spec) + "Every row of the table goes" +
@@ -695,8 +702,9 @@ void DbAdminWindow::EmptyTable(const NodeRef& ref) {
                        ". The table, its columns and indexes stay.";
         if (numbered) {
             dialog.options = {{"Number new rows from 1 again", false}};
-            dialog.optionTips = {engine == SqlEngine::Sqlite ? "Reset the AUTOINCREMENT counter in sqlite_sequence"
-                                                             : "TRUNCATE ... RESTART IDENTITY"};
+            dialog.optionTips = {engine == SqlEngine::Sqlite      ? "Reset the AUTOINCREMENT counter in sqlite_sequence"
+                                 : engine == SqlEngine::SqlServer ? "TRUNCATE TABLE: the IDENTITY starts again"
+                                                                  : "TRUNCATE ... RESTART IDENTITY"};
         }
         dialog.action = "Empty table";
         dialog.role = ButtonRole::Danger;
@@ -804,6 +812,12 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
     const ConnectionSpec* spec = store_.Find(ref.connectionId);
     if (!spec || exporting_) return;
     const SqlEngine engine = EngineOf(*spec);
+    if (engine == SqlEngine::SqlServer) {
+        SetStatus("UltraDBAdmin writes no dump of a SQL Server schema: export each table, or use SQL Server's own "
+                  "BACKUP DATABASE or sqlpackage.",
+                  true);
+        return;
+    }
     const std::string schema = ref.schema.empty() ? std::string("main") : ref.schema;
     OperationDialogSpec dialog;
     dialog.title = "Export " + (engine == SqlEngine::Sqlite ? spec->name : schema) + " as SQL";

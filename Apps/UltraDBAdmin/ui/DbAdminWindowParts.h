@@ -53,6 +53,8 @@ inline constexpr int kSearchTab    = 3;
 inline constexpr int kRelationsTab = 4;
 inline constexpr int kRoutinesTab  = 5;
 inline constexpr int kServerTab    = 6;
+inline constexpr int kDocumentsTab = 7;
+inline constexpr int64_t kDocumentPageSize = 50;
 inline constexpr size_t kRelationsLimit = 120;   // tables in one diagram
 inline constexpr double kRelationsFitPadding = 60.0;   // room for a self-reference's loop and its label
 

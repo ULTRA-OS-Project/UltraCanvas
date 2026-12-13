@@ -3,6 +3,7 @@
 // engine family. The built-in SQLite driver implements these same interfaces;
 // PostgreSQL / MySQL / ... arrive as additional drivers (Stage 2+ ships them
 // as loadable DSOs) without changing the core or any caller.
+// Version: 0.6.0 - CreateVersionTableSql (SQL Server); Documents (UltraDatabaseDocument.h)
 // Version: 0.5.0 - DefaultPort, ThroughTunnel (SSH tunnels); ServerStatus
 // Version: 0.4.0 - server administration (UltraDatabaseServer.h)
 // Version: 0.3.0
@@ -12,6 +13,7 @@
 #include "UltraDatabaseCore.h"
 #include "UltraDatabaseValue.h"
 #include "UltraDatabaseSchema.h"
+#include "UltraDatabaseDocument.h"
 
 #include <cstdint>
 #include <memory>
@@ -36,6 +38,42 @@ class IUltraDbCursor {
 public:
     virtual ~IUltraDbCursor() = default;
     virtual UltraDbResult Fetch(size_t maxRows, UltraDbResultSet& out, bool& exhausted) = 0;
+};
+
+// A document store's cursor (UltraDb_DocOpenCursor): Fetch appends up to
+// `maxDocuments` documents as Relaxed Extended JSON (out cleared first).
+class IUltraDbDocumentCursor {
+public:
+    virtual ~IUltraDbDocumentCursor() = default;
+    virtual UltraDbResult Fetch(size_t maxDocuments, std::vector<std::string>& out, bool& exhausted) = 0;
+};
+
+// The verbs of a document store (UltraDatabaseDocument.h). Every JSON text a
+// method receives is already bound - its `?` replaced by the core - and is
+// the caller's, unchecked: parsing it is the driver's first step.
+class IUltraDbDocumentStore {
+public:
+    virtual ~IUltraDbDocumentStore() = default;
+    virtual UltraDbResult Insert(const std::string& collection, const std::vector<std::string>& documents,
+                                 UltraDbDocumentWrite& out) = 0;
+    virtual UltraDbResult Find(const std::string& collection, const std::string& filter,
+                               const UltraDbFindOptions& options, std::vector<std::string>& out) = 0;
+    virtual std::unique_ptr<IUltraDbDocumentCursor> OpenCursor(const std::string& collection,
+                                                               const std::string& filter,
+                                                               const UltraDbFindOptions& options,
+                                                               UltraDbResult& error) = 0;
+    virtual UltraDbResult Count(const std::string& collection, const std::string& filter, int64_t& count) = 0;
+    virtual UltraDbResult Update(const std::string& collection, const std::string& filter, const std::string& update,
+                                 UltraDbDocUpdate mode, bool upsert, UltraDbDocumentWrite& out) = 0;
+    virtual UltraDbResult Delete(const std::string& collection, const std::string& filter, bool many,
+                                 int64_t& deleted) = 0;
+    virtual UltraDbResult Aggregate(const std::string& collection, const std::string& pipeline,
+                                    std::vector<std::string>& out) = 0;
+    virtual UltraDbResult Command(const std::string& command, std::string& reply) = 0;
+    virtual UltraDbResult ListCollections(std::vector<std::string>& out) = 0;
+    virtual UltraDbResult DropCollection(const std::string& collection) = 0;
+    virtual UltraDbResult CreateIndex(const std::string& collection, const std::string& keys, bool unique,
+                                      std::string& name) = 0;
 };
 
 // A live physical connection to one database.
@@ -74,7 +112,8 @@ public:
     // COMMITTED will happily let both transactions read the old value, so it
     // needs an explicit row lock. Empty by default, because a driver that
     // serialises writers wants no clause at all - and because SQLite rejects
-    // "FOR UPDATE" outright.
+    // "FOR UPDATE" outright. SQL Server's driver answers " FOR UPDATE" too
+    // and rewrites the clause into table hints itself (MssqlRowLocks).
     virtual std::string RowLockSuffix() const { return std::string(); }
 
     // A name quoted for this engine's SQL text. The default is the SQL
@@ -91,6 +130,15 @@ public:
         }
         out.push_back('"');
         return out;
+    }
+
+    // The statement that creates UltraDb_Migrate's bookkeeping table when it
+    // is missing. The default is standard enough for SQLite, PostgreSQL and
+    // MySQL; SQL Server has no CREATE TABLE IF NOT EXISTS and says so in
+    // T-SQL of its own.
+    virtual std::string CreateVersionTableSql() const {
+        return "CREATE TABLE IF NOT EXISTS ultradb_schema_version("
+               "version INTEGER NOT NULL, name TEXT, applied_at TEXT)";
     }
 
     // Every statement of a script with its own outcome (UltraDb_ExecBatch),
@@ -128,6 +176,10 @@ public:
                                      "this driver has no cursors", DriverName());
         return nullptr;
     }
+
+    // The connection's document verbs, for a document store; nullptr for a
+    // SQL engine, whose callers are then told Unsupported.
+    virtual IUltraDbDocumentStore* Documents() { return nullptr; }
 
     // Introspection, behind UltraDb_ListSchemas / ListObjects / DescribeTable
     // (UltraDatabaseSchema.h). A driver that cannot answer keeps these

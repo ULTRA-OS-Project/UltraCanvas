@@ -1191,7 +1191,15 @@ jobs:
           # the runner image, because UltraDatabase soft-disables itself when
           # a header is missing - and a silently disabled database layer
           # takes the whole UltraFIBU bookkeeping suite out of CI with it.
+          # unixODBC with FreeTDS (tdsodbc) is the SQL Server driver's ODBC,
+          # libmongoc the MongoDB driver's client.
           scripts/ci-apt.sh install libsqlite3-dev libpq-dev libmariadb-dev
+          scripts/ci-apt.sh install odbcinst unixodbc-dev tdsodbc libmongoc-dev
+          # tdsodbc registers itself with unixODBC only when debconf says so,
+          # and its default is no: without this "FreeTDS" is a name unixODBC
+          # cannot load ("Can't open lib 'FreeTDS'"). The odbcinst command
+          # is a package of its own, which unixodbc-dev does not bring.
+          odbcinst -q -d -n FreeTDS >/dev/null 2>&1 || sudo odbcinst -i -d -f /usr/share/tdsodbc/odbcinst.ini
           # libarchive: VirtualFS's archive provider, which UltraFiler's
           # archive browsing and UltraStore's installer unpack with. Named
           # rather than relied on from the image for the same reason: without
@@ -1688,7 +1696,7 @@ jobs:
           fi
           echo "UltraDatabase verified: SQLite + PostgreSQL"
 
-      - name: Verify UltraDatabase built with MySQL / MariaDB (Linux)
+      - name: Verify UltraDatabase built with MySQL / MariaDB, SQL Server and MongoDB (Linux)
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -1697,7 +1705,13 @@ jobs:
             echo "::error::UltraDatabase configured without its MySQL / MariaDB driver (libmariadb-dev missing, or only its static archive found?) - the MySQL tests would silently not run"
             exit 1
           fi
-          echo "UltraDatabase verified: SQLite + PostgreSQL + MySQL/MariaDB"
+          for driver in "SQL Server" "MongoDB"; do
+            if ! grep -q "UltraDatabase - ENABLED.*+ $driver" configure.log; then
+              echo "::error::UltraDatabase configured without its $driver driver (unixodbc-dev / libmongoc-dev missing?) - its tests would silently not run"
+              exit 1
+            fi
+          done
+          echo "UltraDatabase verified: SQLite + PostgreSQL + MySQL/MariaDB + SQL Server + MongoDB"
 
       # Spell checking also degrades quietly: no Hunspell and every text widget
       # still builds, with no dictionaries and no red underlines. That passed
@@ -2656,6 +2670,79 @@ jobs:
           ULTRANET_TEST_SSH_REQUIRED: 1
           ULTRADB_TEST_TUNNEL_REQUIRED: 1
         run: ctest --output-on-failure 2>&1 | tee ctest.log
+
+      # The MySQL / MariaDB driver's tests ran above against the runner's
+      # MySQL 8; the driver's MariaDB-only paths (sequences, RETURNING, the
+      # UUID and INET6 types, MariaDB's COLUMN_DEFAULT and its settings and
+      # status views) need a MariaDB server. The UltraDatabaseTests binary
+      # just built runs again against one - the current LTS, in a container
+      # on 127.0.0.1:3307, beside the MySQL on its socket - with its
+      # connections opened under the driver id "mariadb".
+      # ULTRADB_TEST_MYSQL_FLAVOUR makes a run that reached MySQL instead
+      # fail; _REQUIRED makes one that reached nothing fail.
+      - name: Run the database tests against MariaDB (Linux)
+        if: runner.os == 'Linux'
+        working-directory: build
+        run: |
+          set -euo pipefail
+          docker run -d --name ultradb-mariadb -p 127.0.0.1:3307:3306 \
+            -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=ultradb_ci \
+            mariadb:lts >/dev/null
+          for i in $(seq 60); do
+            docker exec ultradb-mariadb healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec ultradb-mariadb mariadb -uroot -e 'SELECT VERSION()'
+          ULTRADB_TEST_MYSQL_HOST=127.0.0.1 ULTRADB_TEST_MYSQL_PORT=3307 ULTRADB_TEST_MYSQL_USER=root \
+          ULTRADB_TEST_MYSQL_DB=ultradb_ci ULTRADB_TEST_MYSQL_DRIVER=mariadb \
+          ULTRADB_TEST_MYSQL_FLAVOUR=mariadb ULTRADB_TEST_MYSQL_REQUIRED=1 \
+            ./UltraDatabaseTests 2>&1 | tee ultradatabase-mariadb.log
+          docker rm -f ultradb-mariadb >/dev/null
+
+      # SQL Server and MongoDB, each in a container: the suite's SQL Server
+      # tests (and UltraDBAdmin's, UltraDBAdminServersTests) over FreeTDS and - where the runner has it - Microsoft's ODBC
+      # Driver 18, and its MongoDB tests. SQL Server's image is x86-64 only;
+      # an arm64 runner tests MongoDB alone. The sa password is a throwaway
+      # for this container, never a secret: it lives as long as the step.
+      - name: Run the database tests against SQL Server and MongoDB (Linux)
+        if: runner.os == 'Linux'
+        working-directory: build
+        run: |
+          set -euo pipefail
+          docker run -d --name ultradb-mongo -p 127.0.0.1:27017:27017 mongo:7 >/dev/null
+          mssql=0
+          if [ "$(uname -m)" = x86_64 ]; then
+            mssql=1
+            docker run -d --name ultradb-mssql -p 127.0.0.1:1433:1433 \
+              -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='UltraDb_Ci_1!' -e MSSQL_PID=Developer \
+              mcr.microsoft.com/mssql/server:2022-latest >/dev/null
+            for i in $(seq 90); do
+              docker exec ultradb-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'UltraDb_Ci_1!' \
+                -Q "IF DB_ID('ultradb_ci') IS NULL CREATE DATABASE ultradb_ci" >/dev/null 2>&1 && break
+              sleep 2
+            done
+          fi
+          for i in $(seq 60); do
+            docker exec ultradb-mongo mongosh --quiet --eval 'db.runCommand({ping: 1}).ok' >/dev/null 2>&1 && break
+            sleep 2
+          done
+          export ULTRADB_TEST_MONGO_DB=ultradb_ci ULTRADB_TEST_MONGO_REQUIRED=1
+          if [ "$mssql" = 1 ]; then
+            export ULTRADB_TEST_MSSQL_DB=ultradb_ci ULTRADB_TEST_MSSQL_PASSWORD='UltraDb_Ci_1!' ULTRADB_TEST_MSSQL_REQUIRED=1
+          fi
+          ULTRADB_TEST_MSSQL_ODBC_DRIVER=FreeTDS ./UltraDatabaseTests 2>&1 | tee ultradatabase-mssql-freetds.log
+          if [ "$mssql" = 1 ] && odbcinst -q -d | grep -q "ODBC Driver 18 for SQL Server"; then
+            ULTRADB_TEST_MSSQL_ODBC_DRIVER="ODBC Driver 18 for SQL Server" \
+              ./UltraDatabaseTests 2>&1 | tee ultradatabase-mssql-msodbc.log
+          fi
+          # UltraDBAdmin on the same servers: Browse, structure edits,
+          # routines on SQL Server; the Documents tab on MongoDB.
+          if [ -x bin/UltraDBAdminServersTests ]; then
+            (cd bin && ULTRADB_TEST_MSSQL_ODBC_DRIVER=FreeTDS ./UltraDBAdminServersTests) 2>&1 | tee ultradbadmin-servers.log
+          fi
+          docker rm -f ultradb-mongo >/dev/null
+          [ "$mssql" = 1 ] && docker rm -f ultradb-mssql >/dev/null
+          true
 
       # "Run unit tests" runs DesktopShellTest with no display, where the X11
       # backend has nothing to talk to - so the monitor's and a global

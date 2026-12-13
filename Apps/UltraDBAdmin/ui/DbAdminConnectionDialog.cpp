@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminConnectionDialog.cpp
+// Version: 0.5.0 - Microsoft SQL Server and MongoDB servers, each with its default port
 // Version: 0.4.0 - SSH tunnels: the bastion, signing in there, the host key trusted
 // Version: 0.3.0 - MySQL / MariaDB servers, each with its default port
 // Version: 0.2.0 - auto-commit
@@ -103,16 +104,25 @@ struct Form {
 };
 
 // The Type dropdown's items, in order.
-const char* const kDrivers[] = {"sqlite", "postgresql", "mysql"};
+const char* const kDrivers[] = {"sqlite", "postgresql", "mysql", "sqlserver", "mongodb"};
+constexpr int kDriverCount = static_cast<int>(sizeof(kDrivers) / sizeof(kDrivers[0]));
 
 std::string DriverChoice(const Form& form) {
     const int at = form.driver->GetSelectedIndex();
-    return at >= 0 && at < 3 ? kDrivers[at] : kDrivers[0];
+    return at >= 0 && at < kDriverCount ? kDrivers[at] : kDrivers[0];
+}
+
+// The Type dropdown's row for `spec`.
+int DriverIndex(const ConnectionSpec& spec) {
+    return spec.IsSqlite() ? 0 : spec.IsMysql() ? 2 : spec.IsSqlServer() ? 3 : spec.IsMongo() ? 4 : 1;
 }
 
 bool IsSqliteChoice(const Form& form) { return DriverChoice(form) == "sqlite"; }
 
-int DefaultPort(const Form& form) { return DriverChoice(form) == "mysql" ? 3306 : 5432; }
+int DefaultPort(const Form& form) {
+    const std::string driver = DriverChoice(form);
+    return driver == "mysql" ? 3306 : driver == "sqlserver" ? 1433 : driver == "mongodb" ? 27017 : 5432;
+}
 
 // The sign-in dropdown's items, in order: ConnectionSpec::sshAuth.
 const char* const kSshAuth[] = {"agent", "password", "key"};
@@ -132,10 +142,20 @@ void ShowRowsFor(Form& form) {
     for (auto* element : form.sshPasswordRows) element->SetVisible(tunnel && auth == "password");
     for (auto* element : form.sshKeyRows) element->SetVisible(tunnel && auth == "key");
     // A server's own default port, and its kind of local socket.
-    const bool mysql = DriverChoice(form) == "mysql";
+    const std::string driver = DriverChoice(form);
     form.port->SetPlaceholder(std::to_string(DefaultPort(form)));
-    form.host->SetPlaceholder(mysql ? "localhost, a name, an address or a socket file (/run/mysqld/mysqld.sock)"
-                                    : "localhost, a name, an address or a socket directory");
+    form.host->SetPlaceholder(driver == "mysql" ? "localhost, a name, an address or a socket file (/run/mysqld/mysqld.sock)"
+                              : driver == "sqlserver"
+                                  ? "localhost, a name, an address, or name\\INSTANCE for a named instance"
+                              : driver == "mongodb"
+                                  ? "localhost, a name, an address, or host1,host2 for a replica set"
+                                  : "localhost, a name, an address or a socket directory");
+    form.database->SetPlaceholder(driver == "mongodb"     ? "the database to sign in to (default: admin) - every "
+                                                            "database is shown"
+                                  : driver == "sqlserver" ? "the database, as USE names it"
+                                                          : "");
+    form.user->SetPlaceholder(driver == "sqlserver" ? "a SQL Server login; empty for Windows / Kerberos sign-in"
+                                                    : "");
     form.error->SetText("");
 }
 
@@ -247,7 +267,9 @@ void Save(Form& form) {
         spec.port = port;
         const int tls = form.tls->GetSelectedIndex();
         spec.tls = tls >= 0 && tls <= 3 ? static_cast<UltraDbTls>(tls) : UltraDbTls::VerifyFull;
-        if (spec.database.empty()) {
+        // MongoDB signs in to one database (admin when none is named) and
+        // shows them all.
+        if (spec.database.empty() && !spec.IsMongo()) {
             form.error->SetText("Name the database to connect to.");
             return;
         }
@@ -326,7 +348,9 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
     driver->AddItem("SQLite file", "sqlite");
     driver->AddItem("PostgreSQL server", "postgresql");
     driver->AddItem("MySQL / MariaDB server", "mysql");
-    driver->SetSelectedIndex(spec.IsSqlite() ? 0 : spec.IsMysql() ? 2 : 1, /*runNotifications=*/false);
+    driver->AddItem("Microsoft SQL Server", "sqlserver");
+    driver->AddItem("MongoDB server (documents)", "mongodb");
+    driver->SetSelectedIndex(DriverIndex(spec), /*runNotifications=*/false);
     AddFormRow(grid, "dbcDriver", "Type:", driver);
     form->driver = driver.get();
 

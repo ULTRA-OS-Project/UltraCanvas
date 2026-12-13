@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminConnections.cpp
+// Version: 0.6.0 - SQL Server connections (EngineOf)
 // Version: 0.5.0 - relay connections (UltraDatabaseRelay.h); without a vault, secrets in memory
 // Version: 0.4.0 - SSH tunnels: the bastion in the list, its secrets in the vault
 // Version: 0.3.0 - EngineOf
@@ -150,18 +151,26 @@ std::string ConsoleName(const ConnectionSpec& spec) {
     return RegisteredName(spec) + ".console";
 }
 
+std::string DatabaseSessionName(const ConnectionSpec& spec, const std::string& database) {
+    return RegisteredName(spec) + ".db." + database;
+}
+
 std::string ConnectionIdOf(const std::string& registeredName) {
     static const std::string prefix = "ultradbadmin.";
-    static const std::string console = ".console";
     if (registeredName.rfind(prefix, 0) != 0) return std::string();
+    // An id holds no dot ("c" and hex digits): what follows one is the
+    // session's - ".console", ".db.<database>".
     std::string id = registeredName.substr(prefix.size());
-    if (id.size() > console.size() && id.compare(id.size() - console.size(), console.size(), console) == 0)
-        id.resize(id.size() - console.size());
+    const size_t dot = id.find('.');
+    if (dot != std::string::npos) id.resize(dot);
     return id;
 }
 
 SqlEngine EngineOf(const ConnectionSpec& spec) {
-    return spec.IsSqlite() ? SqlEngine::Sqlite : spec.IsMysql() ? SqlEngine::MySql : SqlEngine::Postgres;
+    return spec.IsSqlite()      ? SqlEngine::Sqlite
+           : spec.IsMysql()     ? SqlEngine::MySql
+           : spec.IsSqlServer() ? SqlEngine::SqlServer
+                                : SqlEngine::Postgres;
 }
 
 std::string Describe(const ConnectionSpec& spec) {
@@ -295,6 +304,17 @@ std::string ConnectionStore::Put(ConnectionSpec spec, const SecretChanges& secre
     return spec.id;
 }
 
+namespace {
+
+// Close the per-database sessions of `spec` (RegisterDatabase's).
+void CloseDatabaseSessions(const ConnectionSpec& spec) {
+    const std::string prefix = RegisteredName(spec) + ".db.";
+    for (const std::string& name : UltraDb_ListConnections())
+        if (name.rfind(prefix, 0) == 0) UltraDb_CloseConnection(name);
+}
+
+} // namespace
+
 bool ConnectionStore::Remove(const std::string& id, std::string& error) {
     auto it = std::find_if(specs_.begin(), specs_.end(),
                            [&](const ConnectionSpec& s) { return s.id == id; });
@@ -309,14 +329,17 @@ bool ConnectionStore::Remove(const std::string& id, std::string& error) {
     }
     UltraDb_CloseConnection(RegisteredName(*it));
     UltraDb_CloseConnection(ConsoleName(*it));
+    CloseDatabaseSessions(*it);
     specs_.erase(it);
     return Save(error);
 }
 
 namespace {
 
-// One session of `spec`, registered under `name`.
-UltraDbResult RegisterSession(const ConnectionSpec& spec, const std::string& name) {
+// One session of `spec`, registered under `name`; on `database` when it is
+// given, signed in where the spec signs in.
+UltraDbResult RegisterSession(const ConnectionSpec& spec, const std::string& name,
+                              const std::string& database = std::string()) {
     UltraDbConnectionConfig cfg;
     cfg.name     = name;
     if (spec.IsRelay()) {
@@ -348,15 +371,31 @@ UltraDbResult RegisterSession(const ConnectionSpec& spec, const std::string& nam
             cfg.options["ssh_key_passphrase"] = std::string("vault:") + kKeyPrefix + SshPassphraseId(spec.id);
         if (!spec.sshHostKey.empty()) cfg.options["ssh_host_key"] = spec.sshHostKey;
     }
+    if (!database.empty() && database != spec.database) {
+        cfg.options["auth_source"] = spec.database.empty() ? std::string("admin") : spec.database;
+        cfg.database = database;
+    }
     return UltraDb_RegisterConnection(cfg);
 }
 
 } // namespace
 
 UltraDbResult ConnectionStore::Register(const ConnectionSpec& spec) const {
+    CloseDatabaseSessions(spec);
     UltraDbResult result = RegisterSession(spec, RegisteredName(spec));
     if (!result) return result;
     return RegisterSession(spec, ConsoleName(spec));
+}
+
+UltraDbResult ConnectionStore::RegisterDatabase(const ConnectionSpec& spec, const std::string& database,
+                                                std::string& name) const {
+    if (database.empty() || database == spec.database || !spec.IsMongo()) {
+        name = RegisteredName(spec);
+        return UltraDbResult::Ok();
+    }
+    name = DatabaseSessionName(spec, database);
+    if (UltraDb_HasConnection(name)) return UltraDbResult::Ok();
+    return RegisterSession(spec, name, database);
 }
 
 bool ConnectionStore::Save(std::string& error) const {

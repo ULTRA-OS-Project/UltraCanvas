@@ -16,12 +16,16 @@ set(ULTRADATABASE_TEST_SOURCES
     test_tunnel.cpp
     test_relay.cpp
     test_encryption.cpp
+    test_mssql.cpp
+    test_mongo.cpp
 )
 
 add_executable(UltraDatabaseTests ${ULTRADATABASE_TEST_SOURCES})
 
 target_compile_features(UltraDatabaseTests PRIVATE cxx_std_20)
-target_link_libraries(UltraDatabaseTests PRIVATE UltraDatabase UltraCrypt)
+# UltraVault: the SQL Server and MongoDB tests hand their password to a
+# memory vault, as every server password is handed to the drivers.
+target_link_libraries(UltraDatabaseTests PRIVATE UltraDatabase UltraCrypt UltraVault)
 target_include_directories(UltraDatabaseTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 include(CTest)

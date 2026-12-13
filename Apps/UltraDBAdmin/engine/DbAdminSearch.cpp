@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminSearch.cpp
+// Version: 0.4.0 - SQL Server: CAST AS NVARCHAR(MAX)
 // Version: 0.3.0 - MySQL: CAST AS CHAR, '!' as the escape, BINARY for "is exactly"
 // Version: 0.2.0 - LikeEscaped shared with the Server tab
 // Version: 0.1.0
@@ -53,7 +54,10 @@ bool SearchQuery(SqlEngine engine, const UltraDbTableSchema& table, const std::s
     const std::string pattern = "%" + LikeEscaped(text, escape) + "%";
     sql = "SELECT ";
     for (size_t i = 0; i < columns.size(); ++i) {
-        const std::string value = "CAST(" + QuotedName(engine, columns[i]) + (mysql ? " AS CHAR)" : " AS TEXT)");
+        const std::string value = "CAST(" + QuotedName(engine, columns[i]) +
+                                  (mysql                             ? " AS CHAR)"
+                                   : engine == SqlEngine::SqlServer ? " AS NVARCHAR(MAX))"
+                                                                     : " AS TEXT)");
         const std::string test = mode == SearchMode::Contains
                                      ? value + " " + like + " ? ESCAPE '" + std::string(1, escape) + "'"
                                      : (mysql ? "BINARY " + value : value) + " = ?";

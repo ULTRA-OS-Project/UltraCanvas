@@ -7,6 +7,7 @@
 // statement and running it again (CREATE OR REPLACE; a SQLite trigger is
 // dropped and created). Functions an extension brought are left out: they
 // are the extension's.
+// Version: 0.3.0 - SQL Server (sys.objects, CREATE OR ALTER)
 // Version: 0.2.0 - MySQL / MariaDB; WithoutDefiner shared with the dump
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS

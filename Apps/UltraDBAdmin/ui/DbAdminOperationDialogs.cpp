@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminOperationDialogs.cpp
+// Version: 0.5.0 - SQL Server types in the new table
 // Version: 0.4.0 - the relay dialog: Sign in, titled "Connect to a DB relay"; the new table's and the compare's notes under their buttons (Note)
 // Version: 0.3.0 - the data compare dialog
 // Version: 0.2.0 - MySQL / MariaDB types
@@ -183,11 +184,14 @@ void AddColumnLine(const std::shared_ptr<NewTableForm>& form, const NewColumn& c
 
     auto type = CreateTextInput(id + "-type", 0, 0, 130, kLineHeight);
     const bool mysql = form->engine == SqlEngine::MySql;
-    type->SetPlaceholder(sqlite ? "TEXT" : mysql ? "varchar(80)" : "text");
+    const bool mssql = form->engine == SqlEngine::SqlServer;
+    type->SetPlaceholder(sqlite ? "TEXT" : mysql ? "varchar(80)" : mssql ? "nvarchar(80)" : "text");
     type->SetText(column.type);
     type->SetTooltip(sqlite  ? "INTEGER, TEXT, REAL, BLOB, NUMERIC - or none at all"
                      : mysql ? "int, bigint, varchar(80), text, decimal(10,2), tinyint(1), date, datetime, "
                                "timestamp, json, blob ..."
+                     : mssql ? "int, bigint, nvarchar(80), nvarchar(max), decimal(10,2), bit, date, datetime2, "
+                               "uniqueidentifier, varbinary(max) ..."
                              : "integer, bigint, text, varchar(80), numeric(10,2), boolean, date, timestamptz, "
                                "uuid, jsonb, bytea ...");
     type->layoutItem.SetFlexShrink(0);
@@ -349,12 +353,13 @@ void ShowNewTableDialog(UltraCanvasWindowBase* parent, SqlEngine engine, const s
     NewColumn id;
     id.name = "id";
     const bool mysql = engine == SqlEngine::MySql;
-    id.type = sqlite ? "INTEGER" : mysql ? "int" : "integer";
+    const bool mssql = engine == SqlEngine::SqlServer;
+    id.type = sqlite ? "INTEGER" : mysql || mssql ? "int" : "integer";
     id.primaryKey = id.autoIncrement = true;
     AddColumnLine(form, id);
     NewColumn text;
     text.name = "name";
-    text.type = sqlite ? "TEXT" : mysql ? "varchar(255)" : "text";
+    text.type = sqlite ? "TEXT" : mysql ? "varchar(255)" : mssql ? "nvarchar(255)" : "text";
     AddColumnLine(form, text);
     AddColumnLine(form, NewColumn());
 

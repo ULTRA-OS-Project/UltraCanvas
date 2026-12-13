@@ -20,6 +20,7 @@ set(_dbadmin_engine
     ${_dbadmin}/engine/DbAdminCompletion.cpp
     ${_dbadmin}/engine/DbAdminCompare.cpp
     ${_dbadmin}/engine/DbAdminConnections.cpp
+    ${_dbadmin}/engine/DbAdminDocuments.cpp
     ${_dbadmin}/engine/DbAdminDump.cpp
     ${_dbadmin}/engine/DbAdminEditBuffer.cpp
     ${_dbadmin}/engine/DbAdminExport.cpp
@@ -52,7 +53,8 @@ include(CTest)
 # search, the schema dump, snippets, the console's helpers, the row form's
 # types), and the schema suite (relations, routines, the server views):
 # three programs over the same sources.
-foreach(_suite UltraDBAdminEngineTests UltraDBAdminOperationsTests UltraDBAdminSchemaTests)
+foreach(_suite UltraDBAdminEngineTests UltraDBAdminOperationsTests UltraDBAdminSchemaTests
+               UltraDBAdminServersTests)
     add_executable(${_suite} ${_suite}.cpp ${_dbadmin_engine})
     target_compile_features(${_suite} PRIVATE cxx_std_20)
     target_include_directories(${_suite} PRIVATE
@@ -68,6 +70,10 @@ add_test(NAME UltraDBAdminEngine COMMAND UltraDBAdminEngineTests
 add_test(NAME UltraDBAdminOperations COMMAND UltraDBAdminOperationsTests
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 add_test(NAME UltraDBAdminSchema COMMAND UltraDBAdminSchemaTests
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+# SQL Server and MongoDB: the dialect and the JSON helpers always, the live
+# parts against ULTRADB_TEST_MSSQL_* / ULTRADB_TEST_MONGO_* servers.
+add_test(NAME UltraDBAdminServers COMMAND UltraDBAdminServersTests
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # Connections through a real SSH tunnel: the store, UltraDatabase's tunnel

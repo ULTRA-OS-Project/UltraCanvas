@@ -4508,6 +4508,16 @@ if(ULTRACANVAS_ENABLE_DATABASE)
             message(STATUS "  [!] libmariadb found only as a static archive: MySQL / MariaDB driver left out "
                            "(Connector/C is LGPL-2.1 and is linked dynamically)")
         endif()
+        # Microsoft SQL Server, over ODBC: the system's driver manager
+        # (odbc32 on Windows, unixODBC or iODBC elsewhere) and whichever SQL
+        # Server driver is installed - Microsoft's "ODBC Driver 18/17 for SQL
+        # Server", or FreeTDS. Optional and soft-failing as libpq is.
+        find_package(ODBC QUIET)
+        # MongoDB, over the MongoDB C driver (libmongoc 1.x, Apache-2.0).
+        # Optional and soft-failing too.
+        if(PkgConfig_FOUND)
+            pkg_check_modules(LIBMONGOC libmongoc-1.0)
+        endif()
         # The archive is uc-database; UltraDatabase is its home (see
         # "MODULE HOMES" above).
         add_library(uc-database STATIC ${ULTRADATABASE_SOURCES})
@@ -4549,11 +4559,26 @@ if(ULTRACANVAS_ENABLE_DATABASE)
         else()
             string(APPEND ULTRADATABASE_DRIVERS_NOTE " (no libmariadb)")
         endif()
+        if(ODBC_FOUND)
+            target_link_libraries(uc-database PRIVATE ODBC::ODBC)
+            target_compile_definitions(uc-database PRIVATE ULTRADATABASE_HAS_MSSQL=1)
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " + SQL Server")
+        else()
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " (no ODBC)")
+        endif()
+        if(LIBMONGOC_FOUND)
+            target_include_directories(uc-database PRIVATE ${LIBMONGOC_INCLUDE_DIRS})
+            target_link_libraries(uc-database PRIVATE ${LIBMONGOC_LINK_LIBRARIES})
+            target_compile_definitions(uc-database PRIVATE ULTRADATABASE_HAS_MONGO=1)
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " + MongoDB")
+        else()
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " (no libmongoc)")
+        endif()
         # A server connection's `credentials` is an UltraVault key ("vault:…"),
         # never a literal password, so the drivers read it from the vault.
         # Without this link and define every password login refuses with
         # "UltraVault is not built in" - which it did until 0.9.66.
-        if((LIBPQ_LIBRARIES OR LIBMARIADB_LIBRARIES) AND TARGET uc-vault)
+        if((LIBPQ_LIBRARIES OR LIBMARIADB_LIBRARIES OR ODBC_FOUND OR LIBMONGOC_FOUND) AND TARGET uc-vault)
             target_link_libraries(uc-database PRIVATE uc-vault)
             target_compile_definitions(uc-database PRIVATE ULTRADATABASE_HAS_VAULT=1)
             string(APPEND ULTRADATABASE_DRIVERS_NOTE " (passwords from UltraVault)")
