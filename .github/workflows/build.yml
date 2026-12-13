@@ -2695,7 +2695,7 @@ jobs:
           docker rm -f ultradb-mariadb >/dev/null
 
       # SQL Server and MongoDB, each in a container: the suite's SQL Server
-      # tests over FreeTDS and - where the runner has it - Microsoft's ODBC
+      # tests (and UltraDBAdmin's, UltraDBAdminServersTests) over FreeTDS and - where the runner has it - Microsoft's ODBC
       # Driver 18, and its MongoDB tests. SQL Server's image is x86-64 only;
       # an arm64 runner tests MongoDB alone. The sa password is a throwaway
       # for this container, never a secret: it lives as long as the step.
@@ -2729,6 +2729,11 @@ jobs:
           if [ "$mssql" = 1 ] && odbcinst -q -d | grep -q "ODBC Driver 18 for SQL Server"; then
             ULTRADB_TEST_MSSQL_ODBC_DRIVER="ODBC Driver 18 for SQL Server" \
               ./UltraDatabaseTests 2>&1 | tee ultradatabase-mssql-msodbc.log
+          fi
+          # UltraDBAdmin on the same servers: Browse, structure edits,
+          # routines on SQL Server; the Documents tab on MongoDB.
+          if [ -x bin/UltraDBAdminServersTests ]; then
+            (cd bin && ULTRADB_TEST_MSSQL_ODBC_DRIVER=FreeTDS ./UltraDBAdminServersTests) 2>&1 | tee ultradbadmin-servers.log
           fi
           docker rm -f ultradb-mongo >/dev/null
           [ "$mssql" = 1 ] && docker rm -f ultradb-mssql >/dev/null

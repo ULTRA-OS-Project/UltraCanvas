@@ -665,6 +665,7 @@ private:
     int64_t documentsCount_ = -1;               // -1: not counted
     std::string documentEditing_;               // the document as read; "" for a new one
     bool documentNew_ = false;                  // the editor holds a new document
+    std::string documentReselect_;              // the _id to select again once the page is read
     bool documentsBusy_ = false;
     std::string documentsSummary_;
     uint64_t documentsGen_ = 0;

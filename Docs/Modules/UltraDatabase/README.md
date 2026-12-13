@@ -354,8 +354,21 @@ quoted with brackets. `decimal`, `money`, dates and times come back as
 result column's source table is reported over Microsoft's driver, not over
 FreeTDS. A read-only connection runs each statement in a transaction it
 then rolls back, refusing it if it wrote anything outside `tempdb`.
-`UltraDb_RowLockSuffix` is `""` on SQL Server (it locks with table hints,
-not `FOR UPDATE`).
+**Row locks.** T-SQL has no `FOR UPDATE`, and SQL Server refuses a locking
+hint given in a query's `OPTION` clause, so the driver takes the portable form
+and rewrites it: `UltraDb_RowLockSuffix` is `" FOR UPDATE"` here too, and a
+`SELECT ... FOR UPDATE` - prepared, run or opened as a cursor - runs with
+`WITH (UPDLOCK, ROWLOCK)` after every table it reads:
+`SELECT n FROM sequenz WHERE name = ? FOR UPDATE` becomes
+`SELECT n FROM sequenz WITH (UPDLOCK, ROWLOCK) WHERE name = ?`. In a
+transaction the rows read are held until it ends, as on the other servers:
+a second transaction asking for the same rows waits, while plain reads and
+other rows go on. What the rewrite cannot place a hint in for certain - a
+`UNION`, `EXCEPT` or `INTERSECT`, `APPLY` or `PIVOT`, `SELECT ... INTO`, a
+subquery or a function in `FROM`, a table that already has hints - is
+refused with `Unsupported` before anything runs: a statement asking for a
+lock never runs without one. Code written for PostgreSQL and MySQL
+(UltraFIBU's number sequences, for one) is protected on SQL Server unchanged.
 
 **MongoDB.** Open it with `driver = "mongodb"` (or `"mongo"`); `database`
 is the database the document calls work in, `host` a host, a comma-separated

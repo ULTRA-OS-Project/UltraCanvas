@@ -961,7 +961,8 @@ void DbAdminWindow::ApplySchemas(const std::string& nodeId, const UltraDbResult&
     }
     const ConnectionSpec* spec = store_.Find(parent.connectionId);
     SetStatus((spec ? spec->name : std::string("Connection")) + ": " + std::to_string(schemas.size()) +
-              (schemas.size() == 1 ? " schema." : " schemas."));
+              (spec && spec->IsMongo() ? (schemas.size() == 1 ? " database." : " databases.")
+                                       : (schemas.size() == 1 ? " schema." : " schemas.")));
     // A SQLite file is one schema, "main": open it straight away.
     if (schemas.size() == 1) {
         if (TreeNode* node = tree_->FindNode(only)) tree_->ExpandNode(node);

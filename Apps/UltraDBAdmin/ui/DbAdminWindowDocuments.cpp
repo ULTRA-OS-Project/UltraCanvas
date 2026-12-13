@@ -33,7 +33,7 @@ const char* const kNewDocument = "{\n  \"name\": \"\"\n}\n";
 std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildDocumentsPage() {
     auto page = MakeTabPage("dbaDocumentsPage");
     auto bar = MakeToolbar("dbaDocumentsBar");
-    documentFilter_ = CreateTextInput("dbaDocumentFilter", 0, 0, 260, kControlHeight);
+    documentFilter_ = CreateTextInput("dbaDocumentFilter", 0, 0, 200, kControlHeight);
     documentFilter_->layoutItem.SetFlexShrink(1);
     documentFilter_->SetFollowTheme(true);
     documentFilter_->SetShowValidationState(false);
@@ -41,7 +41,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildDocumentsPage() {
     documentFilter_->SetTooltip("A JSON object, as MongoDB's find takes it; empty for every document");
     documentFilter_->onEnterPressed = [this](const std::string&) { FindDocuments(0); return true; };
     bar->AddChild(documentFilter_);
-    documentSort_ = CreateTextInput("dbaDocumentSort", 0, 0, 150, kControlHeight);
+    documentSort_ = CreateTextInput("dbaDocumentSort", 0, 0, 120, kControlHeight);
     documentSort_->layoutItem.SetFlexShrink(1);
     documentSort_->SetFollowTheme(true);
     documentSort_->SetShowValidationState(false);
@@ -165,7 +165,13 @@ void DbAdminWindow::FindDocuments(size_t page) {
             const size_t shown = documents.size();
             documentModel_->Replace(std::move(documents));
             documentNew_ = false;
-            ShowDocument(-1);
+            // The document just saved, selected again.
+            int again = -1;
+            for (int row = 0; again < 0 && !documentReselect_.empty() && row < documentModel_->GetRowCount(); ++row)
+                if (DocumentId(*documentModel_->At(row)) == documentReselect_) again = row;
+            documentReselect_.clear();
+            if (again >= 0 && documentView_->GetSelection()) documentView_->GetSelection()->Select(again);
+            ShowDocument(again);
             const size_t first = page * static_cast<size_t>(kDocumentPageSize);
             documentsSummary_ = shown == 0 ? (page == 0 ? std::string("No documents") : std::string("No more documents"))
                                            : std::to_string(first + 1) + "-" + std::to_string(first + shown);
@@ -234,11 +240,13 @@ void DbAdminWindow::SaveDocument() {
         Background([this, session, collection, original, edited, page, generation]() -> std::function<void()> {
             std::string message;
             const UltraDbResult result = UltraDBAdmin::SaveDocument(session, collection, original, edited, message);
-            return [this, result, message, page, generation]() {
+            return [this, result, message, original, page, generation]() {
                 documentsBusy_ = false;
                 if (!result) { SetStatus(result.message, true); UpdateDocumentsBar(); return; }
                 SetStatus(message);
-                if (generation == documentsGen_) FindDocuments(page);
+                if (generation != documentsGen_) return;
+                documentReselect_ = original.empty() ? std::string() : DocumentId(original);
+                FindDocuments(page);
             };
         });
     };
@@ -345,18 +353,19 @@ void DbAdminWindow::UpdateDocumentsBar() {
     // Read only until there is something to write: a new document, or a
     // document picked on a connection that may be written.
     documentText_->SetReadOnly(!open || !blocked.empty() || (!documentNew_ && !selected));
-    std::string text;
+    // The bar says the page and the count; the tooltip names the collection.
+    std::string text, tip;
     if (!open) {
-        text = "Pick a collection of a MongoDB connection in the tree.";
+        text = tip = "Pick a collection of a MongoDB connection in the tree.";
     } else {
-        text = documentsRef_.schema + "." + documentsRef_.name + ": ";
-        if (documentsBusy_) text += "reading…";
-        else text += documentsSummary_.empty() ? std::string("-") : documentsSummary_;
+        if (documentsBusy_) text = "reading…";
+        else text = documentsSummary_.empty() ? std::string("-") : documentsSummary_;
         if (documentsCount_ >= 0) text += " of " + Grouped(documentsCount_);
-        if (documentNew_) text += " - a new document below, not saved yet";
+        if (documentNew_) text += " - new, not saved";
+        tip = documentsRef_.schema + "." + documentsRef_.name + ": " + text;
     }
     documentsInfo_->SetText(text);
-    documentsInfo_->SetTooltip(text);
+    documentsInfo_->SetTooltip(tip);
     documentsInfo_->SetTextColor(documentsSummary_.rfind("Not read", 0) == 0 ? ErrorColor() : StatusColor());
 }
 
