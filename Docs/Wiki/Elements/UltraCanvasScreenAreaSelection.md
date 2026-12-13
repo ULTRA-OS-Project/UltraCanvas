@@ -53,6 +53,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetWindows` | `void SetWindows(std::vector<Window> windows)` |  |
 | `SetScale` | `void SetScale(float scale)` | Logical to physical pixels, for the size label |
 | `SetHintTop` | `void SetHintTop(float top)` | Where the hint line starts from the top (logical) |
+| `SetCoveredArea` | `void SetCoveredArea(const Rect2Df& area)` | What the caller keeps over the marquee - a bar - in the element's (logical) coordinates; empty for nothing. A corner of the glass that would lie under it lies below it (a top corner) or above it. |
+| `SetPicture` | `void SetPicture(std::shared_ptr<UCImage> picture)` | The capture, one pixel of it `scale` to a logical pixel: what the magnification glass enlarges. Without it there is no glass. |
+| `SetMagnifier` | `void SetMagnifier(bool enabled, int factor = ScreenArea::kDefaultMagnifierFactor, int size = ScreenArea::kDefaultMagnifierSize)` | The magnification glass: whether it shows, how many times the screen's size (2 to 6) and how large the square is (100 to 400 logical pixels); out-of-range values are brought into range |
 | `SetPointer` | `void SetPointer(const Point2Di& point)` | Where the pointer is, in the element's coordinates, before it has moved: the picker opens under a resting pointer, and the window under it is lit at once rather than at the first movement |
 
 ## Other methods

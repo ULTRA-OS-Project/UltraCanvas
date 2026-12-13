@@ -1497,7 +1497,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   area of the screen chosen over a frozen capture: dimmed, a rectangle
   dragged or a window clicked, Enter for the window under the pointer or the
   whole screen, Escape to give up; the answer in screen pixels, cropped out
-  of the capture with `ScreenArea::CropToRgba`. Moved from UltraSnip, which
+  of the capture with `ScreenArea::CropToRgba`. A mouse pointer
+  magnification glass in a corner shows the pixels around the pointer
+  enlarged, as UltraPaint's does (`SetMagnifier`: on or off, 2 to 6 times,
+  its size; `SetCoveredArea`: a window of the caller's over the picker that
+  the glass keeps out from under). Moved from UltraSnip, which
   takes its snips with it; ChatCube's screenshot button puts the area into
   the message being written. On macOS placed in points above the menu bar
   (`WindowType::Overlay`). Core in `core/UltraCanvasScreenAreaPicker.cpp`.
@@ -1551,8 +1555,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `OS/Linux/UltraCanvasLinuxDesktopShellSession.cpp`,
   `UltraCanvasLinuxDesktopShellAudio.cpp` and `UltraCanvasLinuxTrayHost.cpp`;
   a null backend elsewhere - except the screen capture on macOS
-  (ScreenCaptureKit, the main display) in
-  `OS/MacOS/UltraCanvasMacOSScreenCapture.mm`; `CanCaptureScreen` says
+  (ScreenCaptureKit, the display the mouse pointer is on) in
+  `OS/MacOS/UltraCanvasMacOSScreenCapture.mm` and its displays and mouse
+  pointer (Quartz Display Services, in points) in
+  `OS/MacOS/UltraCanvasMacOSScreens.cpp`; `CanCaptureScreen` says
   whether a build captures at all. On
   Windows also the standalone **UltraCanvasShellGuard** program
   (`OS/MSWindows/ShellGuard/`), what the sign-in starts when a desktop runs
@@ -28473,17 +28479,17 @@ never to "every desktop".
 
 | Call | Meaning |
 |---|---|
-| `GetScreenSize(w, h)` | The default screen's size in pixels; on Windows the primary monitor's, the one at 0,0 that a desktop window covers. |
-| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, and `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
-| `GetPointerPosition(x, y)` | Where the mouse pointer is, in the pixels of `ListScreens` - to open a window on the monitor the person is working on (UltraSnip's bar). X11: `XQueryPointer` on the root window; Windows: `GetCursorPos`. False with 0,0 on Wayland, which tells a client the pointer only over its own surfaces, on macOS, and where the window system cannot answer (Windows' secure desktop). |
+| `GetScreenSize(w, h)` | The default screen's size in pixels; on Windows the primary monitor's, the one at 0,0 that a desktop window covers; on macOS the main display's - the one with the menu bar - in points (see `ListScreens`). |
+| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11) - and `scale`, the capture's pixels per unit of the rectangle (1 where it is in pixels already; a display's backing scale on macOS, 2 on a Retina display: the rectangle times `scale` is the monitor as `CaptureScreenImage` and `CaptureScreenArea` count it) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. On macOS the active displays (Quartz Display Services; of displays that mirror one another one is listed), in **points** - what a window is placed and sized in there, so a rectangle from here goes to `SetWindowPosition` as it is on every platform: the main display (the one with the menu bar) is the primary at 0,0, y runs down, a display left of or above it lies at negative coordinates, and `number` is 0. A capture there counts a display's own pixels, `scale` times as many. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
+| `GetPointerPosition(x, y)` | Where the mouse pointer is, in the units of `ListScreens` - to open a window on the monitor the person is working on (UltraSnip's bar). X11: `XQueryPointer` on the root window; Windows: `GetCursorPos`; macOS: the location of an event made for the purpose (`CGEventCreate`), in points, without a permission. False with 0,0 on Wayland, which tells a client the pointer only over its own surfaces, and where the window system cannot answer (Windows' secure desktop). |
 | `ReserveScreenEdges(windowId, left, right, top, bottom)` | Reserve strips along the screen's edges for a window — a desktop's bars, a dock — so maximised and tiled windows stop short of them (`_NET_WM_STRUT_PARTIAL` and `_NET_WM_STRUT` on X11; the work area shrinks accordingly). Physical pixels, 0 for an edge that reserves nothing, each strip the full length of its edge; call again to change, four zeros to release. `windowId` is the window's native handle. On X11 a strut is measured from the root window's edge whatever monitor the window is on, so a window that covers one monitor of several reserves an edge only where its monitor lies on that edge of the root (a strip from the root's edge across another monitor would push that monitor's windows aside) and its strips run the window's own extent, not the root's: a desktop on the right monitor reserves its right bar along its own height and nothing on the left. On Windows each edge is an appbar of its own while Explorer's taskbar runs (placed beside Explorer's bars, and released when the window closes), and the work area itself (`SPI_SETWORKAREA`) when nothing else keeps it — UltraDesktop as the shell; call it from the window's own thread. Asking again for the same strips changes nothing. |
 | `KeepMinimizedWindowsHidden()` | For a desktop that is the session's shell: on Windows without Explorer's taskbar, minimized windows kept out of sight as Explorer keeps them, instead of parked as small title bars along the bottom of the screen (Windows' behaviour when no shell says otherwise). Switches `ARW_HIDE` on for the session whenever something turned it off - an Explorer started and ended during the session puts it back as it ends - and moves a minimized window parked meanwhile off the screen, still minimized. Cheap enough every few seconds; UltraDesktop calls it every two. False beside Explorer's taskbar and on other systems. |
 | `CanCaptureScreen()` | Whether this build can capture the screen at all: Linux (X11, and Wayland through the desktop portal), the BSDs, Windows and macOS; false on Android and WebAssembly, where a screenshot button is better not shown (ChatCube hides its). True does not promise a capture - it can still fail, with its reason (macOS before the person allows it). To let the person choose an area of the capture, see [UltraCanvasScreenAreaPicker](UltraCanvasScreenAreaPicker.md). |
-| `CaptureScreen(pngPath, &error)` | The whole screen as PNG. The directory is created; false with the reason. |
-| `CaptureScreenImage(image, &error)` | The whole screen as pixels in memory, in a `DesktopScreenImage`: `width`, `height`, `stride` and `pixels`, four bytes a pixel in memory order B, G, R, unused — cairo's RGB24, the QR scanner's `BGRA32` — so a row goes to either without a copy. Nothing is written anywhere; for a caller that must not leave a file behind (UltraAuthenticator reads an enrolment QR code off the screen this way, and a PNG of it would be the seed in the clear). False with the reason, and `image` empty. |
+| `CaptureScreen(pngPath, &error)` | The whole screen as PNG. The directory is created; false with the reason. On macOS, here and in `CaptureScreenImage`, the screen is the display the mouse pointer is on (the main one where that cannot be told): each display has pixels of its own there, and a window cannot span two. |
+| `CaptureScreenImage(image, &error)` | The whole screen as pixels in memory, in a `DesktopScreenImage`: `width`, `height`, `stride` and `pixels`, four bytes a pixel in memory order B, G, R, unused — cairo's RGB24, the QR scanner's `BGRA32` — so a row goes to either without a copy; `x`, `y` where its top-left corner lies on the screen, and `scale`, its pixels per unit of `ListScreens` (1 except on macOS, the captured display's backing scale there) - `x / scale`, `y / scale`, `width / scale`, `height / scale` is the picture's place in the units a window is placed in. Nothing is written anywhere; for a caller that must not leave a file behind (UltraAuthenticator reads an enrolment QR code off the screen this way, and a PNG of it would be the seed in the clear). False with the reason, and `image` empty. |
 | `CaptureWindowImage(id, maxWidth, maxHeight, image, &error)` | A small picture of one window of `ListWindows`, for a taskbar's previews: no larger than `maxWidth` x `maxHeight` (the window's proportions kept, never enlarged, shrunk by averaging so text thins out rather than breaking up), in the same `DesktopScreenImage` layout. On Windows the window draws itself into the picture (`PrintWindow` with `PW_RENDERFULLCONTENT`), so a window that others cover shows its own content; on Wayland the compositor copies the window (`ext-image-copy-capture-v1` of the window's `ext-foreign-toplevel-image-capture-source`, the window found on `ext-foreign-toplevel-list-v1` by its app id and title; wlroots 0.19 and later - sway 1.11, labwc, river - niri and others offer it, and elsewhere the answer is false with the reason), with the same result; on X11 it is the window's rectangle of the screen, which shows whatever lies on top of it; macOS has none yet. A minimized window has no picture. False with the reason, and `image` empty. Any thread: UltraDesktop takes its previews on a worker. |
 | `ShowWindowThumbnail(destination, source, x, y, width, height)` / `HideWindowThumbnail(handle)` | A live picture of window `source`, drawn by the compositor into `destination` (a window of this program's) inside that rectangle of its client area, in physical pixels, the source's proportions kept and centred, and kept up to date. Unlike `CaptureWindowImage` it shows a minimized window as it last looked - also one minimized before the program started. Windows only (DWM's `DwmRegisterThumbnail`, what Explorer's taskbar thumbnails are); 0 elsewhere or on failure, and the caller captures instead. The handle ends with `HideWindowThumbnail` or with the destination window. UI thread. |
-| `CaptureScreenArea(x, y, width, height, image, &error)` | One rectangle of the screen - `x`, `y`, `width`, `height` in the pixels of `ListScreens` - as pixels in memory, in the same `DesktopScreenImage` layout; the rectangle is clipped to the screen, and `image.x` / `image.y` say where the pixels came from (`CaptureScreenImage` sets them too: 0,0 on X11, the virtual screen's origin on Windows, which is negative when a monitor lies left of or above the primary). Cheaper than the whole screen and a crop - `XGetImage` of that much, a `BitBlt` of that much - which is what a screen recorder taking twenty frames a second of one window needs. False with the reason (a rectangle wholly off the screen among them), and `image` empty. |
+| `CaptureScreenArea(x, y, width, height, image, &error)` | One rectangle of the screen - `x`, `y`, `width`, `height` in the pixels of `ListScreens` (macOS: in a display's own pixels, as `CaptureScreenImage` counts them - a monitor of `ListScreens` times its `scale`, not its points; where displays of different scales make a rectangle fit two of them, the display captured whole last is taken) - as pixels in memory, in the same `DesktopScreenImage` layout; the rectangle is clipped to the screen, and `image.x` / `image.y` say where the pixels came from (`CaptureScreenImage` sets them too: 0,0 on X11, the virtual screen's origin on Windows, which is negative when a monitor lies left of or above the primary). Cheaper than the whole screen and a crop - `XGetImage` of that much, a `BitBlt` of that much, on macOS a stream of that much once the same rectangle is asked for again within a second - which is what a screen recorder taking twenty frames a second of one window needs. False with the reason (a rectangle wholly off the screen among them), and `image` empty. |
 | `DefaultScreenshotPath()` | `<Pictures>/Screenshots/Screenshot 2026-09-29 14.05.31.png` — the user's Pictures folder from `GetWellKnownUserFolders`, the home directory when there is none. Dots in the time, since a colon is not a file-name character on Windows. |
 | `DefaultRecordingPath()` | `<Videos>/Screen Recordings/Screen recording 2026-09-29 14.05.31.mp4` — the user's Videos folder, the home directory when there is none. Only names the file; the recorder (UltraSnip) creates the directory. |
 
@@ -28816,9 +28822,10 @@ the shell they are free.
 | Linux, BSD | `x11`: the EWMH root-window properties every window manager on ULTRA OS and the Linux desktops maintains (`_NET_CLIENT_LIST_STACKING`, `_NET_ACTIVE_WINDOW`, `_NET_WM_DESKTOP`, `_NET_CURRENT_DESKTOP`, …); actions as the client messages the specification prescribes, so the manager decides how a window is raised or closed; the screenshot through `XGetImage` on the root window into a BGRx buffer, which `CaptureScreenImage` hands over as is and `CaptureScreen` writes with cairo's PNG writer; the monitors from RandR (`XRRGetMonitors`); the monitor on its own connection with `PropertyChangeMask` on the root, sleeping in `poll()` on it and a wake pipe; a global shortcut as a passive `XGrabKey` on the root window (with the Caps Lock and Num Lock variants), on a connection and thread of its own the same way, and `BadAccess` reported as "another program holds it"; the Super tap through XInput2's raw key events on that connection. The queries open a connection of their own, so they run from any thread and without an UltraCanvas window (the headless `UltraDesktop --windows`). The end of the session and the lock through logind on the system bus (`OS/Linux/UltraCanvasLinuxDesktopShellSession.cpp`), the loudspeaker through libpulse loaded at run time (`UltraCanvasLinuxDesktopShellAudio.cpp`), the notification area (`UltraCanvasLinuxTrayHost.cpp`) as a StatusNotifierWatcher and host on the D-Bus session bus through GDBus, on a private connection and a `GMainContext` of its own: items' properties over `org.freedesktop.DBus.Properties`, pixmaps written through cairo as PNG files in the disk cache's `desktop-icons` folder (`$XDG_CACHE_HOME/UltraCanvas`, named after their pixels and swept by its rule), theme names through the item's `IconThemePath` and `FindDesktopIconFile`, dbusmenu menus (`com.canonical.dbusmenu`) as data, clicks as `Activate` / `SecondaryActivate` / `ContextMenu` at the pointer read from the query connection; refused while another watcher owns the name. No switch at sign-in: the session owns that. |
 | Linux on Wayland (`-DULTRACANVAS_WAYLAND=ON`) | `wayland` (`OS/Linux/Wayland/UltraCanvasWaylandDesktopShell.cpp`), phase 1 of `WaylandDesktopShellProposal.md`: the monitors from the compositor's `wl_output`s (position, mode and scale; the first announced is the primary, Wayland naming none), the devices from the same procfs and sysfs probes as X11, the keyboard layout from the seat's xkb keymap; the session's end and lock, the loudspeaker and the notification area are the shared Linux files above, a tray click reported at the last pointer position in the shell's own window (a Wayland client knows no screen position). The window list, the virtual desktops, `ReserveScreenEdges`, the screenshot, the monitor and the global shortcuts answer false with "not available on Wayland yet" until the layer-shell and foreign-toplevel protocols and the Screenshot and GlobalShortcuts portals are in. `CaptureWindowImage` is the compositor's copy of the window through `ext-image-copy-capture-v1` (with `ext-image-capture-source-v1` and `ext-foreign-toplevel-list-v1`, the three XML files carried under `OS/Linux/Wayland/protocols/`), into a `wl_shm` buffer, each step given a second and a half. |
 | Windows | `win32` (`OS/MSWindows/UltraCanvasWindowsDesktopShell.cpp` and `UltraCanvasWindowsTrayHost.cpp`), with Explorer running beside UltraDesktop or with UltraDesktop as the shell: the window list from `EnumWindows`, filtered as Explorer's taskbar filters (visible; `WS_EX_APPWINDOW`, or unowned and no tool window), cloaked windows on the current desktop left out, the shell's own windows listed with `skipTaskbar`; titles through `InternalGetWindowText`, which sends nothing, so a hung program cannot block the list; actions asynchronous (`ShowWindowAsync`, a posted `SC_CLOSE`), and activation through `SetForegroundWindow`; virtual desktops as described above; the screenshot through `BitBlt` of the whole virtual screen into a 32-bit DIB, already the BGRx layout; the edges as appbars or the work area; the devices from the consent store, Core Audio, the power status and the keyboard layout; the monitor through WinEvent hooks and a registry notification, pumping its own thread's messages in `MsgWaitForMultipleObjectsEx`; a global shortcut through `RegisterHotKey`, an exclusive one (`StartExclusive`) and the Win key's tap through a `WH_KEYBOARD_LL` hook; the monitors from `EnumDisplayMonitors`; the application list from the Start menu and the shell's *Applications* folder, Store applications started through `IApplicationActivationManager`; the switch at sign-in through the `Run` key or the account's shell setting and UltraCanvasShellGuard; the notification area as a `Shell_TrayWnd` of its own, reading the `WM_COPYDATA` `Shell_NotifyIcon` sends — `NOTIFYICONDATAW` in its 32-bit layout behind a two-word header, the layout every replacement shell reads; the end of the session through `ExitWindowsEx`. Executable, shortcut and tray icons are extracted into PNG files in the disk cache's `desktop-icons` folder (`%LOCALAPPDATA%\UltraCanvas`) and swept by its rule. |
-| macOS, Android, WebAssembly | `null` (on Android in desktop mode the embedded host below answers the windows, the screen and the applications): `IsAvailable()` false, every window and desktop query empty, `CaptureScreen`, `CaptureScreenImage` (except on macOS, below), `UltraCanvasGlobalShortcut::Start`, `UltraCanvasTrayHost::Start`, `EndSession`, `LockSession` and the loudspeaker calls fail with a reason (`ReadAudioOutput` answers `available` false); the application list, launcher and notices still work. |
+| macOS, Android, WebAssembly | `null` (on Android in desktop mode the embedded host below answers the windows, the screen and the applications): `IsAvailable()` false, every window and desktop query empty (the screens and the pointer too, except on macOS, below), `CaptureScreen`, `CaptureScreenImage` (except on macOS, below), `UltraCanvasGlobalShortcut::Start`, `UltraCanvasTrayHost::Start`, `EndSession`, `LockSession` and the loudspeaker calls fail with a reason (`ReadAudioOutput` answers `available` false); the application list, launcher and notices still work. |
 | macOS: the applications | `OS/MacOS/UltraCanvasMacOSApplications.mm` (`ULTRACANVAS_DESKTOPSHELL_NATIVE_APPLICATIONS`): the application list from the bundles and their `Info.plist`, icons drawn from `NSWorkspace iconForFile:` into PNG files in the disk cache's `desktop-icons` folder (`~/Library/Caches/UltraCanvas`, swept by its rule), launch through `NSWorkspace`; on any thread. The rest of the backend is the `null` one above. |
-| macOS: the screen capture | `OS/MacOS/UltraCanvasMacOSScreenCapture.mm` (`ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE`): `CaptureScreen`, `CaptureScreenImage` and `CaptureScreenArea` through ScreenCaptureKit's `SCScreenshotManager` (macOS 14; `CGDisplayCreateImage` is obsolete from the macOS 15 SDK on). The main display - the one with the menu bar - whole, at its own pixels (a Retina display at twice its points), without the pointer, its top-left corner 0,0; other displays are not captured yet. macOS asks the person once for *Screen & System Audio Recording* (Privacy & Security): until it is allowed the capture fails with that reason, the first try opens the system's request, and the program needs starting again once it is granted. The call waits for ScreenCaptureKit (ten seconds at most), so it may be made from the UI thread. `ListScreens` stays empty on macOS. |
+| macOS: the screen capture | `OS/MacOS/UltraCanvasMacOSScreenCapture.mm` (`ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE`): `CaptureScreen`, `CaptureScreenImage` and `CaptureScreenArea` through ScreenCaptureKit's `SCScreenshotManager` (macOS 14; `CGDisplayCreateImage` is obsolete from the macOS 15 SDK on). One display, whole, at its own pixels (a Retina display at twice its points), without the pointer: for `CaptureScreen` and `CaptureScreenImage` the display the mouse pointer is on (`CGGetDisplaysWithPoint`; the main one, with the menu bar, where that cannot be told), for `CaptureScreenArea` the display the rectangle lies on. The picture's `x`, `y` are the display's place in points times its backing scale (0,0 for the main display) and `scale` is that scale. A display at a time, as the system's own selection takes it: every display has pixels of its own, and with *Displays have separate Spaces* a window - the picker's - cannot span two. macOS asks the person once for *Screen & System Audio Recording* (Privacy & Security): until it is allowed the capture fails with that reason, the first try opens the system's request, and the program needs starting again once it is granted. The call waits for ScreenCaptureKit (ten seconds at most), so it may be made from the UI thread. A recording asks `CaptureScreenArea` for one rectangle many times a second: the second such call within a second opens an `SCStream` of that rectangle alone (the display with a source rectangle, B G R A in sRGB, at most thirty frames a second, without the pointer), and the calls after it return the stream's newest frame without waiting - a copy of the area's rows instead of a screenshot of the whole display converted and cropped. While the screen does not change the stream sends no new picture and the newest one stays the answer. A single call, the calls until the stream's first frame, and every call after a stream that could not be opened or delivered another size than asked for (not tried again for thirty seconds) take the screenshot as before. The stream closes itself two seconds after the last call, and when another rectangle is asked for. Its frames are CoreMedia sample buffers of CoreVideo pixel buffers, so the library links both frameworks beside ScreenCaptureKit. |
+| macOS: the displays and the pointer | `OS/MacOS/UltraCanvasMacOSScreens.cpp` (`ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS`): `GetScreenSize`, `ListScreens` and `GetPointerPosition` through Quartz Display Services (`CGGetActiveDisplayList`, `CGDisplayBounds`, `CGMainDisplayID`) and `CGEventGetLocation`, in points of the global display space, y down from the main display's top-left corner - the units `UltraCanvasMacOSWindow` places a window in; each display's `scale` is its backing scale, the current mode's pixels across over its points across. On any thread; no permission is asked. |
 
 The split is `ULTRACANVAS_DESKTOPSHELL_NATIVE`, decided in
 `UltraCanvasDesktopShellBackend.h` by platform macro; the core file emits the
@@ -75256,23 +75263,31 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.0.0 - moved here from UltraSnip (its overlay and capture helpers)
+**Version**: 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
 **Author**: UltraCanvas Framework
 
 ## Features
 
 - ✅ The frozen screen, dimmed, with the dragged rectangle in full colour and
   its size in pixels beside it; a crosshair under the pointer
+- ✅ The **mouse pointer magnification glass**: a square in a corner showing
+  the capture's pixels around the pointer enlarged (four times unless set,
+  two to six), with a crosshair on the pointer's own pixel and the rectangle
+  being dragged drawn over them - see *The magnification glass*
 - ✅ **Window** mode: the window under the pointer is lit (the rest darker
   still) with its title and size; a click takes it, a drag still takes a
   rectangle
 - ✅ Keys: **Enter** or **Space** takes the window under the pointer (Window
   mode) or the whole screen; **Escape** or a right click gives up
+- ✅ Over everything, whatever had the keyboard: the picker's window is kept
+  above every other, and Escape and Enter are held for the whole desktop
+  while it is open (Windows, X11) - see *Above every window*
 - ✅ The pure arithmetic in `ScreenArea` - the rectangle between two drag
   corners, a clip, the crop into straight RGBA, the topmost window under a
   point - usable and testable without a window
-- ✅ macOS: placed in points (the capture is in pixels), above the menu bar
-  and the Dock, with the keyboard (`WindowType::Overlay`)
+- ✅ macOS: placed in points (the capture is in pixels), on the display the
+  capture shows - the one the mouse pointer is on - above the menu bar and
+  the Dock, with the keyboard (`WindowType::Overlay`)
 
 ## Quick Start
 
@@ -75345,8 +75360,11 @@ private:
 | `Close()` | Take the picker down without calling either callback. |
 | `SetMode(mode)` | The shape while it is open: `ScreenAreaMode::Rectangle` or `ScreenAreaMode::Window` (`FullScreen` is for the caller, which then takes the whole capture without the picker). |
 | `SetHintTop(top)` | Where the hint line starts from the top, in logical pixels - lower while something of the caller's sits over the top of the screen (UltraSnip's bar). |
+| `SetCoveredArea(area)` | The rectangle a window of the caller's covers over the open picker (UltraSnip's bar), in the units of `GetPlacement`, with the window's frame; an empty rectangle for none. A corner of the magnification glass that would lie under it lies below it (above it, for a bottom corner); every other corner is the screen's own. While open, and again whenever that window moves. |
+| `SetMagnifier(enabled, factor, size)` | The mouse pointer magnification glass: whether it shows, how many times the screen's size it enlarges (`ScreenArea::kMinMagnifierFactor` 2 to `kMaxMagnifierFactor` 6; `kDefaultMagnifierFactor` 4) and the square's side in logical pixels (`kMinMagnifierSize` 100 to `kMaxMagnifierSize` 400; `kDefaultMagnifierSize` 180). Values out of range are brought into it. Before `Open` or while open; without a call the glass shows at 4 times, 180 pixels across. |
 | `IsOpen()` | Whether it is on the screen. |
-| `onSelected(area)` | The chosen rectangle in screen pixels, as `ListScreens` and the capture count them. Called after the picker window has closed. |
+| `GetPlacement(area)` | The rectangle of the screen the open picker covers, in the units a window is placed in and `UltraCanvasDesktopShell::ListScreens` counts: the capture's pixels on X11 and Windows, points on macOS, where the capture is one display. A window kept above the picker belongs on a monitor this touches (UltraSnip's bar). False while the picker is closed. |
+| `onSelected(area)` | The chosen rectangle in screen pixels, as the capture counts them (on X11 and Windows the pixels of `ListScreens` too; on macOS the captured display's own pixels, while `ListScreens` counts points). Called after the picker window has closed. |
 | `onCancelled()` | Escape, a right click, or the window closed. |
 | `onReleased()` | A button went up over the picker while it is still open: a window kept above it (UltraSnip's bar) raises itself again. |
 
@@ -75367,13 +75385,126 @@ dragged rectangle and its size, the crosshair, the lit window and the hint.
 The picker builds it; it is public for a caller that shows a capture in a
 window of its own.
 
+## Above every window
+
+A picker is often asked for by a key no window was given - Print Screen
+through `UltraCanvasGlobalShortcut::StartExclusive` - or by another start of
+the program handing its request on. The program has then not had the last
+input, and Windows, like an X11 window manager that guards the focus, does
+not give its new window the foreground: the window is put under the one in
+use, without the keyboard. A picker opened so showed *around* the window in
+use, which stayed bright and kept the mouse, and Escape went to that window.
+
+So the picker does not depend on being given the foreground:
+
+- its window is kept above every other (`WindowConfig::alwaysOnTop`:
+  `WS_EX_TOPMOST`, `_NET_WM_STATE_ABOVE`), the one in use included;
+- while it is open, **Escape** and **Enter** are held for the whole desktop
+  (`UltraCanvasGlobalShortcut::StartExclusive`, on Windows and X11) and
+  given back when it closes, so they reach the picker wherever the keyboard
+  is. Space stays the window's own key. On Wayland a held key would put a
+  question to the person, and on macOS the overlay has the keyboard: there
+  the window's own keys answer;
+- it still asks for the foreground (`RaiseAndFocus`), and on Windows that
+  request now succeeds after a hooked key as well.
+
+A window of your own that belongs over the picker - UltraSnip's bar - is
+kept above it the same way, for as long as the picker is open. Ask once the
+picker is open: on macOS the picker is at the screen saver's level, and the
+window is put one level above it only if the picker is there when it asks
+(otherwise at the floating level, behind the picker):
+
+<!-- doc-check: std::shared_ptr<UltraCanvasWindow> bar; -->
+
+```cpp
+bar->SetAlwaysOnTop(true);    // after picker->Open, before the bar is shown
+bar->Show();
+bar->RaiseAndFocus();
+// ... and when the picker has closed:
+bar->SetAlwaysOnTop(false);
+```
+
+A click on the picker raises it over that window again; `onReleased` is
+where the window raises itself back.
+
+Put that window on a monitor the picker covers. On X11 and Windows the
+picker covers every monitor; on macOS it covers one display, the one the
+mouse pointer was on when the screen was captured. `GetPlacement` gives the picker's
+rectangle in the units of `UltraCanvasDesktopShell::ListScreens`, which
+`SetWindowPosition` takes:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasWindow> bar; UltraCanvasScreenAreaPicker picker; -->
+
+```cpp
+Rect2Di covered;
+if (picker.GetPlacement(covered)) {
+    for (const DesktopScreenInfo& screen : UltraCanvasDesktopShell::ListScreens()) {
+        const bool touches = screen.x < covered.x + covered.width && covered.x < screen.x + screen.width &&
+                             screen.y < covered.y + covered.height && covered.y < screen.y + screen.height;
+        if (touches) {
+            bar->SetWindowPosition(screen.x + 40, screen.y + 16);
+            break;
+        }
+    }
+}
+```
+
+## The magnification glass
+
+Where a corner of the area has to sit on a pixel - the edge of a window, the
+last row of a table - the pointer alone is too coarse. The picker shows the
+glass UltraPaint has for its rectangle selection:
+
+- a square in a corner of the screen (the top right one first) with the
+  capture's pixels around the pointer enlarged, nearest-neighbour, so a
+  pixel reads as a pixel - the capture itself, undimmed;
+- the pointer's own pixel at its centre, marked by a crosshair along the
+  diagonals that leaves the pixel and its neighbours free;
+- the rectangle being dragged drawn over the pixels, its edges between the
+  ones it takes and the ones it leaves;
+- out of the pointer's way: when the pointer comes within 48 pixels of it,
+  the glass moves to the corner farthest from the pointer. It takes no
+  click; a drag passes beneath it;
+- in the very corner, 12 pixels from the screen's edges - unless a window
+  of the caller's lies there over the picker: tell the picker with
+  `SetCoveredArea`, and the glass lies below that window instead of
+  under it.
+
+It shows while an area is placed to the pixel: in `Rectangle` mode, and
+during a drag in `Window` mode (a window is taken with a click anywhere on
+it). The factor is on top of the screen's own size: at four, a pixel of the
+capture is four physical pixels across, whatever the display's scale.
+
+```cpp
+UltraCanvasScreenAreaPicker picker;
+picker.SetMagnifier(true, 6);             // six times, the usual size
+picker.SetMagnifier(true, 3, 240);        // three times, a larger square
+picker.SetMagnifier(false);               // no glass
+```
+
+A caller that keeps a window over the picker says where it is, in the
+units `GetPlacement` answers in, once the picker is open and whenever the
+window moves:
+
+```cpp
+UltraCanvasScreenAreaPicker picker;
+// A bar 820 x 90 at (230, 8) on the screen; it does not reach the corners,
+// so the glass stays in them
+picker.SetCoveredArea(Rect2Di(230, 8, 820, 90));
+picker.SetCoveredArea(Rect2Di());         // the bar is gone
+```
+
+An application that keeps settings offers the three values to the person
+(UltraSnip and ChatCube: *Settings > Display > Mouse pointer magnification
+glass*).
+
 ## Platforms
 
 | Platform | Placement |
 |---|---|
-| Linux (X11), BSD, Windows | A `WindowType::Borderless` window at the capture's position and size, in physical pixels. |
+| Linux (X11), BSD, Windows | A `WindowType::Borderless` window, kept above every other, at the capture's position and size, in physical pixels - at a display scale above 1 too: the window is given the capture's size over the device scale (`SetWindowSize` takes logical pixels) and the frozen picture is shown one capture pixel to one screen pixel. Escape and Enter are held for the whole desktop while it is open. |
 | Linux (Wayland) | The same; the capture comes from the desktop portal and there is no window list, so rectangles only. |
-| macOS | A `WindowType::Overlay` window - borderless, above the menu bar and the Dock, on every Space, given the keyboard - placed and sized in points: the capture's pixels over the window's backing scale. The capture is the main display ([UltraCanvasDesktopShell](UltraCanvasDesktopShell.md)). |
+| macOS | A `WindowType::Overlay` window - borderless, above the menu bar and the Dock, on every Space, given the keyboard - placed and sized in points: the capture's pixels over the capture's scale (`DesktopScreenImage::scale`). The capture is one display, the one the mouse pointer is on ([UltraCanvasDesktopShell](UltraCanvasDesktopShell.md)), and the picker opens on it - a second display too. A window put on top with `SetAlwaysOnTop(true)` while the picker is open lies one level above it. |
 | Android, WebAssembly | No capture (`CanCaptureScreen()` false). |
 
 ## Notes
@@ -121774,18 +121905,6 @@ running (the email covers that). The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
 
 ==============================================================================
-FILE: Docs/UltraFeedback/changelog.d/started-from-store-packages.md
-==============================================================================
-
-- **Started from the store packages and from a debug build.** *Report a
-  problem* found no UltraFeedback in UltraStore's and the Microsoft Store's
-  package of one application, nor beside UltraPaint, ArtCreator, UltraOffice
-  and UltraClipboard in a CMake build tree, where it is in `bin/`. The
-  packages carry it beside the application now (`scripts/companion_programs.txt`),
-  and the lookup searches the build tree's output folders (the framework's
-  changelog).
-
-==============================================================================
 FILE: Docs/UltraFeedbackAdmin/README.md
 ==============================================================================
 
@@ -122406,13 +122525,22 @@ bar, or press `Super+Shift+S` in any window: the screen freezes and you drag
 out the area. The button's right-click menu has the other shapes and the
 recordings.
 
-**With the Print Screen key.** While UltraSnip runs, Print Screen starts a
-snip with the shape, kind and delay chosen on its bar, as *Start* does. The
-key is taken from the system for it: on Windows it no longer opens the
-Snipping Tool then (a low-level keyboard hook swallows it), and Alt+Print
-Screen and Win+Print Screen stay the system's. *Settings > Behaviour > After
-a snip* switches it off. When UltraSnip is not running, Print Screen is the
-system's again.
+**With the Print Screen key.** While UltraSnip runs, Print Screen brings its
+bar up at the top centre of the screen, over the screen frozen and dimmed -
+what starting UltraSnip gives you (see *From the window*): drag out the area
+at once, or click a window, with the shape last chosen; or choose another
+shape, a video or a delay on the bar first. Escape or a right click puts
+everything back as it was - the bar goes again where UltraSnip's window was
+hidden, and a snip that was on show is on show again. The selection lies
+over every window, the one you were working in too, and Escape and Enter
+reach it whichever window had the keyboard. With a delay chosen on the bar
+the delay passes before the screen is frozen, so a menu can be opened
+first; with *Full screen* as the shape the whole screen is taken at once,
+there being nothing to choose. The key is taken from the system for it: on
+Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
+swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
+*Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
+running, Print Screen is the system's again.
 
 **In the background.** UltraDesktop starts `UltraSnip --background` with
 the desktop (ticked by default in its *Start with the desktop* menu): no
@@ -122426,9 +122554,12 @@ bar up at once, over the dimmed screen; should the running copy not answer
 own instead of saying that UltraSnip is already running.
 
 **From the window.** Start UltraSnip from the applications: its bar opens
-at the top centre of the screen the mouse pointer is on (on Wayland and macOS,
-which do not say where the pointer is, the primary screen), over the screen
-already dimmed. Until there is a snip its window is just its bar. Choose the shape and the kind (icons;
+at the top centre of the screen the mouse pointer is on, over the screen
+already dimmed. On Wayland, which does not say where the pointer is, that is
+the primary screen. On a Mac one display is dimmed and chosen from - the one
+the mouse pointer is on, a second display as well as the main one - and the
+bar opens on it; to snip another display, move the pointer there first.
+Until there is a snip its window is just its bar. Choose the shape and the kind (icons;
 each names itself in its tooltip) and the delay, and click *Start*
 (Ctrl+N):
 
@@ -122445,6 +122576,22 @@ in the picture, and comes back with the result.
 **From a prompt.** `UltraSnip --rectangle`, `--window` or `--screen` takes
 that snip at once; add `--video` for a recording and `--delay 3` (5, 10) for
 a wait. When UltraSnip is already running the request goes to it.
+
+## The magnification glass
+
+While you choose an area, a small square in a corner of the dimmed screen
+shows the pixels around the pointer four times enlarged, with a crosshair on
+the pointer's own pixel - the glass UltraPaint shows for its rectangle
+selection. It lies in the very corner: beside the bar, or below it where the
+bar reaches that far. Put the pointer where the area is to begin by looking at the
+glass, press, and drag: the rectangle is drawn in the glass too, so you see
+exactly which pixels the snip takes at the corner you are placing. When the
+pointer comes near the glass it moves to another corner; a drag passes
+beneath it. It shows for *Rectangle*, and while you drag an area with
+*Window* as the shape.
+
+*Settings > Display > Mouse pointer magnification glass* sets how much it
+enlarges (2x to 6x), how large it is, and whether it shows at all.
 
 ## Pictures
 
@@ -122497,6 +122644,7 @@ is saved.
 | Pictures > File type | The type a picture is written as. The useful ones come first - PNG, JPEG XL, AVIF, HEIC, WebP, JPEG - each greyed when this build cannot write it, and *Another type* lists every other picture type this build writes. *Settings for .type* opens the type's own quality and compression settings, the same ones the framework's Save dialog keeps for every application. The clipboard always gets a PNG. A type the build cannot write falls back to PNG and says so. |
 | Pictures > Saving | Whether every picture is written as it is taken, whether it goes to the clipboard, and the folder it is written to (*Choose folder*, or back to Pictures/Screenshots). |
 | Videos > Recording | The recording's container - MP4 with H.264, Matroska with H.264, WebM with VP9, each greyed when the build's FFmpeg lacks the encoder - the frame rate (5 to 60 a second) and the folder. |
+| Display > Mouse pointer magnification glass | The glass that shows the pixels around the pointer enlarged while you choose an area (see *The magnification glass*): whether it shows, how much it enlarges - 2x, 3x, 4x, 5x or 6x; 4x unless you change it - and how large it is (100 to 400 pixels, 180 at first). |
 | Behaviour > After a snip | Whether the UltraSnip window appears with the result after a snip started from the desktop's button, the shortcut or the command line, or stays out of the way: the picture is saved and copied and nothing appears (a recording still shows its bar). A snip taken from the window always returns to it. |
 
 ## Languages
@@ -122521,13 +122669,100 @@ change is kept in the settings folder and shows at the next start.
 |---|---|
 | `ui/UltraSnipTypes.h` | The request: shape, kind, delay, as JSON between starts |
 | `ui/UltraSnipCapture.*` | No UI: where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
-| `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the after-snip behaviour; the paths of a new snip |
+| `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the after-snip behaviour, the magnification glass; the paths of a new snip |
 | `ui/UltraSnipSettingsDialog.*` | The settings window: `UltraCanvasTreeView` of pages on the left, a page of `UltraCanvasRadio` / `UltraCanvasCheckbox` / `UltraCanvasSlider` / `UltraCanvasDropdown` controls on the right, the notes block at the foot - UltraFiler's settings window's skeleton |
 | *(framework)* `UltraCanvasScreenAreaPicker` | The selection: a borderless window the size of the screen showing the frozen capture (`UltraCanvasImageElement`) under the marquee element (the dimming, the rectangle and its size, the crosshair, the outlined window, the hint). It was `ui/UltraSnipOverlay.*`; it moved to the framework so ChatCube's screenshot button uses the same one - `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md` |
 | `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate into `VideoFXFrameRecorder`; the clock that leaves pauses out |
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/UltraSnip/changelog.d/magnification-glass.md
+==============================================================================
+
+- **A magnification glass while you choose an area.** A small square in a
+  corner of the dimmed screen shows the pixels around the pointer four
+  times enlarged, with a crosshair on the pointer's own pixel, as UltraPaint
+  does for its rectangle selection - so the corners of a snip can be put on
+  a pixel. The rectangle you drag is drawn in it too, and the glass moves
+  to another corner when the pointer comes near.
+- **Settings > Display > Mouse pointer magnification glass.** Whether the
+  glass shows, how much it enlarges - 2x, 3x, 4x, 5x or 6x - and how large
+  it is. The settings window is wider for the page's name.
+- **The glass lies in the very corner.** With the bar open it sat about
+  100 pixels down from the top of the screen. It is now beside the bar, in
+  the corner itself, and goes below the bar only where the bar reaches that
+  far (a narrow screen, a large display scale); it follows when the bar is
+  moved. On Linux the hint line under the bar follows a moved bar too - a
+  move was not told to the bar there (the framework's `onWindowMove`, now
+  told on X11 as well).
+- **The glass's settings page in every language.** Its texts were in
+  English and German only; the other 29 languages have machine drafts, as
+  the rest of their catalogues. Greek and Danish write pixels the way their
+  catalogues do everywhere else.
+
+==============================================================================
+FILE: Docs/UltraSnip/changelog.d/print-key-bar-over-every-window.md
+==============================================================================
+
+- **Print Screen showed the selection behind the window in use.** With
+  UltraSnip resident on the desktop, the key dimmed the screen around the
+  window you were working in: that window stayed bright, a drag began only
+  outside it, and Escape did nothing - it went to that window, which still
+  had the keyboard. The system does not hand the foreground to a program
+  whose key came through a hook, and put the selection under the window in
+  use. The selection is now kept above every window, and Escape and Enter
+  are held for it while it is open, so it answers wherever the keyboard was
+  (the framework's `UltraCanvasScreenAreaPicker`; the same holds for a snip
+  from the desktop's button and Super+Shift+S).
+- **Print Screen brings up the bar.** The key opened the selection with its
+  hint and nothing else; it now gives what starting UltraSnip gives: the bar
+  at the top centre of the screen over the dimmed screen. Drag at once with
+  the shape last chosen, or choose another shape, a video or a delay first.
+  A delay chosen on the bar passes before the screen is frozen; with *Full
+  screen* as the shape the whole screen is taken at once, as before.
+- **Escape puts everything back.** A selection the key opened and Escape (or
+  a right click) cancelled leaves UltraSnip's window as it was: hidden again
+  where it was hidden, a snip that was on show on show again, the bar's line
+  of news saying what it said. A cancelled selection used to leave "Drag an
+  area on the screen now" on the bar.
+- **The selection's hint is under the bar, not behind it.** "Drag an area ·
+  Enter: the whole screen · Esc: cancel" was placed for a bar without a
+  title bar and lay behind the bar the system frames. It is placed below
+  where the bar's content really ends.
+- **On a Mac the bar is over the dimmed screen, at the top centre.** The
+  bar was behind the selection, which lies above the menu bar and the Dock
+  there, and it opened where the system put a new window rather than at the
+  top centre: macOS listed no screens to the desktop module, and the bar was
+  then not placed at all. It is put one level above the selection while the
+  screen is dimmed and placed in points, as is the hint under it. The
+  desktop module lists the Mac's displays and says where the pointer is
+  now, so the bar opens on the display the pointer is on, as on Windows and
+  X11.
+- **A Mac's second display can be snipped.** Only the main display - the
+  one with the menu bar - was ever captured, dimmed and chosen from. The
+  display the mouse pointer is on is taken now: move the pointer to the
+  display you want before you start (or before the delay runs out), and the
+  dimmed picture, the bar and the hint open there. *Full screen* takes that
+  display; a recording records the area on it, with its bar beside the
+  area. One display at a time, as with the system's own selection.
+- **The bar stays with the dimmed screen.** While the screen is dimmed the
+  bar opens on a screen the selection covers, also when the pointer has
+  moved to another display since.
+- **On a Retina Mac the recording bar is beside the area.** It was placed
+  from the capture's pixels where macOS places a window in points - at
+  twice the distance from the corner, usually off the area. It is placed in
+  points there now.
+- **The dimmed screen is no longer magnified at 125 %, 150 % or 200 %.**
+  With the display scaled (Windows' *Scale*, a HiDPI X11 desktop) the frozen
+  screen was shown that much too large and ran off the screen's right and
+  bottom edges, so what you dragged over was not what the snip held. It is
+  shown at its real size now, pixel for pixel.
+- **Recording on a Mac takes less of the processor.** Every frame of a
+  recording was a screenshot of the whole display, cut down to the area. A
+  recording now reads a stream of the area alone; its first frames, and all
+  of them where macOS refuses the stream, are taken as before.
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -123005,6 +123240,20 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/magnifier-5x-6x.md
+==============================================================================
+
+- **The magnification glass enlarges up to six times.** *Settings > Display
+  > Mouse pointer magnification glass* stopped at 4x; it now offers 5x and
+  6x as well, as UltraSnip's glass does. The settings window is taller for
+  the two choices, which are in all 31 languages.
+- **The note on the pixel grid fits every magnification.** It gave the
+  view's zoom at which the grid appears in the glass for 4x only. It now
+  says the rule - the magnification times the view's zoom, from 8x - with
+  2x, 4x and 6x as examples. The settings window is taller again, so the
+  note is not cut off in a longer language.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -124938,7 +125187,8 @@ on Linux and the BSDs, Win32 on Windows. Elsewhere (macOS) the desktop still
 runs — application list, launcher, pins, clock, settings, the Sticker board
 and the notes work — but the running-apps group stays empty, the Task
 Manager says so, and the lock, session and volume calls answer with a
-reason.
+reason. It is an ordinary window on the system's own desktop there, so a
+second display gets no wallpaper window of UltraDesktop's.
 
 ## On Windows
 
@@ -125040,6 +125290,26 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/mac-displays-no-wallpaper-windows.md
+==============================================================================
+
+- **On a Mac with two displays the desktop stays one window.** The desktop
+  module lists the Mac's displays now (it listed none), and UltraDesktop
+  covers every monitor but its own with a wallpaper window - which is an
+  ordinary window on macOS, where UltraDesktop runs as a program on the
+  system's desktop. The wallpaper windows are opened only where the desktop
+  module has a backend (X11, Wayland, Windows, Android's desktop mode); on a
+  Mac the second display is left to macOS, as before.
+- On a Mac the desktop knows the main display's size now: its panels stay
+  on that display, and the info panel takes its compact form on a display
+  under 960 points high.
+- On a Mac a display whose size changes (another resolution, another main
+  display) leaves the desktop's window where it is. Knowing the size, the
+  desktop would have opened a new window for it and closed the one in use,
+  as it does where it covers a monitor; it only measures its panels and
+  notices anew there.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
