@@ -16,6 +16,8 @@
 
 #include "Plugins/UltraMessage/UltraCanvasNotificationToast.h"
 
+#include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -82,7 +84,7 @@ TEST(toasts_draw_only_what_nothing_shows) {
 
 TEST(toasts_content_is_read_from_the_notification) {
     JSONValue body = Body("Alice\nsecond line", "see you at 9", "critical", {{"default", "Open"}, {"reply", "Reply"}});
-    body.Set("icon", "mail-unread");   // an icon-theme name: not drawn
+    body.Set("icon", "mail-unread");   // an icon-theme name: its file, where a theme has it
     NotificationToastContent c;
     REQUIRE(NotificationToastContent::FromMessage(Notification("n1", body), c));
     REQUIRE_EQ(c.notificationId, std::string("n1"));
@@ -90,7 +92,9 @@ TEST(toasts_content_is_read_from_the_notification) {
     REQUIRE_EQ(c.summary, std::string("Alice second line"));   // one line
     REQUIRE_EQ(c.body, std::string("see you at 9"));
     REQUIRE_EQ(c.urgency, std::string("critical"));
-    REQUIRE(c.iconPath.empty());
+    // A file that exists, or none: never the bare name.
+    REQUIRE(c.iconPath != "mail-unread");
+    REQUIRE(c.iconPath.empty() || std::filesystem::is_regular_file(c.iconPath));
     REQUIRE(c.HasDefaultAction());
     REQUIRE_EQ(c.actions.size(), size_t(2));
 
@@ -104,6 +108,37 @@ TEST(toasts_content_is_read_from_the_notification) {
 
     UltraMsgMessage notJson = Notification("n3", JSONValue::MakeObject());
     REQUIRE(!NotificationToastContent::FromMessage(notJson, c));
+}
+
+TEST(toasts_icon_is_a_file_the_toast_can_draw) {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "ultramsg toast icon.svg";
+    { std::ofstream out(file); out << "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/>"; }
+    const std::string path = file.generic_string();
+    NotificationToastContent c;
+
+    JSONValue byPath = Body("Alice");
+    byPath.Set("icon", path);
+    REQUIRE(NotificationToastContent::FromMessage(Notification("i1", byPath), c));
+    REQUIRE_EQ(c.iconPath, path);
+    REQUIRE_EQ(c.appId, std::string("org.telegram.desktop"));
+
+    // A file:// URI, its space written as %20.
+    std::string uri = "file://" + std::string(path[0] == '/' ? "" : "/");
+    for (char ch : path) uri += ch == ' ' ? std::string("%20") : std::string(1, ch);
+    JSONValue byUri = Body("Alice");
+    byUri.Set("icon", uri);
+    REQUIRE(NotificationToastContent::FromMessage(Notification("i2", byUri), c));
+    REQUIRE_EQ(c.iconPath, path);
+
+    // A file that is not there is not drawn (nor is anything that is not a file).
+    JSONValue missing = Body("Alice");
+    missing.Set("icon", path + ".gone");
+    REQUIRE(NotificationToastContent::FromMessage(Notification("i3", missing), c));
+    REQUIRE(c.iconPath != path + ".gone");
+    REQUIRE(c.iconPath.empty() || std::filesystem::is_regular_file(c.iconPath));
+
+    std::error_code ec;
+    std::filesystem::remove(file, ec);
 }
 
 TEST(toasts_update_replace_and_limit) {

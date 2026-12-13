@@ -2,6 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.14.1 - a tray balloon's toast shows the tray icon's picture (ShowTrayBalloon)
 // Version: 0.14.0 - while nobody is at the computer the screen is dimmed and the computer suspended,
 //                  where no other power manager does it (StartIdleWatch, WatchIdle;
 //                  DesktopSettings::idleDimMinutes / idleSuspendBatteryMinutes /
@@ -4846,6 +4847,7 @@ void UltraDesktopWindow::ShowTrayBalloon(const DesktopTrayIcon& icon) {
         notification.appName = icon.appClass;
         notification.summary = title;
         notification.body = icon.balloonText;
+        notification.icon = icon.iconFile;   // the tray icon's own picture, else the application's
         UltraMsgMessage message;
         message.envelope.id = "tray-" + icon.id + "-" + std::to_string(icon.balloonSerial);
         message.envelope.topic = UltraMsgTopics::SystemNotification;
