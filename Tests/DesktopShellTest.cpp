@@ -1848,6 +1848,14 @@ int main(int argc, char** argv) {
               "the window class itself, in any case");
         Check(UltraCanvasDesktopShell::FindApplicationIcon("org.ultraos.nobody", 32).empty(),
               "an id no application has finds nothing");
+        // ... and a notification's Open starts it by the same id (Exec=true:
+        // nothing runs that stays).
+        std::string openWhy;
+        Check(UltraCanvasDesktopShell::OpenApplication("org.ultraos.mailer", &openWhy),
+              "a bus id starts its application by the window class" + (openWhy.empty() ? "" : ": " + openWhy));
+        openWhy.clear();
+        Check(!UltraCanvasDesktopShell::OpenApplication("org.ultraos.nobody", &openWhy) && !openWhy.empty(),
+              "an id no application has is not started, with the reason: " + openWhy);
     }
 
 #endif

@@ -339,8 +339,12 @@ namespace UltraCanvas {
         // application is started - on Windows through the Applications
         // folder by its AppUserModelID, as the Start menu starts it;
         // elsewhere the entry of ListApplications whose AppUserModelID,
-        // StartupWMClass, program, icon name or name is the id. False with
-        // the reason when there is nothing to bring forward or start.
+        // StartupWMClass, program, icon name or name is the id. A
+        // reverse-DNS id ("org.ultraos.ultramail", an UltraCanvas
+        // application's bus id) also names a window or entry by one of its
+        // parts after the domain ("ultramail"), the last first, as
+        // FindApplicationIcon does. False with the reason when there is
+        // nothing to bring forward or start.
         static bool OpenApplication(const std::string& appId, std::string* error = nullptr);
 
         // ===== VIRTUAL DESKTOPS =====
