@@ -122886,6 +122886,63 @@ It covers the refused lists, a folder mirror and an HTTP one with its 304,
 and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
 
 ==============================================================================
+FILE: Docs/FontFinder/changelog.d/blank-fonts.md
+==============================================================================
+
+- **A font with nothing to see says so.** A family whose preview has no ink
+  at all (Adobe Blank, made to draw nothing) shows *This font has no visible
+  characters.* on its card instead of an empty space, and its page explains
+  why such a font exists and leaves out the empty samples.
+- A short list - a search with a few results - keeps its cards together at
+  the top: the empty height below was shared out among the rows, opening
+  gaps between them.
+
+==============================================================================
+FILE: Docs/FontFinder/changelog.d/card-click-and-width.md
+==============================================================================
+
+- A click anywhere on a card opens the family's page, the drawn name
+  included: a family not yet on this computer shows its name as a picture
+  from the mirror, and that picture kept the click for itself. The same holds
+  for the suggestions under *Goes well with*.
+- With a family's page open, a lone column of cards no longer runs on under
+  the page. The cards are fitted to the width the grid really has once it is
+  laid out: less the scrollbar when there is one, the whole width when the
+  list is short enough to need none.
+- A family not yet on this computer is shown as large as one drawn as text:
+  its preview strip is scaled so its letters match the sample size (it was
+  fitted into a box about a fifth smaller, and shrunk again when the name was
+  long). A name too long for the card is cut at the end, as text is.
+- The cards' list, a family's page and the comparison show their scrollbar
+  only when there is something to scroll: it was always there, taking its
+  width from the cards even for a single family.
+
+==============================================================================
+FILE: Docs/FontFinder/changelog.d/compact-cards.md
+==============================================================================
+
+- **Shorter cards**: Install (Update, Remove) sits at the card's top right
+  beside the name, with the green *Installed* badge before it for a family
+  FontFinder installed; the row of its own under the sample is gone, so a
+  card is only as tall as its name and its sample. The suggestions under
+  *Goes well with* carry *Compare* there too.
+
+==============================================================================
+FILE: Docs/FontFinder/changelog.d/detail-symbols-info-card-text.md
+==============================================================================
+
+- **A family's page shows the figures and signs** under the alphabet, each
+  group on a line of its own: `0123456789 ,;_<>=?` and
+  `°!"§$%&/(){}[]+-~€@|`.
+- **An info button** beside the page's close button: where the family comes
+  from (its original project and the google/fonts folder it was published
+  in), its designers, licence and date, and each file with its outlines,
+  PostScript name, size, original address and SHA-256.
+- **Display > Cards show**: your text or the font's name. With the font's
+  name the cards keep their names while you type, and the family's page
+  shows your text. Kept for the next start.
+
+==============================================================================
 FILE: Docs/UltraToDo/README.md
 ==============================================================================
 
@@ -125197,17 +125254,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/notification-toast-app-icon.md
-==============================================================================
-
-- **A notification shows the icon of the application that sent it.** The
-  toast in the top-right corner had the application's name, but its icon
-  only when the notification named an image file - so a notification from
-  most applications, and a tray icon's balloon, came without one. Every
-  toast now has the sending application's icon before its name; a balloon
-  shows the tray icon's own picture.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
