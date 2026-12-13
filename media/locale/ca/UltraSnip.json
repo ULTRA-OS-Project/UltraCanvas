@@ -10,7 +10,7 @@
   "A snip taken from the window itself always comes back to the window. Out of the way, a picture is saved and copied as the Saving page says and nothing else appears; a recording still shows its bar, and its window stays hidden after Stop.": "Una captura feta des de la mateixa finestra sempre torna a la finestra. Amb «No molestis», la imatge es desa i es copia tal com indica la pàgina Desament i no apareix res més; un enregistrament continua mostrant la seva barra, i la finestra es manté oculta després d'Atura.",
   "A video cannot be recorded: {0}": "No es pot enregistrar cap vídeo: {0}",
   "After a snip": "Després d'una captura",
-  "All screens together: {0} × {1} px (key A or Enter)": "Totes les pantalles juntes: {0} × {1} px (tecla A o Retorn)",
+  "All screens together: {0} × {1} px (key A or Enter)": "Totes les pantalles juntes: {0} × {1} px (tecla A o Enter)",
   "Another type:": "Un altre tipus:",
   "Behaviour": "Comportament",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Comportament: si la finestra apareix després d'una captura feta des de l'escriptori.",

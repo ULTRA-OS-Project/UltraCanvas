@@ -10,7 +10,7 @@
   "A snip taken from the window itself always comes back to the window. Out of the way, a picture is saved and copied as the Saving page says and nothing else appears; a recording still shows its bar, and its window stays hidden after Stop.": "Ett skärmklipp som tas från själva fönstret kommer alltid tillbaka till fönstret. Med ”Stör inte” sparas och kopieras en bild enligt sidan Spara och inget annat visas; en inspelning visar fortfarande sitt fält, och fönstret förblir dolt efter Stoppa.",
   "A video cannot be recorded: {0}": "Det går inte att spela in en video: {0}",
   "After a snip": "Efter ett skärmklipp",
-  "All screens together: {0} × {1} px (key A or Enter)": "Alla skärmar tillsammans: {0} × {1} px (tangent A eller Retur)",
+  "All screens together: {0} × {1} px (key A or Enter)": "Alla skärmar tillsammans: {0} × {1} px (tangent A eller Enter)",
   "Another type:": "Annan typ:",
   "Behaviour": "Beteende",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Beteende - om fönstret visas efter ett skärmklipp som tagits från skrivbordet.",
