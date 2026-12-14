@@ -81,6 +81,8 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.50.0 - ShowComputerCardMenu: a drive card's context menu (Safely remove, Eject,
+//                  Open in new tab, Copy path, Pin, ...); RemovableDriveFor, SafelyRemoveDrive
 // Version: 1.49.0 - PreviewZooms, PreviewHasKeyboard: Ctrl++ / Ctrl+- / Ctrl+0 zoom the previewed file
 // Version: 1.48.0 - iOS: "+ Drive > Folder from the Files app..." and the tree's "Files app"
 //                  section, kept across launches (FolderAccess)
@@ -135,7 +137,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -160,6 +162,7 @@
 #include "UltraCanvasVolumeMonitor.h" // mounted volumes + mount/unmount notification
 #include "UltraCanvasPortableDevices.h" // phones and cameras over MTP / PTP
 #include "UltraCanvasNetworkPlaces.h"   // the network's computers and shares, WSL
+#include "UltraCanvasRemovableDrives.h" // the drives' "Safely remove"
 #include "Plugins/Charts/UltraCanvasPieChart.h"  // the drive cards' used / free pie
 #include "UltraCanvasImageElement.h"              // ... and the symbol for a drive with no size
 #include "UltraFilerFavorites.h"
@@ -427,8 +430,11 @@ private:
     // The UI-thread half: the RAM disc rows first (one row per path - a disc
     // that is also a mounted volume gets its row where it can be ejected),
     // then the drive rows brought in line with `volumes`.
+    // `removable` is the drives that can be removed safely, read in the
+    // same pass (knownRemovableDrives).
     void ApplyDriveLists(const std::vector<UltraFilerRamDisks::RamDisc>& discs,
-                         const std::vector<MountedVolume>& volumes);
+                         const std::vector<MountedVolume>& volumes,
+                         const std::vector<RemovableDrive>& removable);
     // ===== REMOTE DRIVES =====
     // The "+ Drive" button in the navigation row: it offers an FTP / SFTP
     // server or a cloud account, adds it through UltraCloud's shared
@@ -906,6 +912,30 @@ private:
     // The folders the page lists: the home folder, then the cloud folders
     // under the tree's Cloud Storage section, in the tree's order.
     std::vector<std::string> ComputerPageFolderPaths() const;
+    // What a card on the Computer page stands for: its context menu offers
+    // what can be done to that kind of drive.
+    enum class ComputerCardKind { Volume, Device, RamDisc, Remote };
+    // The context menu of a drive card, at the pointer: Open, Open in new
+    // tab, Copy path, Pin, then what the kind allows - Safely remove for a
+    // USB stick or card, Eject for a RAM disc, Configure / Remove for a
+    // remote drive, Open prompt and Attributes for a local volume - and
+    // Refresh drives.
+    void ShowComputerCardMenu(ComputerCardKind kind, const std::string& path,
+                              const UCEvent& event);
+    // The Pin submenu (To Treeview / To Favorites) for `target`, shared by
+    // the tree's context menu and the drive cards'.
+    MenuItemData BuildPinSubmenu(const std::string& target, bool enabled);
+
+    // ===== SAFELY REMOVE (USB sticks, memory cards, external disks) =====
+    // The removable drive `mountPath` is a volume of, from the list the last
+    // drive pass read; null when it is none (the system drive, an internal
+    // disk, a network drive) or the list has not come in yet.
+    const RemovableDrive* RemovableDriveFor(const std::string& mountPath) const;
+    // Unmounts every volume of the drive holding `mountPath` and powers it
+    // off, on a worker thread: tabs showing it go Home first (a folder being
+    // watched is a handle the system refuses to remove the drive with), the
+    // status line says when it can be pulled out, an alert why it cannot.
+    void SafelyRemoveDrive(const std::string& mountPath);
     // Rebuilds the breadcrumb for `path`, with the strip's leading
     // "Computer" node opening the Computer page rather than the drive root.
     void RebuildBreadcrumb(const std::string& path);
@@ -1462,6 +1492,7 @@ private:
     std::shared_ptr<UltraCanvasContainer>       computerRamRow;
     std::vector<ComputerDriveCard>              computerDriveCards;
     std::shared_ptr<UltraCanvasMenu>            treeContextMenu; // folder tree right-click
+    std::shared_ptr<UltraCanvasMenu>            computerCardMenu; // a drive card's right-click
     std::shared_ptr<UltraCanvasButton>          addDriveButton;  // "+ Drive" in the navigation row
     std::shared_ptr<UltraCanvasMenu>            addDriveMenu;    // its FTP / Cloud choice
     std::shared_ptr<UltraCanvasButton>          newButton;       // "New folder ▾" split button
@@ -1700,6 +1731,14 @@ private:
     std::atomic<bool> deviceListBusy{false};
     std::atomic<bool> deviceListPending{false};
     std::vector<MountedVolume> knownVolumes;
+    // The drives that can be removed safely, as the same pass last read them
+    // (UltraCanvasRemovableDrives::List is a system-service query, so it is
+    // asked on the worker, never when a menu opens).
+    std::vector<RemovableDrive> knownRemovableDrives;
+    // SafelyRemoveDrive's worker: one removal at a time - the system writes
+    // out what the drive still holds, which on a slow stick takes seconds.
+    std::thread safeRemoveWorker;
+    std::atomic<bool> safeRemoveBusy{false};
     // The last failure reported for a drive operation. Deleting five entries
     // queues five operations, and five identical "permission denied" dialogs
     // in a row tell the user nothing the first one did not - so a repeat of

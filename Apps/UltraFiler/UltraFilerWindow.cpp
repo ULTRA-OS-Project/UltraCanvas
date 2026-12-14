@@ -65,6 +65,10 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.62.0 - a drive card on the Computer page has a context menu: Open, Open in new tab,
+//                  Copy path, Pin, Safely remove (USB sticks, cards, external disks), Eject (RAM
+//                  discs), Configure / Remove (remote drives), Open prompt, Attributes, Refresh
+//                  drives; the tree's row of a removable drive offers Safely remove too
 // Version: 1.61.0 - the previewed file zooms from the keyboard wherever the focus is: Ctrl++ /
 //                  Ctrl+- step, Ctrl+0 fits (the "ufl-preview-zoom" filter, PreviewZoomKeyOf); a
 //                  preview that was clicked into keeps + / - / 0 / 1 from the type-ahead
@@ -201,7 +205,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -1434,6 +1438,9 @@ UltraFilerWindow::~UltraFilerWindow() {
     if (ramDiskFactsWorker.joinable()) ramDiskFactsWorker.join();
     if (driveListWorker.joinable()) driveListWorker.join();
     if (deviceListWorker.joinable()) deviceListWorker.join();
+    // A removal waits for the system to write out the drive; its answer is
+    // neutralised by the flag above, but its thread is ours.
+    if (safeRemoveWorker.joinable()) safeRemoveWorker.join();
     // A network list can be waiting out a computer that does not answer;
     // its answer is neutralised by the flag above, but its thread is ours.
     if (networkWorker.joinable()) networkWorker.join();
@@ -6230,6 +6237,7 @@ void UltraFilerWindow::RefreshDriveNodes() {
         // that answers slowly - a share, a sleeping disk - is paid for here.
         std::vector<UltraFilerRamDisks::RamDisc> discs;
         std::vector<MountedVolume> volumes;
+        std::vector<RemovableDrive> removable;
         try {
             // Waits for the start-up probe's answer if it is not in yet (the
             // answer is kept once given) - off the UI thread, so nothing
@@ -6243,11 +6251,16 @@ void UltraFilerWindow::RefreshDriveNodes() {
                 const std::string name = ReadVolumeName(volume.path);
                 if (!name.empty()) volume.label = name + " (" + volume.label + ")";
             }
+            // Which of them can be removed safely: a question to the system
+            // service (UDisks2, SetupAPI), so asked here and not when a
+            // context menu opens.
+            removable = UltraCanvasRemovableDrives::List();
         } catch (const std::exception&) {
             // An exception leaving a std::thread ends the process; a listing
             // that failed is a listing with nothing new to show.
             discs.clear();
             volumes.clear();
+            removable.clear();
         }
         UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
         if (!app || !alive->load()) {
@@ -6255,20 +6268,23 @@ void UltraFilerWindow::RefreshDriveNodes() {
             return;
         }
         app->PostToUIThread([this, alive, discs = std::move(discs),
-                             volumes = std::move(volumes)]() {
+                             volumes = std::move(volumes),
+                             removable = std::move(removable)]() {
             if (!alive->load()) return;   // window destroyed meanwhile
             driveListBusy.store(false);
             // A failed listing (empty volumes - the system root is always
             // among them) must not strip every drive row.
-            if (!volumes.empty()) ApplyDriveLists(discs, volumes);
+            if (!volumes.empty()) ApplyDriveLists(discs, volumes, removable);
             if (driveListPending.exchange(false)) RefreshDriveNodes();
         });
     });
 }
 
 void UltraFilerWindow::ApplyDriveLists(const std::vector<UltraFilerRamDisks::RamDisc>& discs,
-                                       const std::vector<MountedVolume>& volumes) {
+                                       const std::vector<MountedVolume>& volumes,
+                                       const std::vector<RemovableDrive>& removable) {
     if (!folderTree) return;
+    knownRemovableDrives = removable;
     // RAM discs first, for the same one-row-per-path reason as at start-up -
     // and because this pass is also how a disc another program made or
     // removed reaches the tree.
@@ -7297,6 +7313,51 @@ void UltraFilerWindow::RevealPinnedTreeSection() {
     }
 }
 
+MenuItemData UltraFilerWindow::BuildPinSubmenu(const std::string& target, bool enabled) {
+    // Pin: the flags show where this folder is pinned right now; toggling a
+    // flag pins it there / unpins it from there. An application bundle (the
+    // tree lists those too on macOS) is pinned as the file display pins it:
+    // under Favorites > Apps, and never into the tree's Pinned section.
+    const bool isFolder = enabled;
+    const FilerFavoriteKind favoriteKind =
+            isFolder ? FavoriteKindOfFolderPath(target) : FilerFavoriteKind::Folder;
+    const bool isApp = favoriteKind == FilerFavoriteKind::App;
+    MenuItemData pinToTree = MenuItemData::Checkbox(Tr("To Treeview"),
+            isFolder && favorites.IsPinned(FilerFavoriteKind::Tree, target),
+            [this, target](bool checked) {
+        if (checked) {
+            favorites.Pin(FilerFavoriteKind::Tree, target);
+            RefreshPinnedTreeNodes();
+            RevealPinnedTreeSection();
+        } else {
+            favorites.Unpin(FilerFavoriteKind::Tree, target);
+            RefreshPinnedTreeNodes();
+        }
+    });
+    pinToTree.enabled = isFolder && !isApp;
+
+    MenuItemData pinToFavorites = MenuItemData::Checkbox(Tr("To Favorites"),
+            isFolder && favorites.IsPinned(favoriteKind, target),
+            [this, target, favoriteKind](bool checked) {
+        if (checked) favorites.Pin(favoriteKind, target);
+        else favorites.Unpin(favoriteKind, target);
+        RepaintFavoriteMarks();
+        if (favoritesShown) {
+            RefreshFavoritesTabs();
+            UpdateStatusBar();
+        }
+    });
+    pinToFavorites.enabled = isFolder;
+    // An application bundle can only go to Favorites, so the menu closes
+    // once it is pinned; a folder's list stays open for the other flag.
+    pinToFavorites.closesMenu = isApp;
+
+    MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"),
+            {pinToTree, pinToFavorites});
+    pinSubmenu.enabled = isFolder;
+    return pinSubmenu;
+}
+
 void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event) {
     if (!node || !window) return;
     const std::string target = TreeNodeTargetPath(node);
@@ -7365,46 +7426,7 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     });
     pasteItem.enabled = isFolder && !clipboardFiles.empty();
 
-    // Pin: the flags show where this folder is pinned right now; toggling a
-    // flag pins it there / unpins it from there. An application bundle (the
-    // tree lists those too on macOS) is pinned as the file display pins it:
-    // under Favorites > Apps, and never into the tree's Pinned section.
-    const FilerFavoriteKind favoriteKind =
-            isFolder ? FavoriteKindOfFolderPath(target) : FilerFavoriteKind::Folder;
-    const bool isApp = favoriteKind == FilerFavoriteKind::App;
-    MenuItemData pinToTree = MenuItemData::Checkbox(Tr("To Treeview"),
-            isFolder && favorites.IsPinned(FilerFavoriteKind::Tree, target),
-            [this, target](bool checked) {
-        if (checked) {
-            favorites.Pin(FilerFavoriteKind::Tree, target);
-            RefreshPinnedTreeNodes();
-            RevealPinnedTreeSection();
-        } else {
-            favorites.Unpin(FilerFavoriteKind::Tree, target);
-            RefreshPinnedTreeNodes();
-        }
-    });
-    pinToTree.enabled = isFolder && !isApp;
-
-    MenuItemData pinToFavorites = MenuItemData::Checkbox(Tr("To Favorites"),
-            isFolder && favorites.IsPinned(favoriteKind, target),
-            [this, target, favoriteKind](bool checked) {
-        if (checked) favorites.Pin(favoriteKind, target);
-        else favorites.Unpin(favoriteKind, target);
-        RepaintFavoriteMarks();
-        if (favoritesShown) {
-            RefreshFavoritesTabs();
-            UpdateStatusBar();
-        }
-    });
-    pinToFavorites.enabled = isFolder;
-    // An application bundle can only go to Favorites, so the menu closes
-    // once it is pinned; a folder's list stays open for the other flag.
-    pinToFavorites.closesMenu = isApp;
-
-    MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"),
-            {pinToTree, pinToFavorites});
-    pinSubmenu.enabled = isFolder;
+    MenuItemData pinSubmenu = BuildPinSubmenu(target, isFolder);
 
     MenuItemData unpinItem = MenuItemData::Action(Tr("Unpin"), MenuIconPath("unpin.svg"),
             [this, target]() {
@@ -7440,6 +7462,19 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
         ConfirmEjectRamDisk(target);
     });
 
+    // A USB stick's, a memory card's or an external disk's own row: the
+    // drive's volumes unmounted and the drive powered off, so it can be
+    // pulled out.
+    const bool isRemovableRow = isFolder && !isPinnedEntry && !isRamDisc &&
+                                std::find(treeDriveNodeIds.begin(), treeDriveNodeIds.end(),
+                                          id) != treeDriveNodeIds.end() &&
+                                RemovableDriveFor(target) != nullptr;
+    MenuItemData safelyRemove = MenuItemData::Action(Tr("Safely remove"), MenuIconPath("eject.svg"),
+            [this, target]() {
+        SafelyRemoveDrive(target);
+    });
+    safelyRemove.enabled = !safeRemoveBusy.load();
+
     MenuItemData removeFilesApp = MenuItemData::Action(Tr("Remove from the list"),
             MenuIconPath("unpin.svg"), [this, target]() {
         RemoveFilesAppFolder(target);
@@ -7466,6 +7501,7 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     // Only on a RAM disc's row: on any other row it could only be disabled,
     // and a disabled Eject on every folder suggests folders can be ejected.
     if (isRamDisc) treeContextMenu->AddItem(ejectRamDisk);
+    if (isRemovableRow) treeContextMenu->AddItem(safelyRemove);
     if (isFilesAppRow) treeContextMenu->AddItem(removeFilesApp);
     treeContextMenu->AddItem(refreshDrives);
     treeContextMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
@@ -8893,7 +8929,30 @@ public:
             onPress();
             return true;
         }
+        // A right press is the card's: it goes up to DriveCardBox, which
+        // opens the drive's context menu, instead of to the chart.
+        if ((event.type == UCEventType::MouseDown || event.type == UCEventType::MouseUp) &&
+            event.button == UCMouseButton::Right)
+            return false;
         return UltraCanvasPieChartElement::OnEvent(event);
+    }
+};
+
+// A drive's card on the Computer page: a right press anywhere on it - the
+// ring, the symbol, the name's button, the lines under it - reaches it (none
+// of those keeps a right press it has no menu for) and opens the drive's
+// context menu.
+class DriveCardBox : public UltraCanvasContainer {
+public:
+    using UltraCanvasContainer::UltraCanvasContainer;
+    std::function<void(const UCEvent&)> onContextMenu;
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Right &&
+            IsVisible() && !IsDisabled() && onContextMenu) {
+            onContextMenu(event);
+            return true;
+        }
+        return UltraCanvasContainer::OnEvent(event);
     }
 };
 } // namespace
@@ -8918,6 +8977,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         // The picture shown instead of the ring when no size is known.
         std::string symbol;
         bool neverSized = false;  // an FTP server or a cloud account
+        // What its context menu offers (ShowComputerCardMenu).
+        ComputerCardKind kind = ComputerCardKind::Volume;
     };
     std::vector<CardSource> sources;
     // A RAM disc that is also a mounted volume (ImDisk's drive letter,
@@ -8927,7 +8988,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
     for (const MountedVolume& volume : volumes) {
         if (ramPaths.count(volume.path)) continue;
         sources.push_back({volume.path, DriveNodeLabel(volume), "drive.png", volume.path,
-                           ComputerSection::All, false, "drive.png"});
+                           ComputerSection::All, false, "drive.png", false,
+                           ComputerCardKind::Volume});
     }
     if (remoteDrives) {
         for (const RemoteDrive& d : remoteDrives->Drives()) {
@@ -8937,7 +8999,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
             std::string under = DeviceKindWord(d.deviceKind);
             if (!d.serverUrl.empty()) under += " - " + d.serverUrl;   // the manufacturer
             sources.push_back({d.rootPath, d.displayName, DeviceIconFile(d.deviceKind), under,
-                               ComputerSection::All, false, DeviceIconFile(d.deviceKind)});
+                               ComputerSection::All, false, DeviceIconFile(d.deviceKind), false,
+                               ComputerCardKind::Device});
         }
     }
     // The RAM discs, then the FTP servers and cloud accounts: in the
@@ -8949,7 +9012,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         std::string under = disc.mountPath;
         if (!disc.trueRam) under += " - " + Tr("on disk");
         sources.push_back({disc.mountPath, disc.name, "drive.png", under,
-                           ComputerSection::Ram, !disc.trueRam, "ram-chip.svg"});
+                           ComputerSection::Ram, !disc.trueRam, "ram-chip.svg", false,
+                           ComputerCardKind::RamDisc});
     }
     if (remoteDrives) {
         // The server under the name, or for an account signed into through
@@ -8960,7 +9024,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
             const char* symbol = d.providerId == "ftp" ? "ftp.svg" : "cloud.svg";
             sources.push_back({d.rootPath, d.displayName, "cloud.svg",
                                d.serverUrl.empty() ? d.providerId : d.serverUrl,
-                               ComputerSection::Remote, false, symbol, true});
+                               ComputerSection::Remote, false, symbol, true,
+                               ComputerCardKind::Remote});
         }
     }
 
@@ -9007,7 +9072,20 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         const std::string path = source.path;
         const std::string label = source.label;
 
-        auto card = MakeLayoutBox(id, kComputerCardWidth, kComputerCardHeight);
+        // MakeLayoutBox's container, as the card's own class.
+        auto card = std::make_shared<DriveCardBox>(id, -1, -1, kComputerCardWidth,
+                                                   kComputerCardHeight);
+        {
+            ContainerStyle st;
+            st.autoShowScrollbars           = false;
+            st.forceShowVerticalScrollbar   = false;
+            st.forceShowHorizontalScrollbar = false;
+            card->SetContainerStyle(st);
+        }
+        const ComputerCardKind kind = source.kind;
+        card->onContextMenu = [this, kind, path](const UCEvent& event) {
+            ShowComputerCardMenu(kind, path, event);
+        };
         card->layout.SetFlexColumn().SetFlexGap(2)
                     .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         card->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -9105,6 +9183,158 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
 
     computerDriveRow->RequestRedraw();
     if (computerPane) computerPane->InvalidateLayout();
+}
+
+void UltraFilerWindow::ShowComputerCardMenu(ComputerCardKind kind, const std::string& path,
+                                            const UCEvent& event) {
+    if (!window || path.empty()) return;
+    // A volume of this computer - a drive letter, a mount point, a RAM disc -
+    // is a folder the system's own programs can open; a phone's or a remote
+    // drive's path only means something to UltraFiler.
+    const bool local = kind == ComputerCardKind::Volume || kind == ComputerCardKind::RamDisc;
+
+    MenuStyle style = MenuStyle::Default();
+    style.font.fontSize = UiFontSize();
+    computerCardMenu = std::make_shared<UltraCanvasMenu>("ufl-computer-card-menu", 0, 0, 200, 0);
+    computerCardMenu->SetMenuType(MenuType::PopupMenu);
+    computerCardMenu->SetStyle(style);
+
+    computerCardMenu->AddItem(MenuItemData::Action(Tr("Open"), MenuIconPath("folder.svg"),
+            [this, path]() { NavigateTo(path); }));
+    computerCardMenu->AddItem(MenuItemData::Action(Tr("Open in new tab"), MenuIconPath("new.svg"),
+            [this, path]() { AddNewTab(path, true); }));
+    if (local) {
+        // The system's command line, started on the drive.
+        computerCardMenu->AddItem(MenuItemData::Action(Tr("Open prompt"), MenuIconPath("prompt.svg"),
+                [this, path]() {
+            std::string error;
+            if (!UltraFilerPrompt::Launch(settings.promptApplication, path, error))
+                UltraCanvasAlert::Error(error, Tr("Open prompt"), nullptr, window.get());
+        }));
+    }
+    if (kind != ComputerCardKind::Device) {
+        computerCardMenu->AddItem(MenuItemData::Separator());
+        computerCardMenu->AddItem(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"),
+                [path]() {
+            if (UltraCanvasClipboard* cb = GetClipboard()) cb->SetText(path);
+        }));
+        computerCardMenu->AddItem(BuildPinSubmenu(path, true));
+    }
+
+    // What can be done to this kind of drive - each only on the cards it
+    // applies to, as in the tree: a disabled Eject on every card would
+    // suggest the system drive can be ejected.
+    std::vector<MenuItemData> driveItems;
+    if (kind == ComputerCardKind::Volume && RemovableDriveFor(path)) {
+        MenuItemData remove = MenuItemData::Action(Tr("Safely remove"), MenuIconPath("eject.svg"),
+                [this, path]() { SafelyRemoveDrive(path); });
+        remove.enabled = !safeRemoveBusy.load();   // one removal at a time
+        driveItems.push_back(remove);
+    }
+    if (kind == ComputerCardKind::RamDisc) {
+        driveItems.push_back(MenuItemData::Action(Tr("Eject RAM disc"), MenuIconPath("eject.svg"),
+                [this, path]() { ConfirmEjectRamDisk(path); }));
+    }
+    if (kind == ComputerCardKind::Remote) {
+        driveItems.push_back(MenuItemData::Action(Tr("Configure drive"), MenuIconPath("settings.svg"),
+                [this, path]() { ConfigureRemoteDrive(path); }));
+        // Forgets the drive's settings and password; the server keeps every file.
+        driveItems.push_back(MenuItemData::Action(Tr("Remove drive"), MenuIconPath("delete.svg"),
+                [this, path]() { ConfirmRemoveRemoteDrive(path); }));
+    }
+    if (!driveItems.empty()) {
+        computerCardMenu->AddItem(MenuItemData::Separator());
+        for (const MenuItemData& item : driveItems) computerCardMenu->AddItem(item);
+    }
+
+    computerCardMenu->AddItem(MenuItemData::Separator());
+    // The manual way to the pass the volume monitor runs on its own: for a
+    // mount the platform reports through a channel nothing listens on.
+    computerCardMenu->AddItem(MenuItemData::Action(Tr("Refresh drives"), MenuIconPath("refresh-drives.svg"),
+            [this]() {
+        RefreshDriveNodes();
+        RefreshDevices();
+    }));
+    computerCardMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
+}
+
+const RemovableDrive* UltraFilerWindow::RemovableDriveFor(const std::string& mountPath) const {
+    // "E:\" and "E:", "/media/bob/STICK/" and "/media/bob/STICK" are one
+    // volume; a drive letter is one in either case.
+    auto key = [](std::string p) {
+        while (p.size() > 1 && (p.back() == '/' || p.back() == '\\')) p.pop_back();
+#ifdef _WIN32
+        std::transform(p.begin(), p.end(), p.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+#endif
+        return p;
+    };
+    const std::string wanted = key(mountPath);
+    if (wanted.empty()) return nullptr;
+    for (const RemovableDrive& drive : knownRemovableDrives)
+        for (const std::string& point : drive.mountPoints)
+            if (key(point) == wanted) return &drive;
+    return nullptr;
+}
+
+void UltraFilerWindow::SafelyRemoveDrive(const std::string& mountPath) {
+    const RemovableDrive* found = RemovableDriveFor(mountPath);
+    if (!found || safeRemoveBusy.exchange(true)) return;
+    const RemovableDrive drive = *found;   // the list may be replaced meanwhile
+
+    // The drive by the name a person knows it by: its volume's label where
+    // it has one ("64GB (D:)" is what the card says), else vendor and model.
+    std::string name = drive.name;
+    for (const MountedVolume& volume : knownVolumes)
+        if (volume.path == mountPath) name = DriveNodeLabel(volume);
+
+    // Every display showing one of its volumes goes Home first: a folder
+    // that is listed is watched, and the watch is an open handle - Windows
+    // refuses to remove a drive while one is open, and so does UDisks2.
+    const std::string home = UserHomeDir();
+    for (const std::string& point : drive.mountPoints) {
+        for (FilerTabState* state : FolderDisplayStates()) {
+            if (!state->filer || !IsPathInside(state->filer->GetPath(), point)) continue;
+            if (!home.empty()) state->filer->SetPath(home);
+        }
+    }
+    if (statusLabel) statusLabel->SetText(TrF("Removing {0} safely...", name));
+
+    if (safeRemoveWorker.joinable()) safeRemoveWorker.join();
+    auto alive = probeAlive;
+    const std::string id = drive.id;
+    safeRemoveWorker = std::thread([this, alive, id, name]() {
+        std::string error;
+        bool removed = false;
+        try {
+            // As long as the system needs to write out what the drive still
+            // holds: seconds on a slow stick.
+            removed = UltraCanvasRemovableDrives::SafelyRemove(id, &error);
+        } catch (const std::exception& e) {
+            // An exception leaving a std::thread ends the process.
+            error = e.what();
+        }
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app || !alive->load()) {
+            safeRemoveBusy.store(false);
+            return;
+        }
+        app->PostToUIThread([this, alive, removed, error, name]() {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            safeRemoveBusy.store(false);
+            if (removed) {
+                if (statusLabel) statusLabel->SetText(TrF("{0} can be pulled out now", name));
+            } else {
+                if (statusLabel) statusLabel->SetText(TrF("{0} could not be removed", name));
+                UltraCanvasAlert::Error(error.empty() ? Tr("The drive could not be removed.")
+                                                      : error,
+                                        Tr("Safely remove"), nullptr, window.get());
+            }
+            // The card and the tree row go as soon as the system reports the
+            // unmount; asked now as well, in case it reports it late.
+            RefreshDriveNodes();
+        });
+    });
 }
 
 void UltraFilerWindow::ApplyVolumeSpaceToCard(const VolumeSpace& space) {
