@@ -1182,10 +1182,13 @@ endif()
 
 # The UltraStore web store (Apps/UltraStore/web, Docs/UltraStore/WebstoreBrief.md):
 # under emcmake a side module for that runtime and the site folder the admin
-# backend publishes; natively a desktop program over a publish folder, when
-# the store's core is built. With the demos, since it is looked at the same
-# way.
-if(BUILD_WASM_DEMOS AND ((EMSCRIPTEN AND ULTRACANVAS_WASM_DYNAMIC) OR (NOT EMSCRIPTEN AND TARGET UltraStoreCore)))
+# backend publishes, with the demos, since it is looked at the same way;
+# natively a desktop program over a publish folder, whenever the store's core
+# is built. Natively always, not only with the demos: the WebAssembly build
+# runs on main alone, so this program is the one build of the web store's
+# pages a pull request makes - without it a change to the store's look
+# (StoreTheme.h) broke them unseen until main.
+if((BUILD_WASM_DEMOS AND EMSCRIPTEN AND ULTRACANVAS_WASM_DYNAMIC) OR (NOT EMSCRIPTEN AND TARGET UltraStoreCore))
     add_subdirectory(Apps/UltraStore/web)
 endif()
 
