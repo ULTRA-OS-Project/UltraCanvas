@@ -260,6 +260,10 @@
     "one": "Delete {n} message for good?",
     "other": "Delete {n} messages for good?"
   },
+  "deleting {n}…": {
+    "one": "deleting {n}…",
+    "other": "deleting {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.",
   "Display success in status bar": "Display success in status bar",
   "DKIM signature": "DKIM signature",

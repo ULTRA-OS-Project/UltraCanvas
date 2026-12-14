@@ -196,6 +196,12 @@
     "few": "Удалить {n} сообщения навсегда?",
     "many": "Удалить {n} сообщений навсегда?"
   },
+  "deleting {n}…": {
+    "one": "удаляется: {n}…",
+    "few": "удаляется: {n}…",
+    "many": "удаляется: {n}…",
+    "other": "удаляется: {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Отображение: показывается ли адрес ссылки в строке состояния или в подсказке, показывает ли новая почта уведомление на экране и перечисляет ли дерево папок текущую учётную запись или все.",
   "Display success in status bar": "Показывать успешные действия в строке состояния",
   "DKIM signature": "Подпись DKIM",

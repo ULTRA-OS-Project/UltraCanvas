@@ -191,6 +191,10 @@
     "one": "Eliminare definitivamente {n} messaggio?",
     "other": "Eliminare definitivamente {n} messaggi?"
   },
+  "deleting {n}…": {
+    "one": "eliminazione di {n}…",
+    "other": "eliminazione di {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Visualizzazione: se l'indirizzo di un link compare nella barra di stato o come suggerimento, se la nuova posta mostra una notifica sullo schermo e se l'albero delle cartelle elenca l'account corrente o tutti.",
   "Display success in status bar": "Mostra i successi nella barra di stato",
   "DKIM signature": "firma DKIM",

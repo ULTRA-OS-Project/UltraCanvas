@@ -1,4 +1,7 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.27.0 - messages being deleted show it at once: their rows red, "deleting {n}…"
+//                   in the title, each row gone as the server confirms it (MarkDeleting,
+//                   MessageDeleted); a second Delete leaves them alone
 // Version: 0.26.0 - a filter belongs to its account: leaving a filtered account parks it,
 //                   the next account's list starts unfiltered, and coming back puts it on
 //                   again and asks: "The account ... has the filter activated "...".",
@@ -295,6 +298,7 @@ public:
     float badgeSide   = 18.0f;
     Color unreadColor;
     Color readColor;
+    Color deletingColor;   // the row of a message being deleted
     float fontSize   = 9.0f;
     int   rowHeight  = 22;
     int   textPadding = 6;
@@ -306,6 +310,14 @@ public:
                     int row, int column,
                     const ListItemStyleOption& option) override {
         if (!ctx || !model) return;
+
+        // A message being deleted: its row red under the text, over the
+        // selection's colour (the rows deleted are the ones selected).
+        if (states && row >= 0 && row < static_cast<int>(states->size()) && (*states)[row].deleting) {
+            ctx->SetFillPaint(deletingColor);
+            ctx->FillRectangle(Rect2Dd(option.columnX, option.rect.y,
+                                       option.columnWidth, option.rect.height));
+        }
 
         // The badge column carries no text: it is the sender badge, centred in
         // its cell (see UltraMailSenderBadge.h for what the colours mean).
@@ -537,6 +549,8 @@ void MailView::BuildListBox() {
         l.SetStyle(look);
         d->unreadColor = Theme::TextPrimary();
         d->readColor   = Theme::TextSecondary();
+        // Red-200 on a light look; the danger red, faint, on a dark one.
+        d->deletingColor = Theme::Tint(Theme::Danger(), Color(254, 202, 202));
         l.RequestRedraw();
     });
     d->fontSize    = Theme::SizeBody();
@@ -1141,7 +1155,50 @@ void MailView::NoteLeaving(const std::vector<MessageEnvelope>& mail) {
         if (m.accountId == curAccount_ && m.folder == curFolder_) leavingUids_.insert(m.uid);
 }
 
-void MailView::RaiseDelete(const std::vector<MessageEnvelope>& mail) {
+std::string MailView::DeletingKey(const MessageEnvelope& m) {
+    return m.accountId + "\n" + m.folder + "\n" + std::to_string(m.uid);
+}
+
+bool MailView::IsDeleting(const MessageEnvelope& m) const {
+    return !deleting_.empty() && deleting_.count(DeletingKey(m)) > 0;
+}
+
+void MailView::MarkDeleting(const std::vector<MessageEnvelope>& mail, bool on) {
+    for (const MessageEnvelope& m : mail) {
+        if (on) deleting_.insert(DeletingKey(m));
+        else    deleting_.erase(DeletingKey(m));
+    }
+    ShowDeletingRows();
+}
+
+void MailView::MessageDeleted(const MessageEnvelope& m) {
+    deleting_.erase(DeletingKey(m));
+    if (m.accountId != curAccount_ || m.folder != curFolder_) return;
+    // The store has let go of it already: a refresh takes the row out (and
+    // hands the selection on, as for any message taken out from here). One
+    // refresh for the confirmations that arrive together.
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) { Reload(); return; }
+    if (deletedReloadPosted_) return;
+    deletedReloadPosted_ = true;
+    app->PostToUIThread([this]() {
+        deletedReloadPosted_ = false;
+        Reload();
+    });
+}
+
+void MailView::ShowDeletingRows() {
+    for (std::size_t row = 0; row < messages_.size() && row < rowStates_.size(); ++row)
+        rowStates_[row].deleting = IsDeleting(messages_[row]);
+    UpdateListTitle();
+    if (list_) list_->RequestRedraw();
+}
+
+void MailView::RaiseDelete(const std::vector<MessageEnvelope>& all) {
+    // Not again what is being deleted already (the Delete key pressed twice).
+    std::vector<MessageEnvelope> mail;
+    for (const MessageEnvelope& m : all)
+        if (!IsDeleting(m)) mail.push_back(m);
     if (mail.empty()) return;
     NoteLeaving(mail);
     if (mail.size() == 1) { if (onDelete) onDelete(mail.front()); }
@@ -1903,7 +1960,7 @@ void MailView::BuildMessageRow(const MessageEnvelope& m, const std::set<int64_t>
     // off (CellTooltip). The badge cell explains itself: what the sender is,
     // and - when the content scan found something - why.
     outItem.SetCellTooltip(1, outBadge.tooltip);
-    outState = { isUnread, isWaiting, attachments };
+    outState = { isUnread, isWaiting, attachments, IsDeleting(m) };
 }
 
 std::string MailView::CellTooltip(int row, int column) const {
@@ -2123,6 +2180,13 @@ void MailView::UpdateListTitle() {
     }
     else if (filter_.Active() || !searchText_.empty() || criteria_.Active())
         title += " \xE2\x80\x94 " + Tr("no messages");
+    // Messages of this folder the server is still deleting.
+    if (!deleting_.empty()) {
+        long long deleting = 0;
+        for (const auto& m : messages_) deleting += IsDeleting(m) ? 1 : 0;
+        if (deleting > 0)
+            title += " \xC2\xB7 " + TrN("deleting {n}\xE2\x80\xA6", "deleting {n}\xE2\x80\xA6", deleting);
+    }
     // The messages' own text is still being read for the search: more may
     // be found yet.
     if (!searchText_.empty() && bodyTextReading_)

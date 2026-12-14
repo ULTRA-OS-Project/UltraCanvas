@@ -191,6 +191,10 @@
     "one": "Ta bort {n} meddelande permanent?",
     "other": "Ta bort {n} meddelanden permanent?"
   },
+  "deleting {n}…": {
+    "one": "raderar {n}…",
+    "other": "raderar {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Visning – om en länks adress visas i statusraden eller som verktygstips, om nya mejl visar en avisering på skärmen och om mappträdet listar det aktuella kontot eller alla.",
   "Display success in status bar": "Visa lyckade åtgärder i statusraden",
   "DKIM signature": "DKIM-signatur",

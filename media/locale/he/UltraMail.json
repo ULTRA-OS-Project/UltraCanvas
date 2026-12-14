@@ -201,6 +201,12 @@
     "many": "למחוק {n} הודעות לצמיתות?",
     "other": "למחוק {n} הודעות לצמיתות?"
   },
+  "deleting {n}…": {
+    "one": "מוחקת {n}…",
+    "two": "מוחקת {n}…",
+    "many": "מוחקת {n}…",
+    "other": "מוחקת {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "תצוגה - האם כתובת קישור מוצגת בשורת המצב או כתיאור קופץ, האם דואר חדש מציג התראה במסך, והאם עץ התיקיות מציג את החשבון הנוכחי או את כולם.",
   "Display success in status bar": "הצגת הצלחה בשורת המצב",
   "DKIM signature": "חתימת DKIM",

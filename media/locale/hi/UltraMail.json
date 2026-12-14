@@ -191,6 +191,10 @@
     "one": "{n} संदेश हमेशा के लिए हटाएँ?",
     "other": "{n} संदेश हमेशा के लिए हटाएँ?"
   },
+  "deleting {n}…": {
+    "one": "{n} हटाया जा रहा है…",
+    "other": "{n} हटाए जा रहे हैं…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "प्रदर्शन - लिंक का पता स्टेटस बार में दिखे या टूलटिप में, नए मेल पर स्क्रीन पर सूचना दिखे या नहीं, और फ़ोल्डर ट्री वर्तमान खाता दिखाए या सभी।",
   "Display success in status bar": "सफलता को स्टेटस बार में दिखाएँ",
   "DKIM signature": "DKIM हस्ताक्षर",

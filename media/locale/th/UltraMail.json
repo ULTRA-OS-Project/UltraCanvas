@@ -186,6 +186,9 @@
   "Delete {n} message for good?": {
     "other": "ลบ {n} ข้อความอย่างถาวรหรือไม่"
   },
+  "deleting {n}…": {
+    "other": "กำลังลบ {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "การแสดงผล - แสดงที่อยู่ของลิงก์ในแถบสถานะหรือเป็นคำแนะนำเครื่องมือ แสดงการแจ้งเตือนบนหน้าจอเมื่อมีเมลใหม่หรือไม่ และแผนผังโฟลเดอร์แสดงบัญชีปัจจุบันหรือทุกบัญชี",
   "Display success in status bar": "แสดงความสำเร็จในแถบสถานะ",
   "DKIM signature": "ลายเซ็น DKIM",

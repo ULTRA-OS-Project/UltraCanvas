@@ -20,11 +20,15 @@
 // The search field finds a word in the text of the downloaded messages, read
 // off the UI thread, as well as in the sender and the subject.
 //
+// A deletion shows while the server works on it: the rows red and counted in
+// the title, each one out of the list as the server confirms it.
+//
 // A filter belongs to its account: another account starts unfiltered, and
 // coming back puts it on again and asks "Keep filter" / "Reset filter".
 //
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
+// Version: 1.3.0 - a deletion shows while it runs (MarkDeleting, MessageDeleted)
 // Version: 1.2.0 - a filter belongs to its account (Keep filter / Reset filter)
 // Version: 1.1.0 - the search field looks in the messages' text
 // Version: 1.0.0
@@ -533,6 +537,49 @@ int main() {
     TEST("and the filter stays", view.Criteria() == fromSender1 && view.Filter().Active());
     view.SetCriteria({});
     view.SetFilter(MessageFilter{});
+
+    // ----- a deletion shows while the server works on it -----
+    // The app marks what it deletes as it starts (red rows, "deleting {n}…")
+    // and reports each message the server has done: its row goes at once.
+    const std::vector<MessageEnvelope> three(view.ShownMessages().begin(),
+                                             view.ShownMessages().begin() + 3);
+    view.MarkDeleting(three, true);
+    frames();
+    TEST("the messages being deleted are marked",
+         view.IsDeleting(three[0]) && view.IsDeleting(three[1]) && view.IsDeleting(three[2]) &&
+         !view.IsDeleting(view.ShownMessages()[3]));
+    TEST("the title says how many are being deleted",
+         box->GetTitle().find("deleting 3") != std::string::npos);
+    deletedOne.clear();
+    deletedMany.clear();
+    list->OnEvent(Key(UCKeys::A, /*shift=*/false, /*ctrl=*/true));
+    list->OnEvent(Key(UCKeys::Delete));
+    TEST("a second Delete leaves out what is being deleted already",
+         deletedMany.size() == 1 && deletedMany[0].size() == view.ShownMessages().size() - 3);
+    selection->Select(0);
+    frames();
+    deletedOne.clear();
+    view.DeleteSelected();
+    TEST("one being deleted already is not handed over again", deletedOne.empty());
+    view.Reload();
+    frames();
+    TEST("a refresh of the list keeps them marked",
+         view.IsDeleting(three[1]) && box->GetTitle().find("deleting 3") != std::string::npos);
+
+    const std::size_t before = view.ShownMessages().size();
+    store.RemoveMessage("erika", "INBOX", three[0].uid);   // the server took the first
+    view.MessageDeleted(three[0]);
+    app.ProcessPostedTasks();
+    frames();
+    TEST("a message the server has deleted leaves the list at once",
+         view.ShownMessages().size() == before - 1 && !view.IsDeleting(three[0]) &&
+         box->GetTitle().find("deleting 2") != std::string::npos);
+    view.MarkDeleting({three[1], three[2]}, false);         // the server refused the rest
+    frames();
+    TEST("a failed deletion leaves the rest as they were",
+         !view.IsDeleting(three[1]) && !view.IsDeleting(three[2]) &&
+         view.ShownMessages().size() == before - 1 &&
+         box->GetTitle().find("deleting") == std::string::npos);
 
     window->Close();
     std::cerr << "----------------------------------------" << std::endl;

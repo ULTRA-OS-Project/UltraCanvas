@@ -211,6 +211,14 @@
     "many": "حذف {n} رسالة نهائيًا؟",
     "other": "حذف {n} رسالة نهائيًا؟"
   },
+  "deleting {n}…": {
+    "zero": "جارٍ حذف {n}…",
+    "one": "جارٍ حذف {n}…",
+    "two": "جارٍ حذف {n}…",
+    "few": "جارٍ حذف {n}…",
+    "many": "جارٍ حذف {n}…",
+    "other": "جارٍ حذف {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "العرض - هل يظهر عنوان الرابط في شريط الحالة أم كتلميح، وهل تعرض الرسائل الجديدة إشعارًا على الشاشة، وهل تعرض شجرة المجلدات الحساب الحالي أم كل الحسابات.",
   "Display success in status bar": "عرض النجاح في شريط الحالة",
   "DKIM signature": "توقيع DKIM",

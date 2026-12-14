@@ -191,6 +191,10 @@
     "one": "Slette {n} melding for godt?",
     "other": "Slette {n} meldinger for godt?"
   },
+  "deleting {n}…": {
+    "one": "sletter {n}…",
+    "other": "sletter {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Visning – om en lenkes adresse vises på statuslinjen eller som verktøytips, om ny e-post viser et varsel på skjermen, og om mappetreet viser gjeldende konto eller alle.",
   "Display success in status bar": "Vis suksess på statuslinjen",
   "DKIM signature": "DKIM-signatur",

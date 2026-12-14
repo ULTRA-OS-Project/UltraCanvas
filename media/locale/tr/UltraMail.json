@@ -191,6 +191,10 @@
     "one": "{n} ileti kalıcı olarak silinsin mi?",
     "other": "{n} ileti kalıcı olarak silinsin mi?"
   },
+  "deleting {n}…": {
+    "one": "{n} siliniyor…",
+    "other": "{n} siliniyor…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Görünüm: bir bağlantının adresinin durum çubuğunda mı ipucu olarak mı gösterileceği, yeni postanın ekranda bildirim gösterip göstermeyeceği ve klasör ağacının geçerli hesabı mı yoksa tümünü mü listeleyeceği.",
   "Display success in status bar": "Başarıyı durum çubuğunda göster",
   "DKIM signature": "DKIM imzası",

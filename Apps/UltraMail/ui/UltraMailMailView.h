@@ -4,6 +4,9 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
+// Version: 0.23.0 - messages being deleted show it: MarkDeleting paints their rows red at
+//                  once and the title says "deleting {n}…"; MessageDeleted takes each row
+//                  out as the server confirms it
 // Version: 0.22.0 - a filter belongs to its account: leaving a filtered account parks its
 //                  filter (the "Show emails" kind and the panel's conditions), the next
 //                  account's list starts unfiltered, and coming back puts it on again and
@@ -83,6 +86,7 @@ struct MailRowState {
     bool unread  = false;
     bool waiting = false;
     int  attachments = 0;   // > 0: a paperclip at the right of the subject
+    bool deleting = false;  // being deleted (MailView::MarkDeleting): a red row
 };
 
 class MailView {
@@ -234,8 +238,18 @@ public:
     // several after Ctrl / Shift with a click or the arrow keys, or Ctrl+A.
     std::vector<MessageEnvelope> SelectedMessages() const;
     // Delete what is selected - the Delete key in the list and "Delete" in
-    // the row menu: onDelete for one message, onDeleteMany for several.
+    // the row menu: onDelete for one message, onDeleteMany for several. A
+    // message already being deleted is not handed over again.
     void DeleteSelected();
+    // Messages the app is deleting, from the moment it starts until the
+    // server answers: their rows turn red at once and the list's title says
+    // "deleting {n}…", so a Delete that takes the server a while shows that it
+    // is under way. `on` false: the deletion failed, the rows look as before.
+    void MarkDeleting(const std::vector<MessageEnvelope>& mail, bool on);
+    // The server has deleted (or moved to the trash) one of them: its row
+    // leaves the list now, not when the last of the group is done.
+    void MessageDeleted(const MessageEnvelope& m);
+    bool IsDeleting(const MessageEnvelope& m) const;
 
     // The folder currently shown (for Reload, which fetches it too).
     const std::string& CurrentFolder() const { return curFolder_; }
@@ -433,6 +447,12 @@ private:
     void RaiseJunk(const std::vector<MessageEnvelope>& mail, bool junk);
     void RaiseMove(const std::vector<MessageEnvelope>& mail, const std::string& folder);
     std::set<int64_t> leavingUids_;
+    // The messages being deleted (MarkDeleting), "account\nfolder\nuid": a
+    // refresh of the list keeps their rows red until the server has answered.
+    std::set<std::string> deleting_;
+    static std::string DeletingKey(const MessageEnvelope& m);
+    void ShowDeletingRows();         // rowStates_ follow deleting_, repainted
+    bool deletedReloadPosted_ = false;
 
     // What a refresh of the list keeps: where it is scrolled to (the rows at
     // the top of the view, by UID - rows may arrive or go above them), which

@@ -191,6 +191,10 @@
     "one": "Véglegesen törli a(z) {n} üzenetet?",
     "other": "Véglegesen törli a(z) {n} üzenetet?"
   },
+  "deleting {n}…": {
+    "one": "{n} törlése…",
+    "other": "{n} törlése…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Megjelenítés – a hivatkozás címe az állapotsorban vagy súgószövegként látszik-e, az új levél értesítést jelenít-e meg a képernyőn, és a mappafa az aktuális fiókot vagy az összeset listázza-e.",
   "Display success in status bar": "Siker megjelenítése az állapotsorban",
   "DKIM signature": "DKIM-aláírás",

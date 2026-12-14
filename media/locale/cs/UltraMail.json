@@ -196,6 +196,11 @@
     "few": "Trvale smazat {n} zprávy?",
     "other": "Trvale smazat {n} zpráv?"
   },
+  "deleting {n}…": {
+    "one": "maže se {n}…",
+    "few": "mažou se {n}…",
+    "other": "maže se {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Zobrazení – zda se adresa odkazu zobrazuje ve stavovém řádku, nebo jako nápověda, zda nová pošta zobrazuje oznámení na obrazovce a zda strom složek uvádí aktuální účet, nebo všechny.",
   "Display success in status bar": "Zobrazovat úspěch ve stavovém řádku",
   "DKIM signature": "Podpis DKIM",

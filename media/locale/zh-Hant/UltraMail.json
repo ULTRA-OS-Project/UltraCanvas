@@ -186,6 +186,9 @@
   "Delete {n} message for good?": {
     "other": "永久刪除 {n} 封郵件？"
   },
+  "deleting {n}…": {
+    "other": "正在刪除 {n} 封…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "顯示 - 連結地址顯示在狀態列還是以工具提示顯示、新郵件是否在螢幕上顯示通知，以及資料夾樹狀結構列出目前帳號或所有帳號。",
   "Display success in status bar": "在狀態列顯示成功訊息",
   "DKIM signature": "DKIM 簽章",

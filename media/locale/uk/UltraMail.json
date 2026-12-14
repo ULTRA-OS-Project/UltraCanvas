@@ -196,6 +196,12 @@
     "few": "Видалити {n} повідомлення назавжди?",
     "many": "Видалити {n} повідомлень назавжди?"
   },
+  "deleting {n}…": {
+    "one": "видаляється: {n}…",
+    "few": "видаляється: {n}…",
+    "many": "видаляється: {n}…",
+    "other": "видаляється: {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Вигляд: чи показується адреса посилання в рядку стану або як підказка, чи показує нова пошта сповіщення на екрані та чи містить дерево папок поточний обліковий запис або всі.",
   "Display success in status bar": "Показувати успішні дії в рядку стану",
   "DKIM signature": "Підпис DKIM",

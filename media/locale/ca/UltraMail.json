@@ -191,6 +191,10 @@
     "one": "Voleu suprimir {n} missatge definitivament?",
     "other": "Voleu suprimir {n} missatges definitivament?"
   },
+  "deleting {n}…": {
+    "one": "s'està suprimint {n}…",
+    "other": "s'estan suprimint {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Pantalla: si l'adreça d'un enllaç es mostra a la barra d'estat o com a descripció emergent, si el correu nou mostra una notificació a la pantalla, i si l'arbre de carpetes llista el compte actual o tots.",
   "Display success in status bar": "Mostra l'èxit a la barra d'estat",
   "DKIM signature": "Signatura DKIM",

@@ -186,6 +186,9 @@
   "Delete {n} message for good?": {
     "other": "메시지 {n}개를 완전히 삭제하시겠습니까?"
   },
+  "deleting {n}…": {
+    "other": "{n}개 삭제 중…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "표시 - 링크 주소를 상태 표시줄에 표시할지 툴팁으로 표시할지, 새 메일을 화면 알림으로 표시할지, 폴더 트리에 현재 계정만 표시할지 모든 계정을 표시할지 설정합니다.",
   "Display success in status bar": "상태 표시줄에 성공 표시",
   "DKIM signature": "DKIM 서명",

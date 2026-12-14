@@ -186,6 +186,9 @@
   "Delete {n} message for good?": {
     "other": "{n} 件のメッセージを完全に削除しますか?"
   },
+  "deleting {n}…": {
+    "other": "{n} 件を削除中…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "表示 - リンクのアドレスをステータスバーに出すかツールチップで出すか、新着メールを画面で通知するか、フォルダーツリーに現在のアカウントのみ表示するかすべて表示するか。",
   "Display success in status bar": "成功をステータスバーに表示",
   "DKIM signature": "DKIM 署名",

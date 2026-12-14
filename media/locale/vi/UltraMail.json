@@ -186,6 +186,9 @@
   "Delete {n} message for good?": {
     "other": "Xóa vĩnh viễn {n} thư?"
   },
+  "deleting {n}…": {
+    "other": "đang xóa {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Hiển thị - địa chỉ của liên kết hiện ở thanh trạng thái hay dạng chú giải, thư mới có hiện thông báo trên màn hình không, và cây thư mục liệt kê tài khoản hiện tại hay tất cả.",
   "Display success in status bar": "Hiện thông báo thành công trên thanh trạng thái",
   "DKIM signature": "Chữ ký DKIM",

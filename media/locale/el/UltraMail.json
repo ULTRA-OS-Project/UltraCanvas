@@ -191,6 +191,10 @@
     "one": "Οριστική διαγραφή {n} μηνύματος;",
     "other": "Οριστική διαγραφή {n} μηνυμάτων;"
   },
+  "deleting {n}…": {
+    "one": "διαγράφεται {n}…",
+    "other": "διαγράφονται {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Εμφάνιση - αν η διεύθυνση ενός συνδέσμου εμφανίζεται στη γραμμή κατάστασης ή ως επεξήγηση, αν η νέα αλληλογραφία εμφανίζει ειδοποίηση στην οθόνη και αν το δέντρο φακέλων εμφανίζει τον τρέχοντα λογαριασμό ή όλους.",
   "Display success in status bar": "Εμφάνιση επιτυχίας στη γραμμή κατάστασης",
   "DKIM signature": "Υπογραφή DKIM",

@@ -191,6 +191,10 @@
     "one": "{n} bericht definitief verwijderen?",
     "other": "{n} berichten definitief verwijderen?"
   },
+  "deleting {n}…": {
+    "one": "{n} wordt verwijderd…",
+    "other": "{n} worden verwijderd…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Weergave - of het adres van een link in de statusbalk of als tooltip wordt getoond, of nieuwe e-mail een melding op het scherm toont, en of de mappenboom het huidige account of alle accounts vermeldt.",
   "Display success in status bar": "Succes tonen in de statusbalk",
   "DKIM signature": "DKIM-handtekening",

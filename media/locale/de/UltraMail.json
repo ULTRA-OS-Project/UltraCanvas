@@ -191,6 +191,10 @@
     "one": "{n} Nachricht endgültig löschen?",
     "other": "{n} Nachrichten endgültig löschen?"
   },
+  "deleting {n}…": {
+    "one": "{n} wird gelöscht…",
+    "other": "{n} werden gelöscht…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Anzeige – ob die Adresse eines Links in der Statusleiste oder als Tooltip erscheint, ob neue Mail eine Benachrichtigung auf dem Bildschirm zeigt und ob der Ordnerbaum das aktuelle Konto oder alle Konten auflistet.",
   "Display success in status bar": "Erfolg in der Statusleiste anzeigen",
   "DKIM signature": "DKIM-Signatur",

@@ -196,6 +196,11 @@
     "few": "Ștergeți definitiv {n} mesaje?",
     "other": "Ștergeți definitiv {n} de mesaje?"
   },
+  "deleting {n}…": {
+    "one": "se șterge {n}…",
+    "few": "se șterg {n}…",
+    "other": "se șterg {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Afișare - dacă adresa unui link se arată în bara de stare sau ca sfat, dacă poșta nouă afișează o notificare pe ecran și dacă arborele de dosare listează contul curent sau pe toate.",
   "Display success in status bar": "Afișează reușita în bara de stare",
   "DKIM signature": "Semnătură DKIM",

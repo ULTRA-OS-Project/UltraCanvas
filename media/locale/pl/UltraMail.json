@@ -196,6 +196,12 @@
     "few": "Usunąć trwale {n} wiadomości?",
     "many": "Usunąć trwale {n} wiadomości?"
   },
+  "deleting {n}…": {
+    "one": "usuwanie {n}…",
+    "few": "usuwanie {n}…",
+    "many": "usuwanie {n}…",
+    "other": "usuwanie {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Wyświetlanie – czy adres linku jest pokazywany na pasku stanu czy jako podpowiedź, czy nowa poczta pokazuje powiadomienie na ekranie oraz czy drzewo folderów wyświetla bieżące konto czy wszystkie.",
   "Display success in status bar": "Pokazuj powodzenie na pasku stanu",
   "DKIM signature": "Podpis DKIM",

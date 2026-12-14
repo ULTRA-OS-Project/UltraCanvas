@@ -191,6 +191,10 @@
     "one": "Slet {n} besked permanent?",
     "other": "Slet {n} beskeder permanent?"
   },
+  "deleting {n}…": {
+    "one": "sletter {n}…",
+    "other": "sletter {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Visning – om et links adresse vises på statuslinjen eller som værktøjstip, om ny mail viser en notifikation på skærmen, og om mappetræet viser den nuværende konto eller dem alle.",
   "Display success in status bar": "Vis succes på statuslinjen",
   "DKIM signature": "DKIM-signatur",

@@ -191,6 +191,10 @@
     "one": "Poistetaanko {n} viesti pysyvästi?",
     "other": "Poistetaanko {n} viestiä pysyvästi?"
   },
+  "deleting {n}…": {
+    "one": "poistetaan {n}…",
+    "other": "poistetaan {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Näkymä – näytetäänkö linkin osoite tilarivillä vai työkaluvihjeenä, näyttääkö uusi posti ilmoituksen näytöllä ja luetteleeko kansiopuu nykyisen tilin vai kaikki tilit.",
   "Display success in status bar": "Näytä onnistuminen tilarivillä",
   "DKIM signature": "DKIM-allekirjoitus",

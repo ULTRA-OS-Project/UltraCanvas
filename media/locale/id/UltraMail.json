@@ -186,6 +186,9 @@
   "Delete {n} message for good?": {
     "other": "Hapus {n} pesan secara permanen?"
   },
+  "deleting {n}…": {
+    "other": "menghapus {n}…"
+  },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "Tampilan - apakah alamat tautan ditampilkan di bilah status atau sebagai tooltip, apakah email baru menampilkan notifikasi di layar, dan apakah pohon folder mencantumkan akun saat ini atau semuanya.",
   "Display success in status bar": "Tampilkan keberhasilan di bilah status",
   "DKIM signature": "Tanda tangan DKIM",
