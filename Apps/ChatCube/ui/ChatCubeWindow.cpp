@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.20 - the hover action bar has Download on a message with a file: Save as, fetching
+//                   the file first when it is not here yet
 // Version: 0.3.19 - my profile picture beside my ID in place of the logo (the logo while there is
 //                   none); a click on either opens Edit profile
 // Version: 0.3.18 - a message that was not sent says why: the network's words in the status line and
@@ -1135,10 +1137,14 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
         ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y);
     };
-    // Over the bubble under the pointer: Reply, Edit, Copy and Delete as
-    // icons, as UltraFiler shows its icon menu over a file.
+    // Over the bubble under the pointer: Reply, Edit, Copy, Download (a
+    // message with a file) and Delete as icons, as UltraFiler shows its icon
+    // menu over a file.
     messageList_->SetBubbles(bubbles_);
     messageList_->actionEnabled = [this](int row, MessageAction action) { return MessageActionAllowed(row, action); };
+    messageList_->actionShown = [this](int row, MessageAction action) {
+        return action != MessageAction::Download || MessageHasFile(row);
+    };
     messageList_->onMessageAction = [this](int row, MessageAction action, const Point2Di& at) {
         OnMessageAction(row, action, at);
     };
@@ -5490,6 +5496,13 @@ bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
         case MessageAction::Reply:  return CanReply(message);
         case MessageAction::Edit:   return CanEdit(message);
         case MessageAction::Copy:   return !message.text.empty();
+        case MessageAction::Download: {
+            // Here already, or on the network to fetch it from.
+            const bool here = message.attachment.isDownloaded && !message.attachment.localPath.empty();
+            const bool sent = message.deliveryStatus != UltraIMDeliveryStatus::Sending &&
+                              message.deliveryStatus != UltraIMDeliveryStatus::Failed;
+            return MessageHasFile(row) && (here || sent);
+        }
         case MessageAction::Delete: {
             const UltraIMDeleteChoices choices =
                 UltraIM_GetDeleteChoices(activeProvider_, message.conversationId, message.messageId);
@@ -5497,6 +5510,21 @@ bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
         }
     }
     return false;
+}
+
+bool ChatCubeWindow::MessageHasFile(int row) const {
+    const auto& rows = messages_->Rows();
+    if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
+        return false;
+    switch (rows[static_cast<size_t>(row)].message.type) {
+        case UltraIMMessageType::Image:
+        case UltraIMMessageType::File:
+        case UltraIMMessageType::Audio:
+        case UltraIMMessageType::Video:
+            return true;
+        default:
+            return false;
+    }
 }
 
 void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2Di& at) {
@@ -5514,6 +5542,9 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
                 messageList_->FlashAction(row, MessageAction::Copy);
                 SetStatus(Tr("The text is on the clipboard."));
             }
+            return;
+        case MessageAction::Download:
+            SaveAttachment(message);
             return;
         case MessageAction::Delete: {
             const UltraIMDeleteChoices choices =

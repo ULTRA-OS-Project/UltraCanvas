@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.19 - the hover action bar: Download (an arrow into a tray) on a message with a file
 // Version: 0.2.18 - a message that was not sent: its tooltip says why, when the window knows, and that a
 //                   click shows the report
 // Version: 0.2.17 - a message's date tooltip shows under its bubble, only while the pointer is on the
@@ -1004,6 +1005,7 @@ std::string ActionWords(MessageAction action) {
         case MessageAction::Edit:   return Tr("Edit");
         case MessageAction::Copy:   return Tr("Copy text");
         case MessageAction::Delete: return Tr("Delete");
+        case MessageAction::Download: return Tr("Download the file");
     }
     return std::string();
 }
@@ -1062,6 +1064,15 @@ void PaintActionGlyph(IRenderContext* ctx, MessageAction action, const Rect2Di& 
             ctx->DrawLine(Point2Dd(cx - r * 0.35, cy - r * 0.95), Point2Dd(cx + r * 0.35, cy - r * 0.95));
             ctx->DrawLine(Point2Dd(cx + r * 0.35, cy - r * 0.95), Point2Dd(cx + r * 0.35, cy - r * 0.5));
             break;
+        case MessageAction::Download:
+            // An arrow down into an open tray.
+            ctx->DrawLine(Point2Dd(cx, cy - r * 1.1), Point2Dd(cx, cy + r * 0.4));
+            ctx->DrawLine(Point2Dd(cx - r * 0.6, cy - r * 0.2), Point2Dd(cx, cy + r * 0.4));
+            ctx->DrawLine(Point2Dd(cx + r * 0.6, cy - r * 0.2), Point2Dd(cx, cy + r * 0.4));
+            ctx->DrawLine(Point2Dd(cx - r * 1.1, cy + r * 0.5), Point2Dd(cx - r * 1.1, cy + r * 1.1));
+            ctx->DrawLine(Point2Dd(cx - r * 1.1, cy + r * 1.1), Point2Dd(cx + r * 1.1, cy + r * 1.1));
+            ctx->DrawLine(Point2Dd(cx + r * 1.1, cy + r * 1.1), Point2Dd(cx + r * 1.1, cy + r * 0.5));
+            break;
     }
 }
 
@@ -1108,13 +1119,26 @@ int MessageListView::RowAt(int y) const {
     return y < cell.y + cell.height ? found : -1;
 }
 
+std::vector<MessageAction> MessageListView::BarActions(int row) const {
+    static const MessageAction kOrder[] = {MessageAction::Reply, MessageAction::Edit, MessageAction::Copy,
+                                           MessageAction::Download, MessageAction::Delete};
+    std::vector<MessageAction> actions;
+    for (MessageAction a : kOrder) {
+        const bool shown = actionShown ? actionShown(row, a) : a != MessageAction::Download;
+        if (shown) actions.push_back(a);
+    }
+    return actions;
+}
+
 bool MessageListView::ActionBarRect(int row, Rect2Di& bar) const {
     Rect2Di bubble;
     if (!bubbles_ || !bubbles_->BubbleRect(GetModel(), row, bubble)) return false;
     const Rect2Di cell = GetCellRect(row, 0);
     if (cell.width <= 0) return false;
     const Rect2Di viewport = RowsArea();
-    const int width = 4 * kActionButton + 3 * kActionGap + 2 * kActionPad;
+    const int count = static_cast<int>(BarActions(row).size());
+    if (count == 0) return false;
+    const int width = count * kActionButton + (count - 1) * kActionGap + 2 * kActionPad;
     const int height = kActionButton + 2 * kActionPad;
     const int bubbleLeft = cell.x + bubble.x;
     const int bubbleRight = bubbleLeft + bubble.width;
@@ -1143,11 +1167,9 @@ void MessageListView::PaintActionBar(IRenderContext* ctx) {
     ctx->DrawFilledRectangle(Rect2Dd(bar.x + 1, bar.y + 2, bar.width, bar.height), Color(0, 0, 0, 28), 0.0f,
                              Colors::Transparent, 8.0f);
     ctx->DrawFilledRectangle(Rect2Dd(bar), look.panel, 1.0f, look.lineStrong, 8.0f);
-    static const MessageAction kActions[] = {MessageAction::Reply, MessageAction::Edit, MessageAction::Copy,
-                                             MessageAction::Delete};
     int x = bar.x + kActionPad;
     const int y = bar.y + kActionPad;
-    for (MessageAction a : kActions) {
+    for (MessageAction a : BarActions(barRow_)) {
         const Rect2Di button(x, y, kActionButton, kActionButton);
         const bool enabled = !actionEnabled || actionEnabled(barRow_, a);
         const int index = static_cast<int>(a);

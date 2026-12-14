@@ -260,6 +260,9 @@ a back arrow. Building, packaging and what is not there yet:
    yours. A file deleted for everyone is removed from the other person's
    ChatCube as well; a copy they saved elsewhere is theirs. Matrix deletes
    for everyone only; Telegram has both.
+   Hovering over a message shows the most used of these as small icons
+   over its top right corner: Reply, Edit, Copy, Delete and - on a picture,
+   a video, a song or a file - Download, which is *Save as*.
 
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at

@@ -105,6 +105,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.27 - the hover action bar's Download on a message with a file (MessageHasFile)
 // Version: 0.3.26 - my own profile picture in place of the logo beside my ID (myPicture_,
 //                   RefreshMyPicture); a click on it, or on the logo, opens Edit profile
 // Version: 0.3.25 - a message that was not sent says why: sendFailures_ (the network's words), its
@@ -595,6 +596,8 @@ private:
     // The hover action bar over a message (MessageListView): whether a
     // button does something for that row's message, and what it does.
     bool MessageActionAllowed(int row, MessageAction action) const;
+    // A picture, video, audio or file to save (a sticker is none).
+    bool MessageHasFile(int row) const;
     void OnMessageAction(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow);
     // The message's file copied to where the user says, fetched first when
     // it is not on this computer yet.
