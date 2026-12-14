@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterScenesPage.cpp
+// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr
 // Version: 0.3.0 - a dark look: the scene cards and the editor take the colours of the look in force
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -8,6 +9,7 @@
 #include "UltraCanvasListModel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / FormatFloatClassic
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -24,36 +26,48 @@ namespace {
 // editor, the command, the parameter its value goes in ("" when it takes
 // none) and, for those, how a person's number becomes that parameter.
 struct ActionKind {
-    const char* words;
+    std::string words;          // Tr()'s: what the editor shows
     const char* command;
     const char* param;          // "" = no value
     const char* fixedValue;     // a value the action carries itself (Open: position 100)
-    const char* hint;           // what to type
+    std::string hint;           // Tr()'s: what to type; "" = takes no value
 };
+
+// A thermostat mode as a person reads it; the command carries the English word.
+std::string ModeWord(const std::string& mode) {
+    if (mode == "heat") return TrC("thermostat mode", "heat");
+    if (mode == "cool") return TrC("thermostat mode", "cool");
+    if (mode == "auto") return TrC("thermostat mode", "auto");
+    if (mode == "off") return TrC("thermostat mode", "off");
+    return mode;
+}
 
 std::vector<ActionKind> ActionsFor(const DeviceView& v) {
     switch (v.kind) {
         case DeviceKind::Light: {
-            std::vector<ActionKind> a = {{"Turn on", "turnOn", "", "", ""}, {"Turn off", "turnOff", "", "", ""}};
+            std::vector<ActionKind> a = {{TrC("scene action", "Turn on"), "turnOn", "", "", ""},
+                                         {TrC("scene action", "Turn off"), "turnOff", "", "", ""}};
             if (std::find(v.info.Capabilities.begin(), v.info.Capabilities.end(), "dimmer") != v.info.Capabilities.end())
-                a.push_back({"Brightness (%)", "setBrightness", "level", "", "0 to 100"});
+                a.push_back({Tr("Brightness (%)"), "setBrightness", "level", "", Tr("0 to 100")});
             if (std::find(v.info.Capabilities.begin(), v.info.Capabilities.end(), "colourTemperature") != v.info.Capabilities.end())
-                a.push_back({"Colour temperature (K)", "setColorTemp", "kelvin", "", "2200 to 6500"});
+                a.push_back({Tr("Colour temperature (K)"), "setColorTemp", "kelvin", "", Tr("2200 to 6500")});
             return a;
         }
         case DeviceKind::Switch:
-            return {{"Turn on", "turnOn", "", "", ""}, {"Turn off", "turnOff", "", "", ""}};
+            return {{TrC("scene action", "Turn on"), "turnOn", "", "", ""},
+                    {TrC("scene action", "Turn off"), "turnOff", "", "", ""}};
         case DeviceKind::Thermostat:
-            return {{"Target (°C)", "setTargetTemp", "temperature", "", "10 to 30"},
-                    {"Mode: heat", "setMode", "mode", "heat", ""},
-                    {"Mode: auto", "setMode", "mode", "auto", ""},
-                    {"Mode: off", "setMode", "mode", "off", ""}};
+            return {{Tr("Target (°C)"), "setTargetTemp", "temperature", "", Tr("10 to 30")},
+                    {TrF("Mode: {0}", ModeWord("heat")), "setMode", "mode", "heat", ""},
+                    {TrF("Mode: {0}", ModeWord("auto")), "setMode", "mode", "auto", ""},
+                    {TrF("Mode: {0}", ModeWord("off")), "setMode", "mode", "off", ""}};
         case DeviceKind::Lock:
-            return {{"Lock", "lock", "", "", ""}, {"Unlock", "unlock", "", "", ""}};
+            return {{TrC("scene action", "Lock"), "lock", "", "", ""},
+                    {TrC("scene action", "Unlock"), "unlock", "", "", ""}};
         case DeviceKind::Blind:
-            return {{"Open", "setPosition", "position", "100", ""},
-                    {"Close", "setPosition", "position", "0", ""},
-                    {"Position (%)", "setPosition", "position", "", "0 to 100"}};
+            return {{TrC("scene action", "Open"), "setPosition", "position", "100", ""},
+                    {TrC("scene action", "Close"), "setPosition", "position", "0", ""},
+                    {Tr("Position (%)"), "setPosition", "position", "", Tr("0 to 100")}};
         default:
             return {};
     }
@@ -65,7 +79,7 @@ bool CanAct(const DeviceView& v) {
 
 std::string NameOf(const std::string& deviceId) {
     const std::string name = SmartHomeAPI::Instance().GetDevice(deviceId).Name;
-    return name.empty() ? deviceId + " (gone)" : name;
+    return name.empty() ? TrF("{0} (gone)", deviceId) : name;
 }
 
 std::string Param(const SmartHomeCommand& c, const char* key) {
@@ -82,7 +96,8 @@ public:
     int GetRowCount() const override { return static_cast<int>(rows.size()); }
     int GetColumnCount() const override { return 2; }
     ListColumnDef GetColumnDef(int column) const override {
-        static const ListColumnDef columns[] = {{"Device", 150}, {"Does", 190}};
+        // Built at each call, so the headers follow a change of language.
+        const ListColumnDef columns[] = {{Tr("Device"), 150}, {Tr("Does"), 190}};
         return columns[std::clamp(column, 0, 1)];
     }
     ListDataValue GetData(const ListIndex& index, ListDataRole role) const override {
@@ -99,41 +114,44 @@ private:
 
 std::string ScenesPage::DescribeAction(const SmartHomeCommand& c) {
     const std::string& cmd = c.Command;
-    if (cmd == "turnOn") return "Turn on";
-    if (cmd == "turnOff") return "Turn off";
-    if (cmd == "toggle") return "Toggle";
-    if (cmd == "lock") return "Lock";
-    if (cmd == "unlock") return "Unlock";
-    if (cmd == "setMode") return "Mode: " + Param(c, "mode");
+    if (cmd == "turnOn") return TrC("scene action", "Turn on");
+    if (cmd == "turnOff") return TrC("scene action", "Turn off");
+    if (cmd == "toggle") return TrC("scene action", "Toggle");
+    if (cmd == "lock") return TrC("scene action", "Lock");
+    if (cmd == "unlock") return TrC("scene action", "Unlock");
+    if (cmd == "setMode") return TrF("Mode: {0}", ModeWord(Param(c, "mode")));
     if (cmd == "setTargetTemp") {
         double t = 0;
-        return TryParseFloat(Param(c, "temperature"), t) ? "Target " + FormatTemperature(static_cast<float>(t)) : "Target";
+        return TryParseFloat(Param(c, "temperature"), t) ? TrF("Target {0}", FormatTemperature(static_cast<float>(t)))
+                                                         : Tr("Target");
     }
     if (cmd == "setPosition") {
         const std::string p = Param(c, "position");
-        if (p == "100") return "Open";
-        if (p == "0") return "Close";
-        return "Position " + p + " %";
+        if (p == "100") return TrC("scene action", "Open");
+        if (p == "0") return TrC("scene action", "Close");
+        return TrF("Position {0} %", p);
     }
     if (cmd == "setBrightness") {
         double level = 0;
-        if (!TryParseFloat(Param(c, "level"), level)) return "Brightness";
-        return "Brightness " + FormatPercent(static_cast<int>(std::lround(level * 100.0 / 255.0)));
+        if (!TryParseFloat(Param(c, "level"), level)) return Tr("Brightness");
+        return TrF("Brightness {0}", FormatPercent(static_cast<int>(std::lround(level * 100.0 / 255.0))));
     }
-    if (cmd == "setColorTemp") return "Colour temperature " + Param(c, "kelvin") + " K";
+    if (cmd == "setColorTemp") return TrF("Colour temperature {0} K", Param(c, "kelvin"));
     if (cmd == "setLight") {
-        if (Param(c, "on") == "false") return "Turn off";
-        std::string text = "Turn on";
+        if (Param(c, "on") == "false") return TrC("scene action", "Turn off");
         double b = 0;
-        if (TryParseFloat(Param(c, "brightness"), b) && b > 0)
-            text += " at " + FormatPercent(static_cast<int>(std::lround(b * 100.0 / 255.0)));
+        const bool dimmed = TryParseFloat(Param(c, "brightness"), b) && b > 0;
+        const std::string percent = dimmed ? FormatPercent(static_cast<int>(std::lround(b * 100.0 / 255.0))) : "";
         const std::string k = Param(c, "colorTemp");
-        if (!k.empty() && k != "0") text += ", " + k + " K";
-        return text;
+        const bool warmth = !k.empty() && k != "0";
+        if (dimmed && warmth) return TrF("Turn on at {0}, {1} K", percent, k);
+        if (dimmed) return TrF("Turn on at {0}", percent);
+        if (warmth) return TrF("Turn on, {0} K", k);
+        return TrC("scene action", "Turn on");
     }
-    if (cmd == "notify") return "Notify: " + Param(c, "message");
-    if (cmd == "delay") return "Wait " + Param(c, "seconds") + " s";
-    if (cmd == "activateScene") return "Scene: " + SmartHomeAPI::Instance().GetScene(Param(c, "sceneId")).Name;
+    if (cmd == "notify") return TrF("Notify: {0}", Param(c, "message"));
+    if (cmd == "delay") return TrF("Wait {0} s", Param(c, "seconds"));
+    if (cmd == "activateScene") return TrF("Scene: {0}", SmartHomeAPI::Instance().GetScene(Param(c, "sceneId")).Name);
     return cmd;
 }
 
@@ -189,25 +207,25 @@ std::shared_ptr<UltraCanvasContainer> ScenesPage::Build() {
     auto tools = Row("shcScenesTools", 10);
     Fixed(tools, -1, 40);
     tools->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto add = MakeButton("shcSceneNew", "New scene", ButtonKind::Primary);
+    auto add = MakeButton("shcSceneNew", Tr("New scene"), ButtonKind::Primary);
     add->SetIcon(host.IconsDir() + "plus.svg");
     add->SetIconSize(16, 16);
     add->SetIconSpacing(8);
     add->SetOnClick([this]() {
         SmartHomeScene scene;
-        scene.Name = "New scene";
+        scene.Name = Tr("New scene");
         scene.Icon = "scenes";
         Edit(scene, true);
     });
     tools->AddChild(add);
-    auto capture = MakeButton("shcSceneCapture", "Capture current state", ButtonKind::Secondary);
+    auto capture = MakeButton("shcSceneCapture", Tr("Capture current state"), ButtonKind::Secondary);
     capture->SetIcon(host.IconsDir() + "capture.svg");
     capture->SetIconSize(16, 16);
     capture->SetIconSpacing(8);
-    capture->SetTooltip("A new scene that puts every light, switch, thermostat, lock and blind back as it is now");
+    capture->SetTooltip(Tr("A new scene that puts every light, switch, thermostat, lock and blind back as it is now"));
     capture->SetOnClick([this]() {
         SmartHomeScene scene;
-        scene.Name = "Captured " + DateTimeText(NowSeconds());
+        scene.Name = TrF("Captured {0}", DateTimeText(NowSeconds()));
         scene.Icon = "capture";
         scene.Actions = CaptureState(host.Devices());
         Edit(scene, true);
@@ -227,13 +245,13 @@ std::shared_ptr<UltraCanvasContainer> ScenesPage::Build() {
     Card(editor, 18);
     Fixed(editor, 420, -1);
     editor->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    editorTitle = Text("shcSceneEditTitle", "Edit scene", 17, Palette::Ink, true, 24);
+    editorTitle = Text("shcSceneEditTitle", Tr("Edit scene"), Type::Heading, Palette::Ink, true);
     editor->AddChild(editorTitle);
-    editor->AddChild(Caption("shcSceneNameCap", "NAME"));
-    nameInput = MakeInput("shcSceneName", "", "What to call the scene");
+    editor->AddChild(Caption("shcSceneNameCap", Tr("NAME")));
+    nameInput = MakeInput("shcSceneName", "", Tr("What to call the scene"));
     nameInput->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     editor->AddChild(nameInput);
-    editor->AddChild(Caption("shcSceneActionsCap", "WHAT IT DOES, IN ORDER"));
+    editor->AddChild(Caption("shcSceneActionsCap", Tr("WHAT IT DOES, IN ORDER")));
     actionsModel = std::make_shared<SceneActionsModel>();
     actionsList = std::make_shared<UltraCanvasListView>("shcSceneActions", 0, 0, 380, 200);
     actionsList->SetModel(actionsModel);
@@ -243,13 +261,13 @@ std::shared_ptr<UltraCanvasContainer> ScenesPage::Build() {
     Frame(actionsList, 1.0f, Palette::Border);
     Grow(actionsList);
     editor->AddChild(actionsList);
-    auto removeAction = MakeButton("shcSceneActionRemove", "Remove the selected action", ButtonKind::Quiet, 30);
-    removeAction->SetFontSize(12);
+    auto removeAction = MakeButton("shcSceneActionRemove", Tr("Remove the selected action"), ButtonKind::Quiet, 30);
+    FollowType(removeAction, Type::Caption);
     removeAction->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
     removeAction->SetOnClick([this]() { RemoveAction(); });
     editor->AddChild(removeAction);
 
-    editor->AddChild(Caption("shcSceneAddCap", "ADD AN ACTION"));
+    editor->AddChild(Caption("shcSceneAddCap", Tr("ADD AN ACTION")));
     deviceChoice = std::make_shared<UltraCanvasDropdown>("shcSceneDevice", 380, 34);
     Fixed(deviceChoice, -1, 34);
     deviceChoice->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -269,7 +287,7 @@ std::shared_ptr<UltraCanvasContainer> ScenesPage::Build() {
     Grow(valueInput);
     valueInput->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
     addRow->AddChild(valueInput);
-    auto addAction = MakeButton("shcSceneActionAdd", "Add", ButtonKind::Secondary, 36);
+    auto addAction = MakeButton("shcSceneActionAdd", Tr("Add"), ButtonKind::Secondary, 36);
     addAction->SetOnClick([this]() { AddAction(); });
     addRow->AddChild(addAction);
     editor->AddChild(addRow);
@@ -278,10 +296,10 @@ std::shared_ptr<UltraCanvasContainer> ScenesPage::Build() {
     Fixed(buttons, -1, 40);
     buttons->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     buttons->AddChild(Spacer("shcSceneEditSpace"));
-    auto cancel = MakeButton("shcSceneCancel", "Cancel", ButtonKind::Secondary);
+    auto cancel = MakeButton("shcSceneCancel", Tr("Cancel"), ButtonKind::Secondary);
     cancel->SetOnClick([this]() { CloseEditor(); });
     buttons->AddChild(cancel);
-    auto save = MakeButton("shcSceneSave", "Save scene", ButtonKind::Primary);
+    auto save = MakeButton("shcSceneSave", Tr("Save scene"), ButtonKind::Primary);
     save->SetOnClick([this]() { Save(); });
     buttons->AddChild(save);
     editor->AddChild(buttons);
@@ -296,7 +314,8 @@ void ScenesPage::Refresh() {
 
 std::string ScenesPage::Subtitle() const {
     const size_t n = SmartHomeAPI::Instance().GetScenes().size();
-    return std::to_string(n) + (n == 1 ? " scene" : " scenes") + "  ·  one click sets many devices at once";
+    return TrN("{n} scene", "{n} scenes", static_cast<long long>(n)) + "  ·  " +
+           Tr("one click sets many devices at once");
 }
 
 void ScenesPage::RebuildCards() {
@@ -310,8 +329,8 @@ void ScenesPage::RebuildCards() {
     cards->ClearChildren();
     if (scenes.empty()) {
         cards->AddChild(Paragraph("shcScenesEmpty",
-            "No scenes yet. Set the home the way you like it and press \"Capture current state\", or build one with "
-            "\"New scene\".", 14, Palette::Muted, 2));
+            Tr("No scenes yet. Set the home the way you like it and press \"Capture current state\", or build one with "
+               "\"New scene\"."), Type::Body, Palette::Muted));
     }
     int index = 0;
     for (const SmartHomeScene& scene : scenes) {
@@ -338,9 +357,10 @@ void ScenesPage::RebuildCards() {
         badge->AddChild(icon);
         top->AddChild(badge);
         auto names = Column("shcSceneNames_" + key, 0);
-        names->AddChild(Text("shcSceneName_" + key, scene.Name, 15, Palette::Ink, true, 22));
-        names->AddChild(Text("shcSceneCount_" + key, std::to_string(scene.Actions.size()) +
-                             (scene.Actions.size() == 1 ? " action" : " actions"), 12, Palette::Muted, false, 16));
+        names->AddChild(Text("shcSceneName_" + key, scene.Name, Type::Heading, Palette::Ink, true));
+        names->AddChild(Text("shcSceneCount_" + key,
+                             TrN("{n} action", "{n} actions", static_cast<long long>(scene.Actions.size())),
+                             Type::Caption, Palette::Muted, false));
         Grow(names);
         top->AddChild(names);
         card->AddChild(top);
@@ -349,15 +369,17 @@ void ScenesPage::RebuildCards() {
         std::string summary;
         for (size_t i = 0; i < scene.Actions.size() && i < 3; ++i) {
             const SmartHomeCommand& a = scene.Actions[i];
-            summary += (i ? ", " : "") + (a.DeviceId.empty() ? DescribeAction(a) : NameOf(a.DeviceId) + ": " + DescribeAction(a));
+            summary += (i ? ", " : "") + (a.DeviceId.empty() ? DescribeAction(a)
+                                                             : TrF("{0}: {1}", NameOf(a.DeviceId), DescribeAction(a)));
         }
         if (scene.Actions.size() > 3) summary += " …";
-        card->AddChild(Paragraph("shcSceneSummary_" + key, summary.empty() ? "Does nothing yet" : summary, 12, Palette::Muted, 2));
+        card->AddChild(Paragraph("shcSceneSummary_" + key, summary.empty() ? Tr("Does nothing yet") : summary,
+                                 Type::Caption, Palette::Muted));
 
         auto buttons = Row("shcSceneButtons_" + key, 8);
         Fixed(buttons, -1, 32);
         buttons->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto run = MakeButton("shcSceneRun_" + key, "Run", ButtonKind::Primary, 32);
+        auto run = MakeButton("shcSceneRun_" + key, Tr("Run"), ButtonKind::Primary, 32);
         run->SetIcon(host.IconsDir() + "play.svg");
         run->SetIconSize(14, 14);
         run->SetIconSpacing(6);
@@ -365,7 +387,7 @@ void ScenesPage::RebuildCards() {
         run->SetOnClick([id]() { SmartHomeAPI::Instance().ActivateScene(id); });
         buttons->AddChild(run);
         buttons->AddChild(Spacer("shcSceneSpace_" + key));
-        auto edit = MakeButton("shcSceneEdit_" + key, "Edit", ButtonKind::Secondary, 32);
+        auto edit = MakeButton("shcSceneEdit_" + key, Tr("Edit"), ButtonKind::Secondary, 32);
         edit->SetOnClick([this, id]() {
             const SmartHomeScene current = SmartHomeAPI::Instance().GetScene(id);
             if (!current.SceneId.empty()) Edit(current, false);
@@ -375,12 +397,12 @@ void ScenesPage::RebuildCards() {
         remove->SetIcon(host.IconsDir() + "trash.svg");
         remove->SetIconSize(16, 16);
         remove->SetPadding(0, 8);
-        remove->SetTooltip("Delete the scene");
+        remove->SetTooltip(Tr("Delete the scene"));
         remove->SetOnClick([this, id, name]() {
-            UltraCanvasDialogManager::ShowConfirmation("Delete the scene \"" + name + "\"?", "Delete scene",
+            UltraCanvasDialogManager::ShowConfirmation(TrF("Delete the scene \"{0}\"?", name), Tr("Delete scene"),
                 [this, id, name](bool confirmed) {
                     if (!confirmed) return;
-                    if (SmartHomeAPI::Instance().DeleteScene(id)) host.Note("Deleted the scene \"" + name + "\"");
+                    if (SmartHomeAPI::Instance().DeleteScene(id)) host.Note(TrF("Deleted the scene \"{0}\"", name));
                     if (editor->IsVisible() && editing.SceneId == id) CloseEditor();
                     RebuildCards();
                 }, host.DialogParent());
@@ -395,7 +417,7 @@ void ScenesPage::RebuildCards() {
 void ScenesPage::Edit(const SmartHomeScene& scene, bool isNew) {
     editing = scene;
     editingNew = isNew;
-    editorTitle->SetText(isNew ? "New scene" : "Edit scene");
+    editorTitle->SetText(isNew ? Tr("New scene") : Tr("Edit scene"));
     nameInput->SetText(scene.Name);
     actionsModel->Set(editing.Actions);
     deviceChoice->ClearItems();
@@ -449,7 +471,7 @@ void ScenesPage::AddAction() {
             std::replace(typed.begin(), typed.end(), ',', '.');
             double number = 0;
             if (!TryParseFloat(typed, number) || !std::isfinite(number)) {
-                UltraCanvasDialogManager::ShowInformation("Type a number: " + what->tooltip + ".", "Add an action",
+                UltraCanvasDialogManager::ShowInformation(TrF("Type a number: {0}.", what->tooltip), Tr("Add an action"),
                                                           nullptr, host.DialogParent());
                 return;
             }
@@ -475,7 +497,7 @@ void ScenesPage::RemoveAction() {
 void ScenesPage::Save() {
     editing.Name = nameInput->GetText();
     if (editing.Name.empty()) {
-        UltraCanvasDialogManager::ShowInformation("Give the scene a name.", "Save scene", nullptr, host.DialogParent());
+        UltraCanvasDialogManager::ShowInformation(Tr("Give the scene a name."), Tr("Save scene"), nullptr, host.DialogParent());
         return;
     }
     auto& api = SmartHomeAPI::Instance();
@@ -492,10 +514,10 @@ void ScenesPage::Save() {
         ok = api.UpdateScene(editing);
     }
     if (!ok) {
-        UltraCanvasDialogManager::ShowWarning("The scene could not be saved.", "Save scene", nullptr, host.DialogParent());
+        UltraCanvasDialogManager::ShowWarning(Tr("The scene could not be saved."), Tr("Save scene"), nullptr, host.DialogParent());
         return;
     }
-    host.Note((editingNew ? "Created the scene \"" : "Saved the scene \"") + editing.Name + "\"");
+    host.Note(editingNew ? TrF("Created the scene \"{0}\"", editing.Name) : TrF("Saved the scene \"{0}\"", editing.Name));
     CloseEditor();
     RebuildCards();
 }

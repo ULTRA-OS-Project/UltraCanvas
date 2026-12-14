@@ -1,4 +1,7 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterStyle.cpp
+// Version: 0.4.0 - type sizes from the theme (TypeSize, FollowType): labels, buttons, fields and tables;
+//                  a label is as tall as its text; its words (ago, security, no room) through Tr, its
+//                  dates and times in the person's regional settings
 // Version: 0.3.1 - Paragraph is as tall as its wrapped text, not `lines` x (size + 7), which cut the last line
 // Version: 0.3.0 - a dark look: cards, texts, buttons, switches, inputs and tables take their colours from the
 //                  look in force and again when it changes (UltraCanvasThemeFollow)
@@ -10,6 +13,8 @@
 #include <algorithm>
 #include <chrono>
 #include <ctime>
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 using namespace UltraCanvas;
 using namespace UltraCanvas::SmartHome;
@@ -62,39 +67,48 @@ int64_t NowSeconds() {
 }
 
 std::string ClockText(int64_t seconds) {
+    // In the person's regional settings: 14:05:09, 2:05:09 PM.
+    return UltraLocalisation::FormatTime(static_cast<std::time_t>(seconds), UltraLocalisation::TimeStyle::Medium);
+}
+
+std::string ShortClockText(int64_t seconds) {
+    return UltraLocalisation::FormatTime(static_cast<std::time_t>(seconds), UltraLocalisation::TimeStyle::Short);
+}
+
+std::string FileDateText(int64_t seconds) {
+    // Not the region's: a file name sorts and reads the same everywhere.
     const std::tm local = Local(seconds);
     char text[16];
-    std::strftime(text, sizeof text, "%H:%M:%S", &local);
+    std::strftime(text, sizeof text, "%Y-%m-%d", &local);
     return text;
 }
 
 std::string DateTimeText(int64_t seconds) {
-    const std::tm local = Local(seconds);
-    char text[32];
-    std::strftime(text, sizeof text, "%d %b %H:%M", &local);
-    return text;
+    // The month by name in the interface language, the order the region's.
+    return UltraLocalisation::FormatDateTime(static_cast<std::time_t>(seconds), UltraLocalisation::DateStyle::Medium,
+                                             UltraLocalisation::TimeStyle::Short);
 }
 
 std::string AgoText(uint64_t lastSeenMs) {
-    if (lastSeenMs == 0) return "never";
+    if (lastSeenMs == 0) return Tr("never");
     const int64_t seconds = NowSeconds() - static_cast<int64_t>(lastSeenMs / 1000);
-    if (seconds < 10) return "just now";
-    if (seconds < 60) return std::to_string(seconds) + " s ago";
-    if (seconds < 3600) return std::to_string(seconds / 60) + " min ago";
-    return std::to_string(seconds / 3600) + " h ago";
+    if (seconds < 10) return Tr("just now");
+    if (seconds < 60) return TrF("{0} s ago", seconds);
+    if (seconds < 3600) return TrF("{0} min ago", seconds / 60);
+    return TrF("{0} h ago", seconds / 3600);
 }
 
 std::string SecurityText(SmartHomeSecurityLevel level) {
     switch (level) {
-        case SmartHomeSecurityLevel::Certified: return "Certified (attested)";
-        case SmartHomeSecurityLevel::Encrypted: return "Encrypted";
-        case SmartHomeSecurityLevel::Basic: return "Basic";
-        default: return "Unencrypted";
+        case SmartHomeSecurityLevel::Certified: return Tr("Certified (attested)");
+        case SmartHomeSecurityLevel::Encrypted: return Tr("Encrypted");
+        case SmartHomeSecurityLevel::Basic: return Tr("Basic");
+        default: return Tr("Unencrypted");
     }
 }
 
 std::string RoomText(const std::string& room) {
-    return room.empty() ? std::string(kNoRoom) : room;
+    return room.empty() ? Tr("Not in a room") : room;   // kNoRoom's text, in the reader's language
 }
 
 // ===== BUILDING BLOCKS =====
@@ -182,30 +196,41 @@ void Card(const std::shared_ptr<UltraCanvasContainer>& c, float padding) {
     c->SetPadding(padding);
 }
 
-std::shared_ptr<UltraCanvasLabel> Text(const std::string& id, const std::string& text, float size,
-                                       Look color, bool bold, float height) {
-    auto label = CreateLabel(id, 0, 0, 0, height > 0 ? height : size + 10, text);
-    label->SetFontSize(size);
+float TypeSize(Type type, const UltraCanvasTheme& theme) {
+    switch (type) {
+        case Type::Small:   return static_cast<float>(theme.FontSize(ThemeTextRole::Small));
+        case Type::Caption: return static_cast<float>(theme.FontSize(ThemeTextRole::Caption));
+        case Type::Body:    return static_cast<float>(theme.FontSize(ThemeTextRole::Body));
+        case Type::Heading: return static_cast<float>(theme.FontSize(ThemeTextRole::Heading));
+        case Type::Title:   return static_cast<float>(theme.FontSize(ThemeTextRole::Title));
+        case Type::Display: return static_cast<float>(theme.FontSize(ThemeTextRole::Title) * 1.5);
+    }
+    return static_cast<float>(theme.FontSize(ThemeTextRole::Body));
+}
+
+std::shared_ptr<UltraCanvasLabel> Text(const std::string& id, const std::string& text, Type type,
+                                       Look color, bool bold) {
+    const float size = TypeSize(type);
+    auto label = CreateLabel(id, 0, 0, 0, size * 1.6f, text);
+    FollowType(label, type);
     Ink(label, color);
     if (bold) label->SetFontWeight(FontWeight::Bold);
-    label->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height > 0 ? height : size + 10));
+    // As tall as its text at the size the theme gives it.
+    label->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     label->layoutItem.SetFlexShrink(0);
     return label;
 }
 
-std::shared_ptr<UltraCanvasLabel> Paragraph(const std::string& id, const std::string& text, float size,
-                                            Look color, int lines) {
-    auto label = Text(id, text, size, color, false, static_cast<float>(lines) * (size + 7.0f));
+std::shared_ptr<UltraCanvasLabel> Paragraph(const std::string& id, const std::string& text, Type type,
+                                            Look color) {
+    auto label = Text(id, text, type, color, false);
     label->SetWrap(TextWrap::WrapWord);
     label->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
-    // As tall as the wrapped text: the line count is only the first guess, and
-    // a fixed height of it cut the last line off (lines are taller than size + 7).
-    label->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     return label;
 }
 
 std::shared_ptr<UltraCanvasLabel> Caption(const std::string& id, const std::string& text) {
-    return Text(id, text, 11, Palette::Faint, true, 18);
+    return Text(id, text, Type::Small, Palette::Faint, true);
 }
 
 void StyleButton(const std::shared_ptr<UltraCanvasButton>& button, ButtonKind kind) {
@@ -244,7 +269,7 @@ void StyleButton(const std::shared_ptr<UltraCanvasButton>& button, ButtonKind ki
 std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::string& text, ButtonKind kind,
                                               float height) {
     auto b = CreateButton(id, 0, 0, 120, height, text);
-    b->SetFontSize(height >= 38 ? 14 : 13);
+    FollowType(b, Type::Body);
     b->SetCornerRadius(height >= 38 ? 10 : 8);
     b->SetPadding(0, 16);
     StyleButton(b, kind);
@@ -293,7 +318,7 @@ std::shared_ptr<UltraCanvasTextInput> MakeInput(const std::string& id, const std
         style.placeholderColor = Palette::Faint();
         style.borderRadius = 8;
         style.paddingLeft = style.paddingRight = 10;
-        style.fontStyle.fontSize = 14;
+        style.fontStyle.fontSize = TypeSize(Type::Body, theme);
         in.SetStyle(style);
     });
     input->SetText(text);
@@ -311,7 +336,7 @@ void StyleTable(const std::shared_ptr<UltraCanvasListView>& list) {
         style.backgroundColor = Palette::Surface();
         style.headerBackgroundColor = Palette::TableHeader();
         style.headerTextColor = Palette::Muted();
-        style.headerFontSize = 11;
+        style.headerFontSize = TypeSize(Type::Small, theme);
         style.headerHeight = 34;
         style.gridLineColor = Palette::TableLine();
         style.showGridLines = false;
@@ -330,7 +355,7 @@ void StyleTable(const std::shared_ptr<UltraCanvasListView>& list) {
         if (auto* delegate = dynamic_cast<UltraCanvasDefaultListDelegate*>(view.GetDelegate())) {
             delegate->SetTextColor(Palette::Ink());
             delegate->SetSelectedTextColor(Palette::Accent());
-            delegate->SetFontSize(13);
+            delegate->SetFontSize(TypeSize(Type::Body, theme));
             delegate->SetTextPadding(12);
         }
     });

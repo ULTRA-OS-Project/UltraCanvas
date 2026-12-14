@@ -21,6 +21,8 @@
 // a UI timer reads those devices back four times a second and updates their
 // tiles in place, so a slider being dragged is never rebuilt under the
 // pointer and a burst of changes costs one refresh.
+// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr; a note to the log carries
+//                  whether it is an alert, not a prefix to recognise
 // Version: 0.2.0 - Rooms, a page per device, Scenes, Settings, first run
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -234,7 +236,7 @@ private:
     std::set<std::string> pendingIds_;   // guarded by pendingMutex_
     bool pendingAll_ = true;             // guarded: the device set changed
     bool pendingHome_ = false;           // guarded: the rooms changed
-    std::vector<std::string> pendingNotes_;   // guarded: pairing and errors, for the log
+    std::vector<std::pair<std::string, bool>> pendingNotes_;   // guarded: pairing and errors (alert), for the log
     std::vector<UltraCanvas::SmartHome::SmartHomeEvent> pendingEvents_;   // guarded: the engine's log
 };
 

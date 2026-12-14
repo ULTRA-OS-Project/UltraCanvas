@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterRoomsPage.cpp
+// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr
 // Version: 0.3.0 - a dark look: the room list's rows take the colours of the look in force
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -7,6 +8,7 @@
 
 #include "UltraCanvasListModel.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 
@@ -30,7 +32,8 @@ public:
     int GetRowCount() const override { return static_cast<int>(rows.size()); }
     int GetColumnCount() const override { return 3; }
     ListColumnDef GetColumnDef(int column) const override {
-        static const ListColumnDef columns[] = {{"Name", 220}, {"Type", 180}, {"State", 260}};
+        // Built at each call, so the headers follow a change of language.
+        const ListColumnDef columns[] = {{Tr("Name"), 220}, {Tr("Type"), 180}, {Tr("State"), 260}};
         return columns[std::clamp(column, 0, 2)];
     }
     ListDataValue GetData(const ListIndex& index, ListDataRole role) const override {
@@ -60,11 +63,11 @@ std::shared_ptr<UltraCanvasContainer> RoomsPage::Build() {
     Card(left, 14);
     Fixed(left, 270, -1);
     left->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    left->AddChild(Caption("shcRoomsCaption", "ROOMS"));
+    left->AddChild(Caption("shcRoomsCaption", Tr("ROOMS")));
     roomList = ScrollColumn("shcRoomList", 4);
     Grow(roomList);
     left->AddChild(roomList);
-    auto add = MakeButton("shcRoomAdd", "Add room", ButtonKind::Secondary, 38);
+    auto add = MakeButton("shcRoomAdd", Tr("Add room"), ButtonKind::Secondary, 38);
     add->SetIcon(host.IconsDir() + "plus.svg");
     add->SetIconSize(16, 16);
     add->SetIconSpacing(8);
@@ -81,16 +84,16 @@ std::shared_ptr<UltraCanvasContainer> RoomsPage::Build() {
     Fixed(head, -1, 52);
     head->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     auto titles = Column("shcRoomTitles", 2);
-    roomTitle = Text("shcRoomName", "", 20, Palette::Ink, true, 28);
-    roomDetail = Text("shcRoomDetail", "", 12, Palette::Muted, false, 18);
+    roomTitle = Text("shcRoomName", "", Type::Title, Palette::Ink, true);
+    roomDetail = Text("shcRoomDetail", "", Type::Caption, Palette::Muted, false);
     titles->AddChild(roomTitle);
     titles->AddChild(roomDetail);
     Grow(titles);
     head->AddChild(titles);
-    renameButton = MakeButton("shcRoomRename", "Rename", ButtonKind::Secondary, 36);
+    renameButton = MakeButton("shcRoomRename", Tr("Rename"), ButtonKind::Secondary, 36);
     renameButton->SetOnClick([this]() { RenameRoom(); });
     head->AddChild(renameButton);
-    deleteButton = MakeButton("shcRoomDelete", "Delete room", ButtonKind::Danger, 36);
+    deleteButton = MakeButton("shcRoomDelete", Tr("Delete room"), ButtonKind::Danger, 36);
     deleteButton->SetOnClick([this]() { DeleteRoom(); });
     head->AddChild(deleteButton);
     right->AddChild(head);
@@ -112,17 +115,17 @@ std::shared_ptr<UltraCanvasContainer> RoomsPage::Build() {
     auto move = Row("shcRoomMove", 10);
     Fixed(move, -1, 38);
     move->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto moveLabel = Text("shcRoomMoveLabel", "Move selected to", 13, Palette::Muted, false, 20);
-    Fixed(moveLabel, 150, 20);
+    auto moveLabel = Text("shcRoomMoveLabel", Tr("Move selected to"), Type::Body, Palette::Muted, false);
+    moveLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
     move->AddChild(moveLabel);
     moveTo = std::make_shared<UltraCanvasDropdown>("shcRoomMoveTo", 220, 34);
     Fixed(moveTo, 220, 34);
     move->AddChild(moveTo);
-    moveButton = MakeButton("shcRoomMoveGo", "Move", ButtonKind::Primary, 36);
+    moveButton = MakeButton("shcRoomMoveGo", Tr("Move"), ButtonKind::Primary, 36);
     moveButton->SetOnClick([this]() { MoveSelected(); });
     move->AddChild(moveButton);
     move->AddChild(Spacer("shcRoomMoveSpace"));
-    openButton = MakeButton("shcRoomOpen", "Open device", ButtonKind::Secondary, 36);
+    openButton = MakeButton("shcRoomOpen", Tr("Open device"), ButtonKind::Secondary, 36);
     openButton->SetOnClick([this]() {
         if (const DeviceView* v = model->At(list->GetSelection() ? list->GetSelection()->GetCurrentRow() : -1))
             host.OpenDevice(v->info.DeviceId);
@@ -164,7 +167,7 @@ void RoomsPage::RebuildRoomList() {
     std::vector<Entry> entries;
     for (const auto& r : rooms) entries.push_back({r.RoomId, r.Name, count(r.RoomId)});
     const int unplaced = count(kNoRoomKey);
-    if (unplaced > 0 || selectedRoom == kNoRoomKey) entries.push_back({kNoRoomKey, kNoRoom, unplaced});
+    if (unplaced > 0 || selectedRoom == kNoRoomKey) entries.push_back({kNoRoomKey, RoomText(""), unplaced});
 
     std::string signature = selectedRoom + "|";
     for (const auto& e : entries) signature += e.id + "=" + e.name + ":" + std::to_string(e.devices) + ";";
@@ -183,13 +186,13 @@ void RoomsPage::RebuildRoomList() {
         row->SetBorderRadius(10);
         Fill(row, selected ? Palette::AccentSoft : Palette::Surface);
         row->SetMouseCursor(UCMouseCursor::Hand);
-        auto label = Text("shcRoomEntryName_" + key, e.name, 14, selected ? Palette::Accent : Palette::Ink, selected, 20);
+        auto label = Text("shcRoomEntryName_" + key, e.name, Type::Body, selected ? Palette::Accent : Palette::Ink, selected);
         Grow(label);
         label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
         row->AddChild(label);
-        auto n = Text("shcRoomEntryCount_" + key, std::to_string(e.devices), 12, Palette::Muted, false, 20);
+        auto n = Text("shcRoomEntryCount_" + key, std::to_string(e.devices), Type::Caption, Palette::Muted, false);
         n->SetAlignment(TextAlignment::Right);
-        Fixed(n, 30, 20);
+        n->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
         row->AddChild(n);
         const std::string id = e.id;
         row->SetEventCallback([this, id](const UCEvent& event) {
@@ -208,13 +211,13 @@ void RoomsPage::SelectRoom(const std::string& roomId) {
     const bool none = roomId == kNoRoomKey;
     const SmartHomeRoom room = none ? SmartHomeRoom{} : SmartHomeAPI::Instance().GetRoom(roomId);
     const std::vector<DeviceView> members = Members();
-    roomTitle->SetText(none ? std::string(kNoRoom) : room.Name);
+    roomTitle->SetText(none ? RoomText("") : room.Name);
     int active = 0;
     for (const DeviceView& v : members) active += v.active ? 1 : 0;
-    std::string detail = std::to_string(members.size()) + (members.size() == 1 ? " device" : " devices");
-    if (active > 0) detail += " · " + std::to_string(active) + " active";
+    std::string detail = TrN("{n} device", "{n} devices", static_cast<long long>(members.size()));
+    if (active > 0) detail += " · " + TrF("{0} active", active);
     if (!room.Floor.empty()) detail += " · " + room.Floor;
-    if (members.empty()) detail += " · move devices here from another room";
+    if (members.empty()) detail += " · " + Tr("move devices here from another room");
     roomDetail->SetText(detail);
     renameButton->SetVisible(!none);
     deleteButton->SetVisible(!none);
@@ -224,7 +227,7 @@ void RoomsPage::SelectRoom(const std::string& roomId) {
     moveTo->ClearItems();
     for (const auto& r : SmartHomeAPI::Instance().GetRooms())
         if (r.RoomId != roomId) moveTo->AddItem(r.Name, r.RoomId);
-    if (!none) moveTo->AddItem(kNoRoom, "");
+    if (!none) moveTo->AddItem(RoomText(""), "");
     if (moveTo->GetItemCount() > 0) moveTo->SetSelectedIndex(0, false);
     moveButton->SetDisabled(members.empty() || moveTo->GetItemCount() == 0);
     openButton->SetDisabled(members.empty());
@@ -244,22 +247,22 @@ void RoomsPage::UpdateStates() {
 
 std::string RoomsPage::Subtitle() const {
     const size_t rooms = SmartHomeAPI::Instance().GetRooms().size();
-    return std::to_string(rooms) + (rooms == 1 ? " room" : " rooms") +
-           "  ·  pick one to see its devices, double-click a device to open it";
+    return TrN("{n} room", "{n} rooms", static_cast<long long>(rooms)) + "  ·  " +
+           Tr("pick one to see its devices, double-click a device to open it");
 }
 
 void RoomsPage::AddRoom() {
     UltraCanvasDialogManager::ShowInputDialog(
-        "Name of the new room", "Add room", "", InputType::Text,
+        Tr("Name of the new room"), Tr("Add room"), "", InputType::Text,
         [this](DialogResult result, const std::string& text) {
             if (result != DialogResult::OK || text.empty()) return;
             std::string id;
             if (!SmartHomeAPI::Instance().CreateRoom({"", text, "", "", 0}, &id)) {
-                UltraCanvasDialogManager::ShowWarning("There is a room called \"" + text + "\" already.", "Add room",
+                UltraCanvasDialogManager::ShowWarning(TrF("There is a room called \"{0}\" already.", text), Tr("Add room"),
                                                       nullptr, host.DialogParent());
                 return;
             }
-            host.Note("Added the room \"" + text + "\"");
+            host.Note(TrF("Added the room \"{0}\"", text));
             selectedRoom = id;
             listSignature.clear();
             Refresh();
@@ -272,16 +275,16 @@ void RoomsPage::RenameRoom() {
     if (room.RoomId.empty()) return;
     const std::string old = room.Name;
     UltraCanvasDialogManager::ShowInputDialog(
-        "New name for \"" + old + "\"", "Rename room", old, InputType::Text,
+        TrF("New name for \"{0}\"", old), Tr("Rename room"), old, InputType::Text,
         [this, room, old](DialogResult result, const std::string& text) mutable {
             if (result != DialogResult::OK || text.empty() || text == old) return;
             room.Name = text;
             if (!SmartHomeAPI::Instance().UpdateRoom(room)) {
-                UltraCanvasDialogManager::ShowWarning("There is a room called \"" + text + "\" already.", "Rename room",
+                UltraCanvasDialogManager::ShowWarning(TrF("There is a room called \"{0}\" already.", text), Tr("Rename room"),
                                                       nullptr, host.DialogParent());
                 return;
             }
-            host.Note("Renamed the room \"" + old + "\" to \"" + text + "\"");
+            host.Note(TrF("Renamed the room \"{0}\" to \"{1}\"", old, text));
             listSignature.clear();
             Refresh();
         },
@@ -293,12 +296,13 @@ void RoomsPage::DeleteRoom() {
     if (room.RoomId.empty()) return;
     const size_t members = Members().size();
     const std::string question = members == 0
-        ? "Delete the room \"" + room.Name + "\"?"
-        : "Delete the room \"" + room.Name + "\"? Its " + std::to_string(members) +
-              (members == 1 ? " device stays, in no room." : " devices stay, in no room.");
-    UltraCanvasDialogManager::ShowConfirmation(question, "Delete room", [this, room](bool confirmed) {
+        ? TrF("Delete the room \"{0}\"?", room.Name)
+        : TrF("Delete the room \"{0}\"?", room.Name) + " " +
+              TrN("Its {n} device stays, in no room.", "Its {n} devices stay, in no room.",
+                  static_cast<long long>(members));
+    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Delete room"), [this, room](bool confirmed) {
         if (!confirmed) return;
-        if (SmartHomeAPI::Instance().DeleteRoom(room.RoomId)) host.Note("Deleted the room \"" + room.Name + "\"");
+        if (SmartHomeAPI::Instance().DeleteRoom(room.RoomId)) host.Note(TrF("Deleted the room \"{0}\"", room.Name));
         selectedRoom.clear();
         listSignature.clear();
         Refresh();
@@ -310,13 +314,13 @@ void RoomsPage::MoveSelected() {
     const DeviceView* v = model->At(row);
     const DropdownItem* to = moveTo->GetSelectedItem();
     if (!v || !to) {
-        UltraCanvasDialogManager::ShowInformation("Pick a device in the list first.", "Move device", nullptr,
+        UltraCanvasDialogManager::ShowInformation(Tr("Pick a device in the list first."), Tr("Move device"), nullptr,
                                                   host.DialogParent());
         return;
     }
     const std::string name = v->info.Name;
     if (SmartHomeAPI::Instance().AssignDeviceToRoom(v->info.DeviceId, to->value))
-        host.Note("Moved " + name + " to " + (to->value.empty() ? std::string("no room") : to->text));
+        host.Note(to->value.empty() ? TrF("Moved {0} out of its room", name) : TrF("Moved {0} to {1}", name, to->text));
     // The registry's update comes back through the window; the table
     // follows at once here.
     listSignature.clear();

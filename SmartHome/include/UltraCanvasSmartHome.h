@@ -1,5 +1,6 @@
 // include/UltraCanvasSmartHome.h
 // Smart Home Integration Module - Main Public API
+// Version: 1.3.0 - HasProtocolFactory: whether this build carries a backend, before one is built
 // Version: 1.2.0 - several listeners per notification (SmartHomeListener, AddListener)
 // Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
@@ -488,6 +489,10 @@ using SmartHomeProtocolFactory =
 void RegisterProtocolFactory(SmartHomeProtocolType type,
                              SmartHomeProtocolFactory factory);
 void UnregisterProtocolFactory(SmartHomeProtocolType type);
+// Whether a factory is registered for the type: the build carries that
+// backend, whether or not EnableProtocol has built one yet (an application
+// started on its demo home never does). HasProtocolBackend says the latter.
+bool HasProtocolFactory(SmartHomeProtocolType type);
 
 // Registers a factory for every backend compiled into this build. Called by
 // SmartHomeAPI::Initialize(); safe to call again. Returns how many were
