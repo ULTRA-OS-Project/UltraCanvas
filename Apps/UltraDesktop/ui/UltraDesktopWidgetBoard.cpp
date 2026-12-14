@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.3.0 - a card is dragged to a place of its own and sized at its corner grip; the
+//                  contents follow the card's width, a card given a height scrolls them; Arrange
 // Version: 0.2.1 - the cards' rows packed at the top: with few cards the board shared its
 //                  empty height out among the rows, opening gaps between them
 // Version: 0.2.0 - the system monitor card (rings, a load graph, updated in place) and the air quality
@@ -20,10 +22,12 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCard.h"
+#include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasTextInput.h"
-#include "UltraCanvasUtils.h"   // OpenURL
+#include "UltraCanvasConfig.h"  // GetResourcesDir
+#include "UltraCanvasUtils.h"   // OpenURL, NormalizePath
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -38,9 +42,25 @@ namespace UltraDesktop {
 namespace {
 
 constexpr float kCardWidth = 340;
-constexpr float kCardInner = kCardWidth - 24;   // CardStyle::padding on both sides
+constexpr float kCardPadding = 24;              // CardStyle::padding on both sides
 constexpr float kBarHeight = 52;
+constexpr float kBoardPadding = 16;
 constexpr size_t kHeadlines = 8;
+constexpr size_t kHeadlinesTall = 30;           // a card given a height scrolls the rest
+// A card's size as it can be dragged: narrow enough for a column of small
+// cards, tall enough for its title and its buttons.
+constexpr float kMinCardWidth = 240;
+constexpr float kMaxCardWidth = 1400;
+constexpr float kMinCardHeight = 160;
+constexpr float kMaxCardHeight = 2000;
+constexpr float kGripSize = 14;                 // the size grip, in the card's corner
+constexpr float kGripReach = 18;                // how near the corner a press sizes the card
+constexpr float kDataScrollbar = 8;             // the scrollbar of a card given a height
+constexpr float kDragThreshold = 4;             // a press moves this far before the card follows
+
+float CardWidthOf(const DesktopWidget& widget) {
+    return widget.width > 0 ? std::clamp(widget.width, kMinCardWidth, kMaxCardWidth) : kCardWidth;
+}
 
 // The board's ground: a shade off the panels' own, so the cards stand out.
 Color BoardGround() { return PanelColors().light ? Color(226, 228, 234) : Color(14, 14, 16); }
@@ -64,8 +84,9 @@ std::shared_ptr<UltraCanvasLabel> Line(const std::string& id, const std::string&
     return label;
 }
 
-std::shared_ptr<UltraCanvasLabel> Note(const std::string& id, const std::string& text, bool error = false) {
-    auto label = Line(id, text, kCardInner, 34, 9.5f, error ? PanelColors().error : PanelColors().muted);
+std::shared_ptr<UltraCanvasLabel> Note(const std::string& id, const std::string& text, float width,
+                                       bool error = false) {
+    auto label = Line(id, text, width, 34, 9.5f, error ? PanelColors().error : PanelColors().muted);
     label->SetWrap(TextWrap::WrapWord);
     return label;
 }
@@ -128,7 +149,7 @@ UltraDesktopWidgetBoard::UltraDesktopWidgetBoard(const std::string& identifier, 
             // Rows at the top: align-content's default (stretch) shares a
             // tall board's free height among the rows, opening gaps.
             .SetFlexAlignContent(CSSLayout::AlignContent::Start);
-    cards_->SetPadding(16);
+    cards_->SetPadding(kBoardPadding);
     cards_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
     AddChild(cards_);
     StyleBoard();
@@ -163,6 +184,12 @@ void UltraDesktopWidgetBoard::BuildBar() {
     addButton_->layoutItem.SetFlexShrink(0.0f);
     addButton_->onClick = [this]() { Later([this]() { ShowAddMenu(); }); };
     bar_->AddChild(addButton_);
+
+    auto arrange = CreateButton(id + ".Arrange", 0, 0, 90, 30, Tr("Arrange"));
+    arrange->SetTooltip(Tr("Put the cards back in rows, as many to a row as the screen is wide (their sizes stay)"));
+    arrange->layoutItem.SetFlexShrink(0.0f);
+    arrange->onClick = [this]() { Later([this]() { ArrangeCards(); }); };
+    bar_->AddChild(arrange);
 
     auto refresh = CreateButton(id + ".Refresh", 0, 0, 90, 30, Tr("Refresh"));
     refresh->SetTooltip(Tr("Read the weather, the air quality, the news and the prices again now"));
@@ -228,6 +255,243 @@ void UltraDesktopWidgetBoard::RemoveWidget(const std::string& id) {
     Sync();
 }
 
+// ===== PLACES AND SIZES =====
+
+void UltraDesktopWidgetBoard::SizeCard(const DesktopWidget& widget, CardView& view) {
+    const float width = CardWidthOf(widget);
+    const bool tall = widget.height > 0;
+    // Built clear of the scrollbar a card given a height may show.
+    view.inner = width - kCardPadding - (tall ? kDataScrollbar : 0.0f);
+    if (widget.IsPlaced()) {
+        view.card->SetElementAbsolutePosition(Point2Df(widget.x, widget.y));
+    } else {
+        view.card->layoutItem.SetPositionType(CSSLayout::PositionType::Static);
+    }
+    view.card->SetElementSize(CSSLayout::Dimension::Px(width),
+                              tall ? CSSLayout::Dimension::Px(std::clamp(widget.height, kMinCardHeight,
+                                                                         kMaxCardHeight))
+                                   : CSSLayout::Dimension::Auto());
+    // With a height the contents take what the header and the buttons leave
+    // and scroll the rest; without one the card is as tall as they are.
+    auto content = view.card->GetContent();
+    for (auto* part : {content.get(), static_cast<UltraCanvasContainer*>(view.data.get())}) {
+        if (!part) continue;
+        if (tall) {
+            part->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        } else {
+            part->layoutItem.SetFlexGrow(0.0f).SetFlexShrink(0.0f).SetFlexBasis(CSSLayout::Dimension::Auto());
+        }
+        part->InvalidateLayout();
+    }
+    view.card->InvalidateLayout();
+}
+
+float UltraDesktopWidgetBoard::BoardWidth() const {
+    // The content box, less the scrollbar the board shows.
+    const float width = cards_ ? static_cast<float>(cards_->GetContentArea().width) : 0.0f;
+    return width > 0 ? width : 1200.0f;   // not laid out yet: a screen's width
+}
+
+bool UltraDesktopWidgetBoard::PlaceNewCards() {
+    auto& board = settings_.widgets.board;
+    const bool freeBoard = std::any_of(board.begin(), board.end(), [](const DesktopWidget& w) { return w.IsPlaced(); });
+    if (!freeBoard) return false;
+    // The rectangles taken, with a gap round each.
+    std::vector<Rect2Df> taken;
+    for (const DesktopWidget& w : board) {
+        if (!w.IsPlaced()) continue;
+        float height = w.height;
+        auto found = views_.find(w.id);
+        if (height <= 0 && found != views_.end() && found->second.card) height = found->second.card->GetHeight();
+        if (height <= 0) height = 300;
+        taken.emplace_back(w.x - kBoardPadding, w.y - kBoardPadding, CardWidthOf(w) + 2 * kBoardPadding,
+                           height + 2 * kBoardPadding);
+    }
+    const float boardWidth = BoardWidth() + 2 * kBoardPadding;   // positions are inside the padding box
+    bool placed = false;
+    for (DesktopWidget& w : board) {
+        if (w.IsPlaced()) continue;
+        const float width = CardWidthOf(w);
+        const float height = w.height > 0 ? w.height : 300;
+        float lowest = 0;
+        for (const Rect2Df& r : taken) lowest = std::max(lowest, r.y + r.height);
+        // The first free spot from the top left, row by row; under the
+        // lowest card when the board is full.
+        Point2Df spot(kBoardPadding, lowest);
+        bool found = false;
+        for (float y = kBoardPadding; y < lowest && !found; y += 16) {
+            for (float x = kBoardPadding; x + width <= boardWidth - kBoardPadding && !found; x += 16) {
+                const Rect2Df here(x, y, width, height);
+                if (std::none_of(taken.begin(), taken.end(), [&](const Rect2Df& r) { return r.Intersects(here); })) {
+                    spot = Point2Df(x, y);
+                    found = true;
+                }
+            }
+        }
+        w.x = spot.x;
+        w.y = spot.y;
+        taken.emplace_back(w.x - kBoardPadding, w.y - kBoardPadding, width + 2 * kBoardPadding,
+                           height + 2 * kBoardPadding);
+        placed = true;
+    }
+    if (placed && hooks_.save) hooks_.save();
+    return placed;
+}
+
+void UltraDesktopWidgetBoard::FreeCards() {
+    // Each card where the rows put it: its place in the board's padding box,
+    // which is where a positioned card is measured from.
+    const float left = cards_->GetBorderLeftWidth();
+    const float top = cards_->GetBorderTopWidth();
+    for (DesktopWidget& w : settings_.widgets.board) {
+        auto found = views_.find(w.id);
+        if (found == views_.end() || w.IsPlaced()) continue;
+        const Rect2Df bounds = found->second.card->GetBounds();
+        w.x = std::max(0.0f, bounds.x - left);
+        w.y = std::max(0.0f, bounds.y - top);
+    }
+    for (const DesktopWidget& w : settings_.widgets.board) {
+        auto found = views_.find(w.id);
+        if (found != views_.end()) SizeCard(w, found->second);
+    }
+    cards_->InvalidateLayout();
+}
+
+void UltraDesktopWidgetBoard::ArrangeCards() {
+    for (DesktopWidget& w : settings_.widgets.board) {
+        w.x = -1;
+        w.y = -1;
+        auto found = views_.find(w.id);
+        if (found == views_.end()) continue;
+        found->second.card->SetZIndex(0);
+        SizeCard(w, found->second);
+    }
+    topZ_ = 0;
+    if (hooks_.save) hooks_.save();
+    cards_->InvalidateLayout();
+    InvalidateLayout();
+    RequestRedraw();
+}
+
+std::string UltraDesktopWidgetBoard::CardAt(const Point2Df& inWindow, bool& onGrip) const {
+    onGrip = false;
+    // Only within the board's scrolling area: a card scrolled under the bar is not there.
+    if (!cards_ || !cards_->GetBoundsInWindow().Contains(inWindow)) return std::string();
+    // The card drawn on top wins: the highest z, then the later in the row.
+    std::string best;
+    int bestZ = 0;
+    for (const std::string& id : order_) {
+        auto found = views_.find(id);
+        if (found == views_.end() || !found->second.card) continue;
+        const Rect2Df at = found->second.card->GetBoundsInWindow();
+        if (!at.Contains(inWindow)) continue;
+        const int z = found->second.card->GetZIndex();
+        if (best.empty() || z >= bestZ) {
+            best = id;
+            bestZ = z;
+            onGrip = inWindow.x >= at.x + at.width - kGripReach && inWindow.y >= at.y + at.height - kGripReach;
+        }
+    }
+    return best;
+}
+
+bool UltraDesktopWidgetBoard::OnEvent(const UCEvent& event) {
+    auto* app = UltraCanvasApplication::GetInstance();
+    const Point2Df pointer(static_cast<float>(event.pointerWindow.x), static_cast<float>(event.pointerWindow.y));
+    switch (event.type) {
+        case UCEventType::MouseDown: {
+            if (event.button != UCMouseButton::Left) break;
+            bool onGrip = false;
+            const std::string id = CardAt(pointer, onGrip);
+            auto found = views_.find(id);
+            if (id.empty() || found == views_.end()) break;
+            const Rect2Df bounds = found->second.card->GetBounds();
+            drag_.mode = CardDrag::Mode::Pending;
+            drag_.grip = onGrip;
+            drag_.id = id;
+            drag_.anchor = pointer;
+            drag_.start = bounds;
+            if (app) app->CaptureMouse(this);
+            return true;
+        }
+        case UCEventType::MouseDoubleClick: {
+            if (event.button != UCMouseButton::Left) break;
+            bool onGrip = false;
+            const std::string id = CardAt(pointer, onGrip);
+            DesktopWidget* widget = settings_.widgets.FindWidget(id);
+            auto found = views_.find(id);
+            if (!onGrip || !widget || found == views_.end()) break;
+            // The standard size again.
+            widget->width = 0;
+            widget->height = 0;
+            SizeCard(*widget, found->second);
+            FillCard(*widget, found->second, false);
+            if (hooks_.save) hooks_.save();
+            cards_->InvalidateLayout();
+            RequestRedraw();
+            return true;
+        }
+        case UCEventType::MouseMove: {
+            if (drag_.mode == CardDrag::Mode::Idle) break;
+            DesktopWidget* widget = settings_.widgets.FindWidget(drag_.id);
+            auto found = views_.find(drag_.id);
+            if (!widget || found == views_.end()) return true;
+            const float dx = pointer.x - drag_.anchor.x;
+            const float dy = pointer.y - drag_.anchor.y;
+            if (drag_.mode == CardDrag::Mode::Pending) {
+                // A click (or a double click on the grip) moves nothing.
+                if (std::fabs(dx) < kDragThreshold && std::fabs(dy) < kDragThreshold) return true;
+                if (drag_.grip) {
+                    drag_.mode = CardDrag::Mode::Resize;
+                } else {
+                    // Picked up: the first drag gives every card a place of
+                    // its own, and this one comes over the others.
+                    if (!widget->IsPlaced()) FreeCards();
+                    drag_.start = Rect2Df(widget->x, widget->y, drag_.start.width, drag_.start.height);
+                    found->second.card->SetZIndex(++topZ_);
+                    drag_.mode = CardDrag::Mode::Move;
+                }
+            }
+            if (drag_.mode == CardDrag::Mode::Move) {
+                const float maxX = std::max(0.0f, BoardWidth() + 2 * kBoardPadding - drag_.start.width);
+                widget->x = std::clamp(drag_.start.x + dx, 0.0f, maxX);
+                widget->y = std::max(0.0f, drag_.start.y + dy);
+                found->second.card->SetElementAbsolutePosition(Point2Df(widget->x, widget->y));
+            } else {
+                // The size follows the corner; the contents are built for it on the release.
+                const float roomX = widget->IsPlaced() ? BoardWidth() + 2 * kBoardPadding - widget->x : BoardWidth();
+                const float maxWidth = std::max(kMinCardWidth, std::min(kMaxCardWidth, roomX));
+                widget->width = std::clamp(drag_.start.width + dx, kMinCardWidth, maxWidth);
+                widget->height = std::clamp(drag_.start.height + dy, kMinCardHeight, kMaxCardHeight);
+                SizeCard(*widget, found->second);
+            }
+            cards_->InvalidateLayout();
+            RequestRedraw();
+            return true;
+        }
+        case UCEventType::MouseUp: {
+            if (drag_.mode == CardDrag::Mode::Idle) break;
+            const CardDrag::Mode mode = drag_.mode;
+            const std::string id = drag_.id;
+            drag_ = CardDrag();
+            if (app) app->ReleaseMouse();
+            if (mode == CardDrag::Mode::Pending) return true;   // a press that did not move
+            DesktopWidget* widget = settings_.widgets.FindWidget(id);
+            auto found = views_.find(id);
+            if (widget && found != views_.end() && mode == CardDrag::Mode::Resize) {
+                // The contents again, for the new width (and the headlines a height has room for).
+                if (FillCard(*widget, found->second, false)) cards_->InvalidateLayout();
+            }
+            if (hooks_.save) hooks_.save();
+            RequestRedraw();
+            return true;
+        }
+        default:
+            break;
+    }
+    return UltraCanvasContainer::OnEvent(event);
+}
+
 void UltraDesktopWidgetBoard::Sync() {
     if (light_ != PanelColors().light) {
         // A theme change: the cards are made again in the new colours.
@@ -243,6 +507,8 @@ void UltraDesktopWidgetBoard::Sync() {
     std::map<std::string, CardView> kept;
     std::vector<std::string> order;
     bool changed = !laidOut_;
+    // A card added to a board whose cards have places of their own gets one.
+    if (PlaceNewCards()) changed = true;
     for (const DesktopWidget& widget : settings_.widgets.board) {
         auto found = views_.find(widget.id);
         const bool reuse = found != views_.end() && found->second.kind == widget.kind;
@@ -277,8 +543,11 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     CardView view;
     view.kind = widget.kind;
     view.card = CreateCard(id, KindTitle(widget.kind));
-    view.card->SetElementSize(CSSLayout::Dimension::Px(kCardWidth), CSSLayout::Dimension::Auto());
     view.card->layoutItem.SetFlexShrink(0.0f);
+    // The surface is what a card is dragged by: a move cursor over it and its titles.
+    view.card->SetMouseCursor(UCMouseCursor::SizeAll);
+    if (auto title = view.card->GetTitleLabel()) title->SetMouseCursor(UCMouseCursor::SizeAll);
+    if (auto subtitle = view.card->GetSubtitleLabel()) subtitle->SetMouseCursor(UCMouseCursor::SizeAll);
     CardStyle style = view.card->GetStyle();
     style.backgroundColor = colors.panel;
     style.hoverBackgroundColor = colors.panel;
@@ -292,6 +561,14 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     view.data = CreateContainer(id + ".Data", 0, 0, 0, 0);
     view.data->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     view.data->layoutItem.SetFlexShrink(0.0f);
+    // A card given a height scrolls what does not fit in it, on a thin bar
+    // the contents are built clear of (SizeCard).
+    ContainerStyle scrolling = view.data->GetContainerStyle();
+    scrolling.autoShowScrollbars = true;
+    scrolling.autoShowVerticalScrollbar = true;
+    scrolling.autoShowHorizontalScrollbar = false;
+    scrolling.scrollbarStyle.trackSize = static_cast<int>(kDataScrollbar);
+    view.data->SetContainerStyle(scrolling);
     view.card->AddContent(view.data);
 
     const std::string widgetId = widget.id;
@@ -326,6 +603,21 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     }
     view.card->AddActionButton(id + ".Remove", Tr("Remove"),
                                [this, widgetId]() { Later([this, widgetId]() { RemoveWidget(widgetId); }); });
+
+    // The size grip in the bottom-right corner, over the card's padding: a
+    // press there reaches the board (OnEvent), which sizes the card.
+    view.grip = CreateImageElement(id + ".Grip", kGripSize, kGripSize);
+    view.grip->SetFitMode(ImageFitMode::Contain);
+    view.grip->LoadFromFile(NormalizePath(GetResourcesDir() + "media/icons/desktop/resize-grip.svg"));
+    view.grip->SetMaskColor(colors.muted);
+    view.grip->SetMouseCursor(UCMouseCursor::SizeNWSE);
+    view.grip->SetTooltip(Tr("Drag to change the card's size; a double click gives it its standard size"));
+    view.grip->layoutItem.SetPositionType(CSSLayout::PositionType::Absolute);
+    view.grip->layoutItem.SetPositionInsets({CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(3),
+                                             CSSLayout::Dimension::Px(3), CSSLayout::Dimension::Auto()});
+    view.grip->SetElementSize(Size2Df(kGripSize, kGripSize));
+    view.card->AddChild(view.grip);
+    SizeCard(widget, view);
     return view;
 }
 
@@ -375,7 +667,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     // The system monitor changes every few seconds: its parts are built once
     // and given the new values.
     if (widget.kind == "system") {
-        const bool build = view.gauges.empty();
+        const bool build = view.gauges.empty() || view.systemWidth != view.inner;
         if (build) BuildSystem(view);
         FillSystem(view);
         return build;
@@ -383,7 +675,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     // What the card would show, in a line: refilled only when it changed,
     // so a card the person is reading or clicking is not rebuilt under them.
     std::ostringstream signature;
-    signature << widget.kind << '|' << PanelColors().light << '|';
+    signature << widget.kind << '|' << PanelColors().light << '|' << view.inner << '|' << (widget.height > 0) << '|';
     if (widget.kind == "weather") {
         const WeatherReport* report = hub_.Weather();
         signature << settings_.widgets.placeName << '|' << settings_.widgets.units << '|' << (report != nullptr);
@@ -412,33 +704,34 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     if (!force && signature.str() == view.signature) return false;
     view.signature = signature.str();
     view.data->ClearChildren();
-    if (widget.kind == "weather") FillWeather(view);
+    if (widget.kind == "weather") FillWeather(widget, view);
     else if (widget.kind == "news") FillNews(widget, view);
     else if (widget.kind == "stocks") FillStocks(widget, view);
     else if (widget.kind == "air") FillAir(view);
-    else FillClock(view);
+    else FillClock(widget, view);
     view.card->InvalidateLayout();
     return true;
 }
 
-void UltraDesktopWidgetBoard::FillWeather(CardView& view) {
+void UltraDesktopWidgetBoard::FillWeather(const DesktopWidget& widget, CardView& view) {
     const std::string id = view.data->GetIdentifier();
     const WidgetSettings& widgets = settings_.widgets;
     view.card->SetSubtitle(widgets.HasPlace() ? widgets.placeName : std::string());
     if (!widgets.HasPlace()) {
-        view.data->AddChild(Note(id + ".NoPlace", Tr("No place chosen yet: Place chooses one.")));
+        view.data->AddChild(Note(id + ".NoPlace", Tr("No place chosen yet: Place chooses one."), view.inner));
         return;
     }
     const WeatherReport* report = hub_.Weather();
     if (!WidgetNetworkAvailable()) {
-        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support")));
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
     } else if (!report) {
-        view.data->AddChild(Note(id + ".Loading", Tr("Reading the weather...")));
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading the weather..."), view.inner));
     } else if (!report->ok) {
-        view.data->AddChild(Note(id + ".Error", TrF("The weather could not be read: {0}", report->error), true));
+        view.data->AddChild(Note(id + ".Error", TrF("The weather could not be read: {0}", report->error), view.inner, true));
     } else {
-        view.data->AddChild(BuildWeatherNow(id + ".Now", *report, kCardInner, 64));
-        view.data->AddChild(BuildWeatherDays(id + ".Days", *report, kCardInner, 5));
+        view.data->AddChild(BuildWeatherNow(id + ".Now", *report, view.inner, 64));
+        // A card given a height has room for the whole week (it scrolls what does not fit).
+        view.data->AddChild(BuildWeatherDays(id + ".Days", *report, view.inner, widget.height > 0 ? 7 : 5));
     }
 }
 
@@ -448,30 +741,32 @@ void UltraDesktopWidgetBoard::FillNews(const DesktopWidget& widget, CardView& vi
     const NewsFeed* feed = hub_.News(widget.feed);
     view.card->SetSubtitle(widget.feed);
     if (widget.feed.empty()) {
-        view.data->AddChild(Note(id + ".NoFeed", Tr("No feed chosen yet: Feed sets its address.")));
+        view.data->AddChild(Note(id + ".NoFeed", Tr("No feed chosen yet: Feed sets its address."), view.inner));
         return;
     }
     if (!WidgetNetworkAvailable()) {
-        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support")));
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
         return;
     }
     if (!feed) {
-        view.data->AddChild(Note(id + ".Loading", Tr("Reading the headlines...")));
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading the headlines..."), view.inner));
         return;
     }
     if (!feed->ok) {
-        view.data->AddChild(Note(id + ".Error", TrF("The feed could not be read: {0}", feed->error), true));
+        view.data->AddChild(Note(id + ".Error", TrF("The feed could not be read: {0}", feed->error), view.inner, true));
         return;
     }
     if (!feed->title.empty()) view.card->SetTitle(feed->title);
     if (feed->items.empty()) {
-        view.data->AddChild(Note(id + ".None", Tr("The feed has no headlines.")));
+        view.data->AddChild(Note(id + ".None", Tr("The feed has no headlines."), view.inner));
         return;
     }
     // A headline is a button: a click opens the article in the browser.
-    for (size_t i = 0; i < feed->items.size() && i < kHeadlines; ++i) {
+    // A card given a height lists more of them and scrolls.
+    const size_t headlines = widget.height > 0 ? kHeadlinesTall : kHeadlines;
+    for (size_t i = 0; i < feed->items.size() && i < headlines; ++i) {
         const NewsItem& item = feed->items[i];
-        auto headline = CreateButton(id + ".Item" + std::to_string(i), 0, 0, kCardInner, 40, item.title);
+        auto headline = CreateButton(id + ".Item" + std::to_string(i), 0, 0, view.inner, 40, item.title);
         ButtonStyle style = headline->GetStyle();
         style.normalColor = colors.panel;
         style.hoverColor = colors.raisedHover;
@@ -504,11 +799,11 @@ void UltraDesktopWidgetBoard::FillStocks(const DesktopWidget& widget, CardView& 
     const std::string id = view.data->GetIdentifier();
     view.card->SetSubtitle(Tr("The day's change against the last close"));
     if (widget.symbols.empty()) {
-        view.data->AddChild(Note(id + ".NoSymbols", Tr("No shares chosen yet: Symbols sets them.")));
+        view.data->AddChild(Note(id + ".NoSymbols", Tr("No shares chosen yet: Symbols sets them."), view.inner));
         return;
     }
     if (!WidgetNetworkAvailable()) {
-        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support")));
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
         return;
     }
     int index = 0;
@@ -553,24 +848,30 @@ void UltraDesktopWidgetBoard::FillStocks(const DesktopWidget& widget, CardView& 
     const std::string source = fromYahoo && fromFinnhub ? Tr("Prices from Yahoo Finance and Finnhub, delayed")
                                : fromFinnhub           ? Tr("Prices from Finnhub, delayed")
                                                        : Tr("Prices from Yahoo Finance, delayed");
-    auto credit = Line(id + ".Source", source, kCardInner, 16, 8.0f, colors.muted);
+    auto credit = Line(id + ".Source", source, view.inner, 16, 8.0f, colors.muted);
     credit->SetTooltip(Tr("The source is chosen in UOS-Settings: Desktop > Widgets"));
     view.data->AddChild(credit);
 }
 
-void UltraDesktopWidgetBoard::FillClock(CardView& view) {
+void UltraDesktopWidgetBoard::FillClock(const DesktopWidget& widget, CardView& view) {
     const PanelPalette& colors = PanelColors();
     const std::string id = view.data->GetIdentifier();
     view.card->SetSubtitle(TodayInWords());
-    auto face = CreateGaugeDiagramElement(id + ".Face", 0, 0, kCardInner, 200);
+    auto face = CreateGaugeDiagramElement(id + ".Face", 0, 0, view.inner, 200);
     face->SetMode(GaugeMode::AnalogClock);
     face->SetBackgroundColor(colors.panel);
     face->SetTextColor(colors.text);
     face->SetClockHandColor(colors.text);
     face->SetClockTickColor(colors.muted);
     face->SetShowLabels(true);
-    face->SetElementSize(Size2Df(kCardInner, 200));
-    face->layoutItem.SetFlexShrink(0.0f);
+    if (widget.height > 0) {
+        // The face fills the card's height, as large as it is made.
+        face->SetElementSize(CSSLayout::Dimension::Px(view.inner), CSSLayout::Dimension::Px(120));
+        face->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(0.0f);
+    } else {
+        face->SetElementSize(Size2Df(view.inner, 200));
+        face->layoutItem.SetFlexShrink(0.0f);
+    }
     view.data->AddChild(face);
 }
 
@@ -579,6 +880,11 @@ void UltraDesktopWidgetBoard::FillClock(CardView& view) {
 void UltraDesktopWidgetBoard::BuildSystem(CardView& view) {
     const PanelPalette& colors = PanelColors();
     const std::string id = view.data->GetIdentifier();
+    view.data->ClearChildren();
+    view.gauges.clear();
+    view.graph.reset();
+    view.lines.clear();
+    view.systemWidth = view.inner;
     // Three rings side by side: the processor, the memory, the disk.
     auto rings = Row(id + ".Rings", 112);
     rings->layout.SetFlexJustifyContent(CSSLayout::JustifyContent::SpaceBetween);
@@ -605,15 +911,15 @@ void UltraDesktopWidgetBoard::BuildSystem(CardView& view) {
     }
     view.data->AddChild(rings);
 
-    auto caption = Line(id + ".GraphCaption", Tr("Processor load, last two minutes"), kCardInner, 14, 8.0f,
+    auto caption = Line(id + ".GraphCaption", Tr("Processor load, last two minutes"), view.inner, 14, 8.0f,
                         colors.muted);
     view.data->AddChild(caption);
-    view.graph = std::make_shared<UsageGraph>(id + ".Graph", kCardInner, 56, UltraDesktopWidgetHub::kCpuHistory);
+    view.graph = std::make_shared<UsageGraph>(id + ".Graph", view.inner, 56, UltraDesktopWidgetHub::kCpuHistory);
     view.data->AddChild(view.graph);
 
     // The figures in words: memory, disk, network.
     for (const char* line : {"MemoryLine", "DiskLine", "NetworkLine"}) {
-        auto label = Line(id + "." + line, std::string(), kCardInner, 16, 9.5f, colors.text);
+        auto label = Line(id + "." + line, std::string(), view.inner, 16, 9.5f, colors.text);
         view.data->AddChild(label);
         view.lines.push_back(label);
     }
@@ -675,20 +981,20 @@ void UltraDesktopWidgetBoard::FillAir(CardView& view) {
     const WidgetSettings& widgets = settings_.widgets;
     view.card->SetSubtitle(widgets.HasPlace() ? widgets.placeName : std::string());
     if (!widgets.HasPlace()) {
-        view.data->AddChild(Note(id + ".NoPlace", Tr("No place chosen yet: Place chooses one.")));
+        view.data->AddChild(Note(id + ".NoPlace", Tr("No place chosen yet: Place chooses one."), view.inner));
         return;
     }
     const AirQualityReport* air = hub_.AirQuality();
     if (!WidgetNetworkAvailable()) {
-        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support")));
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
         return;
     }
     if (!air) {
-        view.data->AddChild(Note(id + ".Loading", Tr("Reading the air quality...")));
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading the air quality..."), view.inner));
         return;
     }
     if (!air->ok) {
-        view.data->AddChild(Note(id + ".Error", TrF("The air quality could not be read: {0}", air->error), true));
+        view.data->AddChild(Note(id + ".Error", TrF("The air quality could not be read: {0}", air->error), view.inner, true));
         return;
     }
 
@@ -746,7 +1052,7 @@ void UltraDesktopWidgetBoard::FillAir(CardView& view) {
     }
 
     // Pollen: the kinds in the air now; a word when there is none, or no forecast here.
-    view.data->AddChild(Line(id + ".PollenTitle", Tr("Pollen"), kCardInner, 18, 10.0f, colors.text));
+    view.data->AddChild(Line(id + ".PollenTitle", Tr("Pollen"), view.inner, 18, 10.0f, colors.text));
     bool any = false;
     for (const PollenReading& pollen : air->pollen) {
         const int pollenBand = PollenBand(pollen.kind, pollen.grains);
@@ -760,9 +1066,10 @@ void UltraDesktopWidgetBoard::FillAir(CardView& view) {
     if (!any) {
         view.data->AddChild(Note(id + ".NoPollen", air->pollen.empty()
                                                            ? Tr("No pollen forecast for this place (Europe only).")
-                                                           : Tr("No pollen in the air now.")));
+                                                           : Tr("No pollen in the air now."),
+                                 view.inner));
     }
-    auto credit = Line(id + ".Source", Tr("Air quality from Open-Meteo (Copernicus CAMS)"), kCardInner, 16, 8.0f,
+    auto credit = Line(id + ".Source", Tr("Air quality from Open-Meteo (Copernicus CAMS)"), view.inner, 16, 8.0f,
                        colors.muted);
     view.data->AddChild(credit);
 }

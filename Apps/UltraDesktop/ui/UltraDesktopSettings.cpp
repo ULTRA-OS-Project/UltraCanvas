@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.29.0 - a widget card's place and size (x, y, width, height)
 // Version: 0.28.0 - hiddenApps, addedApps, appStartOptions
 // Version: 0.27.0 - appsCardStyle ("classic" or "boxed"), appsCardHeadingSize
 // Version: 0.26.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes
@@ -223,6 +224,12 @@ std::string DesktopSettings::ToJson() const {
             for (const std::string& symbol : w.symbols) symbols.Append(JSONValue(symbol));
             card.Set("symbols", std::move(symbols));
         }
+        if (w.IsPlaced()) {
+            card.Set("x", static_cast<double>(w.x));
+            card.Set("y", static_cast<double>(w.y));
+        }
+        if (w.width > 0) card.Set("width", static_cast<double>(w.width));
+        if (w.height > 0) card.Set("height", static_cast<double>(w.height));
         cards.Append(std::move(card));
     }
     widgetsJson.Set("board", std::move(cards));
@@ -399,6 +406,17 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                     const std::string text = symbol.GetString();
                     if (!text.empty()) w.symbols.push_back(text);
                 }
+                // A place or size out of reason (a hand-edited file) is dropped.
+                const float x = static_cast<float>(card.Get("x").GetNumber(-1));
+                const float y = static_cast<float>(card.Get("y").GetNumber(-1));
+                if (x >= 0 && y >= 0 && x < 100000 && y < 100000) {
+                    w.x = x;
+                    w.y = y;
+                }
+                const float width = static_cast<float>(card.Get("width").GetNumber(0));
+                const float height = static_cast<float>(card.Get("height").GetNumber(0));
+                if (width > 0 && width < 10000) w.width = width;
+                if (height > 0 && height < 10000) w.height = height;
             }
         }
     }

@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.28.0 - DesktopWidget::x, y, width, height: a widget card moved and sized by hand
 // Version: 0.27.0 - the Apps window: hiddenApps, addedApps, appStartOptions
 // Version: 0.26.0 - appsCardStyle, appsCardHeadingSize: the cards' look
 // Version: 0.25.0 - appsDisplay: cards is the default
@@ -82,6 +83,16 @@ struct DesktopWidget {
     std::string kind;
     std::string feed;                  // news: the RSS or Atom address
     std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"
+    // Where the card was dragged to on the board, from the board's top-left;
+    // negative = not placed by hand: the card follows the others in rows.
+    float x = -1;
+    float y = -1;
+    // The card's size as it was dragged at its corner; 0 = the standard
+    // width, and as tall as what it shows.
+    float width = 0;
+    float height = 0;
+
+    bool IsPlaced() const { return x >= 0 && y >= 0; }
 };
 
 // The widgets: the weather beside the clock on the bars, and the widget
