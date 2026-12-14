@@ -91,6 +91,7 @@ const OPEN = { x: 100, y: 130 };
 
 try {
     const framed = consoleLine(/first frame presented/, 120000);
+    framed.catch(() => {});
     await page.goto(base + 'wasm-filedialogs.html', { waitUntil: 'load', timeout: 120000 });
     await framed;
     await page.waitForTimeout(500);
@@ -98,9 +99,12 @@ try {
     // 1. Save under a typed name.
     let prompt = null;
     page.once('dialog', async d => { prompt = d.defaultValue(); await d.accept('test'); });
+    // Every wait is armed before the click: the prompt answers inside it,
+    // and the page's line can come before the click returns.
     const saved = page.waitForEvent('download', { timeout: 20000 });
+    const savedWait = consoleLine(/filedialogs: (saved|cancelled|could not)/);
     await canvas.click({ position: SAVE });
-    const savedLine = await consoleLine(/filedialogs: (saved|cancelled|could not)/);
+    const savedLine = await savedWait;
     expect('Save: the prompt suggests notes.txt', prompt === 'notes.txt', `suggested "${prompt}"`);
     expect('Save: the dialog answers a path', /saved \/tmp\/downloads\/\d+\/test\.txt$/.test(savedLine), savedLine);
     const first = await downloadText(await saved);
@@ -113,8 +117,10 @@ try {
     let stray = null;
     const onStray = d => { stray = d.suggestedFilename(); };
     page.on('download', onStray);
+    const cancelWait = consoleLine(/filedialogs: (cancelled|saved)/);
     await canvas.click({ position: SAVE });
-    await consoleLine(/filedialogs: cancelled Save/);
+    const cancelLine = await cancelWait;
+    expect('Save, Cancel: the dialog answers Cancel', /cancelled Save/.test(cancelLine), cancelLine);
     await page.waitForTimeout(1500);   // three looks of the watch
     page.off('download', onStray);
     expect('Save, Cancel: no download', stray === null, stray ? `downloaded ${stray}` : '');
@@ -128,8 +134,9 @@ try {
     expect('Open: the picker offers .txt', (await fc.element().getAttribute('accept')) === '.txt',
         await fc.element().getAttribute('accept'));
     const again = page.waitForEvent('download', { timeout: 20000 });
+    const openedWait = consoleLine(/filedialogs: (opened|cancelled Open)/);
     await fc.setFiles({ name: 'test.txt', mimeType: 'text/plain', buffer: Buffer.from(first.text) });
-    const openedLine = await consoleLine(/filedialogs: (opened|cancelled Open)/);
+    const openedLine = await openedWait;
     expect('Open: the picked copy is read', /opened \/tmp\/picked\/\d+\/test\.txt 34 bytes$/.test(openedLine), openedLine);
     const second = await downloadText(await again);
     expect('Open, write back: downloaded again as test.txt', second.name === 'test.txt', second.name);

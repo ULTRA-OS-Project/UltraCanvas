@@ -236,7 +236,11 @@ namespace {
                     return;
                 }
                 const std::string folder = "/tmp/downloads/" + std::to_string(NextSerial());
-                WASMFileSystem::CreateDirectory(folder);
+                if (!WASMFileSystem::CreateDirectory(folder)) {
+                    debugOutput << "UltraCanvas WASM: Save could not make " << folder << std::endl;
+                    if (onResult) onResult(DialogResult::Cancel, std::string());
+                    return;
+                }
                 const std::string path = folder + "/" + name;
                 Watch(path, name);
                 if (onResult) onResult(DialogResult::OK, path);
