@@ -1,5 +1,7 @@
 // Apps/UltraClipboard/ui/UltraClipboardWindow.cpp
 // UltraClipboard's main window. See UltraClipboardWindow.h.
+// Version: 0.2.9 - after a Copy from the list the window stays, minimizes or closes
+//                  (Settings, "After copying an entry"; CopyFromList)
 // Version: 0.2.8 - a copied PowerPoint deck previews its slides, drawn on a worker
 //                  (UltraCanvasPptxSlideRender); PageUp / PageDown turn them
 // Version: 0.2.7 - the preview shows a copied spreadsheet in the viewer and a copied
@@ -399,7 +401,7 @@ bool UltraClipboardWindow::Create(const std::string& search, int64_t editId) {
         if (!entry) return;
         const int64_t id = entry->id;
         switch (rows_->ActionAt(row, at)) {
-            case ClipboardRowAction::Copy: CopyEntry(id); break;
+            case ClipboardRowAction::Copy: CopyFromList(id); break;
             case ClipboardRowAction::Edit: EditEntry(id); break;
             case ClipboardRowAction::SaveAs: SaveEntryAs(id); break;
             case ClipboardRowAction::Delete: DeleteEntry(id); break;
@@ -407,7 +409,7 @@ bool UltraClipboardWindow::Create(const std::string& search, int64_t editId) {
         }
     };
     list_->onItemDoubleClicked = [this](int row) {
-        if (const ClipboardHistoryEntry* entry = model_->GetEntry(row)) CopyEntry(entry->id);
+        if (const ClipboardHistoryEntry* entry = model_->GetEntry(row)) CopyFromList(entry->id);
     };
     list_->onSelectionChanged = [this](const std::vector<int>& selected) {
         // A header is not something to choose: go to the entry under it.
@@ -825,7 +827,7 @@ bool UltraClipboardWindow::OnKey(const UCEvent& event) {
         case UCKeys::Up: Move(-1); return true;
         case UCKeys::Down: Move(1); return true;
         case UCKeys::Return:
-            if (const int64_t id = chosen()) CopyEntry(id);
+            if (const int64_t id = chosen()) CopyFromList(id);
             return true;
         case UCKeys::F2:
             if (const int64_t id = chosen()) EditEntry(id);
@@ -885,14 +887,14 @@ void UltraClipboardWindow::Move(int step) {
     SelectRow(next);
 }
 
-void UltraClipboardWindow::CopyEntry(int64_t id) {
+bool UltraClipboardWindow::CopyEntry(int64_t id) {
     auto* clipboard = GetClipboard();
-    if (!history_ || !clipboard) return;
+    if (!history_ || !clipboard) return false;
     std::vector<ClipboardFormat> formats;
     if (!history_->ReadFormats(id, formats) || !RestoreToClipboard(*clipboard, formats)) {
         UltraCanvasAlert::Error(Tr("This entry can no longer be read from the clipboard history."), Tr("Copy"), nullptr,
                                 window_.get());
-        return;
+        return false;
     }
     // Counted as used, but it stays where it is in the list - and so does
     // the copy of it the recorder (this one or the desktop's) sees next.
@@ -902,6 +904,28 @@ void UltraClipboardWindow::CopyEntry(int64_t id) {
     Message(Tr("Copied to the clipboard"));
     Reload();
     SelectRow(model_->FindRow(id));
+    return true;
+}
+
+void UltraClipboardWindow::CopyFromList(int64_t id) {
+    if (!CopyEntry(id) || !history_ || !window_) return;
+    switch (history_->GetPolicy().afterCopy) {
+        case ClipboardAfterCopy::Minimize:
+            HidePreview();
+            window_->Minimize();
+            break;
+        case ClipboardAfterCopy::Close:
+            // Hidden, not ended, whether or not it was started in the
+            // background: on Linux the program that copied hands the copy
+            // over when another one pastes, so it has to stay for the paste
+            // to work. The next start shows it again at once (Present), Quit
+            // in the More menu ends it.
+            HidePreview();
+            window_->Hide();
+            shown_ = false;
+            break;
+        case ClipboardAfterCopy::KeepOpen: break;
+    }
 }
 
 void UltraClipboardWindow::EditEntry(int64_t id) {
@@ -1369,7 +1393,7 @@ void UltraClipboardWindow::ShowRowMenu(int row, const UCEvent& event) {
     const int64_t id = entry->id;
     menu_ = std::make_shared<UltraCanvasMenu>("ucb.rowMenu", 0, 0, 220, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
-    menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Copy"), "Enter", [this, id]() { CopyEntry(id); }));
+    menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Copy"), "Enter", [this, id]() { CopyFromList(id); }));
     if (entry->kind == ClipboardEntryKind::Image) {
         menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Edit in UltraPaint"), "F2", [this, id]() { EditEntry(id); }));
     } else if (entry->kind != ClipboardEntryKind::Files) {

@@ -1460,8 +1460,15 @@ LAST_STANDALONE_APP=""
 # The programs build_standalone_app puts beside the app's executable; set for
 # --store-app only (UltraCanvasStart has no "Report a problem").
 STANDALONE_COMPANIONS=""
-# How long the proof run of an app on its own may take (build_standalone_app).
+# How long the proof run of an app on its own may take (build_standalone_app):
+# an app that does not know --version opens its window and is stopped then.
 STANDALONE_RUN_LIMIT=30
+# UltraCanvasStart answers --version and ends, and has to: it may take
+# longer. An x86_64 bundle built on Apple silicon (UC_MACOS_ARCH, CI's Intel
+# row) runs under Rosetta, which translates the program and every library
+# it loads on its first launch - 23 to 25 s there, and once past 30 s, which
+# failed a package that was fine.
+STANDALONE_ANSWER_LIMIT=180
 
 # build_standalone_app NAME OUT_DIR MEDIA... - NAME.app out of the suite into
 # OUT_DIR, with its own Frameworks/ and the media folders named; the bundle
@@ -1630,20 +1637,26 @@ build_standalone_app() {
     # UltraCanvasStart answers --version and ends; an app that does not know
     # the option (UltraMail, for --store-app) opens its window instead and
     # never ends - which held a CI row for hours - so the program runs in the
-    # background and is stopped after STANDALONE_RUN_LIMIT seconds. The
+    # background and is stopped after STANDALONE_RUN_LIMIT seconds
+    # (UltraCanvasStart: STANDALONE_ANSWER_LIMIT, as Rosetta's first launch
+    # of an x86_64 bundle is slow). The
     # loader refusing a library fails the package either way; for any other
     # app than UltraCanvasStart, not answering is not a failure: every
     # reference was checked against the bundle above.
     # Each companion is run the same way, from the bundle it is now in.
-    local run_name run_out run_pid run_status waited
+    local run_name run_out run_pid run_status waited limit
     for run_name in "$exe_name" $companions; do
         echo "  Running the packaged $run_name..."
         run_status=0
         waited=0
+        limit=$STANDALONE_RUN_LIMIT
+        if [ "$run_name" = "UltraCanvasStart" ]; then
+            limit=$STANDALONE_ANSWER_LIMIT
+        fi
         run_out=$(mktemp)
         "$contents/MacOS/$run_name" --version > "$run_out" 2>&1 < /dev/null &
         run_pid=$!
-        while kill -0 "$run_pid" 2>/dev/null && [ "$waited" -lt "$STANDALONE_RUN_LIMIT" ]; do
+        while kill -0 "$run_pid" 2>/dev/null && [ "$waited" -lt "$limit" ]; do
             sleep 1
             waited=$((waited + 1))
         done
@@ -1660,14 +1673,14 @@ build_standalone_app() {
             exit 1
         fi
         if [ "$run_status" -eq 0 ]; then
-            head -1 "$run_out"
+            echo "  $(head -1 "$run_out") (answered in about ${waited}s)"
         elif [ "$run_name" = "UltraCanvasStart" ]; then
             echo "  ERROR: $run_name --version ended with status $run_status:" >&2
             cat "$run_out" >&2
             rm -f "$run_out"
             exit 1
         else
-            echo "  $run_name did not answer --version (status $run_status; stopped after ${STANDALONE_RUN_LIMIT}s if it was still running) - its references were checked against the bundle above"
+            echo "  $run_name did not answer --version (status $run_status; stopped after ${limit}s if it was still running) - its references were checked against the bundle above"
         fi
         rm -f "$run_out"
     done

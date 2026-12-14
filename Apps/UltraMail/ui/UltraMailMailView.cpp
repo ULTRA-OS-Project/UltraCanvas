@@ -1,4 +1,12 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.27.0 - messages being deleted show it at once: their rows red, "deleting {n}…"
+//                   in the title, each row gone as the server confirms it (MarkDeleting,
+//                   MessageDeleted); a second Delete leaves them alone
+// Version: 0.26.0 - a filter belongs to its account: leaving a filtered account parks it,
+//                   the next account's list starts unfiltered, and coming back puts it on
+//                   again and asks: "The account ... has the filter activated "...".",
+//                   Keep filter / Reset filter (a moment after the switch); a message
+//                   OpenMessage cannot show for a filter or the search takes them off
 // Version: 0.25.1 - the title's "{n} messages" and "{n} unread" are mail's own texts (TrNC "mail"),
 //                   not the ones shared with chat-style applications
 // Version: 0.25.0 - the search field also finds a word in the text of the downloaded
@@ -70,6 +78,7 @@
 #include "UltraMailTrace.h"
 #include "UltraCanvasApplication.h"   // PostToUIThread
 #include "UltraCanvasClipboard.h"     // SetClipboardText
+#include "UltraCanvasModalDialog.h"   // AskKeepFilter
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8
 #include "UltraCanvasImage.h"
@@ -289,6 +298,7 @@ public:
     float badgeSide   = 18.0f;
     Color unreadColor;
     Color readColor;
+    Color deletingColor;   // the row of a message being deleted
     float fontSize   = 9.0f;
     int   rowHeight  = 22;
     int   textPadding = 6;
@@ -300,6 +310,14 @@ public:
                     int row, int column,
                     const ListItemStyleOption& option) override {
         if (!ctx || !model) return;
+
+        // A message being deleted: its row red under the text, over the
+        // selection's colour (the rows deleted are the ones selected).
+        if (states && row >= 0 && row < static_cast<int>(states->size()) && (*states)[row].deleting) {
+            ctx->SetFillPaint(deletingColor);
+            ctx->FillRectangle(Rect2Dd(option.columnX, option.rect.y,
+                                       option.columnWidth, option.rect.height));
+        }
 
         // The badge column carries no text: it is the sender badge, centred in
         // its cell (see UltraMailSenderBadge.h for what the colours mean).
@@ -531,6 +549,8 @@ void MailView::BuildListBox() {
         l.SetStyle(look);
         d->unreadColor = Theme::TextPrimary();
         d->readColor   = Theme::TextSecondary();
+        // Red-200 on a light look; the danger red, faint, on a dark one.
+        d->deletingColor = Theme::Tint(Theme::Danger(), Color(254, 202, 202));
         l.RequestRedraw();
     });
     d->fontSize    = Theme::SizeBody();
@@ -707,6 +727,11 @@ void MailView::CriteriaFromPanel() {
 
 void MailView::SetCriteria(MessageCriteria criteria) {
     if (criteria == criteria_) return;
+    PutCriteria(std::move(criteria));
+    FullRebuild(/*markTopRead=*/false);
+}
+
+void MailView::PutCriteria(MessageCriteria criteria) {
     criteria_ = std::move(criteria);
     // The panel's fields say what is set.
     fillingFilterPanel_ = true;
@@ -723,7 +748,6 @@ void MailView::SetCriteria(MessageCriteria criteria) {
     setDay(filterTo_, LocalDayOf(criteria_.dateUntil > 0 ? criteria_.dateUntil - 1 : 0));
     fillingFilterPanel_ = false;
     ShowFilterState();
-    FullRebuild(/*markTopRead=*/false);
 }
 
 void MailView::ShowFilterState() {
@@ -1131,7 +1155,50 @@ void MailView::NoteLeaving(const std::vector<MessageEnvelope>& mail) {
         if (m.accountId == curAccount_ && m.folder == curFolder_) leavingUids_.insert(m.uid);
 }
 
-void MailView::RaiseDelete(const std::vector<MessageEnvelope>& mail) {
+std::string MailView::DeletingKey(const MessageEnvelope& m) {
+    return m.accountId + "\n" + m.folder + "\n" + std::to_string(m.uid);
+}
+
+bool MailView::IsDeleting(const MessageEnvelope& m) const {
+    return !deleting_.empty() && deleting_.count(DeletingKey(m)) > 0;
+}
+
+void MailView::MarkDeleting(const std::vector<MessageEnvelope>& mail, bool on) {
+    for (const MessageEnvelope& m : mail) {
+        if (on) deleting_.insert(DeletingKey(m));
+        else    deleting_.erase(DeletingKey(m));
+    }
+    ShowDeletingRows();
+}
+
+void MailView::MessageDeleted(const MessageEnvelope& m) {
+    deleting_.erase(DeletingKey(m));
+    if (m.accountId != curAccount_ || m.folder != curFolder_) return;
+    // The store has let go of it already: a refresh takes the row out (and
+    // hands the selection on, as for any message taken out from here). One
+    // refresh for the confirmations that arrive together.
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) { Reload(); return; }
+    if (deletedReloadPosted_) return;
+    deletedReloadPosted_ = true;
+    app->PostToUIThread([this]() {
+        deletedReloadPosted_ = false;
+        Reload();
+    });
+}
+
+void MailView::ShowDeletingRows() {
+    for (std::size_t row = 0; row < messages_.size() && row < rowStates_.size(); ++row)
+        rowStates_[row].deleting = IsDeleting(messages_[row]);
+    UpdateListTitle();
+    if (list_) list_->RequestRedraw();
+}
+
+void MailView::RaiseDelete(const std::vector<MessageEnvelope>& all) {
+    // Not again what is being deleted already (the Delete key pressed twice).
+    std::vector<MessageEnvelope> mail;
+    for (const MessageEnvelope& m : all)
+        if (!IsDeleting(m)) mail.push_back(m);
     if (mail.empty()) return;
     NoteLeaving(mail);
     if (mail.size() == 1) { if (onDelete) onDelete(mail.front()); }
@@ -1629,6 +1696,7 @@ void MailView::ShowFolderMenu(TreeNode* node, const UCEvent& event) {
 
 void MailView::ShowAccount(const std::string& accountId) {
     const bool sameAccount = (accountId == curAccount_);
+    if (!sameAccount) ParkFilter();
     curAccount_ = accountId;
     if (!sameAccount) {
         curFolder_ = "INBOX";
@@ -1646,13 +1714,16 @@ void MailView::ShowAccount(const std::string& accountId) {
         filter_ = MessageFilter{};
         SelectFolderNode(curAccount_, curFolder_);
     }
+    if (!sameAccount) UnparkFilter();
     RebuildList();
     ReportFilter();
+    AskKeepFilter();
 }
 
 void MailView::ShowInbox(const std::string& accountId, MessageFilter filter) {
     const bool otherAccount = accountId != curAccount_;
     if (otherAccount) {
+        ParkFilter();
         // Another account's UID: the same number here is another message.
         selectedUid_ = -1;
         selectedFolder_.clear();
@@ -1661,10 +1732,18 @@ void MailView::ShowInbox(const std::string& accountId, MessageFilter filter) {
     curAccount_ = accountId;
     curFolder_  = "INBOX";
     filter_     = std::move(filter);
-    if (otherAccount) RebuildFolderTree();
-    else SelectFolderNode(curAccount_, curFolder_);
+    if (otherAccount) {
+        // A counter's filter is the one asked for: the parked one goes. The
+        // account's card (no filter) brings the parked one back.
+        if (filter_.Active()) parkedFilters_.erase(curAccount_);
+        else UnparkFilter();
+        RebuildFolderTree();
+    } else {
+        SelectFolderNode(curAccount_, curFolder_);
+    }
     FullRebuild(/*markTopRead=*/false);
     ReportFilter();
+    AskKeepFilter();
 }
 
 void MailView::ReportFilter() {
@@ -1676,16 +1755,117 @@ void MailView::ReportFilter() {
     if (onFilterChanged) onFilterChanged(curAccount_, filter_);
 }
 
+void MailView::ParkFilter() {
+    if (curAccount_.empty()) return;
+    // An account left unfiltered keeps what is parked for it: OpenMessage
+    // passed through without taking it.
+    if (filter_.Active() || criteria_.Active())
+        parkedFilters_[curAccount_] = ParkedFilter{curFolder_, filter_, criteria_};
+    filter_ = MessageFilter{};
+    if (criteria_.Active()) PutCriteria(MessageCriteria{});
+}
+
+void MailView::UnparkFilter() {
+    if (quietAccountSwitch_) return;
+    auto it = parkedFilters_.find(curAccount_);
+    if (it == parkedFilters_.end()) return;
+    ParkedFilter parked = std::move(it->second);
+    parkedFilters_.erase(it);
+    // The kind was set for one folder (a switch of folder clears it); the
+    // panel's conditions hold in every folder.
+    if (parked.folder == curFolder_) filter_ = parked.filter;
+    if (parked.criteria.Active()) PutCriteria(std::move(parked.criteria));
+    if (filter_.Active() || criteria_.Active()) askFilterAccount_ = curAccount_;
+}
+
+std::string MailView::DescribeFilter(const MessageFilter& filter,
+                                     const MessageCriteria& criteria) const {
+    std::vector<std::string> parts;
+    if (filter.Active()) parts.push_back(Describe(filter));
+    if (!criteria.address.empty())
+        parts.push_back(TrF("Sender or recipient: {0}", criteria.address));
+    if (!criteria.subject.empty())
+        parts.push_back(TrF("Subject: {0}", criteria.subject));
+    // The days as the panel's pickers write them (their default format).
+    const std::string format = "yyyy-MM-dd";
+    const UCDate from  = LocalDayOf(criteria.dateFrom);
+    const UCDate until = LocalDayOf(criteria.dateUntil > 0 ? criteria.dateUntil - 1 : 0);
+    if (!from.IsEmpty() && !until.IsEmpty())
+        parts.push_back(TrF("{0} to {1}", from.Format(format), until.Format(format)));
+    else if (!from.IsEmpty())
+        parts.push_back(TrF("Since {0}", from.Format(format)));
+    else if (!until.IsEmpty())
+        parts.push_back(TrF("Until {0}", until.Format(format)));
+    std::string text;
+    for (const std::string& part : parts) {
+        if (!text.empty()) text += ", ";
+        text += part;
+    }
+    return text;
+}
+
+void MailView::AskKeepFilter() {
+    if (askFilterAccount_.empty()) return;
+    // A moment later, once whoever switched the account is done: OpenMessage,
+    // which follows the app's switch to the account of a notification, takes
+    // the question back when the filter hid the message.
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (app && !askPosted_) {
+        askPosted_ = true;
+        app->PostToUIThread([this]() {
+            askPosted_ = false;
+            OpenKeepFilterQuestion();
+        });
+        return;
+    }
+    if (!app) OpenKeepFilterQuestion();
+}
+
+void MailView::OpenKeepFilterQuestion() {
+    if (askFilterAccount_.empty()) return;
+    const std::string account = std::exchange(askFilterAccount_, std::string());
+    if (account != curAccount_ || (!filter_.Active() && !criteria_.Active())) return;
+    std::string name = account;
+    for (const Account& a : accounts_)
+        if (a.accountId == account) name = !a.email.empty() ? a.email : a.displayName;
+
+    DialogConfig cfg;
+    cfg.title = Tr("Filter");
+    cfg.dialogType = DialogType::Information;
+    cfg.heading = TrF("The account {0} has the filter activated \"{1}\".", name,
+                      DescribeFilter(filter_, criteria_));
+    cfg.message = Tr("Its list shows only the messages the filter lets through. "
+                     "Keep the filter, or show all of them again?");
+    cfg.buttons = DialogButtons::NoButtons;   // the answers are added below
+    cfg.width = 520;
+    cfg.height = 200;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
+    if (!dialog) return;   // no dialogs: the filter stays, as it was left
+    // Return and Escape keep it: the list stays as the reader left it.
+    dialog->AddCustomButton(Tr("Keep filter"), DialogResult::Yes, DialogButtonRole::Default);
+    dialog->AddCustomButton(Tr("Reset filter"), DialogResult::No, DialogButtonRole::Normal);
+    dialog->onResult = [this, account](DialogResult result) {
+        if (result != DialogResult::No || account != curAccount_) return;
+        filter_ = MessageFilter{};
+        PutCriteria(MessageCriteria{});
+        FullRebuild(/*markTopRead=*/false);
+        ReportFilter();
+    };
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, root_ ? root_->GetWindow() : nullptr);
+}
+
 std::string MailView::DelimiterOf(const std::string& accountId, const std::string& folder) const {
     const auto it = folderDelims_.find(accountId + "\n" + folder);
     return it != folderDelims_.end() ? it->second : std::string("/");
 }
 
 void MailView::ShowFolder(const std::string& accountId, const std::string& folder) {
-    if (accountId != curAccount_ || folder != curFolder_) filter_ = MessageFilter{};
     const bool otherAccount = accountId != curAccount_;
+    if (otherAccount) ParkFilter();
+    if (accountId != curAccount_ || folder != curFolder_) filter_ = MessageFilter{};
     curAccount_ = accountId;
     curFolder_  = folder;
+    if (otherAccount) UnparkFilter();
     // A tree of the current account only shows the other one's folders now.
     if (otherAccount && treeCurrentAccountOnly_) RebuildFolderTree();
     else SelectFolderNode(accountId, folder);
@@ -1693,6 +1873,7 @@ void MailView::ShowFolder(const std::string& accountId, const std::string& folde
     // being read, so mark it read (Gmail/Thunderbird style).
     RebuildList(/*markTopRead=*/true);
     ReportFilter();
+    AskKeepFilter();
     if (onOpenFolder) onOpenFolder(accountId, folder);
 }
 
@@ -1709,20 +1890,45 @@ void MailView::RecheckShownMessage() {
 }
 
 bool MailView::OpenMessage(const std::string& accountId, const std::string& folder, int64_t uid) {
+    // The message asked for, not a filter that could hide it: a filter
+    // parked with its account stays parked for the next visit.
+    quietAccountSwitch_ = true;
     if (accountId != curAccount_) ShowAccount(accountId);
     if (folder != curFolder_) ShowFolder(accountId, folder);
+    quietAccountSwitch_ = false;
     if (!list_) return false;
-    for (std::size_t i = 0; i < messages_.size(); ++i) {
-        if (messages_[i].uid != uid || messages_[i].folder != folder) continue;
-        const int row = static_cast<int>(i);
-        programmaticSelection_ = true;
-        if (auto sel = list_->GetSelection()) sel->Select(row);
-        programmaticSelection_ = false;
-        list_->EnsureRowVisible(row);
-        SelectRowImpl(row, /*markRead=*/true);
-        return true;
-    }
-    return false;
+    auto select = [&]() {
+        for (std::size_t i = 0; i < messages_.size(); ++i) {
+            if (messages_[i].uid != uid || messages_[i].folder != folder) continue;
+            const int row = static_cast<int>(i);
+            programmaticSelection_ = true;
+            if (auto sel = list_->GetSelection()) sel->Select(row);
+            programmaticSelection_ = false;
+            list_->EnsureRowVisible(row);
+            SelectRowImpl(row, /*markRead=*/true);
+            return true;
+        }
+        return false;
+    };
+    if (select()) return true;
+    // Hidden by what narrows the list - a filter set in this account, one the
+    // switch to it has just put on again (the app switches account before it
+    // opens the message), the panel's conditions or the search: all of it
+    // comes off, so the message asked for is on screen. The filter is parked
+    // with the account, and the next visit asks about it; the question the
+    // switch was about to ask is not asked now.
+    if (!filter_.Active() && !criteria_.Active() && searchText_.empty()) return false;
+    if (filter_.Active() || criteria_.Active())
+        parkedFilters_[curAccount_] = ParkedFilter{curFolder_, filter_, criteria_};
+    askFilterAccount_.clear();
+    filter_ = MessageFilter{};
+    PutCriteria(MessageCriteria{});
+    searchText_.clear();
+    searchWords_.clear();
+    if (search_) search_->SetText("");
+    FullRebuild(/*markTopRead=*/false);
+    ReportFilter();
+    return select();
 }
 
 void MailView::BuildMessageRow(const MessageEnvelope& m, const std::set<int64_t>& waitingUids,
@@ -1754,7 +1960,7 @@ void MailView::BuildMessageRow(const MessageEnvelope& m, const std::set<int64_t>
     // off (CellTooltip). The badge cell explains itself: what the sender is,
     // and - when the content scan found something - why.
     outItem.SetCellTooltip(1, outBadge.tooltip);
-    outState = { isUnread, isWaiting, attachments };
+    outState = { isUnread, isWaiting, attachments, IsDeleting(m) };
 }
 
 std::string MailView::CellTooltip(int row, int column) const {
@@ -1974,6 +2180,13 @@ void MailView::UpdateListTitle() {
     }
     else if (filter_.Active() || !searchText_.empty() || criteria_.Active())
         title += " \xE2\x80\x94 " + Tr("no messages");
+    // Messages of this folder the server is still deleting.
+    if (!deleting_.empty()) {
+        long long deleting = 0;
+        for (const auto& m : messages_) deleting += IsDeleting(m) ? 1 : 0;
+        if (deleting > 0)
+            title += " \xC2\xB7 " + TrN("deleting {n}\xE2\x80\xA6", "deleting {n}\xE2\x80\xA6", deleting);
+    }
     // The messages' own text is still being read for the search: more may
     // be found yet.
     if (!searchText_.empty() && bodyTextReading_)

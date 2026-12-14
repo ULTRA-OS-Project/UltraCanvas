@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 an",
   "Aa  Case": "Aa  Casse",
+  "After copying an entry": "Après la copie d'une entrée",
   "Classic: the picture floating over the list": "Classique : l'image flottant au-dessus de la liste",
   "Clear clipboard history": "Effacer l'historique du presse-papiers",
   "Clear history…": "Effacer l'historique…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Image du presse-papiers",
   "Clipboard image {0}x{1}": "Image du presse-papiers {0}x{1}",
   "Clipboard text": "Texte du presse-papiers",
+  "Close the window": "Fermer la fenêtre",
   "Could not copy {n} file to {0}:": {
     "one": "Impossible de copier {n} fichier vers {0} :",
     "other": "Impossible de copier {n} fichiers vers {0} :"
@@ -32,6 +34,7 @@
   "Keep at most": "Conserver au maximum",
   "Keep the original entry as well": "Conserver aussi l'entrée d'origine",
   "Keep the text without its formatting": "Conserver le texte sans sa mise en forme",
+  "Keep the window open": "Garder la fenêtre ouverte",
   "kept for a time|For": "Pendant",
   "kept for {0}": "conservé {0}",
   "Largest copy kept": "Plus grande copie conservée",
@@ -39,6 +42,7 @@
   "Links": "Liens",
   "lower case": "minuscules",
   "Make the text one line": "Mettre le texte sur une seule ligne",
+  "Minimize the window": "Réduire la fenêtre",
   "Modern: a pane on the right, with its info line": "Moderne : un volet à droite, avec sa ligne d'information",
   "More": "Plus",
   "Move the files to": "Déplacer les fichiers vers",

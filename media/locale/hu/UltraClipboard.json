@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 év",
   "Aa  Case": "Aa  Kis- és nagybetű",
+  "After copying an entry": "Egy bejegyzés másolása után",
   "Classic: the picture floating over the list": "Klasszikus: a kép a lista fölött lebeg",
   "Clear clipboard history": "Vágólap-előzmények törlése",
   "Clear history…": "Előzmények törlése…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Vágólapkép",
   "Clipboard image {0}x{1}": "Vágólapkép {0}x{1}",
   "Clipboard text": "Vágólap szövege",
+  "Close the window": "Az ablak bezárása",
   "Could not copy {n} file to {0}:": {
     "one": "{n} fájl másolása ide nem sikerült: {0}:",
     "other": "{n} fájl másolása ide nem sikerült: {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Legfeljebb ennyi marad meg",
   "Keep the original entry as well": "Az eredeti bejegyzés megtartása is",
   "Keep the text without its formatting": "A szöveg megtartása formázás nélkül",
+  "Keep the window open": "Az ablak nyitva marad",
   "kept for a time|For": "Ennyi ideig",
   "kept for {0}": "megőrzési idő: {0}",
   "Largest copy kept": "Legnagyobb megőrzött másolat",
@@ -39,6 +42,7 @@
   "Links": "Hivatkozások",
   "lower case": "kisbetűs",
   "Make the text one line": "A szöveg egy sorba tétele",
+  "Minimize the window": "Az ablak kis méretre állítása",
   "Modern: a pane on the right, with its info line": "Modern: jobb oldali panel az infósorral",
   "More": "Továbbiak",
   "Move the files to": "A fájlok áthelyezése ide:",

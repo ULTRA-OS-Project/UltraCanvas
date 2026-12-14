@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 年",
   "Aa  Case": "Aa  区分大小写",
+  "After copying an entry": "复制条目后",
   "Classic: the picture floating over the list": "经典：图片浮在列表上方",
   "Clear clipboard history": "清除剪贴板历史",
   "Clear history…": "清除历史记录…",
@@ -10,6 +11,7 @@
   "Clipboard image": "剪贴板图片",
   "Clipboard image {0}x{1}": "剪贴板图片 {0}x{1}",
   "Clipboard text": "剪贴板文本",
+  "Close the window": "关闭窗口",
   "Could not copy {n} file to {0}:": {
     "other": "无法将 {n} 个文件复制到 {0}："
   },
@@ -30,6 +32,7 @@
   "Keep at most": "最多保留",
   "Keep the original entry as well": "同时保留原始条目",
   "Keep the text without its formatting": "保留不带格式的文本",
+  "Keep the window open": "保持窗口打开",
   "kept for a time|For": "保留",
   "kept for {0}": "保留 {0}",
   "Largest copy kept": "保留的最大复制内容",
@@ -37,6 +40,7 @@
   "Links": "链接",
   "lower case": "小写",
   "Make the text one line": "将文本合并为一行",
+  "Minimize the window": "最小化窗口",
   "Modern: a pane on the right, with its info line": "现代：右侧窗格，带信息行",
   "More": "更多",
   "Move the files to": "将文件移动到",
