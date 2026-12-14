@@ -67,11 +67,13 @@
 // when that would find more than is found now, and
 // ListDriveHoldersAsAdministrator has an elevated copy of the program look,
 // after one consent prompt, without restarting this one.
+// CloseHoldersAsAdministrator closes, the same way, a program this process
+// may not close itself (DriveHolder::canCloseAsAdministrator).
 // Version: 1.1.0 - ListDriveHolders, CloseHolder, CloseFileManagerWindows, ForceRemove /
 //                  CanForceRemove: the steps after a refused removal;
 //                  AdministratorWouldSeeMore, CanLookAsAdministrator /
 //                  ListDriveHoldersAsAdministrator; DriveHolder::isService,
-//                  canClose
+//                  canClose, canCloseAsAdministrator; CloseHoldersAsAdministrator
 // Version: 1.0.0
 // Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
@@ -116,8 +118,9 @@ namespace UltraCanvas {
         // the drive are, by CloseFileManagerWindows.
         bool isSystemShell = false;
         // A system service or the system's own process. Windows: it runs in
-        // session 0 (the services' session) while this process does not.
-        // Linux: a system account (uid below 1000) that is not this
+        // session 0 (the services' session) while this process does not, or
+        // under a system account (LocalSystem, LocalService, NetworkService,
+        // the window manager's) that is not this process's own. Linux: a system account (uid below 1000) that is not this
         // process's own, or one systemd started as a service
         // (system.slice). macOS: a system account (uid below 500) that is
         // not this process's own. Listed, so the person knows what holds the
@@ -130,8 +133,22 @@ namespace UltraCanvas {
         // out in the process that asked, for a list an administrator made
         // (ListDriveHoldersAsAdministrator) as for its own.
         bool canClose = false;
+        // Whether CloseHoldersAsAdministrator may close it, after a consent
+        // prompt, where canClose says this process may not: a program in
+        // this desktop session - one started as administrator, as a rule -
+        // that is not a service, not the desktop's file manager and not one
+        // Windows cannot run without, and the elevated helper is wired
+        // (ElevatedFileOperations::IsAvailable). Windows only; never with
+        // canClose.
+        bool canCloseAsAdministrator = false;
         // "Word (4312)".
         std::string Title() const { return name + " (" + std::to_string(pid) + ")"; }
+    };
+
+    // A program CloseHoldersAsAdministrator did not close, and why.
+    struct DriveHolderNotClosed {
+        int64_t pid = 0;
+        std::string reason;
     };
 
     class UltraCanvasRemovableDrives {
@@ -181,6 +198,26 @@ namespace UltraCanvas {
                                                     std::vector<DriveHolder>& holders,
                                                     bool* declined = nullptr,
                                                     std::string* error = nullptr);
+        // CloseHolder run by an elevated copy of this program, for holders
+        // marked canCloseAsAdministrator: Windows asks the person's consent,
+        // the copy asks each of `pids` to quit (`force`: ends it) and then
+        // looks again. It closes only a program that still holds a file or
+        // folder on `mountPoints` and that it may close - never a service,
+        // the desktop's file manager or a program Windows cannot run
+        // without - so a pid that has meanwhile gone, or been given to
+        // another program, is left alone. True when the copy ran:
+        // `notClosed` names what it did not close and why, `holdersAfter`
+        // the holders as it sees them afterwards (finished here, as
+        // ListDriveHoldersAsAdministrator's list is). False when nothing was
+        // done - `declined` set when the person said No, otherwise `error`
+        // says why. BLOCKS until the prompt is answered and the programs
+        // have gone or had their time: a worker thread.
+        static bool CloseHoldersAsAdministrator(const std::vector<std::string>& mountPoints,
+                                                const std::vector<int64_t>& pids, bool force,
+                                                std::vector<DriveHolderNotClosed>* notClosed = nullptr,
+                                                std::vector<DriveHolder>* holdersAfter = nullptr,
+                                                bool* declined = nullptr,
+                                                std::string* error = nullptr);
         // Asks the program `pid` to quit and waits up to `waitMs` for it to
         // go: its windows are closed (Windows) or it gets SIGTERM, as when
         // the person quits it - it may still ask to save. `force` ends it at

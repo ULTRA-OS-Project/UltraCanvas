@@ -73,6 +73,7 @@
   "A share of the column": "Sütunun bir payı",
   "A submenu in a menu, a group of your own on a toolbar": "Menüde bir alt menü, araç çubuğunda size ait bir grup",
   "A subtotal after each item": "Her öğeden sonra bir ara toplam",
+  "A system service is not closed.": "Bir sistem hizmeti kapatılmaz.",
   "A to Z, smallest first": "A’dan Z’ye, en küçük önce",
   "A value field is summarised or shown in a way this program does not show.": "Bir değer alanı bu programın göstermediği bir şekilde özetleniyor veya gösteriliyor.",
   "A value is required in this cell.": "Bu hücrede bir değer gerekli.",
@@ -1502,6 +1503,7 @@
   "The program did not end.": "Program sonlanmadı.",
   "The program has no window to close. End it instead.": "Programın kapatılacak bir penceresi yok. Bunun yerine programı sonlandırın.",
   "The program is still running - it may be asking whether to save.": "Program hâlâ çalışıyor - kaydetmek isteyip istemediğinizi soruyor olabilir.",
+  "The programs could not be closed as administrator.": "Programlar yönetici olarak kapatılamadı.",
   "The programs using the drive could not be looked up.": "Sürücüyü kullanan programlar belirlenemedi.",
   "The proxy asks for a user name and password (HTTP 407).": "Proxy bir kullanıcı adı ve parola istiyor (HTTP 407).",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "Proxy ayarları ortaktır: her ULTRA OS uygulaması bir sonraki bağlantısından itibaren bu ayarlar üzerinden bağlanır. Burada bir proxy seçilene kadar sistemin proxy ayarları geçerlidir.",
@@ -1645,6 +1647,7 @@
   "Window": "Pencere",
   "Windows asks you to confirm once, at the end, for every item handed to the administrator.": "Windows, yöneticiye devredilen tüm öğeler için sonunda bir kez onay ister.",
   "Windows audio is not available.": "Windows sesi kullanılamıyor.",
+  "Windows cannot run without this program, so it is not closed.": "Windows bu program olmadan çalışamaz, bu yüzden kapatılmaz.",
   "Windows is asking for permission to delete \"{0}\".": "Windows, “{0}” öğesini silmek için izin istiyor.",
   "Windows is asking for permission to delete {n} item.": {
     "one": "Windows, {n} öğeyi silmek için izin istiyor.",

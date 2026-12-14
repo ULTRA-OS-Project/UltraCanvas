@@ -23,7 +23,7 @@
 // nothing to do.
 // Version: 1.4.0 - ListHolders (a daemon account's holder is a service), CloseHolder,
 //                  CanCloseHolder, CloseFileManagerWindows, ForceRemove;
-//                  AdministratorWouldSeeMore is false
+//                  AdministratorWouldSeeMore and CanCloseHolderAsAdministrator are false
 // Version: 1.3.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.2.0 - APFS: grouped by the physical disk, not the container
 // Version: 1.1.0 - one entry per drive (DiskArbitration's whole disk), named
@@ -338,6 +338,10 @@ bool CanCloseHolder(int64_t pid) {
     const pid_t target = static_cast<pid_t>(pid);
     return target > 0 && target != ::getpid() && ::kill(target, 0) == 0;
 }
+
+// No elevated helper here (ElevatedFileOperations has no backend): what this
+// process may not signal, nothing here closes.
+bool CanCloseHolderAsAdministrator(int64_t) { return false; }
 
 bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
     const pid_t target = static_cast<pid_t>(pid);

@@ -73,6 +73,7 @@
   "A share of the column": "कॉलम का एक भाग",
   "A submenu in a menu, a group of your own on a toolbar": "मेनू में एक उपमेनू, टूलबार पर आपका अपना समूह",
   "A subtotal after each item": "हर आइटम के बाद एक उप-योग",
+  "A system service is not closed.": "सिस्टम सेवा बंद नहीं की जाती।",
   "A to Z, smallest first": "A से Z, सबसे छोटा पहले",
   "A value field is summarised or shown in a way this program does not show.": "एक मान फ़ील्ड ऐसे तरीके से सारांशित या दिखाया गया है जो यह प्रोग्राम नहीं दिखाता।",
   "A value is required in this cell.": "इस सेल में एक मान आवश्यक है।",
@@ -1502,6 +1503,7 @@
   "The program did not end.": "प्रोग्राम समाप्त नहीं हुआ।",
   "The program has no window to close. End it instead.": "प्रोग्राम की कोई विंडो नहीं है जिसे बंद किया जा सके। इसके बजाय उसे समाप्त करें।",
   "The program is still running - it may be asking whether to save.": "प्रोग्राम अब भी चल रहा है - हो सकता है वह पूछ रहा हो कि सहेजना है या नहीं।",
+  "The programs could not be closed as administrator.": "प्रोग्रामों को व्यवस्थापक के रूप में बंद नहीं किया जा सका।",
   "The programs using the drive could not be looked up.": "ड्राइव का उपयोग करने वाले प्रोग्रामों का पता नहीं लगाया जा सका।",
   "The proxy asks for a user name and password (HTTP 407).": "प्रॉक्सी उपयोगकर्ता नाम और पासवर्ड माँग रहा है (HTTP 407)।",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "प्रॉक्सी सेटिंग्स साझा हैं: हर ULTRA OS ऐप्लिकेशन अपने अगले कनेक्शन से इन्हीं के माध्यम से कनेक्ट होता है। जब तक यहाँ कोई प्रॉक्सी नहीं चुना जाता, सिस्टम की प्रॉक्सी सेटिंग्स लागू होती हैं।",
@@ -1645,6 +1647,7 @@
   "Window": "विंडो",
   "Windows asks you to confirm once, at the end, for every item handed to the administrator.": "Windows अंत में एक बार, व्यवस्थापक को सौंपे गए सभी आइटम के लिए, पुष्टि करने को कहता है।",
   "Windows audio is not available.": "Windows ऑडियो उपलब्ध नहीं है।",
+  "Windows cannot run without this program, so it is not closed.": "Windows इस प्रोग्राम के बिना नहीं चल सकता, इसलिए इसे बंद नहीं किया जाता।",
   "Windows is asking for permission to delete \"{0}\".": "Windows “{0}” को हटाने की अनुमति मांग रहा है।",
   "Windows is asking for permission to delete {n} item.": {
     "one": "Windows {n} आइटम को हटाने की अनुमति मांग रहा है।",

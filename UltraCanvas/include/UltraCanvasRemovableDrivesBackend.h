@@ -3,7 +3,8 @@
 // backend. Applications include UltraCanvasRemovableDrives.h instead. The
 // core sorts what List returns and fills a missing reason.
 // Version: 1.1.0 - ListHolders, AdministratorWouldSeeMore, CloseHolder, CloseFileManagerWindows,
-//                  CanForceRemove, ForceRemove; CanCloseHolder; the elevated helper's report
+//                  CanForceRemove, ForceRemove; CanCloseHolder, CanCloseHolderAsAdministrator;
+//                  the elevated helper's reports (holders, programs not closed)
 // Version: 1.0.0
 // Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
@@ -52,6 +53,10 @@ namespace RemovableDrivesBackend {
     // Whether this process may close `pid` (not this process): it may signal
     // it, or open it to end it, and it runs in this desktop session.
     bool CanCloseHolder(int64_t pid);
+    // Whether an elevated copy of this process could close `pid` where this
+    // one may not: it runs in this desktop session and Windows can run
+    // without it. False where there is no elevated helper (all but Windows).
+    bool CanCloseHolderAsAdministrator(int64_t pid);
     bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error);
     int CloseFileManagerWindows(const std::vector<std::string>& mountPoints);
     bool CanForceRemove();
@@ -67,6 +72,14 @@ namespace RemovableDrivesBackend {
     constexpr const char* kHoldersHelperFlag = "--uc-elevated-drive-holders";
     std::string FormatHoldersReport(const std::vector<DriveHolder>& holders, const std::string& error);
     std::vector<DriveHolder> ParseHoldersReport(const std::string& report, std::string& error);
+
+    // UltraCanvasRemovableDrives::CloseHoldersAsAdministrator's task:
+    //   <exe> --uc-elevated-close-holders <report> close|end <pid>,<pid>... <mount point>...
+    // The copy writes the holders it sees afterwards, as above, and an
+    // "X\t<pid>\t<reason>" line per program it did not close.
+    constexpr const char* kCloseHoldersHelperFlag = "--uc-elevated-close-holders";
+    std::string FormatNotClosedReport(const std::vector<DriveHolderNotClosed>& notClosed);
+    std::vector<DriveHolderNotClosed> ParseNotClosedReport(const std::string& report);
 
 } // namespace RemovableDrivesBackend
 } // namespace UltraCanvas

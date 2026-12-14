@@ -35,7 +35,14 @@
   its tabs and its selection stay as they were. Without the helper (an MSIX
   package without the elevation capability) it says UltraFiler must be
   started with administrator rights.
-- **What cannot be closed is still named.** A system service, or a program
-  running as administrator or as another user, is listed with a **Can't be
-  closed** badge and the reason ("a system service"); **Close programs** and
-  **End programs** are offered only for the programs UltraFiler may close.
+- **What cannot be closed is still named.** A system service, or another
+  user's program, is listed with a **Can't be closed** badge and the reason
+  ("a system service"); **Close programs** and **End programs** are offered
+  only for the programs UltraFiler may close.
+- **Close as administrator (Windows).** A program started as administrator
+  is marked **Needs administrator rights to close**, and the dialog offers
+  **Close as administrator**: Windows asks for permission once, and a
+  second copy of UltraFiler asks the program to quit - **End as
+  administrator** if it did not - then says who still holds the drive. With
+  UltraFiler's own programs to close too, both buttons are offered, the
+  dialog widening to fit them.

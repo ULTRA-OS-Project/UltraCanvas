@@ -34,9 +34,25 @@
   it - not a service, not Explorer or Finder, not another user's program nor
   one running as administrator while this one does not. A caller names such
   a holder without offering to close it.
+- **Closing as administrator (Windows).** `DriveHolder::canCloseAsAdministrator`
+  marks a holder only an elevated program may close - one started as
+  administrator in the person's own session - and
+  `CloseHoldersAsAdministrator(mountPoints, pids, force)` closes it through
+  the elevated helper, after one consent prompt, and hands back what stayed
+  and who holds the drive now. The elevated copy closes a program only while
+  its own list shows it holding the drive and closable, so a program that
+  went meanwhile, or a reused process number, is left alone.
+- **Never a process Windows cannot run without.** `CloseHolder` and
+  `canClose` leave out the processes Windows marks critical (winlogon,
+  csrss, lsass...), and on Windows a holder running under a system account
+  (LocalSystem, LocalService, NetworkService, the window manager's) that is
+  not the caller's own counts as a service.
 - **UltraCanvasElevatedFileOperations runs other modules' tasks as
   administrator.** `RegisterHelperTask(flag, task)` adds a task to the
   elevated helper that deletes protected files, and `RunElevatedTask(flag,
   arguments)` runs it in an elevated copy of the program - one consent
   prompt - and returns its exit code and report. Only a registered flag is
-  ever started elevated.
+  ever started elevated. `ProcessIsElevated` now also asks the token's
+  integrity level: a program started with a token restricted from an
+  elevated one (`runas /trustlevel`) is a plain user's, and is offered the
+  administrator's retry like one.

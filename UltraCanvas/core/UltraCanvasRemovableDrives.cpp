@@ -5,9 +5,10 @@
 // OS/MSWindows/UltraCanvasWindowsRemovableDrives.cpp and
 // OS/MacOS/UltraCanvasMacOSRemovableDrives.mm.
 // Version: 1.2.0 - ListDriveHolders, AdministratorWouldSeeMore, CloseHolder, ForceRemove: the mount points handed over
-//                  in one spelling, holders sorted, this process never closed; canClose
-//                  worked out here; ListDriveHoldersAsAdministrator and the elevated
-//                  helper's task (registered with ElevatedFileOperations)
+//                  in one spelling, holders sorted, this process never closed; canClose and
+//                  canCloseAsAdministrator worked out here; ListDriveHoldersAsAdministrator,
+//                  CloseHoldersAsAdministrator and the elevated helper's tasks (registered with
+//                  ElevatedFileOperations)
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
 // Last Modified: 2026-12-14
@@ -22,6 +23,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <fstream>
+#include <set>
 
 #ifdef _WIN32
 #  include <process.h>   // _getpid
@@ -95,6 +97,11 @@ namespace {
             if (holder.pid == self) holder.isThisProcess = true;
             holder.canClose = !holder.isThisProcess && !holder.isSystemShell && !holder.isService &&
                               RemovableDrivesBackend::CanCloseHolder(holder.pid);
+            // What only an elevated copy may close - it has to be able to start.
+            holder.canCloseAsAdministrator = !holder.canClose && !holder.isThisProcess &&
+                                             !holder.isSystemShell && !holder.isService &&
+                                             ElevatedFileOperations::IsAvailable() &&
+                                             RemovableDrivesBackend::CanCloseHolderAsAdministrator(holder.pid);
         }
         std::stable_sort(holders.begin(), holders.end(), [](const DriveHolder& a, const DriveHolder& b) {
             if (a.isThisProcess != b.isThisProcess) return b.isThisProcess;   // this process last
@@ -127,10 +134,76 @@ namespace {
                                        : ElevatedFileOperations::kHelperExitPartial;
     }
 
+    // The pids of "<pid>,<pid>...": empty when one of them is not a pid.
+    std::vector<int64_t> ParsePidList(const std::string& text) {
+        std::vector<int64_t> pids;
+        size_t from = 0;
+        while (from <= text.size()) {
+            size_t comma = text.find(',', from);
+            if (comma == std::string::npos) comma = text.size();
+            const std::string field = text.substr(from, comma - from);
+            char* end = nullptr;
+            const long long pid = std::strtoll(field.c_str(), &end, 10);
+            if (field.empty() || pid <= 0 || !end || *end != '\0') return {};
+            pids.push_back(pid);
+            from = comma + 1;
+        }
+        return pids;
+    }
+
+    // The elevated copy's half of CloseHoldersAsAdministrator. It closes a
+    // pid only when it still holds the drive - in its own, elevated, list -
+    // and that list says it may be closed: a pid that went meanwhile, or now
+    // belongs to another program, is left alone, and so is a service, the
+    // desktop's file manager and anything Windows cannot run without. Then
+    // it looks again. 0 = all closed and the list written, 1 = something
+    // was not closed or the second look failed, 2 = the arguments made no
+    // sense.
+    int RunCloseHoldersHelperTask(const std::string& reportFile, const std::vector<std::string>& arguments) {
+        if (arguments.size() < 3 || (arguments[0] != "close" && arguments[0] != "end"))
+            return ElevatedFileOperations::kHelperExitBadArguments;
+        const bool force = arguments[0] == "end";
+        const std::vector<int64_t> pids = ParsePidList(arguments[1]);
+        if (pids.empty()) return ElevatedFileOperations::kHelperExitBadArguments;
+        const std::vector<std::string> mountPoints(arguments.begin() + 2, arguments.end());
+
+        std::vector<DriveHolderNotClosed> notClosed;
+        const std::vector<DriveHolder> before = UltraCanvasRemovableDrives::ListDriveHolders(mountPoints);
+        std::set<int64_t> done;
+        for (int64_t pid : pids) {
+            if (!done.insert(pid).second) continue;
+            const auto holder = std::find_if(before.begin(), before.end(),
+                                             [pid](const DriveHolder& h) { return h.pid == pid; });
+            if (holder == before.end()) continue;   // not on the drive (any more): nothing to close
+            if (!holder->canClose) {
+                notClosed.push_back({pid, holder->isService
+                                                  ? Tr("A system service is not closed.")
+                                                  : Tr("The program could not be closed.")});
+                continue;
+            }
+            std::string why;
+            if (!UltraCanvasRemovableDrives::CloseHolder(pid, force, &why)) notClosed.push_back({pid, why});
+        }
+
+        std::string error;
+        std::vector<DriveHolder> after = UltraCanvasRemovableDrives::ListDriveHolders(mountPoints, &error);
+        after.erase(std::remove_if(after.begin(), after.end(), [](const DriveHolder& h) { return h.isThisProcess; }),
+                    after.end());
+        std::ofstream report(PathFromUtf8(reportFile), std::ios::binary | std::ios::trunc);
+        if (!report) return ElevatedFileOperations::kHelperExitPartial;
+        report << RemovableDrivesBackend::FormatHoldersReport(after, error)
+               << RemovableDrivesBackend::FormatNotClosedReport(notClosed);
+        report.close();
+        return report && error.empty() && notClosed.empty() ? ElevatedFileOperations::kHelperExitOk
+                                                            : ElevatedFileOperations::kHelperExitPartial;
+    }
+
     // Known to every copy of the program before main(), the elevated one
-    // included, which finds it in ElevatedFileOperations::RunHelperIfRequested.
+    // included, which finds them in ElevatedFileOperations::RunHelperIfRequested.
     [[maybe_unused]] const bool holdersTaskRegistered = ElevatedFileOperations::RegisterHelperTask(
             RemovableDrivesBackend::kHoldersHelperFlag, &RunHoldersHelperTask);
+    [[maybe_unused]] const bool closeHoldersTaskRegistered = ElevatedFileOperations::RegisterHelperTask(
+            RemovableDrivesBackend::kCloseHoldersHelperFlag, &RunCloseHoldersHelperTask);
 } // namespace
 
 std::vector<DriveHolder> UltraCanvasRemovableDrives::ListDriveHolders(
@@ -176,6 +249,50 @@ bool UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator(const std::vect
         return fail(scanError);
     FinishHolders(found);
     holders = std::move(found);
+    return true;
+}
+
+bool UltraCanvasRemovableDrives::CloseHoldersAsAdministrator(const std::vector<std::string>& mountPoints,
+                                                             const std::vector<int64_t>& pids, bool force,
+                                                             std::vector<DriveHolderNotClosed>* notClosed,
+                                                             std::vector<DriveHolder>* holdersAfter,
+                                                             bool* declined, std::string* error) {
+    if (notClosed) notClosed->clear();
+    if (holdersAfter) holdersAfter->clear();
+    if (declined) *declined = false;
+    auto fail = [error](const std::string& detail) {
+        if (error) {
+            *error = Tr("The programs could not be closed as administrator.");
+            if (!detail.empty()) *error += " " + detail;
+        }
+        return false;
+    };
+    const std::vector<std::string> points = NormalizedMountPoints(mountPoints);
+    std::string pidList;
+    for (int64_t pid : pids) {
+        if (pid <= 0 || pid == ThisProcessId()) continue;   // never this process
+        if (!pidList.empty()) pidList += ',';
+        pidList += std::to_string(pid);
+    }
+    if (points.empty() || pidList.empty()) return fail("");
+    std::vector<std::string> arguments{force ? "end" : "close", pidList};
+    arguments.insert(arguments.end(), points.begin(), points.end());
+    const ElevatedFileOperations::ElevatedTaskResult result =
+            ElevatedFileOperations::RunElevatedTask(RemovableDrivesBackend::kCloseHoldersHelperFlag, arguments);
+    if (result.outcome == ElevatedFileOperations::ElevatedOutcome::Declined) {
+        if (declined) *declined = true;
+        return false;
+    }
+    if (result.outcome != ElevatedFileOperations::ElevatedOutcome::Completed) return fail(result.error);
+    // Bad arguments, or nothing written: the copy stopped before it could say.
+    if (result.exitCode == ElevatedFileOperations::kHelperExitBadArguments ||
+        (result.exitCode != ElevatedFileOperations::kHelperExitOk && result.report.empty()))
+        return fail("");
+    std::string scanError;
+    std::vector<DriveHolder> after = RemovableDrivesBackend::ParseHoldersReport(result.report, scanError);
+    FinishHolders(after);
+    if (holdersAfter) *holdersAfter = std::move(after);
+    if (notClosed) *notClosed = RemovableDrivesBackend::ParseNotClosedReport(result.report);
     return true;
 }
 
@@ -239,6 +356,33 @@ namespace RemovableDrivesBackend {
         }
         if (!error.empty()) out += "E\t" + ReportField(error) + "\n";
         return out;
+    }
+
+    std::string FormatNotClosedReport(const std::vector<DriveHolderNotClosed>& notClosed) {
+        std::string out;
+        for (const DriveHolderNotClosed& entry : notClosed)
+            out += "X\t" + std::to_string(entry.pid) + "\t" + ReportField(entry.reason) + "\n";
+        return out;
+    }
+
+    std::vector<DriveHolderNotClosed> ParseNotClosedReport(const std::string& report) {
+        std::vector<DriveHolderNotClosed> notClosed;
+        size_t start = 0;
+        while (start < report.size()) {
+            size_t end = report.find('\n', start);
+            if (end == std::string::npos) end = report.size();
+            std::string line = report.substr(start, end - start);
+            start = end + 1;
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.size() < 2 || line[0] != 'X' || line[1] != '\t') continue;
+            const size_t tab = line.find('\t', 2);
+            const std::string pidText = line.substr(2, tab == std::string::npos ? std::string::npos : tab - 2);
+            char* endOfPid = nullptr;
+            const long long pid = std::strtoll(pidText.c_str(), &endOfPid, 10);
+            if (pid <= 0 || !endOfPid || *endOfPid != '\0') continue;
+            notClosed.push_back({pid, tab == std::string::npos ? std::string() : line.substr(tab + 1)});
+        }
+        return notClosed;
     }
 
     std::vector<DriveHolder> ParseHoldersReport(const std::string& report, std::string& error) {
@@ -307,6 +451,7 @@ namespace RemovableDrivesBackend {
     }
     bool AdministratorWouldSeeMore() { return false; }
     bool CanCloseHolder(int64_t) { return false; }
+    bool CanCloseHolderAsAdministrator(int64_t) { return false; }
     bool CloseHolder(int64_t, bool, int, std::string& error) {
         error = Tr("The program could not be closed.");
         return false;

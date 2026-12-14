@@ -14,7 +14,8 @@
 // Other modules' tasks (NativeRunElevatedTask) go the same way: the flag,
 // the report file and their arguments on the command line, the answer in
 // the report.
-// Version: 1.3.0 - NativeRunElevatedTask; the start-and-wait shared with the delete
+// Version: 1.3.0 - NativeRunElevatedTask; the start-and-wait shared with the delete;
+//                  elevated means at high integrity too (not a token restricted from an elevated one)
 // Version: 1.2.0 - NativeCanStartElevatedCopy: not from an MSIX package without
 //                  allowElevation
 // Version: 1.1.0
@@ -210,16 +211,34 @@ namespace UltraCanvas {
 
         } // namespace
 
+        // The token says it is elevated, and it runs at high integrity or
+        // above - what an elevated process always does. A token restricted
+        // from an elevated one (SAFER's "normal user", runas /trustlevel)
+        // keeps the elevation flag but drops to medium integrity, its
+        // Administrators group for denying only: it can do what a plain
+        // user can, and an elevated copy would see and do more.
         bool NativeProcessIsElevated() {
             HANDLE token = nullptr;
             if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
                 return false;
             TOKEN_ELEVATION elevation = {};
             DWORD returned = 0;
-            const bool ok = GetTokenInformation(token, TokenElevation, &elevation,
-                                                sizeof(elevation), &returned) != FALSE;
+            bool elevated = GetTokenInformation(token, TokenElevation, &elevation,
+                                                sizeof(elevation), &returned) != FALSE &&
+                            elevation.TokenIsElevated != 0;
+            if (elevated) {
+                DWORD size = 0;
+                GetTokenInformation(token, TokenIntegrityLevel, nullptr, 0, &size);
+                std::vector<BYTE> label(size);
+                if (size >= sizeof(TOKEN_MANDATORY_LABEL) &&
+                    GetTokenInformation(token, TokenIntegrityLevel, label.data(), size, &size)) {
+                    const PSID sid = reinterpret_cast<const TOKEN_MANDATORY_LABEL*>(label.data())->Label.Sid;
+                    const DWORD rid = *GetSidSubAuthority(sid, *GetSidSubAuthorityCount(sid) - 1);
+                    elevated = rid >= SECURITY_MANDATORY_HIGH_RID;
+                }
+            }
             CloseHandle(token);
-            return ok && elevation.TokenIsElevated != 0;
+            return elevated;
         }
 
         bool NativeCanStartElevatedCopy() {

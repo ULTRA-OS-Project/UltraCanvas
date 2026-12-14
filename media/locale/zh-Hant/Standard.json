@@ -73,6 +73,7 @@
   "A share of the column": "欄寬的一部分",
   "A submenu in a menu, a group of your own on a toolbar": "在選單中為子選單，在工具列上為自訂群組",
   "A subtotal after each item": "每個項目後的小計",
+  "A system service is not closed.": "不會關閉系統服務。",
   "A to Z, smallest first": "A 到 Z，最小的在前",
   "A value field is summarised or shown in a way this program does not show.": "某個值欄位的摘要或顯示方式本程式無法顯示。",
   "A value is required in this cell.": "此儲存格需要輸入值。",
@@ -1484,6 +1485,7 @@
   "The program did not end.": "此程式並未結束。",
   "The program has no window to close. End it instead.": "此程式沒有可關閉的視窗。請改為結束它。",
   "The program is still running - it may be asking whether to save.": "此程式仍在執行，可能正在詢問是否儲存。",
+  "The programs could not be closed as administrator.": "無法以管理員身分關閉這些程式。",
   "The programs using the drive could not be looked up.": "無法查出正在使用此磁碟機的程式。",
   "The proxy asks for a user name and password (HTTP 407).": "Proxy 要求提供使用者名稱和密碼（HTTP 407）。",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "Proxy 設定為共用：每個 ULTRA OS 應用程式從下一次連線起都會透過這些設定連線。在此處選擇 Proxy 之前，將套用系統的 Proxy 設定。",
@@ -1627,6 +1629,7 @@
   "Window": "視窗",
   "Windows asks you to confirm once, at the end, for every item handed to the administrator.": "對於所有交由管理員處理的項目，Windows 只會在最後要求確認一次。",
   "Windows audio is not available.": "Windows 音訊無法使用。",
+  "Windows cannot run without this program, so it is not closed.": "Windows 少了此程式便無法執行，因此不會關閉它。",
   "Windows is asking for permission to delete \"{0}\".": "Windows 正在要求刪除「{0}」的權限。",
   "Windows is asking for permission to delete {n} item.": {
     "other": "Windows 正在要求刪除 {n} 個項目的權限。"

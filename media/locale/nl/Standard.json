@@ -73,6 +73,7 @@
   "A share of the column": "Een deel van de kolom",
   "A submenu in a menu, a group of your own on a toolbar": "Een submenu in een menu, een eigen groep op een werkbalk",
   "A subtotal after each item": "Een subtotaal na elk item",
+  "A system service is not closed.": "Een systeemservice wordt niet gesloten.",
   "A to Z, smallest first": "A tot Z, kleinste eerst",
   "A value field is summarised or shown in a way this program does not show.": "Een waardeveld wordt samengevat of getoond op een manier die dit programma niet toont.",
   "A value is required in this cell.": "Deze cel moet een waarde bevatten.",
@@ -1502,6 +1503,7 @@
   "The program did not end.": "Het programma is niet beëindigd.",
   "The program has no window to close. End it instead.": "Het programma heeft geen venster om te sluiten. Beëindig het in plaats daarvan.",
   "The program is still running - it may be asking whether to save.": "Het programma is nog actief - mogelijk vraagt het of er moet worden opgeslagen.",
+  "The programs could not be closed as administrator.": "De programma's konden niet als beheerder worden gesloten.",
   "The programs using the drive could not be looked up.": "De programma's die het station gebruiken, konden niet worden opgezocht.",
   "The proxy asks for a user name and password (HTTP 407).": "De proxy vraagt om een gebruikersnaam en wachtwoord (HTTP 407).",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "De proxy-instellingen worden gedeeld: elke ULTRA OS-toepassing maakt via deze instellingen verbinding, vanaf de volgende verbinding. Zolang hier geen proxy is gekozen, gelden de proxy-instellingen van het systeem.",
@@ -1645,6 +1647,7 @@
   "Window": "Venster",
   "Windows asks you to confirm once, at the end, for every item handed to the administrator.": "Windows vraagt u aan het eind één keer om bevestiging voor alle items die aan de beheerder zijn overgedragen.",
   "Windows audio is not available.": "Windows-audio is niet beschikbaar.",
+  "Windows cannot run without this program, so it is not closed.": "Windows kan niet zonder dit programma, dus het wordt niet gesloten.",
   "Windows is asking for permission to delete \"{0}\".": "Windows vraagt toestemming om '{0}' te verwijderen.",
   "Windows is asking for permission to delete {n} item.": {
     "one": "Windows vraagt toestemming om {n} item te verwijderen.",

@@ -26,15 +26,19 @@
 //     a helper that stops answering is left behind and another carries on
 //     after the handle it hangs on.
 //   - CloseHolder: WM_CLOSE to the program's windows, as its close box
-//     would; forced, TerminateProcess. Never Explorer, which is the taskbar
+//     would; forced, TerminateProcess. Never a process Windows cannot run
+//     without (IsProcessCritical: winlogon, csrss, lsass...), and never
+//     Explorer, which is the taskbar
 //     and the desktop too: CloseFileManagerWindows closes the Explorer
 //     windows showing the drive instead (the shell's window list,
 //     IShellWindows, and each one's Quit).
 //   - ForceRemove: each volume written out, locked if it can be, dismounted
 //     anyway - the handles programs hold on it go dead - then ejected as
 //     SafelyRemove ejects.
-// Version: 1.2.0 - ListHolders (with the debug privilege when elevated; a session-0 holder is a
-//                  service), AdministratorWouldSeeMore, CanCloseHolder, CloseHolder, ForceRemove
+// Version: 1.2.0 - ListHolders (with the debug privilege when elevated; a session-0 holder, or one
+//                  under a system account not this process's own, is a service),
+//                  AdministratorWouldSeeMore, CanCloseHolder, CanCloseHolderAsAdministrator,
+//                  CloseHolder (never a critical process), ForceRemove
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
 // Last Modified: 2026-12-14
@@ -46,12 +50,14 @@
 #endif
 
 #include "UltraCanvasRemovableDrivesBackend.h"
+#include "UltraCanvasElevatedFileOperations.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -542,14 +548,66 @@ namespace {
         }
     }
 
-    bool ProcessIsElevated() {
+    // Whether Windows cannot run without the process - winlogon, csrss,
+    // smss, wininit, services, lsass: the system marks them critical, and
+    // ending one stops the computer. `process` is opened with
+    // PROCESS_QUERY_LIMITED_INFORMATION at least. IsProcessCritical is
+    // Windows 8.1's; asked for by name, as older SDK headers lack it.
+    bool IsCritical(HANDLE process) {
+        using IsProcessCriticalFn = BOOL(WINAPI*)(HANDLE, PBOOL);
+        static const auto isCritical = reinterpret_cast<IsProcessCriticalFn>(reinterpret_cast<void*>(
+                ::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"), "IsProcessCritical")));
+        BOOL critical = FALSE;
+        return isCritical && isCritical(process, &critical) && critical;
+    }
+
+    // The account `process` runs under (its token's user), into `user`.
+    // False when its token cannot be read: another user's process, unless
+    // this one is elevated.
+    bool TokenUserOf(HANDLE process, std::vector<BYTE>& user) {
         HANDLE token = nullptr;
-        if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
-        TOKEN_ELEVATION elevation{};
-        DWORD size = sizeof(elevation);
-        const bool ok = ::GetTokenInformation(token, TokenElevation, &elevation, size, &size) != 0;
+        if (!::OpenProcessToken(process, TOKEN_QUERY, &token)) return false;
+        DWORD size = 0;
+        ::GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+        bool ok = false;
+        if (size >= sizeof(TOKEN_USER)) {
+            user.resize(size);
+            ok = ::GetTokenInformation(token, TokenUser, user.data(), size, &size) != 0;
+        }
         ::CloseHandle(token);
-        return ok && elevation.TokenIsElevated != 0;
+        return ok;
+    }
+
+    // One of the system's own accounts: LocalSystem, LocalService,
+    // NetworkService, and the virtual ones the window manager (DWM-n,
+    // S-1-5-90-...) and the font driver host (UMFD-n, S-1-5-96-...) run as.
+    bool IsSystemAccount(PSID sid) {
+        if (!sid || !::IsValidSid(sid)) return false;
+        if (::IsWellKnownSid(sid, WinLocalSystemSid) || ::IsWellKnownSid(sid, WinLocalServiceSid) ||
+            ::IsWellKnownSid(sid, WinNetworkServiceSid))
+            return true;
+        const SID_IDENTIFIER_AUTHORITY nt = SECURITY_NT_AUTHORITY;
+        const PSID_IDENTIFIER_AUTHORITY authority = ::GetSidIdentifierAuthority(sid);
+        if (!authority || std::memcmp(authority, &nt, sizeof(nt)) != 0 || *::GetSidSubAuthorityCount(sid) < 1)
+            return false;
+        const DWORD first = *::GetSidSubAuthority(sid, 0);
+        return first == 90 || first == 96;
+    }
+
+    // Whether `pid` runs under a system account that is not this process's
+    // own (a program started by a service, as on a CI runner, is not told
+    // apart from it). False when its account cannot be read.
+    bool RunsAsOtherSystemAccount(DWORD pid, const std::vector<BYTE>& ownUser) {
+        HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!process) return false;
+        std::vector<BYTE> user;
+        const bool read = TokenUserOf(process, user);
+        ::CloseHandle(process);
+        if (!read) return false;
+        const PSID sid = reinterpret_cast<const TOKEN_USER*>(user.data())->User.Sid;
+        if (!IsSystemAccount(sid)) return false;
+        return ownUser.size() < sizeof(TOKEN_USER) ||
+               !::EqualSid(sid, reinterpret_cast<const TOKEN_USER*>(ownUser.data())->User.Sid);
     }
 
     // SeDebugPrivilege on for as long as it lives, then back as it was: with
@@ -593,8 +651,10 @@ namespace {
     constexpr auto kScanCeiling = std::chrono::seconds(20);
 } // namespace
 
+// Elevated as ElevatedFileOperations reckons it - the helper that would look
+// is offered by the same rule.
 bool AdministratorWouldSeeMore() {
-    return !ProcessIsElevated();
+    return !ElevatedFileOperations::ProcessIsElevated();
 }
 
 std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints, std::string& error) {
@@ -707,6 +767,8 @@ std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints
 
     DWORD ownSession = 0;
     ::ProcessIdToSessionId(self, &ownSession);
+    std::vector<BYTE> ownUser;
+    TokenUserOf(::GetCurrentProcess(), ownUser);
     for (const auto& [pid, files] : found) {
         DriveHolder holder;
         holder.pid = pid;
@@ -730,9 +792,13 @@ std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints
         holder.isSystemShell = IsExplorer(holder.program);
         // Session 0 is the services' own, where no one signs in - unless this
         // process runs there too (started by a service, as a CI runner may
-        // be), when nothing is told apart that way.
+        // be), when nothing is told apart that way. In any session, the
+        // system's own accounts are the services' and the window manager's
+        // (seen when elevated: another account's token is not readable
+        // otherwise).
         DWORD session = 0;
-        holder.isService = ownSession != 0 && ::ProcessIdToSessionId(pid, &session) && session == 0;
+        holder.isService = (ownSession != 0 && ::ProcessIdToSessionId(pid, &session) && session == 0) ||
+                           RunsAsOtherSystemAccount(pid, ownUser);
         out.push_back(holder);
     }
     return out;
@@ -808,21 +874,46 @@ namespace {
     }
 } // namespace
 
+namespace {
+    bool InThisSession(DWORD pid) {
+        DWORD session = 0, mine = 0;
+        return ::ProcessIdToSessionId(pid, &session) && ::ProcessIdToSessionId(::GetCurrentProcessId(), &mine) &&
+               session == mine;
+    }
+} // namespace
+
 // What CloseHolder needs: the program in this desktop session (its windows
 // are the ones WM_CLOSE reaches) and opened as CloseHolder opens it - not
-// another user's, not an elevated one when this process is not.
+// another user's, not an elevated one when this process is not - and not
+// one Windows cannot run without.
 bool CanCloseHolder(int64_t pid) {
     const DWORD target = static_cast<DWORD>(pid);
-    if (pid <= 0 || target == ::GetCurrentProcessId()) return false;
-    DWORD session = 0, mine = 0;
-    if (!::ProcessIdToSessionId(target, &session) || !::ProcessIdToSessionId(::GetCurrentProcessId(), &mine) ||
-        session != mine)
-        return false;
+    if (pid <= 0 || target == ::GetCurrentProcessId() || !InThisSession(target)) return false;
     HANDLE process = ::OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
                                    target);
     if (!process) return false;
+    const bool critical = IsCritical(process);
     ::CloseHandle(process);
-    return true;
+    return !critical;
+}
+
+// What an elevated copy could close: a program in this desktop session (its
+// windows are on this desktop; another user's session is theirs), not
+// critical and not under a system account. Only what this process can read
+// of it is asked - an administrator's program answers that much - and
+// when it cannot be read, nothing is offered. The elevated copy decides
+// again from its own list before it closes anything.
+bool CanCloseHolderAsAdministrator(int64_t pid) {
+    const DWORD target = static_cast<DWORD>(pid);
+    if (pid <= 0 || target == ::GetCurrentProcessId() || !InThisSession(target)) return false;
+    HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, target);
+    if (!process) return false;
+    bool closable = !IsCritical(process);
+    std::vector<BYTE> user;
+    if (closable && TokenUserOf(process, user))
+        closable = !IsSystemAccount(reinterpret_cast<const TOKEN_USER*>(user.data())->User.Sid);
+    ::CloseHandle(process);
+    return closable;
 }
 
 bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
@@ -836,6 +927,11 @@ bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
     if (!process) {
         if (::GetLastError() == ERROR_INVALID_PARAMETER) return true;   // already gone
         error = Tr("The program belongs to another user, to the system or to an administrator, and cannot be closed from here.");
+        return false;
+    }
+    if (IsCritical(process)) {
+        ::CloseHandle(process);
+        error = Tr("Windows cannot run without this program, so it is not closed.");
         return false;
     }
     {

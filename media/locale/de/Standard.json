@@ -73,6 +73,7 @@
   "A share of the column": "Ein Anteil der Spalte",
   "A submenu in a menu, a group of your own on a toolbar": "Ein Untermenü in einem Menü, eine eigene Gruppe in einer Symbolleiste",
   "A subtotal after each item": "Ein Teilergebnis nach jedem Element",
+  "A system service is not closed.": "Ein Systemdienst wird nicht geschlossen.",
   "A to Z, smallest first": "A bis Z, kleinste zuerst",
   "A value field is summarised or shown in a way this program does not show.": "Ein Wertfeld wird auf eine Weise zusammengefasst oder angezeigt, die dieses Programm nicht darstellt.",
   "A value is required in this cell.": "In dieser Zelle ist ein Wert erforderlich.",
@@ -1502,6 +1503,7 @@
   "The program did not end.": "Das Programm wurde nicht beendet.",
   "The program has no window to close. End it instead.": "Das Programm hat kein Fenster, das geschlossen werden kann. Beenden Sie es stattdessen.",
   "The program is still running - it may be asking whether to save.": "Das Programm läuft noch – möglicherweise fragt es, ob gespeichert werden soll.",
+  "The programs could not be closed as administrator.": "Die Programme konnten nicht als Administrator geschlossen werden.",
   "The programs using the drive could not be looked up.": "Die Programme, die das Laufwerk verwenden, konnten nicht ermittelt werden.",
   "The proxy asks for a user name and password (HTTP 407).": "Der Proxy verlangt einen Benutzernamen und ein Passwort (HTTP 407).",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "Die Proxy-Einstellungen werden gemeinsam genutzt: Jede ULTRA OS-Anwendung verbindet sich ab ihrer nächsten Verbindung darüber. Solange hier kein Proxy gewählt ist, gelten die Proxy-Einstellungen des Systems.",
@@ -1645,6 +1647,7 @@
   "Window": "Fenster",
   "Windows asks you to confirm once, at the end, for every item handed to the administrator.": "Windows fragt am Ende einmal nach einer Bestätigung für alle Elemente, die an den Administrator übergeben wurden.",
   "Windows audio is not available.": "Windows-Audio ist nicht verfügbar.",
+  "Windows cannot run without this program, so it is not closed.": "Windows kann ohne dieses Programm nicht laufen, daher wird es nicht geschlossen.",
   "Windows is asking for permission to delete \"{0}\".": "Windows fragt nach der Berechtigung, „{0}“ zu löschen.",
   "Windows is asking for permission to delete {n} item.": {
     "one": "Windows fragt nach der Berechtigung, {n} Element zu löschen.",

@@ -949,7 +949,9 @@ private:
     // windows on the drive first), ask the programs holding it to quit and
     // remove, end them and remove, take the drive from under them - or only
     // look for who holds it, as administrator, through the elevated helper.
-    enum class DriveRemovalStep { Remove, ClosePrograms, EndPrograms, Force, LookAsAdministrator };
+    enum class DriveRemovalStep {
+        Remove, ClosePrograms, EndPrograms, Force, LookAsAdministrator, CloseAsAdministrator, EndAsAdministrator
+    };
     struct DriveRemovalAnswer {
         bool removed = false;
         std::string error;                  // why the system refused
@@ -957,15 +959,19 @@ private:
         std::string holdersError;           // why they could not be looked up
         std::vector<std::string> notClosed; // "Word (4312): still running - ..."
         bool lookedAsAdministrator = false; // the holders are an elevated copy's list
-        bool declined = false;              // LookAsAdministrator: No at the consent prompt
+        bool declined = false;              // an elevated step: No at the consent prompt
+        bool elevatedRan = false;           // Close / End as administrator: the elevated copy ran
+        std::vector<int64_t> askedAsAdministrator;   // ... and the programs it was asked to close
     };
     void RunDriveRemovalStep(DriveRemovalStep step, std::vector<DriveHolder> programs = {});
     void OnDriveRemovalAnswer(DriveRemovalStep step, const DriveRemovalAnswer& answer);
     // The refusal, who holds the drive and what each holds, and the steps:
-    // Try again, Close programs (each asked to quit, as its Quit would),
-    // End programs (for those that did not), Force remove (Windows, macOS:
-    // after a warning that what those programs have not saved is lost),
-    // Cancel.
+    // Look as administrator (nothing found that can be closed), Try again,
+    // Close programs (each asked to quit, as its Quit would), End programs
+    // (for those that did not), Close / End as administrator (programs only
+    // an elevated copy may close, after Windows' consent prompt), Force
+    // remove (Windows, macOS: after a warning that what those programs have
+    // not saved is lost), Cancel.
     void ShowDriveInUseDialog(const DriveRemovalAnswer& answer);
     void ConfirmForceRemove();
     // The removal is over - done or given up: the watch hold lifts.

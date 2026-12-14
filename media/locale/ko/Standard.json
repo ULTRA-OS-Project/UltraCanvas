@@ -73,6 +73,7 @@
   "A share of the column": "열의 일부",
   "A submenu in a menu, a group of your own on a toolbar": "메뉴에서는 하위 메뉴, 도구 모음에서는 사용자 그룹",
   "A subtotal after each item": "각 항목 뒤에 부분합",
+  "A system service is not closed.": "시스템 서비스는 닫지 않습니다.",
   "A to Z, smallest first": "A에서 Z, 작은 것부터",
   "A value field is summarised or shown in a way this program does not show.": "값 필드가 이 프로그램에서 보여 주지 않는 방식으로 요약되거나 표시됩니다.",
   "A value is required in this cell.": "이 셀에는 값이 필요합니다.",
@@ -1484,6 +1485,7 @@
   "The program did not end.": "프로그램이 종료되지 않았습니다.",
   "The program has no window to close. End it instead.": "이 프로그램에는 닫을 창이 없습니다. 대신 프로그램을 종료하세요.",
   "The program is still running - it may be asking whether to save.": "프로그램이 아직 실행 중입니다. 저장할지 묻고 있을 수 있습니다.",
+  "The programs could not be closed as administrator.": "관리자 권한으로 프로그램을 닫을 수 없습니다.",
   "The programs using the drive could not be looked up.": "드라이브를 사용하는 프로그램을 확인할 수 없습니다.",
   "The proxy asks for a user name and password (HTTP 407).": "프록시에서 사용자 이름과 암호를 요구합니다(HTTP 407).",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "프록시 설정은 공유됩니다. 모든 ULTRA OS 애플리케이션은 다음 연결부터 이 설정을 통해 연결합니다. 여기서 프록시를 선택하기 전까지는 시스템 프록시 설정이 적용됩니다.",
@@ -1627,6 +1629,7 @@
   "Window": "창",
   "Windows asks you to confirm once, at the end, for every item handed to the administrator.": "관리자에게 넘겨진 모든 항목에 대해 Windows에서 마지막에 한 번만 확인을 요청합니다.",
   "Windows audio is not available.": "Windows 오디오를 사용할 수 없습니다.",
+  "Windows cannot run without this program, so it is not closed.": "Windows는 이 프로그램 없이 실행될 수 없으므로 닫지 않습니다.",
   "Windows is asking for permission to delete \"{0}\".": "Windows에서 \"{0}\"을(를) 삭제할 권한을 요청하고 있습니다.",
   "Windows is asking for permission to delete {n} item.": {
     "other": "Windows에서 항목 {n}개를 삭제할 권한을 요청하고 있습니다."

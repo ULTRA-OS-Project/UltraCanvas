@@ -20,7 +20,8 @@
 //   - No ForceRemove: a lazy unmount only hides the mount while the
 //     programs keep writing to the device, so pulling it then loses data.
 // Version: 1.2.0 - ListHolders (a system account's holder is a service), CloseHolder,
-//                  CanCloseHolder; CanForceRemove and AdministratorWouldSeeMore are false,
+//                  CanCloseHolder; CanForceRemove, AdministratorWouldSeeMore and
+//                  CanCloseHolderAsAdministrator are false,
 //                  CloseFileManagerWindows 0
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
@@ -429,6 +430,10 @@ bool CanCloseHolder(int64_t pid) {
     const pid_t target = static_cast<pid_t>(pid);
     return target > 0 && target != ::getpid() && ::kill(target, 0) == 0;
 }
+
+// No elevated helper here (ElevatedFileOperations has no backend): what this
+// process may not signal, nothing here closes.
+bool CanCloseHolderAsAdministrator(int64_t) { return false; }
 
 bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
     const pid_t target = static_cast<pid_t>(pid);

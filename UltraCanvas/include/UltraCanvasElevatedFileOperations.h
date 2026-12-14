@@ -94,7 +94,9 @@ namespace UltraCanvas {
         bool IsAvailable();
 
         // Whether this process already runs with administrator rights
-        // (Windows: the token's elevation state). False elsewhere.
+        // (Windows: the token is elevated and runs at high integrity or
+        // above - one restricted from an elevated token, at medium, is a
+        // plain user's). False elsewhere.
         bool ProcessIsElevated();
 
         // Whether `ec`, from a failed std::filesystem operation, is the
