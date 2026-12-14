@@ -51,6 +51,9 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.70.0 - StatEntryForPath reads with GetFileAttributesExW on Windows (a Thai / CJK /
+//                  emoji name had no date); ReadForDisplay fills path-only rows of the delete
+//                  question; an operation list's Modified column measured to its dates
 // Version: 1.69.0 - the delete question in the progress window's look: the entry's icon beside the
 //                  question and the folder as breadcrumbs, a strip of figures (type / size /
 //                  date, or size / files / folders as the walks land), the note in a tinted box
@@ -3280,6 +3283,21 @@ namespace UltraCanvas {
         if (e.category == FilerFileCategory::Archive) e.isArchive = true;
     }
 
+#if defined(_WIN32) || defined(_WIN64)
+    namespace {
+        // A FILETIME (100 ns steps since 1601) as a time_t (seconds since
+        // 1970); 0 - no date - for one before 1970, which would wrap round.
+        std::time_t FileTimeToTimeT(const FILETIME& ft) {
+            constexpr unsigned long long kUnixEpoch = 116444736000000000ULL;
+            ULARGE_INTEGER u;
+            u.LowPart = ft.dwLowDateTime;
+            u.HighPart = ft.dwHighDateTime;
+            if (u.QuadPart < kUnixEpoch) return 0;
+            return static_cast<std::time_t>((u.QuadPart - kUnixEpoch) / 10000000ULL);
+        }
+    }
+#endif
+
     bool UltraCanvasFilerWidget::StatEntryForPath(const std::string& path,
                                                   FilerEntry& e) const {
         std::error_code ec;
@@ -3301,14 +3319,33 @@ namespace UltraCanvas {
         }
         e.extension = e.isDirectory ? "" : LowerExtension(e.name);
 
+#if defined(_WIN32) || defined(_WIN64)
+        // The wide call, as the folder listing makes it: a narrow ::stat reads
+        // the name in the ANSI code page and fails on one it cannot hold -
+        // Thai, CJK, emoji - and such an entry (a search result, a row of the
+        // delete question's list) was shown with no date.
+        WIN32_FILE_ATTRIBUTE_DATA fad{};
+        if (GetFileAttributesExW(native.c_str(), GetFileExInfoStandard, &fad)) {
+            e.modifiedTime = FileTimeToTimeT(fad.ftLastWriteTime);
+            e.createdTime = FileTimeToTimeT(fad.ftCreationTime);
+            e.isReadOnly = (fad.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
+        }
+#else
         struct stat sb{};
         if (::stat(path.c_str(), &sb) == 0) {
             e.modifiedTime = sb.st_mtime;
             e.createdTime = sb.st_ctime;
             e.isReadOnly = (sb.st_mode & S_IWUSR) == 0;
         }
+#endif
         ApplyEntryTypeInfo(e);
         return true;
+    }
+
+    FilerEntry UltraCanvasFilerWidget::ReadForDisplay(const FilerEntry& e) const {
+        if (!e.typeName.empty() && e.modifiedTime != 0) return e;
+        FilerEntry read;
+        return StatEntryForPath(e.path, read) ? read : e;
     }
 
     // What a shortcut resolved to, kept between rescans. A folder watcher
@@ -3732,16 +3769,8 @@ namespace UltraCanvas {
                 if (!e.isDirectory)
                     e.size = (uint64_t(fad.nFileSizeHigh) << 32) |
                              fad.nFileSizeLow;
-                auto toTimeT = [](const FILETIME& ft) {
-                    ULARGE_INTEGER u;
-                    u.LowPart = ft.dwLowDateTime;
-                    u.HighPart = ft.dwHighDateTime;
-                    // FILETIME epoch (1601) to Unix epoch, 100ns to seconds.
-                    return time_t((u.QuadPart - 116444736000000000ULL) /
-                                  10000000ULL);
-                };
-                e.modifiedTime = toTimeT(fad.ftLastWriteTime);
-                e.createdTime = toTimeT(fad.ftCreationTime);
+                e.modifiedTime = FileTimeToTimeT(fad.ftLastWriteTime);
+                e.createdTime = FileTimeToTimeT(fad.ftCreationTime);
                 e.isReadOnly =
                         (fad.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
             }
@@ -6204,11 +6233,7 @@ namespace UltraCanvas {
         // carries no type and no date: the display's own reading of it, for
         // the icon and the figures. One that cannot be read here (a remote
         // drive, an archive) stays as it came.
-        FilerEntry shown = victims.front();
-        if (shown.typeName.empty() || !shown.modifiedTime) {
-            FilerEntry read;
-            if (StatEntryForPath(shown.path, read)) shown = std::move(read);
-        }
+        const FilerEntry shown = ReadForDisplay(victims.front());
         // The dialog's own colours, as the progress window takes them: the
         // dialog is drawn in the theme's, whatever the display's style is.
         const ThemeRoles& roles = UltraCanvasTheme::Current().roles;
@@ -6917,20 +6942,51 @@ namespace UltraCanvas {
         // Name and reason alone (the summary): the name up to 45 % of the
         // list, the reason the rest - a reason in German or Finnish runs far
         // longer than "In use", and a fixed column cut it off mid-word.
+        constexpr int kScrollbarAndBorder = 18;
         int nameWidth = details ? (notes ? 230 : 270) : 280;
         int reasonWidth = details ? 90 : 260;
         if (notes && !details && !labels && width > 0) {
-            constexpr int kScrollbarAndBorder = 18;
             const int room = std::max(300, width - kScrollbarAndBorder);
             nameWidth = std::min(280, room * 45 / 100);
             reasonWidth = room - nameWidth;
         }
+        // Modified as wide as the longest date it shows, as the person's
+        // formats write it: "12/14/2026 3:12 PM" is half again as long as
+        // "14.12.2026 15:12", and a fixed 130 px cut the English one off
+        // while the list had room to spare. The dates are measured in the
+        // rows' font where a context is at hand (the widget is on a window) -
+        // an estimate per character still cut "PM" off - and estimated
+        // without one. The name takes what the other columns leave of the
+        // list, so the room is used, not left empty at the right.
+        constexpr int kSizeWidth = 80, kLabelWidth = 76, kCellPadding = 12;
+        const float rowFont = style.smallFontSize > 0.0f ? style.smallFontSize : 11.0f;
+        int modifiedWidth = 130;
+        if (details) {
+            IRenderContext* mctx = measureContext ? measureContext : GetRenderContext();
+            if (mctx) mctx->PushState();
+            auto widthOf = [mctx](const std::string& text, float size) {
+                if (!mctx) return EstimatedTextWidth(text, size);
+                mctx->SetFontSize(size);
+                return static_cast<float>(mctx->GetTextLineWidth(text));
+            };
+            float widest = widthOf(Tr("Modified"), 10.0f);
+            for (const FilerEntry& e : listed)
+                if (e.modifiedTime)
+                    widest = std::max(widest, widthOf(FormatTime(e.modifiedTime), rowFont));
+            if (mctx) mctx->PopState();
+            modifiedWidth = std::max(110, static_cast<int>(std::ceil(widest)) + kCellPadding + 8);
+            if (width > 0) {
+                const int others = (labels ? kLabelWidth : 0) + kSizeWidth + modifiedWidth
+                                 + (notes ? reasonWidth : 0);
+                nameWidth = std::max(180, width - kScrollbarAndBorder - others);
+            }
+        }
         auto model = std::make_shared<UltraCanvasMultiColumnListModel>();
-        if (labels) model->AddColumn(ListColumnDef("", 76));
+        if (labels) model->AddColumn(ListColumnDef("", kLabelWidth));
         model->AddColumn(ListColumnDef(Tr("Name"), nameWidth));
         if (details) {
-            model->AddColumn(ListColumnDef(Tr("Size"), 80, TextAlignment::Right));
-            model->AddColumn(ListColumnDef(Tr("Modified"), 130));
+            model->AddColumn(ListColumnDef(Tr("Size"), kSizeWidth, TextAlignment::Right));
+            model->AddColumn(ListColumnDef(Tr("Modified"), modifiedWidth));
         }
         if (notes) model->AddColumn(ListColumnDef(details ? "" : Tr("Reason"), reasonWidth));
         for (size_t i = 0; i < listed.size(); ++i) {
@@ -6966,7 +7022,7 @@ namespace UltraCanvas {
         delegate->iconColumn = labels ? 1 : 0;
         delegate->drawIcon = [this](IRenderContext* ctx, const FilerEntry& e,
                                     const Rect2Di& r) { DrawEntryIcon(ctx, e, r); };
-        delegate->SetFontSize(style.smallFontSize > 0.0f ? style.smallFontSize : 11.0f);
+        delegate->SetFontSize(rowFont);
         delegate->SetRowHeight(kOperationListRowHeight);
         list->SetModel(model);
         list->SetDelegate(delegate);
@@ -9205,9 +9261,13 @@ namespace UltraCanvas {
         size_t listedTotal = 0;
         std::string listCaption;
         if (victims.size() > 1) {
+            // Entries handed in by their paths (a delete from the folder
+            // tree) carry no type and no date: each row shown is read as the
+            // display would list it, for its icon and its Modified column.
             listedTotal = victims.size();
-            listed.assign(victims.begin(), victims.begin() +
-                          static_cast<std::ptrdiff_t>(std::min(victims.size(), kOperationListRows)));
+            const size_t rows = std::min(victims.size(), kOperationListRows);
+            listed.reserve(rows);
+            for (size_t i = 0; i < rows; ++i) listed.push_back(ReadForDisplay(victims[i]));
         } else if (victims.front().isDirectory) {
             const FilerEntry& folder = victims.front();
             std::error_code ec;

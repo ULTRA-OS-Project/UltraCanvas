@@ -12,6 +12,10 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.2.0 - several entries handed in by path list with their dates; the Modified
+//                  column as wide as its dates, the name taking the rest of the list;
+//                  waits for a permanent delete to finish (the listing shows it gone)
+//                  instead of leaving the operation open at the end
 // Version: 1.1.0 - one folder is asked about as a folder: Delete folder "Old"?
 // Version: 1.0.0
 // Last Modified: 2026-12-14
@@ -22,6 +26,8 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasFilerWidget.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasListModel.h"
+#include "UltraCanvasListView.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasWindow.h"
@@ -202,10 +208,45 @@ int main() {
          LabelText("FilerOpFigure2Name") == Tr("Modified"));
     TEST("a file gets no list: the question names it", !Has("FilerOpList"));
     TEST("Delete permanently is offered", Answer(Tr("Delete permanently")));
+    // Until the widget has finished the delete, not only until the file is
+    // gone: the worker removes it a poll (100 ms) before the widget closes
+    // the operation and lists the folder again. Left open, the operation was
+    // still running when the window was torn down, and the widget's end of it
+    // reached into the half-destroyed window.
     PumpUntil(app, window, [&]() {
-        return UltraCanvasDialogManager::GetCurrentModalDialog() == nullptr && !Exists(root / "note.txt");
+        return UltraCanvasDialogManager::GetCurrentModalDialog() == nullptr && !Exists(root / "note.txt") &&
+               filer->GetEntries().size() == 1;
     });
     TEST("answered with Delete permanently, the file is gone", !Exists(root / "note.txt"));
+    TEST("and the listing no longer shows it", filer->GetEntries().size() == 1);
+
+    // ----- Several entries handed in by their paths (a delete from the folder
+    // tree): each row is read as the display lists it, and the Modified
+    // column is as wide as its dates, the name taking the rest -----
+    filer->ConfirmDeletePaths({PathToUtf8(old / "a.txt"), PathToUtf8(old / "b.txt"),
+                               PathToUtf8(old / "Inner")});
+    PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() != nullptr; });
+    question = UltraCanvasDialogManager::GetCurrentModalDialog();
+    auto* list = question ? dynamic_cast<UltraCanvasListView*>(question->FindChildById("FilerOpList"))
+                          : nullptr;
+    auto* rows = list ? dynamic_cast<UltraCanvasMultiColumnListModel*>(list->GetModel()) : nullptr;
+    TEST("several entries are listed", rows && rows->GetItemCount() == 3 && rows->GetColumnCount() == 3);
+    bool dated = rows && rows->GetItemCount() == 3;
+    for (int r = 0; dated && r < rows->GetItemCount(); ++r)
+        dated = rows->GetItem(r).labels.size() == 3 && !rows->GetItem(r).labels[2].empty();
+    TEST("each row handed in by its path has its date", dated);
+    if (rows && rows->GetColumnCount() == 3 && list) {
+        const int name = rows->GetColumnDef(0).width, size = rows->GetColumnDef(1).width,
+                  modified = rows->GetColumnDef(2).width;
+        const int listWidth = static_cast<int>(list->GetWidth());
+        TEST("the Modified column is at least as wide as before", modified >= 110);
+        TEST("the columns use the list's width (" + std::to_string(name + size + modified) + " of " +
+             std::to_string(listWidth) + ")",
+             name + size + modified <= listWidth && name + size + modified >= listWidth - 24);
+    }
+    Answer(Tr("Cancel"));
+    PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() == nullptr; });
+    TEST("Cancel keeps them", Exists(old / "a.txt") && Exists(old / "Inner"));
 
     fs::remove_all(root, ec);
     std::cerr << std::endl << (testCount - failCount) << "/" << testCount << " passed" << std::endl;

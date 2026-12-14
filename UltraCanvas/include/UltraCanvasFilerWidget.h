@@ -104,6 +104,8 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.69.0 - ReadForDisplay: an entry handed in by its path alone, read as the display
+//                   lists it (type, icon, date) before an operation dialog lists it
 // Version: 1.68.0 - the delete question in the progress window's look (BuildDeleteSummary): the
 //                   entry's icon, the question and where, a strip of figures, the note in a
 //                   tinted box (OperationDialogSpec::noteTone)
@@ -3277,6 +3279,11 @@ namespace UltraCanvas {
         // Fills `e` by stat-ing `path` (name, sizes, times, type info); false
         // when the path no longer exists. Used by the file-list display.
         bool StatEntryForPath(const std::string& path, FilerEntry& e) const;
+        // `e` as the display lists it: an entry handed in by its path alone
+        // (EntriesForPaths - a delete from the folder tree) has no type, no
+        // icon and no date, and is read with StatEntryForPath; one that
+        // cannot be read here (a remote drive, an archive) comes back as is.
+        FilerEntry ReadForDisplay(const FilerEntry& e) const;
         // The per-entry finishing pass every listing gets: weight, attribute
         // letters, shortcut resolution and the info column (the shortcut's
         // target, a compression ratio, or whatever infoProvider returns).
