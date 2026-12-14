@@ -2919,7 +2919,7 @@ jobs:
             ColorPickerDesignSelectorTest ColorPickerDragTest
             ColorPickerSaveSpaceTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
-            DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
+            DialogFooterWidthTest DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
             EmbeddedWindowFrameTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
             FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest

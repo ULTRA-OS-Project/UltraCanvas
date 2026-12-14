@@ -9632,16 +9632,6 @@ void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
     if (UltraCanvasRemovableDrives::CanForceRemove())
         steps.push_back({Tr("Force remove"), DialogResult::Abort, DialogButtonRole::Destructive});
     steps.push_back({Tr("Cancel"), DialogResult::Cancel, DialogButtonRole::Cancel});
-    // Wide enough for the row of buttons, which does not wrap: five of them,
-    // or long labels in another language, need more than the usual width.
-    // About 7 px a character (13 for a CJK one, a three-byte UTF-8 sequence
-    // or longer) and 38 px a button around it, generously.
-    int buttonsWidth = 60;
-    for (const Step& step : steps) {
-        buttonsWidth += 38;
-        for (unsigned char c : step.label)
-            if ((c & 0xC0) != 0x80) buttonsWidth += c >= 0xE0 ? 13 : 7;
-    }
 
     DialogConfig cfg;
     cfg.title = Tr("Safely remove");
@@ -9649,7 +9639,10 @@ void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
     cfg.message = TrF("{0} is still in use and cannot be removed yet.", name);
     cfg.details = details;
     cfg.buttons = DialogButtons::NoButtons;   // the steps are added below
-    cfg.width = std::max(620, buttonsWidth);
+    // The width the message reads well at. The dialog widens itself when its
+    // row of buttons - five of them, or long labels in another language -
+    // needs more.
+    cfg.width = 620;
     cfg.height = 320;
     auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
     if (!dialog) {
