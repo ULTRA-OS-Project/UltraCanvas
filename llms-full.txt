@@ -124432,6 +124432,22 @@ again, and where share prices come from. You can have several news or
 stocks cards, each with its own feed or symbols. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
+**Moving and sizing the cards.** The cards start in rows, as many to a row as
+the screen is wide. Drag a card by its title - or anywhere on it that is not
+a button, a headline or a field - to put it where you want it; from then on
+every card stays where it is, and a card you add goes to the first free
+spot. Drag the grip in a card's bottom-right corner to make it wider,
+narrower, taller or shorter: what it shows is laid out again for the new
+width, and a card you gave a height scrolls what does not fit - a taller news
+card lists up to 30 headlines, a taller weather card the whole week, a taller
+clock is larger. A double click on the grip gives the card its standard size
+back. A card follows the mouse as you drag it, and when you let go it settles
+on a grid of 16 pixels - the gap between the cards in rows - so cards line up
+with each other and keep even gaps; a card twice as wide as the standard one
+is as wide as two side by side. Hold **Shift** as you let go to leave a card
+exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards back in rows, at the
+sizes you gave them. Places and sizes are kept with the board.
+
 ## 5. Settings
 
 UltraDesktop's settings are the **Desktop** page of **UOS-Settings**. Click
@@ -125352,8 +125368,18 @@ UOS-Settings is followed within a second.
   and `std::filesystem::space`, and updated in place) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
-  **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
+  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
+  **Remove** on each card. A card is dragged by its surface (a press no
+  button, headline or field takes bubbles to the board, which moves the
+  card after four pixels) and sized at a grip in its bottom-right corner;
+  the first drag gives every card a place of its own (`position: absolute`
+  in the board's padding box), a card added after that gets the first free
+  spot, and **Arrange** puts them back in the flex rows. A card follows the
+  pointer and settles on a 16 px grid, the board's gap, on the release
+  (Shift held then: where it was let go); the standard card is
+  336 px, 21 steps, so the rows already sit on it. A card given a
+  height scrolls its contents and is built for its width once it is
+  released. All cards share one cache (`UltraDesktopWidgetHub`)
   that the desktop's timer refreshes every `refreshMinutes` on worker
   threads, so the board, the weather panel and the bar item never fetch the
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
@@ -125561,7 +125587,10 @@ search gave it and its coordinates; none until one is chosen), `units`
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
-(air quality at the weather's place). Without `board` the board starts
+(air quality at the weather's place). A card dragged to a place of its own
+has `x` and `y` (pixels from the board's top left; without them it follows
+the others in rows), and one sized at its corner `width` and `height`
+(without them the standard 336 px wide, as tall as what it shows). Without `board` the board starts
 with a clock, the weather, the BBC's world news and five stocks.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with
@@ -125721,6 +125750,27 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/widget-cards-move-and-size.md
+==============================================================================
+
+- **Widget cards are moved and sized by hand.** Drag a card on the widget
+  board by its title (or anywhere on it that is not a button, a headline or a
+  field) to put it where you want it: from the first drag on, every card keeps
+  its own place, and a card added later goes to the first free spot. The grip
+  in a card's bottom-right corner sizes it - what it shows is laid out again
+  for the new width, and a card given a height scrolls what does not fit: a
+  taller news card lists up to 30 headlines, a taller weather card the whole
+  week, a taller clock is larger. A double click on the grip gives the card
+  its standard size back, and **Arrange** in the board's bar puts the cards
+  back in rows at the sizes they have. A card follows the mouse while it is
+  dragged and settles on a 16-pixel grid - the gap between the cards - when
+  it is let go, so cards line up and keep even gaps (a card made twice as
+  wide is as wide as two side by side); hold **Shift** as you let go to keep
+  it exactly where you dropped it. The standard card is 336 pixels wide (was 340), a
+  whole number of grid steps. Places and sizes are kept in the
+  settings (`x`, `y`, `width`, `height` on each of `widgets.board`).
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
