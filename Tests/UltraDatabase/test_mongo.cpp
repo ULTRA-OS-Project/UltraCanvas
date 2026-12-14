@@ -5,6 +5,7 @@
 // cursors, the error codes a caller reacts to, a read-only connection,
 // cancelling a running operation, the introspection and the server views,
 // and a batch of different documents inserted in one call.
+// Version: 0.2.1 - a replacement that is an array refused; an update that is a pipeline
 // Version: 0.2.0 - mongo_insert_batch: UltraDb_DocInsertBatch ordered and not
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -216,6 +217,19 @@ TEST(mongo_update_upsert_delete) {
     std::vector<std::string> docs;
     REQUIRE(UltraDb_DocFind(kMongo, "ut_upd", R"({"_id": 1})", {}, {}, docs).success);
     REQUIRE(Has(docs[0], "\"replaced\" : true"));
+    // A replacement is a document: an array is refused, not written as {"0": ...}.
+    UltraDbResult r = UltraDb_DocUpdate(kMongo, "ut_upd", R"({"_id": ?})", R"( [{"n": ?}])", { 1, 7 },
+                                        UltraDbDocUpdate::Replace, false, w);
+    REQUIRE(r.code == UltraDbResultCode::InvalidArgument);
+    REQUIRE(Has(r.message, "the replacement is a JSON array"));
+    // An update may be a pipeline of stages.
+    r = UltraDb_DocUpdate(kMongo, "ut_upd", R"({"_id": ?})", R"([{"$set": {"m": {"$add": ["$n", ?]}}}])", { 1, 5 },
+                          UltraDbDocUpdate::One, false, w);
+    if (!r) std::printf("         %s\n", r.message.c_str());
+    REQUIRE(r.success);
+    REQUIRE_EQ(w.modified, int64_t(1));
+    REQUIRE(UltraDb_DocFind(kMongo, "ut_upd", R"({"_id": 1})", {}, {}, docs).success);
+    REQUIRE(Has(docs[0], "\"n\" : 100") && Has(docs[0], "\"m\" : 105") && !Has(docs[0], "\"0\""));
     int64_t deleted = 0;
     REQUIRE(UltraDb_DocDelete(kMongo, "ut_upd", R"({"n": {"$gte": ?}})", { 10 }, false, deleted).success);
     REQUIRE_EQ(deleted, int64_t(1));

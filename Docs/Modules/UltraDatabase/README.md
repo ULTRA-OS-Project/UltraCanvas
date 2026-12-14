@@ -22,7 +22,7 @@ the app code hard-codes.
 > statements, transactions and versioned migrations are built and tested —
 > `UltraCanvas/{include,core}/UltraDatabase/`, library target `UltraDatabase`
 > (`libultradatabase.a`), test suite `Tests/UltraDatabase`
-> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 129 tests, the PostgreSQL, MySQL,
+> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 133 tests, the PostgreSQL, MySQL,
 > SQL Server and MongoDB ones against a live server where one is configured). The **PostgreSQL**
 > driver (`UltraDatabasePostgresDriver.cpp`, over libpq) is built whenever
 > libpq is found at configure time; it takes `?` placeholders, verifies TLS by
@@ -195,13 +195,16 @@ the placeholder style (`?`, `$1`, `:name`) is normalised per driver, so
 callers never concatenate user input into SQL.
 
 ```cpp
+// The app's own flag bits, as its schema stores them.
+constexpr int64_t kFlagSeen = 1, kFlagAnswered = 2;
+
 // One-shot read. Values are bound, never interpolated.
 UltraDbResultSet rs;
 if (UltraDb_Query("mail",
         "SELECT uid, subject, flags FROM messages "
         "WHERE folder = ? AND (flags & ?) = 0 "
         "ORDER BY date DESC LIMIT ?",
-        { "INBOX", UltraDbFlag_Seen, 50 }, rs)) {
+        { "INBOX", kFlagSeen, 50 }, rs)) {
     for (const auto& row : rs) {
         uint32_t     uid     = row["uid"].AsU32();
         std::string  subject = row["subject"].AsString();
@@ -211,7 +214,7 @@ if (UltraDb_Query("mail",
 // One-shot write. Returns affected-row count in the result.
 UltraDbResult r = UltraDb_Exec("mail",
     "UPDATE messages SET flags = flags | ? WHERE uid = ?",
-    { UltraDbFlag_Answered, uid });
+    { kFlagAnswered, uid });
 
 // Prepared statement, reused in a loop.
 UltraDbHandle stmt = UltraDb_Prepare("mail",
@@ -224,15 +227,12 @@ UltraDb_Finalize(stmt);
 // Transaction — all-or-nothing.
 UltraDbHandle tx = UltraDb_Begin("mail");
 UltraDb_ExecInTx(tx, "UPDATE folders SET uidnext = ? WHERE name = ?", { next, "INBOX" });
-UltraDb_ExecInTx(tx, "INSERT INTO messages(...) VALUES(...)", { ... });
+UltraDb_ExecInTx(tx, "INSERT INTO messages(uid, folder) VALUES(?, ?)", { next, "INBOX" });
 UltraDb_Commit(tx);        // or UltraDb_Rollback(tx)
 
-// Async query (planned, Stage 2) — result delivered on a worker thread.
-UltraDbHandle h = UltraDb_QueryAsync("crm",
-    "SELECT * FROM contacts WHERE name ILIKE ?", { "%" + term + "%" },
-    [](const UltraDbResultSet& rs) {
-        // runs on the UltraDatabase worker pool — post to UI thread
-    });
+// Async queries are planned (Stage 2): UltraDb_QueryAsync will deliver the
+// result to a callback on the UltraDatabase worker pool. Until then, run a
+// query on a thread of the app's own and post the rows to the UI thread.
 
 // Streaming cursor for large result sets: a page at a time, never all of it.
 UltraDbHandle cur = UltraDb_OpenCursor("crm", "SELECT * FROM events WHERE day > ?", { since });
@@ -331,10 +331,10 @@ each reports. Names are quoted with backticks.
 **MariaDB.** Open a MariaDB server with `driver = "mariadb"` (or `"mysql"`:
 the same driver). What only MariaDB has works through the same calls: a
 sequence (10.3+) is listed as `UltraDbObjectKind::Sequence` and read with
-`SELECT NEXTVAL(seq)`; `INSERT ... RETURNING` and `DELETE ... RETURNING`
+`SELECT NEXT VALUE FOR seq` (or `nextval(seq)`); `INSERT ... RETURNING` and `DELETE ... RETURNING`
 (10.5+) are run with `UltraDb_Query`, which hands back their rows; the
 `UUID` and `INET6` types are `Text`, bound and read as their text form; a
-`DEFAULT NEXTVAL(seq)` or `DEFAULT (expression)` column reports that
+`DEFAULT nextval(seq)` or `DEFAULT (expression)` column reports that
 expression as its default.
 
 **Microsoft SQL Server.** Open it with `driver = "sqlserver"` (or `"mssql"`).
@@ -423,7 +423,9 @@ one refused: its place in the list, the result code, the server's code
 (`11000` a duplicate key, `121` a validation rule) and `duplicateKey`, so an
 import can leave out what the collection already has, as `mongoimport`
 does. Ordered, the first refused ends it. JSON that does not parse, or is
-an array, is refused before it is sent. The result is the first refusal
+an array, is refused before it is sent - as a replacement
+(`UltraDbDocUpdate::Replace`) is, while an update of fields may be a
+pipeline of stages (`[{"$set": ...}]`). The result is the first refusal
 (`document 7: ...`), `affectedRows` what was written. A document store
 without a batch of its own (`IUltraDbDocumentStore::InsertBatch`) inserts
 them one at a time.

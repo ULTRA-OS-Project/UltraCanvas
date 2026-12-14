@@ -30,6 +30,7 @@
 //
 // Built only when libmongoc is found (ULTRADATABASE_HAS_MONGO); without it
 // the driver is not registered, and a "mongodb" connection says so.
+// Version: 0.2.1 - a replace refuses a JSON array as its replacement, as an insert does
 // Version: 0.2.0 - InsertBatch: one insertMany, ordered or not, each document refused reported;
 //                 a JSON array is not taken as a document to insert
 // Version: 0.1.1
@@ -164,17 +165,18 @@ bool Parse(const std::string& json, const char* what, Doc& out, UltraDbResult& e
     return true;
 }
 
-// A document to insert: JSON that parses, and an object - libbson would take
-// an array as one with the keys "0", "1" (an update may be a pipeline, so
-// Parse itself takes both).
-bool ParseDocument(const std::string& json, Doc& out, UltraDbResult& error) {
+// A document to insert or to replace one with: JSON that parses, and an
+// object - libbson would take an array as one with the keys "0", "1" and
+// write it so. (An update of fields may be a pipeline, an array, so Parse
+// itself takes both.)
+bool ParseDocument(const std::string& json, const char* what, Doc& out, UltraDbResult& error) {
     const size_t first = json.find_first_not_of(" \t\r\n");
     if (first != std::string::npos && json[first] == '[') {
         error = UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                     "the document is a JSON array, not a document ({...})", kDriverId);
+                                     std::string(what) + " is a JSON array, not a document ({...})", kDriverId);
         return false;
     }
-    return Parse(json, "the document", out, error);
+    return Parse(json, what, out, error);
 }
 
 // ===== ERRORS =====
@@ -461,7 +463,7 @@ public:
         std::vector<std::string> ids;
         for (size_t i = 0; i < documents.size(); ++i) {
             Doc parsed;
-            if (!ParseDocument(documents[i], parsed, r)) {
+            if (!ParseDocument(documents[i], "the document", parsed, r)) {
                 if (documents.size() > 1) r.message = "document " + std::to_string(i + 1) + ": " + r.message;
                 return r;
             }
@@ -509,7 +511,7 @@ public:
         for (size_t i = 0; i < documents.size(); ++i) {
             Doc parsed;
             UltraDbResult r;
-            if (!ParseDocument(documents[i], parsed, r)) {
+            if (!ParseDocument(documents[i], "the document", parsed, r)) {
                 UltraDbDocumentError refused;
                 refused.index = i;
                 refused.code = r.code;
@@ -661,7 +663,11 @@ public:
         if (config_.readOnly) return ReadOnly(mode == UltraDbDocUpdate::Replace ? "a replace" : "an update");
         UltraDbResult r;
         Doc query, change;
-        if (!Parse(filter, "the filter", query, r) || !Parse(update, "the update", change, r)) return r;
+        if (!Parse(filter, "the filter", query, r)) return r;
+        // A replacement is a document; an update, operators or a pipeline.
+        if (mode == UltraDbDocUpdate::Replace ? !ParseDocument(update, "the replacement", change, r)
+                                              : !Parse(update, "the update", change, r))
+            return r;
         ULTRADB_MONGO_COLLECTION(collection);
         Doc opts(BCON_NEW("upsert", BCON_BOOL(upsert)));
         if (UpdateTakesComment()) BSON_APPEND_UTF8(opts.b, "comment", tag_.c_str());

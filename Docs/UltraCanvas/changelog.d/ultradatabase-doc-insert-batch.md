@@ -8,6 +8,8 @@
   refused ends it. A document store without a batch of its own inserts them
   one at a time (`IUltraDbDocumentStore::InsertBatch`'s default).
 - **UltraDatabase: a JSON array is not a document.** `UltraDb_DocInsert`,
-  `UltraDb_DocInsertMany` and the batch refuse `[...]` with
-  `InvalidArgument`; libbson took it as a document with the fields `"0"`,
-  `"1"`, ...
+  `UltraDb_DocInsertMany`, the batch and `UltraDb_DocUpdate`'s `Replace`
+  refuse `[...]` with `InvalidArgument`; libbson took it as a document with
+  the fields `"0"`, `"1"`, ... and MongoDB wrote it so. An update of `One` or
+  `Many` still takes an array - a pipeline of stages
+  (`[{"$set": {"total": {"$add": ["$net", "$tax"]}}}]`).

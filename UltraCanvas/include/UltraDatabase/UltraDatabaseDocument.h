@@ -60,6 +60,7 @@
 //   for (const UltraDbDocumentError& refused : written.errors)
 //       if (!refused.duplicateKey) { /* refused.index, refused.message */ }
 //
+// Version: 0.2.1 - a replacement that is a JSON array is refused
 // Version: 0.2.0 - UltraDb_DocInsertBatch: different documents in one batch, each one refused reported
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -103,7 +104,7 @@ struct UltraDbDocumentWrite {
 enum class UltraDbDocUpdate {
     One,        // the first document the filter matches
     Many,       // every document it matches
-    Replace     // the first, replaced whole by the update document (no operators)
+    Replace     // the first, replaced whole by the update document (no operators; a JSON array is refused)
 };
 
 // Insert one document. Without an _id it is given an ObjectId, returned in
@@ -150,8 +151,10 @@ UltraDbResult UltraDb_DocCount(const std::string& connection, const std::string&
                                const std::string& filter, const UltraDbParams& params, int64_t& count);
 
 // Update (or replace) what `filter` matches; `params` bind the filter's `?`
-// first, then the update's. With `upsert`, a filter that matches nothing
-// inserts a document instead (out.upsertedId).
+// first, then the update's. An update is operators (`{"$set": ...}`) or a
+// pipeline of stages (`[{"$set": ...}]`); a replacement is a document, and a
+// JSON array given as one is refused (InvalidArgument). With `upsert`, a
+// filter that matches nothing inserts a document instead (out.upsertedId).
 UltraDbResult UltraDb_DocUpdate(const std::string& connection, const std::string& collection,
                                 const std::string& filter, const std::string& update,
                                 const UltraDbParams& params, UltraDbDocUpdate mode, bool upsert,
