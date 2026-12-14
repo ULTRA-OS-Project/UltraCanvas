@@ -18,6 +18,7 @@ set(ULTRADESKTOP_UI_DIR ${CMAKE_CURRENT_LIST_DIR}/ui)
 set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppCatalogue.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppCategories.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppProperties.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppStarter.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopBluetoothPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCategoryBoard.cpp

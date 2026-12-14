@@ -1434,6 +1434,7 @@ if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopAppStarterTest...")
     add_executable(UltraDesktopAppStarterTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopAppStarterTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppProperties.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppCatalogue.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppCategories.cpp
