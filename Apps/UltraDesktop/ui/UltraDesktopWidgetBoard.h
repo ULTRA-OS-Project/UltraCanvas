@@ -27,7 +27,10 @@
 // it (DesktopWidget::width, height); a card given a height scrolls what does
 // not fit, and a news card then lists more headlines. A double click on the
 // grip gives the card its standard size back; the bar's Arrange puts the
-// cards back in rows, at the sizes they have.
+// cards back in rows, at the sizes they have. A card follows the pointer
+// freely and settles on a 16 px grid - the board's gap - when it is let go,
+// unless Shift is held then.
+// Version: 0.3.1 - a card moved or sized settles on a 16 px grid on release (Shift: where let go)
 // Version: 0.3.0 - the cards dragged to a place of their own and sized at their corner; Arrange
 // Version: 0.2.0 - the system monitor and air quality cards; WidgetBoardHooks::traffic
 // Version: 0.1.1 - WidgetBoardHooks::openSettings (Add widget > Widget settings)

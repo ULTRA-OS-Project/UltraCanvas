@@ -524,7 +524,11 @@ narrower, taller or shorter: what it shows is laid out again for the new
 width, and a card you gave a height scrolls what does not fit - a taller news
 card lists up to 30 headlines, a taller weather card the whole week, a taller
 clock is larger. A double click on the grip gives the card its standard size
-back. **Arrange** in the board's bar puts the cards back in rows, at the
+back. A card follows the mouse as you drag it, and when you let go it settles
+on a grid of 16 pixels - the gap between the cards in rows - so cards line up
+with each other and keep even gaps; a card twice as wide as the standard one
+is as wide as two side by side. Hold **Shift** as you let go to leave a card
+exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards back in rows, at the
 sizes you gave them. Places and sizes are kept with the board.
 
 ## 5. Settings

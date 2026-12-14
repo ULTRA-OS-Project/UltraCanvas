@@ -1,5 +1,8 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.3.1 - a card moved or sized settles on a 16 px grid, the board's gap, when it is
+//                  released (Shift held then: where it was let go);
+//                  the standard card is 336 px wide, 21 steps of it, so the rows sit on the grid
 // Version: 0.3.0 - a card is dragged to a place of its own and sized at its corner grip; the
 //                  contents follow the card's width, a card given a height scrolls them; Arrange
 // Version: 0.2.1 - the cards' rows packed at the top: with few cards the board shared its
@@ -41,7 +44,12 @@ namespace UltraDesktop {
 
 namespace {
 
-constexpr float kCardWidth = 340;
+// The grid a card is moved and sized on: the board's gap and padding, so a
+// card put next to another leaves the gap the rows leave. The standard width
+// is a whole number of steps (21), so the rows' cards sit on it too and a
+// card made two columns wide (688) lines up with two in a row.
+constexpr float kGrid = 16;
+constexpr float kCardWidth = 336;
 constexpr float kCardPadding = 24;              // CardStyle::padding on both sides
 constexpr float kBarHeight = 52;
 constexpr float kBoardPadding = 16;
@@ -57,6 +65,8 @@ constexpr float kGripSize = 14;                 // the size grip, in the card's 
 constexpr float kGripReach = 18;                // how near the corner a press sizes the card
 constexpr float kDataScrollbar = 8;             // the scrollbar of a card given a height
 constexpr float kDragThreshold = 4;             // a press moves this far before the card follows
+
+float Snap(float value) { return std::round(value / kGrid) * kGrid; }
 
 float CardWidthOf(const DesktopWidget& widget) {
     return widget.width > 0 ? std::clamp(widget.width, kMinCardWidth, kMaxCardWidth) : kCardWidth;
@@ -347,8 +357,10 @@ void UltraDesktopWidgetBoard::FreeCards() {
         auto found = views_.find(w.id);
         if (found == views_.end() || w.IsPlaced()) continue;
         const Rect2Df bounds = found->second.card->GetBounds();
-        w.x = std::max(0.0f, bounds.x - left);
-        w.y = std::max(0.0f, bounds.y - top);
+        // On the grid: the rows' second line starts wherever the first one's
+        // tallest card ends.
+        w.x = std::max(0.0f, Snap(bounds.x - left));
+        w.y = std::max(0.0f, Snap(bounds.y - top));
     }
     for (const DesktopWidget& w : settings_.widgets.board) {
         auto found = views_.find(w.id);
@@ -454,6 +466,7 @@ bool UltraDesktopWidgetBoard::OnEvent(const UCEvent& event) {
                 }
             }
             if (drag_.mode == CardDrag::Mode::Move) {
+                // The card follows the pointer; it settles on the grid on the release.
                 const float maxX = std::max(0.0f, BoardWidth() + 2 * kBoardPadding - drag_.start.width);
                 widget->x = std::clamp(drag_.start.x + dx, 0.0f, maxX);
                 widget->y = std::max(0.0f, drag_.start.y + dy);
@@ -479,6 +492,25 @@ bool UltraDesktopWidgetBoard::OnEvent(const UCEvent& event) {
             if (mode == CardDrag::Mode::Pending) return true;   // a press that did not move
             DesktopWidget* widget = settings_.widgets.FindWidget(id);
             auto found = views_.find(id);
+            if (widget && found != views_.end() && !event.shift) {
+                // Let go: onto the grid (Shift held: just where it is). The
+                // limits are whole grid steps, and so is the room to the
+                // board's right edge, rounded down.
+                const float room = BoardWidth() + 2 * kBoardPadding;
+                if (mode == CardDrag::Mode::Move) {
+                    const float width = found->second.card->GetWidth();
+                    const float maxX = std::max(0.0f, std::floor((room - width) / kGrid) * kGrid);
+                    widget->x = std::clamp(Snap(widget->x), 0.0f, maxX);
+                    widget->y = std::max(0.0f, Snap(widget->y));
+                } else {
+                    const float roomX = widget->IsPlaced() ? room - widget->x : BoardWidth();
+                    const float maxWidth = std::max(kMinCardWidth, std::floor(std::min(kMaxCardWidth, roomX) / kGrid) * kGrid);
+                    widget->width = std::clamp(Snap(widget->width), kMinCardWidth, maxWidth);
+                    widget->height = std::clamp(Snap(widget->height), kMinCardHeight, kMaxCardHeight);
+                }
+                SizeCard(*widget, found->second);
+                cards_->InvalidateLayout();
+            }
             if (widget && found != views_.end() && mode == CardDrag::Mode::Resize) {
                 // The contents again, for the new width (and the headlines a height has room for).
                 if (FillCard(*widget, found->second, false)) cards_->InvalidateLayout();

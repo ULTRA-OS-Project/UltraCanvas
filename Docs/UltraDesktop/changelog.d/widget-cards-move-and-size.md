@@ -7,5 +7,10 @@
   taller news card lists up to 30 headlines, a taller weather card the whole
   week, a taller clock is larger. A double click on the grip gives the card
   its standard size back, and **Arrange** in the board's bar puts the cards
-  back in rows at the sizes they have. Places and sizes are kept in the
+  back in rows at the sizes they have. A card follows the mouse while it is
+  dragged and settles on a 16-pixel grid - the gap between the cards - when
+  it is let go, so cards line up and keep even gaps (a card made twice as
+  wide is as wide as two side by side); hold **Shift** as you let go to keep
+  it exactly where you dropped it. The standard card is 336 pixels wide (was 340), a
+  whole number of grid steps. Places and sizes are kept in the
   settings (`x`, `y`, `width`, `height` on each of `widgets.board`).

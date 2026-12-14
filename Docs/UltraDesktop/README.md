@@ -621,7 +621,10 @@ UOS-Settings is followed within a second.
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
   in the board's padding box), a card added after that gets the first free
-  spot, and **Arrange** puts them back in the flex rows. A card given a
+  spot, and **Arrange** puts them back in the flex rows. A card follows the
+  pointer and settles on a 16 px grid, the board's gap, on the release
+  (Shift held then: where it was let go); the standard card is
+  336 px, 21 steps, so the rows already sit on it. A card given a
   height scrolls its contents and is built for its width once it is
   released. All cards share one cache (`UltraDesktopWidgetHub`)
   that the desktop's timer refreshes every `refreshMinutes` on worker
@@ -834,7 +837,7 @@ Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
 (air quality at the weather's place). A card dragged to a place of its own
 has `x` and `y` (pixels from the board's top left; without them it follows
 the others in rows), and one sized at its corner `width` and `height`
-(without them the standard 340 px wide, as tall as what it shows). Without `board` the board starts
+(without them the standard 336 px wide, as tall as what it shows). Without `board` the board starts
 with a clock, the weather, the BBC's world news and five stocks.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with
