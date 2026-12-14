@@ -173,7 +173,7 @@ void Card(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& c, float pad
 // label keeps it through a change of look.
 std::shared_ptr<UltraCanvas::UltraCanvasLabel> Text(const std::string& id, const std::string& text, float size,
                                                     Look color, bool bold = false, float height = -1);
-// A label that wraps, `lines` lines high.
+// A label that wraps, as tall as its text (`lines` is the first guess, before layout).
 std::shared_ptr<UltraCanvas::UltraCanvasLabel> Paragraph(const std::string& id, const std::string& text,
                                                          float size, Look color, int lines);
 // A section caption in small capitals: "CONTROLS".

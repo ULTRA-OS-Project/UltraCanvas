@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterStyle.cpp
+// Version: 0.3.1 - Paragraph is as tall as its wrapped text, not `lines` x (size + 7), which cut the last line
 // Version: 0.3.0 - a dark look: cards, texts, buttons, switches, inputs and tables take their colours from the
 //                  look in force and again when it changes (UltraCanvasThemeFollow)
 // Version: 0.2.0
@@ -197,6 +198,9 @@ std::shared_ptr<UltraCanvasLabel> Paragraph(const std::string& id, const std::st
     auto label = Text(id, text, size, color, false, static_cast<float>(lines) * (size + 7.0f));
     label->SetWrap(TextWrap::WrapWord);
     label->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
+    // As tall as the wrapped text: the line count is only the first guess, and
+    // a fixed height of it cut the last line off (lines are taller than size + 7).
+    label->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     return label;
 }
 
