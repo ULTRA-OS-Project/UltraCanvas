@@ -108452,8 +108452,8 @@ FILE: Docs/Modules/UltraAI/Adapters.md
 
 # UltraAI Adapters
 
-**Version:** 0.1.0
-**Last Modified:** 2026-10-07
+**Version:** 0.2.0
+**Last Modified:** 2026-12-13
 
 ## Overview
 
@@ -108488,6 +108488,7 @@ and friends report what this build actually has.
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
+| `colibri` | `ITextLLM` | local — a colibri server the user installs |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
@@ -108779,12 +108780,102 @@ model. `ChatRequest::model` always wins.
 Studio or a locked-down vLLM and it is sent as a bearer token.
 
 **Routing.** The adapter reports `runsLocally = true` and sits in
-`KnownLocalProviders("textllm")` after `llama-cpp`, so an empty
-`providerId` prefers in-process llama.cpp, then a local Qwen server, then
-cloud providers.
+`KnownLocalProviders("textllm")` after `local`, `llama-cpp` and `colibri`,
+so an empty `providerId` prefers the local runtime, in-process llama.cpp
+and a set-up colibri, then a local Qwen server, then cloud providers.
 
 An explicitly configured `baseUrl` that refuses `/v1/models` is still used:
 requests that name a model work, and the model list is simply empty.
+
+---
+
+## `colibri` — very large models through a local colibri server
+
+Header: `UltraAIColibri.h`. [colibri](https://github.com/JustVugg/colibri)
+is a program of its own that runs mixture-of-experts models far larger than
+the computer's memory — GLM, Kimi, DeepSeek, Qwen 3.6, MiMo and others — by
+streaming their experts from the disk, and serves them over an
+OpenAI-compatible API. The user installs it with its own setup
+(`start-here.sh`, `START-HERE.bat` or `coli setup`), which picks a model for
+the machine and writes `setup.json`. The wire protocol is the OpenAI
+adapter's; this adapter adds what colibri needs:
+
+```cpp
+TextLLMConfig cfg;
+cfg.providerId = "colibri";      // no URL, no model, no key
+auto llm = CreateTextLLM(cfg);
+
+ChatRequest req;
+Message m; m.role = Role::User; m.text = "summarise this changelog";
+req.messages.push_back(std::move(m));
+ChatResponse resp = llm->Chat(req);
+```
+
+**Finding it.** With an empty `baseUrl` the address comes from colibri's
+own `setup.json`, in its setup home (`COLI_SETUP_HOME`, else
+`%LOCALAPPDATA%\colibri` on Windows, `~/Library/Application Support/colibri`
+on macOS, `$XDG_DATA_HOME/colibri` or `~/.local/share/colibri` elsewhere —
+`ColibriSetupHome()`); with no setup, `http://127.0.0.1:8000`. A server
+found this way must answer `Server: colibri …`: vLLM's default port is
+8000 too, and another server there is reported (`providerCode`
+`not-colibri`), never talked to. A configured `baseUrl` (a trailing `/v1`
+is taken off) is used whatever answers, since a reverse proxy may drop the
+header.
+
+**The model.** colibri serves one model and answers a request that names
+another with 404. An empty `defaultModel` — leave it empty — takes the one
+`GET /v1/models` reports, so a model switched with `coli setup` is
+followed. `GetCapabilities()` reports that model with its context length,
+`runsLocally = true`, vision when it takes images, and no tools for the
+Inkling and OLMoE families, which refuse them.
+
+**Its state.** colibri binds its port before it reads the model and
+answers nothing until the model is in, so a probe (`GET /health`, two
+seconds) that is accepted and never answered means *loading*; a 503 means
+its engine is starting again. A request waits through both, up to
+`providerOptions["start_timeout_ms"]` (15 minutes by default — the largest
+models take minutes to load), then fails with `ErrorCode::Timeout` and
+`providerCode` `loading`. Nothing listening is `ErrorCode::NetworkError`
+with `providerCode` `not-running` (the message says to run `coli start`)
+or `not-installed` (no setup, or one that has not finished; the message
+says where colibri comes from). After a call fails that way, the next one
+looks for the server again; construction does no I/O at all.
+
+| Config field | Meaning |
+|---|---|
+| `baseUrl` | the server root; empty: colibri's setup, else `http://127.0.0.1:8000` |
+| `defaultModel` | empty (recommended): the model the server serves |
+| `apiKey` / `apiKeyVaultRef` | only when colibri was started with `COLI_API_KEY` (sent as a bearer token); without it such a server fails with `AuthenticationFailed`, `providerCode` `needs-key` |
+| `timeoutMs` | the default 60 s is raised to 30 minutes: an answer read from the disk can take minutes |
+| `providerOptions["setup_home"]` | the folder of colibri's `setup.json`, when it is not `ColibriSetupHome()` |
+| `providerOptions["autostart"]` | `true`: when nothing answers and the setup is finished, run `coli start` and wait for the model (off by default) |
+| `providerOptions["start_timeout_ms"]` | how long a request waits for the model to load (default 900000) |
+
+**Starting and stopping.** `StartColibriServer(setup)` and
+`StopColibriServer(setup)` run colibri's own launcher (`coli start --json
+--no-browser`, `coli stop --port N`) with the setup's Python 3
+(`py -3`, `python` or `python3` on Windows, as colibri's `coli.cmd` looks
+for one), `COLI_SETUP_HOME` and no colours; `ProbeColibriServer(baseUrl)`
+says what answers, and `ProbeColibriServerFor(config)` asks the server a
+config would use - what an application shows while a request waits
+("loading its model"). `ReadColibriSetup` reads the setup (model, backend,
+address, colibri's own chat page at the API port + 790); that page is a
+server of its own, which `coli serve` does not start:
+`ColibriChatPageAnswers(setup)` says whether it answers, and
+`ColibriChatPageCommand(setup)` gives the `coli ui` command that adds it.
+The launcher needs
+the UltraCanvas core in the build (`RunProcessCaptured`;
+`ColibriCanRunLauncher()`); a standalone UltraAI build reports that it
+cannot run it.
+
+**Routing.** `colibri` sits in `KnownLocalProviders` for `textllm` and
+`translator` after `local` and `llama-cpp`, before `qwen`. The default
+route (no `providerId`) takes it only where colibri is set up
+(`ColibriTakesDefaultRoute`), so on a computer without colibri it goes on
+to `qwen` as before; a provider named `"colibri"` is always created.
+
+**Limits.** colibri serves one model and one generation at a time (others
+queue; a full queue answers 429, `RateLimited`). Embeddings are not served.
 
 ---
 
@@ -109027,8 +109118,8 @@ formality-aware; `supportedLanguages` is left empty, as a chat model takes
 any language it was trained on, and `maxBatchSize` is 0 because batches
 are split internally.
 
-**Routing.** `KnownLocalProviders("translator")` is `llama-cpp` then
-`qwen`, so an empty `providerId` translates through a local model when one
+**Routing.** `KnownLocalProviders("translator")` is `local`, `llama-cpp`,
+`colibri` then `qwen`, so an empty `providerId` translates through a local model when one
 is registered and goes to a cloud LLM only when cloud fallback is allowed
 or `ULTRAAI_DEFAULT_TRANSLATOR` names it.
 
@@ -110356,15 +110447,17 @@ default, nothing leaves the network.
 | `openai` | `ITextLLM`, `IEmbeddings`, `ITextBatch` (hosted API), `ISpeechToText` (audio API) | cloud, or any OpenAI-compatible server via `baseUrl` | `ULTRAAI_ADAPTER_OPENAI` (ON) |
 | `minimax` | `IVideoGen`, `IImageGen`, `ITextToSpeech` | cloud (MiniMax / Hailuo) | `ULTRAAI_ADAPTER_MINIMAX` (ON) |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local — Ollama, vLLM, llama.cpp server, LM Studio | `ULTRAAI_ADAPTER_QWEN` (ON) |
+| `colibri` | `ITextLLM` | local — a [colibri](https://github.com/JustVugg/colibri) server: very large MoE models (GLM, Kimi, DeepSeek, Qwen 3.6, …) streamed from the disk | `ULTRAAI_ADAPTER_COLIBRI` (ON) |
 | `comfyui` | `IImageGen`, `IVideoGen` | local — a ComfyUI server the user runs | `ULTRAAI_ADAPTER_COMFYUI` (ON) |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
-option keys and limits. ComfyUI, Ollama and vLLM are separate programs the
-user installs; UltraAI talks to them over HTTP and links none of their code.
-The `local` provider needs no such program: the local runtime
+option keys and limits. ComfyUI, Ollama, vLLM and colibri are separate
+programs the user installs; UltraAI talks to them over HTTP and links none
+of their code (colibri's own launcher is run to start and stop it). The
+`local` provider needs no such program: the local runtime
 (`Docs/Modules/UltraAI/LocalRuntime.md`) fetches llama.cpp's server (or
 whisper.cpp's, for speech to text) and a
 model from a gallery and a catalogue on demand and runs them itself.
@@ -110428,6 +110521,7 @@ UltraAI/
 │   ├── elevenlabs/                # ElevenLabs speech (direct or via a hosted relay)
 │   ├── local/                     # The `local` provider on the runtime (ITextLLM + IEmbeddings)
 │   ├── qwen/                      # Qwen on a local OpenAI-compatible server
+│   ├── colibri/                   # A local colibri server: its setup, its state, start / stop (ITextLLM)
 │   ├── comfyui/                   # Local ComfyUI image + video generation
 │   └── llamacpp/                  # Local llama.cpp inference (ITextLLM + IEmbeddings; opt-in)
 ├── tests/                         # cassert-based unit tests
@@ -110505,13 +110599,14 @@ cmake -S UltraAI -B build \
 | MiniMax adapter (`IVideoGen`: submit / poll / retrieve with job events; `IImageGen`: image-01 in base64 or url form; `ITextToSpeech`: one-shot and SSE-streamed synthesis, voice listing) | Complete (v0.1 — no text or music capabilities; no voice cloning) |
 | ElevenLabs adapter (`ITextToSpeech`: one-shot and streamed synthesis over newline-delimited JSON, voice listing with language filter, instant voice cloning; `xi-api-key` or bearer auth so a hosted relay can front it) | Complete (v0.1 — no speech-to-text, no WebSocket input streaming) |
 | Qwen local adapter (`ITextLLM` + `IEmbeddings`: endpoint discovery across Ollama / vLLM / llama.cpp server / LM Studio, model selection, keyless) | Complete |
+| colibri adapter (`ITextLLM` on a local colibri server: its address from colibri's setup, the served model, loading / restarting / not colibri, start and stop through colibri's launcher, autostart; keyless) | Complete (v0.1 — chat only; colibri serves one model at a time) |
 | Local runtime and `local` provider (`ITextLLM` + `IEmbeddings` on a `llama-server`, `ISpeechToText` on a `whisper-server`, which the runtime downloads from a hash-verified gallery, starts on loopback, shares across applications and stops when idle; curated model catalogue, user GGUFs and whisper models, Hugging Face files; hardware fit) | Complete (v0.1 — chat, embeddings and speech to text) |
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |
 | WebSocket on the transport seam (`ITransport::WebSocketStream`, UltraNet-backed, scriptable, recordable) | Complete |
 | Text-LLM translator (`ITranslator` over any `ITextLLM`: batched JSON exchange, auto-detect, formality, domain, glossary, markup preservation, language detection; registered for every text-LLM provider) | Complete (v0.1 — quality is the chosen model's; no vendor glossary ids) |
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
-| Unit tests | Complete (15 executables, all passing) |
+| Unit tests | Complete (19 test programs, all passing) |
 | UltraVault credential lookup | Live — `apiKeyVaultRef` resolves through the UltraVault module (memory + encrypted-file backends; on by default in-tree) |
 
 ---
@@ -122844,27 +122939,6 @@ change is kept in the settings folder and shows at the next start.
 | `main.cpp` | The command line and the single instance |
 
 ==============================================================================
-FILE: Docs/UltraSnip/changelog.d/full-screen-which-monitor.md
-==============================================================================
-
-- **Full screen with more than one monitor asks which.** With two or more
-  monitors connected, *Full screen* (the shape on the bar, the Print Screen
-  key with that shape, `UltraSnip --screen`) no longer takes all of them at
-  once: the screen freezes, dimmed, and a small window over it shows a panel
-  for each monitor - its own part of the screen on it, its number under it
-  (1, 2, 3 ...; on Windows the numbers its display settings show) - and
-  *All*. Click one, or press its number; A or Enter takes all of them,
-  Escape cancels, and a drag on the dimmed screen takes an area instead. A
-  video works the same way. With one monitor, and on a Mac (which takes the
-  display the pointer is on), the whole screen is taken at once as before.
-- **Each monitor's number on the monitor too.** While the panels are up,
-  the dimmed screen shows each monitor's number large in its middle, so
-  panel 2 is plainly the screen marked 2 (the framework's
-  `UltraCanvasScreenAreaPicker::SetScreenMarks`).
-- **The choice of monitor in every language.** Its texts have machine
-  drafts in the 29 other languages UltraSnip ships.
-
-==============================================================================
 FILE: Docs/FontFinder/README.md
 ==============================================================================
 
@@ -125392,40 +125466,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/taskbar-stuck-drag-alt-tab.md
-==============================================================================
-
-- **A click on the taskbar brings the application forward again, and its
-  button no longer follows the mouse.** A taskbar button brings its
-  application forward as it is pressed. That window often came up under the
-  pointer, so the button's release went to it, and the bar still held the
-  press. The next time the mouse came onto the bar, the bar took that press
-  for a drag. The application's button followed the pointer, and while it
-  did, every later click on the taskbar and on the organiser bar was taken
-  as the drag's end. Applications seemed not to come forward, except through
-  Alt+Tab. The bar now ends the press as soon as the mouse moves with no
-  button held, or at the next press (framework: `UltraCanvasToolbar`,
-  `UCEvent::heldButtons`). A taskbar window button now acts when the mouse
-  button is released, as Windows' own taskbar does, so the window comes up
-  after the click is over and dragging a button switches nothing
-  (`UltraCanvasButton::SetToggleOnRelease`).
-- **One desktop per user.** A second start of UltraDesktop - the sign-in's
-  and one from a menu or a terminal, or an old build still running after an
-  update - now quits, and a newer build takes over from an older one. With
-  two desktops, each kept a full-screen window at the bottom of the stack and
-  ran its own taskbar. A click on one lifted the other into view, with
-  slightly different bars, and the two took the foreground from each other.
-- **Alt+Tab shows an overview of the open windows.** Where UltraDesktop owns
-  the session (on Linux, and on Windows instead of Explorer), Alt+Tab opens
-  every window of the virtual desktop in view as a tile in the middle of the
-  screen: the window's picture (live on Windows), its icon and its title,
-  the most recently used first. Tab moves on while Alt is held (Shift+Tab
-  and the arrow keys go back), and letting go of Alt brings the chosen window
-  forward. Enter and a click on a tile do the same; Escape and a click
-  elsewhere change nothing. Where the window manager keeps Alt+Tab for
-  itself, its own switcher stays.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
