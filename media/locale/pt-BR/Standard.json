@@ -388,7 +388,7 @@
   "Rotate 90° Clockwise": "Girar 90° no sentido horário",
   "Rotate 90° Counter-clockwise": "Girar 90° no sentido anti-horário",
   "Run in background": "Executar em segundo plano",
-  "Run starts it. Open shows its contents in the program for its type.": "\"Executar\" o inicia. \"Abrir\" mostra o conteúdo dele no programa do tipo.",
+  "Run starts it. Open shows its contents in the program for its type.": "\"Executar\" o inicia. \"Abrir\" mostra o conteúdo dele no programa associado ao tipo.",
   "Save": "Salvar",
   "Save a Copy": "Salvar uma cópia",
   "Save as": "Salvar como",

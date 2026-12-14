@@ -961,6 +961,7 @@
   "In the line of text": "텍스트 줄 안",
   "In this document": "이 문서에 사용됨",
   "in use": "사용 중",
+  "In use by": "사용 중인 프로그램",
   "in use by {0}": "{0}에서 사용 중",
   "In use by:": "사용 중인 프로그램:",
   "in {n} folder": {

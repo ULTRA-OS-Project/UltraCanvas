@@ -104,6 +104,10 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.70.0 - every file question in the delete question's look: BuildOperationHead (the
+//                  entry's icon, the question, the places as breadcrumbs), BuildOperationFigures
+//                  (the strip, a wrapped reason), OperationPlace / OperationFigure; the summary
+//                  takes places instead of a Markdown line
 // Version: 1.69.0 - ReadForDisplay: an entry handed in by its path alone, read as the display
 //                   lists it (type, icon, date) before an operation dialog lists it
 // Version: 1.68.0 - the delete question in the progress window's look (BuildDeleteSummary): the
@@ -3284,6 +3288,10 @@ namespace UltraCanvas {
         // icon and no date, and is read with StatEntryForPath; one that
         // cannot be read here (a remote drive, an archive) comes back as is.
         FilerEntry ReadForDisplay(const FilerEntry& e) const;
+        // The entry at `path` as a question pictures it: read as the display
+        // lists it, or - gone, or never there - its name, `isDirectory` and
+        // the type its name says, so the head still shows the right icon.
+        FilerEntry EntryForQuestion(const std::string& path, bool isDirectory) const;
         // The per-entry finishing pass every listing gets: weight, attribute
         // letters, shortcut resolution and the info column (the shortcut's
         // target, a compression ratio, or whatever infoProvider returns).
@@ -4292,10 +4300,13 @@ namespace UltraCanvas {
         // The summary a paste or delete ends on when entries were skipped:
         // how many were done, the skipped ones with why, and a button that
         // runs the operation again for those.
+        // `places`: the folder the items went into, the archive they came
+        // from - breadcrumbs under the message.
+        struct OperationPlace;
         void ShowOperationSummary(const std::string& title,
                                   const std::string& message,
                                   const std::vector<SkippedItem>& skipped,
-                                  const std::string& facts,
+                                  const std::vector<OperationPlace>& places,
                                   const std::string& retryLabel,
                                   std::function<void()> onRetry,
                                   std::shared_ptr<UltraCanvasCollapsiblePanel> options = nullptr,
@@ -4306,7 +4317,9 @@ namespace UltraCanvas {
         // question line, the facts under it (from / into / reason, as
         // Markdown), an optional list of entries, a note, and a footer with
         // an optional "Apply to all …" checkbox at the left and the answers
-        // as buttons at the right. The answer is the button: Return takes
+        // as buttons at the right (the checkbox on a row of its own above
+        // them: beside four buttons it pushed the last one out of a German
+        // window). The answer is the button: Return takes
         // the one with the Default role, Escape the one with the Cancel
         // role, and each button has a mnemonic letter. Every button is as
         // wide as its label.
@@ -4316,6 +4329,22 @@ namespace UltraCanvas {
         // colour's and the warning glyph (Caution) - for a note that says
         // what can be undone and what cannot.
         enum class OperationNoteTone { Plain, Info, Caution };
+        // A line of breadcrumbs in an operation question's head: the caption
+        // ("From:", translated) and the path, its last folder or file bold.
+        // An empty path reads "several folders".
+        struct OperationPlace {
+            std::string caption;
+            std::string path;
+        };
+        // One cell of the strip of figures under the head: a quiet caption
+        // over a bold value. `wrap`: a sentence - the system's reason for a
+        // failure - wrapped over up to three lines, in the regular weight,
+        // the strip growing to hold it.
+        struct OperationFigure {
+            std::string caption;
+            std::string value;
+            bool wrap = false;
+        };
         struct OperationDialogButton {
             std::string label;
             DialogButtonRole role = DialogButtonRole::Normal;
@@ -4404,6 +4433,26 @@ namespace UltraCanvas {
                                 const std::vector<FilerEntry>& victims,
                                 const std::string& from, bool walkable,
                                 size_t folderItems);
+        // The head every file question opens with, in the progress window's
+        // look: the entry's icon - or, with none (`pictured` null), the glyph
+        // of the dialog's type - beside the question in bold, and under the
+        // question each place as breadcrumbs. Sets messageAsElements: the
+        // dialog keeps `question` and `facts` as its message and details for
+        // anything that asks what it says, without showing them twice.
+        void BuildOperationHead(OperationDialogSpec& spec, const FilerEntry* pictured,
+                                const std::vector<OperationPlace>& places);
+        // The strip of figures under the head: a cell per figure, each as
+        // wide as what it holds wants within limits. `live`, when given, is
+        // asked again as background walks land, and the values follow it.
+        void BuildOperationFigures(OperationDialogSpec& spec,
+                                   const std::vector<OperationFigure>& initial,
+                                   std::function<std::vector<OperationFigure>()> live = nullptr);
+        // How tall `text` is wrapped by word at `width`, at `fontSize`:
+        // measured with the display's render context when it has one (an
+        // estimated line height cut a five-line German note's last line),
+        // estimated without one, at most `maxLines` lines.
+        float WrappedTextHeight(const std::string& text, float fontSize, float width,
+                                int maxLines) const;
         // The tinted box an operation dialog's note goes into (Info,
         // Caution), `width` wide: its height follows the lines the note
         // wraps to.

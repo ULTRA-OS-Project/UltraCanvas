@@ -972,6 +972,7 @@
   "In the line of text": "Tekstirivillä",
   "In this document": "Tässä asiakirjassa",
   "in use": "käytössä",
+  "In use by": "Käyttävä ohjelma",
   "in use by {0}": "käytössä: {0}",
   "In use by:": "Käyttävä ohjelma:",
   "in {n} folder": {
@@ -1334,7 +1335,7 @@
   "Run": "Suorita",
   "Run in background": "Suorita taustalla",
   "Run or open": "Suorita tai avaa",
-  "Run starts it. Open shows its contents in the program for its type.": "”Suorita” käynnistää sen. ”Avaa” näyttää sen sisällön sen tyypin ohjelmassa.",
+  "Run starts it. Open shows its contents in the program for its type.": "”Suorita” käynnistää sen. ”Avaa” näyttää sen sisällön tiedostotyypin ohjelmassa.",
   "Sans": "Sans serif",
   "Saturation (0–100%)": "Kylläisyys (0–100 %)",
   "Save": "Tallenna",

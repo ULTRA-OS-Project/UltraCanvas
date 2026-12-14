@@ -961,6 +961,7 @@
   "In the line of text": "Sejajar dengan teks",
   "In this document": "Dalam dokumen ini",
   "in use": "sedang digunakan",
+  "In use by": "Digunakan oleh",
   "in use by {0}": "sedang digunakan oleh {0}",
   "In use by:": "Digunakan oleh:",
   "in {n} folder": {
@@ -1316,7 +1317,7 @@
   "Run": "Jalankan",
   "Run in background": "Jalankan di latar belakang",
   "Run or open": "Jalankan atau buka",
-  "Run starts it. Open shows its contents in the program for its type.": "\"Jalankan\" memulainya. \"Buka\" menampilkan isinya di program untuk jenisnya.",
+  "Run starts it. Open shows its contents in the program for its type.": "\"Jalankan\" memulainya. \"Buka\" menampilkan isinya di program untuk jenis file tersebut.",
   "Sans": "Sans",
   "Saturation (0–100%)": "Saturasi (0–100%)",
   "Save": "Simpan",

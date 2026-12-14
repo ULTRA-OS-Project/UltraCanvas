@@ -961,6 +961,7 @@
   "In the line of text": "行内",
   "In this document": "この文書内",
   "in use": "使用中",
+  "In use by": "使用中のプログラム",
   "in use by {0}": "{0} が使用中",
   "In use by:": "使用中のプログラム:",
   "in {n} folder": {

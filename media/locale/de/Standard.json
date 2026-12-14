@@ -972,6 +972,7 @@
   "In the line of text": "In der Textzeile",
   "In this document": "In diesem Dokument",
   "in use": "wird verwendet",
+  "In use by": "Verwendet von",
   "in use by {0}": "wird von {0} verwendet",
   "In use by:": "Verwendet von:",
   "in {n} folder": {
@@ -1334,7 +1335,7 @@
   "Run": "Ausführen",
   "Run in background": "Im Hintergrund ausführen",
   "Run or open": "Ausführen oder öffnen",
-  "Run starts it. Open shows its contents in the program for its type.": "„Ausführen“ startet es. „Öffnen“ zeigt seinen Inhalt in dem Programm für seinen Typ.",
+  "Run starts it. Open shows its contents in the program for its type.": "„Ausführen“ startet es. „Öffnen“ zeigt seinen Inhalt im Programm für diesen Dateityp.",
   "Sans": "Serifenlos",
   "Saturation (0–100%)": "Sättigung (0–100%)",
   "Save": "Speichern",

@@ -983,6 +983,7 @@
   "In the line of text": "W wierszu tekstu",
   "In this document": "W tym dokumencie",
   "in use": "używany",
+  "In use by": "Używany przez",
   "in use by {0}": "używany przez: {0}",
   "In use by:": "Używany przez:",
   "in {n} folder": {
@@ -1352,7 +1353,7 @@
   "Run": "Uruchom",
   "Run in background": "Uruchom w tle",
   "Run or open": "Uruchom lub otwórz",
-  "Run starts it. Open shows its contents in the program for its type.": "„Uruchom” uruchamia go. „Otwórz” pokazuje jego zawartość w programie dla tego typu.",
+  "Run starts it. Open shows its contents in the program for its type.": "„Uruchom” uruchamia go. „Otwórz” pokazuje jego zawartość w programie przypisanym do jego typu.",
   "Sans": "Bezszeryfowa",
   "Saturation (0–100%)": "Nasycenie (0–100%)",
   "Save": "Zapisz",

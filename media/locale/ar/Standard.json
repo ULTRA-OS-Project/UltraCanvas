@@ -1016,6 +1016,7 @@
   "In the line of text": "في سطر النص",
   "In this document": "في هذا المستند",
   "in use": "قيد الاستخدام",
+  "In use by": "قيد الاستخدام من قِبل",
   "in use by {0}": "قيد الاستخدام من قِبل {0}",
   "In use by:": "قيد الاستخدام من قِبل:",
   "in {n} folder": {
@@ -1406,7 +1407,7 @@
   "Run": "تشغيل",
   "Run in background": "التشغيل في الخلفية",
   "Run or open": "تشغيل أو فتح",
-  "Run starts it. Open shows its contents in the program for its type.": "«تشغيل» يبدأ تشغيله. «فتح» يعرض محتواه في البرنامج المخصص لنوعه.",
+  "Run starts it. Open shows its contents in the program for its type.": "«تشغيل» يشغّله. «فتح» يعرض محتواه في البرنامج المخصص لنوعه.",
   "Sans": "بلا زوائد",
   "Saturation (0–100%)": "التشبع (0–100%)",
   "Save": "حفظ",

@@ -961,6 +961,7 @@
   "In the line of text": "嵌入文本行中",
   "In this document": "此文档中",
   "in use": "正在使用",
+  "In use by": "占用程序",
   "in use by {0}": "正被 {0} 使用",
   "In use by:": "占用程序：",
   "in {n} folder": {

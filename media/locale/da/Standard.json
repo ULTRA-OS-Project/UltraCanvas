@@ -972,6 +972,7 @@
   "In the line of text": "På linje med teksten",
   "In this document": "I dette dokument",
   "in use": "i brug",
+  "In use by": "Bruges af",
   "in use by {0}": "bruges af {0}",
   "In use by:": "Bruges af:",
   "in {n} folder": {
@@ -1334,7 +1335,7 @@
   "Run": "Kør",
   "Run in background": "Kør i baggrunden",
   "Run or open": "Kør eller åbn",
-  "Run starts it. Open shows its contents in the program for its type.": "»Kør« starter det. »Åbn« viser dets indhold i programmet til dets type.",
+  "Run starts it. Open shows its contents in the program for its type.": "»Kør« starter det. »Åbn« viser dets indhold i programmet til filtypen.",
   "Sans": "Sans serif",
   "Saturation (0–100%)": "Mætning (0–100%)",
   "Save": "Gem",

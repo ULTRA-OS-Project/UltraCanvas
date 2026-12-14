@@ -983,6 +983,7 @@
   "In the line of text": "În rândul de text",
   "In this document": "În acest document",
   "in use": "în uz",
+  "In use by": "Folosit de",
   "in use by {0}": "folosit de {0}",
   "In use by:": "Folosit de:",
   "in {n} folder": {
@@ -1352,7 +1353,7 @@
   "Run": "Rulare",
   "Run in background": "Rulează în fundal",
   "Run or open": "Rulare sau deschidere",
-  "Run starts it. Open shows its contents in the program for its type.": "„Rulare” îl pornește. „Deschidere” îi afișează conținutul în programul pentru tipul său.",
+  "Run starts it. Open shows its contents in the program for its type.": "„Rulare” îl pornește. „Deschidere” îi afișează conținutul în programul asociat tipului său.",
   "Sans": "Fără serife",
   "Saturation (0–100%)": "Saturație (0–100%)",
   "Save": "Salvare",

@@ -972,6 +972,7 @@
   "In the line of text": "A la línia de text",
   "In this document": "En aquest document",
   "in use": "en ús",
+  "In use by": "Utilitzat per",
   "in use by {0}": "utilitzat per {0}",
   "In use by:": "Utilitzat per:",
   "in {n} folder": {
@@ -1334,7 +1335,7 @@
   "Run": "Executa",
   "Run in background": "Executa en segon pla",
   "Run or open": "Executa o obre",
-  "Run starts it. Open shows its contents in the program for its type.": "«Executa» l'inicia. «Obre» en mostra el contingut al programa del seu tipus.",
+  "Run starts it. Open shows its contents in the program for its type.": "«Executa» l'inicia. «Obre» en mostra el contingut al programa associat al seu tipus.",
   "Sans": "Sense serifa",
   "Saturation (0–100%)": "Saturació (0–100%)",
   "Save": "Desa",

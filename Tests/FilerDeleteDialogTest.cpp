@@ -14,6 +14,9 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.4.0 - the other file questions in the same look: a paste whose names are taken
+//                  opens with the head (icon, question, breadcrumbs), the note in its box and
+//                  the scope checkbox on a row of its own; Run or open opens with the head too
 // Version: 1.3.0 - the program ends while a delete of many files is still running: the widget,
 //                  destroyed with its window, stops it without calling the window (the exit
 //                  code is the check; it died with SIGSEGV)
@@ -253,6 +256,68 @@ int RunSuite(const fs::path& root) {
     Answer(Tr("Cancel"));
     PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() == nullptr; });
     TEST("Cancel keeps them", Exists(old / "a.txt") && Exists(old / "Inner"));
+
+    // ----- The other file questions, in the same look -----
+    // A paste whose two names are taken where they go: the question opens
+    // with the head the delete question has - the entry's icon, the
+    // question, where from and where into as breadcrumbs - and the "apply
+    // to all" checkbox on a row of its own: beside four buttons it pushed
+    // the last one out of a German window.
+    const fs::path pasteFrom = root / "Paste";
+    const fs::path pasteInto = root / "Into";
+    fs::create_directories(pasteFrom, ec);
+    fs::create_directories(pasteInto, ec);
+    Write(pasteFrom / "a.txt", 100);
+    Write(pasteFrom / "b.txt", 200);
+    Write(pasteInto / "a.txt", 300);
+    Write(pasteInto / "b.txt", 400);
+    filer->PasteFilesInto(PathToUtf8(pasteInto),
+                          {PathToUtf8(pasteFrom / "a.txt"), PathToUtf8(pasteFrom / "b.txt")},
+                          /*cut=*/false, [](bool) {});
+    PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() != nullptr; });
+    TEST("a name taken on paste asks", UltraCanvasDialogManager::GetCurrentModalDialog() != nullptr);
+    TEST("the question opens with the head: the icon, the question",
+         Has("FilerOpHead") && Has("FilerOpIcon") && !LabelText("FilerOpQuestion").empty());
+    TEST("where from and where into, as breadcrumbs",
+         LabelText("FilerOpFromPath").find("Paste") != std::string::npos &&
+         LabelText("FilerOpIntoPath").find("Into") != std::string::npos);
+    TEST("the two entries are listed side by side", Has("FilerOpList"));
+    TEST("the note sits in a box of its own", Has("FilerOpNoteBox"));
+    {
+        auto dialog = UltraCanvasDialogManager::GetCurrentModalDialog();
+        auto* all = dialog ? dialog->FindChildById("FilerOpApplyAll") : nullptr;
+        TEST("the scope checkbox takes a row of its own, as wide as the list",
+             all && all->GetWidth() >= 0.8f * static_cast<float>(dialog->GetWidth()));
+    }
+    TEST("Stop is offered", Answer(Tr("Stop")));
+    PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() == nullptr; });
+    {
+        std::error_code sizeError;
+        TEST("Stop leaves the files there as they were",
+             fs::file_size(pasteInto / "a.txt", sizeError) == 300 && !sizeError);
+    }
+#ifndef _WIN32
+    // An executable script: Run or open, with the script's icon and its
+    // folder as breadcrumbs. Cancel runs nothing.
+    {
+        const fs::path script = root / "run.sh";
+        std::ofstream(script) << "#!/bin/sh\nexit 0\n";
+        fs::permissions(script, fs::perms::owner_exec, fs::perm_options::add, ec);
+        FilerEntry e;
+        e.path = PathToUtf8(script);
+        e.name = "run.sh";
+        e.extension = "sh";
+        filer->OpenEntryWithOS(e);
+        PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() != nullptr; });
+        TEST("a script asks whether to run it or open it",
+             UltraCanvasDialogManager::GetCurrentModalDialog() != nullptr);
+        TEST("Run or open opens with the head and the script's folder",
+             Has("FilerOpHead") && LabelText("FilerOpFromPath").find(PathToUtf8(root.filename()))
+                                   != std::string::npos);
+        TEST("Run or open can be cancelled", Answer(Tr("Cancel")));
+        PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() == nullptr; });
+    }
+#endif
 
     // ----- The program ends while a delete is still running -----
     // A folder of many files, deleted permanently, and the suite returns
