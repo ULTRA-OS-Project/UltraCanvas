@@ -947,14 +947,17 @@ private:
     void CloseDriveViews(const std::vector<std::string>& mountPoints);
     // The steps of a removal, each on the worker: remove (closing Explorer's
     // windows on the drive first), ask the programs holding it to quit and
-    // remove, end them and remove, take the drive from under them.
-    enum class DriveRemovalStep { Remove, ClosePrograms, EndPrograms, Force };
+    // remove, end them and remove, take the drive from under them - or only
+    // look for who holds it, as administrator, through the elevated helper.
+    enum class DriveRemovalStep { Remove, ClosePrograms, EndPrograms, Force, LookAsAdministrator };
     struct DriveRemovalAnswer {
         bool removed = false;
         std::string error;                  // why the system refused
         std::vector<DriveHolder> holders;   // who holds it now, when refused
         std::string holdersError;           // why they could not be looked up
         std::vector<std::string> notClosed; // "Word (4312): still running - ..."
+        bool lookedAsAdministrator = false; // the holders are an elevated copy's list
+        bool declined = false;              // LookAsAdministrator: No at the consent prompt
     };
     void RunDriveRemovalStep(DriveRemovalStep step, std::vector<DriveHolder> programs = {});
     void OnDriveRemovalAnswer(DriveRemovalStep step, const DriveRemovalAnswer& answer);

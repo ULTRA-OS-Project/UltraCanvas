@@ -24,4 +24,19 @@
   says so, for a caller to tell the person that starting it as administrator
   finds the rest. Elevated, `ListDriveHolders` switches the debug privilege
   on for the scan and looks into other users' programs and the system's
-  services as well.
+  services as well. `ListDriveHoldersAsAdministrator` gets that list without
+  restarting the program: an elevated copy of it, started after one consent
+  prompt, does the scan and hands the list back (`CanLookAsAdministrator`
+  says when it can be offered).
+- **A holder says whether it can be closed.** `DriveHolder::isService` marks
+  a system service (Windows: session 0; Linux and macOS: a system account),
+  and `DriveHolder::canClose` whether this program may ask it to quit or end
+  it - not a service, not Explorer or Finder, not another user's program nor
+  one running as administrator while this one does not. A caller names such
+  a holder without offering to close it.
+- **UltraCanvasElevatedFileOperations runs other modules' tasks as
+  administrator.** `RegisterHelperTask(flag, task)` adds a task to the
+  elevated helper that deletes protected files, and `RunElevatedTask(flag,
+  arguments)` runs it in an elevated copy of the program - one consent
+  prompt - and returns its exit code and report. Only a registered flag is
+  ever started elevated.

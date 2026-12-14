@@ -11,10 +11,14 @@
 // report file the caller creates in its temp folder and names on that
 // command line (out: what could not be deleted, and why). The helper reads
 // nothing else, so a tampered file cannot widen what the user consented to.
+// Other modules' tasks (NativeRunElevatedTask) go the same way: the flag,
+// the report file and their arguments on the command line, the answer in
+// the report.
+// Version: 1.3.0 - NativeRunElevatedTask; the start-and-wait shared with the delete
 // Version: 1.2.0 - NativeCanStartElevatedCopy: not from an MSIX package without
 //                  allowElevation
 // Version: 1.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #include "UltraCanvasElevatedFileOperations.h"
 #include "UltraCanvasWindowsPackage.h"
@@ -157,6 +161,53 @@ namespace UltraCanvas {
                 bool restore = true;
             };
 
+            // This executable started elevated with `parameters`, and waited
+            // for: Completed with its exit code, Declined when the person
+            // answered No (or the prompt timed out), Failed with the system's
+            // sentence when it could not be started.
+            ElevatedOutcome StartElevatedAndWait(const std::wstring& exe,
+                                                 const std::wstring& parameters,
+                                                 DWORD& exitCode, std::string& errorText) {
+                SHELLEXECUTEINFOW info = {};
+                info.cbSize = sizeof(info);
+                // NOCLOSEPROCESS: hand back the process so it can be waited
+                // for. NO_UI: a failure to start comes back as an error code
+                // for the caller's own dialog, not as a shell message box
+                // (the consent prompt itself is not "UI" in this sense and
+                // still shows). NOASYNC: the call is made from a worker
+                // thread that has no message loop of its own.
+                info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC |
+                             SEE_MASK_FLAG_NO_UI;
+                info.hwnd = GetActiveWindow();
+                info.lpVerb = L"runas";
+                info.lpFile = exe.c_str();
+                info.lpParameters = parameters.c_str();
+                info.nShow = SW_HIDE;   // the helper opens no window anyway
+                // The error is read inside the scope: restoring the error
+                // mode on the way out is itself a call that may touch it.
+                bool started = false;
+                DWORD error = ERROR_SUCCESS;
+                {
+                    QuietLoaderScope quiet;
+                    SetLastError(ERROR_SUCCESS);
+                    started = ShellExecuteExW(&info) != FALSE;
+                    if (!started) error = GetLastError();
+                }
+                if (!started) {
+                    if (error == ERROR_CANCELLED) return ElevatedOutcome::Declined;
+                    errorText = Win32ErrorText(error);
+                    return ElevatedOutcome::Failed;
+                }
+                exitCode = static_cast<DWORD>(kHelperExitPartial);
+                if (info.hProcess) {
+                    WaitForSingleObject(info.hProcess, INFINITE);
+                    if (!GetExitCodeProcess(info.hProcess, &exitCode))
+                        exitCode = static_cast<DWORD>(kHelperExitPartial);
+                    CloseHandle(info.hProcess);
+                }
+                return ElevatedOutcome::Completed;
+            }
+
         } // namespace
 
         bool NativeProcessIsElevated() {
@@ -242,48 +293,12 @@ namespace UltraCanvas {
                     if (i) parameters += ' ';
                     parameters += QuoteCommandLineArgument(run[i]);
                 }
-                const std::wstring parametersW = ToWide(parameters);
-
-                SHELLEXECUTEINFOW info = {};
-                info.cbSize = sizeof(info);
-                // NOCLOSEPROCESS: hand back the process so it can be waited
-                // for. NO_UI: a failure to start comes back as an error code
-                // for the caller's own dialog, not as a shell message box
-                // (the consent prompt itself is not "UI" in this sense and
-                // still shows). NOASYNC: the call is made from a worker
-                // thread that has no message loop of its own.
-                info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC |
-                             SEE_MASK_FLAG_NO_UI;
-                info.hwnd = GetActiveWindow();
-                info.lpVerb = L"runas";
-                info.lpFile = exe.c_str();
-                info.lpParameters = parametersW.c_str();
-                info.nShow = SW_HIDE;   // the helper opens no window anyway
-                // The error is read inside the scope: restoring the error
-                // mode on the way out is itself a call that may touch it.
-                bool started = false;
-                DWORD error = ERROR_SUCCESS;
-                {
-                    QuietLoaderScope quiet;
-                    SetLastError(ERROR_SUCCESS);
-                    started = ShellExecuteExW(&info) != FALSE;
-                    if (!started) error = GetLastError();
-                }
-                if (!started) {
-                    if (error == ERROR_CANCELLED) {
-                        out.outcome = ElevatedOutcome::Declined;
-                    } else {
-                        out.outcome = ElevatedOutcome::Failed;
-                        out.error = Win32ErrorText(error);
-                    }
-                    break;
-                }
                 DWORD exitCode = static_cast<DWORD>(kHelperExitPartial);
-                if (info.hProcess) {
-                    WaitForSingleObject(info.hProcess, INFINITE);
-                    if (!GetExitCodeProcess(info.hProcess, &exitCode))
-                        exitCode = static_cast<DWORD>(kHelperExitPartial);
-                    CloseHandle(info.hProcess);
+                const ElevatedOutcome started =
+                        StartElevatedAndWait(exe, ToWide(parameters), exitCode, out.error);
+                if (started != ElevatedOutcome::Completed) {
+                    out.outcome = started;
+                    break;
                 }
 
                 std::vector<ElevatedFailure> failures =
@@ -302,6 +317,48 @@ namespace UltraCanvas {
                     }
                 }
                 out.failures.insert(out.failures.end(), failures.begin(), failures.end());
+            }
+            DeleteFileW(report.c_str());
+            if (uninitCom) CoUninitialize();
+            return true;
+        }
+
+        bool NativeRunElevatedTask(const std::string& flag,
+                                   const std::vector<std::string>& arguments,
+                                   ElevatedTaskResult& out) {
+            out = ElevatedTaskResult{};
+            const std::wstring exe = OwnExecutablePath();
+            if (exe.empty()) {
+                out.outcome = ElevatedOutcome::Failed;
+                out.error = "Could not find this application's executable.";
+                return true;
+            }
+            std::string parameters = QuoteCommandLineArgument(flag);
+            const std::wstring report = CreateReportFile();
+            if (report.empty()) {
+                out.outcome = ElevatedOutcome::Failed;
+                out.error = "Could not create a temporary file for the result.";
+                return true;
+            }
+            parameters += " " + QuoteCommandLineArgument(ToUtf8(report));
+            for (const std::string& argument : arguments)
+                parameters += " " + QuoteCommandLineArgument(argument);
+            if (parameters.size() > kMaxParametersLength) {
+                DeleteFileW(report.c_str());
+                out.outcome = ElevatedOutcome::Failed;
+                out.error = "Too much to hand over on one command line.";
+                return true;
+            }
+
+            // COM for the shell's verb, as for the delete.
+            const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED |
+                                                        COINIT_DISABLE_OLE1DDE);
+            const bool uninitCom = SUCCEEDED(com);
+            DWORD exitCode = static_cast<DWORD>(kHelperExitPartial);
+            out.outcome = StartElevatedAndWait(exe, ToWide(parameters), exitCode, out.error);
+            if (out.outcome == ElevatedOutcome::Completed) {
+                out.exitCode = static_cast<int>(exitCode);
+                out.report = ReadWholeFile(report);
             }
             DeleteFileW(report.c_str());
             if (uninitCom) CoUninitialize();

@@ -36,12 +36,18 @@
 // Backends: Windows (ShellExecuteEx "runas" + the process token's elevation
 // state). Everywhere else IsAvailable() is false and DeleteElevated answers
 // Unavailable, so callers keep the plain "Try again / Skip" choice there.
+// Other modules' work runs through the same helper: a task registered under
+// a flag of its own (RegisterHelperTask) is run by RunElevatedTask in the
+// elevated copy, with a report file to write its answer into -
+// UltraCanvasRemovableDrives looks for the programs holding a drive that way.
+// Version: 1.3.0 - RegisterHelperTask / RunElevatedTask: another module's task
+//                  run as administrator by the same helper
 // Version: 1.2.0 - the helper removes through UltraCanvasFileRemoval (read-only
 //                  folders, delete-pending entries) and names the file inside
 //                  that refused; IsPermissionFailure says what it cannot tell
 // Version: 1.1.0 - IsAvailable() false from an MSIX package without allowElevation
 // Version: 1.0.0
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -111,6 +117,38 @@ namespace UltraCanvas {
         // own delete lifts them, so a protected folder goes in one pass.
         ElevatedDeleteResult DeleteElevated(const std::vector<std::string>& paths);
 
+        // ===== OTHER WORK AS ADMINISTRATOR =====
+        // The helper runs another module's task as well: one registered under
+        // a flag of its own runs in the elevated copy with a report file and
+        // its arguments,
+        //   <exe> <flag> <report file> <argument>...
+        // writes its answer into the report and returns its exit code. Only
+        // a registered flag is ever started elevated: an unknown one would
+        // open the whole application, as administrator.
+        using HelperTask = int (*)(const std::string& reportFile,
+                                   const std::vector<std::string>& arguments);
+        // Registers `task` under `flag` ("--uc-elevated-<what>"). It has to
+        // be known to every copy of the program - the elevated one finds it
+        // in RunHelperIfRequested, before main() does anything else - so a
+        // module registers from a static initialiser. False when the flag is
+        // malformed, taken by another task, or the delete helper's.
+        bool RegisterHelperTask(const std::string& flag, HelperTask task);
+
+        struct ElevatedTaskResult {
+            ElevatedOutcome outcome = ElevatedOutcome::Unavailable;
+            std::string error;    // Failed / Unavailable: why nothing ran
+            int exitCode = -1;    // Completed: the task's exit code
+            std::string report;   // Completed: what it wrote into the report file
+        };
+        // Runs the task registered under `flag` in an elevated copy of this
+        // executable - one consent prompt - and hands back its report.
+        // BLOCKS until the prompt is answered and the copy has exited: call
+        // it from a worker thread. Unavailable where IsAvailable() is false;
+        // Failed for a flag nobody registered, or arguments too long for
+        // one command line.
+        ElevatedTaskResult RunElevatedTask(const std::string& flag,
+                                           const std::vector<std::string>& arguments);
+
         // ===== THE HELPER'S CONTRACT (exposed for the backend and the tests) =====
         // Command line of an elevated helper run:
         //   <exe> --uc-elevated-delete <report file> <absolute path>...
@@ -166,6 +204,11 @@ namespace UltraCanvas {
         // backend; the result is untouched then.
         bool NativeRunElevatedDelete(const std::vector<std::string>& paths,
                                      ElevatedDeleteResult& out);
+        // Start <exe> <flag> <report file> <arguments> elevated and wait for
+        // it. False = no backend; the result is untouched then.
+        bool NativeRunElevatedTask(const std::string& flag,
+                                   const std::vector<std::string>& arguments,
+                                   ElevatedTaskResult& out);
 
     } // namespace ElevatedFileOperations
 } // namespace UltraCanvas

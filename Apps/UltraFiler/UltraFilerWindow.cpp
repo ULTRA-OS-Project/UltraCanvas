@@ -9348,6 +9348,9 @@ void UltraFilerWindow::RunDriveRemovalStep(DriveRemovalStep step, std::vector<Dr
             case DriveRemovalStep::Force:
                 statusLabel->SetText(TrF("Taking {0} away from the programs using it...", name));
                 break;
+            case DriveRemovalStep::LookAsAdministrator:
+                statusLabel->SetText(TrF("Looking as administrator for the programs using {0}...", name));
+                break;
         }
     }
     for (const DriveHolder& program : programs) driveRemoval->askedToClose.insert(program.pid);
@@ -9357,29 +9360,36 @@ void UltraFilerWindow::RunDriveRemovalStep(DriveRemovalStep step, std::vector<Dr
     safeRemoveWorker = std::thread([this, alive, step, drive, programs = std::move(programs)]() {
         DriveRemovalAnswer answer;
         try {
-            if (step == DriveRemovalStep::ClosePrograms || step == DriveRemovalStep::EndPrograms) {
-                const bool force = step == DriveRemovalStep::EndPrograms;
-                for (const DriveHolder& program : programs) {
-                    std::string why;
-                    if (!UltraCanvasRemovableDrives::CloseHolder(program.pid, force, &why))
-                        answer.notClosed.push_back(program.Title() + ": " + why);
-                }
-            }
-            if (step == DriveRemovalStep::Force) {
-                answer.removed = UltraCanvasRemovableDrives::ForceRemove(drive.id, &answer.error);
+            if (step == DriveRemovalStep::LookAsAdministrator) {
+                // Nothing is removed: an elevated copy of UltraFiler, after
+                // Windows' consent prompt, says who holds the drive.
+                answer.lookedAsAdministrator = UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator(
+                        drive.mountPoints, answer.holders, &answer.declined, &answer.holdersError);
             } else {
-                // Explorer's windows on the drive close as their close boxes
-                // would; it lets go of the folders as they do.
-                if (UltraCanvasRemovableDrives::CloseFileManagerWindows(drive.mountPoints) > 0)
-                    std::this_thread::sleep_for(std::chrono::milliseconds(500));
-                // As long as the system needs to write out what the drive
-                // still holds: seconds on a slow stick.
-                answer.removed = UltraCanvasRemovableDrives::SafelyRemove(drive.id, &answer.error);
+                if (step == DriveRemovalStep::ClosePrograms || step == DriveRemovalStep::EndPrograms) {
+                    const bool force = step == DriveRemovalStep::EndPrograms;
+                    for (const DriveHolder& program : programs) {
+                        std::string why;
+                        if (!UltraCanvasRemovableDrives::CloseHolder(program.pid, force, &why))
+                            answer.notClosed.push_back(program.Title() + ": " + why);
+                    }
+                }
+                if (step == DriveRemovalStep::Force) {
+                    answer.removed = UltraCanvasRemovableDrives::ForceRemove(drive.id, &answer.error);
+                } else {
+                    // Explorer's windows on the drive close as their close boxes
+                    // would; it lets go of the folders as they do.
+                    if (UltraCanvasRemovableDrives::CloseFileManagerWindows(drive.mountPoints) > 0)
+                        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                    // As long as the system needs to write out what the drive
+                    // still holds: seconds on a slow stick.
+                    answer.removed = UltraCanvasRemovableDrives::SafelyRemove(drive.id, &answer.error);
+                }
+                // Refused: who holds it, to say so and to offer what can be done.
+                if (!answer.removed)
+                    answer.holders = UltraCanvasRemovableDrives::ListDriveHolders(drive.mountPoints,
+                                                                                   &answer.holdersError);
             }
-            // Refused: who holds it, to say so and to offer what can be done.
-            if (!answer.removed)
-                answer.holders = UltraCanvasRemovableDrives::ListDriveHolders(drive.mountPoints,
-                                                                               &answer.holdersError);
         } catch (const std::exception& e) {
             // An exception leaving a std::thread ends the process.
             answer.removed = false;
@@ -9409,8 +9419,23 @@ void UltraFilerWindow::OnDriveRemovalAnswer(DriveRemovalStep step, const DriveRe
         RefreshDriveNodes();
         return;
     }
-    (void)step;
     if (statusLabel) statusLabel->SetText(TrF("{0} is still in use", name));
+    if (step == DriveRemovalStep::LookAsAdministrator) {
+        // The system's refusal stands; only the list is new - the elevated
+        // copy's, or why there is none. A No at the prompt changes nothing.
+        DriveRemovalAnswer shown = driveRemoval->lastAnswer;
+        if (answer.lookedAsAdministrator) {
+            shown.holders = answer.holders;
+            shown.holdersError.clear();
+            shown.notClosed.clear();
+            shown.lookedAsAdministrator = true;
+        } else if (!answer.declined) {
+            shown.holdersError = answer.holdersError.empty() ? answer.error : answer.holdersError;
+        }
+        driveRemoval->lastAnswer = shown;
+        ShowDriveInUseDialog(shown);
+        return;
+    }
     driveRemoval->lastAnswer = answer;
     ShowDriveInUseDialog(answer);
 }
@@ -9439,14 +9464,20 @@ void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
     const std::string name = driveRemoval->name;
 
     // Who can be asked to quit, and who was asked already and is still there.
+    // A service, another user's program, or one running as administrator
+    // while UltraFiler is not, is listed but never offered.
     std::vector<DriveHolder> toAsk, toEnd;
     for (const DriveHolder& holder : answer.holders) {
-        if (holder.isThisProcess || holder.isSystemShell) continue;
+        if (!holder.canClose) continue;
         (driveRemoval->askedToClose.count(holder.pid) ? toEnd : toAsk).push_back(holder);
     }
+    // Nothing here to close, and an elevated copy would see more: offered.
+    const bool offerLook = !answer.lookedAsAdministrator && toAsk.empty() && toEnd.empty() &&
+                           UltraCanvasRemovableDrives::CanLookAsAdministrator();
 
     std::string details;
     if (!answer.error.empty()) details += MarkdownText(answer.error) + "\n\n";
+    if (!answer.holdersError.empty()) details += MarkdownText(answer.holdersError) + "\n\n";
     if (!answer.holders.empty()) {
         details += Tr("In use by:") + "\n\n";
         for (const DriveHolder& holder : answer.holders) {
@@ -9456,6 +9487,10 @@ void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
             if (holder.isSystemShell)
                 line += " - " + MarkdownText(Tr("its windows on the drive are closed; it may still be reading "
                                                 "the drive for a moment - try again"));
+            if (!holder.canClose && !holder.isThisProcess && !holder.isSystemShell)
+                line += " - **" + MarkdownText(Tr("Can't be closed")) + "** (" +
+                        MarkdownText(holder.isService ? Tr("a system service")
+                                                      : Tr("runs as administrator or as another user")) + ")";
             if (holder.runsFromDrive)
                 line += " - " + MarkdownText(Tr("started from the drive"));
             if (holder.workingFolder)
@@ -9468,12 +9503,24 @@ void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
             }
             details += line + "\n";
         }
+        if (offerLook)
+            details += "\n" + MarkdownText(Tr("Programs running as administrator, other users' programs and "
+                                               "the system's services are not listed: look as administrator "
+                                               "to find them.")) + "\n";
     } else if (!answer.holdersError.empty()) {
-        details += MarkdownText(answer.holdersError) + "\n";
+        // Said above: there is no list to speak of.
+    } else if (answer.lookedAsAdministrator) {
+        details += MarkdownText(TrF("Even as administrator, no program was found that locks a file on {0}. "
+                                    "The system itself or a virus scanner may be reading it for a moment - "
+                                    "try again.", name)) + "\n";
+    } else if (offerLook) {
+        details += MarkdownText(TrF("No program could be found that locks a file on {0}. To find the "
+                                    "programs that do, look as administrator - Windows asks for your "
+                                    "permission first.", name)) + "\n";
     } else if (UltraCanvasRemovableDrives::AdministratorWouldSeeMore()) {
-        // Windows, not elevated: the programs it cannot look into - one
-        // started as administrator, another user's, a service - are what is
-        // left, and only an elevated UltraFiler can name them.
+        // Windows, not elevated, and no elevated copy can be started (an
+        // MSIX package without allowElevation): only an UltraFiler started
+        // as administrator can name the programs left.
         details += MarkdownText(TrF("No program could be found that locks a file on {0}. To find the "
                                     "programs that do, UltraFiler must be started with administrator "
                                     "rights.", name)) + "\n";
@@ -9505,10 +9552,13 @@ void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
         FinishDriveRemoval();
         return;
     }
-    // The next step is the default: asking the programs to quit while there
-    // are some to ask, trying again when there are none.
+    // The next step is the default: looking as administrator when nothing
+    // here can be closed and an elevated copy would see more, asking the
+    // programs to quit while there are some to ask, trying again otherwise.
+    if (offerLook)
+        dialog->AddCustomButton(Tr("Look as administrator"), DialogResult::Ignore, DialogButtonRole::Default);
     dialog->AddCustomButton(Tr("Try again"), DialogResult::Retry,
-                            toAsk.empty() ? DialogButtonRole::Default : DialogButtonRole::Normal);
+                            toAsk.empty() && !offerLook ? DialogButtonRole::Default : DialogButtonRole::Normal);
     if (!toAsk.empty())
         dialog->AddCustomButton(Tr("Close programs"), DialogResult::Yes, DialogButtonRole::Default);
     else if (!toEnd.empty())
@@ -9530,6 +9580,9 @@ void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
                 break;
             case DialogResult::Abort:
                 ConfirmForceRemove();
+                break;
+            case DialogResult::Ignore:
+                RunDriveRemovalStep(DriveRemovalStep::LookAsAdministrator);
                 break;
             default:
                 if (statusLabel) statusLabel->SetText(TrF("{0} was not removed", driveRemoval->name));

@@ -24,9 +24,18 @@
   to save), **End programs** for one that did not go (what it has not saved
   is lost), **Force remove** on Windows and macOS (after a warning: the
   drive's files stay whole, what the programs using it have not saved is
-  lost), or Cancel. With no program to name on Windows, it says why: "No
-  program could be found that locks a file on E:. To find the programs that
-  do, UltraFiler must be started with administrator rights." - started so,
-  it looks into every program, the system's services included. On Linux and
-  macOS it says that a program running as administrator or a system service
-  may be reading the drive.
+  lost), or Cancel. On Linux and macOS it says that a program running as
+  administrator or a system service may be reading the drive.
+- **Look as administrator (Windows).** Not started as administrator,
+  UltraFiler sees only the person's own programs, and the one that keeps the
+  stick is often another: a program started as administrator, a service.
+  With no program to name, the dialog says so and offers **Look as
+  administrator**: Windows asks for permission once, a second copy of
+  UltraFiler looks into every program and hands the list back - the window,
+  its tabs and its selection stay as they were. Without the helper (an MSIX
+  package without the elevation capability) it says UltraFiler must be
+  started with administrator rights.
+- **What cannot be closed is still named.** A system service, or a program
+  running as administrator or as another user, is listed with a **Can't be
+  closed** badge and the reason ("a system service"); **Close programs** and
+  **End programs** are offered only for the programs UltraFiler may close.

@@ -502,6 +502,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `DeleteElevated(paths)` — one consent prompt, one helper run; returns
     `ElevatedDeleteResult` (Completed with per-entry failures / Declined /
     Failed / Unavailable).
+  - `RegisterHelperTask(flag, task)` / `RunElevatedTask(flag, arguments)` —
+    another module's task run by the same helper (one consent prompt; the
+    task's exit code and report file handed back); only a registered flag is
+    ever started elevated. UltraCanvasRemovableDrives lists a drive's holders
+    this way.
   `UltraCanvasFilerWidget` offers it from its delete-problem dialog wherever
   the host wired the helper - for `FileRemovalProblem::NotPermitted` only.
   See `Docs/UltraCanvas/UltraCanvasElevatedFileOperations.md`.
@@ -1490,9 +1495,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   system's own drive never listed); `SafelyRemove(id)` unmounts every volume
   and powers the drive off or ejects it, failing with a sentence when a file
   is still open. When it fails: `ListDriveHolders(mountPoints)` →
-  `DriveHolder { pid, name, files, workingFolder, ... }` (who holds it;
-  `AdministratorWouldSeeMore` - Windows, not elevated - says an elevated
-  program would find more), `CloseHolder(pid, force)`, `CloseFileManagerWindows` (Explorer's windows on
+  `DriveHolder { pid, name, files, workingFolder, isService, canClose, ... }`
+  (who holds it, whether it is a system service and whether this process may
+  close it; `AdministratorWouldSeeMore` - Windows, not elevated - says an
+  elevated program would find more, and `ListDriveHoldersAsAdministrator`,
+  where `CanLookAsAdministrator`, has an elevated copy of the program look
+  through UltraCanvasElevatedFileOperations' helper), `CloseHolder(pid, force)`, `CloseFileManagerWindows` (Explorer's windows on
   it) and `ForceRemove(id)` (Windows, macOS). Core in `core/UltraCanvasRemovableDrives.cpp` (order,
   fallback); backends `OS/Linux/UltraCanvasLinuxRemovableDrives.cpp`
   (UDisks2 over GDBus, sharing `OS/Linux/UltraCanvasLinuxSystemBus.h` with

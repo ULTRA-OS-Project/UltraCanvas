@@ -21,7 +21,8 @@
 // DiskArbitration (diskutil unmountDisk force) and ejects it. Finder closes
 // its own windows on a drive that goes, so CloseFileManagerWindows has
 // nothing to do.
-// Version: 1.4.0 - ListHolders, CloseHolder, CloseFileManagerWindows, ForceRemove;
+// Version: 1.4.0 - ListHolders (a daemon account's holder is a service), CloseHolder,
+//                  CanCloseHolder, CloseFileManagerWindows, ForceRemove;
 //                  AdministratorWouldSeeMore is false
 // Version: 1.3.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.2.0 - APFS: grouped by the physical disk, not the container
@@ -322,9 +323,20 @@ std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints
         }
         if (holder.name.empty()) holder.name = std::to_string(pid);
         holder.isThisProcess = pid == self;
+        // Root and the system's own accounts (_mdworker, _spotlight...) run
+        // the daemons; a person's accounts start at 501.
+        struct proc_bsdinfo owner{};
+        if (proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &owner, sizeof(owner)) == sizeof(owner))
+            holder.isService = owner.pbi_uid < 500 && owner.pbi_uid != ::getuid();
         out.push_back(holder);
     }
     return out;
+}
+
+// Signal 0 delivers nothing; it answers whether a signal would be allowed.
+bool CanCloseHolder(int64_t pid) {
+    const pid_t target = static_cast<pid_t>(pid);
+    return target > 0 && target != ::getpid() && ::kill(target, 0) == 0;
 }
 
 bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {

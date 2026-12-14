@@ -33,8 +33,8 @@
 //   - ForceRemove: each volume written out, locked if it can be, dismounted
 //     anyway - the handles programs hold on it go dead - then ejected as
 //     SafelyRemove ejects.
-// Version: 1.2.0 - ListHolders (with the debug privilege when elevated), AdministratorWouldSeeMore,
-//                  CloseHolder, ForceRemove
+// Version: 1.2.0 - ListHolders (with the debug privilege when elevated; a session-0 holder is a
+//                  service), AdministratorWouldSeeMore, CanCloseHolder, CloseHolder, ForceRemove
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
 // Last Modified: 2026-12-14
@@ -705,6 +705,8 @@ std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints
     for (const auto& [pid, info] : processes)
         if (OnAnyMount(WideToUtf8(info.program.c_str()), mountPoints)) found[pid];
 
+    DWORD ownSession = 0;
+    ::ProcessIdToSessionId(self, &ownSession);
     for (const auto& [pid, files] : found) {
         DriveHolder holder;
         holder.pid = pid;
@@ -726,6 +728,11 @@ std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints
         }
         holder.isThisProcess = pid == self;
         holder.isSystemShell = IsExplorer(holder.program);
+        // Session 0 is the services' own, where no one signs in - unless this
+        // process runs there too (started by a service, as a CI runner may
+        // be), when nothing is told apart that way.
+        DWORD session = 0;
+        holder.isService = ownSession != 0 && ::ProcessIdToSessionId(pid, &session) && session == 0;
         out.push_back(holder);
     }
     return out;
@@ -800,6 +807,23 @@ namespace {
         return TRUE;
     }
 } // namespace
+
+// What CloseHolder needs: the program in this desktop session (its windows
+// are the ones WM_CLOSE reaches) and opened as CloseHolder opens it - not
+// another user's, not an elevated one when this process is not.
+bool CanCloseHolder(int64_t pid) {
+    const DWORD target = static_cast<DWORD>(pid);
+    if (pid <= 0 || target == ::GetCurrentProcessId()) return false;
+    DWORD session = 0, mine = 0;
+    if (!::ProcessIdToSessionId(target, &session) || !::ProcessIdToSessionId(::GetCurrentProcessId(), &mine) ||
+        session != mine)
+        return false;
+    HANDLE process = ::OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
+                                   target);
+    if (!process) return false;
+    ::CloseHandle(process);
+    return true;
+}
 
 bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
     const DWORD target = static_cast<DWORD>(pid);

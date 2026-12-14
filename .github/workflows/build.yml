@@ -2395,14 +2395,23 @@ jobs:
       # test runs the administrator helper's delete on them, and the
       # vanished-folder test checks a display whose folder is deleted moves up,
       # and the folder-activated test that a host can take over a folder
-      # opened in a display (UltraFiler's folder preview).
+      # opened in a display (UltraFiler's folder preview). The drive-holders
+      # test finds the program holding a folder in the handle table and closes
+      # it, finds the services holding the Windows folder (the runner is
+      # elevated), and starts a copy of itself as a plain user, which sees
+      # none of them and looks as administrator through the elevated helper
+      # (UC_TEST_LOOK_AS_ADMINISTRATOR: the runner's administrators elevate
+      # without a prompt; a prompt nobody answers is a SKIP after three
+      # minutes, not a hang).
       # ULTRACANVAS_BUILD_FILER_TESTS builds
       # them without the Linux-only BUILD_TESTS; Linux runs them in the full
       # pass.
       - name: Run Filer tests (Windows)
         if: runner.os == 'Windows'
         working-directory: build
-        run: ctest --output-on-failure --no-tests=error -R "^(FilerFolderPreviewTest|FilerNameEncodingTest|FilerHostIconsTest|FilerShortcutEntryTest|FilerHistoryTest|FilerRetireTest|FileRemovalTest|ElevatedFileOperationsTest|FilerVanishedFolderTest|FilerFolderActivatedTest)$"
+        env:
+          UC_TEST_LOOK_AS_ADMINISTRATOR: "1"
+        run: ctest --output-on-failure --no-tests=error -R "^(FilerFolderPreviewTest|FilerNameEncodingTest|FilerHostIconsTest|FilerShortcutEntryTest|FilerHistoryTest|FilerRetireTest|FileRemovalTest|ElevatedFileOperationsTest|FilerVanishedFolderTest|FilerFolderActivatedTest|DriveHoldersTest)$"
 
       # The bundled emoji fonts on Windows, where emoji drew as boxes of hex
       # digits: the emoji setting's file under %APPDATA%, the generic font

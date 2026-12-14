@@ -53,7 +53,7 @@ worker thread:
 // Who holds it, and what.
 for (const DriveHolder& h : UltraCanvasRemovableDrives::ListDriveHolders(mountPoints)) {
     // h.Title() "Microsoft Word (4312)", h.files {"E:\\Reports\\Q4.docx"}
-    if (!h.isThisProcess && !h.isSystemShell)
+    if (h.canClose)   // not this process, Explorer, a service, or an administrator's
         UltraCanvasRemovableDrives::CloseHolder(h.pid, false);   // as its Quit would
 }
 UltraCanvasRemovableDrives::CloseFileManagerWindows(mountPoints);    // Explorer's windows on it
@@ -63,12 +63,58 @@ if (!UltraCanvasRemovableDrives::SafelyRemove(id) && UltraCanvasRemovableDrives:
 
 | Call | What it does |
 |---|---|
-| `ListDriveHolders(mountPoints, &error)` | The programs holding a file or folder at or below any of the mount points (`RemovableDrive::mountPoints`; a trailing separator is fine), sorted by name with this process last: `DriveHolder { pid, name, program, files, workingFolder, runsFromDrive, isThisProcess, isSystemShell }`. `files` names up to five of what it holds there; `workingFolder` says its current folder is on the drive (Linux, macOS - a terminal left there), `runsFromDrive` that the program itself was started from it, `isSystemShell` that it is Explorer or Finder. `Title()` is `"Microsoft Word (4312)"`. Only the person's own programs are looked into: an empty list means "no program of yours", and another user's program, one running as administrator, or a system service reading the drive for a moment, is not seen - except by a program started as administrator on Windows (`AdministratorWouldSeeMore`). `error` is set when the platform cannot look. Takes a moment: every program's open files are read. |
-| `AdministratorWouldSeeMore()` | Whether this program, started as administrator, would find holders `ListDriveHolders` cannot see now: true on Windows when the process is not elevated (an elevated one switches the debug privilege on for the scan and looks into other users' programs and the services too - a protected one, some virus scanners, never). False when it is elevated, and on Linux and macOS, where it would mean running a desktop program as root. An empty list with this true is the place to say so: *No program could be found that locks a file on E:. To find the programs that do, UltraFiler must be started with administrator rights.* |
+| `ListDriveHolders(mountPoints, &error)` | The programs holding a file or folder at or below any of the mount points (`RemovableDrive::mountPoints`; a trailing separator is fine), sorted by name with this process last: `DriveHolder { pid, name, program, files, workingFolder, runsFromDrive, isThisProcess, isSystemShell, isService, canClose }`. `files` names up to five of what it holds there; `workingFolder` says its current folder is on the drive (Linux, macOS - a terminal left there), `runsFromDrive` that the program itself was started from it, `isSystemShell` that it is Explorer or Finder, `isService` that it is a system service (see the table below). `canClose` says whether `CloseHolder` may be offered for it: not this process, not Explorer or Finder, not a service, and a program the system lets this one close - not another user's, nor one running as administrator while this one does not. `Title()` is `"Microsoft Word (4312)"`. Only the person's own programs are looked into: an empty list means "no program of yours", and another user's program, one running as administrator, or a system service reading the drive for a moment, is not seen - except by a program started as administrator on Windows (`AdministratorWouldSeeMore`). `error` is set when the platform cannot look. Takes a moment: every program's open files are read. |
+| `AdministratorWouldSeeMore()` | Whether this program, started as administrator, would find holders `ListDriveHolders` cannot see now: true on Windows when the process is not elevated (an elevated one switches the debug privilege on for the scan and looks into other users' programs and the services too - a protected one, some virus scanners, never). False when it is elevated, and on Linux and macOS, where it would mean running a desktop program as root. An empty list with this true is the place to say so - and, where `CanLookAsAdministrator()`, to offer the look. |
+| `CanLookAsAdministrator()` | Whether `ListDriveHoldersAsAdministrator` can be offered: `AdministratorWouldSeeMore()`, and the host has wired the elevated helper - it calls `ElevatedFileOperations::RunHelperIfRequested` first in `main()` and may start an elevated copy ([UltraCanvasElevatedFileOperations](UltraCanvasElevatedFileOperations.md); not an MSIX package without `allowElevation`). |
+| `ListDriveHoldersAsAdministrator(mountPoints, holders, &declined, &error)` | `ListDriveHolders` done by an elevated copy of this program, without restarting it: Windows asks for consent (the UAC prompt) once, the copy looks into every program - other users', administrators', the services - and hands the list back. `isThisProcess` and `canClose` are worked out here, in the program that asked, so a holder it still cannot close (a service, a program running as administrator) says so. False when nothing was listed: `declined` set when the person answered *No*, `error` saying why otherwise. Blocks until the prompt is answered and the scan is done. |
 | `CloseHolder(pid, force, &error, waitMs)` | Asks the program to quit, as its Quit command or close box would - it may still ask to save - and waits up to `waitMs` (5 s) for it to go; `force` ends it at once, unsaved work and all. True when it is gone. Never this process, never Explorer (closing its windows closes the taskbar too) or Finder. |
 | `CloseFileManagerWindows(mountPoints)` | Closes Explorer's windows showing a folder on the drive and says how many (Windows). Finder and the Linux file managers close theirs when a drive goes, so 0 there. |
 | `CanForceRemove()` | Whether `ForceRemove` can work: Windows and macOS. |
 | `ForceRemove(id, &error)` | `SafelyRemove` for a drive a program will not let go of: what the system holds is written out, the volumes are dismounted from under the programs (their open files go dead), then the drive is ejected. The drive's file system stays consistent; what those programs had not written yet is lost, so ask the person first. On Windows the volume has to be opened for writing, which some setups allow administrators only - the error says so. |
+
+### Looking as administrator
+
+Not elevated, a Windows program sees only its user's own programs, so the
+holder that keeps a stick is often the one it cannot see: a program started
+as administrator, another user's, a service. Restarting the program as
+administrator would find it, and lose its open windows and tabs.
+`ListDriveHoldersAsAdministrator` asks instead: it runs `ListDriveHolders`
+in an elevated copy of the executable - the same helper
+[UltraCanvasElevatedFileOperations](UltraCanvasElevatedFileOperations.md)
+deletes a protected file with, through a task registered under
+`--uc-elevated-drive-holders` - and reads the list back from the report file
+the copy writes:
+
+```
+<exe> --uc-elevated-drive-holders <report file> <mount point>...
+H<TAB><pid><TAB><marks><TAB><name><TAB><program>    one per holder; marks: w r s v
+F<TAB><path>                                       a file it holds, under its H line
+E<TAB><reason>                                     the scan could not look everywhere
+```
+
+The marks are `workingFolder`, `runsFromDrive`, `isSystemShell` and
+`isService`; the elevated copy leaves itself out. The host has to call
+`ElevatedFileOperations::RunHelperIfRequested` first thing in `main()` for
+the copy to become the helper - `CanLookAsAdministrator()` is false until it
+does - and nothing else about the program runs elevated.
+
+<!-- doc-check: std::vector<std::string> mountPoints; -->
+
+```cpp
+std::vector<DriveHolder> holders;
+bool declined = false;
+std::string reason;
+if (UltraCanvasRemovableDrives::CanLookAsAdministrator() &&
+    UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator(mountPoints, holders, &declined, &reason)) {
+    for (const DriveHolder& h : holders) {
+        // h.isService: name it, badge it "Can't be closed", offer no Close for it
+    }
+}
+```
+
+The list an administrator sees holds programs this one still cannot close:
+`canClose` is false for those, and a caller shows them - the person learns
+what holds the drive - without a Close button that would only fail.
 
 UltraCanvas' own folder watches let go of a drive being removed by themselves
 ([UltraCanvasFolderWatcher](UltraCanvasFolderWatcher.md#a-drive-being-removed)),
@@ -90,3 +136,9 @@ the removal.
 | Windows | the system's handle table (`NtQuerySystemInformation`, as Sysinternals' `handle.exe` reads it): each file handle of a process this user may open is copied over and asked its path, on helper threads, one left behind if a handle hangs; and the programs started from the drive. Elevated, with the debug privilege on for the scan: every process but a protected one. Named by their version resource's description ("Microsoft Word") | `WM_CLOSE` to its top-level windows, forced `TerminateProcess` | each volume flushed, locked if it can be, dismounted regardless (`FSCTL_DISMOUNT_VOLUME`), then ejected as `SafelyRemove` does |
 | macOS | `libproc`: each process's open files, current folder and program, as `lsof` reads them; named as the Dock names an application | `NSRunningApplication terminate` (an application), else `SIGTERM`; forced `forceTerminate` / `SIGKILL` | DiskArbitration: the drive's disks unmounted by force (`diskutil unmountDisk force`), then the drive ejected |
 | Elsewhere | `error` says so | fails saying so | not offered |
+
+| | A service (`isService`) | May be closed (`canClose`) |
+|---|---|---|
+| Linux | a system account (uid below 1000) that is not this process's own, or that systemd started as a service (`system.slice`, `init.scope`) | `kill(pid, 0)` succeeds: the same user, or this process is root |
+| Windows | in session 0, the services' session, while this process is not | in this process's session, and it opens with `PROCESS_TERMINATE` - not another user's, not an elevated one while this process is not |
+| macOS | a system account (uid below 500) that is not this process's own | `kill(pid, 0)` succeeds |

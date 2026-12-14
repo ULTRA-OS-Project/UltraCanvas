@@ -3,7 +3,7 @@
 // backend. Applications include UltraCanvasRemovableDrives.h instead. The
 // core sorts what List returns and fills a missing reason.
 // Version: 1.1.0 - ListHolders, AdministratorWouldSeeMore, CloseHolder, CloseFileManagerWindows,
-//                  CanForceRemove, ForceRemove
+//                  CanForceRemove, ForceRemove; CanCloseHolder; the elevated helper's report
 // Version: 1.0.0
 // Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
@@ -49,10 +49,24 @@ namespace RemovableDrivesBackend {
     std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints,
                                          std::string& error);
     bool AdministratorWouldSeeMore();
+    // Whether this process may close `pid` (not this process): it may signal
+    // it, or open it to end it, and it runs in this desktop session.
+    bool CanCloseHolder(int64_t pid);
     bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error);
     int CloseFileManagerWindows(const std::vector<std::string>& mountPoints);
     bool CanForceRemove();
     bool ForceRemove(const std::string& id, std::string& error);
+
+    // ===== THE ELEVATED HELPER (core, every platform) =====
+    // ListDriveHoldersAsAdministrator starts
+    //   <exe> --uc-elevated-drive-holders <report file> <mount point>...
+    // and the copy writes the list into the report: "H\t<pid>\t<marks>\t<name>\t<program>"
+    // per holder (marks: w working folder, r runs from the drive, s system
+    // shell, v service), an "F\t<path>" line per file under it, an "E\t<text>"
+    // line for the scan's error. Tabs and line breaks in a field become spaces.
+    constexpr const char* kHoldersHelperFlag = "--uc-elevated-drive-holders";
+    std::string FormatHoldersReport(const std::vector<DriveHolder>& holders, const std::string& error);
+    std::vector<DriveHolder> ParseHoldersReport(const std::string& report, std::string& error);
 
 } // namespace RemovableDrivesBackend
 } // namespace UltraCanvas

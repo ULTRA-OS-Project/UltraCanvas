@@ -64,10 +64,14 @@
 // indexer, a virus scanner) are not looked into. An empty list therefore
 // says "no program of yours", not "nothing". On Windows a program started
 // as administrator looks into all of them - AdministratorWouldSeeMore says
-// when that would find more than is found now.
+// when that would find more than is found now, and
+// ListDriveHoldersAsAdministrator has an elevated copy of the program look,
+// after one consent prompt, without restarting this one.
 // Version: 1.1.0 - ListDriveHolders, CloseHolder, CloseFileManagerWindows, ForceRemove /
 //                  CanForceRemove: the steps after a refused removal;
-//                  AdministratorWouldSeeMore
+//                  AdministratorWouldSeeMore, CanLookAsAdministrator /
+//                  ListDriveHoldersAsAdministrator; DriveHolder::isService,
+//                  canClose
 // Version: 1.0.0
 // Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
@@ -111,6 +115,21 @@ namespace UltraCanvas {
         // closed as a program (Explorer is the taskbar too): its windows on
         // the drive are, by CloseFileManagerWindows.
         bool isSystemShell = false;
+        // A system service or the system's own process. Windows: it runs in
+        // session 0 (the services' session) while this process does not.
+        // Linux: a system account (uid below 1000) that is not this
+        // process's own, or one systemd started as a service
+        // (system.slice). macOS: a system account (uid below 500) that is
+        // not this process's own. Listed, so the person knows what holds the
+        // drive, but never closed from here.
+        bool isService = false;
+        // Whether this process may ask it to quit or end it: not this
+        // process, not the desktop's file manager, not a service, and one
+        // the system lets this process close - not another user's, and not
+        // one running as administrator when this process does not. Worked
+        // out in the process that asked, for a list an administrator made
+        // (ListDriveHoldersAsAdministrator) as for its own.
+        bool canClose = false;
         // "Word (4312)".
         std::string Title() const { return name + " (" + std::to_string(pid) + ")"; }
     };
@@ -143,6 +162,25 @@ namespace UltraCanvas {
         // and macOS, where it would mean running a desktop program as root.
         // An empty list with this true says "start as administrator to know".
         static bool AdministratorWouldSeeMore();
+        // Whether ListDriveHoldersAsAdministrator can be offered: an elevated
+        // program would see more (AdministratorWouldSeeMore) and the elevated
+        // helper is wired - the host calls
+        // ElevatedFileOperations::RunHelperIfRequested first in main(), and
+        // may start an elevated copy (not an MSIX package without
+        // allowElevation).
+        static bool CanLookAsAdministrator();
+        // ListDriveHolders run by an elevated copy of this program: Windows
+        // asks the person's consent (the UAC prompt), the copy looks into
+        // every program - other users', administrators', the services - and
+        // hands the list back; canClose and isThisProcess are then worked out
+        // here, so a holder this process cannot close says so. BLOCKS until
+        // the prompt is answered and the scan is done: a worker thread. False
+        // when nothing was listed - `declined` set when the person said No,
+        // otherwise `error` says why.
+        static bool ListDriveHoldersAsAdministrator(const std::vector<std::string>& mountPoints,
+                                                    std::vector<DriveHolder>& holders,
+                                                    bool* declined = nullptr,
+                                                    std::string* error = nullptr);
         // Asks the program `pid` to quit and waits up to `waitMs` for it to
         // go: its windows are closed (Windows) or it gets SIGTERM, as when
         // the person quits it - it may still ask to save. `force` ends it at

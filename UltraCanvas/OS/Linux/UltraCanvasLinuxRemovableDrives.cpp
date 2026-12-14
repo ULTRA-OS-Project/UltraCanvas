@@ -19,8 +19,9 @@
 //   - CloseHolder: SIGTERM (SIGKILL when forced), then wait for it to go.
 //   - No ForceRemove: a lazy unmount only hides the mount while the
 //     programs keep writing to the device, so pulling it then loses data.
-// Version: 1.2.0 - ListHolders, CloseHolder; CanForceRemove and AdministratorWouldSeeMore are
-//                  false, CloseFileManagerWindows 0
+// Version: 1.2.0 - ListHolders (a system account's holder is a service), CloseHolder,
+//                  CanCloseHolder; CanForceRemove and AdministratorWouldSeeMore are false,
+//                  CloseFileManagerWindows 0
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
 // Last Modified: 2026-12-14
@@ -324,6 +325,32 @@ namespace {
     }
 
     // A zombie has ended: only its parent has still to collect it.
+    // A system service: run by a system account (below uid 1000: root, and
+    // the daemons' own accounts), and either another account than this
+    // process's or in systemd's system slice (or init itself) rather than a
+    // person's session. A person's programs are neither - nor, on a CI
+    // runner that systemd starts, are its own (an ordinary account).
+    bool IsSystemService(const std::string& procDir) {
+        long uid = -1;
+        {
+            std::ifstream status(procDir + "/status");
+            std::string line;
+            while (std::getline(status, line))
+                if (line.rfind("Uid:", 0) == 0) {
+                    uid = std::strtol(line.c_str() + 4, nullptr, 10);
+                    break;
+                }
+        }
+        if (uid < 0 || uid >= 1000) return false;
+        if (uid != static_cast<long>(::getuid())) return true;
+        std::ifstream cgroup(procDir + "/cgroup");
+        std::string line;
+        while (std::getline(cgroup, line))
+            if (line.find("/system.slice") != std::string::npos || line.find("/init.scope") != std::string::npos)
+                return true;
+        return false;
+    }
+
     bool ProcessGone(pid_t pid) {
         if (::kill(pid, 0) != 0 && errno == ESRCH) return true;
         std::ifstream in("/proc/" + std::to_string(pid) + "/stat");
@@ -390,10 +417,17 @@ std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints
         holder.name = ProcessName(dir, holder.program);
         if (holder.name.empty()) holder.name = entry->d_name;
         holder.isThisProcess = pid == self;
+        holder.isService = IsSystemService(dir);
         out.push_back(holder);
     }
     ::closedir(proc);
     return out;
+}
+
+// Signal 0 delivers nothing; it answers whether a signal would be allowed.
+bool CanCloseHolder(int64_t pid) {
+    const pid_t target = static_cast<pid_t>(pid);
+    return target > 0 && target != ::getpid() && ::kill(target, 0) == 0;
 }
 
 bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
