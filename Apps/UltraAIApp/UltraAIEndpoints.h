@@ -9,6 +9,7 @@
 // Endpoints persist to a JSON file under the platform config directory
 // (UltraAIApp/endpoints.json). API keys are NOT stored here — they live in
 // UltraVault under the per-endpoint ref ai.endpoint.<id>.api_key.
+// Version: 0.1.1 - CapabilityTitle: a capability's label, translated
 // Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
@@ -40,8 +41,12 @@ enum class AICapability {
 struct CapabilityInfo {
     AICapability cap;
     const char*  id;     // stable, stored in JSON (e.g. "chat")
-    const char*  label;  // shown to the user (e.g. "Chat (LLM)")
+    const char*  label;  // its name in English (e.g. "Chat (LLM)"); show CapabilityTitle
 };
+
+// A capability's name as the user reads it: `label`, translated (Tr). On the
+// UI thread.
+std::string CapabilityTitle(AICapability cap);
 
 // All capabilities in display order.
 const std::vector<CapabilityInfo>& AllCapabilities();

@@ -1,4 +1,5 @@
 // Apps/UltraAIApp/UltraAIEndpoints.cpp
+// Version: 0.1.3 - CapabilityTitle
 // Version: 0.1.2 - a colibri endpoint starts colibri when Services > Colibri allows it
 // Version: 0.1.1 - the config folder comes from the framework's settings root
 //                  (UltraCanvasSettingsFolderRoot), every variable read as UTF-8
@@ -11,6 +12,7 @@
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"   // UltraCanvasSettingsFolderRoot
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraNet/UltraNetCore.h>       // UltraNetResult, UltraNet init
 #include <UltraNet/UltraNetHttp.h>       // UltraNet_HttpRequest, request/response
@@ -39,6 +41,24 @@ const std::vector<CapabilityInfo>& AllCapabilities() {
         {AICapability::CodeAssist,   "codeassist",  "Code Assist"},
     };
     return kAll;
+}
+
+std::string CapabilityTitle(AICapability cap) {
+    using UltraCanvas::Tr;
+    // One literal each, so the strings extractor finds them.
+    switch (cap) {
+        case AICapability::Chat:         return Tr("Chat (LLM)");
+        case AICapability::Embeddings:   return Tr("Embeddings");
+        case AICapability::SpeechToText: return Tr("Speech → Text");
+        case AICapability::TextToSpeech: return Tr("Text → Speech");
+        case AICapability::Translation:  return Tr("Translation");
+        case AICapability::ImageGen:     return Tr("Image Generation");
+        case AICapability::Vision:       return Tr("Vision Analysis");
+        case AICapability::VideoGen:     return Tr("Video Generation");
+        case AICapability::MusicGen:     return Tr("Music Generation");
+        case AICapability::CodeAssist:   return Tr("Code Assist");
+    }
+    return {};
 }
 
 const char* CapabilityId(AICapability cap) {
