@@ -1,1 +1,1 @@
-- ArtCreator builds as a web page: `ArtCreator.html` from an Emscripten build with `-DBUILD_ARTCREATOR_APP=ON` (README, *In the browser*). One window with a new drawing, no single-instance lock. Open and Save do nothing in the browser yet: the file loader's dialogs report Cancel there.
+- ArtCreator builds as a web page: `ArtCreator.html` from an Emscripten build with `-DBUILD_ARTCREATOR_APP=ON` (README, *In the browser*). One window with a new drawing, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.

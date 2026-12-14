@@ -306,10 +306,17 @@ wasm pipeline runs; the only `__EMSCRIPTEN__` branch in them is the
   last text `navigator.clipboard.readText()` returned, which Chromium allows
   after a permission prompt and Firefox/Safari mostly refuse. No images or
   file lists.
-- **File dialogs**: `OpenFile` / `OpenMultipleFiles` / `SaveFile` /
-  `SelectFolder` return Cancel - a browser picker cannot answer
-  synchronously. `SaveContent()` downloads; `WASMBrowser::PickFilesAsync()`
-  imports.
+- **File dialogs**: the file loader's (`UltraCanvasFileLoader::
+  OpenFileDialog` / `OpenMultipleFilesDialog` / `SaveFileDialog`) are the
+  browser's (`UltraCanvasWASMFileLoader.{h,cpp}`): Open is the browser's
+  file picker and answers a copy under `/tmp/picked/<n>/`; Save asks the
+  name and answers a path under `/tmp/downloads/<n>/`; every write of
+  either path is downloaded once it has held still for half a second. The
+  synchronous `UltraCanvasNativeDialogs::OpenFile` / `OpenMultipleFiles` /
+  `SaveFile` / `SelectFolder`, and the loader's `SelectFolderDialog`,
+  return Cancel - a browser picker cannot answer synchronously, and a page
+  has no folder of the visitor's to hand out. `demo/wasm-filedialogs.cpp`
+  and `demo/filedialogs.mjs` test the round trip in Chromium.
 - **Message dialogs** map onto `confirm()`'s two buttons; Yes/No/Cancel and
   Abort/Retry/Ignore lose their third choice. Password prompts return Cancel.
 - **Mouse capture**: drags that leave the canvas stop receiving moves until

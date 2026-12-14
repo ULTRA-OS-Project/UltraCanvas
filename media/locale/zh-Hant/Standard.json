@@ -1461,6 +1461,7 @@
   "The editor's grid": "編輯器格線",
   "The feed is empty.": "動態是空的。",
   "The file could not be read.": "無法讀取檔案。",
+  "The file goes to your browser's downloads.": "檔案會儲存到瀏覽器的下載項目中。",
   "The file may be locked or in use by another program. Close it there, then try again.": "檔案可能已鎖定或正被另一個程式使用。請在該程式中關閉它，然後再試一次。",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "檔案名稱沒有副檔名，因此沒有可用來儲存的格式。請加上副檔名（例如 .png），或選擇檔案類型。",
   "The file or folder was not found on the server.": "在伺服器上找不到該檔案或資料夾。",

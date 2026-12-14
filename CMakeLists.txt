@@ -2638,8 +2638,8 @@ if (BUILD_ULTRAPAINT_APP)
     # shell that fills the viewport. Built when asked for (the root's
     # WebAssembly defaults switch the app off): -DBUILD_ULTRAPAINT_APP=ON, as the
     # baseline variant of .github/workflows/wasm-build.yml does. Open and
-    # Save have no browser road yet: the file loader's dialogs report Cancel
-    # there (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
+    # Save are the browser's file picker and downloads, through the file
+    # loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
     if(EMSCRIPTEN)
         # The tool icons are SVG, which the browser's libvips does not read:
         # the Vector plugin does. Linking it defines
@@ -2761,8 +2761,8 @@ if (BUILD_ARTCREATOR_APP)
     # shell that fills the viewport. Built when asked for (the root's
     # WebAssembly defaults switch the app off): -DBUILD_ARTCREATOR_APP=ON, as the
     # baseline variant of .github/workflows/wasm-build.yml does. Open and
-    # Save have no browser road yet: the file loader's dialogs report Cancel
-    # there (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
+    # Save are the browser's file picker and downloads, through the file
+    # loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
     if(EMSCRIPTEN)
         set_target_properties(ArtCreator PROPERTIES SUFFIX ".html")
         foreach(_web_preload media/fonts media/icons media/appicon/ArtCreator.png)

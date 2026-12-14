@@ -1461,6 +1461,7 @@
   "The editor's grid": "เส้นตารางของตัวแก้ไข",
   "The feed is empty.": "ฟีดว่างเปล่า",
   "The file could not be read.": "ไม่สามารถอ่านไฟล์ได้",
+  "The file goes to your browser's downloads.": "ไฟล์จะถูกบันทึกไว้ในรายการดาวน์โหลดของเบราว์เซอร์",
   "The file may be locked or in use by another program. Close it there, then try again.": "ไฟล์อาจถูกล็อกหรือกำลังถูกใช้งานโดยโปรแกรมอื่น ปิดไฟล์ในโปรแกรมนั้น แล้วลองอีกครั้ง",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "ชื่อไฟล์ไม่มีนามสกุล จึงไม่มีรูปแบบที่จะใช้บันทึก เพิ่มนามสกุล เช่น .png หรือเลือกประเภทไฟล์",
   "The file or folder was not found on the server.": "ไม่พบไฟล์หรือโฟลเดอร์บนเซิร์ฟเวอร์",

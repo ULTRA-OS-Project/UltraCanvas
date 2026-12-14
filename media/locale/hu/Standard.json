@@ -1479,6 +1479,7 @@
   "The editor's grid": "A szerkesztő rácsa",
   "The feed is empty.": "A hírfolyam üres.",
   "The file could not be read.": "A fájl nem olvasható.",
+  "The file goes to your browser's downloads.": "A fájl a böngésző letöltései közé kerül.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Lehet, hogy a fájl zárolva van, vagy egy másik program használja. Zárja be ott, majd próbálja újra.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "A fájlnévnek nincs kiterjesztése, így nincs formátum, amelyben menteni lehetne. Adjon meg egyet, például .png, vagy válassza ki a fájltípust.",
   "The file or folder was not found on the server.": "A fájl vagy mappa nem található a kiszolgálón.",

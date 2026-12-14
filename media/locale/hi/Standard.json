@@ -1479,6 +1479,7 @@
   "The editor's grid": "संपादक का ग्रिड",
   "The feed is empty.": "फ़ीड खाली है।",
   "The file could not be read.": "फ़ाइल पढ़ी नहीं जा सकी।",
+  "The file goes to your browser's downloads.": "फ़ाइल आपके ब्राउज़र के डाउनलोड में जाती है।",
   "The file may be locked or in use by another program. Close it there, then try again.": "फ़ाइल लॉक हो सकती है या किसी अन्य प्रोग्राम द्वारा उपयोग में हो सकती है। उसे वहाँ बंद करें, फिर पुनः प्रयास करें।",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "फ़ाइल नाम में कोई एक्सटेंशन नहीं है, इसलिए इसे सहेजने के लिए कोई फ़ॉर्मेट नहीं है। .png जैसा कोई एक्सटेंशन जोड़ें, या फ़ाइल प्रकार चुनें।",
   "The file or folder was not found on the server.": "सर्वर पर फ़ाइल या फ़ोल्डर नहीं मिला।",

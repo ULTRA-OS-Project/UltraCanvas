@@ -1479,6 +1479,7 @@
   "The editor's grid": "La griglia dell'editor",
   "The feed is empty.": "Il flusso è vuoto.",
   "The file could not be read.": "Impossibile leggere il file.",
+  "The file goes to your browser's downloads.": "Il file viene salvato nei download del browser.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Il file potrebbe essere bloccato o in uso da parte di un altro programma. Chiudilo lì, poi riprova.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Il nome del file non ha estensione, quindi non c'è un formato in cui salvarlo. Aggiungine una, ad esempio .png, oppure scegli il tipo di file.",
   "The file or folder was not found on the server.": "Impossibile trovare il file o la cartella sul server.",

@@ -447,10 +447,11 @@ The WebAssembly workflow's baseline variant builds it into the
 `wasm-demo-baseline` download and opens it in Chrome. The page is threaded,
 so it needs the cross-origin isolation headers `serve.py` sends. It opens
 one window with a new image; there is no command line and no
-single-instance lock. **Open and Save do nothing yet**: in the browser the
-file loader's dialogs report Cancel (a page cannot read or write paths on
-the visitor's disk), so a picture has no way in or out until the loader
-takes the browser's file picker and downloads.
+single-instance lock. Open and Save are the browser's, through the file
+loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md, *Open / Save dialogs*):
+*Open* is the browser's file picker, and *Save As* asks the file name, after
+which the browser downloads the picture. A later *Save*, of a picture saved
+or opened this way, downloads it again.
 
 ## Source map
 

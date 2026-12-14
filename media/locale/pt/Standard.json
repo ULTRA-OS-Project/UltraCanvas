@@ -1479,6 +1479,7 @@
   "The editor's grid": "A grelha do editor",
   "The feed is empty.": "O feed está vazio.",
   "The file could not be read.": "Não foi possível ler o ficheiro.",
+  "The file goes to your browser's downloads.": "O ficheiro vai para as transferências do navegador.",
   "The file may be locked or in use by another program. Close it there, then try again.": "O ficheiro pode estar bloqueado ou em uso por outro programa. Feche-o aí e tente novamente.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "O nome do ficheiro não tem extensão, por isso não há formato em que o guardar. Adicione uma, como .png, ou escolha o tipo de ficheiro.",
   "The file or folder was not found on the server.": "O ficheiro ou a pasta não foi encontrado no servidor.",

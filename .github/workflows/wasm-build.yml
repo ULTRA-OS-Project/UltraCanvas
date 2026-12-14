@@ -17,7 +17,10 @@ name: WebAssembly build
 # never fails the run.
 # The baseline also builds two applications as pages of their own,
 # UltraPaint.html and ArtCreator.html (CMakeLists.txt, each app's web-page
-# block), which go into wasm-demo-baseline and its smoke test.
+# block), which go into wasm-demo-baseline and its smoke test. Every variant
+# builds wasm-filedialogs.html too, and filedialogs.mjs drives the file
+# loader's Open and Save through it in Chrome: the browser's file picker,
+# and the downloads.
 # A fifth job, dbadmin-browser, takes the baseline's UltraDBAdmin page and
 # tests it end to end against a relay it builds natively. Every variant
 # builds the UltraWeb runtime too (Apps/UltraWeb/browser); the
@@ -232,8 +235,8 @@ jobs:
       #
       # The repository root, not OS/WASM/demo: under emcmake the root's
       # WebAssembly defaults block leaves the core library and
-      # UltraCanvasDemo.html, and BUILD_WASM_DEMOS adds the two validation
-      # apps to the same build, so the library is compiled once for all three.
+      # UltraCanvasDemo.html, and BUILD_WASM_DEMOS adds the validation apps
+      # to the same build, so the library is compiled once for all of them.
       - name: Configure
         env:
           EM_PKG_CONFIG_PATH: ${{ env.SYSROOT }}/lib/pkgconfig:${{ env.SYSROOT }}/share/pkgconfig
@@ -327,7 +330,7 @@ jobs:
         run: |
           mkdir wasm-demo
           cp UltraCanvas/OS/WASM/demo/serve.py wasm-demo/
-          for page in UltraCanvasDemo wasm-demo ultraos-frontpage; do
+          for page in UltraCanvasDemo wasm-demo ultraos-frontpage wasm-filedialogs; do
             cp "build-wasm/$page".{html,js,wasm,data} wasm-demo/
             [ -f "build-wasm/$page.ww.js" ] && cp "build-wasm/$page.ww.js" wasm-demo/
           done
@@ -538,6 +541,18 @@ jobs:
           [ -f wasm-demo/ArtCreator.html ] && pages="$pages ArtCreator.html"
           # shellcheck disable=SC2086
           node UltraCanvas/OS/WASM/demo/smoke.mjs wasm-demo $pages
+
+      # The file loader's Open and Save in the browser
+      # (OS/WASM/UltraCanvasWASMFileLoader.h): wasm-filedialogs.html saves
+      # under a typed name, cancels a save, and opens the download again
+      # through the file chooser; each write must come back as a download
+      # holding what the page wrote. Its screenshot and console go with the
+      # smoke test's.
+      - name: Open and Save in Chrome
+        env:
+          SMOKE_CHANNEL: chrome
+          SMOKE_OUT: smoke-${{ matrix.variant }}
+        run: node UltraCanvas/OS/WASM/demo/filedialogs.mjs wasm-demo
 
       - name: Upload the smoke screenshots and logs
         if: always()
