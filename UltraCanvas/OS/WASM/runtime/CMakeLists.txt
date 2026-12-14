@@ -9,6 +9,7 @@
 #                                        it once (load it unpacked, or zip it)
 #   site/                                what a site serves: the loader, two
 #                                        pages, the sample app hello-app.wasm,
+#                                        UltraPaint and ArtCreator (UCR_APPS),
 #                                        and the runtime under runtime/ for
 #                                        visitors without the extension
 #
@@ -27,6 +28,12 @@
 # `pipx install fonttools`); without it the two fonts go in whole, with a
 # warning. UCR_FONTS=all preloads every bundled font, as before.
 #
+# UCR_APPS (on by default) builds UltraPaint and ArtCreator as apps on the
+# runtime too: side modules of their own code, each with its file package
+# (the icons and its app icon) and a page of its own on the site,
+# UltraPaint.html and ArtCreator.html.
+#
+# Version: 0.3.0 - the Vector plugin whole in the main module; UltraPaint and ArtCreator as apps on it (UCR_APPS)
 # Version: 0.2.0 - the fonts subset (UCR_FONTS); UltraLocalisation and UltraCrypt whole in the main module, for the apps
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
@@ -69,9 +76,12 @@ target_link_options(ultracanvas-runtime PRIVATE
 # The UI-free modules an app may call whole as well, not only what the
 # library's own code pulls from their archives: the translation catalogues
 # (UltraLocalisation::Load, an app that fetches its catalogues) and
-# UltraCrypt with libsodium (the store's signature check). A module missing
+# UltraCrypt with libsodium (the store's signature check). And the Vector
+# plugin, when the build has it: the drawing formats (SVG, PDF, EPS, EMF,
+# ...) for an app that registers them (RegisterVectorFormatsPlugin), which
+# is also what reads SVG icons in a build without libvips. A module missing
 # here fails an app's load with the symbol named.
-foreach(_ucr_module uc-localisation uc-crypt)
+foreach(_ucr_module uc-localisation uc-crypt UltraCanvasVectorPlugin)
     if(TARGET ${_ucr_module})
         target_link_options(ultracanvas-runtime PRIVATE
             "SHELL:-Wl,--whole-archive $<TARGET_FILE:${_ucr_module}> -Wl,--no-whole-archive")
@@ -130,6 +140,37 @@ endif()
 # The sample app, a side module.
 ultracanvas_wasm_app(hello-app examples/hello-app.cpp)
 
+# ===== The applications on the runtime (UCR_APPS) =====
+# UltraPaint and ArtCreator, the same sources as their pages and desktop
+# builds (the root CMakeLists.txt), as side modules: <App>.wasm, the app's
+# file package <App>.files.{json,data} - the icons and its app icon, at
+# /share/ as the pages preload them - and a page, <App>.html, from
+# site/app.html.in. On this single-threaded runtime there is no libvips, so
+# UltraPaint's filters and its import of 3D models (no Models plugin here)
+# are not there; drawing, Open and Save are.
+option(UCR_APPS "Build UltraPaint and ArtCreator as apps on the UltraCanvas runtime" ON)
+set(_ucr_apps "")
+if(UCR_APPS AND NOT TARGET UltraCanvasVectorPlugin)
+    message(STATUS "  UltraCanvas runtime: no Vector plugin in this build, so no UltraPaint and ArtCreator on it")
+elseif(UCR_APPS)
+    foreach(_ucr_app UltraPaint ArtCreator)
+        string(TOUPPER ${_ucr_app} _ucr_upper)
+        file(GLOB _ucr_app_sources CONFIGURE_DEPENDS ${UCR_REPO_ROOT}/Apps/${_ucr_app}/*.cpp)
+        ultracanvas_wasm_app(${_ucr_app}-app ${_ucr_app_sources}
+            USES UltraCanvasVectorPlugin
+            FILES media/icons@/share/media/icons
+                  media/appicon/${_ucr_app}.png@/share/media/appicon/${_ucr_app}.png)
+        target_include_directories(${_ucr_app}-app PRIVATE ${UCR_REPO_ROOT}/Apps/${_ucr_app})
+        target_compile_definitions(${_ucr_app}-app PRIVATE
+            ${_ucr_upper}_VERSION="${${_ucr_upper}_VERSION}"
+            UCAPP_ICON_PATH="media/appicon/${_ucr_app}.png")
+        set(UCR_APP_NAME ${_ucr_app})
+        configure_file(site/app.html.in ${CMAKE_CURRENT_BINARY_DIR}/${_ucr_app}.html @ONLY)
+        list(APPEND _ucr_apps ${_ucr_app})
+    endforeach()
+    unset(UCR_APP_NAME)
+endif()
+
 configure_file(extension/manifest.json.in ${CMAKE_CURRENT_BINARY_DIR}/manifest.json @ONLY)
 
 set(_ucr_ext ${CMAKE_CURRENT_BINARY_DIR}/ultracanvas-extension)
@@ -138,6 +179,18 @@ set(_ucr_runtime_files
     ${CMAKE_CURRENT_BINARY_DIR}/ultracanvas-runtime.js
     ${CMAKE_CURRENT_BINARY_DIR}/ultracanvas-runtime.wasm
     ${CMAKE_CURRENT_BINARY_DIR}/ultracanvas-runtime.data)
+# On the site under their own names: UltraPaint.wasm, UltraPaint.files.json,
+# UltraPaint.files.data, UltraPaint.html.
+set(_ucr_app_copies "")
+set(_ucr_app_targets "")
+foreach(_ucr_app IN LISTS _ucr_apps)
+    list(APPEND _ucr_app_copies
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${_ucr_app}-app.wasm ${_ucr_site}/${_ucr_app}.wasm
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${_ucr_app}-app.files.json ${_ucr_site}/${_ucr_app}.files.json
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${_ucr_app}-app.files.data ${_ucr_site}/${_ucr_app}.files.data
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/${_ucr_app}.html ${_ucr_site}/${_ucr_app}.html)
+    list(APPEND _ucr_app_targets ${_ucr_app}-app)
+endforeach()
 add_custom_target(ultracanvas-runtime-package ALL
     COMMAND ${CMAKE_COMMAND} -E make_directory ${_ucr_ext}/runtime ${_ucr_site}/runtime
     COMMAND ${CMAKE_COMMAND} -E copy ${_ucr_runtime_files} ${_ucr_ext}/runtime/
@@ -150,7 +203,8 @@ add_custom_target(ultracanvas-runtime-package ALL
         ${CMAKE_CURRENT_SOURCE_DIR}/site/extension-only.html
         ${CMAKE_CURRENT_BINARY_DIR}/hello-app.wasm
         ${_ucr_site}/
-    DEPENDS ultracanvas-runtime hello-app
+    ${_ucr_app_copies}
+    DEPENDS ultracanvas-runtime hello-app ${_ucr_app_targets}
     COMMENT "Assembling the UltraCanvas extension and the sample site")
 
 message(STATUS "  [✓] UltraCanvas runtime - ENABLED (target: ultracanvas-runtime, extension and site in ${CMAKE_CURRENT_BINARY_DIR})")

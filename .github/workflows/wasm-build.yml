@@ -306,6 +306,20 @@ jobs:
               f=Apps/UltraStore/web/ultrastore-web.wasm
               echo "| ultrastore-web.wasm (the web store, a side module) | $(mb "$(kb "$f")") | $(gz "$f") | $(br "$f") |"
             fi
+            # UltraPaint and ArtCreator on the runtime (UCR_APPS, the
+            # dynamic variant): what each costs a visitor who has the
+            # runtime - its side module and its file package - against the
+            # baseline's page of the same app.
+            for app in UltraPaint ArtCreator; do
+              d=UltraCanvas/OS/WASM/runtime
+              [ -f "$d/$app-app.wasm" ] || continue
+              total=0
+              for f in "$d/$app-app.wasm" "$d/$app-app.files.data" "$d/$app-app.files.json"; do
+                k=$(kb "$f"); total=$((total + k))
+                echo "| $(basename "$f") ($app on the runtime) | $(mb "$k") | $(gz "$f") | $(br "$f") |"
+              done
+              echo "| **$app on the runtime, all files** | **$(mb "$total")** | | |"
+            done
             # The UltraCanvas runtime the store (and every side module) runs
             # on: what a visitor pays once per site or per browser, the
             # font subset in the .data (UCR_FONTS).
@@ -412,8 +426,9 @@ jobs:
           if-no-files-found: error
 
       # The UltraCanvas runtime (UltraCanvas/OS/WASM/runtime) the same way:
-      # the sample site with hello-app.wasm, a side module, and the runtime
-      # under runtime/, and the extension.
+      # the sample site with hello-app.wasm, a side module, UltraPaint and
+      # ArtCreator as side modules with their file packages, and the
+      # runtime under runtime/, and the extension.
       - name: Collect the UltraCanvas runtime
         if: matrix.pic == 1
         run: |
@@ -422,6 +437,8 @@ jobs:
           cp -r "$from/site" "$from/ultracanvas-extension" ultracanvas-runtime/
           test -s ultracanvas-runtime/site/runtime/ultracanvas-runtime.wasm
           test -s ultracanvas-runtime/site/hello-app.wasm
+          test -s ultracanvas-runtime/site/UltraPaint.wasm
+          test -s ultracanvas-runtime/site/ArtCreator.files.data
           test -s ultracanvas-runtime/ultracanvas-extension/runtime/ultracanvas-runtime.wasm
           cat > ultracanvas-runtime/README.txt <<EOF
           The UltraCanvas runtime for browsers
@@ -433,7 +450,9 @@ jobs:
           Variant ${{ matrix.variant }}, commit $GITHUB_SHA.
 
             site/                     what a site serves: ultracanvas-loader.js, two pages,
-                                      the sample app hello-app.wasm, and the runtime under
+                                      the sample app hello-app.wasm, UltraPaint.html and
+                                      ArtCreator.html (each app's .wasm and its file package
+                                      .files.json / .files.data), and the runtime under
                                       runtime/ (ultracanvas-runtime.js, .wasm, .data)
             ultracanvas-extension/    the browser extension that installs the runtime
                                       once, with its own copy under runtime/
@@ -442,7 +461,9 @@ jobs:
 
             cd site && python3 -m http.server --bind 127.0.0.1 8080
 
-          and open http://127.0.0.1:8080/. extension-only.html has no runtime on
+          and open http://127.0.0.1:8080/ (the sample app),
+          http://127.0.0.1:8080/UltraPaint.html or
+          http://127.0.0.1:8080/ArtCreator.html. extension-only.html has no runtime on
           the site: it runs once the extension is loaded (Chromium:
           chrome://extensions, Developer mode, Load unpacked, this folder's
           ultracanvas-extension/), and says so until then. An app runs on the

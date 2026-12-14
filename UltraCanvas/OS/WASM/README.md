@@ -24,7 +24,8 @@ OS/WASM/
 ├── UltraCanvasWASMWindow.h/cpp        # <canvas>-backed window, input, presentation
 ├── UltraCanvasWASMClipboard.h/cpp     # Text clipboard over the async Clipboard API
 ├── UltraCanvasWASMNativeDialogs.cpp   # alert/confirm/prompt, downloads, print
-├── UltraCanvasWASMFileLoader.cpp      # NotifyRecentFile (no-op)
+├── UltraCanvasWASMFileLoader.{h,cpp}  # NotifyRecentFile (no-op); the file loader's Open and
+│                                      # Save: the browser's file picker, a download of each write
 ├── UltraCanvasSpellCheckSupport.cpp   # No system speller: Hunspell backend
 ├── UltraCanvasWASMSupport.h/cpp       # Optional browser utilities (IDBFS, fetch, file
 │                                      # import/export, image/font loading, URL, ...)
@@ -34,9 +35,11 @@ OS/WASM/
 ├── build-wasm-sysroot.sh              # Cross-compiles the dependency stack
 ├── patches/                           # wasm fixes applied to the deps by the script
 ├── runtime/                           # The UltraCanvas runtime: apps as side modules on one shared
-│                                      # UltraCanvas, its extension and a sample site
+│                                      # UltraCanvas, its extension and a sample site with
+│                                      # UltraPaint and ArtCreator on it
 │                                      # (Docs/UltraCanvas/UltraCanvasWasmRuntime.md)
-└── demo/                              # Browser validation apps: wasm-demo, ultraos-frontpage
+└── demo/                              # Browser validation apps: wasm-demo, ultraos-frontpage,
+                                       # wasm-filedialogs (Open and Save, filedialogs.mjs)
 ```
 
 Every `OS/<Platform>/` directory must define the per-platform symbols the core
@@ -252,7 +255,8 @@ A fifth variant, `dynamic`, is the `-fPIC` build of the UltraCanvas runtime
 What else a run built is uploaded the same way, each folder with a
 `README.txt` and usable as unzipped: `ultraweb-runtime-<variant>` (the
 single-threaded variants) and `ultracanvas-runtime-dynamic` - each runtime
-as a site serves it, with its browser extension - and
+as a site serves it, with its browser extension; the UltraCanvas one with
+UltraPaint and ArtCreator on it - and
 `ultrastore-web-dynamic`, the UltraStore web store (`site/` to publish a
 store with, `preview/` to look at one; `Apps/UltraStore/web/README.md`).
 The artifacts named `*-smoke-<variant>` are the browser tests' screenshots

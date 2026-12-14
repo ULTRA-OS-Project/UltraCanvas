@@ -453,6 +453,17 @@ loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md, *Open / Save dialogs*):
 which the browser downloads the picture. A later *Save*, of a picture saved
 or opened this way, downloads it again.
 
+It also runs on the UltraCanvas runtime for browsers
+([`Docs/UltraCanvas/UltraCanvasWasmRuntime.md`](../../Docs/UltraCanvas/UltraCanvasWasmRuntime.md)),
+which a visitor downloads once for every app on it: `UltraPaint.html` on the
+runtime's site is UltraPaint's own code as a side module, `UltraPaint.wasm`, with
+the icons and its app icon as its file package. An Emscripten build of the
+root with `-DULTRACANVAS_WASM_THREADS=OFF -DULTRACANVAS_WASM_DYNAMIC=ON`
+builds it (`UCR_APPS`), and the WebAssembly workflow's dynamic variant puts
+it in the `ultracanvas-runtime-dynamic` download. It is single-threaded there, without libvips:
+Filters, Curves, Colour to Alpha and Export say they need it, and 3D models
+do not import (the runtime has no Models plugin).
+
 ## Source map
 
 | File | Contents |

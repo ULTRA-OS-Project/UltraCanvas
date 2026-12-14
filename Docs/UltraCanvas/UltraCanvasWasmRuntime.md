@@ -1,7 +1,7 @@
 # UltraCanvas Runtime for Browsers
 
 **Status:** Prototype, working in Chromium. Firefox not yet tried.
-**Last Modified:** 2026-11-10
+**Last Modified:** 2026-12-14
 **Author:** UltraCanvas Framework / ULTRA OS
 **Reads with:** [`UltraCanvasWebAssembly.md`](UltraCanvasWebAssembly.md)
 (UltraCanvas as an Emscripten page, the platform this builds on),
@@ -28,6 +28,7 @@ runtime splits that in two:
 - [What an app looks like](#what-an-app-looks-like)
 - [Building](#building)
 - [Trying it](#trying-it)
+  - [The applications on it](#the-applications-on-it)
 - [How it works](#how-it-works)
   - [The main module](#the-main-module)
   - [The extension](#the-extension)
@@ -98,7 +99,24 @@ ultracanvas_wasm_app(my-app main.cpp MyWindow.cpp)   # -> my-app.wasm
 
 It compiles the sources with the library's include directories, definitions
 and options, and links them as a side module (`-sSIDE_MODULE=1`), not with
-the library.
+the library. Two more arguments cover a real application:
+
+```cmake
+ultracanvas_wasm_app(my-app main.cpp MyWindow.cpp
+    USES  UltraCanvasVectorPlugin                     # compiled as if linked with it
+    FILES media/icons@/share/media/icons              # the app's file package
+          media/appicon/MyApp.png@/share/media/appicon/MyApp.png)
+```
+
+- `USES` names libraries the runtime carries besides the core (the Vector
+  plugin): the app is compiled with their headers and definitions
+  (`ULTRACANVAS_HAS_VECTOR_PLUGIN`), as linking them would on the desktop,
+  and their code is the runtime's.
+- `FILES` lists what the app reads from the virtual file system, each as
+  `<path under the repository>@<where it goes>`. Emscripten's
+  `file_packager` packs them into `my-app.files.data` and its list,
+  `my-app.files.json`; the loader's `data-files="my-app.files"` writes them
+  in before the app starts. `GetResourcesDir()` is `/share/` in a browser.
 
 ## Trying it
 
@@ -107,10 +125,24 @@ The build directory holds:
 | Path | What it is |
 |---|---|
 | `ultracanvas-extension/` | the extension: in Chrome, *Extensions → Developer mode → Load unpacked*; in Firefox, *about:debugging → Load Temporary Add-on* (pick `manifest.json`) |
-| `site/` | a sample site: `index.html` (runtime from the extension, else from `site/runtime/`), `extension-only.html` (needs the extension), the loader and `hello-app.wasm` |
+| `site/` | a sample site: `index.html` (runtime from the extension, else from `site/runtime/`), `extension-only.html` (needs the extension), the loader and `hello-app.wasm`; and two applications, `UltraPaint.html` and `ArtCreator.html`, each with its `.wasm` and its file package (`UCR_APPS`, below) |
 
 Serve `site/` with any static server (`python3 -m http.server -d build-ucr/site 8080`)
-and open `http://localhost:8080/`.
+and open `http://localhost:8080/`, `http://localhost:8080/UltraPaint.html`
+or `http://localhost:8080/ArtCreator.html`.
+
+### The applications on it
+
+`UCR_APPS` (on by default, and only where the build has the Vector plugin)
+builds UltraPaint and ArtCreator on the runtime: the same sources as their
+pages and their desktop builds, as side modules (`UltraPaint-app`,
+`ArtCreator-app`), each with the icons and its app icon as its file package
+and a page from
+[`site/app.html.in`](../../UltraCanvas/OS/WASM/runtime/site/app.html.in) whose
+window fills the viewport. On the single-threaded runtime there is no
+libvips, so UltraPaint's filters are not there, nor its import of 3D models
+(the Models plugin is not in the runtime); drawing, and Open and Save
+through the browser's file picker and downloads, are.
 
 ## How it works
 
@@ -134,7 +166,9 @@ loader expects.
 
 The link (`-sMAIN_MODULE=1`) takes the UltraCanvas archive whole, since an
 app may use any of it, and exports every symbol, the C and C++ standard
-libraries' included. The C++ exception personality routine is exported by
+libraries' included. The Vector plugin goes in whole too, where the build
+has it: the drawing formats for an app that registers them, and the reader
+of SVG icons in a build without libvips. The C++ exception personality routine is exported by
 name: nothing in the main module refers to it, and without it an app that
 catches an exception fails to load.
 
@@ -175,7 +209,9 @@ It takes the extension's runtime when it is there - and, with
 `data-runtime-version`, only when it is the version the app was built
 against - and the site's `data-runtime` copy otherwise. It fetches the app
 while the runtime starts, writes it into the virtual file system and calls
-`uc_runtime_start_app`. `<html>` then carries
+`uc_runtime_start_app`. With `data-files="my-app.files"` it fetches the
+app's file package too, `my-app.files.json` and `my-app.files.data`, and
+writes each file the list names where it says before the app starts. `<html>` then carries
 `data-ultracanvas-runtime-source` (`extension` or `site`) and
 `data-ultracanvas-state` (`running` or `failed`).
 
@@ -213,15 +249,19 @@ node UltraCanvas/OS/WASM/runtime/test/runtime-test.mjs build-ucr
   and the app's button, checkbox and own element answer real clicks;
 - the extension-only page without the extension: it asks for it;
 - both pages with the extension: the runtime comes from it, the app answers
-  clicks, and the site sends no runtime.
+  clicks, and the site sends no runtime;
+- `UltraPaint.html` and `ArtCreator.html`, where the site has them: each
+  app and its file package load on the runtime, and its window presents a
+  frame with a clean console. The test lists what each page sent of its
+  own.
 
 Branded Google Chrome no longer loads unpacked extensions from the command
 line (Chrome 137), so the test runs Playwright's Chromium.
 
 The `wasm-build.yml` workflow runs it in its `dynamic` variant, on the
 folder it uploads first as the run's `ultracanvas-runtime-dynamic`
-artifact: `site/` (the loader, the two pages, `hello-app.wasm` and the
-runtime under `runtime/`) and `ultracanvas-extension/`, with a
+artifact: `site/` (the loader, the two pages, `hello-app.wasm`, the two
+applications and the runtime under `runtime/`) and `ultracanvas-extension/`, with a
 `README.txt`. Unzip it, serve `site/` with any static host
 (`python3 -m http.server --bind 127.0.0.1 8080`) and the sample app runs;
 load `ultracanvas-extension/` unpacked for the extension's side. The
@@ -239,17 +279,22 @@ test's screenshots and console logs are `ultracanvas-runtime-smoke-dynamic`.
   combine in browsers yet, and a page cannot start Web Workers from an
   extension's address either. The single-threaded build has no libvips
   (UltraCanvasWebAssembly.md).
-- **The core only.** The main module carries the UltraCanvas library whole,
-  but not the optional plugin libraries (Vector, Models): an app that calls
-  into them fails to load with the missing symbol named.
+- **The core and the Vector plugin.** The main module carries the
+  UltraCanvas library and the Vector plugin whole, but not the other
+  plugin libraries (Models, the charts' and widgets' modules): an app that
+  calls into them fails to load with the missing symbol named.
 - **One app per page, in the window it creates.** As on any UltraCanvas
   page.
 - **Resources.** The runtime carries fonts: by default Manrope and Inter
   cut to Latin, Greek and Cyrillic (`UCR_FONTS=subset`, 332 KB, made with
   fonttools' `pyftsubset` at build time), or every file of `media/fonts`
   with `UCR_FONTS=all`. An app's own files (images, data, its translation
-  catalogues) are its own to fetch; the UltraStore web store fetches its
-  catalogues into `media/locale/` and calls `UltraLocalisation::Load`.
+  catalogues) come in its file package (`FILES`, the loader's
+  `data-files`), or are its own to fetch; the UltraStore web store fetches
+  its catalogues into `media/locale/` and calls `UltraLocalisation::Load`.
+  UltraPaint and ArtCreator each carry the whole of `media/icons` in their
+  package, framework icons included; moving the icons the framework's own
+  dialogs use into the runtime would leave each app only its own.
 - **The UI-free modules an app may call** - UltraLocalisation and
   UltraCrypt (with libsodium from the sysroot) - are in the main module
   whole, not only what the library's own code pulls from them.
@@ -259,10 +304,10 @@ test's screenshots and console logs are `ultracanvas-runtime-smoke-dynamic`.
 
 1. **A versioned binary interface**: the runtime's version in the app
    module, checked at load, and a promise of which releases keep it.
-2. **The demo application as a side module**, with its resources, as the
-   first large app.
-3. **Plugins**: the chart, vector and model plugins in the main module, or
-   loaded as side modules of their own.
+2. **The demo application as a side module**, with its resources. The
+   first large apps, UltraPaint and ArtCreator, run on it (`UCR_APPS`).
+3. **Plugins**: the chart and model plugins in the main module, as the
+   Vector plugin is, or loaded as side modules of their own.
 4. **One extension** for UltraCanvas apps and UltraWeb apps
    (Docs/UltraWeb/UltraWebInTheBrowser.md), both on this runtime.
 5. **Store packaging**, and a narrower content script.

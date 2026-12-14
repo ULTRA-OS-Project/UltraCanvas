@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- OS/WASM/runtime/site/app.html.in -> site/@UCR_APP_NAME@.html
+     @UCR_APP_NAME@ on the UltraCanvas runtime (runtime/CMakeLists.txt,
+     UCR_APPS): the app is @UCR_APP_NAME@.wasm, its own code only, and its
+     files - the icons - come in @UCR_APP_NAME@.files.{json,data}. The
+     runtime comes from the UltraCanvas extension where it is installed, from
+     runtime/ on this site otherwise. The app's window fills the viewport;
+     until it runs, one status line. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@UCR_APP_NAME@</title>
+<style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%;
+                 background: #f0f2f6; overflow: hidden;
+                 font: 14px/1.4 system-ui, sans-serif; color: #1f2329; }
+    #ultracanvas-status { position: absolute; left: 0; right: 0; top: 45%;
+                          margin: 0; padding: 0 16px; text-align: center; }
+    html[data-ultracanvas-state="running"] #ultracanvas-status { display: none; }
+</style>
+</head>
+<body>
+<p id="ultracanvas-status">Loading @UCR_APP_NAME@ ...</p>
+<script src="ultracanvas-loader.js" data-app="@UCR_APP_NAME@.wasm" data-files="@UCR_APP_NAME@.files"
+        data-runtime="runtime/"></script>
+</body>
+</html>

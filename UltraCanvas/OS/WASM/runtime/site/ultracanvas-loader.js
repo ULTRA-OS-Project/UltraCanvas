@@ -8,6 +8,12 @@
 //           data-runtime-version="0.9.523"></script>
 //
 // data-app              the app, relative to the page
+// data-files            the app's file package, when it has one
+//                       (ultracanvas_wasm_app FILES): <name>.json lists the
+//                       files and <name>.data holds them, as Emscripten's
+//                       file_packager writes them with --separate-metadata.
+//                       They are written into the virtual file system
+//                       before the app starts
 // data-runtime          where the site keeps ultracanvas-runtime.{js,wasm,data};
 //                       left out, the page needs the UltraCanvas extension
 // data-runtime-version  the runtime version the app was built against. An
@@ -22,6 +28,7 @@
 // element tells a test what happened: data-ultracanvas-runtime-source
 // ("extension" or "site") and data-ultracanvas-state ("running" or "failed").
 //
+// Version: 0.2.0 - data-files: the app's file package
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 (function () {
@@ -59,16 +66,33 @@
     root.dataset.ultracanvasRuntimeSource = installed ? "extension" : "site";
     status("Loading " + app + " with the UltraCanvas runtime from the " + root.dataset.ultracanvasRuntimeSource);
 
-    // The app downloads while the runtime starts.
-    const appBytes = fetch(app).then((response) => {
-        if (!response.ok) throw new Error(app + " answered " + response.status);
-        return response.arrayBuffer();
+    // The app and its files download while the runtime starts.
+    const download = (url, as) => fetch(url).then((response) => {
+        if (!response.ok) throw new Error(url + " answered " + response.status);
+        return as === "json" ? response.json() : response.arrayBuffer();
     });
+    const appBytes = download(app);
+    const files = script.dataset.files ? new URL(script.dataset.files, document.baseURI).href : "";
+    const appFiles = files
+        ? Promise.all([download(files + ".json", "json"), download(files + ".data")])
+        : Promise.resolve(null);
+
+    // The package's files where the app reads them: { files: [{ filename,
+    // start, end }] } over the bytes of the .data.
+    const writeFiles = ([list, data]) => {
+        for (const file of list.files || []) {
+            const cut = file.filename.lastIndexOf("/");
+            if (cut > 0) Module.FS.mkdirTree(file.filename.slice(0, cut));
+            Module.FS.writeFile(file.filename, new Uint8Array(data, file.start, file.end - file.start));
+        }
+        return (list.files || []).length;
+    };
 
     window.Module = {
         locateFile: (path) => base + path,
         onUltraCanvasRuntimeReady: () => {
-            appBytes.then((buffer) => {
+            Promise.all([appBytes, appFiles]).then(([buffer, packaged]) => {
+                if (packaged) status("Wrote the app's " + writeFiles(packaged) + " files");
                 try { Module.FS.mkdir("/app"); } catch (e) { /* there already */ }
                 Module.FS.writeFile("/app/app.wasm", new Uint8Array(buffer));
                 const path = Module.stringToNewUTF8("/app/app.wasm");
