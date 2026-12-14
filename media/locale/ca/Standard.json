@@ -729,6 +729,7 @@
   "Delete": "Suprimeix",
   "Delete all from {0} ({1})": "Suprimeix-ho tot de {0} ({1})",
   "Delete \"{0}\"?": "Voleu suprimir «{0}»?",
+  "Delete folder \"{0}\"?": "Voleu suprimir la carpeta «{0}»?",
   "Delete anyway": "Suprimeix igualment",
   "Delete anyway removes the protection first.": "«Suprimeix igualment» primer treu la protecció.",
   "Delete as administrator": "Suprimeix com a administrador",

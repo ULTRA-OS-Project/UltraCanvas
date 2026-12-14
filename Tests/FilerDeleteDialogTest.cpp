@@ -4,7 +4,7 @@
 // under them, the list of what goes, and the note about what can be undone
 // in a box of its own - and the answers doing what they did before.
 //
-// A folder asked about gets its size, files and folders in the strip, filled
+// A folder asked about alone is called one (Delete folder "Old"?) and gets its size, files and folders in the strip, filled
 // in once the background walk of the folder lands; a file its type, size and
 // date, and no list. The dialog keeps the question and the facts as its
 // message and details all the same. Cancel leaves everything where it was;
@@ -12,6 +12,7 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.1.0 - one folder is asked about as a folder: Delete folder "Old"?
 // Version: 1.0.0
 // Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
@@ -166,8 +167,8 @@ int main() {
     TEST("the question is drawn as elements: the icon, the question and where",
          question && !question->IsMessageVisible() && Has("FilerOpHead") && Has("FilerOpIcon") &&
          Has("FilerOpQuestion") && Has("FilerOpFromPath"));
-    TEST("the question names the folder",
-         LabelText("FilerOpQuestion").find("Old") != std::string::npos);
+    TEST("the question says it is a folder, and names it",
+         LabelText("FilerOpQuestion") == TrF("Delete folder \"{0}\"?", "Old"));
     TEST("the dialog still answers with the folder the entries are in",
          question && question->GetDetails().find(PathToUtf8(root)) != std::string::npos);
     TEST("a strip of figures: size, files and folders",
@@ -194,6 +195,8 @@ int main() {
     filer->ConfirmDeletePaths({PathToUtf8(root / "note.txt")}, nullptr, FilerDeleteMode::Permanently);
     PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() != nullptr; });
     TEST("deleting a file asks first", UltraCanvasDialogManager::GetCurrentModalDialog() != nullptr);
+    TEST("a file is named without a word for what it is",
+         LabelText("FilerOpQuestion") == TrF("Delete \"{0}\"?", "note.txt"));
     TEST("a file's strip: type, size and date",
          LabelText("FilerOpFigure0Name") == Tr("Type") && LabelText("FilerOpFigure1Name") == Tr("Size") &&
          LabelText("FilerOpFigure2Name") == Tr("Modified"));

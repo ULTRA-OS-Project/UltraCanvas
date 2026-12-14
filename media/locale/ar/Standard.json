@@ -761,6 +761,7 @@
   "Delete": "حذف",
   "Delete all from {0} ({1})": "حذف الكل من {0} ({1})",
   "Delete \"{0}\"?": "حذف «{0}»؟",
+  "Delete folder \"{0}\"?": "حذف المجلد «{0}»؟",
   "Delete anyway": "حذف على أي حال",
   "Delete anyway removes the protection first.": "يزيل «حذف على أي حال» الحماية أولًا.",
   "Delete as administrator": "حذف كمسؤول",

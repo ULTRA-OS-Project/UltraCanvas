@@ -729,6 +729,7 @@
   "Delete": "Eliminar",
   "Delete all from {0} ({1})": "Eliminar tudo de {0} ({1})",
   "Delete \"{0}\"?": "Eliminar \"{0}\"?",
+  "Delete folder \"{0}\"?": "Eliminar a pasta \"{0}\"?",
   "Delete anyway": "Eliminar mesmo assim",
   "Delete anyway removes the protection first.": "\"Eliminar mesmo assim\" remove primeiro a proteção.",
   "Delete as administrator": "Eliminar como administrador",

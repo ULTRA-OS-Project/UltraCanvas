@@ -745,6 +745,7 @@
   "Delete": "מחיקה",
   "Delete all from {0} ({1})": "מחק הכול מ־{0} ({1})",
   "Delete \"{0}\"?": "למחוק את \"{0}\"?",
+  "Delete folder \"{0}\"?": "למחוק את התיקייה \"{0}\"?",
   "Delete anyway": "מחיקה בכל זאת",
   "Delete anyway removes the protection first.": "\"מחיקה בכל זאת\" מסירה קודם את ההגנה.",
   "Delete as administrator": "מחיקה כמנהל מערכת",

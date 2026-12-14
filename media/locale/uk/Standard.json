@@ -737,6 +737,7 @@
   "Delete": "Видалити",
   "Delete all from {0} ({1})": "Видалити все від {0} ({1})",
   "Delete \"{0}\"?": "Видалити «{0}»?",
+  "Delete folder \"{0}\"?": "Видалити папку «{0}»?",
   "Delete anyway": "Все одно видалити",
   "Delete anyway removes the protection first.": "«Все одно видалити» спершу знімає захист.",
   "Delete as administrator": "Видалити від імені адміністратора",

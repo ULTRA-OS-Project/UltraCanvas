@@ -729,6 +729,7 @@
   "Delete": "Slet",
   "Delete all from {0} ({1})": "Slet alle fra {0} ({1})",
   "Delete \"{0}\"?": "Slet »{0}«?",
+  "Delete folder \"{0}\"?": "Slet mappen »{0}«?",
   "Delete anyway": "Slet alligevel",
   "Delete anyway removes the protection first.": "»Slet alligevel« fjerner først beskyttelsen.",
   "Delete as administrator": "Slet som administrator",

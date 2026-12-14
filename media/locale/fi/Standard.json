@@ -729,6 +729,7 @@
   "Delete": "Poista",
   "Delete all from {0} ({1})": "Poista kaikki lähettäjältä {0} ({1})",
   "Delete \"{0}\"?": "Poistetaanko ”{0}”?",
+  "Delete folder \"{0}\"?": "Poistetaanko kansio ”{0}”?",
   "Delete anyway": "Poista silti",
   "Delete anyway removes the protection first.": "”Poista silti” poistaa ensin suojauksen.",
   "Delete as administrator": "Poista järjestelmänvalvojana",

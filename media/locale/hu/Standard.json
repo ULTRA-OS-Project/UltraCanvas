@@ -729,6 +729,7 @@
   "Delete": "Törlés",
   "Delete all from {0} ({1})": "Összes törlése tőle: {0} ({1})",
   "Delete \"{0}\"?": "Törli a következőt: „{0}”?",
+  "Delete folder \"{0}\"?": "Törli a(z) „{0}” mappát?",
   "Delete anyway": "Törlés mindenképp",
   "Delete anyway removes the protection first.": "A „Törlés mindenképp” először eltávolítja a védelmet.",
   "Delete as administrator": "Törlés rendszergazdaként",

@@ -2263,7 +2263,8 @@ filer->CreateNewDocument({"Text", "txt", ""});
 ### Delete: to the Trash, or permanently
 
 **Del** and **Shift+Del** open the same confirmation, `Delete "X"?` /
-`Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
+`Delete folder "X"?` (one folder alone; a link to a folder is named as an
+entry, since only the link goes) / `Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
 answers are its two buttons: **Move to Trash** (*Recycle Bin* on Windows) and
 **Delete permanently**, the latter drawn red, plus Cancel. Del makes the trash
 the coloured default (Return takes it), Shift+Del the permanent delete — the

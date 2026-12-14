@@ -12,7 +12,10 @@
   are unchanged, and the dialog keeps the question and its facts as its
   message and details. `OperationDialogSpec::noteTone`
   (`OperationNoteTone::Plain` / `Info` / `Caution`) gives any operation
-  dialog the tinted note; every text comes from the standard set, so each
-  language has it already. **FilerDeleteDialogTest** opens the question on
+  dialog the tinted note. One folder asked about alone is called one:
+  `Delete folder "X"?` (new in the standard set, drafted in every
+  language) - a file, a link to a folder and several entries keep
+  `Delete "X"?` / `Delete 4 items?`. The other texts come from the
+  standard set already. **FilerDeleteDialogTest** opens the question on
   a virtual display: its elements, the walk's figures filling in, Cancel
   keeping and *Delete permanently* deleting.

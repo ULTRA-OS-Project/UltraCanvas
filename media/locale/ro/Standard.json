@@ -737,6 +737,7 @@
   "Delete": "Ștergere",
   "Delete all from {0} ({1})": "Șterge tot de la {0} ({1})",
   "Delete \"{0}\"?": "Ștergeți „{0}”?",
+  "Delete folder \"{0}\"?": "Ștergeți dosarul „{0}”?",
   "Delete anyway": "Ștergere oricum",
   "Delete anyway removes the protection first.": "„Ștergere oricum” elimină mai întâi protecția.",
   "Delete as administrator": "Ștergere ca administrator",

@@ -729,6 +729,7 @@
   "Delete": "हटाएँ",
   "Delete all from {0} ({1})": "{0} से सभी हटाएँ ({1})",
   "Delete \"{0}\"?": "“{0}” हटाएँ?",
+  "Delete folder \"{0}\"?": "फ़ोल्डर “{0}” हटाएँ?",
   "Delete anyway": "फिर भी हटाएँ",
   "Delete anyway removes the protection first.": "“फिर भी हटाएँ” पहले सुरक्षा हटा देता है।",
   "Delete as administrator": "व्यवस्थापक के रूप में हटाएँ",

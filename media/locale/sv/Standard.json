@@ -729,6 +729,7 @@
   "Delete": "Ta bort",
   "Delete all from {0} ({1})": "Ta bort alla från {0} ({1})",
   "Delete \"{0}\"?": "Ta bort ”{0}”?",
+  "Delete folder \"{0}\"?": "Ta bort mappen ”{0}”?",
   "Delete anyway": "Ta bort ändå",
   "Delete anyway removes the protection first.": "”Ta bort ändå” tar först bort skyddet.",
   "Delete as administrator": "Ta bort som administratör",

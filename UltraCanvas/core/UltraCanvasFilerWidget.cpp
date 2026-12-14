@@ -9296,9 +9296,14 @@ namespace UltraCanvas {
         OperationDialogSpec spec;
         spec.title = Tr("Delete");
         spec.type = DialogType::Warning;
-        spec.question = one
-                ? TrF("Delete \"{0}\"?", RepairLegacyEncodedName(victims.front().name))
-                : TrN("Delete {n} item?", "Delete {n} items?", static_cast<long long>(victims.size()));
+        // A folder asked about alone says so: the folder goes with all it
+        // holds. A link to a folder is not one - only the link goes.
+        const bool oneFolder = one && victims.front().isDirectory && !victims.front().isSymlink;
+        const std::string oneName = one ? RepairLegacyEncodedName(victims.front().name) : std::string();
+        spec.question = oneFolder ? TrF("Delete folder \"{0}\"?", oneName)
+                      : one       ? TrF("Delete \"{0}\"?", oneName)
+                                  : TrN("Delete {n} item?", "Delete {n} items?",
+                                        static_cast<long long>(victims.size()));
         std::vector<std::string> paths;
         for (const FilerEntry& v : victims) paths.push_back(v.path);
         const std::string from = CommonParentFolder(paths);

@@ -721,6 +721,7 @@
   "Delete": "删除",
   "Delete all from {0} ({1})": "删除来自 {0} 的全部 ({1})",
   "Delete \"{0}\"?": "要删除“{0}”吗？",
+  "Delete folder \"{0}\"?": "要删除文件夹“{0}”吗？",
   "Delete anyway": "仍然删除",
   "Delete anyway removes the protection first.": "“仍然删除”会先解除保护。",
   "Delete as administrator": "以管理员身份删除",

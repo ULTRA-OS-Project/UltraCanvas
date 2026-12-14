@@ -721,6 +721,7 @@
   "Delete": "삭제",
   "Delete all from {0} ({1})": "{0}의 모든 항목 삭제 ({1})",
   "Delete \"{0}\"?": "\"{0}\"을(를) 삭제하시겠습니까?",
+  "Delete folder \"{0}\"?": "폴더 \"{0}\"을(를) 삭제하시겠습니까?",
   "Delete anyway": "무시하고 삭제",
   "Delete anyway removes the protection first.": "\"무시하고 삭제\"를 선택하면 먼저 보호가 해제됩니다.",
   "Delete as administrator": "관리자 권한으로 삭제",

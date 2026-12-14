@@ -737,6 +737,7 @@
   "Delete": "Usuń",
   "Delete all from {0} ({1})": "Usuń wszystkie od {0} ({1})",
   "Delete \"{0}\"?": "Usunąć „{0}”?",
+  "Delete folder \"{0}\"?": "Usunąć folder „{0}”?",
   "Delete anyway": "Usuń mimo to",
   "Delete anyway removes the protection first.": "„Usuń mimo to” najpierw zdejmuje ochronę.",
   "Delete as administrator": "Usuń jako administrator",
