@@ -1,5 +1,8 @@
 // KNXProtocol.cpp
 // KNX Protocol Implementation for UltraCanvas SmartHome
+// Version: 1.1.0 - IsHardwareAvailable searches for a gateway (once, up to 800 ms) instead of
+//                  answering yes; recvfrom / sendto results are auto (MSVC has no POSIX size type);
+//                  its progress lines go to stderr, not into an application's output
 // Version: 1.0.0
 // Last Modified: 2025-12-09
 // Author: UltraCanvas Framework
@@ -29,6 +32,7 @@
     #include <unistd.h>
     #include <fcntl.h>
     #include <poll.h>
+    #include <sys/select.h>
     #define INVALID_SOCKET -1
     #define SOCKET_ERROR -1
     #define closesocket close
@@ -489,7 +493,7 @@ bool KNXProtocol::Initialize() {
     }
     
     initialized = true;
-    std::cout << "[KNX] Initialized" << std::endl;
+    std::cerr << "[KNX] Initialized" << std::endl;
     return true;
 }
 
@@ -506,7 +510,7 @@ void KNXProtocol::Shutdown() {
     }
     
     initialized = false;
-    std::cout << "[KNX] Shutdown complete" << std::endl;
+    std::cerr << "[KNX] Shutdown complete" << std::endl;
 }
 
 // ============================================================================
@@ -516,6 +520,7 @@ void KNXProtocol::Shutdown() {
 void KNXProtocol::SetGateway(const std::string& ip, uint16_t port) {
     gatewayIP = ip;
     gatewayPort = port;
+    gatewaySetByHand = true;
 }
 
 std::string KNXProtocol::GetGateway() const {
@@ -586,7 +591,7 @@ bool KNXProtocol::Connect() {
     gatewayAddr.sin_port = htons(gatewayPort);
     inet_pton(AF_INET, gatewayIP.c_str(), &gatewayAddr.sin_addr);
     
-    ssize_t sent = sendto(udpSocket, reinterpret_cast<const char*>(request.data()), 
+    const auto sent = sendto(udpSocket, reinterpret_cast<const char*>(request.data()), 
                           request.size(), 0,
                           reinterpret_cast<struct sockaddr*>(&gatewayAddr), 
                           sizeof(gatewayAddr));
@@ -603,7 +608,7 @@ bool KNXProtocol::Connect() {
     
     // Poll for response
     for (int i = 0; i < 50; i++) {  // 5 second timeout
-        ssize_t received = recvfrom(udpSocket, reinterpret_cast<char*>(response.data()),
+        const auto received = recvfrom(udpSocket, reinterpret_cast<char*>(response.data()),
                                     response.size(), 0,
                                     reinterpret_cast<struct sockaddr*>(&fromAddr), &fromLen);
         
@@ -620,7 +625,7 @@ bool KNXProtocol::Connect() {
                     receiveThread = std::thread(&KNXProtocol::ReceiveLoop, this);
                     heartbeatThread = std::thread(&KNXProtocol::HeartbeatLoop, this);
                     
-                    std::cout << "[KNX] Connected to " << gatewayIP << ":" << gatewayPort 
+                    std::cerr << "[KNX] Connected to " << gatewayIP << ":" << gatewayPort 
                               << " (channel " << (int)channelId << ")" << std::endl;
                     
                     if (onConnection) {
@@ -698,7 +703,7 @@ void KNXProtocol::Disconnect() {
         onConnection(false, "Disconnected");
     }
     
-    std::cout << "[KNX] Disconnected" << std::endl;
+    std::cerr << "[KNX] Disconnected" << std::endl;
 }
 
 void KNXProtocol::EnableRouting(bool enable) {
@@ -713,7 +718,7 @@ void KNXProtocol::EnableRouting(bool enable) {
         if (setsockopt(udpSocket, IPPROTO_IP, IP_ADD_MEMBERSHIP, 
                        reinterpret_cast<const char*>(&mreq), sizeof(mreq)) == 0) {
             routingEnabled = true;
-            std::cout << "[KNX] Routing enabled (multicast " << KNX_MULTICAST_ADDR << ")" << std::endl;
+            std::cerr << "[KNX] Routing enabled (multicast " << KNX_MULTICAST_ADDR << ")" << std::endl;
         }
     } else if (!enable && routingEnabled) {
         // Leave multicast group
@@ -724,7 +729,7 @@ void KNXProtocol::EnableRouting(bool enable) {
         setsockopt(udpSocket, IPPROTO_IP, IP_DROP_MEMBERSHIP,
                    reinterpret_cast<const char*>(&mreq), sizeof(mreq));
         routingEnabled = false;
-        std::cout << "[KNX] Routing disabled" << std::endl;
+        std::cerr << "[KNX] Routing disabled" << std::endl;
     }
 }
 
@@ -800,7 +805,7 @@ std::vector<KNXnetIPDeviceInfo> KNXProtocol::SearchDevices(int timeoutMs) {
         struct sockaddr_in fromAddr;
         socklen_t fromLen = sizeof(fromAddr);
         
-        ssize_t received = recvfrom(udpSocket, reinterpret_cast<char*>(response.data()),
+        const auto received = recvfrom(udpSocket, reinterpret_cast<char*>(response.data()),
                                     response.size(), 0,
                                     reinterpret_cast<struct sockaddr*>(&fromAddr), &fromLen);
         
@@ -1344,7 +1349,7 @@ bool KNXProtocol::ImportGroupAddresses(const std::string& filePath) {
         }
     }
     
-    std::cout << "[KNX] Imported " << groupObjects.size() << " group addresses" << std::endl;
+    std::cerr << "[KNX] Imported " << groupObjects.size() << " group addresses" << std::endl;
     return true;
 }
 
@@ -1459,7 +1464,7 @@ bool KNXProtocol::SendTelegram(const KNXTelegram& telegram) {
     gatewayAddr.sin_port = htons(gatewayPort);
     inet_pton(AF_INET, gatewayIP.c_str(), &gatewayAddr.sin_addr);
     
-    ssize_t sent = sendto(udpSocket, reinterpret_cast<const char*>(frame.data()), frame.size(), 0,
+    const auto sent = sendto(udpSocket, reinterpret_cast<const char*>(frame.data()), frame.size(), 0,
                           reinterpret_cast<struct sockaddr*>(&gatewayAddr), sizeof(gatewayAddr));
     
     if (sent < 0) {
@@ -1488,7 +1493,7 @@ void KNXProtocol::ReceiveLoop() {
         struct sockaddr_in fromAddr;
         socklen_t fromLen = sizeof(fromAddr);
         
-        ssize_t received = recvfrom(udpSocket, reinterpret_cast<char*>(buffer.data()),
+        const auto received = recvfrom(udpSocket, reinterpret_cast<char*>(buffer.data()),
                                     buffer.size(), 0,
                                     reinterpret_cast<struct sockaddr*>(&fromAddr), &fromLen);
         
@@ -1853,10 +1858,96 @@ std::vector<SmartHomeDeviceCategory> KNXProtocol::GetSupportedDeviceCategories()
 }
 
 bool KNXProtocol::IsHardwareAvailable() const {
-    // KNXnet/IP needs no local adapter — it speaks to a gateway over the
-    // network — so the transport is always there. Whether a gateway actually
-    // answers is what Initialize() and ConnectTunnel() find out.
-    return true;
+    // KNXnet/IP needs no local adapter, only a gateway on the network. A
+    // socket can always be opened, so answering "always" made every start of
+    // an application take KNX for a radio that was there: the home became an
+    // empty KNX home wherever no gateway existed. The hardware is there when a
+    // gateway was named, or answers a search - asked once and the answer kept
+    // (a gateway plugged in later is found at the next start).
+    if (gatewaySetByHand) return true;
+    {
+        std::lock_guard<std::mutex> lock(discoveredMutex);
+        if (!discoveredGateways.empty()) return true;
+    }
+    std::lock_guard<std::mutex> lock(gatewayProbeMutex);
+    if (gatewayProbe < 0) {
+        uint16_t port = KNX_PORT;
+        const std::string found = ProbeForGateway(800, &port);
+        gatewayProbe = found.empty() ? 0 : 1;
+        if (!found.empty()) {
+            // The gateway to tunnel to is the one that answered. Set before
+            // Initialize(), which the manager calls only after this.
+            auto* self = const_cast<KNXProtocol*>(this);
+            self->gatewayIP = found;
+            self->gatewayPort = port;
+        }
+    }
+    return gatewayProbe == 1;
+}
+
+std::string KNXProtocol::ProbeForGateway(int timeoutMs, uint16_t* port) {
+    // A socket of its own: the search needs nothing initialised and leaves
+    // the protocol's socket alone.
+    auto probe = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (probe == INVALID_SOCKET) return "";
+    struct sockaddr_in localAddr;
+    std::memset(&localAddr, 0, sizeof(localAddr));
+    localAddr.sin_family = AF_INET;
+    localAddr.sin_addr.s_addr = INADDR_ANY;
+    localAddr.sin_port = htons(0);
+    if (bind(probe, reinterpret_cast<struct sockaddr*>(&localAddr), sizeof(localAddr)) < 0) {
+        closesocket(probe);
+        return "";
+    }
+    int broadcast = 1;
+    setsockopt(probe, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&broadcast), sizeof(broadcast));
+
+    // SEARCH_REQUEST whose discovery endpoint is 0.0.0.0:0: the gateway
+    // answers to the address and port the request came from (KNXnet/IP's
+    // "route back"), which also works behind NAT.
+    const uint8_t request[14] = {0x06, 0x10, 0x02, 0x01, 0x00, 0x0E,
+                                 0x08, 0x01, 0, 0, 0, 0, 0, 0};
+    struct sockaddr_in to;
+    std::memset(&to, 0, sizeof(to));
+    to.sin_family = AF_INET;
+    to.sin_port = htons(KNX_PORT);
+    inet_pton(AF_INET, KNX_MULTICAST_ADDR, &to.sin_addr);
+    sendto(probe, reinterpret_cast<const char*>(request), sizeof(request), 0,
+           reinterpret_cast<struct sockaddr*>(&to), sizeof(to));
+    to.sin_addr.s_addr = INADDR_BROADCAST;
+    sendto(probe, reinterpret_cast<const char*>(request), sizeof(request), 0,
+           reinterpret_cast<struct sockaddr*>(&to), sizeof(to));
+
+    std::string found;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    while (found.empty()) {
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+            deadline - std::chrono::steady_clock::now()).count();
+        if (left <= 0) break;
+        fd_set readable;
+        FD_ZERO(&readable);
+        FD_SET(probe, &readable);
+        timeval wait{};
+        wait.tv_sec = static_cast<long>(left / 1000);
+        wait.tv_usec = static_cast<long>((left % 1000) * 1000);
+        // The first argument is ignored on Windows.
+        if (select(static_cast<int>(probe) + 1, &readable, nullptr, nullptr, &wait) <= 0) break;
+        uint8_t response[256];
+        struct sockaddr_in from;
+        socklen_t fromLen = sizeof(from);
+        const auto received = recvfrom(probe, reinterpret_cast<char*>(response), sizeof(response), 0,
+                                       reinterpret_cast<struct sockaddr*>(&from), &fromLen);
+        // A SEARCH_RESPONSE (service 0x0202), its control endpoint's HPAI first.
+        if (received >= 14 && response[0] == 0x06 && response[2] == 0x02 && response[3] == 0x02) {
+            char text[INET_ADDRSTRLEN] = {0};
+            inet_ntop(AF_INET, &from.sin_addr, text, sizeof(text));
+            found = text;
+            const uint16_t hpaiPort = static_cast<uint16_t>((response[12] << 8) | response[13]);
+            if (port) *port = hpaiPort != 0 ? hpaiPort : ntohs(from.sin_port);
+        }
+    }
+    closesocket(probe);
+    return found;
 }
 
 std::string KNXProtocol::GetHardwareInfo() const {

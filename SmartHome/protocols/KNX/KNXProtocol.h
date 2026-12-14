@@ -1,5 +1,7 @@
 // KNXProtocol.h
 // KNX Protocol Implementation for UltraCanvas SmartHome
+// Version: 1.1.0 - IsHardwareAvailable: a gateway that answers a search, or one set by hand -
+//                  not "always" (it made every start a KNX home, with no gateway anywhere)
 // Version: 1.0.0
 // Last Modified: 2025-12-09
 // Author: UltraCanvas Framework
@@ -1053,6 +1055,16 @@ private:
     
     std::string gatewayIP = "192.168.1.1";
     uint16_t gatewayPort = 3671;
+    // SetGateway / SelectAdapter / Configure named one: it counts as there
+    // without a search.
+    bool gatewaySetByHand = false;
+    // IsHardwareAvailable's search, made once: -1 not yet, 0 nobody answered,
+    // 1 a gateway did (and gatewayIP is the one that answered first).
+    mutable std::mutex gatewayProbeMutex;
+    mutable int gatewayProbe = -1;
+    // Sends one SEARCH_REQUEST and waits up to timeoutMs for the first
+    // SEARCH_RESPONSE, on a socket of its own; the answering address or "".
+    static std::string ProbeForGateway(int timeoutMs, uint16_t* port);
     
     // KNXnet/IP connection
     int udpSocket = -1;

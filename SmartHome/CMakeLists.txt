@@ -17,6 +17,7 @@
 # factory. With all of them off the module still builds and runs — it simply
 # has no protocols until an application registers one of its own through
 # SmartHomeAPI::RegisterProtocol.
+# Version: 0.2.0 - KNX and Zigbee ON by default: neither needs a third party
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
@@ -32,13 +33,19 @@ set(SMARTHOME_SOURCES
     protocols/Simulated/SimulatedProtocol.cpp
 )
 
-# ── Protocol backends: all OFF, none of them can build yet ───────────────────
+# ── Protocol backends ────────────────────────────────────────────────────────
+#
+# KNX and Zigbee need no third party - KNXnet/IP over sockets, and the ASH /
+# EZSP layers in protocols/Zigbee/ezsp/ - so they are ON: an application then
+# finds a KNX gateway on the network or a Zigbee stick on a serial port, and
+# without one reports "no adapter" rather than "not in this build". The other
+# three need a vendor SDK that is not vendored here and stay OFF.
 
 option(ULTRACANVAS_SMARTHOME_MATTER "Build the Matter backend (needs the connectedhomeip SDK)" OFF)
 option(ULTRACANVAS_SMARTHOME_THREAD "Build the Thread backend (needs a BUILT OpenThread, not just headers)" OFF)
-option(ULTRACANVAS_SMARTHOME_ZIGBEE "Build the Zigbee backend (NO transport implemented — see SmartHome/STATUS.md)" OFF)
-option(ULTRACANVAS_SMARTHOME_ZWAVE  "Build the Z-Wave backend" OFF)
-option(ULTRACANVAS_SMARTHOME_KNX    "Build the KNX backend (no third party; this one builds today)" OFF)
+option(ULTRACANVAS_SMARTHOME_ZIGBEE "Build the Zigbee backend (EZSP over a serial stick; ASH/EZSP in-tree, no third party)" ON)
+option(ULTRACANVAS_SMARTHOME_ZWAVE  "Build the Z-Wave backend (needs OpenZWave 1.6)" OFF)
+option(ULTRACANVAS_SMARTHOME_KNX    "Build the KNX backend (KNXnet/IP over sockets, no third party)" ON)
 
 # ── Crypto backend for the protocol SDKs ─────────────────────────────────────
 #

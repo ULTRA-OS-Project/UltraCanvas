@@ -338,19 +338,21 @@ there whatever is installed.
 ### Smart Home module
 
 The engine, the public API and the dashboard widgets need nothing beyond the
-core. Each protocol backend is a separate CMake option and **every one is OFF
-by default**, so a default build of this module still pulls in no third party.
-Turning one on requires its vendor SDK to be installed; CMake fails at
-configure time naming what is missing.
+core. Each protocol backend is a separate CMake option. **Zigbee and KNX are
+ON by default** - neither needs a third party (ASH/EZSP is in-tree, KNXnet/IP
+is plain sockets) - and the other three are OFF, so a default build of this
+module still pulls in no third party. Turning one of those on requires its
+vendor SDK to be installed; CMake fails at configure time naming what is
+missing.
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
 | Engine, public API, dashboard widgets | (core only) | (core only) | (core only) |
 | Matter backend (`ULTRACANVAS_SMARTHOME_MATTER`, default OFF) | a **built** connectedhomeip (Apache 2; brings its own mbedTLS), packaged by `SmartHome/scripts/package-chip.sh` — recipe below | same | not tried (the SDK's Linux platform layer) |
 | Thread backend (`ULTRACANVAS_SMARTHOME_THREAD`, default OFF) | a **built** OpenThread, `OT_PLATFORM=posix` (BSD 3-Clause; brings its own mbedTLS) — recipe below | same | not tried (OpenThread's POSIX layer) |
-| Zigbee backend (`ULTRACANVAS_SMARTHOME_ZIGBEE`, default OFF) | (core only) — ASH and EZSP implemented in-tree; needs a serial NCP at run time | same | same |
+| Zigbee backend (`ULTRACANVAS_SMARTHOME_ZIGBEE`, default ON) | (core only) — ASH and EZSP implemented in-tree; needs a serial NCP at run time | same | same |
 | Z-Wave backend (`ULTRACANVAS_SMARTHOME_ZWAVE`, default OFF) | OpenZWave 1.6 (**LGPL 2.1**, `libopenzwave1.6-dev`, **linked dynamically**) | OpenZWave 1.6 | OpenZWave 1.6 |
-| KNX backend (`ULTRACANVAS_SMARTHOME_KNX`, default OFF) | (core only) — KNXnet/IP over sockets; **builds today** | (core only) | (core only) |
+| KNX backend (`ULTRACANVAS_SMARTHOME_KNX`, default ON) | (core only) — KNXnet/IP over sockets; a gateway counts as there once one answers a search at start | (core only) | (core only) |
 
 > **mbedTLS, not OpenSSL.** Matter's device attestation and OpenThread's
 > commissioner both need X.509 and ECDSA on P-256. Neither asks UltraCrypt for

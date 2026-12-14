@@ -7,8 +7,9 @@ working document: delete it once the module builds.
 
 **The module is in the build.** `BUILD_SMARTHOME` is ON by default and builds
 two targets: `SmartHome` (engine and facade) and `SmartHomeUI` (the widgets
-that have implementations). Every protocol backend is behind its own option and
-all of them are OFF, because none can compile until its vendor SDK is vendored.
+that have implementations). Every protocol backend is behind its own option.
+Zigbee and KNX are ON (2026-12-14): they need no third party. Matter, Thread
+and Z-Wave are OFF until their vendor SDKs are vendored.
 `ULTRACANVAS_BUILD_SMARTHOME_TESTS=ON` adds the two test executables to ctest.
 
 ## Layout
@@ -314,7 +315,8 @@ Xvfb (CI's Linux row has a step for it) and skips without a display.
 
 ### 2. Third-party dependencies — decided, not yet installed
 
-Every backend is OFF by default and each needs its vendor SDK. CMake now checks
+Matter, Thread and Z-Wave are OFF by default and each needs its vendor SDK
+(Zigbee and KNX need none and are ON). CMake checks
 for them and fails at configure time naming what is missing, rather than letting
 the compiler emit a wall of missing-header errors:
 
