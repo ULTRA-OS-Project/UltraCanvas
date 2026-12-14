@@ -1,16 +1,68 @@
-// uc_rlottie_rename.h - not part of rlottie: written for UltraCanvas.
-// Version: 0.1.0
+// uc_rlottie_prelude.h - not part of rlottie: written for UltraCanvas.
+// Version: 0.2.0 - the standard headers rlottie uses, included ahead of every source: libc++ 23
+//                  (MSYS2 CLANG64) no longer brings <memory> in through <future>, and vraster.h
+//                  names std::shared_ptr with only <future> included (was uc_rlottie_rename.h)
+// Version: 0.1.0 - rlottie's private miniz renamed
 // Author: UltraCanvas Framework / ULTRA OS
 //
-// rlottie compiles its own copy of miniz (src/lottie/zip/zip.cpp). UltraCanvas
-// links miniz too (third_party/miniz), so when both end up in one program the
-// same C names would be defined twice. This header, force-included into every
-// rlottie source by CMakeLists.txt here, gives rlottie's copies their own names.
-// Regenerate on an update: compile zip.cpp, list its defined C symbols with
-// `nm -g --defined-only zip.o`, and write one line for each name not starting
-// with _Z.
-#ifndef UC_RLOTTIE_RENAME_H
-#define UC_RLOTTIE_RENAME_H
+// Force-included into every rlottie source by CMakeLists.txt here, so the
+// vendored sources stay as upstream wrote them.
+//
+// 1. The C++ standard headers rlottie uses. Its sources lean on headers
+//    pulling others in (<future> for std::shared_ptr, say), which each new
+//    standard library trims; included here, a newer one does not break it.
+//
+// 2. rlottie compiles its own copy of miniz (src/lottie/zip/zip.cpp).
+//    UltraCanvas links miniz too (third_party/miniz), so when both end up in
+//    one program the same C names would be defined twice. The defines below
+//    give rlottie's copies their own names. Regenerate on an update: compile
+//    zip.cpp, list its defined C symbols with `nm -g --defined-only zip.o`,
+//    and write one line for each name not starting with _Z.
+#ifndef UC_RLOTTIE_PRELUDE_H
+#define UC_RLOTTIE_PRELUDE_H
+
+#ifdef __cplusplus
+#include <algorithm>
+#include <array>
+#include <bitset>
+#include <cassert>
+#include <climits>
+#include <cstdarg>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <deque>
+#include <fstream>
+#include <functional>
+#include <future>
+#include <ios>
+#include <iosfwd>
+#include <istream>
+#include <iterator>
+#include <limits>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <new>
+#include <ostream>
+#include <queue>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <tuple>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#endif
 #define miniz_def_alloc_func ucrl_miniz_def_alloc_func
 #define miniz_def_free_func ucrl_miniz_def_free_func
 #define miniz_def_realloc_func ucrl_miniz_def_realloc_func

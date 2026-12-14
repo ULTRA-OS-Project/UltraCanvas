@@ -1,5 +1,7 @@
 # UltraCanvas/third_party/rlottie/CMakeLists.txt
 # Not rlottie's own build file: written for UltraCanvas (see VENDORED.md).
+# Version: 0.1.1 - force-includes uc_rlottie_prelude.h (the standard headers rlottie uses, and the
+#                  miniz renames; it was uc_rlottie_rename.h)
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 #
@@ -93,10 +95,10 @@ set_target_properties(uc-rlottie PROPERTIES
 
 if(MSVC)
     target_compile_options(uc-rlottie PRIVATE
-        /FI${_rl}/uc_rlottie_rename.h /EHs-c- /GR- /W0)
+        /FI${_rl}/uc_rlottie_prelude.h /EHs-c- /GR- /W0)
 else()
     target_compile_options(uc-rlottie PRIVATE
-        -include ${_rl}/uc_rlottie_rename.h
+        -include ${_rl}/uc_rlottie_prelude.h
         -fno-exceptions -fno-rtti -w
         # Its NEON path calls 32-bit ARM assembly (pixman), which does not
         # assemble for arm64; clang on Apple arm64 defines __ARM_NEON__, so
