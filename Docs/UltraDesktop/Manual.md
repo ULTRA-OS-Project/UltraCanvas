@@ -515,6 +515,22 @@ again, and where share prices come from. You can have several news or
 stocks cards, each with its own feed or symbols. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
+**Moving and sizing the cards.** The cards start in rows, as many to a row as
+the screen is wide. Drag a card by its title - or anywhere on it that is not
+a button, a headline or a field - to put it where you want it; from then on
+every card stays where it is, and a card you add goes to the first free
+spot. Drag the grip in a card's bottom-right corner to make it wider,
+narrower, taller or shorter: what it shows is laid out again for the new
+width, and a card you gave a height scrolls what does not fit - a taller news
+card lists up to 30 headlines, a taller weather card the whole week, a taller
+clock is larger. A double click on the grip gives the card its standard size
+back. A card follows the mouse as you drag it, and when you let go it settles
+on a grid of 16 pixels - the gap between the cards in rows - so cards line up
+with each other and keep even gaps; a card twice as wide as the standard one
+is as wide as two side by side. Hold **Shift** as you let go to leave a card
+exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards back in rows, at the
+sizes you gave them. Places and sizes are kept with the board.
+
 ## 5. Settings
 
 UltraDesktop's settings are the **Desktop** page of **UOS-Settings**. Click
