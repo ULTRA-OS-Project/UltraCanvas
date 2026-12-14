@@ -1,5 +1,6 @@
 // include/UltraCanvasListView.h
 // Model-View-Delegate ListView widget
+// Version: 1.15.0 - ForgetDestroyedWindow reaches its scrollbars, which SetWindow reaches too
 // Version: 1.14.0 - a multi-selection from the keyboard: Shift with the arrow, Page, Home and
 //                   End keys extends the range, Ctrl+A (Cmd+A) selects every row; a second
 //                   Shift+click moves the range's end, its start stays;
@@ -33,7 +34,7 @@
 //                  subclasses, instead of wrapping those callbacks
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth: what fitting a
 //                  column to its title and its rows' text takes
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-14
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -368,6 +369,7 @@ namespace UltraCanvas {
         bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
         void SetBounds(const Rect2Df& bounds) override;
         void SetWindow(UltraCanvasWindowBase* win) override;
+        void ForgetDestroyedWindow() override;
         // A view takes the keyboard focus (Tab, a click) by default. A list that
         // is part of another element - a dropdown's popup list - turns it off,
         // so the focus stays with that element while the list is open and a

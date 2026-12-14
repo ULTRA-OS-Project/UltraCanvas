@@ -1672,10 +1672,12 @@ std::erase_if(retired, [](const auto& f) { return f->BackgroundStopped(); });
 A widget that goes down with its window instead - the program ends, or its
 window closes, with a copy, move or delete still running - stops that
 operation and waits for it all the same, but reaches neither the window nor
-the host on the way: by then the window's own destructor has run
-(`UltraCanvasWindowBase::IsAlive` says so), and the host - UltraFiler's
+the host on the way: by then the window's own destructor has run and has had
+its elements forget it (`GetWindow()` is null, and a widget held elsewhere
+finds `UltraCanvasWindowBase::IsAlive` false), and the host - UltraFiler's
 window object - may be gone. What the stopped operation could not do goes to
-the diagnostic output, not to `onError`.
+the diagnostic output, not to `onError`. A rename box or the compress fields
+open at that moment go down the same way, without reading the window's focus.
 
 ## Hidden entries
 

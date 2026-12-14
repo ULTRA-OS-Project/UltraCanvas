@@ -2,6 +2,7 @@
 // Container component with scrollbars and child element management.
 // Children storage lives in CSSLayout::Element (inherited via UltraCanvasUIElement);
 // this class provides typed UI accessors over that storage.
+// Version: 4.11.0 - ForgetDestroyedWindow reaches its scrollbars too
 // Version: 4.10.0 - a finger's drag scrolls it (CanScrollByTouch / ScrollByTouch); its own
 //                   scrollbar keeps a drag that starts on it (ClaimsTouchDrag)
 // Version: 4.9.0 - ContainerStyle::FromTheme, ApplyTheme: a container's scrollbars follow the theme; the
@@ -14,7 +15,7 @@
 // Version: 4.5.0 - FinishArrange for subclasses that place their own children
 // Version: 4.4.0 - ContainerStyle::clipChildren (false: CSS overflow: visible)
 // Version: 4.3.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -228,6 +229,8 @@ namespace UltraCanvas {
         }
 
         void SetWindow(UltraCanvasWindowBase *win) override;
+        // Its children, and its two scrollbars, which are not among them.
+        void ForgetDestroyedWindow() override;
         bool SetFocus(bool on) override;
 
         // ===== FINGER-DRAG SCROLLING (UltraCanvasUIElement) =====

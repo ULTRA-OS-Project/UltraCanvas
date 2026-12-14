@@ -51,6 +51,7 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.72.0 - Run or open is translated: its question, note and buttons went past Tr
 // Version: 1.71.0 - the destructor forgets a window going down with it (UltraCanvasWindowBase::
 //                  IsAlive) and the host's onError: ending an operation still running at exit
 //                  hid the busy pointer through the half-destroyed window and crashed
@@ -2510,10 +2511,13 @@ namespace UltraCanvas {
         // a window releases its elements only after its own destructor has
         // run, and what is left of it must not be called. Ending a copy /
         // move / delete still running hid the busy pointer through it, and
-        // the process died in the cursor code. Forgotten first, every step
-        // below that reaches for the window - the busy pointer, the compress
-        // dialog's key filter, the drag overlay - finds none. A widget taken
-        // out of a window that stays had its pointer cleared then.
+        // the process died in the cursor code. The window has its elements
+        // forget it first (ForgetDestroyedWindow); this covers a widget it
+        // did not reach that way - held somewhere outside its element tree.
+        // Either way every step below that reaches for the window - the busy
+        // pointer, the compress dialog's key filter, the drag overlay - finds
+        // none. A widget taken out of a window that stays had its pointer
+        // cleared then.
         if (window && !UltraCanvasWindowBase::IsAlive(window)) window = nullptr;
         CancelPendingRename();      // the timer callback captures `this`
         StopListingPendingTicks();  // so does this one
@@ -17952,12 +17956,14 @@ namespace UltraCanvas {
         OperationDialogSpec spec;
         spec.title = Tr("Run or open");
         spec.type = DialogType::Question;
-        spec.question = "\"" + RepairLegacyEncodedName(e.name) + "\" is an executable script.";
-        spec.facts = "**File:** " + FactPath(e.path);
-        spec.note = "Run starts it. Open shows its contents in the program for its type.";
-        spec.buttons = {{"Run", DialogButtonRole::Default},
-                        {"Open", DialogButtonRole::Normal},
-                        {"Cancel", DialogButtonRole::Cancel}};
+        // Whole sentences, translated, the name as {0}: the question was
+        // English in every language.
+        spec.question = TrF("\"{0}\" is an executable script.", RepairLegacyEncodedName(e.name));
+        spec.facts = "**" + Tr("File:") + "** " + FactPath(e.path);
+        spec.note = Tr("Run starts it. Open shows its contents in the program for its type.");
+        spec.buttons = {{Tr("Run"), DialogButtonRole::Default},
+                        {Tr("Open"), DialogButtonRole::Normal},
+                        {Tr("Cancel"), DialogButtonRole::Cancel}};
         spec.width = 560;
         const bool shown = ShowOperationDialog(spec,
                 [run, open](size_t button, bool) {
