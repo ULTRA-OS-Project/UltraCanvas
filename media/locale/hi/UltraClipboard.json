@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 वर्ष",
   "Aa  Case": "Aa  केस",
+  "After copying an entry": "किसी प्रविष्टि को कॉपी करने के बाद",
   "Classic: the picture floating over the list": "क्लासिक: सूची के ऊपर तैरता चित्र",
   "Clear clipboard history": "क्लिपबोर्ड इतिहास साफ़ करें",
   "Clear history…": "इतिहास साफ़ करें…",
@@ -10,6 +11,7 @@
   "Clipboard image": "क्लिपबोर्ड चित्र",
   "Clipboard image {0}x{1}": "क्लिपबोर्ड चित्र {0}x{1}",
   "Clipboard text": "क्लिपबोर्ड टेक्स्ट",
+  "Close the window": "विंडो बंद करें",
   "Could not copy {n} file to {0}:": {
     "one": "{n} फ़ाइल {0} में कॉपी नहीं की जा सकी:",
     "other": "{n} फ़ाइलें {0} में कॉपी नहीं की जा सकीं:"
@@ -32,6 +34,7 @@
   "Keep at most": "अधिकतम रखें",
   "Keep the original entry as well": "मूल प्रविष्टि भी रखें",
   "Keep the text without its formatting": "टेक्स्ट को बिना स्वरूपण के रखें",
+  "Keep the window open": "विंडो खुली रखें",
   "kept for a time|For": "के लिए",
   "kept for {0}": "{0} तक रखा गया",
   "Largest copy kept": "रखी गई सबसे बड़ी कॉपी",
@@ -39,6 +42,7 @@
   "Links": "लिंक",
   "lower case": "छोटे अक्षर",
   "Make the text one line": "टेक्स्ट को एक पंक्ति बनाएँ",
+  "Minimize the window": "विंडो छोटी करें",
   "Modern: a pane on the right, with its info line": "आधुनिक: दाईं ओर एक पैनल, अपनी जानकारी पंक्ति के साथ",
   "More": "और",
   "Move the files to": "फ़ाइलें यहाँ ले जाएँ",

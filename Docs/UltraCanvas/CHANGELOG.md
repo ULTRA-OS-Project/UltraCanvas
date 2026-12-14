@@ -1,3 +1,35 @@
+#### 2026-12-14 *0.9.689*
+- **`ClipboardHistoryPolicy::afterCopy`** (`UltraCanvasClipboardHistory` 1.4.0):
+  what UltraClipboard's window does once an entry is copied from its list -
+  `ClipboardAfterCopy::KeepOpen` (the default), `Minimize` or `Close`. Kept
+  with the rest of the policy in the history's database (`"afterCopy"`:
+  `"keepOpen"`, `"minimize"`, `"close"`); a history written before reads as
+  `KeepOpen`.
+
+#### 2026-12-14 *0.9.688*
+- **The macOS packager's proof run of UltraCanvasStart waits for Rosetta.**
+  `package-macos.sh` runs the packaged UltraCanvasStart with `--version`
+  and stopped it after 30 s, the limit meant for apps that never end. On
+  CI's Intel row the x86_64 bundle is built on Apple silicon and runs under
+  Rosetta, whose first launch translates the program and every library it
+  loads: 23 to 25 s, and once past 30 s, which failed a package that was
+  fine. UltraCanvasStart now has 180 s (`STANDALONE_ANSWER_LIMIT`); the apps
+  that open a window keep 30 s, and the log says how long the answer took.
+- **UltraAI can install colibri.** The colibri adapter (`UltraAIColibri.h`)
+  gains three blocking calls with progress and cancel:
+  `InstallColibriRuntime` (a Python 3.10 or newer - the system's, else a
+  portable CPython 3.13 from python-build-standalone, downloaded, checked
+  against its built-in SHA-256 and unpacked into colibri's setup home - and
+  colibri's prebuilt release, checked against its `SHA256SUMS.txt` and
+  unpacked where colibri's own setup puts one), `ListColibriModels` (colibri's
+  catalogue as it fits this computer) and `RunColibriSetup` (colibri's own
+  setup for one model, its progress read from `install-state.json`, stopped
+  through a lease that also ends it when the application goes away; a
+  stopped download goes on where it stopped). `StartColibriServer` and
+  `StopColibriServer` then use the installed Python first.
+  `ColibriCanInstall()` says whether the build has what it needs (UltraNet,
+  UltraCrypt, VirtualFS); new test `ultraai.colibri_install`.
+
 #### 2026-12-14 *0.9.687*
 - Build: the UltraStore web store's desktop program (`ultrastore-web`) is built wherever the store's core is, not only with `BUILD_WASM_DEMOS`. The WebAssembly build runs on main alone, so until now no pull request compiled the web store's pages, and a change to the store's look (StoreTheme.h 0.3.0) broke them unseen until main's WebAssembly run went red.
 

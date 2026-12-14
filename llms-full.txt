@@ -22820,7 +22820,10 @@ UltraClipboard previews an image whose thumbnail the pointer rests on:
 the viewer's info line, or `Classic`, the picture alone floating over the
 middle of the list), `iconSide` (where a row's action icons stand:
 `ClipboardIconSide::Right`, after the text at the row's right edge, or `Left`,
-between the thumbnail and the text) and `excludedApplications` (`Defaults()`: UltraPassword,
+between the thumbnail and the text), `afterCopy` (what UltraClipboard's window
+does once an entry is copied from its list: `ClipboardAfterCopy::KeepOpen`,
+`Minimize`, or `Close` - hidden, the program staying in the background so the
+copy can still be pasted) and `excludedApplications` (`Defaults()`: UltraPassword,
 UltraAuthenticator, KeePassXC, Bitwarden, 1Password).
 
 `EditClipboardText(text, edit)` is the edit dialog's text tools:
@@ -108458,8 +108461,8 @@ FILE: Docs/Modules/UltraAI/Adapters.md
 
 # UltraAI Adapters
 
-**Version:** 0.2.0
-**Last Modified:** 2026-12-13
+**Version:** 0.2.1
+**Last Modified:** 2026-12-14
 
 ## Overview
 
@@ -108494,7 +108497,7 @@ and friends report what this build actually has.
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
-| `colibri` | `ITextLLM` | local — a colibri server the user installs |
+| `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
@@ -108803,7 +108806,8 @@ the computer's memory — GLM, Kimi, DeepSeek, Qwen 3.6, MiMo and others — by
 streaming their experts from the disk, and serves them over an
 OpenAI-compatible API. The user installs it with its own setup
 (`start-here.sh`, `START-HERE.bat` or `coli setup`), which picks a model for
-the machine and writes `setup.json`. The wire protocol is the OpenAI
+the machine and writes `setup.json` — or an application installs it with
+the calls under *Installing it* below. The wire protocol is the OpenAI
 adapter's; this adapter adds what colibri needs:
 
 ```cpp
@@ -108872,7 +108876,58 @@ server of its own, which `coli serve` does not start:
 The launcher needs
 the UltraCanvas core in the build (`RunProcessCaptured`;
 `ColibriCanRunLauncher()`); a standalone UltraAI build reports that it
-cannot run it.
+cannot run it. The launcher runs with the Python an install put in the
+setup home (`ColibriManagedPythonPath()`) when it is there, before the
+system's.
+
+**Installing it.** Three blocking calls (for a worker thread), each with
+progress (`ColibriInstallOptions::onProgress`, a `ColibriInstallStage` with
+bytes, speed and time left) and a `cancel` flag it stops on:
+
+```cpp
+ColibriInstallOptions opt;
+opt.cancel     = std::make_shared<std::atomic<bool>>(false);
+opt.onProgress = [](const ColibriInstallProgress& p) { /* post to the UI thread */ };
+
+ColibriRuntime rt = InstallColibriRuntime(opt);          // Python + colibri's release
+ColibriModelList list = ListColibriModels(rt, opt);      // what fits this computer
+ColibriSetupRun run = RunColibriSetup(rt, "bonsai-4b", opt);   // the engine and the model
+if (run.ok) StartColibriServer(run.setup);
+```
+
+- `InstallColibriRuntime` finds a Python 3.10 or newer: the one an earlier
+  install put in `<setupHome>/python`, else the system's (as the launcher
+  looks for one). Where there is none it downloads a portable CPython
+  (python-build-standalone, `ColibriPortablePythonVersion()`; the file's
+  URL and SHA-256 are built in per system) and unpacks it there. It then
+  takes colibri's prebuilt release for the system — the latest, or
+  `releaseTag` — from `github.com/JustVugg/colibri/releases`, checks it
+  against the release's `SHA256SUMS.txt` and unpacks it into
+  `<setupHome>/runtime/colibri-<tag>`, where colibri's own setup puts one.
+  Nothing already there is fetched again, and a setup that already names a
+  launcher is used as it is. A file whose SHA-256 does not match is
+  removed, never unpacked.
+- `ListColibriModels` runs `coli setup --list --json` (a few seconds: it
+  measures the memory, the processor and the disk) and gives colibri's
+  catalogue with what fits, its pick, its download and memory figures (in
+  GB of 10^9 bytes, as colibri gives them) and its speed estimate.
+- `RunColibriSetup` runs colibri's own setup for one model (`coli setup
+  --json --no-start --no-browser --model <id>`, `--dir` with
+  `modelsFolder`): it chooses the engine build, downloads the model from
+  Hugging Face and writes `setup.json`. Its progress is read from
+  colibri's `install-state.json`. A cancel stops colibri's setup through a
+  small Python watcher that holds a lease file (also when the application
+  itself goes away), and a download that was stopped goes on where it
+  stopped the next time. A second setup in the same folder while one runs
+  is refused.
+
+Supported where colibri publishes a prebuilt release: Linux on x86-64 and
+ARM64, macOS on Apple silicon, Windows on x86-64
+(`ColibriInstallPlatformHere().supported`); elsewhere colibri is built
+from its source. The calls need the UltraCanvas core, UltraNet (the
+downloads; `ColibriInstallOptions::fetch` replaces it), UltraCrypt
+(SHA-256) and VirtualFS (unpacking, symlinks and permissions kept) in the
+build — `ColibriCanInstall()`; without them each fails and says so.
 
 **Routing.** `colibri` sits in `KnownLocalProviders` for `textllm` and
 `translator` after `local` and `llama-cpp`, before `qwen`. The default
@@ -110462,7 +110517,9 @@ default, nothing leaves the network.
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
 option keys and limits. ComfyUI, Ollama, vLLM and colibri are separate
 programs the user installs; UltraAI talks to them over HTTP and links none
-of their code (colibri's own launcher is run to start and stop it). The
+of their code (colibri's own launcher is run to start and stop it, and on
+request its release, a portable Python and colibri's setup for a model are
+run to install it). The
 `local` provider needs no such program: the local runtime
 (`Docs/Modules/UltraAI/LocalRuntime.md`) fetches llama.cpp's server (or
 whisper.cpp's, for speech to text) and a
@@ -110527,7 +110584,7 @@ UltraAI/
 │   ├── elevenlabs/                # ElevenLabs speech (direct or via a hosted relay)
 │   ├── local/                     # The `local` provider on the runtime (ITextLLM + IEmbeddings)
 │   ├── qwen/                      # Qwen on a local OpenAI-compatible server
-│   ├── colibri/                   # A local colibri server: its setup, its state, start / stop (ITextLLM)
+│   ├── colibri/                   # A local colibri server: its setup, its state, start / stop, install (ITextLLM)
 │   ├── comfyui/                   # Local ComfyUI image + video generation
 │   └── llamacpp/                  # Local llama.cpp inference (ITextLLM + IEmbeddings; opt-in)
 ├── tests/                         # cassert-based unit tests
@@ -110605,7 +110662,7 @@ cmake -S UltraAI -B build \
 | MiniMax adapter (`IVideoGen`: submit / poll / retrieve with job events; `IImageGen`: image-01 in base64 or url form; `ITextToSpeech`: one-shot and SSE-streamed synthesis, voice listing) | Complete (v0.1 — no text or music capabilities; no voice cloning) |
 | ElevenLabs adapter (`ITextToSpeech`: one-shot and streamed synthesis over newline-delimited JSON, voice listing with language filter, instant voice cloning; `xi-api-key` or bearer auth so a hosted relay can front it) | Complete (v0.1 — no speech-to-text, no WebSocket input streaming) |
 | Qwen local adapter (`ITextLLM` + `IEmbeddings`: endpoint discovery across Ollama / vLLM / llama.cpp server / LM Studio, model selection, keyless) | Complete |
-| colibri adapter (`ITextLLM` on a local colibri server: its address from colibri's setup, the served model, loading / restarting / not colibri, start and stop through colibri's launcher, autostart; keyless) | Complete (v0.1 — chat only; colibri serves one model at a time) |
+| colibri adapter (`ITextLLM` on a local colibri server: its address from colibri's setup, the served model, loading / restarting / not colibri, start and stop through colibri's launcher, autostart; keyless; installing colibri — a portable Python where none is found, colibri's release, its setup for a picked model) | Complete (v0.2 — chat only; colibri serves one model at a time) |
 | Local runtime and `local` provider (`ITextLLM` + `IEmbeddings` on a `llama-server`, `ISpeechToText` on a `whisper-server`, which the runtime downloads from a hash-verified gallery, starts on loopback, shares across applications and stops when idle; curated model catalogue, user GGUFs and whisper models, Hugging Face files; hardware fit) | Complete (v0.1 — chat, embeddings and speech to text) |
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |
 | WebSocket on the transport seam (`ITransport::WebSocketStream`, UltraNet-backed, scriptable, recordable) | Complete |
@@ -122526,10 +122583,20 @@ of that line, and four buttons:
 
 | Button | Key | |
 |---|---|---|
-| Copy | Enter, double-click | puts it back on the clipboard; it moves to the top |
+| Copy | Enter, double-click | puts it back on the clipboard; it keeps its place in the list |
 | Edit | F2, Ctrl+E | the edit dialog; an image opens in UltraPaint |
 | Save as | Ctrl+S | writes the entry to a file, then asks *Delete the item from the clipboard?* |
 | Delete | Delete | with *Undo* in the status bar for 8 seconds (Ctrl+Z) |
+
+**After copying.** Settings, *Display → After copying an entry*, says what the
+window does once you copy an entry from the list (the Copy button, Enter, a
+double-click or *Copy* in the row menu): *Keep the window open* (the default),
+*Minimize the window*, or *Close the window*, so you are back in the program
+you paste into. Closed, UltraClipboard stays in the background - on Linux the
+program that copied hands the copy over when you paste, so it has to stay -
+and the next start shows the window again at once; *Quit* in the *More* menu
+ends it. *Save and copy* in the edit dialog and *Extract text* leave the
+window open.
 
 The buttons stand right of the entry's text, or left of it between the
 thumbnail and the text: Settings, *Display → Icons*. The desktop's quick
@@ -122602,7 +122669,8 @@ nothing copied is kept (the desktop's clipboard button shows it crossed out).
 2,000, pinned ones not counted), for how long (a day to a year, by last use),
 how much in all and the largest single copy, whether images get thumbnails,
 how an image previews, *Display → Icons* (the row's buttons left or right of
-the item text), and the programs whose copies are never recorded. The dialog also says where
+the item text), *Display → After copying an entry* (the window stays open,
+minimizes or closes), and the programs whose copies are never recorded. The dialog also says where
 the key is kept and what the encryption protects.
 
 **More** (`⋯`): *Find*, *Settings* and *Clear history*, which removes every
@@ -122658,6 +122726,19 @@ without the key. Image thumbnails are not
 encrypted. A program running as you can read the clipboard itself, so the
 encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
+
+==============================================================================
+FILE: Docs/UltraClipboard/changelog.d/close-after-copy.md
+==============================================================================
+
+- **Close or minimize the window after a copy.** Settings, *Display → After
+  copying an entry*: *Keep the window open* (as before, the default),
+  *Minimize the window* or *Close the window*. It applies to a copy from the
+  list - the Copy button, Enter, a double-click, *Copy* in the row menu - so
+  one click takes you back to the program you paste into. Closed, the program
+  stays in the background (on Linux the one that copied serves the paste),
+  and the next start shows the window at once; *Quit* in the *More* menu ends
+  it. Needs the framework's `ClipboardHistoryPolicy::afterCopy`.
 
 ==============================================================================
 FILE: Docs/UltraNotifications/README.md
@@ -127680,6 +127761,26 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
+
+==============================================================================
+FILE: Docs/UltraMail/changelog.d/code-copy-green-check.md
+==============================================================================
+
+- **A one-time code's copy button says it has copied.** Pressed, the button turns green with a white check mark (the bar's button also says "Copied") for a moment and then is the copy button again - the same green confirmation as the copy button of UltraFiler's icon menu. Before, only the icon changed, in the button's own grey ink, and was easy to miss. A second copy turns the first button back at once.
+- The tooltip of the copy button beside a one-time code ("Copy the code 473705") is in the interface language; it was English in every language.
+
+==============================================================================
+FILE: Docs/UltraMail/changelog.d/delete-shows-progress.md
+==============================================================================
+
+- **Deleting shows at once.** The messages being deleted turn red in the list the moment Delete is pressed, and the list's title says "deleting 3…"; each one leaves the list as soon as the server has taken it, rather than all of them together when the last is done (a group took the server some ten seconds, with nothing on screen to say anything was happening). When the server refuses, the ones it did not get to look as before, beside the error. A message already being deleted is not handed over again by a second Delete.
+
+==============================================================================
+FILE: Docs/UltraMail/changelog.d/filter-per-account.md
+==============================================================================
+
+- **A filter belongs to its account.** Leaving an account whose list is filtered - a *Show emails* kind such as Unread, or the conditions of the filter panel - no longer carries the panel's conditions into the next account, and does not lose the filter either: the next account's list starts unfiltered, and coming back puts the filter on again and asks: *The account erika@example.com has the filter activated "Unread, Subject: invoice".* **Keep filter** (also Return and Escape) leaves it on, **Reset filter** shows all of the account's mail again. A counter of the account bar, which sets a filter of its own, replaces the one that was kept; opening a message from the new-mail notification shows it unfiltered and keeps the filter for the next visit. A "Show emails" kind comes back in the folder it was set in.
+- **A click on the new-mail notification shows its message, whatever filters the list.** The message was hidden when a filter (a *Show emails* kind, the filter panel's conditions) or the search left it out of the list - in the account on screen, or in the one the click switches to, whose filter comes back with it. Now what hides it comes off: the message is selected and opened, and the filter waits for the account's next visit, which asks whether to keep it. A filter that lets the message through stays on.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md
