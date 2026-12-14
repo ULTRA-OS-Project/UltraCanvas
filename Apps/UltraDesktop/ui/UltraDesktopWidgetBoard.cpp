@@ -368,9 +368,10 @@ void UltraDesktopWidgetBoard::ArrangeCards() {
     }
     topZ_ = 0;
     if (hooks_.save) hooks_.save();
-    cards_->InvalidateLayout();
-    InvalidateLayout();
-    RequestRedraw();
+    // Raising a card sorted it to the end of the board's children: the rows
+    // follow the settings' order again.
+    order_.clear();
+    Sync();
 }
 
 std::string UltraDesktopWidgetBoard::CardAt(const Point2Df& inWindow, bool& onGrip) const {
@@ -617,6 +618,12 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
                                              CSSLayout::Dimension::Px(3), CSSLayout::Dimension::Auto()});
     view.grip->SetElementSize(Size2Df(kGripSize, kGripSize));
     view.card->AddChild(view.grip);
+    // The grip sits in the card's padding, which a container clips its
+    // children to the inside of; nothing else of the card reaches there (a
+    // card given a height scrolls its contents in `data`).
+    ContainerStyle unclipped = view.card->GetContainerStyle();
+    unclipped.clipChildren = false;
+    view.card->SetContainerStyle(unclipped);
     SizeCard(widget, view);
     return view;
 }
