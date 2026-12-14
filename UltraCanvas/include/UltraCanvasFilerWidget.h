@@ -104,6 +104,9 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.68.0 - the delete question in the progress window's look (BuildDeleteSummary): the
+//                   entry's icon, the question and where, a strip of figures, the note in a
+//                   tinted box (OperationDialogSpec::noteTone)
 // Version: 1.67.0 - FilerEntry::notDownloaded: an iCloud file not on the device, fetched before it opens
 // Version: 1.66.0 - onFolderActivated: a host can take a double-click / Enter on a folder over
 //                   (UltraFiler's folder preview hands the step to the display beside it)
@@ -206,7 +209,7 @@
 // Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
 //                  end before it destroys the widget
 // Version: 1.39.2
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -4300,6 +4303,12 @@ namespace UltraCanvas {
         // the one with the Default role, Escape the one with the Cancel
         // role, and each button has a mnemonic letter. Every button is as
         // wide as its label.
+        // How an operation dialog shows its note: a quiet line under the
+        // list (Plain), or a tinted box with a glyph at its left - the
+        // accent's tint and the information glyph (Info), the danger
+        // colour's and the warning glyph (Caution) - for a note that says
+        // what can be undone and what cannot.
+        enum class OperationNoteTone { Plain, Info, Caution };
         struct OperationDialogButton {
             std::string label;
             DialogButtonRole role = DialogButtonRole::Normal;
@@ -4313,6 +4322,7 @@ namespace UltraCanvas {
             std::string question;                 // the message line
             std::string facts;                    // Markdown under it, may be empty
             std::string note;                     // Markdown under the list, may be empty
+            OperationNoteTone noteTone = OperationNoteTone::Plain;
             // Elements under the question and the facts, above the list:
             // each carries its own height.
             std::vector<std::shared_ptr<UltraCanvasUIElement>> content;
@@ -4375,6 +4385,23 @@ namespace UltraCanvas {
         void BuildTransferCards(OperationDialogSpec& spec,
                                 const std::vector<FilerEntry>& entries,
                                 const std::string& from, const std::string& destDir);
+        // The delete question's elements, put into `spec` (content,
+        // liveContent): the entry's icon beside the question and the folder
+        // the entries are in, as breadcrumbs; under them a strip of figures
+        // in the progress window's look - type, size and date for a file;
+        // size, files and folders for what goes with a folder (filled in as
+        // the background walks land; `walkable` false: a folder on a remote
+        // drive or in an archive, which cannot be walked, and `folderItems`
+        // is what it holds).
+        void BuildDeleteSummary(OperationDialogSpec& spec,
+                                const std::vector<FilerEntry>& victims,
+                                const std::string& from, bool walkable,
+                                size_t folderItems);
+        // The tinted box an operation dialog's note goes into (Info,
+        // Caution), `width` wide: its height follows the lines the note
+        // wraps to.
+        std::shared_ptr<UltraCanvasUIElement> BuildOperationNote(
+                const std::string& note, OperationNoteTone tone, float fontSize, int width);
         // The entry list the operation dialogs share (the delete confirmation's
         // list, generalised): at most kOperationListRows rows, `visibleRows`
         // of them at a time, the rest behind a scrollbar. `width` is the room
