@@ -19,6 +19,7 @@ add_executable(UltraSnip
     ui/UltraSnipCapture.cpp
     ui/UltraSnipRecorder.cpp
     ui/UltraSnipRecordingBar.cpp
+    ui/UltraSnipScreenChooser.cpp
     ui/UltraSnipSettings.cpp
     ui/UltraSnipSettingsDialog.cpp
     ui/UltraSnipWindow.cpp
