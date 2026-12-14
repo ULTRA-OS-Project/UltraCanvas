@@ -22820,7 +22820,10 @@ UltraClipboard previews an image whose thumbnail the pointer rests on:
 the viewer's info line, or `Classic`, the picture alone floating over the
 middle of the list), `iconSide` (where a row's action icons stand:
 `ClipboardIconSide::Right`, after the text at the row's right edge, or `Left`,
-between the thumbnail and the text) and `excludedApplications` (`Defaults()`: UltraPassword,
+between the thumbnail and the text), `afterCopy` (what UltraClipboard's window
+does once an entry is copied from its list: `ClipboardAfterCopy::KeepOpen`,
+`Minimize`, or `Close` - hidden, the program staying in the background so the
+copy can still be pasted) and `excludedApplications` (`Defaults()`: UltraPassword,
 UltraAuthenticator, KeePassXC, Bitwarden, 1Password).
 
 `EditClipboardText(text, edit)` is the edit dialog's text tools:
@@ -122580,10 +122583,20 @@ of that line, and four buttons:
 
 | Button | Key | |
 |---|---|---|
-| Copy | Enter, double-click | puts it back on the clipboard; it moves to the top |
+| Copy | Enter, double-click | puts it back on the clipboard; it keeps its place in the list |
 | Edit | F2, Ctrl+E | the edit dialog; an image opens in UltraPaint |
 | Save as | Ctrl+S | writes the entry to a file, then asks *Delete the item from the clipboard?* |
 | Delete | Delete | with *Undo* in the status bar for 8 seconds (Ctrl+Z) |
+
+**After copying.** Settings, *Display → After copying an entry*, says what the
+window does once you copy an entry from the list (the Copy button, Enter, a
+double-click or *Copy* in the row menu): *Keep the window open* (the default),
+*Minimize the window*, or *Close the window*, so you are back in the program
+you paste into. Closed, UltraClipboard stays in the background - on Linux the
+program that copied hands the copy over when you paste, so it has to stay -
+and the next start shows the window again at once; *Quit* in the *More* menu
+ends it. *Save and copy* in the edit dialog and *Extract text* leave the
+window open.
 
 The buttons stand right of the entry's text, or left of it between the
 thumbnail and the text: Settings, *Display → Icons*. The desktop's quick
@@ -122656,7 +122669,8 @@ nothing copied is kept (the desktop's clipboard button shows it crossed out).
 2,000, pinned ones not counted), for how long (a day to a year, by last use),
 how much in all and the largest single copy, whether images get thumbnails,
 how an image previews, *Display → Icons* (the row's buttons left or right of
-the item text), and the programs whose copies are never recorded. The dialog also says where
+the item text), *Display → After copying an entry* (the window stays open,
+minimizes or closes), and the programs whose copies are never recorded. The dialog also says where
 the key is kept and what the encryption protects.
 
 **More** (`⋯`): *Find*, *Settings* and *Clear history*, which removes every
@@ -122712,6 +122726,19 @@ without the key. Image thumbnails are not
 encrypted. A program running as you can read the clipboard itself, so the
 encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
+
+==============================================================================
+FILE: Docs/UltraClipboard/changelog.d/close-after-copy.md
+==============================================================================
+
+- **Close or minimize the window after a copy.** Settings, *Display → After
+  copying an entry*: *Keep the window open* (as before, the default),
+  *Minimize the window* or *Close the window*. It applies to a copy from the
+  list - the Copy button, Enter, a double-click, *Copy* in the row menu - so
+  one click takes you back to the program you paste into. Closed, the program
+  stays in the background (on Linux the one that copied serves the paste),
+  and the next start shows the window at once; *Quit* in the *More* menu ends
+  it. Needs the framework's `ClipboardHistoryPolicy::afterCopy`.
 
 ==============================================================================
 FILE: Docs/UltraNotifications/README.md
