@@ -1,3 +1,7 @@
+#### 2026-12-14 *0.1.43*
+- Web store: the rows under *New and updated* get their number and their id from the same count. The number was raised and read in one call, so in what order was up to the compiler, and a row's id could be one off from its number.
+- The web store (`Apps/UltraStore/web`) builds again: it named the colour constants (`Theme::kSurface`, `kAccent`, `kTextBody` ...) that the dark look turned into functions, so the WebAssembly runtime build (the `dynamic` variant) stopped compiling. A colour is now called where one is set and handed over uncalled where an element keeps it - texts, surfaces, the eyebrow and the badges, which take their fill and ink as functions.
+
 #### 2026-12-13 *0.1.42*
 - **A dark look.** Under a dark desktop, or with Settings > Display > Theme
   set to Dark, the store stayed light: a white window with white cards and
