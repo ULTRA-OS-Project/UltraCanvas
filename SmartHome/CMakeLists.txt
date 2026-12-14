@@ -31,6 +31,9 @@ set(SMARTHOME_SOURCES
     # The demo home: no radio, no third party, so it is always built and
     # always registered (SmartHomeProtocolType::Simulated).
     protocols/Simulated/SimulatedProtocol.cpp
+    # mDNS / DNS-SD querier shared by the backends that find things on the
+    # network (Thread's border routers, Matter's nodes).
+    protocols/Shared/SmartHomeMdns.cpp
 )
 
 # ── Protocol backends ────────────────────────────────────────────────────────
@@ -43,7 +46,7 @@ set(SMARTHOME_SOURCES
 # and Thread need a vendor SDK that is not vendored here and stay OFF.
 
 option(ULTRACANVAS_SMARTHOME_MATTER "Build the Matter backend (needs the connectedhomeip SDK)" OFF)
-option(ULTRACANVAS_SMARTHOME_THREAD "Build the Thread backend (needs a BUILT OpenThread, not just headers)" OFF)
+option(ULTRACANVAS_SMARTHOME_THREAD "Build the Thread backend (border routers over mDNS; in-tree, no third party)" ON)
 option(ULTRACANVAS_SMARTHOME_ZIGBEE "Build the Zigbee backend (EZSP over a serial stick; ASH/EZSP in-tree, no third party)" ON)
 option(ULTRACANVAS_SMARTHOME_ZWAVE  "Build the Z-Wave backend (Serial API over a USB stick; in-tree, no third party)" ON)
 option(ULTRACANVAS_SMARTHOME_KNX    "Build the KNX backend (KNXnet/IP over sockets, no third party)" ON)
@@ -113,23 +116,8 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
             list(APPEND _sh_missing "CHIP_PACKAGE_DIR (run SmartHome/scripts/package-chip.sh)")
         endif()
         # mbedTLS comes from inside that build too (chip_crypto="mbedtls").
-    elseif(_sh_proto STREQUAL "Thread")
-        # OpenThread does not install: `cmake --install` puts one binary in
-        # bin/ and nothing else. A host links against the build tree, the way
-        # OpenThread's own ot-cli does. So this wants two directories — the
-        # source checkout (public headers, and the POSIX platform header that
-        # lives under src/) and the build made from it with OT_PLATFORM=posix.
-        # The recipe that produced a working build is in Docs/Dependencies.md.
-        set(OPENTHREAD_SOURCE_DIR "" CACHE PATH "OpenThread source checkout")
-        set(OPENTHREAD_BUILD_DIR "" CACHE PATH "OpenThread build tree (OT_PLATFORM=posix)")
-        if(NOT OPENTHREAD_SOURCE_DIR OR NOT EXISTS "${OPENTHREAD_SOURCE_DIR}/include/openthread/instance.h")
-            list(APPEND _sh_missing "OPENTHREAD_SOURCE_DIR (an OpenThread checkout)")
-        endif()
-        if(NOT OPENTHREAD_BUILD_DIR OR NOT EXISTS "${OPENTHREAD_BUILD_DIR}/src/posix/platform/libopenthread-posix.a")
-            list(APPEND _sh_missing "OPENTHREAD_BUILD_DIR (an OpenThread build with OT_PLATFORM=posix)")
-        endif()
-        # mbedTLS comes from inside that build (OpenThread vendors it), so the
-        # system package is not needed here.
+    # Thread finds the home's border routers over mDNS (protocols/Shared) and
+    # needs nothing else; its devices are Matter devices.
     elseif(_sh_proto STREQUAL "Zigbee")
         # EZSP only. The backend also carries TI Z-Stack (ZNP) branches, but
         # every one of them is `return false; // Not implemented`, so offering
@@ -181,7 +169,12 @@ target_include_directories(SmartHome PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../UltraCanvas/include)
 target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core
-                                             ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Simulated)
+                                             ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Simulated
+                                             ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Shared)
+if(WIN32)
+    # Sockets for KNX and the mDNS querier.
+    target_link_libraries(SmartHome PUBLIC ws2_32)
+endif()
 # The public headers reach UltraCanvasUIElement.h, whose render context
 # includes cairo. Those include paths (Homebrew's on macOS, vcpkg's on
 # Windows) are the UltraCanvas target's public interface, so the engine has
@@ -248,46 +241,6 @@ foreach(_sh_proto ${_sh_backends})
         file(STRINGS "${CHIP_PACKAGE_DIR}/link.txt" _chip_link)
         target_link_libraries(SmartHome PUBLIC -Wl,--start-group ${_chip_link} -Wl,--end-group)
         message(STATUS "  [✓] Matter backend against connectedhomeip at ${CHIP_BUILD_DIR}")
-    endif()
-    if(_sh_proto STREQUAL "Thread")
-        # Selects the real OpenThread code; without it the backend compiles
-        # into a shell, as with the other two gating macros.
-        target_compile_definitions(SmartHome PRIVATE ULTRACANVAS_WITH_OPENTHREAD=1)
-        target_include_directories(SmartHome PRIVATE
-            ${OPENTHREAD_SOURCE_DIR}/include                     # public API
-            ${OPENTHREAD_SOURCE_DIR}/src/posix/platform/include  # openthread-system.h
-            ${OPENTHREAD_SOURCE_DIR}/src)                        # lib/spinel/coprocessor_type.h
-        # The archives, in the order OpenThread's own posix host binary links
-        # them. The repeats are deliberate: these are static archives with
-        # mutual references, and a single pass needs the second mention.
-        set(_ot_link_order
-            src/posix/platform/libopenthread-posix.a
-            src/core/libopenthread-ftd.a
-            src/posix/platform/libopenthread-posix.a
-            src/lib/hdlc/libopenthread-hdlc.a
-            src/lib/spinel/libopenthread-radio-spinel.a
-            src/lib/spinel/libopenthread-spinel-rcp.a
-            src/core/libopenthread-ftd.a
-            third_party/tcplp/libtcplp-ftd.a
-            src/core/libopenthread-ftd.a
-            third_party/tcplp/libtcplp-ftd.a
-            third_party/mbedtls/repo/library/libmbedtls.a
-            third_party/mbedtls/repo/library/libmbedx509.a
-            third_party/mbedtls/repo/library/libmbedcrypto.a
-            third_party/mbedtls/repo/3rdparty/everest/libeverest.a
-            third_party/mbedtls/repo/3rdparty/p256-m/libp256m.a
-            src/lib/platform/libopenthread-platform.a
-            src/lib/url/libopenthread-url.a)
-        set(_ot_libs "")
-        foreach(_ot_lib ${_ot_link_order})
-            if(NOT EXISTS "${OPENTHREAD_BUILD_DIR}/${_ot_lib}")
-                message(FATAL_ERROR "OpenThread build is missing ${_ot_lib}; "
-                        "build it with OT_PLATFORM=posix and the options in Docs/Dependencies.md")
-            endif()
-            list(APPEND _ot_libs "${OPENTHREAD_BUILD_DIR}/${_ot_lib}")
-        endforeach()
-        target_link_libraries(SmartHome PUBLIC ${_ot_libs} util rt)
-        message(STATUS "  [✓] Thread backend against OpenThread at ${OPENTHREAD_BUILD_DIR}")
     endif()
     if(_sh_proto STREQUAL "ZWave" AND WIN32)
         # The serial port list comes from HARDWARE\\DEVICEMAP\\SERIALCOMM.
@@ -416,14 +369,20 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
         add_test(NAME SmartHomeZWaveSerial COMMAND SmartHomeZWaveSerialTest)
     endif()
 
-    # Likewise for Thread: proves the OpenThread link is real (the version
-    # string in GetHardwareInfo can only come from libopenthread-ftd).
+    # The mDNS querier: the codec, and a live browse where multicast works.
+    add_executable(SmartHomeMdnsTest tests/MdnsTest.cpp)
+    target_link_libraries(SmartHomeMdnsTest PRIVATE SmartHome)
+    target_include_directories(SmartHomeMdnsTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Shared)
+    add_test(NAME SmartHomeMdns COMMAND SmartHomeMdnsTest)
+
+    # Thread: reading a border router's announcement, and finding one.
     if("Thread" IN_LIST _sh_backends)
-        add_executable(SmartHomeThreadLinkTest tests/ThreadLinkTest.cpp)
-        target_link_libraries(SmartHomeThreadLinkTest PRIVATE SmartHome)
-        target_include_directories(SmartHomeThreadLinkTest PRIVATE
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Thread)
-        add_test(NAME SmartHomeThreadLink COMMAND SmartHomeThreadLinkTest)
+        add_executable(SmartHomeThreadBorderRouterTest tests/ThreadBorderRouterTest.cpp)
+        target_link_libraries(SmartHomeThreadBorderRouterTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeThreadBorderRouterTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Thread
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Shared)
+        add_test(NAME SmartHomeThreadBorderRouter COMMAND SmartHomeThreadBorderRouterTest)
     endif()
 
     # And Matter: proves the connectedhomeip link is real.
