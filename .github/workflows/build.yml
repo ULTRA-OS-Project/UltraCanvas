@@ -2398,21 +2398,17 @@ jobs:
       # opened in a display (UltraFiler's folder preview). The drive-holders
       # test finds the program holding a folder in the handle table and closes
       # it, finds the services holding the Windows folder (the runner is
-      # elevated), looks and ends a program through the elevated helper
-      # (UC_TEST_LOOK_AS_ADMINISTRATOR: an elevated program's "runas" puts
-      # up no prompt), and starts a copy of itself as a plain user, which
-      # sees none of the services. That copy does not ask for elevation:
-      # Windows would ask it for an administrator's password, which nobody
-      # types here (UC_TEST_PLAIN_USER_ELEVATION, for a person at the
-      # machine).
+      # elevated; an elevated program is offered no elevated helper), and
+      # starts a copy of itself as a plain user, which sees none of the
+      # services. That copy does not ask for elevation: Windows would ask it
+      # for an administrator's password, which nobody types here
+      # (UC_TEST_PLAIN_USER_ELEVATION, for a person at the machine).
       # ULTRACANVAS_BUILD_FILER_TESTS builds
       # them without the Linux-only BUILD_TESTS; Linux runs them in the full
       # pass.
       - name: Run Filer tests (Windows)
         if: runner.os == 'Windows'
         working-directory: build
-        env:
-          UC_TEST_LOOK_AS_ADMINISTRATOR: "1"
         run: ctest --output-on-failure --no-tests=error -R "^(FilerFolderPreviewTest|FilerNameEncodingTest|FilerHostIconsTest|FilerShortcutEntryTest|FilerHistoryTest|FilerRetireTest|FileRemovalTest|ElevatedFileOperationsTest|FilerVanishedFolderTest|FilerFolderActivatedTest|DriveHoldersTest)$"
 
       # The bundled emoji fonts on Windows, where emoji drew as boxes of hex

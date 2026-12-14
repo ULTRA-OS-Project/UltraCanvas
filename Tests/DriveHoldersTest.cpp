@@ -16,10 +16,9 @@
 //     helper without elevation);
 //   - Windows: elevated, the services holding files under the Windows
 //     folder (the event log's) are found and marked as services nobody
-//     closes; with UC_TEST_LOOK_AS_ADMINISTRATOR=1 (a CI runner's
-//     administrators elevate without a prompt) it looks through the
-//     elevated helper for real and ends an elevated child on the drive that
-//     way. A copy of this test started as a plain user sees none of the
+//     closes; looking and closing as administrator refuse at once, asking
+//     nobody (an elevated program needs no helper). A copy of this test
+//     started as a plain user sees none of the
 //     services and would see more as administrator; Windows asks it for an
 //     administrator's password, so only with UC_TEST_PLAIN_USER_ELEVATION=1
 //     (a person at the machine) does it look as administrator too, finding
@@ -32,7 +31,8 @@
 //
 // On a platform without a backend ListDriveHolders reports why and the
 // detection checks are skipped.
-// Version: 1.2.1 - elevated, a helper that does not run fails the test instead of skipping
+// Version: 1.2.1 - elevated, the as-administrator calls are checked to refuse at once (an elevated
+//                  program has no helper); the plain user's copy alone goes through runas
 // Version: 1.2.0 - the elevated test runs the helper's round trip itself; the plain user's copy
 //                  asks for elevation only with UC_TEST_PLAIN_USER_ELEVATION (a password prompt);
 //                  why winlogon would be closable is logged
@@ -209,7 +209,7 @@ namespace {
     // The plain user's copy, as UltraFiler does it: an elevated program on
     // the drive is seen only as administrator, marked as closable only that
     // way, and ended through the elevated helper.
-    void LookAndEndAsAdministrator(int64_t elevatedChild, bool fromPlainUser);
+    void LookAndEndAsAdministrator(int64_t elevatedChild);
 
     // What this process's token says of itself, for the log: the elevation
     // type (1 default, 2 full, 3 limited), the elevation flag and the
@@ -280,7 +280,7 @@ namespace {
                     for (const DriveHolder& h : asAdministrator)
                         if (h.isService && h.canCloseAsAdministrator) serviceForAdministrator = true;
                     CHECK(!serviceForAdministrator, "... not even as administrator");
-                    if (elevatedChild > 0) LookAndEndAsAdministrator(elevatedChild, true);
+                    if (elevatedChild > 0) LookAndEndAsAdministrator(elevatedChild);
                 } else {
                     std::printf("  SKIP  looking as administrator: %s\n",
                                 declined ? "the consent prompt was declined" : error.c_str());
@@ -295,47 +295,32 @@ namespace {
         return failures == 0 ? 0 : 1;
     }
 
-    // Through the elevated helper - ShellExecuteEx "runas", the consent
-    // prompt when this process is not elevated - the drive's list, then the
-    // program on it (started as administrator) ended. `fromPlainUser`: this
-    // is the plain user's copy, which may not close it itself.
-    void LookAndEndAsAdministrator(int64_t elevatedChild, bool fromPlainUser) {
+    // In the plain user's copy, through the elevated helper - ShellExecuteEx
+    // "runas" and its prompt - the drive's list, then the program on it
+    // (started as administrator, so not closable from here) ended.
+    void LookAndEndAsAdministrator(int64_t elevatedChild) {
         const std::string drive = PathToUtf8(TestDrive());
         std::vector<DriveHolder> asAdministrator;
         bool declined = false;
         std::string error;
         if (!UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator({drive}, asAdministrator, &declined,
                                                                          &error)) {
-            // Elevated, nobody is asked: the helper has to run.
-            if (fromPlainUser)
-                std::printf("  SKIP  the drive as administrator: %s\n",
-                            declined ? "the consent prompt was declined" : error.c_str());
-            else
-                CHECK(false, declined ? "the elevated helper ran (it was declined)"
-                                      : ("the elevated helper ran (" + error + ")").c_str());
+            std::printf("  SKIP  the drive as administrator: %s\n",
+                        declined ? "the consent prompt was declined" : error.c_str());
             return;
         }
-        CHECK(true, "the elevated helper looked and handed its list back");
         const DriveHolder* child = FindPid(asAdministrator, elevatedChild);
         CHECK(child != nullptr, "as administrator, the elevated program on the drive is seen");
         if (!child) return;
-        if (fromPlainUser)
-            CHECK(!child->canClose && child->canCloseAsAdministrator,
-                  "... not closable from here, closable as administrator");
-        else
-            CHECK(child->canClose && !child->canCloseAsAdministrator,
-                  "... closable from here, an elevated program, so not left to an administrator");
+        CHECK(!child->canClose && child->canCloseAsAdministrator,
+              "... not closable from here, closable as administrator");
         std::vector<DriveHolderNotClosed> notClosed;
         std::vector<DriveHolder> after;
         const bool ran = UltraCanvasRemovableDrives::CloseHoldersAsAdministrator({drive}, {elevatedChild}, true,
                                                                                  &notClosed, &after, &declined, &error);
         if (!ran) {
-            if (fromPlainUser)
-                std::printf("  SKIP  ending it as administrator: %s\n",
-                            declined ? "the consent prompt was declined" : error.c_str());
-            else
-                CHECK(false, declined ? "the elevated helper's closing task ran (it was declined)"
-                                      : ("the elevated helper's closing task ran (" + error + ")").c_str());
+            std::printf("  SKIP  ending it as administrator: %s\n",
+                        declined ? "the consent prompt was declined" : error.c_str());
             return;
         }
         CHECK(notClosed.empty(), "ended as administrator, nothing is reported left");
@@ -813,25 +798,29 @@ int main(int argc, char** argv) {
                 ::CloseHandle(elevatedChild.hProcess);
             }
 
-            // The elevated helper for real - ShellExecuteEx "runas", which an
-            // elevated program is not prompted for - on a fresh child.
-            if (std::getenv("UC_TEST_LOOK_AS_ADMINISTRATOR")) {
-                PROCESS_INFORMATION child{};
-                if (StartChild(drive / "folder", child)) {
-                    // Its current folder is set once it runs.
-                    for (int i = 0; i < 50 && !FindPid(UltraCanvasRemovableDrives::ListDriveHolders({driveS}),
-                                                       static_cast<int64_t>(child.dwProcessId));
-                         ++i)
-                        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                    LookAndEndAsAdministrator(static_cast<int64_t>(child.dwProcessId), false);
-                    ::TerminateProcess(child.hProcess, 1);
-                    ::CloseHandle(child.hThread);
-                    ::CloseHandle(child.hProcess);
-                } else {
-                    std::printf("  SKIP  the elevated helper for real: ping.exe did not start\n");
-                }
-            } else {
-                std::printf("  SKIP  the elevated helper for real (UC_TEST_LOOK_AS_ADMINISTRATOR=1 to run it)\n");
+            // Elevated, the helper is never started: an administrator would
+            // see nothing this process does not, and ElevatedFileOperations
+            // is not available to an elevated program. Both calls refuse at
+            // once with a reason - no consent prompt, so not "declined". The
+            // helper's own tasks are checked above, in a second copy.
+            {
+                std::vector<DriveHolder> asAdministrator;
+                bool declined = true;
+                std::string why;
+                CHECK(!UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator({driveS}, asAdministrator,
+                                                                                   &declined, &why) &&
+                              !declined && !why.empty() && asAdministrator.empty(),
+                      "elevated, looking as administrator refuses at once, with a reason, asking nobody");
+                std::vector<DriveHolderNotClosed> notClosed;
+                std::vector<DriveHolder> after;
+                declined = true;
+                why.clear();
+                // A pid no program has: were the helper started after all, it
+                // would find nothing to close.
+                CHECK(!UltraCanvasRemovableDrives::CloseHoldersAsAdministrator({driveS}, {999999999}, true, &notClosed,
+                                                                               &after, &declined, &why) &&
+                              !declined && !why.empty(),
+                      "... and so does closing as administrator");
             }
         }
     }
