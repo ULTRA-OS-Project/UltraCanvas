@@ -32,6 +32,7 @@
 //
 // On a platform without a backend ListDriveHolders reports why and the
 // detection checks are skipped.
+// Version: 1.2.1 - elevated, a helper that does not run fails the test instead of skipping
 // Version: 1.2.0 - the elevated test runs the helper's round trip itself; the plain user's copy
 //                  asks for elevation only with UC_TEST_PLAIN_USER_ELEVATION (a password prompt);
 //                  why winlogon would be closable is logged
@@ -305,10 +306,16 @@ namespace {
         std::string error;
         if (!UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator({drive}, asAdministrator, &declined,
                                                                          &error)) {
-            std::printf("  SKIP  the drive as administrator: %s\n",
-                        declined ? "the consent prompt was declined" : error.c_str());
+            // Elevated, nobody is asked: the helper has to run.
+            if (fromPlainUser)
+                std::printf("  SKIP  the drive as administrator: %s\n",
+                            declined ? "the consent prompt was declined" : error.c_str());
+            else
+                CHECK(false, declined ? "the elevated helper ran (it was declined)"
+                                      : ("the elevated helper ran (" + error + ")").c_str());
             return;
         }
+        CHECK(true, "the elevated helper looked and handed its list back");
         const DriveHolder* child = FindPid(asAdministrator, elevatedChild);
         CHECK(child != nullptr, "as administrator, the elevated program on the drive is seen");
         if (!child) return;
@@ -323,8 +330,12 @@ namespace {
         const bool ran = UltraCanvasRemovableDrives::CloseHoldersAsAdministrator({drive}, {elevatedChild}, true,
                                                                                  &notClosed, &after, &declined, &error);
         if (!ran) {
-            std::printf("  SKIP  ending it as administrator: %s\n",
-                        declined ? "the consent prompt was declined" : error.c_str());
+            if (fromPlainUser)
+                std::printf("  SKIP  ending it as administrator: %s\n",
+                            declined ? "the consent prompt was declined" : error.c_str());
+            else
+                CHECK(false, declined ? "the elevated helper's closing task ran (it was declined)"
+                                      : ("the elevated helper's closing task ran (" + error + ")").c_str());
             return;
         }
         CHECK(notClosed.empty(), "ended as administrator, nothing is reported left");
