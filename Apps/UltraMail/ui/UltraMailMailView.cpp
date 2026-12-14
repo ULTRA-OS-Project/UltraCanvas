@@ -2,7 +2,8 @@
 // Version: 0.26.0 - a filter belongs to its account: leaving a filtered account parks it,
 //                   the next account's list starts unfiltered, and coming back puts it on
 //                   again and asks: "The account ... has the filter activated "...".",
-//                   Keep filter / Reset filter
+//                   Keep filter / Reset filter (a moment after the switch); a message
+//                   OpenMessage cannot show for a filter or the search takes them off
 // Version: 0.25.1 - the title's "{n} messages" and "{n} unread" are mail's own texts (TrNC "mail"),
 //                   not the ones shared with chat-style applications
 // Version: 0.25.0 - the search field also finds a word in the text of the downloaded
@@ -1748,6 +1749,23 @@ std::string MailView::DescribeFilter(const MessageFilter& filter,
 
 void MailView::AskKeepFilter() {
     if (askFilterAccount_.empty()) return;
+    // A moment later, once whoever switched the account is done: OpenMessage,
+    // which follows the app's switch to the account of a notification, takes
+    // the question back when the filter hid the message.
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (app && !askPosted_) {
+        askPosted_ = true;
+        app->PostToUIThread([this]() {
+            askPosted_ = false;
+            OpenKeepFilterQuestion();
+        });
+        return;
+    }
+    if (!app) OpenKeepFilterQuestion();
+}
+
+void MailView::OpenKeepFilterQuestion() {
+    if (askFilterAccount_.empty()) return;
     const std::string account = std::exchange(askFilterAccount_, std::string());
     if (account != curAccount_ || (!filter_.Active() && !criteria_.Active())) return;
     std::string name = account;
@@ -1822,17 +1840,38 @@ bool MailView::OpenMessage(const std::string& accountId, const std::string& fold
     if (folder != curFolder_) ShowFolder(accountId, folder);
     quietAccountSwitch_ = false;
     if (!list_) return false;
-    for (std::size_t i = 0; i < messages_.size(); ++i) {
-        if (messages_[i].uid != uid || messages_[i].folder != folder) continue;
-        const int row = static_cast<int>(i);
-        programmaticSelection_ = true;
-        if (auto sel = list_->GetSelection()) sel->Select(row);
-        programmaticSelection_ = false;
-        list_->EnsureRowVisible(row);
-        SelectRowImpl(row, /*markRead=*/true);
-        return true;
-    }
-    return false;
+    auto select = [&]() {
+        for (std::size_t i = 0; i < messages_.size(); ++i) {
+            if (messages_[i].uid != uid || messages_[i].folder != folder) continue;
+            const int row = static_cast<int>(i);
+            programmaticSelection_ = true;
+            if (auto sel = list_->GetSelection()) sel->Select(row);
+            programmaticSelection_ = false;
+            list_->EnsureRowVisible(row);
+            SelectRowImpl(row, /*markRead=*/true);
+            return true;
+        }
+        return false;
+    };
+    if (select()) return true;
+    // Hidden by what narrows the list - a filter set in this account, one the
+    // switch to it has just put on again (the app switches account before it
+    // opens the message), the panel's conditions or the search: all of it
+    // comes off, so the message asked for is on screen. The filter is parked
+    // with the account, and the next visit asks about it; the question the
+    // switch was about to ask is not asked now.
+    if (!filter_.Active() && !criteria_.Active() && searchText_.empty()) return false;
+    if (filter_.Active() || criteria_.Active())
+        parkedFilters_[curAccount_] = ParkedFilter{curFolder_, filter_, criteria_};
+    askFilterAccount_.clear();
+    filter_ = MessageFilter{};
+    PutCriteria(MessageCriteria{});
+    searchText_.clear();
+    searchWords_.clear();
+    if (search_) search_->SetText("");
+    FullRebuild(/*markTopRead=*/false);
+    ReportFilter();
+    return select();
 }
 
 void MailView::BuildMessageRow(const MessageEnvelope& m, const std::set<int64_t>& waitingUids,

@@ -402,6 +402,10 @@ int main() {
         store.UpsertMessage(m);
     }
     view.SetAccounts(accounts);
+    auto settle = [&]() {
+        app.ProcessPostedTasks();   // the question is asked a moment after the switch
+        frames();
+    };
     auto question = []() { return UltraCanvasDialogManager::GetCurrentModalDialog(); };
     auto answer = [&](const std::string& label) {
         auto dialog = question();
@@ -409,7 +413,7 @@ int main() {
         auto* button = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("DialogBtn_Custom_" + label));
         if (!button || !button->onClick) return false;
         button->onClick();
-        frames();
+        settle();
         return question() == nullptr;
     };
     MessageCriteria fromSender1;
@@ -426,13 +430,13 @@ int main() {
          filtered > 0 && filtered < 20 && view.Criteria().Active() && view.Filter().Active());
 
     view.ShowAccount("max");
-    frames();
+    settle();
     TEST("another account starts unfiltered", !view.Criteria().Active() && !view.Filter().Active() &&
                                               view.ShownMessages().size() == 3);
     TEST("and asks nothing", question() == nullptr);
 
     view.ShowAccount("erika");
-    frames();
+    settle();
     TEST("coming back puts the account's filter on again",
          view.Criteria() == fromSender1 && view.Filter().kind == MessageFilterKind::Unread &&
          view.ShownMessages().size() == filtered);
@@ -446,14 +450,14 @@ int main() {
 
     view.ShowAccount("max");
     view.ShowAccount("erika");
-    frames();
+    settle();
     TEST("the next return asks again", question() != nullptr);
     TEST("Reset filter closes the question", answer("Reset filter"));
     TEST("and shows all of the account's mail", !view.Criteria().Active() && !view.Filter().Active() &&
                                                view.ShownMessages().size() == 81);
     view.ShowAccount("max");
     view.ShowAccount("erika");
-    frames();
+    settle();
     TEST("an account left unfiltered asks nothing on the way back", question() == nullptr);
 
     // A counter of the account bar sets a filter of its own: the parked one goes.
@@ -462,13 +466,13 @@ int main() {
     MessageFilter newToday;
     newToday.kind = MessageFilterKind::NewToday;
     view.ShowInbox("erika", newToday);
-    frames();
+    settle();
     TEST("a counter's filter is not asked about", question() == nullptr && !view.Criteria().Active() &&
                                                  view.Filter().kind == MessageFilterKind::NewToday);
     view.SetFilter(MessageFilter{});
     view.ShowAccount("max");
     view.ShowAccount("erika");
-    frames();
+    settle();
     TEST("and the filter it replaced is gone", question() == nullptr);
 
     // The new-mail notification opens its message, not a filter that could hide it.
@@ -476,13 +480,59 @@ int main() {
     view.ShowAccount("max");
     TEST("a message opened from the notification is shown",
          view.OpenMessage("erika", "INBOX", 80));
-    frames();
+    settle();
     TEST("unfiltered, and nothing asked", question() == nullptr && !view.Criteria().Active());
     view.ShowAccount("max");
     view.ShowAccount("erika");
-    frames();
+    settle();
     TEST("the filter waits for the next visit", question() != nullptr && view.Criteria() == fromSender1);
     TEST("Reset filter again", answer("Reset filter"));
+
+    // The app's own way from a notification: it switches to the account
+    // (which puts the account's filter on again) and then opens the message.
+    filterErika();
+    view.ShowAccount("max");
+    view.ShowAccount("erika");                       // SwitchToAccount
+    TEST("a message the filter put on again would hide is shown",
+         view.OpenMessage("erika", "INBOX", 80));     // sender 0: not sender 1
+    settle();
+    TEST("the filter is off and nothing is asked",
+         question() == nullptr && !view.Criteria().Active() && !view.Filter().Active() &&
+         Uids(view.SelectedMessages()) == std::vector<int64_t>{80});
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("it is asked about on the next visit", question() != nullptr && view.Criteria() == fromSender1);
+    TEST("Reset filter once more", answer("Reset filter"));
+
+    // A notification of the account on screen, while its filter hides the message.
+    filterErika();
+    TEST("a message the account's own filter hides is shown",
+         view.OpenMessage("erika", "INBOX", 80));
+    settle();
+    TEST("with the filter off", !view.Criteria().Active() && !view.Filter().Active() &&
+                                Uids(view.SelectedMessages()) == std::vector<int64_t>{80});
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("and kept for the next visit", question() != nullptr);
+    TEST("Reset filter after the notification", answer("Reset filter"));
+
+    // ... and while the search hides it.
+    if (search) {
+        search->SetText("Message 3");
+        if (search->onTextChanged) search->onTextChanged("Message 3");
+        TEST("the search hides the message", view.ShownMessages().size() < 81);
+        TEST("a message the search hides is shown", view.OpenMessage("erika", "INBOX", 80));
+        TEST("with the search emptied", search->GetText().empty() && view.ShownMessages().size() == 81);
+    }
+
+    // A filter that lets the message through stays on.
+    filterErika();
+    TEST("a message the filter lets through is shown", view.OpenMessage("erika", "INBOX", 85));
+    TEST("and the filter stays", view.Criteria() == fromSender1 && view.Filter().Active());
+    view.SetCriteria({});
+    view.SetFilter(MessageFilter{});
 
     window->Close();
     std::cerr << "----------------------------------------" << std::endl;

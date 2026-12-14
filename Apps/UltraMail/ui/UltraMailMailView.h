@@ -7,7 +7,8 @@
 // Version: 0.22.0 - a filter belongs to its account: leaving a filtered account parks its
 //                  filter (the "Show emails" kind and the panel's conditions), the next
 //                  account's list starts unfiltered, and coming back puts it on again and
-//                  asks "Keep filter" / "Reset filter" (ParkFilter, UnparkFilter, AskKeepFilter)
+//                  asks "Keep filter" / "Reset filter" (ParkFilter, UnparkFilter, AskKeepFilter);
+//                  OpenMessage takes off a filter or a search that hides its message
 // Version: 0.21.0 - the search field also looks in the text of the downloaded messages
 // Version: 0.20.0 - several messages selected at once (Ctrl / Shift with a click or the
 //                  arrow keys, Ctrl+A): SelectedMessages, DeleteSelected (the Delete
@@ -139,8 +140,10 @@ public:
     void Reload();
     // One message on screen as a click on its row would put it: its account
     // and folder shown, the row selected and scrolled to, the message opened
-    // (and so read). False when the list does not hold it - gone from the
-    // server, or hidden by the search or a filter; the folder is shown anyway.
+    // (and so read). A filter, the filter panel's conditions or the search
+    // that hide it are taken off (the filter is parked with the account, and
+    // the next visit asks about it). False when the folder does not hold it -
+    // gone from the server; the folder is shown anyway.
     bool OpenMessage(const std::string& accountId, const std::string& folder, int64_t uid);
     // The message waiting to be shown once the list is painted, shown now:
     // at start, so the window appears with it rather than an empty pane.
@@ -505,7 +508,9 @@ private:
     bool                         quietAccountSwitch_ = false;   // OpenMessage
     void ParkFilter();               // leaving curAccount_ (curFolder_ still its own)
     void UnparkFilter();             // arrived: curAccount_ and curFolder_ set, list not rebuilt
-    void AskKeepFilter();            // "Keep filter" / "Reset filter"
+    void AskKeepFilter();            // posts the question below
+    void OpenKeepFilterQuestion();   // "Keep filter" / "Reset filter"
+    bool                         askPosted_ = false;
     void PutCriteria(MessageCriteria criteria);   // criteria_ and the panel's fields, no rebuild
     std::string DescribeFilter(const MessageFilter& filter, const MessageCriteria& criteria) const;
     MessageSort                  sort_;
