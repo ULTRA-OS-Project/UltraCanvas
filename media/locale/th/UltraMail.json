@@ -170,6 +170,7 @@
   "copy in {0}": "สำเนาใน {0}",
   "Copy link": "คัดลอกลิงก์",
   "Copy the code": "คัดลอกรหัส",
+  "Copy the code {0}": "คัดลอกรหัส {0}",
   "Could not fetch mail for {0}: {1}": "ดึงเมลของ {0} ไม่ได้: {1}",
   "Could not read the picture {0}": "อ่านรูปภาพ {0} ไม่ได้",
   "counterfeit goods": "สินค้าปลอม",

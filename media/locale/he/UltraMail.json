@@ -182,6 +182,7 @@
   "copy in {0}": "עותק ב-{0}",
   "Copy link": "העתקת קישור",
   "Copy the code": "העתקת הקוד",
+  "Copy the code {0}": "העתקת הקוד {0}",
   "Could not fetch mail for {0}: {1}": "לא ניתן היה להביא דואר עבור {0}: {1}",
   "Could not read the picture {0}": "לא ניתן היה לקרוא את התמונה {0}",
   "counterfeit goods": "סחורה מזויפת",

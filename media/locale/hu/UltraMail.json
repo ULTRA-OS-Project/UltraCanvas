@@ -174,6 +174,7 @@
   "copy in {0}": "másolat itt: {0}",
   "Copy link": "Hivatkozás másolása",
   "Copy the code": "A kód másolása",
+  "Copy the code {0}": "A(z) {0} kód másolása",
   "Could not fetch mail for {0}: {1}": "Nem sikerült levelet letölteni ehhez: {0}: {1}",
   "Could not read the picture {0}": "A(z) {0} kép nem olvasható",
   "counterfeit goods": "hamisított áru",

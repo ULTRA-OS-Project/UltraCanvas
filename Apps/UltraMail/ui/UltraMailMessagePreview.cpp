@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
+// Version: 0.29.1 - the tooltip of a code's own copy button goes through TrF (it was English only)
 // Version: 0.29.0 - a code's copy button says it has copied as UltraFiler's icon menu does: it
 //                   turns green with a white check mark (and "Copied") for a moment
 // Version: 0.28.1 - FormatShortDate in local time (it was UTC)
@@ -1052,7 +1053,7 @@ void MessagePreview::ShowOneTimeCodes(const std::vector<std::string>& blocks,
         button->SetIconPosition(ButtonIconPosition::Center);
         button->SetIconSize(14, 14);
         button->SetUseIconAsMask(true);
-        button->SetTooltip("Copy the code " + code.shown);
+        button->SetTooltip(TrF("Copy the code {0}", code.shown));
         // Out of the flow, centred on the box's right edge; the box keeps
         // room for it so a code that fills the box is not covered.
         CSSLayout::Position at;

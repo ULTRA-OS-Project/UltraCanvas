@@ -170,6 +170,7 @@
   "copy in {0}": "{0} にコピーあり",
   "Copy link": "リンクをコピー",
   "Copy the code": "コードをコピー",
+  "Copy the code {0}": "コード {0} をコピー",
   "Could not fetch mail for {0}: {1}": "{0} のメールを取得できませんでした: {1}",
   "Could not read the picture {0}": "画像 {0} を読み取れませんでした",
   "counterfeit goods": "偽ブランド品",
