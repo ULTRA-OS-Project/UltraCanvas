@@ -145,6 +145,7 @@ _ultracanvas_declare_product(ULTRANOTIFICATIONS  "Docs/UltraNotifications/CHANGE
 _ultracanvas_declare_product(ULTRASNIP           "Docs/UltraSnip/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRATODO           "Docs/UltraToDo/CHANGELOG.md")
 _ultracanvas_declare_product(FONTFINDER         "Docs/FontFinder/CHANGELOG.md")
+_ultracanvas_declare_product(ULTRACHARMAP        "Docs/UltraCharMap/CHANGELOG.md")
 _ultracanvas_declare_product(ANCHORPOINT         "Docs/AnchorPoint/CHANGELOG.md")
 _ultracanvas_declare_product(EMAILCLEANER        "Docs/EmailCleaner/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAAI             "Docs/UltraAI/CHANGELOG.md")

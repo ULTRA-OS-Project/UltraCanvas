@@ -1908,6 +1908,16 @@ package_if_built "FontFinder" build_app_bundle \
     "public.app-category.graphics-design" \
     ""
 
+# Package UltraCharMap: every character of any font, inserted into a text or
+# copied
+package_if_built "UltraCharMap" build_app_bundle \
+    "UltraCharMap" \
+    "UltraCharMap" \
+    "com.cloverleaf.UltraCharMap" \
+    "media/appicon/UltraCharMap.png" \
+    "public.app-category.utilities" \
+    ""
+
 # Document types for UltraVideo (the video editor): its own projects as the
 # editor, and the media it edits under "Open With" without claiming them.
 ULTRAVIDEO_DOC_TYPES='    <key>CFBundleDocumentTypes</key>

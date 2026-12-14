@@ -1,6 +1,7 @@
 // UltraCanvasUIElement.cpp
 // UI base class implementation; geometry and box model live on
 // UltraCanvas::CSSLayout::Element (the new base).
+// Version: 4.5.0 - ForgetDestroyedWindow: the pointer only, down the element's children
 // Version: 4.4.0 - SetAccessibleName/Description, NotifyAccessibility for screen readers
 // Version: 4.2.0 - a borderless background is drawn with the element's corner radius
 //                 (SetBorderRadius), so a rounded box needs no border.
@@ -8,7 +9,7 @@
 //                 the ancestor walk BEFORE folding in the target's own placement
 //                 offset (it was added one level too many). nullptr/window-frame
 //                 callers are byte-for-byte unchanged.
-// Last Modified: 2026-10-08
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #include <algorithm>
 #include <atomic>
@@ -351,6 +352,13 @@ namespace UltraCanvas {
             SetFocus(false);
         }
         window = win;
+    }
+
+    void UltraCanvasUIElement::ForgetDestroyedWindow() {
+        window = nullptr;
+        for (const auto& child : Children()) {
+            if (child) static_cast<UltraCanvasUIElement*>(child.get())->ForgetDestroyedWindow();
+        }
     }
 
     void UltraCanvasUIElement::SetElementSize(const Size2Df & sz) {

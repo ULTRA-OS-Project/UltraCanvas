@@ -1,3 +1,38 @@
+#### 2026-12-14 *1.107.49*
+- **The delete question looks like the copy progress window.** Del and
+  Shift+Del ask in the same style now: the item's icon beside the question,
+  the folder it is in as breadcrumbs (no more red monospace path), and a strip
+  of figures - type, size and date for a file; size, files and folders for a
+  folder, filled in while it is counted. The note on what can be undone sits
+  in a tinted box, red where the item cannot go to the Recycle Bin / Trash.
+  A single folder is asked about as one: *Delete folder "Downloads"?*
+  (*Ordner „Downloads" löschen?*). The buttons and what they do are
+  unchanged.
+- **Dates show in full in the delete question's list.** The *Modified*
+  column fits its dates ("12/14/2026 4:05 PM" was cut off at the minutes),
+  and the name column takes the rest of the width.
+- **Deleting from the folder tree lists the entries with their icons and
+  dates**, as Del in the file list does - they were grey and had no date.
+- **On Windows, files with Thai, Chinese, Japanese, Korean or emoji names
+  have their date** in search results, in the delete question's list and
+  in the questions that compare two files when a paste or a rename meets a
+  name already there, and a read-only one is shown as read-only.
+- **Every question about files looks like the delete question.** When a copy,
+  move or delete runs into a problem, a name that is taken, an archive whose
+  folder exists, or a script that can be run or opened, the question shows the
+  file's icon, where it is as a path of folders, the reason
+  in a box of figures and the advice in a tinted box. In German the
+  *Apply to all* checkbox and the last button no longer get cut off, and long
+  notes are shown in full. The *Compress* window shows its whole
+  *Komprimieren* button and its hint on two lines.
+- **Copying or moving several items lists them with their icons and dates.**
+- **Closing UltraFiler while a copy, move or delete is still running no longer
+  crashes it on the way out.** The operation is stopped as its Cancel would
+  stop it, and the program ends normally.
+- **"Run or open" asks in your language.** Opening an executable script asked
+  whether to run it or show its contents in English, whatever language
+  UltraFiler was set to.
+
 #### 2026-12-13 *1.107.48*
 - **A rename on a drive no longer waits for the uploads queued.** Renaming a
   file, deleting one or making a folder on an FTP or cloud drive while a copy

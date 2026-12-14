@@ -807,6 +807,7 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraNotifications/CHANGELOG.md` | UltraNotifications — the notifications after their pop-up |
 | `Docs/UltraSnip/CHANGELOG.md` | UltraSnip — screenshots and screen recordings |
 | `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
+| `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |
 | `Docs/UOSLocalisation/CHANGELOG.md` | UOS-Localisation — the ULTRA OS translation editor |
@@ -1043,7 +1044,12 @@ and never introduce a new literal copy of one:
    (marked `machine draft … reviewed by -` like the rest). A word every
    application has is in `Standard.json` or a base set already (the
    proposal's appendices): an application's own catalogue holds only what
-   is its own. The demo app is no exception: its pages have gone through
+   is its own. The extractor never removes a standard text, so one the
+   framework stops using stays, translated in every language:
+   `python3 scripts/extract_ui_strings.py --unused` lists them - the left
+   over ones to retire (remove the line from `en/Standard.json` and every
+   translation's), apart from a text a source passes to `Tr` through a
+   variable and the appendix's vocabulary, which stay. The demo app is no exception: its pages have gone through
    `Tr` since 0.9.516, `scripts/extract_ui_strings.py` builds its catalogue
    (`media/locale/en/UltraCanvasDemo.json`, translated in every language
    under `media/locale/`), and `check_locale_catalogues.py` fails a pull
@@ -1055,7 +1061,8 @@ and never introduce a new literal copy of one:
    merge is never merged by hand:** whichever branch merges second merges
    the base and runs `python3 scripts/extract_ui_strings.py` - it rebuilds a
    conflicted catalogue from both sides git keeps (its `@bases` and other
-   metadata) and the merged sources - then `git add`s it.
+   metadata), their merge base (a text one side retired stays retired) and
+   the merged sources - then `git add`s it.
    `check_pr_overlap.py` reports such a file as *rebuilt*, not as a
    conflict. (A hand-merge, or the script before it learned this, can drop
    `@bases`, and the application then stops inheriting its base set without

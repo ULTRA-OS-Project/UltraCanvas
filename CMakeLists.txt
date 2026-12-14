@@ -390,6 +390,7 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
+    set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -522,6 +523,7 @@ if(IOS)
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
+    set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -1006,6 +1008,15 @@ endif()
 option(BUILD_FONTFINDER "Build the FontFinder application" ON)
 if(BUILD_FONTFINDER)
     add_subdirectory(Apps/FontFinder)
+endif()
+
+# ===== ULTRACHARMAP =====
+# Every character of any font - an installed family or a font file - in a
+# grid (UltraCanvasFontViewer), to insert into a text set in that font or to
+# copy.
+option(BUILD_ULTRACHARMAP "Build the UltraCharMap application" ON)
+if(BUILD_ULTRACHARMAP)
+    add_subdirectory(Apps/UltraCharMap)
 endif()
 
 # ===== ULTRASNIP =====
@@ -3124,6 +3135,19 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # UltraCharMap's text half: a code point written as UTF-8, UTF-16 and
+    # HTML, and the Find box's forms (a character, U+20AC, &#8364; ...) read
+    # back. Headless.
+    if(TARGET UltraCharMapCore)
+        add_executable(UltraCharMapTests Tests/UltraCharMapTests.cpp)
+        target_link_libraries(UltraCharMapTests PRIVATE UltraCharMapCore)
+        set_target_properties(UltraCharMapTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraCharMapTests COMMAND UltraCharMapTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Authenticator vault: confidentiality on disk, wrong-password refusal,
     # tamper detection over the whole container, and durability of each
     # mutation. Links only UltraCrypt, so it runs headless.
@@ -3474,7 +3498,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder)
+            UltraDBAdmin FontFinder UltraCharMap)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()
