@@ -1,3 +1,8 @@
+#### 2026-12-14 *0.4.40*
+- The widget board keeps its cards' rows together at the top: with a few
+  cards on a tall board, the empty height was shared out among the rows,
+  opening gaps between them.
+
 #### 2026-12-13 *0.4.39*
 - **A notification shows the icon of the application that sent it.** The
   toast in the top-right corner had the application's name, but its icon

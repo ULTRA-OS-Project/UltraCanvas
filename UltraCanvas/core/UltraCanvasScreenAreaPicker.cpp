@@ -1,5 +1,6 @@
 // core/UltraCanvasScreenAreaPicker.cpp
 // See the header.
+// Version: 1.4.0 - SetScreenMarks: a monitor's number drawn large in its middle
 // Version: 1.3.1 - SetCoveredArea; the glass in the very corner, giving way to what covers it
 // Version: 1.3.0 - the mouse pointer magnification glass: the capture's pixels around the
 //                  pointer four times enlarged in a corner, UltraPaint's glass
@@ -117,6 +118,10 @@ const Color kPillText(255, 255, 255, 255);
 constexpr float kPillPadX = 10.0f;
 constexpr float kPillPadY = 5.0f;
 constexpr float kPillRadius = 6.0f;
+// A screen mark: white on a dark rounded square, its size from the monitor's
+const Color kMarkBackground(20, 20, 20, 190);
+const Color kMarkText(255, 255, 255, 255);
+const Color kMarkBorder(255, 255, 255, 140);
 
 // The magnification glass, as UltraPaint draws its own: a dark square with
 // a light hairline around it, a pixel of the dark between the line and the
@@ -409,6 +414,30 @@ void UltraCanvasScreenAreaSelection::DrawPill(IRenderContext* ctx, const std::st
     ctx->DrawTextInRect(text, Rect2Dd(px, py, pw, ph));
 }
 
+void UltraCanvasScreenAreaSelection::DrawMarks(IRenderContext* ctx) {
+    for (const Mark& mark : marks_) {
+        if (mark.text.empty() || mark.bounds.width <= 0 || mark.bounds.height <= 0) continue;
+        // A fifth of the monitor's shorter side, as display settings show it
+        const float fontSize = std::clamp(std::min(mark.bounds.width, mark.bounds.height) * 0.2f, 32.0f, 160.0f);
+        ctx->SetFontWeight(FontWeight::Bold);
+        ctx->SetFontSize(fontSize);
+        const Point2Di size = ctx->GetTextDimension(mark.text);
+        const float side = std::max(static_cast<float>(size.y), static_cast<float>(size.x)) + fontSize * 0.8f;
+        const float bw = std::max(side, size.x + fontSize * 0.8f), bh = side;
+        const float bx = mark.bounds.x + (mark.bounds.width - bw) / 2;
+        const float by = mark.bounds.y + (mark.bounds.height - bh) / 2;
+        ctx->SetFillPaint(kMarkBackground);
+        ctx->FillRoundedRectangle(Rect2Dd(bx, by, bw, bh), fontSize * 0.2f);
+        ctx->SetStrokeWidth(2.0);
+        ctx->SetStrokePaint(kMarkBorder);
+        ctx->DrawRoundedRectangle(Rect2Dd(bx, by, bw, bh), fontSize * 0.2f);
+        ctx->SetTextPaint(kMarkText);
+        ctx->SetTextAlignment(TextAlignment::Center);
+        ctx->DrawTextInRect(mark.text, Rect2Dd(bx, by, bw, bh));
+    }
+    ctx->SetFontWeight(FontWeight::Normal);
+}
+
 void UltraCanvasScreenAreaSelection::Render(IRenderContext* ctx, const Rect2Df&) {
     const float w = GetWidth(), h = GetHeight();
     if (w <= 0 || h <= 0) return;
@@ -421,6 +450,7 @@ void UltraCanvasScreenAreaSelection::Render(IRenderContext* ctx, const Rect2Df&)
         hole = windows_[static_cast<size_t>(hoverWindow_)].bounds;
     }
     DrawDim(ctx, hole);
+    DrawMarks(ctx);
 
     if (hole.width > 0 && hole.height > 0) {
         const bool window = !dragging_;
@@ -590,6 +620,7 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
         logical.push_back(ow);
     }
     marquee_->SetWindows(std::move(logical));
+    PassMarks();
     marquee_->onSelected = [this](const Rect2Df& r) {
         const Rect2Di area(static_cast<int>(std::lround(r.x * scale_)) + shotX_,
                            static_cast<int>(std::lround(r.y * scale_)) + shotY_,
@@ -713,6 +744,26 @@ void UltraCanvasScreenAreaPicker::SetCoveredArea(const Rect2Di& area) {
 #endif
     marquee_->SetCoveredArea(Rect2Df((area.x - placement.x) / perLogical, (area.y - placement.y) / perLogical,
                                      area.width / perLogical, area.height / perLogical));
+}
+
+void UltraCanvasScreenAreaPicker::SetScreenMarks(const std::vector<ScreenAreaMark>& marks) {
+    marks_ = marks;
+    PassMarks();
+}
+
+void UltraCanvasScreenAreaPicker::PassMarks() {
+    if (!marquee_) return;
+    // Screen pixels to the marquee's logical ones, as the windows go
+    const float scale = scale_ > 0.0f ? scale_ : 1.0f;
+    std::vector<UltraCanvasScreenAreaSelection::Mark> logical;
+    for (const ScreenAreaMark& m : marks_) {
+        UltraCanvasScreenAreaSelection::Mark mark;
+        mark.text = m.text;
+        mark.bounds = Rect2Df((m.bounds.x - shotX_) / scale, (m.bounds.y - shotY_) / scale, m.bounds.width / scale,
+                              m.bounds.height / scale);
+        logical.push_back(mark);
+    }
+    marquee_->SetMarks(std::move(logical));
 }
 
 void UltraCanvasScreenAreaPicker::SetMagnifier(bool enabled, int factor, int size) {

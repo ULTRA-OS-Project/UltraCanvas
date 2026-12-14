@@ -75282,7 +75282,7 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
+**Version**: 1.4.0 - `SetScreenMarks`: a monitor's number (or any short label) drawn large in the middle of its part of the dimmed screen, for a choice of monitor made beside the picker; 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -75381,6 +75381,7 @@ private:
 | `SetHintTop(top)` | Where the hint line starts from the top, in logical pixels - lower while something of the caller's sits over the top of the screen (UltraSnip's bar). |
 | `SetCoveredArea(area)` | The rectangle a window of the caller's covers over the open picker (UltraSnip's bar), in the units of `GetPlacement`, with the window's frame; an empty rectangle for none. A corner of the magnification glass that would lie under it lies below it (above it, for a bottom corner); every other corner is the screen's own. While open, and again whenever that window moves. |
 | `SetMagnifier(enabled, factor, size)` | The mouse pointer magnification glass: whether it shows, how many times the screen's size it enlarges (`ScreenArea::kMinMagnifierFactor` 2 to `kMaxMagnifierFactor` 6; `kDefaultMagnifierFactor` 4) and the square's side in logical pixels (`kMinMagnifierSize` 100 to `kMaxMagnifierSize` 400; `kDefaultMagnifierSize` 180). Values out of range are brought into it. Before `Open` or while open; without a call the glass shows at 4 times, 180 pixels across. |
+| `SetScreenMarks(marks)` | Labels drawn large in the middle of rectangles of the screen - `ScreenAreaMark{bounds, text}`, the bounds in screen pixels as the capture counts them - white on a dark rounded square sized from the rectangle, under the dragged rectangle and the hint. For a choice of monitor made in a window of the caller's beside the picker: each monitor's number on the monitor itself, as display settings show them (UltraSnip's *Full screen* with several monitors). Before `Open` or while open; empty for none. |
 | `IsOpen()` | Whether it is on the screen. |
 | `GetPlacement(area)` | The rectangle of the screen the open picker covers, in the units a window is placed in and `UltraCanvasDesktopShell::ListScreens` counts: the capture's pixels on X11 and Windows, points on macOS, where the capture is one display. A window kept above the picker belongs on a monitor this touches (UltraSnip's bar). False while the picker is closed. |
 | `onSelected(area)` | The chosen rectangle in screen pixels, as the capture counts them (on X11 and Windows the pixels of `ListScreens` too; on macOS the captured display's own pixels, while `ListScreens` counts points). Called after the picker window has closed. |
@@ -75516,6 +75517,23 @@ picker.SetCoveredArea(Rect2Di());         // the bar is gone
 An application that keeps settings offers the three values to the person
 (UltraSnip and ChatCube: *Settings > Display > Mouse pointer magnification
 glass*).
+
+## Screen marks
+
+A caller that asks which monitor to take - in a window of its own kept
+above the picker - can number the monitors on the dimmed screen too, so
+the choice and the screens match:
+
+```cpp
+UltraCanvasScreenAreaPicker picker;
+std::vector<ScreenAreaMark> marks;
+marks.push_back({Rect2Di(0, 0, 1920, 1080), "1"});
+marks.push_back({Rect2Di(1920, 0, 2560, 1440), "2"});
+picker.SetScreenMarks(marks);   // before Open, or while it is open
+```
+
+Each label is a fifth of its rectangle's shorter side high (32 to 160
+logical pixels), in the middle of it.
 
 ## Platforms
 
@@ -122661,7 +122679,8 @@ over every window, the one you were working in too, and Escape and Enter
 reach it whichever window had the keyboard. With a delay chosen on the bar
 the delay passes before the screen is frozen, so a menu can be opened
 first; with *Full screen* as the shape the whole screen is taken at once,
-there being nothing to choose. The key is taken from the system for it: on
+there being nothing to choose (with more than one monitor, which of them -
+see *More than one monitor*). The key is taken from the system for it: on
 Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
 swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
 *Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
@@ -122692,7 +122711,7 @@ each names itself in its tooltip) and the delay, and click *Start*
 |---|---|
 | *Rectangle* | The screen freezes, dimmed; drag out the area. Its size in pixels is shown beside it. Enter takes the whole screen, Escape or a right click cancels. |
 | *Window* | The window under the pointer is outlined with its title; click it. A drag takes an area instead. Enter takes the outlined window. |
-| *Full screen* | Everything, at once. |
+| *Full screen* | Everything, at once - with one monitor. With two or more, see *More than one monitor* below. |
 
 A *delay* of 3, 5 or 10 seconds lets you open a menu or a tooltip first.
 UltraSnip's own window hides itself while the snip is taken, so it is never
@@ -122701,6 +122720,27 @@ in the picture, and comes back with the result.
 **From a prompt.** `UltraSnip --rectangle`, `--window` or `--screen` takes
 that snip at once; add `--video` for a recording and `--delay 3` (5, 10) for
 a wait. When UltraSnip is already running the request goes to it.
+
+## More than one monitor
+
+With two or more monitors connected, *Full screen* asks which: the screen
+freezes, dimmed, and a small window at the centre of the monitor the
+pointer is on shows one panel a monitor - that monitor's part of the
+frozen screen, and its number under it - and *All*. Each monitor's number
+is also drawn large in its middle on the dimmed screen, as display
+settings show them, so the panels and the screens match:
+
+| | |
+|---|---|
+| A panel, or its number key (1, 2, 3 ...; the number pad too) | that monitor alone |
+| *All*, A or Enter | every monitor, as one picture |
+| A drag on the dimmed screen | that area instead |
+| Escape, a right click, or closing the window | nothing is taken |
+
+The monitors are numbered left to right; on Windows they carry the numbers
+its display settings show. A mirrored monitor counts once. A video asks in
+the same way, and records the monitor chosen. On a Mac, where the capture
+is the display the pointer is on, there is nothing to choose.
 
 ## The magnification glass
 
@@ -122793,14 +122833,36 @@ change is kept in the settings folder and shows at the next start.
 | Path | What is in it |
 |---|---|
 | `ui/UltraSnipTypes.h` | The request: shape, kind, delay, as JSON between starts |
-| `ui/UltraSnipCapture.*` | No UI: where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
+| `ui/UltraSnipCapture.*` | No UI: the monitors a whole-screen capture shows and their pictures made small (`ScreensInShot`, `ShrinkToFit`), where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
 | `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the after-snip behaviour, the magnification glass; the paths of a new snip |
 | `ui/UltraSnipSettingsDialog.*` | The settings window: `UltraCanvasTreeView` of pages on the left, a page of `UltraCanvasRadio` / `UltraCanvasCheckbox` / `UltraCanvasSlider` / `UltraCanvasDropdown` controls on the right, the notes block at the foot - UltraFiler's settings window's skeleton |
 | *(framework)* `UltraCanvasScreenAreaPicker` | The selection: a borderless window the size of the screen showing the frozen capture (`UltraCanvasImageElement`) under the marquee element (the dimming, the rectangle and its size, the crosshair, the outlined window, the hint). It was `ui/UltraSnipOverlay.*`; it moved to the framework so ChatCube's screenshot button uses the same one - `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md` |
 | `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate into `VideoFXFrameRecorder`; the clock that leaves pauses out |
+| `ui/UltraSnipScreenChooser.*` | Which monitor a whole-screen snip takes: a window kept above the dimmed screen with an `UltraCanvasButton` a monitor (its part of the capture as the icon, its number as the text) and *All*; the monitors and their pictures come from `ScreensInShot` and `ShrinkToFit` in `ui/UltraSnipCapture.*` |
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/UltraSnip/changelog.d/full-screen-which-monitor.md
+==============================================================================
+
+- **Full screen with more than one monitor asks which.** With two or more
+  monitors connected, *Full screen* (the shape on the bar, the Print Screen
+  key with that shape, `UltraSnip --screen`) no longer takes all of them at
+  once: the screen freezes, dimmed, and a small window over it shows a panel
+  for each monitor - its own part of the screen on it, its number under it
+  (1, 2, 3 ...; on Windows the numbers its display settings show) - and
+  *All*. Click one, or press its number; A or Enter takes all of them,
+  Escape cancels, and a drag on the dimmed screen takes an area instead. A
+  video works the same way. With one monitor, and on a Mac (which takes the
+  display the pointer is on), the whole screen is taken at once as before.
+- **Each monitor's number on the monitor too.** While the panels are up,
+  the dimmed screen shows each monitor's number large in its middle, so
+  panel 2 is plainly the screen marked 2 (the framework's
+  `UltraCanvasScreenAreaPicker::SetScreenMarks`).
+- **The choice of monitor in every language.** Its texts have machine
+  drafts in the 29 other languages UltraSnip ships.
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -123695,6 +123757,16 @@ highlighted.
 - **Drag** a button to put it somewhere else in the row. A new window joins
   its program's other windows.
 - When the row is full, scroll it with the mouse wheel.
+- **Alt+Tab** shows every open window of the current desktop in the middle
+  of the screen, each with a picture of it, its icon and its title, and the
+  most recently used first. The tile after the window you are in is chosen.
+  Press **Tab** again, with Alt still held, to move on (**Shift+Tab** and the
+  arrow keys go back). Let go of **Alt** to bring the chosen window to the
+  front. **Enter** or a click on a tile does the same. **Escape** or a click
+  elsewhere closes the overview and changes nothing. This works on Linux,
+  and on Windows when UltraDesktop runs instead of Explorer. Beside
+  Explorer, Alt+Tab stays Windows' own. On Linux, if your window manager
+  keeps Alt+Tab for itself, its switcher stays.
 
 ### 4.3 Virtual desktops
 
@@ -124188,6 +124260,7 @@ at sign-in.
 | Any window | Super key (Win key) alone | opens Applications (on Linux; on Windows only instead of Explorer) |
 | Any window, Linux | Super+L | locks the screen (on Windows Win+L is Windows' own) |
 | Any window | Super+Shift+S (Win+Shift+S) | UltraSnip snips an area (on Windows only instead of Explorer; Win+Shift+S is Windows' own beside it) |
+| Any window | Alt+Tab / Alt+Shift+Tab | the overview of the open windows: Tab on, Shift+Tab or the arrows back, let go of Alt to switch, Escape to cancel (on Linux; on Windows only instead of Explorer) |
 | Clock | click / right-click | the clock panel / analog or digital, with or without the date |
 | Wallpaper | right-click / drop files | wallpaper, theme, taskbar position, drop files, notes, display settings, desktop settings / onto the Sticker board's Unsorted category, or onto the desktop |
 | Desktop icon | click / Ctrl+click / Shift+click / double-click / drag / right-click | select / add or remove / add / open / move, or onto another program's window to give it the files / Open, Show in the file manager, Delete, Select all, Arrange icons |
@@ -124208,6 +124281,11 @@ at sign-in.
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
+
+**Two desktops seem to take turns, with slightly different bars.** Only
+one UltraDesktop runs for each user. A second start quits, and a newer
+build takes over from an older one. A copy older than this rule did not
+check for this: sign out and back in once after updating.
 
 **The screen stays empty after signing in (Windows).** Press
 **Ctrl+Shift+Esc**, choose **Run new task**, and run
@@ -125314,6 +125392,40 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/taskbar-stuck-drag-alt-tab.md
+==============================================================================
+
+- **A click on the taskbar brings the application forward again, and its
+  button no longer follows the mouse.** A taskbar button brings its
+  application forward as it is pressed. That window often came up under the
+  pointer, so the button's release went to it, and the bar still held the
+  press. The next time the mouse came onto the bar, the bar took that press
+  for a drag. The application's button followed the pointer, and while it
+  did, every later click on the taskbar and on the organiser bar was taken
+  as the drag's end. Applications seemed not to come forward, except through
+  Alt+Tab. The bar now ends the press as soon as the mouse moves with no
+  button held, or at the next press (framework: `UltraCanvasToolbar`,
+  `UCEvent::heldButtons`). A taskbar window button now acts when the mouse
+  button is released, as Windows' own taskbar does, so the window comes up
+  after the click is over and dragging a button switches nothing
+  (`UltraCanvasButton::SetToggleOnRelease`).
+- **One desktop per user.** A second start of UltraDesktop - the sign-in's
+  and one from a menu or a terminal, or an old build still running after an
+  update - now quits, and a newer build takes over from an older one. With
+  two desktops, each kept a full-screen window at the bottom of the stack and
+  ran its own taskbar. A click on one lifted the other into view, with
+  slightly different bars, and the two took the foreground from each other.
+- **Alt+Tab shows an overview of the open windows.** Where UltraDesktop owns
+  the session (on Linux, and on Windows instead of Explorer), Alt+Tab opens
+  every window of the virtual desktop in view as a tile in the middle of the
+  screen: the window's picture (live on Windows), its icon and its title,
+  the most recently used first. Tab moves on while Alt is held (Shift+Tab
+  and the arrow keys go back), and letting go of Alt brings the chosen window
+  forward. Enter and a click on a tile do the same; Escape and a click
+  elsewhere change nothing. Where the window manager keeps Alt+Tab for
+  itself, its own switcher stays.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

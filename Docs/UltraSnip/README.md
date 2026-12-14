@@ -30,7 +30,8 @@ over every window, the one you were working in too, and Escape and Enter
 reach it whichever window had the keyboard. With a delay chosen on the bar
 the delay passes before the screen is frozen, so a menu can be opened
 first; with *Full screen* as the shape the whole screen is taken at once,
-there being nothing to choose. The key is taken from the system for it: on
+there being nothing to choose (with more than one monitor, which of them -
+see *More than one monitor*). The key is taken from the system for it: on
 Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
 swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
 *Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
@@ -61,7 +62,7 @@ each names itself in its tooltip) and the delay, and click *Start*
 |---|---|
 | *Rectangle* | The screen freezes, dimmed; drag out the area. Its size in pixels is shown beside it. Enter takes the whole screen, Escape or a right click cancels. |
 | *Window* | The window under the pointer is outlined with its title; click it. A drag takes an area instead. Enter takes the outlined window. |
-| *Full screen* | Everything, at once. |
+| *Full screen* | Everything, at once - with one monitor. With two or more, see *More than one monitor* below. |
 
 A *delay* of 3, 5 or 10 seconds lets you open a menu or a tooltip first.
 UltraSnip's own window hides itself while the snip is taken, so it is never
@@ -70,6 +71,27 @@ in the picture, and comes back with the result.
 **From a prompt.** `UltraSnip --rectangle`, `--window` or `--screen` takes
 that snip at once; add `--video` for a recording and `--delay 3` (5, 10) for
 a wait. When UltraSnip is already running the request goes to it.
+
+## More than one monitor
+
+With two or more monitors connected, *Full screen* asks which: the screen
+freezes, dimmed, and a small window at the centre of the monitor the
+pointer is on shows one panel a monitor - that monitor's part of the
+frozen screen, and its number under it - and *All*. Each monitor's number
+is also drawn large in its middle on the dimmed screen, as display
+settings show them, so the panels and the screens match:
+
+| | |
+|---|---|
+| A panel, or its number key (1, 2, 3 ...; the number pad too) | that monitor alone |
+| *All*, A or Enter | every monitor, as one picture |
+| A drag on the dimmed screen | that area instead |
+| Escape, a right click, or closing the window | nothing is taken |
+
+The monitors are numbered left to right; on Windows they carry the numbers
+its display settings show. A mirrored monitor counts once. A video asks in
+the same way, and records the monitor chosen. On a Mac, where the capture
+is the display the pointer is on, there is nothing to choose.
 
 ## The magnification glass
 
@@ -162,11 +184,12 @@ change is kept in the settings folder and shows at the next start.
 | Path | What is in it |
 |---|---|
 | `ui/UltraSnipTypes.h` | The request: shape, kind, delay, as JSON between starts |
-| `ui/UltraSnipCapture.*` | No UI: where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
+| `ui/UltraSnipCapture.*` | No UI: the monitors a whole-screen capture shows and their pictures made small (`ScreensInShot`, `ShrinkToFit`), where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
 | `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the after-snip behaviour, the magnification glass; the paths of a new snip |
 | `ui/UltraSnipSettingsDialog.*` | The settings window: `UltraCanvasTreeView` of pages on the left, a page of `UltraCanvasRadio` / `UltraCanvasCheckbox` / `UltraCanvasSlider` / `UltraCanvasDropdown` controls on the right, the notes block at the foot - UltraFiler's settings window's skeleton |
 | *(framework)* `UltraCanvasScreenAreaPicker` | The selection: a borderless window the size of the screen showing the frozen capture (`UltraCanvasImageElement`) under the marquee element (the dimming, the rectangle and its size, the crosshair, the outlined window, the hint). It was `ui/UltraSnipOverlay.*`; it moved to the framework so ChatCube's screenshot button uses the same one - `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md` |
 | `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate into `VideoFXFrameRecorder`; the clock that leaves pauses out |
+| `ui/UltraSnipScreenChooser.*` | Which monitor a whole-screen snip takes: a window kept above the dimmed screen with an `UltraCanvasButton` a monitor (its part of the capture as the icon, its number as the text) and *All*; the monitors and their pictures come from `ScreensInShot` and `ShrinkToFit` in `ui/UltraSnipCapture.*` |
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |

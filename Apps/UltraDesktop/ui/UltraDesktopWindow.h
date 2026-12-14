@@ -33,6 +33,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.15.0 - SwitchWindows: Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher),
+//                  the most recently used first (recentWindows_), where the desktop owns the session
 // Version: 0.14.0 - WatchIdle: the screen dimmed and the computer suspended while nobody is at it,
 //                  where the desktop is the one that has to (UltraDesktopIdleWatch.h)
 // Version: 0.13.0 - WatchBattery: the battery warnings at two levels
@@ -132,6 +134,7 @@ class UltraDesktopCategoryBoard;
 class UltraDesktopTasksWindow;
 class UltraDesktopPopupPanel;
 class UltraDesktopWindowPreviews;
+class UltraDesktopWindowSwitcher;
 class UltraDesktopWeatherPanel;
 class UltraDesktopWidgetBoard;
 class UltraDesktopWidgetHub;
@@ -191,6 +194,9 @@ public:
     void SetToolAppsOnTaskbar(bool shown);
     void ShowScreenshotMenu(int windowX, int windowY);
     void StartSnipShortcut();
+    // Alt+Tab (+1) and Alt+Shift+Tab (-1): the overview of the open windows
+    // opens on the next one (the last one), or an open one moves on.
+    void SwitchWindows(int step);
     void ToggleStickerboard(bool visible);
     void ToggleCategoryBoard(bool visible);
     // The Sticker board's window: over the work area, below the application
@@ -616,6 +622,8 @@ private:
     std::map<std::string, std::shared_ptr<UltraDesktopDevicePanel>> devicePanels_;
     UltraCanvas::UltraCanvasGlobalShortcut lockShortcut_;
     UltraCanvas::UltraCanvasGlobalShortcut snipShortcut_;       // Super+Shift+S: UltraSnip
+    UltraCanvas::UltraCanvasGlobalShortcut switchShortcut_;     // Alt+Tab: the open windows
+    UltraCanvas::UltraCanvasGlobalShortcut switchBackShortcut_; // Alt+Shift+Tab
     // The pinned applications as resolved against the installed ones at the
     // last rebuild; a pin whose application is gone is kept, and shows again
     // when it is back.
@@ -680,6 +688,10 @@ private:
     std::map<uint64_t, std::string> runningTitles_;
     uint64_t nextRunningItem_ = 0;
     std::shared_ptr<UltraDesktopWindowPreviews> previews_;
+    std::unique_ptr<UltraDesktopWindowSwitcher> switcher_;
+    // The windows of the other programs, the one that had the focus last
+    // first: Alt+Tab's order. Kept by RefreshWindows.
+    std::vector<uint64_t> recentWindows_;
     std::string hoveredGroup_;
     UltraCanvas::TimerId previewOpenTimer_ = 0;
     UltraCanvas::TimerId previewCloseTimer_ = 0;
