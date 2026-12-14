@@ -1,7 +1,7 @@
 # UltraAI Adapters
 
-**Version:** 0.2.0
-**Last Modified:** 2026-12-13
+**Version:** 0.2.1
+**Last Modified:** 2026-12-14
 
 ## Overview
 
@@ -36,7 +36,7 @@ and friends report what this build actually has.
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
-| `colibri` | `ITextLLM` | local — a colibri server the user installs |
+| `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
@@ -345,7 +345,8 @@ the computer's memory — GLM, Kimi, DeepSeek, Qwen 3.6, MiMo and others — by
 streaming their experts from the disk, and serves them over an
 OpenAI-compatible API. The user installs it with its own setup
 (`start-here.sh`, `START-HERE.bat` or `coli setup`), which picks a model for
-the machine and writes `setup.json`. The wire protocol is the OpenAI
+the machine and writes `setup.json` — or an application installs it with
+the calls under *Installing it* below. The wire protocol is the OpenAI
 adapter's; this adapter adds what colibri needs:
 
 ```cpp
@@ -414,7 +415,58 @@ server of its own, which `coli serve` does not start:
 The launcher needs
 the UltraCanvas core in the build (`RunProcessCaptured`;
 `ColibriCanRunLauncher()`); a standalone UltraAI build reports that it
-cannot run it.
+cannot run it. The launcher runs with the Python an install put in the
+setup home (`ColibriManagedPythonPath()`) when it is there, before the
+system's.
+
+**Installing it.** Three blocking calls (for a worker thread), each with
+progress (`ColibriInstallOptions::onProgress`, a `ColibriInstallStage` with
+bytes, speed and time left) and a `cancel` flag it stops on:
+
+```cpp
+ColibriInstallOptions opt;
+opt.cancel     = std::make_shared<std::atomic<bool>>(false);
+opt.onProgress = [](const ColibriInstallProgress& p) { /* post to the UI thread */ };
+
+ColibriRuntime rt = InstallColibriRuntime(opt);          // Python + colibri's release
+ColibriModelList list = ListColibriModels(rt, opt);      // what fits this computer
+ColibriSetupRun run = RunColibriSetup(rt, "bonsai-4b", opt);   // the engine and the model
+if (run.ok) StartColibriServer(run.setup);
+```
+
+- `InstallColibriRuntime` finds a Python 3.10 or newer: the one an earlier
+  install put in `<setupHome>/python`, else the system's (as the launcher
+  looks for one). Where there is none it downloads a portable CPython
+  (python-build-standalone, `ColibriPortablePythonVersion()`; the file's
+  URL and SHA-256 are built in per system) and unpacks it there. It then
+  takes colibri's prebuilt release for the system — the latest, or
+  `releaseTag` — from `github.com/JustVugg/colibri/releases`, checks it
+  against the release's `SHA256SUMS.txt` and unpacks it into
+  `<setupHome>/runtime/colibri-<tag>`, where colibri's own setup puts one.
+  Nothing already there is fetched again, and a setup that already names a
+  launcher is used as it is. A file whose SHA-256 does not match is
+  removed, never unpacked.
+- `ListColibriModels` runs `coli setup --list --json` (a few seconds: it
+  measures the memory, the processor and the disk) and gives colibri's
+  catalogue with what fits, its pick, its download and memory figures (in
+  GB of 10^9 bytes, as colibri gives them) and its speed estimate.
+- `RunColibriSetup` runs colibri's own setup for one model (`coli setup
+  --json --no-start --no-browser --model <id>`, `--dir` with
+  `modelsFolder`): it chooses the engine build, downloads the model from
+  Hugging Face and writes `setup.json`. Its progress is read from
+  colibri's `install-state.json`. A cancel stops colibri's setup through a
+  small Python watcher that holds a lease file (also when the application
+  itself goes away), and a download that was stopped goes on where it
+  stopped the next time. A second setup in the same folder while one runs
+  is refused.
+
+Supported where colibri publishes a prebuilt release: Linux on x86-64 and
+ARM64, macOS on Apple silicon, Windows on x86-64
+(`ColibriInstallPlatformHere().supported`); elsewhere colibri is built
+from its source. The calls need the UltraCanvas core, UltraNet (the
+downloads; `ColibriInstallOptions::fetch` replaces it), UltraCrypt
+(SHA-256) and VirtualFS (unpacking, symlinks and permissions kept) in the
+build — `ColibriCanInstall()`; without them each fails and says so.
 
 **Routing.** `colibri` sits in `KnownLocalProviders` for `textllm` and
 `translator` after `local` and `llama-cpp`, before `qwen`. The default

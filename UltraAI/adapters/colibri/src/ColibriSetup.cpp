@@ -3,9 +3,12 @@
 // keeps setup.json and what is in it, what its server is doing (probed over
 // HTTP), and running its launcher to start and stop it. The chat itself is
 // ColibriTextLLM.cpp.
+// Version: 0.2.0 - the Python the installer put in the setup folder is tried first;
+//                  CleanTail, PythonCandidates and LauncherEnvironment shared
+//                  with the installer (ColibriInstall.cpp)
 // Version: 0.1.1 - ColibriChatPageAnswers, ColibriChatPageCommand
 // Version: 0.1.0
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-14
 // Author: UltraAI Module
 
 #include "UltraAIColibri.h"
@@ -414,10 +417,9 @@ ColibriServerStatus ProbeColibriServer(const std::string& baseUrl, const std::st
 
 // ===== starting and stopping =====
 
-namespace {
+namespace colibri_detail {
 
-// The last lines of what the launcher printed, without its colours.
-std::string CleanTail(const std::string& text, size_t maxLines = 15) {
+std::string CleanTail(const std::string& text, size_t maxLines) {
     std::string plain;
     plain.reserve(text.size());
     for (size_t i = 0; i < text.size(); ++i) {
@@ -450,18 +452,53 @@ std::string CleanTail(const std::string& text, size_t maxLines = 15) {
     return out;
 }
 
-[[maybe_unused]] std::vector<std::vector<std::string>> PythonCandidates(
-    const ColibriLaunchOptions& options) {
-    if (!options.python.empty()) return {{options.python}};
+std::vector<std::vector<std::string>> PythonCandidates(const std::string& setupHome,
+                                                        const std::string& configured) {
+    if (!configured.empty()) return {{configured}};
+    std::vector<std::vector<std::string>> candidates;
+    std::error_code ec;
+    const std::string managed = ColibriManagedPythonPath(setupHome);
+    if (!managed.empty() &&
+        std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(managed), ec)) {
+        candidates.push_back({managed});
+    }
 #if defined(_WIN32)
     // As colibri's own coli.cmd looks for one.
-    return {{"py", "-3"}, {"python"}, {"python3"}};
+    candidates.push_back({"py", "-3"});
+    candidates.push_back({"python"});
+    candidates.push_back({"python3"});
 #elif defined(__APPLE__)
-    return {{"/opt/homebrew/bin/python3"}, {"/usr/local/bin/python3"}, {"python3"}};
+    candidates.push_back({"/opt/homebrew/bin/python3"});
+    candidates.push_back({"/usr/local/bin/python3"});
+    candidates.push_back({"python3"});
 #else
-    return {{"python3"}, {"python"}};
+    candidates.push_back({"python3"});
+    candidates.push_back({"python"});
+#endif
+    return candidates;
+}
+
+std::vector<std::pair<std::string, std::string>> LauncherEnvironment(const std::string& setupHome) {
+    return {
+        {"COLI_SETUP_HOME", setupHome},
+        {"COLI_COLOR", "0"},
+        {"PYTHONIOENCODING", "utf-8"},
+    };
+}
+
+} // namespace colibri_detail
+
+std::string ColibriManagedPythonPath(const std::string& setupHome) {
+    const std::string home = setupHome.empty() ? ColibriSetupHome() : setupHome;
+    if (home.empty()) return {};
+#if defined(_WIN32)
+    return UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(home) / "python" / "python.exe");
+#else
+    return UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(home) / "python" / "bin" / "python3");
 #endif
 }
+
+namespace {
 
 ColibriCommandResult RunLauncher(const ColibriSetup& setup, const ColibriLaunchOptions& options,
                                  const std::vector<std::string>& arguments) {
@@ -480,15 +517,11 @@ ColibriCommandResult RunLauncher(const ColibriSetup& setup, const ColibriLaunchO
         return result;
     }
 #ifdef ULTRAAI_COLIBRI_HAS_PROCESS
-    // The launcher reads the same setup (COLI_SETUP_HOME), prints no
-    // colours, and writes UTF-8 whatever the console's code page.
-    const std::vector<std::pair<std::string, std::string>> environment = {
-        {"COLI_SETUP_HOME", setup.setupHome},
-        {"COLI_COLOR", "0"},
-        {"PYTHONIOENCODING", "utf-8"},
-    };
+    const std::vector<std::pair<std::string, std::string>> environment =
+        colibri_detail::LauncherEnvironment(setup.setupHome);
     std::string notFound;
-    for (const std::vector<std::string>& python : PythonCandidates(options)) {
+    for (const std::vector<std::string>& python :
+         colibri_detail::PythonCandidates(setup.setupHome, options.python)) {
         std::vector<std::string> argv = python;
         argv.push_back(setup.launcher);
         argv.insert(argv.end(), arguments.begin(), arguments.end());
@@ -499,7 +532,7 @@ ColibriCommandResult RunLauncher(const ColibriSetup& setup, const ColibriLaunchO
             continue;
         }
         result.exitCode = run.exitCode;
-        result.output = CleanTail(std::string(run.standardOutput.begin(), run.standardOutput.end()) +
+        result.output = colibri_detail::CleanTail(std::string(run.standardOutput.begin(), run.standardOutput.end()) +
                                   "\n" + run.standardError);
         result.ok = run.Succeeded();
         if (!result.ok) {

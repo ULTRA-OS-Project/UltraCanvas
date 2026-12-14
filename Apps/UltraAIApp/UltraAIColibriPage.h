@@ -17,6 +17,14 @@
 // - "Start colibri when a chat needs it" (UltraAIAppSettings::
 //   colibriAutostart): a colibri endpoint then starts the server, and waits
 //   for its model, on the first request.
+// - "Install colibri" (UltraAI::InstallColibriRuntime): a portable Python
+//   when this computer has no 3.10 or newer, and colibri's release; then a
+//   list of the models that fit this computer, and "Install model"
+//   (UltraAI::RunColibriSetup), which downloads the one picked and starts
+//   colibri with it. Each step shows its progress and can be cancelled; a
+//   model download that is stopped (Cancel, or the window closed) goes on
+//   where it stopped the next time. With colibri set up, the same button
+//   offers another model.
 //
 // Every probe and launcher run is off the UI thread and reports through
 // PostToUIThread; a report that comes after the window closed does
@@ -25,16 +33,21 @@
 //
 // WatchColibriWait, below, is the chat and translation dialogs': what a
 // request to colibri is waiting for, while it waits.
+// Version: 0.3.1 - installRow_: Install colibri hidden while the models are listed
+// Version: 0.3.0 - Install colibri: Python, colibri's release, a model picked from the
+//                  ones that fit, with progress and Cancel
 // Version: 0.2.0 - WatchColibriWait
 // Version: 0.1.0
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-14
 // Author: UltraAI Module
 #pragma once
 
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasLabel.h"
+#include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 
 #include "UltraAITextLLM.h"   // UltraAI::TextLLMConfig
 
@@ -46,6 +59,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
 class UltraCanvasWindowBase;
@@ -102,8 +116,15 @@ private:
     void OnOpenChat();
     void OnAddEndpoint();
     void OnUseByDefault();
+    void OnInstall();
+    void OnInstallModel();
+    void OnCancelInstall();
+    void OnModelPicked();
     void SetStatus(const std::string& text);
     void SetBusy(bool busy);
+    // The install block while a step runs: progress and Cancel shown, the
+    // other buttons off.
+    void SetInstalling(bool installing);
 
 #ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
     // Show what a worker found. `chatPageUp`: colibri's own chat page
@@ -115,16 +136,32 @@ private:
     // Ask the server on a thread of its own; `afterStart`: keep asking while
     // the model loads.
     void ProbeOnThread(bool afterStart, std::string doneText);
+    // The install block's text and button for what Show found.
+    void ShowInstallState();
+    void ShowInstallProgress(const UltraAI::ColibriInstallProgress& progress);
+    // The models that fit, in the picker.
+    void ShowModels(const std::vector<UltraAI::ColibriModelChoice>& models);
+    // An install step's options: colibri's own folders, this run's cancel
+    // flag, and progress handed to the UI thread.
+    UltraAI::ColibriInstallOptions InstallOptions();
 
     UltraAI::ColibriSetup        setup_;
     UltraAI::ColibriServerStatus status_;
     bool                         haveSetup_ = false;
     bool                         chatPageUp_ = false;
+    // What "Install colibri" found or installed: the Python and the
+    // launcher "Install model" runs.
+    UltraAI::ColibriRuntime                  runtime_;
+    std::vector<UltraAI::ColibriModelChoice> models_;   // the picker's, in its order
 #endif
 
     std::shared_ptr<std::atomic<bool>> alive_;
     // A probe or a launcher run in flight; shared with its thread.
     std::shared_ptr<std::atomic<bool>> busy_ = std::make_shared<std::atomic<bool>>(false);
+    // An install step in flight, and the flag that stops it (set when the
+    // page goes, too).
+    std::shared_ptr<std::atomic<bool>> installing_ = std::make_shared<std::atomic<bool>>(false);
+    std::shared_ptr<std::atomic<bool>> cancel_;
     UltraCanvas::UltraCanvasWindowBase* parent_ = nullptr;
 
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>    setupLabel_;
@@ -137,6 +174,18 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>   defaultButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> autostartBox_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>    statusLabel_;
+
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     installText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> installRow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    installButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> modelRow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown>  modelPicker_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    installModelButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     modelText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> progressRow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasGaugeDiagramElement> progressBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    cancelButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     progressText_;
 };
 
 } // namespace UltraAIApp
