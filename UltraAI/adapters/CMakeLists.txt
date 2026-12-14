@@ -33,6 +33,10 @@ if(ULTRAAI_ADAPTER_QWEN)
     add_subdirectory(qwen)
 endif()
 
+if(ULTRAAI_ADAPTER_COLIBRI)
+    add_subdirectory(colibri)
+endif()
+
 if(ULTRAAI_ADAPTER_COMFYUI)
     add_subdirectory(comfyui)
 endif()

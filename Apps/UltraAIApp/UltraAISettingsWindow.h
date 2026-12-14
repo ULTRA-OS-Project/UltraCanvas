@@ -10,13 +10,16 @@
 // "(default route)" uses — "Automatic — local first" unless one is picked),
 // Services > Local models (the models the local runtime runs on this
 // computer: install, remove, the engine, the download policy), Services >
+// Colibri (colibri, a program of its own that runs very large models here:
+// its setup and server, Start / Stop, an endpoint for it), Services >
 // Local & cloud (whether the default route may fall back to a paid cloud
 // service when nothing local is available; off by default), and
 // Accounts > Endpoints (opens the endpoint editor: providers, base URLs,
 // models and API keys).
+// Version: 0.3.0 - the Colibri page
 // Version: 0.2.0 - the Model topics page
 // Version: 0.1.0
-// Last Modified: 2026-11-06
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 #pragma once
 
@@ -30,7 +33,8 @@ class UltraAISettingsWindow {
 public:
     // Which page the window opens on. Default opens on the start page, which
     // says what the sections hold.
-    enum class Page { Default, DefaultProviders, LocalModels, Topics, LocalAndCloud, Endpoints };
+    enum class Page { Default, DefaultProviders, LocalModels, Topics, Colibri, LocalAndCloud,
+                      Endpoints };
 
     // Opens the settings window (or raises it, on `page`, when already open).
     static void Show(UltraCanvas::UltraCanvasWindowBase* parent,

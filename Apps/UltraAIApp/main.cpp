@@ -3,11 +3,12 @@
 // one per AI capability. Clicking an icon opens a modal dialog
 // driven by the matching in-process mock adapter — no network or
 // external models required.
+// Version: 0.1.5 - --settings colibri
 // Version: 0.1.4 - --agents opens the Agents dialog at start
 // Version: 0.1.3 - one UltraAI per user: a second start brings the running
 //                  dashboard forward instead of opening another copy
 // Version: 0.1.2
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAIDashboard.h"
@@ -61,7 +62,8 @@ void PrintUsage(const char* prog) {
               << "  -h, --help     show this message\n"
               << "  -v, --version  show version\n"
               << "  --settings [page]  open the settings window at start; page is one of\n"
-              << "                 default-providers, local-models, topics, local-and-cloud, endpoints\n"
+              << "                 default-providers, local-models, topics, colibri, local-and-cloud,\n"
+              << "                 endpoints\n"
               << "  --get-local-model  open the \"Get a local model\" dialog at start, as\n"
               << "                 Chat does when its model is not installed\n"
               << "  --agents       open the Agents dialog at start\n";
@@ -92,6 +94,7 @@ int main(int argc, char* argv[]) {
             if (page == "default-providers") { settingsPage = Page::DefaultProviders; ++i; }
             else if (page == "local-models") { settingsPage = Page::LocalModels; ++i; }
             else if (page == "topics") { settingsPage = Page::Topics; ++i; }
+            else if (page == "colibri") { settingsPage = Page::Colibri; ++i; }
             else if (page == "local-and-cloud") { settingsPage = Page::LocalAndCloud; ++i; }
             else if (page == "endpoints") { settingsPage = Page::Endpoints; ++i; }
         }

@@ -9,8 +9,10 @@
 // What is stored is the routing policy UltraAI's "(default route)" follows:
 // whether it may fall back to cloud (paid, online) services, and an optional
 // default provider per service. Out of the box every service routes locally.
+// Also whether a colibri endpoint may start colibri (Services > Colibri).
+// Version: 0.2.0 - colibri.autostart
 // Version: 0.1.0
-// Last Modified: 2026-09-24
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 #pragma once
 
@@ -47,6 +49,11 @@ public:
     // route starts with, by capability serialization id ("chat", "tts",
     // ...). Absent or empty means "Automatic — local first".
     std::map<std::string, std::string> defaultProviders;
+
+    // Services > Colibri: a colibri endpoint starts colibri's server (and
+    // waits for its model) when a request finds it stopped. Off: colibri
+    // is started by the user, on that page or with `coli start`.
+    bool colibriAutostart = false;
 
     static UltraAIAppSettings& Instance();
 
