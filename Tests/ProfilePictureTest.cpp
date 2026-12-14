@@ -16,6 +16,8 @@
 //  - The cropper: a drag moves the picture with the pointer (the frame the
 //    other way), the wheel zooms within 1 .. the maximum, a key without the
 //    focus does nothing; every change is reported.
+//  - A photo turned by its EXIF tag (orientation 6): reported, read, cropped
+//    and placed upright, its stored left edge on top.
 //  - At a fractional scale (120%): the cropper shows the picture in its
 //    circle and a preview at zoom 1 shows it too, where both drew nothing;
 //    DrawPartOfPixmap draws the part of a source rectangle on the pixmap.
@@ -23,6 +25,7 @@
 //    and Remove, RemovePicture reports "" and goes back to "Choose a picture".
 //  - The element registry: "profile-picture" and "profile-picture-editor".
 //
+// Version: 1.2.0 - a photo turned by its EXIF tag: reported, cropped and placed upright
 // Version: 1.1.0 - drawn at 120%: the cropper and the previews show the picture
 // Version: 1.0.0
 // Last Modified: 2026-12-14
@@ -41,6 +44,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -91,6 +95,7 @@ Pixel PixelOf(const std::string& path, int x, int y, int* width = nullptr) {
     auto pm = image->GetPixmap(image->GetWidth(), image->GetHeight(), ImageFitMode::Fill, 1.0f);
     if (!pm || !pm->IsValid()) return p;
     pm->Flush();
+    if (x < 0 || y < 0 || x >= pm->GetRawWidth() || y >= pm->GetRawHeight()) return p;
     const uint32_t v = pm->GetPixelData()[static_cast<size_t>(y) * pm->GetRawWidth() + x];
     p.a = (v >> 24) & 0xFF;
     auto un = [&](int c) { return p.a ? c * 255 / p.a : 0; };
@@ -118,6 +123,34 @@ Pixel SurfacePixel(IRenderContext* ctx, double x, double y, double scale) {
     p.g = un((v >> 8) & 0xFF);
     p.r = un((v >> 16) & 0xFF);
     return p;
+}
+
+// The JPEG at `from` written to `to` with an EXIF orientation of 6, as a
+// phone stores a photo taken upright: its pixels lie a quarter turn
+// anticlockwise and a viewer turns them clockwise.
+bool WriteTurnedJpeg(const std::string& from, const std::string& to) {
+    std::vector<uint8_t> bytes;
+    if (FILE* f = OpenFileUtf8(from, "rb")) {
+        uint8_t buffer[4096];
+        size_t n;
+        while ((n = std::fread(buffer, 1, sizeof buffer, f)) > 0) bytes.insert(bytes.end(), buffer, buffer + n);
+        std::fclose(f);
+    }
+    if (bytes.size() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) return false;
+    static const uint8_t app1[] = {
+        0xFF, 0xE1, 0x00, 0x22,                          // APP1, 34 bytes
+        'E', 'x', 'i', 'f', 0, 0,                        //
+        'M', 'M', 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08,    // big-endian TIFF, its IFD at 8
+        0x00, 0x01,                                      // one entry:
+        0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01,  //   Orientation, a SHORT,
+        0x00, 0x06, 0x00, 0x00,                          //   6
+        0x00, 0x00, 0x00, 0x00};                         // no next IFD
+    bytes.insert(bytes.begin() + 2, std::begin(app1), std::end(app1));
+    FILE* f = OpenFileUtf8(to, "wb");
+    if (!f) return false;
+    const bool written = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+    std::fclose(f);
+    return written;
 }
 
 UCEvent Mouse(UCEventType type, int x, int y) {
@@ -229,6 +262,47 @@ int main() {
         Check(!CropProfilePicture(notPicture, ProfilePictureFrame{}, 64, PathToUtf8(dir / "x.jpg"), &error) &&
                   !error.empty(),
               "a file that is no picture is refused, with a reason");
+    }
+
+    // A phone photo is stored as the sensor read it, with an EXIF tag that
+    // says how to turn it upright. Every pixmap is made upright; the size
+    // UCImage reported was the stored one, so the cropper and the crop
+    // stretched an upright picture into the stored shape.
+    std::printf("A photo turned by its EXIF tag\n");
+    {
+        std::vector<uint8_t> px(400 * 200 * 4);
+        for (int y = 0; y < 200; ++y)
+            for (int x = 0; x < 400; ++x)
+                for (int k = 0; k < 4; ++k) px[(static_cast<size_t>(y) * 400 + x) * 4 + k] = (x < 200 ? red : blue)[k];
+        auto stored = UCImage::FromBgra(px.data(), 400, 200, 400 * 4, true);
+        const std::string plain = PathToUtf8(dir / "stored.jpg");
+        UCImageSave::ImageExportOptions jpeg;
+        jpeg.format = UCImageSaveFormat::JPEG;
+        jpeg.jpeg.quality = 95;
+        jpeg.preserveMetadata = false;
+        Check(stored && stored->Save(plain, jpeg).empty(), "a 400 x 200 JPEG, red left, blue right");
+        UCImagePtr untagged = UCImage::Get(plain);
+        Check(untagged && untagged->GetWidth() == 400 && untagged->GetHeight() == 200, "untagged: 400 x 200");
+
+        const std::string photo = PathToUtf8(dir / "turned.jpg");
+        Check(WriteTurnedJpeg(plain, photo), "the same pixels tagged orientation 6");
+        UCImagePtr image = UCImage::Get(photo);
+        Check(image && image->GetWidth() == 200 && image->GetHeight() == 400,
+              "reported upright: 200 x 400 (" + (image ? std::to_string(image->GetWidth()) + " x " +
+                                                             std::to_string(image->GetHeight())
+                                                       : std::string("unread")) + ")");
+        // Turned clockwise, the stored left edge is the top.
+        const Pixel top = PixelOf(photo, 100, 60), bottom = PixelOf(photo, 100, 340);
+        Check(top.r > 200 && top.b < 60 && bottom.b > 200 && bottom.r < 60, "red on top, blue below");
+
+        const std::string out = PathToUtf8(dir / "turned-top.png");
+        Check(CropProfilePicture(photo, ProfilePictureFrame{0.5, 0.25, 1.0}, 64, out), "the top square cropped");
+        const Pixel c0 = PixelOf(out, 4, 4), c1 = PixelOf(out, 60, 60);
+        Check(c0.r > 200 && c0.b < 60 && c1.r > 200 && c1.b < 60, "all red, corner to corner");
+
+        auto cropper = std::make_shared<UltraCanvasProfilePictureCropper>("TurnedCropper", 0, 0, 240, 240);
+        Check(cropper->SetSourcePath(photo) && cropper->GetSourceWidth() == 200 && cropper->GetSourceHeight() == 400,
+              "the cropper takes it as 200 x 400");
     }
 
     std::printf("Kept under a size\n");
