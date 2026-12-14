@@ -123280,14 +123280,6 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
-FILE: Docs/UltraPaint/changelog.d/image-picker-rows.md
-==============================================================================
-
-- The image picker (templates, stickers and the like) keeps its rows of
-  tiles together at the top when its window is taller than they are; the
-  rows used to spread apart over the window.
-
-==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -123703,6 +123695,16 @@ highlighted.
 - **Drag** a button to put it somewhere else in the row. A new window joins
   its program's other windows.
 - When the row is full, scroll it with the mouse wheel.
+- **Alt+Tab** shows every open window of the current desktop in the middle
+  of the screen, each with a picture of it, its icon and its title, and the
+  most recently used first. The tile after the window you are in is chosen.
+  Press **Tab** again, with Alt still held, to move on (**Shift+Tab** and the
+  arrow keys go back). Let go of **Alt** to bring the chosen window to the
+  front. **Enter** or a click on a tile does the same. **Escape** or a click
+  elsewhere closes the overview and changes nothing. This works on Linux,
+  and on Windows when UltraDesktop runs instead of Explorer. Beside
+  Explorer, Alt+Tab stays Windows' own. On Linux, if your window manager
+  keeps Alt+Tab for itself, its switcher stays.
 
 ### 4.3 Virtual desktops
 
@@ -124196,6 +124198,7 @@ at sign-in.
 | Any window | Super key (Win key) alone | opens Applications (on Linux; on Windows only instead of Explorer) |
 | Any window, Linux | Super+L | locks the screen (on Windows Win+L is Windows' own) |
 | Any window | Super+Shift+S (Win+Shift+S) | UltraSnip snips an area (on Windows only instead of Explorer; Win+Shift+S is Windows' own beside it) |
+| Any window | Alt+Tab / Alt+Shift+Tab | the overview of the open windows: Tab on, Shift+Tab or the arrows back, let go of Alt to switch, Escape to cancel (on Linux; on Windows only instead of Explorer) |
 | Clock | click / right-click | the clock panel / analog or digital, with or without the date |
 | Wallpaper | right-click / drop files | wallpaper, theme, taskbar position, drop files, notes, display settings, desktop settings / onto the Sticker board's Unsorted category, or onto the desktop |
 | Desktop icon | click / Ctrl+click / Shift+click / double-click / drag / right-click | select / add or remove / add / open / move, or onto another program's window to give it the files / Open, Show in the file manager, Delete, Select all, Arrange icons |
@@ -124216,6 +124219,11 @@ at sign-in.
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
+
+**Two desktops seem to take turns, with slightly different bars.** Only
+one UltraDesktop runs for each user. A second start quits, and a newer
+build takes over from an older one. A copy older than this rule did not
+check for this: sign out and back in once after updating.
 
 **The screen stays empty after signing in (Windows).** Press
 **Ctrl+Shift+Esc**, choose **Run new task**, and run
@@ -125324,12 +125332,38 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/widget-board-rows.md
+FILE: Docs/UltraDesktop/changelog.d/taskbar-stuck-drag-alt-tab.md
 ==============================================================================
 
-- The widget board keeps its cards' rows together at the top: with a few
-  cards on a tall board, the empty height was shared out among the rows,
-  opening gaps between them.
+- **A click on the taskbar brings the application forward again, and its
+  button no longer follows the mouse.** A taskbar button brings its
+  application forward as it is pressed. That window often came up under the
+  pointer, so the button's release went to it, and the bar still held the
+  press. The next time the mouse came onto the bar, the bar took that press
+  for a drag. The application's button followed the pointer, and while it
+  did, every later click on the taskbar and on the organiser bar was taken
+  as the drag's end. Applications seemed not to come forward, except through
+  Alt+Tab. The bar now ends the press as soon as the mouse moves with no
+  button held, or at the next press (framework: `UltraCanvasToolbar`,
+  `UCEvent::heldButtons`). A taskbar window button now acts when the mouse
+  button is released, as Windows' own taskbar does, so the window comes up
+  after the click is over and dragging a button switches nothing
+  (`UltraCanvasButton::SetToggleOnRelease`).
+- **One desktop per user.** A second start of UltraDesktop - the sign-in's
+  and one from a menu or a terminal, or an old build still running after an
+  update - now quits, and a newer build takes over from an older one. With
+  two desktops, each kept a full-screen window at the bottom of the stack and
+  ran its own taskbar. A click on one lifted the other into view, with
+  slightly different bars, and the two took the foreground from each other.
+- **Alt+Tab shows an overview of the open windows.** Where UltraDesktop owns
+  the session (on Linux, and on Windows instead of Explorer), Alt+Tab opens
+  every window of the virtual desktop in view as a tile in the middle of the
+  screen: the window's picture (live on Windows), its icon and its title,
+  the most recently used first. Tab moves on while Alt is held (Shift+Tab
+  and the arrow keys go back), and letting go of Alt brings the chosen window
+  forward. Enter and a click on a tile do the same; Escape and a click
+  elsewhere change nothing. Where the window manager keeps Alt+Tab for
+  itself, its own switcher stays.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
