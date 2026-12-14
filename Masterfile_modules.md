@@ -1503,7 +1503,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `CanLookAsAdministrator`, has an elevated copy of the program look through
   UltraCanvasElevatedFileOperations' helper; `CloseHoldersAsAdministrator`
   closes that way what only an administrator may), `CloseHolder(pid, force)`
-  (never a critical Windows process), `CloseFileManagerWindows` (Explorer's windows on
+  (never a critical Windows process, nor a service's or the window manager's program - its
+  account from its token or the session manager), `CloseFileManagerWindows` (Explorer's windows on
   it) and `ForceRemove(id)` (Windows, macOS). Core in `core/UltraCanvasRemovableDrives.cpp` (order,
   fallback); backends `OS/Linux/UltraCanvasLinuxRemovableDrives.cpp`
   (UDisks2 over GDBus, sharing `OS/Linux/UltraCanvasLinuxSystemBus.h` with

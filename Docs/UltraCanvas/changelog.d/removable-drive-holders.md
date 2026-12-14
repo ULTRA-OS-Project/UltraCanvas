@@ -43,10 +43,15 @@
   its own list shows it holding the drive and closable, so a program that
   went meanwhile, or a reused process number, is left alone.
 - **Never a process Windows cannot run without.** `CloseHolder` and
-  `canClose` leave out the processes Windows marks critical (winlogon,
-  csrss, lsass...), and on Windows a holder running under a system account
+  `canClose` leave out the processes Windows marks critical (csrss,
+  lsass...), and on Windows a holder running under a system account
   (LocalSystem, LocalService, NetworkService, the window manager's) that is
-  not the caller's own counts as a service.
+  not the caller's own counts as a service. `CanCloseHolder` refuses such a
+  program itself, and both checks refuse one whose account is not known:
+  an administrator with the debug privilege on opens winlogon too, which
+  not every Windows reports critical (the CI runner's did not). A program's
+  account is its token's user or, where that is not readable, the session
+  manager's (`WTSEnumerateProcessesW`, what Task Manager shows).
 - **UltraCanvasElevatedFileOperations runs other modules' tasks as
   administrator.** `RegisterHelperTask(flag, task)` adds a task to the
   elevated helper that deletes protected files, and `RunElevatedTask(flag,

@@ -2398,11 +2398,13 @@ jobs:
       # opened in a display (UltraFiler's folder preview). The drive-holders
       # test finds the program holding a folder in the handle table and closes
       # it, finds the services holding the Windows folder (the runner is
-      # elevated), and starts a copy of itself as a plain user, which sees
-      # none of them and looks as administrator through the elevated helper
-      # (UC_TEST_LOOK_AS_ADMINISTRATOR: the runner's administrators elevate
-      # without a prompt; a prompt nobody answers is a SKIP after three
-      # minutes, not a hang).
+      # elevated), looks and ends a program through the elevated helper
+      # (UC_TEST_LOOK_AS_ADMINISTRATOR: an elevated program's "runas" puts
+      # up no prompt), and starts a copy of itself as a plain user, which
+      # sees none of the services. That copy does not ask for elevation:
+      # Windows would ask it for an administrator's password, which nobody
+      # types here (UC_TEST_PLAIN_USER_ELEVATION, for a person at the
+      # machine).
       # ULTRACANVAS_BUILD_FILER_TESTS builds
       # them without the Linux-only BUILD_TESTS; Linux runs them in the full
       # pass.

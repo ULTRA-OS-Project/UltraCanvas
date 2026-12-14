@@ -35,6 +35,9 @@
 //   - ForceRemove: each volume written out, locked if it can be, dismounted
 //     anyway - the handles programs hold on it go dead - then ejected as
 //     SafelyRemove ejects.
+// Version: 1.2.1 - a program's account also from the session manager (WTSEnumerateProcessesW) when its
+//                  token is not readable; CanCloseHolder refuses a system account not this process's
+//                  own, and both CanClose* refuse a program whose account is not known
 // Version: 1.2.0 - ListHolders (with the debug privilege when elevated; a session-0 holder, or one
 //                  under a system account not this process's own, is a service),
 //                  AdministratorWouldSeeMore, CanCloseHolder, CanCloseHolderAsAdministrator,
@@ -77,6 +80,7 @@
 #include <setupapi.h>
 #include <cfgmgr32.h>
 #include <tlhelp32.h>   // CreateToolhelp32Snapshot: the running programs
+#include <wtsapi32.h>   // WTSEnumerateProcessesW: any program's account (loaded at run time)
 #include <exdisp.h>     // IShellWindows, IWebBrowser2: Explorer's windows
 #include <shlwapi.h>    // PathCreateFromUrlW
 
@@ -594,20 +598,77 @@ namespace {
         return first == 90 || first == 96;
     }
 
-    // Whether `pid` runs under a system account that is not this process's
-    // own (a program started by a service, as on a CI runner, is not told
-    // apart from it). False when its account cannot be read.
-    bool RunsAsOtherSystemAccount(DWORD pid, const std::vector<BYTE>& ownUser) {
-        HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-        if (!process) return false;
+    // The account `pid` runs under, from the session manager's list of
+    // processes - what Task Manager shows: it names every program's account,
+    // a service's or an administrator's included, to a plain user too, where
+    // the program's own token is not readable (another account's, unless
+    // this process is elevated with the debug privilege). wtsapi32 is loaded
+    // on first use, as the session-lock backend loads it.
+    bool SessionAccountOf(DWORD pid, std::vector<BYTE>& sid) {
+        using EnumerateFn = BOOL(WINAPI*)(HANDLE, DWORD, DWORD, PWTS_PROCESS_INFOW*, DWORD*);
+        using FreeFn = void(WINAPI*)(PVOID);
+        static HMODULE wts = ::LoadLibraryW(L"wtsapi32.dll");
+        static const auto enumerate = wts ? reinterpret_cast<EnumerateFn>(reinterpret_cast<void*>(
+                ::GetProcAddress(wts, "WTSEnumerateProcessesW"))) : nullptr;
+        static const auto release = wts ? reinterpret_cast<FreeFn>(reinterpret_cast<void*>(
+                ::GetProcAddress(wts, "WTSFreeMemory"))) : nullptr;
+        if (!enumerate || !release) return false;
+        PWTS_PROCESS_INFOW processes = nullptr;
+        DWORD count = 0;
+        if (!enumerate(WTS_CURRENT_SERVER_HANDLE, 0, 1, &processes, &count) || !processes) return false;
+        bool found = false;
+        for (DWORD i = 0; i < count && !found; ++i) {
+            if (processes[i].ProcessId != pid) continue;
+            const PSID user = processes[i].pUserSid;
+            if (user && ::IsValidSid(user)) {
+                sid.assign(static_cast<const BYTE*>(user), static_cast<const BYTE*>(user) + ::GetLengthSid(user));
+                found = true;
+            }
+        }
+        release(processes);
+        return found;
+    }
+
+    // The account `process` (`pid`) runs under, into `sid`: its token's user,
+    // or the session manager's word for it when the token is not readable.
+    // False when neither says.
+    bool AccountOf(DWORD pid, HANDLE process, std::vector<BYTE>& sid) {
         std::vector<BYTE> user;
-        const bool read = TokenUserOf(process, user);
-        ::CloseHandle(process);
-        if (!read) return false;
-        const PSID sid = reinterpret_cast<const TOKEN_USER*>(user.data())->User.Sid;
-        if (!IsSystemAccount(sid)) return false;
-        return ownUser.size() < sizeof(TOKEN_USER) ||
-               !::EqualSid(sid, reinterpret_cast<const TOKEN_USER*>(ownUser.data())->User.Sid);
+        if (process && TokenUserOf(process, user)) {
+            const PSID own = reinterpret_cast<const TOKEN_USER*>(user.data())->User.Sid;
+            sid.assign(static_cast<const BYTE*>(own), static_cast<const BYTE*>(own) + ::GetLengthSid(own));
+            return true;
+        }
+        return SessionAccountOf(pid, sid);
+    }
+
+    // This process's own account (its token's user).
+    const std::vector<BYTE>& OwnAccount() {
+        static const std::vector<BYTE> own = [] {
+            std::vector<BYTE> sid;
+            AccountOf(::GetCurrentProcessId(), ::GetCurrentProcess(), sid);
+            return sid;
+        }();
+        return own;
+    }
+
+    // Whether `sid` is a system account (IsSystemAccount) that is not this
+    // process's own: a program started by a service, as on a CI runner,
+    // runs as the service does, and is not told apart from it.
+    bool IsOtherSystemAccount(const std::vector<BYTE>& sid) {
+        if (sid.empty() || !IsSystemAccount(const_cast<BYTE*>(sid.data()))) return false;
+        const std::vector<BYTE>& own = OwnAccount();
+        return own.empty() || !::EqualSid(const_cast<BYTE*>(sid.data()), const_cast<BYTE*>(own.data()));
+    }
+
+    // Whether `pid` runs under a system account that is not this process's
+    // own. False when its account cannot be read.
+    bool RunsAsOtherSystemAccount(DWORD pid) {
+        HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        std::vector<BYTE> sid;
+        const bool read = AccountOf(pid, process, sid);
+        if (process) ::CloseHandle(process);
+        return read && IsOtherSystemAccount(sid);
     }
 
     // SeDebugPrivilege on for as long as it lives, then back as it was: with
@@ -767,8 +828,6 @@ std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints
 
     DWORD ownSession = 0;
     ::ProcessIdToSessionId(self, &ownSession);
-    std::vector<BYTE> ownUser;
-    TokenUserOf(::GetCurrentProcess(), ownUser);
     for (const auto& [pid, files] : found) {
         DriveHolder holder;
         holder.pid = pid;
@@ -798,7 +857,7 @@ std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints
         // otherwise).
         DWORD session = 0;
         holder.isService = (ownSession != 0 && ::ProcessIdToSessionId(pid, &session) && session == 0) ||
-                           RunsAsOtherSystemAccount(pid, ownUser);
+                           RunsAsOtherSystemAccount(pid);
         out.push_back(holder);
     }
     return out;
@@ -885,33 +944,38 @@ namespace {
 // What CloseHolder needs: the program in this desktop session (its windows
 // are the ones WM_CLOSE reaches) and opened as CloseHolder opens it - not
 // another user's, not an elevated one when this process is not - and not
-// one Windows cannot run without.
+// one Windows cannot run without. Nor one under a system account not this
+// process's own, nor one whose account is not known: an administrator with
+// the debug privilege on opens the window manager's and the services'
+// programs too (winlogon, which not every Windows marks critical).
 bool CanCloseHolder(int64_t pid) {
     const DWORD target = static_cast<DWORD>(pid);
     if (pid <= 0 || target == ::GetCurrentProcessId() || !InThisSession(target)) return false;
     HANDLE process = ::OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
                                    target);
     if (!process) return false;
-    const bool critical = IsCritical(process);
+    std::vector<BYTE> account;
+    const bool closable = !IsCritical(process) && AccountOf(target, process, account) &&
+                          !IsOtherSystemAccount(account);
     ::CloseHandle(process);
-    return !critical;
+    return closable;
 }
 
 // What an elevated copy could close: a program in this desktop session (its
 // windows are on this desktop; another user's session is theirs), not
 // critical and not under a system account. Only what this process can read
-// of it is asked - an administrator's program answers that much - and
-// when it cannot be read, nothing is offered. The elevated copy decides
-// again from its own list before it closes anything.
+// of it is asked - an administrator's program answers that much, and the
+// session manager names its account - and when the account is not known,
+// nothing is offered. The elevated copy decides again from its own list
+// before it closes anything.
 bool CanCloseHolderAsAdministrator(int64_t pid) {
     const DWORD target = static_cast<DWORD>(pid);
     if (pid <= 0 || target == ::GetCurrentProcessId() || !InThisSession(target)) return false;
     HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, target);
     if (!process) return false;
-    bool closable = !IsCritical(process);
-    std::vector<BYTE> user;
-    if (closable && TokenUserOf(process, user))
-        closable = !IsSystemAccount(reinterpret_cast<const TOKEN_USER*>(user.data())->User.Sid);
+    std::vector<BYTE> account;
+    const bool closable = !IsCritical(process) && AccountOf(target, process, account) &&
+                          !IsSystemAccount(account.data());
     ::CloseHandle(process);
     return closable;
 }

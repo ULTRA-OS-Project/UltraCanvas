@@ -16,12 +16,15 @@
 //     helper without elevation);
 //   - Windows: elevated, the services holding files under the Windows
 //     folder (the event log's) are found and marked as services nobody
-//     closes; a copy of this test started as a plain user sees none of
-//     them, would see more as administrator, and - when
-//     UC_TEST_LOOK_AS_ADMINISTRATOR=1, since anywhere but a CI runner it
-//     puts up the consent prompt - looks as administrator for real, finds
-//     an elevated child on the drive closable as administrator only, and
-//     ends it that way; Windows' critical processes are never closable;
+//     closes; with UC_TEST_LOOK_AS_ADMINISTRATOR=1 (a CI runner's
+//     administrators elevate without a prompt) it looks through the
+//     elevated helper for real and ends an elevated child on the drive that
+//     way. A copy of this test started as a plain user sees none of the
+//     services and would see more as administrator; Windows asks it for an
+//     administrator's password, so only with UC_TEST_PLAIN_USER_ELEVATION=1
+//     (a person at the machine) does it look as administrator too, finding
+//     the elevated child closable as administrator only. winlogon.exe, the
+//     window manager's and the services' programs are never closable;
 //   - CanForceRemove / CloseFileManagerWindows / AdministratorWouldSeeMore
 //     answer what the platform can.
 // No drive is removed and none is needed: SafelyRemove and ForceRemove act on
@@ -29,6 +32,9 @@
 //
 // On a platform without a backend ListDriveHolders reports why and the
 // detection checks are skipped.
+// Version: 1.2.0 - the elevated test runs the helper's round trip itself; the plain user's copy
+//                  asks for elevation only with UC_TEST_PLAIN_USER_ELEVATION (a password prompt);
+//                  why winlogon would be closable is logged
 // Version: 1.1.0 - canClose and services; the elevated helper's report and
 //                  task; Windows: a child holding the folder, services seen
 //                  elevated, a plain user's copy, looking as administrator;
@@ -202,7 +208,7 @@ namespace {
     // The plain user's copy, as UltraFiler does it: an elevated program on
     // the drive is seen only as administrator, marked as closable only that
     // way, and ended through the elevated helper.
-    void LookAndEndAsAdministrator(int64_t elevatedChild);
+    void LookAndEndAsAdministrator(int64_t elevatedChild, bool fromPlainUser);
 
     // What this process's token says of itself, for the log: the elevation
     // type (1 default, 2 full, 3 limited), the elevation flag and the
@@ -240,6 +246,8 @@ namespace {
     // the copy to find and end as administrator (0: none).
     int RunAsPlainUser(int64_t elevatedChild) {
         if (!::_wfreopen(PlainUserLog().wstring().c_str(), L"w", stdout)) return 3;
+        // Unbuffered: a copy stopped at the four minutes still says how far it got.
+        std::setvbuf(stdout, nullptr, _IONBF, 0);
         PrintToken();
         const bool elevated = ElevatedFileOperations::ProcessIsElevated();
         CHECK(!elevated, "the copy runs as a plain user");
@@ -252,7 +260,10 @@ namespace {
             if (OwnSession() != 0) CHECK(CountServices(seen) == 0, "... it looks into no service");
             CHECK(UltraCanvasRemovableDrives::CanLookAsAdministrator(),
                   "... and can look as administrator (the helper is wired)");
-            if (std::getenv("UC_TEST_LOOK_AS_ADMINISTRATOR")) {
+            // Windows asks a plain user for an administrator's password, on
+            // the secure desktop: only a person at the machine answers that.
+            // The elevated test runs the helper itself (LookAndEndAsAdministrator).
+            if (std::getenv("UC_TEST_PLAIN_USER_ELEVATION")) {
                 std::vector<DriveHolder> asAdministrator;
                 bool declined = false;
                 std::string error;
@@ -268,14 +279,14 @@ namespace {
                     for (const DriveHolder& h : asAdministrator)
                         if (h.isService && h.canCloseAsAdministrator) serviceForAdministrator = true;
                     CHECK(!serviceForAdministrator, "... not even as administrator");
-                    if (elevatedChild > 0) LookAndEndAsAdministrator(elevatedChild);
+                    if (elevatedChild > 0) LookAndEndAsAdministrator(elevatedChild, true);
                 } else {
                     std::printf("  SKIP  looking as administrator: %s\n",
                                 declined ? "the consent prompt was declined" : error.c_str());
                 }
             } else {
-                std::printf("  SKIP  looking as administrator (UC_TEST_LOOK_AS_ADMINISTRATOR=1 to try: it "
-                            "puts up the consent prompt)\n");
+                std::printf("  SKIP  looking as administrator (UC_TEST_PLAIN_USER_ELEVATION=1 to try: Windows "
+                            "asks for an administrator's password)\n");
             }
         }
         std::printf("── plain user: %d checks, %d failed ──\n", checks, failures);
@@ -283,7 +294,11 @@ namespace {
         return failures == 0 ? 0 : 1;
     }
 
-    void LookAndEndAsAdministrator(int64_t elevatedChild) {
+    // Through the elevated helper - ShellExecuteEx "runas", the consent
+    // prompt when this process is not elevated - the drive's list, then the
+    // program on it (started as administrator) ended. `fromPlainUser`: this
+    // is the plain user's copy, which may not close it itself.
+    void LookAndEndAsAdministrator(int64_t elevatedChild, bool fromPlainUser) {
         const std::string drive = PathToUtf8(TestDrive());
         std::vector<DriveHolder> asAdministrator;
         bool declined = false;
@@ -297,8 +312,12 @@ namespace {
         const DriveHolder* child = FindPid(asAdministrator, elevatedChild);
         CHECK(child != nullptr, "as administrator, the elevated program on the drive is seen");
         if (!child) return;
-        CHECK(!child->canClose && child->canCloseAsAdministrator,
-              "... not closable from here, closable as administrator");
+        if (fromPlainUser)
+            CHECK(!child->canClose && child->canCloseAsAdministrator,
+                  "... not closable from here, closable as administrator");
+        else
+            CHECK(child->canClose && !child->canCloseAsAdministrator,
+                  "... closable from here, an elevated program, so not left to an administrator");
         std::vector<DriveHolderNotClosed> notClosed;
         std::vector<DriveHolder> after;
         const bool ran = UltraCanvasRemovableDrives::CloseHoldersAsAdministrator({drive}, {elevatedChild}, true,
@@ -743,9 +762,22 @@ int main(int argc, char** argv) {
         if (!winlogon) {
             std::printf("  SKIP  critical process: no winlogon.exe in this session\n");
         } else {
-            CHECK(!RemovableDrivesBackend::CanCloseHolder(winlogon) &&
-                          !RemovableDrivesBackend::CanCloseHolderAsAdministrator(winlogon),
-                  "winlogon.exe, a critical process, is closable neither from here nor as administrator");
+            // What Windows says of it, for the log: not every Windows marks
+            // winlogon critical; it runs as LocalSystem everywhere.
+            using IsProcessCriticalFn = BOOL(WINAPI*)(HANDLE, PBOOL);
+            const auto isCritical = reinterpret_cast<IsProcessCriticalFn>(reinterpret_cast<void*>(
+                    ::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"), "IsProcessCritical")));
+            BOOL critical = FALSE;
+            HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, winlogon);
+            const bool known = process && isCritical && isCritical(process, &critical);
+            if (process) ::CloseHandle(process);
+            const bool fromHere = RemovableDrivesBackend::CanCloseHolder(winlogon);
+            const bool asAdministrator = RemovableDrivesBackend::CanCloseHolderAsAdministrator(winlogon);
+            std::printf("  INFO  winlogon.exe (%lu): critical %s; closable from here %s, as administrator %s\n",
+                        static_cast<unsigned long>(winlogon), known ? (critical ? "yes" : "no") : "unknown",
+                        fromHere ? "yes" : "no", asAdministrator ? "yes" : "no");
+            CHECK(!fromHere && !asAdministrator,
+                  "winlogon.exe, a system program, is closable neither from here nor as administrator");
         }
 
         if (elevated) {
@@ -768,6 +800,27 @@ int main(int argc, char** argv) {
                 ::TerminateProcess(elevatedChild.hProcess, 1);
                 ::CloseHandle(elevatedChild.hThread);
                 ::CloseHandle(elevatedChild.hProcess);
+            }
+
+            // The elevated helper for real - ShellExecuteEx "runas", which an
+            // elevated program is not prompted for - on a fresh child.
+            if (std::getenv("UC_TEST_LOOK_AS_ADMINISTRATOR")) {
+                PROCESS_INFORMATION child{};
+                if (StartChild(drive / "folder", child)) {
+                    // Its current folder is set once it runs.
+                    for (int i = 0; i < 50 && !FindPid(UltraCanvasRemovableDrives::ListDriveHolders({driveS}),
+                                                       static_cast<int64_t>(child.dwProcessId));
+                         ++i)
+                        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                    LookAndEndAsAdministrator(static_cast<int64_t>(child.dwProcessId), false);
+                    ::TerminateProcess(child.hProcess, 1);
+                    ::CloseHandle(child.hThread);
+                    ::CloseHandle(child.hProcess);
+                } else {
+                    std::printf("  SKIP  the elevated helper for real: ping.exe did not start\n");
+                }
+            } else {
+                std::printf("  SKIP  the elevated helper for real (UC_TEST_LOOK_AS_ADMINISTRATOR=1 to run it)\n");
             }
         }
     }
