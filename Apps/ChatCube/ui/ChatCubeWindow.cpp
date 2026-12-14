@@ -1,5 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.22 - a new message from someone else, while ChatCube is not in front or in another
+//                   chat: a chime, a notification on the desktop (a click opens the chat; opening it
+//                   takes the notification away), the taskbar button flashing; the number of new
+//                   messages on the taskbar button and in the title
 // Version: 0.3.21 - Pause on a sound's bubble holds it where it is, and Play goes on from there (it
 //                   started again from the beginning)
 // Version: 0.3.20 - the hover action bar has Download on a message with a file: Save as, fetching
@@ -288,10 +292,19 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
     : version_(std::move(version)), providerId_(std::move(providerId)), settings_(settings),
       dataFolder_(PathToUtf8(UltraCanvasDataFolder("ChatCube"))),
       profileWindow_(std::make_unique<ChatCubeProfileWindow>(providerId_)),
-      groupWindow_(std::make_unique<ChatCubeGroupWindow>()) {
+      groupWindow_(std::make_unique<ChatCubeGroupWindow>()),
+      alerts_(std::make_unique<MessageAlerts>(PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache"))) {
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
     keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
     profileWindow_->onSaved = [this](const std::string& text) { SetStatus(text); };
+    // A click on a new message's notification: the window, at that chat.
+    alerts_->onClicked = [this](const std::string& conversationId) {
+        if (!window_) return;
+        window_->Show();
+        window_->RaiseAndFocus();
+        window_->RequestAttention(false);
+        if (conversations_ && conversations_->Find(conversationId)) OpenConversation(conversationId);
+    };
     // A picture saved or removed in Edit profile shows beside my ID at once.
     profileWindow_->onProfileChanged = [this](const UltraIMAccountProfile&) { RefreshMyPicture(); };
     // The editor's actions that ask first are this window's.
@@ -365,6 +378,13 @@ bool ChatCubeWindow::Create() {
     window_->AddChild(BuildConnectingPage());
     window_->AddChild(BuildChatView());
     ApplySettings();
+    // In front again: the taskbar button stops asking, and the chat in
+    // sight has nothing left to notify.
+    window_->onWindowFocus = [this]() {
+        if (!window_) return;
+        window_->RequestAttention(false);
+        if (!activeConversation_.empty()) alerts_->Withdraw(activeConversation_);
+    };
     // A phone, or a window made narrow: the compact layout (UpdateLayoutMode).
     window_->onWindowResize = [this](int width, int) { UpdateLayoutMode(width); };
     UpdateLayoutMode(window_->GetConfig().width);
@@ -3515,6 +3535,7 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
         ClearSearch(false);
     }
     activeConversation_ = conversationId;
+    alerts_->Withdraw(conversationId);
     activeProvider_ = ProviderOf(conversationId);
     // Compact: the conversation takes the window.
     if (compact_ && !compactShowsChat_) {
@@ -5912,6 +5933,8 @@ void ChatCubeWindow::ApplySettings() {
         }
     }
     if (conversationList_) conversationList_->RequestRedraw();
+    // The taskbar's number, on or off (Messages > New messages).
+    UpdateUnreadSignals();
     if (window_) window_->RequestRedraw();
 }
 
@@ -5996,6 +6019,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
     UpdateKept(e);
     switch (e.type) {
         case UltraIMEventType::MessageReceive:
+            AlertNewMessage(e);
             // Their message is here: they are no longer typing it.
             SetTyping(e.conversationId, e.message.senderId.empty() ? e.contactId : e.message.senderId, false);
             if (e.conversationId == activeConversation_) {
@@ -6210,8 +6234,75 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
     }
     // The chat list changed: the messengers' rows count their new messages again.
     if (e.type == UltraIMEventType::MessageReceive || e.type == UltraIMEventType::ConversationUpdate ||
-        e.type == UltraIMEventType::ConversationRemove)
+        e.type == UltraIMEventType::ConversationRemove) {
         UpdateNetworkStats();
+        UpdateUnreadSignals();
+    }
+}
+
+void ChatCubeWindow::AlertNewMessage(const UltraIMEvent& e) {
+    const UltraIMMessage& m = e.message;
+    if (!window_ || m.isOwn || m.type == UltraIMMessageType::SystemEvent) return;
+    // Only what is new now: catching up at the start brings older messages
+    // this way too, and those the chat list counts without a sound.
+    constexpr int64_t kNewForMs = 5 * 60 * 1000;
+    if (m.timestampMs > 0 && NowMs() - m.timestampMs > kNewForMs) return;
+    // Once per message: a network may tell of it twice.
+    const std::string id = e.providerId + "/" + (m.messageId.empty() ? m.clientMessageId : m.messageId);
+    if (!alerted_.insert(id).second) return;
+    if (alerted_.size() > 500) alerted_.clear();
+    const bool inFront = window_->IsWindowFocused();
+    // In front, in that chat: the person sees it come.
+    if (inFront && e.conversationId == activeConversation_) return;
+    if (settings_.alertSound) alerts_->PlayChime();
+    if (inFront) return;
+    if (settings_.alertTaskbar) window_->RequestAttention(true);
+    if (!settings_.alertDesktop) return;
+    // Who, and where: the person, or the person in the group.
+    const UltraIMConversation* chat = conversations_ ? conversations_->Find(e.conversationId) : nullptr;
+    const std::string sender = !m.senderName.empty() ? m.senderName
+                               : chat && !chat->isGroup && !chat->title.empty() ? chat->title
+                                                                                : m.senderId;
+    std::string summary = sender;
+    if (chat && chat->isGroup && !chat->title.empty()) summary = TrF("{0} in {1}", sender, chat->title);
+    std::string body = m.text;
+    if (body.empty()) {
+        switch (m.type) {
+            case UltraIMMessageType::Image:   body = Tr("A picture"); break;
+            case UltraIMMessageType::Video:   body = Tr("A video"); break;
+            case UltraIMMessageType::Sticker: body = Tr("A sticker"); break;
+            case UltraIMMessageType::Audio:
+                body = m.attachment.fileName.empty() ? Tr("A voice message") : TrF("A song: {0}", m.attachment.fileName);
+                break;
+            case UltraIMMessageType::File:    body = TrF("A file: {0}", m.attachment.fileName); break;
+            default: break;
+        }
+    }
+    // A long message: its start, cut between characters.
+    constexpr size_t kBodyBytes = 240;
+    if (body.size() > kBodyBytes) {
+        size_t cut = kBodyBytes;
+        while (cut > 0 && (static_cast<unsigned char>(body[cut]) & 0xC0) == 0x80) --cut;
+        body = body.substr(0, cut) + "\xE2\x80\xA6";
+    }
+    const std::string icon = !m.senderAvatarPath.empty() ? m.senderAvatarPath
+                             : chat ? chat->avatarPath : std::string();
+    alerts_->Notify(e.conversationId, summary, body, icon);
+}
+
+void ChatCubeWindow::UpdateUnreadSignals() {
+    if (!window_ || !conversations_) return;
+    int unread = 0;
+    if (settings_.alertTaskbar)
+        for (const UltraIMConversation& c : conversations_->All()) unread += std::max(0, c.unreadCount);
+    if (unread == unreadShown_) return;
+    unreadShown_ = unread;
+    window_->SetBadgeCount(unread);
+    // Nothing left to read: the taskbar stops asking.
+    if (unread == 0) window_->RequestAttention(false);
+    // The title too: a panel shows it, and X11 has no badge.
+    const std::string title = "ChatCube " + version_;
+    window_->SetWindowTitle(unread > 0 ? "(" + std::to_string(unread) + ") " + title : title);
 }
 
 } // namespace ChatCube

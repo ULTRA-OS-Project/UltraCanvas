@@ -334,7 +334,15 @@ a back arrow. Building, packaging and what is not there yet:
    sends, and whether typing is shown to the other side and to you. Someone
    typing shows in the chat's header and in its row of the list, in the
    accent colour - in a group with their name ("Anna is typing…", "Anna and
-   Ben are typing…").
+   Ben are typing…"). *Messages > New messages*: how a message that comes
+   while you look elsewhere is announced, each switch on its own - a
+   **sound** (a short chime, for a message in another chat or while ChatCube
+   is not in front), a **notification on the desktop** (the sender, the
+   group and the start of the message; a click opens the chat, and opening
+   the chat takes it away) and the **taskbar** (the button flashes, or the
+   Dock icon bounces once, and the number of unread messages shows on the
+   button on Windows, on the Dock icon on macOS and in the title -
+   "(3) ChatCube" - everywhere).
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
@@ -457,6 +465,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
 | `ui/ChatCubeViews.*` | list models and delegates: conversation rows, chat bubbles, date separators |
 | `ui/ChatCubeSettings.*` | the preferences the Settings window sets, in `settings.json` |
+| `ui/ChatCubeAlerts.*` | a new message announced: the chime, the desktop notification over UltraMessage and a click on it |
 | `ui/ChatCubeSettingsWindow.*` | the Settings window: the tree of pages, each page, Restore defaults |
 | `ui/ChatCubeFeatures.*` | the feature icons around the message field and where each one is (the field, behind the +, off) |
 | `ui/ChatCubeEmoji.*` | the smiley button's sets and picker: the emoji grids, the sticker grid, the list of sets by example |

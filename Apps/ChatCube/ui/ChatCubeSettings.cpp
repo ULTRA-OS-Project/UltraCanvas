@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
+// Version: 0.6.0 - alerts.sound, alerts.desktop, alerts.taskbar
 // Version: 0.5.0 - the magnification glass (display.magnifier.*)
 // Version: 0.4.0 - features.<key> (field, menu, off) and features.emoji-set
 // Version: 0.3.1 - ChatMarks under "chats.pinned" and "chats.unread"
@@ -52,6 +53,9 @@ void Settings::Load() {
                      == "ctrl-enter";
     sendTyping = file.GetBool("messages.send-typing", defaults.sendTyping);
     showTyping = file.GetBool("messages.show-typing", defaults.showTyping);
+    alertSound = file.GetBool("alerts.sound", defaults.alertSound);
+    alertDesktop = file.GetBool("alerts.desktop", defaults.alertDesktop);
+    alertTaskbar = file.GetBool("alerts.taskbar", defaults.alertTaskbar);
     showNearby = file.GetBool("networks.show-nearby", defaults.showNearby);
     relayServer = file.GetString("networks.relay", defaults.relayServer);
     for (Feature f : kAllFeatures) {
@@ -76,6 +80,9 @@ bool Settings::Save() const {
     file.Set("messages.send-key", ctrlEnterSends ? "ctrl-enter" : "enter");
     file.Set("messages.send-typing", sendTyping);
     file.Set("messages.show-typing", showTyping);
+    file.Set("alerts.sound", alertSound);
+    file.Set("alerts.desktop", alertDesktop);
+    file.Set("alerts.taskbar", alertTaskbar);
     file.Set("networks.show-nearby", showNearby);
     file.Set("networks.relay", relayServer);
     for (Feature f : kAllFeatures) file.Set(std::string("features.") + FeatureKey(f), PlaceKey(features.Get(f)));

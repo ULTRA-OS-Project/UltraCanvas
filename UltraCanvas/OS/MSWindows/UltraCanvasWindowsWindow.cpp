@@ -1,5 +1,8 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.cpp
 // Complete Windows window implementation with Cairo rendering
+// Version: 1.17.0 - RequestAttention: the taskbar button flashes and stays lit until the window is
+//                   activated (FlashWindowEx); SetBadgeCount: a red disc with the number as the
+//                   taskbar button's overlay icon (ITaskbarList3::SetOverlayIcon)
 // Version: 1.16.0 - SetAlwaysOnTop (HWND_TOPMOST / HWND_NOTOPMOST while the window lives); RaiseAndFocus
 //                   keeps a topmost window at the top of the topmost ones, takes the foreground with
 //                   an empty input of its own when Windows still refuses it, and lifts a window that
@@ -43,6 +46,11 @@
 #include "../../include/UltraCanvasFileDragIcon.h"   // kDragMimeType of a save drag
 #include "UltraCanvasWindowsApplication.h"
 #include "UltraCanvasWindowsAccessibility.h"
+#include "../../libspecific/Cairo/ImageCairo.h"
+#include <shobjidl.h>   // ITaskbarList3
+#include <cairo.h>
+#include <algorithm>
+#include <string>
 #include <iostream>
 #include "UltraCanvasDebug.h"
 
@@ -927,6 +935,69 @@ namespace {
             SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
         SetFocus(hwnd);
+    }
+
+    void UltraCanvasWindowsWindow::RequestAttention(bool on) {
+        if (!_created || !hwnd) return;
+        if (on && GetForegroundWindow() == hwnd) return;
+        FLASHWINFO flash;
+        ZeroMemory(&flash, sizeof(flash));
+        flash.cbSize = sizeof(flash);
+        flash.hwnd = hwnd;
+        // A few flashes, then the button stays lit until the window comes to
+        // the front.
+        flash.dwFlags = on ? (FLASHW_TRAY | FLASHW_TIMERNOFG) : FLASHW_STOP;
+        flash.uCount = on ? 3 : 0;
+        FlashWindowEx(&flash);
+    }
+
+    namespace {
+        // The badge: a red disc with the number in white, the size of a small
+        // icon (an overlay is drawn at that size over the button's corner).
+        HICON MakeBadgeIcon(int count) {
+            const int side = std::max(16, GetSystemMetrics(SM_CXSMICON));
+            UCPixmapCairo pixmap(side, side);
+            if (!pixmap.IsValid()) return nullptr;
+            cairo_t* cr = cairo_create(pixmap.GetSurface());
+            cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+            cairo_paint(cr);
+            cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+            const double r = side / 2.0;
+            cairo_arc(cr, r, r, r - 0.5, 0, 2 * 3.14159265358979);
+            cairo_set_source_rgb(cr, 0.86, 0.15, 0.15);
+            cairo_fill(cr);
+            const std::string text = count > 9 ? "9+" : std::to_string(count);
+            cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+            cairo_set_font_size(cr, side * (text.size() > 1 ? 0.55 : 0.7));
+            cairo_text_extents_t ext;
+            cairo_text_extents(cr, text.c_str(), &ext);
+            cairo_move_to(cr, r - ext.width / 2.0 - ext.x_bearing, r - ext.height / 2.0 - ext.y_bearing);
+            cairo_set_source_rgb(cr, 1, 1, 1);
+            cairo_show_text(cr, text.c_str());
+            cairo_destroy(cr);
+            return UltraCanvasWindowsApplication::IconFromPixmap(pixmap, false, 0, 0);
+        }
+    }
+
+    void UltraCanvasWindowsWindow::SetBadgeCount(int count) {
+        count = std::max(0, count);
+        if (!_created || !hwnd || count == badgeCount_) return;
+        // COM on this thread for the call, unless it has it already.
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        ITaskbarList3* taskbar = nullptr;
+        if (SUCCEEDED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_ITaskbarList3,
+                                       reinterpret_cast<void**>(&taskbar))) && taskbar) {
+            if (SUCCEEDED(taskbar->HrInit())) {
+                HICON icon = count > 0 ? MakeBadgeIcon(count) : nullptr;
+                const std::wstring words = count > 0 ? std::to_wstring(count) : std::wstring();
+                // The taskbar keeps a copy of the icon.
+                if (SUCCEEDED(taskbar->SetOverlayIcon(hwnd, icon, words.empty() ? nullptr : words.c_str())))
+                    badgeCount_ = count;
+                if (icon) DestroyIcon(icon);
+            }
+            taskbar->Release();
+        }
+        if (com == S_OK || com == S_FALSE) CoUninitialize();
     }
 
     void UltraCanvasWindowsWindow::SetAlwaysOnTop(bool onTop) {

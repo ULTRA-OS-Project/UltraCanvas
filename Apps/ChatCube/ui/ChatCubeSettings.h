@@ -7,6 +7,8 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
+// Version: 0.6.0 - a new message's alerts: the chime, the desktop notification, the taskbar (Messages >
+//                  New messages)
 // Version: 0.5.0 - the mouse pointer magnification glass of the screenshot's selection: shown or
 //                  not, its factor and size (Display > Mouse pointer magnification glass)
 // Version: 0.4.0 - features: where each feature icon around the message field is (Display > Feature
@@ -53,6 +55,10 @@ struct Settings {
     bool      ctrlEnterSends = false;               // Ctrl+Enter sends and Enter breaks the line
     bool      sendTyping = true;                    // tell the other side while I type
     bool      showTyping = true;                    // show "typing…" when they do
+    // A message that comes while ChatCube is not in front, or in another chat
+    bool      alertSound = true;                    // a short chime
+    bool      alertDesktop = true;                  // a notification on the desktop (not in front only)
+    bool      alertTaskbar = true;                  // the button flashes; the count on it and in the title
     // Networks
     bool      showNearby = true;                    // "On this network" in the sidebar
     // The relay ChatCube Direct signs in through, finds people and keeps

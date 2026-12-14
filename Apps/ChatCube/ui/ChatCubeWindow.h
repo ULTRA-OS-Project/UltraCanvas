@@ -105,6 +105,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.29 - a new message while ChatCube is not in front, or in another chat: the chime, the
+//                   desktop notification, the taskbar button (AlertNewMessage, alerts_); the number
+//                   of new messages on the taskbar button and in the title (UpdateUnreadSignals)
 // Version: 0.3.28 - a paused sound goes on where it stopped: pausedVoice_, PauseVoicePlayback
 // Version: 0.3.27 - the hover action bar's Download on a message with a file (MessageHasFile)
 // Version: 0.3.26 - my own profile picture in place of the logo beside my ID (myPicture_,
@@ -192,6 +195,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeAlerts.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeSettings.h"
@@ -581,6 +585,13 @@ private:
     void OnUI(std::function<void()> f);
     void PlayVoice(const std::string& clientId, const std::string& path);
     void StopVoicePlayback();
+    // A message from someone else, new now: the chime when it is not in
+    // sight, and while ChatCube is not in front the notification on the
+    // desktop and the taskbar button (Settings > Messages > New messages).
+    void AlertNewMessage(const UltraIMEvent& e);
+    // The new messages of every chat counted: on the taskbar button (the
+    // Dock's icon) and at the head of the title, "(3) ChatCube 0.1.44".
+    void UpdateUnreadSignals();
     // Holds the sound playing where it is (pausedVoice_); Stop forgets it.
     void PauseVoicePlayback();
     // Where a recording is written: ChatCube's cache, a name by the time.
@@ -950,7 +961,10 @@ private:
     UltraCanvas::UltraCanvasMediaViewerWindow          viewer_;         // a picture or a video, full size
     std::shared_ptr<UltraCanvas::UltraCanvasMenu>      messageMenu_;    // a message's right-click menu
     std::unique_ptr<ChatCubeProfileWindow>             profileWindow_;  // Edit profile
-    std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;    // a group's editor
+    std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;
+    std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
+    std::set<std::string>                              alerted_;         // messages told of already
+    int                                                unreadShown_ = -1; // the count in the title and on the button    // a group's editor
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
     std::string actionStatus_;
     std::map<std::string, std::string> providerStatus_;   // provider id -> its state
