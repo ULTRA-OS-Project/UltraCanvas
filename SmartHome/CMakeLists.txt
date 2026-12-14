@@ -35,16 +35,17 @@ set(SMARTHOME_SOURCES
 
 # ── Protocol backends ────────────────────────────────────────────────────────
 #
-# KNX and Zigbee need no third party - KNXnet/IP over sockets, and the ASH /
-# EZSP layers in protocols/Zigbee/ezsp/ - so they are ON: an application then
-# finds a KNX gateway on the network or a Zigbee stick on a serial port, and
-# without one reports "no adapter" rather than "not in this build". The other
-# three need a vendor SDK that is not vendored here and stay OFF.
+# KNX, Zigbee and Z-Wave need no third party - KNXnet/IP over sockets, the
+# ASH / EZSP layers in protocols/Zigbee/ezsp/ and the Serial API in
+# protocols/ZWave/serialapi/ - so they are ON: an application then finds a
+# KNX gateway on the network or a Zigbee or Z-Wave stick on a serial port, and
+# without one reports "no adapter" rather than "not in this build". Matter
+# and Thread need a vendor SDK that is not vendored here and stay OFF.
 
 option(ULTRACANVAS_SMARTHOME_MATTER "Build the Matter backend (needs the connectedhomeip SDK)" OFF)
 option(ULTRACANVAS_SMARTHOME_THREAD "Build the Thread backend (needs a BUILT OpenThread, not just headers)" OFF)
 option(ULTRACANVAS_SMARTHOME_ZIGBEE "Build the Zigbee backend (EZSP over a serial stick; ASH/EZSP in-tree, no third party)" ON)
-option(ULTRACANVAS_SMARTHOME_ZWAVE  "Build the Z-Wave backend (needs OpenZWave 1.6)" OFF)
+option(ULTRACANVAS_SMARTHOME_ZWAVE  "Build the Z-Wave backend (Serial API over a USB stick; in-tree, no third party)" ON)
 option(ULTRACANVAS_SMARTHOME_KNX    "Build the KNX backend (KNXnet/IP over sockets, no third party)" ON)
 
 # ── Crypto backend for the protocol SDKs ─────────────────────────────────────
@@ -138,28 +139,10 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
         # The ASH framing and EZSP frame layers are in ezsp/ in this repository,
         # so this backend needs no vendor library. What it does need is a serial
         # NCP at run time.
-    elseif(_sh_proto STREQUAL "ZWave")
-        find_path(OPENZWAVE_INCLUDE_DIR openzwave/Manager.h)
-        if(NOT OPENZWAVE_INCLUDE_DIR)
-            list(APPEND _sh_missing "OpenZWave (libopenzwave1.6-dev)")
-        endif()
-        # OpenZWave is LGPL 2.1 and its packages ship BOTH libopenzwave.a and
-        # libopenzwave.so. A plain find_library or -lopenzwave can pick the
-        # archive, which would pull LGPL code into this binary statically and
-        # carry the relinking obligation with it. Ask for the shared object by
-        # name so that cannot happen quietly, and refuse the static one.
-        find_library(OPENZWAVE_SHARED_LIBRARY
-                     NAMES libopenzwave.so libopenzwave.dylib openzwave.dll)
-        if(NOT OPENZWAVE_SHARED_LIBRARY)
-            find_library(OPENZWAVE_ANY_LIBRARY NAMES openzwave)
-            if(OPENZWAVE_ANY_LIBRARY)
-                list(APPEND _sh_missing
-                     "a SHARED OpenZWave (found only ${OPENZWAVE_ANY_LIBRARY}; "
-                     "OpenZWave is LGPL 2.1 and this project links it dynamically)")
-            else()
-                list(APPEND _sh_missing "OpenZWave (libopenzwave1.6-dev)")
-            endif()
-        endif()
+    # Z-Wave speaks the controller's Serial API, which is in serialapi/ in this
+    # repository: like Zigbee it needs no vendor library, only a stick at run
+    # time (any 500- or 700-series controller: Aeotec Z-Stick, Zooz ZST10,
+    # UZB, Silicon Labs UZB-7).
     endif()
     # KNX speaks KNXnet/IP straight over sockets and needs nothing.
 
@@ -177,6 +160,14 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
              protocols/Zigbee/ezsp/AshCodec.cpp
              protocols/Zigbee/ezsp/EzspFrame.cpp
              protocols/Zigbee/ezsp/AshTransport.cpp)
+    endif()
+    if(_sh_proto STREQUAL "ZWave")
+        list(APPEND SMARTHOME_SOURCES
+             protocols/ZWave/ZWaveDevices.cpp
+             protocols/ZWave/serialapi/ZWaveSerialFrame.cpp
+             protocols/ZWave/serialapi/ZWaveCommandClasses.cpp
+             protocols/ZWave/serialapi/ZWaveSerialPort.cpp
+             protocols/ZWave/serialapi/ZWaveSerialApi.cpp)
     endif()
     list(APPEND _sh_backends ${_sh_proto})
 endforeach()
@@ -298,17 +289,9 @@ foreach(_sh_proto ${_sh_backends})
         target_link_libraries(SmartHome PUBLIC ${_ot_libs} util rt)
         message(STATUS "  [✓] Thread backend against OpenThread at ${OPENTHREAD_BUILD_DIR}")
     endif()
-    if(_sh_proto STREQUAL "ZWave")
-        # Selects the real OpenZWave code. Without it the backend compiles into
-        # a shell: the 162 OpenZWave calls sit behind this macro, the library is
-        # never referenced, and the link succeeds while doing nothing.
-        target_compile_definitions(SmartHome PRIVATE ULTRACANVAS_WITH_ZWAVE=1)
-        target_include_directories(SmartHome PRIVATE ${OPENZWAVE_INCLUDE_DIR}
-                                                     ${OPENZWAVE_INCLUDE_DIR}/openzwave)
-        # The shared object by absolute path: naming the target "openzwave" here
-        # would put -lopenzwave on the link line and let the linker choose the
-        # archive again.
-        target_link_libraries(SmartHome PUBLIC ${OPENZWAVE_SHARED_LIBRARY})
+    if(_sh_proto STREQUAL "ZWave" AND WIN32)
+        # The serial port list comes from HARDWARE\\DEVICEMAP\\SERIALCOMM.
+        target_link_libraries(SmartHome PUBLIC advapi32)
     endif()
     if(_sh_proto STREQUAL "Zigbee")
         # Selects the EZSP half of the backend's #ifdef pairs.
@@ -419,14 +402,18 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
     add_executable(SmartHomeWidgetTest tests/WidgetTest.cpp)
     target_link_libraries(SmartHomeWidgetTest PRIVATE SmartHomeUI)
 
-    # Only meaningful when the backend is actually in the build; it is also the
-    # runtime half of the LGPL dynamic-link guarantee.
+    # The Z-Wave Serial API: frames, command classes and, where a pseudo
+    # terminal exists, a fake controller talked to end to end.
     if("ZWave" IN_LIST _sh_backends)
-        add_executable(SmartHomeZWaveLinkTest tests/ZWaveLinkTest.cpp)
-        target_link_libraries(SmartHomeZWaveLinkTest PRIVATE SmartHome)
-        target_include_directories(SmartHomeZWaveLinkTest PRIVATE
-                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave)
-        add_test(NAME SmartHomeZWaveLink COMMAND SmartHomeZWaveLinkTest)
+        add_executable(SmartHomeZWaveSerialTest tests/ZWaveSerialTest.cpp)
+        target_link_libraries(SmartHomeZWaveSerialTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeZWaveSerialTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave/serialapi)
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(SmartHomeZWaveSerialTest PRIVATE util)
+        endif()
+        add_test(NAME SmartHomeZWaveSerial COMMAND SmartHomeZWaveSerialTest)
     endif()
 
     # Likewise for Thread: proves the OpenThread link is real (the version

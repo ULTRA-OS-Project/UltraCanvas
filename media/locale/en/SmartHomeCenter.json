@@ -196,6 +196,8 @@
   "NAME AND ROOM": "NAME AND ROOM",
   "Name of the new room": "Name of the new room",
   "needs attention": "needs attention",
+  "Needs OpenThread": "Needs OpenThread",
+  "Needs the Matter SDK": "Needs the Matter SDK",
   "never": "never",
   "New name for \"{0}\"": "New name for \"{0}\"",
   "New scene": "New scene",

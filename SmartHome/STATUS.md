@@ -8,8 +8,8 @@ working document: delete it once the module builds.
 **The module is in the build.** `BUILD_SMARTHOME` is ON by default and builds
 two targets: `SmartHome` (engine and facade) and `SmartHomeUI` (the widgets
 that have implementations). Every protocol backend is behind its own option.
-Zigbee and KNX are ON (2026-12-14): they need no third party. Matter, Thread
-and Z-Wave are OFF until their vendor SDKs are vendored.
+Zigbee, Z-Wave and KNX are ON (2026-12-14): they need no third party. Matter
+and Thread are OFF until their vendor SDKs are vendored.
 `ULTRACANVAS_BUILD_SMARTHOME_TESTS=ON` adds the two test executables to ctest.
 
 ## Layout
@@ -315,8 +315,8 @@ Xvfb (CI's Linux row has a step for it) and skips without a display.
 
 ### 2. Third-party dependencies — decided, not yet installed
 
-Matter, Thread and Z-Wave are OFF by default and each needs its vendor SDK
-(Zigbee and KNX need none and are ON). CMake checks
+Matter and Thread are OFF by default and each needs its vendor SDK
+(Zigbee, Z-Wave and KNX need none and are ON). CMake checks
 for them and fails at configure time naming what is missing, rather than letting
 the compiler emit a wall of missing-header errors:
 
@@ -325,30 +325,40 @@ the compiler emit a wall of missing-header errors:
 | Matter | connectedhomeip + mbedTLS | Apache 2 |
 | Thread | OpenThread + mbedTLS | BSD 3-Clause / Apache 2 |
 | Zigbee | Silicon Labs EZSP (libezsp) | vendor |
-| Z-Wave | OpenZWave 1.6 (`libopenzwave1.6-dev`) | **LGPL 2.1**, dynamic |
+| Z-Wave | nothing — the Serial API in `protocols/ZWave/serialapi/` | — |
 | KNX | nothing — KNXnet/IP over sockets | — |
 
-**KNX and Z-Wave build today.** `-DULTRACANVAS_SMARTHOME_KNX=ON` compiles and
-links with no third party at all. `-DULTRACANVAS_SMARTHOME_ZWAVE=ON` compiles
-and links against OpenZWave 1.6 from `libopenzwave1.6-dev`, dynamically:
-`libsmarthome.a` carries 98 undefined `OpenZWave::` symbols, `ldd` on a linked
-binary lists `libopenzwave.so.1.6`, and no `OpenZWave::` symbol is defined in
-the binary itself. `tests/ZWaveLinkTest.cpp` runs under ctest whenever that
-backend is enabled.
+**KNX and Z-Wave build with no third party.** KNX speaks KNXnet/IP over
+sockets. Z-Wave (2026-12-14) no longer uses OpenZWave: the controller's Serial
+API is written in-tree in `protocols/ZWave/serialapi/` - frames and their
+ACK/NAK/CAN retransmission, the serial port (POSIX termios with `flock` and
+`TIOCEXCL`; Windows `CreateFileW` and the `SERIALCOMM` registry list), the
+controller's requests and callbacks, and the command classes a home uses
+(binary and multilevel switch, colour, binary and multilevel sensor, meter,
+notification, battery, door lock, thermostat mode / setpoint / state, wake-up,
+association, configuration, central scene; multi channel, supervision, CRC-16
+and multi command unwrapped). That removed the only LGPL component.
+`tests/ZWaveSerialTest.cpp` checks the byte layouts against the
+specifications and runs the whole backend against a fake controller on a
+pseudo terminal (POSIX only).
 
-Two macros gate the real code inside those backends and are easy to miss:
-`ULTRACANVAS_WITH_ZWAVE` and `ULTRACANVAS_WITH_EZSP`. Selecting a backend's
-source file is not enough — without its macro the file compiles into a shell
-that links successfully and does nothing. CMake defines both now; the symptom
-if it ever stops is a build that succeeds while `nm` shows no undefined
-`OpenZWave::` symbols at all.
+**Z-Wave does not do security.** Nodes are included without S0 or S2, so a
+device that only works securely (most door locks, some garage-door
+controllers) joins but cannot be controlled. S2 needs ECDH key exchange and
+AES-CCM; it is the next step for this backend. Nothing has been tried against
+a real stick yet: the fake controller is all it has met.
+
+One macro gates the real code inside a backend and is easy to miss:
+`ULTRACANVAS_WITH_EZSP`. Selecting the backend's source file is not enough -
+without it the file compiles into a shell that links successfully and does
+nothing.
 
 **What each backend actually contains** (counted, not assumed — a backend can
 compile and link while calling nothing at all):
 
 | Backend | Lines | Real SDK calls | State |
 |---|---|---|---|
-| Z-Wave | 2209 | 162 × `OpenZWave::` | **builds and links**, dynamically |
+| Z-Wave | 2765 + 1220 | Serial API written in-tree | **builds and links**; tested against a fake controller |
 | KNX | 1994 | none needed — implements KNXnet/IP itself | **builds and links** |
 | Thread | 1816 | 80 × `ot*` | **builds and links** against a built OpenThread |
 | Matter | 1324 | the SDK's controller, IM and platform layers | **builds and links** against a built connectedhomeip |
@@ -521,12 +531,12 @@ comes from inside that build; the system package is not needed for Thread.
 while doing nothing; it now returns false and says so. `PingDevice` reports
 that the echo request went out, not that a reply came back.
 
-**Watch for the gating macros.** `ULTRACANVAS_WITH_ZWAVE`,
-`ULTRACANVAS_WITH_OPENTHREAD` and `ULTRACANVAS_WITH_EZSP` each gate their
-backend's real code. Selecting the source file is not enough: without the macro
-the file compiles into a shell that links successfully and does nothing. That is
-how the Z-Wave backend first built here — cleanly, with zero undefined
-`OpenZWave::` symbols, which is what gave it away.
+**Watch for the gating macros.** `ULTRACANVAS_WITH_OPENTHREAD` and
+`ULTRACANVAS_WITH_EZSP` each gate their backend's real code. Selecting the
+source file is not enough: without the macro the file compiles into a shell
+that links successfully and does nothing. That is how the old OpenZWave
+backend first built here - cleanly, with zero undefined `OpenZWave::`
+symbols, which is what gave it away. (Z-Wave has no such macro any more.)
 
 **Backend plan (decided 2026-09-09).** KNX first, because it needs nothing.
 Zigbee on **EZSP only** — the backend also carries TI Z-Stack branches, but
@@ -612,9 +622,8 @@ It has no P-256 and no X.509, so it was never a candidate for this job, and the
 2026-08-10 ruling did not cover PKI. Nothing about that ruling changes.
 
 `Docs/Dependencies.md`, the demo's dependency table and
-`THIRD_PARTY_LICENSES.md` all record this now. **OpenZWave is LGPL 2.1**, the
-only copyleft component in the tree — link it dynamically or leave that backend
-off.
+`THIRD_PARTY_LICENSES.md` all record this now. (OpenZWave, LGPL 2.1, was the
+only copyleft component; the Z-Wave backend no longer uses it.)
 
 ### 3. Two framework gaps the design assumes
 

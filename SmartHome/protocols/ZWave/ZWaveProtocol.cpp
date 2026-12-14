@@ -1,42 +1,176 @@
 // ZWaveProtocol.cpp
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
-// Version: 1.0.0
-// Last Modified: 2025-12-09
+// Version: 2.0.0
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
+//
+// 2.0.0: the Serial API in-tree (serialapi/) replaces OpenZWave. The stick
+// keeps the network (home id, which nodes exist, their routes); this backend
+// keeps what the nodes said last, the device objects the home reads, and the
+// commands waiting for a sleeping node to wake.
+//
+// Threads: the controller's receive thread parses what arrives and updates
+// the nodes under nodesMutex, and never talks to the controller itself;
+// everything that does (interviews, replies, wake-up handling) runs on this
+// backend's worker. Commands from the home arrive on the manager's command
+// thread and talk to the controller directly; the controller serialises them.
+// Nothing calls the controller while holding nodesMutex, because the receive
+// thread needs that lock to deliver the answer being waited for.
 
 #include "ZWaveProtocol.h"
-#include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
-#include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing
-#include <filesystem>
-#include <iostream>
-#include <sstream>
-#include <algorithm>
-#include <cstring>
+#include "ZWaveDevices.h"
+#include "serialapi/ZWaveCommandClasses.h"
+#include "UltraCanvasPathUtf8.h"   // PathFromUtf8
+#include "UltraCanvasTextUtils.h"  // TryParseFloat - dot-decimal, non-throwing
 
-// OpenZWave headers
-#ifdef ULTRACANVAS_WITH_ZWAVE
-#include <openzwave/Manager.h>
-#include <openzwave/Notification.h>
-#include <openzwave/Options.h>
-#include <openzwave/Driver.h>
-#include <openzwave/Node.h>
-#include <openzwave/Group.h>
-#include <openzwave/Scene.h>
-#include <openzwave/value_classes/ValueStore.h>
-#include <openzwave/value_classes/Value.h>
-#include <openzwave/value_classes/ValueBool.h>
-#include <openzwave/value_classes/ValueByte.h>
-#include <openzwave/value_classes/ValueDecimal.h>
-#include <openzwave/value_classes/ValueInt.h>
-#include <openzwave/value_classes/ValueList.h>
-#include <openzwave/value_classes/ValueShort.h>
-#include <openzwave/value_classes/ValueString.h>
-#include <openzwave/value_classes/ValueButton.h>
-#include <openzwave/value_classes/ValueRaw.h>
-#endif
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <sstream>
 
 namespace UltraCanvas {
 namespace SmartHome {
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+namespace F = ZWaveSerial::Function;
+using CC = ZWaveCommandClass;
+
+constexpr uint8_t kTransmitOptions = 0x25;    // ACK | AUTO_ROUTE | EXPLORE
+constexpr int kSendDataTimeoutMs = 15000;     // the transmit report; routed frames take a while
+constexpr int kNodeInfoTimeoutMs = 6000;
+constexpr int kDefaultPairingSeconds = 60;
+constexpr uint32_t kWakeUpIntervalSeconds = 3600;
+constexpr size_t kMaxCommandBytes = 46;       // what SEND_DATA carries without security
+
+bool ParamNumber(const std::map<std::string, std::string>& params, const char* key, double& out) {
+    auto it = params.find(key);
+    if (it == params.end()) return false;
+    float value = 0.0f;
+    if (!UltraCanvas::TryParseFloat(it->second, value)) return false;
+    out = value;
+    return true;
+}
+
+std::string Hex4(uint16_t value) {
+    char buf[8];
+    std::snprintf(buf, sizeof buf, "%04X", value);
+    return buf;
+}
+
+// The manufacturers whose sticks and devices are common enough to name.
+std::string ManufacturerName(uint16_t id) {
+    switch (id) {
+        case 0x0000: return "Silicon Labs";
+        case 0x000C: return "HomeSeer";
+        case 0x0039: return "Honeywell";
+        case 0x003B: return "Allegion";
+        case 0x0060: return "Everspring";
+        case 0x0063: return "Jasco";
+        case 0x0086: return "Aeotec";
+        case 0x0090: return "Kwikset";
+        case 0x010F: return "Fibaro";
+        case 0x0115: return "Z-Wave.Me";
+        case 0x0129: return "Yale";
+        case 0x013C: return "Philio";
+        case 0x0154: return "Popp";
+        case 0x0159: return "Qubino";
+        case 0x027A: return "Zooz";
+        case 0x0371: return "Aeotec";
+        default: return "Manufacturer " + Hex4(id);
+    }
+}
+
+bool IsCoverSpecific(uint8_t specific) {
+    // Multiposition motor, and motor control classes A, B and C.
+    return specific == 0x03 || specific == 0x05 || specific == 0x06 || specific == 0x07;
+}
+
+bool IsSensorGeneric(uint8_t generic) {
+    return generic == 0x07 || generic == 0x20 || generic == 0x21 || generic == 0xA1;
+}
+
+// What a node of a device class must support, by the device class
+// specification; used until its node information frame says exactly.
+std::set<ZWaveCommandClass> ExpectedClasses(uint8_t generic, bool sleeping) {
+    std::set<ZWaveCommandClass> classes{CC::Basic};
+    switch (generic) {
+        case 0x10: classes.insert(CC::SwitchBinary); break;
+        case 0x11: classes.insert(CC::SwitchMultilevel); break;
+        case 0x08: classes.insert(CC::ThermostatSetpoint); break;
+        case 0x09: classes.insert(CC::SwitchMultilevel); break;
+        case 0x20: classes.insert(CC::SensorBinary); break;
+        case 0x21: classes.insert(CC::SensorMultilevel); break;
+        case 0x07: case 0xA1: classes.insert(CC::Alarm); break;
+        case 0x31: classes.insert(CC::Meter); break;
+        case 0x40: classes.insert(CC::DoorLock); break;
+        default: break;
+    }
+    if (sleeping) {
+        classes.insert(CC::Battery);
+        classes.insert(CC::WakeUp);
+    }
+    return classes;
+}
+
+std::string BinarySensorLabel(int type) {
+    switch (type) {
+        case 0x01: return "General";
+        case 0x02: return "Smoke";
+        case 0x03: return "CO";
+        case 0x04: return "CO2";
+        case 0x05: return "Heat";
+        case 0x06: return "Water";
+        case 0x07: return "Freeze";
+        case 0x08: return "Tamper";
+        case 0x09: return "Aux";
+        case 0x0A: return "Door/Window";
+        case 0x0B: return "Tilt";
+        case 0x0C: return "Motion";
+        case 0x0D: return "Glass Break";
+        default: return "Sensor";
+    }
+}
+
+std::string SetpointLabel(int type) {
+    switch (type) {
+        case 1: return "Heating";
+        case 2: return "Cooling";
+        case 11: return "Energy Save Heating";
+        case 12: return "Energy Save Cooling";
+        default: return "Setpoint " + std::to_string(type);
+    }
+}
+
+uint64_t MillisSinceEpoch(std::chrono::system_clock::time_point t) {
+    if (t.time_since_epoch().count() == 0) return 0;
+    return static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(t.time_since_epoch()).count());
+}
+
+// A value of a node by where it lives, made the first time it is reported.
+ZWaveValue& Slot(ZWaveNode& node, CC cc, uint8_t instance, uint16_t index, ZWaveValueType type,
+                 const std::string& label, const std::string& units,
+                 ZWaveValueGenre genre = ZWaveValueGenre::User) {
+    ZWaveValue key;
+    key.HomeId = node.HomeId;
+    key.NodeId = node.NodeId;
+    key.CommandClass = cc;
+    key.Instance = instance;
+    key.Index = index;
+    auto [it, inserted] = node.Values.try_emplace(key.GetId(), key);
+    if (inserted) {
+        it->second.Type = type;
+        it->second.Label = label;
+        it->second.Units = units;
+        it->second.Genre = genre;
+    }
+    return it->second;
+}
+
+}  // namespace
 
 // ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
@@ -44,20 +178,6 @@ namespace SmartHome {
 
 ZWaveProtocol::ZWaveProtocol()
     : SmartHomeProtocolBase(SmartHomeProtocolType::ZWave, "Z-Wave") {
-    // Default paths - can be overridden before Initialize()
-#ifdef __linux__
-    controllerPath = "/dev/ttyUSB0";
-    configPath = "/etc/openzwave";
-    userPath = "/var/lib/openzwave";
-#elif defined(__APPLE__)
-    controllerPath = "/dev/cu.usbserial";
-    configPath = "/usr/local/etc/openzwave";
-    userPath = "/var/lib/openzwave";
-#elif defined(_WIN32)
-    controllerPath = "\\\\.\\COM3";
-    configPath = "C:\\openzwave\\config";
-    userPath = "C:\\openzwave\\user";
-#endif
 }
 
 ZWaveProtocol::~ZWaveProtocol() {
@@ -68,151 +188,208 @@ ZWaveProtocol::~ZWaveProtocol() {
 // INITIALIZATION
 // ============================================================================
 
-bool ZWaveProtocol::Initialize() {
-    if (initialized) {
-        return true;
+bool ZWaveProtocol::OpenController() {
+    std::vector<std::string> ports;
+    if (controllerPathChosen && !controllerPath.empty()) ports.push_back(controllerPath);
+    else ports = ZWaveSerial::SerialPort::ListCandidates();
+    if (ports.empty()) return false;
+
+    if (!controller) {
+        controller = std::make_unique<ZWaveSerial::Controller>();
+        controller->SetOnUnsolicited([this](const ZWaveSerial::Frame& frame) { OnControllerFrame(frame); });
+        controller->SetOnPortLost([this](const std::string& reason) { OnPortLost(reason); });
     }
-    
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    try {
-        // Initialize OpenZWave Options
-        OpenZWave::Options::Create(configPath, userPath, "");
-        
-        // Configure options
-        OpenZWave::Options::Get()->AddOptionInt("SaveLogLevel", OpenZWave::LogLevel_Detail);
-        OpenZWave::Options::Get()->AddOptionInt("QueueLogLevel", OpenZWave::LogLevel_Debug);
-        OpenZWave::Options::Get()->AddOptionInt("DumpTriggerLevel", OpenZWave::LogLevel_Error);
-        OpenZWave::Options::Get()->AddOptionBool("ConsoleOutput", false);
-        OpenZWave::Options::Get()->AddOptionBool("Logging", true);
-        OpenZWave::Options::Get()->AddOptionBool("SaveConfiguration", true);
-        OpenZWave::Options::Get()->AddOptionInt("PollInterval", 500);
-        OpenZWave::Options::Get()->AddOptionBool("IntervalBetweenPolls", true);
-        OpenZWave::Options::Get()->AddOptionBool("ValidateValueChanges", true);
-        OpenZWave::Options::Get()->AddOptionBool("Associate", true);
-        
-        // Security settings
-        OpenZWave::Options::Get()->AddOptionBool("EnableSIS", true);
-        OpenZWave::Options::Get()->AddOptionString("NetworkKey", 
-            "0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0x0C,0x0D,0x0E,0x0F,0x10", false);
-        
-        OpenZWave::Options::Get()->Lock();
-        
-        // Create Manager
-        OpenZWave::Manager::Create();
-        
-        // Add notification watcher
-        OpenZWave::Manager::Get()->AddWatcher(OnNotification, this);
-        
-        // Add driver for controller
-        if (!OpenZWave::Manager::Get()->AddDriver(controllerPath)) {
-            std::cerr << "[ZWave] Failed to add driver for " << controllerPath << std::endl;
-            return false;
+    std::string error;
+    std::string opened;
+    for (const std::string& port : ports) {
+        if (controller->Open(port, error)) {
+            opened = port;
+            break;
         }
-        
-        // Start notification processing thread
-        stopProcessing = false;
-        processingThread = std::thread(&ZWaveProtocol::ProcessNotificationQueue, this);
-        
-        initialized = true;
-        std::cout << "[ZWave] Initialized with controller: " << controllerPath << std::endl;
-        return true;
-        
-    } catch (const std::exception& e) {
-        std::cerr << "[ZWave] Initialization error: " << e.what() << std::endl;
+    }
+    if (opened.empty()) return false;
+
+    ZWaveSerial::ControllerInfo info;
+    if (!controller->ReadInfo(info)) {
+        controller->Close();
         return false;
     }
-#else
-    // Stub mode
-    std::cout << "[ZWave] Running in stub mode (OpenZWave not available)" << std::endl;
-    initialized = true;
-    homeId = 0x12345678;
-    controllerNodeId = 1;
-    networkReady = true;
+    const bool sameNetwork = homeId == info.HomeId;
+    controllerPath = opened;
+    controllerInfo = info;
+    homeId = info.HomeId;
+    controllerNodeId = info.NodeId;
+
+    // The nodes the stick holds, with what the stick knows of each.
+    std::map<uint8_t, ZWaveNode> found;
+    for (uint8_t id : info.Nodes) {
+        ZWaveNode node;
+        node.HomeId = info.HomeId;
+        node.NodeId = id;
+        if (id == info.NodeId) {
+            node.NodeType = ZWaveNodeType::Controller;
+            node.IsListening = true;
+            node.IsReady = true;
+            node.ManufacturerId = info.Manufacturer;
+            node.ManufacturerName = ManufacturerName(info.Manufacturer);
+            node.ProductName = info.Library;
+        } else {
+            ReadProtocolInfo(node);
+        }
+        found[id] = std::move(node);
+    }
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        if (sameNetwork) {
+            // A reconnect: keep what the nodes told us before the stick went.
+            for (auto& [id, node] : found) {
+                auto old = nodes.find(id);
+                if (old == nodes.end()) continue;
+                node.Name = old->second.Name;
+                node.Location = old->second.Location;
+                node.Values = old->second.Values;
+                node.CommandClasses = old->second.CommandClasses;
+                node.ManufacturerId = old->second.ManufacturerId;
+                node.ManufacturerName = old->second.ManufacturerName;
+                node.ProductTypeId = old->second.ProductTypeId;
+                node.ProductIdNum = old->second.ProductIdNum;
+                node.ProductType = old->second.ProductType;
+                node.ProductId = old->second.ProductId;
+                node.IsReady = old->second.IsReady;
+            }
+        }
+        nodes = found;
+    }
+    for (const auto& [id, node] : found) {
+        if (id != info.NodeId) EnsureDeviceObject(node);
+    }
+    portLost = false;
     return true;
-#endif
+}
+
+void ZWaveProtocol::ReadProtocolInfo(ZWaveNode& node) {
+    // Called without nodesMutex, on a node the caller holds a copy of.
+    if (!controller) return;
+    std::vector<uint8_t> r;
+    if (controller->Request(F::GetNodeProtocolInfo, {node.NodeId}, &r) && r.size() >= 6) {
+        node.IsListening = (r[0] & 0x80) != 0;
+        node.IsRouting = (r[0] & 0x40) != 0;
+        node.IsFrequentListening = (r[1] & 0x60) != 0;   // 250 ms or 1000 ms wake-up beam
+        node.IsBeaming = (r[1] & 0x10) != 0;
+        node.BasicType = r[3];
+        node.GenericType = r[4];
+        node.SpecificType = r[5];
+        switch (r[3]) {
+            case 0x01: node.NodeType = ZWaveNodeType::Controller; break;
+            case 0x02: node.NodeType = ZWaveNodeType::StaticController; break;
+            case 0x03: node.NodeType = ZWaveNodeType::Slave; break;
+            case 0x04: node.NodeType = ZWaveNodeType::RoutingSlave; break;
+            default: break;
+        }
+        if (node.CommandClasses.empty()) {
+            node.CommandClasses = ExpectedClasses(node.GenericType, !node.IsListening && !node.IsFrequentListening);
+        }
+    }
+    if (controller->Request(F::IsFailedNode, {node.NodeId}, &r) && !r.empty()) node.IsFailed = r[0] != 0;
+    // Neighbours: 29 bytes, one bit per node id.
+    if (controller->Request(F::GetRoutingInfo, {node.NodeId, 0, 0, 0x03}, &r) && r.size() >= 29) {
+        node.Neighbors.clear();
+        for (size_t i = 0; i < 29; ++i) {
+            for (int bit = 0; bit < 8; ++bit) {
+                if (r[i] & (1 << bit)) node.Neighbors.push_back(static_cast<uint8_t>(i * 8 + bit + 1));
+            }
+        }
+    }
+}
+
+bool ZWaveProtocol::Initialize() {
+    if (initialized) return true;
+    if (!OpenController()) return false;
+
+    stopWorker = false;
+    lastPoll = Clock::now();
+    worker = std::thread(&ZWaveProtocol::WorkerLoop, this);
+    initialized = true;
+    networkReady = true;
+
+    // Mains-powered and frequently listening nodes answer now; a sleeping
+    // node is read when it next wakes up.
+    std::vector<uint8_t> awake;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        for (const auto& [id, node] : nodes) {
+            if (id != controllerNodeId && (node.IsListening || node.IsFrequentListening) && !node.IsFailed) {
+                awake.push_back(id);
+            }
+        }
+    }
+    for (uint8_t id : awake) Post([this, id] { InterviewNode(id, false); });
+    return true;
 }
 
 void ZWaveProtocol::Shutdown() {
-    if (!initialized) {
-        return;
+    if (!initialized && !controller) return;
+    if (including && controller) controller->Send(F::AddNodeToNetwork, {0x05, 0x00}, false);
+    if (excluding && controller) controller->Send(F::RemoveNodeFromNetwork, {0x05, 0x00}, false);
+    including = false;
+    excluding = false;
+
+    stopWorker = true;
+    workReady.notify_all();
+    if (worker.joinable()) worker.join();
+    {
+        std::lock_guard<std::mutex> lock(workMutex);
+        work.clear();
     }
-    
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    // Stop notification processing
-    stopProcessing = true;
-    if (processingThread.joinable()) {
-        processingThread.join();
+    if (controller) controller->Close();
+    controller.reset();
+
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex);
+        deviceObjects.clear();
     }
-    
-    // Remove driver
-    if (homeId != 0) {
-        OpenZWave::Manager::Get()->RemoveDriver(controllerPath);
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        nodes.clear();
+        wakeUpQueue.clear();
+        missedReplies.clear();
+        configSizes.clear();
+        associations.clear();
+        polledValues.clear();
+        nodeInfoAnswer.clear();
+        touchedValues.clear();
     }
-    
-    // Remove watcher
-    OpenZWave::Manager::Get()->RemoveWatcher(OnNotification, this);
-    
-    // Destroy Manager
-    OpenZWave::Manager::Destroy();
-    
-    // Destroy Options
-    OpenZWave::Options::Destroy();
-#endif
-    
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    nodes.clear();
     homeId = 0;
     controllerNodeId = 0;
     initialized = false;
     networkReady = false;
-    
-    std::cout << "[ZWave] Shutdown complete" << std::endl;
 }
 
 std::string ZWaveProtocol::GetVersion() const {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    return OpenZWave::Manager::Get()->getVersionAsString();
-#else
-    return "1.0.0-stub";
-#endif
+    if (!controllerInfo.Library.empty()) return "2.0.0 (" + controllerInfo.Library + ")";
+    return "2.0.0";
 }
 
 // ============================================================================
-// DISCOVERY
+// DISCOVERY AND PAIRING
 // ============================================================================
 
 bool ZWaveProtocol::StartDiscovery(int timeoutSeconds) {
-    if (!initialized) {
-        return false;
-    }
-    
-    discovering = true;
-    
+    if (!initialized) return false;
     {
         std::lock_guard<std::mutex> lock(discoveredMutex);
         discoveredDevices.clear();
     }
-    
-    // Start inclusion mode for discovery
-    StartInclusion(ZWaveInclusionMode::NetworkWide, true);
-    
-    // Schedule stop after timeout
-    std::thread([this, timeoutSeconds]() {
-        std::this_thread::sleep_for(std::chrono::seconds(timeoutSeconds));
-        if (discovering) {
-            StopDiscovery();
-        }
-    }).detach();
-    
+    // Finding a Z-Wave device is including it: there is nothing to see of a
+    // device until it has joined the controller's network.
+    if (!StartPairing(timeoutSeconds)) return false;
+    discovering = true;
     return true;
 }
 
 void ZWaveProtocol::StopDiscovery() {
-    if (!discovering) {
-        return;
-    }
-    
-    StopInclusion();
+    if (!discovering) return;
+    StopPairing();
     discovering = false;
 }
 
@@ -221,54 +398,32 @@ std::vector<SmartHomeDeviceInfo> ZWaveProtocol::GetDiscoveredDevices() const {
     return discoveredDevices;
 }
 
-// ============================================================================
-// PAIRING
-// ============================================================================
-
-bool ZWaveProtocol::PairDevice(const std::string& deviceId,
-                               const std::map<std::string, std::string>& params) {
-    if (!initialized) {
-        return false;
-    }
-    
-    // For Z-Wave, pairing happens through inclusion mode
-    // The deviceId here might be a temporary ID from discovery
-    
-    bool secure = true;
+bool ZWaveProtocol::PairDevice(const std::string&, const std::map<std::string, std::string>& params) {
+    if (!initialized) return false;
     ZWaveInclusionMode mode = ZWaveInclusionMode::Normal;
-    
-    if (params.count("secure")) {
-        secure = (params.at("secure") == "true" || params.at("secure") == "1");
-    }
-    if (params.count("mode")) {
-        if (params.at("mode") == "nwi") {
-            mode = ZWaveInclusionMode::NetworkWide;
-        } else if (params.at("mode") == "lowpower") {
-            mode = ZWaveInclusionMode::LowPower;
-        }
-    }
-    
-    return StartInclusion(mode, secure);
+    auto it = params.find("mode");
+    if (it != params.end() && it->second == "nwi") mode = ZWaveInclusionMode::NetworkWide;
+    return StartInclusion(mode, false);
 }
 
 bool ZWaveProtocol::UnpairDevice(const std::string& deviceId) {
-    if (!initialized) {
-        return false;
-    }
-    
-    uint8_t nodeId = ParseNodeId(deviceId);
-    if (nodeId == 0) {
-        // Start exclusion mode if no specific device
-        return StartExclusion();
-    }
-    
-    // Try to remove specific node if it's failed
-    if (IsNodeFailed(nodeId)) {
-        return RemoveFailedNode(nodeId);
-    }
-    
-    // Otherwise start exclusion and wait for user action
+    if (!initialized) return false;
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    // A node that no longer answers can be removed without it; one that
+    // answers has to be excluded, which takes a press of its own button.
+    if (nodeId != 0 && IsNodeFailed(nodeId)) return RemoveFailedNode(nodeId);
     return StartExclusion();
+}
+
+bool ZWaveProtocol::StartPairing(int timeoutSeconds) {
+    if (!StartInclusion(ZWaveInclusionMode::NetworkWide, false)) return false;
+    pairingDeadline = Clock::now() + std::chrono::seconds(timeoutSeconds > 0 ? timeoutSeconds : kDefaultPairingSeconds);
+    return true;
+}
+
+void ZWaveProtocol::StopPairing() {
+    if (including) StopInclusion();
+    if (excluding) StopExclusion();
 }
 
 // ============================================================================
@@ -277,259 +432,217 @@ bool ZWaveProtocol::UnpairDevice(const std::string& deviceId) {
 
 bool ZWaveProtocol::SendCommand(const std::string& deviceId, const std::string& command,
                                 const std::map<std::string, std::string>& params) {
-    if (!initialized) {
-        return false;
-    }
-    
-    uint8_t nodeId = ParseNodeId(deviceId);
-    if (nodeId == 0) {
-        return false;
-    }
-    
-    // Parse instance from params
+    if (!initialized) return false;
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    ZWaveNode node;
+    if (nodeId == 0 || !CopyNode(nodeId, node)) return false;
+    auto has = [&](CC cc) { return node.CommandClasses.count(cc) > 0; };
+    double number = 0.0;
     uint8_t instance = 1;
-    if (params.count("instance")) {
-        instance = static_cast<uint8_t>(std::stoi(params.at("instance")));
+    if (ParamNumber(params, "instance", number) && number >= 1 && number <= 127) {
+        instance = static_cast<uint8_t>(number);
     }
-    
-    // Handle common commands
-    if (command == "on" || command == "turnOn") {
-        return SwitchOn(nodeId, instance);
-    }
-    else if (command == "off" || command == "turnOff") {
-        return SwitchOff(nodeId, instance);
-    }
-    else if (command == "toggle") {
-        // Get current state and toggle
-        const ZWaveValue* value = GetValue(nodeId, ZWaveCommandClass::SwitchBinary, instance, 0);
-        if (value) {
-            return value->BoolValue ? SwitchOff(nodeId, instance) : SwitchOn(nodeId, instance);
+
+    auto switchTo = [&](bool on) {
+        if (has(CC::SwitchMultilevel)) {
+            return SetValueOnNode(nodeId, CC::SwitchMultilevel, instance, 0, on ? 0xFF : 0, "");
+        }
+        if (has(CC::SwitchBinary)) return SetValueOnNode(nodeId, CC::SwitchBinary, instance, 0, on ? 1 : 0, "");
+        return SetValueOnNode(nodeId, CC::Basic, instance, 0, on ? 0xFF : 0, "");
+    };
+    auto isOn = [&]() {
+        for (const auto& [id, value] : node.Values) {
+            if (value.CommandClass == CC::SwitchMultilevel && value.Index == 0) return value.ByteValue > 0;
+            if (value.CommandClass == CC::SwitchBinary && value.Index == 0) return value.BoolValue;
         }
         return false;
+    };
+    // Brightness on the home's 0-255 scale to a Z-Wave level of 1-99.
+    auto levelFrom255 = [](double v) {
+        const double clamped = std::clamp(v, 0.0, 255.0);
+        int level = static_cast<int>(std::lround(clamped * 99.0 / 255.0));
+        if (clamped > 0 && level == 0) level = 1;
+        return level;
+    };
+
+    if (command == "turnOn" || command == "on") return switchTo(true);
+    if (command == "turnOff" || command == "off") return switchTo(false);
+    if (command == "toggle") return switchTo(!isOn());
+
+    if (command == "setBrightness") {
+        if (!ParamNumber(params, "level", number) && !ParamNumber(params, "brightness", number)) return false;
+        if (!has(CC::SwitchMultilevel)) return switchTo(number > 0);
+        return SetValueOnNode(nodeId, CC::SwitchMultilevel, instance, 0, levelFrom255(number), "");
     }
-    else if (command == "setLevel" || command == "setBrightness") {
-        uint8_t level = 99;
-        if (params.count("level")) {
-            level = static_cast<uint8_t>(std::stoi(params.at("level")));
-        } else if (params.count("brightness")) {
-            level = static_cast<uint8_t>(std::stoi(params.at("brightness")));
+    if (command == "setLevel") {
+        if (!ParamNumber(params, "level", number)) return false;
+        return SetLevel(nodeId, static_cast<uint8_t>(std::clamp(number, 0.0, 255.0)), instance);
+    }
+    if (command == "setLight") {
+        auto on = params.find("on");
+        if (on != params.end() && on->second == "false") return switchTo(false);
+        bool ok = true;
+        if (ParamNumber(params, "brightness", number) && number > 0 && has(CC::SwitchMultilevel)) {
+            ok = SetValueOnNode(nodeId, CC::SwitchMultilevel, instance, 0, levelFrom255(number), "");
+        } else {
+            ok = switchTo(true);
         }
-        return SetLevel(nodeId, level, instance);
-    }
-    else if (command == "setColor") {
-        uint8_t r = 255, g = 255, b = 255, w = 0;
-        if (params.count("red")) r = static_cast<uint8_t>(std::stoi(params.at("red")));
-        if (params.count("green")) g = static_cast<uint8_t>(std::stoi(params.at("green")));
-        if (params.count("blue")) b = static_cast<uint8_t>(std::stoi(params.at("blue")));
-        if (params.count("white")) w = static_cast<uint8_t>(std::stoi(params.at("white")));
-        return SetColor(nodeId, r, g, b, w);
-    }
-    else if (command == "lock") {
-        return LockDoor(nodeId);
-    }
-    else if (command == "unlock") {
-        return UnlockDoor(nodeId);
-    }
-    else if (command == "setThermostatMode") {
-        if (params.count("mode")) {
-            return SetThermostatMode(nodeId, params.at("mode"));
+        double r = 0, g = 0, b = 0;
+        if (has(CC::SwitchColor) && ParamNumber(params, "r", r) && ParamNumber(params, "g", g) &&
+            ParamNumber(params, "b", b) && r + g + b > 0) {
+            ok = SetColor(nodeId, static_cast<uint8_t>(std::clamp(r, 0.0, 255.0)),
+                          static_cast<uint8_t>(std::clamp(g, 0.0, 255.0)),
+                          static_cast<uint8_t>(std::clamp(b, 0.0, 255.0)), 0) && ok;
         }
-        return false;
+        return ok;
     }
-    else if (command == "setTargetTemp" || command == "setSetpoint") {
-        float temp = 21.0f;
-        uint8_t setpointType = 1;
-        if (params.count("temperature")) {
-            UltraCanvas::TryParseFloat(params.at("temperature"), temp);
-        }
-        if (params.count("type")) {
-            setpointType = static_cast<uint8_t>(std::stoi(params.at("type")));
-        }
-        return SetThermostatSetpoint(nodeId, temp, setpointType);
+    if (command == "setColor") {
+        double r = 255, g = 255, b = 255, w = 0;
+        if (!ParamNumber(params, "r", r)) ParamNumber(params, "red", r);
+        if (!ParamNumber(params, "g", g)) ParamNumber(params, "green", g);
+        if (!ParamNumber(params, "b", b)) ParamNumber(params, "blue", b);
+        ParamNumber(params, "white", w);
+        auto byte = [](double v) { return static_cast<uint8_t>(std::clamp(v, 0.0, 255.0)); };
+        return SetColor(nodeId, byte(r), byte(g), byte(b), byte(w));
     }
-    else if (command == "setFanMode") {
-        if (params.count("mode")) {
-            return SetThermostatFanMode(nodeId, params.at("mode"));
-        }
-        return false;
+    if (command == "lock") return LockDoor(nodeId);
+    if (command == "unlock") return UnlockDoor(nodeId);
+    if (command == "setMode" || command == "setThermostatMode") {
+        auto mode = params.find("mode");
+        if (mode == params.end()) return false;
+        return SetThermostatMode(nodeId, mode->second);
     }
-    else if (command == "refresh") {
-        return RefreshNodeInfo(nodeId);
-    }
-    else if (command == "heal") {
-        return HealNode(nodeId, true);
-    }
-    else if (command == "setConfig") {
-        if (params.count("param") && params.count("value")) {
-            uint8_t paramId = static_cast<uint8_t>(std::stoi(params.at("param")));
-            int32_t value = std::stoi(params.at("value"));
-            uint8_t size = 4;
-            if (params.count("size")) {
-                size = static_cast<uint8_t>(std::stoi(params.at("size")));
+    if (command == "setTargetTemp" || command == "setSetpoint") {
+        if (!ParamNumber(params, "temperature", number)) return false;
+        double type = 1;
+        if (!ParamNumber(params, "type", type)) {
+            // The setpoint the thermostat is working to: cooling in cool mode.
+            for (const auto& [id, value] : node.Values) {
+                if (value.CommandClass == CC::ThermostatMode && value.ListSelection >= 0 &&
+                    value.ListSelection < static_cast<int>(value.ListItems.size()) &&
+                    value.ListItems[value.ListSelection] == "cool") {
+                    type = 2;
+                }
             }
-            return SetConfigParam(nodeId, paramId, value, size);
         }
-        return false;
+        return SetThermostatSetpoint(nodeId, static_cast<float>(number), static_cast<uint8_t>(type));
     }
-    else if (command == "wakeup") {
-        // Send No Operation to wake device
-#ifdef ULTRACANVAS_WITH_ZWAVE
-        OpenZWave::Manager::Get()->TestNetworkNode(homeId, nodeId, 1);
-#endif
+    if (command == "open") return SetValueOnNode(nodeId, CC::SwitchMultilevel, instance, 0, 99, "");
+    if (command == "close") return SetValueOnNode(nodeId, CC::SwitchMultilevel, instance, 0, 0, "");
+    if (command == "stop") {
+        if (!SendToNode(nodeId, ZWaveCC::SwitchMultilevelStopChange(), instance > 1 ? instance : 0)) return false;
+        ConfirmLater(nodeId, ZWaveCC::SwitchMultilevelGet(), 500);
         return true;
     }
-    
-    std::cerr << "[ZWave] Unknown command: " << command << std::endl;
+    if (command == "setPosition") {
+        if (!ParamNumber(params, "position", number)) return false;
+        const int level = static_cast<int>(std::lround(std::clamp(number, 0.0, 100.0) * 99.0 / 100.0));
+        return SetValueOnNode(nodeId, CC::SwitchMultilevel, instance, 0, level, "");
+    }
+    if (command == "refresh") return RefreshNodeInfo(nodeId);
+    if (command == "heal") return HealNode(nodeId, true);
+    if (command == "setConfig") {
+        double param = 0, size = 4;
+        if (!ParamNumber(params, "param", param) || !ParamNumber(params, "value", number)) return false;
+        ParamNumber(params, "size", size);
+        return SetConfigParam(nodeId, static_cast<uint8_t>(param), static_cast<int32_t>(number),
+                              static_cast<uint8_t>(size));
+    }
+    if (command == "wakeup" || command == "ping") {
+        return IsAsleep(nodeId) || Deliver(nodeId, ZWaveCC::NoOperationFrame());
+    }
     return false;
 }
 
 bool ZWaveProtocol::GetDeviceState(const std::string& deviceId,
                                    std::map<std::string, std::string>& state) {
-    if (!initialized) {
-        return false;
-    }
-    
-    uint8_t nodeId = ParseNodeId(deviceId);
-    if (nodeId == 0) {
-        return false;
-    }
-    
+    if (!initialized) return false;
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    if (nodeId == 0) return false;
+
     std::lock_guard<std::mutex> lock(nodesMutex);
     auto it = nodes.find(nodeId);
-    if (it == nodes.end()) {
-        return false;
-    }
-    
+    if (it == nodes.end()) return false;
     const ZWaveNode& node = it->second;
-    
-    // Basic state
+
     state["nodeId"] = std::to_string(nodeId);
-    state["online"] = node.IsReady && !node.IsFailed ? "true" : "false";
+    state["online"] = !node.IsFailed && !portLost ? "true" : "false";
     state["failed"] = node.IsFailed ? "true" : "false";
     state["awake"] = node.IsAwake ? "true" : "false";
     state["listening"] = node.IsListening ? "true" : "false";
-    
-    // Get values from command classes
+
     for (const auto& [valueId, value] : node.Values) {
-        std::string key;
-        
+        if (!value.IsSet) continue;
         switch (value.CommandClass) {
-            case ZWaveCommandClass::SwitchBinary:
-                if (value.Index == 0) {
-                    state["on"] = value.BoolValue ? "true" : "false";
-                }
+            case CC::SwitchBinary:
+                if (value.Index == 0) state["on"] = value.BoolValue ? "true" : "false";
                 break;
-                
-            case ZWaveCommandClass::SwitchMultilevel:
+            case CC::SwitchMultilevel:
                 if (value.Index == 0) {
                     state["level"] = std::to_string(value.ByteValue);
                     state["brightness"] = std::to_string(value.ByteValue);
                 }
                 break;
-                
-            case ZWaveCommandClass::SwitchColor:
-                // Color values have different indices for R, G, B, W
+            case CC::SwitchColor:
                 if (value.Label == "Red") state["red"] = std::to_string(value.ByteValue);
                 else if (value.Label == "Green") state["green"] = std::to_string(value.ByteValue);
                 else if (value.Label == "Blue") state["blue"] = std::to_string(value.ByteValue);
                 else if (value.Label == "White") state["white"] = std::to_string(value.ByteValue);
                 break;
-                
-            case ZWaveCommandClass::DoorLock:
-                if (value.Index == 0) {
-                    state["locked"] = value.BoolValue ? "true" : "false";
+            case CC::DoorLock:
+                if (value.Index == 0) state["locked"] = value.BoolValue ? "true" : "false";
+                break;
+            case CC::ThermostatMode:
+                if (value.ListSelection >= 0 && value.ListSelection < static_cast<int>(value.ListItems.size())) {
+                    state["thermostatMode"] = value.ListItems[value.ListSelection];
                 }
                 break;
-                
-            case ZWaveCommandClass::ThermostatMode:
-                if (value.Type == ZWaveValueType::List) {
-                    if (!value.ListItems.empty() && value.ListSelection >= 0 &&
-                        value.ListSelection < static_cast<int>(value.ListItems.size())) {
-                        state["thermostatMode"] = value.ListItems[value.ListSelection];
-                    }
+            case CC::ThermostatSetpoint:
+                state["setpoint_" + std::to_string(value.Index)] = std::to_string(value.DecimalValue);
+                if (value.Index == 1) state["targetTemp"] = std::to_string(value.DecimalValue);
+                break;
+            case CC::ThermostatOperatingState:
+                if (value.ListSelection >= 0 && value.ListSelection < static_cast<int>(value.ListItems.size())) {
+                    state["operatingState"] = value.ListItems[value.ListSelection];
                 }
                 break;
-                
-            case ZWaveCommandClass::ThermostatSetpoint:
-                state["setpoint_" + std::to_string(value.Index)] = 
-                    std::to_string(value.DecimalValue);
-                if (value.Index == 1) {
-                    state["targetTemp"] = std::to_string(value.DecimalValue);
-                }
-                break;
-                
-            case ZWaveCommandClass::ThermostatOperatingState:
-                if (value.Type == ZWaveValueType::List) {
-                    if (!value.ListItems.empty() && value.ListSelection >= 0) {
-                        state["operatingState"] = value.ListItems[value.ListSelection];
-                    }
-                }
-                break;
-                
-            case ZWaveCommandClass::SensorMultilevel:
-                // Use label as key
+            case CC::SensorMultilevel:
                 state["sensor_" + value.Label] = std::to_string(value.DecimalValue);
-                if (value.Label == "Temperature") {
-                    state["currentTemp"] = std::to_string(value.DecimalValue);
-                } else if (value.Label == "Relative Humidity") {
-                    state["humidity"] = std::to_string(static_cast<int>(value.DecimalValue));
-                } else if (value.Label == "Luminance") {
-                    state["luminance"] = std::to_string(value.DecimalValue);
-                } else if (value.Label == "Power") {
-                    state["power"] = std::to_string(value.DecimalValue);
-                }
+                if (value.Label == "Temperature") state["currentTemp"] = std::to_string(value.DecimalValue);
+                else if (value.Label == "Relative Humidity") state["humidity"] = std::to_string(static_cast<int>(value.DecimalValue));
+                else if (value.Label == "Luminance") state["luminance"] = std::to_string(value.DecimalValue);
+                else if (value.Label == "Power") state["power"] = std::to_string(value.DecimalValue);
                 break;
-                
-            case ZWaveCommandClass::SensorBinary:
+            case CC::SensorBinary:
                 state["sensor_" + value.Label] = value.BoolValue ? "detected" : "clear";
-                if (value.Label == "Motion") {
-                    state["motion"] = value.BoolValue ? "detected" : "clear";
-                } else if (value.Label == "Door/Window") {
-                    state["contact"] = value.BoolValue ? "open" : "closed";
-                }
+                if (value.Label == "Motion") state["motion"] = value.BoolValue ? "detected" : "clear";
+                else if (value.Label == "Door/Window") state["contact"] = value.BoolValue ? "open" : "closed";
                 break;
-                
-            case ZWaveCommandClass::Battery:
-                if (value.Index == 0) {
-                    state["battery"] = std::to_string(value.ByteValue);
-                }
+            case CC::Battery:
+                if (value.Index == 0) state["battery"] = std::to_string(value.ByteValue);
                 break;
-                
-            case ZWaveCommandClass::Meter:
+            case CC::Meter:
                 state["meter_" + value.Label] = std::to_string(value.DecimalValue);
-                if (value.Label == "Energy") {
-                    state["energy"] = std::to_string(value.DecimalValue);
-                } else if (value.Label == "Power") {
-                    state["power"] = std::to_string(value.DecimalValue);
-                }
+                if (value.Label == "Energy") state["energy"] = std::to_string(value.DecimalValue);
+                else if (value.Label == "Power") state["power"] = std::to_string(value.DecimalValue);
                 break;
-                
-            case ZWaveCommandClass::Alarm:
-                state["alarm_" + std::to_string(value.Index)] = 
-                    value.BoolValue ? "active" : "clear";
+            case CC::Alarm:
+                state["alarm_" + std::to_string(value.Index)] = value.BoolValue ? "active" : "clear";
                 break;
-                
             default:
                 break;
         }
     }
-    
     return true;
 }
 
 std::vector<SmartHomeDeviceInfo> ZWaveProtocol::GetPairedDevices() {
     std::vector<SmartHomeDeviceInfo> devices;
-    
     std::lock_guard<std::mutex> lock(nodesMutex);
     for (const auto& [nodeId, node] : nodes) {
-        // Skip controller node
-        if (nodeId == controllerNodeId) {
-            continue;
-        }
-        
+        if (nodeId == controllerNodeId) continue;
         devices.push_back(ConvertToDeviceInfo(node));
     }
-    
     return devices;
 }
 
@@ -538,205 +651,160 @@ std::vector<SmartHomeDeviceInfo> ZWaveProtocol::GetPairedDevices() {
 // ============================================================================
 
 void ZWaveProtocol::SetControllerPath(const std::string& path) {
-    if (!initialized) {
-        controllerPath = path;
-    }
+    if (initialized) return;
+    controllerPath = path;
+    controllerPathChosen = !path.empty();
 }
 
 void ZWaveProtocol::SetConfigPath(const std::string& path) {
-    if (!initialized) {
-        configPath = path;
-    }
+    if (!initialized) configPath = path;
 }
 
 void ZWaveProtocol::SetUserPath(const std::string& path) {
-    if (!initialized) {
-        userPath = path;
-    }
+    if (!initialized) userPath = path;
+}
+
+std::string ZWaveProtocol::GetOpenPort() const {
+    return controller && controller->IsOpen() ? controller->Port() : std::string();
 }
 
 bool ZWaveProtocol::IsPrimaryController() const {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->IsPrimaryController(homeId);
-#else
-    return true;
-#endif
+    // Bit 0 of the capabilities: this controller is a secondary one.
+    return initialized && (controllerInfo.Capabilities & 0x01) == 0;
 }
 
 bool ZWaveProtocol::IsStaticUpdateController() const {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->IsStaticUpdateController(homeId);
-#else
-    return true;
-#endif
+    return initialized && (controllerInfo.Capabilities & 0x10) != 0;
 }
 
 bool ZWaveProtocol::SoftResetController() {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    OpenZWave::Manager::Get()->SoftReset(homeId);
-    return true;
-#else
-    return true;
-#endif
+    if (!initialized || !controller) return false;
+    // The stick restarts and keeps its network; it does not answer this.
+    return controller->Send(F::SoftReset, {}, false) != 0;
 }
 
 bool ZWaveProtocol::HardResetController() {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    OpenZWave::Manager::Get()->ResetController(homeId);
-    
-    // Clear local state
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    nodes.clear();
-    
+    if (!initialized || !controller) return false;
+    // SET_DEFAULT wipes the stick: a new home id and no nodes. Every device
+    // included before has to be reset and included again.
+    std::vector<uint8_t> callback;
+    if (!controller->RequestWithCallback(F::SetDefault, {}, false, &callback, 10000)) return false;
+    std::vector<uint8_t> gone;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        for (const auto& [id, node] : nodes) {
+            if (id != controllerNodeId) gone.push_back(id);
+        }
+    }
+    for (uint8_t id : gone) ForgetNode(id);
+    ZWaveSerial::ControllerInfo info;
+    if (controller->ReadInfo(info)) {
+        controllerInfo = info;
+        homeId = info.HomeId;
+        controllerNodeId = info.NodeId;
+    }
     return true;
-#else
-    return true;
-#endif
 }
 
 // ============================================================================
 // NODE MANAGEMENT
 // ============================================================================
 
-bool ZWaveProtocol::StartInclusion(ZWaveInclusionMode mode, bool secure) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    
-    bool doSecurity = secure;
-    
-    // OpenZWave uses AddNode for inclusion
-    return OpenZWave::Manager::Get()->AddNode(homeId, doSecurity);
-#else
-    // Stub: simulate finding a device after 2 seconds
-    std::thread([this]() {
-        std::this_thread::sleep_for(std::chrono::seconds(2));
-        
-        if (discovering || controllerState == ZWaveControllerState::InProgress) {
-            // Create a simulated node
-            ZWaveNode node;
-            node.HomeId = homeId;
-            node.NodeId = 2;
-            node.Name = "Simulated Switch";
-            node.ManufacturerName = "UltraCanvas";
-            node.ProductName = "Virtual Switch";
-            node.IsReady = true;
-            node.IsListening = true;
-            node.CommandClasses.insert(ZWaveCommandClass::SwitchBinary);
-            
-            {
-                std::lock_guard<std::mutex> lock(nodesMutex);
-                nodes[node.NodeId] = node;
-            }
-            
-            NotifyNodeAdded(node);
-            
-            if (onInclusionResult) {
-                onInclusionResult(true, node.NodeId, "Device added successfully");
-            }
-        }
-    }).detach();
-    
-    controllerState = ZWaveControllerState::InProgress;
+bool ZWaveProtocol::StartInclusion(ZWaveInclusionMode mode, bool) {
+    if (!initialized || !controller) return false;
+    if (excluding) StopExclusion();
+    // Any node, at high power; network-wide inclusion reaches nodes that are
+    // out of the stick's direct range. `secure` is not honoured: this
+    // backend does not speak S0 or S2, so every node joins without security.
+    uint8_t modeByte = 0x01 | 0x80;
+    if (mode == ZWaveInclusionMode::NetworkWide) modeByte |= 0x40;
+    if (controller->Send(F::AddNodeToNetwork, {modeByte}, true) == 0) return false;
+    pairingNode = 0;
+    including = true;
+    pairingDeadline = Clock::now() + std::chrono::seconds(kDefaultPairingSeconds);
+    controllerState = ZWaveControllerState::Starting;
     return true;
-#endif
 }
 
 bool ZWaveProtocol::StopInclusion() {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->CancelControllerCommand(homeId);
-#else
+    if (!initialized || !controller) return false;
+    const bool sent = controller->Send(F::AddNodeToNetwork, {0x05, 0x00}, false) != 0;
+    including = false;
     controllerState = ZWaveControllerState::Normal;
-    return true;
-#endif
+    return sent;
 }
 
 bool ZWaveProtocol::StartExclusion() {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->RemoveNode(homeId);
-#else
-    controllerState = ZWaveControllerState::InProgress;
+    if (!initialized || !controller) return false;
+    if (including) StopInclusion();
+    if (controller->Send(F::RemoveNodeFromNetwork, {0x01 | 0x80 | 0x40}, true) == 0) return false;
+    pairingNode = 0;
+    excluding = true;
+    pairingDeadline = Clock::now() + std::chrono::seconds(kDefaultPairingSeconds);
+    controllerState = ZWaveControllerState::Starting;
     return true;
-#endif
 }
 
 bool ZWaveProtocol::StopExclusion() {
-    return StopInclusion();  // Same cancel command
+    if (!initialized || !controller) return false;
+    const bool sent = controller->Send(F::RemoveNodeFromNetwork, {0x05, 0x00}, false) != 0;
+    excluding = false;
+    controllerState = ZWaveControllerState::Normal;
+    return sent;
 }
 
 bool ZWaveProtocol::IsNodeFailed(uint8_t nodeId) const {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->IsNodeFailed(homeId, nodeId);
-#else
     std::lock_guard<std::mutex> lock(nodesMutex);
     auto it = nodes.find(nodeId);
     return it != nodes.end() && it->second.IsFailed;
-#endif
 }
 
 bool ZWaveProtocol::RemoveFailedNode(uint8_t nodeId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->RemoveFailedNode(homeId, nodeId);
-#else
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    nodes.erase(nodeId);
+    if (!initialized || !controller) return false;
+    // The controller checks the node really is gone before it lets go of it;
+    // the callback says whether it did (1 = removed).
+    std::vector<uint8_t> callback;
+    if (!controller->RequestWithCallback(F::RemoveFailedNode, {nodeId}, false, &callback, 20000)) return false;
+    if (callback.empty() || callback[0] != 0x01) return false;
+    ForgetNode(nodeId);
     return true;
-#endif
 }
 
-bool ZWaveProtocol::ReplaceFailedNode(uint8_t nodeId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->ReplaceFailedNode(homeId, nodeId);
-#else
-    return true;
-#endif
+bool ZWaveProtocol::ReplaceFailedNode(uint8_t) {
+    // REPLACE_FAILED_NODE is not implemented: remove the failed node and
+    // include the replacement as a new one.
+    return false;
 }
 
 bool ZWaveProtocol::RequestNodeNeighborUpdate(uint8_t nodeId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->RequestNodeNeighborUpdate(homeId, nodeId);
-#else
-    return true;
-#endif
+    if (!initialized || !controller) return false;
+    return controller->Send(F::RequestNodeNeighborUpdate, {nodeId}, true) != 0;
 }
 
 bool ZWaveProtocol::RefreshNodeInfo(uint8_t nodeId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->RefreshNodeInfo(homeId, nodeId);
-#else
+    if (!initialized) return false;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        if (!nodes.count(nodeId)) return false;
+    }
+    Post([this, nodeId] {
+        if (IsAsleep(nodeId)) return;   // read at its next wake-up instead
+        InterviewNode(nodeId, false);
+    });
     return true;
-#endif
 }
 
-bool ZWaveProtocol::RequestAllConfigParams(uint8_t nodeId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    // Returns void in OpenZWave 1.6: the request is queued, and the answers
-    // arrive later as notifications.
-    OpenZWave::Manager::Get()->RequestAllConfigParams(homeId, nodeId);
-    return true;
-#else
-    return true;
-#endif
+bool ZWaveProtocol::RequestAllConfigParams(uint8_t) {
+    // Which parameters a device has is in its manual, not in the protocol;
+    // without a device database there is no list to ask for. Ask for one
+    // parameter at a time with RequestConfigParam.
+    return false;
 }
 
 const ZWaveNode* ZWaveProtocol::GetNode(uint8_t nodeId) const {
     std::lock_guard<std::mutex> lock(nodesMutex);
     auto it = nodes.find(nodeId);
-    if (it != nodes.end()) {
-        return &it->second;
-    }
-    return nullptr;
+    return it != nodes.end() ? &it->second : nullptr;
 }
 
 std::map<uint8_t, ZWaveNode> ZWaveProtocol::GetAllNodes() const {
@@ -744,34 +812,41 @@ std::map<uint8_t, ZWaveNode> ZWaveProtocol::GetAllNodes() const {
     return nodes;
 }
 
-bool ZWaveProtocol::SetNodeName(uint8_t nodeId, const std::string& name) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    OpenZWave::Manager::Get()->SetNodeName(homeId, nodeId, name);
-#endif
-    
+bool ZWaveProtocol::CopyNode(uint8_t nodeId, ZWaveNode& out) const {
     std::lock_guard<std::mutex> lock(nodesMutex);
     auto it = nodes.find(nodeId);
-    if (it != nodes.end()) {
-        it->second.Name = name;
-        return true;
+    if (it == nodes.end()) return false;
+    out = it->second;
+    return true;
+}
+
+SmartHomeDeviceInfo ZWaveProtocol::GetNodeDeviceInfo(uint8_t nodeId) const {
+    std::lock_guard<std::mutex> lock(nodesMutex);
+    auto it = nodes.find(nodeId);
+    if (it == nodes.end()) {
+        SmartHomeDeviceInfo info;
+        info.DeviceId = MakeDeviceId(nodeId);
+        info.Protocol = SmartHomeProtocolType::ZWave;
+        return info;
     }
-    return false;
+    return ConvertToDeviceInfo(it->second);
+}
+
+bool ZWaveProtocol::SetNodeName(uint8_t nodeId, const std::string& name) {
+    // Kept here; the home's store keeps the name the person gave.
+    std::lock_guard<std::mutex> lock(nodesMutex);
+    auto it = nodes.find(nodeId);
+    if (it == nodes.end()) return false;
+    it->second.Name = name;
+    return true;
 }
 
 bool ZWaveProtocol::SetNodeLocation(uint8_t nodeId, const std::string& location) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    OpenZWave::Manager::Get()->SetNodeLocation(homeId, nodeId, location);
-#endif
-    
     std::lock_guard<std::mutex> lock(nodesMutex);
     auto it = nodes.find(nodeId);
-    if (it != nodes.end()) {
-        it->second.Location = location;
-        return true;
-    }
-    return false;
+    if (it == nodes.end()) return false;
+    it->second.Location = location;
+    return true;
 }
 
 // ============================================================================
@@ -782,156 +857,162 @@ const ZWaveValue* ZWaveProtocol::GetValue(uint8_t nodeId, ZWaveCommandClass comm
                                           uint8_t instance, uint16_t index) const {
     std::lock_guard<std::mutex> lock(nodesMutex);
     auto nodeIt = nodes.find(nodeId);
-    if (nodeIt == nodes.end()) {
-        return nullptr;
-    }
-    
+    if (nodeIt == nodes.end()) return nullptr;
     for (const auto& [valueId, value] : nodeIt->second.Values) {
-        if (value.CommandClass == commandClass &&
-            value.Instance == instance &&
-            value.Index == index) {
+        if (value.CommandClass == commandClass && value.Instance == instance && value.Index == index) {
             return &value;
         }
     }
-    
     return nullptr;
+}
+
+bool ZWaveProtocol::SetValueOnNode(uint8_t nodeId, ZWaveCommandClass cc, uint8_t instance, uint16_t index,
+                                   double number, const std::string& text) {
+    std::vector<uint8_t> command;
+    std::vector<uint8_t> confirm;
+    ZWaveCC::Report expected;   // what the node will say once it has done it
+    using K = ZWaveCC::Report::Kind;
+    const auto byteValue = static_cast<uint8_t>(std::clamp(number, 0.0, 255.0));
+
+    switch (cc) {
+        case CC::SwitchBinary:
+            command = ZWaveCC::SwitchBinarySet(number != 0);
+            confirm = ZWaveCC::SwitchBinaryGet();
+            expected.What = K::Switch;
+            expected.On = number != 0;
+            break;
+        case CC::SwitchMultilevel:
+            command = ZWaveCC::SwitchMultilevelSet(byteValue);
+            confirm = ZWaveCC::SwitchMultilevelGet();
+            // 0xFF is "the last level", which only the node knows.
+            if (byteValue != 0xFF) {
+                expected.What = K::Level;
+                expected.Level = std::min<int>(byteValue, 99);
+            }
+            break;
+        case CC::Basic:
+            command = ZWaveCC::BasicSet(byteValue);
+            confirm = ZWaveCC::BasicGet();
+            break;
+        case CC::DoorLock:
+            command = ZWaveCC::DoorLockSet(number != 0);
+            confirm = ZWaveCC::DoorLockGet();
+            expected.What = K::Lock;
+            expected.Locked = number != 0;
+            break;
+        case CC::ThermostatSetpoint:
+            command = ZWaveCC::ThermostatSetpointSet(static_cast<uint8_t>(index), static_cast<float>(number));
+            confirm = ZWaveCC::ThermostatSetpointGet(static_cast<uint8_t>(index));
+            expected.What = K::Setpoint;
+            expected.SensorType = index;
+            expected.Value = std::round(number * 10.0) / 10.0;
+            break;
+        case CC::ThermostatMode: {
+            std::string name = text;
+            std::transform(name.begin(), name.end(), name.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            const int mode = name.empty() ? static_cast<int>(number) : ZWaveCC::ThermostatModeFromName(name);
+            if (mode < 0) return false;
+            command = ZWaveCC::ThermostatModeSet(static_cast<uint8_t>(mode));
+            confirm = ZWaveCC::ThermostatModeGet();
+            expected.What = K::ThermostatMode;
+            expected.Mode = mode;
+            break;
+        }
+        case CC::Configuration: {
+            uint8_t size = 0;
+            {
+                std::lock_guard<std::mutex> lock(nodesMutex);
+                auto it = configSizes.find({nodeId, static_cast<uint8_t>(index)});
+                if (it != configSizes.end()) size = it->second;
+            }
+            if (size == 0) size = (number >= -128 && number <= 127) ? 1 : (number >= -32768 && number <= 32767) ? 2 : 4;
+            command = ZWaveCC::ConfigurationSet(static_cast<uint8_t>(index), static_cast<int32_t>(number), size);
+            confirm = ZWaveCC::ConfigurationGet(static_cast<uint8_t>(index));
+            break;
+        }
+        case CC::WakeUp:
+            command = ZWaveCC::WakeUpIntervalSet(static_cast<uint32_t>(std::max(0.0, number)), controllerNodeId);
+            confirm = ZWaveCC::WakeUpIntervalGet();
+            break;
+        default:
+            return false;
+    }
+
+    if (!SendToNode(nodeId, command, instance > 1 ? instance : 0)) return false;
+
+    // Show it at once; the Get below (or the node's own report) corrects it.
+    if (expected.What != K::None) {
+        bool changed = false;
+        {
+            std::lock_guard<std::mutex> lock(nodesMutex);
+            auto it = nodes.find(nodeId);
+            if (it != nodes.end()) changed = ApplyReport(it->second, static_cast<uint8_t>(cc), instance > 1 ? instance : 0, expected);
+        }
+        if (changed) NotifyUpdate(nodeId);
+    }
+    if (!confirm.empty() && !IsAsleep(nodeId)) {
+        // A dimmer or a cover takes a moment to get where it was sent.
+        const bool moves = cc == CC::SwitchMultilevel;
+        ConfirmLater(nodeId, confirm, moves ? 3000 : 800);
+    }
+    return true;
 }
 
 bool ZWaveProtocol::SetValueBool(uint8_t nodeId, ZWaveCommandClass commandClass,
                                  uint8_t instance, uint16_t index, bool value) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->SetValue(valueId, value);
-#else
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    auto nodeIt = nodes.find(nodeId);
-    if (nodeIt == nodes.end()) return false;
-    
-    for (auto& [vid, val] : nodeIt->second.Values) {
-        if (val.CommandClass == commandClass && val.Instance == instance && val.Index == index) {
-            val.BoolValue = value;
-            NotifyValueChanged(val);
-            return true;
-        }
-    }
-    return false;
-#endif
+    return SetValueOnNode(nodeId, commandClass, instance, index, value ? 1 : 0, "");
 }
 
 bool ZWaveProtocol::SetValueByte(uint8_t nodeId, ZWaveCommandClass commandClass,
                                  uint8_t instance, uint16_t index, uint8_t value) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->SetValue(valueId, value);
-#else
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    auto nodeIt = nodes.find(nodeId);
-    if (nodeIt == nodes.end()) return false;
-    
-    for (auto& [vid, val] : nodeIt->second.Values) {
-        if (val.CommandClass == commandClass && val.Instance == instance && val.Index == index) {
-            val.ByteValue = value;
-            NotifyValueChanged(val);
-            return true;
-        }
-    }
-    return false;
-#endif
+    return SetValueOnNode(nodeId, commandClass, instance, index, value, "");
 }
 
 bool ZWaveProtocol::SetValueInt(uint8_t nodeId, ZWaveCommandClass commandClass,
                                 uint8_t instance, uint16_t index, int32_t value) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->SetValue(valueId, value);
-#else
-    return false;
-#endif
+    return SetValueOnNode(nodeId, commandClass, instance, index, value, "");
 }
 
 bool ZWaveProtocol::SetValueDecimal(uint8_t nodeId, ZWaveCommandClass commandClass,
                                     uint8_t instance, uint16_t index, float value) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->SetValue(valueId, value);
-#else
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    auto nodeIt = nodes.find(nodeId);
-    if (nodeIt == nodes.end()) return false;
-    
-    for (auto& [vid, val] : nodeIt->second.Values) {
-        if (val.CommandClass == commandClass && val.Instance == instance && val.Index == index) {
-            val.DecimalValue = value;
-            NotifyValueChanged(val);
-            return true;
-        }
-    }
-    return false;
-#endif
+    return SetValueOnNode(nodeId, commandClass, instance, index, value, "");
 }
 
 bool ZWaveProtocol::SetValueList(uint8_t nodeId, ZWaveCommandClass commandClass,
                                  uint8_t instance, uint16_t index, const std::string& selection) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->SetValueListSelection(valueId, selection);
-#else
+    return SetValueOnNode(nodeId, commandClass, instance, index, 0, selection);
+}
+
+bool ZWaveProtocol::PressButton(uint8_t, ZWaveCommandClass, uint8_t, uint16_t) {
+    // Buttons were OpenZWave's own value type; the Serial API has none.
     return false;
-#endif
 }
 
-bool ZWaveProtocol::PressButton(uint8_t nodeId, ZWaveCommandClass commandClass,
-                                uint8_t instance, uint16_t index) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->PressButton(valueId);
-#else
-    return true;
-#endif
-}
-
-bool ZWaveProtocol::ReleaseButton(uint8_t nodeId, ZWaveCommandClass commandClass,
-                                  uint8_t instance, uint16_t index) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->ReleaseButton(valueId);
-#else
-    return true;
-#endif
+bool ZWaveProtocol::ReleaseButton(uint8_t, ZWaveCommandClass, uint8_t, uint16_t) {
+    return false;
 }
 
 bool ZWaveProtocol::RefreshValue(uint8_t nodeId, ZWaveCommandClass commandClass,
                                  uint8_t instance, uint16_t index) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
+    if (!initialized) return false;
+    std::vector<uint8_t> get;
+    switch (commandClass) {
+        case CC::Basic: get = ZWaveCC::BasicGet(); break;
+        case CC::SwitchBinary: get = ZWaveCC::SwitchBinaryGet(); break;
+        case CC::SwitchMultilevel: get = ZWaveCC::SwitchMultilevelGet(); break;
+        case CC::SensorBinary: get = ZWaveCC::SensorBinaryGet(); break;
+        case CC::SensorMultilevel: get = ZWaveCC::SensorMultilevelGet(); break;
+        case CC::Meter: get = ZWaveCC::MeterGet(static_cast<uint8_t>(index & 0x07)); break;
+        case CC::Battery: get = ZWaveCC::BatteryGet(); break;
+        case CC::DoorLock: get = ZWaveCC::DoorLockGet(); break;
+        case CC::ThermostatSetpoint: get = ZWaveCC::ThermostatSetpointGet(static_cast<uint8_t>(index)); break;
+        case CC::ThermostatMode: get = ZWaveCC::ThermostatModeGet(); break;
+        case CC::Configuration: get = ZWaveCC::ConfigurationGet(static_cast<uint8_t>(index)); break;
+        case CC::WakeUp: get = ZWaveCC::WakeUpIntervalGet(); break;
+        default: return false;
     }
-    return OpenZWave::Manager::Get()->RefreshValue(valueId);
-#else
-    return true;
-#endif
+    return SendToNode(nodeId, get, instance > 1 ? instance : 0);
 }
 
 // ============================================================================
@@ -939,77 +1020,59 @@ bool ZWaveProtocol::RefreshValue(uint8_t nodeId, ZWaveCommandClass commandClass,
 // ============================================================================
 
 bool ZWaveProtocol::SwitchOn(uint8_t nodeId, uint8_t instance) {
-    return SetValueBool(nodeId, ZWaveCommandClass::SwitchBinary, instance, 0, true);
+    return SetValueOnNode(nodeId, CC::SwitchBinary, instance, 0, 1, "");
 }
 
 bool ZWaveProtocol::SwitchOff(uint8_t nodeId, uint8_t instance) {
-    return SetValueBool(nodeId, ZWaveCommandClass::SwitchBinary, instance, 0, false);
+    return SetValueOnNode(nodeId, CC::SwitchBinary, instance, 0, 0, "");
 }
 
 bool ZWaveProtocol::SetLevel(uint8_t nodeId, uint8_t level, uint8_t instance) {
-    // Level 0-99, with 255 meaning "restore last value"
-    if (level > 99 && level != 255) {
-        level = 99;
-    }
-    return SetValueByte(nodeId, ZWaveCommandClass::SwitchMultilevel, instance, 0, level);
+    // 0-99, with 255 meaning "restore the last level".
+    if (level > 99 && level != 255) level = 99;
+    return SetValueOnNode(nodeId, CC::SwitchMultilevel, instance, 0, level, "");
 }
 
 bool ZWaveProtocol::SetThermostatSetpoint(uint8_t nodeId, float temperature, uint8_t setpointType) {
-    return SetValueDecimal(nodeId, ZWaveCommandClass::ThermostatSetpoint, 1, setpointType, temperature);
+    return SetValueOnNode(nodeId, CC::ThermostatSetpoint, 1, setpointType, temperature, "");
 }
 
 bool ZWaveProtocol::SetThermostatMode(uint8_t nodeId, const std::string& mode) {
-    return SetValueList(nodeId, ZWaveCommandClass::ThermostatMode, 1, 0, mode);
+    return SetValueOnNode(nodeId, CC::ThermostatMode, 1, 0, 0, mode);
 }
 
-bool ZWaveProtocol::SetThermostatFanMode(uint8_t nodeId, const std::string& mode) {
-    return SetValueList(nodeId, ZWaveCommandClass::ThermostatFanMode, 1, 0, mode);
+bool ZWaveProtocol::SetThermostatFanMode(uint8_t, const std::string&) {
+    // Thermostat Fan Mode is not implemented.
+    return false;
 }
 
 bool ZWaveProtocol::LockDoor(uint8_t nodeId) {
-    return SetValueBool(nodeId, ZWaveCommandClass::DoorLock, 1, 0, true);
+    return SetValueOnNode(nodeId, CC::DoorLock, 1, 0, 1, "");
 }
 
 bool ZWaveProtocol::UnlockDoor(uint8_t nodeId) {
-    return SetValueBool(nodeId, ZWaveCommandClass::DoorLock, 1, 0, false);
+    return SetValueOnNode(nodeId, CC::DoorLock, 1, 0, 0, "");
 }
 
-bool ZWaveProtocol::SetColor(uint8_t nodeId, uint8_t red, uint8_t green,
-                             uint8_t blue, uint8_t white) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    
-    // Color values are typically at indices 2(Red), 3(Green), 4(Blue), 0(Warm White), 1(Cold White)
-    // The exact indices depend on the device
-    bool success = true;
-    
-    // Try to set each color component
-    // Note: Actual implementation depends on device's value structure
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    auto nodeIt = nodes.find(nodeId);
-    if (nodeIt == nodes.end()) return false;
-    
-    for (const auto& [valueId, value] : nodeIt->second.Values) {
-        if (value.CommandClass == ZWaveCommandClass::SwitchColor) {
-            OpenZWave::ValueID ozValueId;
-            if (FindValueId(nodeId, ZWaveCommandClass::SwitchColor, value.Instance, value.Index, ozValueId)) {
-                if (value.Label == "Red") {
-                    success &= OpenZWave::Manager::Get()->SetValue(ozValueId, red);
-                } else if (value.Label == "Green") {
-                    success &= OpenZWave::Manager::Get()->SetValue(ozValueId, green);
-                } else if (value.Label == "Blue") {
-                    success &= OpenZWave::Manager::Get()->SetValue(ozValueId, blue);
-                } else if (value.Label == "Warm White" || value.Label == "White") {
-                    success &= OpenZWave::Manager::Get()->SetValue(ozValueId, white);
-                }
+bool ZWaveProtocol::SetColor(uint8_t nodeId, uint8_t red, uint8_t green, uint8_t blue, uint8_t white) {
+    if (!initialized) return false;
+    if (!SendToNode(nodeId, ZWaveCC::SwitchColorSet(red, green, blue, white))) return false;
+    // Colour reports are per component and rarely sent; keep what was set.
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto it = nodes.find(nodeId);
+        if (it != nodes.end()) {
+            const struct { uint16_t index; const char* label; uint8_t value; } parts[] = {
+                {0, "White", white}, {2, "Red", red}, {3, "Green", green}, {4, "Blue", blue}};
+            for (const auto& part : parts) {
+                ZWaveValue& v = Slot(it->second, CC::SwitchColor, 1, part.index, ZWaveValueType::Byte, part.label, "");
+                v.ByteValue = part.value;
+                v.IsSet = true;
             }
         }
     }
-    
-    return success;
-#else
+    NotifyUpdate(nodeId);
     return true;
-#endif
 }
 
 // ============================================================================
@@ -1018,49 +1081,24 @@ bool ZWaveProtocol::SetColor(uint8_t nodeId, uint8_t red, uint8_t green,
 
 std::vector<ZWaveAssociationGroup> ZWaveProtocol::GetAssociationGroups(uint8_t nodeId) const {
     std::vector<ZWaveAssociationGroup> groups;
-    
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return groups;
-    
-    uint8_t numGroups = OpenZWave::Manager::Get()->GetNumGroups(homeId, nodeId);
-    
-    for (uint8_t i = 1; i <= numGroups; i++) {
-        ZWaveAssociationGroup group;
-        group.GroupIndex = i;
-        group.Label = OpenZWave::Manager::Get()->GetGroupLabel(homeId, nodeId, i);
-        group.MaxAssociations = OpenZWave::Manager::Get()->GetMaxAssociations(homeId, nodeId, i);
-        
-        // Get current members
-        uint8_t* associations;
-        uint32_t numAssociations;
-        OpenZWave::Manager::Get()->GetAssociations(homeId, nodeId, i, &associations);
-        // Note: OpenZWave API returns count differently - check actual implementation
-        
-        groups.push_back(group);
+    std::lock_guard<std::mutex> lock(nodesMutex);
+    auto it = associations.find(nodeId);
+    if (it != associations.end()) {
+        for (const auto& [index, group] : it->second) groups.push_back(group);
     }
-#endif
-    
     return groups;
 }
 
 bool ZWaveProtocol::AddAssociation(uint8_t nodeId, uint8_t groupIndex, uint8_t targetNodeId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    OpenZWave::Manager::Get()->AddAssociation(homeId, nodeId, groupIndex, targetNodeId);
+    if (!initialized || !SendToNode(nodeId, ZWaveCC::AssociationSet(groupIndex, targetNodeId))) return false;
+    ConfirmLater(nodeId, ZWaveCC::AssociationGet(groupIndex), 500);
     return true;
-#else
-    return true;
-#endif
 }
 
 bool ZWaveProtocol::RemoveAssociation(uint8_t nodeId, uint8_t groupIndex, uint8_t targetNodeId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    OpenZWave::Manager::Get()->RemoveAssociation(homeId, nodeId, groupIndex, targetNodeId);
+    if (!initialized || !SendToNode(nodeId, ZWaveCC::AssociationRemove(groupIndex, targetNodeId))) return false;
+    ConfirmLater(nodeId, ZWaveCC::AssociationGet(groupIndex), 500);
     return true;
-#else
-    return true;
-#endif
 }
 
 // ============================================================================
@@ -1068,229 +1106,136 @@ bool ZWaveProtocol::RemoveAssociation(uint8_t nodeId, uint8_t groupIndex, uint8_
 // ============================================================================
 
 bool ZWaveProtocol::SetConfigParam(uint8_t nodeId, uint8_t paramId, int32_t value, uint8_t size) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    return OpenZWave::Manager::Get()->SetConfigParam(homeId, nodeId, paramId, value, size);
-#else
-    return true;
-#endif
+    if (!initialized) return false;
+    if (size == 1 || size == 2 || size == 4) {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        configSizes[{nodeId, paramId}] = size;
+    }
+    return SetValueOnNode(nodeId, CC::Configuration, 1, paramId, value, "");
 }
 
 bool ZWaveProtocol::RequestConfigParam(uint8_t nodeId, uint8_t paramId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    OpenZWave::Manager::Get()->RequestConfigParam(homeId, nodeId, paramId);
-    return true;
-#else
-    return true;
-#endif
+    return initialized && SendToNode(nodeId, ZWaveCC::ConfigurationGet(paramId));
 }
 
 // ============================================================================
 // NETWORK OPERATIONS
 // ============================================================================
 
-bool ZWaveProtocol::HealNetwork(bool doReturnRoutes) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    OpenZWave::Manager::Get()->HealNetwork(homeId, doReturnRoutes);
+bool ZWaveProtocol::HealNetwork(bool) {
+    if (!initialized) return false;
+    // One node at a time, a few seconds apart: each update floods the mesh.
+    std::vector<uint8_t> listening;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        for (const auto& [id, node] : nodes) {
+            if (id != controllerNodeId && node.IsListening && !node.IsFailed) listening.push_back(id);
+        }
+    }
+    int delay = 0;
+    for (uint8_t id : listening) {
+        Post([this, id] { RequestNodeNeighborUpdate(id); }, delay);
+        delay += 5000;
+    }
     return true;
-#else
-    return true;
-#endif
 }
 
-bool ZWaveProtocol::HealNode(uint8_t nodeId, bool doReturnRoutes) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    OpenZWave::Manager::Get()->HealNetworkNode(homeId, nodeId, doReturnRoutes);
-    return true;
-#else
-    return true;
-#endif
+bool ZWaveProtocol::HealNode(uint8_t nodeId, bool) {
+    return RequestNodeNeighborUpdate(nodeId);
 }
 
 ZWaveNetworkStats ZWaveProtocol::GetNetworkStats() const {
     ZWaveNetworkStats stats;
     stats.HomeId = homeId;
     stats.ControllerNodeId = controllerNodeId;
-    
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    stats.TotalNodes = static_cast<int>(nodes.size());
-    
-    for (const auto& [nodeId, node] : nodes) {
-        if (node.IsFailed) {
-            stats.FailedNodes++;
-        } else if (!node.IsListening && !node.IsAwake) {
-            stats.SleepingNodes++;
-        } else {
-            stats.ActiveNodes++;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        stats.TotalNodes = static_cast<int>(nodes.size());
+        for (const auto& [nodeId, node] : nodes) {
+            if (node.IsFailed) stats.FailedNodes++;
+            else if (!node.IsListening && !node.IsFrequentListening && !node.IsAwake) stats.SleepingNodes++;
+            else stats.ActiveNodes++;
+            if (node.LastSeen > stats.LastActivity) stats.LastActivity = node.LastSeen;
         }
     }
-    
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    // Get driver statistics if available
-    // OpenZWave::Manager::Get()->GetDriverStatistics(homeId, ...);
-#endif
-    
+    if (controller) {
+        const auto link = controller->GetStats();
+        stats.MessagesSent = link.FramesSent;
+        stats.MessagesReceived = link.FramesReceived;
+        stats.MessagesFailed = link.Retransmissions + link.BadChecksums;
+    }
     return stats;
 }
 
 bool ZWaveProtocol::TestNetwork(uint8_t nodeId, uint8_t count) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    if (!initialized || homeId == 0) return false;
-    
-    if (nodeId == 0) {
-        // Test all nodes
-        OpenZWave::Manager::Get()->TestNetwork(homeId, count);
-    } else {
-        OpenZWave::Manager::Get()->TestNetworkNode(homeId, nodeId, count);
+    if (!initialized) return false;
+    std::vector<uint8_t> targets;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        for (const auto& [id, node] : nodes) {
+            if (id == controllerNodeId) continue;
+            if ((nodeId == 0 || id == nodeId) && (node.IsListening || node.IsFrequentListening)) targets.push_back(id);
+        }
     }
+    Post([this, targets, count] {
+        for (uint8_t id : targets) {
+            for (uint8_t i = 0; i < count; ++i) Deliver(id, ZWaveCC::NoOperationFrame());
+        }
+    });
     return true;
-#else
-    return true;
-#endif
 }
 
 // ============================================================================
 // SCENES
 // ============================================================================
 
-uint8_t ZWaveProtocol::CreateScene(const std::string& label) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    uint8_t sceneId = OpenZWave::Manager::Get()->CreateScene();
-    if (sceneId > 0) {
-        OpenZWave::Manager::Get()->SetSceneLabel(sceneId, label);
-    }
-    return sceneId;
-#else
-    static uint8_t nextSceneId = 1;
-    return nextSceneId++;
-#endif
-}
-
-bool ZWaveProtocol::DeleteScene(uint8_t sceneId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    return OpenZWave::Manager::Get()->RemoveScene(sceneId);
-#else
-    return true;
-#endif
-}
-
-bool ZWaveProtocol::ActivateScene(uint8_t sceneId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    return OpenZWave::Manager::Get()->ActivateScene(sceneId);
-#else
-    return true;
-#endif
-}
-
-std::vector<ZWaveScene> ZWaveProtocol::GetScenes() const {
-    std::vector<ZWaveScene> scenes;
-    
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    // GetAllScenes allocates the array itself and hands it back through the
-    // out-parameter — which is why its contract asks the caller to delete[]
-    // it. Passing a buffer of our own would simply be overwritten and lost.
-    uint8_t* sceneIds = nullptr;
-    uint8_t numScenes = OpenZWave::Manager::Get()->GetAllScenes(&sceneIds);
-    if (sceneIds == nullptr) return scenes;
-
-    for (uint8_t i = 0; i < numScenes; i++) {
-        ZWaveScene scene;
-        scene.SceneId = sceneIds[i];
-        scene.Label = OpenZWave::Manager::Get()->GetSceneLabel(sceneIds[i]);
-        scenes.push_back(scene);
-    }
-    
-    delete[] sceneIds;
-#endif
-    
-    return scenes;
-}
-
-bool ZWaveProtocol::AddValueToScene(uint8_t sceneId, const ZWaveValue& value) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(value.NodeId, value.CommandClass, value.Instance, value.Index, valueId)) {
-        return false;
-    }
-    
-    switch (value.Type) {
-        // OpenZWave 1.6 overloads AddSceneValue on the value's type; there are
-        // no per-type AddSceneValueBool/Byte/Int/Float entry points.
-        case ZWaveValueType::Boolean:
-            return OpenZWave::Manager::Get()->AddSceneValue(
-                sceneId, valueId, static_cast<bool>(value.BoolValue));
-        case ZWaveValueType::Byte:
-            return OpenZWave::Manager::Get()->AddSceneValue(
-                sceneId, valueId, static_cast<uint8>(value.ByteValue));
-        case ZWaveValueType::Int:
-            return OpenZWave::Manager::Get()->AddSceneValue(
-                sceneId, valueId, static_cast<int32>(value.IntValue));
-        case ZWaveValueType::Decimal:
-            return OpenZWave::Manager::Get()->AddSceneValue(
-                sceneId, valueId, static_cast<float>(value.DecimalValue));
-        default:
-            return false;
-    }
-#else
-    return true;
-#endif
-}
-
-bool ZWaveProtocol::RemoveValueFromScene(uint8_t sceneId, uint64_t valueId) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    // Would need to reconstruct ValueID from our stored ID
-    // This is a simplified implementation
-    return false;
-#else
-    return true;
-#endif
-}
+// Controller-side scenes were OpenZWave's own feature. The home's scenes are
+// kept by SmartHome Center and sent as ordinary commands.
+uint8_t ZWaveProtocol::CreateScene(const std::string&) { return 0; }
+bool ZWaveProtocol::DeleteScene(uint8_t) { return false; }
+bool ZWaveProtocol::ActivateScene(uint8_t) { return false; }
+std::vector<ZWaveScene> ZWaveProtocol::GetScenes() const { return {}; }
+bool ZWaveProtocol::AddValueToScene(uint8_t, const ZWaveValue&) { return false; }
+bool ZWaveProtocol::RemoveValueFromScene(uint8_t, uint64_t) { return false; }
 
 // ============================================================================
 // POLLING
 // ============================================================================
 
 bool ZWaveProtocol::EnablePoll(uint8_t nodeId, ZWaveCommandClass commandClass,
-                               uint8_t instance, uint16_t index, uint8_t intensity) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->EnablePoll(valueId, intensity);
-#else
+                               uint8_t instance, uint16_t index, uint8_t) {
+    ZWaveValue key;
+    key.HomeId = homeId;
+    key.NodeId = nodeId;
+    key.CommandClass = commandClass;
+    key.Instance = instance;
+    key.Index = index;
+    std::lock_guard<std::mutex> lock(nodesMutex);
+    if (!nodes.count(nodeId)) return false;
+    polledValues.insert(key.GetId());
     return true;
-#endif
 }
 
 bool ZWaveProtocol::DisablePoll(uint8_t nodeId, ZWaveCommandClass commandClass,
                                 uint8_t instance, uint16_t index) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, commandClass, instance, index, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->DisablePoll(valueId);
-#else
-    return true;
-#endif
+    ZWaveValue key;
+    key.HomeId = homeId;
+    key.NodeId = nodeId;
+    key.CommandClass = commandClass;
+    key.Instance = instance;
+    key.Index = index;
+    std::lock_guard<std::mutex> lock(nodesMutex);
+    return polledValues.erase(key.GetId()) > 0;
 }
 
 void ZWaveProtocol::SetPollInterval(int milliseconds) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::Manager::Get()->SetPollInterval(milliseconds, true);
-#endif
+    // Every poll is radio traffic for the whole mesh; a few seconds is the
+    // floor.
+    pollIntervalMs = std::max(5000, milliseconds);
 }
 
 int ZWaveProtocol::GetPollInterval() const {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    return OpenZWave::Manager::Get()->GetPollInterval();
-#else
-    return 500;
-#endif
+    return pollIntervalMs;
 }
 
 // ============================================================================
@@ -1298,734 +1243,910 @@ int ZWaveProtocol::GetPollInterval() const {
 // ============================================================================
 
 bool ZWaveProtocol::SetWakeUpInterval(uint8_t nodeId, uint32_t seconds) {
-    // Wake-up interval is typically at index 0 of WakeUp command class
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    OpenZWave::ValueID valueId;
-    if (!FindValueId(nodeId, ZWaveCommandClass::WakeUp, 1, 0, valueId)) {
-        return false;
-    }
-    return OpenZWave::Manager::Get()->SetValue(valueId, static_cast<int32_t>(seconds));
-#else
-    return true;
-#endif
+    return SetValueOnNode(nodeId, CC::WakeUp, 1, 0, seconds, "");
 }
 
 uint32_t ZWaveProtocol::GetWakeUpInterval(uint8_t nodeId) const {
-    const ZWaveValue* value = GetValue(nodeId, ZWaveCommandClass::WakeUp, 1, 0);
-    if (value) {
-        return static_cast<uint32_t>(value->IntValue);
-    }
-    return 0;
+    const ZWaveValue* value = GetValue(nodeId, CC::WakeUp, 1, 0);
+    return value ? static_cast<uint32_t>(value->IntValue) : 0;
 }
 
 // ============================================================================
-// OPENZWAVE NOTIFICATION HANDLER
+// TALKING TO NODES
 // ============================================================================
 
-#ifdef ULTRACANVAS_WITH_ZWAVE
+bool ZWaveProtocol::IsAsleep(uint8_t nodeId) const {
+    std::lock_guard<std::mutex> lock(nodesMutex);
+    auto it = nodes.find(nodeId);
+    if (it == nodes.end()) return false;
+    const ZWaveNode& node = it->second;
+    return !node.IsListening && !node.IsFrequentListening && !node.IsAwake;
+}
 
-void ZWaveProtocol::OnNotification(const OpenZWave::Notification* notification, void* context) {
-    ZWaveProtocol* protocol = static_cast<ZWaveProtocol*>(context);
-    if (protocol) {
-        protocol->ProcessNotification(notification);
+bool ZWaveProtocol::SendToNode(uint8_t nodeId, const std::vector<uint8_t>& command, uint8_t endpoint) {
+    std::vector<uint8_t> frame;
+    if (endpoint > 1) {
+        // Multi Channel: from the controller's root to the node's endpoint.
+        frame = {static_cast<uint8_t>(CC::MultiChannel), 0x0D, 0x00, endpoint};
+    }
+    frame.insert(frame.end(), command.begin(), command.end());
+    if (IsAsleep(nodeId)) {
+        // It cannot hear anything now; it gets this when it next wakes up.
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto& queue = wakeUpQueue[nodeId];
+        if (queue.size() < 32) queue.push_back(std::move(frame));
+        return true;
+    }
+    return Deliver(nodeId, frame);
+}
+
+bool ZWaveProtocol::Deliver(uint8_t nodeId, const std::vector<uint8_t>& command) {
+    if (!controller || !controller->IsOpen() || command.empty() || command.size() > kMaxCommandBytes) return false;
+    std::vector<uint8_t> payload{nodeId, static_cast<uint8_t>(command.size())};
+    payload.insert(payload.end(), command.begin(), command.end());
+    payload.push_back(kTransmitOptions);
+    std::vector<uint8_t> report;
+    const bool sent = controller->RequestWithCallback(F::SendData, payload, true, &report, kSendDataTimeoutMs);
+    // The transmit report's first byte: 0 means the node acknowledged it.
+    const bool acknowledged = sent && !report.empty() && report[0] == 0x00;
+
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto it = nodes.find(nodeId);
+        if (it != nodes.end()) {
+            ZWaveNode& node = it->second;
+            if (acknowledged) {
+                missedReplies[nodeId] = 0;
+                node.LastSeen = std::chrono::system_clock::now();
+                if (node.IsFailed) { node.IsFailed = false; changed = true; }
+            } else if (++missedReplies[nodeId] >= 2 && !node.IsFailed &&
+                       (node.IsListening || node.IsFrequentListening)) {
+                // Two misses in a row: one is a busy mesh, two is a node
+                // that is off or out of reach.
+                node.IsFailed = true;
+                changed = true;
+            }
+        }
+    }
+    if (changed) NotifyUpdate(nodeId);
+    return acknowledged;
+}
+
+void ZWaveProtocol::ConfirmLater(uint8_t nodeId, std::vector<uint8_t> get, int delayMs) {
+    Post([this, nodeId, get] { SendToNode(nodeId, get); }, delayMs);
+}
+
+void ZWaveProtocol::InterviewNode(uint8_t nodeId, bool configure) {
+    if (!controller) return;
+    // Its node information frame first: which command classes it supports.
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        nodeInfoAnswer.erase(nodeId);
+    }
+    std::vector<uint8_t> r;
+    if (controller->Request(F::RequestNodeInfo, {nodeId}, &r) && !r.empty() && r[0] != 0) {
+        std::unique_lock<std::mutex> lock(nodesMutex);
+        nodeInfoArrived.wait_for(lock, std::chrono::milliseconds(kNodeInfoTimeoutMs),
+                                 [&] { return nodeInfoAnswer.count(nodeId) > 0 || stopWorker.load(); });
+    }
+    if (stopWorker) return;
+
+    ZWaveNode node;
+    if (!CopyNode(nodeId, node)) return;
+    auto has = [&](CC cc) { return node.CommandClasses.count(cc) > 0; };
+
+    if (has(CC::ManufacturerSpecific)) SendToNode(nodeId, ZWaveCC::ManufacturerSpecificGet());
+    if (configure) {
+        // Group 1 is the lifeline: where the node sends its reports. Without
+        // the controller in it, a node changes and nobody hears.
+        if (has(CC::Association)) {
+            SendToNode(nodeId, ZWaveCC::AssociationSet(1, controllerNodeId));
+            SendToNode(nodeId, ZWaveCC::AssociationGroupingsGet());
+        }
+        // A sleeping node wakes to tell somebody; make that somebody us.
+        if (has(CC::WakeUp)) SendToNode(nodeId, ZWaveCC::WakeUpIntervalSet(kWakeUpIntervalSeconds, controllerNodeId));
+    }
+    ReadValues(nodeId);
+
+    ZWaveNode ready;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto it = nodes.find(nodeId);
+        if (it == nodes.end()) return;
+        it->second.IsReady = true;
+        ready = it->second;
+    }
+    // The device object was made from the device class; the node
+    // information frame may have shown a closer category (a metered plug).
+    EnsureDeviceObject(ready);
+    if (onNodeReady) onNodeReady(ready);
+    NotifyUpdate(nodeId);
+}
+
+void ZWaveProtocol::ReadValues(uint8_t nodeId) {
+    ZWaveNode node;
+    if (!CopyNode(nodeId, node)) return;
+    auto has = [&](CC cc) { return node.CommandClasses.count(cc) > 0; };
+    if (has(CC::SwitchBinary)) SendToNode(nodeId, ZWaveCC::SwitchBinaryGet());
+    if (has(CC::SwitchMultilevel)) SendToNode(nodeId, ZWaveCC::SwitchMultilevelGet());
+    if (has(CC::SensorBinary)) SendToNode(nodeId, ZWaveCC::SensorBinaryGet());
+    if (has(CC::SensorMultilevel)) SendToNode(nodeId, ZWaveCC::SensorMultilevelGet());
+    if (has(CC::Meter)) {
+        SendToNode(nodeId, ZWaveCC::MeterGet(0));   // kWh
+        SendToNode(nodeId, ZWaveCC::MeterGet(2));   // W
+    }
+    if (has(CC::Battery)) SendToNode(nodeId, ZWaveCC::BatteryGet());
+    if (has(CC::DoorLock)) SendToNode(nodeId, ZWaveCC::DoorLockGet());
+    if (has(CC::ThermostatSetpoint)) SendToNode(nodeId, ZWaveCC::ThermostatSetpointGet(1));
+    if (has(CC::ThermostatMode)) SendToNode(nodeId, ZWaveCC::ThermostatModeGet());
+    if (has(CC::ThermostatOperatingState)) SendToNode(nodeId, {static_cast<uint8_t>(CC::ThermostatOperatingState), 0x02});
+}
+
+void ZWaveProtocol::NodeWokeUp(uint8_t nodeId) {
+    bool interviewed = false;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto it = nodes.find(nodeId);
+        if (it == nodes.end()) return;
+        it->second.IsAwake = true;
+        interviewed = it->second.IsReady;
+    }
+    if (interviewed) ReadValues(nodeId);
+    else InterviewNode(nodeId, true);
+
+    // Whatever was asked of it while it slept.
+    std::vector<std::vector<uint8_t>> waiting;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto it = wakeUpQueue.find(nodeId);
+        if (it != wakeUpQueue.end()) {
+            waiting = std::move(it->second);
+            wakeUpQueue.erase(it);
+        }
+    }
+    for (const auto& command : waiting) Deliver(nodeId, command);
+
+    // Let it go back to sleep: a battery lasts years only if it does.
+    Deliver(nodeId, ZWaveCC::WakeUpNoMoreInformation());
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto it = nodes.find(nodeId);
+        if (it != nodes.end()) it->second.IsAwake = false;
+    }
+    NotifyUpdate(nodeId);
+}
+
+// ============================================================================
+// WHAT THE CONTROLLER SAYS
+// ============================================================================
+
+void ZWaveProtocol::OnControllerFrame(const ZWaveSerial::Frame& frame) {
+    if (frame.Type != ZWaveSerial::FrameType::Request) return;
+    switch (frame.Function) {
+        case F::ApplicationCommandHandler: HandleApplicationCommand(frame.Payload); break;
+        case F::ApplicationUpdate: HandleApplicationUpdate(frame.Payload); break;
+        case F::AddNodeToNetwork: HandleAddNode(frame.Payload); break;
+        case F::RemoveNodeFromNetwork: HandleRemoveNode(frame.Payload); break;
+        default: break;   // neighbour updates and the like: nothing to keep
     }
 }
 
-void ZWaveProtocol::ProcessNotification(const OpenZWave::Notification* notification) {
-    switch (notification->GetType()) {
-        case OpenZWave::Notification::Type_ValueAdded:
-            HandleValueAdded(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_ValueRemoved:
-            HandleValueRemoved(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_ValueChanged:
-        case OpenZWave::Notification::Type_ValueRefreshed:
-            HandleValueChanged(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_NodeAdded:
-            HandleNodeAdded(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_NodeRemoved:
-            HandleNodeRemoved(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_NodeEvent:
-            HandleNodeEvent(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_DriverReady:
-            HandleDriverReady(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_DriverFailed:
-            HandleDriverFailed(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_AllNodesQueried:
-        case OpenZWave::Notification::Type_AllNodesQueriedSomeDead:
-        case OpenZWave::Notification::Type_AwakeNodesQueried:
-            HandleAllNodesQueried(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_ControllerCommand:
-            HandleControllerCommand(notification);
-            break;
-            
-        case OpenZWave::Notification::Type_NodeNaming:
-        case OpenZWave::Notification::Type_NodeProtocolInfo:
-        case OpenZWave::Notification::Type_EssentialNodeQueriesComplete:
-        case OpenZWave::Notification::Type_NodeQueriesComplete:
-            // Update node info
+void ZWaveProtocol::OnPortLost(const std::string& reason) {
+    portLost = true;
+    lastReconnect = Clock::now();
+    Post([this, reason] {
+        if (onError) onError(-4, "Z-Wave: " + reason);
+        std::vector<uint8_t> ids;
+        {
+            std::lock_guard<std::mutex> lock(nodesMutex);
+            for (const auto& [id, node] : nodes) {
+                if (id != controllerNodeId) ids.push_back(id);
+            }
+        }
+        for (uint8_t id : ids) NotifyUpdate(id);
+    });
+}
+
+void ZWaveProtocol::HandleApplicationCommand(const std::vector<uint8_t>& payload) {
+    // Receive status, source node, length, the command.
+    if (payload.size() < 4) return;
+    const uint8_t nodeId = payload[1];
+    size_t length = payload[2];
+    if (3 + length > payload.size()) length = payload.size() - 3;
+    const std::vector<uint8_t> command(payload.begin() + 3, payload.begin() + 3 + static_cast<std::ptrdiff_t>(length));
+
+    struct Supervised { uint8_t endpoint; uint8_t session; };
+    std::vector<Supervised> replies;
+    std::vector<ZWaveValue> changedValues;
+    bool changed = false;
+    bool wokeUp = false;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto it = nodes.find(nodeId);
+        if (it == nodes.end()) return;   // not a node of this network
+        ZWaveNode& node = it->second;
+        node.LastSeen = std::chrono::system_clock::now();
+        missedReplies[nodeId] = 0;
+        if (node.IsFailed) { node.IsFailed = false; changed = true; }
+        touchedValues.clear();
+        for (const ZWaveCC::Unwrapped& part : ZWaveCC::Unwrap(command)) {
+            if (part.Supervised) replies.push_back({part.Endpoint, part.SessionId});
+            ZWaveCC::Report report;
+            if (!ZWaveCC::ParseReport(part.Command, report)) continue;
+            if (report.What == ZWaveCC::Report::Kind::WakeUpNotification) {
+                wokeUp = true;
+                node.IsAwake = true;
+                node.LastWakeUp = node.LastSeen;
+                continue;
+            }
+            if (ApplyReport(node, part.Command[0], part.Endpoint, report)) changed = true;
+        }
+        changedValues.swap(touchedValues);
+    }
+
+    if (replies.empty() && !changed && !wokeUp) return;
+    Post([this, nodeId, replies, changedValues, changed, wokeUp] {
+        for (const Supervised& reply : replies) {
+            std::vector<uint8_t> frame;
+            if (reply.endpoint > 0) frame = {static_cast<uint8_t>(CC::MultiChannel), 0x0D, 0x00, reply.endpoint};
+            const auto report = ZWaveCC::SupervisionReport(reply.session);
+            frame.insert(frame.end(), report.begin(), report.end());
+            Deliver(nodeId, frame);
+        }
+        for (const ZWaveValue& value : changedValues) NotifyValueChanged(value);
+        if (changed) NotifyUpdate(nodeId);
+        if (wokeUp) NodeWokeUp(nodeId);
+    });
+}
+
+void ZWaveProtocol::HandleApplicationUpdate(const std::vector<uint8_t>& payload) {
+    // Status, node, length, then (for node information) the device classes
+    // and the command classes.
+    if (payload.size() < 2) return;
+    const uint8_t status = payload[0];
+    const uint8_t nodeId = payload[1];
+    switch (status) {
+        case 0x84: {   // node information received
+            bool sleeping = false;
             {
-                uint8_t nodeId = notification->GetNodeId();
                 std::lock_guard<std::mutex> lock(nodesMutex);
                 auto it = nodes.find(nodeId);
-                if (it != nodes.end()) {
-                    UpdateNodeInfo(it->second);
-                    
-                    if (notification->GetType() == OpenZWave::Notification::Type_NodeQueriesComplete) {
-                        it->second.IsReady = true;
-                        if (onNodeReady) {
-                            onNodeReady(it->second);
-                        }
-                    }
+                if (it != nodes.end() && payload.size() >= 6) {
+                    const size_t length = payload[2];
+                    const size_t available = payload.size() - 6;
+                    const size_t classes = length >= 3 ? std::min(length - 3, available) : 0;
+                    ApplyNodeInformation(it->second, payload[3], payload[4], payload[5], payload.data() + 6, classes);
+                    it->second.LastSeen = std::chrono::system_clock::now();
+                    sleeping = !it->second.IsListening && !it->second.IsFrequentListening && !it->second.IsAwake;
                 }
+                nodeInfoAnswer[nodeId] = true;
             }
+            nodeInfoArrived.notify_all();
+            // A sleeping node only sends this when its button is pressed: it
+            // is awake for a moment, so treat it as a wake-up.
+            if (sleeping) Post([this, nodeId] { NodeWokeUp(nodeId); });
+            else Post([this, nodeId] { NotifyUpdate(nodeId); });
             break;
-            
+        }
+        case 0x81: {   // the node did not answer a node information request
+            {
+                std::lock_guard<std::mutex> lock(nodesMutex);
+                nodeInfoAnswer[nodeId] = false;
+            }
+            nodeInfoArrived.notify_all();
+            break;
+        }
+        case 0x40:   // another controller included a node into this network
+            Post([this, nodeId] { FinishInclusion(nodeId); });
+            break;
+        case 0x20:   // another controller removed one
+            Post([this, nodeId] { ForgetNode(nodeId); });
+            break;
         default:
             break;
     }
-    
-    // Notify generic callback
-    if (onNotification) {
-        ZWaveNotificationType type;
-        switch (notification->GetType()) {
-            case OpenZWave::Notification::Type_ValueAdded: type = ZWaveNotificationType::ValueAdded; break;
-            case OpenZWave::Notification::Type_ValueRemoved: type = ZWaveNotificationType::ValueRemoved; break;
-            case OpenZWave::Notification::Type_ValueChanged: type = ZWaveNotificationType::ValueChanged; break;
-            case OpenZWave::Notification::Type_NodeAdded: type = ZWaveNotificationType::NodeAdded; break;
-            case OpenZWave::Notification::Type_NodeRemoved: type = ZWaveNotificationType::NodeRemoved; break;
-            default: type = ZWaveNotificationType::Notification; break;
+}
+
+void ZWaveProtocol::HandleAddNode(const std::vector<uint8_t>& payload) {
+    // Callback id, status, node id, length, basic, generic, specific, classes.
+    if (payload.size() < 2) return;
+    const uint8_t status = payload[1];
+    const uint8_t nodeId = payload.size() > 2 ? payload[2] : 0;
+    switch (status) {
+        case 0x01:   // ready: waiting for a device's button
+            controllerState = ZWaveControllerState::Waiting;
+            Post([this] { if (onControllerState) onControllerState(ZWaveControllerState::Waiting, "Press the device's inclusion button"); });
+            break;
+        case 0x02:   // a device answered
+            controllerState = ZWaveControllerState::InProgress;
+            Post([this] { if (onControllerState) onControllerState(ZWaveControllerState::InProgress, "Device found"); });
+            break;
+        case 0x03:   // adding a slave
+        case 0x04:   // adding a controller
+            if (nodeId != 0) {
+                pairingNode = nodeId;
+                std::lock_guard<std::mutex> lock(nodesMutex);
+                ZWaveNode& node = nodes[nodeId];
+                node.HomeId = homeId;
+                node.NodeId = nodeId;
+                if (payload.size() >= 7) {
+                    const size_t length = payload[3];
+                    const size_t classes = length >= 3 ? std::min(length - 3, payload.size() - 7) : 0;
+                    ApplyNodeInformation(node, payload[4], payload[5], payload[6], payload.data() + 7, classes);
+                }
+            }
+            break;
+        case 0x05:   // the protocol part is done: tell the stick to finish
+            Post([this] { if (controller) controller->Send(F::AddNodeToNetwork, {0x05}, true); });
+            break;
+        case 0x06: {  // done
+            const uint8_t added = nodeId != 0 ? nodeId : pairingNode;
+            Post([this, added] {
+                if (controller) controller->Send(F::AddNodeToNetwork, {0x05, 0x00}, false);
+                including = false;
+                controllerState = ZWaveControllerState::Completed;
+                if (onControllerState) onControllerState(ZWaveControllerState::Completed, "Device added");
+                if (added != 0 && added != controllerNodeId) FinishInclusion(added);
+            });
+            break;
         }
-        
-        const ZWaveNode* node = GetNode(notification->GetNodeId());
-        onNotification(type, node, nullptr);
+        case 0x07:   // failed
+            Post([this] {
+                if (controller) controller->Send(F::AddNodeToNetwork, {0x05, 0x00}, false);
+                including = false;
+                controllerState = ZWaveControllerState::Failed;
+                if (onControllerState) onControllerState(ZWaveControllerState::Failed, "Inclusion failed");
+                if (onInclusionResult) onInclusionResult(false, 0, "Inclusion failed");
+            });
+            break;
+        default:
+            break;
     }
 }
 
-void ZWaveProtocol::HandleValueAdded(const OpenZWave::Notification* notification) {
-    uint8_t nodeId = notification->GetNodeId();
-    OpenZWave::ValueID valueId = notification->GetValueID();
-    
-    ZWaveValue value = ConvertValue(valueId);
-    
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    auto it = nodes.find(nodeId);
-    if (it != nodes.end()) {
-        it->second.Values[value.GetId()] = value;
-        it->second.CommandClasses.insert(value.CommandClass);
-    }
-}
-
-void ZWaveProtocol::HandleValueRemoved(const OpenZWave::Notification* notification) {
-    uint8_t nodeId = notification->GetNodeId();
-    OpenZWave::ValueID valueId = notification->GetValueID();
-    
-    ZWaveValue value = ConvertValue(valueId);
-    
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    auto it = nodes.find(nodeId);
-    if (it != nodes.end()) {
-        it->second.Values.erase(value.GetId());
-    }
-}
-
-void ZWaveProtocol::HandleValueChanged(const OpenZWave::Notification* notification) {
-    uint8_t nodeId = notification->GetNodeId();
-    OpenZWave::ValueID valueId = notification->GetValueID();
-    
-    ZWaveValue value = ConvertValue(valueId);
-    
-    {
-        std::lock_guard<std::mutex> lock(nodesMutex);
-        auto it = nodes.find(nodeId);
-        if (it != nodes.end()) {
-            it->second.Values[value.GetId()] = value;
-            it->second.LastSeen = std::chrono::system_clock::now();
+void ZWaveProtocol::HandleRemoveNode(const std::vector<uint8_t>& payload) {
+    if (payload.size() < 2) return;
+    const uint8_t status = payload[1];
+    const uint8_t nodeId = payload.size() > 2 ? payload[2] : 0;
+    switch (status) {
+        case 0x01:
+            controllerState = ZWaveControllerState::Waiting;
+            break;
+        case 0x02:
+            controllerState = ZWaveControllerState::InProgress;
+            break;
+        case 0x03:   // removing a slave
+        case 0x04:   // removing a controller
+            if (nodeId != 0) pairingNode = nodeId;
+            break;
+        case 0x06: {  // done
+            const uint8_t removed = nodeId != 0 ? nodeId : pairingNode;
+            Post([this, removed] {
+                if (controller) controller->Send(F::RemoveNodeFromNetwork, {0x05, 0x00}, false);
+                excluding = false;
+                controllerState = ZWaveControllerState::Completed;
+                // A device reset out of some other network excludes as node 0:
+                // nothing of ours went.
+                if (removed != 0) ForgetNode(removed);
+            });
+            break;
         }
+        case 0x07:
+            Post([this] {
+                if (controller) controller->Send(F::RemoveNodeFromNetwork, {0x05, 0x00}, false);
+                excluding = false;
+                controllerState = ZWaveControllerState::Failed;
+            });
+            break;
+        default:
+            break;
     }
-    
-    NotifyValueChanged(value);
 }
 
-void ZWaveProtocol::HandleNodeAdded(const OpenZWave::Notification* notification) {
-    uint8_t nodeId = notification->GetNodeId();
-    
+void ZWaveProtocol::FinishInclusion(uint8_t nodeId) {
     ZWaveNode node;
-    node.HomeId = homeId;
-    node.NodeId = nodeId;
-    
-    UpdateNodeInfo(node);
-    
+    if (!CopyNode(nodeId, node)) {
+        node.HomeId = homeId;
+        node.NodeId = nodeId;
+    }
+    ReadProtocolInfo(node);   // listening, routing, device class, neighbours
     {
         std::lock_guard<std::mutex> lock(nodesMutex);
-        nodes[nodeId] = node;
+        ZWaveNode& stored = nodes[nodeId];
+        const auto classes = stored.CommandClasses;
+        stored = node;
+        if (!classes.empty()) stored.CommandClasses = classes;
+        stored.LastSeen = std::chrono::system_clock::now();
+        // Freshly included, a sleeping node stays awake for a while: use it.
+        stored.IsAwake = !stored.IsListening && !stored.IsFrequentListening;
+        node = stored;
     }
-    
-    NotifyNodeAdded(node);
-    
-    // Add to discovered devices
+    EnsureDeviceObject(node);
+    const SmartHomeDeviceInfo info = ConvertToDeviceInfo(node);
     {
         std::lock_guard<std::mutex> lock(discoveredMutex);
-        discoveredDevices.push_back(ConvertToDeviceInfo(node));
+        discoveredDevices.push_back(info);
+    }
+    NotifyNodeAdded(node);
+    if (onDeviceJoin) onDeviceJoin(info);
+    if (onInclusionResult) onInclusionResult(true, nodeId, "Device included");
+
+    InterviewNode(nodeId, true);
+    if (!IsAsleep(nodeId)) {
+        bool sleeper = false;
+        {
+            std::lock_guard<std::mutex> lock(nodesMutex);
+            auto it = nodes.find(nodeId);
+            if (it != nodes.end()) {
+                sleeper = !it->second.IsListening && !it->second.IsFrequentListening;
+                if (sleeper) it->second.IsAwake = false;
+            }
+        }
+        if (sleeper) Deliver(nodeId, ZWaveCC::WakeUpNoMoreInformation());
     }
 }
 
-void ZWaveProtocol::HandleNodeRemoved(const OpenZWave::Notification* notification) {
-    uint8_t nodeId = notification->GetNodeId();
-    
-    ZWaveNode removedNode;
-    
+void ZWaveProtocol::ForgetNode(uint8_t nodeId) {
+    ZWaveNode removed;
+    bool known = false;
     {
         std::lock_guard<std::mutex> lock(nodesMutex);
         auto it = nodes.find(nodeId);
         if (it != nodes.end()) {
-            removedNode = it->second;
+            removed = it->second;
             nodes.erase(it);
+            known = true;
         }
+        wakeUpQueue.erase(nodeId);
+        missedReplies.erase(nodeId);
+        associations.erase(nodeId);
     }
-    
-    NotifyNodeRemoved(removedNode);
-}
-
-void ZWaveProtocol::HandleNodeEvent(const OpenZWave::Notification* notification) {
-    uint8_t nodeId = notification->GetNodeId();
-    uint8_t event = notification->GetEvent();
-    
-    // Node events are typically from Basic command class
-    // Event value indicates the state change
-    
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    auto it = nodes.find(nodeId);
-    if (it != nodes.end()) {
-        it->second.LastSeen = std::chrono::system_clock::now();
-        
-        // For sleeping devices, this indicates wake-up
-        if (!it->second.IsListening) {
-            it->second.IsAwake = true;
-            it->second.LastWakeUp = std::chrono::system_clock::now();
-        }
-    }
-}
-
-void ZWaveProtocol::HandleDriverReady(const OpenZWave::Notification* notification) {
-    homeId = notification->GetHomeId();
-    controllerNodeId = notification->GetNodeId();
-    
-    std::cout << "[ZWave] Driver ready - HomeId: 0x" << std::hex << homeId 
-              << " Controller: " << std::dec << (int)controllerNodeId << std::endl;
-    
-    // Create controller node entry
-    ZWaveNode controllerNode;
-    controllerNode.HomeId = homeId;
-    controllerNode.NodeId = controllerNodeId;
-    controllerNode.NodeType = ZWaveNodeType::Controller;
-    controllerNode.IsListening = true;
-    controllerNode.IsReady = true;
-    
-    UpdateNodeInfo(controllerNode);
-    
     {
-        std::lock_guard<std::mutex> lock(nodesMutex);
-        nodes[controllerNodeId] = controllerNode;
+        std::lock_guard<std::mutex> lock(devicesMutex);
+        deviceObjects.erase(nodeId);
     }
-    
-    if (onControllerState) {
-        onControllerState(ZWaveControllerState::Normal, "Driver ready");
-    }
+    if (!known) return;
+    NotifyNodeRemoved(removed);
+    if (onDeviceLeave) onDeviceLeave(MakeDeviceId(nodeId));
 }
 
-void ZWaveProtocol::HandleDriverFailed(const OpenZWave::Notification* notification) {
-    std::cerr << "[ZWave] Driver failed!" << std::endl;
-    
-    if (onControllerState) {
-        onControllerState(ZWaveControllerState::Failed, "Driver failed to initialize");
+void ZWaveProtocol::ApplyNodeInformation(ZWaveNode& node, uint8_t basic, uint8_t generic, uint8_t specific,
+                                         const uint8_t* classes, size_t count) {
+    node.BasicType = basic;
+    node.GenericType = generic;
+    node.SpecificType = specific;
+    std::set<ZWaveCommandClass> supported{CC::Basic};
+    for (size_t i = 0; i < count; ++i) {
+        const uint8_t cc = classes[i];
+        if (cc == 0xEF) break;   // the mark: what follows it the node controls, not supports
+        if (cc >= 0xF1) { ++i; continue; }   // an extended (two-byte) class
+        supported.insert(static_cast<ZWaveCommandClass>(cc));
+        if (cc == ZWaveCC::Security || cc == ZWaveCC::Security2) node.IsSecurityDevice = true;
+        if (cc == ZWaveCC::ZWavePlusInfo) node.IsZWavePlus = true;
     }
+    node.CommandClasses = supported;
 }
 
-void ZWaveProtocol::HandleAllNodesQueried(const OpenZWave::Notification* notification) {
-    networkReady = true;
-    
-    std::cout << "[ZWave] All nodes queried - network ready" << std::endl;
-    
-    // Mark all nodes as ready
-    {
-        std::lock_guard<std::mutex> lock(nodesMutex);
-        for (auto& [nodeId, node] : nodes) {
-            if (!node.IsFailed) {
-                node.IsReady = true;
+bool ZWaveProtocol::ApplyReport(ZWaveNode& node, uint8_t commandClass, uint8_t endpoint,
+                                const ZWaveCC::Report& r) {
+    using K = ZWaveCC::Report::Kind;
+    using T = ZWaveValueType;
+    const uint8_t instance = endpoint == 0 ? 1 : endpoint;
+
+    auto touched = [&](ZWaveValue& v, bool changed) {
+        v.IsSet = true;
+        if (changed) touchedValues.push_back(v);
+        return changed;
+    };
+    auto setBool = [&](ZWaveValue& v, bool b) {
+        const bool changed = !v.IsSet || v.BoolValue != b;
+        v.BoolValue = b;
+        return touched(v, changed);
+    };
+    auto setByte = [&](ZWaveValue& v, int b) {
+        const auto value = static_cast<uint8_t>(std::clamp(b, 0, 255));
+        const bool changed = !v.IsSet || v.ByteValue != value;
+        v.ByteValue = value;
+        return touched(v, changed);
+    };
+    auto setDecimal = [&](ZWaveValue& v, double d) {
+        const bool changed = !v.IsSet || std::fabs(v.DecimalValue - static_cast<float>(d)) > 1e-4f;
+        v.DecimalValue = static_cast<float>(d);
+        return touched(v, changed);
+    };
+    auto setInt = [&](ZWaveValue& v, int32_t i) {
+        const bool changed = !v.IsSet || v.IntValue != i;
+        v.IntValue = i;
+        return touched(v, changed);
+    };
+    auto setList = [&](ZWaveValue& v, const std::string& item) {
+        auto it = std::find(v.ListItems.begin(), v.ListItems.end(), item);
+        if (it == v.ListItems.end()) it = v.ListItems.insert(v.ListItems.end(), item);
+        const int selection = static_cast<int>(it - v.ListItems.begin());
+        const bool changed = !v.IsSet || v.ListSelection != selection;
+        v.ListSelection = selection;
+        return touched(v, changed);
+    };
+    auto binary = [&](int type, bool on) {
+        return setBool(Slot(node, CC::SensorBinary, instance, static_cast<uint16_t>(type), T::Boolean,
+                            BinarySensorLabel(type), ""), on);
+    };
+    auto has = [&](CC cc) { return node.CommandClasses.count(cc) > 0; };
+
+    switch (r.What) {
+        case K::Switch:
+            return setBool(Slot(node, CC::SwitchBinary, instance, 0, T::Boolean, "Switch", ""), r.On);
+
+        case K::Level:
+            if (commandClass == ZWaveCC::Basic) {
+                // Basic means whatever the device is: a dimmer's level, a
+                // switch's state, or a sensor's "something happened".
+                if (has(CC::SwitchMultilevel))
+                    return setByte(Slot(node, CC::SwitchMultilevel, instance, 0, T::Byte, "Level", "%"), r.Level);
+                if (has(CC::SwitchBinary))
+                    return setBool(Slot(node, CC::SwitchBinary, instance, 0, T::Boolean, "Switch", ""), r.On);
+                if (IsSensorGeneric(node.GenericType) || (!node.IsListening && !node.IsFrequentListening))
+                    return binary(0, r.On);
+                return setByte(Slot(node, CC::Basic, instance, 0, T::Byte, "Basic", ""), r.Level);
             }
-        }
-    }
-    
-    if (onControllerState) {
-        onControllerState(ZWaveControllerState::Completed, "Network ready");
-    }
-}
+            return setByte(Slot(node, CC::SwitchMultilevel, instance, 0, T::Byte, "Level", "%"), r.Level);
 
-void ZWaveProtocol::HandleControllerCommand(const OpenZWave::Notification* notification) {
-    auto state = notification->GetEvent();
-    
-    ZWaveControllerState newState;
-    std::string message;
-    
-    switch (state) {
-        case OpenZWave::Driver::ControllerState_Normal:
-            newState = ZWaveControllerState::Normal;
-            message = "Normal operation";
-            break;
-        case OpenZWave::Driver::ControllerState_Starting:
-            newState = ZWaveControllerState::Starting;
-            message = "Starting command";
-            break;
-        case OpenZWave::Driver::ControllerState_Cancel:
-            newState = ZWaveControllerState::Cancel;
-            message = "Command cancelled";
-            break;
-        case OpenZWave::Driver::ControllerState_Error:
-            newState = ZWaveControllerState::Error;
-            message = "Command error";
-            break;
-        case OpenZWave::Driver::ControllerState_Waiting:
-            newState = ZWaveControllerState::Waiting;
-            message = "Waiting for user action";
-            break;
-        case OpenZWave::Driver::ControllerState_Sleeping:
-            newState = ZWaveControllerState::Sleeping;
-            message = "Controller sleeping";
-            break;
-        case OpenZWave::Driver::ControllerState_InProgress:
-            newState = ZWaveControllerState::InProgress;
-            message = "Command in progress";
-            break;
-        case OpenZWave::Driver::ControllerState_Completed:
-            newState = ZWaveControllerState::Completed;
-            message = "Command completed";
-            break;
-        case OpenZWave::Driver::ControllerState_Failed:
-            newState = ZWaveControllerState::Failed;
-            message = "Command failed";
-            break;
-        case OpenZWave::Driver::ControllerState_NodeOK:
-            newState = ZWaveControllerState::NodeOK;
-            message = "Node OK";
-            break;
-        case OpenZWave::Driver::ControllerState_NodeFailed:
-            newState = ZWaveControllerState::NodeFailed;
-            message = "Node failed";
-            break;
+        case K::SensorBinary:
+            return binary(r.SensorType, r.Triggered);
+
+        case K::Sensor:
+            return setDecimal(Slot(node, CC::SensorMultilevel, instance, static_cast<uint16_t>(r.SensorType), T::Decimal,
+                                   ZWaveCC::SensorName(r.SensorType), ZWaveCC::SensorUnit(r.SensorType, r.Scale)),
+                              r.Value);
+
+        case K::Meter: {
+            const auto index = static_cast<uint16_t>(r.MeterType == 1 ? r.Scale : (r.MeterType << 8) | r.Scale);
+            return setDecimal(Slot(node, CC::Meter, instance, index, T::Decimal, ZWaveCC::MeterName(r.MeterType, r.Scale),
+                                   ZWaveCC::MeterUnit(r.MeterType, r.Scale)),
+                              r.Value);
+        }
+
+        case K::Battery:
+            return setByte(Slot(node, CC::Battery, 1, 0, T::Byte, "Battery Level", "%"), r.Battery);
+
+        case K::Lock:
+            return setBool(Slot(node, CC::DoorLock, instance, 0, T::Boolean, "Locked", ""), r.Locked);
+
+        case K::Setpoint:
+            return setDecimal(Slot(node, CC::ThermostatSetpoint, instance, static_cast<uint16_t>(r.SensorType), T::Decimal,
+                                   SetpointLabel(r.SensorType), "°C"),
+                              r.Value);
+
+        case K::ThermostatMode: {
+            ZWaveValue& v = Slot(node, CC::ThermostatMode, instance, 0, T::List, "Mode", "");
+            if (v.ListItems.empty()) v.ListItems = {"off", "heat", "cool", "auto"};
+            return setList(v, ZWaveCC::ThermostatModeName(static_cast<uint8_t>(r.Mode)));
+        }
+
+        case K::ThermostatRunning: {
+            ZWaveValue& v = Slot(node, CC::ThermostatOperatingState, instance, 0, T::List, "Operating State", "");
+            if (v.ListItems.empty()) v.ListItems = {"idle", "running"};
+            return setList(v, r.On ? "running" : "idle");
+        }
+
+        case K::Notification: {
+            const uint8_t type = r.NotificationType;
+            const uint8_t event = r.NotificationEvent;
+            if (type == 0x07 && (event == 0x07 || event == 0x08)) return binary(0x0C, r.Triggered);   // motion
+            if (type == 0x06 && (event == 0x16 || event == 0x17)) return binary(0x0A, r.Triggered);   // door/window
+            if (type == 0x06 && (event == 0x01 || event == 0x03 || event == 0x05 || event == 0x09))
+                return setBool(Slot(node, CC::DoorLock, instance, 0, T::Boolean, "Locked", ""), true);
+            if (type == 0x06 && (event == 0x02 || event == 0x04 || event == 0x06))
+                return setBool(Slot(node, CC::DoorLock, instance, 0, T::Boolean, "Locked", ""), false);
+            if (type == 0x05 && (event == 0x01 || event == 0x02 || event == 0x00)) return binary(0x06, r.Triggered);
+            if (type == 0x01 && (event == 0x01 || event == 0x02 || event == 0x00)) return binary(0x02, r.Triggered);
+            if (type == 0x02 && (event == 0x01 || event == 0x02 || event == 0x00)) return binary(0x03, r.Triggered);
+            if (type == 0x00) {
+                return setBool(Slot(node, CC::Alarm, instance, static_cast<uint16_t>(0x100 | r.Parameter), T::Boolean,
+                                    "Alarm " + std::to_string(r.Parameter), ""), r.Triggered);
+            }
+            const auto index = static_cast<uint16_t>((type << 8) | event);
+            return setBool(Slot(node, CC::Alarm, instance, index, T::Boolean,
+                                "Notification " + std::to_string(type) + "." + std::to_string(event), ""),
+                           r.Triggered);
+        }
+
+        case K::Manufacturer: {
+            const bool changed = node.ManufacturerId != r.Manufacturer || node.ProductTypeId != r.ProductType ||
+                                 node.ProductIdNum != r.ProductId || node.ManufacturerName.empty();
+            node.ManufacturerId = r.Manufacturer;
+            node.ProductTypeId = r.ProductType;
+            node.ProductIdNum = r.ProductId;
+            node.ManufacturerName = ManufacturerName(r.Manufacturer);
+            node.ProductType = Hex4(r.ProductType);
+            node.ProductId = Hex4(r.ProductId);
+            return changed;
+        }
+
+        case K::WakeUpInterval:
+            return setInt(Slot(node, CC::WakeUp, 1, 0, T::Int, "Wake-up Interval", "s", ZWaveValueGenre::Config),
+                          static_cast<int32_t>(r.Interval));
+
+        case K::Configuration:
+            configSizes[{node.NodeId, r.Parameter}] = r.Size;
+            return setInt(Slot(node, CC::Configuration, 1, r.Parameter, T::Int, "Parameter " + std::to_string(r.Parameter),
+                               "", ZWaveValueGenre::Config),
+                          r.ConfigValue);
+
+        case K::CentralScene: {
+            ZWaveValue& v = Slot(node, CC::CentralScene, 1, r.SceneNumber, T::Byte,
+                                 "Scene " + std::to_string(r.SceneNumber), "");
+            v.ByteValue = r.KeyAttributes;
+            // A press is news even when it is the same press as last time.
+            return touched(v, true);
+        }
+
+        case K::Association: {
+            ZWaveAssociationGroup& group = associations[node.NodeId][r.Group];
+            group.GroupIndex = r.Group;
+            group.MaxAssociations = r.MaxNodes;
+            group.Members = r.Nodes;
+            if (group.Label.empty()) group.Label = r.Group == 1 ? "Lifeline" : "Group " + std::to_string(r.Group);
+            return false;
+        }
+
+        case K::Groupings:
+            for (uint8_t g = 1; g <= r.Group && g != 0; ++g) {
+                ZWaveAssociationGroup& group = associations[node.NodeId][g];
+                group.GroupIndex = g;
+                if (group.Label.empty()) group.Label = g == 1 ? "Lifeline" : "Group " + std::to_string(g);
+            }
+            return false;
+
         default:
-            newState = ZWaveControllerState::Normal;
-            message = "Unknown state";
-            break;
+            return false;
     }
-    
-    controllerState = newState;
-    
-    if (onControllerState) {
-        onControllerState(newState, message);
-    }
-    
-    // Handle inclusion result
-    if (discovering || controllerState == ZWaveControllerState::InProgress) {
-        if (newState == ZWaveControllerState::Completed) {
-            // Node was added - get the node ID from notification
-            uint8_t nodeId = notification->GetNodeId();
-            if (onInclusionResult) {
-                onInclusionResult(true, nodeId, "Device included successfully");
+}
+
+// ============================================================================
+// THE WORKER
+// ============================================================================
+
+void ZWaveProtocol::Post(std::function<void()> task, int delayMs) {
+    std::lock_guard<std::mutex> lock(workMutex);
+    Task item{Clock::now() + std::chrono::milliseconds(delayMs), std::move(task)};
+    auto at = std::upper_bound(work.begin(), work.end(), item.due,
+                               [](const Clock::time_point& due, const Task& t) { return due < t.due; });
+    work.insert(at, std::move(item));
+    workReady.notify_all();
+}
+
+void ZWaveProtocol::WorkerLoop() {
+    auto nextTick = Clock::now() + std::chrono::seconds(1);
+    while (!stopWorker) {
+        std::function<void()> task;
+        {
+            std::unique_lock<std::mutex> lock(workMutex);
+            const auto wakeAt = work.empty() ? nextTick : std::min(nextTick, work.front().due);
+            workReady.wait_until(lock, wakeAt, [&] {
+                return stopWorker.load() || (!work.empty() && work.front().due <= Clock::now());
+            });
+            if (stopWorker) break;
+            if (!work.empty() && work.front().due <= Clock::now()) {
+                task = std::move(work.front().run);
+                work.pop_front();
             }
-        } else if (newState == ZWaveControllerState::Failed) {
-            if (onInclusionResult) {
-                onInclusionResult(false, 0, "Inclusion failed");
-            }
+        }
+        if (task) task();
+        if (Clock::now() >= nextTick) {
+            Tick();
+            nextTick = Clock::now() + std::chrono::seconds(1);
         }
     }
 }
 
-ZWaveValue ZWaveProtocol::ConvertValue(const OpenZWave::ValueID& valueId) const {
-    ZWaveValue value;
-    
-    value.HomeId = valueId.GetHomeId();
-    value.NodeId = valueId.GetNodeId();
-    value.CommandClass = static_cast<ZWaveCommandClass>(valueId.GetCommandClassId());
-    value.Instance = valueId.GetInstance();
-    value.Index = valueId.GetIndex();
-    
-    // Genre
-    switch (valueId.GetGenre()) {
-        case OpenZWave::ValueID::ValueGenre_Basic: value.Genre = ZWaveValueGenre::Basic; break;
-        case OpenZWave::ValueID::ValueGenre_User: value.Genre = ZWaveValueGenre::User; break;
-        case OpenZWave::ValueID::ValueGenre_Config: value.Genre = ZWaveValueGenre::Config; break;
-        case OpenZWave::ValueID::ValueGenre_System: value.Genre = ZWaveValueGenre::System; break;
-        default: value.Genre = ZWaveValueGenre::User; break;
+void ZWaveProtocol::Tick() {
+    const auto now = Clock::now();
+    if ((including || excluding) && now >= pairingDeadline) {
+        const bool wasIncluding = including;
+        if (including) StopInclusion();
+        if (excluding) StopExclusion();
+        if (wasIncluding && onInclusionResult) onInclusionResult(false, 0, "No device joined in time");
     }
-    
-    // Type and value
-    auto* mgr = OpenZWave::Manager::Get();
-    
-    value.Label = mgr->GetValueLabel(valueId);
-    value.Units = mgr->GetValueUnits(valueId);
-    value.Help = mgr->GetValueHelp(valueId);
-    value.ReadOnly = mgr->IsValueReadOnly(valueId);
-    value.WriteOnly = mgr->IsValueWriteOnly(valueId);
-    value.IsSet = mgr->IsValueSet(valueId);
-    value.IsPolled = mgr->IsValuePolled(valueId);
-    
-    switch (valueId.GetType()) {
-        case OpenZWave::ValueID::ValueType_Bool:
-            value.Type = ZWaveValueType::Boolean;
-            mgr->GetValueAsBool(valueId, &value.BoolValue);
-            break;
-            
-        case OpenZWave::ValueID::ValueType_Byte:
-            value.Type = ZWaveValueType::Byte;
-            mgr->GetValueAsByte(valueId, &value.ByteValue);
-            break;
-            
-        case OpenZWave::ValueID::ValueType_Decimal:
-            value.Type = ZWaveValueType::Decimal;
-            {
-                std::string decStr;
-                mgr->GetValueAsString(valueId, &decStr);
-                UltraCanvas::TryParseFloat(decStr, value.DecimalValue);
-            }
-            break;
-            
-        case OpenZWave::ValueID::ValueType_Int:
-            value.Type = ZWaveValueType::Int;
-            mgr->GetValueAsInt(valueId, &value.IntValue);
-            break;
-            
-        case OpenZWave::ValueID::ValueType_Short:
-            value.Type = ZWaveValueType::Short;
-            mgr->GetValueAsShort(valueId, &value.ShortValue);
-            break;
-            
-        case OpenZWave::ValueID::ValueType_String:
-            value.Type = ZWaveValueType::String;
-            mgr->GetValueAsString(valueId, &value.StringValue);
-            break;
-            
-        case OpenZWave::ValueID::ValueType_Button:
-            value.Type = ZWaveValueType::Button;
-            break;
-            
-        case OpenZWave::ValueID::ValueType_List:
-            value.Type = ZWaveValueType::List;
-            {
-                std::vector<std::string> items;
-                mgr->GetValueListItems(valueId, &items);
-                value.ListItems = items;
-                
-                std::string selected;
-                mgr->GetValueListSelection(valueId, &selected);
-                for (size_t i = 0; i < items.size(); i++) {
-                    if (items[i] == selected) {
-                        value.ListSelection = static_cast<int>(i);
-                        break;
+
+    if (portLost) {
+        // The stick was pulled out or reset; try it again every ten seconds.
+        if (now - lastReconnect >= std::chrono::seconds(10)) {
+            lastReconnect = now;
+            if (OpenController()) {
+                std::vector<uint8_t> ids;
+                {
+                    std::lock_guard<std::mutex> lock(nodesMutex);
+                    for (const auto& [id, node] : nodes) {
+                        if (id != controllerNodeId) ids.push_back(id);
                     }
                 }
+                for (uint8_t id : ids) {
+                    NotifyUpdate(id);
+                    if (!IsAsleep(id)) Post([this, id] { ReadValues(id); });
+                }
             }
-            break;
-            
-        case OpenZWave::ValueID::ValueType_Raw:
-            value.Type = ZWaveValueType::Raw;
-            {
-                uint8_t* raw;
-                uint8_t length;
-                mgr->GetValueAsRaw(valueId, &raw, &length);
-                value.RawValue.assign(raw, raw + length);
-                delete[] raw;
-            }
-            break;
-            
-        default:
-            value.Type = ZWaveValueType::String;
-            break;
+        }
+        return;
     }
-    
-    return value;
-}
 
-bool ZWaveProtocol::FindValueId(uint8_t nodeId, ZWaveCommandClass cc, uint8_t instance,
-                                uint16_t index, OpenZWave::ValueID& outValueId) const {
-    // This requires iterating through all values for the node
-    // OpenZWave doesn't provide direct lookup by these parameters
-    
-    std::lock_guard<std::mutex> lock(nodesMutex);
-    auto nodeIt = nodes.find(nodeId);
-    if (nodeIt == nodes.end()) {
-        return false;
-    }
-    
-    for (const auto& [valueId, value] : nodeIt->second.Values) {
-        if (value.CommandClass == cc && value.Instance == instance && value.Index == index) {
-            // Reconstruct OpenZWave::ValueID
-            // This is a simplified approach - actual implementation may vary
-            outValueId = OpenZWave::ValueID(
-                homeId, nodeId, 
-                static_cast<OpenZWave::ValueID::ValueGenre>(value.Genre),
-                static_cast<uint8_t>(cc), instance, index,
-                static_cast<OpenZWave::ValueID::ValueType>(value.Type));
-            return true;
+    if (!polledValues.empty() && now - lastPoll >= std::chrono::milliseconds(pollIntervalMs)) {
+        lastPoll = now;
+        std::vector<ZWaveValue> due;
+        {
+            std::lock_guard<std::mutex> lock(nodesMutex);
+            for (const auto& [id, node] : nodes) {
+                for (const auto& [valueId, value] : node.Values) {
+                    if (polledValues.count(valueId)) due.push_back(value);
+                }
+            }
+        }
+        for (const ZWaveValue& value : due) {
+            RefreshValue(value.NodeId, value.CommandClass, value.Instance, value.Index);
         }
     }
-    
-    return false;
 }
-
-#endif // ULTRACANVAS_WITH_ZWAVE
 
 // ============================================================================
 // HELPER METHODS
 // ============================================================================
 
-void ZWaveProtocol::UpdateNodeInfo(ZWaveNode& node) {
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    auto* mgr = OpenZWave::Manager::Get();
-    
-    node.Name = mgr->GetNodeName(homeId, node.NodeId);
-    node.Location = mgr->GetNodeLocation(homeId, node.NodeId);
-    node.ManufacturerName = mgr->GetNodeManufacturerName(homeId, node.NodeId);
-    node.ProductName = mgr->GetNodeProductName(homeId, node.NodeId);
-    node.ProductType = mgr->GetNodeProductType(homeId, node.NodeId);
-    node.ProductId = mgr->GetNodeProductId(homeId, node.NodeId);
-    
-    node.ManufacturerId = static_cast<uint16_t>(std::stoi(
-        mgr->GetNodeManufacturerId(homeId, node.NodeId), nullptr, 16));
-    node.ProductTypeId = static_cast<uint16_t>(std::stoi(
-        node.ProductType, nullptr, 16));
-    node.ProductIdNum = static_cast<uint16_t>(std::stoi(
-        node.ProductId, nullptr, 16));
-    
-    node.BasicType = mgr->GetNodeBasic(homeId, node.NodeId);
-    node.GenericType = mgr->GetNodeGeneric(homeId, node.NodeId);
-    node.SpecificType = mgr->GetNodeSpecific(homeId, node.NodeId);
-    
-    node.IsListening = mgr->IsNodeListeningDevice(homeId, node.NodeId);
-    node.IsFrequentListening = mgr->IsNodeFrequentListeningDevice(homeId, node.NodeId);
-    node.IsBeaming = mgr->IsNodeBeamingDevice(homeId, node.NodeId);
-    node.IsRouting = mgr->IsNodeRoutingDevice(homeId, node.NodeId);
-    node.IsSecurityDevice = mgr->IsNodeSecurityDevice(homeId, node.NodeId);
-    node.IsZWavePlus = mgr->IsNodeZWavePlus(homeId, node.NodeId);
-    
-    node.IsAwake = mgr->IsNodeAwake(homeId, node.NodeId);
-    node.IsFailed = mgr->IsNodeFailed(homeId, node.NodeId);
-    
-    // Get neighbors
-    uint8_t* neighbors;
-    uint32_t numNeighbors = mgr->GetNodeNeighbors(homeId, node.NodeId, &neighbors);
-    node.Neighbors.assign(neighbors, neighbors + numNeighbors);
-    delete[] neighbors;
-#endif
-}
-
 SmartHomeDeviceInfo ZWaveProtocol::ConvertToDeviceInfo(const ZWaveNode& node) const {
     SmartHomeDeviceInfo info;
-    
     info.DeviceId = MakeDeviceId(node.NodeId);
-    info.Name = node.Name.empty() ? node.ProductName : node.Name;
-    if (info.Name.empty()) {
-        info.Name = "Z-Wave Node " + std::to_string(node.NodeId);
-    }
-    
-    info.Manufacturer = node.ManufacturerName;
-    info.Model = node.ProductName;
     info.Protocol = SmartHomeProtocolType::ZWave;
     info.Category = DetermineCategory(node);
-    
-    info.State = node.IsFailed ? SmartHomeDeviceState::Error :
-                 (node.IsReady ? SmartHomeDeviceState::Online : SmartHomeDeviceState::Offline);
-    
-    // Capabilities
-    for (auto cc : node.CommandClasses) {
-        switch (cc) {
-            case ZWaveCommandClass::SwitchBinary:
-                info.Capabilities.push_back("switch");
-                info.Capabilities.push_back("onOff");
-                break;
-            case ZWaveCommandClass::SwitchMultilevel:
-                info.Capabilities.push_back("dimmer");
-                info.Capabilities.push_back("brightness");
-                break;
-            case ZWaveCommandClass::SwitchColor:
-                info.Capabilities.push_back("color");
-                break;
-            case ZWaveCommandClass::ThermostatMode:
-            case ZWaveCommandClass::ThermostatSetpoint:
-                info.Capabilities.push_back("thermostat");
-                break;
-            case ZWaveCommandClass::DoorLock:
-                info.Capabilities.push_back("lock");
-                break;
-            case ZWaveCommandClass::SensorBinary:
-                info.Capabilities.push_back("binarySensor");
-                break;
-            case ZWaveCommandClass::SensorMultilevel:
-                info.Capabilities.push_back("sensor");
-                break;
-            case ZWaveCommandClass::Meter:
-                info.Capabilities.push_back("meter");
-                info.Capabilities.push_back("energy");
-                break;
-            case ZWaveCommandClass::Battery:
-                info.Capabilities.push_back("battery");
-                break;
-            default:
-                break;
+
+    if (!node.Name.empty()) {
+        info.Name = node.Name;
+    } else {
+        const char* kind = "device";
+        switch (info.Category) {
+            case SmartHomeDeviceCategory::Light: kind = "dimmer"; break;
+            case SmartHomeDeviceCategory::Switch: kind = "switch"; break;
+            case SmartHomeDeviceCategory::Plug: kind = "plug"; break;
+            case SmartHomeDeviceCategory::Blind: kind = "cover"; break;
+            case SmartHomeDeviceCategory::Thermostat: kind = "thermostat"; break;
+            case SmartHomeDeviceCategory::Lock: kind = "lock"; break;
+            case SmartHomeDeviceCategory::Sensor: kind = "sensor"; break;
+            default: break;
         }
+        info.Name = std::string("Z-Wave ") + kind + " " + std::to_string(node.NodeId);
     }
-    
+    info.Manufacturer = node.ManufacturerName.empty() ? "Z-Wave" : node.ManufacturerName;
+    info.Model = node.ProductName;
+    if (info.Model.empty() && node.ManufacturerId != 0) info.Model = node.ProductType + ":" + node.ProductId;
+    info.Room = node.Location;
+
+    const bool reachable = !node.IsFailed && !portLost;
+    info.Reachable = reachable;
+    info.State = reachable ? SmartHomeDeviceState::Online : SmartHomeDeviceState::Offline;
+    info.LastSeen = MillisSinceEpoch(node.LastSeen);
+    // Included without S0/S2: its frames travel unencrypted.
+    info.Security = SmartHomeSecurityLevel::NoSecurity;
+
+    auto tag = [&](const char* t) {
+        if (std::find(info.Capabilities.begin(), info.Capabilities.end(), t) == info.Capabilities.end())
+            info.Capabilities.push_back(t);
+    };
+    auto has = [&](CC cc) { return node.CommandClasses.count(cc) > 0; };
+    if (has(CC::SwitchBinary)) tag("switch");
+    if (has(CC::SwitchMultilevel)) {
+        if (info.Category == SmartHomeDeviceCategory::Blind) tag("position");
+        else { tag("switch"); tag("dimmer"); }
+    }
+    if (has(CC::SwitchColor)) tag("colour");
+    if (has(CC::Meter)) { tag("power"); tag("energy"); }
+    if (has(CC::ThermostatSetpoint) || has(CC::ThermostatMode)) tag("thermostat");
+    if (has(CC::DoorLock)) tag("lock");
+    if (has(CC::Battery)) tag("battery");
+    if (has(CC::SensorBinary) || has(CC::Alarm)) tag("binarySensor");
+    for (const auto& [id, value] : node.Values) {
+        if (value.CommandClass == CC::SensorBinary && value.Label == "Motion") tag("motion");
+        if (value.CommandClass == CC::SensorBinary && value.Label == "Door/Window") tag("contact");
+        if (value.CommandClass == CC::SensorMultilevel && value.Index == 0x01) tag("temperature");
+        if (value.CommandClass == CC::SensorMultilevel && value.Index == 0x05) tag("humidity");
+        if (value.CommandClass == CC::SensorMultilevel && value.Index == 0x04) tag("power");
+    }
     return info;
 }
 
 SmartHomeDeviceCategory ZWaveProtocol::DetermineCategory(const ZWaveNode& node) const {
-    // Determine category based on command classes and generic type
-    
-    // Check for specific command classes
-    if (node.CommandClasses.count(ZWaveCommandClass::DoorLock)) {
-        return SmartHomeDeviceCategory::Lock;
+    // The device class first: it is known before the node has said anything
+    // else, and it does not change, so the device object made from it stays
+    // the right kind.
+    switch (node.GenericType) {
+        case 0x10:   // binary switch: a plug when it meters
+            return node.CommandClasses.count(CC::Meter) ? SmartHomeDeviceCategory::Plug : SmartHomeDeviceCategory::Switch;
+        case 0x11:
+            return IsCoverSpecific(node.SpecificType) ? SmartHomeDeviceCategory::Blind : SmartHomeDeviceCategory::Light;
+        case 0x09: return SmartHomeDeviceCategory::Blind;
+        case 0x08: return SmartHomeDeviceCategory::Thermostat;
+        case 0x40: return SmartHomeDeviceCategory::Lock;
+        case 0x07: case 0x20: case 0x21: case 0xA1: case 0x31:
+            return SmartHomeDeviceCategory::Sensor;
+        case 0x01: case 0x02: case 0x0F: case 0x12: case 0x18:
+            // Controllers, remotes, wall controllers and repeaters: nothing to
+            // show a state of.
+            return SmartHomeDeviceCategory::Unknown;
+        default:
+            break;
     }
-    if (node.CommandClasses.count(ZWaveCommandClass::ThermostatMode) ||
-        node.CommandClasses.count(ZWaveCommandClass::ThermostatSetpoint)) {
-        return SmartHomeDeviceCategory::Thermostat;
-    }
-    if (node.CommandClasses.count(ZWaveCommandClass::SwitchColor)) {
-        return SmartHomeDeviceCategory::Light;
-    }
-    if (node.CommandClasses.count(ZWaveCommandClass::SwitchMultilevel)) {
-        // Could be light or blind
-        if (node.GenericType == 0x11) {  // GENERIC_TYPE_SWITCH_MULTILEVEL
-            if (node.SpecificType == 0x06 || node.SpecificType == 0x07) {
-                return SmartHomeDeviceCategory::Blind;
-            }
-        }
-        return SmartHomeDeviceCategory::Light;
-    }
-    if (node.CommandClasses.count(ZWaveCommandClass::SwitchBinary)) {
-        // Could be switch, plug, or light
-        if (node.GenericType == 0x10) {  // GENERIC_TYPE_SWITCH_BINARY
-            if (node.SpecificType == 0x01) {
-                return SmartHomeDeviceCategory::Plug;
-            }
-        }
-        return SmartHomeDeviceCategory::Switch;
-    }
-    if (node.CommandClasses.count(ZWaveCommandClass::SensorBinary) ||
-        node.CommandClasses.count(ZWaveCommandClass::SensorMultilevel) ||
-        node.CommandClasses.count(ZWaveCommandClass::Alarm)) {
+    const auto& classes = node.CommandClasses;
+    if (classes.count(CC::DoorLock)) return SmartHomeDeviceCategory::Lock;
+    if (classes.count(CC::ThermostatMode) || classes.count(CC::ThermostatSetpoint)) return SmartHomeDeviceCategory::Thermostat;
+    if (classes.count(CC::SwitchColor) || classes.count(CC::SwitchMultilevel)) return SmartHomeDeviceCategory::Light;
+    if (classes.count(CC::SwitchBinary)) return SmartHomeDeviceCategory::Switch;
+    if (classes.count(CC::SensorBinary) || classes.count(CC::SensorMultilevel) || classes.count(CC::Alarm)) {
         return SmartHomeDeviceCategory::Sensor;
     }
-    
     return SmartHomeDeviceCategory::Unknown;
 }
 
 std::string ZWaveProtocol::MakeDeviceId(uint8_t nodeId) const {
     std::stringstream ss;
-    ss << "zwave-" << std::hex << homeId << "-" << std::dec << (int)nodeId;
+    ss << "zwave-" << std::hex << homeId.load() << "-" << std::dec << static_cast<int>(nodeId);
     return ss.str();
 }
 
 uint8_t ZWaveProtocol::ParseNodeId(const std::string& deviceId) const {
-    // Format: zwave-<homeId>-<nodeId>
-    size_t lastDash = deviceId.rfind('-');
-    if (lastDash != std::string::npos) {
-        try {
-            return static_cast<uint8_t>(std::stoi(deviceId.substr(lastDash + 1)));
-        } catch (...) {
-            return 0;
-        }
+    // zwave-<home id>-<node id>
+    const size_t lastDash = deviceId.rfind('-');
+    if (lastDash == std::string::npos || deviceId.rfind("zwave-", 0) != 0) return 0;
+    int node = 0;
+    for (size_t i = lastDash + 1; i < deviceId.size(); ++i) {
+        if (deviceId[i] < '0' || deviceId[i] > '9') return 0;
+        node = node * 10 + (deviceId[i] - '0');
+        if (node > 255) return 0;
     }
-    return 0;
+    return static_cast<uint8_t>(node);
+}
+
+void ZWaveProtocol::EnsureDeviceObject(const ZWaveNode& node) {
+    const SmartHomeDeviceCategory category = DetermineCategory(node);
+    std::lock_guard<std::mutex> lock(devicesMutex);
+    auto it = deviceObjects.find(node.NodeId);
+    // A switch that turned out to meter is still a switch object; anything
+    // else keeps the object the home already holds.
+    if (it != deviceObjects.end() && it->second) return;
+    auto device = MakeZWaveDevice(*this, node.NodeId, category);
+    if (device) deviceObjects[node.NodeId] = device;
 }
 
 void ZWaveProtocol::NotifyNodeAdded(const ZWaveNode& node) {
-    if (onNodeAdded) {
-        onNodeAdded(node);
-    }
-    
-    // Also notify SmartHome callbacks
-    SmartHomeDeviceInfo info = ConvertToDeviceInfo(node);
-    if (onDeviceDiscover) {
-        onDeviceDiscover(info);
-    }
+    if (onNodeAdded) onNodeAdded(node);
+    if (onDeviceDiscover) onDeviceDiscover(ConvertToDeviceInfo(node));
 }
 
 void ZWaveProtocol::NotifyNodeRemoved(const ZWaveNode& node) {
-    if (onNodeRemoved) {
-        onNodeRemoved(node);
-    }
+    if (onNodeRemoved) onNodeRemoved(node);
 }
 
 void ZWaveProtocol::NotifyValueChanged(const ZWaveValue& value) {
-    if (onValueChanged) {
-        onValueChanged(value);
-    }
-    
-    // Convert to SmartHome state change
-    std::map<std::string, std::string> state;
-    
-    switch (value.CommandClass) {
-        case ZWaveCommandClass::SwitchBinary:
-            state["on"] = value.BoolValue ? "true" : "false";
-            break;
-        case ZWaveCommandClass::SwitchMultilevel:
-            state["level"] = std::to_string(value.ByteValue);
-            break;
-        case ZWaveCommandClass::Battery:
-            state["battery"] = std::to_string(value.ByteValue);
-            break;
-        default:
-            return;  // Don't notify for unhandled types
-    }
-    
-    if (onDeviceUpdate && !state.empty()) {
-        onDeviceUpdate(MakeDeviceId(value.NodeId));
-    }
+    if (onValueChanged) onValueChanged(value);
 }
 
-void ZWaveProtocol::ProcessNotificationQueue() {
-    while (!stopProcessing) {
-        std::function<void()> task;
-        
-        {
-            std::lock_guard<std::mutex> lock(queueMutex);
-            if (!notificationQueue.empty()) {
-                task = notificationQueue.front();
-                notificationQueue.pop();
-            }
-        }
-        
-        if (task) {
-            task();
-        } else {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-    }
+void ZWaveProtocol::NotifyUpdate(uint8_t nodeId) {
+    if (onDeviceUpdate) onDeviceUpdate(MakeDeviceId(nodeId));
 }
 
 // ============================================================================
-// INTERFACE METHODS THE BACKEND HAD NO IMPLEMENTATION FOR
+// INTERFACE METHODS
 // ============================================================================
 
-std::shared_ptr<ISmartHomeDevice> ZWaveProtocol::GetDevice(const std::string&) const {
-    return nullptr;
+std::shared_ptr<ISmartHomeDevice> ZWaveProtocol::GetDevice(const std::string& deviceId) const {
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    std::lock_guard<std::mutex> lock(devicesMutex);
+    auto it = deviceObjects.find(nodeId);
+    return it != deviceObjects.end() ? it->second : nullptr;
+}
+
+std::vector<std::shared_ptr<ISmartHomeDevice>> ZWaveProtocol::GetDevices() const {
+    std::vector<std::shared_ptr<ISmartHomeDevice>> devices;
+    std::lock_guard<std::mutex> lock(devicesMutex);
+    for (const auto& [id, device] : deviceObjects) devices.push_back(device);
+    return devices;
 }
 
 bool ZWaveProtocol::RemoveDevice(const std::string& deviceId) {
@@ -2033,42 +2154,29 @@ bool ZWaveProtocol::RemoveDevice(const std::string& deviceId) {
 }
 
 bool ZWaveProtocol::InterviewDevice(const std::string& deviceId) {
-    // Re-reading a Z-Wave node means asking its command classes again.
-    std::map<std::string, std::string> state;
-    return GetDeviceState(deviceId, state);
+    return RefreshNodeInfo(ParseNodeId(deviceId));
 }
 
 SmartHomeSecurityLevel ZWaveProtocol::GetSecurityLevel() const {
-    // Report the weakest link, not the best case: a network is only as secure
-    // as the least protected node on it, and S0 is not S2.
-    bool anyIncluded = false;
-    bool allS2 = true;
+    // Every node joins without S0/S2 here, so once there is one, the network
+    // carries unencrypted frames.
+    std::lock_guard<std::mutex> lock(nodesMutex);
     for (const auto& [id, node] : nodes) {
-        if (node.NodeId == controllerNodeId) continue;
-        anyIncluded = true;
-        if (node.Security != ZWaveSecurityLevel::S2AccessControl &&
-            node.Security != ZWaveSecurityLevel::S2Authenticated &&
-            node.Security != ZWaveSecurityLevel::S2Unauthenticated) {
-            allS2 = false;
-        }
+        if (id != controllerNodeId) return SmartHomeSecurityLevel::NoSecurity;
     }
-    if (!anyIncluded) return SmartHomeSecurityLevel::Basic;
-    return allS2 ? SmartHomeSecurityLevel::Certified
-                 : SmartHomeSecurityLevel::Encrypted;
+    return SmartHomeSecurityLevel::Basic;
 }
 
 bool ZWaveProtocol::LoadConfig(const std::string& path) {
-    // OpenZWave keeps its own network cache; this points it at the directory.
-    if (path.empty()) return false;
-    if (IsInitialized()) return false;   // the driver reads it at start-up
+    // The network lives in the stick; there is no file to load it from.
+    if (path.empty() || IsInitialized()) return false;
     configPath = path;
     return true;
 }
 
 bool ZWaveProtocol::SaveConfig(const std::string&) {
-    // OpenZWave writes zwcfg_<homeid>.xml itself on shutdown; there is nothing
-    // for this backend to save on top, and claiming otherwise would suggest a
-    // file appeared where none did.
+    // Likewise nothing to save: the stick keeps the network, and the home's
+    // store keeps names and rooms.
     return false;
 }
 
@@ -2079,18 +2187,19 @@ bool ZWaveProtocol::JoinNetwork(const std::string&) {
 }
 
 bool ZWaveProtocol::LeaveNetwork() {
-    // Likewise: leaving means being excluded by the primary controller, or a
-    // factory reset of the stick. Neither belongs behind an API call that a
-    // caller might make by accident.
+    // Leaving means being excluded by the primary controller, or a factory
+    // reset of the stick. Neither belongs behind an API call that a caller
+    // might make by accident.
     return false;
 }
 
 NetworkTopology ZWaveProtocol::GetTopology() const {
     NetworkTopology topology;
     char buf[16];
-    std::snprintf(buf, sizeof buf, "%08X", homeId);
+    std::snprintf(buf, sizeof buf, "%08X", homeId.load());
     topology.NetworkId = buf;
 
+    std::lock_guard<std::mutex> lock(nodesMutex);
     for (const auto& [id, node] : nodes) {
         NetworkNode entry;
         entry.NodeId = std::to_string(static_cast<int>(node.NodeId));
@@ -2101,34 +2210,16 @@ NetworkTopology ZWaveProtocol::GetTopology() const {
         entry.IsCoordinator = (node.NodeId == controllerNodeId);
         entry.LinkQuality = 0;
         entry.Depth = entry.IsCoordinator ? 0 : 1;
+        for (uint8_t neighbour : node.Neighbors) entry.Neighbors.push_back(std::to_string(neighbour));
         topology.Nodes.push_back(entry);
-
         if (entry.IsRouter) ++topology.RouterCount;
-        else                ++topology.EndDeviceCount;
+        else ++topology.EndDeviceCount;
     }
     topology.MaxDepth = topology.Nodes.empty() ? 0 : 1;
     return topology;
 }
 
-bool ZWaveProtocol::StartPairing(int) {
-    // OpenZWave's inclusion runs until it is stopped or the controller times
-    // out on its own, so the timeout argument has nothing to bind to here.
-    return StartInclusion();
-}
-
-void ZWaveProtocol::StopPairing() {
-    StopInclusion();
-}
-
-std::vector<std::shared_ptr<ISmartHomeDevice>> ZWaveProtocol::GetDevices() const {
-    // Z-Wave is addressed by node id and command class rather than by device
-    // object; GetPairedDevices() is the view with real content.
-    return {};
-}
-
 std::vector<SmartHomeDeviceCategory> ZWaveProtocol::GetSupportedDeviceCategories() const {
-    // Z-Wave's strength is battery security hardware, but the command classes
-    // cover the usual house fittings too.
     return {
         SmartHomeDeviceCategory::Light,
         SmartHomeDeviceCategory::Switch,
@@ -2137,50 +2228,35 @@ std::vector<SmartHomeDeviceCategory> ZWaveProtocol::GetSupportedDeviceCategories
         SmartHomeDeviceCategory::Sensor,
         SmartHomeDeviceCategory::Thermostat,
         SmartHomeDeviceCategory::Blind,
-        SmartHomeDeviceCategory::Gateway,
     };
 }
 
 bool ZWaveProtocol::IsHardwareAvailable() const {
-    // Z-Wave needs a physical controller on a serial port. Unlike KNX there is
-    // no networked fallback, so absence of the device node is a real answer
-    // rather than something to discover later.
-    std::error_code ec;
-    return !controllerPath.empty() &&
-           std::filesystem::exists(UltraCanvas::PathFromUtf8(controllerPath), ec);
+    // A serial port to ask. Whether a Z-Wave controller is behind it is only
+    // known by asking, which Initialize() does: a port with a Zigbee stick or
+    // a modem on it fails there in about half a second.
+    if (controller && controller->IsOpen()) return true;
+    if (controllerPathChosen) {
+        const auto candidates = ZWaveSerial::SerialPort::ListCandidates();
+        if (std::find(candidates.begin(), candidates.end(), controllerPath) != candidates.end()) return true;
+        std::error_code ec;
+        return std::filesystem::exists(UltraCanvas::PathFromUtf8(controllerPath), ec);
+    }
+    return !ZWaveSerial::SerialPort::ListCandidates().empty();
 }
 
 std::string ZWaveProtocol::GetHardwareInfo() const {
-    std::string info = "Z-Wave controller " + controllerPath;
-    if (homeId != 0) {
-        char buf[24];
-        std::snprintf(buf, sizeof buf, " (home id 0x%08X)", homeId);
-        info += buf;
-    }
-    return info;
+    const std::string port = GetOpenPort();
+    if (port.empty()) return "Z-Wave controller (not connected)";
+    std::string info = "Z-Wave controller on " + port;
+    if (!controllerInfo.Library.empty()) info += ", " + controllerInfo.Library;
+    char buf[24];
+    std::snprintf(buf, sizeof buf, ", home id 0x%08X", homeId.load());
+    return info + buf;
 }
 
 std::vector<std::string> ZWaveProtocol::GetAvailableAdapters() const {
-    // Z-Wave sticks appear as USB CDC or FTDI serial nodes. Listing what is
-    // actually present beats making the caller guess at ttyUSB0.
-    std::vector<std::string> adapters;
-    const char* dirs[] = {"/dev", "/dev/serial/by-id"};
-    for (const char* dir : dirs) {
-        std::error_code ec;
-        if (!std::filesystem::is_directory(dir, ec)) continue;
-        for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-            const std::string name = PathToUtf8(entry.path().filename());
-            const bool looksSerial =
-                name.rfind("ttyUSB", 0) == 0 || name.rfind("ttyACM", 0) == 0 ||
-                name.rfind("cu.usbserial", 0) == 0 || name.rfind("cu.usbmodem", 0) == 0;
-            if (looksSerial || std::string(dir) == "/dev/serial/by-id") {
-                adapters.push_back(PathToUtf8(entry.path()));
-            }
-        }
-    }
-    std::sort(adapters.begin(), adapters.end());
-    adapters.erase(std::unique(adapters.begin(), adapters.end()), adapters.end());
-    // Keep the configured path selectable even when nothing was enumerated.
+    std::vector<std::string> adapters = ZWaveSerial::SerialPort::ListCandidates();
     if (!controllerPath.empty() &&
         std::find(adapters.begin(), adapters.end(), controllerPath) == adapters.end()) {
         adapters.push_back(controllerPath);
@@ -2194,13 +2270,13 @@ bool ZWaveProtocol::SelectAdapter(const std::string& adapterId) {
     // describing a network this stick is not on.
     if (IsInitialized()) return false;
     controllerPath = adapterId;
+    controllerPathChosen = true;
     return true;
 }
 
 bool ZWaveProtocol::FormNetwork(const std::string&) {
     // A Z-Wave controller carries its own home id; the network exists as soon as
-    // the stick does, and there is nothing to create. Reporting success once the
-    // driver is up is the truthful reading of "the network is there".
+    // the stick does, and there is nothing to create.
     return IsInitialized() && homeId != 0;
 }
 

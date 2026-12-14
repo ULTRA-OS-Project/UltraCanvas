@@ -351,7 +351,7 @@ missing.
 | Matter backend (`ULTRACANVAS_SMARTHOME_MATTER`, default OFF) | a **built** connectedhomeip (Apache 2; brings its own mbedTLS), packaged by `SmartHome/scripts/package-chip.sh` — recipe below | same | not tried (the SDK's Linux platform layer) |
 | Thread backend (`ULTRACANVAS_SMARTHOME_THREAD`, default OFF) | a **built** OpenThread, `OT_PLATFORM=posix` (BSD 3-Clause; brings its own mbedTLS) — recipe below | same | not tried (OpenThread's POSIX layer) |
 | Zigbee backend (`ULTRACANVAS_SMARTHOME_ZIGBEE`, default ON) | (core only) — ASH and EZSP implemented in-tree; needs a serial NCP at run time | same | same |
-| Z-Wave backend (`ULTRACANVAS_SMARTHOME_ZWAVE`, default OFF) | OpenZWave 1.6 (**LGPL 2.1**, `libopenzwave1.6-dev`, **linked dynamically**) | OpenZWave 1.6 | OpenZWave 1.6 |
+| Z-Wave backend (`ULTRACANVAS_SMARTHOME_ZWAVE`, default ON) | (core only) — the controller's Serial API implemented in-tree; needs a Z-Wave USB stick at run time | (core only) | `advapi32` (system; lists the COM ports) |
 | KNX backend (`ULTRACANVAS_SMARTHOME_KNX`, default ON) | (core only) — KNXnet/IP over sockets; a gateway counts as there once one answers a search at start | (core only) | (core only) |
 
 > **mbedTLS, not OpenSSL.** Matter's device attestation and OpenThread's
@@ -364,18 +364,10 @@ missing.
 > it has no P-256 and no X.509, so UltraCrypt's 2026-08-10 backend ruling is
 > untouched by this.
 
-> **Z-Wave is LGPL, and the link is enforced.** OpenZWave is LGPL 2.1, unlike
-> everything else in this table, and its packages ship `libopenzwave.a`
-> *alongside* `libopenzwave.so` — so a plain `-lopenzwave` can quietly pull the
-> archive in and carry the relinking obligation into the binary. CMake asks for
-> the shared object by name and refuses to configure if only the static one is
-> present. `SmartHome/tests/ZWaveLinkTest.cpp` is the runtime half; after any
-> change to how this is linked, check:
->
-> ```
-> ldd  <binary> | grep openzwave           # must list libopenzwave.so
-> nm -C <binary> | grep " T OpenZWave::"   # must be empty
-> ```
+> **Z-Wave no longer uses OpenZWave.** It was the one LGPL component here; the
+> backend now speaks the controller's Serial API itself
+> (`SmartHome/protocols/ZWave/serialapi/`), so nothing is linked for it and
+> there is no relinking obligation to watch.
 
 > **Building OpenThread for the Thread backend.** OpenThread is not packaged
 > and does not install (`cmake --install` yields one binary and no headers or

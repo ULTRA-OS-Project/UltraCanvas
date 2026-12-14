@@ -28,13 +28,16 @@ namespace SmartHomeCenter {
 void FillRadioList(const std::shared_ptr<UltraCanvasContainer>& list, const std::string& idPrefix) {
     auto& api = SmartHomeAPI::Instance();
     list->ClearChildren();
-    const struct { SmartHomeProtocolType type; std::string what; } radios[] = {
-        {SmartHomeProtocolType::Matter, Tr("Matter - devices on the home network")},
-        {SmartHomeProtocolType::Thread, Tr("Thread - low-power mesh, through a border router")},
-        {SmartHomeProtocolType::Zigbee, Tr("Zigbee - through a USB stick")},
-        {SmartHomeProtocolType::ZWave, Tr("Z-Wave - through a USB stick")},
-        {SmartHomeProtocolType::KNX, Tr("KNX - through an IP gateway")},
-        {SmartHomeProtocolType::Simulated, Tr("Demo home - simulated devices")},
+    // What a radio left out of this build would need: Matter and Thread come
+    // from a vendor SDK that is not bundled, so the row names it instead of
+    // only saying it is missing. The others are in every standard build.
+    const struct { SmartHomeProtocolType type; std::string what; std::string missing; } radios[] = {
+        {SmartHomeProtocolType::Matter, Tr("Matter - devices on the home network"), Tr("Needs the Matter SDK")},
+        {SmartHomeProtocolType::Thread, Tr("Thread - low-power mesh, through a border router"), Tr("Needs OpenThread")},
+        {SmartHomeProtocolType::Zigbee, Tr("Zigbee - through a USB stick"), Tr("Not in this build")},
+        {SmartHomeProtocolType::ZWave, Tr("Z-Wave - through a USB stick"), Tr("Not in this build")},
+        {SmartHomeProtocolType::KNX, Tr("KNX - through an IP gateway"), Tr("Not in this build")},
+        {SmartHomeProtocolType::Simulated, Tr("Demo home - simulated devices"), Tr("Not in this build")},
     };
     int index = 0;
     for (const auto& radio : radios) {
@@ -49,7 +52,7 @@ void FillRadioList(const std::shared_ptr<UltraCanvasContainer>& list, const std:
         Grow(name);
         row->AddChild(name);
         auto state = CreateBadge(key + "State", 0, 0,
-                                 on ? TrC("radio", "On") : built ? Tr("No adapter found") : Tr("Not in this build"),
+                                 on ? TrC("radio", "On") : built ? Tr("No adapter found") : radio.missing,
                                  on ? BadgeVariant::Successful : built ? BadgeVariant::Warning : BadgeVariant::Neutral);
         Fixed(state, -1, 22);
         row->AddChild(state);

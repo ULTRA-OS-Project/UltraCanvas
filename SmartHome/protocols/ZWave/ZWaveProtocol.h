@@ -1,8 +1,13 @@
 // ZWaveProtocol.h
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
-// Version: 1.0.0
-// Last Modified: 2025-12-09
+// Version: 2.0.0
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
+//
+// 2.0.0: talks the Z-Wave Serial API itself (serialapi/) instead of going
+// through OpenZWave, so the backend needs no third-party library and builds
+// on Linux, macOS and Windows. Nodes are included without security (S0/S2);
+// devices that insist on it (most door locks) cannot be controlled yet.
 
 #pragma once
 
@@ -19,16 +24,10 @@
 #include <atomic>
 #include <queue>
 #include <chrono>
+#include <condition_variable>
+#include <deque>
 
-// Forward declarations for OpenZWave
-#ifdef ULTRACANVAS_WITH_ZWAVE
-namespace OpenZWave {
-    class Manager;
-    class Notification;
-    class ValueID;
-    class Options;
-}
-#endif
+#include "serialapi/ZWaveSerialApi.h"
 
 namespace UltraCanvas {
 namespace SmartHome {
@@ -446,18 +445,19 @@ using ZWaveInclusionCallback = std::function<void(bool success, uint8_t nodeId, 
 // Z-WAVE PROTOCOL CLASS
 // ============================================================================
 
+namespace ZWaveCC { struct Report; }
+
 /**
- * @brief Z-Wave protocol implementation using OpenZWave
- * 
- * Provides complete Z-Wave network management including:
- * - Controller initialization and management
- * - Node inclusion/exclusion
- * - Command class support (switch, dimmer, thermostat, lock, sensors)
- * - Value read/write operations
- * - Network healing
- * - Security (S0/S2)
- * - Association groups
- * - Scenes
+ * @brief Z-Wave protocol implementation over the Serial API
+ *
+ * Talks to a Z-Wave controller stick (any Serial API controller: Aeotec
+ * Z-Stick, Zooz ZST10/ZST39, UZB, RaZberry...) on a serial port:
+ * - finds the stick by asking each serial port for a Serial API version
+ * - reads the network the stick already holds (home id, node list)
+ * - includes and excludes nodes (without S0/S2 security)
+ * - switches, dimmers, covers, colour, sensors, meters, notifications,
+ *   battery, thermostats, door locks; association, wake-up, configuration
+ * - keeps commands for sleeping nodes until they wake up
  */
 class ZWaveProtocol : public SmartHomeProtocolBase {
 public:
@@ -529,14 +529,15 @@ public:
     bool SaveConfig(const std::string& path) override;
     
     /**
-     * @brief Set OpenZWave configuration path
-     * @param path Path to OpenZWave config directory
+     * @brief Kept for callers written against the OpenZWave backend; the
+     * Serial API backend reads no device database and ignores it.
      */
     void SetConfigPath(const std::string& path);
     
     /**
-     * @brief Set user data path for persistence
-     * @param path Path for storing network data
+     * @brief Kept for callers written against the OpenZWave backend; the
+     * network lives in the controller stick itself, and names and rooms in
+     * the home's store, so there is nothing to keep here.
      */
     void SetUserPath(const std::string& path);
     
@@ -1047,63 +1048,112 @@ public:
     void SetOnControllerState(ZWaveControllerCallback callback) { onControllerState = callback; }
     void SetOnInclusionResult(ZWaveInclusionCallback callback) { onInclusionResult = callback; }
 
+    // ===== For the device objects (ZWaveDevices.cpp) =====
+
+    /// A copy of a node, taken under the lock; false when there is no such node.
+    bool CopyNode(uint8_t nodeId, ZWaveNode& out) const;
+    /// What the home shows for a node.
+    SmartHomeDeviceInfo GetNodeDeviceInfo(uint8_t nodeId) const;
+    /// The serial port the controller answered on, empty before Initialize().
+    std::string GetOpenPort() const;
+
 private:
-    // ===== OpenZWave Integration =====
-    
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    static void OnNotification(const OpenZWave::Notification* notification, void* context);
-    void ProcessNotification(const OpenZWave::Notification* notification);
-    
-    void HandleValueAdded(const OpenZWave::Notification* notification);
-    void HandleValueRemoved(const OpenZWave::Notification* notification);
-    void HandleValueChanged(const OpenZWave::Notification* notification);
-    void HandleNodeAdded(const OpenZWave::Notification* notification);
-    void HandleNodeRemoved(const OpenZWave::Notification* notification);
-    void HandleNodeEvent(const OpenZWave::Notification* notification);
-    void HandleDriverReady(const OpenZWave::Notification* notification);
-    void HandleDriverFailed(const OpenZWave::Notification* notification);
-    void HandleAllNodesQueried(const OpenZWave::Notification* notification);
-    void HandleControllerCommand(const OpenZWave::Notification* notification);
-    
-    ZWaveValue ConvertValue(const OpenZWave::ValueID& valueId) const;
-    bool FindValueId(uint8_t nodeId, ZWaveCommandClass cc, uint8_t instance,
-                    uint16_t index, OpenZWave::ValueID& outValueId) const;
-#endif
-    
+    // ===== The Serial API conversation =====
+
+    void OnControllerFrame(const ZWaveSerial::Frame& frame);   // receive thread
+    void OnPortLost(const std::string& reason);                // receive thread
+    void HandleApplicationCommand(const std::vector<uint8_t>& payload);
+    void HandleApplicationUpdate(const std::vector<uint8_t>& payload);
+    void HandleAddNode(const std::vector<uint8_t>& payload);
+    void HandleRemoveNode(const std::vector<uint8_t>& payload);
+    // Applies one report to the node's values (nodesMutex held); true when
+    // anything the home shows changed.
+    bool ApplyReport(ZWaveNode& node, uint8_t commandClass, uint8_t endpoint, const ZWaveCC::Report& report);
+    void ApplyNodeInformation(ZWaveNode& node, uint8_t basic, uint8_t generic, uint8_t specific,
+                              const uint8_t* classes, size_t count);
+
+    bool OpenController();
+    void ReadProtocolInfo(ZWaveNode& node);
+    void InterviewNode(uint8_t nodeId, bool configure);
+    void ReadValues(uint8_t nodeId);
+    void NodeWokeUp(uint8_t nodeId);
+    // SEND_DATA and the transmit report; endpoint > 1 wraps the command in
+    // Multi Channel. Sleeping nodes get it queued for their next wake-up.
+    bool SendToNode(uint8_t nodeId, const std::vector<uint8_t>& command, uint8_t endpoint = 0);
+    bool Deliver(uint8_t nodeId, const std::vector<uint8_t>& command);
+    bool IsAsleep(uint8_t nodeId) const;
+    bool SetValueOnNode(uint8_t nodeId, ZWaveCommandClass commandClass, uint8_t instance, uint16_t index,
+                        double number, const std::string& text);
+    void ConfirmLater(uint8_t nodeId, std::vector<uint8_t> get, int delayMs);
+
+    // ===== Work off the receive thread =====
+
+    void Post(std::function<void()> task, int delayMs = 0);
+    void WorkerLoop();
+    void Tick();   // once a second on the worker: deadlines, polling, reconnecting
+
     // ===== Helper Methods =====
-    
-    void UpdateNodeInfo(ZWaveNode& node);
+
     SmartHomeDeviceInfo ConvertToDeviceInfo(const ZWaveNode& node) const;
     SmartHomeDeviceCategory DetermineCategory(const ZWaveNode& node) const;
     std::string MakeDeviceId(uint8_t nodeId) const;
     uint8_t ParseNodeId(const std::string& deviceId) const;
-    
+    void EnsureDeviceObject(const ZWaveNode& node);
+
     void NotifyNodeAdded(const ZWaveNode& node);
     void NotifyNodeRemoved(const ZWaveNode& node);
     void NotifyValueChanged(const ZWaveValue& value);
-    
+    void NotifyUpdate(uint8_t nodeId);
+
     // ===== State =====
-    
+
     std::atomic<bool> initialized{false};
     std::atomic<bool> discovering{false};
     std::atomic<bool> networkReady{false};
-    
-    std::string controllerPath = "/dev/ttyUSB0";
-    std::string configPath = "/etc/openzwave";
-    std::string userPath = "/var/lib/openzwave";
-    
-    uint32_t homeId = 0;
-    uint8_t controllerNodeId = 0;
-    
+
+    std::string controllerPath;
+    bool controllerPathChosen = false;   // SetControllerPath/SelectAdapter: ask only that port
+    std::string configPath;
+    std::string userPath;
+
+    std::unique_ptr<ZWaveSerial::Controller> controller;
+    ZWaveSerial::ControllerInfo controllerInfo;
+    std::atomic<bool> portLost{false};
+    std::chrono::steady_clock::time_point lastReconnect;
+
+    std::atomic<uint32_t> homeId{0};
+    std::atomic<uint8_t> controllerNodeId{0};
+
     mutable std::mutex nodesMutex;
     std::map<uint8_t, ZWaveNode> nodes;
-    
+    std::condition_variable nodeInfoArrived;
+    std::map<uint8_t, bool> nodeInfoAnswer;          // REQUEST_NODE_INFO: answered (true) or failed
+    std::vector<ZWaveValue> touchedValues;            // ApplyReport's changes, for onValueChanged
+    std::map<uint8_t, std::vector<std::vector<uint8_t>>> wakeUpQueue;   // commands for sleeping nodes
+    std::map<uint8_t, int> missedReplies;
+    std::map<std::pair<uint8_t, uint8_t>, uint8_t> configSizes;   // (node, parameter) -> bytes
+    std::map<uint8_t, std::map<uint8_t, ZWaveAssociationGroup>> associations;
+    std::set<uint64_t> polledValues;
+    int pollIntervalMs = 60000;
+    std::chrono::steady_clock::time_point lastPoll;
+
+    mutable std::mutex devicesMutex;
+    std::map<uint8_t, std::shared_ptr<ISmartHomeDevice>> deviceObjects;
+
     mutable std::mutex discoveredMutex;
     std::vector<SmartHomeDeviceInfo> discoveredDevices;
-    
+
+    // Inclusion and exclusion run until stopped, or until their deadline.
+    std::atomic<bool> including{false};
+    std::atomic<bool> excluding{false};
+    std::chrono::steady_clock::time_point pairingDeadline;
+    uint8_t pairingNode = 0;   // the node being included or excluded
+    void FinishInclusion(uint8_t nodeId);
+    void ForgetNode(uint8_t nodeId);
+
     // Controller state
     std::atomic<ZWaveControllerState> controllerState{ZWaveControllerState::Normal};
-    
+
     // Callbacks
     ZWaveNodeCallback onNodeAdded;
     ZWaveNodeCallback onNodeRemoved;
@@ -1112,14 +1162,17 @@ private:
     ZWaveNotificationCallback onNotification;
     ZWaveControllerCallback onControllerState;
     ZWaveInclusionCallback onInclusionResult;
-    
-    // Notification queue for thread-safe processing
-    std::queue<std::function<void()>> notificationQueue;
-    std::mutex queueMutex;
-    std::thread processingThread;
-    std::atomic<bool> stopProcessing{false};
-    
-    void ProcessNotificationQueue();
+
+    // The worker: tasks in due order, run one at a time.
+    struct Task {
+        std::chrono::steady_clock::time_point due;
+        std::function<void()> run;
+    };
+    std::mutex workMutex;
+    std::condition_variable workReady;
+    std::deque<Task> work;
+    std::thread worker;
+    std::atomic<bool> stopWorker{false};
 };
 
 // ============================================================================

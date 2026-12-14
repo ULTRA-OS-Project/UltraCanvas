@@ -657,9 +657,9 @@ namespace UltraCanvas {
         dep(Tr("Engine, public API,\ndashboard widgets"), "(core only)", "(core only)", "(core only)");
         dep(Tr("Matter backend\n(default OFF)"), "connectedhomeip (Apache 2)\nmbedTLS (Apache 2)", "connectedhomeip (Apache 2)\nmbedTLS (Apache 2)", "connectedhomeip (Apache 2)\nmbedTLS (Apache 2)");
         dep(Tr("Thread backend\n(default OFF)"), "OpenThread (BSD 3-Clause)\nmbedTLS (Apache 2)", "OpenThread (BSD 3-Clause)\nmbedTLS (Apache 2)", "OpenThread (BSD 3-Clause)\nmbedTLS (Apache 2)");
-        dep(Tr("Zigbee backend\n(default OFF)"), "(core only)\nASH/EZSP in-tree", "Silicon Labs EZSP (libezsp)", "Silicon Labs EZSP (libezsp)");
-        dep(Tr("Z-Wave backend\n(default OFF)"), "OpenZWave 1.6 (LGPL 2.1)\ndynamically linked", "OpenZWave (LGPL 2.1)", "OpenZWave (LGPL 2.1)");
-        dep(Tr("KNX backend\n(default OFF)"), "(core only)\nKNXnet/IP over sockets", "(core only)\nKNXnet/IP over sockets", "(core only)\nKNXnet/IP over sockets");
+        dep(Tr("Zigbee backend\n(default ON)"), "(core only)\nASH/EZSP in-tree", "(core only)\nASH/EZSP in-tree", "(core only)\nASH/EZSP in-tree");
+        dep(Tr("Z-Wave backend\n(default ON)"), "(core only)\nSerial API in-tree", "(core only)\nSerial API in-tree", "(core only)\nSerial API in-tree");
+        dep(Tr("KNX backend\n(default ON)"), "(core only)\nKNXnet/IP over sockets", "(core only)\nKNXnet/IP over sockets", "(core only)\nKNXnet/IP over sockets");
 
         header(Tr("Ultra AI module"));
         dep(Tr("No additional third party"), "(core only)", "(core only)", "(core only)");

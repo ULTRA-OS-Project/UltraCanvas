@@ -8,6 +8,7 @@
 
 #ifndef _WIN32
 #include <fcntl.h>
+#include <sys/ioctl.h>
 #include <termios.h>
 #include <unistd.h>
 #include <sys/select.h>
@@ -67,6 +68,11 @@ bool Transport::Open(const TransportConfig& cfg) {
         SetError("cannot open " + config.SerialPort + ": " + std::strerror(errno));
         return false;
     }
+    // Exclusive, so the Z-Wave backend (which probes the same USB serial
+    // devices) cannot open this stick while it carries ASH.
+#ifdef TIOCEXCL
+    ioctl(fd, TIOCEXCL);
+#endif
 
     termios tty{};
     if (tcgetattr(fd, &tty) != 0) {
