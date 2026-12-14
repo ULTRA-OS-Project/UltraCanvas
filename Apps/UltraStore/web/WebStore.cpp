@@ -1,6 +1,8 @@
 // Apps/UltraStore/web/WebStore.cpp
 // The web store's pages: Discover, Categories, an app's page, and the
 // catalog behind them (WebStore.h).
+// Version: 0.1.1 - the store's colours as functions (StoreTheme.h 0.3.0): a colour is called where
+//                  one is set, handed over uncalled where an element keeps it (a badge, a text)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "WebStore.h"
@@ -33,9 +35,14 @@ constexpr float kCardMinWidth = 280.0f;   // a card in the grids; they wrap
 constexpr float kShotWidth = 560.0f;      // the design's screenshot column
 constexpr float kShotHeight = 350.0f;
 
-const Color kWarningInk(146, 64, 14, 255), kWarningFill(254, 243, 199, 255);   // #92400E on #FEF3C7
-const Color kSuccessFill(220, 252, 231, 255);                                   // #DCFCE7
-const Color kBetaInk(91, 33, 182, 255), kBetaFill(237, 233, 254, 255);         // #5B21B6 on #EDE9FE
+// The badges' own tints, the same under either look: a pale pill with dark
+// ink reads on a light and a dark page. Functions, as a badge takes the
+// store's colours (StoreTheme.h) uncalled.
+Color WarningInk()  { return Color(146,  64,  14, 255); }   // #92400E on
+Color WarningFill() { return Color(254, 243, 199, 255); }   // #FEF3C7
+Color SuccessFill() { return Color(220, 252, 231, 255); }   // #DCFCE7
+Color BetaInk()     { return Color( 91,  33, 182, 255); }   // #5B21B6 on
+Color BetaFill()    { return Color(237, 233, 254, 255); }   // #EDE9FE
 
 // The names of the fixed category list, the same entries the native store
 // translates (StoreQuery.cpp), so one catalogue serves both.
@@ -125,9 +132,9 @@ CardStyle SurfaceStyle(float radius, float padding, float gap, const Color& fill
     CardStyle style = CardStyle::Default();
     style.backgroundColor = fill;
     style.hoverBackgroundColor = hover;
-    style.selectedBackgroundColor = Theme::kAccentFaint;
+    style.selectedBackgroundColor = Theme::AccentFaint();
     style.borderColor = border;
-    style.highlightBorderColor = Theme::kAccent;
+    style.highlightBorderColor = Theme::Accent();
     style.borderWidth = 1.0f;
     style.cornerRadius = radius;
     style.padding = padding;
@@ -136,8 +143,8 @@ CardStyle SurfaceStyle(float radius, float padding, float gap, const Color& fill
 }
 
 std::shared_ptr<UltraCanvasCard> ClickCard(const std::string& id, float radius, float padding, float gap,
-                                           const Color& fill = Theme::kSurface, const Color& hover = Theme::kSurfaceSoft,
-                                           const Color& border = Theme::kBorder) {
+                                           const Color& fill = Theme::Panel(), const Color& hover = Theme::PanelSoft(),
+                                           const Color& border = Theme::Border()) {
     auto card = Theme::Pin(CreateCard(id));
     card->SetStyle(SurfaceStyle(radius, padding, gap, fill, hover, border));
     return card;
@@ -324,7 +331,7 @@ void WebStore::BuildShell() {
         style.autoShowHorizontalScrollbar = false;
         root_->SetContainerStyle(style);
     }
-    root_->SetBackgroundColor(Theme::kPageBackground);
+    root_->SetBackgroundColor(Theme::PageBackground());
     root_->layout.SetDisplay(CSSLayout::DisplayType::Block);
     window_->AddChild(root_);
 
@@ -356,7 +363,7 @@ WebStore::Band WebStore::AddBand(const std::string& id, const Color& background,
 
 void WebStore::BuildHeader() {
     auto outer = CreateContainer("web.header");
-    outer->SetBackgroundColor(Theme::kSurface);
+    outer->SetBackgroundColor(Theme::Panel());
     outer->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Auto());
     outer->SetPadding(12.0f, kSidePadding);
     outer->layout.SetFlexRow().SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
@@ -375,7 +382,7 @@ void WebStore::BuildHeader() {
         s.fontFamily = Theme::kDisplayFont;
         s.fontSize = 21.0f;
         s.fontWeight = FontWeight::Bold;
-        s.normalTextColor = s.hoverTextColor = s.pressedTextColor = Theme::kTextPrimary;
+        s.normalTextColor = s.hoverTextColor = s.pressedTextColor = Theme::TextPrimary();
         logo->SetStyle(s);
     }
     logo->SetTooltip(Tr("UltraStore - the ULTRA OS app store"));
@@ -428,7 +435,7 @@ void WebStore::BuildHeader() {
 }
 
 std::shared_ptr<UltraCanvasContainer> WebStore::BuildFooter() {
-    Band band = AddBand("web.footer", Theme::kSurfaceSoft, 28.0f, 36.0f);
+    Band band = AddBand("web.footer", Theme::PanelSoft(), 28.0f, 36.0f);
     auto row = Theme::Row("web.footer.row", Theme::kGap, true);
     row->layout.SetFlexJustifyContent(CSSLayout::JustifyContent::SpaceBetween);
     auto name = Theme::Row("web.footer.name", 6.0f);
@@ -497,10 +504,10 @@ void WebStore::Rebuild() {
 
 void WebStore::BuildMessage(const std::string& title, const std::string& text, bool offerStore) {
     body_->ClearChildren();
-    Band band = AddBand("web.message", Theme::kPageBackground, 64.0f, 64.0f);
-    auto card = Theme::Surface("web.message.card", Theme::kGap, Theme::kSurfaceSoft);
+    Band band = AddBand("web.message", Theme::PageBackground(), 64.0f, 64.0f);
+    auto card = Theme::Surface("web.message.card", Theme::kGap, Theme::PanelSoft);
     card->AddChild(Theme::Display("web.message.title", title, 28.0f));
-    card->AddChild(Theme::Text("web.message.text", text, 15.0f, FontWeight::Normal, Theme::kTextBody));
+    card->AddChild(Theme::Text("web.message.text", text, 15.0f, FontWeight::Normal, Theme::TextBody));
     if (offerStore && !downloadUrl_.empty()) {
         auto row = Theme::Row("web.message.actions", Theme::kGap, true);
         auto get = Theme::Button("web.message.get", Tr("Get UltraStore"), 160, Theme::ButtonKind::Primary, 44);
@@ -527,12 +534,12 @@ void WebStore::BuildDiscover() {
     // The hero: the admin's first pick, else the newest app.
     const Component* heroApp = !featured.empty() ? featured.front() : Newest(1).front();
     {
-        Band band = AddBand("web.hero", Theme::kPageBackground, 40.0f, 24.0f);
+        Band band = AddBand("web.hero", Theme::PageBackground(), 40.0f, 24.0f);
         band.inner->AddChild(Hero(*heroApp));
     }
     // The categories as pills.
     {
-        Band band = AddBand("web.cats", Theme::kPageBackground, 16.0f, 24.0f);
+        Band band = AddBand("web.cats", Theme::PageBackground(), 16.0f, 24.0f);
         auto row = Theme::Row("web.cats.row", 10.0f, true);
         for (const auto& [id, count] : CategoriesWithCounts()) {
             auto chip = Theme::Pin(CreateChip("web.cats." + id, 0, 0, CategoryName(id)));
@@ -546,7 +553,7 @@ void WebStore::BuildDiscover() {
     }
     // Editor's picks: the featured apps.
     if (featured.size() > 1 || (featured.size() == 1 && listed.size() > 1)) {
-        Band band = AddBand("web.picks", Theme::kPageBackground, 24.0f, 24.0f);
+        Band band = AddBand("web.picks", Theme::PageBackground(), 24.0f, 24.0f);
         band.inner->AddChild(SectionHead("web.picks.head", Tr("Editor's picks"), Tr("Apps the ULTRA OS team uses every day."),
                                          Tr("See all"), [this]() { GoTo("categories"); }));
         auto grid = Grid("web.picks.grid");
@@ -559,7 +566,7 @@ void WebStore::BuildDiscover() {
     }
     // New and updated: the newest releases, numbered.
     {
-        Band band = AddBand("web.new", Theme::kSurfaceSoft, 32.0f, 32.0f);
+        Band band = AddBand("web.new", Theme::PanelSoft(), 32.0f, 32.0f);
         band.inner->AddChild(SectionHead("web.new.head", Tr("New and updated"), Tr("Fresh releases from the signed catalog, newest first.")));
         auto grid = Grid("web.new.grid", 12.0f);
         int n = 0;
@@ -568,7 +575,7 @@ void WebStore::BuildDiscover() {
     }
     // Free essentials.
     if (const std::vector<const Component*> free = Free(6); !free.empty()) {
-        Band band = AddBand("web.free", Theme::kPageBackground, 32.0f, 24.0f);
+        Band band = AddBand("web.free", Theme::PageBackground(), 32.0f, 24.0f);
         band.inner->AddChild(SectionHead("web.free.head", Tr("Free essentials"), Tr("Security, system and everyday tools at no cost."),
                                          Tr("See all free apps"), [this]() { priceFilter_ = "free"; GoTo("categories"); }));
         auto grid = Grid("web.free.grid", 12.0f);
@@ -578,7 +585,7 @@ void WebStore::BuildDiscover() {
     }
     // Why UltraStore: drawn, not shipped as pictures.
     {
-        Band band = AddBand("web.why", Theme::kPageBackground, 24.0f, 40.0f);
+        Band band = AddBand("web.why", Theme::PageBackground(), 24.0f, 40.0f);
         band.inner->AddChild(SectionHead("web.why.head", Tr("Why UltraStore"), ""));
         auto grid = Grid("web.why.grid");
         // Literal, so the catalogues carry them.
@@ -591,10 +598,10 @@ void WebStore::BuildDiscover() {
         int n = 0;
         for (const auto& [title, text] : tiles) {
             const std::string id = "web.why." + std::to_string(n++);
-            auto card = Theme::Surface(id, 8.0f, Theme::kSurfaceSoft);
+            auto card = Theme::Surface(id, 8.0f, Theme::PanelSoft);
             card->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(kCardMinWidth));
             card->AddChild(Theme::Display(id + ".title", title, 17.0f));
-            card->AddChild(Theme::Text(id + ".text", text, 14.0f, FontWeight::Normal, Theme::kTextBody));
+            card->AddChild(Theme::Text(id + ".text", text, 14.0f, FontWeight::Normal, Theme::TextBody));
             grid->AddChild(card);
         }
         band.inner->AddChild(grid);
@@ -602,11 +609,11 @@ void WebStore::BuildDiscover() {
 }
 
 void WebStore::BuildResults() {
-    Band band = AddBand("web.results", Theme::kPageBackground, 32.0f, 40.0f);
+    Band band = AddBand("web.results", Theme::PageBackground(), 32.0f, 40.0f);
     const std::vector<const Component*> found = Matching(search_);
     band.inner->AddChild(SectionHead("web.results.head", TrF("Results for \"{0}\"", search_), TrN("{n} app", "{n} apps", static_cast<int>(found.size()))));
     if (found.empty()) {
-        band.inner->AddChild(Theme::Text("web.results.none", Tr("No app matches. Try another word, or browse the categories."), 15.0f, FontWeight::Normal, Theme::kTextBody));
+        band.inner->AddChild(Theme::Text("web.results.none", Tr("No app matches. Try another word, or browse the categories."), 15.0f, FontWeight::Normal, Theme::TextBody));
         return;
     }
     auto grid = Grid("web.results.grid");
@@ -616,7 +623,7 @@ void WebStore::BuildResults() {
 }
 
 void WebStore::BuildCategories(const std::string& selected) {
-    Band band = AddBand("web.browse", Theme::kPageBackground, 32.0f, 40.0f);
+    Band band = AddBand("web.browse", Theme::PageBackground(), 32.0f, 40.0f);
     band.inner->AddChild(SectionHead("web.browse.head", Tr("Browse apps"), Tr("Every app in the signed catalog, by category. Pick a category and a price to narrow the list.")));
 
     // The category pills, with their counts.
@@ -679,7 +686,7 @@ void WebStore::BuildCategories(const std::string& selected) {
     head->AddChild(Theme::Caption("web.browse.n", "· " + TrN("{n} app", "{n} apps", static_cast<int>(apps.size()))));
     band.inner->AddChild(head);
     if (apps.empty()) {
-        band.inner->AddChild(Theme::Text("web.browse.none", Tr("No apps match these filters yet."), 15.0f, FontWeight::Normal, Theme::kTextBody));
+        band.inner->AddChild(Theme::Text("web.browse.none", Tr("No apps match these filters yet."), 15.0f, FontWeight::Normal, Theme::TextBody));
         return;
     }
     auto grid = Grid("web.browse.grid");
@@ -691,7 +698,7 @@ void WebStore::BuildCategories(const std::string& selected) {
 void WebStore::BuildApp(const Component& app) {
     const Release* release = NewestOf(app);
     const std::string category = CategoryOf(app);
-    Band band = AddBand("web.app", Theme::kPageBackground, 24.0f, 40.0f);
+    Band band = AddBand("web.app", Theme::PageBackground(), 24.0f, 40.0f);
 
     // Breadcrumb.
     auto crumbs = Theme::Row("web.app.crumbs", 2.0f, true);
@@ -717,19 +724,19 @@ void WebStore::BuildApp(const Component& app) {
     auto names = Theme::Column("web.app.names", 8.0f);
     names->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(320));
     names->AddChild(Theme::Display("web.app.name", app.name, 36.0f));
-    if (const std::string summary = Summary(app); !summary.empty()) names->AddChild(Theme::Text("web.app.summary", summary, 18.0f, FontWeight::Normal, Theme::kTextBody));
+    if (const std::string summary = Summary(app); !summary.empty()) names->AddChild(Theme::Text("web.app.summary", summary, 18.0f, FontWeight::Normal, Theme::TextBody));
     names->AddChild(Theme::Caption("web.app.publisher", PublisherName(app)));
 
     auto badges = Theme::Row("web.app.badges", 8.0f, true);
-    if (app.pricing.model != PricingModel::Free && app.pricing.trialDays > 0) badges->AddChild(Badge("web.app.b.trial", TrN("{n}-day free trial", "{n}-day free trial", app.pricing.trialDays), Theme::kAccentSoft, Theme::kAccentSoftText));
-    if (app.openSource) badges->AddChild(Badge("web.app.b.oss", app.license.empty() ? Tr("Open source") : TrF("Open source · {0}", app.license), kSuccessFill, Theme::kSuccess));
-    else if (!app.license.empty()) badges->AddChild(Badge("web.app.b.lic", app.license, Theme::kSurfaceMuted, Theme::kTextBody));
-    if (!app.ageRating.empty()) badges->AddChild(Badge("web.app.b.age", TrF("PEGI {0}", app.ageRating), Theme::kSurfaceMuted, Theme::kTextBody));
-    badges->AddChild(Badge("web.app.b.account", app.requiresAccount ? Tr("Needs an account") : Tr("No account needed"), Theme::kSurfaceMuted, Theme::kTextBody));
-    if (app.updates.period == UpdatePeriod::Until && !app.updates.until.empty()) badges->AddChild(Badge("web.app.b.updates", TrF("Updates free until {0}", PrettyDate(app.updates.until)), kWarningFill, kWarningInk));
-    if (release && release->channel == "beta") badges->AddChild(Badge("web.app.b.beta", Tr("Beta"), kBetaFill, kBetaInk));
-    if (app.lifecycle == Lifecycle::Deprecated) badges->AddChild(Badge("web.app.b.dep", Tr("Deprecated"), kWarningFill, kWarningInk));
-    if (app.lifecycle == Lifecycle::Withdrawn) badges->AddChild(Badge("web.app.b.wd", Tr("Withdrawn"), kWarningFill, kWarningInk));
+    if (app.pricing.model != PricingModel::Free && app.pricing.trialDays > 0) badges->AddChild(Badge("web.app.b.trial", TrN("{n}-day free trial", "{n}-day free trial", app.pricing.trialDays), Theme::AccentSoft, Theme::AccentSoftText));
+    if (app.openSource) badges->AddChild(Badge("web.app.b.oss", app.license.empty() ? Tr("Open source") : TrF("Open source · {0}", app.license), SuccessFill, Theme::Positive));
+    else if (!app.license.empty()) badges->AddChild(Badge("web.app.b.lic", app.license, Theme::PanelMuted, Theme::TextBody));
+    if (!app.ageRating.empty()) badges->AddChild(Badge("web.app.b.age", TrF("PEGI {0}", app.ageRating), Theme::PanelMuted, Theme::TextBody));
+    badges->AddChild(Badge("web.app.b.account", app.requiresAccount ? Tr("Needs an account") : Tr("No account needed"), Theme::PanelMuted, Theme::TextBody));
+    if (app.updates.period == UpdatePeriod::Until && !app.updates.until.empty()) badges->AddChild(Badge("web.app.b.updates", TrF("Updates free until {0}", PrettyDate(app.updates.until)), WarningFill, WarningInk));
+    if (release && release->channel == "beta") badges->AddChild(Badge("web.app.b.beta", Tr("Beta"), BetaFill, BetaInk));
+    if (app.lifecycle == Lifecycle::Deprecated) badges->AddChild(Badge("web.app.b.dep", Tr("Deprecated"), WarningFill, WarningInk));
+    if (app.lifecycle == Lifecycle::Withdrawn) badges->AddChild(Badge("web.app.b.wd", Tr("Withdrawn"), WarningFill, WarningInk));
     names->AddChild(badges);
 
     auto actions = Theme::Row("web.app.actions", Theme::kGap, true);
@@ -792,7 +799,7 @@ void WebStore::BuildApp(const Component& app) {
             size_t end = about.find("\n\n", at);
             if (end == std::string::npos) end = about.size();
             const std::string paragraph = about.substr(at, end - at);
-            if (!paragraph.empty()) section->AddChild(Theme::Text("web.app.about.p" + std::to_string(n++), paragraph, 15.0f, FontWeight::Normal, Theme::kTextBody));
+            if (!paragraph.empty()) section->AddChild(Theme::Text("web.app.about.p" + std::to_string(n++), paragraph, 15.0f, FontWeight::Normal, Theme::TextBody));
             at = end + 2;
         }
         texts->AddChild(section);
@@ -800,7 +807,7 @@ void WebStore::BuildApp(const Component& app) {
     if (release && !release->notes.Empty()) {
         auto section = Theme::Column("web.app.news", 10.0f);
         section->AddChild(Theme::Heading("web.app.news.title", TrF("What's new in {0}", release->version)));
-        section->AddChild(Theme::Text("web.app.news.text", release->notes.Text(lang_), 15.0f, FontWeight::Normal, Theme::kTextBody));
+        section->AddChild(Theme::Text("web.app.news.text", release->notes.Text(lang_), 15.0f, FontWeight::Normal, Theme::TextBody));
         texts->AddChild(section);
     }
     if (release && (!release->depends.empty() || !release->packages.empty())) {
@@ -830,7 +837,7 @@ void WebStore::BuildApp(const Component& app) {
     }
     columns->AddChild(texts);
 
-    auto info = Theme::Surface("web.app.info", 10.0f, Theme::kSurfaceSoft);
+    auto info = Theme::Surface("web.app.info", 10.0f, Theme::PanelSoft);
     info->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(300));
     info->AddChild(Theme::Heading("web.app.info.title", Tr("Information")));
     info->AddChild(InfoLine("web.app.i.pub", Tr("Publisher"), PublisherName(app)));
@@ -891,7 +898,7 @@ std::shared_ptr<UltraCanvasContainer> WebStore::SectionHead(const std::string& i
     auto text = Theme::Column(id + ".text", 4.0f);
     text->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     text->AddChild(Theme::Display(id + ".title", title, 26.0f));
-    if (!subtitle.empty()) text->AddChild(Theme::Text(id + ".sub", subtitle, 15.0f, FontWeight::Normal, Theme::kTextSecondary));
+    if (!subtitle.empty()) text->AddChild(Theme::Text(id + ".sub", subtitle, 15.0f, FontWeight::Normal, Theme::TextSecondary));
     row->AddChild(text);
     if (!linkText.empty()) {
         auto link = Theme::Button(id + ".link", linkText, static_cast<float>(32 + linkText.size() * 8), Theme::ButtonKind::Secondary);
@@ -918,9 +925,9 @@ void WebStore::OpenInStore(const Component& app) {
     Platform::OpenExternal("ultrastore://app/" + app.id);
 }
 
-std::shared_ptr<UltraCanvasContainer> WebStore::Badge(const std::string& id, const std::string& text, const Color& fill, const Color& ink) {
+std::shared_ptr<UltraCanvasContainer> WebStore::Badge(const std::string& id, const std::string& text, Theme::Tone fill, Theme::Tone ink) {
     auto pill = Theme::Row(id, 0.0f);
-    pill->SetBackgroundColor(fill);
+    Theme::Fill(pill, fill);
     pill->SetBorderRadius(14.0f);
     pill->SetPadding(5.0f, 12.0f);
     auto label = Theme::Text(id + ".text", text, 12.0f, FontWeight::Bold, ink);
@@ -939,7 +946,7 @@ std::shared_ptr<UltraCanvasContainer> WebStore::InfoLine(const std::string& id, 
 std::shared_ptr<UltraCanvasButton> WebStore::LinkButton(const std::string& id, const std::string& text, const std::string& url) {
     auto b = Theme::Button(id, text, static_cast<float>(24 + text.size() * 8), Theme::ButtonKind::Ghost, 36);
     ButtonStyle s = Theme::ButtonStyleFor(Theme::ButtonKind::Ghost, 36);
-    s.normalTextColor = s.hoverTextColor = s.pressedTextColor = Theme::kAccent;
+    s.normalTextColor = s.hoverTextColor = s.pressedTextColor = Theme::Accent();
     b->SetStyle(s);
     b->SetTooltip(url);
     b->onClick = [url]() { Platform::OpenExternal(url); };
@@ -948,13 +955,13 @@ std::shared_ptr<UltraCanvasButton> WebStore::LinkButton(const std::string& id, c
 
 std::shared_ptr<UltraCanvasCard> WebStore::Hero(const Component& app) {
     const Release* release = NewestOf(app);
-    auto card = ClickCard("web.hero.card", Theme::kCardRadius, 36.0f, 0.0f, Theme::kAccentFaint, Theme::kAccentSoft, Theme::kAccentSoft);
+    auto card = ClickCard("web.hero.card", Theme::kCardRadius, 36.0f, 0.0f, Theme::AccentFaint(), Theme::AccentSoft(), Theme::AccentSoft());
     auto row = Theme::Row("web.hero.row", 32.0f, true);
     row->layout.SetFlexAlignItems(CSSLayout::AlignItems::Start);
 
     auto text = Theme::Column("web.hero.text", Theme::kGap);
     text->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(360));
-    text->AddChild(Theme::Eyebrow("web.hero.eyebrow", Tr("Featured app"), Theme::kAccentSoftText));
+    text->AddChild(Theme::Eyebrow("web.hero.eyebrow", Tr("Featured app"), Theme::AccentSoftText));
     auto nameRow = Theme::Row("web.hero.nameRow", Theme::kGap);
     nameRow->AddChild(Picture("web.hero.icon", app.icon, app.iconVariants, 72, 72, 72 * 0.22f));
     auto names = Theme::Column("web.hero.names", 2.0f);
@@ -963,7 +970,7 @@ std::shared_ptr<UltraCanvasCard> WebStore::Hero(const Component& app) {
     names->AddChild(Theme::Caption("web.hero.meta", PublisherName(app) + (release ? " · " + TrF("Version {0}", release->version) : std::string())));
     nameRow->AddChild(names);
     text->AddChild(nameRow);
-    if (const std::string summary = Summary(app); !summary.empty()) text->AddChild(Theme::Text("web.hero.summary", summary, 17.0f, FontWeight::Normal, Theme::kTextBody));
+    if (const std::string summary = Summary(app); !summary.empty()) text->AddChild(Theme::Text("web.hero.summary", summary, 17.0f, FontWeight::Normal, Theme::TextBody));
     auto actions = Theme::Row("web.hero.actions", Theme::kGap, true);
     actions->AddChild(ActionButton(app, "web.hero.action", 52.0f));
     auto details = Theme::Button("web.hero.details", Tr("See the app"), 130, Theme::ButtonKind::Secondary, 52.0f);
@@ -973,10 +980,10 @@ std::shared_ptr<UltraCanvasCard> WebStore::Hero(const Component& app) {
     if (app.pricing.model != PricingModel::Free) actions->AddChild(Theme::Text("web.hero.price", PriceText(app), 18.0f, FontWeight::Bold));
     text->AddChild(actions);
     auto badges = Theme::Row("web.hero.badges", 8.0f, true);
-    if (app.updates.period == UpdatePeriod::Until && !app.updates.until.empty()) badges->AddChild(Badge("web.hero.b.updates", TrF("Free updates until {0}", PrettyDate(app.updates.until)), Theme::kSurface, Theme::kTextBody));
-    if (app.openSource) badges->AddChild(Badge("web.hero.b.oss", app.license.empty() ? Tr("Open source") : TrF("Open source · {0}", app.license), Theme::kSurface, Theme::kTextBody));
-    if (const std::string runs = RunsOn(app); !runs.empty()) badges->AddChild(Badge("web.hero.b.runs", runs, Theme::kSurface, Theme::kTextBody));
-    if (!app.ageRating.empty()) badges->AddChild(Badge("web.hero.b.age", TrF("PEGI {0}", app.ageRating), Theme::kSurface, Theme::kTextBody));
+    if (app.updates.period == UpdatePeriod::Until && !app.updates.until.empty()) badges->AddChild(Badge("web.hero.b.updates", TrF("Free updates until {0}", PrettyDate(app.updates.until)), Theme::Panel, Theme::TextBody));
+    if (app.openSource) badges->AddChild(Badge("web.hero.b.oss", app.license.empty() ? Tr("Open source") : TrF("Open source · {0}", app.license), Theme::Panel, Theme::TextBody));
+    if (const std::string runs = RunsOn(app); !runs.empty()) badges->AddChild(Badge("web.hero.b.runs", runs, Theme::Panel, Theme::TextBody));
+    if (!app.ageRating.empty()) badges->AddChild(Badge("web.hero.b.age", TrF("PEGI {0}", app.ageRating), Theme::Panel, Theme::TextBody));
     text->AddChild(badges);
     row->AddChild(text);
 
@@ -1008,10 +1015,10 @@ std::shared_ptr<UltraCanvasCard> WebStore::AppCard(const Component& app, const s
     top->AddChild(names);
     card->AddContent(top);
     if (const std::string summary = Summary(app); !summary.empty()) {
-        card->AddContent(Theme::Text(id + ".summary", summary, 14.0f, FontWeight::Normal, Theme::kTextBody));
+        card->AddContent(Theme::Text(id + ".summary", summary, 14.0f, FontWeight::Normal, Theme::TextBody));
     }
     const bool free = app.pricing.model == PricingModel::Free;
-    auto price = Theme::Text(id + ".price", PriceText(app), 15.0f, FontWeight::Bold, free ? Theme::kSuccess : Theme::kTextPrimary);
+    auto price = Theme::Text(id + ".price", PriceText(app), 15.0f, FontWeight::Bold, free ? Theme::Positive : Theme::TextPrimary);
     price->SetWrap(TextWrap::WrapNone);
     price->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     card->AddAction(price);
@@ -1030,7 +1037,7 @@ std::shared_ptr<UltraCanvasCard> WebStore::AppRow(const Component& app, int numb
     auto card = ClickCard(id, Theme::kRowRadius, 12.0f, 0.0f);
     card->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(kColumnWidth / 2 - 40));
     auto row = Theme::Row(id + ".row", Theme::kGap);
-    auto n = Theme::Text(id + ".n", std::to_string(number), 15.0f, FontWeight::Bold, Theme::kTextMuted);
+    auto n = Theme::Text(id + ".n", std::to_string(number), 15.0f, FontWeight::Bold, Theme::TextMuted);
     n->SetWrap(TextWrap::WrapNone);
     n->SetElementSize(CSSLayout::Dimension::Px(22), CSSLayout::Dimension::Auto());
     row->AddChild(n);
@@ -1106,7 +1113,7 @@ std::shared_ptr<UltraCanvasImageElement> WebStore::Picture(const std::string& id
     auto image = Theme::Pin(CreateImageElement(id + "." + std::to_string(ids_++), w, h));
     image->SetElementSize(CSSLayout::Dimension::Px(w), CSSLayout::Dimension::Px(h));
     image->SetFitMode(ImageFitMode::Cover);
-    image->SetBackgroundColor(Theme::kSurfaceMuted);
+    image->SetBackgroundColor(Theme::PanelMuted());
     image->SetBorderRadius(radius);
     const std::string url = PickUrl(original, variants, w);
     if (url.empty()) return image;
