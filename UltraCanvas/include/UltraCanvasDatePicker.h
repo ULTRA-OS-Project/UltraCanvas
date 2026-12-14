@@ -1,4 +1,5 @@
 // include/UltraCanvasDatePicker.h
+// Version: 1.3.0 - 2026-12-14 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
 // Version: 1.2.0 - CalendarStyle::FromTheme, DatePickerStyle::FromTheme, ApplyTheme on the calendar view and the
 //                  two pickers: they follow the theme; a SetStyle by hand stops the following
 // Version: 1.1.0 - the calendar names follow a language switched at run time
@@ -35,7 +36,7 @@
 // Version: 1.1.0 - 2026-06-17 - several months per view, stacked or side by side (SetMonthsPerView,
 //                  CalendarOrientation)
 // Version: 1.0.0 - 2026-06-14 - UltraCanvasCalendarView and UltraCanvasDatePicker
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -586,6 +587,7 @@ namespace UltraCanvas {
 
         // ===== OVERRIDES =====
         void SetWindow(UltraCanvasWindowBase* win) override;
+        void ForgetDestroyedWindow() override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }

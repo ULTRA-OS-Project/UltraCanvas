@@ -2,7 +2,7 @@
 # FilerFolderPreviewTest, FilerTextPreviewTest, FilerNameEncodingTest,
 # FilerRetireTest,
 # FilerHostIconsTest, FilerShortcutEntryTest, FilerHistoryTest, FilerFavoriteHighlightTest,
-# FilerPaneDragTest, FilerRescanKeepsThumbnailsTest, FilerFollowsUploadsTest, FileRemovalTest, ElevatedFileOperationsTest and
+# FilerPaneDragTest, FilerDeleteDialogTest, FilerRescanKeepsThumbnailsTest, FilerFollowsUploadsTest, FileRemovalTest, ElevatedFileOperationsTest and
 # FilerVanishedFolderTest, FilerFolderActivatedTest. Included by
 # Tests/CMakeLists.txt under BUILD_TESTS, and by the top-level CMakeLists.txt
 # on its own under ULTRACANVAS_BUILD_FILER_TESTS - so the Windows CI row,
@@ -296,6 +296,30 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FilerPaneDragTest")
 else()
     message(STATUS "  FilerPaneDragTest skipped (UltraCanvas target not present)")
+endif()
+
+# FilerDeleteDialogTest - the question a delete asks, in the progress window's
+# look: the entry's icon, the question and the folder it is in, a strip of
+# figures (size, files and folders filled in from the background walk; type,
+# size and date for a file), the note in a box of its own; Cancel keeps,
+# Delete permanently deletes. Opens a real window, so it runs under Xvfb
+# (xvfb-run -a) and skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FilerDeleteDialogTest...")
+    add_executable(FilerDeleteDialogTest
+        ${_FT_DIR}/FilerDeleteDialogTest.cpp
+    )
+    target_include_directories(FilerDeleteDialogTest PRIVATE ${_FT_INCLUDE_DIR})
+    target_compile_features(FilerDeleteDialogTest PRIVATE cxx_std_20)
+    target_link_libraries(FilerDeleteDialogTest PRIVATE UltraCanvas)
+    set_target_properties(FilerDeleteDialogTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME FilerDeleteDialogTest COMMAND FilerDeleteDialogTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: FilerDeleteDialogTest")
+else()
+    message(STATUS "  FilerDeleteDialogTest skipped (UltraCanvas target not present)")
 endif()
 
 # FilerRescanKeepsThumbnailsTest - a rescan of the folder shown (a file
