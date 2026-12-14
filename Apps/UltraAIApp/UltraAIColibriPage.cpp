@@ -1,8 +1,12 @@
 // Apps/UltraAIApp/UltraAIColibriPage.cpp
 // The settings window's "Colibri" page (UltraAIColibriPage.h).
+// Version: 0.3.1 - the model list: sizes in colibri's units, a wider picker, "recommended"
+//                  said under it; Install colibri hidden while the models are listed
+// Version: 0.3.0 - Install colibri: Python, colibri's release and a model, with
+//                  progress and Cancel; the notes say UltraAI installs it
 // Version: 0.2.0 - WatchColibriWait; "Open colibri's chat" only when the page answers
 // Version: 0.1.0
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-14
 // Author: UltraAI Module
 
 #include "UltraAIColibriPage.h"
@@ -16,6 +20,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <chrono>
+#include <cstdio>
 #include <optional>
 #include <thread>
 #include <utility>
@@ -32,6 +37,10 @@ namespace {
 constexpr int kButtonWidth     = 100;
 constexpr int kChatButtonWidth = 150;
 constexpr int kWideButtonWidth = 160;
+// The model picker and "Install model"; the progress bar and Cancel.
+constexpr int kPickerWidth      = 352;   // with kModelButtonWidth: kTextWidth
+constexpr int kModelButtonWidth = 120;
+constexpr int kProgressWidth    = 370;
 
 void OnUiThread(std::function<void()> fn) {
     auto* app = UltraCanvasApplicationBase::GetCurrent();
@@ -183,7 +192,11 @@ void WatchColibriWait(const UltraAI::TextLLMConfig& config,
 UltraAIColibriPage::UltraAIColibriPage(std::shared_ptr<std::atomic<bool>> alive)
     : alive_(std::move(alive)) {}
 
-UltraAIColibriPage::~UltraAIColibriPage() = default;
+UltraAIColibriPage::~UltraAIColibriPage() {
+    // An install step that still runs stops: a model download goes on
+    // where it stopped the next time.
+    if (cancel_) cancel_->store(true);
+}
 
 std::shared_ptr<UltraCanvasContainer> UltraAIColibriPage::Build(UltraCanvasWindowBase* parent) {
     parent_ = parent;
@@ -229,29 +242,88 @@ std::shared_ptr<UltraCanvasContainer> UltraAIColibriPage::Build(UltraCanvasWindo
             });
     parts.body->AddChild(autostartBox_);
 
+    // Install colibri: the button, then the models that fit, then the
+    // progress of whatever runs.
+    installText_ = MakeText("uai-col-install-text", "", kTextWidth);
+    parts.body->AddChild(installText_);
+    installRow_ = MakeButtonRow("uai-col-install-row");
+    installButton_ = MakeButton("uai-col-install", Tr("Install colibri"), kWideButtonWidth,
+                                [this]() { OnInstall(); });
+    installRow_->AddChild(installButton_);
+    parts.body->AddChild(installRow_);
+
+    modelRow_ = MakeButtonRow("uai-col-model-row");
+    modelPicker_ = std::make_shared<UltraCanvasDropdown>("uai-col-model", 0, 0, kPickerWidth, 26);
+    modelPicker_->size.width  = CSSLayout::Dimension::Px(kPickerWidth);
+    modelPicker_->size.height = CSSLayout::Dimension::Px(26);
+    modelPicker_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    modelPicker_->onSelectionChanged = [this](int, const DropdownItem&) { OnModelPicked(); };
+    installModelButton_ = MakeButton("uai-col-install-model", Tr("Install model"),
+                                     kModelButtonWidth, [this]() { OnInstallModel(); });
+    modelRow_->AddChild(modelPicker_);
+    modelRow_->AddChild(installModelButton_);
+    modelRow_->SetVisible(false);
+    parts.body->AddChild(modelRow_);
+    modelText_ = MakeText("uai-col-model-text", "", kTextWidth, kNoteFontSize, NoteTextColor());
+    modelText_->SetVisible(false);
+    parts.body->AddChild(modelText_);
+
+    progressRow_ = MakeButtonRow("uai-col-progress-row");
+    progressBar_ = CreateGaugeDiagramElement("uai-col-progress", 0, 0, kProgressWidth, 10);
+    progressBar_->SetMode(GaugeMode::LinearBar);
+    progressBar_->SetOrientation(GaugeOrientation::Horizontal);
+    progressBar_->SetMinValue(0.0);
+    progressBar_->SetMaxValue(100.0);
+    progressBar_->SetValue(0.0);
+    progressBar_->SetTitle("");
+    progressBar_->SetUnit("");
+    progressBar_->size.width  = CSSLayout::Dimension::Px(kProgressWidth);
+    progressBar_->size.height = CSSLayout::Dimension::Px(10);
+    progressBar_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    cancelButton_ = MakeButton("uai-col-cancel", Tr("Cancel"), kButtonWidth,
+                               [this]() { OnCancelInstall(); });
+    progressRow_->AddChild(progressBar_);
+    progressRow_->AddChild(cancelButton_);
+    progressRow_->SetVisible(false);
+    parts.body->AddChild(progressRow_);
+    progressText_ = MakeText("uai-col-progress-text", "", kTextWidth);
+    progressText_->SetVisible(false);
+    parts.body->AddChild(progressText_);
+
     statusLabel_ = MakeText("uai-col-status", "", kTextWidth, kNoteFontSize, NoteTextColor());
     parts.body->AddChild(statusLabel_);
 
     AddNote(parts, "uai-col-note1",
             Tr("colibri runs models far larger than this computer's memory - GLM, Kimi, "
             "DeepSeek, Qwen and others - by reading their experts from the disk as it "
-            "answers. It is installed and set up on its own, from "
-            "github.com/JustVugg/colibri (start-here.sh, or START-HERE.bat on Windows): "
-            "its setup downloads the engine and the model it picks for this computer."));
+            "answers. Install colibri sets it up here; it can also be installed on its own, "
+            "from github.com/JustVugg/colibri (start-here.sh, or START-HERE.bat on Windows)."));
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+    AddNote(parts, "uai-col-note-install",
+            TrF("Install colibri downloads a portable Python {0} (python-build-standalone) when "
+                "this computer has no Python 3.10 or newer, and colibri's release for this "
+                "computer from github.com/JustVugg/colibri; each is checked against its SHA-256 "
+                "before it is unpacked into {1}. The model comes from Hugging Face, into the "
+                "colibri-models folder in your home folder. A model download that is stopped - "
+                "Cancel, or closing this window - goes on where it stopped the next time.",
+                UltraAI::ColibriPortablePythonVersion(), UltraAI::ColibriSetupHome()));
+#endif
     AddNote(parts, "uai-col-note2",
             Tr("UltraAI then finds it by itself: the provider \"colibri\" reads colibri's "
             "setup for its address and asks the server which model it serves - no URL, "
             "no model and no key to type. It serves one model and one answer at a time; "
             "the first answer waits while the model loads."));
     AddNote(parts, "uai-col-note3",
-            Tr("Start and Stop run colibri's own launcher, which needs Python 3. colibri "
-            "listens on port 8000 by default, as vLLM does: a server there that is not "
-            "colibri is reported, not used."));
+            Tr("Start and Stop run colibri's own launcher, which needs Python 3.10 or newer: "
+            "the one Install colibri put there, else this computer's. colibri listens on "
+            "port 8000 by default, as vLLM does: a server there that is not colibri is "
+            "reported, not used."));
 
 #ifndef ULTRAAI_HAS_COLIBRI_ADAPTER
     setupLabel_->SetText(Tr("This build of UltraAI has no colibri provider."));
     for (auto* button : {refreshButton_.get(), startButton_.get(), stopButton_.get(),
-                         chatButton_.get(), endpointButton_.get(), defaultButton_.get()}) {
+                         chatButton_.get(), endpointButton_.get(), defaultButton_.get(),
+                         installButton_.get()}) {
         button->SetDisabled(true);
     }
     autostartBox_->SetDisabled(true);
@@ -268,7 +340,8 @@ void UltraAIColibriPage::SetBusy(bool busy) {
     const bool ready = status_.state == ColibriServerState::Ready;
     const bool loading = status_.state == ColibriServerState::Loading ||
                          status_.state == ColibriServerState::Restarting;
-    const bool canLaunch = haveSetup_ && UltraAI::ColibriCanRunLauncher();
+    const bool canLaunch = haveSetup_ && UltraAI::ColibriCanRunLauncher() &&
+                           !installing_->load();
     if (refreshButton_) refreshButton_->SetDisabled(busy);
     if (startButton_) {
         startButton_->SetDisabled(busy || !canLaunch || !setup_.ready ||
@@ -321,6 +394,7 @@ void UltraAIColibriPage::Show(const ColibriSetup& setup, bool haveSetup,
                                 "beside it.", setup.browserUrl, UltraAI::ColibriChatPageCommand(setup));
     }
     if (serverLabel_) serverLabel_->SetText(serverText);
+    ShowInstallState();
 }
 
 void UltraAIColibriPage::ProbeOnThread(bool afterStart, std::string doneText) {
@@ -444,6 +518,311 @@ void UltraAIColibriPage::OnUseByDefault() {
     SetStatus(Tr("colibri is now the default for chat and translation (Services > Default "
                  "providers)."));
     if (onDefaultsChanged) onDefaultsChanged();
+}
+
+// ===== INSTALLING COLIBRI =====
+
+void UltraAIColibriPage::SetInstalling(bool installing) {
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+    const bool canInstall = UltraAI::ColibriCanInstall();
+#else
+    const bool canInstall = false;
+#endif
+    if (installButton_) installButton_->SetDisabled(installing || !canInstall);
+    if (modelPicker_) modelPicker_->SetDisabled(installing);
+    if (installModelButton_) installModelButton_->SetDisabled(installing);
+    if (cancelButton_) cancelButton_->SetDisabled(!installing);
+    if (progressRow_) progressRow_->SetVisible(installing);
+    if (progressText_) {
+        progressText_->SetVisible(installing);
+        if (installing) progressText_->SetText("");
+    }
+    if (progressBar_) progressBar_->SetValue(0.0);
+    SetBusy(busy_->load());
+}
+
+void UltraAIColibriPage::OnCancelInstall() {
+    if (!cancel_) return;
+    cancel_->store(true);
+    if (cancelButton_) cancelButton_->SetDisabled(true);
+    if (progressText_) progressText_->SetText(Tr("Stopping…"));
+}
+
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+
+namespace {
+
+// "9.7": a speed with one decimal.
+std::string OneDecimal(double value) {
+    char buffer[32];
+    std::snprintf(buffer, sizeof(buffer), "%.1f", value);   // locale-ok: shown to the user
+    return buffer;
+}
+
+// "8.6 GB", "30 MB": sizes as colibri gives them, in units of 10^9 and
+// 10^6 bytes - its catalogue's download and memory figures and its own
+// download progress - so the page says what colibri's own setup says.
+std::string Size(uint64_t bytes) {
+    if (!bytes) return "—";
+    char buffer[32];
+    if (bytes >= 1000000000ull) {
+        std::snprintf(buffer, sizeof(buffer), "%.1f GB", static_cast<double>(bytes) / 1e9);   // locale-ok: shown to the user
+    } else if (bytes >= 1000000ull) {
+        std::snprintf(buffer, sizeof(buffer), "%.0f MB", static_cast<double>(bytes) / 1e6);   // locale-ok: shown to the user
+    } else {
+        std::snprintf(buffer, sizeof(buffer), "%.0f kB", static_cast<double>(bytes) / 1e3);   // locale-ok: shown to the user
+    }
+    return buffer;
+}
+
+std::string GbSize(double gb) {
+    return Size(gb > 0 ? static_cast<uint64_t>(gb * 1e9 + 0.5) : 0);
+}
+
+std::string StageText(const UltraAI::ColibriInstallProgress& p) {
+    using UltraAI::ColibriInstallStage;
+    const std::string done  = Size(p.done);
+    const std::string total = Size(p.total);
+    switch (p.stage) {
+        case ColibriInstallStage::FindingPython:
+            return Tr("Looking for Python 3.10 or newer…");
+        case ColibriInstallStage::DownloadingPython:
+            return p.total ? TrF("Downloading Python {0}: {1} of {2}", p.item, done, total)
+                           : TrF("Downloading Python {0}…", p.item);
+        case ColibriInstallStage::UnpackingPython:
+            return Tr("Unpacking Python…");
+        case ColibriInstallStage::FindingRelease:
+            return Tr("Looking up colibri's release…");
+        case ColibriInstallStage::DownloadingColibri:
+            return p.total ? TrF("Downloading colibri {0}: {1} of {2}", p.item, done, total)
+                           : TrF("Downloading colibri {0}…", p.item);
+        case ColibriInstallStage::UnpackingColibri:
+            return Tr("Unpacking colibri…");
+        case ColibriInstallStage::ListingModels:
+            return Tr("colibri is measuring this computer for the models that fit…");
+        case ColibriInstallStage::Preparing:
+            return Tr("colibri's setup is choosing the engine for this computer…");
+        case ColibriInstallStage::DownloadingModel: {
+            if (!p.total) return Tr("Downloading the model…");
+            std::string text = TrF("Downloading the model: {0} of {1}", done, total);
+            if (p.bytesPerSecond > 0) {
+                text += TrF(", {0} a second", Size(static_cast<uint64_t>(p.bytesPerSecond)));
+            }
+            if (p.secondsLeft >= 0) {
+                text += TrF(", {0} left", Elapsed(std::chrono::seconds(p.secondsLeft)));
+            }
+            return text;
+        }
+        case ColibriInstallStage::Finishing:
+            return Tr("The model is here; colibri's setup is finishing…");
+    }
+    return {};
+}
+
+// "Ternary-Bonsai-2-4B Q2_0 - 1.2 GB": the name and the download. Whether
+// colibri recommends it is said under the list, which has no room for it.
+std::string ModelItemText(const UltraAI::ColibriModelChoice& m) {
+    return TrF("{0} - {1}", m.name, GbSize(m.downloadGb));
+}
+
+} // namespace
+
+UltraAI::ColibriInstallOptions UltraAIColibriPage::InstallOptions() {
+    UltraAI::ColibriInstallOptions options;
+    options.cancel = cancel_;
+    // Progress comes on the step's thread: shown on the UI thread, and not
+    // at all once the window has closed.
+    options.onProgress = [this, alive = alive_](const UltraAI::ColibriInstallProgress& p) {
+        OnUiThread([this, alive, p]() {
+            if (alive->load()) ShowInstallProgress(p);
+        });
+    };
+    return options;
+}
+
+void UltraAIColibriPage::ShowInstallProgress(const UltraAI::ColibriInstallProgress& p) {
+    if (cancel_ && cancel_->load()) return;   // "Stopping…" stays
+    if (progressBar_) {
+        progressBar_->SetValue(p.total ? 100.0 * static_cast<double>(p.done) /
+                                             static_cast<double>(p.total)
+                                       : 0.0);
+    }
+    if (progressText_) progressText_->SetText(StageText(p));
+}
+
+void UltraAIColibriPage::ShowInstallState() {
+    if (!installText_ || !installButton_) return;
+    const bool canInstall = UltraAI::ColibriCanInstall();
+    const bool supported  = UltraAI::ColibriInstallPlatformHere().supported;
+    const bool installed  = haveSetup_ && setup_.ready;
+    std::string text;
+    if (!canInstall) {
+        text = Tr("This build of UltraAI cannot install colibri: install it with its own setup.");
+    } else if (installed) {
+        const std::string model = setup_.modelName.empty() ? setup_.modelCatalogueId
+                                                           : setup_.modelName;
+        text = TrF("colibri is installed with {0}. Another model can take its place: "
+                   "colibri lists the ones that fit this computer.", model);
+    } else if (!supported && !haveSetup_) {
+        text = Tr("colibri publishes no ready-made program for this computer: build it from "
+                  "its source (github.com/JustVugg/colibri).");
+    } else {
+        text = Tr("UltraAI can install colibri here: Python when this computer has none it can "
+                  "use, colibri's release, then a model you pick from the ones that fit.");
+    }
+    installText_->SetText(text);
+    // While the models are listed, picking one is the next step.
+    if (installRow_) installRow_->SetVisible(!(modelRow_ && modelRow_->IsVisible()));
+    installButton_->SetText(installed ? Tr("Choose another model") : Tr("Install colibri"));
+    installButton_->SetDisabled(installing_->load() || !canInstall ||
+                                (!supported && !haveSetup_));
+}
+
+void UltraAIColibriPage::ShowModels(const std::vector<UltraAI::ColibriModelChoice>& models) {
+    // Text models that fit: the chat and translation dialogs talk to it,
+    // and colibri's setup refuses one this computer cannot hold.
+    models_.clear();
+    for (const UltraAI::ColibriModelChoice& m : models) {
+        if (m.fits && m.kind == "text") models_.push_back(m);
+    }
+    modelPicker_->ClearItems();
+    int selected = 0;
+    for (size_t i = 0; i < models_.size(); ++i) {
+        modelPicker_->AddItem(ModelItemText(models_[i]), models_[i].id);
+        if (haveSetup_ && models_[i].id == setup_.modelCatalogueId) {
+            selected = static_cast<int>(i);
+        } else if (models_[i].recommended && !(haveSetup_ && !setup_.modelCatalogueId.empty())) {
+            selected = static_cast<int>(i);
+        }
+    }
+    const bool any = !models_.empty();
+    modelRow_->SetVisible(any);
+    modelText_->SetVisible(any);
+    if (any) {
+        modelPicker_->SetSelectedIndex(selected, /*runNotifications=*/false);
+        OnModelPicked();
+    }
+}
+
+#endif
+
+void UltraAIColibriPage::OnModelPicked() {
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+    if (!modelPicker_ || !modelText_) return;
+    const int index = modelPicker_->GetSelectedIndex();
+    if (index < 0 || static_cast<size_t>(index) >= models_.size()) return;
+    const UltraAI::ColibriModelChoice& m = models_[static_cast<size_t>(index)];
+    // colibri's own description, in its words, then what it needs here.
+    std::string text = m.summary;
+    if (!text.empty()) text += "\n";
+    if (m.recommended) text += Tr("colibri recommends it for this computer.") + " ";
+    text += TrF("{0} to download; it needs {1} of memory and runs best with {2}.",
+                GbSize(m.downloadGb), GbSize(m.ramMinGb), GbSize(m.ramGoodGb));
+    if (m.tokensPerSecond > 0) {
+        text += " " + TrF("colibri expects about {0} tokens a second here.",
+                          OneDecimal(m.tokensPerSecond));
+    }
+    if (!m.licenseNote.empty()) text += "\n" + TrF("Licence: {0}", m.licenseNote);
+    modelText_->SetText(text);
+#endif
+}
+
+void UltraAIColibriPage::OnInstall() {
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+    if (installing_->exchange(true)) return;
+    cancel_ = std::make_shared<std::atomic<bool>>(false);
+    SetInstalling(true);
+    SetStatus("");
+    const UltraAI::ColibriInstallOptions options = InstallOptions();
+    std::thread([this, alive = alive_, installing = installing_, options]() {
+        const UltraAI::ColibriRuntime runtime = UltraAI::InstallColibriRuntime(options);
+        UltraAI::ColibriModelList list;
+        if (runtime.ok) list = UltraAI::ListColibriModels(runtime, options);
+        OnUiThread([this, alive, installing, runtime, list]() {
+            installing->store(false);
+            if (!alive->load()) return;
+            SetInstalling(false);
+            if (!runtime.ok) {
+                SetStatus(runtime.cancelled ? Tr("Stopped: nothing was installed.")
+                                            : TrF("colibri could not be installed: {0}",
+                                                  runtime.error));
+                ShowInstallState();
+                return;
+            }
+            runtime_ = runtime;
+            std::string done;
+            if (runtime.colibriDownloaded && runtime.pythonDownloaded) {
+                done = TrF("Installed colibri {0}, with Python {1}.", runtime.releaseTag,
+                           runtime.pythonVersion);
+            } else if (runtime.colibriDownloaded) {
+                done = TrF("Installed colibri {0}; it runs on this computer's Python {1}.",
+                           runtime.releaseTag, runtime.pythonVersion);
+            } else if (runtime.pythonDownloaded) {
+                done = TrF("Installed Python {0} for colibri.", runtime.pythonVersion);
+            }
+            if (!list.ok) {
+                SetStatus((done.empty() ? std::string() : done + " ") +
+                          (list.cancelled ? Tr("Stopped.")
+                                          : TrF("colibri could not list its models: {0}",
+                                                list.error)));
+                ShowInstallState();
+                return;
+            }
+            ShowModels(list.models);
+            if (models_.empty()) {
+                SetStatus((done.empty() ? std::string() : done + " ") +
+                          Tr("None of colibri's models fits this computer's memory and disk."));
+            } else {
+                SetStatus((done.empty() ? std::string() : done + " ") +
+                          Tr("Pick a model and install it."));
+            }
+            ShowInstallState();
+        });
+    }).detach();
+#endif
+}
+
+void UltraAIColibriPage::OnInstallModel() {
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+    if (!modelPicker_ || !runtime_.ok) return;
+    const int index = modelPicker_->GetSelectedIndex();
+    if (index < 0 || static_cast<size_t>(index) >= models_.size()) return;
+    if (installing_->exchange(true)) return;
+    const UltraAI::ColibriModelChoice model = models_[static_cast<size_t>(index)];
+    cancel_ = std::make_shared<std::atomic<bool>>(false);
+    SetInstalling(true);
+    SetStatus("");
+    const bool wasRunning = status_.state != ColibriServerState::NotRunning;
+    const UltraAI::ColibriInstallOptions options = InstallOptions();
+    const UltraAI::ColibriRuntime runtime = runtime_;
+    std::thread([this, alive = alive_, installing = installing_, options, runtime, model,
+                 wasRunning]() {
+        const UltraAI::ColibriSetupRun run = UltraAI::RunColibriSetup(runtime, model.id, options);
+        OnUiThread([this, alive, installing, run, model, wasRunning]() {
+            installing->store(false);
+            if (!alive->load()) return;
+            SetInstalling(false);
+            if (!run.ok) {
+                SetStatus(run.cancelled
+                              ? Tr("Stopped: installing the model again goes on where it stopped.")
+                              : TrF("{0} could not be installed: {1}", model.name, run.error));
+                Refresh();
+                return;
+            }
+            setup_     = run.setup;
+            haveSetup_ = true;
+            if (wasRunning) {
+                // The server that runs still serves the model it was started with.
+                SetStatus(TrF("{0} is installed: stop colibri and start it again to use it.",
+                              model.name));
+                Refresh();
+                return;
+            }
+            SetStatus(TrF("{0} is installed; colibri is starting with it.", model.name));
+            OnStart();
+        });
+    }).detach();
+#endif
 }
 
 void UltraAIColibriPage::RestoreDefaults() {

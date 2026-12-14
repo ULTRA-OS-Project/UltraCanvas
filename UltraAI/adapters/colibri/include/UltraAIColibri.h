@@ -3,9 +3,11 @@
 // pure-C engine that runs very large open mixture-of-experts models - GLM,
 // Kimi, DeepSeek, Qwen, MiMo and others - on the machine the user already
 // has, keeping the dense part of the model in RAM and reading the experts
-// from the disk as the model asks for them. The user installs it with its
-// own one-step setup (`./start-here.sh`, `START-HERE.bat`, or `coli setup`);
-// UltraAI downloads none of it.
+// from the disk as the model asks for them. It is installed with its own
+// one-step setup (`./start-here.sh`, `START-HERE.bat`, or `coli setup`), or
+// by UltraAI on the user's request: a portable Python when none is there,
+// colibri's prebuilt release and a model, through that same setup (see
+// "installing colibri" below).
 //
 // colibri serves the OpenAI Chat Completions API (`coli serve`, `coli web`,
 // `coli start`), so the wire protocol is the OpenAI adapter's. What lives
@@ -22,7 +24,9 @@
 //   - its state: loading (the port is bound but nothing answers until the
 //     model is read), restarting (503 while its engine starts again), ready;
 //   - starting and stopping it through its own launcher (`coli start`,
-//     `coli stop`), and starting it on the first request when asked to.
+//     `coli stop`), and starting it on the first request when asked to;
+//   - installing it where it is not (InstallColibriRuntime,
+//     ListColibriModels, RunColibriSetup).
 //
 // config fields used (CreateColibriTextLLM):
 //   baseUrl       - the server root ("http://127.0.0.1:8000"; a trailing
@@ -60,18 +64,24 @@
 // and translator (UltraAIRouting.h). The default route (no provider named)
 // takes it only where colibri is set up (ColibriTakesDefaultRoute), so
 // on a computer without it the route goes on to "qwen" as before.
+// Version: 0.2.0 - installing colibri: InstallColibriRuntime (a portable Python and
+//                  colibri's release), ListColibriModels, RunColibriSetup;
+//                  ColibriManagedPythonPath, which the launcher tries first
 // Version: 0.1.2 - ColibriChatPageAnswers, ColibriChatPageCommand
 // Version: 0.1.1 - ProbeColibriServerFor
 // Version: 0.1.0
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-14
 // Author: UltraAI Module
 #pragma once
 
 #include "UltraAITextLLM.h"
 #include "UltraAITransport.h"
 
+#include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -190,8 +200,9 @@ std::string ColibriChatPageCommand(const ColibriSetup& setup);
 // ===== starting and stopping =====
 
 struct ColibriLaunchOptions {
-    // The Python 3 that runs colibri's launcher. Empty: the first that
-    // starts of py -3 / python / python3 on Windows; Homebrew's, then
+    // The Python 3 that runs colibri's launcher. Empty: the one UltraAI
+    // installed (ColibriManagedPythonPath) when it is there, then the first
+    // that starts of py -3 / python / python3 on Windows; Homebrew's, then
     // python3 on macOS (an application started from the Finder has no
     // shell PATH); python3, then python elsewhere.
     std::string python;
@@ -224,6 +235,177 @@ ColibriCommandResult StopColibriServer(const ColibriSetup& setup,
 
 // Whether this build can run colibri's launcher (Start / Stop above).
 bool ColibriCanRunLauncher();
+
+// ===== installing colibri =====
+//
+// Where colibri is not set up, UltraAI can install it on the user's
+// request, in three steps. Each blocks (for a worker thread), reports its
+// progress and stops soon after `cancel` is set:
+//
+//   1. InstallColibriRuntime - a Python 3.10 or newer and colibri's
+//      launcher. The Python is the one an earlier install put in
+//      <setupHome>/python, else the system's, else a portable CPython
+//      downloaded now (python-build-standalone; its version and SHA-256
+//      are built in) and unpacked there. The launcher is the one a setup
+//      already names, else colibri's prebuilt release for this system (the
+//      latest, from github.com/JustVugg/colibri/releases), checked against
+//      the release's SHA256SUMS.txt and unpacked into
+//      <setupHome>/runtime/colibri-<tag>, where colibri's own setup unpacks
+//      one.
+//   2. ListColibriModels - colibri's catalogue as it fits this computer
+//      (`coli setup --list --json`; a few seconds, as it measures the
+//      memory and the processor).
+//   3. RunColibriSetup - colibri's own setup for one model (`coli setup
+//      --json --no-start --model <id>`): it chooses the engine build,
+//      downloads the model from Hugging Face and writes setup.json. A
+//      download that is stopped goes on where it stopped the next time.
+//
+// StartColibriServer then starts it, with the same Python. Every step
+// needs the UltraCanvas core, UltraNet, UltraCrypt and VirtualFS in the
+// build (ColibriCanInstall); without them each fails and says so.
+
+// What the installer fetches for one system.
+struct ColibriInstallPlatform {
+    bool supported = false;       // colibri publishes a prebuilt release for it
+    std::string releaseSuffix;    // colibri's asset is colibri-<tag>-<suffix>
+    std::string pythonUrl;        // the portable CPython for it
+    std::string pythonAsset;      // that file's name
+    std::string pythonSha256;     // its SHA-256, lowercase hex
+};
+
+// The release and the portable Python for `platform` on processor
+// `machine` ("x86_64", "aarch64"; "amd64", "x64" and "arm64" are taken
+// too). Unix is Linux here. Supported: Linux on x86-64 and ARM64, macOS
+// on Apple silicon, Windows on x86-64 - where colibri publishes a prebuilt
+// release. Elsewhere colibri is built from its source, as its README says.
+ColibriInstallPlatform ColibriInstallPlatformFor(ColibriHostPlatform platform,
+                                                 const std::string& machine);
+
+// ColibriInstallPlatformFor this computer (unsupported on a Unix that is
+// not Linux).
+ColibriInstallPlatform ColibriInstallPlatformHere();
+
+// The version of the portable Python the installer downloads ("3.13.18").
+const char* ColibriPortablePythonVersion();
+
+// Where the installer puts its Python in `setupHome` (empty:
+// ColibriSetupHome()): <setupHome>/python/python.exe on Windows,
+// <setupHome>/python/bin/python3 elsewhere - whether or not it is there.
+std::string ColibriManagedPythonPath(const std::string& setupHome = {});
+
+// Whether this build can install colibri (the steps above).
+bool ColibriCanInstall();
+
+enum class ColibriInstallStage {
+    FindingPython,        // trying the Pythons that are there
+    DownloadingPython,    // done / total in bytes
+    UnpackingPython,
+    FindingRelease,       // reading the release's SHA256SUMS.txt
+    DownloadingColibri,   // done / total in bytes
+    UnpackingColibri,
+    ListingModels,        // colibri measures the computer
+    Preparing,            // colibri's setup chooses the engine build
+    DownloadingModel,     // done / total in bytes, speed and time left
+    Finishing,            // the model is there; the setup writes setup.json
+};
+
+struct ColibriInstallProgress {
+    ColibriInstallStage stage = ColibriInstallStage::FindingPython;
+    uint64_t done = 0;            // bytes so far, in the download stages
+    uint64_t total = 0;           // 0: not known
+    double bytesPerSecond = 0;    // DownloadingModel: colibri's own measure; 0 unknown
+    int64_t secondsLeft = -1;     // DownloadingModel: -1 unknown
+    // What is being fetched: the Python version ("3.13.18"), the release
+    // tag ("v2.4.0"), the model's id, or (DownloadingModel) the file.
+    std::string item;
+};
+
+// Fetch `url` into the file `destPathUtf8` (created or replaced).
+// `onProgress(done, total)` is called on the calling thread as bytes
+// arrive (total 0 when not known); false from it stops the transfer. False
+// with a reason when the file did not arrive whole.
+using ColibriFetch = std::function<bool(
+    const std::string& url, const std::string& destPathUtf8,
+    const std::function<bool(uint64_t done, uint64_t total)>& onProgress,
+    std::string& outError)>;
+
+struct ColibriInstallOptions {
+    std::string setupHome;        // empty: ColibriSetupHome()
+    std::string releaseTag;       // a release to install ("v2.4.0"); empty: the latest,
+                                  // or the launcher a setup already names
+    std::string python;           // a Python 3.10+ to use: no lookup, no download
+    std::string modelsFolder;     // where models go (coli setup --dir); empty: colibri's
+                                  // own (~/colibri-models)
+    // The release and Python to fetch; unset: ColibriInstallPlatformHere().
+    std::optional<ColibriInstallPlatform> platform;
+    std::string releasesUrl = "https://github.com/JustVugg/colibri/releases";
+    ColibriFetch fetch;           // empty: UltraNet (https, redirects to https only)
+    std::shared_ptr<std::atomic<bool>> cancel;   // set it to stop
+    // Called on the thread that runs the step. Must not block.
+    std::function<void(const ColibriInstallProgress&)> onProgress;
+};
+
+// What step 1 gives the other two.
+struct ColibriRuntime {
+    bool ok = false;
+    bool cancelled = false;
+    std::string error;            // why it failed, in a sentence (English)
+    std::vector<std::string> python;   // the program (and its arguments) that runs Python
+    std::string pythonVersion;    // "3.13.18"
+    bool pythonDownloaded = false;     // the portable Python was installed now
+    std::string launcher;         // colibri's `coli`
+    std::string releaseTag;       // the release it came from ("v2.4.0"); empty: a setup's own
+    bool colibriDownloaded = false;    // the release was unpacked now
+};
+
+// Step 1. Fetches nothing that is already there.
+ColibriRuntime InstallColibriRuntime(const ColibriInstallOptions& options = {});
+
+// One model of colibri's catalogue, as it fits this computer.
+struct ColibriModelChoice {
+    std::string id;               // "bonsai-4b": RunColibriSetup's modelId
+    std::string name;             // "Ternary-Bonsai-2-4B Q2_0"
+    std::string family;           // the engine family
+    std::string kind;             // "text" or "image"
+    double downloadGb = 0;        // the download, in GB (10^9 bytes)
+    double ramMinGb = 0;          // the memory it needs ...
+    double ramGoodGb = 0;         // ... and the memory it runs well with
+    bool fits = false;            // this computer's memory and disk hold it
+    bool recommended = false;     // colibri's pick for this computer
+    std::string status;           // "good", "tight", "needs-ram", ...
+    std::string reason;           // why, in colibri's words (English)
+    std::string summary;          // what it is (English)
+    std::string licenseNote;      // what its licence asks, when anything
+    double tokensPerSecond = 0;   // colibri's estimate of its speed here; 0 unknown
+};
+
+struct ColibriModelList {
+    bool ok = false;
+    bool cancelled = false;
+    std::string error;
+    std::vector<ColibriModelChoice> models;   // in colibri's order: its pick first
+};
+
+// Parse `coli setup --list --json`. False with a reason when it is not a list.
+bool ParseColibriModelList(const std::string& jsonText, std::vector<ColibriModelChoice>& out,
+                           std::string* outError = nullptr);
+
+// Step 2.
+ColibriModelList ListColibriModels(const ColibriRuntime& runtime,
+                                   const ColibriInstallOptions& options = {});
+
+struct ColibriSetupRun {
+    bool ok = false;
+    bool cancelled = false;       // stopped; the same call goes on where it stopped
+    std::string error;            // why it failed, in colibri's words when it said
+    ColibriSetup setup;           // the setup it wrote, when ok
+};
+
+// Step 3, for the model `modelId` (ColibriModelChoice::id). Refuses to
+// start while another setup in the same folder is running. A setup that
+// is already complete for that model ends in a few seconds.
+ColibriSetupRun RunColibriSetup(const ColibriRuntime& runtime, const std::string& modelId,
+                                const ColibriInstallOptions& options = {});
 
 // ===== the provider =====
 
