@@ -9,6 +9,7 @@
 //
 // Built from framework elements only: containers, labels, buttons, text
 // inputs, dropdowns, checkboxes, list views, a line chart.
+// Version: 0.3.0 - FirstRunPage keeps the order of the steps it shows (the demo home skips the rooms)
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -206,7 +207,8 @@ private:
 
 // ===== FIRST RUN =====
 // Four steps the first time the window opens: welcome, where the home is,
-// the rooms to start with (ticked from a suggested list), and the radios.
+// the rooms to start with (ticked from a suggested list), and the radios -
+// three in the demo home, which has its rooms.
 // Finish goes to Home; "Add a device" starts pairing.
 class FirstRunPage {
 public:
@@ -221,7 +223,9 @@ private:
     void Finish();
 
     PageHost& host;
-    int step = 0;
+    int step = 0;                 // which of the four is shown
+    int position = 0;             // its place among those shown
+    std::vector<int> order;       // the steps shown, in order
     std::vector<std::shared_ptr<UltraCanvas::UltraCanvasContainer>> steps;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> stepText;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> backButton;

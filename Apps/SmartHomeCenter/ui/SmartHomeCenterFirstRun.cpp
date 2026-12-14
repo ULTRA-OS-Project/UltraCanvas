@@ -1,4 +1,6 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterFirstRun.cpp
+// Version: 0.4.1 - the demo home skips the rooms step (its rooms are the demo's); a room the home has
+//                  says why it cannot be unticked
 // Version: 0.4.0 - type sizes from the theme (Type), its words through Tr - the suggested rooms are named in
 //                  the reader's language
 // Version: 0.3.1 - the card grows with its step (520 high at the least), not a fixed 640 x 520
@@ -22,6 +24,7 @@ namespace SmartHomeCenter {
 namespace {
 
 constexpr int kSteps = 4;
+constexpr int kRoomsStep = 2;   // welcome, where, rooms, radios
 
 // Rooms most homes have, offered to tick on the first run: English first
 // (the name a home made in English, or the demo home, already uses), then
@@ -190,19 +193,27 @@ void FirstRunPage::Start() {
         auto box = UltraCanvasCheckbox::CreateCheckbox("shcFirstRunRoom_" + std::to_string(index++), 0, 0, 180, 28, name, has);
         FollowType(box, Type::Body);
         box->SetDisabled(has);   // a room the home has stays; Rooms removes it
+        if (has) box->SetTooltip(Tr("Already in the home: remove it on the Rooms page."));
         Fixed(box, 186, 28);
         roomsHolder->AddChild(box);
         roomBoxes.emplace_back(name, box);
     }
+    // The steps shown: all four, or without the rooms in the demo home,
+    // whose rooms are the demo's and come back as they were each start.
+    order.clear();
+    for (int i = 0; i < kSteps; ++i)
+        if (!(i == kRoomsStep && host.IsDemoHome())) order.push_back(i);
     ShowStep(0);
 }
 
 void FirstRunPage::ShowStep(int index) {
-    step = std::clamp(index, 0, kSteps - 1);
+    position = std::clamp(index, 0, static_cast<int>(order.size()) - 1);
+    step = order[static_cast<size_t>(position)];
+    const bool last = position == static_cast<int>(order.size()) - 1;
     for (int i = 0; i < static_cast<int>(steps.size()); ++i) steps[static_cast<size_t>(i)]->SetVisible(i == step);
-    stepText->SetText(TrF("STEP {0} OF {1}", step + 1, kSteps));
-    backButton->SetDisabled(step == 0);
-    nextButton->SetText(step == kSteps - 1 ? Tr("Finish") : Tr("Next"));
+    stepText->SetText(TrF("STEP {0} OF {1}", position + 1, order.size()));
+    backButton->SetDisabled(position == 0);
+    nextButton->SetText(last ? Tr("Finish") : Tr("Next"));
     if (auto* parent = steps.front()->GetParentContainer()) parent->InvalidateLayout();
 }
 
@@ -222,22 +233,22 @@ void FirstRunPage::Next() {
             }
         }
     }
-    if (step == 2) {
+    if (step == kRoomsStep) {
         int added = 0;
         for (const auto& [name, box] : roomBoxes) {
             if (box->IsChecked() && !box->IsDisabled() && SmartHomeAPI::Instance().CreateRoom({"", name, "", "", 0})) ++added;
         }
         if (added > 0) host.Note(TrN("Added {n} room", "Added {n} rooms", added));
     }
-    if (step == kSteps - 1) {
+    if (position == static_cast<int>(order.size()) - 1) {
         Finish();
         return;
     }
-    ShowStep(step + 1);
+    ShowStep(position + 1);
 }
 
 void FirstRunPage::Back() {
-    ShowStep(step - 1);
+    ShowStep(position - 1);
 }
 
 void FirstRunPage::Finish() {
