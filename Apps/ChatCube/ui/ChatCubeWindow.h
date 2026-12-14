@@ -31,6 +31,8 @@
 // same page: [ Password ] and then [ The code UltraAuthenticator shows ].
 // The person button beside the ID opens the Edit profile window
 // (ChatCubeProfileWindow): the name, e-mail and phone, and the protection.
+// So does a click on the round picture at the left of the ID: my profile
+// picture once one is set, the ChatCube logo until then.
 //
 // Chat view:
 //
@@ -103,6 +105,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.26 - my own profile picture in place of the logo beside my ID (myPicture_,
+//                   RefreshMyPicture); a click on it, or on the logo, opens Edit profile
 // Version: 0.3.25 - a message that was not sent says why: sendFailures_ (the network's words), its
 //                   report (ShowSendFailure) on a click on its bubble or from its right-click menu
 // Version: 0.3.24 - the kept chats saved to disk, encrypted (ChatCubeKeptChats): they open at once after a
@@ -220,6 +224,7 @@ class UltraCanvasImageElement;
 class UltraCanvasLabel;
 class UltraCanvasListView;
 class UltraCanvasMenu;
+class UltraCanvasProfilePicture;
 class UltraCanvasSegmentedControl;
 class UltraCanvasQRCode;
 class UltraCanvasTextArea;
@@ -284,6 +289,8 @@ private:
     // once; an authenticator finished in the Edit profile window).
     void FinishCreatedProtection(UltraIMSignInProtection chosen, const std::string& password);
     void EditProfile();
+    // My profile picture beside my ID, or the logo while there is none.
+    void RefreshMyPicture();
     // "Recover my ChatCube ID": the address, then - once the link e-mailed
     // to it was opened and approved - signed in. While it waits, the relay is
     // asked every few seconds (PollRecovery).
@@ -746,6 +753,8 @@ private:
     bool compact_ = false;              // the list and the conversation take turns
     bool compactShowsChat_ = false;     // compact: the conversation is the one shown
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     myId_;
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement>    myLogo_;     // beside my ID, without a picture
+    std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture>  myPicture_;  // beside my ID, with one
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> contactId_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> groupForm_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupTitle_;

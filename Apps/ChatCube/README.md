@@ -61,7 +61,8 @@ a back arrow. Building, packaging and what is not there yet:
    then works on your local network alone - the ChatCubes there find each other (mDNS) and
    talk directly. *Also find people on this network* does that next to a
    relay.
-2. **Edit profile** - the person button beside your ID - changes your
+2. **Edit profile** - the person button beside your ID, or your picture at
+   its left (the ChatCube logo until you set one) - changes your
    picture, name, e-mail address and phone number, and how signing in is
    protected. *Choose a picture* opens a picture, the crop window places it
    in the circle (drag it, zoom with the slider or the wheel), and *Save

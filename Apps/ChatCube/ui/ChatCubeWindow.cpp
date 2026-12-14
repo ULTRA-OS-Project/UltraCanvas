@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.19 - my profile picture beside my ID in place of the logo (the logo while there is
+//                   none); a click on either opens Edit profile
 // Version: 0.3.18 - a message that was not sent says why: the network's words in the status line and
 //                   its tooltip, and on a click on its bubble (or "Why was it not sent?" in its menu) a
 //                   report of what, where, when and why, to read or copy
@@ -92,6 +94,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasImageElement.h"
+#include "UltraCanvasProfilePicture.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasListSelection.h"
 #include "UltraCanvasListView.h"
@@ -285,6 +288,8 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
     keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
     profileWindow_->onSaved = [this](const std::string& text) { SetStatus(text); };
+    // A picture saved or removed in Edit profile shows beside my ID at once.
+    profileWindow_->onProfileChanged = [this](const UltraIMAccountProfile&) { RefreshMyPicture(); };
     // The editor's actions that ask first are this window's.
     groupWindow_->onStatus = [this](const std::string& text) { SetStatus(text); };
     groupWindow_->nameOf = [this](const UltraIMConversation& g, const std::string& member) { return MemberName(g, member); };
@@ -595,9 +600,28 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
         c.SetBackgroundColor(L().sidebar);
     });
 
-    // Who I am: the logo, my ID in groups of four, and a copy button.
+    // Who I am: my profile picture (the logo while I have none), my ID in
+    // groups of four, and a copy button. A click on the picture opens Edit profile.
     auto idRow = MakeRow("cc-myid-row", 8);
-    idRow->AddChild(MakeLogo("cc-myid-logo", 30));
+    myLogo_ = MakeLogo("cc-myid-logo", 30);
+    myLogo_->SetMouseCursor(UCMouseCursor::Hand);
+    myLogo_->SetTooltip(Tr("Edit profile"));
+    myLogo_->SetClickable(true);
+    myLogo_->onClick = [this]() { EditProfile(); };
+    idRow->AddChild(myLogo_);
+    myPicture_ = std::make_shared<UltraCanvasProfilePicture>("cc-myid-picture", 0, 0, 30, 30);
+    myPicture_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    myPicture_->size.width = CSSLayout::Dimension::Px(30);
+    myPicture_->size.height = CSSLayout::Dimension::Px(30);
+    myPicture_->SetMouseCursor(UCMouseCursor::Hand);
+    myPicture_->SetTooltip(Tr("Edit profile"));
+    myPicture_->eventCallback = [this](const UCEvent& event) {
+        if (event.type != UCEventType::MouseUp || event.button != UCMouseButton::Left) return false;
+        EditProfile();
+        return true;
+    };
+    myPicture_->SetVisible(false);
+    idRow->AddChild(myPicture_);
     auto idColumn = std::make_shared<UltraCanvasContainer>("cc-myid-column");
     idColumn->layout.SetFlexColumn().SetFlexGap(1).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     idColumn->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -1859,6 +1883,7 @@ void ChatCubeWindow::SignIn() {
         UltraIMProviderInfo info;
         if (UltraIM_GetProviderInfo(providerId_, info))
             myId_->SetText(GroupUserId(info.localUserId));
+        RefreshMyPicture();
         ShowChatView();
         SetProviderStatus(providerId_, Tr("connected"));
         if (created) FinishCreatedProtection(chosen, password);
@@ -1926,6 +1951,22 @@ void ChatCubeWindow::FinishCreatedProtection(UltraIMSignInProtection chosen, con
 
 void ChatCubeWindow::EditProfile() {
     profileWindow_->Show(window_.get());
+}
+
+void ChatCubeWindow::RefreshMyPicture() {
+    if (!myPicture_ || !myLogo_) return;
+    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+        if (!myPicture_ || !myLogo_) return;
+        const bool show = r && p.pictureSupported && !p.picturePath.empty();
+        if (show) {
+            UltraIMProviderInfo info;
+            if (UltraIM_GetProviderInfo(providerId_, info)) myPicture_->SetColorKey(info.localUserId);
+            myPicture_->SetName(p.displayName);
+            myPicture_->SetPicturePath(p.picturePath);
+        }
+        myPicture_->SetVisible(show);
+        myLogo_->SetVisible(!show);
+    });
 }
 
 void ChatCubeWindow::FetchTelegramCredentials(std::function<void()> then) {
