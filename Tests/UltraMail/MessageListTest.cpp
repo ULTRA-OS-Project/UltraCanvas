@@ -20,11 +20,15 @@
 // The search field finds a word in the text of the downloaded messages, read
 // off the UI thread, as well as in the sender and the subject.
 //
+// A filter belongs to its account: another account starts unfiltered, and
+// coming back puts it on again and asks "Keep filter" / "Reset filter".
+//
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
+// Version: 1.2.0 - a filter belongs to its account (Keep filter / Reset filter)
 // Version: 1.1.0 - the search field looks in the messages' text
 // Version: 1.0.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
@@ -32,6 +36,7 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasListView.h"
+#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
@@ -378,6 +383,106 @@ int main() {
         TEST("an empty search: everything again", view.ShownMessages().size() == 81);
     }
     fs::remove_all(mailDir, ec);
+
+    // ----- a filter belongs to its account -----
+    // Left with a filter, an account gets it back on the next visit, with
+    // the question whether to keep it; another account starts unfiltered.
+    UltraCanvasDialogManager::SetUseNativeDialogs(false);
+    accounts.resize(2);
+    accounts[1].accountId = "max";
+    accounts[1].email = "max@example.com";
+    accounts[1].shortName = "max";
+    store.UpsertAccount(accounts[1]);
+    UltraMail::Folder maxInbox = inbox;
+    maxInbox.accountId = "max";
+    store.UpsertFolder(maxInbox);
+    for (int64_t uid = 1; uid <= 3; ++uid) {
+        MessageEnvelope m = Mail(uid, /*read=*/false);
+        m.accountId = "max";
+        store.UpsertMessage(m);
+    }
+    view.SetAccounts(accounts);
+    auto question = []() { return UltraCanvasDialogManager::GetCurrentModalDialog(); };
+    auto answer = [&](const std::string& label) {
+        auto dialog = question();
+        if (!dialog) return false;
+        auto* button = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("DialogBtn_Custom_" + label));
+        if (!button || !button->onClick) return false;
+        button->onClick();
+        frames();
+        return question() == nullptr;
+    };
+    MessageCriteria fromSender1;
+    fromSender1.address = "sender1@example";
+    auto filterErika = [&]() {
+        view.SetCriteria(fromSender1);
+        MessageFilter unread;
+        unread.kind = MessageFilterKind::Unread;
+        view.SetFilter(unread);
+    };
+    filterErika();
+    const std::size_t filtered = view.ShownMessages().size();
+    TEST("the account's list is filtered (unread, from sender 1)",
+         filtered > 0 && filtered < 20 && view.Criteria().Active() && view.Filter().Active());
+
+    view.ShowAccount("max");
+    frames();
+    TEST("another account starts unfiltered", !view.Criteria().Active() && !view.Filter().Active() &&
+                                              view.ShownMessages().size() == 3);
+    TEST("and asks nothing", question() == nullptr);
+
+    view.ShowAccount("erika");
+    frames();
+    TEST("coming back puts the account's filter on again",
+         view.Criteria() == fromSender1 && view.Filter().kind == MessageFilterKind::Unread &&
+         view.ShownMessages().size() == filtered);
+    auto asked = question();
+    TEST("and asks about it, naming the account and the filter",
+         asked && asked->GetHeading().find("erika@example.com") != std::string::npos &&
+         asked->GetHeading().find("Unread") != std::string::npos &&
+         asked->GetHeading().find("sender1@example") != std::string::npos);
+    TEST("Keep filter closes the question", answer("Keep filter"));
+    TEST("and the filter stays", view.Criteria() == fromSender1 && view.ShownMessages().size() == filtered);
+
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    frames();
+    TEST("the next return asks again", question() != nullptr);
+    TEST("Reset filter closes the question", answer("Reset filter"));
+    TEST("and shows all of the account's mail", !view.Criteria().Active() && !view.Filter().Active() &&
+                                               view.ShownMessages().size() == 81);
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    frames();
+    TEST("an account left unfiltered asks nothing on the way back", question() == nullptr);
+
+    // A counter of the account bar sets a filter of its own: the parked one goes.
+    filterErika();
+    view.ShowAccount("max");
+    MessageFilter newToday;
+    newToday.kind = MessageFilterKind::NewToday;
+    view.ShowInbox("erika", newToday);
+    frames();
+    TEST("a counter's filter is not asked about", question() == nullptr && !view.Criteria().Active() &&
+                                                 view.Filter().kind == MessageFilterKind::NewToday);
+    view.SetFilter(MessageFilter{});
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    frames();
+    TEST("and the filter it replaced is gone", question() == nullptr);
+
+    // The new-mail notification opens its message, not a filter that could hide it.
+    filterErika();
+    view.ShowAccount("max");
+    TEST("a message opened from the notification is shown",
+         view.OpenMessage("erika", "INBOX", 80));
+    frames();
+    TEST("unfiltered, and nothing asked", question() == nullptr && !view.Criteria().Active());
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    frames();
+    TEST("the filter waits for the next visit", question() != nullptr && view.Criteria() == fromSender1);
+    TEST("Reset filter again", answer("Reset filter"));
 
     window->Close();
     std::cerr << "----------------------------------------" << std::endl;

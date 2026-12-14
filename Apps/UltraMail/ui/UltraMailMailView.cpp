@@ -1,4 +1,8 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.26.0 - a filter belongs to its account: leaving a filtered account parks it,
+//                   the next account's list starts unfiltered, and coming back puts it on
+//                   again and asks: "The account ... has the filter activated "...".",
+//                   Keep filter / Reset filter
 // Version: 0.25.1 - the title's "{n} messages" and "{n} unread" are mail's own texts (TrNC "mail"),
 //                   not the ones shared with chat-style applications
 // Version: 0.25.0 - the search field also finds a word in the text of the downloaded
@@ -70,6 +74,7 @@
 #include "UltraMailTrace.h"
 #include "UltraCanvasApplication.h"   // PostToUIThread
 #include "UltraCanvasClipboard.h"     // SetClipboardText
+#include "UltraCanvasModalDialog.h"   // AskKeepFilter
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8
 #include "UltraCanvasImage.h"
@@ -707,6 +712,11 @@ void MailView::CriteriaFromPanel() {
 
 void MailView::SetCriteria(MessageCriteria criteria) {
     if (criteria == criteria_) return;
+    PutCriteria(std::move(criteria));
+    FullRebuild(/*markTopRead=*/false);
+}
+
+void MailView::PutCriteria(MessageCriteria criteria) {
     criteria_ = std::move(criteria);
     // The panel's fields say what is set.
     fillingFilterPanel_ = true;
@@ -723,7 +733,6 @@ void MailView::SetCriteria(MessageCriteria criteria) {
     setDay(filterTo_, LocalDayOf(criteria_.dateUntil > 0 ? criteria_.dateUntil - 1 : 0));
     fillingFilterPanel_ = false;
     ShowFilterState();
-    FullRebuild(/*markTopRead=*/false);
 }
 
 void MailView::ShowFilterState() {
@@ -1629,6 +1638,7 @@ void MailView::ShowFolderMenu(TreeNode* node, const UCEvent& event) {
 
 void MailView::ShowAccount(const std::string& accountId) {
     const bool sameAccount = (accountId == curAccount_);
+    if (!sameAccount) ParkFilter();
     curAccount_ = accountId;
     if (!sameAccount) {
         curFolder_ = "INBOX";
@@ -1646,13 +1656,16 @@ void MailView::ShowAccount(const std::string& accountId) {
         filter_ = MessageFilter{};
         SelectFolderNode(curAccount_, curFolder_);
     }
+    if (!sameAccount) UnparkFilter();
     RebuildList();
     ReportFilter();
+    AskKeepFilter();
 }
 
 void MailView::ShowInbox(const std::string& accountId, MessageFilter filter) {
     const bool otherAccount = accountId != curAccount_;
     if (otherAccount) {
+        ParkFilter();
         // Another account's UID: the same number here is another message.
         selectedUid_ = -1;
         selectedFolder_.clear();
@@ -1661,10 +1674,18 @@ void MailView::ShowInbox(const std::string& accountId, MessageFilter filter) {
     curAccount_ = accountId;
     curFolder_  = "INBOX";
     filter_     = std::move(filter);
-    if (otherAccount) RebuildFolderTree();
-    else SelectFolderNode(curAccount_, curFolder_);
+    if (otherAccount) {
+        // A counter's filter is the one asked for: the parked one goes. The
+        // account's card (no filter) brings the parked one back.
+        if (filter_.Active()) parkedFilters_.erase(curAccount_);
+        else UnparkFilter();
+        RebuildFolderTree();
+    } else {
+        SelectFolderNode(curAccount_, curFolder_);
+    }
     FullRebuild(/*markTopRead=*/false);
     ReportFilter();
+    AskKeepFilter();
 }
 
 void MailView::ReportFilter() {
@@ -1676,16 +1697,100 @@ void MailView::ReportFilter() {
     if (onFilterChanged) onFilterChanged(curAccount_, filter_);
 }
 
+void MailView::ParkFilter() {
+    if (curAccount_.empty()) return;
+    // An account left unfiltered keeps what is parked for it: OpenMessage
+    // passed through without taking it.
+    if (filter_.Active() || criteria_.Active())
+        parkedFilters_[curAccount_] = ParkedFilter{curFolder_, filter_, criteria_};
+    filter_ = MessageFilter{};
+    if (criteria_.Active()) PutCriteria(MessageCriteria{});
+}
+
+void MailView::UnparkFilter() {
+    if (quietAccountSwitch_) return;
+    auto it = parkedFilters_.find(curAccount_);
+    if (it == parkedFilters_.end()) return;
+    ParkedFilter parked = std::move(it->second);
+    parkedFilters_.erase(it);
+    // The kind was set for one folder (a switch of folder clears it); the
+    // panel's conditions hold in every folder.
+    if (parked.folder == curFolder_) filter_ = parked.filter;
+    if (parked.criteria.Active()) PutCriteria(std::move(parked.criteria));
+    if (filter_.Active() || criteria_.Active()) askFilterAccount_ = curAccount_;
+}
+
+std::string MailView::DescribeFilter(const MessageFilter& filter,
+                                     const MessageCriteria& criteria) const {
+    std::vector<std::string> parts;
+    if (filter.Active()) parts.push_back(Describe(filter));
+    if (!criteria.address.empty())
+        parts.push_back(TrF("Sender or recipient: {0}", criteria.address));
+    if (!criteria.subject.empty())
+        parts.push_back(TrF("Subject: {0}", criteria.subject));
+    // The days as the panel's pickers write them (their default format).
+    const std::string format = "yyyy-MM-dd";
+    const UCDate from  = LocalDayOf(criteria.dateFrom);
+    const UCDate until = LocalDayOf(criteria.dateUntil > 0 ? criteria.dateUntil - 1 : 0);
+    if (!from.IsEmpty() && !until.IsEmpty())
+        parts.push_back(TrF("{0} to {1}", from.Format(format), until.Format(format)));
+    else if (!from.IsEmpty())
+        parts.push_back(TrF("Since {0}", from.Format(format)));
+    else if (!until.IsEmpty())
+        parts.push_back(TrF("Until {0}", until.Format(format)));
+    std::string text;
+    for (const std::string& part : parts) {
+        if (!text.empty()) text += ", ";
+        text += part;
+    }
+    return text;
+}
+
+void MailView::AskKeepFilter() {
+    if (askFilterAccount_.empty()) return;
+    const std::string account = std::exchange(askFilterAccount_, std::string());
+    if (account != curAccount_ || (!filter_.Active() && !criteria_.Active())) return;
+    std::string name = account;
+    for (const Account& a : accounts_)
+        if (a.accountId == account) name = !a.email.empty() ? a.email : a.displayName;
+
+    DialogConfig cfg;
+    cfg.title = Tr("Filter");
+    cfg.dialogType = DialogType::Information;
+    cfg.heading = TrF("The account {0} has the filter activated \"{1}\".", name,
+                      DescribeFilter(filter_, criteria_));
+    cfg.message = Tr("Its list shows only the messages the filter lets through. "
+                     "Keep the filter, or show all of them again?");
+    cfg.buttons = DialogButtons::NoButtons;   // the answers are added below
+    cfg.width = 520;
+    cfg.height = 200;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
+    if (!dialog) return;   // no dialogs: the filter stays, as it was left
+    // Return and Escape keep it: the list stays as the reader left it.
+    dialog->AddCustomButton(Tr("Keep filter"), DialogResult::Yes, DialogButtonRole::Default);
+    dialog->AddCustomButton(Tr("Reset filter"), DialogResult::No, DialogButtonRole::Normal);
+    dialog->onResult = [this, account](DialogResult result) {
+        if (result != DialogResult::No || account != curAccount_) return;
+        filter_ = MessageFilter{};
+        PutCriteria(MessageCriteria{});
+        FullRebuild(/*markTopRead=*/false);
+        ReportFilter();
+    };
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, root_ ? root_->GetWindow() : nullptr);
+}
+
 std::string MailView::DelimiterOf(const std::string& accountId, const std::string& folder) const {
     const auto it = folderDelims_.find(accountId + "\n" + folder);
     return it != folderDelims_.end() ? it->second : std::string("/");
 }
 
 void MailView::ShowFolder(const std::string& accountId, const std::string& folder) {
-    if (accountId != curAccount_ || folder != curFolder_) filter_ = MessageFilter{};
     const bool otherAccount = accountId != curAccount_;
+    if (otherAccount) ParkFilter();
+    if (accountId != curAccount_ || folder != curFolder_) filter_ = MessageFilter{};
     curAccount_ = accountId;
     curFolder_  = folder;
+    if (otherAccount) UnparkFilter();
     // A tree of the current account only shows the other one's folders now.
     if (otherAccount && treeCurrentAccountOnly_) RebuildFolderTree();
     else SelectFolderNode(accountId, folder);
@@ -1693,6 +1798,7 @@ void MailView::ShowFolder(const std::string& accountId, const std::string& folde
     // being read, so mark it read (Gmail/Thunderbird style).
     RebuildList(/*markTopRead=*/true);
     ReportFilter();
+    AskKeepFilter();
     if (onOpenFolder) onOpenFolder(accountId, folder);
 }
 
@@ -1709,8 +1815,12 @@ void MailView::RecheckShownMessage() {
 }
 
 bool MailView::OpenMessage(const std::string& accountId, const std::string& folder, int64_t uid) {
+    // The message asked for, not a filter that could hide it: a filter
+    // parked with its account stays parked for the next visit.
+    quietAccountSwitch_ = true;
     if (accountId != curAccount_) ShowAccount(accountId);
     if (folder != curFolder_) ShowFolder(accountId, folder);
+    quietAccountSwitch_ = false;
     if (!list_) return false;
     for (std::size_t i = 0; i < messages_.size(); ++i) {
         if (messages_[i].uid != uid || messages_[i].folder != folder) continue;

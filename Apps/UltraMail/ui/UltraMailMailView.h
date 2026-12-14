@@ -4,6 +4,10 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
+// Version: 0.22.0 - a filter belongs to its account: leaving a filtered account parks its
+//                  filter (the "Show emails" kind and the panel's conditions), the next
+//                  account's list starts unfiltered, and coming back puts it on again and
+//                  asks "Keep filter" / "Reset filter" (ParkFilter, UnparkFilter, AskKeepFilter)
 // Version: 0.21.0 - the search field also looks in the text of the downloaded messages
 // Version: 0.20.0 - several messages selected at once (Ctrl / Shift with a click or the
 //                  arrow keys, Ctrl+A): SelectedMessages, DeleteSelected (the Delete
@@ -206,8 +210,8 @@ public:
     }
 
     // Narrow the list to one kind of mail ("Show emails ▸" in the row menu);
-    // a filter with kind All shows everything again. Switching folder or
-    // account clears it.
+    // a filter with kind All shows everything again. Switching folder clears
+    // it; switching account parks it with the account (see parkedFilters_).
     void SetFilter(MessageFilter filter);
     const MessageFilter& Filter() const { return filter_; }
     // The filter changed - set from the menu or the account bar, or cleared
@@ -217,8 +221,9 @@ public:
     // The filter panel's conditions (the funnel beside the search field): an
     // address, the subject, a span of days - all of those set, together with
     // the "Show emails" kind and the search field. Unlike the kind they stay
-    // when the folder or the account changes, as the search does, and the
-    // funnel shows that they are on.
+    // when the folder changes, as the search does, and the funnel shows that
+    // they are on; another account's list starts without them (they are
+    // parked with their account, like the kind).
     void SetCriteria(MessageCriteria criteria);
     const MessageCriteria& Criteria() const { return criteria_; }
 
@@ -484,6 +489,25 @@ private:
     MessageFilter                reportedFilter_;   // the last onFilterChanged gave,
     std::string                  reportedAccount_;  // and for which account
     void ReportFilter();
+    // The filter an account was left with - the "Show emails" kind with the
+    // folder it was set in, and the panel's conditions - by account. Another
+    // account's list starts unfiltered; coming back (its card, the tree) puts
+    // the filter on again and asks whether to keep it. A counter of the account
+    // bar sets a filter of its own and drops the parked one; OpenMessage (a
+    // click on the new-mail notification) leaves it parked for the next visit.
+    struct ParkedFilter {
+        std::string     folder;     // the kind holds in this folder only
+        MessageFilter   filter;
+        MessageCriteria criteria;
+    };
+    std::map<std::string, ParkedFilter> parkedFilters_;
+    std::string                  askFilterAccount_;     // asked about once its list is shown
+    bool                         quietAccountSwitch_ = false;   // OpenMessage
+    void ParkFilter();               // leaving curAccount_ (curFolder_ still its own)
+    void UnparkFilter();             // arrived: curAccount_ and curFolder_ set, list not rebuilt
+    void AskKeepFilter();            // "Keep filter" / "Reset filter"
+    void PutCriteria(MessageCriteria criteria);   // criteria_ and the panel's fields, no rebuild
+    std::string DescribeFilter(const MessageFilter& filter, const MessageCriteria& criteria) const;
     MessageSort                  sort_;
     // True while the list's selection is set by code (a rebuild, a re-sort):
     // the selection callback then neither shows the row nor marks it read -
