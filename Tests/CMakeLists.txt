@@ -404,6 +404,24 @@ add_test(NAME FileLockTest COMMAND FileLockTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: FileLockTest")
 
+# ===== DRIVE HOLDERS TEST =====
+# UltraCanvasRemovableDrives' steps after a refused removal - who holds a
+# drive, closing a program - against a temporary folder standing in for a
+# mount point. Links UltraCanvas (the backends live there); needs no display
+# and no drive.
+if(TARGET UltraCanvas)
+    add_executable(DriveHoldersTest ${CMAKE_CURRENT_SOURCE_DIR}/DriveHoldersTest.cpp)
+    target_include_directories(DriveHoldersTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DriveHoldersTest PRIVATE cxx_std_20)
+    target_link_libraries(DriveHoldersTest PRIVATE UltraCanvas)
+    set_target_properties(DriveHoldersTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DriveHoldersTest COMMAND DriveHoldersTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DriveHoldersTest")
+endif()
+
 # ===== INSTANCE LOCK TEST =====
 # Same arrangement as the file-lock test above: UltraCanvasInstanceLock is
 # built from its own sources (core plus this platform's backend), needs no

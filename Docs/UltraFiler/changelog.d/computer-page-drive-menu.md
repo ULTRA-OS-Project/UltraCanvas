@@ -8,8 +8,22 @@
   account - and **Refresh drives**. Safely remove writes out what the
   system still holds for the drive, unmounts every volume on it and powers
   it off (Windows' own "Safely Remove Hardware", UDisks2 on Linux, Finder's
-  eject on macOS); a tab showing the drive goes Home first, since a folder
-  on display is one the system will not let go of. The status line says
-  when the drive can be pulled out, and an alert why it cannot - most often
-  that a program still has a file open on it. The tree's row of such a
-  drive offers Safely remove too.
+  eject on macOS). The tree's row of such a drive offers Safely remove too.
+- **Safely remove closes everything that keeps the drive.** Every view of
+  the drive in the window goes first - a tab showing it is closed (the last
+  one goes Home), the split view's other side leaves it, a preview of a file
+  on it closes - and no folder watch of UltraFiler's is let back onto it
+  until the removal is over. Explorer's windows showing the drive are closed
+  too. The status line says when the drive can be pulled out.
+- **When the system still refuses, UltraFiler says who holds the drive and
+  what to do.** A dialog names the reason and every program using the drive,
+  with the files it has open there ("Microsoft Word (4312):
+  `D:\Reports\Q4 report.docx`"), a terminal whose current folder is on it,
+  or a program started from it, and offers the steps: **Try again**, **Close
+  programs** (each asked to quit as its Quit command would - it may still ask
+  to save), **End programs** for one that did not go (what it has not saved
+  is lost), **Force remove** on Windows and macOS (after a warning: the
+  drive's files stay whole, what the programs using it have not saved is
+  lost), or Cancel. With no program of the person's own to name, it says that
+  a program running as administrator or a system service may be reading the
+  drive.

@@ -14,9 +14,25 @@
 //     device or the card reader, the node Windows ejects. Windows refuses
 //     ("vetoes") while a program has a file open there, and the error says
 //     which program where Windows names it.
+//   - ListHolders: the system's handle table (NtQuerySystemInformation,
+//     what Sysinternals' handle.exe reads): every file handle of a process
+//     this user may look into is copied over and asked its path; one on the
+//     drive makes its process a holder. A program started from the drive is
+//     one too. Asking a handle can hang (a pipe with a read waiting), so the
+//     handles are asked on helper threads, and a helper that stops answering
+//     is left behind and another carries on after the handle it hangs on.
+//   - CloseHolder: WM_CLOSE to the program's windows, as its close box
+//     would; forced, TerminateProcess. Never Explorer, which is the taskbar
+//     and the desktop too: CloseFileManagerWindows closes the Explorer
+//     windows showing the drive instead (the shell's window list,
+//     IShellWindows, and each one's Quit).
+//   - ForceRemove: each volume written out, locked if it can be, dismounted
+//     anyway - the handles programs hold on it go dead - then ejected as
+//     SafelyRemove ejects.
+// Version: 1.2.0 - ListHolders, CloseHolder, ForceRemove
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
-// Last Modified: 2026-10-31
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00
@@ -27,8 +43,16 @@
 #include "UltraCanvasRemovableDrivesBackend.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <map>
+#include <memory>
+#include <mutex>
+#include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -41,6 +65,9 @@
 #include <winioctl.h>
 #include <setupapi.h>
 #include <cfgmgr32.h>
+#include <tlhelp32.h>   // CreateToolhelp32Snapshot: the running programs
+#include <exdisp.h>     // IShellWindows, IWebBrowser2: Explorer's windows
+#include <shlwapi.h>    // PathCreateFromUrlW
 
 namespace UltraCanvas {
 namespace RemovableDrivesBackend {
@@ -233,6 +260,12 @@ namespace {
 
 } // namespace
 
+namespace {
+    // CM_Request_Device_Eject on the disk's removable parent, asked a few
+    // times; the veto explained in `error`.
+    bool EjectDisk(DEVINST disk, std::string& error);
+} // namespace
+
 std::string BackendName() { return "win32"; }
 
 std::vector<RemovableDrive> List(std::string& error) {
@@ -274,6 +307,11 @@ bool SafelyRemove(const std::string& id, std::string& error) {
             if (letter.number == number) FlushVolume(letter.letter);
         }
     }
+    return EjectDisk(disk, error);
+}
+
+namespace {
+bool EjectDisk(DEVINST disk, std::string& error) {
     // The parent is what Windows ejects (the USB mass-storage device, the
     // card reader); the disk itself where it has no removable parent.
     DEVINST parent = 0;
@@ -301,6 +339,506 @@ bool SafelyRemove(const std::string& id, std::string& error) {
         error = who.empty() ? Tr("Windows did not let the drive be removed.")
                             : TrF("Windows did not let the drive be removed ({0}).", who);
     }
+    return false;
+}
+} // namespace
+
+// ===== WHO HOLDS THE DRIVE =====
+
+namespace {
+    // NtQuerySystemInformation's SystemExtendedHandleInformation (64): one
+    // entry per handle in the system. Declared here, as handle.exe and
+    // Process Hacker do - the SDK keeps it to the DDK.
+    struct HandleEntry {
+        PVOID object;
+        ULONG_PTR processId;
+        ULONG_PTR handleValue;
+        ULONG grantedAccess;
+        USHORT creatorBackTraceIndex;
+        USHORT objectTypeIndex;
+        ULONG handleAttributes;
+        ULONG reserved;
+    };
+    struct HandleTable {
+        ULONG_PTR count;
+        ULONG_PTR reserved;
+        HandleEntry handles[1];
+    };
+    using NtQuerySystemInformationFn = LONG(NTAPI*)(ULONG, PVOID, ULONG, PULONG);
+    constexpr ULONG kSystemExtendedHandleInformation = 64;
+    constexpr LONG kStatusInfoLengthMismatch = static_cast<LONG>(0xC0000004L);
+
+    bool ReadHandleTable(std::vector<BYTE>& buffer) {
+        HMODULE ntdll = ::GetModuleHandleW(L"ntdll.dll");
+        auto query = ntdll ? reinterpret_cast<NtQuerySystemInformationFn>(reinterpret_cast<void*>(
+                                     ::GetProcAddress(ntdll, "NtQuerySystemInformation")))
+                           : nullptr;
+        if (!query) return false;
+        ULONG size = 4u << 20;
+        for (int attempt = 0; attempt < 8; ++attempt) {
+            buffer.assign(size, 0);
+            ULONG needed = 0;
+            const LONG status = query(kSystemExtendedHandleInformation, buffer.data(), size, &needed);
+            if (status >= 0) return buffer.size() >= sizeof(HandleTable);
+            if (status != kStatusInfoLengthMismatch) return false;
+            // The table grows while it is read: more room than it asked for.
+            size = std::max<ULONG>(needed + (1u << 20), size * 2);
+        }
+        return false;
+    }
+
+    // "\\?\E:\x" -> "E:\x", "\\?\UNC\server\share" -> "\\server\share".
+    std::string DosPath(const std::wstring& path) {
+        std::wstring p = path;
+        if (p.rfind(L"\\\\?\\UNC\\", 0) == 0) p = L"\\\\" + p.substr(8);
+        else if (p.rfind(L"\\\\?\\", 0) == 0) p = p.substr(4);
+        return WideToUtf8(p.c_str());
+    }
+
+    // The path of an open file handle of this process; empty for anything
+    // but a file on a disk (pipes, consoles, sockets are not asked further).
+    std::string PathOfHandle(HANDLE handle) {
+        if (::GetFileType(handle) != FILE_TYPE_DISK) return std::string();
+        std::vector<wchar_t> buffer(1024);
+        DWORD length = ::GetFinalPathNameByHandleW(handle, buffer.data(), static_cast<DWORD>(buffer.size()),
+                                                   FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+        if (length >= buffer.size()) {
+            buffer.resize(length + 1);
+            length = ::GetFinalPathNameByHandleW(handle, buffer.data(), static_cast<DWORD>(buffer.size()),
+                                                 FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+        }
+        if (length == 0 || length >= buffer.size()) return std::string();
+        return DosPath(std::wstring(buffer.data(), length));
+    }
+
+    bool OnAnyMount(const std::string& path, const std::vector<std::string>& mountPoints) {
+        if (path.empty()) return false;
+        for (const std::string& point : mountPoints)
+            if (PathIsOnMount(path, point, true)) return true;
+        return false;
+    }
+
+    // The type index the system gives file objects: read off a handle this
+    // process opens for the purpose. 0 when it cannot be found.
+    USHORT FileTypeIndex(const HandleTable* table, HANDLE probe) {
+        const ULONG_PTR self = ::GetCurrentProcessId();
+        for (ULONG_PTR i = 0; i < table->count; ++i) {
+            const HandleEntry& e = table->handles[i];
+            if (e.processId == self && e.handleValue == reinterpret_cast<ULONG_PTR>(probe))
+                return e.objectTypeIndex;
+        }
+        return 0;
+    }
+
+    // The program's own description ("Microsoft Word") from its version
+    // resource; empty without one. version.dll is loaded when asked, so the
+    // library links no more than it did.
+    std::string FileDescription(const std::wstring& program) {
+        using SizeFn = DWORD(WINAPI*)(LPCWSTR, LPDWORD);
+        using InfoFn = BOOL(WINAPI*)(LPCWSTR, DWORD, DWORD, LPVOID);
+        using QueryFn = BOOL(WINAPI*)(LPCVOID, LPCWSTR, LPVOID*, PUINT);
+        static HMODULE dll = ::LoadLibraryExW(L"version.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!dll || program.empty()) return std::string();
+        auto sizeOf = reinterpret_cast<SizeFn>(reinterpret_cast<void*>(::GetProcAddress(dll, "GetFileVersionInfoSizeW")));
+        auto infoOf = reinterpret_cast<InfoFn>(reinterpret_cast<void*>(::GetProcAddress(dll, "GetFileVersionInfoW")));
+        auto query = reinterpret_cast<QueryFn>(reinterpret_cast<void*>(::GetProcAddress(dll, "VerQueryValueW")));
+        if (!sizeOf || !infoOf || !query) return std::string();
+        DWORD ignored = 0;
+        const DWORD size = sizeOf(program.c_str(), &ignored);
+        if (size == 0) return std::string();
+        std::vector<BYTE> data(size);
+        if (!infoOf(program.c_str(), 0, size, data.data())) return std::string();
+        struct Translation { WORD language, codePage; };
+        Translation* translations = nullptr;
+        UINT length = 0;
+        if (!query(data.data(), L"\\VarFileInfo\\Translation", reinterpret_cast<LPVOID*>(&translations), &length) ||
+            length < sizeof(Translation))
+            return std::string();
+        wchar_t key[64];
+        swprintf(key, 64, L"\\StringFileInfo\\%04x%04x\\FileDescription",
+                 translations[0].language, translations[0].codePage);
+        wchar_t* text = nullptr;
+        if (!query(data.data(), key, reinterpret_cast<LPVOID*>(&text), &length) || !text || length == 0)
+            return std::string();
+        return Trim(WideToUtf8(text));
+    }
+
+    // explorer.exe - the file manager, and the taskbar and desktop as well.
+    bool IsExplorer(const std::string& program) {
+        const size_t slash = program.find_last_of("\\/");
+        const std::string name = slash == std::string::npos ? program : program.substr(slash + 1);
+        return _stricmp(name.c_str(), "explorer.exe") == 0;
+    }
+
+    // The handles still to ask, and what was found, shared by the helper
+    // threads (a helper left behind on a hanging handle may outlive the call).
+    struct HolderScan {
+        std::mutex mutex;
+        std::condition_variable progressed;
+        std::vector<std::pair<DWORD, ULONG_PTR>> work;   // (process id, handle value)
+        size_t next = 0;
+        size_t finished = 0;                             // handles asked to the end
+        std::map<DWORD, HANDLE> processes;               // opened for PROCESS_DUP_HANDLE
+        std::set<DWORD> unopenable;
+        std::map<DWORD, std::vector<std::string>> found; // paths on the drive, per process
+        std::vector<std::string> mountPoints;
+        std::chrono::steady_clock::time_point lastProgress = std::chrono::steady_clock::now();
+        int helpers = 0;                                 // running helpers
+        bool abandoned = false;                          // a helper was left behind
+    };
+
+    void ScanHandles(std::shared_ptr<HolderScan> scan) {
+        const DWORD self = ::GetCurrentProcessId();
+        for (;;) {
+            DWORD pid = 0;
+            ULONG_PTR value = 0;
+            HANDLE process = nullptr;
+            {
+                std::lock_guard<std::mutex> lock(scan->mutex);
+                if (scan->next >= scan->work.size()) {
+                    --scan->helpers;
+                    scan->progressed.notify_all();
+                    return;
+                }
+                pid = scan->work[scan->next].first;
+                value = scan->work[scan->next].second;
+                ++scan->next;
+                scan->lastProgress = std::chrono::steady_clock::now();
+                if (pid == self) {
+                    process = ::GetCurrentProcess();
+                } else if (!scan->unopenable.count(pid)) {
+                    auto it = scan->processes.find(pid);
+                    if (it != scan->processes.end()) {
+                        process = it->second;
+                    } else {
+                        process = ::OpenProcess(PROCESS_DUP_HANDLE, FALSE, pid);
+                        if (process) scan->processes[pid] = process;
+                        else scan->unopenable.insert(pid);
+                    }
+                }
+            }
+            std::string path;
+            if (process) {
+                HANDLE copy = nullptr;
+                if (::DuplicateHandle(process, reinterpret_cast<HANDLE>(value), ::GetCurrentProcess(), &copy, 0,
+                                      FALSE, DUPLICATE_SAME_ACCESS)) {
+                    path = PathOfHandle(copy);   // the call that can hang
+                    ::CloseHandle(copy);
+                }
+            }
+            std::lock_guard<std::mutex> lock(scan->mutex);
+            ++scan->finished;
+            scan->lastProgress = std::chrono::steady_clock::now();
+            if (OnAnyMount(path, scan->mountPoints)) {
+                std::vector<std::string>& files = scan->found[pid];
+                if (std::find(files.begin(), files.end(), path) == files.end()) files.push_back(path);
+            }
+            scan->progressed.notify_all();
+        }
+    }
+
+    constexpr size_t kFilesPerHolder = 5;
+    // A handle that has not answered in this long is left to its helper.
+    constexpr auto kHandleStall = std::chrono::milliseconds(1500);
+    // The whole scan: what was found by then is the answer.
+    constexpr auto kScanCeiling = std::chrono::seconds(20);
+} // namespace
+
+std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints, std::string& error) {
+    std::vector<DriveHolder> out;
+    const DWORD self = ::GetCurrentProcessId();
+
+    // The running programs: their names, and which were started from the drive.
+    struct ProcessInfo {
+        std::wstring exeName;
+        std::wstring program;
+    };
+    std::map<DWORD, ProcessInfo> processes;
+    HANDLE snapshot = ::CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+        for (BOOL more = ::Process32FirstW(snapshot, &entry); more; more = ::Process32NextW(snapshot, &entry)) {
+            ProcessInfo info;
+            info.exeName = entry.szExeFile;
+            if (HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID)) {
+                wchar_t path[MAX_PATH * 4];
+                DWORD length = MAX_PATH * 4;
+                if (::QueryFullProcessImageNameW(process, 0, path, &length)) info.program.assign(path, length);
+                ::CloseHandle(process);
+            }
+            processes[entry.th32ProcessID] = info;
+        }
+        ::CloseHandle(snapshot);
+    }
+
+    // The handles. A file handle of this process first, to learn which type
+    // index means "file".
+    auto scan = std::make_shared<HolderScan>();
+    scan->mountPoints = mountPoints;
+    wchar_t windows[MAX_PATH] = {};
+    ::GetWindowsDirectoryW(windows, MAX_PATH);
+    HANDLE probe = ::CreateFileW(windows, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                 OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    std::vector<BYTE> buffer;
+    const bool haveTable = probe != INVALID_HANDLE_VALUE && ReadHandleTable(buffer);
+    if (haveTable) {
+        const auto* table = reinterpret_cast<const HandleTable*>(buffer.data());
+        const ULONG_PTR room = (buffer.size() - offsetof(HandleTable, handles)) / sizeof(HandleEntry);
+        const ULONG_PTR count = std::min<ULONG_PTR>(table->count, room);
+        const USHORT fileType = FileTypeIndex(table, probe);
+        for (ULONG_PTR i = 0; fileType != 0 && i < count; ++i) {
+            const HandleEntry& e = table->handles[i];
+            if (e.objectTypeIndex != fileType || e.processId <= 4) continue;   // Idle, System
+            // Access masks that name pipes and consoles opened for
+            // synchronous reading carry - the ones that hang when asked.
+            const ULONG access = e.grantedAccess;
+            if (access == 0x0012019F || access == 0x001A019F || access == 0x00120189 || access == 0x00100000)
+                continue;
+            scan->work.emplace_back(static_cast<DWORD>(e.processId), e.handleValue);
+        }
+    }
+
+    if (!scan->work.empty()) {
+        auto startHelper = [scan]() {
+            {
+                std::lock_guard<std::mutex> lock(scan->mutex);
+                ++scan->helpers;
+            }
+            std::thread(ScanHandles, scan).detach();
+        };
+        startHelper();
+        const auto deadline = std::chrono::steady_clock::now() + kScanCeiling;
+        std::unique_lock<std::mutex> lock(scan->mutex);
+        for (;;) {
+            if (scan->helpers == 0) break;   // everything asked
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= deadline) {
+                scan->abandoned = true;
+                break;
+            }
+            if (now - scan->lastProgress > kHandleStall) {
+                // The helper hangs on a handle: another takes the rest.
+                scan->abandoned = true;
+                scan->lastProgress = now;
+                lock.unlock();
+                startHelper();
+                lock.lock();
+                continue;
+            }
+            scan->progressed.wait_for(lock, std::chrono::milliseconds(100));
+        }
+        if (!scan->abandoned) {
+            for (auto& [pid, process] : scan->processes) ::CloseHandle(process);
+            scan->processes.clear();
+        } else {
+            // A helper left behind still uses these; it ends when the hanging
+            // call returns, or with the program.
+            scan->next = scan->work.size();
+        }
+    } else if (!haveTable) {
+        error = Tr("The programs using the drive could not be looked up.");
+    }
+    if (probe != INVALID_HANDLE_VALUE) ::CloseHandle(probe);
+
+    std::map<DWORD, std::vector<std::string>> found;
+    {
+        std::lock_guard<std::mutex> lock(scan->mutex);
+        found = scan->found;
+    }
+    // A program started from the drive holds it whatever files it has open.
+    for (const auto& [pid, info] : processes)
+        if (OnAnyMount(WideToUtf8(info.program.c_str()), mountPoints)) found[pid];
+
+    for (const auto& [pid, files] : found) {
+        DriveHolder holder;
+        holder.pid = pid;
+        auto info = processes.find(pid);
+        if (info != processes.end()) {
+            holder.program = WideToUtf8(info->second.program.c_str());
+            holder.name = FileDescription(info->second.program);
+            if (holder.name.empty()) {
+                std::string exe = WideToUtf8(info->second.exeName.c_str());
+                if (exe.size() > 4 && _stricmp(exe.c_str() + exe.size() - 4, ".exe") == 0) exe.resize(exe.size() - 4);
+                holder.name = exe;
+            }
+        }
+        if (holder.name.empty()) holder.name = std::to_string(pid);
+        holder.runsFromDrive = OnAnyMount(holder.program, mountPoints);
+        for (const std::string& file : files) {
+            if (holder.files.size() >= kFilesPerHolder) break;
+            holder.files.push_back(file);
+        }
+        holder.isThisProcess = pid == self;
+        holder.isSystemShell = IsExplorer(holder.program);
+        out.push_back(holder);
+    }
+    return out;
+}
+
+int CloseFileManagerWindows(const std::vector<std::string>& mountPoints) {
+    // This thread's COM, for the call; a thread that already has COM in the
+    // other mode (RPC_E_CHANGED_MODE) can use it as it is.
+    const HRESULT init = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    int closed = 0;
+    IShellWindows* windows = nullptr;
+    if (SUCCEEDED(::CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL, IID_IShellWindows,
+                                     reinterpret_cast<void**>(&windows))) && windows) {
+        long count = 0;
+        windows->get_Count(&count);
+        // Collected first: a window that quits leaves the list being walked.
+        std::vector<IWebBrowser2*> onDrive;
+        for (long i = 0; i < count; ++i) {
+            VARIANT index;
+            ::VariantInit(&index);
+            index.vt = VT_I4;
+            index.lVal = i;
+            IDispatch* item = nullptr;
+            if (FAILED(windows->Item(index, &item)) || !item) continue;
+            IWebBrowser2* browser = nullptr;
+            if (SUCCEEDED(item->QueryInterface(IID_IWebBrowser2, reinterpret_cast<void**>(&browser))) && browser) {
+                // "file:///E:/Photos" for a folder; empty for This PC and
+                // the other places that are no folder.
+                BSTR url = nullptr;
+                if (SUCCEEDED(browser->get_LocationURL(&url)) && url) {
+                    wchar_t path[MAX_PATH * 4];
+                    DWORD length = MAX_PATH * 4;
+                    if (SUCCEEDED(::PathCreateFromUrlW(url, path, &length, 0)) &&
+                        OnAnyMount(WideToUtf8(path), mountPoints)) {
+                        browser->AddRef();
+                        onDrive.push_back(browser);
+                    }
+                    ::SysFreeString(url);
+                }
+                browser->Release();
+            }
+            item->Release();
+        }
+        for (IWebBrowser2* browser : onDrive) {
+            if (SUCCEEDED(browser->Quit())) ++closed;
+            browser->Release();
+        }
+        windows->Release();
+    }
+    if (init == S_OK || init == S_FALSE) ::CoUninitialize();
+    return closed;
+}
+
+// ===== CLOSING A PROGRAM =====
+
+namespace {
+    struct CloseWindows {
+        DWORD pid = 0;
+        int posted = 0;
+    };
+
+    BOOL CALLBACK CloseWindowOf(HWND window, LPARAM context) {
+        auto* request = reinterpret_cast<CloseWindows*>(context);
+        DWORD owner = 0;
+        ::GetWindowThreadProcessId(window, &owner);
+        // Its own top-level windows, as its close boxes would: not one owned
+        // by another window (a dialog closes with the window it belongs to).
+        if (owner == request->pid && ::IsWindowVisible(window) && !::GetWindow(window, GW_OWNER)) {
+            ::PostMessageW(window, WM_CLOSE, 0, 0);
+            ++request->posted;
+        }
+        return TRUE;
+    }
+} // namespace
+
+bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
+    const DWORD target = static_cast<DWORD>(pid);
+    if (target == ::GetCurrentProcessId()) {
+        error = Tr("This program cannot close itself.");
+        return false;
+    }
+    HANDLE process = ::OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
+                                   target);
+    if (!process) {
+        if (::GetLastError() == ERROR_INVALID_PARAMETER) return true;   // already gone
+        error = Tr("The program belongs to another user, to the system or to an administrator, and cannot be closed from here.");
+        return false;
+    }
+    {
+        // Closing Explorer's windows would close the taskbar ("shut down
+        // Windows?"), and ending it takes the desktop away.
+        wchar_t path[MAX_PATH * 4];
+        DWORD length = MAX_PATH * 4;
+        if (::QueryFullProcessImageNameW(process, 0, path, &length) &&
+            IsExplorer(WideToUtf8(std::wstring(path, length).c_str()))) {
+            ::CloseHandle(process);
+            error = Tr("The desktop's file manager is not closed - its windows on the drive are.");
+            return false;
+        }
+    }
+    bool gone = false;
+    if (force) {
+        if (::TerminateProcess(process, 1)) {
+            gone = ::WaitForSingleObject(process, static_cast<DWORD>(waitMs)) == WAIT_OBJECT_0;
+            if (!gone) error = Tr("The program did not end.");
+        } else {
+            error = Tr("The program did not end.");
+        }
+    } else {
+        CloseWindows request;
+        request.pid = target;
+        ::EnumWindows(&CloseWindowOf, reinterpret_cast<LPARAM>(&request));
+        if (request.posted == 0) {
+            // A program without a window of its own (a command line, a
+            // background tool): only ending it closes it.
+            error = Tr("The program has no window to close. End it instead.");
+        } else {
+            gone = ::WaitForSingleObject(process, static_cast<DWORD>(waitMs)) == WAIT_OBJECT_0;
+            if (!gone) error = Tr("The program is still running - it may be asking whether to save.");
+        }
+    }
+    ::CloseHandle(process);
+    return gone;
+}
+
+// ===== FORCE REMOVE =====
+
+bool CanForceRemove() { return true; }
+
+bool ForceRemove(const std::string& id, std::string& error) {
+    std::wstring instance = Utf8ToWide(id);
+    DEVINST disk = 0;
+    if (::CM_Locate_DevNodeW(&disk, instance.data(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS) {
+        error = Tr("The drive is no longer plugged in.");
+        return false;
+    }
+    long number = -1;
+    for (const Disk& entry : ListDisks()) {
+        if (entry.instanceId == id) number = entry.number;
+    }
+    bool denied = false;
+    if (number >= 0) {
+        for (const Letter& letter : ListLetters()) {
+            if (letter.number != number) continue;
+            const std::wstring device = L"\\\\.\\" + std::wstring(1, letter.letter) + L":";
+            HANDLE volume = ::CreateFileW(device.c_str(), GENERIC_READ | GENERIC_WRITE,
+                                          FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+            if (volume == INVALID_HANDLE_VALUE) {
+                if (::GetLastError() == ERROR_ACCESS_DENIED) denied = true;
+                continue;
+            }
+            // Everything Windows still holds goes to the drive first, so the
+            // file system on it is whole; then the volume is taken away -
+            // locked where nothing else has it open, dismounted regardless.
+            ::FlushFileBuffers(volume);
+            DWORD returned = 0;
+            ::DeviceIoControl(volume, FSCTL_LOCK_VOLUME, nullptr, 0, nullptr, 0, &returned, nullptr);
+            if (!::DeviceIoControl(volume, FSCTL_DISMOUNT_VOLUME, nullptr, 0, nullptr, 0, &returned, nullptr) &&
+                ::GetLastError() == ERROR_ACCESS_DENIED)
+                denied = true;
+            // Closed before the eject: this handle would veto it as well.
+            ::CloseHandle(volume);
+        }
+    }
+    if (EjectDisk(disk, error)) return true;
+    if (denied)
+        error = Tr("Windows lets only an administrator take the drive away from the programs using it. "
+                   "Close them, or run this program as administrator.");
     return false;
 }
 

@@ -82,7 +82,8 @@
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
 // Version: 1.50.0 - ShowComputerCardMenu: a drive card's context menu (Safely remove, Eject,
-//                  Open in new tab, Copy path, Pin, ...); RemovableDriveFor, SafelyRemoveDrive
+//                  Open in new tab, Copy path, Pin, ...); RemovableDriveFor, SafelyRemoveDrive with
+//                  its steps (CloseDriveViews, RunDriveRemovalStep, ShowDriveInUseDialog)
 // Version: 1.49.0 - PreviewZooms, PreviewHasKeyboard: Ctrl++ / Ctrl+- / Ctrl+0 zoom the previewed file
 // Version: 1.48.0 - iOS: "+ Drive > Folder from the Files app..." and the tree's "Files app"
 //                  section, kept across launches (FolderAccess)
@@ -163,6 +164,7 @@
 #include "UltraCanvasPortableDevices.h" // phones and cameras over MTP / PTP
 #include "UltraCanvasNetworkPlaces.h"   // the network's computers and shares, WSL
 #include "UltraCanvasRemovableDrives.h" // the drives' "Safely remove"
+#include "UltraCanvasFolderWatcher.h"   // UltraCanvasFolderWatchHold: watches kept off a drive being removed
 #include "Plugins/Charts/UltraCanvasPieChart.h"  // the drive cards' used / free pie
 #include "UltraCanvasImageElement.h"              // ... and the symbol for a drive with no size
 #include "UltraFilerFavorites.h"
@@ -932,10 +934,38 @@ private:
     // disk, a network drive) or the list has not come in yet.
     const RemovableDrive* RemovableDriveFor(const std::string& mountPath) const;
     // Unmounts every volume of the drive holding `mountPath` and powers it
-    // off, on a worker thread: tabs showing it go Home first (a folder being
-    // watched is a handle the system refuses to remove the drive with), the
-    // status line says when it can be pulled out, an alert why it cannot.
+    // off, on a worker thread. First every view of it in this window goes
+    // (CloseDriveViews) and a watch hold keeps the process's watches off it -
+    // a folder being shown is a handle the system refuses to remove a drive
+    // with - and Explorer's windows on it are closed. The status line says
+    // when it can be pulled out. Refused, it finds out who holds the drive
+    // and offers the next steps (ShowDriveInUseDialog).
     void SafelyRemoveDrive(const std::string& mountPath);
+    // Every view of the drive in this window goes: a tab showing it is
+    // closed (the last one goes Home), the split view's other display goes
+    // Home, a preview of a file or folder on it is closed.
+    void CloseDriveViews(const std::vector<std::string>& mountPoints);
+    // The steps of a removal, each on the worker: remove (closing Explorer's
+    // windows on the drive first), ask the programs holding it to quit and
+    // remove, end them and remove, take the drive from under them.
+    enum class DriveRemovalStep { Remove, ClosePrograms, EndPrograms, Force };
+    struct DriveRemovalAnswer {
+        bool removed = false;
+        std::string error;                  // why the system refused
+        std::vector<DriveHolder> holders;   // who holds it now, when refused
+        std::vector<std::string> notClosed; // "Word (4312): still running - ..."
+    };
+    void RunDriveRemovalStep(DriveRemovalStep step, std::vector<DriveHolder> programs = {});
+    void OnDriveRemovalAnswer(DriveRemovalStep step, const DriveRemovalAnswer& answer);
+    // The refusal, who holds the drive and what each holds, and the steps:
+    // Try again, Close programs (each asked to quit, as its Quit would),
+    // End programs (for those that did not), Force remove (Windows, macOS:
+    // after a warning that what those programs have not saved is lost),
+    // Cancel.
+    void ShowDriveInUseDialog(const DriveRemovalAnswer& answer);
+    void ConfirmForceRemove();
+    // The removal is over - done or given up: the watch hold lifts.
+    void FinishDriveRemoval();
     // Rebuilds the breadcrumb for `path`, with the strip's leading
     // "Computer" node opening the Computer page rather than the drive root.
     void RebuildBreadcrumb(const std::string& path);
@@ -1739,6 +1769,15 @@ private:
     // out what the drive still holds, which on a slow stick takes seconds.
     std::thread safeRemoveWorker;
     std::atomic<bool> safeRemoveBusy{false};
+    // The removal under way, from the first step to the last answer.
+    struct DriveRemoval {
+        RemovableDrive drive;
+        std::string name;                                   // as the card and the row call it
+        std::shared_ptr<UltraCanvasFolderWatchHold> hold;   // this process's watches kept off it
+        std::set<int64_t> askedToClose;                     // asked to quit once already
+        DriveRemovalAnswer lastAnswer;                      // the dialog shown again after a "no"
+    };
+    std::unique_ptr<DriveRemoval> driveRemoval;
     // The last failure reported for a drive operation. Deleting five entries
     // queues five operations, and five identical "permission denied" dialogs
     // in a row tell the user nothing the first one did not - so a repeat of

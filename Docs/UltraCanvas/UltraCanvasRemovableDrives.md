@@ -41,6 +41,39 @@ Both calls are synchronous. Listing is a quick system-service query; removing
 takes as long as the system needs to write out the drive's cached data -
 seconds on a slow stick - so call `SafelyRemove` from a worker thread.
 
+## When the system refuses
+
+`SafelyRemove` fails when a program still has a file or folder open on the
+drive. The steps after that are here too, each synchronous and meant for a
+worker thread:
+
+<!-- doc-check: std::vector<std::string> mountPoints; std::string id; -->
+
+```cpp
+// Who holds it, and what.
+for (const DriveHolder& h : UltraCanvasRemovableDrives::ListDriveHolders(mountPoints)) {
+    // h.Title() "Microsoft Word (4312)", h.files {"E:\\Reports\\Q4.docx"}
+    if (!h.isThisProcess && !h.isSystemShell)
+        UltraCanvasRemovableDrives::CloseHolder(h.pid, false);   // as its Quit would
+}
+UltraCanvasRemovableDrives::CloseFileManagerWindows(mountPoints);    // Explorer's windows on it
+if (!UltraCanvasRemovableDrives::SafelyRemove(id) && UltraCanvasRemovableDrives::CanForceRemove())
+    UltraCanvasRemovableDrives::ForceRemove(id);   // after warning the person
+```
+
+| Call | What it does |
+|---|---|
+| `ListDriveHolders(mountPoints, &error)` | The programs holding a file or folder at or below any of the mount points (`RemovableDrive::mountPoints`; a trailing separator is fine), sorted by name with this process last: `DriveHolder { pid, name, program, files, workingFolder, runsFromDrive, isThisProcess, isSystemShell }`. `files` names up to five of what it holds there; `workingFolder` says its current folder is on the drive (Linux, macOS - a terminal left there), `runsFromDrive` that the program itself was started from it, `isSystemShell` that it is Explorer or Finder. `Title()` is `"Microsoft Word (4312)"`. Only the person's own programs are looked into: an empty list means "no program of yours", and a program running as administrator, or a system service reading the drive for a moment, is not seen. `error` is set when the platform cannot look. Takes a moment: every program's open files are read. |
+| `CloseHolder(pid, force, &error, waitMs)` | Asks the program to quit, as its Quit command or close box would - it may still ask to save - and waits up to `waitMs` (5 s) for it to go; `force` ends it at once, unsaved work and all. True when it is gone. Never this process, never Explorer (closing its windows closes the taskbar too) or Finder. |
+| `CloseFileManagerWindows(mountPoints)` | Closes Explorer's windows showing a folder on the drive and says how many (Windows). Finder and the Linux file managers close theirs when a drive goes, so 0 there. |
+| `CanForceRemove()` | Whether `ForceRemove` can work: Windows and macOS. |
+| `ForceRemove(id, &error)` | `SafelyRemove` for a drive a program will not let go of: what the system holds is written out, the volumes are dismounted from under the programs (their open files go dead), then the drive is ejected. The drive's file system stays consistent; what those programs had not written yet is lost, so ask the person first. On Windows the volume has to be opened for writing, which some setups allow administrators only - the error says so. |
+
+UltraCanvas' own folder watches let go of a drive being removed by themselves
+([UltraCanvasFolderWatcher](UltraCanvasFolderWatcher.md#a-drive-being-removed)),
+so another UltraCanvas program showing a folder on the stick no longer vetoes
+the removal.
+
 ## Platforms
 
 | | List | Safely remove |
@@ -49,3 +82,10 @@ seconds on a slow stick - so call `SafelyRemove` from a worker thread.
 | Windows | SetupAPI's disks on a USB, SD, MMC or FireWire bus or with removable media, and their drive letters (only removable and fixed letters are opened: no optical drive spins up, no network mapping is waited for); `id` is the disk's device instance id | The volumes flushed, then `CM_Request_Device_Eject` on the disk's parent - Windows' own "Safely Remove Hardware". Windows refuses while a file is open, and the error says so |
 | macOS | The mounted local volumes that are removable, ejectable or external, grouped by their physical disk (DiskArbitration's whole disk; for an APFS container the disk under it, found in the IOKit registry, so two containers on one drive are one entry) into one entry named by the drive's vendor and model, with its size and bus; `id` is one of its volumes' mount path | `NSWorkspace unmountAndEjectDeviceAtURL`, as Finder's Eject: every volume of the device, then the device |
 | Elsewhere | empty, with `error` saying so | fails saying so |
+
+| | Holders | Closing a program | Force remove |
+|---|---|---|---|
+| Linux | `/proc`: each process's open files (`fd/`), current folder (`cwd`), program (`exe`) and mapped files (`maps`) - what `fuser -m` and `lsof` read | `SIGTERM`, forced `SIGKILL` | not offered: UDisks2's forced unmount is a lazy one, and the programs go on writing to a device that is then pulled |
+| Windows | the system's handle table (`NtQuerySystemInformation`, as Sysinternals' `handle.exe` reads it): each file handle of a process this user may open is copied over and asked its path, on helper threads, one left behind if a handle hangs; and the programs started from the drive. Named by their version resource's description ("Microsoft Word") | `WM_CLOSE` to its top-level windows, forced `TerminateProcess` | each volume flushed, locked if it can be, dismounted regardless (`FSCTL_DISMOUNT_VOLUME`), then ejected as `SafelyRemove` does |
+| macOS | `libproc`: each process's open files, current folder and program, as `lsof` reads them; named as the Dock names an application | `NSRunningApplication terminate` (an application), else `SIGTERM`; forced `forceTerminate` / `SIGKILL` | DiskArbitration: the drive's disks unmounted by force (`diskutil unmountDisk force`), then the drive ejected |
+| Elsewhere | `error` says so | fails saying so | not offered |

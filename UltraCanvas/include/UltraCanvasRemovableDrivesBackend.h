@@ -2,8 +2,9 @@
 // Internal contract between UltraCanvasRemovableDrives and its per-platform
 // backend. Applications include UltraCanvasRemovableDrives.h instead. The
 // core sorts what List returns and fills a missing reason.
+// Version: 1.1.0 - ListHolders, CloseHolder, CloseFileManagerWindows, CanForceRemove, ForceRemove
 // Version: 1.0.0
-// Last Modified: 2026-10-31
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASREMOVABLEDRIVESBACKEND_H
@@ -20,12 +21,36 @@
     #define ULTRACANVAS_REMOVABLEDRIVES_NATIVE 1
 #endif
 
+#include <cctype>
+#include <cstddef>
+
 namespace UltraCanvas {
 namespace RemovableDrivesBackend {
+
+    // Whether `path` is `mountPoint` or below it (a mount point as ListHolders
+    // receives it). `ignoreCase` for Windows' drive letters and folders.
+    inline bool PathIsOnMount(const std::string& path, const std::string& mountPoint, bool ignoreCase) {
+        if (mountPoint.empty() || path.size() < mountPoint.size()) return false;
+        if (mountPoint == "/") return !path.empty() && path[0] == '/';
+        for (size_t i = 0; i < mountPoint.size(); ++i) {
+            const unsigned char a = static_cast<unsigned char>(path[i]);
+            const unsigned char b = static_cast<unsigned char>(mountPoint[i]);
+            if (ignoreCase ? std::tolower(a) != std::tolower(b) : a != b) return false;
+        }
+        return path.size() == mountPoint.size() || path[mountPoint.size()] == '/' ||
+               path[mountPoint.size()] == '\\';
+    }
 
     std::string BackendName();
     std::vector<RemovableDrive> List(std::string& error);
     bool SafelyRemove(const std::string& id, std::string& error);
+    // `mountPoints` without a trailing separator ("E:", "/media/bob/STICK"); "/" stays "/".
+    std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints,
+                                         std::string& error);
+    bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error);
+    int CloseFileManagerWindows(const std::vector<std::string>& mountPoints);
+    bool CanForceRemove();
+    bool ForceRemove(const std::string& id, std::string& error);
 
 } // namespace RemovableDrivesBackend
 } // namespace UltraCanvas
