@@ -570,7 +570,10 @@ void WebStore::BuildDiscover() {
         band.inner->AddChild(SectionHead("web.new.head", Tr("New and updated"), Tr("Fresh releases from the signed catalog, newest first.")));
         auto grid = Grid("web.new.grid", 12.0f);
         int n = 0;
-        for (const Component* app : Newest(8)) grid->AddChild(AppRow(*app, ++n, "web.new." + std::to_string(n)));
+        for (const Component* app : Newest(8)) {
+            ++n;   // on its own: read and raised in one call, the number and the id could differ by one
+            grid->AddChild(AppRow(*app, n, "web.new." + std::to_string(n)));
+        }
         band.inner->AddChild(grid);
     }
     // Free essentials.
