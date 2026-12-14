@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 Jahr",
   "Aa  Case": "Aa  Groß-/Kleinschreibung",
+  "After copying an entry": "Nach dem Kopieren eines Eintrags",
   "Classic: the picture floating over the list": "Klassisch: das Bild schwebt über der Liste",
   "Clear clipboard history": "Zwischenablageverlauf leeren",
   "Clear history…": "Verlauf leeren …",
@@ -10,6 +11,7 @@
   "Clipboard image": "Bild aus der Zwischenablage",
   "Clipboard image {0}x{1}": "Bild aus der Zwischenablage {0}x{1}",
   "Clipboard text": "Text aus der Zwischenablage",
+  "Close the window": "Fenster schließen",
   "Could not copy {n} file to {0}:": {
     "one": "{n} Datei konnte nicht nach {0} kopiert werden:",
     "other": "{n} Dateien konnten nicht nach {0} kopiert werden:"
@@ -32,6 +34,7 @@
   "Keep at most": "Höchstens behalten",
   "Keep the original entry as well": "Auch den ursprünglichen Eintrag behalten",
   "Keep the text without its formatting": "Den Text ohne Formatierung behalten",
+  "Keep the window open": "Fenster geöffnet lassen",
   "kept for a time|For": "Für",
   "kept for {0}": "aufbewahrt für {0}",
   "Largest copy kept": "Größte aufbewahrte Kopie",
@@ -39,6 +42,7 @@
   "Links": "Links",
   "lower case": "kleinschreibung",
   "Make the text one line": "Den Text in eine Zeile bringen",
+  "Minimize the window": "Fenster minimieren",
   "Modern: a pane on the right, with its info line": "Modern: ein Bereich rechts mit Infozeile",
   "More": "Mehr",
   "Move the files to": "Dateien verschieben nach",

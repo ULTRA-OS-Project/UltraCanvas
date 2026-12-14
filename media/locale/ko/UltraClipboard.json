@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1년",
   "Aa  Case": "Aa  대/소문자",
+  "After copying an entry": "항목을 복사한 후",
   "Classic: the picture floating over the list": "클래식: 목록 위에 그림이 떠 있는 방식",
   "Clear clipboard history": "클립보드 기록 지우기",
   "Clear history…": "기록 지우기…",
@@ -10,6 +11,7 @@
   "Clipboard image": "클립보드 이미지",
   "Clipboard image {0}x{1}": "클립보드 이미지 {0}x{1}",
   "Clipboard text": "클립보드 텍스트",
+  "Close the window": "창 닫기",
   "Could not copy {n} file to {0}:": {
     "other": "파일 {n}개를 {0}에 복사할 수 없습니다:"
   },
@@ -30,6 +32,7 @@
   "Keep at most": "최대 보관",
   "Keep the original entry as well": "원본 항목도 유지",
   "Keep the text without its formatting": "서식 없이 텍스트만 유지",
+  "Keep the window open": "창을 열어 둠",
   "kept for a time|For": "보관 기간",
   "kept for {0}": "{0} 동안 보관",
   "Largest copy kept": "보관할 최대 복사 크기",
@@ -37,6 +40,7 @@
   "Links": "링크",
   "lower case": "소문자",
   "Make the text one line": "텍스트를 한 줄로 만들기",
+  "Minimize the window": "창 최소화",
   "Modern: a pane on the right, with its info line": "모던: 오른쪽에 정보 줄이 있는 창",
   "More": "더 보기",
   "Move the files to": "파일 이동 위치",

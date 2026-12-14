@@ -35,10 +35,20 @@ of that line, and four buttons:
 
 | Button | Key | |
 |---|---|---|
-| Copy | Enter, double-click | puts it back on the clipboard; it moves to the top |
+| Copy | Enter, double-click | puts it back on the clipboard; it keeps its place in the list |
 | Edit | F2, Ctrl+E | the edit dialog; an image opens in UltraPaint |
 | Save as | Ctrl+S | writes the entry to a file, then asks *Delete the item from the clipboard?* |
 | Delete | Delete | with *Undo* in the status bar for 8 seconds (Ctrl+Z) |
+
+**After copying.** Settings, *Display → After copying an entry*, says what the
+window does once you copy an entry from the list (the Copy button, Enter, a
+double-click or *Copy* in the row menu): *Keep the window open* (the default),
+*Minimize the window*, or *Close the window*, so you are back in the program
+you paste into. Closed, UltraClipboard stays in the background - on Linux the
+program that copied hands the copy over when you paste, so it has to stay -
+and the next start shows the window again at once; *Quit* in the *More* menu
+ends it. *Save and copy* in the edit dialog and *Extract text* leave the
+window open.
 
 The buttons stand right of the entry's text, or left of it between the
 thumbnail and the text: Settings, *Display → Icons*. The desktop's quick
@@ -111,7 +121,8 @@ nothing copied is kept (the desktop's clipboard button shows it crossed out).
 2,000, pinned ones not counted), for how long (a day to a year, by last use),
 how much in all and the largest single copy, whether images get thumbnails,
 how an image previews, *Display → Icons* (the row's buttons left or right of
-the item text), and the programs whose copies are never recorded. The dialog also says where
+the item text), *Display → After copying an entry* (the window stays open,
+minimizes or closes), and the programs whose copies are never recorded. The dialog also says where
 the key is kept and what the encryption protects.
 
 **More** (`⋯`): *Find*, *Settings* and *Clear history*, which removes every

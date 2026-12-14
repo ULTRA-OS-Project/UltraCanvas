@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 năm",
   "Aa  Case": "Aa  Phân biệt hoa thường",
+  "After copying an entry": "Sau khi sao chép một mục",
   "Classic: the picture floating over the list": "Cổ điển: ảnh nổi trên danh sách",
   "Clear clipboard history": "Xóa lịch sử bảng tạm",
   "Clear history…": "Xóa lịch sử…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Ảnh bảng tạm",
   "Clipboard image {0}x{1}": "Ảnh bảng tạm {0}x{1}",
   "Clipboard text": "Văn bản bảng tạm",
+  "Close the window": "Đóng cửa sổ",
   "Could not copy {n} file to {0}:": {
     "other": "Không thể sao chép {n} tệp vào {0}:"
   },
@@ -30,6 +32,7 @@
   "Keep at most": "Giữ tối đa",
   "Keep the original entry as well": "Giữ cả mục gốc",
   "Keep the text without its formatting": "Giữ văn bản không kèm định dạng",
+  "Keep the window open": "Giữ cửa sổ mở",
   "kept for a time|For": "Trong",
   "kept for {0}": "giữ trong {0}",
   "Largest copy kept": "Bản sao lớn nhất được giữ",
@@ -37,6 +40,7 @@
   "Links": "Liên kết",
   "lower case": "chữ thường",
   "Make the text one line": "Biến văn bản thành một dòng",
+  "Minimize the window": "Thu nhỏ cửa sổ",
   "Modern: a pane on the right, with its info line": "Hiện đại: một ngăn bên phải, kèm dòng thông tin",
   "More": "Thêm",
   "Move the files to": "Di chuyển các tệp vào",
