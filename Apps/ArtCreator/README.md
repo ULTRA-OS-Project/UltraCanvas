@@ -353,6 +353,32 @@ to the front (a drawing already open is never replaced), and a start without dra
 brings ArtCreator forward (`UltraCanvasSingleInstance`). `--help` and
 `--version` answer on their own.
 
+## Building
+
+Configured by the root CMakeLists (`BUILD_ARTCREATOR_APP`, default ON); the file
+formats need the Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`, default ON).
+
+### In the browser
+
+ArtCreator builds as a web page too, `ArtCreator.html` with its `.js`, `.wasm` and
+`.data`, from an Emscripten build of the repository root (the wasm sysroot
+and the commands are in [`UltraCanvas/OS/WASM/README.md`](../../UltraCanvas/OS/WASM/README.md)):
+
+```bash
+emcmake cmake -B build-wasm -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_ARTCREATOR_APP=ON
+cmake --build build-wasm --target ArtCreator
+cd build-wasm && python3 ../UltraCanvas/OS/WASM/demo/serve.py 8080   # open http://127.0.0.1:8080/ArtCreator.html
+```
+
+The WebAssembly workflow's baseline variant builds it into the
+`wasm-demo-baseline` download and opens it in Chrome. The page is threaded,
+so it needs the cross-origin isolation headers `serve.py` sends. It opens
+one window with a new drawing; there is no command line and no
+single-instance lock. **Open and Save do nothing yet**: in the browser the
+file loader's dialogs report Cancel (a page cannot read or write paths on
+the visitor's disk), so a picture has no way in or out until the loader
+takes the browser's file picker and downloads.
+
 ## Source map
 
 | File | Contents |

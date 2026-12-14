@@ -431,6 +431,27 @@ mkdir build && cd build && cmake .. && make UltraPaint
 Needs libvips for filters and file formats; the editor, layers, selection
 and brushes build without it.
 
+### In the browser
+
+UltraPaint builds as a web page too, `UltraPaint.html` with its `.js`, `.wasm` and
+`.data`, from an Emscripten build of the repository root (the wasm sysroot
+and the commands are in [`UltraCanvas/OS/WASM/README.md`](../../UltraCanvas/OS/WASM/README.md)):
+
+```bash
+emcmake cmake -B build-wasm -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_ULTRAPAINT_APP=ON
+cmake --build build-wasm --target UltraPaint
+cd build-wasm && python3 ../UltraCanvas/OS/WASM/demo/serve.py 8080   # open http://127.0.0.1:8080/UltraPaint.html
+```
+
+The WebAssembly workflow's baseline variant builds it into the
+`wasm-demo-baseline` download and opens it in Chrome. The page is threaded,
+so it needs the cross-origin isolation headers `serve.py` sends. It opens
+one window with a new image; there is no command line and no
+single-instance lock. **Open and Save do nothing yet**: in the browser the
+file loader's dialogs report Cancel (a page cannot read or write paths on
+the visitor's disk), so a picture has no way in or out until the loader
+takes the browser's file picker and downloads.
+
 ## Source map
 
 | File | Contents |

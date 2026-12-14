@@ -1,0 +1,1 @@
+- UltraPaint builds as a web page: `UltraPaint.html` from an Emscripten build with `-DBUILD_ULTRAPAINT_APP=ON` (README, *In the browser*). One window with a new image, the tool icons through the Vector plugin, no single-instance lock. Open and Save do nothing in the browser yet: the file loader's dialogs report Cancel there.
