@@ -611,7 +611,6 @@
   "Check connection": "Zkontrolovat připojení",
   "Choose": "Vybrat",
   "Choose a picture": "Vybrat obrázek",
-  "Choose where to extract \"{0}\":": "Vyberte, kam rozbalit „{0}“:",
   "Clear": "Vymazat",
   "Clear override": "Zrušit přepsání",
   "Clear passwords": "Vymazat hesla",
@@ -908,7 +907,6 @@
     "other": "Složka „{0}“ obsahuje {n} položek"
   },
   "Folder \"{0}\" is empty.": "Složka „{0}“ je prázdná.",
-  "Folder Already Exists": "Složka již existuje",
   "folder name|Extracted": "Rozbaleno",
   "folder name|New folder": "Nová složka",
   "Folder Not Found": "Složka nebyla nalezena",

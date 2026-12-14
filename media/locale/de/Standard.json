@@ -606,7 +606,6 @@
   "Check connection": "Verbindung prüfen",
   "Choose": "Auswählen",
   "Choose a picture": "Bild auswählen",
-  "Choose where to extract \"{0}\":": "Wählen Sie, wohin „{0}“ entpackt wird:",
   "Clear": "Leeren",
   "Clear override": "Überschreibung entfernen",
   "Clear passwords": "Passwörter löschen",
@@ -897,7 +896,6 @@
     "other": "Ordner „{0}“ enthält {n} Elemente"
   },
   "Folder \"{0}\" is empty.": "Ordner „{0}“ ist leer.",
-  "Folder Already Exists": "Ordner bereits vorhanden",
   "folder name|Extracted": "Entpackt",
   "folder name|New folder": "Neuer Ordner",
   "Folder Not Found": "Ordner nicht gefunden",

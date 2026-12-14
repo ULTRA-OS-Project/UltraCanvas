@@ -611,7 +611,6 @@
   "Check connection": "Перевірити з’єднання",
   "Choose": "Вибрати",
   "Choose a picture": "Вибрати зображення",
-  "Choose where to extract \"{0}\":": "Виберіть, куди видобути «{0}»:",
   "Clear": "Очистити",
   "Clear override": "Скинути перевизначення",
   "Clear passwords": "Очистити паролі",
@@ -908,7 +907,6 @@
     "many": "Папка «{0}» містить {n} елементів"
   },
   "Folder \"{0}\" is empty.": "Папка «{0}» порожня.",
-  "Folder Already Exists": "Папка вже існує",
   "folder name|Extracted": "Видобуто",
   "folder name|New folder": "Нова папка",
   "Folder Not Found": "Папку не знайдено",

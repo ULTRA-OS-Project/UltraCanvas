@@ -626,7 +626,6 @@
   "Check connection": "التحقق من الاتصال",
   "Choose": "اختيار",
   "Choose a picture": "اختيار صورة",
-  "Choose where to extract \"{0}\":": "اختر مكان استخراج «{0}»:",
   "Clear": "مسح",
   "Clear override": "مسح التجاوز",
   "Clear passwords": "مسح كلمات المرور",
@@ -941,7 +940,6 @@
     "other": "يحتوي المجلد «{0}» على {n} عنصر"
   },
   "Folder \"{0}\" is empty.": "المجلد «{0}» فارغ.",
-  "Folder Already Exists": "المجلد موجود بالفعل",
   "folder name|Extracted": "مستخرج",
   "folder name|New folder": "مجلد جديد",
   "Folder Not Found": "لم يتم العثور على المجلد",

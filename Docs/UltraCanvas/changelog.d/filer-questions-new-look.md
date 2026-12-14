@@ -28,3 +28,7 @@
   and extract options show the destination as breadcrumbs.
   **FilerDeleteDialogTest** checks a paste whose names are taken (the head,
   the breadcrumbs, the note box, the checkbox on its own row) and Run or open.
+- **The old extract dialog's two texts leave the catalogues.** *Folder
+  Already Exists* and *Choose where to extract "{0}":* were used only by the
+  dialog the folder-taken question replaced; they are removed from
+  `Standard.json` in English and the 29 translations.

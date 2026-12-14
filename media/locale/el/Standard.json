@@ -606,7 +606,6 @@
   "Check connection": "Έλεγχος σύνδεσης",
   "Choose": "Επιλογή",
   "Choose a picture": "Επιλογή εικόνας",
-  "Choose where to extract \"{0}\":": "Επιλέξτε πού θα αποσυμπιεστεί το «{0}»:",
   "Clear": "Απαλοιφή",
   "Clear override": "Κατάργηση παράκαμψης",
   "Clear passwords": "Απαλοιφή κωδικών πρόσβασης",
@@ -897,7 +896,6 @@
     "other": "Ο φάκελος «{0}» περιέχει {n} στοιχεία"
   },
   "Folder \"{0}\" is empty.": "Ο φάκελος «{0}» είναι κενός.",
-  "Folder Already Exists": "Ο φάκελος υπάρχει ήδη",
   "folder name|Extracted": "Αποσυμπιεσμένα",
   "folder name|New folder": "Νέος φάκελος",
   "Folder Not Found": "Ο φάκελος δεν βρέθηκε",

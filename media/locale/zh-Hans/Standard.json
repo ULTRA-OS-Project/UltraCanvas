@@ -601,7 +601,6 @@
   "Check connection": "检查连接",
   "Choose": "选择",
   "Choose a picture": "选择图片",
-  "Choose where to extract \"{0}\":": "选择“{0}”的解压位置：",
   "Clear": "清除",
   "Clear override": "清除覆盖",
   "Clear passwords": "清除密码",
@@ -886,7 +885,6 @@
     "other": "文件夹“{0}”包含 {n} 个项目"
   },
   "Folder \"{0}\" is empty.": "文件夹“{0}”为空。",
-  "Folder Already Exists": "文件夹已存在",
   "folder name|Extracted": "已解压",
   "folder name|New folder": "新建文件夹",
   "Folder Not Found": "找不到文件夹",

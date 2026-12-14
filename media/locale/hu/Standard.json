@@ -606,7 +606,6 @@
   "Check connection": "Kapcsolat ellenőrzése",
   "Choose": "Kiválasztás",
   "Choose a picture": "Kép kiválasztása",
-  "Choose where to extract \"{0}\":": "Válassza ki, hová legyen kibontva: „{0}”:",
   "Clear": "Törlés",
   "Clear override": "Felülbírálás törlése",
   "Clear passwords": "Jelszavak törlése",
@@ -897,7 +896,6 @@
     "other": "A(z) „{0}” mappa {n} elemet tartalmaz"
   },
   "Folder \"{0}\" is empty.": "A(z) „{0}” mappa üres.",
-  "Folder Already Exists": "A mappa már létezik",
   "folder name|Extracted": "Kibontva",
   "folder name|New folder": "Új mappa",
   "Folder Not Found": "A mappa nem található",

@@ -601,7 +601,6 @@
   "Check connection": "Kiểm tra kết nối",
   "Choose": "Chọn",
   "Choose a picture": "Chọn ảnh",
-  "Choose where to extract \"{0}\":": "Chọn nơi giải nén “{0}”:",
   "Clear": "Xóa hết",
   "Clear override": "Xóa ghi đè",
   "Clear passwords": "Xóa mật khẩu",
@@ -886,7 +885,6 @@
     "other": "Thư mục “{0}” chứa {n} mục"
   },
   "Folder \"{0}\" is empty.": "Thư mục “{0}” trống.",
-  "Folder Already Exists": "Thư mục đã tồn tại",
   "folder name|Extracted": "Đã giải nén",
   "folder name|New folder": "Thư mục mới",
   "Folder Not Found": "Không tìm thấy thư mục",

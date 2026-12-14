@@ -601,7 +601,6 @@
   "Check connection": "檢查連線",
   "Choose": "選擇",
   "Choose a picture": "選擇圖片",
-  "Choose where to extract \"{0}\":": "選擇要將「{0}」解壓縮到的位置：",
   "Clear": "清除",
   "Clear override": "清除覆寫",
   "Clear passwords": "清除密碼",
@@ -886,7 +885,6 @@
     "other": "資料夾「{0}」包含 {n} 個項目"
   },
   "Folder \"{0}\" is empty.": "資料夾「{0}」是空的。",
-  "Folder Already Exists": "資料夾已存在",
   "folder name|Extracted": "已解壓縮",
   "folder name|New folder": "新增資料夾",
   "Folder Not Found": "找不到資料夾",

@@ -606,7 +606,6 @@
   "Check connection": "Kontrollér forbindelse",
   "Choose": "Vælg",
   "Choose a picture": "Vælg et billede",
-  "Choose where to extract \"{0}\":": "Vælg, hvor »{0}« skal udpakkes:",
   "Clear": "Ryd",
   "Clear override": "Ryd tilsidesættelse",
   "Clear passwords": "Ryd adgangskoder",
@@ -897,7 +896,6 @@
     "other": "Mappen »{0}« indeholder {n} elementer"
   },
   "Folder \"{0}\" is empty.": "Mappen »{0}« er tom.",
-  "Folder Already Exists": "Mappen findes allerede",
   "folder name|Extracted": "Udpakket",
   "folder name|New folder": "Ny mappe",
   "Folder Not Found": "Mappen blev ikke fundet",

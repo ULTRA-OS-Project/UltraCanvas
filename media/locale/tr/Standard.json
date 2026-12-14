@@ -606,7 +606,6 @@
   "Check connection": "Bağlantıyı denetle",
   "Choose": "Seç",
   "Choose a picture": "Resim seç",
-  "Choose where to extract \"{0}\":": "“{0}” öğesinin nereye ayıklanacağını seçin:",
   "Clear": "Temizle",
   "Clear override": "Geçersiz kılmayı temizle",
   "Clear passwords": "Parolaları temizle",
@@ -897,7 +896,6 @@
     "other": "“{0}” klasörü {n} öğe içeriyor"
   },
   "Folder \"{0}\" is empty.": "“{0}” klasörü boş.",
-  "Folder Already Exists": "Klasör Zaten Var",
   "folder name|Extracted": "Ayıklanan",
   "folder name|New folder": "Yeni klasör",
   "Folder Not Found": "Klasör Bulunamadı",

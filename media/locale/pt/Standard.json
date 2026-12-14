@@ -606,7 +606,6 @@
   "Check connection": "Verificar ligação",
   "Choose": "Escolher",
   "Choose a picture": "Escolher uma imagem",
-  "Choose where to extract \"{0}\":": "Escolha onde extrair \"{0}\":",
   "Clear": "Limpar",
   "Clear override": "Limpar substituição",
   "Clear passwords": "Limpar palavras-passe",
@@ -897,7 +896,6 @@
     "other": "A pasta \"{0}\" contém {n} itens"
   },
   "Folder \"{0}\" is empty.": "A pasta \"{0}\" está vazia.",
-  "Folder Already Exists": "A pasta já existe",
   "folder name|Extracted": "Extraído",
   "folder name|New folder": "Nova pasta",
   "Folder Not Found": "Pasta não encontrada",

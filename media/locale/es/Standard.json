@@ -606,7 +606,6 @@
   "Check connection": "Comprobar conexión",
   "Choose": "Elegir",
   "Choose a picture": "Elegir una imagen",
-  "Choose where to extract \"{0}\":": "Elija dónde extraer «{0}»:",
   "Clear": "Borrar",
   "Clear override": "Quitar sustitución",
   "Clear passwords": "Borrar contraseñas",
@@ -897,7 +896,6 @@
     "other": "La carpeta «{0}» contiene {n} elementos"
   },
   "Folder \"{0}\" is empty.": "La carpeta «{0}» está vacía.",
-  "Folder Already Exists": "La carpeta ya existe",
   "folder name|Extracted": "Extraído",
   "folder name|New folder": "Nueva carpeta",
   "Folder Not Found": "Carpeta no encontrada",

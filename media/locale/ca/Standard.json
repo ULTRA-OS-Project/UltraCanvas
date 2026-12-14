@@ -606,7 +606,6 @@
   "Check connection": "Comprova la connexió",
   "Choose": "Tria",
   "Choose a picture": "Tria una imatge",
-  "Choose where to extract \"{0}\":": "Trieu on voleu extreure «{0}»:",
   "Clear": "Neteja",
   "Clear override": "Esborra la substitució",
   "Clear passwords": "Esborra les contrasenyes",
@@ -897,7 +896,6 @@
     "other": "La carpeta «{0}» conté {n} elements"
   },
   "Folder \"{0}\" is empty.": "La carpeta «{0}» és buida.",
-  "Folder Already Exists": "La carpeta ja existeix",
   "folder name|Extracted": "Extret",
   "folder name|New folder": "Carpeta nova",
   "Folder Not Found": "No s'ha trobat la carpeta",

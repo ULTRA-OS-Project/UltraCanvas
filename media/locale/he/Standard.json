@@ -616,7 +616,6 @@
   "Check connection": "בדיקת החיבור",
   "Choose": "בחירה",
   "Choose a picture": "בחירת תמונה",
-  "Choose where to extract \"{0}\":": "בחירת המיקום לחילוץ \"{0}\":",
   "Clear": "ניקוי",
   "Clear override": "ניקוי הדריסה",
   "Clear passwords": "ניקוי סיסמאות",
@@ -919,7 +918,6 @@
     "other": "התיקייה \"{0}\" מכילה {n} פריטים"
   },
   "Folder \"{0}\" is empty.": "התיקייה \"{0}\" ריקה.",
-  "Folder Already Exists": "התיקייה כבר קיימת",
   "folder name|Extracted": "מחולץ",
   "folder name|New folder": "תיקייה חדשה",
   "Folder Not Found": "התיקייה לא נמצאה",

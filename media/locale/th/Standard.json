@@ -601,7 +601,6 @@
   "Check connection": "ตรวจสอบการเชื่อมต่อ",
   "Choose": "เลือก",
   "Choose a picture": "เลือกรูปภาพ",
-  "Choose where to extract \"{0}\":": "เลือกตำแหน่งที่จะแตกไฟล์ “{0}”:",
   "Clear": "ล้าง",
   "Clear override": "ล้างการแทนที่",
   "Clear passwords": "ล้างรหัสผ่าน",
@@ -886,7 +885,6 @@
     "other": "โฟลเดอร์ “{0}” มี {n} รายการ"
   },
   "Folder \"{0}\" is empty.": "โฟลเดอร์ “{0}” ว่างเปล่า",
-  "Folder Already Exists": "มีโฟลเดอร์นี้อยู่แล้ว",
   "folder name|Extracted": "แตกไฟล์แล้ว",
   "folder name|New folder": "โฟลเดอร์ใหม่",
   "Folder Not Found": "ไม่พบโฟลเดอร์",

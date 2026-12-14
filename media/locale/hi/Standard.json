@@ -606,7 +606,6 @@
   "Check connection": "कनेक्शन जाँचें",
   "Choose": "चुनें",
   "Choose a picture": "चित्र चुनें",
-  "Choose where to extract \"{0}\":": "चुनें कि “{0}” को कहाँ एक्सट्रैक्ट करना है:",
   "Clear": "साफ़ करें",
   "Clear override": "ओवरराइड हटाएँ",
   "Clear passwords": "पासवर्ड साफ़ करें",
@@ -897,7 +896,6 @@
     "other": "फ़ोल्डर “{0}” में {n} आइटम हैं"
   },
   "Folder \"{0}\" is empty.": "फ़ोल्डर “{0}” खाली है।",
-  "Folder Already Exists": "फ़ोल्डर पहले से मौजूद है",
   "folder name|Extracted": "एक्सट्रैक्ट किया गया",
   "folder name|New folder": "नया फ़ोल्डर",
   "Folder Not Found": "फ़ोल्डर नहीं मिला",

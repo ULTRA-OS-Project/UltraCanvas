@@ -601,7 +601,6 @@
   "Check connection": "연결 확인",
   "Choose": "선택",
   "Choose a picture": "사진 선택",
-  "Choose where to extract \"{0}\":": "\"{0}\"의 압축을 풀 위치를 선택하십시오:",
   "Clear": "지우기",
   "Clear override": "재정의 지우기",
   "Clear passwords": "암호 지우기",
@@ -886,7 +885,6 @@
     "other": "폴더 \"{0}\"에 {n}개 항목이 있습니다"
   },
   "Folder \"{0}\" is empty.": "폴더 \"{0}\"이(가) 비어 있습니다.",
-  "Folder Already Exists": "폴더가 이미 있음",
   "folder name|Extracted": "압축 해제됨",
   "folder name|New folder": "새 폴더",
   "Folder Not Found": "폴더를 찾을 수 없음",

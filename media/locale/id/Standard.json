@@ -601,7 +601,6 @@
   "Check connection": "Periksa koneksi",
   "Choose": "Pilih",
   "Choose a picture": "Pilih gambar",
-  "Choose where to extract \"{0}\":": "Pilih lokasi untuk mengekstrak \"{0}\":",
   "Clear": "Bersihkan",
   "Clear override": "Hapus penimpaan",
   "Clear passwords": "Hapus kata sandi",
@@ -886,7 +885,6 @@
     "other": "Folder \"{0}\" berisi {n} item"
   },
   "Folder \"{0}\" is empty.": "Folder \"{0}\" kosong.",
-  "Folder Already Exists": "Folder Sudah Ada",
   "folder name|Extracted": "Diekstrak",
   "folder name|New folder": "Folder baru",
   "Folder Not Found": "Folder Tidak Ditemukan",

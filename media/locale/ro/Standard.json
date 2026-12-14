@@ -611,7 +611,6 @@
   "Check connection": "Verificare conexiune",
   "Choose": "Alegere",
   "Choose a picture": "Alegere imagine",
-  "Choose where to extract \"{0}\":": "Alegeți unde se extrage „{0}”:",
   "Clear": "Golire",
   "Clear override": "Eliminare înlocuire",
   "Clear passwords": "Ștergere parole",
@@ -908,7 +907,6 @@
     "other": "Dosarul „{0}” conține {n} de elemente"
   },
   "Folder \"{0}\" is empty.": "Dosarul „{0}” este gol.",
-  "Folder Already Exists": "Dosarul există deja",
   "folder name|Extracted": "Extras",
   "folder name|New folder": "Dosar nou",
   "Folder Not Found": "Dosarul nu a fost găsit",

@@ -606,7 +606,6 @@
   "Check connection": "Tarkista yhteys",
   "Choose": "Valitse",
   "Choose a picture": "Valitse kuva",
-  "Choose where to extract \"{0}\":": "Valitse, minne ”{0}” puretaan:",
   "Clear": "Tyhjennä",
   "Clear override": "Poista ohitus",
   "Clear passwords": "Tyhjennä salasanat",
@@ -897,7 +896,6 @@
     "other": "Kansio ”{0}” sisältää {n} kohdetta"
   },
   "Folder \"{0}\" is empty.": "Kansio ”{0}” on tyhjä.",
-  "Folder Already Exists": "Kansio on jo olemassa",
   "folder name|Extracted": "Purettu",
   "folder name|New folder": "Uusi kansio",
   "Folder Not Found": "Kansiota ei löydy",

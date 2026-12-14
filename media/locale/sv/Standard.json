@@ -606,7 +606,6 @@
   "Check connection": "Kontrollera anslutning",
   "Choose": "Välj",
   "Choose a picture": "Välj en bild",
-  "Choose where to extract \"{0}\":": "Välj var ”{0}” ska extraheras:",
   "Clear": "Rensa",
   "Clear override": "Rensa åsidosättning",
   "Clear passwords": "Rensa lösenord",
@@ -897,7 +896,6 @@
     "other": "Mappen ”{0}” innehåller {n} objekt"
   },
   "Folder \"{0}\" is empty.": "Mappen ”{0}” är tom.",
-  "Folder Already Exists": "Mappen finns redan",
   "folder name|Extracted": "Extraherat",
   "folder name|New folder": "Ny mapp",
   "Folder Not Found": "Mappen hittades inte",

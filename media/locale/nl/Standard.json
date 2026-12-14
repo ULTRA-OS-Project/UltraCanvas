@@ -606,7 +606,6 @@
   "Check connection": "Verbinding controleren",
   "Choose": "Kiezen",
   "Choose a picture": "Een afbeelding kiezen",
-  "Choose where to extract \"{0}\":": "Kies waar '{0}' wordt uitgepakt:",
   "Clear": "Wissen",
   "Clear override": "Overschrijving wissen",
   "Clear passwords": "Wachtwoorden wissen",
@@ -897,7 +896,6 @@
     "other": "Map '{0}' bevat {n} items"
   },
   "Folder \"{0}\" is empty.": "Map '{0}' is leeg.",
-  "Folder Already Exists": "Map bestaat al",
   "folder name|Extracted": "Uitgepakt",
   "folder name|New folder": "Nieuwe map",
   "Folder Not Found": "Map niet gevonden",

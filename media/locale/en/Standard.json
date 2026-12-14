@@ -339,7 +339,6 @@
   "Choose": "Choose",
   "Choose a picture": "Choose a picture",
   "Choose a type": "Choose a type",
-  "Choose where to extract \"{0}\":": "Choose where to extract \"{0}\":",
   "Clear": "Clear",
   "Clear override": "Clear override",
   "Clear passwords": "Clear passwords",
@@ -701,7 +700,6 @@
     "other": "Folder \"{0}\" contains {n} items"
   },
   "Folder \"{0}\" is empty.": "Folder \"{0}\" is empty.",
-  "Folder Already Exists": "Folder Already Exists",
   "folder name|Extracted": "Extracted",
   "folder name|New folder": "New folder",
   "Folder Not Found": "Folder Not Found",

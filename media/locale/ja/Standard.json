@@ -601,7 +601,6 @@
   "Check connection": "接続を確認",
   "Choose": "選択",
   "Choose a picture": "画像を選択",
-  "Choose where to extract \"{0}\":": "「{0}」の展開先を選択してください:",
   "Clear": "クリア",
   "Clear override": "上書きを解除",
   "Clear passwords": "パスワードを消去",
@@ -886,7 +885,6 @@
     "other": "フォルダー「{0}」には {n} 個の項目があります"
   },
   "Folder \"{0}\" is empty.": "フォルダー「{0}」は空です。",
-  "Folder Already Exists": "フォルダーはすでに存在します",
   "folder name|Extracted": "展開済み",
   "folder name|New folder": "新しいフォルダー",
   "Folder Not Found": "フォルダーが見つかりません",
