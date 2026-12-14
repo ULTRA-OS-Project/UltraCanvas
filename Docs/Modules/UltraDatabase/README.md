@@ -399,6 +399,13 @@ void Contacts() {
     UltraDbDocumentWrite w;
     UltraDb_DocUpdate("crm", "contacts", R"({"name": ?})", R"({"$set": {"seen": true}})", { "Erika" },
                       UltraDbDocUpdate::One, false, w);
+
+    // Different documents - a file's - in one round trip, not ordered.
+    const std::vector<std::string> file = { R"({"_id": 7, "name": "Ada"})", R"({"name": "Linus", "langs": ["C"]})" };
+    UltraDb_DocInsertBatch("crm", "contacts", file, false, w);
+    size_t alreadyThere = 0;
+    for (const UltraDbDocumentError& refused : w.errors)
+        if (refused.duplicateKey) ++alreadyThere;   // else: refused.index, refused.message
 }
 ```
 
@@ -406,6 +413,20 @@ Values are bound into the JSON, never pasted: each `?` outside a string
 takes the next value, as Extended JSON (`{"$numberLong": "36"}`, a string
 escaped), so a value cannot add a field or an operator of its own. Every
 call is reported to the statement observers, without its values.
+
+`UltraDb_DocInsertMany` inserts one template, bound with a row of values
+each; `UltraDb_DocInsertBatch` inserts a list of different documents - a
+file's - as one `insertMany`, a round trip for thousands of them (libmongoc
+splits a batch past 48 MB or 100,000 documents, the numbering kept). Not
+ordered, the server writes every document it can and `w.errors` lists each
+one refused: its place in the list, the result code, the server's code
+(`11000` a duplicate key, `121` a validation rule) and `duplicateKey`, so an
+import can leave out what the collection already has, as `mongoimport`
+does. Ordered, the first refused ends it. JSON that does not parse, or is
+an array, is refused before it is sent. The result is the first refusal
+(`document 7: ...`), `affectedRows` what was written. A document store
+without a batch of its own (`IUltraDbDocumentStore::InsertBatch`) inserts
+them one at a time.
 `UltraDb_DocOpenCursor` reads a large result a page at a time, and
 `UltraDb_CancelQuery` ends the connection's running operations (`killOp`)
 - an update or a replace only from libmongoc 1.22 on: 1.21 (Ubuntu 22.04's)

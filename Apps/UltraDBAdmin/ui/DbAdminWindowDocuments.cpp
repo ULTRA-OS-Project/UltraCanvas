@@ -9,6 +9,7 @@
 // Import move the documents to and from a file, on the job queue too, with
 // a Stop.
 // DbAdminWindow.h says what the window is.
+// Version: 0.2.1 - an import that stops says how many went in, not "before it"
 // Version: 0.2.0 - Export and Import
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -408,9 +409,9 @@ void DbAdminWindow::ImportDocuments() {
                                                " whose _id (or another unique key) the collection already had";
                                 message += ".";
                             } else {
-                                // What went in before it stopped stays in.
+                                // What went in stays in.
                                 r.message += r.code == UltraDbResultCode::Cancelled ? ": " : " - ";
-                                r.message += inserted + " inserted before it, " +
+                                r.message += inserted + " inserted, " +
                                              Grouped(static_cast<int64_t>(done.duplicates)) + " left out as already there";
                             }
                             return r;
@@ -419,7 +420,8 @@ void DbAdminWindow::ImportDocuments() {
                 UltraCanvasDialogManager::ShowConfirmation(
                     "Insert the " + Grouped(static_cast<int64_t>(count)) +
                         (count == 1 ? " document of " : " documents of ") + name + " into " + label +
-                        "? A document whose _id the collection already has is left out." +
+                        "? A document whose _id the collection already has is left out; one it refuses for another reason "
+                        "ends the import." +
                         (spec->production ? " This is the production connection " + spec->name + "." : std::string()),
                     "Import documents", [run](bool confirmed) { if (confirmed) run(); }, window_.get());
             };

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminDocuments.cpp
+// Version: 0.3.0 - ImportDocuments in batches (UltraDb_DocInsertBatch); only a duplicate key counts as there
 // Version: 0.2.0 - ExportDocuments, SplitDocuments, ImportDocuments
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -278,7 +279,9 @@ std::string OneLineJson(const std::string& json, size_t max) {
 
 namespace {
 
-constexpr size_t kExportPage = 500;   // documents read a page at a time
+constexpr size_t kExportPage = 500;                  // documents read a page at a time
+constexpr size_t kImportBatch = 1000;                // documents sent in one batch, at most
+constexpr size_t kImportBatchBytes = 4 * 1024 * 1024;   // and their JSON text, at most (one may be larger)
 
 std::string Lower(std::string text) {
     for (auto& c : text)
@@ -433,19 +436,33 @@ UltraDbResult ImportDocuments(const std::string& session, const std::string& col
                               const std::vector<std::string>& documents, DocumentImport& out,
                               const std::atomic<bool>* cancel, const std::function<void(size_t)>& progress) {
     out = DocumentImport();
-    for (size_t i = 0; i < documents.size(); ++i) {
+    size_t at = 0;
+    while (at < documents.size()) {
         if (cancel && *cancel) return UltraDbResult::Error(UltraDbResultCode::Cancelled, "Stopped");
-        const UltraDbResult r = UltraDb_DocInsert(session, collection, documents[i]);
-        if (r.code == UltraDbResultCode::ConstraintViolation) {
-            ++out.duplicates;
-        } else if (!r) {
-            UltraDbResult failed = r;
-            failed.message = "document " + std::to_string(i + 1) + ": " + r.message;
-            return failed;
-        } else {
-            ++out.inserted;
+        // A batch: up to kImportBatch documents, or kImportBatchBytes of them.
+        size_t end = at, bytes = 0;
+        while (end < documents.size() && end - at < kImportBatch &&
+               (end == at || bytes + documents[end].size() <= kImportBatchBytes))
+            bytes += documents[end++].size();
+        const std::vector<std::string> batch(documents.begin() + static_cast<std::ptrdiff_t>(at),
+                                             documents.begin() + static_cast<std::ptrdiff_t>(end));
+        UltraDbDocumentWrite written;
+        const UltraDbResult r = UltraDb_DocInsertBatch(session, collection, batch, false, written);
+        out.inserted += static_cast<size_t>(written.modified);
+        const UltraDbDocumentError* refused = nullptr;
+        for (const UltraDbDocumentError& e : written.errors) {
+            if (e.duplicateKey) ++out.duplicates;
+            else if (refused == nullptr) refused = &e;
         }
-        if (progress && ((i + 1) % 200 == 0 || i + 1 == documents.size())) progress(i + 1);
+        if (!r && written.errors.empty()) return r;     // the connection, not a document
+        if (refused != nullptr) {
+            UltraDbResult failed = UltraDbResult::Error(
+                refused->code, "document " + std::to_string(at + refused->index + 1) + ": " + refused->message);
+            failed.sqlState = refused->serverCode;
+            return failed;
+        }
+        at = end;
+        if (progress) progress(at);
     }
     return UltraDbResult::Ok();
 }

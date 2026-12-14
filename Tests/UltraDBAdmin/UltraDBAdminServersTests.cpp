@@ -12,10 +12,13 @@
 // deleted, and a collection of another database reached through the
 // connection's per-database session (ConnectionStore::RegisterDatabase);
 // a collection exported to JSON Lines and a JSON array and imported again,
-// its types kept and the documents already there left out.
+// its types kept and the documents already there left out; the import sent
+// in batches (of 1,000, or 4 MB), a refusal that is not a duplicate ending it
+// with its batch.
 // The servers of Tests/UltraDatabase/test_mssql.h, from ULTRADB_TEST_MSSQL_*
 // and ULTRADB_TEST_MONGO_*; without them the live parts SKIP, unless _REQUIRED
 // is set.
+// Version: 0.3.0 - the import in batches; a validation rule's refusal is not a duplicate
 // Version: 0.2.0 - the Documents tab's export and import
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -530,8 +533,38 @@ void TestDocumentsLive() {
               "imported again: the ones already there left out");
         const UltraDbResult broken =
             ImportDocuments(session, copy, {R"({"_id": 200})", R"({"_id": {"$bogus": 1}})", R"({"_id": 201})"}, done);
-        Check(!broken && Contains(broken.message, "document 2") && done.inserted == 1,
-              "a document the server refuses stops it there: " + broken.message);
+        Check(!broken && Contains(broken.message, "document 2:") && done.inserted == 2 && done.duplicates == 0,
+              "a document refused ends the import with its batch, the others of it written: " + broken.message);
+
+        // A rule the collection holds documents to: its refusal is not a
+        // duplicate, and the import ends after the batch holding it.
+        const std::string ruled = collection + "_rule";
+        UltraDb_DocDropCollection(session, ruled);
+        std::string reply;
+        UltraDb_DocCommand(session, "{\"create\": \"" + ruled + "\", \"validator\": {\"n\": {\"$type\": \"int\"}}}", {},
+                           reply);
+        UltraDbResult refused = ImportDocuments(
+            session, ruled, {R"({"_id": 1, "n": 1})", R"({"_id": 1, "n": 2})", R"({"_id": 2, "n": "two"})", R"({"_id": 3, "n": 3})"},
+            done);
+        Check(!refused && refused.code == UltraDbResultCode::ConstraintViolation &&
+                  Contains(refused.message, "document 3:") && done.inserted == 2 && done.duplicates == 1,
+              "a document the rule refuses is not counted as already there: " + refused.message + " (" +
+                  std::to_string(done.inserted) + " in, " + std::to_string(done.duplicates) + " left out)");
+        std::vector<std::string> numbered;
+        for (int i = 0; i < 2500; ++i) numbered.push_back("{\"n\": " + std::to_string(i) + "}");
+        numbered[1500] = R"({"n": "1500"})";
+        std::vector<size_t> heard;
+        refused = ImportDocuments(session, ruled, numbered, done, nullptr, [&](size_t n) { heard.push_back(n); });
+        Check(!refused && Contains(refused.message, "document 1501:") && done.inserted == 1999 &&
+                  heard == std::vector<size_t>{1000},
+              "sent 1,000 at a time; the batch holding the refused one written, none after it: " + refused.message +
+                  " (" + std::to_string(done.inserted) + " in)");
+        std::vector<std::string> large(10, "{\"n\": 1, \"text\": \"" + std::string(1000000, 'x') + "\"}");
+        heard.clear();
+        Check(ImportDocuments(session, ruled, large, done, nullptr, [&](size_t n) { heard.push_back(n); }).success &&
+                  done.inserted == 10 && heard == std::vector<size_t>{4, 8, 10},
+              "large documents sent 4 MB at a time");
+        UltraDb_DocDropCollection(session, ruled);
         std::atomic<bool> stop{true};
         Check(ImportDocuments(session, copy, {R"({"_id": 300})"}, done, &stop).code == UltraDbResultCode::Cancelled &&
                   done.inserted == 0,

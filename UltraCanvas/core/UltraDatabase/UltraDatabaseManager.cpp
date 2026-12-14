@@ -2,6 +2,7 @@
 // The UltraDatabase manager: driver registry, named-connection registry with
 // lazy opening, and the public UltraDb_* entrypoints for queries, prepared
 // statements, transactions and migrations.
+// Version: 0.8.0 - UltraDb_DocInsertBatch, and IUltraDbDocumentStore::InsertBatch's default
 // Version: 0.7.0 - the SQL Server and MongoDB drivers; the document calls (UltraDatabaseDocument.h);
 //                  the migrations table in the engine's own DDL (CreateVersionTableSql)
 // Version: 0.6.0 - SSH tunnels (UltraDatabaseTunnel.h): opened with a connection, closed with it;
@@ -1200,6 +1201,60 @@ UltraDbResult UltraDb_DocInsertMany(const std::string& connection, const std::st
     }
     watch.Report(Kind::Exec, connection, DocText(collection, "insertMany", "[" + document + ", ...]"), rows.size(),
                  0, false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocInsertBatch(const std::string& connection, const std::string& collection,
+                                     const std::vector<std::string>& documents, bool ordered,
+                                     UltraDbDocumentWrite& out) {
+    out = UltraDbDocumentWrite{};
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    if (store != nullptr) r = documents.empty() ? UltraDbResult::Ok() : store->InsertBatch(collection, documents, ordered, out);
+    r.affectedRows = out.modified;
+    // One report for the batch: how many, never what they hold.
+    watch.Report(Kind::Exec, connection,
+                 DocText(collection, "insertMany", "[" + std::to_string(documents.size()) + " documents]",
+                         ordered ? std::string() : std::string("{\"ordered\": false}")),
+                 0, static_cast<size_t>(out.modified), false, r);
+    return r;
+}
+
+// The default for a store that cannot send a batch: one insert each, the
+// same outcome slower. Which refusal is a duplicate key it cannot tell.
+UltraDbResult IUltraDbDocumentStore::InsertBatch(const std::string& collection,
+                                                 const std::vector<std::string>& documents, bool ordered,
+                                                 UltraDbDocumentWrite& out) {
+    out = UltraDbDocumentWrite{};
+    for (size_t i = 0; i < documents.size(); ++i) {
+        UltraDbDocumentWrite one;
+        const UltraDbResult r = Insert(collection, { documents[i] }, one);
+        out.modified += one.modified;
+        out.insertedIds.insert(out.insertedIds.end(), one.insertedIds.begin(), one.insertedIds.end());
+        if (r) continue;
+        if (r.code == UltraDbResultCode::ConnectionFailed || r.code == UltraDbResultCode::Misuse ||
+            r.code == UltraDbResultCode::Cancelled)
+            return r;                    // not this document's fault: nothing after it would go either
+        UltraDbDocumentError refused;
+        refused.index = i;
+        refused.code = r.code;
+        refused.serverCode = r.sqlState;
+        refused.message = r.message;
+        out.errors.push_back(std::move(refused));
+        if (ordered) break;
+    }
+    if (out.errors.empty()) {
+        UltraDbResult ok = UltraDbResult::Ok();
+        ok.affectedRows = out.modified;
+        return ok;
+    }
+    const UltraDbDocumentError& first = out.errors.front();
+    UltraDbResult r = UltraDbResult::Error(first.code, "document " + std::to_string(first.index + 1) + ": " +
+                                                           first.message);
+    r.sqlState = first.serverCode;
+    r.affectedRows = out.modified;
     return r;
 }
 

@@ -53,6 +53,14 @@
 //   UltraDb_DocUpdate("crm", "contacts", R"({"name": ?})", R"({"$set": {"seen": true}})", { "Erika" },
 //                     UltraDbDocUpdate::Many, false, written);
 //
+//   // Documents that differ from each other - a file's - in one batch,
+//   // going on past those the collection already has.
+//   std::vector<std::string> file = { R"({"_id": 1, "name": "Ada"})", R"({"_id": 2, "name": "Lin"})" };
+//   UltraDb_DocInsertBatch("crm", "contacts", file, false, written);
+//   for (const UltraDbDocumentError& refused : written.errors)
+//       if (!refused.duplicateKey) { /* refused.index, refused.message */ }
+//
+// Version: 0.2.0 - UltraDb_DocInsertBatch: different documents in one batch, each one refused reported
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -60,6 +68,7 @@
 #include "UltraDatabaseCore.h"
 #include "UltraDatabaseValue.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -73,12 +82,22 @@ struct UltraDbFindOptions {
     int64_t     skip = 0;     // after leaving out this many
 };
 
+// A document a batch insert did not write (UltraDb_DocInsertBatch).
+struct UltraDbDocumentError {
+    size_t            index = 0;          // its place in the documents given, from 0
+    UltraDbResultCode code = UltraDbResultCode::QueryFailed;   // ConstraintViolation: a duplicate key or a failed validation
+    bool              duplicateKey = false;   // the collection already had its _id, or another unique key it holds
+    std::string       serverCode;         // the store's own code ("11000"); "" when refused before sending
+    std::string       message;
+};
+
 // What a write did.
 struct UltraDbDocumentWrite {
     int64_t                  matched = 0;    // update / replace: documents the filter found
     int64_t                  modified = 0;   // inserted, modified or deleted
     std::vector<std::string> insertedIds;    // each inserted document's _id, as JSON ({"$oid": "..."})
     std::string              upsertedId;     // an upsert that inserted: the new _id, as JSON; else ""
+    std::vector<UltraDbDocumentError> errors;   // UltraDb_DocInsertBatch: each document refused, in order
 };
 
 enum class UltraDbDocUpdate {
@@ -99,6 +118,27 @@ UltraDbResult UltraDb_DocInsert(const std::string& connection, const std::string
 UltraDbResult UltraDb_DocInsertMany(const std::string& connection, const std::string& collection,
                                     const std::string& document, const std::vector<UltraDbParams>& rows,
                                     UltraDbDocumentWrite& out);
+
+// Insert `documents` - whole JSON documents that differ from each other, as
+// a file holds them - in one batch: a round trip carries thousands of them,
+// where UltraDb_DocInsert sends one. Nothing is bound (a `?` is no
+// placeholder here; JSON has none outside a string). A document that does
+// not parse, or is a JSON array, is refused like one the store refuses,
+// before it is sent; a batch larger than the store takes in one message
+// (MongoDB: 48 MB, 100,000 documents) is split by its driver, the indexes
+// still the list's.
+// `ordered`: the first document refused stops the batch - those before it
+// are written, none after - as UltraDb_DocInsertMany does. Not ordered: the
+// store goes on past each one refused and writes the rest, so a file
+// imported again inserts what is new and leaves out what is there
+// (`duplicateKey`). Either way `out.modified` counts the documents written,
+// `out.insertedIds` names them, and `out.errors` lists the refused with
+// their index; the result is an error, coded and worded by the first of
+// them ("document 7: ..."), whenever one was refused. An empty list writes
+// nothing and succeeds.
+UltraDbResult UltraDb_DocInsertBatch(const std::string& connection, const std::string& collection,
+                                     const std::vector<std::string>& documents, bool ordered,
+                                     UltraDbDocumentWrite& out);
 
 // The documents `filter` matches ("" or "{}" for all).
 UltraDbResult UltraDb_DocFind(const std::string& connection, const std::string& collection,

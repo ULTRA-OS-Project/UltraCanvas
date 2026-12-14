@@ -21,6 +21,7 @@
 // JSON Lines (a document a line, mongoexport's own) or a JSON array
 // (mongoexport --jsonArray), so a file either tool wrote reads here, and the
 // other way round.
+// Version: 0.3.0 - the import sent in batches of 1,000
 // Version: 0.2.0 - export to and import from JSON Lines and JSON arrays
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -114,11 +115,15 @@ struct DocumentImport {
     size_t duplicates = 0;   // left out: the collection already had their _id (or another unique key)
 };
 
-// `documents` inserted in turn into `collection`. One whose _id - or another
-// unique key - the collection already has is left out and counted, as
-// mongoimport does; any other failure stops the import there, the message
-// naming the document. `cancel` stops it between documents; `progress`
-// hears how many were done. Call it on a worker.
+// `documents` inserted into `collection` in batches of up to 1,000 (and 4 MB
+// of JSON), each one round trip (UltraDb_DocInsertBatch, not ordered). One
+// whose _id - or another unique key - the collection already has is left
+// out and counted, as mongoimport does; the first refused for any other
+// reason - a validation rule, JSON that does not parse - ends the import
+// with its batch: the batch's other documents are written, none after it,
+// and the message names the document by its number. `cancel` stops it
+// between batches; `progress` hears how many were done. Call it on a
+// worker.
 UltraDbResult ImportDocuments(const std::string& session, const std::string& collection,
                               const std::vector<std::string>& documents, DocumentImport& out,
                               const std::atomic<bool>* cancel = nullptr,
