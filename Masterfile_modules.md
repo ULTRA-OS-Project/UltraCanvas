@@ -2353,7 +2353,9 @@ extended or replaced without changing callers.
 **Available Functions (Core, Tier 1):**
 - `UltraDb_RegisterConnection`, `UltraDb_CloseConnection`,
   `UltraDb_GetConnectionInfo`
-- `UltraDb_Query`, `UltraDb_Exec`, `UltraDb_QueryAsync`
+- `UltraDb_Query`, `UltraDb_Exec` (`UltraDb_QueryAsync`, a query whose
+  result goes to a callback on a worker pool, is planned - Stage 2 - and not
+  in the headers yet)
 - `UltraDb_Prepare`, `UltraDb_ExecPrepared`, `UltraDb_Finalize`
 - `UltraDb_Begin`, `UltraDb_ExecInTx`, `UltraDb_Commit`, `UltraDb_Rollback`
 - `UltraDb_OpenCursor`, `UltraDb_FetchRows`, `UltraDb_CloseCursor` (page at
@@ -2380,7 +2382,8 @@ extended or replaced without changing callers.
   each, within its limits and a statement time-out, every statement audited; `UltraDb_UseUltraNetRelay()` in
   `UltraDatabaseRelayUltraNet.h` is a transport over UltraNet's WebSocket -
   how UltraDBAdmin's browser build reaches its databases)
-- `UltraDb_DocInsert`, `UltraDb_DocInsertMany`, `UltraDb_DocFind`,
+- `UltraDb_DocInsert`, `UltraDb_DocInsertMany`, `UltraDb_DocInsertBatch`
+  (different documents in one call, each one refused reported), `UltraDb_DocFind`,
   `UltraDb_DocCount`, `UltraDb_DocUpdate`, `UltraDb_DocDelete`,
   `UltraDb_DocAggregate`, `UltraDb_DocCommand`, `UltraDb_DocListCollections`,
   `UltraDb_DocDropCollection`, `UltraDb_DocCreateIndex`,

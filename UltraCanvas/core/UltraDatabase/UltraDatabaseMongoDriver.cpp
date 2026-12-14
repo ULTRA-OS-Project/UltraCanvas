@@ -30,6 +30,8 @@
 //
 // Built only when libmongoc is found (ULTRADATABASE_HAS_MONGO); without it
 // the driver is not registered, and a "mongodb" connection says so.
+// Version: 0.2.2 - a filter, projection, sort, command or index keys that is a JSON array is refused;
+//                 only an update may be one (a pipeline)
 // Version: 0.2.1 - a replace refuses a JSON array as its replacement, as an insert does
 // Version: 0.2.0 - InsertBatch: one insertMany, ordered or not, each document refused reported;
 //                 a JSON array is not taken as a document to insert
@@ -151,8 +153,8 @@ bool UpdateTakesComment() {
     return takes;
 }
 
-// `what` ("the filter") parsed; "" is an empty document.
-bool Parse(const std::string& json, const char* what, Doc& out, UltraDbResult& error) {
+// JSON text parsed; "" is an empty document.
+bool ParseJson(const std::string& json, const char* what, Doc& out, UltraDbResult& error) {
     const std::string text = json.empty() ? std::string("{}") : json;
     bson_error_t e;
     bson_t* doc = bson_new_from_json(reinterpret_cast<const uint8_t*>(text.data()), static_cast<ssize_t>(text.size()), &e);
@@ -165,18 +167,25 @@ bool Parse(const std::string& json, const char* what, Doc& out, UltraDbResult& e
     return true;
 }
 
-// A document to insert or to replace one with: JSON that parses, and an
-// object - libbson would take an array as one with the keys "0", "1" and
-// write it so. (An update of fields may be a pipeline, an array, so Parse
-// itself takes both.)
-bool ParseDocument(const std::string& json, const char* what, Doc& out, UltraDbResult& error) {
+// `what` ("the filter") parsed as a document. A JSON array is refused:
+// libbson takes one as a document with the keys "0", "1", ... - a filter, a
+// projection or a sort that matches or names nothing without an error, a
+// document written with those fields. Only an update may be an array, a
+// pipeline of stages (ParseUpdate).
+bool Parse(const std::string& json, const char* what, Doc& out, UltraDbResult& error) {
     const size_t first = json.find_first_not_of(" \t\r\n");
     if (first != std::string::npos && json[first] == '[') {
         error = UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
                                      std::string(what) + " is a JSON array, not a document ({...})", kDriverId);
         return false;
     }
-    return Parse(json, what, out, error);
+    return ParseJson(json, what, out, error);
+}
+
+// An update: operators ({"$set": ...}) or a pipeline of stages ([...]),
+// which libmongoc tells by those keys "0", "1", ...
+bool ParseUpdate(const std::string& json, Doc& out, UltraDbResult& error) {
+    return ParseJson(json, "the update", out, error);
 }
 
 // ===== ERRORS =====
@@ -463,7 +472,7 @@ public:
         std::vector<std::string> ids;
         for (size_t i = 0; i < documents.size(); ++i) {
             Doc parsed;
-            if (!ParseDocument(documents[i], "the document", parsed, r)) {
+            if (!Parse(documents[i], "the document", parsed, r)) {
                 if (documents.size() > 1) r.message = "document " + std::to_string(i + 1) + ": " + r.message;
                 return r;
             }
@@ -511,7 +520,7 @@ public:
         for (size_t i = 0; i < documents.size(); ++i) {
             Doc parsed;
             UltraDbResult r;
-            if (!ParseDocument(documents[i], "the document", parsed, r)) {
+            if (!Parse(documents[i], "the document", parsed, r)) {
                 UltraDbDocumentError refused;
                 refused.index = i;
                 refused.code = r.code;
@@ -665,8 +674,8 @@ public:
         Doc query, change;
         if (!Parse(filter, "the filter", query, r)) return r;
         // A replacement is a document; an update, operators or a pipeline.
-        if (mode == UltraDbDocUpdate::Replace ? !ParseDocument(update, "the replacement", change, r)
-                                              : !Parse(update, "the update", change, r))
+        if (mode == UltraDbDocUpdate::Replace ? !Parse(update, "the replacement", change, r)
+                                              : !ParseUpdate(update, change, r))
             return r;
         ULTRADB_MONGO_COLLECTION(collection);
         Doc opts(BCON_NEW("upsert", BCON_BOOL(upsert)));

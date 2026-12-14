@@ -5,6 +5,7 @@
 // cursors, the error codes a caller reacts to, a read-only connection,
 // cancelling a running operation, the introspection and the server views,
 // and a batch of different documents inserted in one call.
+// Version: 0.2.2 - a filter, projection, sort, command or index keys that is an array refused
 // Version: 0.2.1 - a replacement that is an array refused; an update that is a pipeline
 // Version: 0.2.0 - mongo_insert_batch: UltraDb_DocInsertBatch ordered and not
 // Version: 0.1.0
@@ -110,6 +111,28 @@ TEST(mongo_insert_find_count) {
     REQUIRE_EQ(r.sqlState, std::string("11000"));
     // JSON that does not parse is refused before anything is sent.
     REQUIRE(UltraDb_DocFind(kMongo, "ut_people", "{name: ", {}, {}, docs).code == UltraDbResultCode::InvalidArgument);
+    // So is an array where a document belongs: libbson would read it as
+    // {"0": ...}, a filter that matches nothing, a sort by a field "0".
+    r = UltraDb_DocFind(kMongo, "ut_people", R"([{"name": "Ada"}])", {}, {}, docs);
+    REQUIRE(r.code == UltraDbResultCode::InvalidArgument);
+    REQUIRE(Has(r.message, "the filter is a JSON array"));
+    UltraDbFindOptions listed;
+    listed.projection = R"(["name"])";
+    REQUIRE(Has(UltraDb_DocFind(kMongo, "ut_people", "{}", {}, listed, docs).message, "the projection is a JSON array"));
+    listed.projection.clear();
+    listed.sort = R"( [{"age": -1}])";
+    REQUIRE(Has(UltraDb_DocFind(kMongo, "ut_people", "{}", {}, listed, docs).message, "the sort is a JSON array"));
+    REQUIRE(UltraDb_DocCount(kMongo, "ut_people", "[]", {}, n).code == UltraDbResultCode::InvalidArgument);
+    int64_t gone = 0;
+    REQUIRE(UltraDb_DocDelete(kMongo, "ut_people", R"([{"_id": 2}])", {}, false, gone).code ==
+            UltraDbResultCode::InvalidArgument);
+    std::string reply;
+    REQUIRE(UltraDb_DocCommand(kMongo, R"([{"ping": 1}])", {}, reply).code == UltraDbResultCode::InvalidArgument);
+    std::string indexName;
+    REQUIRE(UltraDb_DocCreateIndex(kMongo, "ut_people", R"(["name"])", false, indexName).code ==
+            UltraDbResultCode::InvalidArgument);
+    REQUIRE(UltraDb_DocCount(kMongo, "ut_people", "{}", {}, n).success);
+    REQUIRE_EQ(n, int64_t(3));
 }
 
 TEST(mongo_insert_batch) {

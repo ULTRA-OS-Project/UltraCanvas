@@ -5,7 +5,11 @@
 // projections, sorts and pipelines are JSON text (MongoDB Extended JSON, so
 // {"$oid": ...}, {"$date": ...} and {"$numberDecimal": ...} say what plain
 // JSON cannot), and documents come back as Relaxed Extended JSON - parse them
-// with UltraCanvasJSON or any JSON reader.
+// with UltraCanvasJSON or any JSON reader. Each is an object ({...}) but a
+// pipeline and an update of fields, which may be a pipeline too: a JSON array
+// given as a document, a filter, a projection, a sort, a command or index
+// keys is refused (InvalidArgument), where MongoDB would read it as an object
+// with the fields "0", "1", ... and match nothing, or write those fields.
 //
 // **Values are bound, never pasted in.** Every `?` that stands where a JSON
 // value may stand - outside a string - takes the next value of `params`, in
@@ -60,6 +64,7 @@
 //   for (const UltraDbDocumentError& refused : written.errors)
 //       if (!refused.duplicateKey) { /* refused.index, refused.message */ }
 //
+// Version: 0.2.2 - every JSON that must be an object refuses an array, not only documents
 // Version: 0.2.1 - a replacement that is a JSON array is refused
 // Version: 0.2.0 - UltraDb_DocInsertBatch: different documents in one batch, each one refused reported
 // Version: 0.1.0

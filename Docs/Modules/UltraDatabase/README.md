@@ -423,9 +423,14 @@ one refused: its place in the list, the result code, the server's code
 (`11000` a duplicate key, `121` a validation rule) and `duplicateKey`, so an
 import can leave out what the collection already has, as `mongoimport`
 does. Ordered, the first refused ends it. JSON that does not parse, or is
-an array, is refused before it is sent - as a replacement
-(`UltraDbDocUpdate::Replace`) is, while an update of fields may be a
-pipeline of stages (`[{"$set": ...}]`). The result is the first refusal
+an array, is refused before it is sent.
+
+Every JSON the calls take is an object (`{...}`) but a pipeline and an
+update of fields, which may be a pipeline of stages (`[{"$set": ...}]`): an
+array given as a document, a replacement, a filter, a projection, a sort, a
+command or index keys is refused with `InvalidArgument` - MongoDB would read
+it as an object with the fields `"0"`, `"1"`, ..., a filter that matches
+nothing without a word. The result is the first refusal
 (`document 7: ...`), `affectedRows` what was written. A document store
 without a batch of its own (`IUltraDbDocumentStore::InsertBatch`) inserts
 them one at a time.
