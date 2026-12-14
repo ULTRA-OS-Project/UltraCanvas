@@ -130,6 +130,11 @@ public:
     std::function<void()> onCopyKey;
 
     bool OnEvent(const UCEvent& event) override {
+        // A click takes the keyboard, so the arrows, Return and Ctrl+C reach
+        // the grid: the viewer itself leaves the focus where it was.
+        if (event.type == UCEventType::MouseDown || event.type == UCEventType::MouseDoubleClick) {
+            if (!IsFocused()) SetFocus(true);
+        }
         if (event.type == UCEventType::KeyDown) {
             const bool enter = event.virtualKey == UCKeys::Return || event.virtualKey == UCKeys::NumPadEnter;
             if (enter && !event.ctrl && !event.alt && onInsertKey) {
@@ -143,6 +148,30 @@ public:
         }
         return UltraCanvasFontViewer::OnEvent(event);
     }
+
+    // Bring the selection into view at the next layout with a real size. A
+    // font is loaded and its first character selected before the window is
+    // laid out, while the grid is one column wide, so the scroll worked out
+    // then lands rows away from the selection once the columns are known.
+    void RevealSelectionAfterLayout() { revealPending_ = true; }
+
+    void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override {
+        UltraCanvasFontViewer::Arrange(finalRect, ctx);
+        RevealIfPending();
+    }
+    void SetBounds(const Rect2Df& bounds) override {
+        UltraCanvasFontViewer::SetBounds(bounds);
+        RevealIfPending();
+    }
+
+private:
+    void RevealIfPending() {
+        if (!revealPending_ || GetColumnCount() < 2) return;
+        revealPending_ = false;
+        const size_t selected = GetSelectedEntry();
+        if (selected != NoEntry) ScrollToEntry(selected);
+    }
+    bool revealPending_ = false;
 };
 
 } // namespace
@@ -154,6 +183,9 @@ CharMapWindow::CharMapWindow(UltraCanvasApplication& app) : app_(app) {
 
 CharMapWindow::~CharMapWindow() {
     if (themeHandler_) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
+    // Also when the program ends without the window being closed (a signal,
+    // the session ending): closing saves too, and saving twice is harmless.
+    if (window_) SaveSettings();
 }
 
 // ===========================================================================
@@ -216,7 +248,22 @@ bool CharMapWindow::Create() {
         ShowInstalledFont(family_, style_);
         shown = viewer_->IsFontLoaded();
     }
-    if (!shown) ShowInstalledFont(UltraCanvasTheme::Current().fonts.ui.fontFamily, "");
+    if (!shown) {
+        ShowInstalledFont(UltraCanvasTheme::Current().fonts.ui.fontFamily, "");
+        shown = viewer_->IsFontLoaded();
+    }
+    // Still nothing (the interface's font is a bundled one the catalogue
+    // does not list): the first installed family with a file.
+    if (!shown) {
+        if (auto fonts = GetInstalledFontCatalogue()) {
+            for (const InstalledFontFamily& family : *fonts) {
+                const InstalledFontStyle* regular = family.RegularStyle();
+                if (family.symbol || !regular || regular->file.empty()) continue;
+                ShowInstalledFont(family.name, "");
+                if (viewer_->IsFontLoaded()) break;
+            }
+        }
+    }
     UpdateDetails();
     return true;
 }
@@ -414,6 +461,9 @@ bool CharMapWindow::ShowFace(const std::string& path, int faceIndex, const std::
     const size_t a = viewer_->GetFace().FindCodepoint(U'A');
     if (a < viewer_->GetFace().Glyphs().size()) viewer_->SetSelectedEntry(a);
     else if (!viewer_->GetFace().Glyphs().empty()) viewer_->SetSelectedEntry(0);
+    // Not laid out yet (the font at start): scroll to it once the grid has
+    // its columns. viewer_ is always the GlyphGrid made in Create.
+    if (viewer_->GetColumnCount() < 2) static_cast<GlyphGrid*>(viewer_.get())->RevealSelectionAfterLayout();
     UpdateDetails();
     return true;
 }
