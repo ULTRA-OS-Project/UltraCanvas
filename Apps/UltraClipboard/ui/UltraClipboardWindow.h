@@ -41,6 +41,8 @@
 // stays while the pointer is on that row or on the preview itself, where
 // the wheel zooms; it follows the wheel scrolling the list; Escape or
 // moving elsewhere closes it.
+// Version: 0.2.6 - CopyFromList: after a Copy from the list the window stays, minimizes or
+//                  closes, as ClipboardHistoryPolicy::afterCopy says
 // Version: 0.2.5 - a PowerPoint deck (.pptx ...) previews its slides (PageUp / PageDown)
 // Version: 0.2.4 - the preview shows a copied spreadsheet (.ods, .xlsx, .xls, .csv) in the viewer
 //                  and a word-processing document (.odt, .docx, .doc) as its first page, drawn
@@ -135,7 +137,14 @@ private:
     void SelectRow(int row);
     void Move(int step);
 
-    void CopyEntry(int64_t id);
+    // Puts the entry on the clipboard; false, after saying so, when it can
+    // no longer be read.
+    bool CopyEntry(int64_t id);
+    // The user's Copy (the button, Enter, a double-click, the row menu):
+    // CopyEntry, then the window stays, minimizes or closes (hides, the
+    // program staying) as the policy's afterCopy says. A copy made for the
+    // user - Save and copy in the edit dialog, Extract text - leaves it open.
+    void CopyFromList(int64_t id);
     void EditEntry(int64_t id);
     void DeleteEntry(int64_t id);
     void Undo();

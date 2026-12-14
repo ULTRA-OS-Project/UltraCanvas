@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 ano",
   "Aa  Case": "Aa  Maiúsculas/minúsculas",
+  "After copying an entry": "Depois de copiar uma entrada",
   "Classic: the picture floating over the list": "Clássico: a imagem a flutuar sobre a lista",
   "Clear clipboard history": "Limpar o histórico da área de transferência",
   "Clear history…": "Limpar histórico…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Imagem da área de transferência",
   "Clipboard image {0}x{1}": "Imagem da área de transferência {0}x{1}",
   "Clipboard text": "Texto da área de transferência",
+  "Close the window": "Fechar a janela",
   "Could not copy {n} file to {0}:": {
     "one": "Não foi possível copiar {n} ficheiro para {0}:",
     "other": "Não foi possível copiar {n} ficheiros para {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Manter no máximo",
   "Keep the original entry as well": "Manter também a entrada original",
   "Keep the text without its formatting": "Manter o texto sem a sua formatação",
+  "Keep the window open": "Manter a janela aberta",
   "kept for a time|For": "Durante",
   "kept for {0}": "mantido durante {0}",
   "Largest copy kept": "Maior cópia mantida",
@@ -39,6 +42,7 @@
   "Links": "Ligações",
   "lower case": "minúsculas",
   "Make the text one line": "Transformar o texto numa só linha",
+  "Minimize the window": "Minimizar a janela",
   "Modern: a pane on the right, with its info line": "Moderno: um painel à direita, com a sua linha de informação",
   "More": "Mais",
   "Move the files to": "Mover os ficheiros para",

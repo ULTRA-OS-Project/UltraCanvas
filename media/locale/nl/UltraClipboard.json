@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 jaar",
   "Aa  Case": "Aa  Hoofdlettergevoelig",
+  "After copying an entry": "Na het kopiëren van een item",
   "Classic: the picture floating over the list": "Klassiek: de afbeelding zweeft boven de lijst",
   "Clear clipboard history": "Klembordgeschiedenis wissen",
   "Clear history…": "Geschiedenis wissen…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Klembordafbeelding",
   "Clipboard image {0}x{1}": "Klembordafbeelding {0}x{1}",
   "Clipboard text": "Klembordtekst",
+  "Close the window": "Venster sluiten",
   "Could not copy {n} file to {0}:": {
     "one": "Kon {n} bestand niet kopiëren naar {0}:",
     "other": "Kon {n} bestanden niet kopiëren naar {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Maximaal bewaren",
   "Keep the original entry as well": "Ook de oorspronkelijke vermelding bewaren",
   "Keep the text without its formatting": "De tekst zonder opmaak bewaren",
+  "Keep the window open": "Venster open laten",
   "kept for a time|For": "Gedurende",
   "kept for {0}": "bewaard gedurende {0}",
   "Largest copy kept": "Grootste bewaarde kopie",
@@ -39,6 +42,7 @@
   "Links": "Koppelingen",
   "lower case": "kleine letters",
   "Make the text one line": "De tekst één regel maken",
+  "Minimize the window": "Venster minimaliseren",
   "Modern: a pane on the right, with its info line": "Modern: een deelvenster rechts, met een inforegel",
   "More": "Meer",
   "Move the files to": "De bestanden verplaatsen naar",
