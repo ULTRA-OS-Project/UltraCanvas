@@ -397,6 +397,21 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
     endif()
     add_test(NAME SmartHomeMatterCrypto COMMAND SmartHomeMatterCryptoTest)
 
+    # The Matter stack's codecs and key exchange: TLV against the spec's
+    # examples, setup codes (manual and QR) and SPAKE2+ against values from
+    # another implementation.
+    add_executable(SmartHomeMatterStackTest tests/MatterStackTest.cpp
+                   protocols/Matter/stack/MatterTlv.cpp
+                   protocols/Matter/stack/MatterSetupPayload.cpp
+                   protocols/Matter/stack/MatterSpake2p.cpp
+                   protocols/Matter/stack/MatterCrypto.cpp)
+    target_include_directories(SmartHomeMatterStackTest PRIVATE
+                               ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack)
+    if(WIN32)
+        target_link_libraries(SmartHomeMatterStackTest PRIVATE bcrypt)
+    endif()
+    add_test(NAME SmartHomeMatterStack COMMAND SmartHomeMatterStackTest)
+
     # And Matter: proves the connectedhomeip link is real.
     if("Matter" IN_LIST _sh_backends)
         add_executable(SmartHomeMatterLinkTest tests/MatterLinkTest.cpp)
