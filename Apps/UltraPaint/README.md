@@ -461,8 +461,10 @@ the icons and its app icon as its file package. An Emscripten build of the
 root with `-DULTRACANVAS_WASM_THREADS=OFF -DULTRACANVAS_WASM_DYNAMIC=ON`
 builds it (`UCR_APPS`), and the WebAssembly workflow's dynamic variant puts
 it in the `ultracanvas-runtime-dynamic` download. It is single-threaded there, without libvips:
-Filters, Curves, Colour to Alpha and Export say they need it, and 3D models
-do not import (the runtime has no Models plugin).
+Filters, Curves, Colour to Alpha and Export say they need it, 3D models do
+not import (the runtime has no Models plugin), and Save writes UltraPaint's
+own layered `.ucd` only - the bitmap formats (PNG, JPEG, ...) are written
+through libvips, so the baseline page has them and the runtime does not.
 
 ## Source map
 

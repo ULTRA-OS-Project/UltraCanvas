@@ -146,8 +146,9 @@ ultracanvas_wasm_app(hello-app examples/hello-app.cpp)
 # file package <App>.files.{json,data} - the icons and its app icon, at
 # /share/ as the pages preload them - and a page, <App>.html, from
 # site/app.html.in. On this single-threaded runtime there is no libvips, so
-# UltraPaint's filters and its import of 3D models (no Models plugin here)
-# are not there; drawing, Open and Save are.
+# UltraPaint's filters, its bitmap formats (it saves its own .ucd) and its
+# import of 3D models (no Models plugin here) are not there; drawing, Open
+# and Save are.
 option(UCR_APPS "Build UltraPaint and ArtCreator as apps on the UltraCanvas runtime" ON)
 set(_ucr_apps "")
 if(UCR_APPS AND NOT TARGET UltraCanvasVectorPlugin)

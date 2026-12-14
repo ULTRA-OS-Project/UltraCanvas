@@ -138,11 +138,15 @@ builds UltraPaint and ArtCreator on the runtime: the same sources as their
 pages and their desktop builds, as side modules (`UltraPaint-app`,
 `ArtCreator-app`), each with the icons and its app icon as its file package
 and a page from
-[`site/app.html.in`](../../UltraCanvas/OS/WASM/runtime/site/app.html.in) whose
-window fills the viewport. On the single-threaded runtime there is no
+[`site/app.html.in`](../../UltraCanvas/OS/WASM/runtime/site/app.html.in) with
+the window at its top left. On the single-threaded runtime there is no
 libvips, so UltraPaint's filters are not there, nor its import of 3D models
-(the Models plugin is not in the runtime); drawing, and Open and Save
-through the browser's file picker and downloads, are.
+(the Models plugin is not in the runtime), and of the bitmap types it saves
+only its own layered `.ucd`. Drawing is, and Open and Save through the
+browser's file picker and downloads: UltraPaint saves a `.ucd` and opens it
+again, ArtCreator saves `.xar`, `.svg`, `.dxf`, `.emf` and `.wmf` and opens
+an `.svg` (no browser build reads `.xar`: the XAR plugin is off under
+Emscripten).
 
 ## How it works
 
@@ -229,6 +233,22 @@ every bundled font), for the sample app:
 The runtime is about two and a half ordinary pages, so the extension pays
 for itself from the third UltraCanvas app or site a visitor opens; after
 that each app costs its own code only.
+
+For the two applications on it (`gzip -9`; the pages from the WebAssembly
+workflow's baseline variant, the runtime and the side modules from a local
+build of the dynamic one, 2026-12-14):
+
+| | UltraPaint | ArtCreator | Both |
+|---|---|---|---|
+| As pages of their own (`UltraPaint.html`, `ArtCreator.html`) | 11.5 MB | 10.1 MB | 21.6 MB |
+| On the runtime, with the extension | **0.80 MB**: `.wasm` 0.26 MB, file package 0.54 MB | **0.90 MB**: `.wasm` 0.37 MB, file package 0.53 MB | **1.7 MB** |
+| On the runtime, from the site | 10.7 MB, the runtime's 9.9 MB included | 10.8 MB | 11.6 MB |
+
+The runtime with the Vector plugin in it is 9.9 MB (`.wasm` 9.56 MB, 0.38 MB
+more than without the plugin). The comparison is not like for like: a page
+is the threaded build with libvips (UltraPaint's filters and bitmap formats)
+and every bundled font, the runtime single-threaded with two fonts cut to
+Latin, Greek and Cyrillic.
 
 The runtime is larger than one page because it keeps and exports
 everything: the whole UltraCanvas archive, and with `-sMAIN_MODULE=1` every

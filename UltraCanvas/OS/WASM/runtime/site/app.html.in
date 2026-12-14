@@ -4,8 +4,8 @@
      UCR_APPS): the app is @UCR_APP_NAME@.wasm, its own code only, and its
      files - the icons - come in @UCR_APP_NAME@.files.{json,data}. The
      runtime comes from the UltraCanvas extension where it is installed, from
-     runtime/ on this site otherwise. The app's window fills the viewport;
-     until it runs, one status line. -->
+     runtime/ on this site otherwise. The app's window opens at the page's
+     top left, at the size the app asks for; until it runs, one status line. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">

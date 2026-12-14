@@ -1,8 +1,9 @@
 <!doctype html>
 <!-- Apps/ArtCreator/web/shell.html
      The page Emscripten wraps ArtCreator (the vector drawing editor) in for the browser
-     (CMakeLists.txt, ArtCreator's web-page block: -\-shell-file). The window
-     fills the viewport; until it is up, one status line while the .data
+     (CMakeLists.txt, ArtCreator's web-page block: -\-shell-file). The page
+     fills the viewport and the app's window opens at its top left, at the
+     size the app asks for; until it is up, one status line while the .data
      bundle downloads. The page needs the cross-origin isolation headers for
      its threads - serve it with UltraCanvas/OS/WASM/demo/serve.py. -->
 <html lang="en">

@@ -378,7 +378,10 @@ single-instance lock. Open and Save are the browser's, through the file
 loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md, *Open / Save dialogs*):
 *Open* is the browser's file picker, and *Save As* asks the file name, after
 which the browser downloads the drawing. A later *Save*, of a drawing saved
-or opened this way, downloads it again.
+or opened this way, downloads it again. A browser build has no XAR reader
+(the XAR plugin is off under Emscripten), so a drawing saved as `.xar`, the
+first type offered, does not open there again: save it as `.svg` to go on
+with it in the browser.
 
 It also runs on the UltraCanvas runtime for browsers
 ([`Docs/UltraCanvas/UltraCanvasWasmRuntime.md`](../../Docs/UltraCanvas/UltraCanvasWasmRuntime.md)),

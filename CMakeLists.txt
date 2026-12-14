@@ -2635,7 +2635,7 @@ if (BUILD_ULTRAPAINT_APP)
     # ===== UltraPaint as a web page (emcmake; UltraCanvas/OS/WASM/README.md) =====
     # UltraPaint.html with its .js, .wasm and .data: the fonts, the icons and the
     # app icon preloaded at /share/ (GetResourcesDir() in the browser), and a
-    # shell that fills the viewport. Built when asked for (the root's
+    # shell page of its own. Built when asked for (the root's
     # WebAssembly defaults switch the app off): -DBUILD_ULTRAPAINT_APP=ON, as the
     # baseline variant of .github/workflows/wasm-build.yml does. Open and
     # Save are the browser's file picker and downloads, through the file
@@ -2758,7 +2758,7 @@ if (BUILD_ARTCREATOR_APP)
     # ===== ArtCreator as a web page (emcmake; UltraCanvas/OS/WASM/README.md) =====
     # ArtCreator.html with its .js, .wasm and .data: the fonts, the icons and the
     # app icon preloaded at /share/ (GetResourcesDir() in the browser), and a
-    # shell that fills the viewport. Built when asked for (the root's
+    # shell page of its own. Built when asked for (the root's
     # WebAssembly defaults switch the app off): -DBUILD_ARTCREATOR_APP=ON, as the
     # baseline variant of .github/workflows/wasm-build.yml does. Open and
     # Save are the browser's file picker and downloads, through the file
