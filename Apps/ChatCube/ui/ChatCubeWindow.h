@@ -105,6 +105,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.28 - a paused sound goes on where it stopped: pausedVoice_, PauseVoicePlayback
 // Version: 0.3.27 - the hover action bar's Download on a message with a file (MessageHasFile)
 // Version: 0.3.26 - my own profile picture in place of the logo beside my ID (myPicture_,
 //                   RefreshMyPicture); a click on it, or on the logo, opens Edit profile
@@ -562,7 +563,7 @@ private:
     void CloseVideoRecorder(bool keepFile);
     void SendVideoMessage();
     // A sound's bubble - a voice message or a song: played here, or paused;
-    // fetched first.
+    // fetched first. A paused one goes on from where it stopped.
     void ToggleVoicePlayback(int row);
     // A video played in the chat: a player over the field, with its own
     // controls and a x; fetched first.
@@ -580,6 +581,8 @@ private:
     void OnUI(std::function<void()> f);
     void PlayVoice(const std::string& clientId, const std::string& path);
     void StopVoicePlayback();
+    // Holds the sound playing where it is (pausedVoice_); Stop forgets it.
+    void PauseVoicePlayback();
     // Where a recording is written: ChatCube's cache, a name by the time.
     std::string RecordingPath(const std::string& prefix, const std::string& extension) const;
     // Whether the open conversation's network takes pictures and files.
@@ -940,6 +943,7 @@ private:
     std::set<std::string>      previewAsked_;
     std::map<std::string, UltraIMAttachment> previewsMade_;   // client id -> what was learned of its video
     std::string playingVoice_;          // the client id of the voice message playing
+    std::string pausedVoice_;           // the one paused in voicePlayer_, to go on with
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> attachmentStrip_;
     std::vector<StagedAttachment>                      staged_;
     int                                                stagedCount_ = 0;   // ids for the tiles

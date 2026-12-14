@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.21 - Pause on a sound's bubble holds it where it is, and Play goes on from there (it
+//                   started again from the beginning)
 // Version: 0.3.20 - the hover action bar has Download on a message with a file: Save as, fetching
 //                   the file first when it is not here yet
 // Version: 0.3.19 - my profile picture beside my ID in place of the logo (the logo while there is
@@ -5225,7 +5227,15 @@ void ChatCubeWindow::ToggleVoicePlayback(int row) {
     if (row < 0 || row >= static_cast<int>(rows.size())) return;
     const UltraIMMessage m = rows[static_cast<size_t>(row)].message;
     if (playingVoice_ == m.clientMessageId) {
-        StopVoicePlayback();
+        PauseVoicePlayback();
+        return;
+    }
+    // The one paused: on from where it stopped.
+    if (pausedVoice_ == m.clientMessageId && voicePlayer_ && voicePlayer_->Play()) {
+        playingVoice_ = pausedVoice_;
+        pausedVoice_.clear();
+        bubbles_->SetPlaying(playingVoice_);
+        if (messageList_) messageList_->RequestRedraw();
         return;
     }
     StopVoicePlayback();
@@ -5272,6 +5282,18 @@ void ChatCubeWindow::StopVoicePlayback() {
         voicePlayer_->Stop();
         voicePlayer_.reset();
     }
+    playingVoice_.clear();
+    pausedVoice_.clear();
+    if (bubbles_) bubbles_->SetPlaying("");
+    if (messageList_) messageList_->RequestRedraw();
+}
+
+void ChatCubeWindow::PauseVoicePlayback() {
+    if (!voicePlayer_ || playingVoice_.empty() || !voicePlayer_->Pause()) {
+        StopVoicePlayback();
+        return;
+    }
+    pausedVoice_ = playingVoice_;
     playingVoice_.clear();
     if (bubbles_) bubbles_->SetPlaying("");
     if (messageList_) messageList_->RequestRedraw();
