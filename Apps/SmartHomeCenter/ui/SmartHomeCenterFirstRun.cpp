@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterFirstRun.cpp
+// Version: 0.3.1 - the card grows with its step (520 high at the least), not a fixed 640 x 520
 // Version: 0.3.0 - a dark look: the texts take the colours of the look in force
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -45,18 +46,28 @@ std::shared_ptr<UltraCanvasContainer> FirstRunPage::Build() {
     page->layout.SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
     auto card = Column("shcFirstRunCard", 14);
     Card(card, 28);
-    Fixed(card, 640, 520);
+    // 640 wide, and as tall as the step in it needs - 520 at the least, so
+    // the buttons stay in one place from step to step: a longer text (or a
+    // translation) makes the card taller rather than pushing out of it.
+    Fixed(card, 640, -1);
+    CSSLayout::BoxConstraints cardLimits;
+    cardLimits.minHeight = CSSLayout::Dimension::Px(520);
+    card->boxConstraints = cardLimits;
     page->AddChild(card);
 
     stepText = Text("shcFirstRunStep", "", 12, Palette::Accent, true, 18);
     card->AddChild(stepText);
     auto stepsHolder = Column("shcFirstRunSteps", 0);
     Grow(stepsHolder);
+    // Grows into the room the card has, from the height of its content: a
+    // basis of 0 would let the card ignore the step's height.
+    stepsHolder->layoutItem.SetFlexBasis(CSSLayout::Dimension::Auto());
     card->AddChild(stepsHolder);
 
     auto step = [&](const std::string& key, const std::string& title) {
         auto s = Column("shcFirstRun_" + key, 12);
         Grow(s);
+        s->layoutItem.SetFlexBasis(CSSLayout::Dimension::Auto());
         s->AddChild(Text("shcFirstRunTitle_" + key, title, 22, Palette::Ink, true, 32));
         stepsHolder->AddChild(s);
         steps.push_back(s);
