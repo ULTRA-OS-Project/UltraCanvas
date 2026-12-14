@@ -1,3 +1,11 @@
+#### 2026-12-14 *0.9.689*
+- **`ClipboardHistoryPolicy::afterCopy`** (`UltraCanvasClipboardHistory` 1.4.0):
+  what UltraClipboard's window does once an entry is copied from its list -
+  `ClipboardAfterCopy::KeepOpen` (the default), `Minimize` or `Close`. Kept
+  with the rest of the policy in the history's database (`"afterCopy"`:
+  `"keepOpen"`, `"minimize"`, `"close"`); a history written before reads as
+  `KeepOpen`.
+
 #### 2026-12-14 *0.9.688*
 - **The macOS packager's proof run of UltraCanvasStart waits for Rosetta.**
   `package-macos.sh` runs the packaged UltraCanvasStart with `--version`

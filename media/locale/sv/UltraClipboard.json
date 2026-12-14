@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 år",
   "Aa  Case": "Aa  Skiftläge",
+  "After copying an entry": "Efter kopiering av en post",
   "Classic: the picture floating over the list": "Klassisk: bilden svävar över listan",
   "Clear clipboard history": "Rensa urklippshistoriken",
   "Clear history…": "Rensa historiken …",
@@ -10,6 +11,7 @@
   "Clipboard image": "Urklippsbild",
   "Clipboard image {0}x{1}": "Urklippsbild {0}x{1}",
   "Clipboard text": "Urklippstext",
+  "Close the window": "Stäng fönstret",
   "Could not copy {n} file to {0}:": {
     "one": "Kunde inte kopiera {n} fil till {0}:",
     "other": "Kunde inte kopiera {n} filer till {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Behåll högst",
   "Keep the original entry as well": "Behåll även originalposten",
   "Keep the text without its formatting": "Behåll texten utan formatering",
+  "Keep the window open": "Låt fönstret vara öppet",
   "kept for a time|For": "Under",
   "kept for {0}": "sparas i {0}",
   "Largest copy kept": "Största kopia som sparas",
@@ -39,6 +42,7 @@
   "Links": "Länkar",
   "lower case": "gemener",
   "Make the text one line": "Gör texten till en rad",
+  "Minimize the window": "Minimera fönstret",
   "Modern: a pane on the right, with its info line": "Modern: en panel till höger, med sin infrarad",
   "More": "Mer",
   "Move the files to": "Flytta filerna till",
