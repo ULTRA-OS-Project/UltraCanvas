@@ -1,5 +1,6 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
+// Version: 1.15.0 - IsAlive: the registry of live windows, asked by pointer
 // Version: 1.14.1 - a resize event ends with TellMoveWithResize: on X11 a move comes as one, and
 //                  onWindowMove never heard it
 // Version: 1.14.0 - Tab skips the elements inside a hidden container (a closed tool panel's controls)
@@ -33,7 +34,7 @@
 // Version: 1.4.0 - popups composite at their opacity (SetPopupOpacity), mixed with
 //                  the window content beneath, so a popup can fade as a whole
 // Version: 1.3.3 - PerformClose() closes transient child windows so no orphaned modal survives its parent
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"
@@ -244,6 +245,12 @@ namespace UltraCanvas {
         window = this;
         nativeSurface = nullptr;
         LiveWindows().push_back(this);
+    }
+
+    bool UltraCanvasWindowBase::IsAlive(const UltraCanvasWindowBase* win) {
+        if (!win) return false;
+        const auto& live = LiveWindows();
+        return std::find(live.begin(), live.end(), win) != live.end();
     }
 
     void UltraCanvasWindowBase::ForgetFocusedElement(UltraCanvasUIElement* element) {

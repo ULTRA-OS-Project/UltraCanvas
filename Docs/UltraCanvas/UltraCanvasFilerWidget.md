@@ -1669,6 +1669,14 @@ std::erase_if(retired, [](const auto& f) { return f->BackgroundStopped(); });
   started has returned; the destructor's joins are then instant.
 - A retired widget is not shown or used again.
 
+A widget that goes down with its window instead - the program ends, or its
+window closes, with a copy, move or delete still running - stops that
+operation and waits for it all the same, but reaches neither the window nor
+the host on the way: by then the window's own destructor has run
+(`UltraCanvasWindowBase::IsAlive` says so), and the host - UltraFiler's
+window object - may be gone. What the stopped operation could not do goes to
+the diagnostic output, not to `onError`.
+
 ## Hidden entries
 
 `SetShowHiddenFiles(bool)` (default `false`) decides whether hidden entries are

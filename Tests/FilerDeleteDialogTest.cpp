@@ -8,10 +8,15 @@
 // in once the background walk of the folder lands; a file its type, size and
 // date, and no list. The dialog keeps the question and the facts as its
 // message and details all the same. Cancel leaves everything where it was;
-// Delete permanently deletes.
+// Delete permanently deletes. Last, the program ends while a permanent delete
+// of many files is still running: the widget goes with its window and must
+// stop the delete without calling that window.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.3.0 - the program ends while a delete of many files is still running: the widget,
+//                  destroyed with its window, stops it without calling the window (the exit
+//                  code is the check; it died with SIGSEGV)
 // Version: 1.2.0 - several entries handed in by path list with their dates; the Modified
 //                  column as wide as its dates, the name taking the rest of the list;
 //                  waits for a permanent delete to finish (the listing shows it gone)
@@ -125,15 +130,17 @@ void Write(const fs::path& p, size_t bytes) {
     std::ofstream(p, std::ios::binary) << std::string(bytes, 'x');
 }
 
-} // namespace
+size_t CountEntries(const fs::path& dir) {
+    std::error_code ec;
+    size_t n = 0;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) ++n;
+    return n;
+}
 
-int main() {
-    std::cerr << "========================================" << std::endl;
-    std::cerr << "   Filer Delete Dialog Suite"             << std::endl;
-    std::cerr << "========================================" << std::endl;
-
-    if (!std::getenv("DISPLAY")) SKIP_ALL("no DISPLAY");
-
+// The suite, with the application, its window and the widget living in here:
+// they are torn down when it returns, the way a program ends - and the last
+// case leaves a delete running for that teardown to meet.
+int RunSuite(const fs::path& root) {
     TestApplication app;
     if (!app.Initialize("FilerDeleteDialogTest")) SKIP_ALL("application would not initialise");
     app.MarkRunning();
@@ -149,7 +156,6 @@ int main() {
 
     // root/  Old/ (a.txt b.txt c.txt, and Inner/ d.txt)  note.txt
     std::error_code ec;
-    const fs::path root = fs::temp_directory_path(ec) / "FilerDeleteDialogTest";
     fs::remove_all(root, ec);
     const fs::path old = root / "Old";
     fs::create_directories(old / "Inner", ec);
@@ -248,7 +254,50 @@ int main() {
     PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() == nullptr; });
     TEST("Cancel keeps them", Exists(old / "a.txt") && Exists(old / "Inner"));
 
-    fs::remove_all(root, ec);
+    // ----- The program ends while a delete is still running -----
+    // A folder of many files, deleted permanently, and the suite returns
+    // with the delete under way: the application then destroys the window,
+    // the window the widget, and the widget's destructor stops the delete.
+    // It used to end the operation through the window - already half
+    // destroyed by then - and the process died with SIGSEGV after every
+    // check had passed. The exit code is the check.
+    const fs::path many = root / "Many";
+    fs::create_directories(many, ec);
+    constexpr size_t kManyFiles = 3000;
+    for (size_t i = 0; i < kManyFiles; ++i) Write(many / ("f" + std::to_string(i) + ".txt"), 10);
+    filer->ConfirmDeletePaths({PathToUtf8(many)}, nullptr, FilerDeleteMode::Permanently);
+    PumpUntil(app, window, [&]() { return UltraCanvasDialogManager::GetCurrentModalDialog() != nullptr; });
+    TEST("a delete of many files asks", Answer(Tr("Delete permanently")));
+    // Events and posted tasks only, no timers: the answer starts the delete,
+    // and the poll that would close the operation never comes round.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (std::chrono::steady_clock::now() < deadline &&
+           (UltraCanvasDialogManager::GetCurrentModalDialog() != nullptr ||
+            CountEntries(many) == kManyFiles)) {
+        app.ProcessEvents();
+        app.ProcessPostedTasks();
+    }
+    TEST("the delete is under way when the program ends", CountEntries(many) < kManyFiles);
+
     std::cerr << std::endl << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;
+}
+
+} // namespace
+
+int main() {
+    std::cerr << "========================================" << std::endl;
+    std::cerr << "   Filer Delete Dialog Suite"             << std::endl;
+    std::cerr << "========================================" << std::endl;
+
+    if (!std::getenv("DISPLAY")) SKIP_ALL("no DISPLAY");
+
+    std::error_code ec;
+    const fs::path root = fs::temp_directory_path(ec) / "FilerDeleteDialogTest";
+    const int result = RunSuite(root);
+    // Only now: the delete the last case left running is stopped and waited
+    // for as the widget goes.
+    fs::remove_all(root, ec);
+    std::cerr << "the program ended cleanly" << std::endl;
+    return result;
 }

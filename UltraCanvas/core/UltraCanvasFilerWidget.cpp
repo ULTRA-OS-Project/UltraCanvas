@@ -51,6 +51,9 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.71.0 - the destructor forgets a window going down with it (UltraCanvasWindowBase::
+//                  IsAlive) and the host's onError: ending an operation still running at exit
+//                  hid the busy pointer through the half-destroyed window and crashed
 // Version: 1.70.0 - StatEntryForPath reads with GetFileAttributesExW on Windows (a Thai / CJK /
 //                  emoji name had no date); ReadForDisplay fills path-only rows of the delete
 //                  question; an operation list's Modified column measured to its dates
@@ -2503,6 +2506,15 @@ namespace UltraCanvas {
     }
 
     UltraCanvasFilerWidget::~UltraCanvasFilerWidget() {
+        // Going down with its window (the program ends, the window closes):
+        // a window releases its elements only after its own destructor has
+        // run, and what is left of it must not be called. Ending a copy /
+        // move / delete still running hid the busy pointer through it, and
+        // the process died in the cursor code. Forgotten first, every step
+        // below that reaches for the window - the busy pointer, the compress
+        // dialog's key filter, the drag overlay - finds none. A widget taken
+        // out of a window that stays had its pointer cleared then.
+        if (window && !UltraCanvasWindowBase::IsAlive(window)) window = nullptr;
         CancelPendingRename();      // the timer callback captures `this`
         StopListingPendingTicks();  // so does this one
         StopIconMenuFeedback();     // and this one
@@ -2526,8 +2538,13 @@ namespace UltraCanvas {
         StopFolderWatchTimer();     // its callback captures `this`
         folderWatcher.Stop();       // joins its thread; its callback too
         // Nothing reaches the host from here on: a background operation
-        // ended by the widget going away is not news for its status bar.
+        // ended by the widget going away is not news for its status bar, and
+        // neither is what the stopped operation could not do - its errors
+        // are flushed as it ends, and a host that went before its windows
+        // (UltraFiler's own window object does) would be called after it
+        // was gone. They go to the diagnostic output instead.
         onBackgroundProgress = nullptr;
+        onError = nullptr;
         // A pack / unpack still running: ask it to stop, then wait for it. The
         // worker holds no widget state, but its thread must not outlive the
         // widget whose poll timer would report it.
