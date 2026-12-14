@@ -1,4 +1,7 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterWindow.cpp
+// Version: 0.4.1 - the window opens no larger than the screen it is on (it was 1360 x 860 on any screen,
+//                  the inspector past the edge of a 1280 x 800 one); the stats and the scene buttons
+//                  wrap where a line has no room for them
 // Version: 0.4.0 - type sizes from the theme (Type), its words through Tr; labels as tall as their text,
 //                  the date in the reader's language
 // Version: 0.3.0 - a dark look: the window, its sidebar, tiles, stats, inspector, charts and tables take the
@@ -125,7 +128,7 @@ public:
         // Built at each call, in the language in force.
         const ListColumnDef columns[] = {
             {Tr("Name"), 190}, {Tr("Room"), 120}, {Tr("Type"), 160}, {Tr("State"), 210},
-            {Tr("Battery"), 74, TextAlignment::Right}, {Tr("Power"), 80, TextAlignment::Right},
+            {Tr("Battery"), 74, TextAlignment::Right}, {TrC("reading", "Power"), 80, TextAlignment::Right},
             {Tr("Protocol"), 96}, {Tr("Last seen"), 100}};
         return columns[std::clamp(column, 0, 7)];
     }
@@ -213,10 +216,11 @@ bool SmartHomeCenterWindow::Initialize(bool demoHome, bool firstRun) {
     config.width = 1360;
     config.height = 860;
     config.minWidth = 1000;
-    config.minHeight = 720;   // the navigation and the demo panel, one above the other
+    config.minHeight = 680;   // the navigation and the demo panel, one above the other
     config.backgroundColor = Palette::Canvas();
     window_ = CreateWindow(config);
     if (!window_) return false;
+    FitToScreen(config);
 
     root_ = Row("shcRoot", 0, CSSLayout::AlignItems::Stretch);
     Fill(window_, Palette::Canvas);
@@ -278,12 +282,58 @@ void SmartHomeCenterWindow::Show() {
     if (window_) window_->Show();
 }
 
+void SmartHomeCenterWindow::FitToScreen(WindowConfig& config) {
+    // 1360 x 860 is the design's size; a smaller screen (a 1280 x 800
+    // laptop) had the window run past its edge, the inspector with it. The
+    // window takes at most the screen it is on, less a margin for the
+    // taskbar or dock and the title bar, and no less than its least size.
+    int x = 0, y = 0, width = 0, height = 0;
+    window_->GetScreenBounds(x, y, width, height);
+    if (width <= 0 || height <= 0) return;
+    // In the window's own units: the bounds are physical pixels on Windows
+    // and X11 (the window's size is not, on a scaled display), points on
+    // macOS, which the window's size is in too.
+#ifndef __APPLE__
+    const int screenWidth = window_->PhysicalToLogical(width);
+    const int screenHeight = window_->PhysicalToLogical(height);
+#else
+    const int screenWidth = width;
+    const int screenHeight = height;
+#endif
+    const int fitWidth = std::max(config.minWidth, std::min(config.width, screenWidth - 40));
+    const int fitHeight = std::max(config.minHeight, std::min(config.height, screenHeight - 90));
+    if (fitWidth == config.width && fitHeight == config.height) return;
+    config.width = fitWidth;
+    config.height = fitHeight;
+    window_->SetWindowSize(fitWidth, fitHeight);
+    // Centred on that screen, where the position is in its units again.
+#ifndef __APPLE__
+    const int physicalWidth = window_->LogicalToPhysical(fitWidth);
+    const int physicalHeight = window_->LogicalToPhysical(fitHeight);
+#else
+    const int physicalWidth = fitWidth;
+    const int physicalHeight = fitHeight;
+#endif
+    window_->SetWindowPosition(x + std::max(0, (width - physicalWidth) / 2),
+                               y + std::max(0, (height - physicalHeight) / 2 - 20));
+}
+
 void SmartHomeCenterWindow::LayoutForSize(float width, float height) {
     if (!root_) return;
     // SetElementSize, not SetBounds: the layout engine sizes from the CSS
     // dimensions, so a bounds-only change is overwritten on the next pass.
     root_->SetElementAbsolutePosition(Point2Df(0, 0));
     root_->SetElementSize(Size2Df(std::max(800.0f, width), std::max(500.0f, height)));
+    // The Home page's four stats: abreast while each gets 150 at least, two
+    // and two in a narrower window (1280 x 800 leaves the middle ~580).
+    const float middle = width - kSidebarWidth - 56.0f - kInspectorWidth - 36.0f;
+    const bool abreast = middle >= 4 * 150.0f + 3 * 14.0f;
+    for (Stat* stat : {&climateStat_, &lightsStat_, &securityStat_, &powerStat_}) {
+        if (!stat->card) continue;
+        // In pixels: a percentage basis is not resolved while the row's
+        // height is measured, which dropped the second line.
+        stat->card->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(abreast ? 0.0f : std::max(150.0f, middle / 2 - 30.0f)));
+    }
     root_->InvalidateLayout();
     if (window_) window_->AddDirtyRectangle(Rect2Di(0, 0, static_cast<int>(width), static_cast<int>(height)));
 }
@@ -458,6 +508,9 @@ SmartHomeCenterWindow::Stat SmartHomeCenterWindow::MakeStat(const std::string& i
     Card(stat.card, 14);
     stat.card->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     Grow(stat.card);
+    // Abreast where there is room; the row wraps where there is not (the
+    // Home page's four are set two and two then, in LayoutForSize).
+    stat.card->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(170));
     stat.card->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Auto);
 
     auto top = Row(id + "Top", 8);
@@ -518,7 +571,8 @@ void SmartHomeCenterWindow::RebuildScenesRow() {
         if (scene.Actions.size() > 4) hint += " …";
         button->SetTooltip(hint);
         button->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(52));
-        Grow(button);
+        // As wide as its name, so a line holds what fits and the rest wraps.
+        Fixed(button, -1, 52);
         button->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Auto);
         const std::string id = scene.SceneId, name = scene.Name;
         button->SetOnClick([this, id, name]() { ActivateScene(id, name); });
@@ -569,6 +623,7 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHomePage() {
     roomsColumn_->AddChild(alertBanner_);
 
     auto stats = Row("shcStats", 14, CSSLayout::AlignItems::Stretch);
+    stats->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
     Fixed(stats, -1, -1);   // as tall as its cards
     stats->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     climateStat_ = MakeStat("shcStatClimate", Tr("Inside"), "thermostat");
@@ -580,7 +635,10 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHomePage() {
 
     roomsColumn_->AddChild(Text("shcScenesTitle", PageName(Page::Scenes), Type::Heading, Palette::Ink, true));
     scenesRow_ = Row("shcScenes", 12);
-    Fixed(scenesRow_, -1, 52);
+    // The scene buttons wrap to a second line rather than run past the edge.
+    scenesRow_->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+    scenesRow_->layout.SetFlexAlignContent(CSSLayout::AlignContent::Start);
+    Fixed(scenesRow_, -1, -1);
     scenesRow_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     roomsColumn_->AddChild(scenesRow_);
     RebuildScenesRow();
@@ -942,6 +1000,7 @@ std::string EnergyNote() {
 std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildEnergyPage() {
     auto page = Column("shcEnergyPage", 18);
     auto stats = Row("shcEnergyStats", 14, CSSLayout::AlignItems::Stretch);
+    stats->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
     Fixed(stats, -1, -1);   // as tall as its cards
     stats->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     energyNowStat_ = MakeStat("shcEnergyNow", Tr("Drawing now"), "energy");
@@ -969,7 +1028,7 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildEnergyPage() {
     energyChart_->SetBarSpacing(0.35);
     energyChart_->SetShowValueLabels(true);
     ChartLook(energyChart_, iconsDir_ + "plug.svg");
-    energyChart_->SetSeriesName(Tr("Power"));
+    energyChart_->SetSeriesName(TrC("reading", "Power"));
     energyChart_->SetCustomTooltipGenerator([](const ChartDataPoint& point, size_t) {
         return TrF("{0}: {1}, {2} metered", point.label, FormatPower(static_cast<float>(point.y)),
                    FormatEnergy(static_cast<float>(point.value)));

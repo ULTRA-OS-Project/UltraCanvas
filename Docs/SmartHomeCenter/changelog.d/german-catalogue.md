@@ -1,0 +1,2 @@
+- German translation (`media/locale/de/SmartHomeCenter.json`): a machine-made first draft of all 359 SmartHome Center strings, marked as not yet reviewed. The words the app shares with other programs were already German; the app's own pages now are too.
+- "Power" in the Energy table and chart is now its own string ("reading|Power"), so it can be translated differently from the Power switch on a device.
