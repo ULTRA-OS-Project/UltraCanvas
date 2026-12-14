@@ -29,6 +29,8 @@
 // fills it from a ToolbarLayout - groups of command ids - and a command
 // registry, and RefreshCommandStates re-reads each command's enabled, checked
 // and label state into its button.
+// Version: 1.17.0 - 2026-12-13 - an item reorder ends when its press ended elsewhere (a move
+//                  with no button held, a new press): an item no longer sticks to the pointer
 // Version: 1.16.0 - 2026-12-05 - a theme change re-styles the buttons' faces, pressed fills and
 //                  borders too: the toolbar's own SetStyle on them stops their following, and
 //                  after a switch from dark to light they kept a dark face under dark text
@@ -52,7 +54,7 @@
 // Version: 1.9.0 - ToolbarAppearance::IconPixelSize(); buttons use it
 // Version: 1.8.0 - AddToolGroup: several tools sharing one slot, with a fold-out bar
 // Version: 1.7.0
-// Last Modified: 2026-12-09
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -316,6 +318,10 @@ namespace UltraCanvas {
         int      reorderIndex     = -1;   // where that item currently sits
         bool     reorderActive    = false;
         Point2Di reorderStart;
+        // The press is over without a release here - it went to the window
+        // that came up over the pointer: a drag under way ends where it is,
+        // a candidate is forgotten.
+        void EndStaleReorder();
 
         // Scroll hints (ToolbarOverflowMode::Scroll): a chevron drawn over
         // the edge the items continue past, and a page scroll on a click

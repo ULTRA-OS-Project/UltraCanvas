@@ -1,5 +1,8 @@
 // include/UltraCanvasToolbar.cpp
 // Implementation of comprehensive toolbar component
+// Version: 1.14.0 - 2026-12-13 - an item reorder whose release went to another window ends at
+//                  the next move with no button held, or the next press: the item no longer
+//                  follows the pointer, and the bar's clicks are no longer swallowed
 // Version: 1.13.0 - 2026-12-05 - ApplyTheme puts the theme over each button's face, pressed fill
 //                  and border before the appearance: they kept the theme the button was built under
 // Version: 1.10.1 - a re-styling (SetAppearance, ApplyTheme, SetOrientation) keeps each button's
@@ -20,7 +23,7 @@
 //                  coordinates, with the mouse captured, and stays where it
 //                  is dropped (its CSS position moves, not just its bounds)
 // Version: 1.6.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"
@@ -1292,7 +1295,12 @@ namespace UltraCanvas {
         switch (event.type) {
             case UCEventType::MouseDown: {
                 if (event.button != UCMouseButton::Left) return false;
-                if (reorderActive) return true;
+                // A press while a drag is under way: the release that ended
+                // the last one went to another window (a button that brought
+                // an application up over the pointer). That drag is over -
+                // swallowing this press kept every click on the bar from
+                // its buttons.
+                if (reorderActive) EndStaleReorder();
                 if (!GetLocalBounds().Contains(local)) { reorderCandidate = -1; return false; }
                 auto item = ItemAtLocal(local);
                 // Spacers and separators take no events and are not dragged.
@@ -1311,6 +1319,13 @@ namespace UltraCanvas {
             }
             case UCEventType::MouseMove: {
                 if (reorderCandidate < 0) return false;
+                // No button held (where the platform says): the press ended
+                // in another window. Taken for a drag, it had the item
+                // follow the pointer the next time it came over the bar.
+                if (event.heldButtons >= 0 && (event.heldButtons & static_cast<int>(UCMouseButton::Left)) == 0) {
+                    EndStaleReorder();
+                    return false;
+                }
                 if (!reorderActive) {
                     const int dx = event.pointerWindow.x - reorderStart.x;
                     const int dy = event.pointerWindow.y - reorderStart.y;
@@ -1358,6 +1373,20 @@ namespace UltraCanvas {
             default:
                 return false;
         }
+    }
+
+    void UltraCanvasToolbar::EndStaleReorder() {
+        const bool wasDragging = reorderActive;
+        const int from = reorderCandidate;
+        const int to = reorderIndex;
+        reorderCandidate = -1;
+        reorderIndex = -1;
+        reorderActive = false;
+        if (!wasDragging) return;
+        // The item stays where the drag took it, as on a release.
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
+        if (from >= 0 && to >= 0 && from != to && onItemReordered) onItemReordered(from, to);
+        RequestRedraw();
     }
 
     bool UltraCanvasToolbar::PressOnItem(const UCEvent& event) {
