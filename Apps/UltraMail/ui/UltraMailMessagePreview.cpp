@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
+// Version: 0.29.0 - a code's copy button says it has copied as UltraFiler's icon menu does: it
+//                   turns green with a white check mark (and "Copied") for a moment
 // Version: 0.28.1 - FormatShortDate in local time (it was UTC)
 // Version: 0.28.0 - the scan's reasons of a message that warns are written again in the
 //                   reader's language when it is shown (SecurityFor); a web link of a message the warning strip warns of asks before it
@@ -1011,6 +1013,17 @@ void MessagePreview::WireTextSelection(const std::shared_ptr<UltraCanvasTextSele
     };
 }
 
+namespace {
+// A copy button as it was before it copied: the quiet button, its copy icon
+// and, the bar's, the word "Copy".
+void RestoreCopyButton(const std::shared_ptr<UltraCanvasButton>& button) {
+    if (!button) return;
+    button->SetIcon(IconPath("copy.svg"));
+    if (!button->GetText().empty()) button->SetText(Tr("Copy"));
+    Theme::RestyleButton(button, &Theme::SecondaryButton);
+}
+} // namespace
+
 void MessagePreview::ShowOneTimeCodes(const std::vector<std::string>& blocks,
                                       const std::vector<UltraCanvasLabel*>& labels) {
     // The envelope's subject: Show renders the body before it fills current_.
@@ -1056,8 +1069,9 @@ void MessagePreview::ShowOneTimeCodes(const std::vector<std::string>& blocks,
     const bool bar = !codes_.empty() && !placed;
     if (bar) codeText_->SetText(codes_.front().shown);
     if (codeCopy_) {
+        // Another message: the bar's button is not green from a copy of the last one's code.
         codeCopy_->SetText(Tr("Copy"));
-        codeCopy_->SetIcon(IconPath("copy.svg"));
+        RestoreCopyButton(codeCopy_);
     }
     codeBar_->SetVisible(bar);
 }
@@ -1065,17 +1079,24 @@ void MessagePreview::ShowOneTimeCodes(const std::vector<std::string>& blocks,
 void MessagePreview::CopyCode(const std::string& code, UltraCanvasButton* button) {
     SetClipboardText(code);
     if (!button) return;
-    // A check mark (and "Copied") for a moment, then the copy icon again.
-    const bool hasText = !button->GetText().empty();
-    button->SetIcon(IconPath("clipboard/check.svg"));
-    if (hasText) button->SetText(Tr("Copied"));
-    std::weak_ptr<UltraCanvasUIElement> weak = button->weak_from_this();
+    auto shared = std::dynamic_pointer_cast<UltraCanvasButton>(button->shared_from_this());
+    if (!shared) return;
+    // A button still green from an earlier copy turns back first.
+    if (auto earlier = copiedButton_.lock(); earlier && earlier != shared) RestoreCopyButton(earlier);
+    copiedButton_ = shared;
+    const uint64_t serial = ++*copySerial_;
+    // Done, as UltraFiler's icon menu says it: the button turns green with a
+    // white check mark (and "Copied") for a moment, then is the copy button again.
+    shared->SetIcon(IconPath("clipboard/check.svg"));
+    if (!shared->GetText().empty()) shared->SetText(Tr("Copied"));
+    Theme::RestyleButton(shared, &Theme::DoneButton);
+    std::weak_ptr<UltraCanvasButton> weak = shared;
+    std::weak_ptr<uint64_t> serials = copySerial_;
     if (auto* app = UltraCanvasApplication::GetInstance()) {
-        app->StartTimer(1500, false, [weak, hasText](TimerId) {
-            auto b = std::dynamic_pointer_cast<UltraCanvasButton>(weak.lock());
-            if (!b) return;
-            b->SetIcon(IconPath("copy.svg"));
-            if (hasText) b->SetText(Tr("Copy"));
+        app->StartTimer(1500, false, [weak, serials, serial](TimerId) {
+            // A later copy has taken over: it turned this button back already.
+            if (auto now = serials.lock(); now && *now != serial) return;
+            RestoreCopyButton(weak.lock());
         });
     }
 }
