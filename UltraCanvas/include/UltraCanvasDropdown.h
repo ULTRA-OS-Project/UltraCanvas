@@ -1,5 +1,6 @@
 // include/UltraCanvasDropdown.h
 // Interactive dropdown/combobox component with icon support and multi-selection
+// Version: 1.8.0 - 2026-12-14 - ForgetDestroyedWindow reaches its popup list, which SetWindow reaches too
 // Version: 1.7.0 - 2026-12-05 - SetFontSize: a size set by hand, kept when the theme changes
 // Version: 1.6.0 - 2026-11-14 - an item's icon drawn as a mask in the item's text colour
 //                  (DropdownItem::iconAsMask, SetIconsAsMask for all): a black line icon shows in
@@ -25,7 +26,7 @@
 //                  the list in a popup (the numbers from 1.0.1 on were given afterwards,
 //                  from the framework changelog)
 // Uses ListView popup for rendering dropdown items
-// Last Modified: 2026-12-05 - SetFontSize
+// Last Modified: 2026-12-14
 #pragma once
 
 #include "UltraCanvasUIElement.h"
@@ -381,6 +382,7 @@ namespace UltraCanvas {
         const DropdownItem* GetItem(int index) const;
 
         void SetWindow(UltraCanvasWindowBase* win) override;
+        void ForgetDestroyedWindow() override;
         // ===== RENDERING =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
 

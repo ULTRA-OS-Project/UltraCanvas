@@ -2,6 +2,7 @@
 // Container with scrollbars and child management. Child storage lives on
 // CSSLayout::Element (via UltraCanvasUIElement); we iterate it through
 // Children() and static_pointer_cast each element to UltraCanvasUIElement.
+// Version: 4.11.0 - ForgetDestroyedWindow: the children and the two scrollbars
 // Version: 4.10.0 - a finger's drag scrolls it (CanScrollByTouch / ScrollByTouch), along the
 //                   axes the wheel scrolls; a drag that starts on its scrollbar is the bar's
 // Version: 4.8.1 - the wheel scrolls a container whose bar autoShowScrollbars showed, not only a forced one
@@ -19,7 +20,7 @@
 //                 scrolled text, slivers below it); FinishArrange
 // Version: 4.3.0 - clipChildren = false draws children unclipped (overflow: visible)
 // Version: 4.2.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -52,6 +53,12 @@ namespace UltraCanvas {
         }
         horizontalScrollbar->SetWindow(win);
         verticalScrollbar->SetWindow(win);
+    }
+
+    void UltraCanvasContainer::ForgetDestroyedWindow() {
+        UltraCanvasUIElement::ForgetDestroyedWindow();
+        if (horizontalScrollbar) horizontalScrollbar->ForgetDestroyedWindow();
+        if (verticalScrollbar) verticalScrollbar->ForgetDestroyedWindow();
     }
 
     // if container unfocused then child elements also unfocused

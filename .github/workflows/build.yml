@@ -2920,7 +2920,7 @@ jobs:
             DialogFooterWidthTest DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
             EmbeddedWindowFrameTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
-            FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
+            FilerDeleteDialogTest FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest
             MediaViewerWordDocumentTest MouseClickBubblingTest

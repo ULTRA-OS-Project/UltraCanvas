@@ -376,6 +376,17 @@ row in the tables above, and a changelog entry. A one-off painted into a single
 dialog helps one screen; an element helps every caller and gets the keyboard,
 focus and theming behaviour right once.
 
+**Its destructor may run after its window's.** A window releases its elements
+last, from the base classes' destructors, once its own has finished. It has
+each of them forget it first (`ForgetDestroyedWindow`), so an element going
+down with its window finds `GetWindow()` null and must take nothing off it: no
+event filter, overlay or popup to unregister, since they all went with the
+window. An element kept alive elsewhere, after its window is destroyed, names
+no window either. An element whose `SetWindow` hands the window to a part that
+is not among its children - a popup list, a calendar, its own scrollbars -
+overrides `ForgetDestroyedWindow` to pass it on to the same parts, as
+`UltraCanvasContainer`, `UltraCanvasDropdown` and `UltraCanvasDatePicker` do.
+
 **The row is not optional.** `scripts/check_element_catalogue.py` fails when an
 element in the tree is not named on this page, because a page with holes in it
 is worse than no page: it is read as a complete answer to "does this already

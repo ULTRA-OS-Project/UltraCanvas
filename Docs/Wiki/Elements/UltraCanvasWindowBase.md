@@ -102,6 +102,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetScreenBounds` | `virtual void GetScreenBounds(int& x, int& y, int& width, int& height) const` | Full bounds of the screen/monitor most relevant to this window (origin x/y plus width/height, in the same coordinate space that SetWindowPosition uses). When the native window exists, returns the monitor it currently resides on; otherwise returns the primary monitor. Default implementation delegates to GetScreenSize … |
 | `IsWindowFocused` | `bool IsWindowFocused() const` |  |
 | `GetFocusedElement` | `UltraCanvasUIElement* GetFocusedElement() const` | Get the currently focused element in this window |
+| `IsAlive` | `static bool IsAlive(const UltraCanvasWindowBase* win)` | Whether `win` is a window whose destruction has not begun. A window leaves the registry this reads as UltraCanvasWindowBase's own destructor runs - after the platform window's, before the window releases its elements - so an element going down with its window can tell, by the pointer alone and without calling it, that … |
 | `HasFocus` | `bool HasFocus() const` | Check if this window has focus (any element focused) |
 | `GetNativeHandle` | `virtual NativeWindowHandle GetNativeHandle() const = 0` | Platform-specific |
 | `HasDragOverlay` | `bool HasDragOverlay() const` |  |

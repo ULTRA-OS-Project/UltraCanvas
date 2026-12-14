@@ -35,7 +35,7 @@ UltraCanvas settings folder and the watcher that tells a running
 application the file changed (§7 here, §6 there).
 
 Author: UltraCanvas Framework
-Last Modified: 2026-11-02
+Last Modified: 2026-12-14
 
 ---
 
@@ -674,7 +674,14 @@ run in CI:
   check know them as inherited, and `"@bases"` kept as the developer
   wrote it. For `Standard.json` it adds what the framework's
   sources use and removes nothing (§4). Generated, never edited by hand
-  for an application; regenerated like `llms.txt`.
+  for an application; regenerated like `llms.txt`. A catalogue a merge
+  left conflicted is rebuilt from the two sides and their merge base: a
+  key one side removed stays removed (added 2026-12-14; taking every key
+  of both sides brought a retired text back). `--unused` lists the
+  standard texts no `Tr()` site uses, as left over (to retire, from `en`
+  and every translation), in a source as a plain literal (perhaps
+  translated through a variable) and this appendix A.1's vocabulary not
+  used yet (which stays).
 - **`check_locale_catalogues.py`** (CI, `source-checks.yml`): the `en`
   catalogues are in sync with the sources; every other language's file
   parses, has no key the source lacks (stale), repeats no entry of a set
