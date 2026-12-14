@@ -22,14 +22,31 @@ never touched here.
 
     python3 scripts/extract_ui_strings.py            # rewrite the en catalogues
     python3 scripts/extract_ui_strings.py --check    # exit 1 when a rewrite would change one (CI)
+    python3 scripts/extract_ui_strings.py --unused   # list the standard texts no source uses
 
 A catalogue two branches both changed is never merged by hand: merge, and
 run this. A catalogue the merge left conflicted (<<<<<<< markers, not JSON)
-is read from the two sides git keeps for it (the index's stages 2 and 3) -
-its hand-set metadata ("@bases", ...) from them, and for Standard.json,
-which never loses a key, the keys of both - then written whole from the
-sources; `git add` it after. Metadata the two sides set differently is not
-guessed: that is reported, and the catalogue left as it is.
+is read from what git keeps for it - the two sides (the index's stages 2
+and 3) and their merge base (stage 1) - its hand-set metadata ("@bases",
+...) from the sides, and for Standard.json the keys either side has, less
+those one side removed since the base: a text retired on one branch stays
+retired, where taking every key of both brought it back from the other.
+Then it is written whole from the sources; `git add` it after. Metadata the
+two sides set differently is not guessed: that is reported, and the
+catalogue left as it is.
+
+Since nothing here removes a key from Standard.json, a text the framework
+stops using stays in it, translated in every language. --unused lists the
+standard texts no Tr() site in the repository's sources uses (git ls-files:
+the framework, UltraCloud, every application, the tests), in three groups:
+left over - no source has the text at all and the proposal's vocabulary
+(Appendix A.1) does not list it: the ones to retire, by removing the line
+from en/Standard.json and from every translation's Standard.json
+(check_locale_catalogues.py reports a translation that keeps one); in a
+source as a plain literal - perhaps translated through a variable,
+Tr(name), which no site names: look before retiring; and the vocabulary
+Appendix A.1 keeps for the applications that none uses yet: they stay.
+It writes nothing and exits 0.
 
 A key is the literal as written, escapes decoded; a TrC key is
 "context|text" with the text alone as its English value; a TrN key is the
@@ -220,7 +237,8 @@ class MetadataConflict(Exception):
 
 def merge_side(path: Path, stage: int) -> dict:
     """The catalogue as one side of an unfinished merge had it: stage 2 is
-    the branch merged into, 3 the one merged in. {} when that side has none."""
+    the branch merged into, 3 the one merged in, 1 their merge base. {} when
+    that stage has none (a file both sides added has no base)."""
     rel = path.relative_to(ROOT).as_posix()
     shown = subprocess.run(["git", "show", ":%d:%s" % (stage, rel)], cwd=ROOT, capture_output=True,
                            text=True, encoding="utf-8")
@@ -232,13 +250,30 @@ def merge_side(path: Path, stage: int) -> dict:
         return {}
 
 
+def merge_entries(base: dict, ours: dict, theirs: dict) -> dict:
+    """The entries of a conflicted catalogue: every key either side has, less
+    each key of the merge base one side no longer has - a text one branch
+    retired stays retired, where taking every key of both sides brought it
+    back from the other. Ours last, so its wording wins a key both have.
+    Without a base (both sides added the file) every key of both."""
+    merged = {}
+    for side in (theirs, ours):
+        merged.update({k: v for k, v in side.items() if not k.startswith("@")})
+    for key in base:
+        if not key.startswith("@") and (key not in ours or key not in theirs):
+            merged.pop(key, None)
+    return merged
+
+
 def read_conflicted(path: Path) -> dict:
     """A catalogue the merge left with conflict markers, read from both
-    sides: their metadata (the same on both, or one side's alone), and for
-    the standard set every key either side has."""
+    sides and their merge base: the sides' metadata (the same on both, or
+    one side's alone), and for the standard set the keys merge_entries
+    keeps."""
     ours, theirs = merge_side(path, 2), merge_side(path, 3)
     if not ours and not theirs:
         raise MetadataConflict("conflict markers, and git has no sides for it (not in a merge?)")
+    base = merge_side(path, 1)
     merged = {}
     for key in sorted({k for k in ours if k.startswith("@")} | {k for k in theirs if k.startswith("@")}):
         if key == "@inherited":
@@ -247,9 +282,8 @@ def read_conflicted(path: Path) -> dict:
             raise MetadataConflict("%s differs between the two sides: %s / %s"
                                    % (key, json.dumps(ours[key]), json.dumps(theirs[key])))
         merged[key] = ours[key] if key in ours else theirs[key]
-    for side in (theirs, ours):             # ours last: its wording wins a key both have
-        merged.update({k: v for k, v in side.items() if not k.startswith("@")})
-    print("%s: merge conflict - rebuilt from both sides and the sources; git add it"
+    merged.update(merge_entries(base, ours, theirs))
+    print("%s: merge conflict - rebuilt from both sides, their base and the sources; git add it"
           % path.relative_to(ROOT), file=sys.stderr)
     return merged
 
@@ -295,11 +329,112 @@ def keys_of(catalogue: dict):
     return {k for k in catalogue if not k.startswith("@")}
 
 
+PROPOSAL = ROOT / "Docs" / "UltraCanvas" / "UltraCanvasLocalisationProposal.md"
+
+
+def repository_sources():
+    """Every source file git tracks (no build output, no scratch); every
+    one under the folders the extractor reads when git is not at hand."""
+    listed = subprocess.run(["git", "ls-files", "-z", "--"] + ["*" + s for s in SOURCE_SUFFIXES],
+                            cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    if listed.returncode == 0 and listed.stdout:
+        return [ROOT / name for name in listed.stdout.split("\0") if name]
+    folders = [ROOT / d for d in FRAMEWORK_DIRS] + [ROOT / "Apps"]
+    return [path for folder in folders if folder.exists() for path in walk(folder)]
+
+
+def curated_vocabulary(proposal_text: str) -> str:
+    """Appendix A.1 of the localisation proposal - the vocabulary the
+    standard set keeps for the applications, written as comma-separated
+    items under bold headings ("**Actions.** New... 2, Open 9 `fw`, ...") -
+    as one line, each heading a comma; "" when the section is not found."""
+    start = proposal_text.find("### A.1")
+    end = proposal_text.find("### A.2", start + 1)
+    if start < 0:
+        return ""
+    section = proposal_text[start:end if end > start else len(proposal_text)]
+    return " ".join(re.sub(r"\*\*[^*]+\*\*", ",", section).split())
+
+
+# An item of the vocabulary starts after a comma (or a heading, which is
+# one) or inside backticks (`month|May`), and ends where its text does: at a
+# comma or full stop, an ellipsis ("Loading..."), its plural ("{n} hour /
+# hours"), its count ("Find 3") or its `fw` mark.
+VOCABULARY_ITEM = r"(?:^|,\s*|`)%s(?=$|[,.;`\u2026]| /| \d| `)"
+
+
+def in_vocabulary(key: str, vocabulary: str) -> bool:
+    """Whether the vocabulary has the key as an item of its own: as
+    written, as its text without a TrC context, or without a trailing
+    ellipsis. "Find" is not "Find Next"'s, nor "Units" a heading's."""
+    text = key.split("|", 1)[1] if "|" in key[1:] else key
+    for form in {key, text, text.rstrip(".\u2026").rstrip()}:
+        if form and re.search(VOCABULARY_ITEM % re.escape(form), vocabulary):
+            return True
+    return False
+
+
+def unused_standard_texts(standard: dict, sources, vocabulary: str):
+    """The standard set's keys no Tr() site in the sources uses, in three
+    groups: (left over, [(key, a file with the text as a plain literal)],
+    the vocabulary's)."""
+    used, literals = set(), {}
+    literal = re.compile(LIT)
+    for path in sources:
+        for _, key, _ in sites_in(path):
+            used.add(key)
+        try:
+            text = strip_comments(path.read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            continue
+        for m in literal.finditer(text):
+            literals.setdefault(unescape(m.group(1)), path)
+    left_over, as_literal, kept = [], [], []
+    for key in sorted(keys_of(standard) - used, key=lambda k: (k.lower(), k)):
+        text = key.split("|", 1)[1] if "|" in key[1:] else key
+        if in_vocabulary(key, vocabulary):
+            kept.append(key)
+        elif text in literals:
+            as_literal.append((key, literals[text]))
+        else:
+            left_over.append(key)
+    return left_over, as_literal, kept
+
+
+def report_unused(standard_path: Path) -> int:
+    standard = read_catalogue(standard_path)
+    try:
+        vocabulary = curated_vocabulary(PROPOSAL.read_text(encoding="utf-8"))
+    except OSError:
+        vocabulary = ""
+    left_over, as_literal, kept = unused_standard_texts(standard, repository_sources(), vocabulary)
+    rel = standard_path.relative_to(ROOT)
+    print("extract_ui_strings --unused: %d of %d text(s) in %s have no Tr() site in the sources"
+          % (len(left_over) + len(as_literal) + len(kept), len(keys_of(standard)), rel))
+    print("\nLeft over - no source has the text, and the vocabulary (Appendix A.1) does not list it.")
+    print("Retire one by removing its line from %s and from every translation's Standard.json" % rel)
+    print("(check_locale_catalogues.py reports a translation that keeps it): %d" % len(left_over))
+    for key in left_over:
+        print("  " + json.dumps(key, ensure_ascii=False))
+    print("\nIn a source as a plain literal - perhaps translated through a variable; look before retiring: %d"
+          % len(as_literal))
+    for key, path in as_literal:
+        print("  %s  (%s)" % (json.dumps(key, ensure_ascii=False), path.relative_to(ROOT).as_posix()))
+    print("\nThe vocabulary Appendix A.1 keeps for the applications, not used yet - stays: %d" % len(kept))
+    for key in kept:
+        print("  " + json.dumps(key, ensure_ascii=False))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     parser.add_argument("--check", action="store_true", help="exit 1 when a catalogue would change; write nothing")
+    parser.add_argument("--unused", action="store_true",
+                        help="list the standard texts no Tr() site uses, grouped; write nothing")
     args = parser.parse_args()
+    if args.unused:
+        return report_unused(LOCALE / "en" / "Standard.json")
     changed = []
     unresolved = []                         # conflicted catalogues whose metadata the sides disagree on
 
