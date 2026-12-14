@@ -16,6 +16,10 @@
 //  - The cropper: a drag moves the picture with the pointer (the frame the
 //    other way), the wheel zooms within 1 .. the maximum, a key without the
 //    focus does nothing; every change is reported.
+//  - Turned a quarter clockwise: the frame's square in the turned picture
+//    and back in the picture's own pixels for each turn; a turn keeps the
+//    same part in the frame; the crop, the cropper and a preview turned the
+//    right way (clockwise puts the left edge on top).
 //  - A photo turned by its EXIF tag (orientation 6): reported, read, cropped
 //    and placed upright, its stored left edge on top.
 //  - At a fractional scale (120%): the cropper shows the picture in its
@@ -25,6 +29,7 @@
 //    and Remove, RemovePicture reports "" and goes back to "Choose a picture".
 //  - The element registry: "profile-picture" and "profile-picture-editor".
 //
+// Version: 1.3.0 - turned a quarter clockwise: the frame, the crop, the cropper and a preview
 // Version: 1.2.0 - a photo turned by its EXIF tag: reported, cropped and placed upright
 // Version: 1.1.0 - drawn at 120%: the cropper and the previews show the picture
 // Version: 1.0.0
@@ -373,6 +378,86 @@ int main() {
         const ProfilePictureFrame before = cropper->GetFrame();
         Check(!cropper->OnEvent(key) && cropper->GetFrame() == before, "a key without the focus does nothing");
         Check(!cropper->SetSourcePath(PathToUtf8(dir / "notes.txt")), "a file that is no picture is refused");
+    }
+
+    // The source is 400 x 200, red left, blue right. A quarter turn
+    // clockwise makes it 200 x 400 with the red on top; three make it the
+    // same shape with the blue on top.
+    std::printf("Turned a quarter clockwise\n");
+    {
+        auto same = [](const Rect2Dd& a, const Rect2Dd& b) {
+            return Near(a.x, b.x) && Near(a.y, b.y) && Near(a.width, b.width) && Near(a.height, b.height);
+        };
+        ProfilePictureFrame f;
+        f.quarterTurns = 1;
+        const Size2Di t = f.TurnedSize(400, 200);
+        Check(t.width == 200 && t.height == 400, "a quarter turn: 200 x 400");
+        Check(same(f.SquareIn(400, 200), Rect2Dd(0, 100, 200, 200)), "zoom 1: the middle 200 of the turned picture");
+        f.centerY = 0.25;
+        Check(same(f.SquareIn(400, 200), Rect2Dd(0, 0, 200, 200)) &&
+                  same(f.SourceSquareIn(400, 200), Rect2Dd(0, 0, 200, 200)),
+              "its top square is the picture's left half");
+        f.centerY = 0.75;
+        Check(same(f.SourceSquareIn(400, 200), Rect2Dd(200, 0, 200, 200)), "its bottom square the right half");
+        Check(same(ProfilePictureFrame{0.25, 0.5, 1.0, 2}.SourceSquareIn(400, 200), Rect2Dd(200, 0, 200, 200)),
+              "upside down, the left square is the right half");
+        Check(same(ProfilePictureFrame{0.5, 0.25, 1.0, 3}.SourceSquareIn(400, 200), Rect2Dd(200, 0, 200, 200)),
+              "three turns: the top square is the right half");
+        Check(ProfilePictureFrame{0.5, 0.5, 1.0, -1}.Clamped(400, 200).quarterTurns == 3 &&
+                  ProfilePictureFrame{0.5, 0.5, 1.0, 5}.Clamped(400, 200).quarterTurns == 1,
+              "turns counted 0 .. 3");
+
+        const ProfilePictureFrame left{0.25, 0.5, 2.0};
+        const ProfilePictureFrame once = left.TurnedClockwise();
+        Check(once.quarterTurns == 1 && Near(once.zoom, 2.0) &&
+                  same(once.SourceSquareIn(400, 200), left.SourceSquareIn(400, 200)),
+              "a turn keeps the same part of the picture in the frame, at the same zoom");
+        const ProfilePictureFrame four = once.TurnedClockwise().TurnedClockwise().TurnedClockwise();
+        Check(four == left && four.quarterTurns == 0, "four turns are where it started");
+
+        // The middle square turned: red above blue; three turns, blue above red.
+        const std::string cw = PathToUtf8(dir / "turned-once.png");
+        Check(CropProfilePicture(source, ProfilePictureFrame{0.5, 0.5, 1.0, 1}, 64, cw), "cropped a quarter turned");
+        const Pixel cwTop = PixelOf(cw, 32, 8), cwBottom = PixelOf(cw, 32, 56);
+        Check(cwTop.r > 230 && cwTop.b < 25 && cwBottom.b > 230 && cwBottom.r < 25, "red above, blue below");
+        const std::string ccw = PathToUtf8(dir / "turned-thrice.png");
+        Check(CropProfilePicture(source, ProfilePictureFrame{0.5, 0.5, 1.0, 3}, 64, ccw), "and three quarters");
+        const Pixel ccwTop = PixelOf(ccw, 32, 8), ccwBottom = PixelOf(ccw, 32, 56);
+        Check(ccwTop.b > 230 && ccwTop.r < 25 && ccwBottom.r > 230 && ccwBottom.b < 25, "blue above, red below");
+
+        auto cropper = std::make_shared<UltraCanvasProfilePictureCropper>("TurningCropper", 0, 0, 240, 240);
+        ProfilePictureFrame reported;
+        int reports = 0;
+        cropper->onFrameChanged = [&](const ProfilePictureFrame& fr) { reported = fr; ++reports; };
+        cropper->SetSourcePath(source);
+        cropper->TurnClockwise(true);
+        Check(cropper->GetQuarterTurns() == 1 && reports == 1 && reported.quarterTurns == 1, "TurnClockwise, reported");
+        auto ctx = CreateRenderContext(Size2Di(240, 240), nullptr);
+        if (ctx) {
+            cropper->Render(ctx.get(), Rect2Df(0, 0, 240, 240));
+            // The circle (20 .. 220) shows the turned picture's y 100 .. 300:
+            // element y 70 is its y 150 (the picture's x 150, red), 170 its y 250 (blue).
+            const Pixel top = SurfacePixel(ctx.get(), 120, 70, 1.0), bottom = SurfacePixel(ctx.get(), 120, 170, 1.0);
+            Check(top.r > 230 && top.b < 30 && bottom.b > 230 && bottom.r < 30, "the cropper draws it turned");
+        }
+        // 400 turned pixels high: a 50-pixel drag up moves the frame 50 down.
+        cropper->OnEvent(Mouse(UCEventType::MouseDown, 120, 120));
+        cropper->OnEvent(Mouse(UCEventType::MouseMove, 120, 70));
+        cropper->OnEvent(Mouse(UCEventType::MouseUp, 120, 70));
+        Check(Near(cropper->GetFrame().centerY, 0.625, 1e-6) && Near(cropper->GetFrame().centerX, 0.5, 1e-6),
+              "a drag moves the turned picture");
+        for (int i = 0; i < 3; ++i) cropper->TurnClockwise();
+        Check(cropper->GetQuarterTurns() == 0 && reports == 2, "four turns back; a turn without notify is quiet");
+
+        auto preview = std::make_shared<UltraCanvasProfilePicture>("TurnedPreview", 0, 0, 40, 40);
+        preview->SetPictureFrame(source, ProfilePictureFrame{0.5, 0.5, 1.0, 1});
+        auto previewCtx = CreateRenderContext(Size2Di(40, 40), nullptr);
+        if (previewCtx) {
+            preview->Render(previewCtx.get(), Rect2Df(0, 0, 40, 40));
+            const Pixel top = SurfacePixel(previewCtx.get(), 20, 10, 1.0);
+            const Pixel bottom = SurfacePixel(previewCtx.get(), 20, 30, 1.0);
+            Check(top.r > 230 && top.b < 30 && bottom.b > 230 && bottom.r < 30, "a preview draws it turned");
+        }
     }
 
     // At 120% the picture is decoded at 480 x 240 raw pixels and its pixmap
