@@ -103,6 +103,14 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.25 - a message that was not sent says why: sendFailures_ (the network's words), its
+//                   report (ShowSendFailure) on a click on its bubble or from its right-click menu
+// Version: 0.3.24 - the kept chats saved to disk, encrypted (ChatCubeKeptChats): they open at once after a
+//                   restart too; none on disk while ChatCube signs in with a password or a code
+// Version: 0.3.23 - a chat opens at once: the messages of the chats opened lately and of the newest
+//                   few are kept (keptChats_, PrefetchChats), a chat not kept shows its newest page
+//                   first; what is new is fetched behind them (ShowFetchedMessages)
+// Version: 0.3.22 - the hover action bar over a message (MessageActionAllowed, OnMessageAction)
 // Version: 0.3.21 - the rows of the connected messengers are switches: on, the chat list shows that
 //                  messenger's chats only (ToggleNetworkFilter); ChatCube's own row beside them, and an
 //                  arrow at the end of a row for its menu
@@ -477,6 +485,63 @@ private:
     void ClearSearch(bool reload);
     void LoadMessages();
 
+    // ---- the chats' messages kept ------------------------------------------------
+    // Opening a chat shows its messages at once when they are kept here: the
+    // chats opened lately, and the newest few of the list, fetched in the
+    // background once it is there. A chat not kept shows its newest page
+    // first (a short fetch) and the rest of its history after it; either
+    // way the network is asked for what is new, and the chat follows.
+    struct KeptChat {
+        std::vector<UltraIMMessage> messages;   // oldest first, as shown
+        uint64_t used = 0;                      // when last opened or kept, for the oldest to go
+    };
+    void KeepMessages(const std::string& conversationId, std::vector<UltraIMMessage> messages);
+    // The open chat's rows as they are (not while a search shows its matches).
+    void KeepShownMessages();
+    // A message that came, changed or went in a chat that is kept and not open.
+    void UpdateKept(const UltraIMEvent& e);
+    // A fetch's answer for the open chat: in place of what is shown, at its
+    // end when the reader was there, else where they were reading.
+    void ShowFetchedMessages(const std::vector<UltraIMMessage>& list);
+    // The newest chats of the list not kept yet, one after the other.
+    void PrefetchChats();
+    void PrefetchNext();
+    // On disk too (ChatCubeKeptChats.h), encrypted, while ChatCube signs in
+    // without a password - with one, or a code, nothing is kept there:
+    // read once, when the chat list first comes; written a little after a
+    // change and when the window closes.
+    bool KeptOnDisk() const;
+    void LoadKeptFromDisk();
+    void ScheduleKeptSave();
+    void SaveKept();
+    void ForgetKeptOf(const std::string& providerId);
+    std::string keptFolder_;
+    bool keptLoaded_ = false;
+    UltraCanvas::TimerId keptSaveTimer_ = 0;
+    std::map<std::string, KeptChat> keptChats_;
+    uint64_t keptClock_ = 0;
+    std::deque<std::string> prefetchQueue_;
+    bool prefetching_ = false;
+
+    // ---- messages that were not sent -----------------------------------------
+    // Why each of our messages was not sent, by its client id: the network's
+    // own words (UltraIMEvent::errorText) or ChatCube's, and when. Kept while
+    // ChatCube runs; a message that failed before shows without a reason.
+    struct SendFailure {
+        std::string providerId;
+        std::string conversationId;
+        std::string reason;
+        int64_t     whenMs = 0;
+    };
+    std::map<std::string, SendFailure> sendFailures_;
+    void NoteSendFailure(const std::string& clientId, const std::string& providerId,
+                         const std::string& conversationId, const std::string& reason);
+    std::string SendFailureReason(const std::string& clientId) const;
+    // The report: what was sent, where, when, and the reason - as text to
+    // copy into a bug report - and a dialog that shows it.
+    std::string SendFailureReport(const UltraIMMessage& message) const;
+    void ShowSendFailure(const UltraIMMessage& message);
+
     // ---- recordings ------------------------------------------------------------
     // The microphone: a bar in the composer while it records (its length, x
     // to throw it away, send); sent as a voice message.
@@ -520,6 +585,10 @@ private:
     // everyone - as far as its messenger's rules allow now
     // (UltraIM_GetDeleteChoices).
     void ShowMessageMenu(int row, int windowX, int windowY);
+    // The hover action bar over a message (MessageListView): whether a
+    // button does something for that row's message, and what it does.
+    bool MessageActionAllowed(int row, MessageAction action) const;
+    void OnMessageAction(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow);
     // The message's file copied to where the user says, fetched first when
     // it is not on this computer yet.
     void SaveAttachment(const UltraIMMessage& message);

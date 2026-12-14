@@ -1,5 +1,17 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.18 - a message that was not sent says why: the network's words in the status line and
+//                   its tooltip, and on a click on its bubble (or "Why was it not sent?" in its menu) a
+//                   report of what, where, when and why, to read or copy
+// Version: 0.3.17 - the kept chats are saved to disk, encrypted, and read again at the start, so chats
+//                   open at once after a restart; none on disk with a password or code sign-in, and a
+//                   messenger's go when it is signed out of
+// Version: 0.3.16 - switching chats is instant: the messages of the chats opened lately and of the
+//                   newest few of the list are kept and shown at once, a chat not kept shows its
+//                   newest 40 before the rest; the history fetched behind them replaces them
+// Version: 0.3.15 - the hover action bar over a message: Reply, Edit, Copy and Delete as icons over the
+//                   bubble's top right corner (OnMessageAction; Delete asks for me or for everyone
+//                   when both can be done)
 // Version: 0.3.14 - the screenshot's selection shows the magnification glass as Settings > Display says
 // Version: 0.3.13 - a chat scrolled up is not pulled down by a message received or sent; a round
 //                   Down button over the messages' bottom right corner goes back to the newest, and
@@ -59,6 +71,7 @@
 #include "ChatCubeWindow.h"
 #include "ChatCubeControls.h"
 #include "ChatCubeGroupWindow.h"
+#include "ChatCubeKeptChats.h"
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeTheme.h"
 
@@ -270,6 +283,7 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
       profileWindow_(std::make_unique<ChatCubeProfileWindow>(providerId_)),
       groupWindow_(std::make_unique<ChatCubeGroupWindow>()) {
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
+    keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
     profileWindow_->onSaved = [this](const std::string& text) { SetStatus(text); };
     // The editor's actions that ask first are this window's.
     groupWindow_->onStatus = [this](const std::string& text) { SetStatus(text); };
@@ -290,6 +304,9 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
 }
 
 ChatCubeWindow::~ChatCubeWindow() {
+    // What is kept goes to disk as it is now, the open chat with it.
+    KeepShownMessages();
+    SaveKept();
     // Nothing comes back to the window from here on; what is still queued
     // to send goes, then the sending thread ends.
     *alive_ = false;
@@ -307,6 +324,7 @@ ChatCubeWindow::~ChatCubeWindow() {
         if (screenshotTimer_) app->StopTimer(screenshotTimer_);
         if (blinkTimer_) app->StopTimer(blinkTimer_);
         if (networkBlinkTimer_) app->StopTimer(networkBlinkTimer_);
+        if (keptSaveTimer_) app->StopTimer(keptSaveTimer_);
     }
     CloseAccountWindow();
     if (mapTilesListener_) MapTiles::RemoveListener(mapTilesListener_);
@@ -1019,6 +1037,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     pane->AddChild(emptyHint_);
 
     messages_ = std::make_shared<MessageListModel>();
+    messages_->failureReason = [this](const std::string& clientId) { return SendFailureReason(clientId); };
     bubbles_ = std::make_shared<MessageBubbleDelegate>();
     // A bubble measured while painting came out another height than laid
     // out: lay the list out again once this frame is done.
@@ -1055,6 +1074,16 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onScrolled = [this](bool atEnd) { OnMessagesScrolled(atEnd); };
     // A click on a picture, or on a file's bubble, opens it.
     messageList_->onCellClicked = [this](int row, int, const Point2Di& posInCell) {
+        // Our message that was not sent: the report, why.
+        const auto& all = messages_->Rows();
+        Rect2Di bubble;
+        if (row >= 0 && row < static_cast<int>(all.size()) && all[static_cast<size_t>(row)].kind == MessageRow::Kind::Message &&
+            all[static_cast<size_t>(row)].message.isOwn &&
+            all[static_cast<size_t>(row)].message.deliveryStatus == UltraIMDeliveryStatus::Failed &&
+            bubbles_->BubbleRect(messages_.get(), row, bubble) && bubble.Contains(posInCell)) {
+            ShowSendFailure(all[static_cast<size_t>(row)].message);
+            return;
+        }
         Rect2Di media;
         if (!bubbles_->MediaRect(messages_.get(), row, media) || !media.Contains(posInCell)) return;
         const auto& rows = messages_->Rows();
@@ -1081,6 +1110,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     };
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
         ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y);
+    };
+    // Over the bubble under the pointer: Reply, Edit, Copy and Delete as
+    // icons, as UltraFiler shows its icon menu over a file.
+    messageList_->SetBubbles(bubbles_);
+    messageList_->actionEnabled = [this](int row, MessageAction action) { return MessageActionAllowed(row, action); };
+    messageList_->onMessageAction = [this](int row, MessageAction action, const Point2Di& at) {
+        OnMessageAction(row, action, at);
     };
     // The list, and over its bottom right corner the Down button: shown while
     // the chat is scrolled up, blinking when messages came below meanwhile.
@@ -1920,6 +1956,8 @@ void ChatCubeWindow::RefreshConversations() {
         SelectActiveRow();
         fillingList_ = false;
         UpdateNetworkStats();
+        // The newest chats' messages, so they open at once.
+        PrefetchChats();
     });
 }
 
@@ -2350,6 +2388,7 @@ void ChatCubeWindow::AskToLeave(const std::string& conversationId) {
 }
 
 void ChatCubeWindow::CloseConversationView() {
+    KeepShownMessages();
     FinishVoiceRecording(false);
     CloseVideoRecorder(false);
     StopVoicePlayback();
@@ -3418,6 +3457,7 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     // What belonged to the chat before stays with it: a reply or an edit
     // under way, a recording, a voice message playing, a search.
     if (conversationId != activeConversation_) {
+        KeepShownMessages();
         FinishVoiceRecording(false);
         CloseVideoRecorder(false);
         StopVoicePlayback();
@@ -3460,19 +3500,251 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     if (window_) window_->RequestRedraw();
 }
 
+namespace {
+// A chat not kept opens with its newest messages first - a screenful and
+// more, which most networks have at hand - and the rest of the history
+// (kHistoryPage) comes behind them.
+constexpr int kFirstPage = 40;
+constexpr int kHistoryPage = 200;
+// How many chats' messages are kept, and how many of the newest chats are
+// fetched in the background once the list is there.
+constexpr size_t kKeptChats = 40;
+constexpr size_t kPrefetchChats = 8;
+} // namespace
+
 void ChatCubeWindow::LoadMessages() {
     const std::string conversationId = activeConversation_;
     if (conversationId.empty()) return;
     const int serial = ++searchSerial_;
-    UltraIM_FetchMessages(activeProvider_, conversationId, "", 200,
-                          [this, conversationId, serial](const UltraIMResult& r, const std::vector<UltraIMMessage>& list) {
-        // The user moved on, or searched meanwhile.
-        if (conversationId != activeConversation_ || serial != searchSerial_) return;
-        if (!r) SetStatus(TrF("Could not load the messages: {0}", r.message));
-        messages_->SetMessages(list);
+    const std::string provider = activeProvider_;
+    auto history = [this, conversationId, serial, provider]() {
+        UltraIM_FetchMessages(provider, conversationId, "", kHistoryPage,
+                              [this, conversationId, serial](const UltraIMResult& r, const std::vector<UltraIMMessage>& list) {
+            if (r) KeepMessages(conversationId, list);
+            // The user moved on, or searched meanwhile.
+            if (conversationId != activeConversation_ || serial != searchSerial_) return;
+            if (!r) {
+                SetStatus(TrF("Could not load the messages: {0}", r.message));
+                if (messages_->GetRowCount() > 0) return;      // what is shown stays
+            }
+            ShowFetchedMessages(list);
+        });
+    };
+    // Kept: at once, and what is new behind it.
+    auto kept = keptChats_.find(conversationId);
+    if (kept != keptChats_.end() && !kept->second.messages.empty()) {
+        kept->second.used = ++keptClock_;
+        messages_->SetMessages(kept->second.messages);
         ScrollToEnd();
-        for (const UltraIMMessage& m : list) EnsureVideoPreview(m);
+        for (const UltraIMMessage& m : kept->second.messages) EnsureVideoPreview(m);
+        history();
+        return;
+    }
+    // Not kept: the newest page first, then the rest of the history.
+    UltraIM_FetchMessages(provider, conversationId, "", kFirstPage,
+                          [this, conversationId, serial, history](const UltraIMResult& r,
+                                                                  const std::vector<UltraIMMessage>& list) {
+        if (conversationId != activeConversation_ || serial != searchSerial_) return;
+        if (r) ShowFetchedMessages(list);
+        // A short history is all there: no second fetch for it.
+        if (r && static_cast<int>(list.size()) < kFirstPage) {
+            KeepMessages(conversationId, list);
+            return;
+        }
+        history();
     });
+}
+
+void ChatCubeWindow::ShowFetchedMessages(const std::vector<UltraIMMessage>& list) {
+    // Scrolled up, reading: stay as far from the end as before - what came
+    // is older history above, or something new below.
+    const bool atEnd = followEnd_;
+    const MessageListView::ScrollMetrics before = messageList_->GetScrollMetrics();
+    const int fromEnd = before.maxScroll - before.scrollOffset;
+    messages_->SetMessages(list);
+    if (atEnd) {
+        ScrollToEnd();
+    } else {
+        const MessageListView::ScrollMetrics after = messageList_->GetScrollMetrics();
+        messageList_->SetVerticalScrollOffset(std::max(0, after.maxScroll - fromEnd));
+    }
+    for (const UltraIMMessage& m : list) EnsureVideoPreview(m);
+    if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::KeepMessages(const std::string& conversationId, std::vector<UltraIMMessage> messages) {
+    if (conversationId.empty()) return;
+    KeptChat& kept = keptChats_[conversationId];
+    kept.messages = std::move(messages);
+    kept.used = ++keptClock_;
+    ScheduleKeptSave();
+    // The chat looked at longest ago goes first.
+    while (keptChats_.size() > kKeptChats) {
+        auto oldest = keptChats_.begin();
+        for (auto it = keptChats_.begin(); it != keptChats_.end(); ++it) {
+            if (it->second.used < oldest->second.used) oldest = it;
+        }
+        if (oldest->first == activeConversation_) break;
+        keptChats_.erase(oldest);
+    }
+}
+
+void ChatCubeWindow::KeepShownMessages() {
+    if (activeConversation_.empty() || !searchText_.empty() || shownKind_ != UltraIMSearchKind::AnyKind) return;
+    std::vector<UltraIMMessage> shown;
+    for (const MessageRow& r : messages_->Rows()) {
+        if (r.kind == MessageRow::Kind::Message) shown.push_back(r.message);
+    }
+    // Nothing fetched yet (a chat left before its first page came): nothing
+    // to keep, and what was kept before stays.
+    if (shown.empty()) return;
+    KeepMessages(activeConversation_, std::move(shown));
+}
+
+void ChatCubeWindow::UpdateKept(const UltraIMEvent& e) {
+    if (e.conversationId == activeConversation_) return;     // the rows are kept when it is left
+    auto kept = keptChats_.find(e.conversationId);
+    if (kept == keptChats_.end()) return;
+    std::vector<UltraIMMessage>& list = kept->second.messages;
+    auto same = [&e](const UltraIMMessage& m) {
+        return (!e.message.clientMessageId.empty() && m.clientMessageId == e.message.clientMessageId) ||
+               (!e.message.messageId.empty() && m.messageId == e.message.messageId);
+    };
+    switch (e.type) {
+        case UltraIMEventType::MessageReceive:
+        case UltraIMEventType::MessageUpdate: {
+            auto it = std::find_if(list.begin(), list.end(), same);
+            if (it != list.end()) {
+                *it = e.message;
+            } else if (e.type == UltraIMEventType::MessageReceive) {
+                auto at = std::upper_bound(list.begin(), list.end(), e.message,
+                                           [](const UltraIMMessage& a, const UltraIMMessage& b) {
+                                               return a.timestampMs < b.timestampMs;
+                                           });
+                list.insert(at, e.message);
+            }
+            break;
+        }
+        case UltraIMEventType::MessageDelivered:
+            for (UltraIMMessage& m : list) {
+                if (same(m)) m.deliveryStatus = std::max(m.deliveryStatus, e.deliveryStatus);
+            }
+            break;
+        case UltraIMEventType::MessageDelete:
+            list.erase(std::remove_if(list.begin(), list.end(), same), list.end());
+            break;
+        case UltraIMEventType::ConversationRemove:
+            keptChats_.erase(kept);
+            break;
+        default:
+            return;
+    }
+    ScheduleKeptSave();
+}
+
+bool ChatCubeWindow::KeptOnDisk() const {
+    // Signed in with a password or a code, whoever has the computer must
+    // not read the chats without it: nothing goes to disk then.
+    return KeptChatsFile::Available() &&
+           UltraIM_GetSignInProtection(providerId_) == UltraIMSignInProtection::DeviceKey;
+}
+
+void ChatCubeWindow::LoadKeptFromDisk() {
+    if (keptLoaded_) return;
+    keptLoaded_ = true;
+    KeptChatsFile file(keptFolder_);
+    if (!KeptOnDisk()) {
+        file.Remove();      // one written before a password was chosen
+        return;
+    }
+    KeptMessages chats;
+    if (!file.Load(chats)) return;
+    // Oldest first, so the order they were looked at in stays; what was
+    // kept in this run already is newer than the file.
+    for (auto& [conversationId, messages] : chats) {
+        if (keptChats_.count(conversationId)) continue;
+        // The chat open already, still waiting on its first page: at once.
+        if (conversationId == activeConversation_ && messages_->GetRowCount() == 0 && searchText_.empty() &&
+            shownKind_ == UltraIMSearchKind::AnyKind) {
+            messages_->SetMessages(messages);
+            ScrollToEnd();
+        }
+        KeptChat& kept = keptChats_[conversationId];
+        kept.messages = std::move(messages);
+        kept.used = ++keptClock_;
+    }
+}
+
+void ChatCubeWindow::ScheduleKeptSave() {
+    if (keptSaveTimer_ || !keptLoaded_) return;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) return;
+    // A little after the change, once for a burst of them.
+    keptSaveTimer_ = app->StartTimer(10000, false, [this](TimerId) {
+        keptSaveTimer_ = 0;
+        SaveKept();
+    });
+}
+
+void ChatCubeWindow::SaveKept() {
+    if (!keptLoaded_) return;       // the file not read yet: it is not to be overwritten
+    KeptChatsFile file(keptFolder_);
+    if (!KeptOnDisk()) {
+        file.Remove();
+        return;
+    }
+    std::vector<std::pair<uint64_t, std::string>> order;
+    for (const auto& [id, kept] : keptChats_) order.emplace_back(kept.used, id);
+    std::sort(order.begin(), order.end());
+    KeptMessages chats;
+    for (const auto& [used, id] : order) chats.emplace_back(id, keptChats_[id].messages);
+    file.Save(chats);
+}
+
+void ChatCubeWindow::ForgetKeptOf(const std::string& providerId) {
+    for (auto it = keptChats_.begin(); it != keptChats_.end();) {
+        const std::vector<UltraIMMessage>& list = it->second.messages;
+        const bool theirs = (!list.empty() && list.front().providerId == providerId) ||
+                            ProviderOf(it->first) == providerId;
+        it = theirs ? keptChats_.erase(it) : std::next(it);
+    }
+    prefetchQueue_.clear();
+    SaveKept();
+}
+
+void ChatCubeWindow::PrefetchChats() {
+    LoadKeptFromDisk();
+    // The newest chats of the list, as it shows them, that are not kept.
+    for (const UltraIMConversation& c : conversations_->Conversations()) {
+        if (prefetchQueue_.size() >= kPrefetchChats) break;
+        if (keptChats_.count(c.conversationId) ||
+            std::find(prefetchQueue_.begin(), prefetchQueue_.end(), c.conversationId) != prefetchQueue_.end())
+            continue;
+        prefetchQueue_.push_back(c.conversationId);
+    }
+    if (!prefetching_) PrefetchNext();
+}
+
+void ChatCubeWindow::PrefetchNext() {
+    prefetching_ = false;
+    while (!prefetchQueue_.empty()) {
+        const std::string conversationId = prefetchQueue_.front();
+        prefetchQueue_.pop_front();
+        // Opened meanwhile, or kept by then: its own fetch has it.
+        if (conversationId == activeConversation_ || keptChats_.count(conversationId)) continue;
+        const std::string provider = ProviderOf(conversationId);
+        if (provider.empty()) continue;
+        prefetching_ = true;
+        // One at a time, the newest page only: the network's other work
+        // (the open chat) is not kept waiting.
+        UltraIM_FetchMessages(provider, conversationId, "", kFirstPage,
+                              [this, conversationId](const UltraIMResult& r, const std::vector<UltraIMMessage>& list) {
+            if (r && !list.empty() && conversationId != activeConversation_ && !keptChats_.count(conversationId))
+                KeepMessages(conversationId, list);
+            PrefetchNext();
+        });
+        return;
+    }
 }
 
 void ChatCubeWindow::UpdateHeader() {
@@ -3693,9 +3965,10 @@ void ChatCubeWindow::SendText(const std::string& text, const std::string& replyT
     sendQueue_->Post([this, provider, conversation, text, options]() {
         const UltraIMResult r = UltraIM_SendText(provider, conversation, text, options);
         if (r) return;
-        OnUI([this, id = options.clientMessageId, why = r.message]() {
+        OnUI([this, id = options.clientMessageId, why = r.message, provider, conversation]() {
+            NoteSendFailure(id, provider, conversation, why);
             messages_->UpdateStatus(id, UltraIMDeliveryStatus::Failed);
-            SetStatus(TrF("Not sent: {0}", why));
+            SetStatus(TrF("Not sent: {0} - click the message for the details.", why));
         });
     });
 }
@@ -4296,12 +4569,180 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
         else if (kind == UltraIMMessageType::Video) r = UltraIM_SendVideo(provider, conversation, path, caption, options);
         else r = UltraIM_SendFile(provider, conversation, path, options);   // a recording, where no voice messages
         if (r) return;
-        OnUI([this, id = message.clientMessageId, why = r.message]() {
+        OnUI([this, id = message.clientMessageId, why = r.message, provider, conversation]() {
+            NoteSendFailure(id, provider, conversation, why);
             messages_->ClearTransfer(id);
             messages_->UpdateStatus(id, UltraIMDeliveryStatus::Failed);
-            SetStatus(TrF("Not sent: {0}", why));
+            SetStatus(TrF("Not sent: {0} - click the message for the details.", why));
         });
     });
+}
+
+// ============================================================================
+// MESSAGES THAT WERE NOT SENT
+// ============================================================================
+
+namespace {
+
+// What the reason most likely means, for the networks' usual refusals; empty
+// when there is nothing to add to the network's own words.
+std::string SendFailureHint(const std::string& reason) {
+    auto has = [&reason](const char* word) { return reason.find(word) != std::string::npos; };
+    if (has("PHOTO_INVALID") || has("IMAGE_PROCESS_FAILED") || has("PHOTO_EXT_INVALID") ||
+        has("PHOTO_SAVE_FILE_INVALID"))
+        return Tr("Telegram did not take the picture as a photo (its size, shape or format). "
+                  "Sent as a file, it usually goes.");
+    if (has("SEND_PHOTOS_FORBIDDEN") || has("SEND_MEDIA_FORBIDDEN") || has("SEND_DOCS_FORBIDDEN") ||
+        has("SEND_PLAIN_FORBIDDEN") || has("Not enough rights") || has("CHAT_WRITE_FORBIDDEN") || has("M_FORBIDDEN"))
+        return Tr("This chat does not let you send this kind of message.");
+    if (has("USER_IS_BLOCKED") || has("YOU_BLOCKED_USER") || has("PRIVACY") || has("PEER_ID_INVALID"))
+        return Tr("The other person does not take messages from you: blocked, or by their privacy settings.");
+    if (has("FLOOD_WAIT") || has("Too Many Requests") || has("M_LIMIT_EXCEEDED") || has("HTTP 429") ||
+        reason.rfind("429", 0) == 0)
+        return Tr("Too many messages in a short time: the network asks you to wait a while before sending again.");
+    if (has("FILE_PART") || has("FILE_REFERENCE") || has("There is no file") || has("Can't open") ||
+        has("Failed to open") || has("No such file") || has("FILE_ID_INVALID"))
+        return Tr("The file could not be read or uploaded completely. Check that it is still there and send it again.");
+    if (has("No answer") || has("Timeout") || has("timed out") || has("NETWORK") || has("Connection"))
+        return Tr("The network did not answer. Check the connection and send it again.");
+    return std::string();
+}
+
+const char* OperatingSystemName() {
+#if defined(__ANDROID__)
+    return "Android";
+#elif defined(_WIN32)
+    return "Windows";
+#elif defined(__APPLE__)
+    return "macOS";
+#elif defined(__linux__)
+    return "Linux";
+#else
+    return "unknown system";
+#endif
+}
+
+std::string MessageKindWords(const UltraIMMessage& m) {
+    switch (m.type) {
+        case UltraIMMessageType::Text:        return Tr("text");
+        case UltraIMMessageType::Image:       return Tr("picture");
+        case UltraIMMessageType::File:        return Tr("file");
+        case UltraIMMessageType::Sticker:     return Tr("sticker");
+        case UltraIMMessageType::Audio:       return Tr("voice message or sound");
+        case UltraIMMessageType::Video:       return Tr("video");
+        case UltraIMMessageType::SystemEvent: return Tr("event");
+    }
+    return std::string();
+}
+
+} // namespace
+
+void ChatCubeWindow::NoteSendFailure(const std::string& clientId, const std::string& providerId,
+                                     const std::string& conversationId, const std::string& reason) {
+    if (clientId.empty()) return;
+    SendFailure& failure = sendFailures_[clientId];
+    failure.providerId = providerId;
+    failure.conversationId = conversationId;
+    // A later report without words keeps the earlier one's.
+    if (!reason.empty() || failure.reason.empty()) failure.reason = reason;
+    failure.whenMs = NowMs();
+    if (messages_) {
+        // Its tooltip says why from now on.
+        if (const UltraIMMessage* shown = messages_->FindMessage(clientId)) messages_->Upsert(*shown);
+    }
+}
+
+std::string ChatCubeWindow::SendFailureReason(const std::string& clientId) const {
+    auto it = sendFailures_.find(clientId);
+    return it != sendFailures_.end() ? it->second.reason : std::string();
+}
+
+std::string ChatCubeWindow::SendFailureReport(const UltraIMMessage& message) const {
+    auto it = sendFailures_.find(message.clientMessageId);
+    const SendFailure* failure = it != sendFailures_.end() ? &it->second : nullptr;
+    const std::string provider = failure && !failure->providerId.empty() ? failure->providerId
+                               : !message.providerId.empty() ? message.providerId : activeProvider_;
+    const std::string conversationId = failure && !failure->conversationId.empty() ? failure->conversationId
+                                                                                   : message.conversationId;
+    std::ostringstream out;
+#ifdef CHATCUBE_VERSION
+    out << "ChatCube " << CHATCUBE_VERSION << " (" << OperatingSystemName() << ")\n";
+#else
+    out << "ChatCube (" << OperatingSystemName() << ")\n";
+#endif
+    out << Tr("Network") << ": " << NetworkName(provider) << " (" << provider << ")\n";
+    const UltraIMConversation* chat = conversations_ ? conversations_->Find(conversationId) : nullptr;
+    out << Tr("Chat") << ": " << (chat && !chat->title.empty() ? chat->title : conversationId);
+    if (chat && chat->isGroup) out << " (" << Tr("group") << ")";
+    out << "\n";
+    out << Tr("Message") << ": " << MessageKindWords(message);
+    const UltraIMAttachment& a = message.attachment;
+    if (message.type != UltraIMMessageType::Text) {
+        std::string name = a.fileName;
+        if (name.empty() && !a.localPath.empty()) name = PathToUtf8(PathFromUtf8(a.localPath).filename());
+        if (!name.empty()) out << ", " << name;
+        if (a.fileSizeBytes > 0) out << ", " << FormatSize(a.fileSizeBytes);
+        if (!a.mimeType.empty()) out << ", " << a.mimeType;
+        if (a.width > 0 && a.height > 0) out << ", " << a.width << " x " << a.height;
+    } else {
+        out << ", " << TrF("{0} characters", std::to_string(message.text.size()));
+    }
+    out << "\n";
+    if (!a.localPath.empty()) {
+        std::error_code ec;
+        const bool there = std::filesystem::is_regular_file(PathFromUtf8(a.localPath), ec);
+        out << Tr("File") << ": " << a.localPath << " (" << (there ? Tr("still there") : Tr("no longer there")) << ")\n";
+    }
+    if (!message.replyTo.messageId.empty()) out << Tr("In reply to") << ": " << message.replyTo.messageId << "\n";
+    const int64_t when = message.timestampMs > 0 ? message.timestampMs : (failure ? failure->whenMs : 0);
+    if (when > 0) out << Tr("Sent at") << ": " << FormatDate(when) << " " << FormatTime(when) << "\n";
+    if (failure && failure->whenMs > 0)
+        out << Tr("Failed at") << ": " << FormatDate(failure->whenMs) << " " << FormatTime(failure->whenMs) << "\n";
+    out << Tr("Reason") << ": ";
+    if (failure && !failure->reason.empty()) out << failure->reason;
+    else if (failure) out << Tr("the network gave none");
+    else out << Tr("not known - it failed before ChatCube was started this time");
+    out << "\n";
+    out << Tr("Message id") << ": " << message.clientMessageId;
+    if (message.messageId != message.clientMessageId && !message.messageId.empty()) out << " / " << message.messageId;
+    out << "\n";
+    return out.str();
+}
+
+void ChatCubeWindow::ShowSendFailure(const UltraIMMessage& message) {
+    if (!window_) return;
+    const std::string reason = SendFailureReason(message.clientMessageId);
+    const std::string report = SendFailureReport(message);
+    // The reason as code: its underscores (PHOTO_INVALID_DIMENSIONS) are not
+    // read as Markdown emphasis.
+    std::string quoted = reason;
+    quoted.erase(std::remove(quoted.begin(), quoted.end(), '`'), quoted.end());
+    std::string text = reason.empty() ? Tr("The network did not say why.")
+                                      : TrF("The network answered: {0}", "`" + quoted + "`");
+    const std::string hint = SendFailureHint(reason);
+    if (!hint.empty()) text += "\n\n" + hint;
+
+    DialogConfig config;
+    config.title = "ChatCube";
+    config.heading = Tr("This message was not sent");
+    config.message = text;
+    // The report as it is copied, in a code block: the network's codes keep
+    // their underscores, unread as Markdown.
+    config.details = "```\n" + report + "```";
+    config.dialogType = DialogType::Warning;
+    config.buttons = DialogButtons::NoButtons;
+    config.width = 600;
+    config.height = 420;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    if (!dialog) return;
+    dialog->AddCustomButton(Tr("Copy report"), DialogResult::Yes);
+    dialog->AddCustomButton(Tr("Close"), DialogResult::Close, DialogButtonRole::Default);
+    dialog->SetFollowTheme(true);
+    std::weak_ptr<bool> alive = alive_;
+    UltraCanvasDialogManager::ShowDialog(dialog, [this, report, alive](DialogResult result) {
+        if (auto a = alive.lock(); !a || !*a) return;
+        if (result == DialogResult::Yes && SetClipboardText(report)) SetStatus(Tr("The report is on the clipboard."));
+    }, window_.get());
 }
 
 void ChatCubeWindow::OpenAttachment(int row) {
@@ -4953,6 +5394,11 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
     messageMenu_ = std::make_shared<UltraCanvasMenu>("cc-message-menu", 0, 0, 220, 0);
     messageMenu_->SetMenuType(MenuType::PopupMenu);
     int entries = 0;
+    if (message.isOwn && message.deliveryStatus == UltraIMDeliveryStatus::Failed) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Why was it not sent?"), [this, message]() { ShowSendFailure(message); }));
+        messageMenu_->AddItem(MenuItemData::Separator());
+        ++entries;
+    }
     if (CanReply(message)) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Reply"), [this, message]() { StartReply(message); }));
         ++entries;
@@ -4992,6 +5438,64 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
     }
     PopupElementSettings settings;
     messageMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+}
+
+bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
+    const auto& rows = messages_->Rows();
+    if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
+        return false;
+    const UltraIMMessage& message = rows[static_cast<size_t>(row)].message;
+    switch (action) {
+        case MessageAction::Reply:  return CanReply(message);
+        case MessageAction::Edit:   return CanEdit(message);
+        case MessageAction::Copy:   return !message.text.empty();
+        case MessageAction::Delete: {
+            const UltraIMDeleteChoices choices =
+                UltraIM_GetDeleteChoices(activeProvider_, message.conversationId, message.messageId);
+            return choices.forMe || choices.forEveryone;
+        }
+    }
+    return false;
+}
+
+void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2Di& at) {
+    if (!MessageActionAllowed(row, action)) return;
+    const UltraIMMessage message = messages_->Rows()[static_cast<size_t>(row)].message;
+    switch (action) {
+        case MessageAction::Reply:
+            StartReply(message);
+            return;
+        case MessageAction::Edit:
+            StartEdit(message);
+            return;
+        case MessageAction::Copy:
+            if (SetClipboardText(message.text)) {
+                messageList_->FlashAction(row, MessageAction::Copy);
+                SetStatus(Tr("The text is on the clipboard."));
+            }
+            return;
+        case MessageAction::Delete: {
+            const UltraIMDeleteChoices choices =
+                UltraIM_GetDeleteChoices(activeProvider_, message.conversationId, message.messageId);
+            if (!(choices.forMe && choices.forEveryone)) {
+                DeleteMessage(message, choices.forEveryone ? UltraIMDeleteScope::ForEveryone : UltraIMDeleteScope::ForMe);
+                return;
+            }
+            // Both can be done: which one, in a menu under the button.
+            if (!window_) return;
+            messageMenu_ = std::make_shared<UltraCanvasMenu>("cc-message-delete-menu", 0, 0, 200, 0);
+            messageMenu_->SetMenuType(MenuType::PopupMenu);
+            messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for me"), [this, message]() {
+                DeleteMessage(message, UltraIMDeleteScope::ForMe);
+            }));
+            messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for everyone"), [this, message]() {
+                DeleteMessage(message, UltraIMDeleteScope::ForEveryone);
+            }));
+            PopupElementSettings settings;
+            messageMenu_->OpenMenu(at, *window_, settings);
+            return;
+        }
+    }
 }
 
 void ChatCubeWindow::SaveAttachment(const UltraIMMessage& message) {
@@ -5363,6 +5867,8 @@ std::vector<ChatCubeSettingsWindow::Account> ChatCubeWindow::Accounts() const {
 
 void ChatCubeWindow::SignOutOf(const std::string& providerId) {
     if (providerId == providerId_) return;      // a ChatCube ID has nothing to sign out of
+    // Its chats leave the disk with it (ProviderOf still knows them here).
+    ForgetKeptOf(providerId);
     UltraIM_SignOut(providerId);
     // Its conversations leave the list, the open one with them.
     std::vector<std::string> gone;
@@ -5393,6 +5899,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
     const bool matrix = e.providerId == matrixProviderId_;
     const bool mastodon = e.providerId == mastodonProviderId_;
     const bool telegram = e.providerId == telegramProviderId_;
+    UpdateKept(e);
     switch (e.type) {
         case UltraIMEventType::MessageReceive:
             // Their message is here: they are no longer typing it.
@@ -5424,7 +5931,11 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 if (transfer && transfer->done == 0 && e.deliveryStatus != UltraIMDeliveryStatus::Sending)
                     messages_->ClearTransfer(e.message.clientMessageId);
             }
-            if (e.deliveryStatus == UltraIMDeliveryStatus::Failed) SetStatus(Tr("A message could not be sent."));
+            if (e.deliveryStatus == UltraIMDeliveryStatus::Failed) {
+                NoteSendFailure(e.message.clientMessageId, e.providerId, e.conversationId, e.errorText);
+                SetStatus(e.errorText.empty() ? Tr("A message could not be sent - click it for the details.")
+                                              : TrF("Not sent: {0} - click the message for the details.", e.errorText));
+            }
             break;
         case UltraIMEventType::ConversationUpdate: {
             fillingList_ = true;

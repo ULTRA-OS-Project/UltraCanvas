@@ -4,6 +4,9 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.11 - rlottie built from UltraCanvas/third_party/rlottie where the system has none (Windows, macOS)
+# Version: 0.1.10 - ChatCubeKeptChats.cpp: the kept chats on disk, encrypted with UltraCrypt
+# Version: 0.1.9 - ChatCubeLottie.cpp: Lottie stickers and animated emoji played through rlottie, when found
 # Version: 0.1.8 - ChatCubeFeatures.cpp, ChatCubeEmoji.cpp, ChatCubeLocationWindow.cpp: the feature icons
 # Version: 0.1.7 - Android: libChatCube.so with the providers linked in (android/)
 # Version: 0.1.6 - ChatCubeGroupWindow.cpp (the group editor)
@@ -31,6 +34,8 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeFeatures.cpp
     ui/ChatCubeEmoji.cpp
     ui/ChatCubeLocationWindow.cpp
+    ui/ChatCubeLottie.cpp
+    ui/ChatCubeKeptChats.cpp
     ui/ChatCubeControls.cpp
     ui/ChatCubeProfileWindow.cpp
     ui/ChatCubeGroupWindow.cpp
@@ -87,6 +92,40 @@ target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_LIBRARY} UltraIM UltraRTC U
 if(TARGET VideoFX)
     target_link_libraries(ChatCube PRIVATE VideoFX)
     target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAS_VIDEOFX=1)
+endif()
+# Telegram's animated stickers and animated emoji (.tgs, Lottie) play
+# through rlottie, and its zlib unpacks them. The system's rlottie is used
+# where there is one (Linux: librlottie-dev); elsewhere (MSYS2 and Homebrew
+# have no package) the copy in UltraCanvas/third_party/rlottie is built
+# with ChatCube. -DCHATCUBE_BUNDLED_RLOTTIE=OFF leaves it out: then animated
+# stickers show their preview picture or their emoji.
+option(CHATCUBE_BUNDLED_RLOTTIE "Build the bundled rlottie when the system has none" ON)
+find_package(PkgConfig QUIET)
+if(PKG_CONFIG_FOUND)
+    pkg_check_modules(CHATCUBE_RLOTTIE QUIET IMPORTED_TARGET rlottie)
+endif()
+find_package(ZLIB QUIET)
+set(_chatcube_rlottie_src ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/rlottie)
+if(NOT ZLIB_FOUND)
+    message(STATUS "  ChatCube: zlib NOT FOUND (animated stickers show their preview picture)")
+elseif(CHATCUBE_RLOTTIE_FOUND)
+    target_link_libraries(ChatCube PRIVATE PkgConfig::CHATCUBE_RLOTTIE ZLIB::ZLIB)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAS_RLOTTIE=1)
+    message(STATUS "  ChatCube: rlottie ${CHATCUBE_RLOTTIE_VERSION} (animated stickers play)")
+elseif(CHATCUBE_BUNDLED_RLOTTIE AND EXISTS ${_chatcube_rlottie_src}/CMakeLists.txt)
+    add_subdirectory(${_chatcube_rlottie_src}
+                     ${CMAKE_BINARY_DIR}/third_party/rlottie EXCLUDE_FROM_ALL)
+    target_link_libraries(ChatCube PRIVATE uc-rlottie ZLIB::ZLIB)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAS_RLOTTIE=1)
+    message(STATUS "  ChatCube: rlottie BUNDLED third_party/rlottie (animated stickers play)")
+else()
+    message(STATUS "  ChatCube: rlottie NOT FOUND (animated stickers show their preview picture)")
+endif()
+# The kept chats are saved encrypted with UltraCrypt; without it they stay
+# in memory only.
+if(TARGET UltraCrypt)
+    target_link_libraries(ChatCube PRIVATE UltraCrypt)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAS_ULTRACRYPT=1)
 endif()
 find_package(Threads REQUIRED)
 target_link_libraries(ChatCube PRIVATE Threads::Threads)

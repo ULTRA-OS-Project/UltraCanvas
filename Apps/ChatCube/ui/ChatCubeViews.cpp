@@ -1,5 +1,15 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.18 - a message that was not sent: its tooltip says why, when the window knows, and that a
+//                   click shows the report
+// Version: 0.2.17 - a message's date tooltip shows under its bubble, only while the pointer is on the
+//                   bubble: above the pointer it covered the action bar
+// Version: 0.2.16 - a Lottie sticker or animated emoji (Telegram's .tgs) plays in its bubble through
+//                   rlottie (ChatCubeLottie), the list repainting while one is in sight
+// Version: 0.2.15 - the hover action bar over a message (Reply, Edit, Copy, Delete as icons, drawn
+//                   as UltraFiler's icon menu over a file); a sticker or an animated emoji whose
+//                   file is no picture (a Telegram .tgs, a .webm) shows its preview picture, or its
+//                   emoji large when there is none
 // Version: 0.2.14 - the conversation list's rows are the chats of the providers its filter names
 // Version: 0.2.13 - MessageListView: says when it was scrolled (after the paint, posted) and whether
 //                   the last row's foot is in sight; ScrollToEnd reaches the foot of a row taller than the view
@@ -32,14 +42,17 @@
 #include "ChatCubeViews.h"
 #include "ChatCubeTheme.h"
 #include "ChatCubeLocationWindow.h"
+#include "ChatCubeLottie.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMapView.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraCanvasTooltipManager.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <cstdio>
 #include <ctime>
@@ -93,6 +106,16 @@ constexpr double kPlayMarkRadius = 22.0;
 // A sender's avatar beside their bubble in a group, and the room it takes.
 constexpr double kSenderAvatarRadius = 14.0;
 constexpr int   kSenderAvatarInset = 36;
+// The hover action bar: its buttons, the gap between them and the bar's
+// edge, how far it stands above the bubble's top edge, and how long Copy's
+// check mark shows.
+constexpr int   kActionButton = 24;
+constexpr int   kActionGap = 2;
+constexpr int   kActionPad = 3;
+constexpr int   kActionRise = 14;
+constexpr int   kActionFlashMs = 700;
+// A sticker that is only its emoji (no picture to show): this large.
+constexpr float kStickerEmojiFont = 40.0f;
 
 // ---- conversation rows -------------------------------------------------------
 constexpr int   kRowHeight = 64;
@@ -178,13 +201,25 @@ std::string StatusWords(UltraIMDeliveryStatus status) {
 
 // The words of a bubble: the text, a caption under a picture (none when
 // there is none), a file's name and size, a voice message's length.
+const std::string& PicturePath(const UltraIMMessage& m);
+
+// A sticker that is a Lottie animation this ChatCube can play (a Telegram
+// .tgs, here): its file; "" for any other message.
+const std::string& LottiePath(const UltraIMMessage& m) {
+    static const std::string none;
+    const UltraIMAttachment& a = m.attachment;
+    if (m.type != UltraIMMessageType::Sticker || a.localPath.empty() || !LottieAvailable()) return none;
+    return a.mimeType == "application/x-tgsticker" || IsLottieFile(a.localPath) ? a.localPath : none;
+}
+
 std::string MessageText(const UltraIMMessage& m) {
     const UltraIMAttachment& a = m.attachment;
     switch (m.type) {
         case UltraIMMessageType::Text:        return m.text;
         case UltraIMMessageType::Image:       return m.text;
         case UltraIMMessageType::Video:       return m.text;
-        case UltraIMMessageType::Sticker:     return a.localPath.empty() ? m.text : std::string();
+        case UltraIMMessageType::Sticker:
+            return PicturePath(m).empty() && LottiePath(m).empty() ? m.text : std::string();
         case UltraIMMessageType::File: {
             std::string line = a.fileName.empty() ? Tr("File") : a.fileName;
             if (a.fileSizeBytes > 0) line += "  " + FormatSize(a.fileSizeBytes);
@@ -215,6 +250,22 @@ const std::string& PicturePath(const UltraIMMessage& m) {
         if (m.attachment.isDownloaded && !m.attachment.localPath.empty() && IsPictureFileName(m.attachment.localPath))
             return m.attachment.localPath;
         return m.attachment.thumbnailPath;
+    }
+    if (m.type == UltraIMMessageType::Sticker) {
+        // A Telegram animated sticker or emoji (.tgs, Lottie) or a video
+        // sticker (.webm) cannot be drawn as a picture: its preview can.
+        auto drawable = [](const std::string& path) {
+            const size_t dot = path.find_last_of('.');
+            if (dot == std::string::npos || path.find_first_of("/\\", dot) != std::string::npos) return true;
+            std::string ext = path.substr(dot + 1);
+            for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return ext != "tgs" && ext != "webm" && ext != "mp4" && ext != "json" && ext != "lottie";
+        };
+        const UltraIMAttachment& a = m.attachment;
+        const bool animation = a.mimeType == "application/x-tgsticker" || a.mimeType.rfind("video/", 0) == 0;
+        if (!a.localPath.empty() && !animation && drawable(a.localPath)) return a.localPath;
+        static const std::string none;
+        return !a.thumbnailPath.empty() && drawable(a.thumbnailPath) ? a.thumbnailPath : none;
     }
     return m.attachment.localPath.empty() ? m.attachment.thumbnailPath : m.attachment.localPath;
 }
@@ -318,7 +369,8 @@ bool LocationOf(const UltraIMMessage& message, MapPlace& place) {
 
 bool HasPicture(const UltraIMMessage& message) {
     return message.type == UltraIMMessageType::Image || message.type == UltraIMMessageType::Video ||
-           (message.type == UltraIMMessageType::Sticker && !message.attachment.localPath.empty()) ||
+           (message.type == UltraIMMessageType::Sticker &&
+            (!PicturePath(message).empty() || !LottiePath(message).empty())) ||
            (message.type == UltraIMMessageType::File && !PicturePath(message).empty());
 }
 
@@ -493,7 +545,13 @@ ListDataValue MessageListModel::GetData(const ListIndex& index, ListDataRole rol
     if (role == ListDataRole::ToolTipRole && r.kind == MessageRow::Kind::Message) {
         // When, and for our own message how far it got.
         std::string tip = FormatDate(r.message.timestampMs) + " " + FormatTime(r.message.timestampMs);
-        if (r.message.isOwn) tip += "\n" + StatusWords(r.message.deliveryStatus);
+        if (r.message.isOwn && r.message.deliveryStatus == UltraIMDeliveryStatus::Failed) {
+            const std::string why = failureReason ? failureReason(r.message.clientMessageId) : std::string();
+            tip += "\n" + (why.empty() ? StatusWords(r.message.deliveryStatus) : TrF("Not sent: {0}", why));
+            tip += "\n" + Tr("Click for the details");
+        } else if (r.message.isOwn) {
+            tip += "\n" + StatusWords(r.message.deliveryStatus);
+        }
         if (r.message.isEdited) tip += "\n" + Tr("edited");
         return tip;
     }
@@ -509,6 +567,7 @@ void MessageBubbleDelegate::SetViewWidth(int width) {
     viewWidth_ = width;
     measured_.clear();
     media_.clear();
+    bubble_.clear();
     // The list laid its rows out with the estimates of the old width (a
     // picture's height follows the bubble's width): lay out again.
     if (onHeightsChanged) onHeightsChanged();
@@ -577,6 +636,17 @@ bool MessageBubbleDelegate::MediaRect(const IListModel* model, int row, Rect2Di&
     return true;
 }
 
+bool MessageBubbleDelegate::BubbleRect(const IListModel* model, int row, Rect2Di& outRect) const {
+    const auto* messages = dynamic_cast<const MessageListModel*>(model);
+    if (!messages || row < 0 || row >= messages->GetRowCount()) return false;
+    const MessageRow& r = messages->Rows()[static_cast<size_t>(row)];
+    if (r.kind != MessageRow::Kind::Message) return false;
+    auto it = bubble_.find(r.message.clientMessageId);
+    if (it == bubble_.end()) return false;
+    outRect = it->second;
+    return true;
+}
+
 int MessageBubbleDelegate::GetRowHeight(const IListModel* model, int row) const {
     const auto* messages = dynamic_cast<const MessageListModel*>(model);
     if (!messages || row < 0 || row >= messages->GetRowCount()) return 24;
@@ -636,9 +706,12 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     const int maxText = BubbleMaxWidth() - 2 * kBubblePadH - inset - textInset;
     const bool quoted = !m.replyTo.messageId.empty();
 
+    // A sticker with no picture to show (an animated emoji whose preview has
+    // not come, or has none that can be drawn) is its emoji, large.
+    const float bodyFont = m.type == UltraIMMessageType::Sticker && !picture ? kStickerEmojiFont : kBodyFont;
     // Measure the text as it will be drawn: a file's name is bold, and
     // measured so, or it runs out of its bubble.
-    ctx->SetFontSize(kBodyFont);
+    ctx->SetFontSize(bodyFont);
     ctx->SetFontWeight(m.type == UltraIMMessageType::File ? FontWeight::Bold : FontWeight::Normal);
     ctx->SetTextWrap(TextWrap::WrapWordChar);
     const Size2Di textSize = text.empty() ? Size2Di(0, 0) : ctx->GetTextDimensions(text, Size2Di(maxText, 0));
@@ -691,6 +764,8 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
 
     const double left = m.isOwn ? cell.x + cell.width - kRowPadH - bubbleWidth : cell.x + kRowPadH + inset;
     const Rect2Dd bubble(left, cell.y + kRowPadV, bubbleWidth, bubbleHeight);
+    bubble_[m.clientMessageId] = Rect2Di(static_cast<int>(bubble.x - cell.x), static_cast<int>(bubble.y - cell.y),
+                                         bubbleWidth, bubbleHeight);
     // Ours on the accent's tint with no border; theirs on the panel with a
     // hairline, so both sit on the ground without a frame around them.
     if (m.isOwn) ctx->DrawFilledRectangle(bubble, look.bubbleOwn, 0.0f, Colors::Transparent, kBubbleRadius);
@@ -748,7 +823,14 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
             DrawMap(ctx, box, at, place.zoom, &at, true);
             ctx->DrawFilledRectangle(box, Colors::Transparent, 1.0f, m.isOwn ? Color(0, 0, 0, 40) : look.line, 0.0f);
         }
-        const bool painted = location || PaintPicture(ctx, PicturePath(m), box, kPictureRadius);
+        // A Lottie sticker plays; the list repaints while one is in sight.
+        const std::string& lottie = location ? std::string() : LottiePath(m);
+        bool painted = false;
+        if (!lottie.empty() && PaintLottie(ctx, lottie, box)) {
+            painted = true;
+            animating_ = true;
+        }
+        if (!painted) painted = location || PaintPicture(ctx, PicturePath(m), box, kPictureRadius);
         if (!painted) {
             ctx->DrawFilledRectangle(box, look.well, 0.0f, Colors::Transparent, kPictureRadius);
             std::string waiting;
@@ -806,7 +888,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
                       m.isOwn ? look.bubbleOwnInk : look.ink);
     }
     if (!text.empty()) {
-        ctx->SetFontSize(kBodyFont);
+        ctx->SetFontSize(bodyFont);
         ctx->SetFontWeight(m.type == UltraIMMessageType::File ? FontWeight::Bold : FontWeight::Normal);
         ctx->SetTextWrap(TextWrap::WrapWordChar);
         ctx->SetTextAlignment(TextAlignment::Left);
@@ -818,7 +900,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         // first with an ellipsis - every wrapped message, on a phone nearly
         // all of them. The text is top-aligned, so the slack draws nothing.
         ctx->DrawTextInRect(text, Rect2Dd(x + textInset, y + (bodyHeight - textSize.height) / 2.0, maxText,
-                                          textSize.height + kBodyFont));
+                                          textSize.height + bodyFont));
     }
     y += bodyHeight;
 
@@ -884,6 +966,18 @@ void MessageListView::ScrollToEnd() {
 
 void MessageListView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
     UltraCanvasListView::Render(ctx, dirtyRect);
+    // Over the rows, in the clip the list left for them.
+    PaintActionBar(ctx);
+    // A sticker playing in sight: paint again when its next frame is due.
+    if (bubbles_ && bubbles_->TakeAnimating() && repaintTimer_ == InvalidTimerId) {
+        if (auto* app = UltraCanvasApplication::GetInstance()) {
+            repaintTimer_ = app->StartTimer(static_cast<unsigned int>(LottieFrameIntervalMs()), false,
+                                            [this](TimerId) {
+                                                repaintTimer_ = InvalidTimerId;
+                                                RequestRedraw();
+                                            });
+        }
+    }
     const int offset = GetVerticalScrollOffset();
     if (offset == reportedOffset_ || !onScrolled) return;
     reportedOffset_ = offset;
@@ -898,6 +992,332 @@ void MessageListView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         auto* list = static_cast<MessageListView*>(element.get());
         if (list->onScrolled) list->onScrolled(list->IsAtEnd());
     });
+}
+
+// ---- the hover action bar ----------------------------------------------------
+
+namespace {
+
+std::string ActionWords(MessageAction action) {
+    switch (action) {
+        case MessageAction::Reply:  return Tr("Reply");
+        case MessageAction::Edit:   return Tr("Edit");
+        case MessageAction::Copy:   return Tr("Copy text");
+        case MessageAction::Delete: return Tr("Delete");
+    }
+    return std::string();
+}
+
+// Small vector glyphs, as UltraFiler's icon menu draws its own: no icon
+// files, crisp at any scale.
+void PaintActionGlyph(IRenderContext* ctx, MessageAction action, const Rect2Di& button, const Color& ink) {
+    const double cx = button.x + button.width / 2.0;
+    const double cy = button.y + button.height / 2.0;
+    const double r = button.width * 0.24;
+    ctx->SetStrokePaint(ink);
+    ctx->SetStrokeWidth(1.5f);
+    switch (action) {
+        case MessageAction::Reply: {
+            // An arrow pointing back to the left, its shaft bending down.
+            const double tipX = cx - r * 1.2, tipY = cy - r * 0.3;
+            ctx->DrawLine(Point2Dd(tipX, tipY), Point2Dd(tipX + r * 0.7, tipY - r * 0.7));
+            ctx->DrawLine(Point2Dd(tipX, tipY), Point2Dd(tipX + r * 0.7, tipY + r * 0.7));
+            const double bend = r * 0.9;
+            const Point2Dd centre(cx + r * 0.3, tipY + bend);
+            ctx->DrawLine(Point2Dd(tipX, tipY), Point2Dd(centre.x, tipY));
+            Point2Dd last(centre.x, tipY);
+            for (int i = 1; i <= 8; ++i) {
+                const double t = 3.14159265358979 / 2.0 * i / 8.0;
+                const Point2Dd p(centre.x + bend * std::sin(t), centre.y - bend * std::cos(t));
+                ctx->DrawLine(last, p);
+                last = p;
+            }
+            break;
+        }
+        case MessageAction::Edit: {
+            // A pencil, slanted: its body, its tip and the end cap.
+            const Point2Dd a(cx - r * 1.0, cy + r * 1.0);   // the tip
+            const Point2Dd b(cx + r * 0.8, cy - r * 0.8);   // the cap's middle
+            const double w = r * 0.35;                      // half the body's width, across
+            const Point2Dd n(w * 0.7071, w * 0.7071);       // across the body
+            const Point2Dd neck1(a.x + r * 0.45 + n.x, a.y - r * 0.45 + n.y);
+            const Point2Dd neck2(a.x + r * 0.45 - n.x, a.y - r * 0.45 - n.y);
+            ctx->DrawLine(a, neck1);
+            ctx->DrawLine(a, neck2);
+            ctx->DrawLine(neck1, Point2Dd(b.x + n.x, b.y + n.y));
+            ctx->DrawLine(neck2, Point2Dd(b.x - n.x, b.y - n.y));
+            ctx->DrawLine(Point2Dd(b.x + n.x, b.y + n.y), Point2Dd(b.x - n.x, b.y - n.y));
+            break;
+        }
+        case MessageAction::Copy:
+            // Two overlapping sheets.
+            ctx->DrawRectangle(Rect2Dd(cx - r, cy - r * 1.2, r * 1.4, r * 1.7));
+            ctx->DrawRectangle(Rect2Dd(cx - r * 0.4, cy - r * 0.5, r * 1.4, r * 1.7));
+            break;
+        case MessageAction::Delete:
+            // A bin: its body, lid and handle.
+            ctx->DrawRectangle(Rect2Dd(cx - r * 0.8, cy - r * 0.5, r * 1.6, r * 1.6));
+            ctx->DrawLine(Point2Dd(cx - r * 1.1, cy - r * 0.5), Point2Dd(cx + r * 1.1, cy - r * 0.5));
+            ctx->DrawLine(Point2Dd(cx - r * 0.35, cy - r * 0.5), Point2Dd(cx - r * 0.35, cy - r * 0.95));
+            ctx->DrawLine(Point2Dd(cx - r * 0.35, cy - r * 0.95), Point2Dd(cx + r * 0.35, cy - r * 0.95));
+            ctx->DrawLine(Point2Dd(cx + r * 0.35, cy - r * 0.95), Point2Dd(cx + r * 0.35, cy - r * 0.5));
+            break;
+    }
+}
+
+} // namespace
+
+MessageListView::~MessageListView() {
+    StopFlash();
+    if (repaintTimer_ != InvalidTimerId)
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(repaintTimer_);
+}
+
+void MessageListView::SetActionBarEnabled(bool enabled) {
+    if (actionBar_ == enabled) return;
+    actionBar_ = enabled;
+    barRow_ = -1;
+    barHits_.clear();
+    RequestRedraw();
+}
+
+Rect2Di MessageListView::RowsArea() const {
+    // No header: the rows start inside the border and the padding.
+    const ScrollMetrics m = GetScrollMetrics();
+    return Rect2Di(GetBorderLeftWidth() + GetPaddingLeft(), GetBorderTopWidth() + GetPaddingTop(), m.viewportWidth,
+                   m.viewportHeight);
+}
+
+int MessageListView::RowAt(int y) const {
+    const int count = GetModel() ? GetModel()->GetRowCount() : 0;
+    const Rect2Di area = RowsArea();
+    if (count <= 0 || y < area.y || y >= area.y + area.height) return -1;
+    // The rows run down in order: the last one whose top is at or above y.
+    int lo = 0, hi = count - 1, found = -1;
+    while (lo <= hi) {
+        const int mid = lo + (hi - lo) / 2;
+        if (GetCellRect(mid, 0).y <= y) {
+            found = mid;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    if (found < 0) return -1;
+    const Rect2Di cell = GetCellRect(found, 0);
+    return y < cell.y + cell.height ? found : -1;
+}
+
+bool MessageListView::ActionBarRect(int row, Rect2Di& bar) const {
+    Rect2Di bubble;
+    if (!bubbles_ || !bubbles_->BubbleRect(GetModel(), row, bubble)) return false;
+    const Rect2Di cell = GetCellRect(row, 0);
+    if (cell.width <= 0) return false;
+    const Rect2Di viewport = RowsArea();
+    const int width = 4 * kActionButton + 3 * kActionGap + 2 * kActionPad;
+    const int height = kActionButton + 2 * kActionPad;
+    const int bubbleLeft = cell.x + bubble.x;
+    const int bubbleRight = bubbleLeft + bubble.width;
+    const int bubbleTop = cell.y + bubble.y;
+    if (bubbleTop + bubble.height < viewport.y || bubbleTop > viewport.y + viewport.height) return false;
+    // At the bubble's top right corner, standing over its edge as a tooltip
+    // does; inside the rows, and never left of the bubble's own left edge.
+    int x = bubbleRight - width - 8;
+    x = std::max(x, bubbleLeft);
+    x = std::min(x, viewport.x + viewport.width - width - 2);
+    x = std::max(x, viewport.x + 2);
+    int y = bubbleTop - kActionRise;
+    y = std::max(y, viewport.y + 2);
+    y = std::min(y, bubbleTop + bubble.height - height / 2);
+    bar = Rect2Di(x, y, width, height);
+    return true;
+}
+
+void MessageListView::PaintActionBar(IRenderContext* ctx) {
+    barHits_.clear();
+    if (!actionBar_ || barRow_ < 0 || !GetModel() || barRow_ >= GetModel()->GetRowCount()) return;
+    Rect2Di bar;
+    if (!ActionBarRect(barRow_, bar)) return;
+    const Look look = CurrentLook();
+    // The bar: the panel with a hairline and a soft shadow under it.
+    ctx->DrawFilledRectangle(Rect2Dd(bar.x + 1, bar.y + 2, bar.width, bar.height), Color(0, 0, 0, 28), 0.0f,
+                             Colors::Transparent, 8.0f);
+    ctx->DrawFilledRectangle(Rect2Dd(bar), look.panel, 1.0f, look.lineStrong, 8.0f);
+    static const MessageAction kActions[] = {MessageAction::Reply, MessageAction::Edit, MessageAction::Copy,
+                                             MessageAction::Delete};
+    int x = bar.x + kActionPad;
+    const int y = bar.y + kActionPad;
+    for (MessageAction a : kActions) {
+        const Rect2Di button(x, y, kActionButton, kActionButton);
+        const bool enabled = !actionEnabled || actionEnabled(barRow_, a);
+        const int index = static_cast<int>(a);
+        double phase = -1.0;
+        if (flashRow_ == barRow_ && flashAction_ == index) {
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
+                                                                        flashStart_).count();
+            if (ms < kActionFlashMs) phase = ms / kActionFlashMs;
+        }
+        if (phase >= 0.0) {
+            // Done: the accent with a check mark that pops in, then back.
+            ctx->DrawFilledRectangle(Rect2Dd(button), look.accent, 0.0f, Colors::Transparent, 5.0f);
+            const double pop = 1.0 + 0.3 * std::sin(3.14159265358979 * std::min(1.0, phase / 0.3));
+            const double cx = button.x + button.width / 2.0, cy = button.y + button.height / 2.0;
+            const double r = button.width * 0.24 * pop;
+            ctx->SetStrokePaint(look.onAccent);
+            ctx->SetStrokeWidth(1.8f);
+            ctx->DrawLine(Point2Dd(cx - r, cy), Point2Dd(cx - r * 0.3, cy + r * 0.7));
+            ctx->DrawLine(Point2Dd(cx - r * 0.3, cy + r * 0.7), Point2Dd(cx + r, cy - r * 0.7));
+        } else {
+            Color ink = look.ink;
+            if (enabled && hotAction_ == index) {
+                const bool held = pressedAction_ == index;
+                const Color fill = a == MessageAction::Delete ? look.danger : (held ? look.pressed : look.hover);
+                ctx->DrawFilledRectangle(Rect2Dd(button), fill, 0.0f, Colors::Transparent, 5.0f);
+                if (a == MessageAction::Delete) ink = Color(255, 255, 255, 255);
+            }
+            if (!enabled) ink.a = static_cast<uint8_t>(ink.a * 0.35);
+            PaintActionGlyph(ctx, a, button, ink);
+        }
+        barHits_.push_back({button, a, enabled});
+        x += kActionButton + kActionGap;
+    }
+}
+
+void MessageListView::ShowDateTip(int row, const Point2Di& pointer) {
+    Rect2Di bubble;
+    const Rect2Di cell = row >= 0 ? GetCellRect(row, 0) : Rect2Di();
+    const bool onBubble = row >= 0 && bubbles_ && bubbles_->BubbleRect(GetModel(), row, bubble) &&
+                          Rect2Di(cell.x + bubble.x, cell.y + bubble.y, bubble.width, bubble.height).Contains(pointer);
+    if (!onBubble) {
+        if (tipRow_ >= 0) UltraCanvasTooltipManager::HideTooltip();
+        tipRow_ = -1;
+        return;
+    }
+    if (row == tipRow_) return;
+    tipRow_ = row;
+    const std::string text = GetTooltipTextAt(row, 0);
+    if (text.empty() || !GetWindow()) return;
+    // The manager puts a tooltip above the pointer - over the bar at the
+    // bubble's top. Here its top is a little under the bubble's foot: told
+    // once to measure it, then where its body goes (the same text, so no
+    // second layout).
+    const Point2Df origin = GetPositionInWindow();
+    const int footY = static_cast<int>(origin.y) + cell.y + bubble.y + bubble.height;
+    const int x = static_cast<int>(origin.x) + pointer.x;
+    UltraCanvasTooltipManager::UpdateAndShowTooltip(GetWindow(), text, Point2Di(x, footY));
+    const int height = UltraCanvasTooltipManager::GetTooltipSize().height;
+    const int offsetY = UltraCanvasTooltipManager::GetStyle().offsetY;
+    UltraCanvasTooltipManager::UpdateAndShowTooltip(GetWindow(), text, Point2Di(x, footY + 6 + offsetY + height));
+}
+
+void MessageListView::FlashAction(int row, MessageAction action) {
+    auto* app = UltraCanvasApplication::GetInstance();
+    if (!app) return;
+    StopFlash();
+    flashRow_ = row;
+    flashAction_ = static_cast<int>(action);
+    flashStart_ = std::chrono::steady_clock::now();
+    flashTimer_ = app->StartTimer(30, true, [this](TimerId) {
+        if (std::chrono::steady_clock::now() - flashStart_ >= std::chrono::milliseconds(kActionFlashMs)) StopFlash();
+        RequestRedraw();
+    });
+    RequestRedraw();
+}
+
+void MessageListView::StopFlash() {
+    flashRow_ = -1;
+    flashAction_ = -1;
+    if (flashTimer_ == InvalidTimerId) return;
+    if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(flashTimer_);
+    flashTimer_ = InvalidTimerId;
+}
+
+bool MessageListView::OnEvent(const UCEvent& event) {
+    if (!actionBar_ || IsDisabled() || !IsVisible()) return UltraCanvasListView::OnEvent(event);
+    auto buttonAt = [this](const Point2Di& p) -> int {
+        for (size_t i = 0; i < barHits_.size(); ++i)
+            if (barHits_[i].rect.Contains(p)) return static_cast<int>(i);
+        return -1;
+    };
+    auto setHot = [this](int hot, const UCEvent& e) {
+        const int action = hot >= 0 ? static_cast<int>(barHits_[static_cast<size_t>(hot)].action) : -1;
+        if (action == hotAction_) return;
+        hotAction_ = action;
+        tipRow_ = -1;      // the button's tooltip in place of the date's
+        if (hot >= 0) {
+            const ActionHit& hit = barHits_[static_cast<size_t>(hot)];
+            std::string words = ActionWords(hit.action);
+            if (!hit.enabled) words += " - " + Tr("not for this message");
+            UltraCanvasTooltipManager::UpdateAndShowTooltip(GetWindow(), words, e.pointerWindow);
+        } else {
+            UltraCanvasTooltipManager::HideTooltip();
+        }
+        RequestRedraw();
+    };
+    Rect2Di bar;
+    const bool overBar = barRow_ >= 0 && ActionBarRect(barRow_, bar) && bar.Contains(event.pointer);
+    switch (event.type) {
+        case UCEventType::MouseMove: {
+            if (overBar) {
+                // The bar stands over the row above: the pointer on it keeps
+                // the bar of the message it belongs to.
+                setHot(buttonAt(event.pointer), event);
+                return true;
+            }
+            setHot(-1, event);
+            pressedAction_ = -1;
+            const bool handled = UltraCanvasListView::OnEvent(event);
+            int row = Contains(event.pointer) ? RowAt(event.pointer.y) : -1;
+            Rect2Di probe;
+            if (row >= 0 && !ActionBarRect(row, probe)) row = -1;   // a date, or a row not painted
+            if (row != barRow_) {
+                barRow_ = row;
+                RequestRedraw();
+            }
+            ShowDateTip(row, event.pointer);
+            return handled;
+        }
+        case UCEventType::MouseLeave:
+            setHot(-1, event);
+            ShowDateTip(-1, event.pointer);
+            pressedAction_ = -1;
+            if (barRow_ >= 0) {
+                barRow_ = -1;
+                RequestRedraw();
+            }
+            return UltraCanvasListView::OnEvent(event);
+        case UCEventType::MouseDown:
+        case UCEventType::MouseDoubleClick:
+            if (!overBar) break;
+            // On the bar: its button's, never the row's (no selection, no
+            // edit by a double click, no context menu).
+            if (event.button == UCMouseButton::Left) {
+                pressedAction_ = buttonAt(event.pointer) >= 0
+                                     ? static_cast<int>(barHits_[static_cast<size_t>(buttonAt(event.pointer))].action)
+                                     : -1;
+                RequestRedraw();
+            }
+            return true;
+        case UCEventType::MouseUp: {
+            if (pressedAction_ < 0) break;
+            const int pressed = pressedAction_;
+            pressedAction_ = -1;
+            RequestRedraw();
+            const int hot = overBar ? buttonAt(event.pointer) : -1;
+            if (hot < 0) return true;
+            const ActionHit hit = barHits_[static_cast<size_t>(hot)];
+            if (static_cast<int>(hit.action) != pressed || !hit.enabled) return true;
+            UltraCanvasTooltipManager::HideTooltipImmediately();
+            const Point2Df origin = GetPositionInWindow();
+            const Point2Di under(static_cast<int>(origin.x) + hit.rect.x,
+                                 static_cast<int>(origin.y) + hit.rect.y + hit.rect.height + 2);
+            if (onMessageAction) onMessageAction(barRow_, hit.action, under);
+            return true;
+        }
+        default:
+            break;
+    }
+    return UltraCanvasListView::OnEvent(event);
 }
 
 // ============================================================================
