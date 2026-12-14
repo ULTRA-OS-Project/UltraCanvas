@@ -1871,7 +1871,8 @@ endif()
 # ===== PROFILE PICTURE TEST =====
 # The profile picture without a display: initials and their colour, the
 # frame's square, CropProfilePicture as JPEG and PNG, the cropper's drag,
-# wheel and keys, the editor row's buttons, the two registry names.
+# wheel and keys, the cropper and a preview drawn at 120% (the picture in the
+# circle), the editor row's buttons, the two registry names.
 # Uses the widget's typed API: only with it compiled into the core (ULTRACANVAS_WIDGETS).
 get_property(uc_widgets_in GLOBAL PROPERTY ULTRACANVAS_WIDGETS_COMPILED_IN)
 if(TARGET UltraCanvas AND "ProfilePicture" IN_LIST uc_widgets_in)

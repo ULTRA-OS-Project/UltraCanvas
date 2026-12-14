@@ -16,12 +16,16 @@
 //  - The cropper: a drag moves the picture with the pointer (the frame the
 //    other way), the wheel zooms within 1 .. the maximum, a key without the
 //    focus does nothing; every change is reported.
+//  - At a fractional scale (120%): the cropper shows the picture in its
+//    circle and a preview at zoom 1 shows it too, where both drew nothing;
+//    DrawPartOfPixmap draws the part of a source rectangle on the pixmap.
 //  - The picture and the editor row: SetPicturePath shows "Change picture"
 //    and Remove, RemovePicture reports "" and goes back to "Choose a picture".
 //  - The element registry: "profile-picture" and "profile-picture-editor".
 //
+// Version: 1.1.0 - drawn at 120%: the cropper and the previews show the picture
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProfilePicture.h"
@@ -30,6 +34,9 @@
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasRenderContext.h"
+
+#include <cairo/cairo.h>
 
 #include <cmath>
 #include <cstdio>
@@ -85,6 +92,26 @@ Pixel PixelOf(const std::string& path, int x, int y, int* width = nullptr) {
     if (!pm || !pm->IsValid()) return p;
     pm->Flush();
     const uint32_t v = pm->GetPixelData()[static_cast<size_t>(y) * pm->GetRawWidth() + x];
+    p.a = (v >> 24) & 0xFF;
+    auto un = [&](int c) { return p.a ? c * 255 / p.a : 0; };
+    p.b = un(v & 0xFF);
+    p.g = un((v >> 8) & 0xFF);
+    p.r = un((v >> 16) & 0xFF);
+    return p;
+}
+
+// The pixel of a context's surface under the element point (x, y), at
+// `scale` device pixels a point, as straight B, G, R, A.
+Pixel SurfacePixel(IRenderContext* ctx, double x, double y, double scale) {
+    Pixel p;
+    auto* cr = ctx ? static_cast<cairo_t*>(ctx->GetNativeContext()) : nullptr;
+    if (!cr) return p;
+    cairo_surface_t* s = cairo_get_target(cr);
+    cairo_surface_flush(s);
+    const int rx = static_cast<int>(x * scale), ry = static_cast<int>(y * scale);
+    if (rx < 0 || ry < 0 || rx >= cairo_image_surface_get_width(s) || ry >= cairo_image_surface_get_height(s)) return p;
+    const unsigned char* row = cairo_image_surface_get_data(s) + static_cast<size_t>(ry) * cairo_image_surface_get_stride(s);
+    const uint32_t v = reinterpret_cast<const uint32_t*>(row)[rx];
     p.a = (v >> 24) & 0xFF;
     auto un = [&](int c) { return p.a ? c * 255 / p.a : 0; };
     p.b = un(v & 0xFF);
@@ -272,6 +299,63 @@ int main() {
         const ProfilePictureFrame before = cropper->GetFrame();
         Check(!cropper->OnEvent(key) && cropper->GetFrame() == before, "a key without the focus does nothing");
         Check(!cropper->SetSourcePath(PathToUtf8(dir / "notes.txt")), "a file that is no picture is refused");
+    }
+
+    // At 120% the picture is decoded at 480 x 240 raw pixels and its pixmap
+    // reports 399 x 199 (480 / 1.2 truncated): the cropper's whole picture
+    // and the previews' full-height square were refused as reaching past it,
+    // and the cropper stayed black while the previews showed only once the
+    // slider had zoomed in.
+    std::printf("Drawn at a fractional scale (120%%)\n");
+    {
+        constexpr double kScale = 1.2;
+        cairo_surface_t* screen = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 288, 288);
+        cairo_surface_set_device_scale(screen, kScale, kScale);
+
+        auto cropper = std::make_shared<UltraCanvasProfilePictureCropper>("ScaledCropper", 0, 0, 240, 240);
+        Check(cropper->SetSourcePath(source), "the cropper reads the picture");
+        auto cropperCtx = CreateRenderContext(Size2Di(240, 240), screen);
+        Check(cropperCtx && std::abs(cropperCtx->GetDeviceScale() - kScale) < 1e-6, "a context at 1.2");
+        if (cropperCtx) {
+            cropper->Render(cropperCtx.get(), Rect2Df(0, 0, 240, 240));
+            // The circle spans 20 .. 220 and shows picture x 100 .. 300:
+            // element x 70 is picture x 150 (red), 170 is 250 (blue).
+            const Pixel left = SurfacePixel(cropperCtx.get(), 70, 120, kScale);
+            const Pixel right = SurfacePixel(cropperCtx.get(), 170, 120, kScale);
+            Check(left.r > 230 && left.g < 30 && left.b < 30 && right.b > 230 && right.r < 30,
+                  "the cropper shows the picture in its circle (left " + std::to_string(left.r) + "," +
+                      std::to_string(left.g) + "," + std::to_string(left.b) + ")");
+        }
+
+        auto preview = std::make_shared<UltraCanvasProfilePicture>("ScaledPreview", 0, 0, 40, 40);
+        preview->SetPictureFrame(source, ProfilePictureFrame{});
+        auto previewCtx = CreateRenderContext(Size2Di(40, 40), screen);
+        if (previewCtx) {
+            preview->Render(previewCtx.get(), Rect2Df(0, 0, 40, 40));
+            // Zoom 1: the square is the middle 200 x 200, the full height.
+            const Pixel left = SurfacePixel(previewCtx.get(), 10, 20, kScale);
+            const Pixel right = SurfacePixel(previewCtx.get(), 30, 20, kScale);
+            Check(left.r > 230 && left.g < 30 && left.b < 30 && right.b > 230 && right.r < 30,
+                  "a preview at zoom 1 shows the picture, not the initials' colour");
+        }
+
+        // Asked for more than the pixmap has, DrawPartOfPixmap draws what it has
+        // in the matching part of the destination, and nothing for a rectangle
+        // wholly off it.
+        auto pixmapCtx = CreateRenderContext(Size2Di(100, 50), nullptr);
+        UCImagePtr image = UCImage::Get(source);
+        auto pixmap = image ? image->GetPixmap(0, 0, ImageFitMode::Contain, 1.0f) : nullptr;
+        if (pixmapCtx && pixmap) {
+            // The right half (blue) and as much again past the edge, into 100 x 50.
+            pixmapCtx->DrawPartOfPixmap(*pixmap, Rect2Dd(200, 0, 400, 200), Rect2Dd(0, 0, 100, 50));
+            const Pixel inside = SurfacePixel(pixmapCtx.get(), 25, 25, 1.0);
+            const Pixel past = SurfacePixel(pixmapCtx.get(), 75, 25, 1.0);
+            Check(inside.b > 230 && inside.a == 255 && past.a == 0,
+                  "a source rectangle past the edge draws the part on the pixmap, in proportion");
+            pixmapCtx->DrawPartOfPixmap(*pixmap, Rect2Dd(500, 0, 50, 50), Rect2Dd(50, 0, 50, 50));
+            Check(SurfacePixel(pixmapCtx.get(), 75, 25, 1.0).a == 0, "and one wholly off it draws nothing");
+        }
+        cairo_surface_destroy(screen);
     }
 
     std::printf("The picture and the editor row\n");
