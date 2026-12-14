@@ -45,6 +45,10 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.22.0 - DesktopLaunchOptions: LaunchApplication as administrator and, on Windows,
+//                  in a compatibility mode (CanLaunchAsAdministrator, CompatibilityModes);
+//                  ApplicationEntryFromFile - a program, shortcut or desktop entry a person
+//                  dropped on a launcher
 // Version: 1.21.0 - DesktopDeviceActivity::batterySecondsToEmpty and batterySecondsToFull: the
 //                  time the battery lasts or takes to fill, where the system says (-1 else)
 // Version: 1.20.0 - DesktopScreenInfo::scale and DesktopScreenImage::scale: capture pixels per
@@ -292,6 +296,25 @@ namespace UltraCanvas {
     // shows it as the badge on the mail icon. The transport is a small JSON
     // file per application in NoticesDirectory(), so a publisher needs no
     // link to the desktop and the desktop needs no link to the publisher.
+    // How LaunchApplication starts an application beyond its entry: as
+    // administrator (Windows: the UAC prompt; Linux: pkexec) and, on Windows,
+    // in a compatibility mode - one of CompatibilityModes()' ids, handed to
+    // the program as the __COMPAT_LAYER variable, which is what Explorer's
+    // Compatibility tab sets, here for this start alone and without touching
+    // the registry. Empty: neither.
+    struct DesktopLaunchOptions {
+        bool asAdministrator = false;
+        std::string compatibilityMode;   // "WIN7RTM", "WINXPSP3" ... or ""
+        bool Any() const { return asAdministrator || !compatibilityMode.empty(); }
+    };
+
+    // A compatibility mode a launcher offers: the id that goes into
+    // DesktopLaunchOptions and the name a person reads ("Windows 7").
+    struct DesktopCompatibilityMode {
+        std::string id;
+        std::string name;
+    };
+
     struct DesktopNotice {
         std::string application;        // the publisher's name, as it was given
         int         count = 0;
@@ -507,6 +530,29 @@ namespace UltraCanvas {
         static bool LaunchApplication(const UCDesktopEntry& entry,
                                       const std::vector<std::string>& files = {},
                                       std::string* error = nullptr);
+        // The same, as `options` ask (as administrator, a compatibility
+        // mode); with none it is the call above. A Microsoft Store
+        // application takes neither and fails with the reason.
+        static bool LaunchApplication(const UCDesktopEntry& entry,
+                                      const std::vector<std::string>& files,
+                                      const DesktopLaunchOptions& options,
+                                      std::string* error = nullptr);
+        // Whether DesktopLaunchOptions::asAdministrator can work here
+        // (ShellLaunchProcess, UltraCanvasUtils.h): Windows; Linux and the
+        // BSDs with pkexec installed.
+        static bool CanLaunchAsAdministrator();
+        // The compatibility modes a launcher offers, oldest Windows first;
+        // empty where there are none (everywhere but Windows).
+        static std::vector<DesktopCompatibilityMode> CompatibilityModes();
+        // An entry for a file a person dropped on a launcher, as
+        // ListApplications would list it: a desktop entry (.desktop), a
+        // Windows shortcut (.lnk, shortcutPath set), a macOS application
+        // bundle (.app), or a program file (an .exe, an AppImage, anything
+        // executable). The icon comes from the entry's icon name, or from the
+        // file itself (a program's or shortcut's own icon, saved as a PNG in
+        // the disk cache), at `iconSize` px. False for anything else - a
+        // document, a folder - and for a file that is not there.
+        static bool ApplicationEntryFromFile(const std::string& path, UCDesktopEntry& out, int iconSize = 48);
         // Start a program by name - "UltraFiler" - looked up next to this
         // executable first (a package, a bundle), then - when this runs from
         // a CMake build tree - in the tree's other output folders (build/,

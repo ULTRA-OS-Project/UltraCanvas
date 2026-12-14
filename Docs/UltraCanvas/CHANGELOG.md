@@ -1,3 +1,88 @@
+#### 2026-12-14 *0.9.686*
+- **An application can be started as administrator, and on Windows in a
+  compatibility mode.** `UltraCanvasDesktopShell::LaunchApplication` takes
+  `DesktopLaunchOptions`: `asAdministrator` goes through the shell's `runas`
+  verb on Windows (the UAC prompt) and through `pkexec` on Linux and the BSDs;
+  `compatibilityMode` - one of `CompatibilityModes()`, Windows 95 to Windows 8 -
+  reaches the program as `__COMPAT_LAYER` for that start alone, without
+  touching the registry. `CanLaunchAsAdministrator()` says whether it can work
+  here. Underneath is the new `ShellLaunchProcess` (`UltraCanvasUtils.h`).
+- **`ApplicationEntryFromFile`** turns a file dropped on a launcher into an
+  entry, as `ListApplications` lists one: a desktop entry, a Windows shortcut,
+  a macOS `.app` bundle or a program file, with the icon read from the file
+  where it has one.
+- **`UCDesktopEntry::entryFile`**: the `.desktop` file `ReadDesktopEntry` read
+  an entry from.
+
+#### 2026-12-14 *0.9.685*
+- **UltraAI: colibri as a local provider.** The new `colibri` text-LLM
+  provider (`UltraAIColibri.h`, `ULTRAAI_ADAPTER_COLIBRI`, on by default)
+  talks to [colibri](https://github.com/JustVugg/colibri), a program that
+  runs mixture-of-experts models far larger than the computer's memory (GLM,
+  Kimi, DeepSeek, Qwen 3.6, MiMo, ...) by streaming their experts from the
+  disk. Nothing to configure: the address comes from colibri's own
+  `setup.json`, the server must say it is colibri (vLLM shares its port
+  8000), and the model is the one it serves, followed when `coli setup`
+  switches it. A request waits while the model loads and fails with
+  `providerCode` `loading`, `not-running` or `not-installed` otherwise;
+  `providerOptions["autostart"]` starts it with colibri's own launcher.
+  `ReadColibriSetup`, `ProbeColibriServer`, `StartColibriServer` and
+  `StopColibriServer` give an application its setup, its state and start /
+  stop; `ProbeColibriServerFor` asks the server a config names (what a
+  request is waiting for), and `ColibriChatPageAnswers` /
+  `ColibriChatPageCommand` say whether colibri's own chat page runs and how
+  to start it. It routes as local, after `local` and `llama-cpp`; the default route
+  takes it only where colibri is set up, so elsewhere it goes on to `qwen`
+  as before.
+
+#### 2026-12-14 *0.9.684*
+- **`UltraCanvasScreenAreaPicker::SetScreenMarks`.** Labels drawn large in
+  the middle of rectangles of the dimmed screen - a monitor's number on the
+  monitor, as display settings identify them - for a choice of monitor made
+  in a window beside the picker (UltraSnip's *Full screen* with several
+  monitors). Under the dragged rectangle and the hint; none unless set.
+- **A toolbar item no longer sticks to the pointer after a press whose
+  release went to another window.** With item reordering on
+  (`EnableItemReordering`), a press on an item makes it a drag candidate
+  until the release. When the press brought another window up over the
+  pointer, as UltraDesktop's taskbar buttons do, the release went to that
+  window. The next move over the bar then started a drag, with the mouse
+  captured, and the bar swallowed every later press as the drag's end. The
+  toolbar now ends such a press at the first move with no button held, and
+  a new press always ends a drag still under way.
+- **`UCEvent::heldButtons`**: a `MouseMove` carries the mouse buttons held
+  as it moved (`UCMouseButton` values or'ed together) on Windows (`MK_*`)
+  and X11 (the motion's state), and `-1` where the platform does not say.
+- **`UltraCanvasButton::SetToggleOnRelease`**: a toggle button that changes,
+  and calls `onToggle`, when the press ends over it, as a plain button
+  clicks, instead of as it begins. A press that becomes a drag, or that ends
+  off the button, changes nothing.
+
+#### 2026-12-13 *0.9.683*
+- **The Windows installer never leaves two desktops running.** A desktop
+  that runs while UltraCanvas is installed or updated is closed before the
+  files are copied - asked first, ended after five seconds; as the session's
+  shell its UltraCanvasShellGuard goes first, so neither Explorer nor a
+  restart steps in - and started again afterwards the way it ran (the shell,
+  the sign-in's desktop beside Explorer, or by hand). Before, its files were
+  in use, and the finish page's choice opened the new desktop beside the old.
+- **The finish page shows the whole "Use UltraDesktop" choice.** The
+  checkbox is one line high, so "(switch back any time in UOS-Settings)"
+  was cut off; the label is now "Use UltraDesktop as my Windows desktop"
+  and the way back is in the page text above it.
+- **Uninstalling no longer waits on a stuck shell guard.** As the session's
+  shell, UltraCanvasShellGuard starts Explorer once UltraDesktop has closed
+  and only then frees its file; the uninstaller waited up to twenty seconds
+  for that, and left the file behind when the guard hung. It now waits five,
+  then ends the guard (not the Explorer it started) and starts Explorer
+  itself if none runs, so the file goes and the session keeps a desktop.
+- **Uninstalling closes a desktop started by hand.** Switching back to the
+  Windows desktop closes only the desktop the sign-in started; one started
+  from the Start menu kept running, its files stayed in use, and they were
+  left in the folder. The uninstaller now closes it the way setup does -
+  asked first, ended after five seconds - once the shell guard is gone, so
+  nothing starts it again.
+
 #### 2026-12-13 *0.9.682*
 - **UltraDatabase: MariaDB is tested as MariaDB, not only as MySQL.** The
   MySQL / MariaDB driver (MariaDB Connector/C) always registered both driver

@@ -28322,6 +28322,7 @@ below it cannot overwrite the entry's own name or command.
 | `startupWMClass` | `StartupWMClass=` — the `WM_CLASS` its windows carry, which ties a running window to its entry |
 | `terminal` / `noDisplay` / `hidden` | the flags, reported rather than acted on |
 | `shortcutPath` | not from a desktop entry: the Windows shortcut (`.lnk`) an entry was read from when `UltraCanvasDesktopShell::ListApplications` lists the Start menu; launching opens it as Explorer does. Empty for a desktop entry |
+| `entryFile` | the `.desktop` file the entry was read from (`ReadDesktopEntry` sets it) - where a launcher's *Properties* say the application is defined. Empty for an entry made in memory |
 | `appUserModelId` | not from a desktop entry: the AppUserModelID of a Microsoft Store (packaged) application `ListApplications` lists on Windows (`Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`), which `LaunchApplication` starts as the Start menu does; `program` is empty for one. Empty for anything else |
 
 **Localization** follows the specification: `Name[de_DE]` beats `Name[de]`
@@ -28547,6 +28548,10 @@ second or two is fine.
 |---|---|
 | `ListApplications(iconSize)` | Every menu-visible desktop entry in the standard `applications` directories (`XDG_DATA_HOME`, then `XDG_DATA_DIRS`), one per desktop-file id — a user's entry shadows the system's, and a hidden user entry hides it — sorted by name, `iconFile` resolved at `iconSize`. Entries whose `TryExec` is not installed are left out. On Windows the Start menu's shortcuts instead (`%APPDATA%` and `%ProgramData%` `\Microsoft\Windows\Start Menu\Programs`), the user's shadowing the machine's of the same name: named as the folder's `desktop.ini` names them, programs only (no uninstallers, help files or web links), `program` the shortcut's target, `startupWMClass` its name (so `MatchApplication` finds its windows), `shortcutPath` the `.lnk`, `iconFile` a PNG of its icon. Then the Microsoft Store (packaged) applications, which have no shortcut there: the shell's *Applications* folder (`FOLDERID_AppsFolder`, what the Start menu's list is made of), each entry with its `appUserModelId` (`Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`), its display name and a PNG of the tile icon the shell gives it, `program` empty. On macOS the application bundles in `~/Applications`, `/Applications`, `/Applications/Utilities`, `/System/Applications` and `/System/Applications/Utilities`, and one level of subfolders below them (`/Applications/Adobe Photoshop 2025/…`); agents and background-only bundles (`LSUIElement`, `LSBackgroundOnly`) left out, a bundle identifier listed once (the user's copy first): named as Finder names it (localized), `genericName` the bundle's `CFBundleName`, `program`, `exec` and `shortcutPath` the bundle, `startupWMClass` its bundle identifier, `categories` its `LSApplicationCategoryType` (`public.app-category.productivity`) when it declares one, `iconFile` a PNG of the icon Finder shows, at twice `iconSize`. |
 | `LaunchApplication(entry, files, &error)` | Start it detached through `DesktopEntryCommand`; a `Terminal=true` entry is wrapped in the terminal the machine has. An entry with a `shortcutPath` is opened the way Explorer opens the shortcut — files, if any, go to its `program`. While no Explorer taskbar runs (the desktop is the shell), a shortcut to a bare `explorer.exe` — the Start menu's *File Explorer* — opens *This PC*: started with nothing to open, Explorer would take over as the session's desktop. An entry with an `appUserModelId` is started through `IApplicationActivationManager`, as the Start menu starts it (`shell:AppsFolder\<id>` when that is not there); it takes no files and refuses them with a reason. On macOS an application bundle is started through `NSWorkspace openApplicationAtURL` and brought to the front, as Finder starts it; a failure macOS reports later is logged. |
+| `LaunchApplication(entry, files, options, &error)` | The same, started as `DesktopLaunchOptions` ask: `asAdministrator` - on Windows through the shell's `runas` verb (the UAC prompt; cancelling it is a failure), on Linux and the BSDs through `pkexec` with the display's variables passed on; and `compatibilityMode`, one of `CompatibilityModes()`' ids, handed to the program as the `__COMPAT_LAYER` variable - what Explorer's *Compatibility* tab sets, here for this start alone, the registry untouched. A shortcut is opened by the shell with them (Explorer's *Run as administrator* on a shortcut); any other entry runs its `DesktopEntryCommand`. With no option set it is the call above. A Microsoft Store application takes neither and is refused with the reason. Built on `ShellLaunchProcess` ([UltraCanvasUtils.h](../../UltraCanvas/include/UltraCanvasUtils.h)). |
+| `CanLaunchAsAdministrator()` | Whether `asAdministrator` can work: Windows; Linux and the BSDs where `pkexec` is installed; never on macOS, Android or the web. |
+| `CompatibilityModes()` | The compatibility modes a launcher offers, oldest Windows first: `{"WIN95", "Windows 95"}` … `{"WIN7RTM", "Windows 7"}`, `{"WIN8RTM", "Windows 8"}`. Empty everywhere but Windows. |
+| `ApplicationEntryFromFile(path, out, iconSize)` | An entry for a file a person dropped on a launcher, as `ListApplications` would list it: a desktop entry (`.desktop`, read with `ReadDesktopEntry`), a Windows shortcut (`.lnk`: named after the file, `program` its target, `shortcutPath` the shortcut), a macOS application bundle (`.app`, opened by the shell), or a program file - an `.exe`, `.bat`, `.cmd`, an AppImage or anything executable (named after the file, `exec` the file quoted, `workingDirectory` its folder). The icon comes from the entry's icon name, or from the file itself (a program's or a shortcut's own icon, saved as a PNG in the disk cache's `launcher-icons`). False for anything else - a document, a folder - and for a file that is not there. UltraDesktop's Apps window adds what is dropped on it with it. |
 | `LaunchProgram(name, args, &error)` / `FindProgram(name)` | A program by name — `"UltraFiler"` — looked for next to this executable first (a build tree, a bundle), then on `PATH`. On macOS, where each application is a bundle of its own, `<name>.app` beside this application's bundle and in `~/Applications` and `/Applications` comes before `PATH`. An application hosted in this program that stands in for the name ([UltraCanvasHostedApps](UltraCanvasHostedApps.md#standing-in-for-a-program), MobilePC's UltraFiler) is started instead, with the arguments; `FindProgram` does not report it. |
 | `MatchApplication(window, applications)` | The desktop entry a window (`DesktopWindowInfo`) belongs to, among `ListApplications()`: on Windows first the entry whose `appUserModelId` is the window's (a Store application: Calculator's window is Calculator's entry), then the entry whose `StartupWMClass` is the window's `WM_CLASS`, else whose program, icon name or name the class or instance spells, case aside (`Gimp-2.10` is `gimp-2.10`'s). A class or instance that is a reverse-DNS id with no entry of its own (`org.ultraos.ultramail`, an UltraCanvas application's bus id) is then read by its parts after the domain (`ultramail`), the last first, as `FindApplicationIcon` reads an id. `nullptr` when none matches. UltraDesktop's clipboard panel uses it to know what the window being pasted into takes. |
 | `FindApplicationIcon(appId, size)` | The icon file of an application known only by its id - the `appId` a notification or a message names: on Windows the AppUserModelID's icon through `shell:AppsFolder`, as the Start menu shows it (also for a Store application with no desktop entry); elsewhere, or when Windows has none, `FindDesktopIconFile(appId, size)` (an icon-theme name or the desktop entry's); failing that, the icon of the `ListApplications` entry whose AppUserModelID, `StartupWMClass` (the window class), program, icon name or name is the id - or, for a reverse-DNS id such as an UltraCanvas application's bus id (`org.ultraos.ultramail`), one of its parts after the domain (`ultramail`), the last first. The list is read at most once a minute. Empty when none is found. |
@@ -75282,7 +75287,7 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
+**Version**: 1.4.0 - `SetScreenMarks`: a monitor's number (or any short label) drawn large in the middle of its part of the dimmed screen, for a choice of monitor made beside the picker; 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -75381,6 +75386,7 @@ private:
 | `SetHintTop(top)` | Where the hint line starts from the top, in logical pixels - lower while something of the caller's sits over the top of the screen (UltraSnip's bar). |
 | `SetCoveredArea(area)` | The rectangle a window of the caller's covers over the open picker (UltraSnip's bar), in the units of `GetPlacement`, with the window's frame; an empty rectangle for none. A corner of the magnification glass that would lie under it lies below it (above it, for a bottom corner); every other corner is the screen's own. While open, and again whenever that window moves. |
 | `SetMagnifier(enabled, factor, size)` | The mouse pointer magnification glass: whether it shows, how many times the screen's size it enlarges (`ScreenArea::kMinMagnifierFactor` 2 to `kMaxMagnifierFactor` 6; `kDefaultMagnifierFactor` 4) and the square's side in logical pixels (`kMinMagnifierSize` 100 to `kMaxMagnifierSize` 400; `kDefaultMagnifierSize` 180). Values out of range are brought into it. Before `Open` or while open; without a call the glass shows at 4 times, 180 pixels across. |
+| `SetScreenMarks(marks)` | Labels drawn large in the middle of rectangles of the screen - `ScreenAreaMark{bounds, text}`, the bounds in screen pixels as the capture counts them - white on a dark rounded square sized from the rectangle, under the dragged rectangle and the hint. For a choice of monitor made in a window of the caller's beside the picker: each monitor's number on the monitor itself, as display settings show them (UltraSnip's *Full screen* with several monitors). Before `Open` or while open; empty for none. |
 | `IsOpen()` | Whether it is on the screen. |
 | `GetPlacement(area)` | The rectangle of the screen the open picker covers, in the units a window is placed in and `UltraCanvasDesktopShell::ListScreens` counts: the capture's pixels on X11 and Windows, points on macOS, where the capture is one display. A window kept above the picker belongs on a monitor this touches (UltraSnip's bar). False while the picker is closed. |
 | `onSelected(area)` | The chosen rectangle in screen pixels, as the capture counts them (on X11 and Windows the pixels of `ListScreens` too; on macOS the captured display's own pixels, while `ListScreens` counts points). Called after the picker window has closed. |
@@ -75516,6 +75522,23 @@ picker.SetCoveredArea(Rect2Di());         // the bar is gone
 An application that keeps settings offers the three values to the person
 (UltraSnip and ChatCube: *Settings > Display > Mouse pointer magnification
 glass*).
+
+## Screen marks
+
+A caller that asks which monitor to take - in a window of its own kept
+above the picker - can number the monitors on the dimmed screen too, so
+the choice and the screens match:
+
+```cpp
+UltraCanvasScreenAreaPicker picker;
+std::vector<ScreenAreaMark> marks;
+marks.push_back({Rect2Di(0, 0, 1920, 1080), "1"});
+marks.push_back({Rect2Di(1920, 0, 2560, 1440), "2"});
+picker.SetScreenMarks(marks);   // before Open, or while it is open
+```
+
+Each label is a fifth of its rectangle's shorter side high (32 to 160
+logical pixels), in the middle of it.
 
 ## Platforms
 
@@ -108434,8 +108457,8 @@ FILE: Docs/Modules/UltraAI/Adapters.md
 
 # UltraAI Adapters
 
-**Version:** 0.1.0
-**Last Modified:** 2026-10-07
+**Version:** 0.2.0
+**Last Modified:** 2026-12-13
 
 ## Overview
 
@@ -108470,6 +108493,7 @@ and friends report what this build actually has.
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
+| `colibri` | `ITextLLM` | local — a colibri server the user installs |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
@@ -108761,12 +108785,102 @@ model. `ChatRequest::model` always wins.
 Studio or a locked-down vLLM and it is sent as a bearer token.
 
 **Routing.** The adapter reports `runsLocally = true` and sits in
-`KnownLocalProviders("textllm")` after `llama-cpp`, so an empty
-`providerId` prefers in-process llama.cpp, then a local Qwen server, then
-cloud providers.
+`KnownLocalProviders("textllm")` after `local`, `llama-cpp` and `colibri`,
+so an empty `providerId` prefers the local runtime, in-process llama.cpp
+and a set-up colibri, then a local Qwen server, then cloud providers.
 
 An explicitly configured `baseUrl` that refuses `/v1/models` is still used:
 requests that name a model work, and the model list is simply empty.
+
+---
+
+## `colibri` — very large models through a local colibri server
+
+Header: `UltraAIColibri.h`. [colibri](https://github.com/JustVugg/colibri)
+is a program of its own that runs mixture-of-experts models far larger than
+the computer's memory — GLM, Kimi, DeepSeek, Qwen 3.6, MiMo and others — by
+streaming their experts from the disk, and serves them over an
+OpenAI-compatible API. The user installs it with its own setup
+(`start-here.sh`, `START-HERE.bat` or `coli setup`), which picks a model for
+the machine and writes `setup.json`. The wire protocol is the OpenAI
+adapter's; this adapter adds what colibri needs:
+
+```cpp
+TextLLMConfig cfg;
+cfg.providerId = "colibri";      // no URL, no model, no key
+auto llm = CreateTextLLM(cfg);
+
+ChatRequest req;
+Message m; m.role = Role::User; m.text = "summarise this changelog";
+req.messages.push_back(std::move(m));
+ChatResponse resp = llm->Chat(req);
+```
+
+**Finding it.** With an empty `baseUrl` the address comes from colibri's
+own `setup.json`, in its setup home (`COLI_SETUP_HOME`, else
+`%LOCALAPPDATA%\colibri` on Windows, `~/Library/Application Support/colibri`
+on macOS, `$XDG_DATA_HOME/colibri` or `~/.local/share/colibri` elsewhere —
+`ColibriSetupHome()`); with no setup, `http://127.0.0.1:8000`. A server
+found this way must answer `Server: colibri …`: vLLM's default port is
+8000 too, and another server there is reported (`providerCode`
+`not-colibri`), never talked to. A configured `baseUrl` (a trailing `/v1`
+is taken off) is used whatever answers, since a reverse proxy may drop the
+header.
+
+**The model.** colibri serves one model and answers a request that names
+another with 404. An empty `defaultModel` — leave it empty — takes the one
+`GET /v1/models` reports, so a model switched with `coli setup` is
+followed. `GetCapabilities()` reports that model with its context length,
+`runsLocally = true`, vision when it takes images, and no tools for the
+Inkling and OLMoE families, which refuse them.
+
+**Its state.** colibri binds its port before it reads the model and
+answers nothing until the model is in, so a probe (`GET /health`, two
+seconds) that is accepted and never answered means *loading*; a 503 means
+its engine is starting again. A request waits through both, up to
+`providerOptions["start_timeout_ms"]` (15 minutes by default — the largest
+models take minutes to load), then fails with `ErrorCode::Timeout` and
+`providerCode` `loading`. Nothing listening is `ErrorCode::NetworkError`
+with `providerCode` `not-running` (the message says to run `coli start`)
+or `not-installed` (no setup, or one that has not finished; the message
+says where colibri comes from). After a call fails that way, the next one
+looks for the server again; construction does no I/O at all.
+
+| Config field | Meaning |
+|---|---|
+| `baseUrl` | the server root; empty: colibri's setup, else `http://127.0.0.1:8000` |
+| `defaultModel` | empty (recommended): the model the server serves |
+| `apiKey` / `apiKeyVaultRef` | only when colibri was started with `COLI_API_KEY` (sent as a bearer token); without it such a server fails with `AuthenticationFailed`, `providerCode` `needs-key` |
+| `timeoutMs` | the default 60 s is raised to 30 minutes: an answer read from the disk can take minutes |
+| `providerOptions["setup_home"]` | the folder of colibri's `setup.json`, when it is not `ColibriSetupHome()` |
+| `providerOptions["autostart"]` | `true`: when nothing answers and the setup is finished, run `coli start` and wait for the model (off by default) |
+| `providerOptions["start_timeout_ms"]` | how long a request waits for the model to load (default 900000) |
+
+**Starting and stopping.** `StartColibriServer(setup)` and
+`StopColibriServer(setup)` run colibri's own launcher (`coli start --json
+--no-browser`, `coli stop --port N`) with the setup's Python 3
+(`py -3`, `python` or `python3` on Windows, as colibri's `coli.cmd` looks
+for one), `COLI_SETUP_HOME` and no colours; `ProbeColibriServer(baseUrl)`
+says what answers, and `ProbeColibriServerFor(config)` asks the server a
+config would use - what an application shows while a request waits
+("loading its model"). `ReadColibriSetup` reads the setup (model, backend,
+address, colibri's own chat page at the API port + 790); that page is a
+server of its own, which `coli serve` does not start:
+`ColibriChatPageAnswers(setup)` says whether it answers, and
+`ColibriChatPageCommand(setup)` gives the `coli ui` command that adds it.
+The launcher needs
+the UltraCanvas core in the build (`RunProcessCaptured`;
+`ColibriCanRunLauncher()`); a standalone UltraAI build reports that it
+cannot run it.
+
+**Routing.** `colibri` sits in `KnownLocalProviders` for `textllm` and
+`translator` after `local` and `llama-cpp`, before `qwen`. The default
+route (no `providerId`) takes it only where colibri is set up
+(`ColibriTakesDefaultRoute`), so on a computer without colibri it goes on
+to `qwen` as before; a provider named `"colibri"` is always created.
+
+**Limits.** colibri serves one model and one generation at a time (others
+queue; a full queue answers 429, `RateLimited`). Embeddings are not served.
 
 ---
 
@@ -109009,8 +109123,8 @@ formality-aware; `supportedLanguages` is left empty, as a chat model takes
 any language it was trained on, and `maxBatchSize` is 0 because batches
 are split internally.
 
-**Routing.** `KnownLocalProviders("translator")` is `llama-cpp` then
-`qwen`, so an empty `providerId` translates through a local model when one
+**Routing.** `KnownLocalProviders("translator")` is `local`, `llama-cpp`,
+`colibri` then `qwen`, so an empty `providerId` translates through a local model when one
 is registered and goes to a cloud LLM only when cloud fallback is allowed
 or `ULTRAAI_DEFAULT_TRANSLATOR` names it.
 
@@ -110338,15 +110452,17 @@ default, nothing leaves the network.
 | `openai` | `ITextLLM`, `IEmbeddings`, `ITextBatch` (hosted API), `ISpeechToText` (audio API) | cloud, or any OpenAI-compatible server via `baseUrl` | `ULTRAAI_ADAPTER_OPENAI` (ON) |
 | `minimax` | `IVideoGen`, `IImageGen`, `ITextToSpeech` | cloud (MiniMax / Hailuo) | `ULTRAAI_ADAPTER_MINIMAX` (ON) |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local — Ollama, vLLM, llama.cpp server, LM Studio | `ULTRAAI_ADAPTER_QWEN` (ON) |
+| `colibri` | `ITextLLM` | local — a [colibri](https://github.com/JustVugg/colibri) server: very large MoE models (GLM, Kimi, DeepSeek, Qwen 3.6, …) streamed from the disk | `ULTRAAI_ADAPTER_COLIBRI` (ON) |
 | `comfyui` | `IImageGen`, `IVideoGen` | local — a ComfyUI server the user runs | `ULTRAAI_ADAPTER_COMFYUI` (ON) |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
-option keys and limits. ComfyUI, Ollama and vLLM are separate programs the
-user installs; UltraAI talks to them over HTTP and links none of their code.
-The `local` provider needs no such program: the local runtime
+option keys and limits. ComfyUI, Ollama, vLLM and colibri are separate
+programs the user installs; UltraAI talks to them over HTTP and links none
+of their code (colibri's own launcher is run to start and stop it). The
+`local` provider needs no such program: the local runtime
 (`Docs/Modules/UltraAI/LocalRuntime.md`) fetches llama.cpp's server (or
 whisper.cpp's, for speech to text) and a
 model from a gallery and a catalogue on demand and runs them itself.
@@ -110410,6 +110526,7 @@ UltraAI/
 │   ├── elevenlabs/                # ElevenLabs speech (direct or via a hosted relay)
 │   ├── local/                     # The `local` provider on the runtime (ITextLLM + IEmbeddings)
 │   ├── qwen/                      # Qwen on a local OpenAI-compatible server
+│   ├── colibri/                   # A local colibri server: its setup, its state, start / stop (ITextLLM)
 │   ├── comfyui/                   # Local ComfyUI image + video generation
 │   └── llamacpp/                  # Local llama.cpp inference (ITextLLM + IEmbeddings; opt-in)
 ├── tests/                         # cassert-based unit tests
@@ -110487,13 +110604,14 @@ cmake -S UltraAI -B build \
 | MiniMax adapter (`IVideoGen`: submit / poll / retrieve with job events; `IImageGen`: image-01 in base64 or url form; `ITextToSpeech`: one-shot and SSE-streamed synthesis, voice listing) | Complete (v0.1 — no text or music capabilities; no voice cloning) |
 | ElevenLabs adapter (`ITextToSpeech`: one-shot and streamed synthesis over newline-delimited JSON, voice listing with language filter, instant voice cloning; `xi-api-key` or bearer auth so a hosted relay can front it) | Complete (v0.1 — no speech-to-text, no WebSocket input streaming) |
 | Qwen local adapter (`ITextLLM` + `IEmbeddings`: endpoint discovery across Ollama / vLLM / llama.cpp server / LM Studio, model selection, keyless) | Complete |
+| colibri adapter (`ITextLLM` on a local colibri server: its address from colibri's setup, the served model, loading / restarting / not colibri, start and stop through colibri's launcher, autostart; keyless) | Complete (v0.1 — chat only; colibri serves one model at a time) |
 | Local runtime and `local` provider (`ITextLLM` + `IEmbeddings` on a `llama-server`, `ISpeechToText` on a `whisper-server`, which the runtime downloads from a hash-verified gallery, starts on loopback, shares across applications and stops when idle; curated model catalogue, user GGUFs and whisper models, Hugging Face files; hardware fit) | Complete (v0.1 — chat, embeddings and speech to text) |
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |
 | WebSocket on the transport seam (`ITransport::WebSocketStream`, UltraNet-backed, scriptable, recordable) | Complete |
 | Text-LLM translator (`ITranslator` over any `ITextLLM`: batched JSON exchange, auto-detect, formality, domain, glossary, markup preservation, language detection; registered for every text-LLM provider) | Complete (v0.1 — quality is the chosen model's; no vendor glossary ids) |
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
-| Unit tests | Complete (15 executables, all passing) |
+| Unit tests | Complete (19 test programs, all passing) |
 | UltraVault credential lookup | Live — `apiKeyVaultRef` resolves through the UltraVault module (memory + encrypted-file backends; on by default in-tree) |
 
 ---
@@ -122661,7 +122779,8 @@ over every window, the one you were working in too, and Escape and Enter
 reach it whichever window had the keyboard. With a delay chosen on the bar
 the delay passes before the screen is frozen, so a menu can be opened
 first; with *Full screen* as the shape the whole screen is taken at once,
-there being nothing to choose. The key is taken from the system for it: on
+there being nothing to choose (with more than one monitor, which of them -
+see *More than one monitor*). The key is taken from the system for it: on
 Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
 swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
 *Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
@@ -122692,7 +122811,7 @@ each names itself in its tooltip) and the delay, and click *Start*
 |---|---|
 | *Rectangle* | The screen freezes, dimmed; drag out the area. Its size in pixels is shown beside it. Enter takes the whole screen, Escape or a right click cancels. |
 | *Window* | The window under the pointer is outlined with its title; click it. A drag takes an area instead. Enter takes the outlined window. |
-| *Full screen* | Everything, at once. |
+| *Full screen* | Everything, at once - with one monitor. With two or more, see *More than one monitor* below. |
 
 A *delay* of 3, 5 or 10 seconds lets you open a menu or a tooltip first.
 UltraSnip's own window hides itself while the snip is taken, so it is never
@@ -122701,6 +122820,27 @@ in the picture, and comes back with the result.
 **From a prompt.** `UltraSnip --rectangle`, `--window` or `--screen` takes
 that snip at once; add `--video` for a recording and `--delay 3` (5, 10) for
 a wait. When UltraSnip is already running the request goes to it.
+
+## More than one monitor
+
+With two or more monitors connected, *Full screen* asks which: the screen
+freezes, dimmed, and a small window at the centre of the monitor the
+pointer is on shows one panel a monitor - that monitor's part of the
+frozen screen, and its number under it - and *All*. Each monitor's number
+is also drawn large in its middle on the dimmed screen, as display
+settings show them, so the panels and the screens match:
+
+| | |
+|---|---|
+| A panel, or its number key (1, 2, 3 ...; the number pad too) | that monitor alone |
+| *All*, A or Enter | every monitor, as one picture |
+| A drag on the dimmed screen | that area instead |
+| Escape, a right click, or closing the window | nothing is taken |
+
+The monitors are numbered left to right; on Windows they carry the numbers
+its display settings show. A mirrored monitor counts once. A video asks in
+the same way, and records the monitor chosen. On a Mac, where the capture
+is the display the pointer is on, there is nothing to choose.
 
 ## The magnification glass
 
@@ -122793,11 +122933,12 @@ change is kept in the settings folder and shows at the next start.
 | Path | What is in it |
 |---|---|
 | `ui/UltraSnipTypes.h` | The request: shape, kind, delay, as JSON between starts |
-| `ui/UltraSnipCapture.*` | No UI: where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
+| `ui/UltraSnipCapture.*` | No UI: the monitors a whole-screen capture shows and their pictures made small (`ScreensInShot`, `ShrinkToFit`), where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
 | `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the after-snip behaviour, the magnification glass; the paths of a new snip |
 | `ui/UltraSnipSettingsDialog.*` | The settings window: `UltraCanvasTreeView` of pages on the left, a page of `UltraCanvasRadio` / `UltraCanvasCheckbox` / `UltraCanvasSlider` / `UltraCanvasDropdown` controls on the right, the notes block at the foot - UltraFiler's settings window's skeleton |
 | *(framework)* `UltraCanvasScreenAreaPicker` | The selection: a borderless window the size of the screen showing the frozen capture (`UltraCanvasImageElement`) under the marquee element (the dimming, the rectangle and its size, the crosshair, the outlined window, the hint). It was `ui/UltraSnipOverlay.*`; it moved to the framework so ChatCube's screenshot button uses the same one - `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md` |
 | `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate into `VideoFXFrameRecorder`; the clock that leaves pauses out |
+| `ui/UltraSnipScreenChooser.*` | Which monitor a whole-screen snip takes: a window kept above the dimmed screen with an `UltraCanvasButton` a monitor (its part of the capture as the icon, its number as the text) and *All*; the monitors and their pictures come from `ScreensInShot` and `ShrinkToFit` in `ui/UltraSnipCapture.*` |
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
@@ -123695,6 +123836,16 @@ highlighted.
 - **Drag** a button to put it somewhere else in the row. A new window joins
   its program's other windows.
 - When the row is full, scroll it with the mouse wheel.
+- **Alt+Tab** shows every open window of the current desktop in the middle
+  of the screen, each with a picture of it, its icon and its title, and the
+  most recently used first. The tile after the window you are in is chosen.
+  Press **Tab** again, with Alt still held, to move on (**Shift+Tab** and the
+  arrow keys go back). Let go of **Alt** to bring the chosen window to the
+  front. **Enter** or a click on a tile does the same. **Escape** or a click
+  elsewhere closes the overview and changes nothing. This works on Linux,
+  and on Windows when UltraDesktop runs instead of Explorer. Beside
+  Explorer, Alt+Tab stays Windows' own. On Linux, if your window manager
+  keeps Alt+Tab for itself, its switcher stays.
 
 ### 4.3 Virtual desktops
 
@@ -124188,6 +124339,7 @@ at sign-in.
 | Any window | Super key (Win key) alone | opens Applications (on Linux; on Windows only instead of Explorer) |
 | Any window, Linux | Super+L | locks the screen (on Windows Win+L is Windows' own) |
 | Any window | Super+Shift+S (Win+Shift+S) | UltraSnip snips an area (on Windows only instead of Explorer; Win+Shift+S is Windows' own beside it) |
+| Any window | Alt+Tab / Alt+Shift+Tab | the overview of the open windows: Tab on, Shift+Tab or the arrows back, let go of Alt to switch, Escape to cancel (on Linux; on Windows only instead of Explorer) |
 | Clock | click / right-click | the clock panel / analog or digital, with or without the date |
 | Wallpaper | right-click / drop files | wallpaper, theme, taskbar position, drop files, notes, display settings, desktop settings / onto the Sticker board's Unsorted category, or onto the desktop |
 | Desktop icon | click / Ctrl+click / Shift+click / double-click / drag / right-click | select / add or remove / add / open / move, or onto another program's window to give it the files / Open, Show in the file manager, Delete, Select all, Arrange icons |
@@ -124208,6 +124360,11 @@ at sign-in.
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
+
+**Two desktops seem to take turns, with slightly different bars.** Only
+one UltraDesktop runs for each user. A second start quits, and a newer
+build takes over from an older one. A copy older than this rule did not
+check for this: sign out and back in once after updating.
 
 **The screen stays empty after signing in (Windows).** Press
 **Ctrl+Shift+Esc**, choose **Run new task**, and run
@@ -125314,6 +125471,44 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/apps-window-cards-look.md
+==============================================================================
+
+- **The Apps window's display switch is three icons, and Cards comes first.**
+  The switch at the window's top left shows an icon for each display -
+  Cards, Group boxes, Tree - in place of their names, and each icon names
+  its display in a tooltip. Cards is the first and, for a new settings
+  file, the default display.
+- **A settings button in the Apps window.** The gear at the right end of the
+  search row opens UOS-Settings on *Launcher > Display*.
+- **The cards' look is a choice.** *Card style* shows a split category's
+  sub-categories side by side under their names (Classic, as before) or
+  each in a box of its own, a little lighter than the window, with its name
+  small and centred on top. *Card headings* sets the size of a category's name on its
+  card; it is smaller by default now (13 px, was 16 px). An open Apps window
+  follows a change at once.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/apps-window-organise.md
+==============================================================================
+
+- **Drag applications into the Apps window.** A program, a shortcut, a desktop
+  entry or a macOS application dropped on the window from a file manager or
+  the desktop is added to it - dropped on a category's card, into that
+  category. Anything else dropped is named in the status line and left out.
+- **Remove from Apps window** in an application's right-click menu (or the
+  Delete key on a tile): an added application is let go of, an installed one
+  is hidden - it stays installed, and UOS-Settings shows it again. Moving an
+  application to another category still works by dragging it onto the
+  category, or with *Move to*.
+- **Properties** in the same menu: what the application is and where it is
+  defined (its program, shortcut or desktop entry, the command, the folder it
+  starts in, its categories), *Open file location*, and how it starts - *Run
+  as administrator* and, on Windows, *Run this program in compatibility mode
+  for* Windows 95 to Windows 8. Every start from the window uses the choice;
+  *Run as administrator* is in the menu too, for one start.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

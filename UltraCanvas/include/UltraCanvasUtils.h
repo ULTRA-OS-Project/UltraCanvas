@@ -1,5 +1,7 @@
 // include/UltraCanvasUtils.h
 // Utils
+// Version: 1.4.0 - ShellLaunchProcess (a program or shortcut as administrator, with extra
+//                  variables), CanLaunchElevated
 // Version: 1.3.1 - OpenURLiOS: OpenURL's iOS half
 // Version: 1.3.0 - UltraCanvas_LibraryVersion()
 // Version: 1.2.1 - GetWellKnownUserFolders: its paths are UTF-8 (comment)
@@ -123,6 +125,32 @@ namespace UltraCanvas {
                                const std::string& workingDirectory,
                                const std::vector<std::pair<std::string, std::string>>& extraEnvironment,
                                std::string& outError);
+
+    // Starts `file` - a program, or on Windows anything the shell opens (a
+    // .lnk shortcut too) - with `arguments`, detached, and with
+    // `extraEnvironment` set for it, as a launcher's "Run as administrator"
+    // and a compatibility mode need it:
+    //   - Windows: through the shell (ShellExecuteEx), with the "runas" verb
+    //     when `asAdministrator` - the user answers the UAC prompt, and
+    //     cancelling it is a failure ("cancelled"). The variables are put in
+    //     this process's environment for the moment of the call, which is how
+    //     the shell hands them on (__COMPAT_LAYER, a compatibility mode).
+    //   - Linux and the BSDs: `asAdministrator` runs it through pkexec, with
+    //     the display's variables passed on so a windowed program can open;
+    //     without it, LaunchDetachedProcess.
+    //   - elsewhere (macOS, Android, the web): `asAdministrator` fails with a
+    //     reason; without it, LaunchDetachedProcess.
+    // CanLaunchElevated says beforehand whether `asAdministrator` can work.
+    bool ShellLaunchProcess(const std::string& file,
+                            const std::vector<std::string>& arguments,
+                            const std::string& workingDirectory,
+                            const std::vector<std::pair<std::string, std::string>>& extraEnvironment,
+                            bool asAdministrator,
+                            std::string& outError);
+    // Whether ShellLaunchProcess can start a program as administrator here:
+    // always on Windows; where pkexec is installed on Linux and the BSDs;
+    // never elsewhere.
+    bool CanLaunchElevated();
 
     // What a captured child process produced.
     struct ProcessOutput {

@@ -482,6 +482,7 @@ namespace UltraCanvas {
             const std::vector<std::string> argv = TokenizeExec(entry.exec);
             if (!argv.empty()) entry.program = ResolveProgram(argv.front());
         }
+        entry.entryFile = path;
         out = std::move(entry);
         return true;
     }

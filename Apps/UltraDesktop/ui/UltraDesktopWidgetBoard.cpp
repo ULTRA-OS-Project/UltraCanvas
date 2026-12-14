@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.2.1 - the cards' rows packed at the top: with few cards the board shared its
+//                  empty height out among the rows, opening gaps between them
 // Version: 0.2.0 - the system monitor card (rings, a load graph, updated in place) and the air quality
 //                  card; the cards are put back on the board only when their order changed
 // Version: 0.1.1 - the stocks card names the source its prices came from (Yahoo Finance, Finnhub)
@@ -122,7 +124,10 @@ UltraDesktopWidgetBoard::UltraDesktopWidgetBoard(const std::string& identifier, 
     cards_->layout.SetFlexRow()
             .SetFlexWrap(CSSLayout::FlexWrap::Wrap)
             .SetFlexGap(16)
-            .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            .SetFlexAlignItems(CSSLayout::AlignItems::Start)
+            // Rows at the top: align-content's default (stretch) shares a
+            // tall board's free height among the rows, opening gaps.
+            .SetFlexAlignContent(CSSLayout::AlignContent::Start);
     cards_->SetPadding(16);
     cards_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
     AddChild(cards_);

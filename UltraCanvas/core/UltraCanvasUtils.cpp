@@ -662,6 +662,144 @@ namespace UltraCanvas {
     }
 
     // ========================================================================
+    // STARTING A PROGRAM AS ADMINISTRATOR, OR THROUGH THE SHELL
+    // ========================================================================
+
+    namespace {
+
+#if !defined(_WIN32) && !defined(_WIN64)
+    // `name` on PATH, "" when it is not there.
+    std::string ProgramOnPath(const std::string& name) {
+        const char* path = std::getenv("PATH");
+        if (!path) return {};
+        std::stringstream folders(path);
+        std::string folder;
+        while (std::getline(folders, folder, ':')) {
+            if (folder.empty()) continue;
+            const std::string candidate = folder + "/" + name;
+            if (::access(candidate.c_str(), X_OK) == 0) return candidate;
+        }
+        return {};
+    }
+#endif
+
+    }  // namespace
+
+    bool CanLaunchElevated() {
+#if defined(_WIN32) || defined(_WIN64)
+        return true;
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+        return false;
+#else
+        return !ProgramOnPath("pkexec").empty();
+#endif
+    }
+
+    bool ShellLaunchProcess(const std::string& file,
+                            const std::vector<std::string>& arguments,
+                            const std::string& workingDirectory,
+                            const std::vector<std::pair<std::string, std::string>>& extraEnvironment,
+                            bool asAdministrator,
+                            std::string& outError) {
+        outError.clear();
+        if (file.empty()) {
+            outError = "No application to launch.";
+            return false;
+        }
+#if defined(_WIN32) || defined(_WIN64)
+        // The arguments as one command line, quoted as LaunchDetachedProcess
+        // quotes them.
+        std::wstring parameters;
+        for (const std::string& a : arguments) {
+            if (!parameters.empty()) parameters += L' ';
+            const std::wstring w = Utf8ToWide(a);
+            if (!w.empty() && w.find_first_of(L" \t\"") == std::wstring::npos) {
+                parameters += w;
+                continue;
+            }
+            parameters += L'"';
+            size_t backslashes = 0;
+            for (wchar_t c : w) {
+                if (c == L'\\') { ++backslashes; continue; }
+                if (c == L'"') parameters.append(backslashes * 2 + 1, L'\\');
+                else parameters.append(backslashes, L'\\');
+                backslashes = 0;
+                parameters += c;
+            }
+            parameters.append(backslashes * 2, L'\\');
+            parameters += L'"';
+        }
+        // The variables for the moment of the call: the shell starts the
+        // program with this process's environment. The old values come back
+        // after it.
+        std::vector<std::pair<std::wstring, std::wstring>> before;
+        std::vector<bool> had;
+        for (const auto& extra : extraEnvironment) {
+            const std::wstring name = Utf8ToWide(extra.first);
+            wchar_t buffer[32767];
+            const DWORD length = GetEnvironmentVariableW(name.c_str(), buffer, 32767);
+            had.push_back(length > 0);
+            before.emplace_back(name, length > 0 ? std::wstring(buffer, length) : std::wstring());
+            SetEnvironmentVariableW(name.c_str(), Utf8ToWide(extra.second).c_str());
+        }
+        const std::wstring fileW = Utf8ToWide(file);
+        const std::wstring dirW = Utf8ToWide(workingDirectory);
+        SHELLEXECUTEINFOW info = {};
+        info.cbSize = sizeof(info);
+        info.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+        info.lpVerb = asAdministrator ? L"runas" : nullptr;
+        info.lpFile = fileW.c_str();
+        info.lpParameters = parameters.empty() ? nullptr : parameters.c_str();
+        info.lpDirectory = dirW.empty() ? nullptr : dirW.c_str();
+        info.nShow = SW_SHOWNORMAL;
+        const BOOL started = ShellExecuteExW(&info);
+        const DWORD failure = started ? 0 : GetLastError();
+        for (size_t i = 0; i < before.size(); ++i) {
+            SetEnvironmentVariableW(before[i].first.c_str(), had[i] ? before[i].second.c_str() : nullptr);
+        }
+        if (!started) {
+            outError = failure == ERROR_CANCELLED
+                    ? "Starting \"" + file + "\" as administrator was cancelled."
+                    : "Could not start \"" + file + "\" (error " + std::to_string(failure) + ").";
+            return false;
+        }
+        return true;
+#else
+        std::vector<std::string> argv;
+        if (asAdministrator) {
+#if defined(__APPLE__) || defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+            outError = "Starting a program as administrator is not available here.";
+            return false;
+#else
+            const std::string pkexec = ProgramOnPath("pkexec");
+            if (pkexec.empty()) {
+                outError = "Starting \"" + file + "\" as administrator needs pkexec (polkit), which is not installed.";
+                return false;
+            }
+            // pkexec clears the environment and starts in the root's home:
+            // env puts the display back, the variables asked for and the
+            // folder (env -C).
+            argv = {pkexec, "env"};
+            if (!workingDirectory.empty()) {
+                argv.push_back("-C");
+                argv.push_back(workingDirectory);
+            }
+            for (const char* name : {"DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "LANG"}) {
+                if (const char* value = std::getenv(name)) argv.push_back(std::string(name) + "=" + value);
+            }
+            for (const auto& extra : extraEnvironment) argv.push_back(extra.first + "=" + extra.second);
+            argv.push_back(file);
+            argv.insert(argv.end(), arguments.begin(), arguments.end());
+            return LaunchDetachedProcess(argv, "", outError);
+#endif
+        }
+        argv.push_back(file);
+        argv.insert(argv.end(), arguments.begin(), arguments.end());
+        return LaunchDetachedProcess(argv, workingDirectory, extraEnvironment, outError);
+#endif
+    }
+
+    // ========================================================================
     // RUNNING A CHILD PROCESS AND KEEPING WHAT IT SAYS
     // ========================================================================
 

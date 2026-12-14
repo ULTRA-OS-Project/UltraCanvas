@@ -169,6 +169,16 @@ highlighted.
 - **Drag** a button to put it somewhere else in the row. A new window joins
   its program's other windows.
 - When the row is full, scroll it with the mouse wheel.
+- **Alt+Tab** shows every open window of the current desktop in the middle
+  of the screen, each with a picture of it, its icon and its title, and the
+  most recently used first. The tile after the window you are in is chosen.
+  Press **Tab** again, with Alt still held, to move on (**Shift+Tab** and the
+  arrow keys go back). Let go of **Alt** to bring the chosen window to the
+  front. **Enter** or a click on a tile does the same. **Escape** or a click
+  elsewhere closes the overview and changes nothing. This works on Linux,
+  and on Windows when UltraDesktop runs instead of Explorer. Beside
+  Explorer, Alt+Tab stays Windows' own. On Linux, if your window manager
+  keeps Alt+Tab for itself, its switcher stays.
 
 ### 4.3 Virtual desktops
 
@@ -662,6 +672,7 @@ at sign-in.
 | Any window | Super key (Win key) alone | opens Applications (on Linux; on Windows only instead of Explorer) |
 | Any window, Linux | Super+L | locks the screen (on Windows Win+L is Windows' own) |
 | Any window | Super+Shift+S (Win+Shift+S) | UltraSnip snips an area (on Windows only instead of Explorer; Win+Shift+S is Windows' own beside it) |
+| Any window | Alt+Tab / Alt+Shift+Tab | the overview of the open windows: Tab on, Shift+Tab or the arrows back, let go of Alt to switch, Escape to cancel (on Linux; on Windows only instead of Explorer) |
 | Clock | click / right-click | the clock panel / analog or digital, with or without the date |
 | Wallpaper | right-click / drop files | wallpaper, theme, taskbar position, drop files, notes, display settings, desktop settings / onto the Sticker board's Unsorted category, or onto the desktop |
 | Desktop icon | click / Ctrl+click / Shift+click / double-click / drag / right-click | select / add or remove / add / open / move, or onto another program's window to give it the files / Open, Show in the file manager, Delete, Select all, Arrange icons |
@@ -682,6 +693,11 @@ at sign-in.
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
+
+**Two desktops seem to take turns, with slightly different bars.** Only
+one UltraDesktop runs for each user. A second start quits, and a newer
+build takes over from an older one. A copy older than this rule did not
+check for this: sign out and back in once after updating.
 
 **The screen stays empty after signing in (Windows).** Press
 **Ctrl+Shift+Esc**, choose **Run new task**, and run

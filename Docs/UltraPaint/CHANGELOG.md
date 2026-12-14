@@ -1,3 +1,8 @@
+#### 2026-12-14 *0.2.48*
+- The image picker (templates, stickers and the like) keeps its rows of
+  tiles together at the top when its window is taller than they are; the
+  rows used to spread apart over the window.
+
 #### 2026-12-13 *0.2.47*
 - **The magnification glass enlarges up to six times.** *Settings > Display
   > Mouse pointer magnification glass* stopped at 4x; it now offers 5x and

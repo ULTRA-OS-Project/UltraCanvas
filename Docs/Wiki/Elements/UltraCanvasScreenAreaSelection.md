@@ -51,6 +51,7 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `SetMode` | `void SetMode(ScreenAreaMode mode)` | Changed while open: switched to Window, the window under the pointer is lit at once |
 | `SetWindows` | `void SetWindows(std::vector<Window> windows)` |  |
+| `SetMarks` | `void SetMarks(std::vector<Mark> marks)` |  |
 | `SetScale` | `void SetScale(float scale)` | Logical to physical pixels, for the size label |
 | `SetHintTop` | `void SetHintTop(float top)` | Where the hint line starts from the top (logical) |
 | `SetCoveredArea` | `void SetCoveredArea(const Rect2Df& area)` | What the caller keeps over the marquee - a bar - in the element's (logical) coordinates; empty for nothing. A corner of the glass that would lie under it lies below it (a top corner) or above it. |
@@ -88,6 +89,15 @@ A window the picker can light and take: its outer rectangle in screen pixels
 | `title` | `std::string title` |  |
 | `bounds` | `Rect2Di bounds` |  |
 
+### struct `ScreenAreaMark`
+
+A label drawn large in the middle of a rectangle of the screen (screen pixels, the capture's): a monitor and its number
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `bounds` | `Rect2Di bounds` |  |
+| `text` | `std::string text` |  |
+
 ### struct `Window`
 
 A window the marquee can light, in the element's (logical) coordinates
@@ -96,6 +106,15 @@ A window the marquee can light, in the element's (logical) coordinates
 |---|---|---|
 | `bounds` | `Rect2Df bounds` |  |
 | `title` | `std::string title` |  |
+
+### struct `Mark`
+
+A label drawn large in the middle of each rectangle (logical coordinates): a monitor's number. Empty for none.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `bounds` | `Rect2Df bounds` |  |
+| `text` | `std::string text` |  |
 
 ---
 

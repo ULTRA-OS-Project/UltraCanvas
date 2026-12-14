@@ -18,6 +18,7 @@
     "Left",
     "Network",
     "Never",
+    "None",
     "Normal",
     "Not saved: {0}",
     "Notifications",
@@ -34,6 +35,10 @@
   ],
   "\"The Windows desktop\", or \"Switch back to the Windows desktop\" on the desktop's settings button, brings Explorer back at once. If the desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", UltraDesktop --restore-desktop.": "\"The Windows desktop\", or \"Switch back to the Windows desktop\" on the desktop's settings button, brings Explorer back at once. If the desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", UltraDesktop --restore-desktop.",
   "\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button.": "\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button.",
+  "1 application": {
+    "one": "1 application",
+    "other": "{n} applications"
+  },
   "A choice": "A choice",
   "A device with a certificate a certificate authority vouches for is never listed: it is checked the ordinary way.": "A device with a certificate a certificate authority vouches for is never listed: it is checked the ordinary way.",
   "A field": "A field",
@@ -61,12 +66,16 @@
   "Blue and orange while data moves": "Blue and orange while data moves",
   "Browse...": "Browse...",
   "Button": "Button",
+  "Card headings": "Card headings",
+  "Card style": "Card style",
+  "Card style and Card headings: how the cards show a split category - its sub-categories side by side under their names, or each in a box of its own - and how large the category's name is on its card. The settings button at the Apps window's top right opens this page.": "Card style and Card headings: how the cards show a split category - its sub-categories side by side under their names, or each in a box of its own - and how large the category's name is on its card. The settings button at the Apps window's top right opens this page.",
   "Cards": "Cards",
   "Celsius, km/h": "Celsius, km/h",
   "Changes are saved at once - a text field when you leave it or press Return - and a running desktop takes them over within a second.": "Changes are saved at once - a text field when you leave it or press Return - and a running desktop takes them over within a second.",
   "Changes are saved at once, and a running desktop takes them over within a second - an open Apps window too.": "Changes are saved at once, and a running desktop takes them over within a second - an open Apps window too.",
   "Choose a wallpaper": "Choose a wallpaper",
   "Choose for each application whether it shares the common folder (Global) or keeps its own (Individual):": "Choose for each application whether it shares the common folder (Global) or keeps its own (Individual):",
+  "Classic": "Classic",
   "Click starts": "Click starts",
   "Colour: Noto Color Emoji, the same pictures on every computer.": "Colour: Noto Color Emoji, the same pictures on every computer.",
   "Contrast:": "Contrast:",
@@ -158,6 +167,8 @@
   "Registered for this Windows account:": "Registered for this Windows account:",
   "Registrations": "Registrations",
   "Remove all": "Remove all",
+  "Removed apps": "Removed apps",
+  "Removed apps: the applications you removed from the Apps window with its right-click menu - they stay installed. Show them again lists them all again. An application you dropped on the Apps window is added to it; removing it lets it go.": "Removed apps: the applications you removed from the Apps window with its right-click menu - they stay installed. Show them again lists them all again. An application you dropped on the Apps window is added to it; removing it lets it go.",
   "Removed {n} registration.": {
     "one": "Removed {n} registration.",
     "other": "Removed {n} registrations."
@@ -178,12 +189,14 @@
   "Settings file: {0}": "Settings file: {0}",
   "Share prices": "Share prices",
   "Show the weather beside the clock": "Show the weather beside the clock",
+  "Show them again": "Show them again",
   "Small": "Small",
   "Source": "Source",
   "Start with the desktop": "Start with the desktop",
   "Sticker board (Unsorted)": "Sticker board (Unsorted)",
   "Sticker board cards": "Sticker board cards",
   "Sub-categories": "Sub-categories",
+  "Sub-categories in boxes": "Sub-categories in boxes",
   "Suspend on battery after": "Suspend on battery after",
   "Suspend on mains power after": "Suspend on mains power after",
   "System follows the computer: Windows' and macOS' light or dark mode and accent, the desktop's theme and fonts on Linux. A choice here is for every UltraCanvas application and comes before the computer's.": "System follows the computer: Windows' and macOS' light or dark mode and accent, the desktop's theme and fonts on Linux. A choice here is for every UltraCanvas application and comes before the computer's.",
@@ -248,5 +261,6 @@
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.",
   "Yellow dot while data moves": "Yellow dot while data moves",
   "Your name, for the catalogues you edit": "Your name, for the catalogues you edit",
-  "{0} found: choose one": "{0} found: choose one"
+  "{0} found: choose one": "{0} found: choose one",
+  "{0} px": "{0} px"
 }

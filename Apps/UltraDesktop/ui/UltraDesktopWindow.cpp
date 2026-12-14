@@ -2,6 +2,13 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.15.2 - the Apps window: applications dropped on it, removed from it, and how each
+//                  starts (hiddenApps, addedApps, appStartOptions); removed ones shown again
+//                  from UOS-Settings
+// Version: 0.15.1 - the Apps window: its settings button opens UOS-Settings on Launcher > Display;
+//                  the cards' style and heading size taken over from there
+// Version: 0.15.0 - a taskbar window button acts on the release (SetToggleOnRelease); Alt+Tab opens an overview of the open windows, the most recently used first
+//                  (SwitchWindows, UltraDesktopWindowSwitcher), where the desktop owns the session
 // Version: 0.14.1 - the other monitors get wallpaper windows only where the desktop shell has a
 //                  backend: macOS lists its displays now and has no desktop window to cover them
 //                  with; there a display whose size changes leaves the desktop's window as it is
@@ -113,6 +120,7 @@
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
 #include "UltraDesktopWindowPreviews.h"
+#include "UltraDesktopWindowSwitcher.h"
 #include "UltraDesktopWeatherPanel.h"
 #include "UltraDesktopWidgetBoard.h"
 #include "UltraDesktopWidgetHub.h"
@@ -456,9 +464,12 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     appsShortcut_.Stop();
     lockShortcut_.Stop();
     snipShortcut_.Stop();
+    switchShortcut_.Stop();
+    switchBackShortcut_.Stop();
     clipboardShortcut_.Stop();
     StopPreviewTimers();
     previews_.reset();
+    switcher_.reset();
     clipboardPanel_.reset();
     clockPanel_.reset();
     weatherPanel_.reset();
@@ -2888,6 +2899,9 @@ void UltraDesktopWindow::OpenAppStarter() {
     hooks.splitAbove = static_cast<size_t>(settings_.appsSplitAbove);
     hooks.display = settings_.appsDisplay;
     hooks.iconPlate = settings_.appsIconPlate;
+    hooks.cardStyle = settings_.appsCardStyle;
+    hooks.headingSize = settings_.appsCardHeadingSize;
+    hooks.openSettings = [this]() { OpenSystemSettings("launcher/display"); };
     hooks.setDisplay = [this](const std::string& display) {
         settings_.appsDisplay = display;
         SaveSettings();
@@ -2901,6 +2915,47 @@ void UltraDesktopWindow::OpenAppStarter() {
             settings_.appMoves.erase(key);
         } else {
             settings_.appMoves[key] = groupKey;
+        }
+        SaveSettings();
+    };
+    // Removed from the window, dropped on it, and how each starts.
+    hooks.hidden = [this]() { return settings_.hiddenApps; };
+    hooks.hide = [this](const std::string& key) {
+        if (key.empty()) return;
+        auto& hidden = settings_.hiddenApps;
+        if (std::find(hidden.begin(), hidden.end(), key) == hidden.end()) hidden.push_back(key);
+        SaveSettings();
+    };
+    hooks.added = [this]() { return settings_.addedApps; };
+    hooks.add = [this](const std::string& path) {
+        auto& added = settings_.addedApps;
+        if (path.empty() || std::find(added.begin(), added.end(), path) != added.end()) return;
+        added.push_back(path);
+        SaveSettings();
+    };
+    hooks.removeAdded = [this](const std::string& path) {
+        auto& added = settings_.addedApps;
+        added.erase(std::remove(added.begin(), added.end(), path), added.end());
+        SaveSettings();
+    };
+    hooks.startOptions = [this](const std::string& key) {
+        DesktopLaunchOptions options;
+        const auto found = settings_.appStartOptions.find(key);
+        if (found != settings_.appStartOptions.end()) {
+            options.asAdministrator = found->second.asAdministrator;
+            options.compatibilityMode = found->second.compatibilityMode;
+        }
+        return options;
+    };
+    hooks.setStartOptions = [this](const std::string& key, const DesktopLaunchOptions& options) {
+        if (key.empty()) return;
+        if (options.Any()) {
+            DesktopSettings::AppStartOptions kept;
+            kept.asAdministrator = options.asAdministrator;
+            kept.compatibilityMode = options.compatibilityMode;
+            settings_.appStartOptions[key] = kept;
+        } else {
+            settings_.appStartOptions.erase(key);
         }
         SaveSettings();
     };
@@ -3354,6 +3409,16 @@ void UltraDesktopWindow::CheckSettingsFile() {
                                     static_cast<size_t>(settings_.recentAppsShown), settings_.appsIconPlate);
         }
     }
+    // The applications shown again there ("Show removed applications"): an
+    // open window lists them at its next opening.
+    if (written.hiddenApps != settings_.hiddenApps) settings_.hiddenApps = written.hiddenApps;
+    // The cards' style and heading size (the same page).
+    if (written.appsCardStyle != settings_.appsCardStyle ||
+        written.appsCardHeadingSize != settings_.appsCardHeadingSize) {
+        settings_.appsCardStyle = written.appsCardStyle;
+        settings_.appsCardHeadingSize = written.appsCardHeadingSize;
+        if (appStarter_) appStarter_->SetCardLook(settings_.appsCardStyle, settings_.appsCardHeadingSize);
+    }
     // The traffic graph's span: the panel takes it, open or at its next opening.
     if (written.trafficMinutes != settings_.trafficMinutes) {
         settings_.trafficMinutes = written.trafficMinutes;
@@ -3526,7 +3591,15 @@ void UltraDesktopWindow::RefreshWindows() {
     for (const DesktopWindowInfo& w : windows) {
         // Where a paste from the clipboard panel goes when it is opened from
         // the bar: clicking the bar does not change it.
-        if (w.active && w.appClass != "UltraDesktop") lastPasteWindow_ = w.id;
+        if (w.active && w.appClass != "UltraDesktop") {
+            lastPasteWindow_ = w.id;
+            // Alt+Tab's order: the window with the focus goes first.
+            if (recentWindows_.empty() || recentWindows_.front() != w.id) {
+                recentWindows_.erase(std::remove(recentWindows_.begin(), recentWindows_.end(), w.id),
+                                     recentWindows_.end());
+                recentWindows_.insert(recentWindows_.begin(), w.id);
+            }
+        }
         if (w.skipTaskbar) continue;
         if (w.appClass == "UltraDesktop") continue;   // ourselves, whatever the manager says
         // UltraClipboard, UltraSnip and UltraToDo have their buttons on the
@@ -3584,6 +3657,10 @@ void UltraDesktopWindow::RefreshWindows() {
             button = AddBarToggle(running_, group.itemId, first.title, iconFile,
                                   iconFile.empty() ? group.letter : std::string(),
                                   [this, key](bool on) { OnRunningToggled(key, on); });
+            // On the release, as Windows' own taskbar does: the window it
+            // brings up comes after the click is over, and a drag to put the
+            // button elsewhere switches nothing.
+            button->SetToggleOnRelease(true);
             // The application's own icon in its own colours, as the pins
             // and the tray show it; only the bar's glyphs and the letter
             // fallback are tinted through the mask.
@@ -4614,6 +4691,28 @@ void UltraDesktopWindow::StartDesktopShortcuts() {
         }
     }, &error);
     if (!apps) debugOutput << "UltraDesktop: the Super key does not open the applications: " << error << std::endl;
+    // Alt+Tab: the overview of the open windows. Taken from the system (a
+    // low-level hook on Windows, where the shell's own switcher is a bare
+    // row of icons without Explorer; a grab on X11, which fails where the
+    // window manager keeps Alt+Tab - that one stays).
+    error.clear();
+    const bool switching = switchShortcut_.StartExclusive("Alt+Tab", [this]() {
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+            app->PostToUIThread([this]() { SwitchWindows(1); });
+        }
+    }, &error);
+    if (switching) {
+        error.clear();
+        if (!switchBackShortcut_.StartExclusive("Alt+Shift+Tab", [this]() {
+                if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+                    app->PostToUIThread([this]() { SwitchWindows(-1); });
+                }
+            }, &error)) {
+            debugOutput << "UltraDesktop: Alt+Shift+Tab does not go back in the overview: " << error << std::endl;
+        }
+    } else {
+        debugOutput << "UltraDesktop: Alt+Tab does not open the window overview: " << error << std::endl;
+    }
     if (!UltraCanvasDesktopShell::CanLockSession()) return;
     error.clear();
     const bool lock = lockShortcut_.Start("Super+L", [this]() {
@@ -4634,6 +4733,69 @@ void UltraDesktopWindow::StartSnipShortcut() {
         }
     }, &error);
     if (!started) debugOutput << "UltraDesktop: Super+Shift+S does not open UltraSnip: " << error << std::endl;
+}
+
+void UltraDesktopWindow::SwitchWindows(int step) {
+    if (!window_) return;
+    if (switcher_ && switcher_->IsOpen()) {
+        switcher_->Step(step);
+        return;
+    }
+    // The windows the taskbar would show, the tool applications included,
+    // of the virtual desktop in view: the most recently used first, then the
+    // others in the window list's order.
+    const std::vector<DesktopWindowInfo> windows = UltraCanvasDesktopShell::ListWindows();
+    std::vector<const DesktopWindowInfo*> shown;
+    for (const DesktopWindowInfo& w : windows) {
+        if (w.skipTaskbar || w.appClass == "UltraDesktop") continue;
+        if (currentDesktop_ >= 0 && w.virtualDesktop >= 0 && w.virtualDesktop != currentDesktop_) continue;
+        shown.push_back(&w);
+    }
+    // Windows that are gone leave the order.
+    recentWindows_.erase(std::remove_if(recentWindows_.begin(), recentWindows_.end(),
+                                        [&windows](uint64_t id) {
+                                            return std::none_of(windows.begin(), windows.end(),
+                                                                [id](const DesktopWindowInfo& w) { return w.id == id; });
+                                        }),
+                         recentWindows_.end());
+    const auto rank = [this](uint64_t id) {
+        const auto it = std::find(recentWindows_.begin(), recentWindows_.end(), id);
+        return it == recentWindows_.end() ? recentWindows_.size() : static_cast<size_t>(it - recentWindows_.begin());
+    };
+    std::stable_sort(shown.begin(), shown.end(), [&rank](const DesktopWindowInfo* a, const DesktopWindowInfo* b) {
+        return rank(a->id) < rank(b->id);
+    });
+    // The window with the focus is first whatever the order says.
+    const auto active = std::find_if(shown.begin(), shown.end(), [](const DesktopWindowInfo* w) { return w->active; });
+    if (active != shown.end()) std::rotate(shown.begin(), active, active + 1);
+    if (shown.empty()) return;
+
+    std::vector<SwitcherItem> items;
+    for (const DesktopWindowInfo* w : shown) {
+        SwitcherItem item;
+        item.id = w->id;
+        item.title = w->title.empty() ? w->appClass : w->title;
+        item.iconFile = w->iconFile;
+        const std::string name = !w->appClass.empty() ? w->appClass : w->title;
+        if (!name.empty()) {
+            item.letter = name.substr(0, 1);
+            std::transform(item.letter.begin(), item.letter.end(), item.letter.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        }
+        item.minimized = w->minimized;
+        items.push_back(std::move(item));
+    }
+    if (!switcher_) {
+        switcher_ = std::make_unique<UltraDesktopWindowSwitcher>();
+        switcher_->onChoose = [](uint64_t id) { UltraCanvasDesktopShell::ActivateWindow(id); };
+    }
+    HidePreviews();
+    // Alt+Tab opens on the window before the one in front, Alt+Shift+Tab on
+    // the one used longest ago.
+    const int count = static_cast<int>(items.size());
+    const int selected = count < 2 ? 0 : (step > 0 ? 1 : count - 1);
+    const float scale = window_->LogicalToPhysical(1000) / 1000.0f;
+    switcher_->Show(items, selected, area_.x, area_.y, area_.width, area_.height, scale);
 }
 
 void UltraDesktopWindow::RefreshTray() {

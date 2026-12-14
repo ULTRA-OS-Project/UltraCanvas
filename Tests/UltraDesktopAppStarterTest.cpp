@@ -15,6 +15,13 @@
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where a
 // skip would pass for a run.
+// Version: 2.6.2 - a boxed sub-category's name small and centred
+// Version: 2.6.1 - a mixed drop: the status says how many were added too
+// Version: 2.6.0 - applications dropped on the window are added (AddFiles),
+//                  removed (RemoveApp), Properties and the start options
+// Version: 2.5.0 - the cards are the default display and the switch's first
+//                  segment (cards, group boxes, tree); the settings button;
+//                  the cards' boxed style and heading size (SetCardLook)
 // Version: 2.4.1 - an application's name on its tile is in the regular weight
 // Version: 2.4.0 - every tile on one grid of columns, in the cards and across
 //                  the group boxes; the icon's plate only where asked for;
@@ -33,6 +40,8 @@
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasCheckbox.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasSegmentedControl.h"
@@ -46,6 +55,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -189,19 +201,21 @@ int main() {
     UltraCanvasApplication app;
     if (!app.Initialize("UltraDesktopAppStarterTest")) SKIP_ALL("application would not initialise");
 
-    // ----- the default display: the group boxes -----
+    // ----- the default display: the cards -----
     {
         UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 0);
         hooks.display = UltraDesktopAppStarter::Hooks{}.display;
-        TEST("the hooks ask for the group boxes by default", hooks.display == "groups");
+        TEST("the hooks ask for the cards by default", hooks.display == "cards");
         UltraDesktopAppStarter starter(hooks);
         starter.Open();
         if (!starter.Window()) SKIP_ALL("window could not be created");
         starter.ShowApps(Applications(1));
         Frames(starter.Window());
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(starter.Window()->FindChildById("appsDisplay"));
-        TEST("the switch shows the group boxes, the first", display && display->GetSelectedIndex() == 0);
-        TEST("and the window shows them", starter.Window()->FindChildById("appsBox:office") != nullptr);
+        TEST("the switch shows the cards, the first", display && display->GetSelectedIndex() == 0);
+        TEST("and the window shows them", starter.Window()->FindChildById("appsCard:office") != nullptr);
+        TEST("no settings button without Hooks::openSettings",
+             starter.Window()->FindChildById("appsSettings") == nullptr);
     }
 
     // ----- a few applications: the cards, and a window that fits them -----
@@ -219,7 +233,7 @@ int main() {
         TEST("nor a list beside one", window->FindChildById("appsList") == nullptr);
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
         TEST("a switch between group boxes, cards and the tree", display && display->GetSegmentCount() == 3);
-        TEST("on the cards, the second, as the hooks ask", display && display->GetSelectedIndex() == 1);
+        TEST("on the cards, the first, as the hooks ask", display && display->GetSelectedIndex() == 0);
         TEST("no group boxes in the cards", window->FindChildById("appsBox:office") == nullptr);
         auto* filter = dynamic_cast<UltraCanvasTextInput*>(window->FindChildById("appsFilter"));
         TEST("the filter box has a magnifier in it",
@@ -372,8 +386,8 @@ int main() {
         // The cards: a split category's tiles under those of the others.
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
         if (display) {
-            display->SetSelectedIndex(1);
-            if (display->onSegmentSelected) display->onSegmentSelected(1);
+            display->SetSelectedIndex(0);
+            if (display->onSegmentSelected) display->onSegmentSelected(0);
         }
         Frames(window);
         TEST("the cards are shown", window->FindChildById("appsCard:internet") != nullptr);
@@ -421,7 +435,7 @@ int main() {
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
         TEST("a display chosen in UOS-Settings is shown", window->FindChildById("appsBox:office") != nullptr &&
                                                              window->FindChildById("appsCard:office") == nullptr);
-        TEST("and the window's switch shows it", display && display->GetSelectedIndex() == 0);
+        TEST("and the window's switch shows it", display && display->GetSelectedIndex() == 1);
         // Sub-categories, changed there: a category of three splits.
         TEST("no sub-categories while a category is never split",
              window->FindChildById("appsSub:internet:0") == nullptr);
@@ -512,7 +526,7 @@ int main() {
         Frames(window);
 
         auto* display = dynamic_cast<UltraCanvasSegmentedControl*>(window->FindChildById("appsDisplay"));
-        TEST("the switch shows the group boxes chosen, the first", display && display->GetSelectedIndex() == 0);
+        TEST("the switch shows the group boxes chosen, the second", display && display->GetSelectedIndex() == 1);
         TEST("no cards in the group boxes", window->FindChildById("appsCard:office") == nullptr);
         TEST("no Pinned box without pins", window->FindChildById("appsBox:pinned") == nullptr);
         auto* recent = dynamic_cast<UltraCanvasGroupBox*>(window->FindChildById("appsBox:recent"));
@@ -575,8 +589,8 @@ int main() {
         // (The switch rebuilds the page a moment later, on the UI thread's
         // queue, which this test does not run: a new list rebuilds it now.)
         if (display) {
-            display->SetSelectedIndex(1);
-            if (display->onSegmentSelected) display->onSegmentSelected(1);
+            display->SetSelectedIndex(0);
+            if (display->onSegmentSelected) display->onSegmentSelected(0);
         }
         Frames(window);
         TEST("the switch to the cards is kept", kept == "cards");
@@ -592,6 +606,217 @@ int main() {
         TEST("the switch to the tree is kept", kept == "tree");
         TEST("and the tree is shown, the cards gone", window->FindChildById("appsTree") != nullptr &&
                                                          window->FindChildById("appsCard:office") == nullptr);
+    }
+
+    // ----- the settings button, and the cards' look -----
+    {
+        int opened = 0;
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 2);   // a category of three splits
+        TEST("the cards are classic by default", hooks.cardStyle == "classic");
+        TEST("with 13 px headings", hooks.headingSize == 13);
+        hooks.openSettings = [&opened]() { ++opened; };
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        const auto& window = starter.Window();
+        starter.ShowApps(Applications(1));
+        Frames(window);
+        auto* settings = dynamic_cast<UltraCanvasButton*>(window->FindChildById("appsSettings"));
+        auto* filter = window->FindChildById("appsFilter");
+        TEST("a settings button", settings != nullptr);
+        if (settings && filter) {
+            const Rect2Df gear = settings->GetBoundsInWindow();
+            const Rect2Df field = filter->GetBoundsInWindow();
+            TEST("on the search field's line", std::abs((gear.y + gear.height / 2) - (field.y + field.height / 2)) < 2);
+            TEST("right of it", gear.x > field.x + field.width);
+            int w = 0, h = 0;
+            window->GetWindowSize(w, h);
+            TEST("at the head's right end", gear.x + gear.width > w - 20);
+            if (settings->onClick) settings->onClick();
+            TEST("which opens the settings", opened == 1);
+        }
+        auto* title = dynamic_cast<UltraCanvasLabel*>(window->FindChildById("appsTitle:internet"));
+        TEST("a card's heading at 13 px", title && std::abs(title->GetStyle().fontStyle.fontSize - 13.0f) < 0.01f);
+        auto* section = dynamic_cast<UltraCanvasContainer*>(window->FindChildById("appsSection:internet:0"));
+        TEST("a classic sub-category has no box", section && section->GetBackgroundColor().a == 0);
+
+        starter.SetCardLook("boxed", 18);
+        Frames(window);
+        title = dynamic_cast<UltraCanvasLabel*>(window->FindChildById("appsTitle:internet"));
+        TEST("the heading size chosen is taken", title && std::abs(title->GetStyle().fontStyle.fontSize - 18.0f) < 0.01f);
+        section = dynamic_cast<UltraCanvasContainer*>(window->FindChildById("appsSection:internet:0"));
+        auto* card = dynamic_cast<UltraCanvasContainer*>(window->FindChildById("appsCard:internet"));
+        TEST("a boxed sub-category has a box", section && section->GetBackgroundColor().a > 0);
+        if (section && card) {
+            const Color box = section->GetBackgroundColor();
+            const Color panel = card->GetBackgroundColor();
+            TEST("of another shade than its card", box.r != panel.r || box.g != panel.g || box.b != panel.b);
+        }
+        auto* heading = window->FindChildById("appsSub:internet:0");
+        auto* tiles = window->FindChildById("appsGrid:internet:0");
+        if (section && heading && tiles) {
+            const Rect2Df boxBounds = section->GetBoundsInWindow();
+            const Rect2Df headingBounds = heading->GetBoundsInWindow();
+            const Rect2Df tileBounds = tiles->GetBoundsInWindow();
+            TEST("its name on top, inside it", headingBounds.y >= boxBounds.y &&
+                                               headingBounds.y + headingBounds.height <= tileBounds.y + 1);
+            auto* label = dynamic_cast<UltraCanvasLabel*>(heading);
+            TEST("its name small and centred over it",
+                 label && label->GetStyle().fontStyle.fontSize < 10.0f &&
+                     label->GetStyle().horizontalAlign == TextAlignment::Center &&
+                     std::abs((headingBounds.x + headingBounds.width / 2) - (boxBounds.x + boxBounds.width / 2)) < 2.0f);
+            TEST("its tiles inside it", tileBounds.x > boxBounds.x &&
+                                        tileBounds.x + tileBounds.width < boxBounds.x + boxBounds.width &&
+                                        tileBounds.y + tileBounds.height < boxBounds.y + boxBounds.height);
+        }
+        auto* next = window->FindChildById("appsSection:internet:1");
+        if (section && next) {
+            const Rect2Df a = section->GetBoundsInWindow();
+            const Rect2Df b = next->GetBoundsInWindow();
+            TEST("two boxes do not overlap", a.x + a.width <= b.x || b.x + b.width <= a.x ||
+                                             a.y + a.height <= b.y || b.y + b.height <= a.y);
+        }
+        // Every box inside its card.
+        bool inside = true;
+        for (int s = 0; s < 8; ++s) {
+            auto* part = window->FindChildById("appsSection:internet:" + std::to_string(s));
+            if (!part || !card) break;
+            const Rect2Df p = part->GetBoundsInWindow();
+            const Rect2Df c = card->GetBoundsInWindow();
+            if (p.x < c.x || p.x + p.width > c.x + c.width || p.y < c.y || p.y + p.height > c.y + c.height) inside = false;
+        }
+        TEST("every box inside its card", inside);
+
+        starter.SetCardLook("classic", 13);
+        Frames(window);
+        section = dynamic_cast<UltraCanvasContainer*>(window->FindChildById("appsSection:internet:0"));
+        TEST("and classic again: no box", section && section->GetBackgroundColor().a == 0);
+    }
+
+    // ----- added, removed, Properties, how an application starts -----
+    {
+        namespace fs = std::filesystem;
+        const fs::path dir = fs::temp_directory_path() / "UltraDesktopAppStarterTest-added";
+        fs::remove_all(dir);
+        fs::create_directories(dir);
+        const fs::path tool = dir / "MyTool";
+        { std::ofstream(tool) << "#!/bin/sh\nexit 0\n"; }
+        fs::permissions(tool, fs::perms::owner_all, fs::perm_options::add);
+        const fs::path desktop = dir / "notes-app.desktop";
+        {
+            std::ofstream(desktop) << "[Desktop Entry]\nType=Application\nName=Dropped Notes\n"
+                                      "Exec=/usr/bin/true %F\nCategories=Office;\n";
+        }
+        const fs::path text = dir / "readme.txt";
+        { std::ofstream(text) << "not a program\n"; }
+
+        std::vector<std::string> hidden, added;
+        std::map<std::string, std::string> moves;
+        std::map<std::string, DesktopLaunchOptions> starts;
+        std::vector<std::pair<std::string, DesktopLaunchOptions>> launched;
+        UltraDesktopAppStarter::Hooks hooks = HooksFor(1, 0);
+        hooks.hidden = [&hidden]() { return hidden; };
+        hooks.hide = [&hidden](const std::string& key) { hidden.push_back(key); };
+        hooks.added = [&added]() { return added; };
+        hooks.add = [&added](const std::string& path) { added.push_back(path); };
+        hooks.removeAdded = [&added](const std::string& path) {
+            added.erase(std::remove(added.begin(), added.end(), path), added.end());
+        };
+        hooks.moved = [&moves]() { return moves; };
+        hooks.setMoved = [&moves](const std::string& key, const std::string& group) { moves[key] = group; };
+        hooks.startOptions = [&starts](const std::string& key) {
+            const auto found = starts.find(key);
+            return found == starts.end() ? DesktopLaunchOptions() : found->second;
+        };
+        hooks.setStartOptions = [&starts](const std::string& key, const DesktopLaunchOptions& options) {
+            starts[key] = options;
+        };
+        hooks.launch = [&launched](const UCDesktopEntry& entry, const DesktopLaunchOptions& options, std::string*) {
+            launched.emplace_back(entry.name, options);
+            return true;
+        };
+        UltraDesktopAppStarter starter(hooks);
+        starter.Open();
+        if (!starter.Window()) SKIP_ALL("window could not be created");
+        const auto& window = starter.Window();
+        starter.ShowApps(Applications(1));
+        Frames(window);
+        auto has = [&starter](const std::string& name) {
+            const AppList& apps = starter.Applications();
+            return apps && std::any_of(apps->begin(), apps->end(),
+                                       [&name](const UCDesktopEntry& e) { return e.name == name; });
+        };
+        const size_t before = starter.Applications() ? starter.Applications()->size() : 0;
+
+        const int count = starter.AddFiles({PathToUtf8(tool), PathToUtf8(desktop), PathToUtf8(text)}, "office");
+        Frames(window);
+        TEST("a program and a desktop entry dropped are added, a text file is not", count == 2);
+        TEST("both are kept", added.size() == 2);
+        TEST("and listed", has("MyTool") && has("Dropped Notes"));
+        TEST("the list grows by two", starter.Applications() && starter.Applications()->size() == before + 2);
+        TEST("dropped on a category, they are put there", moves.size() == 2 && moves.begin()->second == "office");
+        auto* status = dynamic_cast<UltraCanvasLabel*>(window->FindChildById("appsStatus"));
+        TEST("the status names the file that is no application",
+             status && status->GetText().find("readme.txt") != std::string::npos);
+        TEST("and, in the same line, says how many were added",
+             status && status->GetText().find("2 applications added") != std::string::npos);
+
+        // Properties of the dropped program.
+        UCDesktopEntry tool_;
+        for (const UCDesktopEntry& e : *starter.Applications()) {
+            if (e.name == "MyTool") tool_ = e;
+        }
+        starter.ShowProperties(tool_);
+        auto properties = starter.PropertiesWindow();
+        TEST("Properties opens a window", properties != nullptr);
+        if (properties) {
+            Frames(properties);
+            auto* program = dynamic_cast<UltraCanvasLabel*>(properties->FindChildById("appProps:program"));
+            TEST("it names the program's file", program && program->GetText() == PathToUtf8(tool));
+            TEST("with a button to its folder", properties->FindChildById("appProps:openLocation") != nullptr);
+            auto* admin = dynamic_cast<UltraCanvasCheckbox*>(properties->FindChildById("appProps:admin"));
+            TEST("and Run as administrator", admin != nullptr);
+            TEST("compatibility modes only where there are any",
+                 (properties->FindChildById("appProps:compat") != nullptr) ==
+                         !UltraCanvasDesktopShell::CompatibilityModes().empty());
+            auto* ok = dynamic_cast<UltraCanvasButton*>(properties->FindChildById("appProps:ok"));
+            if (admin && ok) {
+                const bool canElevate = !admin->IsDisabled();
+                if (canElevate) admin->SetChecked(true);
+                if (ok->onClick) ok->onClick();
+                TEST("OK keeps the choice", starts.size() == 1 &&
+                                            starts.begin()->second.asAdministrator == canElevate);
+            }
+        }
+        // A start from the window uses it. (The window rebuilds after an
+        // addition on the UI thread's queue, which this test does not run:
+        // a new list rebuilds it now.)
+        starter.ShowApps(Applications(1));
+        Frames(window);
+        for (int n = 0;; ++n) {
+            auto* button = dynamic_cast<UltraCanvasButton*>(window->FindChildById("app:" + std::to_string(n)));
+            if (!button) break;
+            if (button->GetText().find("MyTool") == std::string::npos && button->GetText().find("My") != 0) continue;
+            if (button->onClick) button->onClick();
+            break;
+        }
+        TEST("a start uses the kept options", !launched.empty() && launched.back().first == "MyTool" &&
+                                                  launched.back().second.asAdministrator ==
+                                                          (!starts.empty() && starts.begin()->second.asAdministrator));
+
+        // Removed: the dropped one is let go of, an installed one hidden.
+        starter.RemoveApp(tool_);
+        Frames(window);
+        TEST("a dropped application removed is let go of", added.size() == 1 && !has("MyTool"));
+        UCDesktopEntry installed = (*starter.Applications())[0];
+        for (const UCDesktopEntry& e : *starter.Applications()) {
+            if (e.name != "Dropped Notes") { installed = e; break; }
+        }
+        starter.RemoveApp(installed);
+        Frames(window);
+        TEST("an installed one removed is hidden", hidden.size() == 1 && !has(installed.name));
+        TEST("and stays hidden when the list is read again", (starter.ShowApps(Applications(1)), !has(installed.name)));
+        fs::remove_all(dir);
     }
 
     std::cerr << std::endl << (testCount - failCount) << "/" << testCount << " passed" << std::endl;

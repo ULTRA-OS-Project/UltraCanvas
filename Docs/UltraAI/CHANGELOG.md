@@ -1,3 +1,35 @@
+#### 2026-12-14 *0.1.36*
+- **Very large models through colibri.** Settings > Services > Colibri shows
+  what colibri's setup chose (the model, the backend, its folder) and its
+  server's state - not running, loading the model, ready with the model it
+  serves and its context - with Refresh, Start, Stop and *Open colibri's
+  chat*. *Add chat endpoint* adds an endpoint the chat and translation
+  dialogs offer (no URL, model or key to type), *Use by default* makes
+  colibri the default for chat and translation, and *Start colibri when a
+  chat needs it* lets a colibri endpoint start the server on its first
+  request. The endpoint editor's *Fetch models* asks a colibri server which
+  model it serves. `--settings colibri` opens the page at start.
+  *Open colibri's chat* is offered only while colibri's own chat page
+  answers: a colibri started with `coli serve` has none, and the page then
+  names the `coli ui` command that adds it.
+- **The chat and translation dialogs say what colibri is doing while they
+  wait.** Instead of "Contacting..." for the whole wait, the status line
+  says that colibri is
+  starting, loading its model or working on the answer, with the time so
+  far ("colibri is loading its model - 1:20 so far; the largest take
+  minutes.").
+- **The settings window in the dark look.** Its page area, the list on the
+  left, the notes, the buttons, the check boxes and the tables of every page
+  now take the look's colours - the page area was white and the list hard
+  to read in the dark look - and they follow a change of look at once
+  (Display > Theme), without reopening the window.
+- **The chat and translation dialogs in the dark look and in other
+  languages.** The frames around their text boxes take the look's line
+  colour (they were a light grey that glared on the dark look), and their
+  labels, buttons and status lines - "Contacting…", "Error: …", "Done" -
+  are translated with the rest of the app. The Send and Run buttons say
+  *Sending* and *Running* while they wait.
+
 #### 2026-12-12 *0.1.35*
 - **A theme of its own: System, Light or Dark.** Settings > Display > Theme in the dashboard's settings window. System follows the desktop, Light and Dark hold for the UltraAI dashboard alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
