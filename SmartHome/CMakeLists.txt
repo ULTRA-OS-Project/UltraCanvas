@@ -385,6 +385,18 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
         add_test(NAME SmartHomeThreadBorderRouter COMMAND SmartHomeThreadBorderRouterTest)
     endif()
 
+    # Matter's in-tree crypto (SHA-256, HKDF, PBKDF2, AES-CCM, P-256 ECDSA and
+    # ECDH) against published vectors. It needs nothing but the C++ library,
+    # so it builds whether or not the Matter backend does.
+    add_executable(SmartHomeMatterCryptoTest tests/MatterCryptoTest.cpp
+                   protocols/Matter/stack/MatterCrypto.cpp)
+    target_include_directories(SmartHomeMatterCryptoTest PRIVATE
+                               ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack)
+    if(WIN32)
+        target_link_libraries(SmartHomeMatterCryptoTest PRIVATE bcrypt)
+    endif()
+    add_test(NAME SmartHomeMatterCrypto COMMAND SmartHomeMatterCryptoTest)
+
     # And Matter: proves the connectedhomeip link is real.
     if("Matter" IN_LIST _sh_backends)
         add_executable(SmartHomeMatterLinkTest tests/MatterLinkTest.cpp)
