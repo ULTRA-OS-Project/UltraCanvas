@@ -18,9 +18,13 @@
 //     what Sysinternals' handle.exe reads): every file handle of a process
 //     this user may look into is copied over and asked its path; one on the
 //     drive makes its process a holder. A program started from the drive is
-//     one too. Asking a handle can hang (a pipe with a read waiting), so the
-//     handles are asked on helper threads, and a helper that stops answering
-//     is left behind and another carries on after the handle it hangs on.
+//     one too. Not elevated, that is the user's own programs only; elevated,
+//     the debug privilege is switched on for the scan, so other users'
+//     programs and the services are looked into as well (protected ones -
+//     some virus scanners - never are). Asking a handle can hang (a pipe
+//     with a read waiting), so the handles are asked on helper threads, and
+//     a helper that stops answering is left behind and another carries on
+//     after the handle it hangs on.
 //   - CloseHolder: WM_CLOSE to the program's windows, as its close box
 //     would; forced, TerminateProcess. Never Explorer, which is the taskbar
 //     and the desktop too: CloseFileManagerWindows closes the Explorer
@@ -29,7 +33,8 @@
 //   - ForceRemove: each volume written out, locked if it can be, dismounted
 //     anyway - the handles programs hold on it go dead - then ejected as
 //     SafelyRemove ejects.
-// Version: 1.2.0 - ListHolders, CloseHolder, ForceRemove
+// Version: 1.2.0 - ListHolders (with the debug privilege when elevated), AdministratorWouldSeeMore,
+//                  CloseHolder, ForceRemove
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
 // Last Modified: 2026-12-14
@@ -537,6 +542,50 @@ namespace {
         }
     }
 
+    bool ProcessIsElevated() {
+        HANDLE token = nullptr;
+        if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+        TOKEN_ELEVATION elevation{};
+        DWORD size = sizeof(elevation);
+        const bool ok = ::GetTokenInformation(token, TokenElevation, &elevation, size, &size) != 0;
+        ::CloseHandle(token);
+        return ok && elevation.TokenIsElevated != 0;
+    }
+
+    // SeDebugPrivilege on for as long as it lives, then back as it was: with
+    // it an administrator opens any process but a protected one, which is
+    // what looking into other users' programs and the services takes. An
+    // unelevated token does not hold the privilege, and nothing changes.
+    class DebugPrivilegeForScan {
+    public:
+        DebugPrivilegeForScan() {
+            if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
+                token = nullptr;
+                return;
+            }
+            TOKEN_PRIVILEGES wanted{};
+            wanted.PrivilegeCount = 1;
+            wanted.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+            if (!::LookupPrivilegeValueW(nullptr, SE_DEBUG_NAME, &wanted.Privileges[0].Luid)) return;
+            DWORD size = sizeof(previous);
+            // ERROR_NOT_ALL_ASSIGNED: the token does not hold it (not elevated).
+            if (::AdjustTokenPrivileges(token, FALSE, &wanted, sizeof(previous), &previous, &size) &&
+                ::GetLastError() == ERROR_SUCCESS)
+                changed = previous.PrivilegeCount > 0;   // 0: it was on already
+        }
+        ~DebugPrivilegeForScan() {
+            if (changed) ::AdjustTokenPrivileges(token, FALSE, &previous, 0, nullptr, nullptr);
+            if (token) ::CloseHandle(token);
+        }
+        DebugPrivilegeForScan(const DebugPrivilegeForScan&) = delete;
+        DebugPrivilegeForScan& operator=(const DebugPrivilegeForScan&) = delete;
+
+    private:
+        HANDLE token = nullptr;
+        TOKEN_PRIVILEGES previous{};
+        bool changed = false;
+    };
+
     constexpr size_t kFilesPerHolder = 5;
     // A handle that has not answered in this long is left to its helper.
     constexpr auto kHandleStall = std::chrono::milliseconds(1500);
@@ -544,9 +593,15 @@ namespace {
     constexpr auto kScanCeiling = std::chrono::seconds(20);
 } // namespace
 
+bool AdministratorWouldSeeMore() {
+    return !ProcessIsElevated();
+}
+
 std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints, std::string& error) {
     std::vector<DriveHolder> out;
     const DWORD self = ::GetCurrentProcessId();
+    // Before anything is opened: the names below need it as the handles do.
+    const DebugPrivilegeForScan debugPrivilege;
 
     // The running programs: their names, and which were started from the drive.
     struct ProcessInfo {

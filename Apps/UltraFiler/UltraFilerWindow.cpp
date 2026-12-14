@@ -68,7 +68,11 @@
 // Version: 1.62.0 - a drive card on the Computer page has a context menu: Open, Open in new tab,
 //                  Copy path, Pin, Safely remove (USB sticks, cards, external disks), Eject (RAM
 //                  discs), Configure / Remove (remote drives), Open prompt, Attributes, Refresh
-//                  drives; the tree's row of a removable drive offers Safely remove too
+//                  drives; the tree's row of a removable drive offers Safely remove too. Safely
+//                  remove closes the tabs, split view and preview on the drive and Explorer's
+//                  windows on it first; refused, it names the programs holding the drive and
+//                  offers Close programs, End programs and Force remove - or, finding none on
+//                  Windows without administrator rights, says that it takes them to look
 // Version: 1.61.0 - the previewed file zooms from the keyboard wherever the focus is: Ctrl++ /
 //                  Ctrl+- step, Ctrl+0 fits (the "ufl-preview-zoom" filter, PreviewZoomKeyOf); a
 //                  preview that was clicked into keeps + / - / 0 / 1 from the type-ahead
@@ -9374,7 +9378,8 @@ void UltraFilerWindow::RunDriveRemovalStep(DriveRemovalStep step, std::vector<Dr
             }
             // Refused: who holds it, to say so and to offer what can be done.
             if (!answer.removed)
-                answer.holders = UltraCanvasRemovableDrives::ListDriveHolders(drive.mountPoints);
+                answer.holders = UltraCanvasRemovableDrives::ListDriveHolders(drive.mountPoints,
+                                                                               &answer.holdersError);
         } catch (const std::exception& e) {
             // An exception leaving a std::thread ends the process.
             answer.removed = false;
@@ -9463,6 +9468,15 @@ void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
             }
             details += line + "\n";
         }
+    } else if (!answer.holdersError.empty()) {
+        details += MarkdownText(answer.holdersError) + "\n";
+    } else if (UltraCanvasRemovableDrives::AdministratorWouldSeeMore()) {
+        // Windows, not elevated: the programs it cannot look into - one
+        // started as administrator, another user's, a service - are what is
+        // left, and only an elevated UltraFiler can name them.
+        details += MarkdownText(TrF("No program could be found that locks a file on {0}. To find the "
+                                    "programs that do, UltraFiler must be started with administrator "
+                                    "rights.", name)) + "\n";
     } else {
         // Nothing of the person's own: one of the system's, or one they
         // started as administrator - neither can be looked into.

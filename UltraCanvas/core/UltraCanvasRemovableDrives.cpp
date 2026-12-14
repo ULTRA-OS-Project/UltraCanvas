@@ -4,7 +4,7 @@
 // platform halves are OS/Linux/UltraCanvasLinuxRemovableDrives.cpp,
 // OS/MSWindows/UltraCanvasWindowsRemovableDrives.cpp and
 // OS/MacOS/UltraCanvasMacOSRemovableDrives.mm.
-// Version: 1.2.0 - ListDriveHolders, CloseHolder, ForceRemove: the mount points handed over
+// Version: 1.2.0 - ListDriveHolders, AdministratorWouldSeeMore, CloseHolder, ForceRemove: the mount points handed over
 //                  in one spelling, holders sorted, this process never closed
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
@@ -88,6 +88,10 @@ std::vector<DriveHolder> UltraCanvasRemovableDrives::ListDriveHolders(
     return holders;
 }
 
+bool UltraCanvasRemovableDrives::AdministratorWouldSeeMore() {
+    return RemovableDrivesBackend::AdministratorWouldSeeMore();
+}
+
 bool UltraCanvasRemovableDrives::CloseHolder(int64_t pid, bool force, std::string* error, int waitMs) {
     if (pid <= 0) {
         if (error) *error = "No program was named.";
@@ -136,6 +140,7 @@ namespace RemovableDrivesBackend {
         error = Tr("The programs using the drive could not be looked up.");
         return {};
     }
+    bool AdministratorWouldSeeMore() { return false; }
     bool CloseHolder(int64_t, bool, int, std::string& error) {
         error = Tr("The program could not be closed.");
         return false;

@@ -60,12 +60,14 @@
 //       if (!h.isThisProcess) UltraCanvasRemovableDrives::CloseHolder(h.pid, false);
 //
 // Holders are found among the programs of the person signed in: another
-// user's, or one running as administrator, is not looked into, and a
-// system service (a search indexer, a virus scanner) holding the drive for a
-// moment is only seen on Linux and macOS. An empty list therefore says "no
-// program of yours", not "nothing".
+// user's, one running as administrator and a system service (a search
+// indexer, a virus scanner) are not looked into. An empty list therefore
+// says "no program of yours", not "nothing". On Windows a program started
+// as administrator looks into all of them - AdministratorWouldSeeMore says
+// when that would find more than is found now.
 // Version: 1.1.0 - ListDriveHolders, CloseHolder, CloseFileManagerWindows, ForceRemove /
-//                  CanForceRemove: the steps after a refused removal
+//                  CanForceRemove: the steps after a refused removal;
+//                  AdministratorWouldSeeMore
 // Version: 1.0.0
 // Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
@@ -134,6 +136,13 @@ namespace UltraCanvas {
         // set when this platform cannot look (the list is then empty).
         static std::vector<DriveHolder> ListDriveHolders(const std::vector<std::string>& mountPoints,
                                                          std::string* error = nullptr);
+        // Whether this program, started as administrator, would find holders
+        // ListDriveHolders cannot see now - other users' programs, ones
+        // running as administrator, the system's services: true on Windows
+        // when this process is not elevated. False when it is, and on Linux
+        // and macOS, where it would mean running a desktop program as root.
+        // An empty list with this true says "start as administrator to know".
+        static bool AdministratorWouldSeeMore();
         // Asks the program `pid` to quit and waits up to `waitMs` for it to
         // go: its windows are closed (Windows) or it gets SIGTERM, as when
         // the person quits it - it may still ask to save. `force` ends it at

@@ -19,3 +19,9 @@
   from under the programs and ejects the drive (Windows, macOS -
   `CanForceRemove`; Linux has no safe way). **DriveHoldersTest** checks the
   holders and closing against a temporary folder and a child process.
+- **Holders behind administrator rights (Windows).** Not elevated, a
+  program sees only its user's own programs; `AdministratorWouldSeeMore()`
+  says so, for a caller to tell the person that starting it as administrator
+  finds the rest. Elevated, `ListDriveHolders` switches the debug privilege
+  on for the scan and looks into other users' programs and the system's
+  services as well.

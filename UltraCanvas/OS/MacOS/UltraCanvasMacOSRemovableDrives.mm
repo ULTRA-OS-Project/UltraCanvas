@@ -21,7 +21,8 @@
 // DiskArbitration (diskutil unmountDisk force) and ejects it. Finder closes
 // its own windows on a drive that goes, so CloseFileManagerWindows has
 // nothing to do.
-// Version: 1.4.0 - ListHolders, CloseHolder, CloseFileManagerWindows, ForceRemove
+// Version: 1.4.0 - ListHolders, CloseHolder, CloseFileManagerWindows, ForceRemove;
+//                  AdministratorWouldSeeMore is false
 // Version: 1.3.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.2.0 - APFS: grouped by the physical disk, not the container
 // Version: 1.1.0 - one entry per drive (DiskArbitration's whole disk), named
@@ -364,6 +365,9 @@ bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
 
 // Finder closes its windows on a drive that is unmounted.
 int CloseFileManagerWindows(const std::vector<std::string>&) { return 0; }
+
+// Root would see every process, but a desktop program is not run as root.
+bool AdministratorWouldSeeMore() { return false; }
 
 // ===== FORCE REMOVE =====
 

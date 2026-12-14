@@ -953,6 +953,7 @@ private:
         bool removed = false;
         std::string error;                  // why the system refused
         std::vector<DriveHolder> holders;   // who holds it now, when refused
+        std::string holdersError;           // why they could not be looked up
         std::vector<std::string> notClosed; // "Word (4312): still running - ..."
     };
     void RunDriveRemovalStep(DriveRemovalStep step, std::vector<DriveHolder> programs = {});

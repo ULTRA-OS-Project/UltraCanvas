@@ -1490,8 +1490,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   system's own drive never listed); `SafelyRemove(id)` unmounts every volume
   and powers the drive off or ejects it, failing with a sentence when a file
   is still open. When it fails: `ListDriveHolders(mountPoints)` →
-  `DriveHolder { pid, name, files, workingFolder, ... }` (who holds it),
-  `CloseHolder(pid, force)`, `CloseFileManagerWindows` (Explorer's windows on
+  `DriveHolder { pid, name, files, workingFolder, ... }` (who holds it;
+  `AdministratorWouldSeeMore` - Windows, not elevated - says an elevated
+  program would find more), `CloseHolder(pid, force)`, `CloseFileManagerWindows` (Explorer's windows on
   it) and `ForceRemove(id)` (Windows, macOS). Core in `core/UltraCanvasRemovableDrives.cpp` (order,
   fallback); backends `OS/Linux/UltraCanvasLinuxRemovableDrives.cpp`
   (UDisks2 over GDBus, sharing `OS/Linux/UltraCanvasLinuxSystemBus.h` with

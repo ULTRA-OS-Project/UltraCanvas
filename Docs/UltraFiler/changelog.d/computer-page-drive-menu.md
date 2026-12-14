@@ -24,6 +24,9 @@
   to save), **End programs** for one that did not go (what it has not saved
   is lost), **Force remove** on Windows and macOS (after a warning: the
   drive's files stay whole, what the programs using it have not saved is
-  lost), or Cancel. With no program of the person's own to name, it says that
-  a program running as administrator or a system service may be reading the
-  drive.
+  lost), or Cancel. With no program to name on Windows, it says why: "No
+  program could be found that locks a file on E:. To find the programs that
+  do, UltraFiler must be started with administrator rights." - started so,
+  it looks into every program, the system's services included. On Linux and
+  macOS it says that a program running as administrator or a system service
+  may be reading the drive.

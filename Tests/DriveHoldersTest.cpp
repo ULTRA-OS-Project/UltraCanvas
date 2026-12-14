@@ -154,6 +154,10 @@ int main() {
 #endif
     CHECK(UltraCanvasRemovableDrives::CloseFileManagerWindows({elsewhere.string()}) == 0,
           "no file manager window shows a fresh folder");
+#ifndef _WIN32
+    // Only Windows asks to be started as administrator to see every holder.
+    CHECK(!UltraCanvasRemovableDrives::AdministratorWouldSeeMore(), "no \"start as administrator\" outside Windows");
+#endif
 
     fs::remove_all(base, ec);
     std::printf("── %d checks, %d failed ──\n", checks, failures);

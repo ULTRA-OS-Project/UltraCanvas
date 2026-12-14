@@ -19,7 +19,8 @@
 //   - CloseHolder: SIGTERM (SIGKILL when forced), then wait for it to go.
 //   - No ForceRemove: a lazy unmount only hides the mount while the
 //     programs keep writing to the device, so pulling it then loses data.
-// Version: 1.2.0 - ListHolders, CloseHolder; CanForceRemove is false, CloseFileManagerWindows 0
+// Version: 1.2.0 - ListHolders, CloseHolder; CanForceRemove and AdministratorWouldSeeMore are
+//                  false, CloseFileManagerWindows 0
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
 // Last Modified: 2026-12-14
@@ -422,6 +423,9 @@ bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error) {
 // The file managers of a Linux desktop (GIO's) leave a drive's folders on
 // their own when it is about to be unmounted.
 int CloseFileManagerWindows(const std::vector<std::string>&) { return 0; }
+
+// Root would see every process, but a desktop program is not run as root.
+bool AdministratorWouldSeeMore() { return false; }
 
 bool CanForceRemove() { return false; }
 

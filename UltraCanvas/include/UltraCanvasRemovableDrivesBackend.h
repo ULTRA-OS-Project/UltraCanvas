@@ -2,7 +2,8 @@
 // Internal contract between UltraCanvasRemovableDrives and its per-platform
 // backend. Applications include UltraCanvasRemovableDrives.h instead. The
 // core sorts what List returns and fills a missing reason.
-// Version: 1.1.0 - ListHolders, CloseHolder, CloseFileManagerWindows, CanForceRemove, ForceRemove
+// Version: 1.1.0 - ListHolders, AdministratorWouldSeeMore, CloseHolder, CloseFileManagerWindows,
+//                  CanForceRemove, ForceRemove
 // Version: 1.0.0
 // Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
@@ -47,6 +48,7 @@ namespace RemovableDrivesBackend {
     // `mountPoints` without a trailing separator ("E:", "/media/bob/STICK"); "/" stays "/".
     std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints,
                                          std::string& error);
+    bool AdministratorWouldSeeMore();
     bool CloseHolder(int64_t pid, bool force, int waitMs, std::string& error);
     int CloseFileManagerWindows(const std::vector<std::string>& mountPoints);
     bool CanForceRemove();
