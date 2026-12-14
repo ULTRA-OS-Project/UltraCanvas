@@ -2,6 +2,7 @@
 // The UltraDatabase manager: driver registry, named-connection registry with
 // lazy opening, and the public UltraDb_* entrypoints for queries, prepared
 // statements, transactions and migrations.
+// Version: 0.8.1 - NextHandle: the asynchronous queries number their handles with the rest
 // Version: 0.8.0 - UltraDb_DocInsertBatch, and IUltraDbDocumentStore::InsertBatch's default
 // Version: 0.7.0 - the SQL Server and MongoDB drivers; the document calls (UltraDatabaseDocument.h);
 //                  the migrations table in the engine's own DDL (CreateVersionTableSql)
@@ -395,6 +396,8 @@ private:
 };
 
 } // namespace
+
+UltraDbHandle ultradb_internal::NextHandle() { return g_nextHandle.fetch_add(1); }
 
 int UltraDb_AddStatementObserver(UltraDbStatementObserver observer) {
     if (!observer) return 0;

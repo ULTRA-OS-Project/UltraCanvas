@@ -18,6 +18,7 @@ set(ULTRADATABASE_TEST_SOURCES
     test_encryption.cpp
     test_mssql.cpp
     test_mongo.cpp
+    test_async.cpp
 )
 
 add_executable(UltraDatabaseTests ${ULTRADATABASE_TEST_SOURCES})

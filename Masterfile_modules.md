@@ -2353,9 +2353,10 @@ extended or replaced without changing callers.
 **Available Functions (Core, Tier 1):**
 - `UltraDb_RegisterConnection`, `UltraDb_CloseConnection`,
   `UltraDb_GetConnectionInfo`
-- `UltraDb_Query`, `UltraDb_Exec` (`UltraDb_QueryAsync`, a query whose
-  result goes to a callback on a worker pool, is planned - Stage 2 - and not
-  in the headers yet)
+- `UltraDb_Query`, `UltraDb_Exec`
+- `UltraDb_QueryAsync`, `UltraDb_CancelAsync`, `UltraDb_WaitAsync` (a query
+  run on UltraDatabase's worker pool, its result handed to a callback there;
+  a connection's queries in the order started)
 - `UltraDb_Prepare`, `UltraDb_ExecPrepared`, `UltraDb_Finalize`
 - `UltraDb_Begin`, `UltraDb_ExecInTx`, `UltraDb_Commit`, `UltraDb_Rollback`
 - `UltraDb_OpenCursor`, `UltraDb_FetchRows`, `UltraDb_CloseCursor` (page at

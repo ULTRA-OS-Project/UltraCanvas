@@ -22,7 +22,7 @@ the app code hard-codes.
 > statements, transactions and versioned migrations are built and tested —
 > `UltraCanvas/{include,core}/UltraDatabase/`, library target `UltraDatabase`
 > (`libultradatabase.a`), test suite `Tests/UltraDatabase`
-> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 133 tests, the PostgreSQL, MySQL,
+> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 140 tests, the PostgreSQL, MySQL,
 > SQL Server and MongoDB ones against a live server where one is configured). The **PostgreSQL**
 > driver (`UltraDatabasePostgresDriver.cpp`, over libpq) is built whenever
 > libpq is found at configure time; it takes `?` placeholders, verifies TLS by
@@ -40,8 +40,9 @@ the app code hard-codes.
 > **MongoDB** driver (`UltraDatabaseMongoDriver.cpp`, over the MongoDB C
 > driver) is built whenever libmongoc is found; MongoDB is a document store,
 > used through the document calls of `UltraDatabaseDocument.h`. CI tests both
-> against a real server. Async queries and pooling described below are still
-> the Stage 2/3 plan.
+> against a real server. Asynchronous queries (`UltraDb_QueryAsync`) run on
+> a worker pool of the module's own; connection pooling described below is
+> still the Stage 2/3 plan.
 
 ---
 
@@ -180,8 +181,10 @@ App / Module (UltraMail, ULTRA Store, UltraAI, ...)
   transactions, streaming cursors and async queries. Zero is invalid.
 - `UltraDbResult` for every blocking operation — explicit error code,
   message, driver, SQLSTATE, affected-row count, timing.
-- Sync **and** (planned) async variants for queries; cancellation via
-  `UltraDb_CancelQuery(connection)` from any thread.
+- Sync **and** async queries (`UltraDb_QueryAsync`: the result to a
+  callback on a worker thread); cancellation via
+  `UltraDb_CancelQuery(connection)` or `UltraDb_CancelAsync(handle)` from any
+  thread.
 - Engine additions are **driver-only** — the core does not change to
   support a new DBMS.
 
@@ -230,9 +233,14 @@ UltraDb_ExecInTx(tx, "UPDATE folders SET uidnext = ? WHERE name = ?", { next, "I
 UltraDb_ExecInTx(tx, "INSERT INTO messages(uid, folder) VALUES(?, ?)", { next, "INBOX" });
 UltraDb_Commit(tx);        // or UltraDb_Rollback(tx)
 
-// Async queries are planned (Stage 2): UltraDb_QueryAsync will deliver the
-// result to a callback on the UltraDatabase worker pool. Until then, run a
-// query on a thread of the app's own and post the rows to the UI thread.
+// Async query — returns at once; the result goes to a callback on a
+// UltraDatabase worker thread. Post it to the UI thread from there.
+UltraDbHandle h = UltraDb_QueryAsync("crm",
+    "SELECT * FROM contacts WHERE name LIKE ?", { "%" + term + "%" },
+    [](UltraDbResult result, UltraDbResultSet rows) {
+        // runs on the worker: hand result and rows to the UI thread
+    });
+UltraDb_CancelAsync(h);   // the Stop button; UltraDb_WaitAsync(h) waits for the callback
 
 // Streaming cursor for large result sets: a page at a time, never all of it.
 UltraDbHandle cur = UltraDb_OpenCursor("crm", "SELECT * FROM events WHERE day > ?", { since });
@@ -654,12 +662,29 @@ UltraDb_SetSqliteFileEncryption(dataDir + "/contacts.db", nullptr, key.get());
 ## Threading
 
 Database calls are blocking I/O, so UltraDatabase owns a **worker
-thread pool** (sized per connection pool). The synchronous `UltraDb_*`
-calls block the *calling* thread; the `*Async` variants run on the pool
-and deliver results via a callback. As in UltraNet, **async callbacks
-run on a UltraDatabase worker thread — callers must marshal to their
-own loop** (`UltraCanvasApplication::PostToUIThread(fn)`) and must not
-block. The UI never waits on the database.
+thread pool** - up to four threads, started as work arrives
+(`core/UltraDatabase/UltraDatabaseAsync.cpp`). The synchronous `UltraDb_*`
+calls block the *calling* thread; `UltraDb_QueryAsync` returns a handle at
+once, runs the query on the pool and hands its result - rows, a failed
+statement, an unknown name, `Cancelled` - to a callback, exactly once. As
+in UltraNet, **async callbacks run on a UltraDatabase worker thread —
+callers must marshal to their own loop**
+(`UltraCanvasApplication::PostToUIThread(fn)`) and must not block:
+`UltraDb_WaitAsync` refuses to wait on a worker thread (`Misuse`). The UI
+never waits on the database.
+
+A connection's asynchronous queries run one after another in the order
+they were started, each callback returning before the next query begins -
+an `INSERT` started before a `SELECT` is in its rows. Different connections
+run side by side; one with a long list goes to the back of the line after
+each query, so another connection's single query does not wait for all of
+it. `UltraDb_CancelAsync` takes a query still waiting off the list (its
+callback gets `Cancelled`) and stops one running as `UltraDb_CancelQuery`
+does. `UltraDb_WaitAsync(handle, timeoutMs)` waits for the callback - for a
+test, or a shutdown that must not cut a write short; before the program
+exits, wait for or cancel what it started. A WebAssembly build without
+threads refuses an asynchronous query (`Unsupported`) rather than running
+it on the caller's thread.
 
 Every call may come from any thread. Calls on one connection are serialised
 by the driver, one statement at a time. `UltraDb_CancelQuery` is the exception:
@@ -726,6 +751,7 @@ UltraCanvas/                          (or wherever the build places it)
 │   ├── UltraDatabaseMysql*.cpp       the MySQL / MariaDB driver (libmariadb), its script splitter, introspection
 │   ├── UltraDatabaseMssql*.cpp       the SQL Server driver (ODBC), its GO splitter, introspection
 │   ├── UltraDatabaseMongoDriver.cpp  the MongoDB driver (libmongoc)
+│   ├── UltraDatabaseAsync.cpp        asynchronous queries: the worker pool, a queue per connection
 │   ├── UltraDatabaseDocumentJson.cpp binding values into a document's JSON
 │   ├── UltraDatabaseServerViews.cpp  server administration for the server engines
 │   └── UltraDatabaseRelay*.cpp       the relay: its JSON wire format, the client driver, the server
@@ -767,7 +793,8 @@ headless data module usable from any ULTRA OS process.
   `bool` for quick success checks; structured fields (code, message,
   driver, SQLSTATE, affected rows, timing) for diagnostics.
 - **Handles:** zero (`0`) is invalid. Prepared statements,
-  transactions and cursors are handles; always finalize/close them.
+  transactions and cursors are handles; always finalize/close them. An
+  asynchronous query's handle is forgotten once its callback returns.
 - **Security defaults:** parameter binding always; TLS verification
   ON for networked engines; credentials from UltraVault.
 - **Threading:** async callbacks run on the UltraDatabase worker
@@ -795,22 +822,22 @@ headless data module usable from any ULTRA OS process.
 | SSH tunnels (`UltraDatabaseTunnel.h`, `UltraDatabaseSshTunnel.h`) | Implemented (PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB: one server) |
 | Relay (`UltraDatabaseRelay.h`: the `relay` driver, `UltraDbRelayServer` with its limits and statement time-out, a program's own sign-in, `UltraDatabaseRelayUltraNet.h`) | Implemented |
 | Encryption at rest for SQLite (`UltraDatabaseEncryption.h`) | Implemented |
-| Test suite (129 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
+| Test suite (140 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
 | Connection pool | Planned (Stage 2) |
 | PostgreSQL driver (libpq) | Implemented — built when libpq is found; TLS `verify-full` by default; password from UltraVault |
 | MySQL / MariaDB driver (libmariadb) | Implemented — built when libmariadb is found; server-side prepared statements; TLS verified by default; password from UltraVault; `LOAD DATA LOCAL` off |
 | Microsoft SQL Server driver (ODBC) | Implemented — built when an ODBC driver manager is found; Microsoft's ODBC Driver 18 / 17 or FreeTDS; TLS verified by default (Microsoft's driver); password from UltraVault |
 | MongoDB driver (libmongoc) and the document calls (`UltraDatabaseDocument.h`) | Implemented — built when libmongoc is found; values bound into the JSON; TLS verified by default; password from UltraVault |
-| Async queries | Planned (Stage 2) |
+| Async queries (`UltraDb_QueryAsync`, `UltraDb_CancelAsync`, `UltraDb_WaitAsync`) | Implemented - a pool of up to four worker threads, a connection's queries in order |
 | Other drivers (Redis, DuckDB) | Tracked separately (Stage 3) |
 
 **Suggested rollout** (mirrors UltraNet's staged approach):
 1. **Stage 1** — SQLite core, connection registry, `Query`/`Exec`/
    `Prepare`/values/transactions/migrations. Enough for every app's
    local storage (and all of UltraMail).
-2. **Stage 2** — async queries + worker pool, the driver-plugin manager.
-   (The PostgreSQL and MySQL / MariaDB drivers, with their UltraVault and
-   TLS wiring, and streaming cursors are done.)
+2. **Stage 2** — the connection pool, the driver-plugin manager. (The
+   PostgreSQL and MySQL / MariaDB drivers, with their UltraVault and TLS
+   wiring, streaming cursors and async queries on a worker pool are done.)
 3. **Stage 3** — remaining drivers (Redis, DuckDB), read-replica/failover
    options. (At-rest encryption for SQLite and the SQL Server and MongoDB
    drivers are done.)
