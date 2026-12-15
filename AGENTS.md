@@ -498,9 +498,11 @@ emulator (MobilePC, second display)*, reported **skipped**.
 **Apps outside the standard build.** Every app built makes every row
 longer, so an app whose code few pull requests touch can be taken out of the
 standard build: it is listed in `.github/ci-apps.json` with the CMake options
-that build it and its tests (UltraFIBU, since 2026-12-05). The Build gate
+that build it and its tests (UltraFIBU, since 2026-12-05; UltraClaude, since
+2026-12-15). The Build gate
 passes those options OFF - on pull requests and on main alike - unless a pull
-request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`) or a
+request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
+`ci:UltraClaude`) or a
 Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. Adding the label starts a run. Label a
 pull request `ci:<app>` whenever it changes that app, or code the app

@@ -4,6 +4,10 @@
     {
       "name": "UltraFIBU",
       "cmake": ["BUILD_ULTRAFIBU", "ULTRACANVAS_BUILD_ULTRAFIBU_TESTS"]
+    },
+    {
+      "name": "UltraClaude",
+      "cmake": ["BUILD_ULTRACLAUDE"]
     }
   ]
 }
