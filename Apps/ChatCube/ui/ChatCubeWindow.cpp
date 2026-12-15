@@ -1,7 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.24 - the new group's form has Cancel, closes on Escape, and the Group button shows
-//                   pressed while it is open: the form looked like a place there was no way back from
+// Version: 0.3.24 - the new group's form has Cancel, closes on Escape, and the Group button reads
+//                   "Chats" (an arrow back) while it is open: the form looked like a place there was
+//                   no way back from
 // Version: 0.3.23 - Mute / Unmute in the chat list's menu: a muted chat announces nothing and is not
 //                   counted on the taskbar; during a call nothing is announced, the count goes on
 // Version: 0.3.22 - a new message from someone else, while ChatCube is not in front or in another
@@ -3476,23 +3477,17 @@ void ChatCubeWindow::ToggleGroupForm() {
 
 void ChatCubeWindow::ShowGroupForm(bool show) {
     groupForm_->SetVisible(show);
-    if (show) {
-        groupTitle_->SetFocus(true);
-    } else {
+    // (Not focused on opening: a focused empty field hides its "Group name".)
+    if (!show) {
         groupTitle_->SetText("");
         groupMembers_->SetText("");
     }
-    // Pressed while the form is open, with the tint a selected chat has: a
-    // second click is how the form goes.
+    // While the form is open the Group button is the way back: "Chats",
+    // with an arrow back.
     if (newGroup_) {
-        StyleButton(newGroup_, false, false);
-        if (show) {
-            ButtonStyle& style = newGroup_->GetStyle();
-            style.normalColor = L().accentSoft;
-            style.borderColor = L().accent;
-            style.borderWidth = 1.0f;
-        }
-        newGroup_->SetTooltip(show ? Tr("Close the new group, back to the chats") : Tr("New group"));
+        newGroup_->SetText(show ? Tr("Chats") : Tr("Group"));
+        newGroup_->SetIcon(IconPath(show ? "back" : "group"));
+        newGroup_->SetTooltip(show ? Tr("Back to the chats") : Tr("New group"));
         newGroup_->RequestRedraw();
     }
     if (window_) window_->RequestRedraw();

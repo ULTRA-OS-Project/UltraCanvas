@@ -104,9 +104,9 @@ a back arrow. Building, packaging and what is not there yet:
    their list at once (or at their next sign-in), before you write.
 4. **Group** (beside *Add messenger*) opens the new group's form over the
    chat list - a name and the members' IDs, separated by commas - and
-   **Create group** makes it. **Cancel**, Escape or **Group** again (shown
-   pressed while the form is open) closes it and leaves the chats as they
-   were.
+   **Create group** makes it. While the form is open the **Group** button
+   reads **Chats**, with an arrow back: it, **Cancel** or Escape closes the
+   form and leaves the chats as they were.
    **Public groups** under it lists the ChatCube groups anyone may join -
    the biggest first, with how many are in each - and **Join** puts you in
    one at once, no invitation needed (what was written before you joined is
