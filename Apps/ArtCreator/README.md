@@ -144,8 +144,11 @@ wide as it shows at the current zoom, in the line colour.
 
 The wheel zooms about the pointer, shift + wheel pans, `+` / `-`, Ctrl+0
 fits the page, Ctrl+2 fits the page's width (the toolbar's Fit Page Width
-button), Ctrl+1 is 100 %. Drag a guide out of a ruler; alt-drag a
-guide to move it; drop it back on a ruler to delete it.
+button), Ctrl+1 is 100 %. Zoomed in until the page no longer fits, a
+scrollbar along the bottom and one down the right show where the view is on
+the page and move it; they go once the whole page is in view. Drag a guide
+out of a ruler; alt-drag a guide to move it; drop it back on a ruler to
+delete it.
 
 The **Line** card on the right (shown with the line tools) holds the line gallery: the width, an
 arrowhead for each end (triangle, open arrow, circle, square, diamond,

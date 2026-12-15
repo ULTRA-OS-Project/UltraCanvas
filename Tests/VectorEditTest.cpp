@@ -11,11 +11,13 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
+// Version: 1.4.0 - the canvas's scrollbars: shown while the page is not all in view, scrolled by
+//                  position, by the thumb and by the wheel, off the tool's hands
 // Version: 1.3.1 - ConvertToPath keeps the effects
 // Version: 1.3.0 - PaintBounds: a line's width in the box, caps, joins, transforms
 // Version: 1.2.0 - the canvas's turned frame, rotation handle and kept rotation centre
 // Version: 1.1.0
-// Last Modified: 2026-10-28
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBezierPath.h"
@@ -27,6 +29,8 @@
 #endif
 #if UC_TEST_HAS_VECTOR_CANVAS
 #include "UltraCanvasVectorCanvas.h"
+#include "UltraCanvasScrollbar.h"
+#include "UltraCanvasRenderContext.h"
 #endif
 #include "UltraCanvasGradientEditor.h"
 
@@ -516,6 +520,133 @@ int main() {
         RotateElements({box}, M_PI / 6, Point2Dd(150, 125));
         canvas->GetSelection()->Clear();
         Check(canvas->HitTestHandle(Point2Di(static_cast<int>(mid.x), static_cast<int>(mid.y))) == VectorHandle::NoHandle, "no selection, no handles");
+    }
+
+    // ===== Canvas: scrollbars while the page is not all in view =====
+    {
+        auto sdoc = std::make_shared<VectorDocument>();
+        sdoc->Size = Size2Dd{400, 300};
+        sdoc->AddLayer("L")->AddChild(MakeRect(100, 100, 100, 50, "box"));
+        auto canvas = CreateVectorCanvas("scroll");
+        canvas->SetBounds(0, 0, 840, 620);          // 20 px rulers -> an 820 x 600 canvas area
+        canvas->SetDocument(sdoc);
+        auto hbar = canvas->GetHorizontalScrollbar();
+        auto vbar = canvas->GetVerticalScrollbar();
+        Check(hbar && vbar, "the canvas has a scrollbar for each axis");
+        const float track = static_cast<float>(hbar->GetStyle().trackSize);
+
+        canvas->ZoomToPage();
+        Check(!hbar->IsVisible() && !vbar->IsVisible(), "a page that fits shows no scrollbar");
+        Check(NearRect(canvas->CanvasArea(), 20, 20, 820, 600), "and the canvas area is whole");
+
+        // 400 x 300 at 4: 1600 x 1200, past the area both ways
+        canvas->SetZoom(4.0);
+        Check(hbar->IsVisible() && vbar->IsVisible(), "zoomed in past the area, both scrollbars show");
+        Check(NearRect(canvas->CanvasArea(), 20, 20, 820 - track, 600 - track), "the canvas area leaves their tracks out");
+        Check(NearRect(Rect2Dd(hbar->GetBounds().x, hbar->GetBounds().y, hbar->GetBounds().width, hbar->GetBounds().height),
+                       20, 620 - track, 820 - track, track), "the horizontal bar lies along the bottom, right of the ruler");
+        Check(NearRect(Rect2Dd(vbar->GetBounds().x, vbar->GetBounds().y, vbar->GetBounds().width, vbar->GetBounds().height),
+                       840 - track, 20, track, 600 - track), "the vertical bar stands down the right, below the ruler");
+        Check(hbar->GetViewportSize() == static_cast<int>(820 - track) && hbar->GetContentSize() == 1600 + 48,
+              "the horizontal bar scrolls the page and a margin either side");
+        Check(vbar->GetViewportSize() == static_cast<int>(600 - track) && vbar->GetContentSize() == 1200 + 48,
+              "the vertical bar the page and a margin above and below");
+        // SetZoom zoomed about the middle of the area as it was, without the
+        // bars: the page's middle is half a track right of the middle of the
+        // area there is now
+        Check(std::abs(hbar->GetScrollPosition() - hbar->GetMaxScrollPosition() / 2) <= static_cast<int>(track) / 2 + 1,
+              "the thumb is where the view is");
+
+        int viewChanges = 0;
+        canvas->onViewChanged = [&]() { ++viewChanges; };
+        hbar->SetScrollPosition(0);
+        Check(Near(canvas->DocToView(Point2Dd(0, 0)).x, 20 + 24, 1e-6), "scrolled to the start, the page's left edge is a margin inside the area");
+        hbar->ScrollToEnd();
+        Check(Near(canvas->DocToView(Point2Dd(400, 0)).x, 840 - track - 24, 1e-6), "scrolled to the end, its right edge is");
+        vbar->ScrollToEnd();
+        Check(Near(canvas->DocToView(Point2Dd(0, 300)).y, 620 - track - 24, 1e-6), "and down to the end, its bottom edge");
+        Check(Near(canvas->GetZoom(), 4.0, 1e-9) && viewChanges == 3, "scrolling keeps the zoom and tells the host each time");
+        canvas->onViewChanged = nullptr;
+
+        // The pointer: a press on the thumb drags the view, and the tool hears nothing of it
+        int toolEvents = 0;
+        canvas->onToolPress = [&](const VectorPointerEvent&) { ++toolEvents; };
+        canvas->onToolDrag = [&](const VectorPointerEvent&) { ++toolEvents; };
+        canvas->onToolRelease = [&](const VectorPointerEvent&) { ++toolEvents; };
+        canvas->onToolHover = [&](const VectorPointerEvent&) { ++toolEvents; };
+        std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(840, 620), nullptr);
+        Check(ctx != nullptr, "an offscreen context to draw the canvas on");
+        if (ctx) {
+            hbar->SetScrollPosition(0);
+            canvas->Render(ctx.get(), Rect2Df(0, 0, 840, 620));   // lays the bars out
+            const Rect2Di thumb = hbar->GetThumbRect();
+            Check(thumb.width > 0 && thumb.width < hbar->GetBounds().width, "the thumb is a part of its track");
+            auto pointerEvent = [](UCEventType type, int x, int y) {
+                UCEvent e;
+                e.type = type;
+                e.button = UCMouseButton::Left;
+                e.pointer = Point2Di(x, y);
+                e.pointerGlobal = Point2Di(x, y);
+                return e;
+            };
+            const int tx = static_cast<int>(hbar->GetBounds().x) + thumb.x + thumb.width / 2;
+            const int ty = static_cast<int>(hbar->GetBounds().y) + thumb.y + thumb.height / 2;
+            const double before = canvas->DocToView(Point2Dd(0, 0)).x;
+            Check(canvas->OnEvent(pointerEvent(UCEventType::MouseDown, tx, ty)) && hbar->IsDragging(), "a press on the thumb takes hold of it");
+            canvas->OnEvent(pointerEvent(UCEventType::MouseMove, tx + 100, ty - 300));   // off the bar, over the drawing
+            const double scrolled = before - canvas->DocToView(Point2Dd(0, 0)).x;
+            const double expected = 100.0 * hbar->GetMaxScrollPosition() / (hbar->GetTrackRect().width - thumb.width);
+            Check(std::fabs(scrolled - expected) <= 1.0, "dragging it 100 pixels scrolls the page by the track's ratio");
+            canvas->OnEvent(pointerEvent(UCEventType::MouseUp, tx + 100, ty - 300));
+            Check(!hbar->IsDragging(), "letting go ends the drag");
+            // the wheel over the vertical bar scrolls; over the drawing it zooms
+            canvas->Render(ctx.get(), Rect2Df(0, 0, 840, 620));
+            vbar->SetScrollPosition(100);
+            UCEvent wheel = pointerEvent(UCEventType::MouseWheel, static_cast<int>(vbar->GetBounds().x) + 4, 300);
+            wheel.wheelDelta = -1;
+            canvas->OnEvent(wheel);
+            Check(Near(canvas->GetZoom(), 4.0, 1e-9) && vbar->GetScrollPosition() > 100, "the wheel over a scrollbar scrolls it");
+            // the square where the tracks meet is nobody's
+            canvas->OnEvent(pointerEvent(UCEventType::MouseDown, 840 - 4, 620 - 4));
+            canvas->OnEvent(pointerEvent(UCEventType::MouseUp, 840 - 4, 620 - 4));
+            Check(toolEvents == 0, "none of it reaches the tool");
+            // drawn: the track's colour along the bottom edge, not the pasteboard's
+            const Color trackColour = hbar->GetStyle().trackColor;
+            UCPixmap shot;
+            if (shot.Init(840, 620)) {
+                ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
+                shot.MarkDirty();
+                const uint32_t corner = shot.GetPixel(840 - 4, 620 - 4);
+                Check(static_cast<int>((corner >> 16) & 0xFF) == trackColour.r && static_cast<int>((corner >> 8) & 0xFF) == trackColour.g &&
+                      static_cast<int>(corner & 0xFF) == trackColour.b, "the bars are drawn, down to the corner between them");
+            }
+            canvas->OnEvent(pointerEvent(UCEventType::MouseDown, 400, 300));
+            canvas->OnEvent(pointerEvent(UCEventType::MouseUp, 400, 300));
+            Check(toolEvents == 2, "a press on the drawing still is the tool's");
+        }
+        canvas->onToolPress = nullptr; canvas->onToolDrag = nullptr; canvas->onToolRelease = nullptr; canvas->onToolHover = nullptr;
+
+        // One axis only: at 1.5 the page (600 x 450) fits, moved half off to the left it does not
+        canvas->SetZoom(1.5);
+        Check(!hbar->IsVisible() && !vbar->IsVisible(), "zoomed back out, the scrollbars go");
+        canvas->PanBy(-300, 0);
+        Check(hbar->IsVisible() && !vbar->IsVisible(), "a page moved off one side shows that axis's scrollbar alone");
+        Check(NearRect(canvas->CanvasArea(), 20, 20, 820, 600 - track), "which takes its track off the area's height only");
+        Check(hbar->GetScrollPosition() > 0 && hbar->GetScrollPosition() == hbar->GetMaxScrollPosition(),
+              "the view, further out than the margin, is the end of the bar's range");
+        hbar->SetScrollPosition(0);
+        canvas->PanBy(0, 0);   // the next change of the view
+        Check(!hbar->IsVisible(), "scrolled back into view, the page needs no scrollbar");
+
+        canvas->SetZoom(4.0);
+        canvas->SetShowScrollbars(false);
+        Check(!hbar->IsVisible() && !vbar->IsVisible() && NearRect(canvas->CanvasArea(), 20, 20, 820, 600),
+              "SetShowScrollbars(false): none, at any zoom");
+        canvas->SetShowScrollbars(true);
+        Check(hbar->IsVisible() && vbar->IsVisible(), "and back");
+        canvas->ZoomToPage();
+        Check(!hbar->IsVisible() && !vbar->IsVisible() && Near(canvas->GetZoom(), (600 - 48) / 300.0, 1e-9),
+              "ZoomToPage fits the page into the whole area and the scrollbars go");
     }
 #endif
 
