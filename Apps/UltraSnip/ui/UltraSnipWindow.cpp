@@ -1,5 +1,7 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.12.0 - the selection's hint centred under the bar (SetHintCentre), on its monitor, not
+//                   across two; the settings page says when another program holds Print Screen
 // Version: 0.11.0 - Full screen with two or more monitors connected: a panel a monitor (1, 2, 3 ...,
 //                   its part of the capture on it) and All, over the frozen screen dimmed, each
 //                   monitor's number drawn large in its middle there (SetScreenMarks)
@@ -429,13 +431,20 @@ void UltraSnipWindow::ApplySettingsToControls() {
 void UltraSnipWindow::ApplyPrintKey() {
     if (!settings_.takePrintKey) {
         printKey_.Stop();
+        printKeyProblem_.clear();
         return;
     }
-    if (printKey_.IsRunning()) return;
+    if (printKey_.IsRunning()) {
+        printKeyProblem_.clear();
+        return;
+    }
     std::string error;
     const bool taken = printKey_.StartExclusive("Print", [this]() {
         app_.PostToUIThread([this]() { OnPrintKey(); });   // the shortcut's thread
     }, &error);
+    // The settings page says so too (a window manager's own screenshot
+    // shortcut holds it on many Linux desktops), where the log alone went unread
+    printKeyProblem_ = taken ? std::string() : (error.empty() ? std::string("Print") : error);
     if (!taken) std::cerr << "UltraSnip: the Print Screen key stays the system's: " << error << std::endl;
 }
 
@@ -463,7 +472,8 @@ void UltraSnipWindow::OnPrintKey() {
 void UltraSnipWindow::OpenSettings() {
     if (!window_) return;
     Disarm();   // the settings window would open under the dimmed screen
-    UltraSnipSettingsDialog::Show(window_.get(), &settings_, [this]() { ApplySettingsToControls(); });
+    UltraSnipSettingsDialog::Show(window_.get(), &settings_, [this]() { ApplySettingsToControls(); },
+                                  [this]() { return printKeyProblem_; });
 }
 
 SnipRequest UltraSnipWindow::RequestFromControls() const {
@@ -639,6 +649,9 @@ void UltraSnipWindow::PlaceHintUnderBar() {
     window_->GetNativeWindowSize(width, height);
     if (overlay_->GetPlacement(dimmed) && width > 0 && height > 0) {
         overlay_->SetCoveredArea(Rect2Di(x, dimmed.y, width, std::max(0, y + height - dimmed.y)));
+        // ... and the hint centred under it, on the bar's monitor: centred
+        // on the whole desktop it lay across the seam of two monitors
+        overlay_->SetHintCentre(x + width / 2);
     }
 }
 

@@ -19,6 +19,7 @@
     "Start",
     "Stop",
     "The picture could not be read.",
+    "Try again",
     "Videos",
     "{0} s"
   ],
@@ -32,6 +33,7 @@
   "A video cannot be recorded: {0}": "A video cannot be recorded: {0}",
   "After a snip": "After a snip",
   "All screens together: {0} × {1} px (key A or Enter)": "All screens together: {0} × {1} px (key A or Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.",
   "Another type:": "Another type:",
   "Behaviour": "Behaviour",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Behaviour - whether the window appears after a snip taken from the desktop.",

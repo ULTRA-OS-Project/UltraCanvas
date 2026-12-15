@@ -444,6 +444,7 @@
   "That program is this one: it is running from the folder being deleted. Close it, then delete the folder from another file manager or from a copy started elsewhere.": "Esse programa é este mesmo: ele está sendo executado a partir da pasta que está sendo excluída. Feche-o e depois exclua a pasta usando outro gerenciador de arquivos ou uma cópia iniciada em outro local.",
   "The cloud service is limiting requests - wait a moment and try again.": "O serviço na nuvem está limitando as solicitações - aguarde um momento e tente novamente.",
   "The file could not be read.": "Não foi possível ler o arquivo.",
+  "The file goes to your browser's downloads.": "O arquivo vai para os downloads do navegador.",
   "The file may be locked or in use by another program. Close it there, then try again.": "O arquivo pode estar bloqueado ou em uso por outro programa. Feche-o lá e tente novamente.",
   "The file or folder was not found on the server.": "O arquivo ou a pasta não foi encontrado no servidor.",
   "The first {0} of {1} skipped items:": "Os primeiros {0} de {1} itens pulados:",

@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "لا يمكن تسجيل فيديو: {0}",
   "After a snip": "بعد اللقطة",
   "All screens together: {0} × {1} px (key A or Enter)": "كل الشاشات معًا: {0} × {1} px (المفتاح A أو Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "يحتجز برنامج آخر مفتاح Print Screen، لذا لا يزال يفعل ما يحدده ذلك البرنامج - وهو عادةً اختصار لقطة الشاشة الخاص بسطح المكتب أو مدير النوافذ. أزِل Print من اختصارات لوحة المفاتيح في ذلك البرنامج، ثم انقر على إعادة المحاولة.",
   "Another type:": "نوع آخر:",
   "Behaviour": "السلوك",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "السلوك - ما إذا كانت النافذة تظهر بعد لقطة مأخوذة من سطح المكتب.",

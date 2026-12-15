@@ -39,6 +39,7 @@ and friends report what this build actually has.
 | `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
+| `moonshine` | `ITextToSpeech` | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
 
 ---
@@ -283,6 +284,112 @@ runtime's recommendation; `providerOptions["allow_download"]` lets the
 first call install under the *Ask* policy. First in the local-first
 routing. Everything else — the gallery, the catalogue, the settings, the
 errors — is in `LocalRuntime.md`.
+
+---
+
+## `moonshine` — speech on this computer
+
+Header: `UltraAIMoonshine.h`. Built only with
+`-DULTRAAI_ADAPTER_MOONSHINE=ON`, which fetches the prebuilt library of
+[Moonshine Voice](https://github.com/moonshine-ai/moonshine) (release
+v0.1.6, pinned by SHA-256; MIT, with ONNX Runtime inside) or takes an
+extracted one from `ULTRAAI_MOONSHINE_LIBRARY_DIR`. It runs Kokoro and
+Piper voices in-process with Moonshine's own grapheme-to-phoneme code, so
+nothing GPL (espeak-ng, the Piper engine) is linked or run.
+
+```cpp
+#include <UltraAIMoonshine.h>
+using namespace UltraAI;
+
+TextToSpeechConfig cfg;
+cfg.providerId = "moonshine";
+cfg.providerOptions["assetRoot"] = "/path/to/voices";   // where the voice files are
+cfg.providerOptions["language"]  = "de-de";
+auto tts = CreateTextToSpeech(cfg);
+
+SpeakRequest say;
+say.text   = "Wo ist der nächste Bahnhof?";
+say.format = TtsAudioFormat::Wav;      // or PcmS16Le, PcmF32Le
+SpeakResponse spoken = tts->Speak(say); // spoken.audio.bytes: mono, 24 kHz
+```
+
+| `providerOptions` key | Meaning |
+|---|---|
+| `assetRoot` | The folder the voice files are in, laid out as Moonshine's download host has them (`de/dict.tsv`, `de/piper-voices/<voice>.*`, `kokoro/...`). Required to speak |
+| `language` | Moonshine's language tag (`de-de`, `en-us`, `fr-fr`, ...), default `en-us`. `SpeakRequest::language` wins |
+| `voice` | The default voice (`piper_de_DE-thorsten-medium`, `kokoro_af_heart`). `SpeakRequest::voiceId` wins; empty is the language's reviewed default |
+| `allowUnreviewedVoices` | `true` to speak a Piper voice outside the reviewed list (below) |
+
+**Installing a voice.** `MoonshineVoiceFiles` (language, voice, asset
+root) lists the files a voice needs, as the library names them, each marked
+present or not. `InstallMoonshineVoice` (the same, and a transport)
+fetches the missing ones over https through an `ITransport`,
+each to a `.part` file renamed when whole; `baseUrl` names a mirror with
+the same layout. Moonshine publishes no checksums for these files, so none
+is verified. The German voice is six files, 47 MB (30 MB of it the
+pronunciation dictionary). `Speak` on a voice that is not installed answers
+`ModelNotFound` with the number of missing files.
+
+**Which voices.** Every Kokoro voice is accepted (Apache-2.0 weights;
+English, Spanish, French, Hindi, Italian, Japanese, Portuguese, Mandarin -
+no German). A Piper voice is accepted only when its training data and the
+model it was fine-tuned from were checked for commercial use
+(`ReviewedMoonshineVoices`); today that is one,
+`piper_de_DE-thorsten-medium` (the CC0 Thorsten-Voice dataset on Piper's
+CC0 "rdh" base), which is also German's default. Any other Piper voice, and
+a language whose own default is one, is refused with `InvalidRequest`
+unless `allowUnreviewedVoices` is set: some are non-commercial
+(`de_DE-pavoque` is CC BY-NC-SA), and for others (`thorsten-high` and
+`-low`, fine-tuned from the lessac and Ryan English voices; the M-AILABS
+voices) the terms were not read. `ListVoices` returns what may be spoken,
+with `"installed"` in `styles` for a voice whose files are there.
+
+**Limits.**
+
+- **German is hard to understand.** Ten everyday German sentences spoken
+  with the Thorsten voice and transcribed back with Whisper Small came
+  back with 27 to 34 % of the words wrong over four runs (28 to 36 of
+  105); the same voice through Piper's own engine, which uses espeak-ng,
+  had 7 to 11 % wrong, part of it Whisper's own spelling. Moonshine's
+  phonemiser drops sounds ("Bitte rufen Sie" comes back as "Bitte ufen
+  Sie"). Its own documentation gives German twice the reference's error
+  rate. Measured with Moonshine 0.1.6 and Piper 1.8.0 on 2026-12-05.
+  English through Kokoro was not measured.
+
+  `scripts/tts_roundtrip.py` is that measurement: it speaks its built-in
+  sentences (German, English, or a file) through any engine that reads
+  text and writes a WAV, transcribes them with whisper.cpp's `whisper-cli`
+  and counts the wrong words; `--max-wer` makes it fail above a rate. For
+  this adapter the engine is `ultraai_moonshine_say`, built beside the
+  test (`--assets <folder> --language de-de --out {out}`). Run it again
+  when the library or a voice changes, and before a voice is added to the
+  reviewed list. A voice's timing varies, so compare ranges, not single
+  runs.
+
+  **Decided for German (2026-12-05): Piper, not this adapter.** Spoken
+  German for the translator goes through Piper's own engine, run as a
+  separate program and never linked, as
+  `Docs/Research/UltraAILocalRuntimeDesignProposal.md` planned (its
+  GPL-3.0 licence labelled in the catalogue, its source offered); that
+  engine is not built yet. This adapter stays for the languages Kokoro
+  covers and as the path with no GPL program at all.
+- WAV (16-bit mono) and raw PCM only; a request for MP3, the default
+  `SpeakRequest::format`, answers `UnsupportedFormat`. No SSML, no pitch,
+  no voice cloning (Moonshine has ZipVoice cloning; the adapter does not
+  expose it).
+- `SpeakStream` synthesizes the whole text, then delivers one chunk and
+  `Done`: a sentence takes a fraction of a second (4 CPU threads: about
+  18 times faster than real time).
+- A Piper voice's timing varies from run to run, so the same text does not
+  give byte-identical audio.
+- Only the Linux x86_64 library has been built and run
+  (`.github/workflows/ultraai-moonshine.yml`). Linux arm64, macOS arm64
+  (a static library) and Windows x86_64 (MSVC static libraries) are wired
+  from their archives' contents and untested; Moonshine publishes nothing
+  for macOS x86_64 or Windows arm64.
+- The local runtime does not know this adapter yet: its catalogue, the
+  *Local models* page and the routing offer no Moonshine voice, and the
+  applications are not built with it.
 
 ---
 

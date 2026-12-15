@@ -8053,6 +8053,19 @@ void UltraFilerWindow::HandleTabSwitched(int index) {
         searchQueryText.clear();
     }
     filer = tab->filer;
+    // The keyboard goes with the tab: Ctrl+V, Ctrl+A, Delete and the rest
+    // reach a folder display only while it has the focus. Hiding the old
+    // tab's page took the focus away from its display (nothing has it now),
+    // and a click on a tab does not take it, so without this the shortcuts
+    // went nowhere until the new listing was clicked. Focus that sits in
+    // another folder display (the right-hand split pane) moves too: the
+    // tab is the active display now, and a paste must land there. A text
+    // field or the tab strip itself (F6) keeps the keyboard.
+    if (window) {
+        UltraCanvasUIElement* focused = window->GetFocusedElement();
+        if (!focused || dynamic_cast<UltraCanvasFilerWidget*>(focused))
+            tab->filer->SetFocus(true);
+    }
     SyncControlsToActiveDisplay();
     StyleSplitHeaders();
     RefreshPaneBreadcrumbs();

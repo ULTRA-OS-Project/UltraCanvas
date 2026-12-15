@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Video kaydedilemiyor: {0}",
   "After a snip": "Alıntıdan sonra",
   "All screens together: {0} × {1} px (key A or Enter)": "Tüm ekranlar birlikte: {0} × {1} px (A veya Enter tuşu)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Print Screen tuşunu başka bir program tutuyor, bu yüzden tuş hâlâ o programın dediğini yapıyor - genellikle masaüstünün veya pencere yöneticisinin kendi ekran görüntüsü kısayolu. Print'i o programın klavye kısayollarından kaldırın, ardından Yeniden dene'ye tıklayın.",
   "Another type:": "Başka tür:",
   "Behaviour": "Davranış",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Davranış - masaüstünden alınan bir alıntıdan sonra pencerenin görünüp görünmeyeceği.",

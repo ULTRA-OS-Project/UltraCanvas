@@ -20,12 +20,15 @@
 //                                  the page never learns the path.
 //   OpenFile / SaveFile /       -> Cancel. A browser file picker is
 //   SelectFolder                   asynchronous and cannot return a path
-//                                  before the function does. Applications
-//                                  that want to import a user's file call
+//                                  before the function does. The file
+//                                  loader's asynchronous dialogs
+//                                  (UltraCanvasFileLoader::OpenFileDialog,
+//                                  SaveFileDialog) do not come here: in a
+//                                  browser they are the file picker and
+//                                  downloads (UltraCanvasWASMFileLoader.h).
 //                                  WASMBrowser::PickFilesAsync()
-//                                  (UltraCanvasWASMSupport.h), which copies
-//                                  the picked files into the virtual
-//                                  filesystem and calls back with their paths.
+//                                  (UltraCanvasWASMSupport.h) imports without
+//                                  a dialog.
 //   ShowPrintDialog()           -> the text is opened in a new window as
 //                                  preformatted text and window.print() runs
 //                                  on it.

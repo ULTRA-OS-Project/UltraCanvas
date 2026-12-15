@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Nie można nagrać wideo: {0}",
   "After a snip": "Po wycinku",
   "All screens together: {0} × {1} px (key A or Enter)": "Wszystkie ekrany razem: {0} × {1} px (klawisz A lub Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Inny program przechwytuje klawisz Print Screen, więc nadal robi on to, co każe ten program - zwykle własny skrót zrzutu ekranu pulpitu lub menedżera okien. Usuń Print ze skrótów klawiszowych tego programu, a następnie kliknij Spróbuj ponownie.",
   "Another type:": "Inny typ:",
   "Behaviour": "Zachowanie",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Zachowanie - czy okno pojawia się po wycinku wykonanym z pulpitu.",

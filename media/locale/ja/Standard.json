@@ -1461,6 +1461,7 @@
   "The editor's grid": "エディターのグリッド",
   "The feed is empty.": "フィードは空です。",
   "The file could not be read.": "ファイルを読み込めませんでした。",
+  "The file goes to your browser's downloads.": "ファイルはブラウザーのダウンロードに保存されます。",
   "The file may be locked or in use by another program. Close it there, then try again.": "ファイルがロックされているか、別のプログラムで使用されている可能性があります。そのプログラムでファイルを閉じてから、もう一度お試しください。",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "ファイル名に拡張子がないため、保存する形式を決められません。.png などの拡張子を付けるか、ファイルの種類を選択してください。",
   "The file or folder was not found on the server.": "ファイルまたはフォルダーがサーバー上に見つかりませんでした。",

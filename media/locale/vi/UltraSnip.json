@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Không thể ghi video: {0}",
   "After a snip": "Sau khi chụp",
   "All screens together: {0} × {1} px (key A or Enter)": "Tất cả màn hình cùng lúc: {0} × {1} px (phím A hoặc Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Một chương trình khác đang giữ phím Print Screen, nên phím vẫn làm theo chương trình đó - thường là phím tắt chụp màn hình riêng của màn hình nền hoặc trình quản lý cửa sổ. Hãy gỡ Print khỏi phím tắt của chương trình đó, rồi bấm Thử lại.",
   "Another type:": "Loại khác:",
   "Behaviour": "Hành vi",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Hành vi - cửa sổ có xuất hiện sau bản chụp lấy từ màn hình nền hay không.",

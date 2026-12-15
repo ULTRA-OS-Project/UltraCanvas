@@ -1,3 +1,7 @@
+#### 2026-12-15 *0.2.49*
+- UltraPaint builds as a web page: `UltraPaint.html` from an Emscripten build with `-DBUILD_ULTRAPAINT_APP=ON` (README, *In the browser*). One window with a new image, the tool icons through the Vector plugin, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
+- UltraPaint also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `UltraPaint.html` on the runtime's site (README, *In the browser*). There it is single-threaded and without libvips: Filters, Curves, Colour to Alpha and Export say they need libvips, 3D models do not import (the runtime has no Models plugin), and Save writes UltraPaint's own `.ucd` only, since the bitmap writers are libvips's.
+
 #### 2026-12-14 *0.2.48*
 - The image picker (templates, stickers and the like) keeps its rows of
   tiles together at the top when its window is taller than they are; the

@@ -1406,6 +1406,7 @@
   "The editor's grid": "The editor's grid",
   "The feed is empty.": "The feed is empty.",
   "The file could not be read.": "The file could not be read.",
+  "The file goes to your browser's downloads.": "The file goes to your browser's downloads.",
   "The file may be locked or in use by another program. Close it there, then try again.": "The file may be locked or in use by another program. Close it there, then try again.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.",
   "The file or folder was not found on the server.": "The file or folder was not found on the server.",
