@@ -96,6 +96,8 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
     list(APPEND SMARTHOME_SOURCES protocols/${_sh_proto}/${_sh_proto}Protocol.cpp)
     if(_sh_proto STREQUAL "Zigbee")
         list(APPEND SMARTHOME_SOURCES
+             protocols/Zigbee/ZigbeeProtocolState.cpp
+             protocols/Zigbee/ZigbeeDevices.cpp
              protocols/Zigbee/ezsp/AshCodec.cpp
              protocols/Zigbee/ezsp/EzspFrame.cpp
              protocols/Zigbee/ezsp/AshTransport.cpp)
@@ -323,6 +325,22 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
         endif()
         add_test(NAME SmartHomeZWaveSecurity COMMAND SmartHomeZWaveSecurityTest)
         set_tests_properties(SmartHomeZWaveSecurity PROPERTIES TIMEOUT 300)
+    endif()
+
+    # The Zigbee backend end to end against a fake EZSP stick on a pseudo
+    # terminal: joins, interviews, reporting, IAS enrolment, the device
+    # objects, commands and the saved device list.
+    if("Zigbee" IN_LIST _sh_backends)
+        add_executable(SmartHomeZigbeeNcpTest tests/ZigbeeNcpTest.cpp)
+        target_link_libraries(SmartHomeZigbeeNcpTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeZigbeeNcpTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Zigbee
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Zigbee/ezsp)
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(SmartHomeZigbeeNcpTest PRIVATE util)
+        endif()
+        add_test(NAME SmartHomeZigbeeNcp COMMAND SmartHomeZigbeeNcpTest)
+        set_tests_properties(SmartHomeZigbeeNcp PROPERTIES TIMEOUT 180)
     endif()
 
     # The mDNS querier: the codec, and a live browse where multicast works.

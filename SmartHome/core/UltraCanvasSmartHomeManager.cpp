@@ -229,7 +229,8 @@ bool SmartHomeManager::EnableProtocol(SmartHomeProtocolType type) {
     // A backend reports that something about a device changed; the info the
     // registry holds (state, reachability, last seen) is re-read from the
     // device so GetDevices() does not go stale.
-    proto->SetOnDeviceUpdate([this](const std::string& deviceId) {
+    proto->SetOnDeviceUpdate([this, proto](const std::string& deviceId) {
+        AttachDevice(proto, deviceId);
         RefreshDeviceInfo(deviceId);
     });
 
@@ -587,6 +588,36 @@ void SmartHomeManager::AdoptDevice(ISmartHomeProtocol* protocol, const SmartHome
     ApplyOverrides(current);
     RegisterDevice(info.DeviceId, device, current, info.Protocol);
     NotifyHomeChange();
+}
+
+void SmartHomeManager::AttachDevice(ISmartHomeProtocol* protocol, const std::string& deviceId) {
+    if (!protocol) return;
+    std::shared_ptr<ISmartHomeDevice> registered;
+    bool known = false;
+    {
+        std::lock_guard<std::mutex> lock(deviceMutex);
+        auto it = devices.find(deviceId);
+        if (it != devices.end()) {
+            known = true;
+            registered = it->second.Device;
+        }
+    }
+    std::shared_ptr<ISmartHomeDevice> current = protocol->GetDevice(deviceId);
+    if (known) {
+        // A new object (or a new kind of one) replaces the old; a backend
+        // that has none keeps what was registered.
+        if (!current || current == registered) return;
+        std::lock_guard<std::mutex> lock(deviceMutex);
+        auto it = devices.find(deviceId);
+        if (it != devices.end()) it->second.Device = current;
+        return;
+    }
+    for (const SmartHomeDeviceInfo& info : protocol->GetPairedDevices()) {
+        if (info.DeviceId == deviceId) {
+            AdoptDevice(protocol, info);
+            return;
+        }
+    }
 }
 
 // ===== DISCOVERY =====

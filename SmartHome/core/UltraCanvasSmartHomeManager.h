@@ -223,6 +223,11 @@ private:
     // Registers a device a backend reports, with the backend's device
     // object when it keeps one.
     void AdoptDevice(ISmartHomeProtocol* protocol, const SmartHomeDeviceInfo& info);
+    // On an update: a device the backend made its object for only now (a
+    // Zigbee device once its interview says what it is) gets it, and one
+    // the backend has in its paired list but never announced as joining
+    // (devices it brings back from its own saved list) is adopted.
+    void AttachDevice(ISmartHomeProtocol* protocol, const std::string& deviceId);
     // The person's name and room over the backend's, and the room resolved
     // to one of the home's (a room name seen for the first time becomes a
     // room). Called with no lock held.

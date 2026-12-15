@@ -1,8 +1,15 @@
 // ZigbeeProtocol.h
 // Zigbee Protocol Implementation
-// Version: 1.0.0
-// Last Modified: 2025-12-08
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
+//
+// 1.1.0: devices keep their state. What a device reports (and what it
+// answers to a read) is kept per attribute; the interview binds the
+// clusters it knows to the coordinator, sets their reporting up with the
+// right data types and enrols IAS sensors; light, switch, plug, sensor,
+// lock, thermostat and blind objects read that state; the node table and
+// the last values are kept between runs (zigbee-<extended PAN id>.json).
 
 #pragma once
 
@@ -12,6 +19,13 @@
 #include <vector>
 #include <map>
 #include <array>
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <set>
+#include <thread>
 
 namespace UltraCanvas {
 namespace SmartHome {
@@ -67,6 +81,8 @@ struct ZigbeeNode {
     uint8_t Lqi = 0;                            ///< Link quality indicator
     int8_t Rssi = 0;                            ///< RSSI (dBm)
     uint32_t LastSeen = 0;                      ///< Last seen timestamp
+    std::string Label;                          ///< Name the person gave it
+    bool Interviewed = false;                   ///< Endpoints and clusters known
 };
 
 /**
@@ -294,7 +310,42 @@ public:
     int8_t GetRssi(const std::string& deviceId) const;
     std::vector<std::pair<std::string, std::string>> GetNeighborTable() const;
     std::vector<std::pair<std::string, std::string>> GetRoutingTable() const;
-    
+
+    // ===== DEVICE STATE =====
+    // What a device last reported for an attribute (or answered when it was
+    // read), from the endpoint that serves the cluster. The device objects
+    // GetDevice returns read their state through these.
+    bool GetCachedAttribute(const std::string& deviceId, uint16_t clusterId, uint16_t attributeId,
+                            ZigbeeAttributeValue& out) const;
+    // The same as a number: booleans, bitmaps, enums, integers of any width
+    // and floats. False for strings, or while nothing is known.
+    bool GetAttributeNumber(const std::string& deviceId, uint16_t clusterId, uint16_t attributeId,
+                            double& out) const;
+    bool HasServerCluster(const std::string& deviceId, uint16_t clusterId) const;
+    SmartHomeDeviceInfo GetNodeInfo(const std::string& deviceId) const;
+    void SetNodeName(const std::string& deviceId, const std::string& name);
+    int BatteryPercent(const std::string& deviceId) const;   // -1 on mains, or not known
+    // Reads the device's state attributes again; the answers land in the
+    // cache. False when the device did not answer.
+    bool RefreshDevice(const std::string& deviceId);
+    // A ZCL value as a number, by its data type.
+    static bool ZclNumber(const ZigbeeAttributeValue& value, double& out);
+
+    // Writes and reporting with the attribute's data type. The forms
+    // without one use the type the device last reported for it.
+    bool WriteAttribute(const std::string& deviceId, uint8_t endpoint, uint16_t clusterId,
+                        uint16_t attributeId, uint8_t dataType, const std::vector<uint8_t>& value);
+    bool ConfigureReporting(const std::string& deviceId, uint8_t endpoint, uint16_t clusterId,
+                            uint16_t attributeId, uint8_t dataType, uint16_t minInterval,
+                            uint16_t maxInterval, uint32_t reportableChange);
+
+    // Where the node table and the last values are kept between runs:
+    // zigbee-<extended PAN id>.json in this folder. By default the same
+    // per-user folder as the Z-Wave keys (ULTRA/SmartHome under the user's
+    // data folder).
+    void SetUserPath(const std::string& directory);
+    std::string GetNodeFilePath() const;
+
 private:
     // ===== INTERNAL METHODS =====
     
@@ -309,9 +360,11 @@ private:
     void OnDeviceAnnounce(uint64_t ieeeAddress, uint16_t nwkAddress);
     void OnAttributeReport(uint64_t srcAddress, uint8_t endpoint,
                            uint16_t clusterId, const ZigbeeAttributeValue& value);
+    // A ZCL frame that is neither an answer to one of ours nor an attribute
+    // report: IAS zone notifications and enrol requests, among others.
     void OnZCLResponse(uint64_t srcAddress, uint8_t endpoint,
                        uint16_t clusterId, uint8_t commandId,
-                       const std::vector<uint8_t>& payload);
+                       const std::vector<uint8_t>& payload, bool clusterSpecific);
     
     SmartHomeDeviceInfo NodeToDeviceInfo(const ZigbeeNode& node) const;
     SmartHomeDeviceCategory DetermineDeviceCategory(const ZigbeeNode& node) const;
@@ -351,6 +404,54 @@ private:
                           uint8_t level, uint16_t transitionTime);
     bool SendColorControl(const std::string& deviceId, uint8_t endpoint,
                           uint16_t hue, uint8_t saturation, uint16_t transitionTime);
+
+    // A global ZCL request and its answer's payload (the bytes after the
+    // ZCL header). False when the device did not answer in time.
+    bool ZclTransaction(const std::string& deviceId, uint8_t endpoint, uint16_t clusterId,
+                        uint8_t commandId, const std::vector<uint8_t>& payload,
+                        std::vector<uint8_t>& response, int timeoutMs = 5000);
+    // Reads several attributes of one cluster at once into the cache.
+    bool ReadAttributes(const std::string& deviceId, uint8_t endpoint, uint16_t clusterId,
+                        const std::vector<uint16_t>& attributes);
+    // The endpoint that serves a cluster: the first that lists it, or 0.
+    uint8_t EndpointFor(const std::string& deviceId, uint16_t clusterId) const;
+    uint8_t EndpointForLocked(const ZigbeeNode& node, uint16_t clusterId) const;
+    // After the descriptors: binds what the coordinator should hear about,
+    // sets reporting up, enrols an IAS zone and reads the state once.
+    void ConfigureNode(const std::string& deviceId);
+    void StoreAttribute(const std::string& deviceId, uint8_t endpoint, uint16_t clusterId,
+                        const ZigbeeAttributeValue& value);
+    bool CachedLocked(const std::string& deviceId, uint16_t clusterId, uint16_t attributeId,
+                      ZigbeeAttributeValue& out) const;
+    bool NumberLocked(const std::string& deviceId, uint16_t clusterId, uint16_t attributeId,
+                      double& out) const;
+    SmartHomeDeviceInfo NodeToDeviceInfoLocked(const ZigbeeNode& node) const;
+    // Tells the home that a device changed. The notice goes out on the
+    // notification thread, never on the stack's receive thread: whoever
+    // listens may send a command in answer, and the receive thread must stay
+    // free to take the reply. Several changes to one device before the
+    // notice goes out make one notice.
+    void ReportDeviceChanged(const std::string& deviceId);
+    void DispatchDeviceChanged(const std::string& deviceId);
+    // Makes, replaces or drops the device object to match the category.
+    void SyncDeviceObjectLocked(const std::string& deviceId, SmartHomeDeviceCategory category);
+    // Runs a task on the notification thread, in order with the notices.
+    void Notify(std::function<void()> task);
+    void NotifyLoop();
+
+    // Work that sends, and so must not run on the stack's receive thread:
+    // interviews, and answers to what a device asks. One thread, in order.
+    void Post(std::function<void()> task);
+    void WorkerLoop();
+    // Sleeps up to `ms`, less if the protocol shuts down; false if it did.
+    bool Pause(int ms);
+
+    // The node table between runs. Changes to the table are saved within
+    // half a minute; values that devices report, every ten minutes (and at
+    // shutdown), so a busy network does not keep writing the disk.
+    void LoadNodes();
+    bool SaveNodes();
+    void MarkNodesDirty() { nodesDirty = true; }
     
     // ===== ZIGBEE STACK WRAPPERS =====
     
@@ -399,10 +500,36 @@ private:
     std::atomic<bool> running{false};
     std::atomic<bool> permitJoinActive{false};
     int permitJoinTimeout = 0;
+    std::atomic<int64_t> permitJoinUntilMs{0};      // steady clock; 0: not open
+    std::atomic<int64_t> discoveryUntilMs{0};       // steady clock; 0: not discovering
     
+    // Attribute values per device: (endpoint << 32) | (cluster << 16) | attribute.
+    std::map<std::string, std::map<uint64_t, ZigbeeAttributeValue>> attributeCache;
+    // The device objects handed to the home, made once a device's kind is known.
+    mutable std::map<std::string, std::pair<SmartHomeDeviceCategory, std::shared_ptr<ISmartHomeDevice>>> deviceObjects;
+
+    // The worker (Post)
+    std::thread workerThread;
+    std::deque<std::function<void()>> workQueue;
+    std::mutex workMutex;
+    std::condition_variable workCv;
+    bool workerStop = false;
+
+    // The notification thread (Notify, ReportDeviceChanged)
+    std::thread notifyThread;
+    std::deque<std::function<void()>> notifyQueue;
+    std::set<std::string> pendingChanges;           // devices with a notice queued
+    std::mutex notifyMutex;
+    std::condition_variable notifyCv;
+    bool notifyStop = false;
+
     // Configuration
     std::string selectedAdapter;
     std::string storagePath;
+    std::string userPath;                           // SetUserPath; empty: the default folder
+    std::atomic<bool> nodesDirty{false};
+    std::atomic<bool> valuesDirty{false};
+    uint64_t loadedNetwork = 0;                     // the extended PAN id whose nodes are loaded
 };
 
 /**

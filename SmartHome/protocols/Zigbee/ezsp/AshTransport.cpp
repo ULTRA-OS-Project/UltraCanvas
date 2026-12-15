@@ -176,7 +176,12 @@ bool Transport::WriteRaw(const std::vector<uint8_t>& bytes) {
 
 bool Transport::Send(const std::vector<uint8_t>& ezspFrame) {
     if (!open) { SetError("transport is not open"); return false; }
+    if (std::this_thread::get_id() == receiveThread.get_id()) {
+        SetError("Send called from the receive thread, which brings the acknowledgement");
+        return false;
+    }
 
+    std::lock_guard<std::mutex> oneAtATime(sendMutex);
     std::unique_lock<std::mutex> lock(mutex);
     const uint8_t frameNumber = nextFrameNumber;
 
