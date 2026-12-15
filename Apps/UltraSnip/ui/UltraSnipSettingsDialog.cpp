@@ -2,6 +2,10 @@
 // See the header. The window, the page skeleton and the controls come from
 // the framework's UltraCanvasSettingsPageKit, which UltraFiler's settings
 // window is built on too, so the two read as one family.
+// Version: 0.8.1 - the checkboxes and choices wrap a long text onto more lines and grow with it:
+//                  "Starts a snip while UltraSnip runs, instead of the system's screenshot tool" was
+//                  cut off at the page's width (a translation, longer still); a page longer than
+//                  the window scrolls instead of cutting its notes off at the foot
 // Version: 0.8.0 - After a snip: a red line under the Print Screen key's box when another program
 //                  holds the key (the desktop's or the window manager's own screenshot shortcut),
 //                  what to do about it, and Try again
@@ -192,6 +196,14 @@ PageParts MakePage(const std::string& id, const std::string& title, const std::s
     parts.page = std::make_shared<UltraCanvasContainer>(id);
     parts.page->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     parts.page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+    // A page longer than the window scrolls - a long translation, the
+    // Print Screen key's warning - rather than losing its notes off the
+    // foot. Vertically only, on the theme's scroll bar (the page's own
+    // style, as the kit's scrolling page keeps it).
+    ContainerStyle scrolling = parts.page->GetContainerStyle();
+    scrolling.autoShowScrollbars = true;
+    scrolling.autoShowHorizontalScrollbar = false;
+    parts.page->SetContainerStyle(scrolling);
 
     auto titleLabel = MakeLabel(id + "-title", title, TitleFontSize());
     titleLabel->SetFontWeight(FontWeight::Bold);
@@ -274,8 +286,13 @@ std::shared_ptr<UltraCanvasRadio> MakeChoice(const std::string& id, const std::s
     style.base.textColor = TextColor();
     style.base.textHoverColor = TextColor();
     radio->SetVisualStyle(style);
+    // A text longer than the page is wide goes on to a second line, the
+    // choice as tall as its lines - at least one control's height
+    radio->SetLabelWrap(true);
     radio->size.width = CSSLayout::Dimension::Px(width);
-    radio->size.height = CSSLayout::Dimension::Px(kControlHeight);
+    radio->size.height = CSSLayout::Dimension::Auto();
+    radio->boxConstraints = CSSLayout::BoxConstraints{};
+    radio->boxConstraints->minHeight = CSSLayout::Dimension::Px(kControlHeight);
     radio->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     return radio;
 }
@@ -290,8 +307,13 @@ std::shared_ptr<UltraCanvasCheckbox> MakeCheckbox(const std::string& id, const s
     style.base.textHoverColor = TextColor();
     box->SetVisualStyle(style);
     box->SetChecked(checked);
+    // As a choice: wrapped onto more lines where the text is longer than
+    // the page is wide, never cut off
+    box->SetLabelWrap(true);
     box->size.width = CSSLayout::Dimension::Px(width);
-    box->size.height = CSSLayout::Dimension::Px(kControlHeight);
+    box->size.height = CSSLayout::Dimension::Auto();
+    box->boxConstraints = CSSLayout::BoxConstraints{};
+    box->boxConstraints->minHeight = CSSLayout::Dimension::Px(kControlHeight);
     box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     box->onStateChanged = [onChange](CheckedState, CheckedState now) {
         if (onChange) onChange(now == CheckedState::Checked);
