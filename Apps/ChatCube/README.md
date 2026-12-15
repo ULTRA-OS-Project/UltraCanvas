@@ -103,8 +103,11 @@ a back arrow. Building, packaging and what is not there yet:
    without typing anything. The person you add is told: your chat appears in
    their list at once (or at their next sign-in), before you write.
 4. **Group** (beside *Add messenger*) opens the new group's form over the
-   chat list - a name and the members' IDs, separated by commas - and
-   **Create group** makes it. While the form is open the **Group** button
+   chat list: a name, the **Members** to tick - everyone you have a chat
+   with on a network that makes groups, with the network beside each name
+   when there are several - and, under them, the IDs of anyone else,
+   separated by commas. A group is on one network: ticking someone greys
+   out the people of the others. **Create group** makes it. While the form is open the **Group** button
    reads **Chats**, with an arrow back: it, **Cancel** or Escape closes the
    form and leaves the chats as they were.
    **Public groups** under it lists the ChatCube groups anyone may join -

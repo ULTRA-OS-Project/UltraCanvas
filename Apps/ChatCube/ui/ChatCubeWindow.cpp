@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.25 - the new group's members ticked from the people in the chat list, one network at a
+//                   time; the ID field stays for anyone else
 // Version: 0.3.24 - the new group's form has Cancel, closes on Escape, and the Group button reads
 //                   "Chats" (an arrow back) while it is open: the form looked like a place there was
 //                   no way back from
@@ -709,6 +711,22 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     groupForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     groupTitle_ = MakeInput("cc-group-title", Tr("Group name"), kSidebarWidth - 16);
     groupForm_->AddChild(groupTitle_);
+    // The people of the chat list to tick (FillGroupContacts, as the form opens).
+    groupContactsTitle_ = MakeLabel("cc-group-contacts-title", Tr("Members"), 9.0f, &Look::inkMuted);
+    groupForm_->AddChild(groupContactsTitle_);
+    groupContacts_ = std::make_shared<UltraCanvasContainer>("cc-group-contacts");
+    OnLook(groupContacts_, [](UltraCanvasContainer& c) {
+        ContainerStyle boxStyle = ContainerStyle::FromTheme(UltraCanvasTheme::Current(), c.GetContainerStyle());
+        boxStyle.autoShowScrollbars = true;
+        boxStyle.autoShowHorizontalScrollbar = false;
+        c.SetContainerStyle(boxStyle);
+        c.SetBackgroundColor(L().panel);
+        c.SetBorders(1.0f, L().line, kControlRadius);
+    });
+    groupContacts_->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    groupContacts_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    groupContacts_->SetPadding(4, 8, 4, 8);
+    groupForm_->AddChild(groupContacts_);
     groupMembers_ = MakeInput("cc-group-members", Tr("Members' ChatCube IDs, separated by commas"), kSidebarWidth - 16);
     groupMembers_->onEnterPressed = [this](const std::string&) { CreateGroup(); return true; };
     groupForm_->AddChild(groupMembers_);
@@ -3475,7 +3493,67 @@ void ChatCubeWindow::ToggleGroupForm() {
     ShowGroupForm(!groupForm_->IsVisible());
 }
 
+void ChatCubeWindow::FillGroupContacts() {
+    groupContacts_->ClearChildren();
+    groupContactList_.clear();
+    std::vector<const UltraIMConversation*> people;
+    std::set<std::string> networks;
+    for (const UltraIMConversation& c : conversations_->All()) {
+        if (c.isGroup || c.directContactId.empty()) continue;
+        const std::string provider = c.providerId.empty() ? providerId_ : c.providerId;
+        if (!ProviderCan(provider, UltraIMCapabilityFlags::CreateGroup)) continue;
+        people.push_back(&c);
+        networks.insert(provider);
+    }
+    std::sort(people.begin(), people.end(), [](const UltraIMConversation* a, const UltraIMConversation* b) {
+        return a->title < b->title;
+    });
+    constexpr int kRow = 26;
+    for (const UltraIMConversation* c : people) {
+        const std::string provider = c->providerId.empty() ? providerId_ : c->providerId;
+        std::string name = c->title.empty() ? c->directContactId : c->title;
+        // Several networks: each person's says which.
+        if (networks.size() > 1) name += " (" + NetworkName(provider) + ")";
+        auto box = std::make_shared<UltraCanvasCheckbox>("cc-group-contact", 0, 0,
+                                                         static_cast<float>(kSidebarWidth - 16 - 18), kRow, name);
+        box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        OnLook(box, [](UltraCanvasCheckbox& b) {
+            CheckboxVisualStyle st = CheckboxVisualStyle::FromTheme(UltraCanvasTheme::Current(), b.GetVisualStyle());
+            st.base.fontSize = kTextFont;
+            st.base.textColor = L().ink;
+            st.boxColor = L().panel;
+            st.boxBorderColor = L().lineStrong;
+            st.boxHoverColor = L().hover;
+            st.checkmarkColor = L().accent;
+            st.checkmarkHoverColor = L().accent;
+            b.SetVisualStyle(st);
+        });
+        box->onStateChanged = [this](CheckedState, CheckedState) { UpdateGroupContacts(); };
+        box->SetTooltip(c->directContactId);
+        groupContacts_->AddChild(box);
+        groupContactList_.push_back({provider, c->directContactId, box});
+    }
+    // Five rows show; more scroll.
+    const int rows = std::min<int>(static_cast<int>(people.size()), 5);
+    groupContacts_->size.height = CSSLayout::Dimension::Px(static_cast<float>(rows * kRow + 8 + 4)); // padding, border
+    groupContacts_->SetVisible(!people.empty());
+    groupContactsTitle_->SetVisible(!people.empty());
+    groupMembers_->SetPlaceholder(people.empty() ? Tr("Members' ChatCube IDs, separated by commas")
+                                                 : Tr("Anyone else: their IDs, separated by commas"));
+    UpdateGroupContacts();
+}
+
+void ChatCubeWindow::UpdateGroupContacts() {
+    // A group is on one network: the first ticked says which.
+    std::string network;
+    for (const GroupContact& g : groupContactList_)
+        if (g.box->IsChecked()) { network = g.providerId; break; }
+    for (const GroupContact& g : groupContactList_)
+        g.box->SetDisabled(!network.empty() && g.providerId != network);
+}
+
 void ChatCubeWindow::ShowGroupForm(bool show) {
+    if (show) FillGroupContacts();
     groupForm_->SetVisible(show);
     // (Not focused on opening: a focused empty field hides its "Group name".)
     if (!show) {
@@ -3499,7 +3577,14 @@ void ChatCubeWindow::CreateGroup() {
         SetStatus(Tr("Give the group a name."));
         return;
     }
+    // The ticked people first: they say the network.
     std::vector<std::string> members;
+    std::string provider;
+    for (const GroupContact& g : groupContactList_) {
+        if (!g.box->IsChecked()) continue;
+        provider = g.providerId;
+        members.push_back(g.contactId);
+    }
     std::stringstream stream(groupMembers_->GetText());
     std::string item;
     while (std::getline(stream, item, ',')) {
@@ -3507,11 +3592,13 @@ void ChatCubeWindow::CreateGroup() {
         for (char ch : item) {
             if (ch != ' ' && ch != '\t') id += ch;
         }
-        if (!id.empty()) members.push_back(id);
+        if (!id.empty() && std::find(members.begin(), members.end(), id) == members.end()) members.push_back(id);
     }
+    // None ticked: the addresses typed say where - a Matrix room, a Telegram
+    // group, or ChatCube.
+    if (provider.empty()) provider = members.empty() ? providerId_ : ProviderOfAddress(members.front());
     SetStatus(Tr("Creating the group\xE2\x80\xA6"));
-    // The members' addresses say where: a Matrix room, a Telegram group, or ChatCube.
-    UltraIM_CreateGroup(members.empty() ? providerId_ : ProviderOfAddress(members.front()), title, members,
+    UltraIM_CreateGroup(provider, title, members,
                         [this](const UltraIMResult& r, const UltraIMConversation& c) {
         if (!r) {
             SetStatus(TrF("Could not create the group: {0}", r.message));

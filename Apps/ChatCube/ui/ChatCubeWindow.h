@@ -105,6 +105,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.32 - the new group's members ticked from the chat list's people (FillGroupContacts),
+//                   those of one network at a time; the ID field for anyone else
 // Version: 0.3.31 - the new group's form closes: Cancel, Escape, or the Group button again (it reads
 //                   "Chats" while the form is open) - ShowGroupForm
 // Version: 0.3.30 - Mute / Unmute in the chat list's menu (SetMuted); a call or a muted chat announces
@@ -421,6 +423,11 @@ private:
     // fields are emptied; open, the Group button reads "Chats".
     void ToggleGroupForm();
     void ShowGroupForm(bool show);
+    // The people to tick as members: everyone the chat list has a chat with,
+    // on a network that makes groups. Ticking one on a network greys out
+    // those on the others - a group is on one network.
+    void FillGroupContacts();
+    void UpdateGroupContacts();
     void CreateGroup();
     void CopyMyId();
     void OpenConversation(const std::string& conversationId);
@@ -788,6 +795,14 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> groupForm_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupTitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupMembers_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     groupContactsTitle_;  // "Members"
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> groupContacts_;       // their boxes, scrolling
+    struct GroupContact {
+        std::string providerId;
+        std::string contactId;
+        std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> box;
+    };
+    std::vector<GroupContact>                          groupContactList_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> nearbyBox_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> publicBox_;     // "Public groups"
     bool showAllPublic_ = false;                                       // past the first few
