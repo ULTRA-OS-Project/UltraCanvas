@@ -1,4 +1,6 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
+// Version: 0.6.0 - PostIfAlive; Search's and the Documents tab's queries stopped with the window;
+//                  Prev / Next while a page is read
 // Version: 0.5.0 - Browse's pages and count on UltraDatabase's workers (RunOnSession), on its own session
 // Version: 0.4.1 - the empty window and a new connection name SQL Server and MongoDB
 // Version: 0.4.0 - the relay: its sign-in, a ticket brought back to the page
@@ -68,13 +70,17 @@ DbAdminWindow::~DbAdminWindow() {
     }
     if (logObserver_) UltraDb_RemoveStatementObserver(logObserver_);
     alive_.reset();
-    // Browse's page and count: stopped, and waited for a moment, so none is
-    // still in a driver while the program ends (their work holds nothing of
-    // the window's).
-    const UltraDbHandle page = pageQuery_, count = countQuery_;
-    CancelBrowseQueries();
-    for (const UltraDbHandle h : {page, count})
+    // Browse's page and count, the Documents tab's, the table being
+    // searched: stopped, and waited for a moment, so none is still in a
+    // driver while the program ends (their work holds nothing of the
+    // window's).
+    const std::vector<UltraDbHandle> running = {pageQuery_, countQuery_, documentsPageQuery_, documentsCountQuery_,
+                                                searchQuery_};
+    for (const UltraDbHandle h : running)
+        if (h != UltraDbInvalidHandle) UltraDb_CancelAsync(h);
+    for (const UltraDbHandle h : running)
         if (h != UltraDbInvalidHandle) UltraDb_WaitAsync(h, 2000);
+    if (!searchSession_.empty()) UltraDb_CloseConnection(searchSession_);
     jobs_.Stop();
     runners_.clear();
 }
@@ -785,15 +791,19 @@ void DbAdminWindow::Background(std::function<std::function<void()>()> work) {
     });
 }
 
+void DbAdminWindow::PostIfAlive(const std::weak_ptr<char>& alive, std::function<void()> apply) {
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app || alive.expired()) return;
+    app->PostToUIThread([alive, apply = std::move(apply)]() {
+        if (!alive.expired()) apply();
+    });
+}
+
 UltraDbHandle DbAdminWindow::RunOnSession(const std::string& session, std::function<UltraDbResult()> work,
                                           std::function<void(const UltraDbResult&)> apply) {
     std::weak_ptr<char> alive = alive_;
     auto answer = [alive, apply](UltraDbResult result) {
-        auto* app = UltraCanvasApplicationBase::GetCurrent();
-        if (!app || alive.expired()) return;
-        app->PostToUIThread([alive, apply, result = std::move(result)]() {
-            if (!alive.expired()) apply(result);
-        });
+        PostIfAlive(alive, [apply, result = std::move(result)]() { apply(result); });
     };
     UltraDbResult error;
     const UltraDbHandle h = UltraDb_RunAsync(session, std::move(work), answer, &error);
@@ -1558,10 +1568,11 @@ void DbAdminWindow::UpdateBrowseBar() {
         if (!pager_->Filters().empty()) info += " matching";
     }
     browseInfo_->SetText(info);
-    prevButton_->SetDisabled(!open || pageLoading_ || pageIndex_ == 0);
+    // Usable while a page is read: the next one asked for takes its place.
+    prevButton_->SetDisabled(!open || pageIndex_ == 0);
     const bool more = rowCount_ >= 0 ? static_cast<int64_t>((pageIndex_ + 1) * kPageSize) < rowCount_
                                      : pageRows_ == kPageSize;
-    nextButton_->SetDisabled(!open || pageLoading_ || !more);
+    nextButton_->SetDisabled(!open || !more);
     reloadButton_->SetDisabled(!open);
     importButton_->SetDisabled(!ImportBlockReason().empty());
     UpdateExportButtons();

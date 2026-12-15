@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminConnections.cpp
+// Version: 0.8.0 - SearchName / RegisterSearch; RegisterDatabaseReads
 // Version: 0.7.0 - BrowseName, registered and closed with the others
 // Version: 0.6.0 - SQL Server connections (EngineOf)
 // Version: 0.5.0 - relay connections (UltraDatabaseRelay.h); without a vault, secrets in memory
@@ -156,6 +157,10 @@ std::string BrowseName(const ConnectionSpec& spec) {
     return RegisteredName(spec) + ".browse";
 }
 
+std::string SearchName(const ConnectionSpec& spec) {
+    return RegisteredName(spec) + ".search";
+}
+
 std::string DatabaseSessionName(const ConnectionSpec& spec, const std::string& database) {
     return RegisteredName(spec) + ".db." + database;
 }
@@ -164,7 +169,8 @@ std::string ConnectionIdOf(const std::string& registeredName) {
     static const std::string prefix = "ultradbadmin.";
     if (registeredName.rfind(prefix, 0) != 0) return std::string();
     // An id holds no dot ("c" and hex digits): what follows one is the
-    // session's - ".console", ".browse", ".db.<database>".
+    // session's - ".console", ".browse", ".search", ".db.<database>" (and
+    // its ".browse"; a MongoDB database's name holds no dot either).
     std::string id = registeredName.substr(prefix.size());
     const size_t dot = id.find('.');
     if (dot != std::string::npos) id.resize(dot);
@@ -335,6 +341,7 @@ bool ConnectionStore::Remove(const std::string& id, std::string& error) {
     UltraDb_CloseConnection(RegisteredName(*it));
     UltraDb_CloseConnection(ConsoleName(*it));
     UltraDb_CloseConnection(BrowseName(*it));
+    UltraDb_CloseConnection(SearchName(*it));
     CloseDatabaseSessions(*it);
     specs_.erase(it);
     return Save(error);
@@ -403,6 +410,22 @@ UltraDbResult ConnectionStore::RegisterDatabase(const ConnectionSpec& spec, cons
     name = DatabaseSessionName(spec, database);
     if (UltraDb_HasConnection(name)) return UltraDbResult::Ok();
     return RegisterSession(spec, name, database);
+}
+
+UltraDbResult ConnectionStore::RegisterDatabaseReads(const ConnectionSpec& spec, const std::string& database,
+                                                     std::string& name) const {
+    if (database.empty() || database == spec.database || !spec.IsMongo()) {
+        name = BrowseName(spec);
+        return UltraDbResult::Ok();
+    }
+    name = DatabaseSessionName(spec, database) + ".browse";
+    if (UltraDb_HasConnection(name)) return UltraDbResult::Ok();
+    return RegisterSession(spec, name, database);
+}
+
+UltraDbResult ConnectionStore::RegisterSearch(const ConnectionSpec& spec, std::string& name) const {
+    name = SearchName(spec);
+    return RegisterSession(spec, name);
 }
 
 bool ConnectionStore::Save(std::string& error) const {

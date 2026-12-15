@@ -7,6 +7,8 @@
   clicking quickly through a slow table runs only the page last asked for,
   and a new filter does the same to the count. A page no longer queues behind
   a search, an export or a commit, and is never read inside the window's
-  transactions; picking another table or closing the tab stops both. A
-  relay connection the page uses now opens up to three of a user's relay
-  sessions (`sessions_per_user`, 16 unless set).
+  transactions; picking another table or closing the tab stops both. *Prev*
+  and *Next* work while a page is read. A relay connection the page uses
+  now opens up to four of a user's relay sessions - the window's, Browse's,
+  the console's and, while a search runs, Search's (`sessions_per_user`, 16
+  unless set).

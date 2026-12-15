@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminDocuments.cpp
+// Version: 0.4.0 - FindDocumentsAsync, CountDocumentsAsync (UltraDb_DocFindAsync, UltraDb_DocCountAsync)
 // Version: 0.3.0 - ImportDocuments in batches (UltraDb_DocInsertBatch); only a duplicate key counts as there
 // Version: 0.2.0 - ExportDocuments, SplitDocuments, ImportDocuments
 // Version: 0.1.0
@@ -12,6 +13,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
+#include <utility>
 
 namespace UltraDBAdmin {
 namespace {
@@ -121,16 +123,31 @@ std::string CheckJsonObject(const std::string& text, const char* what) {
     return std::string();
 }
 
-UltraDbResult FindDocuments(const std::string& session, const std::string& collection, const DocumentQuery& query,
-                            size_t page, std::vector<std::string>& out) {
-    out.clear();
-    std::string error = CheckJsonObject(query.filter, "The filter");
-    if (error.empty()) error = CheckJsonObject(query.sort, "The sort");
-    if (!error.empty()) return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, error);
-    UltraDbFindOptions options;
+namespace {
+
+// The find's options for `page` of the query; false with `error` when its
+// filter or sort is not a JSON object.
+bool PageOptions(const DocumentQuery& query, size_t page, UltraDbFindOptions& options, UltraDbResult& error) {
+    std::string problem = CheckJsonObject(query.filter, "The filter");
+    if (problem.empty()) problem = CheckJsonObject(query.sort, "The sort");
+    if (!problem.empty()) {
+        error = UltraDbResult::Error(UltraDbResultCode::InvalidArgument, problem);
+        return false;
+    }
     options.sort = Blank(query.sort) ? std::string() : query.sort;
     options.limit = query.pageSize > 0 ? query.pageSize : 50;
     options.skip = static_cast<int64_t>(page) * options.limit;
+    return true;
+}
+
+} // namespace
+
+UltraDbResult FindDocuments(const std::string& session, const std::string& collection, const DocumentQuery& query,
+                            size_t page, std::vector<std::string>& out) {
+    out.clear();
+    UltraDbFindOptions options;
+    UltraDbResult error;
+    if (!PageOptions(query, page, options, error)) return error;
     return UltraDb_DocFind(session, collection, FilterOf(query), {}, options, out);
 }
 
@@ -140,6 +157,26 @@ UltraDbResult CountDocuments(const std::string& session, const std::string& coll
     const std::string error = CheckJsonObject(query.filter, "The filter");
     if (!error.empty()) return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, error);
     return UltraDb_DocCount(session, collection, FilterOf(query), {}, count);
+}
+
+UltraDbHandle FindDocumentsAsync(const std::string& session, const std::string& collection,
+                                 const DocumentQuery& query, size_t page, UltraDbDocumentsCallback onDone,
+                                 UltraDbResult& error) {
+    error = UltraDbResult::Ok();
+    UltraDbFindOptions options;
+    if (!PageOptions(query, page, options, error)) return UltraDbInvalidHandle;
+    return UltraDb_DocFindAsync(session, collection, FilterOf(query), {}, options, std::move(onDone), &error);
+}
+
+UltraDbHandle CountDocumentsAsync(const std::string& session, const std::string& collection,
+                                  const DocumentQuery& query, UltraDbCountCallback onDone, UltraDbResult& error) {
+    error = UltraDbResult::Ok();
+    const std::string problem = CheckJsonObject(query.filter, "The filter");
+    if (!problem.empty()) {
+        error = UltraDbResult::Error(UltraDbResultCode::InvalidArgument, problem);
+        return UltraDbInvalidHandle;
+    }
+    return UltraDb_DocCountAsync(session, collection, FilterOf(query), {}, std::move(onDone), &error);
 }
 
 bool IdFilter(const std::string& document, std::string& filter, std::string& error) {

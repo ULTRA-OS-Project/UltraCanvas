@@ -66,18 +66,26 @@
 // Nothing is painted by hand: UltraCanvasTreeView, UltraCanvasListView over
 // the models in DbAdminModels, UltraCanvasTextArea.
 //
-// No database call is made on the UI thread. The tree and Structure queue
-// theirs on one worker (JobQueue), on the connection's own session; Browse's
-// pages and row count run on UltraDatabase's workers (UltraDb_RunAsync) on a
-// session of their own (BrowseName), one after another in the order asked
-// for, and a page or a count no longer wanted - another page, sort, filter
-// or table asked for meanwhile, the table closed - is cancelled: dropped
-// while it waits, stopped while it runs. The SQL console runs on its own
-// thread (SqlRunner) on a third session (ConsoleName), so a long script
-// holds up none of them. Results come back through
+// No database call is made on the UI thread. The tree, Structure and the
+// writes queue theirs on one worker (JobQueue), on the connection's own
+// session; Browse's pages and row count run on UltraDatabase's workers
+// (UltraDb_RunAsync) on a session of their own (BrowseName), one after
+// another in the order asked for, and a page or a count no longer wanted -
+// another page, sort, filter or table asked for meanwhile, the table closed -
+// is cancelled: dropped while it waits, stopped while it runs. The Documents
+// tab reads its pages and count the same way (UltraDb_DocFindAsync,
+// UltraDb_DocCountAsync) on BrowseName, or its database's own read session
+// (ConnectionStore::RegisterDatabaseReads). Search runs a table at a time on
+// UltraDatabase's workers too, on a session registered while it runs
+// (SearchName), so Stop cancels the table being searched. The SQL console
+// runs on its own thread (SqlRunner) on a further session (ConsoleName), so
+// a long script holds up none of them. Results come back through
 // PostToUIThread, guarded by a token that dies with the window. A result for
 // something no longer shown - another table was picked meanwhile - is
 // recognised by its generation number and dropped.
+// Version: 0.9.0 - Search on UltraDatabase's workers, on a session of its own, Stop cancelling its
+//                 table; the Documents tab's pages and count through UltraDb_DocFindAsync /
+//                 UltraDb_DocCountAsync, cancelled when no longer wanted; Prev / Next while reading
 // Version: 0.8.0 - Browse's pages and count on UltraDatabase's workers, on a session of their own,
 //                 the ones no longer wanted cancelled
 // Version: 0.7.0 - the Documents tab's Export and Import
@@ -189,6 +197,9 @@ private:
     // must not touch the window: it may outlive it. The handle, to cancel.
     UltraDbHandle RunOnSession(const std::string& session, std::function<UltraDbResult()> work,
                                std::function<void(const UltraDbResult&)> apply);
+    // `apply` on the UI thread unless the window is gone by then: what a
+    // worker's answer is handed to. Holds nothing of the window but `alive`.
+    static void PostIfAlive(const std::weak_ptr<char>& alive, std::function<void()> apply);
     // Cancel the page and count still asked for; none is wanted any more.
     void CancelBrowseQueries();
     void SetStatus(const std::string& text, bool error = false);
@@ -412,6 +423,8 @@ private:
     // ===== SEARCH =====
     void StartSearch();
     void SearchNext(uint64_t generation);
+    // Ends the search: the table being searched is cancelled, the search's
+    // session closed; `why` starts the summary.
     void StopSearch(const std::string& why);
     void OpenSearchHit(int row);
     void UpdateSearchBar();
@@ -445,7 +458,15 @@ private:
     // Documents (DbAdminWindowDocuments.cpp)
     void OpenDocuments(const NodeRef& ref);     // a collection of a MongoDB connection
     void FindDocuments(size_t page);            // the filter and sort typed, page `page`
+    void ApplyDocuments(uint64_t generation, size_t page, const UltraDbResult& result,
+                        std::vector<std::string> documents);
     void CountDocuments();
+    // The collection's sessions registered again where a refresh of its
+    // connection closed them: documentsSession_ (writes, on the job queue)
+    // and documentsReadSession_ (pages and counts, on UltraDatabase's
+    // workers). False, with the status saying why, when they cannot be.
+    bool DocumentSessions();
+    void CancelDocumentReads();                 // the page and count asked for: not wanted
     void ShowDocument(int row);                 // its JSON in the editor; -1: none
     void NewDocument();
     void SaveDocument();
@@ -654,6 +675,8 @@ private:
     bool searching_ = false;
     uint64_t searchGen_ = 0;             // rises with every search started or stopped
     std::string searchConnectionId_, searchSchema_, searchText_;
+    std::string searchSession_;          // SearchName while a search runs; "" otherwise
+    UltraDbHandle searchQuery_ = UltraDbInvalidHandle;   // the table being searched, until answered
     SearchMode searchModeValue_ = SearchMode::Contains;
     std::vector<UltraDbObjectSummary> searchTargets_;
     size_t searchIndex_ = 0;
@@ -691,14 +714,19 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton> documentStopButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> documentsInfo_;
     NodeRef documentsRef_;                      // the collection shown; connectionId "" for none
-    std::string documentsSession_;              // the registered session on its database
+    std::string documentsSession_;              // the registered session on its database: writes
+    std::string documentsReadSession_;          // its pages and count (RegisterDatabaseReads)
+    UltraDbHandle documentsPageQuery_ = UltraDbInvalidHandle;   // the page asked for, until answered
+    UltraDbHandle documentsCountQuery_ = UltraDbInvalidHandle;  // the count asked for, until answered
+    uint64_t documentsCountGen_ = 0;            // the count asked for last; an older answer is dropped
+    bool documentsReading_ = false;             // a page is being read
     DocumentQuery documentsQuery_;              // as last run
     size_t documentsPage_ = 0;
     int64_t documentsCount_ = -1;               // -1: not counted
     std::string documentEditing_;               // the document as read; "" for a new one
     bool documentNew_ = false;                  // the editor holds a new document
     std::string documentReselect_;              // the _id to select again once the page is read
-    bool documentsBusy_ = false;
+    bool documentsBusy_ = false;                // a document is being saved or deleted
     bool documentsTransfer_ = false;            // an export or an import is running
     std::shared_ptr<std::atomic<bool>> documentsStop_ = std::make_shared<std::atomic<bool>>(false);
     std::string documentsSummary_;

@@ -5,6 +5,8 @@
 // as SQL), the Search tab and the SQL log under the tabs, and the console's
 // saved snippets; DbAdminWindowSchema.cpp has Relations, Routines and Server. DbAdminWindow.cpp has the rest; DbAdminWindow.h says what
 // the window is.
+// Version: 0.3.0 - Search a table at a time on UltraDatabase's workers, on a session of its own;
+//                  Stop cancels the table being searched; the SQL log marks it (Search)
 // Version: 0.2.1 - the SQL log marks Browse's own session (Browse)
 // Version: 0.2.0 - the tree menu leads to Relations, Routines and Server
 // Version: 0.1.0
@@ -965,7 +967,8 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildSearchPage() {
                                      ButtonRole::Primary);
     searchButton_->SetOnClick([this]() { StartSearch(); });
     bar->AddChild(searchButton_);
-    searchStopButton_ = MakeActionButton("dbaSearchStop", "Stop", "stop", "Stop after the table being searched now",
+    searchStopButton_ = MakeActionButton("dbaSearchStop", "Stop",
+                                         "stop", "Stop the search, and the query on the table being searched now",
                                          ButtonRole::Danger);
     searchStopButton_->SetOnClick([this]() { StopSearch("Stopped"); });
     bar->AddChild(searchStopButton_);
@@ -1032,18 +1035,22 @@ void DbAdminWindow::StartSearch() {
     searchSummary_.clear();
     searchModel_->Clear();
     UpdateSearchBar();
+    // A session of the search's own, for as long as it runs: its queries
+    // hold up no page, and Stop cancels them without touching anything else.
+    const UltraDbResult registered = store_.RegisterSearch(*spec, searchSession_);
+    if (!registered) { StopSearch("Not searched: " + OneLine(registered.message)); return; }
     searchInfo_->SetText("Listing the tables of " + schema + "…");
-    const std::string connection = RegisteredName(*spec);
-    Background([this, connection, schema, generation]() -> std::function<void()> {
-        std::vector<UltraDbObjectSummary> targets;
-        const UltraDbResult result = SearchTargets(connection, schema, targets);
-        return [this, result, targets, generation]() {
+    const std::string connection = searchSession_;
+    auto targets = std::make_shared<std::vector<UltraDbObjectSummary>>();
+    searchQuery_ = RunOnSession(
+        connection, [connection, schema, targets]() { return SearchTargets(connection, schema, *targets); },
+        [this, targets, generation](const UltraDbResult& result) {
             if (generation != searchGen_) return;
+            searchQuery_ = UltraDbInvalidHandle;
             if (!result) { StopSearch("Not searched: " + OneLine(result.message)); return; }
-            searchTargets_ = targets;
+            searchTargets_ = std::move(*targets);
             SearchNext(generation);
-        };
-    });
+        });
 }
 
 void DbAdminWindow::SearchNext(uint64_t generation) {
@@ -1058,29 +1065,40 @@ void DbAdminWindow::SearchNext(uint64_t generation) {
     searchInfo_->SetText("Searching " + target.name + " (" + std::to_string(searchIndex_) + " of " +
                          std::to_string(searchTargets_.size()) + ")…");
     searchInfo_->SetTextColor(StatusColor());
-    const std::string connection = RegisteredName(*spec);
+    const std::string connection = searchSession_;
     const SqlEngine engine = EngineOf(*spec);
     const std::string schema = searchSchema_, text = searchText_;
     const SearchMode mode = searchModeValue_;
-    // One job per table: a Browse page waits for one table at most.
-    Background([this, connection, engine, schema, target, text, mode, generation]() -> std::function<void()> {
-        UltraDbTableSchema table;
-        std::vector<SearchHit> hits;
-        UltraDbResult result = UltraDb_DescribeTable(connection, schema, target.name, table);
-        if (result) result = SearchTable(connection, engine, table, text, mode, hits);
-        return [this, result, hits, target, generation]() {
+    // One query per table, on the search's session: Stop cancels this one.
+    auto hits = std::make_shared<std::vector<SearchHit>>();
+    searchQuery_ = RunOnSession(
+        connection,
+        [connection, engine, schema, target, text, mode, hits]() {
+            UltraDbTableSchema table;
+            UltraDbResult result = UltraDb_DescribeTable(connection, schema, target.name, table);
+            if (result) result = SearchTable(connection, engine, table, text, mode, *hits);
+            return result;
+        },
+        [this, hits, target, generation](const UltraDbResult& result) {
             if (generation != searchGen_) return;
+            searchQuery_ = UltraDbInvalidHandle;
             if (!result) searchFailures_.push_back(target.name + ": " + OneLine(result.message));
-            searchModel_->Append(hits);
+            searchModel_->Append(*hits);
             SearchNext(generation);
-        };
-    });
+        });
 }
 
 void DbAdminWindow::StopSearch(const std::string& why) {
     if (!searching_) return;
     ++searchGen_;                       // what is still on its way is dropped
     searching_ = false;
+    // The table being searched: still waiting, it never runs; running, its
+    // query is stopped on the database. Then the session goes - a query still
+    // finishing keeps it until it returns.
+    if (searchQuery_ != UltraDbInvalidHandle) UltraDb_CancelAsync(searchQuery_);
+    searchQuery_ = UltraDbInvalidHandle;
+    if (!searchSession_.empty()) UltraDb_CloseConnection(searchSession_);
+    searchSession_.clear();
     std::set<std::string> tables;
     for (int i = 0; i < searchModel_->GetRowCount(); ++i) tables.insert(searchModel_->At(i)->table);
     const int hits = searchModel_->GetRowCount();
@@ -1180,7 +1198,10 @@ std::string DbAdminWindow::ConnectionLabel(const std::string& registered) const 
         return registered.size() > tail.size() &&
                registered.compare(registered.size() - tail.size(), tail.size(), tail) == 0;
     };
-    return spec->name + (endsWith(".console") ? " (SQL)" : endsWith(".browse") ? " (Browse)" : "");
+    return spec->name + (endsWith(".console")  ? " (SQL)"
+                         : endsWith(".browse") ? " (Browse)"
+                         : endsWith(".search") ? " (Search)"
+                                               : "");
 }
 
 void DbAdminWindow::RefreshLog() {

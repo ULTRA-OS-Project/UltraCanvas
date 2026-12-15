@@ -22,7 +22,10 @@
 // server restart, the charts a server's measures give. Browse on its own
 // session: pages run on UltraDatabase's workers in the order asked for,
 // outside a transaction the window's session holds open, and a page no
-// longer wanted cancelled alone.
+// longer wanted cancelled alone. Search on its own session, registered for
+// the search and closed after it: a table's query cancelled alone, and the
+// hits of the tables it searched.
+// Version: 0.5.0 - Search's own session (SearchName, RegisterSearch), a table's query cancelled
 // Version: 0.4.0 - Browse's own session (BrowseName), its pages through UltraDb_RunAsync
 // Version: 0.3.0 - SSH tunnels; the server monitor
 // Version: 0.2.0 - filters, blobs, rows as text
@@ -35,6 +38,7 @@
 #include "DbAdminFormat.h"
 #include "DbAdminImport.h"
 #include "DbAdminJobQueue.h"
+#include "DbAdminSearch.h"
 #include "DbAdminMonitor.h"
 #include "DbAdminSqlRunner.h"
 #include "DbAdminSqlScript.h"
@@ -474,6 +478,81 @@ void TestBrowseSession() {
     UltraDb_CloseConnection(BrowseName(spec));
     UltraDb_CloseConnection(ConsoleName(spec));
     UltraDb_CloseConnection(c);
+}
+
+void TestSearchSession() {
+    Section("Search on a session of its own");
+    TempDir dir;
+    ConnectionStore store;
+    store.OpenInMemory();
+    const std::string c = MakeSqlite(store, dir, 450);
+    const ConnectionSpec& spec = store.All().front();
+    // A view slow to read: what Stop must not wait for.
+    UltraDb_Exec(c, "CREATE VIEW slow AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n "
+                    "WHERE i < 30000000) SELECT i FROM n");
+    Check(SearchName(spec) != RegisteredName(spec) && SearchName(spec) != BrowseName(spec) &&
+              ConnectionIdOf(SearchName(spec)) == spec.id,
+          "Search's session is the connection's, apart from its others");
+    Check(!UltraDb_HasConnection(SearchName(spec)), "and not registered until a search starts");
+    std::string session, reads;
+    Check(store.RegisterSearch(spec, session).success && session == SearchName(spec) && UltraDb_HasConnection(session),
+          "registered for a search");
+    Check(store.RegisterDatabaseReads(spec, "main", reads).success && reads == BrowseName(spec),
+          "a SQL connection's document reads would be Browse's");
+
+    std::vector<UltraDbObjectSummary> targets;
+    Check(SearchTargets(session, "main", targets).success && targets.size() == 2, "the table and the view to search");
+
+    // A table searched on the search's session, its hits as the window gets them.
+    auto hits = std::make_shared<std::vector<SearchHit>>();
+    const UltraDbHandle found = UltraDb_RunAsync(
+        session,
+        [session, hits]() {
+            UltraDbTableSchema table;
+            UltraDbResult r = UltraDb_DescribeTable(session, "main", "items", table);
+            if (r) r = SearchTable(session, SqlEngine::Sqlite, table, "ITEM 44", SearchMode::Contains, *hits);
+            return r;
+        },
+        [](UltraDbResult) {});
+    Check(UltraDb_WaitAsync(found).success && hits->size() == 1 && hits->front().column == "label" &&
+              hits->front().rows == 11,
+          "a table searched there (item 44, 440-449)");
+
+    // An edit being saved on the window's session; the slow view searched
+    // meanwhile, and stopped: Stop does not wait for it, and the transaction
+    // beside it commits.
+    UltraDbResult begun;
+    const UltraDbHandle tx = UltraDb_Begin(c, &begun);
+    Check(begun.success && UltraDb_ExecInTx(tx, "UPDATE items SET label = ? WHERE id = ?", {"changed", 1}).success,
+          "a transaction open on the window's session");
+    std::atomic<int> code{-1};
+    const UltraDbHandle slow = UltraDb_RunAsync(
+        session,
+        [session]() {
+            UltraDbTableSchema table;
+            std::vector<SearchHit> none;
+            UltraDbResult r = UltraDb_DescribeTable(session, "main", "slow", table);
+            if (r) r = SearchTable(session, SqlEngine::Sqlite, table, "zzz", SearchMode::Contains, none);
+            return r;
+        },
+        [&code](UltraDbResult r) { code = static_cast<int>(r.code); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    const auto stopAt = std::chrono::steady_clock::now();
+    UltraDb_CancelAsync(slow);
+    UltraDb_WaitAsync(slow);
+    const auto took = std::chrono::steady_clock::now() - stopAt;
+    Check(code == static_cast<int>(UltraDbResultCode::Cancelled), "the table being searched is stopped");
+    Check(took < std::chrono::seconds(2), "at once, not when it is done");
+    Check(UltraDb_Commit(tx).success, "and the transaction beside it commits untouched");
+    UltraDb_CloseConnection(session);
+    Check(!UltraDb_HasConnection(session), "the session closed when the search ends");
+
+    // Removing the connection closes a search's session still open.
+    store.RegisterSearch(spec, session);
+    const std::string id = spec.id;
+    std::string error;
+    store.Remove(id, error);
+    Check(!UltraDb_HasConnection(session) && !UltraDb_HasConnection(c), "removing the connection closes it too");
 }
 
 void TestPagerFilters() {
@@ -1739,6 +1818,7 @@ int main() {
     TestCellText();
     TestPager();
     TestBrowseSession();
+    TestSearchSession();
     TestSqlRunner();
     TestJobQueue();
     TestMonitor();

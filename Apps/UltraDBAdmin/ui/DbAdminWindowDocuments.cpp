@@ -3,12 +3,20 @@
 // picked in the tree is read a page at a time (DbAdminDocuments), and the
 // tree's menu on a MongoDB connection. A collection of another database than
 // the connection's own is read on a session of that database
-// (ConnectionStore::RegisterDatabase). Every read and write runs on the job
-// queue; the editor holds the document selected as JSON, and Save replaces
-// it whole, found by its _id - never by what else it holds. Export and
-// Import move the documents to and from a file, on the job queue too, with
-// a Stop.
+// (ConnectionStore::RegisterDatabase). A page and the count are read on
+// UltraDatabase's workers (UltraDb_DocFindAsync, UltraDb_DocCountAsync) on a
+// session apart from the writes (ConnectionStore::RegisterDatabaseReads),
+// one after another in the order asked: a page or a count no longer wanted -
+// another page, filter or collection asked for meanwhile - is cancelled,
+// which on MongoDB stops every operation of its session, so never a save.
+// Every write runs on the job queue; the editor holds the document selected
+// as JSON, and Save replaces it whole, found by its _id - never by what else
+// it holds. Export and Import move the documents to and from a file, on the
+// job queue too, with a Stop.
 // DbAdminWindow.h says what the window is.
+// Version: 0.3.0 - pages and the count through UltraDb_DocFindAsync / UltraDb_DocCountAsync on a read
+//                  session, the ones no longer wanted cancelled; Prev / Next / Find while a page is read;
+//                  the collection's sessions registered again after a refresh closed them
 // Version: 0.2.1 - an import that stops says how many went in, not "before it"
 // Version: 0.2.0 - Export and Import
 // Version: 0.1.0
@@ -145,14 +153,44 @@ void DbAdminWindow::OpenDocuments(const NodeRef& ref) {
                       documentsRef_.name == ref.name;
     tabs_->SetActiveTab(kDocumentsTab);
     if (same && !documentsSession_.empty()) return;
-    std::string session;
-    const UltraDbResult registered = store_.RegisterDatabase(*spec, ref.schema, session);
+    std::string session, reads;
+    UltraDbResult registered = store_.RegisterDatabase(*spec, ref.schema, session);
+    if (registered) registered = store_.RegisterDatabaseReads(*spec, ref.schema, reads);
     if (!registered) { SetStatus(registered.message, true); return; }
+    CancelDocumentReads();         // the collection shown before: its page and count
     documentsRef_ = ref;
     documentsSession_ = session;
+    documentsReadSession_ = reads;
     documentFilter_->SetText("");
     documentSort_->SetText("");
     FindDocuments(0);
+}
+
+bool DbAdminWindow::DocumentSessions() {
+    const ConnectionSpec* spec = store_.Find(documentsRef_.connectionId);
+    if (!spec || documentsSession_.empty()) return false;
+    // Registered once; a refresh of the connection closes another
+    // database's sessions, so they are registered again here.
+    std::string session, reads;
+    UltraDbResult registered = store_.RegisterDatabase(*spec, documentsRef_.schema, session);
+    if (registered) registered = store_.RegisterDatabaseReads(*spec, documentsRef_.schema, reads);
+    if (!registered) {
+        SetStatus(registered.message, true);
+        return false;
+    }
+    documentsSession_ = session;
+    documentsReadSession_ = reads;
+    return true;
+}
+
+void DbAdminWindow::CancelDocumentReads() {
+    for (UltraDbHandle* h : {&documentsPageQuery_, &documentsCountQuery_}) {
+        if (*h != UltraDbInvalidHandle) UltraDb_CancelAsync(*h);
+        *h = UltraDbInvalidHandle;
+    }
+    ++documentsGen_;               // what is still on its way is dropped
+    ++documentsCountGen_;
+    documentsReading_ = false;
 }
 
 void DbAdminWindow::FindDocuments(size_t page) {
@@ -168,64 +206,80 @@ void DbAdminWindow::FindDocuments(size_t page) {
         UpdateDocumentsBar();
         return;
     }
+    if (!DocumentSessions()) return;
     // A new filter is counted again; the next page of the same is not.
     const bool recount = query.filter != documentsQuery_.filter || page == 0;
     documentsQuery_ = query;
     const uint64_t generation = ++documentsGen_;
-    documentsBusy_ = true;
+    documentsPage_ = page;         // the page asked for: Prev and Next go on from it
+    documentsReading_ = true;
     documentsSummary_.clear();
     UpdateDocumentsBar();
-    const std::string session = documentsSession_;
-    const std::string collection = documentsRef_.name;
-    Background([this, session, collection, query, page, generation]() -> std::function<void()> {
-        std::vector<std::string> documents;
-        const UltraDbResult result = UltraDBAdmin::FindDocuments(session, collection, query, page, documents);
-        return [this, result, documents, page, generation]() mutable {
-            if (generation != documentsGen_) return;
-            documentsBusy_ = false;
-            if (!result) {
-                documentsSummary_ = "Not read: " + OneLine(result.message);
-                UpdateDocumentsBar();
-                return;
-            }
-            documentsPage_ = page;
-            if (documentView_->GetSelection()) documentView_->GetSelection()->Clear();
-            const size_t shown = documents.size();
-            documentModel_->Replace(std::move(documents));
-            documentNew_ = false;
-            // The document just saved, selected again.
-            int again = -1;
-            for (int row = 0; again < 0 && !documentReselect_.empty() && row < documentModel_->GetRowCount(); ++row)
-                if (DocumentId(*documentModel_->At(row)) == documentReselect_) again = row;
-            documentReselect_.clear();
-            if (again >= 0 && documentView_->GetSelection()) documentView_->GetSelection()->Select(again);
-            ShowDocument(again);
-            const size_t first = page * static_cast<size_t>(kDocumentPageSize);
-            documentsSummary_ = shown == 0 ? (page == 0 ? std::string("No documents") : std::string("No more documents"))
-                                           : std::to_string(first + 1) + "-" + std::to_string(first + shown);
-            UpdateDocumentsBar();
-        };
-    });
+    // The page asked for before is not wanted any more: still waiting, it
+    // never runs; running, it is stopped on the server.
+    if (documentsPageQuery_ != UltraDbInvalidHandle) UltraDb_CancelAsync(documentsPageQuery_);
+    std::weak_ptr<char> alive = alive_;
+    UltraDbResult error;
+    documentsPageQuery_ = UltraDBAdmin::FindDocumentsAsync(
+        documentsReadSession_, documentsRef_.name, query, page,
+        [this, alive, generation, page](UltraDbResult result, std::vector<std::string> documents) {
+            PostIfAlive(alive, [this, generation, page, result = std::move(result),
+                                documents = std::move(documents)]() mutable {
+                ApplyDocuments(generation, page, result, std::move(documents));
+            });
+        },
+        error);
+    if (documentsPageQuery_ == UltraDbInvalidHandle) ApplyDocuments(generation, page, error, {});
     if (recount) CountDocuments();
+}
+
+void DbAdminWindow::ApplyDocuments(uint64_t generation, size_t page, const UltraDbResult& result,
+                                   std::vector<std::string> documents) {
+    if (generation != documentsGen_) return;   // another page was asked for: this one was cancelled or is stale
+    documentsPageQuery_ = UltraDbInvalidHandle;
+    documentsReading_ = false;
+    if (!result) {
+        documentsSummary_ = "Not read: " + OneLine(result.message);
+        UpdateDocumentsBar();
+        return;
+    }
+    if (documentView_->GetSelection()) documentView_->GetSelection()->Clear();
+    const size_t shown = documents.size();
+    documentModel_->Replace(std::move(documents));
+    documentNew_ = false;
+    // The document just saved, selected again.
+    int again = -1;
+    for (int row = 0; again < 0 && !documentReselect_.empty() && row < documentModel_->GetRowCount(); ++row)
+        if (DocumentId(*documentModel_->At(row)) == documentReselect_) again = row;
+    documentReselect_.clear();
+    if (again >= 0 && documentView_->GetSelection()) documentView_->GetSelection()->Select(again);
+    ShowDocument(again);
+    const size_t first = page * static_cast<size_t>(kDocumentPageSize);
+    documentsSummary_ = shown == 0 ? (page == 0 ? std::string("No documents") : std::string("No more documents"))
+                                   : std::to_string(first + 1) + "-" + std::to_string(first + shown);
+    UpdateDocumentsBar();
 }
 
 void DbAdminWindow::CountDocuments() {
     documentsCount_ = -1;
-    const std::string session = documentsSession_;
-    const std::string collection = documentsRef_.name;
-    const DocumentQuery query = documentsQuery_;
-    Background([this, session, collection, query]() -> std::function<void()> {
-        int64_t count = -1;
-        const UltraDbResult result = UltraDBAdmin::CountDocuments(session, collection, query, count);
-        return [this, result, count, session, collection, query]() {
-            // Still the collection and filter shown: paging keeps the count.
-            if (session != documentsSession_ || collection != documentsRef_.name ||
-                query.filter != documentsQuery_.filter)
-                return;
-            documentsCount_ = result ? count : -1;
-            UpdateDocumentsBar();
-        };
-    });
+    const uint64_t generation = ++documentsCountGen_;
+    // An older filter's or collection's count is not wanted any more.
+    if (documentsCountQuery_ != UltraDbInvalidHandle) UltraDb_CancelAsync(documentsCountQuery_);
+    std::weak_ptr<char> alive = alive_;
+    UltraDbResult error;
+    documentsCountQuery_ = UltraDBAdmin::CountDocumentsAsync(
+        documentsReadSession_, documentsRef_.name, documentsQuery_,
+        [this, alive, generation](UltraDbResult result, int64_t count) {
+            PostIfAlive(alive, [this, generation, result = std::move(result), count]() {
+                // Still the collection and filter shown: paging keeps the count.
+                if (generation != documentsCountGen_) return;
+                documentsCountQuery_ = UltraDbInvalidHandle;
+                documentsCount_ = result ? count : -1;
+                UpdateDocumentsBar();
+            });
+        },
+        error);
+    // Not started: the bar shows no count, as for one that failed.
 }
 
 void DbAdminWindow::ShowDocument(int row) {
@@ -250,13 +304,14 @@ void DbAdminWindow::NewDocument() {
 
 void DbAdminWindow::SaveDocument() {
     const ConnectionSpec* spec = store_.Find(documentsRef_.connectionId);
-    if (!spec || documentsBusy_) return;
+    if (!spec || documentsBusy_ || documentsReading_) return;
     const std::string blocked = WriteBlockReason(*spec);
     if (!blocked.empty()) { SetStatus(blocked, true); return; }
     if (!documentNew_ && documentEditing_.empty()) return;
     const std::string edited = documentText_->GetText();
     const std::string problem = CheckJsonObject(edited, "The document");
     if (!problem.empty()) { SetStatus(problem, true); return; }
+    if (!DocumentSessions()) return;
     const std::string original = documentNew_ ? std::string() : documentEditing_;
     const std::string session = documentsSession_;
     const std::string collection = documentsRef_.name;
@@ -293,9 +348,10 @@ void DbAdminWindow::SaveDocument() {
 void DbAdminWindow::DeleteDocument() {
     const ConnectionSpec* spec = store_.Find(documentsRef_.connectionId);
     const std::string* document = documentModel_->At(SelectedDocument());
-    if (!spec || !document || documentsBusy_) return;
+    if (!spec || !document || documentsBusy_ || documentsReading_) return;
     const std::string blocked = WriteBlockReason(*spec);
     if (!blocked.empty()) { SetStatus(blocked, true); return; }
+    if (!DocumentSessions()) return;
     const std::string doomed = *document;
     const std::string session = documentsSession_;
     const std::string collection = documentsRef_.name;
@@ -332,6 +388,7 @@ void DbAdminWindow::ExportDocuments() {
     std::string problem = CheckJsonObject(query.filter, "The filter");
     if (problem.empty()) problem = CheckJsonObject(query.sort, "The sort");
     if (!problem.empty()) { SetStatus("Not exported: " + problem, true); return; }
+    if (!DocumentSessions()) return;
     const std::string label = documentsRef_.schema + "." + documentsRef_.name;
     FileDialogOptions options;
     options.SetTitle("Export " + label)
@@ -365,6 +422,7 @@ void DbAdminWindow::ImportDocuments() {
     if (!spec || documentsSession_.empty() || documentsTransfer_) return;
     const std::string blocked = WriteBlockReason(*spec);
     if (!blocked.empty()) { SetStatus(blocked, true); return; }
+    if (!DocumentSessions()) return;
     const std::string label = documentsRef_.schema + "." + documentsRef_.name;
     FileDialogOptions options;
     options.SetTitle("Import documents into " + label).SetParentWindow(window_.get());
@@ -481,8 +539,10 @@ void DbAdminWindow::DropCollection(const NodeRef& ref) {
                     SetStatus("Dropped " + label + ".");
                     if (documentsRef_.connectionId == ref.connectionId && documentsRef_.schema == ref.schema &&
                         documentsRef_.name == ref.name) {
+                        CancelDocumentReads();
                         documentsRef_ = NodeRef();
                         documentsSession_.clear();
+                        documentsReadSession_.clear();
                         documentModel_->Clear();
                         documentsSummary_.clear();
                         documentsCount_ = -1;
@@ -503,15 +563,18 @@ void DbAdminWindow::UpdateDocumentsBar() {
     const bool selected = documentModel_->At(SelectedDocument()) != nullptr;
     documentFilter_->SetDisabled(!open);
     documentSort_->SetDisabled(!open);
+    // Find, Prev and Next while a page is read: the one asked for last takes
+    // its place. Not while a document is written - it is read again after.
+    const bool busy = documentsBusy_ || documentsReading_;
     documentFindButton_->SetDisabled(!open || documentsBusy_);
     documentPrevButton_->SetDisabled(!open || documentsBusy_ || documentsPage_ == 0);
     documentNextButton_->SetDisabled(!open || documentsBusy_ ||
                                      documentModel_->GetRowCount() < static_cast<int>(kDocumentPageSize));
-    documentNewButton_->SetDisabled(!open || documentsBusy_ || !blocked.empty());
-    documentSaveButton_->SetDisabled(!open || documentsBusy_ || !blocked.empty() || (!documentNew_ && !selected));
-    documentDeleteButton_->SetDisabled(!open || documentsBusy_ || !blocked.empty() || !selected || documentNew_);
-    documentExportButton_->SetDisabled(!open || documentsBusy_ || documentsTransfer_);
-    documentImportButton_->SetDisabled(!open || documentsBusy_ || documentsTransfer_ || !blocked.empty());
+    documentNewButton_->SetDisabled(!open || busy || !blocked.empty());
+    documentSaveButton_->SetDisabled(!open || busy || !blocked.empty() || (!documentNew_ && !selected));
+    documentDeleteButton_->SetDisabled(!open || busy || !blocked.empty() || !selected || documentNew_);
+    documentExportButton_->SetDisabled(!open || busy || documentsTransfer_);
+    documentImportButton_->SetDisabled(!open || busy || documentsTransfer_ || !blocked.empty());
     documentStopButton_->SetDisabled(!documentsTransfer_);
     if (!blocked.empty())
         for (auto* button : {documentNewButton_.get(), documentSaveButton_.get(), documentDeleteButton_.get(),
@@ -525,7 +588,8 @@ void DbAdminWindow::UpdateDocumentsBar() {
     if (!open) {
         text = tip = "Pick a collection of a MongoDB connection in the tree.";
     } else {
-        if (documentsBusy_) text = "reading…";
+        if (documentsReading_) text = "page " + std::to_string(documentsPage_ + 1) + ", reading…";
+        else if (documentsBusy_) text = "writing…";
         else text = documentsSummary_.empty() ? std::string("-") : documentsSummary_;
         if (documentsCount_ >= 0) text += " of " + Grouped(documentsCount_);
         if (documentNew_) text += " - new, not saved";

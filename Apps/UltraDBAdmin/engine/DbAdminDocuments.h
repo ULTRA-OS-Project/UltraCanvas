@@ -21,6 +21,7 @@
 // JSON Lines (a document a line, mongoexport's own) or a JSON array
 // (mongoexport --jsonArray), so a file either tool wrote reads here, and the
 // other way round.
+// Version: 0.4.0 - FindDocumentsAsync, CountDocumentsAsync: the tab's pages on UltraDatabase's workers
 // Version: 0.3.0 - the import sent in batches of 1,000
 // Version: 0.2.0 - export to and import from JSON Lines and JSON arrays
 // Version: 0.1.0
@@ -55,6 +56,22 @@ UltraDbResult FindDocuments(const std::string& session, const std::string& colle
 // How many documents the query's filter finds.
 UltraDbResult CountDocuments(const std::string& session, const std::string& collection, const DocumentQuery& query,
                              int64_t& count);
+
+// FindDocuments and CountDocuments on UltraDatabase's workers
+// (UltraDb_DocFindAsync, UltraDb_DocCountAsync), in `session`'s line, one
+// after another in the order asked: `onDone` hears the answer on a worker.
+// The handle cancels it (UltraDb_CancelAsync): one still waiting never runs,
+// one running is stopped on the server (killOp) and answers Cancelled - so
+// give them a session where nothing else runs (ConnectionStore::
+// RegisterDatabaseReads), as a cancel stops every operation of its session.
+// UltraDbInvalidHandle when nothing was started - a filter or sort that is
+// not a JSON object, no worker to be had - with `error` saying why; `onDone`
+// is then never called.
+UltraDbHandle FindDocumentsAsync(const std::string& session, const std::string& collection,
+                                 const DocumentQuery& query, size_t page, UltraDbDocumentsCallback onDone,
+                                 UltraDbResult& error);
+UltraDbHandle CountDocumentsAsync(const std::string& session, const std::string& collection,
+                                  const DocumentQuery& query, UltraDbCountCallback onDone, UltraDbResult& error);
 
 // {"_id": <the document's _id>} - the filter that finds this document alone;
 // false with `error` set when it has no _id or is not a JSON object.
