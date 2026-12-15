@@ -7538,6 +7538,28 @@ else()
     message(STATUS "  ImageCacheFreshnessTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== IMAGE EXPORT TRANSPARENCY TEST =====
+# A picture exported without its transparency (preserveTransparency off, or a
+# JPEG) is white where it was see-through, not the colour hidden under the
+# transparency. No display needed.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ImageExportTransparencyTest...")
+    add_executable(ImageExportTransparencyTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImageExportTransparencyTest.cpp
+    )
+    target_include_directories(ImageExportTransparencyTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ImageExportTransparencyTest PRIVATE cxx_std_20)
+    target_link_libraries(ImageExportTransparencyTest PRIVATE UltraCanvas)
+    set_target_properties(ImageExportTransparencyTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ImageExportTransparencyTest COMMAND ImageExportTransparencyTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ImageExportTransparencyTest")
+else()
+    message(STATUS "  ImageExportTransparencyTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== IMAGE FILE WATCH DISPLAY TEST =====
 # An album and a slideshow repaint a picture saved over by themselves
 # (UltraCanvasImageFileWatch), read back from a real window. Skips without a
