@@ -25,7 +25,8 @@ Quick pointers:
   under `media/locale/en/`) and `python3 scripts/check_locale_catalogues.py`;
   a catalogue there that conflicts in a merge is never merged by hand - merge
   the base, rerun `extract_ui_strings.py` (it rebuilds the conflicted file),
-  `git add` it
+  `git add` it (`scripts/merge_main.py` does all of that, and the translated
+  catalogues with it)
 - File paths are UTF-8 in every application: convert with `PathToUtf8` /
   `PathFromUtf8` (`UltraCanvasPathUtf8.h`), never `p.string()` or
   `fs::path(str)` — see *Core conventions* in `AGENTS.md`
@@ -51,6 +52,12 @@ Quick pointers:
   `python3 scripts/check_pr_overlap.py` (or with `--branches` and the open
   PRs' heads from the GitHub tools): it predicts conflicts with the other open
   pull requests - see rule 4 of *Branch and pull-request rules* in `AGENTS.md`
+- When `main` has overtaken a branch (GitHub says the pull request
+  conflicts), run `python3 scripts/merge_main.py`: it merges `origin/main`
+  and resolves what a rule can - both sides' `// Version:` lines, the
+  catalogues in every language, generated files - and lists what is left for
+  a person; it never pushes - see rule 4 of *Branch and pull-request rules*
+  in `AGENTS.md`
 - A pull request whose change is platform-specific (a platform layer,
   packaging, a bundled library, or code that behaves differently on Windows /
   macOS / ARM - file names, paths, `#ifdef _WIN32`) gets the `ci:distro`
