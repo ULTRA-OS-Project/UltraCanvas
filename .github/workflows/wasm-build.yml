@@ -15,6 +15,12 @@ name: WebAssembly build
 # variant without it but the single-threaded one, where it cannot run. The
 # four-fonts variant is a measurement that may fail to build or link; it
 # never fails the run.
+# The baseline also builds two applications as pages of their own,
+# UltraPaint.html and ArtCreator.html (CMakeLists.txt, each app's web-page
+# block), which go into wasm-demo-baseline and its smoke test. Every variant
+# builds wasm-filedialogs.html too, and filedialogs.mjs drives the file
+# loader's Open and Save through it in Chrome: the browser's file picker,
+# and the downloads.
 # A fifth job, dbadmin-browser, takes the baseline's UltraDBAdmin page and
 # tests it end to end against a relay it builds natively. Every variant
 # builds the UltraWeb runtime too (Apps/UltraWeb/browser); the
@@ -60,6 +66,8 @@ on:
       - 'UltraCanvas/libspecific/Cairo/**'
       - 'UltraCanvas/third_party/stb/**'
       - 'Apps/DemoApp/**'
+      - 'Apps/UltraPaint/**'
+      - 'Apps/ArtCreator/**'
       - 'Apps/UltraDBAdmin/**'
       - 'Apps/UltraStore/**'
       - 'cmake/UltraStoreKeys.cmake'
@@ -102,10 +110,11 @@ jobs:
           # The baseline also builds UltraDBAdmin's browser build
           # (Apps/UltraDBAdmin/README.md): a threaded page, as its relay
           # connections wait on worker threads, so the single-threaded
-          # variant leaves it out.
+          # variant leaves it out. And UltraPaint and ArtCreator as pages:
+          # threaded, as UltraPaint's filters are libvips's.
           - variant: baseline
             threads: 1
-            configure: -DCMAKE_BUILD_TYPE=Release -DBUILD_ULTRADBADMIN=ON
+            configure: -DCMAKE_BUILD_TYPE=Release -DBUILD_ULTRADBADMIN=ON -DBUILD_ULTRAPAINT_APP=ON -DBUILD_ARTCREATOR_APP=ON
             experimental: false
           - variant: min-size
             threads: 1
@@ -226,8 +235,8 @@ jobs:
       #
       # The repository root, not OS/WASM/demo: under emcmake the root's
       # WebAssembly defaults block leaves the core library and
-      # UltraCanvasDemo.html, and BUILD_WASM_DEMOS adds the two validation
-      # apps to the same build, so the library is compiled once for all three.
+      # UltraCanvasDemo.html, and BUILD_WASM_DEMOS adds the validation apps
+      # to the same build, so the library is compiled once for all of them.
       - name: Configure
         env:
           EM_PKG_CONFIG_PATH: ${{ env.SYSROOT }}/lib/pkgconfig:${{ env.SYSROOT }}/share/pkgconfig
@@ -280,8 +289,8 @@ jobs:
             echo ""
             echo "| File | Raw | gzip -9 | brotli -q 11 |"
             echo "|---|---:|---:|---:|"
-            for demo in UltraCanvasDemo wasm-demo ultraos-frontpage UltraDBAdmin; do
-              [ -f "$demo.wasm" ] || continue      # UltraDBAdmin: the baseline only
+            for demo in UltraCanvasDemo wasm-demo ultraos-frontpage UltraDBAdmin UltraPaint ArtCreator; do
+              [ -f "$demo.wasm" ] || continue      # the three apps: the baseline only
               total=0
               for f in "$demo".wasm "$demo".js "$demo".data "$demo".ww.js; do
                 [ -f "$f" ] || continue
@@ -297,6 +306,20 @@ jobs:
               f=Apps/UltraStore/web/ultrastore-web.wasm
               echo "| ultrastore-web.wasm (the web store, a side module) | $(mb "$(kb "$f")") | $(gz "$f") | $(br "$f") |"
             fi
+            # UltraPaint and ArtCreator on the runtime (UCR_APPS, the
+            # dynamic variant): what each costs a visitor who has the
+            # runtime - its side module and its file package - against the
+            # baseline's page of the same app.
+            for app in UltraPaint ArtCreator; do
+              d=UltraCanvas/OS/WASM/runtime
+              [ -f "$d/$app-app.wasm" ] || continue
+              total=0
+              for f in "$d/$app-app.wasm" "$d/$app-app.files.data" "$d/$app-app.files.json"; do
+                k=$(kb "$f"); total=$((total + k))
+                echo "| $(basename "$f") ($app on the runtime) | $(mb "$k") | $(gz "$f") | $(br "$f") |"
+              done
+              echo "| **$app on the runtime, all files** | **$(mb "$total")** | | |"
+            done
             # The UltraCanvas runtime the store (and every side module) runs
             # on: what a visitor pays once per site or per browser, the
             # font subset in the .data (UCR_FONTS).
@@ -321,7 +344,7 @@ jobs:
         run: |
           mkdir wasm-demo
           cp UltraCanvas/OS/WASM/demo/serve.py wasm-demo/
-          for page in UltraCanvasDemo wasm-demo ultraos-frontpage; do
+          for page in UltraCanvasDemo wasm-demo ultraos-frontpage wasm-filedialogs; do
             cp "build-wasm/$page".{html,js,wasm,data} wasm-demo/
             [ -f "build-wasm/$page.ww.js" ] && cp "build-wasm/$page.ww.js" wasm-demo/
           done
@@ -333,6 +356,13 @@ jobs:
             *BUILD_ULTRADBADMIN=ON*)
               cp build-wasm/UltraDBAdmin.{html,js,wasm,data} wasm-demo/ ;;
           esac
+          # UltraPaint's and ArtCreator's pages, where the variant builds them.
+          for app in UltraPaint ArtCreator; do
+            case "$CONFIGURE" in
+              *"BUILD_$(echo "$app" | tr a-z A-Z)_APP=ON"*)
+                cp "build-wasm/$app".{html,js,wasm,data} wasm-demo/ ;;
+            esac
+          done
           ls -l wasm-demo
 
       - name: Upload the pages
@@ -396,8 +426,9 @@ jobs:
           if-no-files-found: error
 
       # The UltraCanvas runtime (UltraCanvas/OS/WASM/runtime) the same way:
-      # the sample site with hello-app.wasm, a side module, and the runtime
-      # under runtime/, and the extension.
+      # the sample site with hello-app.wasm, a side module, UltraPaint and
+      # ArtCreator as side modules with their file packages, and the
+      # runtime under runtime/, and the extension.
       - name: Collect the UltraCanvas runtime
         if: matrix.pic == 1
         run: |
@@ -406,6 +437,8 @@ jobs:
           cp -r "$from/site" "$from/ultracanvas-extension" ultracanvas-runtime/
           test -s ultracanvas-runtime/site/runtime/ultracanvas-runtime.wasm
           test -s ultracanvas-runtime/site/hello-app.wasm
+          test -s ultracanvas-runtime/site/UltraPaint.wasm
+          test -s ultracanvas-runtime/site/ArtCreator.files.data
           test -s ultracanvas-runtime/ultracanvas-extension/runtime/ultracanvas-runtime.wasm
           cat > ultracanvas-runtime/README.txt <<EOF
           The UltraCanvas runtime for browsers
@@ -417,7 +450,9 @@ jobs:
           Variant ${{ matrix.variant }}, commit $GITHUB_SHA.
 
             site/                     what a site serves: ultracanvas-loader.js, two pages,
-                                      the sample app hello-app.wasm, and the runtime under
+                                      the sample app hello-app.wasm, UltraPaint.html and
+                                      ArtCreator.html (each app's .wasm and its file package
+                                      .files.json / .files.data), and the runtime under
                                       runtime/ (ultracanvas-runtime.js, .wasm, .data)
             ultracanvas-extension/    the browser extension that installs the runtime
                                       once, with its own copy under runtime/
@@ -426,7 +461,9 @@ jobs:
 
             cd site && python3 -m http.server --bind 127.0.0.1 8080
 
-          and open http://127.0.0.1:8080/. extension-only.html has no runtime on
+          and open http://127.0.0.1:8080/ (the sample app),
+          http://127.0.0.1:8080/UltraPaint.html or
+          http://127.0.0.1:8080/ArtCreator.html. extension-only.html has no runtime on
           the site: it runs once the extension is loaded (Chromium:
           chrome://extensions, Developer mode, Load unpacked, this folder's
           ultracanvas-extension/), and says so until then. An app runs on the
@@ -520,8 +557,23 @@ jobs:
                  UltraCanvasDemo.html?component=gifimages
                  UltraCanvasDemo.html?component=bmpimages" ;;
           esac
+          # The applications' pages, where the variant builds them.
+          [ -f wasm-demo/UltraPaint.html ] && pages="$pages UltraPaint.html"
+          [ -f wasm-demo/ArtCreator.html ] && pages="$pages ArtCreator.html"
           # shellcheck disable=SC2086
           node UltraCanvas/OS/WASM/demo/smoke.mjs wasm-demo $pages
+
+      # The file loader's Open and Save in the browser
+      # (OS/WASM/UltraCanvasWASMFileLoader.h): wasm-filedialogs.html saves
+      # under a typed name, cancels a save, and opens the download again
+      # through the file chooser; each write must come back as a download
+      # holding what the page wrote. Its screenshot and console go with the
+      # smoke test's.
+      - name: Open and Save in Chrome
+        env:
+          SMOKE_CHANNEL: chrome
+          SMOKE_OUT: smoke-${{ matrix.variant }}
+        run: node UltraCanvas/OS/WASM/demo/filedialogs.mjs wasm-demo
 
       - name: Upload the smoke screenshots and logs
         if: always()

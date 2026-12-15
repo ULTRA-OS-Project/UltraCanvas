@@ -1,0 +1,2 @@
+- ArtCreator builds as a web page: `ArtCreator.html` from an Emscripten build with `-DBUILD_ARTCREATOR_APP=ON` (README, *In the browser*). One window with a new drawing, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
+- ArtCreator also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `ArtCreator.html` on the runtime's site (README, *In the browser*).

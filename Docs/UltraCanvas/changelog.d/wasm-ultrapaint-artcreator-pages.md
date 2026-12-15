@@ -1,0 +1,1 @@
+- CI: the WebAssembly workflow's baseline variant also builds UltraPaint and ArtCreator as pages (`UltraPaint.html`, `ArtCreator.html`), lists their sizes, puts them into the `wasm-demo-baseline` download and opens both in the Chrome smoke test; a change under `Apps/UltraPaint/` or `Apps/ArtCreator/` starts the workflow on main.

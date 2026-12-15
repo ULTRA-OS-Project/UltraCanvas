@@ -1479,6 +1479,7 @@
   "The editor's grid": "La quadrícula de l'editor",
   "The feed is empty.": "El canal és buit.",
   "The file could not be read.": "No s’ha pogut llegir el fitxer.",
+  "The file goes to your browser's downloads.": "El fitxer va a les baixades del navegador.",
   "The file may be locked or in use by another program. Close it there, then try again.": "És possible que el fitxer estigui bloquejat o que un altre programa l'estigui utilitzant. Tanqueu-lo allà i torneu-ho a provar.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "El nom del fitxer no té extensió, així que no hi ha cap format en què desar-lo. Afegiu-n'hi una, com ara .png, o trieu el tipus de fitxer.",
   "The file or folder was not found on the server.": "No s'ha trobat el fitxer o la carpeta al servidor.",

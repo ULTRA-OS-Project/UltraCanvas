@@ -1479,6 +1479,7 @@
   "The editor's grid": "Redigeringsprogrammets rutenett",
   "The feed is empty.": "Strømmen er tom.",
   "The file could not be read.": "Filen kunne ikke leses.",
+  "The file goes to your browser's downloads.": "Filen havner i nettleserens nedlastinger.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Filen kan være låst eller i bruk av et annet program. Lukk den der, og prøv igjen.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Filnavnet har ingen filtype, så det finnes ikke noe format å lagre i. Legg til en, for eksempel .png, eller velg filtypen.",
   "The file or folder was not found on the server.": "Filen eller mappen ble ikke funnet på serveren.",

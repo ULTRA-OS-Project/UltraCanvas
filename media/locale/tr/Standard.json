@@ -1479,6 +1479,7 @@
   "The editor's grid": "Düzenleyicinin ızgarası",
   "The feed is empty.": "Akış boş.",
   "The file could not be read.": "Dosya okunamadı.",
+  "The file goes to your browser's downloads.": "Dosya tarayıcınızın indirilenler klasörüne kaydedilir.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Dosya kilitli olabilir veya başka bir program tarafından kullanılıyor olabilir. Orada kapatın, ardından yeniden deneyin.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Dosya adının uzantısı yok, bu yüzden kaydedilecek bir biçim yok. .png gibi bir uzantı ekleyin veya dosya türünü seçin.",
   "The file or folder was not found on the server.": "Dosya veya klasör sunucuda bulunamadı.",

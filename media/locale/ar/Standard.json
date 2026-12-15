@@ -1551,6 +1551,7 @@
   "The editor's grid": "شبكة المحرر",
   "The feed is empty.": "الموجز فارغ.",
   "The file could not be read.": "تعذّرت قراءة الملف.",
+  "The file goes to your browser's downloads.": "يُحفظ الملف في تنزيلات المتصفح.",
   "The file may be locked or in use by another program. Close it there, then try again.": "قد يكون الملف مقفلًا أو قيد الاستخدام من قِبل برنامج آخر. أغلقه هناك، ثم حاول مرة أخرى.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "لا يحتوي اسم الملف على امتداد، لذا لا يوجد تنسيق لحفظه به. أضف امتدادًا مثل .png، أو اختر نوع الملف.",
   "The file or folder was not found on the server.": "لم يُعثر على الملف أو المجلد على الخادم.",
