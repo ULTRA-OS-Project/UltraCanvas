@@ -6,6 +6,7 @@
 // One UltraPaint per user: a second start hands its images to the running
 // copy, which opens each in a tab of the window used last (UltraCanvasSingleInstance.h);
 // --help and --version print and quit without asking it.
+// Version: 1.5.0 - the browser build: a main() for the page, one window, no single-instance lock
 // Version: 1.4.0 - the fatal-error box in the person's language and in Unicode (the native
 //                  dialog's MessageBoxW, not MessageBoxA)
 // Version: 1.3.0 - a second start's images open as tabs of the window used last
@@ -37,6 +38,10 @@
 #ifdef ULTRACANVAS_HAS_MODELS_PLUGIN
 #include "Models/UltraCanvasModelFormatsPlugin.h"
 #endif
+// The browser build reads its SVG tool icons through the Vector plugin.
+#if defined(__EMSCRIPTEN__) && defined(ULTRACANVAS_HAS_VECTOR_PLUGIN)
+#include "UltraCanvasVectorFormatsPlugin.h"
+#endif
 
 #ifdef _WIN32
 #include <windows.h>
@@ -48,6 +53,38 @@
 #endif
 
 using namespace UltraCanvas;
+
+#ifdef __EMSCRIPTEN__
+// The browser build (UltraPaint.html, CMakeLists.txt): a page has no command line
+// and no second copy to hand files to, so there is no single-instance lock;
+// one window with a new document. Static lifetimes: in the browser Run()
+// hands the loop to the page and never returns, so a stack-local application
+// would be destroyed under its own windows (UltraCanvas/OS/WASM/README.md,
+// "Application lifetime rule"); the window list is UltraPaintWindow's own.
+int main(int, char*[]) {
+    static UltraCanvasApplication app;
+    if (!app.Initialize("UltraPaint")) {
+        debugOutput << "Failed to initialize the UltraCanvas application" << std::endl;
+        return EXIT_FAILURE;
+    }
+    app.SetDefaultWindowIcon(NormalizePath(GetResourcesDir() + "media/appicon/UltraPaint.png"));
+    UltraCanvasDialogManager::SetUseNativeDialogs(true);
+#ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN
+    // The tool icons are SVG, which the browser's libvips does not read:
+    // the Vector plugin does (UltraCanvas/OS/WASM/README.md).
+    RegisterVectorFormatsPlugin();
+#endif
+#ifdef ULTRACANVAS_HAS_MODELS_PLUGIN
+    RegisterModelFormatsPlugin();
+#endif
+    if (!UltraPaintWindow::OpenWindow({})) {
+        debugOutput << "Failed to create the UltraPaint window" << std::endl;
+        return EXIT_FAILURE;
+    }
+    app.Run();
+    return EXIT_SUCCESS;
+}
+#else
 
 static UltraCanvasApplication* g_app = nullptr;
 
@@ -184,6 +221,8 @@ int main(int argc, char* argv[]) {
 
     return EXIT_SUCCESS;
 }
+
+#endif // __EMSCRIPTEN__
 
 #ifdef _WIN32
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {

@@ -1497,6 +1497,7 @@
   "The editor's grid": "Grila editorului",
   "The feed is empty.": "Fluxul este gol.",
   "The file could not be read.": "Fișierul nu a putut fi citit.",
+  "The file goes to your browser's downloads.": "Fișierul ajunge în descărcările browserului.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Fișierul poate fi blocat sau folosit de alt program. Închideți-l acolo, apoi încercați din nou.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Numele fișierului nu are extensie, deci nu există un format în care să fie salvat. Adăugați una, de exemplu .png, sau alegeți tipul fișierului.",
   "The file or folder was not found on the server.": "Fișierul sau dosarul nu a fost găsit pe server.",

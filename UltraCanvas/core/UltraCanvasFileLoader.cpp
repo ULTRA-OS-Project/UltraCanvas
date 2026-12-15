@@ -1,6 +1,8 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.19.0 - in a browser (__EMSCRIPTEN__) Open, Open multiple and Save are the browser's: its file
+//                  picker, and a download of each write of the file (OS/WASM/UltraCanvasWASMFileLoader.h)
 // Version: 1.18.0 - Set/GetMaxDecompressedSize (VirtualFS's in-memory limit, or one of its own
 //                  without VirtualFS); LoadFile fails a file that decompresses past it
 // Version: 1.17.0 - RepairVideoFile / CanRepairVideoFile: a movie header out of reach corrected in
@@ -57,6 +59,9 @@
 #include "UltraCanvasRasterDocument.h"  // ... written through the image writer
 #ifdef HAS_LIBVIPS
 #include <vips/vips8>                   // OrientDecodedImage
+#endif
+#ifdef __EMSCRIPTEN__
+#include "../OS/WASM/UltraCanvasWASMFileLoader.h"   // the file dialogs in a browser
 #endif
 
 #include <algorithm>
@@ -346,6 +351,17 @@ namespace UltraCanvas {
             if (onResult) onResult(dr, result);
         };
 
+#ifdef __EMSCRIPTEN__
+        // In a browser the visitor's files are reached through the browser's
+        // own picker, whichever dialogs the application chose: the virtual
+        // file system the others would list holds none of them.
+        WASMFileDialogs::Open(opts, false,
+            [deliver](DialogResult dr, const std::vector<std::string>& paths) {
+                deliver(dr, paths.empty() ? std::string() : paths.front());
+            });
+        return;
+#endif
+
         if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::Open, "Open File"),
@@ -378,6 +394,11 @@ namespace UltraCanvas {
             }
             if (onResult) onResult(dr, results);
         };
+
+#ifdef __EMSCRIPTEN__
+        WASMFileDialogs::Open(opts, true, deliver);   // as OpenFileDialog
+        return;
+#endif
 
         if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
             ShowFrameworkFileDialog(
@@ -416,6 +437,14 @@ namespace UltraCanvas {
             // The platform's dialog has no Settings: the picture's own size.
             if (onResult) onResult(dr, result, FileSaveImageSize());
         };
+
+#ifdef __EMSCRIPTEN__
+        // In a browser: a name, then a download of what the application
+        // writes under it (OS/WASM/UltraCanvasWASMFileLoader.h). No Settings,
+        // so the picture's own size, as with a platform dialog.
+        WASMFileDialogs::Save(opts, deliver);
+        return;
+#endif
 
         if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
             // As ShowFrameworkFileDialog, but the size chosen in the dialog's

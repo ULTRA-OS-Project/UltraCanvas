@@ -6,6 +6,7 @@
 // One ArtCreator per user: a second start hands its drawings to the running
 // copy, which opens each in a tab of the window used last (UltraCanvasSingleInstance.h);
 // --help and --version print and quit without asking it.
+// Version: 1.3.0 - the browser build: a main() for the page, one window, no single-instance lock
 // Version: 1.2.0 - a second start's drawings open as tabs of the window used last, and the
 //                  command line's drawings as tabs of one window (OpenInRunningWindow)
 // Version: 1.1.0 - one ArtCreator per user: a second start's drawings open in
@@ -47,6 +48,35 @@
 #endif
 
 using namespace UltraCanvas;
+
+#ifdef __EMSCRIPTEN__
+// The browser build (ArtCreator.html, CMakeLists.txt): a page has no command line
+// and no second copy to hand files to, so there is no single-instance lock;
+// one window with a new document. Static lifetimes: in the browser Run()
+// hands the loop to the page and never returns, so a stack-local application
+// would be destroyed under its own windows (UltraCanvas/OS/WASM/README.md,
+// "Application lifetime rule"); the window list is ArtCreatorWindow's own.
+int main(int, char*[]) {
+    static UltraCanvasApplication app;
+    if (!app.Initialize("ArtCreator")) {
+        debugOutput << "Failed to initialize the UltraCanvas application" << std::endl;
+        return EXIT_FAILURE;
+    }
+    app.SetDefaultWindowIcon(NormalizePath(GetResourcesDir() + "media/appicon/ArtCreator.png"));
+    UltraCanvasDialogManager::SetUseNativeDialogs(true);
+#ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN
+    // The file formats, and the tool icons: SVG, which the browser's
+    // libvips does not read (UltraCanvas/OS/WASM/README.md).
+    RegisterVectorFormatsPlugin();
+#endif
+    if (!ArtCreatorWindow::OpenWindow({})) {
+        debugOutput << "Failed to create the ArtCreator window" << std::endl;
+        return EXIT_FAILURE;
+    }
+    app.Run();
+    return EXIT_SUCCESS;
+}
+#else
 
 namespace {
 
@@ -167,6 +197,8 @@ int main(int argc, char* argv[]) {
     }
     return EXIT_SUCCESS;
 }
+
+#endif // __EMSCRIPTEN__
 
 #ifdef _WIN32
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {

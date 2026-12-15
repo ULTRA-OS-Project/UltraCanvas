@@ -431,6 +431,41 @@ mkdir build && cd build && cmake .. && make UltraPaint
 Needs libvips for filters and file formats; the editor, layers, selection
 and brushes build without it.
 
+### In the browser
+
+UltraPaint builds as a web page too, `UltraPaint.html` with its `.js`, `.wasm` and
+`.data`, from an Emscripten build of the repository root (the wasm sysroot
+and the commands are in [`UltraCanvas/OS/WASM/README.md`](../../UltraCanvas/OS/WASM/README.md)):
+
+```bash
+emcmake cmake -B build-wasm -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_ULTRAPAINT_APP=ON
+cmake --build build-wasm --target UltraPaint
+cd build-wasm && python3 ../UltraCanvas/OS/WASM/demo/serve.py 8080   # open http://127.0.0.1:8080/UltraPaint.html
+```
+
+The WebAssembly workflow's baseline variant builds it into the
+`wasm-demo-baseline` download and opens it in Chrome. The page is threaded,
+so it needs the cross-origin isolation headers `serve.py` sends. It opens
+one window with a new image; there is no command line and no
+single-instance lock. Open and Save are the browser's, through the file
+loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md, *Open / Save dialogs*):
+*Open* is the browser's file picker, and *Save As* asks the file name, after
+which the browser downloads the picture. A later *Save*, of a picture saved
+or opened this way, downloads it again.
+
+It also runs on the UltraCanvas runtime for browsers
+([`Docs/UltraCanvas/UltraCanvasWasmRuntime.md`](../../Docs/UltraCanvas/UltraCanvasWasmRuntime.md)),
+which a visitor downloads once for every app on it: `UltraPaint.html` on the
+runtime's site is UltraPaint's own code as a side module, `UltraPaint.wasm`, with
+the icons and its app icon as its file package. An Emscripten build of the
+root with `-DULTRACANVAS_WASM_THREADS=OFF -DULTRACANVAS_WASM_DYNAMIC=ON`
+builds it (`UCR_APPS`), and the WebAssembly workflow's dynamic variant puts
+it in the `ultracanvas-runtime-dynamic` download. It is single-threaded there, without libvips:
+Filters, Curves, Colour to Alpha and Export say they need it, 3D models do
+not import (the runtime has no Models plugin), and Save writes UltraPaint's
+own layered `.ucd` only - the bitmap formats (PNG, JPEG, ...) are written
+through libvips, so the baseline page has them and the runtime does not.
+
 ## Source map
 
 | File | Contents |

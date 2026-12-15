@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "동영상을 녹화할 수 없습니다: {0}",
   "After a snip": "캡처 후",
   "All screens together: {0} × {1} px (key A or Enter)": "모든 화면 한꺼번에: {0} × {1} px (키 A 또는 Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "다른 프로그램이 Print Screen 키를 차지하고 있어 키가 여전히 그 프로그램이 정한 대로 동작합니다. 보통 데스크톱이나 창 관리자의 자체 스크린샷 단축키입니다. 그 프로그램의 키보드 단축키에서 Print를 제거한 다음 다시 시도를 클릭하세요.",
   "Another type:": "다른 형식:",
   "Behaviour": "동작",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "동작 - 바탕 화면에서 시작한 캡처 후 창을 표시할지 여부.",

@@ -1497,6 +1497,7 @@
   "The editor's grid": "Сетка редактора",
   "The feed is empty.": "Лента пуста.",
   "The file could not be read.": "Не удалось прочитать файл.",
+  "The file goes to your browser's downloads.": "Файл сохраняется в загрузки браузера.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Возможно, файл заблокирован или используется другой программой. Закройте его там и повторите попытку.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "У имени файла нет расширения, поэтому неизвестен формат для сохранения. Добавьте его, например .png, или выберите тип файла.",
   "The file or folder was not found on the server.": "Файл или папка не найдены на сервере.",

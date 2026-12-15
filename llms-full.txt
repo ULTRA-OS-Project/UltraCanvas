@@ -2290,7 +2290,13 @@ through any text LLM (`UltraAITextLLMTranslator.h`: `CreateTextLLMTranslator`,
 `CreateTextBatch`, `CreateSequentialTextBatch`, `RunBatch`,
 `ValidateBatchItems`, `IsFinished`; `CreateAnthropicTextBatch`,
 `CreateOpenAITextBatch`) send many chat requests as one job at about half
-the price; `Docs/Modules/UltraAI/Batches.md`. The local runtime
+the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
+(`UltraAIMoonshine.h`, opt-in `ULTRAAI_ADAPTER_MOONSHINE`, provider
+`moonshine`: `CreateMoonshineTextToSpeech`, `MoonshineVoiceFiles`,
+`InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
+`IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
+`ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. The local runtime
 (`UltraAILocalRuntime.h`, `UltraAI/runtime/`: `LocalRuntime::Instance()`,
 `ListModels` / `ListEngines` / `Recommend` / `Fit`, `InstallModel` /
 `InstallEngine` / `Cancel` / `RemoveModel`, `AddModelFile` /
@@ -34657,6 +34663,14 @@ UltraCleaner, UltraAIApp and UltraAuthenticator leave native dialogs off.
 The platforms' save dialogs have neither the file icon nor the Settings
 button; the save settings still apply to what is written, and an application
 can offer `UltraCanvasFileLoader::ShowSaveSettingsDialog` itself.
+
+In a browser (an Emscripten build) the loader's Open and Save are the
+browser's whichever is chosen, since neither dialog can reach the visitor's
+disk: Open is the browser's file picker and answers a copy of the picked
+file in the virtual filesystem, and Save asks only the name and answers a
+path there whose every write the browser downloads (the *Open / Save
+dialogs* row of [UltraCanvasWebAssembly.md](UltraCanvasWebAssembly.md)).
+The application reads and writes those paths as any others.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasFileLock.md
@@ -75551,13 +75565,16 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.4.0 - `SetScreenMarks`: a monitor's number (or any short label) drawn large in the middle of its part of the dimmed screen, for a choice of monitor made beside the picker; 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
+**Version**: 1.6.0 - the hint line on the pointer's monitor, or centred under the caller's bar (`SetHintCentre`); the magnification glass in a corner of the pointer's monitor; 1.5.0 - with several monitors a drag stays on the one it began on, and the size label keeps to that monitor: over the rectangle near the monitor's bottom (`ScreenArea::ScreenIndexAt`, `KeepInRect`, `PlaceSizeLabel`); 1.4.0 - `SetScreenMarks`: a monitor's number (or any short label) drawn large in the middle of its part of the dimmed screen, for a choice of monitor made beside the picker; 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
 **Author**: UltraCanvas Framework
 
 ## Features
 
 - ✅ The frozen screen, dimmed, with the dragged rectangle in full colour and
   its size in pixels beside it; a crosshair under the pointer
+- ✅ **One monitor at a time**: with several monitors a drag stays on the one
+  it began on, and the size label keeps to that monitor - see *One monitor at
+  a time*
 - ✅ The **mouse pointer magnification glass**: a square in a corner showing
   the capture's pixels around the pointer enlarged (four times unless set,
   two to six), with a crosshair on the pointer's own pixel and the rectangle
@@ -75648,6 +75665,7 @@ private:
 | `Close()` | Take the picker down without calling either callback. |
 | `SetMode(mode)` | The shape while it is open: `ScreenAreaMode::Rectangle` or `ScreenAreaMode::Window` (`FullScreen` is for the caller, which then takes the whole capture without the picker). |
 | `SetHintTop(top)` | Where the hint line starts from the top, in logical pixels - lower while something of the caller's sits over the top of the screen (UltraSnip's bar). |
+| `SetHintCentre(x)` | Where the hint line is centred from side to side, in the units of `GetPlacement`: under a window the caller keeps over the picker (UltraSnip's bar, which is on one monitor). Without it, or with an `x` left of the picker, the hint is centred on the monitor the pointer is on - never across the seam of two. Kept on its monitor from side to side. While open, again whenever that window moves. |
 | `SetCoveredArea(area)` | The rectangle a window of the caller's covers over the open picker (UltraSnip's bar), in the units of `GetPlacement`, with the window's frame; an empty rectangle for none. A corner of the magnification glass that would lie under it lies below it (above it, for a bottom corner); every other corner is the screen's own. While open, and again whenever that window moves. |
 | `SetMagnifier(enabled, factor, size)` | The mouse pointer magnification glass: whether it shows, how many times the screen's size it enlarges (`ScreenArea::kMinMagnifierFactor` 2 to `kMaxMagnifierFactor` 6; `kDefaultMagnifierFactor` 4) and the square's side in logical pixels (`kMinMagnifierSize` 100 to `kMaxMagnifierSize` 400; `kDefaultMagnifierSize` 180). Values out of range are brought into it. Before `Open` or while open; without a call the glass shows at 4 times, 180 pixels across. |
 | `SetScreenMarks(marks)` | Labels drawn large in the middle of rectangles of the screen - `ScreenAreaMark{bounds, text}`, the bounds in screen pixels as the capture counts them - white on a dark rounded square sized from the rectangle, under the dragged rectangle and the hint. For a choice of monitor made in a window of the caller's beside the picker: each monitor's number on the monitor itself, as display settings show them (UltraSnip's *Full screen* with several monitors). Before `Open` or while open; empty for none. |
@@ -75664,6 +75682,9 @@ private:
 | `RectBetween(a, b)` | The rectangle between two drag corners, either way round, both corners inside it (a click is 1 x 1). |
 | `ClipRect(rect, bounds)` | `rect` cut down to `bounds`; width or height 0 when they do not meet. |
 | `CropToRgba(shot, area, out, &taken)` | `area` (screen pixels) out of `shot` as straight, opaque RGBA - what `ClipboardDib::EncodePng`, the clipboard and the image element take. Clipped to the shot; `taken` says what was taken. False when nothing of it is in the shot. |
+| `ScreenIndexAt(screens, point)` | The index of the monitor `point` is on; in a gap between monitors of different sizes (which the picker covers too), the nearest one; -1 for an empty list. |
+| `KeepInRect(point, rect)` | `point` moved the least way into `rect` - onto its last column or row where it lies past it; as it is for an empty `rect`. What keeps a drag on its monitor. |
+| `PlaceSizeLabel(hole, width, height, screen, gap)` | Where the size label of the rectangle `hole` goes on `screen`: centred under it with `gap` between, over it where there is no room under it before the screen's bottom, just inside its foot where there is room neither under nor over it; kept on the screen from side to side. |
 | `TopmostWindowAt(windows, point)` | The index of the topmost window under `point` (the list bottom first); -1 for none. |
 | `ListPickableWindows()` | The windows Window mode offers: `UltraCanvasDesktopShell::ListWindows` without the minimized ones and those kept out of the taskbar, with their bounds, bottom first. Empty where the platform lists no windows (Wayland, macOS). |
 
@@ -75672,7 +75693,34 @@ private:
 The marquee element the picker lays over the frozen screen: the dimming, the
 dragged rectangle and its size, the crosshair, the lit window and the hint.
 The picker builds it; it is public for a caller that shows a capture in a
-window of its own.
+window of its own. `SetScreens(rects)` gives it the monitors in its own
+(logical) coordinates; without them the whole element is one monitor.
+
+## One monitor at a time
+
+With several monitors the picker covers all of them, but an area is chosen
+on one: a drag stays on the monitor it began on. The rectangle stops at that
+monitor's edges however far the pointer goes on - onto the next monitor, or
+into the gap beside a shorter one - so a snip never takes half a window from
+one screen and a strip of the next. The monitors are
+`UltraCanvasDesktopShell::ListScreens`', read when the picker opens and cut to
+the capture; on macOS the capture is one display, which the whole picker is.
+
+The hint line and the magnification glass keep to one monitor too: the hint
+across the top of the monitor the pointer is on (or under the caller's bar,
+`SetHintCentre`), the glass in a corner of the monitor the pointer - or the
+drag - is on. Both went by the whole desktop: the hint lay across the seam
+of two monitors, and the glass sat in a corner of the desktop's bounding
+rectangle, which can be on another monitor or on none.
+
+The size label goes with it. It lies under the rectangle; where the rectangle
+comes so near that monitor's bottom that the label would not fit under it,
+over the rectangle; where the rectangle fills the monitor's height, just
+inside its bottom edge. From side to side it is kept on the monitor too. The
+label of a lit window (Window mode) keeps to the monitor the window's middle
+is on. The label used to be placed by the whole desktop's height, so on a
+monitor shorter than the one beside it the label went below the monitor's
+foot, out of sight.
 
 ## Above every window
 
@@ -99164,7 +99212,7 @@ FILE: Docs/UltraCanvas/UltraCanvasWasmRuntime.md
 # UltraCanvas Runtime for Browsers
 
 **Status:** Prototype, working in Chromium. Firefox not yet tried.
-**Last Modified:** 2026-11-10
+**Last Modified:** 2026-12-14
 **Author:** UltraCanvas Framework / ULTRA OS
 **Reads with:** [`UltraCanvasWebAssembly.md`](UltraCanvasWebAssembly.md)
 (UltraCanvas as an Emscripten page, the platform this builds on),
@@ -99191,6 +99239,7 @@ runtime splits that in two:
 - [What an app looks like](#what-an-app-looks-like)
 - [Building](#building)
 - [Trying it](#trying-it)
+  - [The applications on it](#the-applications-on-it)
 - [How it works](#how-it-works)
   - [The main module](#the-main-module)
   - [The extension](#the-extension)
@@ -99261,7 +99310,24 @@ ultracanvas_wasm_app(my-app main.cpp MyWindow.cpp)   # -> my-app.wasm
 
 It compiles the sources with the library's include directories, definitions
 and options, and links them as a side module (`-sSIDE_MODULE=1`), not with
-the library.
+the library. Two more arguments cover a real application:
+
+```cmake
+ultracanvas_wasm_app(my-app main.cpp MyWindow.cpp
+    USES  UltraCanvasVectorPlugin                     # compiled as if linked with it
+    FILES media/icons@/share/media/icons              # the app's file package
+          media/appicon/MyApp.png@/share/media/appicon/MyApp.png)
+```
+
+- `USES` names libraries the runtime carries besides the core (the Vector
+  plugin): the app is compiled with their headers and definitions
+  (`ULTRACANVAS_HAS_VECTOR_PLUGIN`), as linking them would on the desktop,
+  and their code is the runtime's.
+- `FILES` lists what the app reads from the virtual file system, each as
+  `<path under the repository>@<where it goes>`. Emscripten's
+  `file_packager` packs them into `my-app.files.data` and its list,
+  `my-app.files.json`; the loader's `data-files="my-app.files"` writes them
+  in before the app starts. `GetResourcesDir()` is `/share/` in a browser.
 
 ## Trying it
 
@@ -99270,10 +99336,28 @@ The build directory holds:
 | Path | What it is |
 |---|---|
 | `ultracanvas-extension/` | the extension: in Chrome, *Extensions → Developer mode → Load unpacked*; in Firefox, *about:debugging → Load Temporary Add-on* (pick `manifest.json`) |
-| `site/` | a sample site: `index.html` (runtime from the extension, else from `site/runtime/`), `extension-only.html` (needs the extension), the loader and `hello-app.wasm` |
+| `site/` | a sample site: `index.html` (runtime from the extension, else from `site/runtime/`), `extension-only.html` (needs the extension), the loader and `hello-app.wasm`; and two applications, `UltraPaint.html` and `ArtCreator.html`, each with its `.wasm` and its file package (`UCR_APPS`, below) |
 
 Serve `site/` with any static server (`python3 -m http.server -d build-ucr/site 8080`)
-and open `http://localhost:8080/`.
+and open `http://localhost:8080/`, `http://localhost:8080/UltraPaint.html`
+or `http://localhost:8080/ArtCreator.html`.
+
+### The applications on it
+
+`UCR_APPS` (on by default, and only where the build has the Vector plugin)
+builds UltraPaint and ArtCreator on the runtime: the same sources as their
+pages and their desktop builds, as side modules (`UltraPaint-app`,
+`ArtCreator-app`), each with the icons and its app icon as its file package
+and a page from
+[`site/app.html.in`](../../UltraCanvas/OS/WASM/runtime/site/app.html.in) with
+the window at its top left. On the single-threaded runtime there is no
+libvips, so UltraPaint's filters are not there, nor its import of 3D models
+(the Models plugin is not in the runtime), and of the bitmap types it saves
+only its own layered `.ucd`. Drawing is, and Open and Save through the
+browser's file picker and downloads: UltraPaint saves a `.ucd` and opens it
+again, ArtCreator saves `.xar`, `.svg`, `.dxf`, `.emf` and `.wmf` and opens
+an `.svg` (no browser build reads `.xar`: the XAR plugin is off under
+Emscripten).
 
 ## How it works
 
@@ -99297,7 +99381,9 @@ loader expects.
 
 The link (`-sMAIN_MODULE=1`) takes the UltraCanvas archive whole, since an
 app may use any of it, and exports every symbol, the C and C++ standard
-libraries' included. The C++ exception personality routine is exported by
+libraries' included. The Vector plugin goes in whole too, where the build
+has it: the drawing formats for an app that registers them, and the reader
+of SVG icons in a build without libvips. The C++ exception personality routine is exported by
 name: nothing in the main module refers to it, and without it an app that
 catches an exception fails to load.
 
@@ -99338,7 +99424,9 @@ It takes the extension's runtime when it is there - and, with
 `data-runtime-version`, only when it is the version the app was built
 against - and the site's `data-runtime` copy otherwise. It fetches the app
 while the runtime starts, writes it into the virtual file system and calls
-`uc_runtime_start_app`. `<html>` then carries
+`uc_runtime_start_app`. With `data-files="my-app.files"` it fetches the
+app's file package too, `my-app.files.json` and `my-app.files.data`, and
+writes each file the list names where it says before the app starts. `<html>` then carries
 `data-ultracanvas-runtime-source` (`extension` or `site`) and
 `data-ultracanvas-state` (`running` or `failed`).
 
@@ -99356,6 +99444,22 @@ every bundled font), for the sample app:
 The runtime is about two and a half ordinary pages, so the extension pays
 for itself from the third UltraCanvas app or site a visitor opens; after
 that each app costs its own code only.
+
+For the two applications on it (`gzip -9`; the pages from the WebAssembly
+workflow's baseline variant, the runtime and the side modules from a local
+build of the dynamic one, 2026-12-14):
+
+| | UltraPaint | ArtCreator | Both |
+|---|---|---|---|
+| As pages of their own (`UltraPaint.html`, `ArtCreator.html`) | 11.5 MB | 10.1 MB | 21.6 MB |
+| On the runtime, with the extension | **0.80 MB**: `.wasm` 0.26 MB, file package 0.54 MB | **0.90 MB**: `.wasm` 0.37 MB, file package 0.53 MB | **1.7 MB** |
+| On the runtime, from the site | 10.7 MB, the runtime's 9.9 MB included | 10.8 MB | 11.6 MB |
+
+The runtime with the Vector plugin in it is 9.9 MB (`.wasm` 9.56 MB, 0.38 MB
+more than without the plugin). The comparison is not like for like: a page
+is the threaded build with libvips (UltraPaint's filters and bitmap formats)
+and every bundled font, the runtime single-threaded with two fonts cut to
+Latin, Greek and Cyrillic.
 
 The runtime is larger than one page because it keeps and exports
 everything: the whole UltraCanvas archive, and with `-sMAIN_MODULE=1` every
@@ -99376,15 +99480,19 @@ node UltraCanvas/OS/WASM/runtime/test/runtime-test.mjs build-ucr
   and the app's button, checkbox and own element answer real clicks;
 - the extension-only page without the extension: it asks for it;
 - both pages with the extension: the runtime comes from it, the app answers
-  clicks, and the site sends no runtime.
+  clicks, and the site sends no runtime;
+- `UltraPaint.html` and `ArtCreator.html`, where the site has them: each
+  app and its file package load on the runtime, and its window presents a
+  frame with a clean console. The test lists what each page sent of its
+  own.
 
 Branded Google Chrome no longer loads unpacked extensions from the command
 line (Chrome 137), so the test runs Playwright's Chromium.
 
 The `wasm-build.yml` workflow runs it in its `dynamic` variant, on the
 folder it uploads first as the run's `ultracanvas-runtime-dynamic`
-artifact: `site/` (the loader, the two pages, `hello-app.wasm` and the
-runtime under `runtime/`) and `ultracanvas-extension/`, with a
+artifact: `site/` (the loader, the two pages, `hello-app.wasm`, the two
+applications and the runtime under `runtime/`) and `ultracanvas-extension/`, with a
 `README.txt`. Unzip it, serve `site/` with any static host
 (`python3 -m http.server --bind 127.0.0.1 8080`) and the sample app runs;
 load `ultracanvas-extension/` unpacked for the extension's side. The
@@ -99402,17 +99510,22 @@ test's screenshots and console logs are `ultracanvas-runtime-smoke-dynamic`.
   combine in browsers yet, and a page cannot start Web Workers from an
   extension's address either. The single-threaded build has no libvips
   (UltraCanvasWebAssembly.md).
-- **The core only.** The main module carries the UltraCanvas library whole,
-  but not the optional plugin libraries (Vector, Models): an app that calls
-  into them fails to load with the missing symbol named.
+- **The core and the Vector plugin.** The main module carries the
+  UltraCanvas library and the Vector plugin whole, but not the other
+  plugin libraries (Models, the charts' and widgets' modules): an app that
+  calls into them fails to load with the missing symbol named.
 - **One app per page, in the window it creates.** As on any UltraCanvas
   page.
 - **Resources.** The runtime carries fonts: by default Manrope and Inter
   cut to Latin, Greek and Cyrillic (`UCR_FONTS=subset`, 332 KB, made with
   fonttools' `pyftsubset` at build time), or every file of `media/fonts`
   with `UCR_FONTS=all`. An app's own files (images, data, its translation
-  catalogues) are its own to fetch; the UltraStore web store fetches its
-  catalogues into `media/locale/` and calls `UltraLocalisation::Load`.
+  catalogues) come in its file package (`FILES`, the loader's
+  `data-files`), or are its own to fetch; the UltraStore web store fetches
+  its catalogues into `media/locale/` and calls `UltraLocalisation::Load`.
+  UltraPaint and ArtCreator each carry the whole of `media/icons` in their
+  package, framework icons included; moving the icons the framework's own
+  dialogs use into the runtime would leave each app only its own.
 - **The UI-free modules an app may call** - UltraLocalisation and
   UltraCrypt (with libsodium from the sysroot) - are in the main module
   whole, not only what the library's own code pulls from them.
@@ -99422,10 +99535,10 @@ test's screenshots and console logs are `ultracanvas-runtime-smoke-dynamic`.
 
 1. **A versioned binary interface**: the runtime's version in the app
    module, checked at load, and a promise of which releases keep it.
-2. **The demo application as a side module**, with its resources, as the
-   first large app.
-3. **Plugins**: the chart, vector and model plugins in the main module, or
-   loaded as side modules of their own.
+2. **The demo application as a side module**, with its resources. The
+   first large apps, UltraPaint and ArtCreator, run on it (`UCR_APPS`).
+3. **Plugins**: the chart and model plugins in the main module, as the
+   Vector plugin is, or loaded as side modules of their own.
 4. **One extension** for UltraCanvas apps and UltraWeb apps
    (Docs/UltraWeb/UltraWebInTheBrowser.md), both on this runtime.
 5. **Store packaging**, and a narrower content script.
@@ -100087,7 +100200,7 @@ onto an HTML `<canvas>`.
 |---|---|---|
 | `app.Run()` | Blocks until the last window closes | **Never returns.** The browser owns the event loop; each animation frame runs one framework iteration. The application object must have static or heap storage (see below). |
 | Files | The user's disk | The Emscripten virtual filesystem (MEMFS), lost on reload. `WASMFileSystem` can mount an IndexedDB-backed subtree that persists. |
-| Open / Save dialogs | Native pickers | Synchronous pickers are impossible; `UltraCanvasNativeDialogs::OpenFile` / `SaveFile` / `SelectFolder` return "cancelled". Use `SaveContent()` to save (it becomes a browser download) and `WASMBrowser::PickFilesAsync()` to import. |
+| Open / Save dialogs | Native pickers | `UltraCanvasFileLoader::OpenFileDialog` / `OpenMultipleFilesDialog` / `SaveFileDialog` are the browser's, whichever dialogs the application chose: Open is the browser's file picker (the dialog's types become its accepted types) and answers a copy in the virtual filesystem, `/tmp/picked/<n>/<name>`; Save asks the file name (`window.prompt` with native dialogs, the framework's input dialog without) and answers `/tmp/downloads/<n>/<name>`. Each time the application writes a path either dialog answered - Save after Save As, or Save on an opened file - the browser downloads the file under its name, once its size and time have held still for one look (twice a second). `SelectFolderDialog` and the synchronous `UltraCanvasNativeDialogs::OpenFile` / `SaveFile` / `SelectFolder` still return Cancel. `SaveContent()` downloads too, and `WASMBrowser::PickFilesAsync()` imports without a dialog. |
 | Message boxes | Native message dialogs | `window.alert` / `window.confirm`; two buttons at most, the title becomes the first line. |
 | Text input dialog | Native | `window.prompt`. Password prompts report Cancel (prompt() echoes the text). |
 | Clipboard | System clipboard, all formats | Text only, through the async Clipboard API plus a `paste`-event bridge. Copy (Ctrl+C) writes to the system clipboard; paste works with Ctrl+V / Cmd+V. Menu-driven Paste sees the last text the browser let the page read. |
@@ -108810,6 +108923,7 @@ and friends report what this build actually has.
 | `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
+| `moonshine` | `ITextToSpeech` | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
 
 ---
@@ -109054,6 +109168,112 @@ runtime's recommendation; `providerOptions["allow_download"]` lets the
 first call install under the *Ask* policy. First in the local-first
 routing. Everything else — the gallery, the catalogue, the settings, the
 errors — is in `LocalRuntime.md`.
+
+---
+
+## `moonshine` — speech on this computer
+
+Header: `UltraAIMoonshine.h`. Built only with
+`-DULTRAAI_ADAPTER_MOONSHINE=ON`, which fetches the prebuilt library of
+[Moonshine Voice](https://github.com/moonshine-ai/moonshine) (release
+v0.1.6, pinned by SHA-256; MIT, with ONNX Runtime inside) or takes an
+extracted one from `ULTRAAI_MOONSHINE_LIBRARY_DIR`. It runs Kokoro and
+Piper voices in-process with Moonshine's own grapheme-to-phoneme code, so
+nothing GPL (espeak-ng, the Piper engine) is linked or run.
+
+```cpp
+#include <UltraAIMoonshine.h>
+using namespace UltraAI;
+
+TextToSpeechConfig cfg;
+cfg.providerId = "moonshine";
+cfg.providerOptions["assetRoot"] = "/path/to/voices";   // where the voice files are
+cfg.providerOptions["language"]  = "de-de";
+auto tts = CreateTextToSpeech(cfg);
+
+SpeakRequest say;
+say.text   = "Wo ist der nächste Bahnhof?";
+say.format = TtsAudioFormat::Wav;      // or PcmS16Le, PcmF32Le
+SpeakResponse spoken = tts->Speak(say); // spoken.audio.bytes: mono, 24 kHz
+```
+
+| `providerOptions` key | Meaning |
+|---|---|
+| `assetRoot` | The folder the voice files are in, laid out as Moonshine's download host has them (`de/dict.tsv`, `de/piper-voices/<voice>.*`, `kokoro/...`). Required to speak |
+| `language` | Moonshine's language tag (`de-de`, `en-us`, `fr-fr`, ...), default `en-us`. `SpeakRequest::language` wins |
+| `voice` | The default voice (`piper_de_DE-thorsten-medium`, `kokoro_af_heart`). `SpeakRequest::voiceId` wins; empty is the language's reviewed default |
+| `allowUnreviewedVoices` | `true` to speak a Piper voice outside the reviewed list (below) |
+
+**Installing a voice.** `MoonshineVoiceFiles` (language, voice, asset
+root) lists the files a voice needs, as the library names them, each marked
+present or not. `InstallMoonshineVoice` (the same, and a transport)
+fetches the missing ones over https through an `ITransport`,
+each to a `.part` file renamed when whole; `baseUrl` names a mirror with
+the same layout. Moonshine publishes no checksums for these files, so none
+is verified. The German voice is six files, 47 MB (30 MB of it the
+pronunciation dictionary). `Speak` on a voice that is not installed answers
+`ModelNotFound` with the number of missing files.
+
+**Which voices.** Every Kokoro voice is accepted (Apache-2.0 weights;
+English, Spanish, French, Hindi, Italian, Japanese, Portuguese, Mandarin -
+no German). A Piper voice is accepted only when its training data and the
+model it was fine-tuned from were checked for commercial use
+(`ReviewedMoonshineVoices`); today that is one,
+`piper_de_DE-thorsten-medium` (the CC0 Thorsten-Voice dataset on Piper's
+CC0 "rdh" base), which is also German's default. Any other Piper voice, and
+a language whose own default is one, is refused with `InvalidRequest`
+unless `allowUnreviewedVoices` is set: some are non-commercial
+(`de_DE-pavoque` is CC BY-NC-SA), and for others (`thorsten-high` and
+`-low`, fine-tuned from the lessac and Ryan English voices; the M-AILABS
+voices) the terms were not read. `ListVoices` returns what may be spoken,
+with `"installed"` in `styles` for a voice whose files are there.
+
+**Limits.**
+
+- **German is hard to understand.** Ten everyday German sentences spoken
+  with the Thorsten voice and transcribed back with Whisper Small came
+  back with 27 to 34 % of the words wrong over four runs (28 to 36 of
+  105); the same voice through Piper's own engine, which uses espeak-ng,
+  had 7 to 11 % wrong, part of it Whisper's own spelling. Moonshine's
+  phonemiser drops sounds ("Bitte rufen Sie" comes back as "Bitte ufen
+  Sie"). Its own documentation gives German twice the reference's error
+  rate. Measured with Moonshine 0.1.6 and Piper 1.8.0 on 2026-12-05.
+  English through Kokoro was not measured.
+
+  `scripts/tts_roundtrip.py` is that measurement: it speaks its built-in
+  sentences (German, English, or a file) through any engine that reads
+  text and writes a WAV, transcribes them with whisper.cpp's `whisper-cli`
+  and counts the wrong words; `--max-wer` makes it fail above a rate. For
+  this adapter the engine is `ultraai_moonshine_say`, built beside the
+  test (`--assets <folder> --language de-de --out {out}`). Run it again
+  when the library or a voice changes, and before a voice is added to the
+  reviewed list. A voice's timing varies, so compare ranges, not single
+  runs.
+
+  **Decided for German (2026-12-05): Piper, not this adapter.** Spoken
+  German for the translator goes through Piper's own engine, run as a
+  separate program and never linked, as
+  `Docs/Research/UltraAILocalRuntimeDesignProposal.md` planned (its
+  GPL-3.0 licence labelled in the catalogue, its source offered); that
+  engine is not built yet. This adapter stays for the languages Kokoro
+  covers and as the path with no GPL program at all.
+- WAV (16-bit mono) and raw PCM only; a request for MP3, the default
+  `SpeakRequest::format`, answers `UnsupportedFormat`. No SSML, no pitch,
+  no voice cloning (Moonshine has ZipVoice cloning; the adapter does not
+  expose it).
+- `SpeakStream` synthesizes the whole text, then delivers one chunk and
+  `Done`: a sentence takes a fraction of a second (4 CPU threads: about
+  18 times faster than real time).
+- A Piper voice's timing varies from run to run, so the same text does not
+  give byte-identical audio.
+- Only the Linux x86_64 library has been built and run
+  (`.github/workflows/ultraai-moonshine.yml`). Linux arm64, macOS arm64
+  (a static library) and Windows x86_64 (MSVC static libraries) are wired
+  from their archives' contents and untested; Moonshine publishes nothing
+  for macOS x86_64 or Windows arm64.
+- The local runtime does not know this adapter yet: its catalogue, the
+  *Local models* page and the routing offer no Moonshine voice, and the
+  applications are not built with it.
 
 ---
 
@@ -110822,6 +111042,7 @@ default, nothing leaves the network.
 | `comfyui` | `IImageGen`, `IVideoGen` | local — a ComfyUI server the user runs | `ULTRAAI_ADAPTER_COMFYUI` (ON) |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
+| `moonshine` | `ITextToSpeech` | local, in-process (Moonshine Voice: Kokoro and Piper voices, no GPL phonemiser) | `ULTRAAI_ADAPTER_MOONSHINE` (OFF — fetches its prebuilt library) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
@@ -123163,7 +123384,16 @@ see *More than one monitor*). The key is taken from the system for it: on
 Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
 swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
 *Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
-running, Print Screen is the system's again.
+running, Print Screen is the system's again. Where another program already
+holds the key - on many Linux desktops the window manager's or the desktop's
+own screenshot shortcut - UltraSnip cannot take it, and that page says so in
+red under the box: remove Print from that program's keyboard shortcuts, then
+click *Try again* there.
+
+With more than one monitor the selection keeps to one at a time: the hint
+line lies under the bar, on the bar's monitor; the magnification glass in a
+corner of the monitor the pointer is on; and a dragged area stops at the
+edges of the monitor it began on, its size label on that monitor too.
 
 **In the background.** UltraDesktop starts `UltraSnip --background` with
 the desktop (ticked by default in its *Start with the desktop* menu): no
@@ -123914,6 +124144,20 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/browser-build.md
+==============================================================================
+
+- UltraPaint builds as a web page: `UltraPaint.html` from an Emscripten build with `-DBUILD_ULTRAPAINT_APP=ON` (README, *In the browser*). One window with a new image, the tool icons through the Vector plugin, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
+- UltraPaint also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `UltraPaint.html` on the runtime's site (README, *In the browser*). There it is single-threaded and without libvips: Filters, Curves, Colour to Alpha and Export say they need libvips, 3D models do not import (the runtime has no Models plugin), and Save writes UltraPaint's own `.ucd` only, since the bitmap writers are libvips's.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/browser-build.md
+==============================================================================
+
+- ArtCreator builds as a web page: `ArtCreator.html` from an Emscripten build with `-DBUILD_ARTCREATOR_APP=ON` (README, *In the browser*). One window with a new drawing, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
+- ArtCreator also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `ArtCreator.html` on the runtime's site (README, *In the browser*).
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
