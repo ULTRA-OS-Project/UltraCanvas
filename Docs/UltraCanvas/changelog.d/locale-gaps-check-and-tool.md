@@ -1,7 +1,7 @@
 - **A text that lands brings its translations, in every set.**
   `check_locale_catalogues.py` failed on a missing translation in the
   standard set only, so an application's own texts could land in English
-  and stay there: fourteen catalogues had grown about 1,300 such texts that
+  and stay there: sixteen catalogues had grown about 1,350 such texts that
   all 30 languages showed in English. With `--base <ref>` - as
   `source-checks.yml` now runs it on a pull request - a text the branch
   adds to any set fails when a language can show no translation for it

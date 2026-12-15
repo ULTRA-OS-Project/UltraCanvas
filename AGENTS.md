@@ -1050,9 +1050,9 @@ and never introduce a new literal copy of one:
    a text the branch adds to any other set, an application's or a base set,
    that a language can show no translation for (a regional variant such as
    `pt-BR` counts its parent's; a text a set below translates counts too).
-   Until 2026-12-15 only the standard set was held to this, and fourteen
-   applications' catalogues had grown about 1,300 texts that every language
-   showed in English. `python3 scripts/locale_gaps.py list` says what is
+   Until 2026-12-15 only the standard set was held to this, and sixteen
+   catalogues had grown about 1,350 texts that every language showed in
+   English. `python3 scripts/locale_gaps.py list` says what is
    missing, `export <folder>` writes a work list per language, `check` and
    `merge` put the translations back; `scripts/translate_catalogue.py`
    drafts through UltraAI where a provider is configured, and where none is,
