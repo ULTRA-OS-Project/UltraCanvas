@@ -71,6 +71,27 @@ Where the options are wider than the window - a narrow window, a language
 of long words, a line selected with the Selector - an arrow shows at each
 end of the bar and moves them along; so does the wheel over the bar.
 
+**An option shows what it does, where it can.** A choice is named only
+where no picture tells it:
+
+- **A line's lists are samples of the line**: each arrowhead on a line's
+  end, each width profile as the line thinning or bulging, each brush
+  stamped along it, and each *style* - solid, dotted, dashed, dash-dot, long
+  dashes - as that line. The samples are rendered by the drawing's own
+  renderer from what the choice puts into the drawing; the name is the row's
+  tooltip.
+- **A choice of a few is a switch of icons**: the fill type (flat, linear,
+  radial, bitmap, fractal cloud), the transparency's shape, the shadow's
+  kind, the wave's form, polygon or star, the spiral's spacing and
+  direction, the mould's kind, the speech bubble's body and tail. Each
+  icon's tooltip names it.
+- **A yes-or-no is an icon that stays pressed**: fill with the fill colour,
+  line with the line colour, an oscillating wave, an outer bevel.
+- **A bevel's profile** is a list of small bevelled slabs beside their
+  names, and **a contour's or a blend's colours** a list of the colour runs.
+- Sliders and length fields stay as they are, and the transparency's mix
+  (Stained glass, Bleach ...) stays a list of names.
+
 The right side is the colours and the layers. Each section there is a card
 - the framework's SectionCard group box on the section page, as
 UltraPaint's - with a small caption. The *Gradient* card (the fill's ramp)
@@ -172,7 +193,9 @@ the page and move it; they go once the whole page is in view. Drag a guide
 out of a ruler; alt-drag a guide to move it; drop it back on a ruler to
 delete it.
 
-The line's options in the option bar (shown with the line tools) are the line gallery: the width, an
+The line's options in the option bar (shown with the line tools) are the line gallery: the width, a
+style (solid, dotted, dashed, dash-dot or long dashes - the dashes are in line widths, so they keep
+their proportions when the width changes), an
 arrowhead for each end (triangle, open arrow, circle, square, diamond,
 bar, and Xara's eight stock arrowheads drawn with Xara's own shapes and
 sizes) and their size, a width profile (taper to either end, both, bulge)

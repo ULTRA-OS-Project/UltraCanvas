@@ -3,6 +3,8 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas, selection and history
 // each).
+// Version: 1.18.0 - the line's options as samples of the line (picture lists) with a style of dashes
+//                  among them; a line's width set here keeps its dashes' proportions
 // Version: 1.17.0 - the option bar: the bar under the toolbar shows the options of the tool in use and
 //                  nothing else - the Selector's transform fields with its handles, arrange and align
 //                  buttons, every other tool's own cells, a line's options after them - in a strip
@@ -2747,7 +2749,7 @@ void ArtCreatorWindow::CmdLineWidth(float width) {
     history->Record(Tr("Line Width"), [&]() {
         for (auto& e : selection->Elements()) {
             if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
-            e->Style.Stroke->Width = width;
+            ArtLineGallery::SetWidth(*e->Style.Stroke, width);   // its dashes keep their proportions
         }
     });
     Reselect(ids);
@@ -2944,7 +2946,9 @@ void ArtCreatorWindow::RebuildLinePanel() {
     // zoom; a held arrow's steps are one undo step.
     const bool toolHasWidth = activeTool == ArtToolId::Pen || activeTool == ArtToolId::Freehand ||
                               activeTool == ArtToolId::Line;
-    if (!toolHasWidth) {
+    // Each choice is a sample of the line it makes (ArtOptionPreviews),
+    // not its name; the name is the row's tooltip.
+    auto width = [this, &o]() {
         AddLineWidthRow(*linePanel, "ac-ln-width", Tr("Width"), o.strokeWidth, canvas ? canvas->GetZoom() : 1.0, lineColour,
                         [this, &o](float v, bool merge) {
             o.strokeWidth = v;
@@ -2953,22 +2957,31 @@ void ArtCreatorWindow::RebuildLinePanel() {
             history->Record(Tr("Line Width"), [&]() {
                 for (auto& e : selection->Elements()) {
                     if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
-                    e->Style.Stroke->Width = v;
+                    ArtLineGallery::SetWidth(*e->Style.Stroke, v);   // its dashes keep their proportions
                 }
             }, merge);
             Reselect(ids);
         });
-    }
-    AddDropdown(*linePanel, "ac-ln-start", Tr("Start"), ArtLineGallery::ArrowheadNames(), o.lineStartArrow,
-                [this, &o](int i) { o.lineStartArrow = i; ApplyLineGallery(Tr("Start Arrowhead")); });
-    AddDropdown(*linePanel, "ac-ln-end", Tr("End"), ArtLineGallery::ArrowheadNames(), o.lineEndArrow,
-                [this, &o](int i) { o.lineEndArrow = i; ApplyLineGallery(Tr("End Arrowhead")); });
+    };
+    auto dashes = [this, &o]() {
+        AddPictureDropdown(*linePanel, "ac-ln-dash", Tr("Style"), ArtLineGallery::DashNames(), ArtOptionPreviews::Dashes(), o.lineDash,
+                           [this, &o](int i) { o.lineDash = i; ApplyLineGallery(Tr("Line Style")); });
+    };
+    // Columns: the width over the style (with the Selector), the two ends,
+    // the profile over the brush (with a drawing tool: the style over the
+    // profile, the brush over the arrow size).
+    if (!toolHasWidth) { width(); dashes(); }
+    AddPictureDropdown(*linePanel, "ac-ln-start", Tr("Start"), ArtLineGallery::ArrowheadNames(), ArtOptionPreviews::Arrowheads(true),
+                       o.lineStartArrow, [this, &o](int i) { o.lineStartArrow = i; ApplyLineGallery(Tr("Start Arrowhead")); });
+    AddPictureDropdown(*linePanel, "ac-ln-end", Tr("End"), ArtLineGallery::ArrowheadNames(), ArtOptionPreviews::Arrowheads(false),
+                       o.lineEndArrow, [this, &o](int i) { o.lineEndArrow = i; ApplyLineGallery(Tr("End Arrowhead")); });
+    if (toolHasWidth) dashes();
+    AddPictureDropdown(*linePanel, "ac-ln-profile", Tr("Profile"), ArtLineGallery::ProfileNames(), ArtOptionPreviews::Profiles(),
+                       o.lineProfile, [this, &o](int i) { o.lineProfile = i; ApplyLineGallery(Tr("Width Profile")); });
+    AddPictureDropdown(*linePanel, "ac-ln-brush", Tr("Brush"), ArtLineGallery::BrushNames(), ArtOptionPreviews::Brushes(),
+                       o.lineBrush, [this, &o](int i) { o.lineBrush = i; ApplyLineGallery(Tr("Brush")); });
     AddSliderRow(*linePanel, "ac-ln-arrow", Tr("Arrow size"), 0.5f, 4.0f, o.lineArrowScale, 0.25f, false,
                  [this, &o](float v) { o.lineArrowScale = v; ApplyLineGallery(Tr("Arrowhead Size")); });
-    AddDropdown(*linePanel, "ac-ln-profile", Tr("Profile"), ArtLineGallery::ProfileNames(), o.lineProfile,
-                [this, &o](int i) { o.lineProfile = i; ApplyLineGallery(Tr("Width Profile")); });
-    AddDropdown(*linePanel, "ac-ln-brush", Tr("Brush"), ArtLineGallery::BrushNames(), o.lineBrush,
-                [this, &o](int i) { o.lineBrush = i; ApplyLineGallery(Tr("Brush")); });
     RelayoutOptionBar(false);
 }
 
