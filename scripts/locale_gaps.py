@@ -184,8 +184,10 @@ def check_work(locale: Path, folder: Path, lang: str, replace: bool) -> tuple:
                 continue
             for problem in check_value(lang, key, source[key], value):
                 problems.append("%s: %r %s" % (name, key, problem))
+            # Three words or more, unchanged: nobody translated it. (A name, a
+            # unit or "HTML: {0}  {1}" is the same in any language.)
             if isinstance(value, str) and isinstance(source[key], str) and value == source[key] \
-                    and any(c.isalpha() for c in PLACEHOLDER.sub("", value)) and len(value.split()) > 2:
+                    and len([w for w in PLACEHOLDER.sub(" ", value).split() if sum(c.isalpha() for c in w) > 1]) > 2:
                 problems.append("%s: %r is still the English text" % (name, key))
             if key in have and not replace:
                 continue
