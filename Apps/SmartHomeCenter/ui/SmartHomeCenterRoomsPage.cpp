@@ -112,14 +112,22 @@ std::shared_ptr<UltraCanvasContainer> RoomsPage::Build() {
 
     // Move a device: a dropdown of the other rooms rather than a drag, so it
     // works from the keyboard as well.
+    // It wraps where a language's words do not fit one line beside the
+    // dropdown, which gives up width first.
     auto move = Row("shcRoomMove", 10);
-    Fixed(move, -1, 38);
+    Fixed(move, -1, -1);
+    move->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+    move->layout.SetFlexGap(8, 10);   // between lines, between items
     move->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     auto moveLabel = Text("shcRoomMoveLabel", Tr("Move selected to"), Type::Body, Palette::Muted, false);
     moveLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
     move->AddChild(moveLabel);
     moveTo = std::make_shared<UltraCanvasDropdown>("shcRoomMoveTo", 220, 34);
     Fixed(moveTo, 220, 34);
+    moveTo->layoutItem.SetFlexShrink(1);
+    CSSLayout::BoxConstraints narrowest;
+    narrowest.minWidth = CSSLayout::Dimension::Px(140);
+    moveTo->boxConstraints = narrowest;
     move->AddChild(moveTo);
     moveButton = MakeButton("shcRoomMoveGo", Tr("Move"), ButtonKind::Primary, 36);
     moveButton->SetOnClick([this]() { MoveSelected(); });

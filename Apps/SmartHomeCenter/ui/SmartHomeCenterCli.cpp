@@ -132,6 +132,11 @@ std::string FindDevice(const std::string& nameOrId, std::string* error) {
     for (const auto& d : devices)
         if (Lower(d.Name) == key) named.push_back(&d);
     if (named.size() == 1) return named.front()->DeviceId;
+    // A demo device by the demo's name in another language ("Hallway
+    // motion" on a German desktop, where it reads "Bewegungsmelder Flur").
+    if (named.empty()) {
+        if (const std::string id = FindDemoDevice(nameOrId); !id.empty()) return id;
+    }
     if (error) {
         if (named.empty()) {
             *error = TrF("No device is called \"{0}\" (--list shows them all)", nameOrId);
@@ -295,6 +300,11 @@ CliResult RunScene(const std::string& scene) {
     if (!found) {
         for (const auto& s : scenes)
             if (Lower(s.Name) == Lower(scene)) found = &s;
+    }
+    if (!found) {
+        const std::string id = FindDemoScene(scene);   // the demo's name in another language
+        for (const auto& s : scenes)
+            if (!id.empty() && s.SceneId == id) found = &s;
     }
     if (!found) {
         std::string names;

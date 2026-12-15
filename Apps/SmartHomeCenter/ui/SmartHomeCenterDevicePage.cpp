@@ -8,6 +8,7 @@
 #include "SmartHomeCenterStyle.h"
 
 #include "Plugins/Charts/UltraCanvasSpecificChartElements.h"
+#include "UltraCanvasFormLayout.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -119,24 +120,21 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     details->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     details->layoutItem.SetFlexShrink(0);
     details->AddChild(Caption("shcDevDetailsCap", Tr("DETAILS")));
+    // A form grid: the captions' column as wide as the widest caption in the
+    // reader's language, every value starting where it ends, and wrapping.
+    auto factsGrid = CreateFormGrid("shcDevFacts", 6.0f, 16.0f);
+    factsGrid->layout.SetGridAlignItems(CSSLayout::AlignItems::Start);
+    // As wide as its column, said outright: a grid wraps its cells only at a
+    // width it knows, and a column measures its children at an at-most one.
+    factsGrid->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Auto());
     for (const char* fact : {"Room", "Type", "Model", "Made by", "Firmware", "Serial", "Protocol", "Security",
                              "Battery", "Last seen", "Id"}) {
-        auto row = Row(std::string("shcDevFact_") + fact, 8);
-        row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto key = Text(std::string("shcDevFactKey_") + fact, FactWords(fact), Type::Body, Palette::Muted);
-        key->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
-        key->layoutItem.SetFlexShrink(0);
-        // At least the column the English captions need; a longer one widens its row.
-        CSSLayout::BoxConstraints keyWidth;
-        keyWidth.minWidth = CSSLayout::Dimension::Px(96);
-        key->boxConstraints = keyWidth;
-        row->AddChild(key);
-        auto value = Text(std::string("shcDevFactValue_") + fact, "", Type::Body, Palette::Ink);
-        Grow(value);
-        row->AddChild(value);
-        details->AddChild(row);
+        factsGrid->AddChild(Text(std::string("shcDevFactKey_") + fact, FactWords(fact), Type::Body, Palette::Muted));
+        auto value = Paragraph(std::string("shcDevFactValue_") + fact, "", Type::Body, Palette::Ink);
+        factsGrid->AddChild(value);
         facts.emplace_back(fact, value);
     }
+    details->AddChild(factsGrid);
     left->AddChild(details);
     body->AddChild(left);
 
@@ -147,6 +145,10 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     Card(historyCard, 16);
     Grow(historyCard);
     historyTitle = Text("shcDevHistoryTitle", Tr("History"), Type::Heading, Palette::Ink, true);
+    // "Ausgelöst (1) oder in Ruhe (0) - letzte 24 Stunden, 6 Messwerte" takes
+    // a second line rather than losing its end.
+    historyTitle->SetWrap(TextWrap::WrapWord);
+    historyTitle->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     historyCard->AddChild(historyTitle);
     chartData = std::make_shared<ChartDataVector>();
     chart = CreateLineChartElement("shcDevChart", 0, 0, 600, 300);

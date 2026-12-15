@@ -337,7 +337,12 @@ void ScenesPage::RebuildCards() {
         const std::string key = std::to_string(index++);
         auto card = Column("shcSceneCard_" + key, 8);
         Card(card, 16);
-        Fixed(card, 280, 168);
+        // As tall as its summary needs (a longer language takes a line more);
+        // cards on one line of the grid share the tallest one's height.
+        Fixed(card, 280, -1);
+        CSSLayout::BoxConstraints lowest;
+        lowest.minHeight = CSSLayout::Dimension::Px(168);
+        card->boxConstraints = lowest;
 
         auto top = Row("shcSceneTop_" + key, 12);
         Fixed(top, -1, 40);
@@ -387,7 +392,14 @@ void ScenesPage::RebuildCards() {
         run->SetOnClick([id]() { SmartHomeAPI::Instance().ActivateScene(id); });
         buttons->AddChild(run);
         buttons->AddChild(Spacer("shcSceneSpace_" + key));
-        auto edit = MakeButton("shcSceneEdit_" + key, Tr("Edit"), ButtonKind::Secondary, 32);
+        // Edit and Delete as icons beside the one worded action, so the row
+        // fits the card in a language whose words are long ("Ausführen",
+        // "Bearbeiten").
+        auto edit = MakeButton("shcSceneEdit_" + key, "", ButtonKind::Quiet, 32);
+        edit->SetIcon(host.IconsDir() + "edit.svg");
+        edit->SetIconSize(16, 16);
+        edit->SetPadding(0, 8);
+        edit->SetTooltip(Tr("Edit the scene"));
         edit->SetOnClick([this, id]() {
             const SmartHomeScene current = SmartHomeAPI::Instance().GetScene(id);
             if (!current.SceneId.empty()) Edit(current, false);

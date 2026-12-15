@@ -9,12 +9,14 @@
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterWindow.h"
+
 #include "ISmartHomeProtocol.h"   // IMatterProtocol, CreateSmartHomeProtocol: adding a Matter device
 // The module's widgets before anything that pulls in X11 (its `None` macro).
 #include "UltraCanvasSmartHomeAdvancedWidgets.h"
 #include "SmartHomeCenterDemo.h"   // the demo scenes' ids
 #include "SmartHomeCenterStyle.h"
 #include "SmartHomeCenterControls.h"
+#include "UltraCanvasFormLayout.h"
 
 #include "Plugins/Charts/UltraCanvasSpecificChartElements.h"
 #include "Plugins/Diagrams/UltraCanvasNodeDiagram.h"   // the network map's ground and legend
@@ -445,13 +447,14 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildDemoPanel() {
     panel->AddChild(Paragraph("shcDemoNote", Tr("Simulated devices - nothing here controls real hardware."), Type::Caption, DemoInk));
 
     auto stage = [this](const std::string& name, const std::string& command, const std::string& what) {
-        const std::string id = FindDeviceByName(name);
+        const std::string id = FindDemoDevice(name);
         if (id.empty()) return;
         SmartHomeAPI::Instance().SendCommand({id, command, {}});
-        Log(name, "", what, command == "simulateTrigger" && name.find("leak") != std::string::npos);
+        Log(SmartHomeAPI::Instance().GetDevice(id).Name, "", what,
+            command == "simulateTrigger" && name.find("leak") != std::string::npos);
         SelectDevice(id);
     };
-    // `device` is the demo home's own name, looked up: not translated.
+    // `device` is the demo home's English name, found in any language.
     const struct { const char* id; std::string text; const char* device; const char* command; std::string what; } actions[] = {
         {"shcDemoMotion", Tr("Motion in the hallway"), "Hallway motion", "simulateTrigger", Tr("Simulated: someone walks through")},
         {"shcDemoDoor", Tr("Open the patio door"), "Patio door", "simulateTrigger", Tr("Simulated: the patio door opens")},
@@ -536,9 +539,13 @@ SmartHomeCenterWindow::Stat SmartHomeCenterWindow::MakeStat(const std::string& i
     top->AddChild(captionLabel);
     stat.card->AddChild(top);
 
+    // Both wrap rather than cut off: "Alle verriegelt" or a long device
+    // name takes a second line in a narrow card.
     stat.value = Text(id + "Value", "-", Type::Title, Palette::Ink, true);
+    stat.value->SetWrap(TextWrap::WrapWord);
+    stat.value->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     stat.card->AddChild(stat.value);
-    stat.detail = Text(id + "Detail", "", Type::Caption, Palette::Muted, false);
+    stat.detail = Paragraph(id + "Detail", "", Type::Caption, Palette::Muted);
     stat.card->AddChild(stat.detail);
     return stat;
 }
@@ -883,19 +890,22 @@ void SmartHomeCenterWindow::RebuildInspector() {
     const struct { const char* fact; std::string shown; } facts[] = {
         {"Room", Tr("Room")}, {"Type", Tr("Type")}, {"Protocol", Tr("Protocol")},
         {"Battery", Tr("Battery")}, {"Last seen", Tr("Last seen")}};
+    // A form grid: the captions' column as wide as the widest caption in
+    // the reader's language ("Zuletzt gesehen"), the values in one column
+    // after it, wrapping when long.
+    auto factsGrid = CreateFormGrid("shcInspFacts", 6.0f, 16.0f);
+    factsGrid->layout.SetGridAlignItems(CSSLayout::AlignItems::Start);
+    // As wide as its column, said outright: a grid wraps its cells only at a
+    // width it knows, and a column measures its children at an at-most one.
+    factsGrid->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Auto());
     for (const auto& [fact, shown] : facts) {
-        auto row = Row(std::string("shcInspFact_") + fact, 8);
-        Fixed(row, -1, -1);
-        row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         auto key = Text(std::string("shcInspFactKey_") + fact, shown, Type::Body, Palette::Muted, false);
-        Fixed(key, 110, -1);   // the values in one column
-        row->AddChild(key);
-        auto value = Text(std::string("shcInspFactValue_") + fact, "", Type::Body, Palette::Ink, false);
-        Grow(value);
-        row->AddChild(value);
-        inspectorBody_->AddChild(row);
+        factsGrid->AddChild(key);
+        auto value = Paragraph(std::string("shcInspFactValue_") + fact, "", Type::Body, Palette::Ink);
+        factsGrid->AddChild(value);
         inspectorFacts_.emplace_back(fact, value);
     }
+    inspectorBody_->AddChild(factsGrid);
 
     auto open = MakeButton("shcInspOpen", Tr("Open device page"), ButtonKind::Secondary, 36);
     open->SetIcon(iconsDir_ + "devices.svg");
@@ -967,7 +977,8 @@ std::string SmartHomeCenterWindow::FindDeviceByName(const std::string& name) con
     for (const DeviceView& v : views_) {
         if (v.info.Name == name) return v.info.DeviceId;
     }
-    return "";
+    // The demo's English name, whatever language the window is in.
+    return demoHome_ ? FindDemoDevice(name) : std::string();
 }
 
 // ===== DEVICES =====

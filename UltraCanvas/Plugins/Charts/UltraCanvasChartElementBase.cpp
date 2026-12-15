@@ -1,5 +1,6 @@
 // Plugins/Charts/UltraCanvasChartElementBase.cpp
 // Base class for all chart elements with common functionality
+// Version: 1.3.1 - the empty state's detail wraps onto up to three lines instead of being cut off
 // Version: 1.3.0 - the axes, their labels, the title and the plot's outline in axisColor / plotBorderColor
 // Version: 1.2.2 - a left press or release is taken only when it starts or ends a
 //                  pan; any other goes on to the parent
@@ -587,9 +588,19 @@ namespace UltraCanvas {
         constexpr double kBadge = 54.0, kBadgeIcon = 28.0, kBareIcon = 32.0;
         const bool badge = hasIcon && emptyIconBadgeColor.a > 0;
         const double iconBox = !hasIcon ? 0.0 : (badge ? kBadge : kBareIcon);
+        const double x = local.x + 8.0, width = std::max(0.0, local.width - 16.0);
+        // The detail wraps - a sentence that does not fit one line of a narrow
+        // chart, or of a longer language, takes up to three.
+        double detailHeight = kDetailHeight;
+        if (!emptyDetail.empty() && width > 1.0) {
+            ctx->SetFontSize(12.0f);
+            ctx->SetTextWrap(TextWrap::WrapWord);
+            const int lines = ctx->GetTextDimensions(emptyDetail, Size2Di(static_cast<int>(width), 0)).height;
+            detailHeight = std::clamp(static_cast<double>(lines) + 2.0, kDetailHeight, 3.0 * kDetailHeight);
+        }
         double text = 0.0;
         if (!emptyMessage.empty()) text += kMessageHeight;
-        if (!emptyDetail.empty()) text += (text > 0 ? kGap : 0.0) + kDetailHeight;
+        if (!emptyDetail.empty()) text += (text > 0 ? kGap : 0.0) + detailHeight;
         const double block = iconBox + (iconBox > 0 && text > 0 ? kIconGap : 0.0) + text;
         double y = local.y + (local.height - block) / 2.0;
         const double centreX = local.x + local.width / 2.0;
@@ -612,7 +623,6 @@ namespace UltraCanvas {
         ctx->SetTextAlignment(TextAlignment::Center);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
         ctx->SetTextPaint(emptyMessageColor);
-        const double x = local.x + 8.0, width = std::max(0.0, local.width - 16.0);
         if (!emptyMessage.empty()) {
             ctx->SetFontSize(14.0f);
             ctx->DrawTextInRect(emptyMessage, Rect2Dd(x, y, width, kMessageHeight));
@@ -620,7 +630,8 @@ namespace UltraCanvas {
         }
         if (!emptyDetail.empty()) {
             ctx->SetFontSize(12.0f);
-            ctx->DrawTextInRect(emptyDetail, Rect2Dd(x, y, width, kDetailHeight));
+            ctx->SetTextWrap(TextWrap::WrapWord);
+            ctx->DrawTextInRect(emptyDetail, Rect2Dd(x, y, width, detailHeight));
         }
         ctx->PopState();
     }
