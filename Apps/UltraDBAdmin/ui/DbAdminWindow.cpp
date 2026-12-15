@@ -1,4 +1,7 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
+// Version: 0.7.0 - the tree's reads and a table's description on Browse's session (RunOnSession),
+//                  asked again on the job queue when the window's own write holds the file; the
+//                  SQL tab says MongoDB runs no SQL before anything is run
 // Version: 0.6.0 - PostIfAlive; Search's and the Documents tab's queries stopped with the window;
 //                  Prev / Next while a page is read
 // Version: 0.5.0 - Browse's pages and count on UltraDatabase's workers (RunOnSession), on its own session
@@ -800,10 +803,21 @@ void DbAdminWindow::PostIfAlive(const std::weak_ptr<char>& alive, std::function<
 }
 
 UltraDbHandle DbAdminWindow::RunOnSession(const std::string& session, std::function<UltraDbResult()> work,
-                                          std::function<void(const UltraDbResult&)> apply) {
+                                          std::function<void(const UltraDbResult&)> apply, bool queueWhenBusy) {
     std::weak_ptr<char> alive = alive_;
-    auto answer = [alive, apply](UltraDbResult result) {
-        PostIfAlive(alive, [apply, result = std::move(result)]() { apply(result); });
+    // `this` is used only on the UI thread, once `alive` says the window is there.
+    auto answer = [this, alive, apply, queueWhenBusy, again = work](UltraDbResult result) {
+        PostIfAlive(alive, [this, apply, queueWhenBusy, again, result = std::move(result)]() {
+            if (queueWhenBusy && result.code == UltraDbResultCode::Busy) {
+                // Held off by a write of the window's: once more, behind it.
+                Background([again, apply]() -> std::function<void()> {
+                    const UltraDbResult second = again();
+                    return [apply, second]() { apply(second); };
+                });
+                return;
+            }
+            apply(result);
+        });
     };
     UltraDbResult error;
     const UltraDbHandle h = UltraDb_RunAsync(session, std::move(work), answer, &error);
@@ -905,21 +919,29 @@ void DbAdminWindow::LoadChildren(const std::string& nodeId) {
         tree_->RequestRedraw();
     }
     loading_.insert(nodeId);
-    const std::string connection = RegisteredName(*spec);
+    // On Browse's session, in its line: a commit or an import running on the
+    // connection's own does not hold up the tree.
+    const std::string connection = BrowseName(*spec);
     if (ref->kind == NodeRef::Kind::Connection) {
         SetStatus("Connecting to " + spec->name + "…");
-        Background([this, connection, nodeId]() -> std::function<void()> {
-            std::vector<std::string> schemas;
-            const UltraDbResult result = UltraDb_ListSchemas(connection, schemas);
-            return [this, nodeId, result, schemas]() { ApplySchemas(nodeId, result, schemas); };
-        });
+        auto schemas = std::make_shared<std::vector<std::string>>();
+        RunOnSession(
+            connection,
+            [connection, schemas]() {
+                schemas->clear();
+                return UltraDb_ListSchemas(connection, *schemas);
+            },
+            [this, nodeId, schemas](const UltraDbResult& result) { ApplySchemas(nodeId, result, *schemas); }, true);
     } else if (ref->kind == NodeRef::Kind::Schema) {
         const std::string schema = ref->schema;
-        Background([this, connection, schema, nodeId]() -> std::function<void()> {
-            std::vector<UltraDbObjectSummary> objects;
-            const UltraDbResult result = UltraDb_ListObjects(connection, schema, objects);
-            return [this, nodeId, result, objects]() { ApplyObjects(nodeId, result, objects); };
-        });
+        auto objects = std::make_shared<std::vector<UltraDbObjectSummary>>();
+        RunOnSession(
+            connection,
+            [connection, schema, objects]() {
+                objects->clear();
+                return UltraDb_ListObjects(connection, schema, *objects);
+            },
+            [this, nodeId, objects](const UltraDbResult& result) { ApplyObjects(nodeId, result, *objects); }, true);
     } else {
         loading_.erase(nodeId);
         if (TreeNode* node = tree_->FindNode(nodeId)) node->data.loading = false;
@@ -1360,30 +1382,42 @@ void DbAdminWindow::OpenObject(const NodeRef& ref) {
     objectRef_ = ref;
     objectLabel_ = ref.schema + "." + ref.name;
     const uint64_t generation = objectGen_;
-    const std::string connection = RegisteredName(*spec);
+    // Read in Browse's line, as its pages are: what is committed, never held
+    // up by a write of the window's on the connection's own session.
+    const std::string connection = BrowseName(*spec);
     const std::string schema = ref.schema;
     const std::string name = ref.name;
     if (ref.objectKind == UltraDbObjectKind::Sequence) {
         // A sequence is not a table: its one row is its state.
-        Background([this, connection, schema, name, generation]() -> std::function<void()> {
-            UltraDbResultSet rows;
-            std::string target;
-            UltraDbResult result = UltraDb_QuoteQualifiedName(connection, schema, name, target);
-            if (result) result = UltraDb_Query(connection, "SELECT * FROM " + target, {}, rows);
-            return [this, generation, result, rows]() { ApplySequence(generation, result, rows); };
-        });
+        auto rows = std::make_shared<UltraDbResultSet>();
+        RunOnSession(
+            connection,
+            [connection, schema, name, rows]() {
+                rows->Clear();
+                std::string target;
+                UltraDbResult result = UltraDb_QuoteQualifiedName(connection, schema, name, target);
+                if (result) result = UltraDb_Query(connection, "SELECT * FROM " + target, {}, *rows);
+                return result;
+            },
+            [this, generation, rows](const UltraDbResult& result) { ApplySequence(generation, result, *rows); }, true);
         return;
     }
     // A SQLite table's own definition comes with it: a rebuild works from it,
     // and Apply checks it has not changed since.
     const bool sqliteTable = spec->IsSqlite() && ref.objectKind == UltraDbObjectKind::Table;
-    Background([this, connection, schema, name, generation, sqliteTable]() -> std::function<void()> {
-        UltraDbTableSchema table;
-        const UltraDbResult result = UltraDb_DescribeTable(connection, schema, name, table);
-        SqliteTableSource source;
-        if (result && sqliteTable) ReadSqliteTableSource(connection, schema, name, source);
-        return [this, generation, result, table, source]() { ApplyTable(generation, result, table, source); };
-    });
+    auto table = std::make_shared<UltraDbTableSchema>();
+    auto source = std::make_shared<SqliteTableSource>();
+    RunOnSession(
+        connection,
+        [connection, schema, name, sqliteTable, table, source]() {
+            *table = UltraDbTableSchema();
+            *source = SqliteTableSource();
+            const UltraDbResult result = UltraDb_DescribeTable(connection, schema, name, *table);
+            if (result && sqliteTable) ReadSqliteTableSource(connection, schema, name, *source);
+            return result;
+        },
+        [this, generation, table, source](const UltraDbResult& result) { ApplyTable(generation, result, *table, *source); },
+        true);
 }
 
 void DbAdminWindow::ApplyTable(uint64_t generation, const UltraDbResult& result, const UltraDbTableSchema& table,
@@ -1476,7 +1510,8 @@ void DbAdminWindow::LoadPage(size_t page) {
             if (seq != pageSeq_) return;   // a later page was asked for: this one was cancelled or is stale
             pageQuery_ = UltraDbInvalidHandle;
             ApplyPage(generation, page, result, std::move(*rows));
-        });
+        },
+        true);
 }
 
 void DbAdminWindow::ApplyPage(uint64_t generation, size_t page, const UltraDbResult& result, UltraDbResultSet rows) {
@@ -1526,7 +1561,8 @@ void DbAdminWindow::CountRows() {
             if (generation != countGen_) return;   // a later count was asked for
             countQuery_ = UltraDbInvalidHandle;
             ApplyCount(generation, result, *rows);
-        });
+        },
+        true);
 }
 
 void DbAdminWindow::ApplyCount(uint64_t generation, const UltraDbResult& result, int64_t rows) {
@@ -2779,6 +2815,7 @@ void DbAdminWindow::ImportSql() {
         sqlInfo_->SetTextColor(ErrorColor());
         return;
     }
+    if (!NoSqlReason(*spec).empty()) { UpdateSqlBar(); return; }
     if (RunnerFor(*spec)->IsRunning()) {
         sqlInfo_->SetText("A script is still running on this connection: Stop it, or wait.");
         sqlInfo_->SetTextColor(ErrorColor());
@@ -3072,6 +3109,7 @@ void DbAdminWindow::RunSql(RunScope scope) {
         sqlInfo_->SetTextColor(ErrorColor());
         return;
     }
+    if (!NoSqlReason(*spec).empty()) { UpdateSqlBar(); return; }   // Ctrl+Enter with nothing to run it on
     // The selection, else the whole script - or, for one statement and for
     // a plan, the statement under the caret.
     std::string script;
@@ -3255,17 +3293,24 @@ void DbAdminWindow::UpdateSqlBar() {
     const ConnectionSpec* spec = SelectedConnection();
     auto running = runners_.find(sqlConnectionId_);
     const bool busy = running != runners_.end() && running->second->IsRunning();
-    runButton_->SetDisabled(busy || !spec);
-    runStatementButton_->SetDisabled(busy || !spec);
-    explainButton_->SetDisabled(busy || !spec);
+    const std::string noSql = spec ? NoSqlReason(*spec) : std::string();
+    const bool runnable = spec && noSql.empty();
+    runButton_->SetDisabled(busy || !runnable);
+    runStatementButton_->SetDisabled(busy || !runnable);
+    explainButton_->SetDisabled(busy || !runnable);
     stopButton_->SetDisabled(!busy);
-    importSqlButton_->SetDisabled(busy || !spec);
+    importSqlButton_->SetDisabled(busy || !runnable);
     const bool selectedAny = spec != nullptr;
     editButton_->SetDisabled(!selectedAny);
     removeButton_->SetDisabled(!selectedAny);
+    sqlInfo_->SetTooltip(std::string());   // a run's outcome sets its own, after this
     if (busy) {
         const ConnectionSpec* on = store_.Find(sqlConnectionId_);
         sqlInfo_->SetText("Running on " + (on ? on->name : std::string("the connection")) + "…");
+        sqlInfo_->SetTextColor(StatusColor());
+    } else if (spec && !noSql.empty()) {
+        sqlInfo_->SetText(noSql);
+        sqlInfo_->SetTooltip(noSql);   // longer than the bar has room for
         sqlInfo_->SetTextColor(StatusColor());
     } else if (spec) {
         sqlInfo_->SetText(std::string("Runs on ") + spec->name + (spec->production ? " - PRODUCTION" : "") +

@@ -66,11 +66,13 @@
 // Nothing is painted by hand: UltraCanvasTreeView, UltraCanvasListView over
 // the models in DbAdminModels, UltraCanvasTextArea.
 //
-// No database call is made on the UI thread. The tree, Structure and the
-// writes queue theirs on one worker (JobQueue), on the connection's own
-// session; Browse's pages and row count run on UltraDatabase's workers
-// (UltraDb_RunAsync) on a session of their own (BrowseName), one after
-// another in the order asked for, and a page or a count no longer wanted -
+// No database call is made on the UI thread. The writes, the operations and
+// the other tabs' reads queue theirs on one worker (JobQueue), on the
+// connection's own session; the tree's catalog reads, a table's description
+// when it is opened (Browse's and Structure's columns), and Browse's pages and
+// row count run on UltraDatabase's workers (UltraDb_RunAsync) on a session of
+// their own (BrowseName), one after another in the order asked for - a long
+// import holds none of them up - and a page or a count no longer wanted -
 // another page, sort, filter or table asked for meanwhile, the table closed -
 // is cancelled: dropped while it waits, stopped while it runs. The Documents
 // tab reads its pages and count the same way (UltraDb_DocFindAsync,
@@ -83,6 +85,9 @@
 // PostToUIThread, guarded by a token that dies with the window. A result for
 // something no longer shown - another table was picked meanwhile - is
 // recognised by its generation number and dropped.
+// Version: 0.10.0 - the tree's reads and a table's description on Browse's session, through
+//                  RunOnSession, a read the window's own write holds off asked again behind it;
+//                  Search and the SQL tab say MongoDB has nothing for them (NoSqlReason)
 // Version: 0.9.0 - Search on UltraDatabase's workers, on a session of its own, Stop cancelling its
 //                 table; the Documents tab's pages and count through UltraDb_DocFindAsync /
 //                 UltraDb_DocCountAsync, cancelled when no longer wanted; Prev / Next while reading
@@ -195,8 +200,14 @@ private:
     // `work` in `session`'s line on UltraDatabase's workers (UltraDb_RunAsync);
     // `apply` gets its result on the UI thread, while the window lives. `work`
     // must not touch the window: it may outlive it. The handle, to cancel.
+    // With `queueWhenBusy`, work answered Busy - a SQLite file held by a
+    // write of the window's, a transaction large enough to spill to the file
+    // - runs once more on the job queue, behind that write, and `apply` gets
+    // that answer: a quick read waits for the write as it did on the queue,
+    // instead of failing after the busy timeout. `work` runs again from the
+    // start, so it sets everything it writes.
     UltraDbHandle RunOnSession(const std::string& session, std::function<UltraDbResult()> work,
-                               std::function<void(const UltraDbResult&)> apply);
+                               std::function<void(const UltraDbResult&)> apply, bool queueWhenBusy = false);
     // `apply` on the UI thread unless the window is gone by then: what a
     // worker's answer is handed to. Holds nothing of the window but `alive`.
     static void PostIfAlive(const std::weak_ptr<char>& alive, std::function<void()> apply);
@@ -432,6 +443,9 @@ private:
     // "main" - which Search, Relations and Routines work on. False: none
     // (nothing picked, or a server's connection without a schema).
     bool SchemaScope(std::string& connectionId, std::string& schema) const;
+    // Why the SQL tab and Search have nothing to do on `spec`: "" for a SQL
+    // database; MongoDB keeps documents and runs no SQL.
+    static std::string NoSqlReason(const ConnectionSpec& spec);
 
     // ===== RELATIONS, ROUTINES, SERVER (DbAdminWindowSchema.cpp) =====
     // A tab was shown, or the tree's selection changed under it: Relations,

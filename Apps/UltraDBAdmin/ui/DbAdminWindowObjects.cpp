@@ -5,6 +5,7 @@
 // as SQL), the Search tab and the SQL log under the tabs, and the console's
 // saved snippets; DbAdminWindowSchema.cpp has Relations, Routines and Server. DbAdminWindow.cpp has the rest; DbAdminWindow.h says what
 // the window is.
+// Version: 0.4.0 - Search says MongoDB has no tables to search (NoSqlReason) instead of finding nothing
 // Version: 0.3.0 - Search a table at a time on UltraDatabase's workers, on a session of its own;
 //                  Stop cancels the table being searched; the SQL log marks it (Search)
 // Version: 0.2.1 - the SQL log marks Browse's own session (Browse)
@@ -999,14 +1000,29 @@ bool DbAdminWindow::SchemaScope(std::string& connectionId, std::string& schema) 
     return true;
 }
 
+std::string DbAdminWindow::NoSqlReason(const ConnectionSpec& spec) {
+    if (!spec.IsMongo()) return std::string();
+    return spec.name + " is MongoDB: it keeps documents, not tables, and runs no SQL - a collection picked in the "
+                       "tree opens in the Documents tab, where a filter finds its documents.";
+}
+
 void DbAdminWindow::UpdateSearchBar() {
     if (!searchButton_) return;
     std::string connectionId, schema;
     const bool scoped = SchemaScope(connectionId, schema);
-    searchButton_->SetDisabled(searching_ || !scoped);
+    const ConnectionSpec* spec = scoped ? store_.Find(connectionId) : nullptr;
+    // The connection itself picked is no schema, but MongoDB is said all the same.
+    const ConnectionSpec* picked = spec ? spec : SelectedConnection();
+    const std::string noSql = picked ? NoSqlReason(*picked) : std::string();
+    searchButton_->SetDisabled(searching_ || !scoped || !noSql.empty());
     searchStopButton_->SetDisabled(!searching_);
     if (searching_) return;                 // the search says where it is
-    const ConnectionSpec* spec = scoped ? store_.Find(connectionId) : nullptr;
+    if (!noSql.empty()) {
+        searchInfo_->SetText(noSql);
+        searchInfo_->SetTooltip(noSql);
+        searchInfo_->SetTextColor(StatusColor());
+        return;
+    }
     std::string text = spec ? "In every table of " + schema + " (" + spec->name + ")"
                             : std::string("Pick a schema in the tree, or anything in it.");
     if (!searchSummary_.empty()) text = searchSummary_ + " - " + text;
@@ -1023,6 +1039,7 @@ void DbAdminWindow::StartSearch() {
     if (!SchemaScope(connectionId, schema)) { UpdateSearchBar(); return; }
     const ConnectionSpec* spec = store_.Find(connectionId);
     if (!spec) return;
+    if (!NoSqlReason(*spec).empty()) { UpdateSearchBar(); return; }   // Enter in the box: nothing to search there
     searching_ = true;
     const uint64_t generation = ++searchGen_;
     searchConnectionId_ = connectionId;

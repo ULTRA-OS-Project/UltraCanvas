@@ -8,6 +8,7 @@
 // its user and its host key (the fingerprint the user trusted) are kept in
 // the list; the SSH password or private key, and the key's passphrase, in
 // the vault beside the database password (UltraDatabaseTunnel.h).
+// Version: 0.7.1 - BrowseName's comment: the tree's reads are on it too
 // Version: 0.7.0 - SearchName and RegisterSearch: Search on a session of its own while it runs;
 //                  RegisterDatabaseReads: the Documents tab's pages beside its writes
 // Version: 0.6.0 - BrowseName: Browse's pages on a session of their own
@@ -85,12 +86,14 @@ struct ConnectionSpec {
 // gets Postgres here, which nothing SQL is asked of.
 SqlEngine EngineOf(const ConnectionSpec& spec);
 
-// The name a spec is registered under in UltraDatabase: the session the
-// tree, Structure, the edits and the operations use.
+// The name a spec is registered under in UltraDatabase: the session
+// Structure's changes, the edits, the operations and the Relations, Routines
+// and Server tabs use, in the window's job queue.
 std::string RegisteredName(const ConnectionSpec& spec);
 
-// A session of Browse's own: its pages and its row count, run on
-// UltraDatabase's workers (UltraDb_RunAsync) in this session's line. On a
+// A session of Browse's own: its pages and its row count, and the tree's
+// schemas and tables and a table's description, run on UltraDatabase's
+// workers (UltraDb_RunAsync) in this session's line. On a
 // session of its own a page never runs inside a transaction of the window's
 // - an edit being saved, an import - a page no longer wanted is cancelled
 // without stopping anything else, and a long operation does not hold up
