@@ -189,6 +189,14 @@ public:
     bool SetHomeLocation(double latitude, double longitude);
     bool GetHomeLocation(double& latitude, double& longitude) const;
     bool GetSunTimes(int64_t& sunrise, int64_t& sunset) const;
+    // Bindings and shared devices, through the devices' backend.
+    bool BindDevices(const std::string& sourceId, const std::string& targetId);
+    bool UnbindDevices(const std::string& sourceId, const std::string& targetId);
+    std::vector<std::string> GetBindings(const std::string& deviceId) const;
+    std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string& deviceId);
+    bool RemoveDeviceController(const std::string& deviceId, int index);
+    // The backend a device belongs to, or null.
+    std::shared_ptr<ISmartHomeProtocol> BackendOf(const std::string& deviceId) const;
     // Who is home (SmartHomeAPI's PRESENCE section).
     bool SetPersonPresence(const std::string& person, bool atHome);
     bool SetPersonLocation(const std::string& person, double latitude, double longitude);

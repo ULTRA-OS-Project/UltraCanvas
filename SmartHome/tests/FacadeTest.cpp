@@ -15,6 +15,8 @@
 #include "UltraCanvasSmartHome.h"
 #include "ISmartHomeProtocol.h"
 #include "SmartHomeProtocolBase.h"
+
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 
@@ -77,6 +79,42 @@ public:
         request.Detail = "12345-67890";
         if (onInput) onInput(request);
     }
+    // Bindings and a device's other apps: what reached the backend.
+    bool BindDevices(const std::string& source, const std::string& target) override {
+        bound[source].push_back(target);
+        return true;
+    }
+    bool UnbindDevices(const std::string& source, const std::string& target) override {
+        auto& list = bound[source];
+        const auto it = std::find(list.begin(), list.end(), target);
+        if (it == list.end()) return false;
+        list.erase(it);
+        return true;
+    }
+    std::vector<std::string> GetBindings(const std::string& deviceId) const override {
+        auto it = bound.find(deviceId);
+        return it == bound.end() ? std::vector<std::string>{} : it->second;
+    }
+    std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string&) override {
+        SmartHomeDeviceController mine, other;
+        mine.Index = 1;
+        mine.IsThisApp = true;
+        other.Index = 2;
+        other.Name = "Other hub";
+        return {mine, other};
+    }
+    bool RemoveDeviceController(const std::string&, int index) override { removedController = index; return index == 2; }
+    void Announce(const std::string& id) {
+        SmartHomeDeviceInfo info;
+        info.DeviceId = id;
+        info.Name = id;
+        info.Protocol = SmartHomeProtocolType::Zigbee;
+        info.Category = SmartHomeDeviceCategory::Light;
+        AddPairedDevice(info);
+    }
+    std::map<std::string, std::vector<std::string>> bound;
+    int removedController = 0;
+
     OnProtocolPairingInput onInput;
     bool waiting = false;
     bool answered = false;
@@ -146,6 +184,27 @@ int main() {
     }
     SMARTHOME_API.RemoveListener(listenerId);
     std::puts("ok  PairingInput reaches a listener and its answer the backend");
+
+    // 5b. Bindings and a device's other apps go to the device's backend.
+    fake->Announce("fake-switch");
+    fake->Announce("fake-light");
+    if (!SMARTHOME_API.BindDevices("fake-switch", "fake-light") ||
+        SMARTHOME_API.GetBindings("fake-switch") != std::vector<std::string>{"fake-light"}) {
+        std::puts("FAIL: BindDevices / GetBindings did not reach the backend"); return 1;
+    }
+    if (SMARTHOME_API.BindDevices("fake-switch", "no-such-device") || SMARTHOME_API.BindDevices("nope", "fake-light")) {
+        std::puts("FAIL: a binding to a device the home does not have was accepted"); return 1;
+    }
+    if (!SMARTHOME_API.UnbindDevices("fake-switch", "fake-light") || !SMARTHOME_API.GetBindings("fake-switch").empty()) {
+        std::puts("FAIL: UnbindDevices"); return 1;
+    }
+    const auto controllers = SMARTHOME_API.GetDeviceControllers("fake-light");
+    if (controllers.size() != 2 || !controllers[0].IsThisApp || controllers[1].Name != "Other hub" ||
+        !SMARTHOME_API.RemoveDeviceController("fake-light", 2) || fake->removedController != 2 ||
+        !SMARTHOME_API.GetDeviceControllers("no-such-device").empty()) {
+        std::puts("FAIL: GetDeviceControllers / RemoveDeviceController"); return 1;
+    }
+    std::puts("ok  bindings and a device's other apps reach its backend");
 
     // 6. The factory path: enable a type with no backend, via a factory.
     RegisterProtocolFactory(SmartHomeProtocolType::Thread,

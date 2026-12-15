@@ -1,5 +1,5 @@
 // MatterInteraction.cpp
-// Version: 1.0.0
+// Version: 1.1.0
 // Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
@@ -194,13 +194,14 @@ std::string DescribeStatus(uint8_t status) {
 }
 
 bool Read(MatterTransport& transport, const std::shared_ptr<MatterSession>& session,
-          const std::vector<MatterPath>& paths, std::vector<MatterAttributeReport>& out, std::string& error) {
+          const std::vector<MatterPath>& paths, std::vector<MatterAttributeReport>& out, std::string& error,
+          bool fabricFiltered) {
     auto exchange = transport.NewExchange(session);
     T::Element request = T::Struct(T::Anonymous);
     T::Element list = T::Array(0);
     for (const auto& p : paths) list.Add(AttributePath(T::Anonymous, p));
     request.Add(list);
-    request.Add(T::Boolean(3, true));   // fabric-filtered
+    request.Add(T::Boolean(3, fabricFiltered));
     request.Add(Revision());
     if (!exchange->Send(Protocol::InteractionModel, InteractionModel::ReadRequest, T::Encode(request))) {
         error = "the device cannot be reached";

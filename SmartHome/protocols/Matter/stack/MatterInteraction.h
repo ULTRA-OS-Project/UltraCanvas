@@ -4,7 +4,7 @@
 // secure session. Paths may leave out the endpoint, cluster or attribute,
 // which the device then reads as "every one".
 //
-// Version: 1.0.0
+// Version: 1.1.0
 // Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
@@ -44,8 +44,12 @@ constexpr int kTimeoutMs = 15000;
 // "unsupported attribute", "needs a timed interaction" and the like.
 std::string DescribeStatus(uint8_t status);
 
+// `fabricFiltered` false reads a fabric-scoped list whole - every fabric's
+// entries, as far as they are not fabric-sensitive - instead of only this
+// fabric's.
 bool Read(MatterTransport& transport, const std::shared_ptr<MatterSession>& session,
-          const std::vector<MatterPath>& paths, std::vector<MatterAttributeReport>& out, std::string& error);
+          const std::vector<MatterPath>& paths, std::vector<MatterAttributeReport>& out, std::string& error,
+          bool fabricFiltered = true);
 
 // Invokes a command. `fields` is the command's structure (its tag does not
 // matter); `response`, when given, gets the response command's fields.

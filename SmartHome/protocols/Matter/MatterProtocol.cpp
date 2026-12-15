@@ -1,7 +1,7 @@
 // MatterProtocol.cpp
 // The Matter backend on the in-tree stack (protocols/Matter/stack).
-// Version: 2.0.0
-// Last Modified: 2026-12-14
+// Version: 2.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "MatterProtocol.h"
@@ -188,6 +188,7 @@ MatterProtocol::MatterProtocol() : SmartHomeProtocolBase(SmartHomeProtocolType::
     SetCapability(ProtocolCapability::Pairing);
     SetCapability(ProtocolCapability::Commissioning);
     SetCapability(ProtocolCapability::Groups);
+    SetCapability(ProtocolCapability::Binding);
     SetCapability(ProtocolCapability::Security);
     SetCapability(ProtocolCapability::Encryption);
     SetCapability(ProtocolCapability::MultiFabric);
@@ -1230,9 +1231,123 @@ std::vector<std::string> MatterProtocol::GetGroupMembers(uint16_t groupId) const
 
 // ===== BINDING / OTA: not offered =====
 
-bool MatterProtocol::BindDevices(const std::string&, const std::string&) { return false; }
-bool MatterProtocol::UnbindDevices(const std::string&, const std::string&) { return false; }
-std::vector<std::string> MatterProtocol::GetBindings(const std::string&) const { return {}; }
+// ===== BINDING =====
+
+bool MatterProtocol::BindDevices(const std::string& sourceId, const std::string& targetId) {
+    Unit source, target;
+    if (!controller || !FindUnit(sourceId, source) || !FindUnit(targetId, target)) {
+        lastError = "both devices must be Matter devices of this home";
+        return false;
+    }
+    if (!Contains(source.Clusters, MatterCluster::Binding)) {
+        lastError = "that device cannot control others directly (it has no Binding cluster)";
+        return false;
+    }
+    // What the source sends (its client clusters) that the target serves.
+    static const uint32_t kBindable[] = {MatterCluster::OnOff,        MatterCluster::LevelControl,
+                                         MatterCluster::ColorControl, MatterCluster::WindowCovering,
+                                         MatterCluster::DoorLock,     MatterCluster::Thermostat,
+                                         0x0202 /* Fan Control */,    0x0062 /* Scenes Management */,
+                                         0x0005 /* Scenes */};
+    std::vector<uint32_t> sends;
+    T::Element clients;
+    if (controller->GetAttribute(source.NodeId, source.Endpoint, MatterCluster::Descriptor, 2, clients))
+        for (const auto& c : clients.Items)
+            if (c.ElementType == T::Type::Unsigned) sends.push_back(static_cast<uint32_t>(c.UInt));
+    if (sends.empty()) sends.push_back(MatterCluster::OnOff);   // not reported yet: a switch at least switches
+    std::vector<uint32_t> clusters;
+    for (uint32_t c : kBindable)
+        if (Contains(sends, c) && Contains(target.Clusters, c)) clusters.push_back(c);
+    if (clusters.empty()) {
+        lastError = "the target has nothing the source can control";
+        return false;
+    }
+    std::string error;
+    if (!controller->Bind(source.NodeId, source.Endpoint, target.NodeId, target.Endpoint, clusters, error)) {
+        lastError = error;
+        return false;
+    }
+    return true;
+}
+
+bool MatterProtocol::UnbindDevices(const std::string& sourceId, const std::string& targetId) {
+    Unit source, target;
+    if (!controller || !FindUnit(sourceId, source) || !FindUnit(targetId, target)) {
+        lastError = "both devices must be Matter devices of this home";
+        return false;
+    }
+    std::string error;
+    if (!controller->Unbind(source.NodeId, source.Endpoint, target.NodeId, target.Endpoint, error)) {
+        lastError = error;
+        return false;
+    }
+    return true;
+}
+
+std::vector<std::string> MatterProtocol::GetBindings(const std::string& deviceId) const {
+    Unit unit;
+    T::Element list;
+    if (!controller || !FindUnit(deviceId, unit) ||
+        !controller->GetAttribute(unit.NodeId, unit.Endpoint, MatterCluster::Binding, 0, list))
+        return {};
+    std::vector<std::string> out;
+    std::lock_guard<std::mutex> lock(matterMutex);
+    for (const MatterBindingTarget& b : MatterController::ParseBindings(list)) {
+        if (!b.HasNode) continue;   // a group binding names no device
+        std::string id;
+        for (const auto& [uid, u] : units)
+            if (u.NodeId == b.Node && (!b.HasEndpoint || !u.Bridged || u.Endpoint == b.Endpoint)) {
+                id = uid;
+                break;
+            }
+        if (!id.empty() && std::find(out.begin(), out.end(), id) == out.end()) out.push_back(id);
+    }
+    return out;
+}
+
+// ===== OTHER APPS ON A DEVICE =====
+
+std::vector<SmartHomeDeviceController> MatterProtocol::GetDeviceControllers(const std::string& deviceId) {
+    Unit unit;
+    MatterNodeRecord node;
+    if (!controller || !FindUnit(deviceId, unit) || !controller->GetNode(unit.NodeId, node)) return {};
+    std::vector<MatterFabricDescriptor> fabrics;
+    std::string error;
+    if (!controller->ReadFabrics(unit.NodeId, fabrics, error)) {
+        lastError = error;
+        return {};
+    }
+    std::vector<SmartHomeDeviceController> out;
+    for (const auto& f : fabrics) {
+        SmartHomeDeviceController c;
+        c.Index = f.FabricIndex;
+        c.Name = f.Label;
+        c.VendorId = f.VendorId;
+        c.FabricId = f.FabricId;
+        c.IsThisApp = f.FabricIndex == node.FabricIndex;
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
+bool MatterProtocol::RemoveDeviceController(const std::string& deviceId, int index) {
+    Unit unit;
+    if (!controller || !FindUnit(deviceId, unit)) {
+        lastError = "not a Matter device of this home";
+        return false;
+    }
+    if (index < 1 || index > 254) {
+        lastError = "no such fabric index";
+        return false;
+    }
+    std::string error;
+    if (!controller->RemoveFabricFromNode(unit.NodeId, static_cast<uint8_t>(index), error)) {
+        lastError = error;
+        return false;
+    }
+    return true;
+}
+
 bool MatterProtocol::StartOTAUpdate(const std::string&, const std::string&) { return false; }
 int MatterProtocol::GetOTAProgress(const std::string&) const { return -1; }
 bool MatterProtocol::CancelOTAUpdate(const std::string&) { return false; }

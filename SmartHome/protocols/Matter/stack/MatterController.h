@@ -10,7 +10,7 @@
 // It knows nothing of the home or of files: the backend gives it the saved
 // state as bytes and stores the bytes it hands back.
 //
-// Version: 1.1.0
+// Version: 1.2.0
 // Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
@@ -39,6 +39,8 @@ namespace MatterCluster {
 constexpr uint32_t OnOff = 0x0006;
 constexpr uint32_t LevelControl = 0x0008;
 constexpr uint32_t Descriptor = 0x001D;
+constexpr uint32_t Binding = 0x001E;
+constexpr uint32_t AccessControl = 0x001F;
 constexpr uint32_t BasicInformation = 0x0028;
 constexpr uint32_t GeneralCommissioning = 0x0030;
 constexpr uint32_t AdministratorCommissioning = 0x003C;
@@ -79,6 +81,30 @@ struct MatterNodeRecord {
     bool Online = false;
 };
 
+// One entry of a device's Binding list (the Binding cluster's TargetStruct):
+// a node's endpoint, or a group, and the cluster it is for.
+struct MatterBindingTarget {
+    bool HasNode = false;
+    uint64_t Node = 0;
+    bool HasGroup = false;
+    uint16_t Group = 0;
+    bool HasEndpoint = false;
+    uint16_t Endpoint = 0;
+    bool HasCluster = false;
+    uint32_t Cluster = 0;
+};
+
+// One fabric a device is on (Operational Credentials' Fabrics list): one
+// app or hub that controls it.
+struct MatterFabricDescriptor {
+    uint8_t FabricIndex = 0;    // the device's number for it
+    uint16_t VendorId = 0;      // the maker of the app that added it
+    uint64_t FabricId = 0;
+    uint64_t NodeId = 0;        // the device's node id there
+    std::string Label;
+    MatterBytes RootPublicKey;
+};
+
 class MatterController {
 public:
     using ProgressCallback = std::function<void(const std::string& step)>;
@@ -115,8 +141,10 @@ public:
     // their TXT name, discriminator, vendor and product.
     std::vector<std::map<std::string, std::string>> BrowseCommissionable(int timeoutMs);
 
+    // A fabric-filtered read also updates the cached values; an unfiltered
+    // one (every fabric's entries of a fabric-scoped list) does not.
     bool Read(uint64_t nodeId, const std::vector<MatterPath>& paths, std::vector<MatterAttributeReport>& out,
-              std::string& error);
+              std::string& error, bool fabricFiltered = true);
     bool Invoke(uint64_t nodeId, uint16_t endpoint, uint32_t cluster, uint32_t command,
                 const MatterTlv::Element& fields, MatterTlv::Element* response, std::string& error,
                 uint16_t timedMs = 0);
@@ -130,6 +158,29 @@ public:
     // device to its own fabric with the code returned.
     bool OpenCommissioningWindow(uint64_t nodeId, uint16_t seconds, MatterSetupPayload& code, std::string& error);
     bool CloseCommissioningWindow(uint64_t nodeId, std::string& error);
+
+    // Bindings: lets one device (`source`, on its endpoint) send commands of
+    // `clusters` straight to another (`target`), with no controller between
+    // them. First the target's access list gets an entry letting the source
+    // operate those clusters on that endpoint - this fabric's entries are
+    // read and written back whole, and nothing is written unless they show
+    // this controller as administrator - then the source's Binding list gets
+    // the target. A refused second step takes the first back. Binding the
+    // same pair again replaces what was bound.
+    bool Bind(uint64_t source, uint16_t sourceEndpoint, uint64_t target, uint16_t targetEndpoint,
+              const std::vector<uint32_t>& clusters, std::string& error);
+    // Takes the binding and the access entry away again.
+    bool Unbind(uint64_t source, uint16_t sourceEndpoint, uint64_t target, uint16_t targetEndpoint,
+                std::string& error);
+    // A Binding list's entries, from its value.
+    static std::vector<MatterBindingTarget> ParseBindings(const MatterTlv::Element& list);
+
+    // Every fabric on a device - each app it is shared with, this one
+    // included (the node record's FabricIndex) - read unfiltered.
+    bool ReadFabrics(uint64_t nodeId, std::vector<MatterFabricDescriptor>& out, std::string& error);
+    // Takes another app's fabric off a device: that app loses it. This
+    // controller's own fabric is refused here; that is RemoveNode.
+    bool RemoveFabricFromNode(uint64_t nodeId, uint8_t fabricIndex, std::string& error);
 
     std::vector<MatterNodeRecord> Nodes() const;
     bool GetNode(uint64_t nodeId, MatterNodeRecord& out) const;
@@ -156,6 +207,10 @@ private:
         std::map<std::tuple<uint16_t, uint32_t, uint32_t>, MatterTlv::Element> Attributes;
     };
 
+    // One list attribute, this fabric's entries; false with a reason when
+    // the device does not have it.
+    bool ReadList(uint64_t nodeId, uint16_t endpoint, uint32_t cluster, uint32_t attribute,
+                  MatterTlv::Element& list, std::string& error);
     bool LoadState(const MatterBytes& state);
     void SaveState();
     bool Connect(uint64_t nodeId, std::shared_ptr<MatterSession>& session, std::string& error);

@@ -1,6 +1,7 @@
 // include/UltraCanvasSmartHome.h
 // Smart Home Integration Module - Main Public API
-// Version: 1.5.0 - presence: SetPersonPresence / SetPersonLocation, location triggers, SetThermostatFanMode
+// Version: 1.5.0 - presence (SetPersonPresence / SetPersonLocation, location triggers), bindings,
+//                 GetDeviceControllers / RemoveDeviceController, SetThermostatFanMode
 // Version: 1.4.0 - PairingInput: a backend's question while it adds a device (a Z-Wave S2 PIN)
 // Version: 1.3.0 - HasProtocolFactory: whether this build carries a backend, before one is built
 // Version: 1.2.0 - several listeners per notification (SmartHomeListener, AddListener)
@@ -250,6 +251,17 @@ struct SmartHomeAutomation {
     std::string TriggerConfig;  // JSON configuration, as above
     std::vector<SmartHomeCommand> Actions;
     std::vector<std::string> Conditions;
+};
+
+// Another app or hub that controls a device too: on Matter, one of the
+// fabrics the device is on (the person shared it from or to Apple Home,
+// Google Home, Alexa, another hub).
+struct SmartHomeDeviceController {
+    int Index = 0;              // the device's own number for it
+    std::string Name;           // the label that app gave itself; may be empty
+    uint16_t VendorId = 0;      // that app's maker (Matter vendor id)
+    uint64_t FabricId = 0;
+    bool IsThisApp = false;     // this home's own
 };
 
 // Whether one person is home, as SetPersonPresence or SetPersonLocation
@@ -514,6 +526,28 @@ public:
     // Kept in the store.
     bool SetHomeRadius(double meters);
     double GetHomeRadius() const;
+
+    // ===== BINDINGS =====
+    // Lets one device control another directly, with no hub between them: a
+    // switch then switches the light even while this program is not
+    // running. Both on one backend that can (Matter, Zigbee). On Matter the
+    // light's access list gets an entry for the switch first, then the
+    // switch's binding list the light; the clusters bound are the ones the
+    // source sends that the target has (On/Off, level, colour, covering,
+    // lock, thermostat, fan, scenes). These talk to the devices: call them
+    // off the UI thread.
+    bool BindDevices(const std::string& sourceId, const std::string& targetId);
+    bool UnbindDevices(const std::string& sourceId, const std::string& targetId);
+    std::vector<std::string> GetBindings(const std::string& deviceId) const;   // the targets
+
+    // ===== SHARED DEVICES =====
+    // The apps and hubs a device is shared with, this one included (Matter:
+    // its fabrics; for a device behind a bridge, the bridge's). Reads the
+    // device: off the UI thread.
+    std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string& deviceId);
+    // Takes a device away from another app: that app loses it. This app's
+    // own is refused - that is RemoveDevice.
+    bool RemoveDeviceController(const std::string& deviceId, int index);
 
     // ===== EVENT LOG =====
     // Newest first; `since` in seconds since the epoch. From the store when

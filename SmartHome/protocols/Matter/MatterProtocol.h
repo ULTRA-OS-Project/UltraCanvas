@@ -7,8 +7,9 @@
 // they happen. Devices that still need Wi-Fi or Thread credentials over
 // Bluetooth are not reached.
 //
+// Version: 2.1.0 - bindings (access list + Binding cluster), a device's other apps
 // Version: 2.0.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -177,10 +178,18 @@ public:
     std::vector<uint16_t> GetGroups() const override;
     std::vector<std::string> GetGroupMembers(uint16_t groupId) const override;
 
-    // ===== BINDING (not written to devices yet) =====
+    // ===== BINDING =====
+    // The source (a switch) gets the target (a light) in its Binding list,
+    // for the clusters it sends that the target has, and the target's
+    // access list lets the source operate them (MatterController::Bind).
+    // GetBindings reads the source's list as its subscription last reported.
     bool BindDevices(const std::string& sourceId, const std::string& targetId) override;
     bool UnbindDevices(const std::string& sourceId, const std::string& targetId) override;
     std::vector<std::string> GetBindings(const std::string& deviceId) const override;
+
+    // ===== OTHER APPS ON A DEVICE (its fabrics) =====
+    std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string& deviceId) override;
+    bool RemoveDeviceController(const std::string& deviceId, int index) override;
 
     // ===== OTA (a device updates itself from its maker; not driven here) =====
     bool StartOTAUpdate(const std::string& deviceId, const std::string& firmwarePath) override;
@@ -299,7 +308,6 @@ private:
 
     std::map<uint16_t, std::string> groups;
     std::map<uint16_t, std::vector<std::string>> groupMembers;
-    std::map<std::string, std::vector<std::string>> bindings;
     std::vector<uint8_t> threadDataset;
     std::thread discoveryThread;
     std::atomic<bool> running{false};

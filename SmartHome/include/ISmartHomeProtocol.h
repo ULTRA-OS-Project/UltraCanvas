@@ -211,6 +211,10 @@ public:
     virtual bool UnbindDevices(const std::string& sourceId, const std::string& targetId) { return false; }
     virtual std::vector<std::string> GetBindings(const std::string& deviceId) const { return {}; }
 
+    // --- Other apps that control a device (Matter: its fabrics) ---
+    virtual std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string& deviceId) { return {}; }
+    virtual bool RemoveDeviceController(const std::string& deviceId, int index) { return false; }
+
     // --- OTA firmware update (SupportsOTA) ---
     virtual bool StartOTAUpdate(const std::string& deviceId, const std::string& imagePath) { return false; }
     virtual int GetOTAProgress(const std::string& deviceId) const { return -1; }

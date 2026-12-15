@@ -4,7 +4,10 @@
 // attestation against the built-in trust store, certificate signing, CASE,
 // CommissioningComplete), subscribes to it, switches it, reads and writes it,
 // shares it with a second controller through an enhanced commissioning
-// window, reconnects from its saved state and removes it again.
+// window, reconnects from its saved state and removes it again. Then a
+// simulated switch is bound to a light (the light's access list, the
+// switch's Binding list) and unbound, and a second app's fabric on the light
+// is listed and taken away.
 //
 // Device attestation is checked on its own first: the Matter SDK's published
 // test certificates and declarations (MatterTestCredentials.h) against the
@@ -350,11 +353,14 @@ static void TestHandshake() {
         CHECK(second.Start({}, nullptr, error) && second.Commission(shared, &address, 60, node2, error),
               "a second controller commissions it with the window's code" + (error.empty() ? "" : ": " + error));
         CHECK(device.FabricCount() == 2 && node2.FabricIndex == 2, "the device holds two fabrics");
-        T::Element nocs;
-        CHECK(WaitFor([&] { return second.GetAttribute(node2.NodeId, 0, MatterCluster::OperationalCredentials, 0, nocs); },
+        T::Element roots, nocs;
+        CHECK(WaitFor([&] { return second.GetAttribute(node2.NodeId, 0, MatterCluster::OperationalCredentials, 4, roots); },
                       5000) &&
-                  nocs.ElementType == T::Type::Array && nocs.Items.size() == 2,
-              "a list sent in chunks (the device's two NOCs) arrives whole");
+                  roots.ElementType == T::Type::Array && roots.Items.size() == 2,
+              "a list sent in chunks (the device's two trusted roots) arrives whole");
+        CHECK(second.GetAttribute(node2.NodeId, 0, MatterCluster::OperationalCredentials, 0, nocs) &&
+                  nocs.Items.size() == 1,
+              "a fabric-scoped list (the NOCs) comes filtered: only the reader's own");
         CHECK(second.Invoke(node2.NodeId, 1, MatterCluster::OnOff, 2, T::Struct(T::Anonymous), nullptr, error) &&
                   device.IsOn(),
               "the second controller toggles it on");
@@ -387,6 +393,108 @@ static void TestHandshake() {
           "removed: the device holds no fabric");
     again.Stop();
     device.Stop();
+}
+
+// Bindings and the fabrics on a device: a switch bound to a light (the
+// light's access list and the switch's Binding list), and a second app's
+// fabric listed and taken away.
+static void TestBindingsAndFabrics() {
+    MatterDeviceSimulator::Options switchOptions = DeviceOptions();
+    switchOptions.OnOffClient = true;
+    switchOptions.ProductName = "Simulated switch";
+    switchOptions.SerialNumber = "SIM-0002";
+    MatterDeviceSimulator light(DeviceOptions()), wallSwitch(switchOptions);
+    std::string error;
+    CHECK(light.Start(error) && wallSwitch.Start(error), "a light and a switch listen");
+    const MatterAddress lightAddress{"127.0.0.1", light.Port()}, switchAddress{"127.0.0.1", wallSwitch.Port()};
+    MatterController controller;
+    CHECK(controller.Start({}, nullptr, error), "a controller starts");
+    MatterSetupPayload code;
+    code.Passcode = 20202021;
+    code.Discriminator = 3840;
+    MatterNodeRecord lightNode, switchNode;
+    const bool both = controller.Commission(code, &lightAddress, 60, lightNode, error) &&
+                      controller.Commission(code, &switchAddress, 60, switchNode, error);
+    CHECK(both, "both commissioned" + (both ? std::string() : ": " + error));
+    if (!both) return;
+    const uint8_t fabric = lightNode.FabricIndex;
+    const uint64_t me = controller.Fabric().NodeId;
+    CHECK(light.AccessEntries(fabric) == 1 && light.Grants(fabric, me, 5, 0, MatterCluster::AccessControl),
+          "commissioning made this controller the light's administrator");
+
+    CHECK(controller.Bind(switchNode.NodeId, 1, lightNode.NodeId, 1, {MatterCluster::OnOff}, error),
+          "Bind: the switch to the light" + (error.empty() ? "" : ": " + error));
+    CHECK(light.Grants(fabric, switchNode.NodeId, 3, 1, MatterCluster::OnOff) &&
+              !light.Grants(fabric, switchNode.NodeId, 3, 1, MatterCluster::LevelControl) &&
+              !light.Grants(fabric, switchNode.NodeId, 5, 0, MatterCluster::AccessControl),
+          "the light lets the switch operate On/Off on endpoint 1, and nothing more");
+    CHECK(light.AccessEntries(fabric) == 2 && light.Grants(fabric, me, 5, 0, MatterCluster::AccessControl),
+          "the administrator entry is kept");
+    auto targets = wallSwitch.BindingTargets();
+    CHECK(targets.size() == 1 && std::get<0>(targets[0]) == lightNode.NodeId && std::get<1>(targets[0]) == 1 &&
+              std::get<2>(targets[0]) == MatterCluster::OnOff,
+          "the switch's Binding list names the light's On/Off");
+    CHECK(controller.Invoke(lightNode.NodeId, 1, MatterCluster::OnOff, 1, T::Struct(T::Anonymous), nullptr, error) &&
+              light.IsOn(),
+          "the controller still operates the light");
+    T::Element cached;
+    CHECK(WaitFor([&] {
+              return controller.GetAttribute(switchNode.NodeId, 1, MatterCluster::Binding, 0, cached) &&
+                     MatterController::ParseBindings(cached).size() == 1;
+          }, 5000),
+          "the switch's subscription reports its binding");
+    CHECK(controller.Bind(switchNode.NodeId, 1, lightNode.NodeId, 1, {MatterCluster::OnOff}, error) &&
+              light.AccessEntries(fabric) == 2 && wallSwitch.BindingTargets().size() == 1,
+          "binding again replaces what was bound");
+    CHECK(!controller.Bind(lightNode.NodeId, 1, switchNode.NodeId, 1, {MatterCluster::OnOff}, error) &&
+              wallSwitch.AccessEntries(fabric) == 1,
+          "the light has no Binding cluster: refused, and the switch's access entry taken back (" + error + ")");
+    CHECK(controller.Unbind(switchNode.NodeId, 1, lightNode.NodeId, 1, error) && light.AccessEntries(fabric) == 1 &&
+              wallSwitch.BindingTargets().empty() && !light.Grants(fabric, switchNode.NodeId, 3, 1, MatterCluster::OnOff),
+          "Unbind: the binding and the access entry are gone");
+    CHECK(!controller.Unbind(switchNode.NodeId, 1, lightNode.NodeId, 1, error) && error == "they are not bound",
+          "unbinding again: they are not bound");
+
+    // A second app shares the light; this one lists it and takes it away.
+    MatterSetupPayload shared;
+    CHECK(controller.OpenCommissioningWindow(lightNode.NodeId, 180, shared, error), "a commissioning window opens");
+    MatterController other;
+    other.SetFabricLabel("Other app");
+    MatterNodeRecord otherNode;
+    CHECK(other.Start({}, nullptr, error) && other.Commission(shared, &lightAddress, 60, otherNode, error),
+          "another app adds the light" + (error.empty() ? "" : ": " + error));
+    std::vector<MatterFabricDescriptor> fabrics;
+    CHECK(controller.ReadFabrics(lightNode.NodeId, fabrics, error) && fabrics.size() == 2 &&
+              fabrics[0].FabricIndex == fabric && fabrics[1].FabricIndex == otherNode.FabricIndex &&
+              fabrics[1].Label == "Other app" && fabrics[0].NodeId == lightNode.NodeId,
+          "ReadFabrics: both apps, unfiltered");
+    T::Element own;
+    CHECK(controller.GetAttribute(lightNode.NodeId, 0, MatterCluster::OperationalCredentials, 1, own) &&
+              own.Items.size() == 1,
+          "the cached Fabrics list stays the filtered one");
+    CHECK(!controller.RemoveFabricFromNode(lightNode.NodeId, fabric, error) && light.FabricCount() == 2,
+          "this controller's own fabric is refused (" + error + ")");
+    CHECK(controller.RemoveFabricFromNode(lightNode.NodeId, otherNode.FabricIndex, error) && light.FabricCount() == 1 &&
+              light.AccessEntries(otherNode.FabricIndex) == 0,
+          "the other app's fabric is removed, its access entries with it");
+    CHECK(!other.Invoke(otherNode.NodeId, 1, MatterCluster::OnOff, 2, T::Struct(T::Anonymous), nullptr, error),
+          "and the other app can no longer control the light (" + error + ")");
+    other.Stop();
+
+    // A real device does not protect its administrator: an access list
+    // written without it locks this controller out.
+    CHECK(controller.Write(lightNode.NodeId, 0, MatterCluster::AccessControl, 0,
+                           T::Array(T::Anonymous, {T::Struct(T::Anonymous, {T::UInt(1, 3), T::UInt(2, 2),
+                                                                            T::Array(3, {T::UInt(T::Anonymous, 0x1234)}),
+                                                                            T::Null(4)})}),
+                           error) &&
+              !controller.Invoke(lightNode.NodeId, 1, MatterCluster::OnOff, 2, T::Struct(T::Anonymous), nullptr, error),
+          "an access list without the administrator locks the controller out, as Bind takes care it never does");
+    controller.RemoveNode(lightNode.NodeId, true, error);
+    controller.RemoveNode(switchNode.NodeId, false, error);
+    controller.Stop();
+    light.Stop();
+    wallSwitch.Stop();
 }
 
 static void TestRefusals() {
@@ -459,6 +567,7 @@ int main() {
     TestTrustStore();
     TestAttestation();
     TestHandshake();
+    TestBindingsAndFabrics();
     TestRefusals();
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures ? 1 : 0;

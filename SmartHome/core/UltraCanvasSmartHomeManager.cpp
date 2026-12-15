@@ -1624,6 +1624,50 @@ bool SmartHomeManager::GetSunTimes(int64_t& sunrise, int64_t& sunset) const {
     return SmartHomeAutomationEngine::ComputeSunTimes(latitude, longitude, Now(), sunrise, sunset);
 }
 
+// ===== BINDINGS AND SHARED DEVICES =====
+
+std::shared_ptr<ISmartHomeProtocol> SmartHomeManager::BackendOf(const std::string& deviceId) const {
+    SmartHomeProtocolType type = SmartHomeProtocolType::Unknown;
+    {
+        std::lock_guard<std::mutex> lock(deviceMutex);
+        auto it = devices.find(deviceId);
+        if (it == devices.end()) return nullptr;
+        type = it->second.Info.Protocol;
+    }
+    return GetProtocol(type);
+}
+
+bool SmartHomeManager::BindDevices(const std::string& sourceId, const std::string& targetId) {
+    auto backend = BackendOf(sourceId);
+    if (!backend || backend != BackendOf(targetId)) return false;   // one backend binds its own devices
+    // The two-argument form is the one the backends implement (the older
+    // form with a cluster has the same name).
+    bool (ISmartHomeProtocol::*bind)(const std::string&, const std::string&) = &ISmartHomeProtocol::BindDevices;
+    return ((*backend).*bind)(sourceId, targetId);
+}
+
+bool SmartHomeManager::UnbindDevices(const std::string& sourceId, const std::string& targetId) {
+    auto backend = BackendOf(sourceId);
+    if (!backend || backend != BackendOf(targetId)) return false;
+    bool (ISmartHomeProtocol::*unbind)(const std::string&, const std::string&) = &ISmartHomeProtocol::UnbindDevices;
+    return ((*backend).*unbind)(sourceId, targetId);
+}
+
+std::vector<std::string> SmartHomeManager::GetBindings(const std::string& deviceId) const {
+    auto backend = BackendOf(deviceId);
+    return backend ? backend->GetBindings(deviceId) : std::vector<std::string>{};
+}
+
+std::vector<SmartHomeDeviceController> SmartHomeManager::GetDeviceControllers(const std::string& deviceId) {
+    auto backend = BackendOf(deviceId);
+    return backend ? backend->GetDeviceControllers(deviceId) : std::vector<SmartHomeDeviceController>{};
+}
+
+bool SmartHomeManager::RemoveDeviceController(const std::string& deviceId, int index) {
+    auto backend = BackendOf(deviceId);
+    return backend && backend->RemoveDeviceController(deviceId, index);
+}
+
 // ===== PRESENCE =====
 
 bool SmartHomeManager::SetPersonPresence(const std::string& person, bool atHome) {
@@ -2219,6 +2263,11 @@ void SmartHomeAPI::SetOnHomeChange(OnHomeChange callback) { SmartHomeManager::In
 bool SmartHomeAPI::SetHomeLocation(double latitude, double longitude) { return SmartHomeManager::Instance().SetHomeLocation(latitude, longitude); }
 bool SmartHomeAPI::GetHomeLocation(double& latitude, double& longitude) const { return SmartHomeManager::Instance().GetHomeLocation(latitude, longitude); }
 bool SmartHomeAPI::GetSunTimes(int64_t& sunrise, int64_t& sunset) const { return SmartHomeManager::Instance().GetSunTimes(sunrise, sunset); }
+bool SmartHomeAPI::BindDevices(const std::string& sourceId, const std::string& targetId) { return SmartHomeManager::Instance().BindDevices(sourceId, targetId); }
+bool SmartHomeAPI::UnbindDevices(const std::string& sourceId, const std::string& targetId) { return SmartHomeManager::Instance().UnbindDevices(sourceId, targetId); }
+std::vector<std::string> SmartHomeAPI::GetBindings(const std::string& deviceId) const { return SmartHomeManager::Instance().GetBindings(deviceId); }
+std::vector<SmartHomeDeviceController> SmartHomeAPI::GetDeviceControllers(const std::string& deviceId) { return SmartHomeManager::Instance().GetDeviceControllers(deviceId); }
+bool SmartHomeAPI::RemoveDeviceController(const std::string& deviceId, int index) { return SmartHomeManager::Instance().RemoveDeviceController(deviceId, index); }
 bool SmartHomeAPI::SetPersonPresence(const std::string& person, bool atHome) { return SmartHomeManager::Instance().SetPersonPresence(person, atHome); }
 bool SmartHomeAPI::SetPersonLocation(const std::string& person, double latitude, double longitude) { return SmartHomeManager::Instance().SetPersonLocation(person, latitude, longitude); }
 bool SmartHomeAPI::RemovePerson(const std::string& person) { return SmartHomeManager::Instance().RemovePerson(person); }

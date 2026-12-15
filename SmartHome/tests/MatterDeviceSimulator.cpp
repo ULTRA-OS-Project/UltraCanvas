@@ -32,6 +32,8 @@ namespace Cluster {
 constexpr uint32_t Identify = 0x0003;
 constexpr uint32_t OnOff = 0x0006;
 constexpr uint32_t Descriptor = 0x001D;
+constexpr uint32_t Binding = 0x001E;
+constexpr uint32_t AccessControl = 0x001F;
 constexpr uint32_t BasicInformation = 0x0028;
 constexpr uint32_t GeneralCommissioning = 0x0030;
 constexpr uint32_t AdministratorCommissioning = 0x003C;
@@ -47,6 +49,9 @@ constexpr uint8_t InvalidCommand = 0x85;
 constexpr uint8_t UnsupportedAttribute = 0x86;
 constexpr uint8_t ConstraintError = 0x87;
 constexpr uint8_t UnsupportedWrite = 0x88;
+constexpr uint8_t ResourceExhausted = 0x89;
+constexpr uint8_t InvalidDataType = 0x8D;
+constexpr uint8_t UnsupportedAccess = 0x7E;
 constexpr uint8_t UnsupportedEndpoint = 0x7F;
 constexpr uint8_t UnsupportedCluster = 0xC3;
 constexpr uint8_t NeedsTimedInteraction = 0xC6;
@@ -97,6 +102,31 @@ T::Element Path(uint32_t tag, uint16_t endpoint, uint32_t cluster, uint32_t attr
 
 T::Element CommandPath(uint32_t tag, uint16_t endpoint, uint32_t cluster, uint32_t command) {
     return T::List(tag, {T::UInt(0, endpoint), T::UInt(1, cluster), T::UInt(2, command)});
+}
+
+namespace Privilege {
+constexpr uint8_t View = 1;
+constexpr uint8_t Operate = 3;
+constexpr uint8_t Manage = 4;
+constexpr uint8_t Administer = 5;
+}  // namespace Privilege
+
+// Lists whose entries belong to one fabric each (their 0xFE field).
+bool FabricScoped(uint32_t cluster, uint32_t attribute) {
+    return (cluster == Cluster::AccessControl && attribute == 0) || (cluster == Cluster::Binding && attribute == 0) ||
+           (cluster == Cluster::OperationalCredentials && (attribute == 0 || attribute == 1));
+}
+
+// What acting on a cluster takes: the commissioning and access clusters
+// administer the device, the rest operate it.
+uint8_t RequiredPrivilege(uint32_t cluster) {
+    switch (cluster) {
+        case Cluster::GeneralCommissioning:
+        case Cluster::OperationalCredentials:
+        case Cluster::AdministratorCommissioning:
+        case Cluster::AccessControl: return Privilege::Administer;
+        default: return Privilege::Operate;
+    }
 }
 
 std::tuple<uint16_t, uint32_t, uint32_t> ReadPath(const T::Element& path) {
@@ -176,7 +206,7 @@ bool MatterDeviceSimulator::Start(std::string& error) {
     };
     set(kRoot, Cluster::Descriptor, 0, T::Array(T::Anonymous, {T::Struct(T::Anonymous, {T::UInt(0, 0x0016), T::UInt(1, 1)})}));
     set(kRoot, Cluster::Descriptor, 1,
-        list({Cluster::Descriptor, Cluster::BasicInformation, Cluster::GeneralCommissioning,
+        list({Cluster::Descriptor, Cluster::AccessControl, Cluster::BasicInformation, Cluster::GeneralCommissioning,
               Cluster::AdministratorCommissioning, Cluster::OperationalCredentials}));
     set(kRoot, Cluster::Descriptor, 2, list({}));
     set(kRoot, Cluster::Descriptor, 3, list({kLight}));
@@ -197,11 +227,21 @@ bool MatterDeviceSimulator::Start(std::string& error) {
     set(kRoot, Cluster::GeneralCommissioning, 4, T::Boolean(0, true));
     set(kRoot, Cluster::AdministratorCommissioning, 0, T::UInt(0, 0));
     set(kRoot, Cluster::OperationalCredentials, 2, T::UInt(0, 5));
+    set(kRoot, Cluster::AccessControl, 0, T::Array(T::Anonymous));
+    set(kRoot, Cluster::AccessControl, 2, T::UInt(0, 4));   // SubjectsPerAccessControlEntry
+    set(kRoot, Cluster::AccessControl, 3, T::UInt(0, 3));   // TargetsPerAccessControlEntry
+    set(kRoot, Cluster::AccessControl, 4, T::UInt(0, 4));   // AccessControlEntriesPerFabric
     RefreshFabricAttributes();
     // Endpoint 1, the light.
     set(kLight, Cluster::Descriptor, 0, T::Array(T::Anonymous, {T::Struct(T::Anonymous, {T::UInt(0, 0x0100), T::UInt(1, 3)})}));
-    set(kLight, Cluster::Descriptor, 1, list({Cluster::Identify, Cluster::OnOff, Cluster::Descriptor}));
-    set(kLight, Cluster::Descriptor, 2, list({}));
+    if (options.OnOffClient) {
+        set(kLight, Cluster::Descriptor, 1, list({Cluster::Identify, Cluster::OnOff, Cluster::Descriptor, Cluster::Binding}));
+        set(kLight, Cluster::Descriptor, 2, list({Cluster::OnOff}));
+        set(kLight, Cluster::Binding, 0, T::Array(T::Anonymous));
+    } else {
+        set(kLight, Cluster::Descriptor, 1, list({Cluster::Identify, Cluster::OnOff, Cluster::Descriptor}));
+        set(kLight, Cluster::Descriptor, 2, list({}));
+    }
     set(kLight, Cluster::Descriptor, 3, list({}));
     set(kLight, Cluster::Identify, 0, T::UInt(0, 0));
     set(kLight, Cluster::Identify, 1, T::UInt(0, 0));
@@ -508,7 +548,8 @@ void MatterDeviceSimulator::AnswerInteraction(MatterExchange& exchange, const Ma
 }
 
 std::vector<T::Element> MatterDeviceSimulator::Reports(const std::vector<Key>& paths,
-                                                       const std::shared_ptr<MatterSession>& session) const {
+                                                       const std::shared_ptr<MatterSession>& session,
+                                                       bool fabricFiltered) const {
     // The mutex is held.
     std::vector<T::Element> reports;
     uint8_t currentFabric = 0;
@@ -525,6 +566,14 @@ std::vector<T::Element> MatterDeviceSimulator::Reports(const std::vector<Key>& p
             any = true;
             T::Element data = value;
             if (c == Cluster::OperationalCredentials && a == 5) data = T::UInt(T::Anonymous, currentFabric);
+            if (fabricFiltered && FabricScoped(c, a)) {
+                T::Element mine = T::Array(T::Anonymous);
+                for (const auto& item : data.Items) {
+                    uint64_t index = 0;
+                    if (item.GetUInt(0xFE, index) && index == currentFabric) mine.Add(item);
+                }
+                data = mine;
+            }
             const uint32_t version = dataVersions.at({e, c});
             auto report = [&](T::Element path, const T::Element& v) {
                 return T::Struct(T::Anonymous, {T::Struct(1, {T::UInt(0, version), std::move(path), T::Tagged(2, v)})});
@@ -592,13 +641,15 @@ void MatterDeviceSimulator::Read(MatterExchange& exchange, const T::Element& req
     std::vector<T::Element> reports;
     uint32_t id = 0;
     uint64_t maxInterval = 60;
+    bool filtered = true;
+    request.GetBool(subscribe ? 7 : 3, filtered);
     {
         std::lock_guard<std::mutex> lock(mutex);
         if (subscribe) {
             id = nextSubscriptionId++;
             request.GetUInt(2, maxInterval);
         }
-        reports = Reports(paths, exchange.Session());
+        reports = Reports(paths, exchange.Session(), filtered);
     }
     if (!SendReports(exchange, subscribe ? &id : nullptr, reports, !subscribe) || !subscribe) return;
     if (!exchange.Send(Protocol::InteractionModel, InteractionModel::SubscribeResponse,
@@ -619,7 +670,7 @@ void MatterDeviceSimulator::Read(MatterExchange& exchange, const T::Element& req
                                            }),
                             subscriptions.end());
     }
-    subscriptions.push_back({id, session, paths});
+    subscriptions.push_back({id, session, paths, filtered});
     Log("subscription " + std::to_string(id));
 }
 
@@ -682,8 +733,14 @@ void MatterDeviceSimulator::Write(MatterExchange& exchange, const T::Element& re
             uint8_t status = ImStatus::Ok;
             {
                 std::lock_guard<std::mutex> lock(mutex);
+                const auto session = exchange.Session();
                 if (!attributes.count({e, c, a})) {
                     status = ImStatus::UnsupportedAttribute;
+                } else if ((e == kRoot && c == Cluster::AccessControl && a == 0) || (c == Cluster::Binding && a == 0)) {
+                    // A list item path (ListIndex null) appends; a plain one replaces.
+                    status = WriteFabricList(session, e, c, *data, path->Find(5) != nullptr);
+                } else if (!Allowed(session, e, c, Privilege::Manage)) {
+                    status = ImStatus::UnsupportedAccess;
                 } else if (e == kRoot && c == Cluster::BasicInformation && (a == 5 || a == 6)) {
                     if (data->ElementType != T::Type::Utf8 || data->Data.size() > 32) status = ImStatus::ConstraintError;
                     else SetAttribute(e, c, a, T::Str(0, data->Text()));
@@ -706,6 +763,10 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
     std::lock_guard<std::mutex> lock(mutex);
     status = ImStatus::Ok;
     const bool pase = FabricOf(session) == nullptr;
+    if (!Allowed(session, endpoint, cluster, RequiredPrivilege(cluster))) {
+        status = ImStatus::UnsupportedAccess;
+        return false;
+    }
     auto errorResponse = [&](uint32_t id, uint64_t code) {
         responseId = id;
         response = T::Struct(T::Anonymous, {T::UInt(0, code), T::Str(1, "")});
@@ -820,6 +881,12 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
                 fabrics.push_back(fabric);
                 pendingRoot.clear();
                 RefreshFabricAttributes();
+                // CaseAdminSubject: the administrator's entry in the access list.
+                T::Element acl = attributes[{kRoot, Cluster::AccessControl, 0}];
+                acl.Add(T::Struct(T::Anonymous, {T::UInt(1, Privilege::Administer), T::UInt(2, 2),
+                                                 T::Array(3, {T::UInt(T::Anonymous, admin)}), T::Null(4),
+                                                 T::UInt(0xFE, fabric.Index)}));
+                SetAttribute(kRoot, Cluster::AccessControl, 0, acl);
                 return nocResponse(0, fabric.Index);
             }
             case 0x09: {   // UpdateFabricLabel
@@ -918,6 +985,136 @@ void MatterDeviceSimulator::RefreshFabricAttributes() {
     SetAttribute(kRoot, Cluster::OperationalCredentials, 3, T::UInt(0, committed));
     SetAttribute(kRoot, Cluster::OperationalCredentials, 4, roots);
     SetAttribute(kRoot, Cluster::OperationalCredentials, 5, T::UInt(0, 0));
+    // A fabric that went takes its access entries and bindings with it.
+    for (auto& [key, value] : attributes) {
+        const auto& [e, c, a] = key;
+        if (!(c == Cluster::AccessControl && a == 0) && !(c == Cluster::Binding && a == 0)) continue;
+        T::Element kept = T::Array(T::Anonymous);
+        for (const auto& item : value.Items) {
+            uint64_t index = 0;
+            item.GetUInt(0xFE, index);
+            if (std::any_of(fabrics.begin(), fabrics.end(), [&](const Fabric& f) { return f.Index == index; }))
+                kept.Add(item);
+        }
+        if (kept.Items.size() != value.Items.size()) {
+            value = kept;
+            ++dataVersions[{e, c}];
+        }
+    }
+}
+
+bool MatterDeviceSimulator::GrantsLocked(uint8_t fabricIndex, uint64_t subject, uint8_t privilege,
+                                         uint16_t endpoint, uint32_t cluster) const {
+    auto it = attributes.find({kRoot, Cluster::AccessControl, 0});
+    if (it == attributes.end()) return false;
+    const auto level = [](uint64_t p) { return p == 2 ? 1 : p; };   // ProxyView is a view
+    for (const auto& entry : it->second.Items) {
+        uint64_t index = 0, granted = 0, mode = 0;
+        if (!entry.GetUInt(0xFE, index) || index != fabricIndex) continue;
+        if (!entry.GetUInt(1, granted) || !entry.GetUInt(2, mode) || mode != 2) continue;
+        if (level(granted) < level(privilege)) continue;
+        const T::Element* subjects = entry.Find(3);
+        if (subjects && subjects->IsContainer() && !subjects->Items.empty() &&
+            std::none_of(subjects->Items.begin(), subjects->Items.end(),
+                         [&](const T::Element& s) { return s.UInt == subject; }))
+            continue;
+        const T::Element* targets = entry.Find(4);
+        if (targets && targets->IsContainer() && !targets->Items.empty() &&
+            std::none_of(targets->Items.begin(), targets->Items.end(), [&](const T::Element& t) {
+                uint64_t c = 0, e = 0;
+                const bool clusterOk = !t.GetUInt(0, c) || c == cluster;
+                const bool endpointOk = !t.GetUInt(1, e) || e == endpoint;
+                return clusterOk && endpointOk;
+            }))
+            continue;
+        return true;
+    }
+    return false;
+}
+
+bool MatterDeviceSimulator::Allowed(const std::shared_ptr<MatterSession>& session, uint16_t endpoint,
+                                    uint32_t cluster, uint8_t privilege) {
+    // A CASE session whose fabric was removed since has no entries left,
+    // so it may do nothing; only PASE - commissioning - goes unchecked.
+    for (const auto& [weak, index] : sessionFabric)
+        if (weak.lock() == session) return GrantsLocked(index, session->PeerNodeId, privilege, endpoint, cluster);
+    return true;
+}
+
+uint8_t MatterDeviceSimulator::WriteFabricList(const std::shared_ptr<MatterSession>& session, uint16_t endpoint,
+                                               uint32_t cluster, const T::Element& data, bool append) {
+    const Fabric* fabric = FabricOf(session);
+    if (!fabric) return ImStatus::UnsupportedAccess;
+    const bool acl = cluster == Cluster::AccessControl;
+    if (!Allowed(session, endpoint, cluster, acl ? Privilege::Administer : Privilege::Manage))
+        return ImStatus::UnsupportedAccess;
+    std::vector<T::Element> written;
+    if (append) written.push_back(data);
+    else if (data.IsContainer()) written = data.Items;
+    else return ImStatus::InvalidDataType;
+    for (const auto& item : written) {
+        if (item.ElementType != T::Type::Structure) return ImStatus::InvalidDataType;
+        uint64_t v = 0;
+        if (acl) {
+            uint64_t mode = 0;
+            if (!item.GetUInt(1, v) || v < 1 || v > 5 || !item.GetUInt(2, mode) || mode < 2 || mode > 3)
+                return ImStatus::ConstraintError;
+        } else {
+            const bool node = item.GetUInt(1, v), group = item.GetUInt(2, v), ep = item.GetUInt(3, v);
+            if (!((node && ep && !group) || (group && !node && !ep))) return ImStatus::ConstraintError;
+        }
+    }
+    T::Element& list = attributes[{endpoint, cluster, 0}];
+    T::Element result = T::Array(T::Anonymous);
+    size_t mine = 0;
+    for (const auto& item : list.Items) {
+        uint64_t index = 0;
+        item.GetUInt(0xFE, index);
+        if (index != fabric->Index) result.Add(item);
+        else if (append) { result.Add(item); ++mine; }
+    }
+    for (const auto& item : written) {
+        T::Element entry = item;
+        if (T::Element* index = entry.Find(0xFE)) *index = T::UInt(0xFE, fabric->Index);
+        else entry.Add(T::UInt(0xFE, fabric->Index));
+        entry.Kind = T::TagKind::Anonymous;
+        result.Add(entry);
+        ++mine;
+    }
+    if (acl && mine > 4) return ImStatus::ResourceExhausted;   // AccessControlEntriesPerFabric
+    SetAttribute(endpoint, cluster, 0, result);
+    return ImStatus::Ok;
+}
+
+bool MatterDeviceSimulator::Grants(uint8_t fabricIndex, uint64_t subject, uint8_t privilege, uint16_t endpoint,
+                                   uint32_t cluster) const {
+    std::lock_guard<std::mutex> lock(mutex);
+    return GrantsLocked(fabricIndex, subject, privilege, endpoint, cluster);
+}
+
+size_t MatterDeviceSimulator::AccessEntries(uint8_t fabricIndex) const {
+    std::lock_guard<std::mutex> lock(mutex);
+    auto it = attributes.find({kRoot, Cluster::AccessControl, 0});
+    if (it == attributes.end()) return 0;
+    return static_cast<size_t>(std::count_if(it->second.Items.begin(), it->second.Items.end(), [&](const T::Element& e) {
+        uint64_t index = 0;
+        return e.GetUInt(0xFE, index) && index == fabricIndex;
+    }));
+}
+
+std::vector<std::tuple<uint64_t, uint16_t, uint32_t>> MatterDeviceSimulator::BindingTargets() const {
+    std::lock_guard<std::mutex> lock(mutex);
+    std::vector<std::tuple<uint64_t, uint16_t, uint32_t>> out;
+    auto it = attributes.find({kLight, Cluster::Binding, 0});
+    if (it == attributes.end()) return out;
+    for (const auto& entry : it->second.Items) {
+        uint64_t node = 0, endpoint = 0, cluster = 0;
+        entry.GetUInt(1, node);
+        entry.GetUInt(3, endpoint);
+        entry.GetUInt(4, cluster);
+        out.emplace_back(node, static_cast<uint16_t>(endpoint), static_cast<uint32_t>(cluster));
+    }
+    return out;
 }
 
 void MatterDeviceSimulator::ReportChange(uint16_t endpoint, uint32_t cluster, uint32_t attribute) {
@@ -935,7 +1132,8 @@ void MatterDeviceSimulator::ReportChange(uint16_t endpoint, uint32_t cluster, ui
             for (const auto& [e, c, a] : s.Paths)
                 wanted = wanted || ((e == 0xFFFF || e == endpoint) && (c == 0xFFFFFFFF || c == cluster) &&
                                     (a == 0xFFFFFFFF || a == attribute));
-            if (wanted) outgoing.push_back({s.Id, s.Session, Reports({{endpoint, cluster, attribute}}, s.Session)});
+            if (wanted)
+                outgoing.push_back({s.Id, s.Session, Reports({{endpoint, cluster, attribute}}, s.Session, s.FabricFiltered)});
         }
     }
     for (const auto& o : outgoing) {

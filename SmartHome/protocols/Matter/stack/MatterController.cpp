@@ -1,5 +1,5 @@
 // MatterController.cpp
-// Version: 1.1.0
+// Version: 1.2.0
 // Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
@@ -401,11 +401,12 @@ bool MatterController::WithSession(uint64_t nodeId, std::string& error, Operatio
 }
 
 bool MatterController::Read(uint64_t nodeId, const std::vector<MatterPath>& paths,
-                            std::vector<MatterAttributeReport>& out, std::string& error) {
+                            std::vector<MatterAttributeReport>& out, std::string& error, bool fabricFiltered) {
     return WithSession(nodeId, error, [&](const std::shared_ptr<MatterSession>& s, std::string& e) {
         out.clear();
-        if (!MatterInteraction::Read(transport, s, paths, out, e)) return false;
-        Store(nodeId, out, true);
+        if (!MatterInteraction::Read(transport, s, paths, out, e, fabricFiltered)) return false;
+        // The cache holds what the (filtered) subscription reports.
+        if (fabricFiltered) Store(nodeId, out, true);
         return true;
     });
 }
@@ -896,6 +897,253 @@ bool MatterController::OpenCommissioningWindow(uint64_t nodeId, uint16_t seconds
 bool MatterController::CloseCommissioningWindow(uint64_t nodeId, std::string& error) {
     return Invoke(nodeId, kRootEndpoint, MatterCluster::AdministratorCommissioning, 0x02, T::Struct(T::Anonymous),
                   nullptr, error, 10000);
+}
+
+// ===== BINDINGS AND FABRICS =====
+
+namespace {
+// Access Control (9.10): privileges and authentication modes.
+constexpr uint64_t kOperate = 3;
+constexpr uint64_t kAdminister = 5;
+constexpr uint64_t kAuthCase = 2;
+
+bool UIntOf(const T::Element& e, uint64_t& out) {
+    if (e.ElementType == T::Type::Unsigned) { out = e.UInt; return true; }
+    if (e.ElementType == T::Type::Signed && e.Int >= 0) { out = static_cast<uint64_t>(e.Int); return true; }
+    return false;
+}
+
+// This controller's own entry: Administer over CASE.
+bool HasAdministrator(const T::Element& acl) {
+    for (const auto& entry : acl.Items) {
+        uint64_t privilege = 0, mode = 0;
+        if (entry.GetUInt(1, privilege) && entry.GetUInt(2, mode) && privilege == kAdminister && mode == kAuthCase)
+            return true;
+    }
+    return false;
+}
+
+// The entry a binding of `subject` to `endpoint` put there: Operate over
+// CASE, that one subject, every target on that endpoint.
+bool IsBindingGrant(const T::Element& entry, uint64_t subject, uint16_t endpoint) {
+    uint64_t privilege = 0, mode = 0, who = 0;
+    if (!entry.GetUInt(1, privilege) || !entry.GetUInt(2, mode) || privilege != kOperate || mode != kAuthCase)
+        return false;
+    const T::Element* subjects = entry.Find(3);
+    if (!subjects || subjects->Items.size() != 1 || !UIntOf(subjects->Items[0], who) || who != subject) return false;
+    const T::Element* targets = entry.Find(4);
+    if (!targets || !targets->IsContainer() || targets->Items.empty()) return false;
+    for (const auto& target : targets->Items) {
+        uint64_t ep = 0;
+        if (!target.GetUInt(1, ep) || ep != endpoint) return false;
+    }
+    return true;
+}
+
+T::Element AnonymousList(const T::Element& from) {
+    T::Element list = T::Array(T::Anonymous);
+    for (const auto& item : from.Items) list.Add(item);
+    return list;
+}
+}  // namespace
+
+bool MatterController::ReadList(uint64_t nodeId, uint16_t endpoint, uint32_t cluster, uint32_t attribute,
+                                T::Element& list, std::string& error) {
+    MatterPath path;
+    path.Endpoint = endpoint;
+    path.Cluster = cluster;
+    path.Attribute = attribute;
+    std::vector<MatterAttributeReport> reports;
+    if (!Read(nodeId, {path}, reports, error)) return false;
+    for (const auto& report : reports) {
+        if (report.Path.Endpoint != endpoint || report.Path.Cluster != cluster || report.Path.Attribute != attribute)
+            continue;
+        if (report.StatusCode != 0) {
+            error = MatterInteraction::DescribeStatus(report.StatusCode);
+            return false;
+        }
+        if (!report.Data.IsContainer()) break;
+        list = AnonymousList(report.Data);
+        return true;
+    }
+    error = "the device did not send the list";
+    return false;
+}
+
+std::vector<MatterBindingTarget> MatterController::ParseBindings(const T::Element& list) {
+    std::vector<MatterBindingTarget> out;
+    for (const auto& entry : list.Items) {
+        MatterBindingTarget b;
+        uint64_t v = 0;
+        if ((b.HasNode = entry.GetUInt(1, v))) b.Node = v;
+        if ((b.HasGroup = entry.GetUInt(2, v))) b.Group = static_cast<uint16_t>(v);
+        if ((b.HasEndpoint = entry.GetUInt(3, v))) b.Endpoint = static_cast<uint16_t>(v);
+        if ((b.HasCluster = entry.GetUInt(4, v))) b.Cluster = static_cast<uint32_t>(v);
+        out.push_back(b);
+    }
+    return out;
+}
+
+bool MatterController::Bind(uint64_t source, uint16_t sourceEndpoint, uint64_t target, uint16_t targetEndpoint,
+                            const std::vector<uint32_t>& clusters, std::string& error) {
+    MatterNodeRecord sourceRecord, targetRecord;
+    if (!GetNode(source, sourceRecord) || !GetNode(target, targetRecord)) {
+        error = "both devices must be on this controller's fabric";
+        return false;
+    }
+    if (clusters.empty()) {
+        error = "nothing to bind: no cluster given";
+        return false;
+    }
+    if (source == target && sourceEndpoint == targetEndpoint) {
+        error = "a device is not bound to itself";
+        return false;
+    }
+
+    // 1. The target lets the source operate those clusters on its endpoint.
+    T::Element acl;
+    std::string why;
+    if (!ReadList(target, kRootEndpoint, MatterCluster::AccessControl, 0, acl, why)) {
+        error = "the target's access list could not be read: " + why;
+        return false;
+    }
+    if (!HasAdministrator(acl)) {
+        // Writing a list that does not keep this controller's administrator
+        // entry would lock it out of the device for good.
+        error = "the target's access list does not show this controller as its administrator, so it is left alone";
+        return false;
+    }
+    T::Element granted = T::Array(T::Anonymous);
+    for (const auto& entry : acl.Items)
+        if (!IsBindingGrant(entry, source, targetEndpoint)) granted.Add(entry);
+    T::Element targets = T::Array(4);
+    for (uint32_t cluster : clusters)
+        targets.Add(T::Struct(T::Anonymous, {T::UInt(0, cluster), T::UInt(1, targetEndpoint), T::Null(2)}));
+    granted.Add(T::Struct(T::Anonymous, {T::UInt(1, kOperate), T::UInt(2, kAuthCase),
+                                         T::Array(3, {T::UInt(T::Anonymous, source)}), targets,
+                                         T::UInt(0xFE, targetRecord.FabricIndex)}));
+    if (!Write(target, kRootEndpoint, MatterCluster::AccessControl, 0, granted, why)) {
+        error = "the target refused the access entry: " + why;
+        return false;
+    }
+
+    // 2. The source sends to the target.
+    T::Element binding;
+    bool bound = ReadList(source, sourceEndpoint, MatterCluster::Binding, 0, binding, why);
+    if (bound) {
+        T::Element list = T::Array(T::Anonymous);
+        for (const auto& entry : binding.Items) {
+            const auto parsed = ParseBindings(T::Array(T::Anonymous, {entry}));
+            const MatterBindingTarget& b = parsed.front();
+            if (!(b.HasNode && b.Node == target && b.HasEndpoint && b.Endpoint == targetEndpoint)) list.Add(entry);
+        }
+        for (uint32_t cluster : clusters)
+            list.Add(T::Struct(T::Anonymous, {T::UInt(1, target), T::UInt(3, targetEndpoint), T::UInt(4, cluster),
+                                              T::UInt(0xFE, sourceRecord.FabricIndex)}));
+        bound = Write(source, sourceEndpoint, MatterCluster::Binding, 0, list, why);
+    }
+    if (!bound) {
+        std::string ignored;
+        Write(target, kRootEndpoint, MatterCluster::AccessControl, 0, acl, ignored);   // as it was
+        error = "the source cannot be bound (" + why + ")";
+        return false;
+    }
+    return true;
+}
+
+bool MatterController::Unbind(uint64_t source, uint16_t sourceEndpoint, uint64_t target, uint16_t targetEndpoint,
+                              std::string& error) {
+    MatterNodeRecord record;
+    if (!GetNode(source, record) || !GetNode(target, record)) {
+        error = "both devices must be on this controller's fabric";
+        return false;
+    }
+    bool changed = false;
+    std::string why;
+    T::Element binding;
+    if (ReadList(source, sourceEndpoint, MatterCluster::Binding, 0, binding, why)) {
+        T::Element list = T::Array(T::Anonymous);
+        for (const auto& entry : binding.Items) {
+            const MatterBindingTarget b = ParseBindings(T::Array(T::Anonymous, {entry})).front();
+            if (b.HasNode && b.Node == target && b.HasEndpoint && b.Endpoint == targetEndpoint) continue;
+            list.Add(entry);
+        }
+        if (list.Items.size() != binding.Items.size()) {
+            if (!Write(source, sourceEndpoint, MatterCluster::Binding, 0, list, why)) {
+                error = "the source refused: " + why;
+                return false;
+            }
+            changed = true;
+        }
+    }
+    T::Element acl;
+    if (ReadList(target, kRootEndpoint, MatterCluster::AccessControl, 0, acl, why) && HasAdministrator(acl)) {
+        T::Element list = T::Array(T::Anonymous);
+        for (const auto& entry : acl.Items)
+            if (!IsBindingGrant(entry, source, targetEndpoint)) list.Add(entry);
+        if (list.Items.size() != acl.Items.size()) {
+            if (!Write(target, kRootEndpoint, MatterCluster::AccessControl, 0, list, why)) {
+                error = "unbound, but the target still lets the source control it: " + why;
+                return false;
+            }
+            changed = true;
+        }
+    }
+    if (!changed) error = "they are not bound";
+    return changed;
+}
+
+bool MatterController::ReadFabrics(uint64_t nodeId, std::vector<MatterFabricDescriptor>& out, std::string& error) {
+    out.clear();
+    MatterPath path;
+    path.Endpoint = kRootEndpoint;
+    path.Cluster = MatterCluster::OperationalCredentials;
+    path.Attribute = 1;   // Fabrics
+    std::vector<MatterAttributeReport> reports;
+    if (!Read(nodeId, {path}, reports, error, false)) return false;
+    for (const auto& report : reports) {
+        if (report.Path.Attribute != 1) continue;
+        if (report.StatusCode != 0) {
+            error = MatterInteraction::DescribeStatus(report.StatusCode);
+            return false;
+        }
+        for (const auto& entry : report.Data.Items) {
+            MatterFabricDescriptor f;
+            uint64_t v = 0;
+            if (entry.GetUInt(0xFE, v)) f.FabricIndex = static_cast<uint8_t>(v);
+            if (entry.GetUInt(2, v)) f.VendorId = static_cast<uint16_t>(v);
+            entry.GetUInt(3, f.FabricId);
+            entry.GetUInt(4, f.NodeId);
+            entry.GetString(5, f.Label);
+            entry.GetOctets(1, f.RootPublicKey);
+            out.push_back(std::move(f));
+        }
+        return true;
+    }
+    error = "the device did not send its fabrics";
+    return false;
+}
+
+bool MatterController::RemoveFabricFromNode(uint64_t nodeId, uint8_t fabricIndex, std::string& error) {
+    MatterNodeRecord record;
+    if (!GetNode(nodeId, record)) {
+        error = "this Matter device is not on this controller's fabric";
+        return false;
+    }
+    if (fabricIndex == record.FabricIndex) {
+        error = "that is this controller's own fabric: remove the device instead";
+        return false;
+    }
+    T::Element response;
+    if (!Invoke(nodeId, kRootEndpoint, MatterCluster::OperationalCredentials, OpCreds::RemoveFabric,
+                T::Struct(T::Anonymous, {T::UInt(0, fabricIndex)}), &response, error))
+        return false;
+    uint64_t status = 1;
+    response.GetUInt(0, status);
+    if (status == 0) return true;
+    error = status == 0x0B ? "the device has no fabric with that index"
+                           : "the device refused (NOC status " + std::to_string(status) + ")";
+    return false;
 }
 
 // ===== QUERIES =====
