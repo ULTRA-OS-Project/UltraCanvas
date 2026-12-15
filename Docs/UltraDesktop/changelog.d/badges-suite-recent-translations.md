@@ -25,3 +25,6 @@
   the desktop layouts' names, and the Apps window's properties window, start
   options and messages. Drafted per language against the catalogue's terms
   and read a second time by an independent reader.
+- **German: the Apps window is *Apps-Fenster* everywhere.** Four of its
+  menu and message texts called it *Anwendungsfenster*, the word the desktop
+  also uses for any application's window.

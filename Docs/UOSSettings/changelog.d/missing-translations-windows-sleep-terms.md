@@ -14,3 +14,6 @@
 - **Widgets: the last paragraph names the cards' real buttons.** It said
   *Add widget, and Edit on each card*; a card has no Edit, its buttons are
   *Feed* and *Symbols*.
+- **German: the Apps window has one name.** The texts said *Apps-Fenster*
+  in four places and *Anwendungsfenster* in three; it is *Apps-Fenster*
+  throughout now, as the row that sets it is called.

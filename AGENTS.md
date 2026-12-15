@@ -1043,13 +1043,23 @@ and never introduce a new literal copy of one:
    `TrF`), never a bare literal in a label, a menu or a dialog — then run
    `python3 scripts/extract_ui_strings.py` so the English catalogues under
    `media/locale/en/` carry the key, and `python3
-   scripts/check_locale_catalogues.py`; CI runs that too. **A text that lands
-   in the standard set (`media/locale/en/Standard.json`) brings its
-   translations with it:** the check fails on a standard entry any language
-   lacks (a regional variant such as `pt-BR` counts its parent's), because
-   that text would show in English to everyone using that language, in
-   every application - draft them with `scripts/translate_catalogue.py`
-   (marked `machine draft … reviewed by -` like the rest). A word every
+   scripts/check_locale_catalogues.py --base origin/main`; CI runs that too.
+   **A text that lands brings its translations with it, in every language:**
+   the check fails on a standard entry (`media/locale/en/Standard.json`) any
+   language lacks, and - with `--base`, as CI runs it on a pull request - on
+   a text the branch adds to any other set, an application's or a base set,
+   that a language can show no translation for (a regional variant such as
+   `pt-BR` counts its parent's; a text a set below translates counts too).
+   Until 2026-12-15 only the standard set was held to this, and fourteen
+   applications' catalogues had grown about 1,300 texts that every language
+   showed in English. `python3 scripts/locale_gaps.py list` says what is
+   missing, `export <folder>` writes a work list per language, `check` and
+   `merge` put the translations back; `scripts/translate_catalogue.py`
+   drafts through UltraAI where a provider is configured, and where none is,
+   hand each language's list to a translator who reads that language's
+   catalogues first, then to a second reader - a short text with two
+   meanings is where a first draft goes wrong (new catalogues are marked
+   `machine draft … reviewed by -` like the rest). A word every
    application has is in `Standard.json` or a base set already (the
    proposal's appendices): an application's own catalogue holds only what
    is its own. The extractor never removes a standard text, so one the
