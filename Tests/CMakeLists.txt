@@ -1754,6 +1754,29 @@ else()
     message(STATUS "  TouchScrollTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TOUCH HOLD TEST =====
+# A finger resting on one spot gets what a right click gets there (the
+# application's TouchHoldFired): a context menu opens and the finger's release
+# clicks nothing; with no menu the release clicks; a tap, a finger that moved
+# and a mouse open none. Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TouchHoldTest...")
+    add_executable(TouchHoldTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TouchHoldTest.cpp
+    )
+    target_include_directories(TouchHoldTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TouchHoldTest PRIVATE cxx_std_20)
+    target_link_libraries(TouchHoldTest PRIVATE UltraCanvas)
+    set_target_properties(TouchHoldTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TouchHoldTest COMMAND TouchHoldTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TouchHoldTest")
+else()
+    message(STATUS "  TouchHoldTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXT ACCESSIBILITY WINDOW TEST =====
 # What a screen reader learns from a laid-out text field and text area: each
 # character's box in window coordinates, the character under a point, a

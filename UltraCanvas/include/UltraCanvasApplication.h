@@ -1,5 +1,7 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
+//                  (a context menu), and the press it ended clicks nothing (TouchHoldFired)
 // Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
 //                  scrolls it, and flings on when let go (HandleTouchScroll)
 // Version: 1.19.2 - GetInstalledFontFamilies on the installed fonts' catalogue's enumeration
@@ -26,7 +28,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -347,6 +349,21 @@ namespace UltraCanvas {
         };
         TouchFlingState touchFling;
         bool endingTouchPress = false;   // EndTouchPress's own release is going out
+
+        // ===== PRESS AND HOLD =====
+        // A finger that rests on one spot for a moment asks for what a right
+        // click gives there - a context menu, as on every touch platform. The
+        // element under it gets a right press; when one takes it, the finger's
+        // own press is ended where nothing can be clicked, and the rest of the
+        // gesture (its moves, its release) goes nowhere, so lifting the finger
+        // neither clicks what was held nor picks from the menu that opened.
+        // When nothing takes it, the press goes on and its release clicks.
+        TimerId touchHoldTimer = InvalidTimerId;
+        bool touchHeld = false;              // a hold was taken: the gesture is spent
+        bool touchHoldDispatching = false;   // the hold's own right press is going out
+        void StartTouchHold();
+        void CancelTouchHold();
+        void TouchHoldFired();
 
         // Called by DispatchEvent for every mouse event: true when the
         // gesture took it (a move of a scroll, its release, a press that
