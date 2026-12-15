@@ -925,7 +925,7 @@ void UOSSettingsWindow::BuildWidgetsPage() {
             Tr("The key is kept encrypted in a vault beside the desktop's settings, never in the "
                "settings file, and it is sent only to Finnhub."),
             Tr("The cards on the board - the news feeds and the share symbols - are chosen on the "
-               "board itself: Add widget, and Edit on each card.")}));
+               "board itself: Add widget, then Feed or Symbols on the card.")}));
 
     pages[kPageWidgets] = page;
     pageArea->AddChild(page);
