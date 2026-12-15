@@ -4,7 +4,9 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
-# Version: 0.1.12 - iPadOS: ChatCube.app, iPad only, with the providers linked in (linked/, as on Android)
+# Version: 0.1.13 - iPadOS: ChatCube.app, iPad only, with the providers linked in (linked/, as on Android)
+# Version: 0.1.12 - ChatCubeAlerts.cpp: the chime and the desktop notification of a new message; UltraMessage
+#                   (the bus the notification goes on) where there is one
 # Version: 0.1.11 - rlottie built from UltraCanvas/third_party/rlottie where the system has none (Windows, macOS)
 # Version: 0.1.10 - ChatCubeKeptChats.cpp: the kept chats on disk, encrypted with UltraCrypt
 # Version: 0.1.9 - ChatCubeLottie.cpp: Lottie stickers and animated emoji played through rlottie, when found
@@ -30,6 +32,7 @@ endif()
 
 set(CHATCUBE_SOURCES
     main.cpp
+    ui/ChatCubeAlerts.cpp
     ui/ChatCubeSettings.cpp
     ui/ChatCubeSettingsWindow.cpp
     ui/ChatCubeFeatures.cpp
@@ -123,6 +126,13 @@ target_include_directories(ChatCube PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/ui)
 target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_LIBRARY} UltraIM UltraRTC UltraNet)
+# A new message's notification on the desktop goes on the UltraMessage bus,
+# which hands it to the desktop's notification service (ChatCubeAlerts.h);
+# without it the chime and the taskbar still tell.
+if(TARGET UltraMessage)
+    target_link_libraries(ChatCube PRIVATE UltraMessage)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAVE_ULTRAMESSAGE=1)
+endif()
 # The preview picture of a video sent comes from VideoFX; without it, videos
 # go without one.
 if(TARGET VideoFX)

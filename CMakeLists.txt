@@ -892,7 +892,11 @@ endif()
 # A chat window for Claude on a Claude Pro / Max subscription: it runs the
 # official Claude Code CLI as a child process and shows its streamed output,
 # with a sign-in page that hands login to the CLI (claude auth login).
-option(BUILD_ULTRACLAUDE "Build the UltraClaude application" ON)
+# Off: UltraClaude is not built by default and not in the distribution
+# packages. -DBUILD_ULTRACLAUDE=ON builds it again (with its
+# UltraClaudeProxyEnvironmentTest); CI builds it on a pull request labelled
+# ci:UltraClaude (.github/ci-apps.json).
+option(BUILD_ULTRACLAUDE "Build the UltraClaude application" OFF)
 if(BUILD_ULTRACLAUDE)
     message(STATUS "")
     message(STATUS "── Building UltraClaude ──")

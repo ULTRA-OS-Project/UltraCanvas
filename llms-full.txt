@@ -104613,6 +104613,7 @@ FILE: Docs/Modules/FileLoader/README.md
 - [Key Functionality](#key-functionality)
   - [Generic File Loading](#generic-file-loading)
   - [Typed Object Loaders](#typed-object-loaders)
+  - [Pictures Read Upright](#pictures-read-upright)
   - [Text From Any File](#text-from-any-file)
   - [Editable Vector Documents](#editable-vector-documents)
   - [Save Settings](#save-settings)
@@ -104738,6 +104739,44 @@ and `SaveTextDocument(document, path, error, password)`,
 `SavePresentation(deck, path, error, password)` or a spreadsheet's
 `SaveToFile(path, password)` writes the file encrypted. See
 [UltraCanvasOfficeEncryption](../../UltraCanvas/UltraCanvasOfficeEncryption.md).
+
+### Pictures Read Upright
+
+A camera or phone stores a photo as its sensor read it, and the EXIF
+orientation in the file (2 to 8) says how to turn it to look right. FileLoader
+reads every picture upright by default, as a viewer shows it:
+
+- a `UCImage`: its size (`GetWidth` / `GetHeight`), its pixmaps and its pixels
+  (`GetVImage`, and so `Save` and the media viewer's adjustments);
+- a picture opened as a raster document (`UCRasterDocument::LoadFromFile`, how
+  UltraPaint opens one);
+- the readers that recognise or trace what a picture shows: OCR, the QR code
+  reader and the vectorizer.
+
+The tag goes with the turn, so a picture saved again is upright and carries no
+turn of its own; the rest of its metadata stays. What a file says about itself
+is read as stored: `PixelFX::PFXImage::FromFile` (the media viewer's metadata,
+Orientation row included) and `PixelFX::ExtractImageInfo`.
+
+A program that shows or applies the tag itself reads pictures as stored. That
+holds for the pictures read after the call; a `UCImage` already read keeps its
+orientation until it is read again.
+
+<!-- doc-check: std::string path; void ShowPicture(std::shared_ptr<UCImage> image); -->
+```cpp
+UltraCanvasFileLoader::SetReadImagesUpright(false);   // as stored, from now on
+UCImage::RemoveFromCache(path);                       // read again, not the cached one
+ShowPicture(UCImage::Get(path));                      // the sensor's size and pixels
+UltraCanvasFileLoader::SetReadImagesUpright(true);    // the default again
+```
+
+A reader that decodes a picture file with libvips itself (`vips::VImage`,
+`PixelFX::PFXImage`) passes what it decoded through
+`UltraCanvasFileLoader::OrientDecodedImage(image)`, which turns it as the
+setting says. The turn is lazy, so a reader that only wants the size decodes
+nothing. A picture opened for sequential access is passed as
+`OrientDecodedImage(image, true)`: a turn reads it out of order, so it is
+decoded into memory first.
 
 ### Text From Any File
 
