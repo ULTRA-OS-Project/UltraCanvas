@@ -1,5 +1,8 @@
 // Plugins/Charts/UltraCanvasChartElementBase.cpp
 // Base class for all chart elements with common functionality
+// Version: 1.3.2 - the title, the axis labels and the value labels at the theme's text size (ThemeTextScale):
+//                  they were a fixed 16 pt and 10 pt whatever the desktop's font size or text scale; the
+//                  title centred by its measured width (it was placed by its length in characters)
 // Version: 1.3.1 - the empty-state message in the theme's interface font at its Body size, the detail at its
 //                  Caption size, each on a line of that text's height: they were a fixed 14 pt and 12 pt in
 //                  whatever font the context had, larger than every text around a chart under a 9 pt desktop
@@ -161,6 +164,16 @@ namespace UltraCanvas {
         return bounds;
     }
 
+    double UltraCanvasChartElementBase::ThemeTextScale() const {
+        constexpr double kWrittenFor = 12.0;   // the bundled interface font's size
+        const double body = UltraCanvasTheme::Current().FontSize(ThemeTextRole::Body);
+        return body > 0 ? body / kWrittenFor : 1.0;
+    }
+
+    float UltraCanvasChartElementBase::ThemedTextSize(double points) const {
+        return static_cast<float>(std::round(points * ThemeTextScale() * 4.0) / 4.0);
+    }
+
     void UltraCanvasChartElementBase::RenderCommonBackground(IRenderContext* ctx) {
         if (!ctx) return;
 
@@ -191,10 +204,11 @@ namespace UltraCanvas {
         // Draw title using existing functions
         if (!chartTitle.empty()) {
             ctx->SetTextPaint(axisColor);
-            ctx->SetFontSize(16.0f);
+            ctx->SetFontSize(ThemedTextSize(16.0));
 
-            // Calculate center position (simplified)
-            double titleX = static_cast<double>(GetWidth()) / 2 - chartTitle.length() * 5;
+            // Centred by its width as drawn, at any size and in any script
+            const Size2Di titleSize = ctx->GetTextLineDimensions(chartTitle);
+            const double titleX = std::max(0.0, (static_cast<double>(GetWidth()) - titleSize.width) / 2.0);
             ctx->DrawText(chartTitle, Point2Dd(titleX, 0));
         }
     }
@@ -295,7 +309,7 @@ namespace UltraCanvas {
 
         ctx->SetStrokePaint(axisColor);
         ctx->SetTextPaint(axisColor);
-        ctx->SetFontSize(10.0f);
+        ctx->SetFontSize(ThemedTextSize(10.0));
 
         if (useIndexBasedPositioning) {
             // When using index-based positioning (DataLabel mode),
@@ -382,7 +396,7 @@ namespace UltraCanvas {
         if (!dataSource) return;
 
         ctx->SetTextPaint(valueLabelColor);
-        ctx->SetFontSize(valueLabelFontSize);
+        ctx->SetFontSize(ThemedTextSize(valueLabelFontSize));
 
         // Labels are placed greedily in point order: each is drawn only if its
         // bounds do not overlap a label already drawn, so dense series degrade
@@ -450,26 +464,29 @@ namespace UltraCanvas {
 
     Point2Dd UltraCanvasChartElementBase::CalculateValueLabelPosition(const Point2Dd& pointPos, size_t index, size_t totalPoints) {
         Point2Dd labelPos = pointPos;
+        // The offset clears a label of the size it was written for: as far
+        // again as the label has grown.
+        const double offset = pointRadius + valueLabelOffset * ThemeTextScale();
 
         switch (valueLabelPosition) {
             case ValueLabelPosition::LabelAbove:
-                labelPos.y -= (pointRadius + valueLabelOffset);
+                labelPos.y -= offset;
                 break;
             case ValueLabelPosition::LabelBelow:
-                labelPos.y += (pointRadius + valueLabelOffset);
+                labelPos.y += offset;
                 break;
             case ValueLabelPosition::LabelLeft:
-                labelPos.x -= (pointRadius + valueLabelOffset);
+                labelPos.x -= offset;
                 break;
             case ValueLabelPosition::LabelRight:
-                labelPos.x += (pointRadius + valueLabelOffset);
+                labelPos.x += offset;
                 break;
             case ValueLabelPosition::LabelAuto:
                 // Auto position - alternate above/below for crowded charts
                 if (totalPoints > 10 && index % 2 == 1) {
-                    labelPos.y += (pointRadius + valueLabelOffset);
+                    labelPos.y += offset;
                 } else {
-                    labelPos.y -= (pointRadius + valueLabelOffset);
+                    labelPos.y -= offset;
                 }
                 break;
         }

@@ -74,7 +74,7 @@ fits the axis to the data again.
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| chartTitle | std::string | "" | Chart title displayed above the plot area |
+| chartTitle | std::string | "" | Chart title displayed above the plot area, centred. The title, the axis labels, the value labels and the margins round the plot are sized for the bundled 12 pt interface font and follow the theme's text size from there (`ThemeTextScale()`: the theme's `Body` over 12), so a chart's text keeps its proportion to the window's under any desktop font size or text scale |
 | backgroundColor | Color | Color(255, 255, 255, 255) | Background color of entire chart - the element's own (`SetBackgroundColor` / `GetBackgroundColor` of `UltraCanvasUIElement`) |
 | plotAreaColor | Color | Color(250, 250, 250, 255) | Background color of plot area |
 | showGrid | bool | true | Whether to display grid lines |

@@ -1,6 +1,7 @@
 // core/UltraCanvasSidebarNavigation.cpp
 // The navigation column: sections, items, selection, keyboard, scrolling,
 // compact mode (UltraCanvasSidebarNavigation.h).
+// Version: 1.2.0 - rows, section headers and badges as tall as their text needs (SidebarStyle::ItemHeight ...)
 // Version: 1.1.0 - icons as a mask in the item's text colour (SidebarStyle::iconsAsMask), but an item's whose
 //                  iconInOwnColors is set
 // Version: 1.0.0
@@ -11,6 +12,19 @@
 #include <cmath>
 
 namespace UltraCanvas {
+
+    namespace {
+        // The pixels a line of `font` takes (points at the text engine's 96
+        // per inch), at `leading` times its size.
+        float LineOf(const FontStyle& font, double fallbackPoints, double leading) {
+            const double points = font.fontSize > 0 ? font.fontSize : fallbackPoints;
+            return static_cast<float>(std::ceil(points * 96.0 / 72.0 * leading));
+        }
+    }
+
+    float SidebarStyle::ItemHeight() const { return std::max(itemHeight, LineOf(itemFont, 13.0, 1.3) + 10.0f); }
+    float SidebarStyle::SectionHeight() const { return std::max(sectionHeight, LineOf(sectionFont, 11.0, 1.3) + 6.0f); }
+    float SidebarStyle::BadgeHeight() const { return std::max(badgeHeight, LineOf(badgeFont, 11.0, 1.2)); }
 
     SidebarStyle SidebarStyle::Default() {
         SidebarStyle s;
@@ -218,13 +232,13 @@ namespace UltraCanvas {
             if (!section.title.empty()) {
                 if (s > 0) y += style.sectionGap;
                 // Compact: the header shrinks to a thin separator row.
-                const float h = compact ? style.sectionGap : style.sectionHeight;
+                const float h = compact ? style.sectionGap : style.SectionHeight();
                 rows.push_back({static_cast<int>(s), -1, Rect2Df(style.paddingH, y, w, h)});
                 y += h;
             }
             for (size_t i = 0; i < section.items.size(); ++i) {
-                rows.push_back({static_cast<int>(s), static_cast<int>(i), Rect2Df(style.paddingH, y, w, style.itemHeight)});
-                y += style.itemHeight;
+                rows.push_back({static_cast<int>(s), static_cast<int>(i), Rect2Df(style.paddingH, y, w, style.ItemHeight())});
+                y += style.ItemHeight();
             }
         }
         return rows;
@@ -295,8 +309,8 @@ namespace UltraCanvas {
     void UltraCanvasSidebarNavigation::DrawBadge(IRenderContext* ctx, const std::string& text, float rightX, float centerY) {
         ctx->SetFontStyle(style.badgeFont);
         const Point2Di ts = ctx->GetTextDimension(text);
-        const float w = std::max(style.badgeMinWidth, static_cast<float>(ts.x) + 2.0f * style.badgePaddingH);
-        const float h = style.badgeHeight;
+        const float h = style.BadgeHeight();
+        const float w = std::max(std::max(style.badgeMinWidth, h), static_cast<float>(ts.x) + 2.0f * style.badgePaddingH);
         const Rect2Dd r(rightX - w, centerY - h / 2.0f, w, h);
         ctx->DrawFilledRectangle(r, style.badgeBackgroundColor, 0.0f, Colors::Transparent, h / 2.0f);
         ctx->SetTextPaint(style.badgeTextColor);
@@ -356,7 +370,7 @@ namespace UltraCanvas {
             DrawBadge(ctx, item.badgeText, right, cy);
             ctx->SetFontStyle(style.badgeFont);
             const Point2Di bs = ctx->GetTextDimension(item.badgeText);
-            right -= std::max(style.badgeMinWidth, static_cast<float>(bs.x) + 2.0f * style.badgePaddingH) + style.iconGap;
+            right -= std::max(std::max(style.badgeMinWidth, style.BadgeHeight()), static_cast<float>(bs.x) + 2.0f * style.badgePaddingH) + style.iconGap;
         }
 
         ctx->SetFontStyle(style.itemFont);
@@ -456,7 +470,7 @@ namespace UltraCanvas {
             }
             case UCEventType::MouseWheel: {
                 if (ContentHeight() <= GetHeight()) return false;
-                scrollY -= static_cast<float>(event.wheelDelta) * style.itemHeight;
+                scrollY -= static_cast<float>(event.wheelDelta) * style.ItemHeight();
                 ClampScroll();
                 RequestRedraw();
                 return true;
