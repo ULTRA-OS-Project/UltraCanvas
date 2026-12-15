@@ -24,35 +24,50 @@ Docs: [`Docs/UltraCanvas/UltraCanvasVectorCanvas.md`](../../Docs/UltraCanvas/Ult
 ```
 ┌ menu bar ─────────────────────────────────────────────────────────────┐
 ├ toolbar: new open save | undo redo | zoom- zoom+ page 100% | group … | mirror | quality ┤
-├ transform bar: reference point | X Y | W H | W% H% | lock | rotation shear | (Rotate) centre ┤
+├ option bar: the options of the tool in use, two rows high               ┤
 ├──────┬────────────────────────────────────────────┬────────────────────┤
 │ tool │  rulers                                     │ Icon (icon mode)   │
 │ pal- │ ┌──────────────────────────────────────┐    │ Colour (fill/line) │
 │ ette │ │                                       │    │   + palettes       │
-│      │ │ pasteboard, page, grid, guides,       │    │ Tool Options       │
-│      │ │ the drawing, selection handles        │    │ Gradient (Fill)    │
-│      │ │                                       │    │ Line (line tools)  │
-│      │ └──────────────────────────────────────┘    │ Layers             │
+│      │ │ pasteboard, page, grid, guides,       │    │ Gradient (Fill)    │
+│      │ │ the drawing, selection handles        │    │ Layers             │
+│      │ │                                       │    │                    │
+│      │ └──────────────────────────────────────┘    │                    │
 ├──────┴────────────────────────────────────────────┴────────────────────┤
 │ status: pointer | zoom | selection | hint                              │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-Each section of the right panel is a card - the framework's SectionCard
-group box on the section page, as UltraPaint's - with a small caption.
-The cards that belong to a tool show only while it is active: *Tool
-Options* (captioned with the tool's name, and left out for a tool without
-options), *Gradient* (the fill's ramp) with the Fill tool, and *Line* with
-Pen, Freehand and Straight Line, or with the Selector or Shape Editor while
-a line (a straight line, polyline or open path) is selected.
+The **option bar** under the toolbar shows the options of the tool picked
+in the palette on the left, and only that tool's - two rows of them, a
+caption and its field to a cell, two cells to a column:
 
-The Selector's options are four small framed sections: a *Handles* switch
-(Scale | Rotate - the rotate handles' edges skew - which follows a second
-click on the selection) with the *Rotation handle* switch under it (Dial |
-Stem, kept as `handles.rotation` in the settings file), and three rows of flat icon buttons with tooltips: *Arrange* (to front, forward, backward, to back),
-*Align* (left, centre, right | top, middle, bottom | centre on page) and
-*Distribute* (centres evenly | equal gaps). Each row is greyed until the
-selection holds enough objects for it - one, two, three.
+- **Selector**: the selection's place, size, scale and angles (the
+  *transform fields*, below), then the *handles* switch (Scale | Rotate -
+  the rotate handles' edges skew - which follows a second click on the
+  selection) with the rotation handle's (Dial | Stem, kept as
+  `handles.rotation` in the settings file) under it, and flat icon buttons
+  with tooltips: arrange (to front, forward, backward, to back) over
+  distribute (centres evenly | equal gaps), and align across (left, centre,
+  right | centre on page) over align down (top, middle, bottom). Each row
+  of buttons is greyed until the selection holds enough objects for it -
+  one, two, three.
+- **Every other tool**: its own options - what the *Tool Options* card on
+  the right held before. Zoom and Push have none, and the bar is empty.
+- **A line's options** - arrowheads, their size, a width profile and a
+  brush - follow the tool's own with Pen, Freehand and Straight Line, and
+  with the Selector or the Shape Editor while a line (a straight line, a
+  polyline or an open path) is selected; there they start with the width.
+- **Text**: the text bar, in the option bar's place.
+
+Where the options are wider than the window - a narrow window, a language
+of long words, a line selected with the Selector - an arrow shows at each
+end of the bar and moves them along; so does the wheel over the bar.
+
+The right side is the colours and the layers. Each section there is a card
+- the framework's SectionCard group box on the section page, as
+UltraPaint's - with a small caption. The *Gradient* card (the fill's ramp)
+shows with the Fill tool only.
 
 The colour picker has a list of designs in its corner - colour circle,
 slider and square, colour rectangle, or colour and brightness sliders - and
@@ -150,7 +165,7 @@ the page and move it; they go once the whole page is in view. Drag a guide
 out of a ruler; alt-drag a guide to move it; drop it back on a ruler to
 delete it.
 
-The **Line** card on the right (shown with the line tools) holds the line gallery: the width, an
+The line's options in the option bar (shown with the line tools) are the line gallery: the width, an
 arrowhead for each end (triangle, open arrow, circle, square, diamond,
 bar, and Xara's eight stock arrowheads drawn with Xara's own shapes and
 sizes) and their size, a width profile (taper to either end, both, bulge)
@@ -220,8 +235,9 @@ tab's dot marks unsaved changes; its tooltip is the file's path.
   Apply ClipView (Ctrl+K: the front shape becomes the keyhole the others
   show through), Remove ClipView, Blend or Mould, Convert to Editable
   Shapes (Ctrl+Shift+C), Snap to Pixels (Ctrl+Shift+P, in icon mode).
-- **Transform bar** (under the toolbar): the selection's X / Y, W / H,
-  scale in percent, rotation and shear, typed or stepped. The 3 x 3
+- **Transform fields** (the Selector's, at the start of the option bar):
+  the selection's X / Y, W / H, scale in percent, rotation and shear, typed
+  or stepped. The 3 x 3
   *reference point* picker on its left says which point of the selection
   the position is that of and stays put while it is resized, rotated or
   sheared; the lock button keeps the aspect ratio, for the fields and for

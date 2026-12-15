@@ -11,6 +11,8 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.19.0 - the option bar's groups (transformGroup, optionsPanel, linePanel) in a strip with
+//                  arrows at its ends (ShowOptionArrows, RelayoutOptionBar)
 // Version: 1.18.0 - ObjectCountOf: how many objects the drawing open from a file has
 //                   (MobilePC's emulator test asks it after opening an SVG)
 // Version: 1.17.0 - DocumentFonts: the drawing's fonts for the text bar's font list
@@ -54,7 +56,7 @@
 // Version: 1.5.0 - SaveToPath takes the bitmap size: Export saves every type through FileLoader
 // Version: 1.4.0 - ToolIconPath / SharedIconPath; MenuIconPath is the app's 16 px menu set
 // Version: 1.3.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -422,6 +424,8 @@ private:
     // the tools that draw lines, and with the Selector or Shape Editor while
     // a line (an open stroke) is selected.
     void UpdateToolCards();
+    void ShowOptionArrows();
+    void RelayoutOptionBar(bool fromStart);
     void RebuildLayerPanel();
     void RebuildLinePanel();
     void RefreshLineWidthPreviews();
@@ -528,16 +532,22 @@ private:
     std::shared_ptr<UltraCanvasColorPaletteManager> palettes;   // the palette rows under the picker
     std::shared_ptr<UltraCanvasGradientEditor>  ramp;
     // The right panel's cards (SectionCard group boxes, as UltraPaint's).
-    std::shared_ptr<UltraCanvasGroupBox>        optionsPanel;
+    // The option bar's groups (transformBar holds them): the options of the
+    // tool in use, and a line's
+    std::shared_ptr<ArtOptionBar>               optionsPanel;
     std::shared_ptr<UltraCanvasGroupBox>        fillPanel;
-    std::shared_ptr<UltraCanvasGroupBox>        linePanel;
+    std::shared_ptr<ArtOptionBar>               linePanel;
     std::shared_ptr<UltraCanvasGroupBox>        layersPanel;
     std::shared_ptr<UltraCanvasContainer>       layerRows;
     std::shared_ptr<UltraCanvasContainer>       statusBar;
     std::shared_ptr<UltraCanvasLabel>           statusPos, statusZoom, statusSelection, statusHint;
     std::shared_ptr<UltraCanvasSlider>          qualitySlider;
     std::shared_ptr<UltraCanvasLabel>           qualityLabel;
-    std::shared_ptr<UltraCanvasContainer>       transformBar;
+    std::shared_ptr<UltraCanvasContainer>       transformBar;     // the option bar
+    std::shared_ptr<UltraCanvasContainer>       transformGroup;   // the Selector's place, size and angles
+    std::shared_ptr<UltraCanvasContainer>       optionsDivider, lineDivider;
+    std::shared_ptr<ArtOptionStrip>             optionStrip;      // the groups, scrolled where wider than the bar
+    std::shared_ptr<UltraCanvasButton>          optionsBack, optionsOn;   // the arrows at its ends
     std::shared_ptr<UltraCanvasReferencePointPicker> referencePicker;
     std::shared_ptr<UltraCanvasSpinner>         posXBox, posYBox, sizeWBox, sizeHBox, scaleWBox, scaleHBox;
     std::shared_ptr<UltraCanvasSpinner>         rotationBox, shearBox;
