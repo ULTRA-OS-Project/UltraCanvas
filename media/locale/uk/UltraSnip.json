@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Неможливо записати відео: {0}",
   "After a snip": "Після знімка",
   "All screens together: {0} × {1} px (key A or Enter)": "Усі екрани разом: {0} × {1} px (клавіша A або Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Клавішу Print Screen утримує інша програма, тож вона й далі робить те, що задала ця програма, - зазвичай це власне сполучення для знімка екрана в робочого столу чи віконного менеджера. Приберіть Print зі сполучень клавіш цієї програми, а потім натисніть «Спробувати ще раз».",
   "Another type:": "Інший тип:",
   "Behaviour": "Поведінка",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Поведінка - чи з’являється вікно після знімка, зробленого з робочого столу.",

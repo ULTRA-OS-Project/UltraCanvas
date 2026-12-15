@@ -2,6 +2,13 @@
 // See the header. The window, the page skeleton and the controls come from
 // the framework's UltraCanvasSettingsPageKit, which UltraFiler's settings
 // window is built on too, so the two read as one family.
+// Version: 0.8.1 - the checkboxes and choices wrap a long text onto more lines and grow with it:
+//                  "Starts a snip while UltraSnip runs, instead of the system's screenshot tool" was
+//                  cut off at the page's width (a translation, longer still); a page longer than
+//                  the window scrolls instead of cutting its notes off at the foot
+// Version: 0.8.0 - After a snip: a red line under the Print Screen key's box when another program
+//                  holds the key (the desktop's or the window manager's own screenshot shortcut),
+//                  what to do about it, and Try again
 // Version: 0.7.0 - Display > Mouse pointer magnification glass: shown or not, 2x to 6x, its size;
 //                  the tree wide enough for that page's name
 // Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraSnip alone (MakeAppLookPage)
@@ -99,6 +106,8 @@ struct DialogState : public UltraCanvasSettingsWindow {
     std::shared_ptr<UltraCanvasRadio> stayHiddenRadio;
     UltraCanvasRadioGroup afterGroup;
     std::shared_ptr<UltraCanvasCheckbox> printKeyBox;
+    std::shared_ptr<UltraCanvasLabel> printKeyWarning;   // the key is another program's: shown only then
+    std::shared_ptr<UltraCanvasButton> printKeyRetry;
 
     // Display > Mouse pointer magnification glass
     std::shared_ptr<UltraCanvasCheckbox> magnifierBox;
@@ -109,16 +118,37 @@ struct DialogState : public UltraCanvasSettingsWindow {
 
     UltraSnipSettings* settings = nullptr;
     std::function<void()> onChanged;
+    std::function<std::string()> printKeyProblem;
 };
 
 std::shared_ptr<DialogState> g_dialog;
 int g_themeHandler = 0;                      // builds the open window again in the new theme
 UltraCanvasWindowBase* g_parent = nullptr;   // the window it was opened over
 
+// The Print Screen key's box with what keeps the key from UltraSnip, when
+// something does: after every change, which may have taken it or let it go
+void UpdatePrintKeyWarning(DialogState* d) {
+    const std::string problem = d->printKeyProblem ? d->printKeyProblem() : std::string();
+    const bool show = !problem.empty() && d->settings && d->settings->takePrintKey;
+    if (d->printKeyWarning) {
+        if (show) {
+            d->printKeyWarning->SetText(
+                Tr("Another program holds the Print Screen key, so it still does what that program says - "
+                   "usually the desktop's or the window manager's own screenshot shortcut. Remove Print from "
+                   "that program's keyboard shortcuts, then click Try again."));
+            d->printKeyWarning->SetTooltip(problem);
+        }
+        d->printKeyWarning->SetVisible(show);
+    }
+    if (d->printKeyRetry) d->printKeyRetry->SetVisible(show);
+    if (d->window) d->window->RequestRedraw();
+}
+
 void ApplyAndSave(DialogState* d) {
     if (d->syncing) return;
     if (d->onChanged) d->onChanged();
     if (d->settings) d->settings->Save();
+    UpdatePrintKeyWarning(d);
 }
 
 // ===== TEXT =====
@@ -166,6 +196,14 @@ PageParts MakePage(const std::string& id, const std::string& title, const std::s
     parts.page = std::make_shared<UltraCanvasContainer>(id);
     parts.page->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     parts.page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+    // A page longer than the window scrolls - a long translation, the
+    // Print Screen key's warning - rather than losing its notes off the
+    // foot. Vertically only, on the theme's scroll bar (the page's own
+    // style, as the kit's scrolling page keeps it).
+    ContainerStyle scrolling = parts.page->GetContainerStyle();
+    scrolling.autoShowScrollbars = true;
+    scrolling.autoShowHorizontalScrollbar = false;
+    parts.page->SetContainerStyle(scrolling);
 
     auto titleLabel = MakeLabel(id + "-title", title, TitleFontSize());
     titleLabel->SetFontWeight(FontWeight::Bold);
@@ -248,8 +286,13 @@ std::shared_ptr<UltraCanvasRadio> MakeChoice(const std::string& id, const std::s
     style.base.textColor = TextColor();
     style.base.textHoverColor = TextColor();
     radio->SetVisualStyle(style);
+    // A text longer than the page is wide goes on to a second line, the
+    // choice as tall as its lines - at least one control's height
+    radio->SetLabelWrap(true);
     radio->size.width = CSSLayout::Dimension::Px(width);
-    radio->size.height = CSSLayout::Dimension::Px(kControlHeight);
+    radio->size.height = CSSLayout::Dimension::Auto();
+    radio->boxConstraints = CSSLayout::BoxConstraints{};
+    radio->boxConstraints->minHeight = CSSLayout::Dimension::Px(kControlHeight);
     radio->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     return radio;
 }
@@ -264,8 +307,13 @@ std::shared_ptr<UltraCanvasCheckbox> MakeCheckbox(const std::string& id, const s
     style.base.textHoverColor = TextColor();
     box->SetVisualStyle(style);
     box->SetChecked(checked);
+    // As a choice: wrapped onto more lines where the text is longer than
+    // the page is wide, never cut off
+    box->SetLabelWrap(true);
     box->size.width = CSSLayout::Dimension::Px(width);
-    box->size.height = CSSLayout::Dimension::Px(kControlHeight);
+    box->size.height = CSSLayout::Dimension::Auto();
+    box->boxConstraints = CSSLayout::BoxConstraints{};
+    box->boxConstraints->minHeight = CSSLayout::Dimension::Px(kControlHeight);
     box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     box->onStateChanged = [onChange](CheckedState, CheckedState now) {
         if (onChange) onChange(now == CheckedState::Checked);
@@ -682,6 +730,17 @@ std::shared_ptr<UltraCanvasContainer> BuildAfterSnipPage(DialogState* d) {
         ApplyAndSave(d);
     });
     parts.body->AddChild(d->printKeyBox);
+    d->printKeyWarning = MakeText("snip-set-printkey-warning", "", kTextWidth, TextFontSize(),
+                                  UltraCanvasTheme::Current().roles.danger);
+    parts.body->AddChild(d->printKeyWarning);
+    // Asked again once the other program has let it go (ApplyPrintKey
+    // tries whenever the key is wanted and not held)
+    d->printKeyRetry = MakeButton("snip-set-printkey-retry", Tr("Try again"), 160, [d]() {
+        if (d->onChanged) d->onChanged();
+        UpdatePrintKeyWarning(d);
+    });
+    parts.body->AddChild(d->printKeyRetry);
+    UpdatePrintKeyWarning(d);
     d->resets[kPageAfterSnip] = PageReset{Tr("Restore defaults"), 170, [d]() {
         if (!d->settings) return;
         d->settings->ResetBehaviour();
@@ -851,10 +910,12 @@ void BuildDialog(DialogState* d, UltraCanvasWindowBase* parent) {
 } // namespace
 
 void UltraSnipSettingsDialog::Show(UltraCanvasWindowBase* parent, UltraSnipSettings* settings,
-                                   std::function<void()> onChanged) {
+                                   std::function<void()> onChanged, std::function<std::string()> printKeyProblem) {
     if (g_dialog && g_dialog->window && !g_dialog->closed) {
         g_dialog->settings = settings;
         g_dialog->onChanged = std::move(onChanged);
+        g_dialog->printKeyProblem = std::move(printKeyProblem);
+        UpdatePrintKeyWarning(g_dialog.get());
         g_dialog->window->Show();
         g_dialog->window->RaiseAndFocus();
         return;
@@ -862,6 +923,7 @@ void UltraSnipSettingsDialog::Show(UltraCanvasWindowBase* parent, UltraSnipSetti
     auto d = std::make_shared<DialogState>();
     d->settings = settings;
     d->onChanged = std::move(onChanged);
+    d->printKeyProblem = std::move(printKeyProblem);
     g_dialog = d;
     g_parent = parent;
     BuildDialog(d.get(), parent);

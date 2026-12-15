@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Er kan geen video worden opgenomen: {0}",
   "After a snip": "Na een knipsel",
   "All screens together: {0} × {1} px (key A or Enter)": "Alle schermen samen: {0} × {1} px (toets A of Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Een ander programma houdt de Print Screen-toets vast, dus die doet nog wat dat programma zegt - meestal de eigen schermafdruksneltoets van het bureaublad of de vensterbeheerder. Haal Print weg uit de sneltoetsen van dat programma en klik daarna op Opnieuw proberen.",
   "Another type:": "Ander type:",
   "Behaviour": "Gedrag",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Gedrag - of het venster verschijnt na een knipsel dat vanaf het bureaublad is gemaakt.",

@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "ビデオを録画できません: {0}",
   "After a snip": "キャプチャ後",
   "All screens together: {0} × {1} px (key A or Enter)": "すべての画面をまとめて: {0} × {1} px (キー A または Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "別のプログラムが Print Screen キーを使っているため、キーはそのプログラムの設定どおりに動きます。多くはデスクトップやウィンドウマネージャー自身のスクリーンショット用ショートカットです。そのプログラムのキーボードショートカットから Print を外してから、[再試行] をクリックしてください。",
   "Another type:": "その他の形式:",
   "Behaviour": "動作",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "動作 - デスクトップから撮ったキャプチャの後にウィンドウを表示するかどうか。",

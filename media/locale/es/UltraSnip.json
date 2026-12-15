@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "No se puede grabar un vídeo: {0}",
   "After a snip": "Tras una captura",
   "All screens together: {0} × {1} px (key A or Enter)": "Todas las pantallas juntas: {0} × {1} px (tecla A o Intro)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Otro programa tiene la tecla Impr Pant, así que sigue haciendo lo que ese programa dice: normalmente el atajo de captura de pantalla del escritorio o del gestor de ventanas. Quite Impr Pant de los atajos de teclado de ese programa y luego haga clic en Reintentar.",
   "Another type:": "Otro tipo:",
   "Behaviour": "Comportamiento",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Comportamiento - si la ventana aparece tras una captura hecha desde el escritorio.",
