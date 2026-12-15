@@ -35,16 +35,18 @@ Changelog and version: [`Docs/SmartHomeCenter/CHANGELOG.md`](../../Docs/SmartHom
 | **Device** | One device: its controls, every detail, its name, room and removal, and tabs: its last 24 hours of readings as a chart, and - where the device can - the devices it switches directly (*Linked devices*), the other apps it is shared with (*Shared with*) and the settings it keeps itself (*Device settings*). A device that stopped answering gets a banner to replace it with a new one. Opens from the inspector, Devices and Rooms. |
 | **Scenes** | A card per scene (run, edit, delete), an editor for the actions, and *Capture current state*. |
 | **Energy** | The metered plugs, live: a bar per plug drawing power, biggest first (idle plugs are left out and counted), and what each has metered so far. |
-| **Network** | The map of the radios (the module's `SmartHomeNetworkTopology`): a card per device - its icon, name and room - linked to a router of its radio, in its own room where there is one. Force, radial or tree layout and a filter by radio; zoomed far out, icons only, named on hover. Double-click a device to open it. |
+| **Network** | The map of the radios (the module's `SmartHomeNetworkTopology`): a card per device - its icon, name and room - under the router it hangs off, with this computer's adapter at the root, as the routers' own neighbour tables say; each link coloured and labelled with how well the two hear each other (0-255: strong, fair, weak). A radio that keeps no such tables gets guessed links to a router of its radio, drawn grey. *Measure links* asks the routers again (also when the page opens and the last reading is ten minutes old). Force, radial or tree layout and a filter by radio; zoomed far out, icons only, named on hover. Double-click a device to open it. |
 | **Activity** | What happened since the window opened, newest first: switches, locks, sensors, scenes, automations, pairing. |
-| **Settings** | Where the home is (for sunrise and sunset), the data file and a backup of it, the radios this build carries. |
+| **Settings** | Where the home is (for sunrise and sunset); *Who is home*: a home / away switch per person, adding and removing people, and *Let phones say who is home* - a shortcut address or OwnTracks on each phone reports arrivals and departures over the home network, with a token; the data file and a backup of it, the radios this build carries. |
 
 The first start of a home opens *Getting started*: welcome, location, rooms
 to tick, radios.
 
 Tiles take the colour of what the device is doing: amber for light and
 power, coral for heating, green for an open lock or blind, blue for a sensor
-reporting, red for an alarm or a device that stopped answering.
+reporting, red for an alarm or a device that stopped answering. A reading the
+device has not reported yet - a thermostat just paired, a blind that has not
+said where it is - shows "—", not 0.
 
 ## Layout
 

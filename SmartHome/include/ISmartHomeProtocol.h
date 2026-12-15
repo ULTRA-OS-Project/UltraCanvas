@@ -1,5 +1,6 @@
 // driver/smarthome/protocols/ISmartHomeProtocol.h
 // Smart Home Protocol Interface - Abstract Base for All Protocol Implementations
+// Version: 1.2.0 - GetRadioLinks / RefreshRadioLinks
 // Version: 1.1.0 - device parameters, failed devices and their replacement
 // Version: 1.0.0
 // Last Modified: 2025-12-08
@@ -230,6 +231,11 @@ public:
     // A new device in its place, under its id: true once the backend waits
     // for the new device; it then joins as a paired device does.
     virtual bool ReplaceFailedDevice(const std::string& deviceId) { return false; }
+
+    // --- The mesh's own tables: who hears whom, how well (SmartHomeRadioLink) ---
+    virtual std::vector<SmartHomeRadioLink> GetRadioLinks() const { return {}; }
+    // Reads them again; blocks while the routers answer.
+    virtual bool RefreshRadioLinks() { return false; }
 
     // --- OTA firmware update (SupportsOTA) ---
     virtual bool StartOTAUpdate(const std::string& deviceId, const std::string& imagePath) { return false; }

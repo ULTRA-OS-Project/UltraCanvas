@@ -301,6 +301,40 @@ that came with it:
   with, Device settings, and a banner to replace a device that stopped
   answering).
 
+### Readings, the mesh and who is home (2026-12-15)
+
+- **A reading not reported yet is not 0.** `ISmartHomeDevice::HasReading`
+  (and `SmartHomeAPI::HasReading`, the thermostat state's
+  `HasCurrentTemperature` / `HasTargetTemperature` / `HasHumidity`, the
+  sensor reading's `HasValue`) says whether a device has reported a
+  temperature, set point, humidity, position, tilt or value. Every backend
+  answers it from what it holds: the Zigbee and Matter attribute caches, the
+  Z-Wave command-class values, the KNX group objects. An automation
+  condition on a reading not reported yet is false rather than a comparison
+  with 0, and the history skips it. The simulated home's replaced device
+  reports two seconds after joining, so the tests see both sides.
+- **The mesh as the routers measured it.** `SmartHomeAPI::GetRadioLinks` /
+  `RefreshRadioLinks`: who hears whom and how well (0-255), and who is whose
+  parent or child, from the neighbour tables (Zigbee `Mgmt_Lqi`, and the
+  simulated home's own). `SmartHomeNetworkTopology` draws them: this
+  computer's adapter, each device under its parent, link quality as colour
+  and figure; a radio with no tables keeps the guessed router links, drawn
+  grey. Its words can be translated (`SetWords`).
+- **Phones say who is home.** `SmartHomeAPI::StartPresenceHook` listens on
+  the home network for a shortcut opening `/presence?person=…&state=home`
+  and for OwnTracks posting to `/owntracks`; a token of at least 16
+  characters on every request (query, Basic sign-in or Bearer), 16 KB and
+  five seconds a connection, one connection at a time. Plain HTTP, for the
+  home network. `tests/PresenceHookTest.cpp` covers the request forms, the
+  token, the limits, a real connection on the loopback and the facade.
+  SmartHome Center's Settings page has a switch per person and turns the
+  hook on.
+
+Not done here: HTTPS for the hook (behind a reverse proxy it works now),
+OwnTracks' encrypted payloads (`_type: encrypted`, libsodium secretbox), and
+the link figures of Z-Wave (its routing table has no link quality) and
+Matter over Thread (the border router's `NeighborTable`).
+
 The `MatterProtocol::SubscribeAttribute` callbacks that were never called
 (noted here before) have been dispatched from `OnAttribute` since the Matter
 backend moved to the in-tree stack.
@@ -597,8 +631,9 @@ a home-sized network; the stack routes on its own), OTA image serving
 (`StartOTAUpdate` returns false, as it always did), and Green Power —
 `EnableGreenPowerProxy(true)` and `AddGreenPowerDevice` used to return
 true while only setting a flag and storing a key; they now return false and
-say why. `GetTopology` still reports only what the interview found, not the
-neighbour tables (`Mgmt_Lqi_req` is not sent).
+say why. Since 2026-12-15 `RefreshTopology` reads the neighbour and routing
+tables (`Mgmt_Lqi_req`, `Mgmt_Rtg_req`) and `GetTopology` / `GetRadioLinks`
+report them.
 
 **None of it has met a real NCP.** It is verified by compilation and by the
 framing and layout tests. First contact with hardware should be at 115200 8N1

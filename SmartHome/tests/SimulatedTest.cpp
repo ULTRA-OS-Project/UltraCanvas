@@ -15,8 +15,10 @@
 // Author: UltraCanvas Framework
 #include "UltraCanvasSmartHome.h"
 #include "SimulatedProtocol.h"
+#include "UltraCanvasSmartHomeManager.h"
 
 #include <algorithm>
+#include <map>
 #include <atomic>
 #include <chrono>
 #include <clocale>
@@ -290,6 +292,61 @@ int main() {
         Check(SMARTHOME_API.GetDevice(valve).Name == "Office heating" && SMARTHOME_API.GetDevices().size() == 30,
               "under the same id and name, no device added");
         Check(SMARTHOME_API.GetDeviceParameters(valve).empty(), "its settings are the new device's, not read yet");
+
+        // ----- Until it reports, the new device has no readings: not 0 °C.
+        const SmartHomeThermostatState fresh = SMARTHOME_API.GetThermostatState(valve);
+        Check(!fresh.HasCurrentTemperature && !fresh.HasTargetTemperature && !fresh.HasHumidity &&
+                  !SMARTHOME_API.HasReading(valve, "temperature"),
+              "the new valve has reported no temperature yet");
+        Check(!SmartHomeManager::Instance().ReadDeviceAttribute(valve, "temperature") &&
+                  SmartHomeManager::Instance().ReadDeviceAttribute(valve, "mode"),
+              "a condition on its temperature cannot be read; one on its mode can");
+        sim->Advance(1.0);
+        Check(!SMARTHOME_API.HasReading(valve, "temperature"), "still none after a second");
+        sim->Advance(1.5);
+        Check(WaitFor([&] { return SMARTHOME_API.GetThermostatState(valve).HasCurrentTemperature; }),
+              "it reports two seconds after joining");
+        Check(SMARTHOME_API.GetThermostatState(valve).CurrentTemperature > 5.0f &&
+                  SmartHomeManager::Instance().ReadDeviceAttribute(valve, "temperature"),
+              "with a room's temperature, which a condition can read");
+        Check(SMARTHOME_API.HasReading(IdOf("Patio blinds"), "position") &&
+                  SMARTHOME_API.GetSensorReading(IdOf("Hallway motion")).HasValue,
+              "a blind that has reported has a position; an event sensor at rest has a reading");
+        Check(!SMARTHOME_API.HasReading("no-such-device", "position"), "a device the home does not have has none");
+    }
+
+    // ----- The mesh as the routers report it: every device under one
+    // parent, with how well it is heard; one that stops answering drops out.
+    {
+        Check(SMARTHOME_API.RefreshRadioLinks(), "the simulated routers' tables are read");
+        auto radio = SMARTHOME_API.GetRadioLinks();
+        std::map<std::string, int> parents;
+        bool fromAdapter = false;
+        const SmartHomeRadioLink* gate = nullptr;
+        for (const auto& l : radio) {
+            if (l.Protocol != SmartHomeProtocolType::Simulated || l.LinkQuality < 0 || l.LinkQuality > 255) {
+                Check(false, "every link is the simulator's, with a link quality of 0-255");
+                break;
+            }
+            if (l.Relation != SmartHomeLinkRelation::Child) continue;
+            ++parents[l.ToDeviceId];
+            if (l.FromDeviceId.empty()) fromAdapter = true;
+            if (l.ToDeviceId == IdOf("Garden gate")) gate = &l;
+        }
+        bool once = parents.size() == SMARTHOME_API.GetDevices().size();
+        for (const auto& [id, count] : parents) once = once && count == 1;
+        Check(once, "each of the 30 devices hangs off exactly one parent");
+        Check(fromAdapter, "the routers hang off this computer's adapter (an empty id)");
+        Check(gate && gate->LinkQuality == 64, "the garden gate, at the far end of the garden, is heard at 64");
+        const std::string blinds = IdOf("Patio blinds");
+        SMARTHOME_API.SendCommand({blinds, "simulateOffline", {}});
+        Check(WaitFor([&] { return !SMARTHOME_API.GetDevice(blinds).Reachable; }), "the blinds stop answering");
+        radio = SMARTHOME_API.GetRadioLinks();
+        Check(std::none_of(radio.begin(), radio.end(),
+                           [&](const SmartHomeRadioLink& l) { return l.FromDeviceId == blinds || l.ToDeviceId == blinds; }),
+              "a device that stopped answering is in no table");
+        SMARTHOME_API.SendCommand({blinds, "simulateOnline", {}});
+        Check(WaitFor([&] { return SMARTHOME_API.GetDevice(blinds).Reachable; }), "and answer again");
     }
 
     // ----- Pairing finds a device after a few seconds.

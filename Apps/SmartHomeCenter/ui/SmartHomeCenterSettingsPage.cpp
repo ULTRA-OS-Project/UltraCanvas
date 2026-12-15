@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterSettingsPage.cpp
+// Version: 0.7.0 - who is home: a switch per person, and phones that report it (the presence hook)
 // Version: 0.6.0 - KNX: the installation's group addresses imported from ETS, a gateway named by hand
 // Version: 0.5.0 - type sizes from the theme (Type), its words through Tr; the cards as tall as their content
 // Version: 0.4.0 - a dark look: the texts take the colours of the look in force
@@ -10,6 +11,7 @@
 #include "SmartHomeCenterStyle.h"
 
 #include "UltraCanvasAppLookChoice.h"
+#include "UltraCanvasClipboard.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
@@ -26,6 +28,28 @@ using namespace UltraCanvas;
 using namespace UltraCanvas::SmartHome;
 
 namespace SmartHomeCenter {
+
+namespace {
+
+// Where a phone's requests go when the person has not picked a port.
+constexpr int kPhonesPort = 8765;
+
+// A read-only input takes no SetText: lifted for the moment it is filled.
+void ShowReadOnly(const std::shared_ptr<UltraCanvasTextInput>& input, const std::string& text) {
+    if (input->GetText() == text) return;
+    input->SetReadOnly(false);
+    input->SetText(text);
+    input->SetReadOnly(true);
+}
+
+// "14:02" today, a date and time before.
+std::string SinceText(int64_t since) {
+    if (since <= 0) return {};
+    const int64_t now = NowSeconds();
+    return now - since < 20 * 3600 ? ShortClockText(since) : DateTimeText(since);
+}
+
+}  // namespace
 
 void FillRadioList(const std::shared_ptr<UltraCanvasContainer>& list, const std::string& idPrefix) {
     auto& api = SmartHomeAPI::Instance();
@@ -108,6 +132,116 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
     coords->AddChild(sunText);
     where->AddChild(coords);
 
+    // Who is home: for automations that run when someone arrives or leaves,
+    // or only while nobody is home.
+    auto people = card("shcSetPeople", Tr("WHO IS HOME"));
+    people->AddChild(Paragraph("shcSetPeopleNote",
+        Tr("For automations that run when someone arrives or leaves, or only while nobody is home. Switch a "
+           "person here, or let their phone say it (below)."), Type::Body, Palette::Muted));
+    peopleList = Column("shcSetPeopleList", 6);
+    peopleList->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
+    peopleList->layoutItem.SetFlexShrink(0);
+    people->AddChild(peopleList);
+    RebuildPeople();
+    auto addRow = Row("shcSetPersonAdd", 10);
+    Fixed(addRow, -1, 38);
+    addRow->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    personName = MakeInput("shcSetPersonName", "", Tr("Name"));
+    personName->onEnterPressed = [this](const std::string&) { AddPerson(); return true; };
+    Fixed(personName, 200, 36);
+    addRow->AddChild(personName);
+    auto addPerson = MakeButton("shcSetPersonAddButton", Tr("Add person"), ButtonKind::Secondary, 36);
+    addPerson->SetOnClick([this]() { AddPerson(); });
+    addRow->AddChild(addPerson);
+    people->AddChild(addRow);
+
+    // Phones: a shortcut that opens an address, or OwnTracks.
+    auto phonesRow = Row("shcSetPhonesRow", 10);
+    Fixed(phonesRow, -1, 32);
+    phonesRow->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    phonesSwitch = MakeSwitch("shcSetPhonesOn", false);
+    phonesSwitch->onStateChanged = [this](CheckedState, CheckedState now) {
+        if (syncing) return;
+        int port = kPhonesPort;
+        std::string token;
+        bool wasOn = false;
+        if (!SmartHomeAPI::Instance().GetPresenceHookSettings(port, token, wasOn) || port == 0) port = kPhonesPort;
+        if (token.size() < 16) token = SmartHomeAPI::NewPresenceToken();
+        SetPhones(now == CheckedState::Checked, port, token);
+    };
+    phonesRow->AddChild(phonesSwitch);
+    auto phonesLabel = Text("shcSetPhonesLabel", Tr("Let phones say who is home, over this network"), Type::Body, Palette::Ink);
+    phonesLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+    phonesRow->AddChild(phonesLabel);
+    people->AddChild(phonesRow);
+
+    phonesBlock = Column("shcSetPhones", 8);
+    Fixed(phonesBlock, -1, -1);
+    phonesBlock->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    phonesBlock->AddChild(Paragraph("shcSetPhonesShortcutNote",
+        Tr("A shortcut or automation on the phone opens this address when its owner arrives - and with "
+           "state=away when they leave. Put the person's name in place of NAME:"), Type::Body, Palette::Muted));
+    phonesShortcut = Paragraph("shcSetPhonesShortcut", "", Type::Body, Palette::Ink);
+    phonesBlock->AddChild(phonesShortcut);
+    phonesOwnTracks = Paragraph("shcSetPhonesOwnTracks", "", Type::Body, Palette::Muted);
+    phonesBlock->AddChild(phonesOwnTracks);
+    auto settingsRow = Row("shcSetPhonesSettings", 10);
+    Fixed(settingsRow, -1, 38);
+    settingsRow->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto portLabel = Text("shcSetPhonesPortLabel", Tr("Port"), Type::Body, Palette::Muted);
+    portLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+    settingsRow->AddChild(portLabel);
+    phonesPort = MakeInput("shcSetPhonesPort", "", std::to_string(kPhonesPort));
+    Fixed(phonesPort, 80, 36);
+    settingsRow->AddChild(phonesPort);
+    auto tokenLabel = Text("shcSetPhonesTokenLabel", Tr("Token"), Type::Body, Palette::Muted);
+    tokenLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+    settingsRow->AddChild(tokenLabel);
+    phonesToken = MakeInput("shcSetPhonesToken", "", "");
+    phonesToken->SetReadOnly(true);
+    Fixed(phonesToken, 290, 36);
+    settingsRow->AddChild(phonesToken);
+    auto apply = MakeButton("shcSetPhonesApply", Tr("Use this port"), ButtonKind::Secondary, 36);
+    apply->SetOnClick([this]() {
+        double number = 0;
+        if (!TryParseFloat(phonesPort->GetText(), number) || number < 1 || number > 65535 || number != static_cast<int>(number)) {
+            UltraCanvasDialogManager::ShowInformation(Tr("A port is a whole number from 1 to 65535, such as 8765."),
+                                                      Tr("Port"), nullptr, host.DialogParent());
+            return;
+        }
+        const std::string token = phonesToken->GetText();
+        SetPhones(true, static_cast<int>(number), token.size() < 16 ? SmartHomeAPI::NewPresenceToken() : token);
+    });
+    settingsRow->AddChild(apply);
+    phonesBlock->AddChild(settingsRow);
+    auto copyRow = Row("shcSetPhonesCopy", 10);
+    Fixed(copyRow, -1, 38);
+    copyRow->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto copyAddress = MakeButton("shcSetPhonesCopyAddress", Tr("Copy the address"), ButtonKind::Secondary, 36);
+    copyAddress->SetOnClick([this]() { Copy(phonesShortcut->GetText(), true); });
+    copyRow->AddChild(copyAddress);
+    auto copyToken = MakeButton("shcSetPhonesCopyToken", Tr("Copy the token"), ButtonKind::Secondary, 36);
+    copyToken->SetOnClick([this]() { Copy(phonesToken->GetText(), true); });
+    copyRow->AddChild(copyToken);
+    auto newToken = MakeButton("shcSetPhonesNewToken", Tr("New token"), ButtonKind::Secondary, 36);
+    newToken->SetOnClick([this]() {
+        int port = kPhonesPort;
+        std::string token;
+        bool on = false;
+        SmartHomeAPI::Instance().GetPresenceHookSettings(port, token, on);
+        SetPhones(true, port == 0 ? kPhonesPort : port, SmartHomeAPI::NewPresenceToken());
+        host.Note(Tr("A new token for the phones: the old one no longer works"));
+    });
+    copyRow->AddChild(newToken);
+    phonesBlock->AddChild(copyRow);
+    phonesStatus = Text("shcSetPhonesStatus", "", Type::Body, Palette::Ink);
+    phonesBlock->AddChild(phonesStatus);
+    phonesBlock->AddChild(Paragraph("shcSetPhonesWarning",
+        Tr("Plain HTTP, for the home network only: do not open this port to the internet. Whoever has the "
+           "token can say who is home - and so set off what runs on arriving or leaving."),
+        Type::Body, Palette::Muted));
+    people->AddChild(phonesBlock);
+
     // The home's data.
     auto data = card("shcSetData", Tr("THE HOME'S DATA"));
     storeText = Paragraph("shcSetStore", "", Type::Body, Palette::Ink);
@@ -188,6 +322,9 @@ void SettingsPage::Refresh() {
                            : host.IsDemoHome() ? TrF("Kept in {0}  (the demo home's own file)", path)
                                                : TrF("Kept in {0}", path));
     FillRadioList(radios, "shcSetRadio_");
+
+    PresenceChanged();
+    UpdatePhones();
 
     // The demo home is simulated devices only.
     knxBlock->SetVisible(!host.IsDemoHome());
@@ -276,6 +413,170 @@ void SettingsPage::ImportKnxGroupAddresses() {
         host.Note(TrN("Imported KNX group addresses: {n} device", "Imported KNX group addresses: {n} devices", devices));
         Refresh();
     });
+}
+
+// ===== WHO IS HOME =====
+
+void SettingsPage::PresenceChanged() {
+    if (!peopleList) return;
+    const auto people = SmartHomeAPI::Instance().GetPresence();
+    std::string signature;
+    for (const auto& p : people) signature += p.Person + "\n";
+    if (signature != peopleSignature) {
+        peopleSignature = signature;
+        RebuildPeople();
+    }
+    syncing = true;
+    for (const auto& p : people) {
+        auto row = personRows.find(p.Person);
+        if (row == personRows.end()) continue;
+        row->second.home->SetChecked(p.AtHome);
+        const std::string since = SinceText(p.Since);
+        row->second.since->SetText(since.empty() ? (p.AtHome ? Tr("Home") : Tr("Away"))
+                                   : p.AtHome ? TrF("Home since {0}", since) : TrF("Away since {0}", since));
+    }
+    syncing = false;
+}
+
+void SettingsPage::RebuildPeople() {
+    peopleList->ClearChildren();
+    personRows.clear();
+    const auto people = SmartHomeAPI::Instance().GetPresence();
+    if (people.empty()) {
+        peopleList->AddChild(Paragraph("shcSetPeopleNone",
+            Tr("Nobody yet. Add the people who live here - or their phones add them with their first report."),
+            Type::Body, Palette::Muted));
+    }
+    int n = 0;
+    for (const auto& p : people) {
+        const std::string id = "shcSetPerson" + std::to_string(n++);
+        auto row = Row(id, 12);
+        Fixed(row, -1, 34);
+        row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        auto home = MakeSwitch(id + "Home", p.AtHome);
+        const std::string name = p.Person;
+        home->onStateChanged = [this, name](CheckedState, CheckedState now) {
+            if (syncing) return;
+            SmartHomeAPI::Instance().SetPersonPresence(name, now == CheckedState::Checked);
+            PresenceChanged();
+        };
+        row->AddChild(home);
+        auto who = Text(id + "Name", name, Type::Body, Palette::Ink, true);
+        who->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+        Fixed(who, 160, -1);
+        row->AddChild(who);
+        auto since = Text(id + "Since", "", Type::Body, Palette::Muted);
+        since->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+        Grow(since);
+        row->AddChild(since);
+        auto remove = MakeButton(id + "Remove", Tr("Remove"), ButtonKind::Quiet, 32);
+        remove->SetOnClick([this, name]() {
+            SmartHomeAPI::Instance().RemovePerson(name);
+            host.Note(TrF("{0} is no longer followed", name));
+            PresenceChanged();
+        });
+        row->AddChild(remove);
+        peopleList->AddChild(row);
+        personRows[name] = PersonRow{home, since};
+    }
+    peopleList->RequestRedraw();
+}
+
+void SettingsPage::AddPerson() {
+    std::string name = personName->GetText();
+    const auto first = name.find_first_not_of(" \t");
+    const auto last = name.find_last_not_of(" \t");
+    name = first == std::string::npos ? std::string() : name.substr(first, last - first + 1);
+    if (name.empty()) return;
+    // Added at the computer: home. The phone or the switch says otherwise.
+    if (!SmartHomeAPI::Instance().SetPersonPresence(name, true)) return;
+    personName->SetText("");
+    host.Note(TrF("{0} added to who is home", name));
+    PresenceChanged();
+}
+
+std::string SettingsPage::RestorePhones() {
+    auto& api = SmartHomeAPI::Instance();
+    int port = 0;
+    std::string token;
+    bool on = false;
+    if (!api.GetPresenceHookSettings(port, token, on) || !on) return {};
+    std::string error;
+    return api.StartPresenceHook(port, token, &error) ? std::string() : error;
+}
+
+void SettingsPage::SetPhones(bool on, int port, const std::string& token) {
+    auto& api = SmartHomeAPI::Instance();
+    phonesError.clear();
+    if (!on) {
+        api.StopPresenceHook();
+        host.Note(Tr("Phones no longer say who is home"));
+    } else {
+        std::string error;
+        if (api.StartPresenceHook(port, token, &error)) {
+            host.Note(TrF("Phones can say who is home, on port {0}", std::to_string(api.GetPresenceHookStatus().Port)));
+        } else {
+            phonesError = TrF("Could not listen on port {0} - another program may use it. Choose another port.",
+                              std::to_string(port));
+            phonesPort->SetText(std::to_string(port));
+            ShowReadOnly(phonesToken, token);
+        }
+    }
+    UpdatePhones();
+}
+
+void SettingsPage::UpdatePhones() {
+    if (!phonesSwitch) return;
+    const SmartHomePresenceHookStatus status = SmartHomeAPI::Instance().GetPresenceHookStatus();
+    int port = 0;
+    std::string token;
+    bool on = false;
+    SmartHomeAPI::Instance().GetPresenceHookSettings(port, token, on);
+    syncing = true;
+    phonesSwitch->SetChecked(status.Running || !phonesError.empty());
+    syncing = false;
+    phonesBlock->SetVisible(status.Running || !phonesError.empty());
+    if (!status.Running) {
+        phonesStatus->SetText(phonesError);
+        phonesBlock->RequestRedraw();
+        return;
+    }
+    // This computer as the phone reaches it: its first network address.
+    const std::string address = status.Addresses.empty() ? std::string("localhost") : status.Addresses.front();
+    const std::string base = "http://" + address + ":" + std::to_string(status.Port);
+    phonesShortcut->SetText(base + "/presence?person=NAME&state=home&token=" + token);
+    phonesOwnTracks->SetText(TrF("OwnTracks: HTTP mode, URL {0}, the person's name as user name and the token as password.",
+                                 base + "/owntracks"));
+    if (!phonesPort->IsFocused()) phonesPort->SetText(std::to_string(status.Port));
+    ShowReadOnly(phonesToken, token);
+    Tick();
+}
+
+void SettingsPage::Tick() {
+    if (!phonesStatus) return;
+    const SmartHomePresenceHookStatus status = SmartHomeAPI::Instance().GetPresenceHookStatus();
+    if (!status.Running) return;
+    std::string text;
+    if (status.LastRequestAt == 0) {
+        text = TrF("Listening on port {0}, waiting for the first request", std::to_string(status.Port));
+    } else {
+        const std::string when = AgoText(static_cast<uint64_t>(status.LastRequestAt) * 1000);
+        switch (status.LastStatus) {
+            case 200: text = TrF("Last request {0}: taken", when); break;
+            case 401: text = TrF("Last request {0}: refused - the token was missing or wrong", when); break;
+            case 422: text = TrF("Last request {0}: refused - a position, but the home's location is not set above", when); break;
+            case 408: text = TrF("Last request {0}: it did not finish in time", when); break;
+            default:  text = TrF("Last request {0}: refused - not an address it understands; check it", when); break;
+        }
+    }
+    if (phonesStatus->GetText() != text) phonesStatus->SetText(text);
+}
+
+void SettingsPage::Copy(const std::string& text, bool secret) {
+    auto* clipboard = GetClipboard();
+    if (!clipboard || text.empty()) return;
+    if (secret ? clipboard->SetText(text, ClipboardHint::Secret) : clipboard->SetText(text))
+        host.Note(Tr("Copied"));
 }
 
 } // namespace SmartHomeCenter

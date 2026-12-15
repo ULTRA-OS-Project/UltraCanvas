@@ -149,6 +149,8 @@ private:
     void UpdateSummary();
     void UpdateDevicesTable();
     void UpdateEnergy();
+    void MeasureRadioLinks();                        // asks the routers again, off the UI thread
+    void UpdateNetworkFoot();                        // subtitle and the Measure button, as the reading stands
     void NoteEvent(const DeviceView& view, bool initial);
     void Log(const std::string& device, const std::string& room, const std::string& text, bool alert);
 
@@ -224,11 +226,14 @@ private:
 
     // ===== NETWORK =====
     // The module's own map of the radios (SmartHomeNetworkTopology): a card
-    // per device, linked to a router of its radio. Reloaded when the page is
-    // shown, and while shown when devices come or go.
+    // per device, under the router the routers' own tables say it hangs off,
+    // with how well they hear each other - or, for a radio without such
+    // tables, linked to a router of its radio as a guess. Reloaded when the
+    // page is shown, and while shown when devices come or go.
     std::shared_ptr<UltraCanvas::SmartHome::SmartHomeNetworkTopology> topology_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> networkHint_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> networkOpen_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> networkMeasure_;
     std::shared_ptr<UltraCanvas::UltraCanvasListView> activityList_;
     std::deque<ActivityEntry> activity_;          // newest first
 
@@ -254,6 +259,12 @@ private:
     // ===== ADDING A MATTER DEVICE (its own thread: it takes seconds) =====
     std::thread commissionThread_;
     std::atomic<bool> commissioning_{false};
+
+    // ===== READING THE MESH (its own thread: each router is asked in turn) =====
+    std::thread radioLinksThread_;
+    std::atomic<bool> measuringLinks_{false};
+    std::atomic<bool> linksMeasured_{false};   // set by the thread when done, taken by OnTimer
+    int64_t linksReadAt_ = 0;                  // steady seconds of the last reading asked for; 0 never
 };
 
 } // namespace SmartHomeCenter

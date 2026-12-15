@@ -333,7 +333,7 @@ void DevicePage::UpdateStates() {
         else if (fact == "Battery") text = v->battery >= 0 ? FormatPercent(v->battery) : Tr("Mains powered");
         else if (fact == "Last seen") text = AgoText(v->info.LastSeen);
         else if (fact == "Id") text = v->info.DeviceId;
-        label->SetText(text.empty() ? "-" : text);
+        label->SetText(text.empty() ? std::string(kNoValue) : text);
         Ink(label, fact == "Battery" && v->battery >= 0 && v->battery < 15 ? Palette::Alarm : Palette::Ink);
     }
     RefreshLinks(false);

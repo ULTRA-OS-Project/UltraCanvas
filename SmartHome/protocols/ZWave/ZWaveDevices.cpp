@@ -286,6 +286,10 @@ public:
         return static_cast<uint8_t>(level >= 99 ? 100 : std::lround(level * 100.0 / 99.0));
     }
     bool IsMoving() const override { return false; }
+    bool HasReading(const std::string& attribute) const override {
+        if (attribute == "position") return Level(Node()) >= 0;
+        return true;
+    }
 
 protected:
     std::vector<std::string> Commands() const override { return {"open", "close", "stop", "setPosition"}; }
@@ -355,10 +359,22 @@ public:
         state.CurrentTemperature = GetCurrentTemperature();
         state.TargetTemperature = GetTargetTemperature();
         state.Humidity = GetHumidity();
+        state.HasCurrentTemperature = HasReading("temperature");
+        state.HasTargetTemperature = HasReading("target");
+        state.HasHumidity = HasReading("humidity");
         state.Mode = GetMode();
         state.FanMode = GetFanMode();
         state.Running = IsRunning();
         return state;
+    }
+    // A value the node has not reported since it joined (or since this
+    // computer started) is not set.
+    bool HasReading(const std::string& attribute) const override {
+        const ZWaveNode node = Node();
+        if (attribute == "temperature") return Find(node, CC::SensorMultilevel, 0x01) != nullptr;
+        if (attribute == "target") return Find(node, CC::ThermostatSetpoint) != nullptr;
+        if (attribute == "humidity") return Find(node, CC::SensorMultilevel, 0x05) != nullptr;
+        return true;
     }
 
 protected:
@@ -438,6 +454,13 @@ public:
     float GetValue() const override { return GetReading().Value; }
     std::string GetUnit() const override { return Primary(Node()).unit; }
     bool IsTriggered() const override { return GetReading().Triggered; }
+    // A measurement the node has not reported; an event sensor rests until
+    // it fires.
+    bool HasReading(const std::string& attribute) const override {
+        if (attribute != "value" && attribute != "temperature" && attribute != "humidity") return true;
+        const Choice choice = Primary(Node());
+        return choice.binary || choice.value != nullptr;
+    }
 
 protected:
     std::vector<std::string> Commands() const override { return {}; }

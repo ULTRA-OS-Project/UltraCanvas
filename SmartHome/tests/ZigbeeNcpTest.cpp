@@ -943,6 +943,24 @@ static void BackendTests() {
                   "the light is one hop from the coordinator and hears the sensor");
             Check(topology.RouterCount == 1 && topology.EndDeviceCount == 1 && topology.MaxDepth == 2,
                   "one router, one end device, two hops deep");
+
+            // The same tables as the radio links every radio gives the map:
+            // this computer's adapter is the empty id.
+            const auto radio = zb->GetRadioLinks();
+            auto find = [&](const std::string& from, const std::string& to) -> const SmartHomeRadioLink* {
+                for (const auto& l : radio) if (l.FromDeviceId == from && l.ToDeviceId == to) return &l;
+                return nullptr;
+            };
+            const SmartHomeRadioLink* heard = find("", kLightId);
+            const SmartHomeRadioLink* parent = find(kLightId, "");
+            const SmartHomeRadioLink* child = find(kLightId, kSensorId);
+            Check(radio.size() == 3 && heard && heard->Protocol == SmartHomeProtocolType::Zigbee && heard->LinkQuality == 220 &&
+                      heard->Relation == SmartHomeLinkRelation::Neighbour,
+                  "radio links: the adapter hears the light at 220");
+            Check(parent && parent->LinkQuality == 230 && parent->Relation == SmartHomeLinkRelation::Parent,
+                  "the light hears the adapter, its parent, at 230");
+            Check(child && child->LinkQuality == 180 && child->Relation == SmartHomeLinkRelation::Child,
+                  "the light hears the door sensor, its child, at 180");
         }
         zb->Shutdown();
     }

@@ -103,7 +103,7 @@ public:
     ListDataValue GetData(const ListIndex& index, ListDataRole role) const override {
         if (index.row < 0 || index.row >= static_cast<int>(rows.size()) || role != ListDataRole::DisplayRole) return {};
         const SmartHomeCommand& c = rows[static_cast<size_t>(index.row)];
-        if (index.column == 0) return c.DeviceId.empty() ? std::string("-") : NameOf(c.DeviceId);
+        if (index.column == 0) return c.DeviceId.empty() ? std::string(kNoValue) : NameOf(c.DeviceId);
         return ScenesPage::DescribeAction(c);
     }
     bool SetData(const ListIndex&, ListDataRole, const ListDataValue&) override { return false; }
@@ -179,7 +179,8 @@ std::vector<SmartHomeCommand> ScenesPage::CaptureState(const std::vector<DeviceV
             case DeviceKind::Thermostat: {
                 const SmartHomeThermostatState t = api.GetThermostatState(id);
                 actions.push_back({id, "setMode", {{"mode", t.Mode}}});
-                if (t.Mode != "off")
+                // A target the thermostat has not reported is not 0 °C to come back to.
+                if (t.Mode != "off" && t.HasTargetTemperature)
                     actions.push_back({id, "setTargetTemp", {{"temperature", FormatFloatClassic(t.TargetTemperature, 4)}}});
                 break;
             }
@@ -187,7 +188,9 @@ std::vector<SmartHomeCommand> ScenesPage::CaptureState(const std::vector<DeviceV
                 actions.push_back({id, api.GetLockState(id).Locked ? "lock" : "unlock", {}});
                 break;
             case DeviceKind::Blind:
-                actions.push_back({id, "setPosition", {{"position", std::to_string(api.GetBlindPosition(id))}}});
+                // Nor is a position it has not reported "closed".
+                if (api.HasReading(id, "position"))
+                    actions.push_back({id, "setPosition", {{"position", std::to_string(api.GetBlindPosition(id))}}});
                 break;
             default:
                 break;

@@ -8,7 +8,9 @@
 #include "UltraCanvasSmartHome.h"
 #include "SmartHomeAutomationEngine.h"
 #include "SmartHomeStore.h"
+#include "SmartHomePresenceHook.h"
 #include <deque>
+#include <memory>
 #include <set>
 #include <mutex>
 #include <thread>
@@ -202,6 +204,9 @@ public:
     bool IsReadingDeviceParameters(const std::string& deviceId) const;
     bool IsDeviceFailed(const std::string& deviceId) const;
     bool ReplaceFailedDevice(const std::string& deviceId);
+    // Every enabled backend's radio links, and asking them again.
+    std::vector<SmartHomeRadioLink> GetRadioLinks() const;
+    bool RefreshRadioLinks();
     // The backend a device belongs to, or null.
     std::shared_ptr<ISmartHomeProtocol> BackendOf(const std::string& deviceId) const;
     // Who is home (SmartHomeAPI's PRESENCE section).
@@ -213,6 +218,11 @@ public:
     std::optional<bool> IsHome(const std::string& person) const;
     bool SetHomeRadius(double meters);
     double GetHomeRadius() const;
+    // The presence hook (SmartHomeAPI's PRESENCE section).
+    bool StartPresenceHook(int port, const std::string& token, std::string* error);
+    void StopPresenceHook();
+    SmartHomePresenceHookStatus GetPresenceHookStatus() const;
+    bool GetPresenceHookSettings(int& port, std::string& token, bool& on) const;
     // A device attribute as the automation engine reads it (see
     // SmartHomeAutomation in UltraCanvasSmartHome.h for the names).
     std::optional<std::string> ReadDeviceAttribute(const std::string& deviceId,
@@ -346,6 +356,8 @@ private:
     std::map<std::string, PersonState> people;                  // by lower-case name, under presenceMutex
     double homeRadius = 100.0;                                  // under presenceMutex
     mutable std::mutex presenceMutex;                           // after locationMutex, never before
+    std::unique_ptr<SmartHomePresenceHook> presenceHook;        // made at the first StartPresenceHook
+    mutable std::mutex hookMutex;                               // guards presenceHook (not what it reports)
     struct RecordedReading { float value = 0; bool triggered = false; uint64_t timeMs = 0; };
     std::map<std::string, RecordedReading> lastRecorded;        // under readingMutex
     std::mutex readingMutex;

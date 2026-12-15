@@ -3707,6 +3707,30 @@ std::vector<std::pair<std::string, std::string>> ZigbeeProtocol::GetNeighborTabl
     return result;
 }
 
+std::vector<SmartHomeRadioLink> ZigbeeProtocol::GetRadioLinks() const {
+    // The coordinator is this computer's stick, no device of the home: "".
+    auto id = [](const std::string& deviceId) { return deviceId == "coordinator" ? std::string() : deviceId; };
+    std::vector<SmartHomeRadioLink> links;
+    std::lock_guard<std::mutex> lock(topologyMutex);
+    for (const auto& [owner, table] : neighborTables) {
+        for (const ZigbeeNeighbor& n : table) {
+            if (n.DeviceId.empty() || n.DeviceId.rfind("0x", 0) == 0) continue;   // an address it could not name
+            SmartHomeRadioLink link;
+            link.Protocol = SmartHomeProtocolType::Zigbee;
+            link.FromDeviceId = id(owner);
+            link.ToDeviceId = id(n.DeviceId);
+            link.LinkQuality = n.Lqi;
+            // 0: the neighbour is the owner's parent; 1 (and 4, a previous
+            // child) its child; 2 a sibling, 3 none.
+            link.Relation = n.Relationship == 0 ? SmartHomeLinkRelation::Parent
+                          : n.Relationship == 1 || n.Relationship == 4 ? SmartHomeLinkRelation::Child
+                          : SmartHomeLinkRelation::Neighbour;
+            links.push_back(std::move(link));
+        }
+    }
+    return links;
+}
+
 std::vector<std::pair<std::string, std::string>> ZigbeeProtocol::GetRoutingTable() const {
     std::vector<std::pair<std::string, std::string>> result;
     std::lock_guard<std::mutex> lock(topologyMutex);

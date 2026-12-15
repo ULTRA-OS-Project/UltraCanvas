@@ -1,5 +1,8 @@
 // include/UltraCanvasSmartHome.h
 // Smart Home Integration Module - Main Public API
+// Version: 1.7.0 - HasReading and the Has* flags: a reading not reported yet is not 0; radio links
+//                 (GetRadioLinks / RefreshRadioLinks): who hears whom in a mesh, and how well;
+//                 the presence hook (StartPresenceHook): a phone says who is home over HTTP
 // Version: 1.6.0 - device parameters (GetDeviceParameters / SetDeviceParameter), IsDeviceFailed /
 //                 ReplaceFailedDevice
 // Version: 1.5.0 - presence (SetPersonPresence / SetPersonLocation, location triggers), bindings,
@@ -171,6 +174,12 @@ struct SmartHomeThermostatState {
     float CurrentTemperature = 0.0f;
     float TargetTemperature = 0.0f;
     float Humidity = 0.0f;
+    // False while the device has not reported that reading yet: the 0 above
+    // is then no temperature, and is shown as "-". A state built by hand
+    // counts as reported.
+    bool HasCurrentTemperature = true;
+    bool HasTargetTemperature = true;
+    bool HasHumidity = true;
     std::string Mode;           // "heat", "cool", "auto", "off"
     std::string FanMode;        // "auto", "low", "medium", "high", "on", "off", or a backend's own
     bool Running = false;
@@ -190,6 +199,7 @@ struct SmartHomeSensorReading {
     std::string Unit;
     uint64_t Timestamp = 0;
     bool Triggered = false;     // For binary sensors
+    bool HasValue = true;       // false while the sensor has not reported Value yet
 };
 
 struct SmartHomeCommand {
@@ -271,6 +281,22 @@ struct SmartHomeDeviceController {
 // cut). Devices of Configuration version 3 and later name and describe
 // theirs; older ones give only numbers and values, which the device's manual
 // explains.
+// A radio link in a mesh network, as the devices' own tables give it - on
+// Zigbee, one entry of a router's neighbour table: FromDeviceId hears
+// ToDeviceId this well. An empty id stands for this computer's own adapter
+// (the Zigbee coordinator).
+// What ToDeviceId is to FromDeviceId: its child (the child's traffic goes
+// through From), its parent, or just a neighbour it hears.
+enum class SmartHomeLinkRelation { Neighbour, Child, Parent };
+
+struct SmartHomeRadioLink {
+    SmartHomeProtocolType Protocol = SmartHomeProtocolType::Unknown;
+    std::string FromDeviceId;
+    std::string ToDeviceId;
+    int LinkQuality = -1;       // 0-255 (Zigbee LQI: over 170 strong, under 85 weak); -1 none given
+    SmartHomeLinkRelation Relation = SmartHomeLinkRelation::Neighbour;
+};
+
 struct SmartHomeDeviceParameter {
     int Number = 0;
     std::string Name;           // the device's own name for it; may be empty
@@ -280,6 +306,17 @@ struct SmartHomeDeviceParameter {
     bool HasRange = false;      // the device said its range and default
     int64_t Min = 0, Max = 0, Default = 0;
     bool ReadOnly = false;
+};
+
+// The presence hook (SmartHomeAPI::StartPresenceHook) as it stands.
+struct SmartHomePresenceHookStatus {
+    bool Running = false;
+    int Port = 0;                        // listening on; 0 when not
+    std::vector<std::string> Addresses;  // this computer's IPv4 addresses, for the phone's URL
+    int64_t LastRequestAt = 0;           // seconds since the epoch; 0 none since it started
+    int LastStatus = 0;                  // the HTTP status it got: 200, 401 ...
+    std::string LastResult;              // what came of it: "Anna: home", "the token is missing or wrong"
+    int64_t Requests = 0;                // since it started
 };
 
 // Whether one person is home, as SetPersonPresence or SetPersonLocation
@@ -450,6 +487,11 @@ public:
     bool GetSwitchState(const std::string& deviceId) const;
     SmartHomeSensorReading GetSensorReading(const std::string& deviceId) const;
     uint8_t GetBlindPosition(const std::string& deviceId) const;   // 0 closed - 100 open
+    // Whether the device has reported this reading yet ("temperature",
+    // "target", "humidity", "position", "tilt", "value"): until it has, the
+    // getters above answer 0, which is no reading - show "-" instead. False
+    // for a device the home does not have.
+    bool HasReading(const std::string& deviceId, const std::string& attribute) const;
     int GetBatteryLevel(const std::string& deviceId) const;        // 0-100, -1 on mains
     float GetPowerUsage(const std::string& deviceId) const;        // watts now, 0 if unmetered
     float GetEnergyUsage(const std::string& deviceId) const;       // kWh since metering began
@@ -543,6 +585,24 @@ public:
     // The geofence around the home, in metres (default 100; 10 to 100000).
     // Kept in the store.
     bool SetHomeRadius(double meters);
+    // Where a phone reports: a small HTTP listener on every interface of
+    // this computer. A shortcut opens
+    //   http://<address>:<port>/presence?person=Anna&state=home&token=<token>
+    // (state=away, or lat= and lon= for a position); OwnTracks, in HTTP mode,
+    // posts to http://<address>:<port>/owntracks with the person as the user
+    // name and the token as the password. The token - at least 16
+    // characters, NewPresenceToken makes one - is required on every request.
+    // Plain HTTP: for the home network, not the open internet. Port 0 lets
+    // the system pick one. The port, the token and that it is on are kept in
+    // the store (GetPresenceHookSettings), for the application to start it
+    // again next time; the module never starts it by itself.
+    bool StartPresenceHook(int port, const std::string& token, std::string* error = nullptr);
+    void StopPresenceHook();
+    SmartHomePresenceHookStatus GetPresenceHookStatus() const;
+    // As kept in the store; false when nothing is kept.
+    bool GetPresenceHookSettings(int& port, std::string& token, bool& on) const;
+    // 32 hexadecimal characters from the system's random source.
+    static std::string NewPresenceToken();
     double GetHomeRadius() const;
 
     // ===== BINDINGS =====
@@ -593,6 +653,16 @@ public:
     // it then joins as a paired device does (OnPairingComplete). Talks to
     // the controller: off the UI thread.
     bool ReplaceFailedDevice(const std::string& deviceId);
+
+    // ===== RADIO LINKS =====
+    // The mesh as its routers last told it (RefreshRadioLinks): who hears
+    // whom, and how well. Empty until read, and for a radio that keeps no
+    // such tables (Z-Wave, KNX, Matter over Wi-Fi).
+    std::vector<SmartHomeRadioLink> GetRadioLinks() const;
+    // Asks the routers of every mesh radio for their tables again. Talks to
+    // each router and waits for its answer (seconds on a big network): off
+    // the UI thread. False when no radio could read any.
+    bool RefreshRadioLinks();
 
     // ===== EVENT LOG =====
     // Newest first; `since` in seconds since the epoch. From the store when

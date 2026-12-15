@@ -368,6 +368,12 @@ public:
     }
     // The cluster does not report motion in its mandatory attributes.
     bool IsMoving() const override { return false; }
+    bool HasReading(const std::string& attribute) const override {
+        double v = 0;
+        if (attribute == "position") return Value(Clusters::WindowCovering, 0x0008, v);
+        if (attribute == "tilt") return Value(Clusters::WindowCovering, 0x0009, v);
+        return true;
+    }
 
 protected:
     std::vector<std::string> Commands() const override {
@@ -436,10 +442,22 @@ public:
         state.CurrentTemperature = GetCurrentTemperature();
         state.TargetTemperature = GetTargetTemperature();
         state.Humidity = GetHumidity();
+        state.HasCurrentTemperature = HasReading("temperature");
+        state.HasTargetTemperature = HasReading("target");
+        state.HasHumidity = HasReading("humidity");
         state.Mode = GetMode();
         state.FanMode = GetFanMode();
         state.Running = IsRunning();
         return state;
+    }
+    // An attribute neither read in the interview nor reported since has no
+    // value in the cache.
+    bool HasReading(const std::string& attribute) const override {
+        double v = 0;
+        if (attribute == "temperature") return Value(Clusters::Thermostat, 0x0000, v);
+        if (attribute == "target") return Value(Clusters::Thermostat, GetMode() == "cool" ? 0x0011 : 0x0012, v);
+        if (attribute == "humidity") return Value(Clusters::RelativeHumidity, 0x0000, v);
+        return true;
     }
 
 protected:
@@ -509,6 +527,19 @@ public:
     float GetValue() const override { return GetReading().Value; }
     std::string GetUnit() const override { return Primary().Unit; }
     bool IsTriggered() const override { return GetReading().Triggered; }
+    // A measurement the sensor has not reported; an event sensor rests until
+    // it fires.
+    bool HasReading(const std::string& attribute) const override {
+        if (attribute != "value" && attribute != "temperature" && attribute != "humidity") return true;
+        double v = 0;
+        switch (Primary().Type) {
+            case SmartHomeSensorType::Temperature: return Value(Clusters::TemperatureMeasurement, 0, v);
+            case SmartHomeSensorType::Humidity: return Value(Clusters::RelativeHumidity, 0, v);
+            case SmartHomeSensorType::Light: return Value(Clusters::IlluminanceMeasurement, 0, v);
+            case SmartHomeSensorType::Pressure: return Value(Clusters::PressureMeasurement, 0, v);
+            default: return true;
+        }
+    }
 
 protected:
     std::vector<std::string> Commands() const override { return {}; }

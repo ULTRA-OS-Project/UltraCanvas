@@ -25,6 +25,8 @@ set(SMARTHOME_SOURCES
     core/SmartHomeProtocolRegistry.cpp
     core/SmartHomeStore.cpp
     core/SmartHomeAutomationEngine.cpp
+    # Where a phone says who is home: a small HTTP listener (off until started).
+    core/SmartHomePresenceHook.cpp
     # The demo home: no radio, no third party, so it is always built and
     # always registered (SmartHomeProtocolType::Simulated).
     protocols/Simulated/SimulatedProtocol.cpp
@@ -160,7 +162,7 @@ target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core
                                              ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Simulated
                                              ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Shared)
 if(WIN32)
-    # Sockets for KNX and the mDNS querier.
+    # Sockets for KNX, the mDNS querier and the presence hook.
     target_link_libraries(SmartHome PUBLIC ws2_32)
 endif()
 # The public headers reach UltraCanvasUIElement.h, whose render context
@@ -273,8 +275,16 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
     add_executable(SmartHomeSimulatedTest tests/SimulatedTest.cpp)
     target_link_libraries(SmartHomeSimulatedTest PRIVATE SmartHome)
     target_include_directories(SmartHomeSimulatedTest PRIVATE
+                               ${CMAKE_CURRENT_SOURCE_DIR}/core
                                ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Simulated)
     add_test(NAME SmartHomeSimulated COMMAND SmartHomeSimulatedTest)
+
+    # Where a phone says who is home: the presence hook's requests, token
+    # and limits, a real connection on the loopback, and the facade.
+    add_executable(SmartHomePresenceHookTest tests/PresenceHookTest.cpp)
+    target_link_libraries(SmartHomePresenceHookTest PRIVATE SmartHome)
+    target_include_directories(SmartHomePresenceHookTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core)
+    add_test(NAME SmartHomePresenceHook COMMAND SmartHomePresenceHookTest)
 
     # The store and the automation engine, on a clock the test sets.
     add_executable(SmartHomeAutomationTest tests/AutomationTest.cpp)

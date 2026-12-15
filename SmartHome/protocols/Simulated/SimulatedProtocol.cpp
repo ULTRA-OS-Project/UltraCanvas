@@ -140,6 +140,21 @@ public:
         for (auto& s : settings) s.Value = s.Default;
         settingsKnown = false;
         if (battery >= 0) battery = 100.0;
+        readingsDue = kFirstReport;
+    }
+
+    // A device that has just joined (paired, or put in a failed one's
+    // place) reports its readings a moment later, as a real one does; until
+    // then it has none (HasReading is false).
+    static constexpr double kFirstReport = 2.0;
+    void ForgetReadings() { std::lock_guard<std::mutex> l(m); readingsDue = kFirstReport; }
+    bool ReadingsKnown() const { std::lock_guard<std::mutex> l(m); return readingsDue <= 0; }
+    // Counts down; true at the moment the readings arrive.
+    bool TickReadings(double seconds) {
+        std::lock_guard<std::mutex> l(m);
+        if (readingsDue <= 0) return false;
+        readingsDue -= seconds;
+        return readingsDue <= 0;
     }
 
     std::string Id() const { std::lock_guard<std::mutex> l(m); return id; }
@@ -221,6 +236,7 @@ protected:
     double battery = -1.0;              // -1: mains powered
     std::vector<SmartHomeDeviceParameter> settings;
     bool settingsKnown = false;
+    double readingsDue = 0;             // seconds until the first report; <= 0 once reported
 };
 
 // Everything ISmartHomeDevice asks of every device, answered from the
@@ -244,6 +260,13 @@ public:
     bool IsReachable() const override { return IsReachableNow(); }
     uint64_t GetLastSeen() const override { std::lock_guard<std::mutex> l(m); return lastSeen; }
     void UpdateLastSeen() override { std::lock_guard<std::mutex> l(m); lastSeen = NowMs(); }
+    bool HasReading(const std::string& attribute) const override {
+        if (attribute == "temperature" || attribute == "target" || attribute == "humidity" ||
+            attribute == "position" || attribute == "tilt" || attribute == "value") {
+            return ReadingsKnown();
+        }
+        return true;
+    }
 
     DeviceCapability GetCapabilities() const override { return caps; }
     bool HasCapability(DeviceCapability capability) const override {
@@ -569,6 +592,7 @@ public:
         state.CurrentTemperature = static_cast<float>(Tenths(temperature));
         state.TargetTemperature = static_cast<float>(setpoint);
         state.Humidity = static_cast<float>(std::round(humidity));
+        state.HasCurrentTemperature = state.HasTargetTemperature = state.HasHumidity = readingsDue <= 0;
         state.Mode = mode;
         state.FanMode = fanMode;
         state.Running = running;
@@ -783,6 +807,10 @@ public:
                type != SmartHomeSensorType::AirQuality;
     }
     bool IsMotionSensor() const override { return type == SmartHomeSensorType::Motion; }
+    // An event sensor rests until it fires.
+    bool HasReading(const std::string& attribute) const override {
+        return IsBinary() || SimulatedDeviceBase::HasReading(attribute);
+    }
     int Detecting() const override {
         if (type != SmartHomeSensorType::Motion && type != SmartHomeSensorType::Contact) return -1;
         std::lock_guard<std::mutex> l(m);
@@ -981,6 +1009,45 @@ NetworkTopology SimulatedProtocol::GetTopology() const {
     return topology;
 }
 
+std::vector<SmartHomeRadioLink> SimulatedProtocol::GetRadioLinks() const {
+    std::lock_guard<std::mutex> lock(simMutex);
+    auto link = [](const std::string& from, const std::string& to, int quality, bool child) {
+        SmartHomeRadioLink l;
+        l.Protocol = SmartHomeProtocolType::Simulated;
+        l.FromDeviceId = from;
+        l.ToDeviceId = to;
+        l.LinkQuality = std::clamp(quality, 0, 255);
+        l.Relation = child ? SmartHomeLinkRelation::Child : SmartHomeLinkRelation::Neighbour;
+        return l;
+    };
+    // A device that stopped answering has dropped out of its neighbours'
+    // tables.
+    std::vector<std::shared_ptr<SimulatedDevice>> routers;
+    std::map<std::string, std::string> routerOfRoom;
+    for (const auto& d : devices) {
+        if (!d->IsReachableNow()) continue;
+        if (d->category != SmartHomeDeviceCategory::Plug && d->category != SmartHomeDeviceCategory::Switch) continue;
+        routers.push_back(d);
+        if (!d->room.empty() && !routerOfRoom.count(d->room)) routerOfRoom[d->room] = d->id;
+    }
+    std::vector<SmartHomeRadioLink> links;
+    for (size_t i = 0; i < routers.size(); ++i) {
+        links.push_back(link("", routers[i]->id, routers[i]->linkQuality, true));
+        // Each router hears the next one too: the mesh's second way round.
+        if (i + 1 < routers.size()) {
+            links.push_back(link(routers[i]->id, routers[i + 1]->id,
+                                 std::min(routers[i]->linkQuality, routers[i + 1]->linkQuality) - 20, false));
+        }
+    }
+    for (const auto& d : devices) {
+        if (!d->IsReachableNow()) continue;
+        if (d->category == SmartHomeDeviceCategory::Plug || d->category == SmartHomeDeviceCategory::Switch) continue;
+        auto parent = routerOfRoom.find(d->room);
+        links.push_back(link(parent != routerOfRoom.end() ? parent->second : std::string(), d->id, d->linkQuality, true));
+    }
+    return links;
+}
+
 // ===== DISCOVERY / PAIRING =====
 
 bool SimulatedProtocol::StartDiscovery(int durationSeconds) {
@@ -1097,6 +1164,7 @@ bool SimulatedProtocol::PairDevice(const std::string& deviceId, const Params& pa
         if (!device->room.empty() && std::find(rooms.begin(), rooms.end(), device->room) == rooms.end()) {
             rooms.push_back(device->room);
         }
+        device->ForgetReadings();
         info = device->Info();
     }
     UpdateNetworkInfo();
@@ -1230,6 +1298,7 @@ void SimulatedProtocol::Advance(double seconds) {
             // finds: the one the person is holding.
             joined = MakeCatalogueDevice(catalogueNext++);
             AddDevice(joined);
+            joined->ForgetReadings();
             pairing = false;
         } else if (pairing && simulatedTime >= pairingUntil) {
             pairing = false;
@@ -1257,6 +1326,7 @@ void SimulatedProtocol::Advance(double seconds) {
             std::lock_guard<std::mutex> lock(simMutex);
             moved = device->Advance(seconds, random);
         }
+        if (device->TickReadings(seconds)) moved = true;
         if (moved) changed.push_back(device->id);
     }
     if (!motionId.empty()) {
@@ -1574,6 +1644,7 @@ void SimulatedProtocol::FurnishSampleHome() {
         else if (device->room == "Bedroom" || device->room == "Kids' room") device->linkQuality = 150;
         else device->linkQuality = 210;
     }
+    backGate->linkQuality = 64;   // at the far end of the garden: a weak link
 }
 
 std::shared_ptr<SimulatedDevice> SimulatedProtocol::MakeCatalogueDevice(int index) {

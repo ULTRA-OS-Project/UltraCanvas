@@ -83,6 +83,12 @@ public:
     bool JoinNetwork(const std::string& networkId) override;
     bool LeaveNetwork() override;
     NetworkTopology GetTopology() const override;
+    // A small mesh with link qualities, as a Zigbee home's routers would
+    // report it: the plugs route, everything else hangs off the plug in its
+    // room (this computer's adapter where the room has none), the garden is
+    // far from the hub.
+    std::vector<SmartHomeRadioLink> GetRadioLinks() const override;
+    bool RefreshRadioLinks() override { return true; }
 
     // ===== DISCOVERY / PAIRING =====
     bool StartDiscovery(int durationSeconds = 60) override;

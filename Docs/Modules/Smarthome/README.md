@@ -64,7 +64,7 @@ plugged in.
 | **Pairing Wizard** | A button per radio, then a search with a progress bar and Cancel until a device joins ("Added ...") or the time runs out (what went wrong, Back) |
 | **Scene Editor** | A name, the actions in a list, a device dropdown to add one, Remove, Save |
 | **Automation Editor** | A name, what starts it (WHEN), what must hold (AND IF), what it does (THEN), a switch for enabled, Save |
-| **Network Topology** | Each device a card with its icon, name and room, linked to a router of its radio (in its own room where there is one); force, radial or tree layout with no overlapping cards; filter by radio |
+| **Network Topology** | Each device a card with its icon, name and room, under the router its radio's neighbour tables say it hangs off (`GetRadioLinks`), with this computer's adapter at the root and the link quality (0-255) as the link's colour and figure; for a radio without tables, linked to a router of its radio (in its own room where there is one), grey; force, radial or tree layout with no overlapping cards; filter by radio; its words translatable (`SetWords`) |
 | **Energy Monitor** | Power now, the history as a line chart (power, energy or cost), today, average, peak and cost |
 | **Scheduler** | Timed events on a day or week grid or in a list; turn one off, remove it; a press on empty time asks the host to make one |
 | **Group Control** | All on / All off, brightness and colour temperature for the group, its devices in a list, add and remove |
@@ -183,6 +183,32 @@ SMARTHOME_API.CreateAutomation({"welcome", "Welcome home", true, "location",
                                 {"time between 17:00 and 23:30"}});
 SMARTHOME_API.SetPersonLocation("Anna", 52.5201, 13.4049);
 ```
+
+**Phones that say it themselves.** `StartPresenceHook(port, token)` listens
+on the home network: a phone shortcut or automation opens
+`http://<computer>:<port>/presence?person=Anna&state=home&token=<token>`
+(`state=away`, or `lat=` and `lon=` for a position), and OwnTracks in HTTP
+mode posts to `http://<computer>:<port>/owntracks` with the person as the
+user name and the token as the password. Every request needs the token (at
+least 16 characters; `NewPresenceToken` makes one). It is plain HTTP, for the
+home network - not the open internet. `GetPresenceHookStatus` gives the port,
+this computer's addresses and the last request; the port and token are kept
+in the store (`GetPresenceHookSettings`) for the application to start it
+again.
+
+```cpp
+const std::string token = SmartHomeAPI::NewPresenceToken();
+std::string why;
+if (!SMARTHOME_API.StartPresenceHook(8765, token, &why))
+    std::printf("phones cannot report: %s\n", why.c_str());
+```
+
+**A reading not reported yet.** A thermostat that has not reported its
+temperature is not at 0 °C: `HasReading(deviceId, "temperature")` - and
+`target`, `humidity`, `position`, `tilt`, `value` - and the
+`Has...` flags on `SmartHomeThermostatState` and `SmartHomeSensorReading`
+say whether there is a reading. The widgets show "—" until there is; an
+automation condition on a missing reading is false.
 
 ### Application
 

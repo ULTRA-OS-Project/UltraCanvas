@@ -607,6 +607,15 @@ static void EndToEndTests() {
                   "its modes are the ones it listed: off, heat, cool, auto, fan");
             Check(WaitFor([&] { return thermostat->GetMode() == "heat" && thermostat->GetFanMode() == "auto"; }),
                   "it reads heat, fan on auto");
+            // It has sent no temperature yet: that is no reading, not 0 °C.
+            Check(!thermostat->HasReading("temperature") && !thermostat->GetThermostatState().HasCurrentTemperature &&
+                      !thermostat->HasReading("target"),
+                  "before it reports, the thermostat has no temperature and no target");
+            stick.FromNode(4, {0x31, 0x05, 0x01, 0x22, 0x00, 0xD7});
+            Check(WaitFor([&] { return thermostat->HasReading("temperature"); }) &&
+                      std::fabs(thermostat->GetCurrentTemperature() - 21.5f) < 0.01f &&
+                      thermostat->GetThermostatState().HasCurrentTemperature,
+                  "once it reports 21.5 °C, it has a temperature");
             ZWaveNode node;
             const ZWaveValue* fan = zwave.CopyNode(4, node) ? FindValue(node, ZWaveCommandClass::ThermostatFanMode, 0) : nullptr;
             Check(fan && fan->ListItems == std::vector<std::string>({"auto", "low", "high", "medium"}),

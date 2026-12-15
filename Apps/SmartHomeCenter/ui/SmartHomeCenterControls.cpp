@@ -141,13 +141,15 @@ void DeviceControls::Build(const DeviceView& v) {
             break;
         case DeviceKind::Thermostat: {
             const SmartHomeThermostatState t = api.GetThermostatState(id);
-            bigValue(FormatTemperature(t.CurrentTemperature));
-            pendingTarget = t.TargetTemperature;
+            bigValue(t.HasCurrentTemperature ? FormatTemperature(t.CurrentTemperature) : kNoValue);
+            // With no target reported, + and − step from a room's usual 20 °C.
+            pendingTarget = t.HasTargetTemperature ? t.TargetTemperature : 20.0f;
             auto row = controlRow("target", TrC("thermostat", "Target"));
             auto minus = MakeButton(Id("Minus"), "−", ButtonKind::Secondary, 36);
             minus->SetPadding(0, 0);
             Fixed(minus, 40, 36);
-            target = Text(Id("Target"), FormatTemperature(t.TargetTemperature), Type::Heading, Palette::Ink, true);
+            target = Text(Id("Target"), t.HasTargetTemperature ? FormatTemperature(t.TargetTemperature) : kNoValue,
+                          Type::Heading, Palette::Ink, true);
             target->SetAlignment(TextAlignment::Center);
             Fixed(target, 86, -1);
             auto plus = MakeButton(Id("Plus"), "+", ButtonKind::Secondary, 36);
@@ -235,9 +237,9 @@ bool DeviceControls::Update(const DeviceView& v) {
     if (v.kind == DeviceKind::Switch && value) value->SetText(FormatPower(v.power));
     if (v.kind == DeviceKind::Thermostat) {
         const SmartHomeThermostatState t = api.GetThermostatState(id);
-        if (value) value->SetText(FormatTemperature(t.CurrentTemperature));
-        if (target) target->SetText(FormatTemperature(t.TargetTemperature));
-        pendingTarget = t.TargetTemperature;
+        if (value) value->SetText(t.HasCurrentTemperature ? FormatTemperature(t.CurrentTemperature) : kNoValue);
+        if (target) target->SetText(t.HasTargetTemperature ? FormatTemperature(t.TargetTemperature) : kNoValue);
+        pendingTarget = t.HasTargetTemperature ? t.TargetTemperature : 20.0f;
         if (mode) mode->SetSelectedIndex(t.Mode == "auto" ? 1 : t.Mode == "off" ? 2 : 0);
     }
     if (v.kind == DeviceKind::Lock && action) {

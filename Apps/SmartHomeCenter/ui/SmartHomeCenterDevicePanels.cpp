@@ -63,10 +63,10 @@ public:
         switch (index.column) {
             case 0: return std::to_string(p->Number);
             case 1: return NameOf(*p);
-            case 2: return p->HasValue ? std::to_string(p->Value) : std::string("-");
+            case 2: return p->HasValue ? std::to_string(p->Value) : std::string(kNoValue);
             case 3:
                 if (p->ReadOnly) return TrC("device setting", "Read-only");
-                if (!p->HasRange) return std::string("-");
+                if (!p->HasRange) return std::string(kNoValue);
                 return TrF("{0} to {1}", std::to_string(p->Min), std::to_string(p->Max));
             default: return {};
         }

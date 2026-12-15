@@ -27,6 +27,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasListView.h"
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasSwitch.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
 
@@ -283,19 +284,31 @@ private:
 };
 
 // ===== SETTINGS =====
-// Where the home is (for sunrise and sunset), the home's data file and a
-// backup of it, and which radios this build carries.
+// Where the home is (for sunrise and sunset), who is home (a switch per
+// person, and phones that report it over the home network), the home's data
+// file and a backup of it, and which radios this build carries.
 class SettingsPage {
 public:
     explicit SettingsPage(PageHost& host);
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> Build();
     void Refresh();
+    void PresenceChanged();   // someone came or went: the switches follow
+    void Tick();              // once a second while shown: the phones' last request
+
+    // At start: the phones' listener again, when it was on when the window
+    // last closed. Empty, or why it could not start.
+    static std::string RestorePhones();
 
 private:
     void SaveLocation();
     void ExportBackup();
     void UseKnxGateway();
     void ImportKnxGroupAddresses();
+    void RebuildPeople();
+    void AddPerson();
+    void SetPhones(bool on, int port, const std::string& token);
+    void UpdatePhones();
+    void Copy(const std::string& text, bool secret);
 
     PageHost& host;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> latitude;
@@ -306,6 +319,25 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> knxBlock;   // hidden in the demo home
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> knxGateway;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> knxText;
+
+    // Who is home: a row per person, and the phones' listener.
+    struct PersonRow {
+        std::shared_ptr<UltraCanvas::UltraCanvasSwitch> home;
+        std::shared_ptr<UltraCanvas::UltraCanvasLabel> since;
+    };
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> peopleList;
+    std::map<std::string, PersonRow> personRows;   // by name
+    std::string peopleSignature;                    // the names the rows were built for
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> personName;
+    std::shared_ptr<UltraCanvas::UltraCanvasSwitch> phonesSwitch;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> phonesBlock;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> phonesShortcut;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> phonesOwnTracks;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> phonesPort;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> phonesToken;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> phonesStatus;
+    std::string phonesError;   // why the listener did not start, until it does
+    bool syncing = false;      // setting the switches, not the person
 };
 
 // ===== FIRST RUN =====

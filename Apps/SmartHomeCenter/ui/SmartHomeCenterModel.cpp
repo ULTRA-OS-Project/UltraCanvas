@@ -1,4 +1,6 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterModel.cpp
+// Version: 0.4.0 - a reading not reported yet shows "—" (thermostat, blind, climate sensor), and is left
+//                 out of the inside temperature
 // Version: 0.3.0 - its words through Tr; the event keys stay English (they are compared, not read)
 // Version: 0.2.0 - rooms in the home model's order
 // Author: UltraCanvas Framework / ULTRA OS
@@ -98,6 +100,8 @@ std::string ModeWords(const std::string& mode) {
 // These are read by a person, so they follow the person's locale on
 // purpose: a German desktop shows "21,4 °C".
 
+const char* const kNoValue = "\u2014";
+
 std::string FormatTemperature(float celsius) {
     char text[32];
     std::snprintf(text, sizeof text, "%.1f °C", celsius);   // locale-ok: shown to the person
@@ -180,12 +184,15 @@ DeviceView DescribeDevice(const SmartHomeDeviceInfo& info) {
             view.kind = DeviceKind::Thermostat;
             view.typeName = Tr("Thermostat");
             const SmartHomeThermostatState t = api.GetThermostatState(id);
-            view.value = FormatTemperature(t.CurrentTemperature);
+            // A thermostat that has not reported yet has no temperature: "—",
+            // not 0.0 °C.
+            view.value = t.HasCurrentTemperature ? FormatTemperature(t.CurrentTemperature) : kNoValue;
+            const std::string target = t.HasTargetTemperature ? FormatTemperature(t.TargetTemperature) : kNoValue;
             view.active = t.Running;
             if (t.Mode == "off") view.state = Tr("Off");
-            else if (t.Running) view.state = t.Mode == "cool" ? TrF("Cooling to {0}", FormatTemperature(t.TargetTemperature))
-                                                         : TrF("Heating to {0}", FormatTemperature(t.TargetTemperature));
-            else view.state = TrF("{0} · set to {1}", ModeWords(t.Mode), FormatTemperature(t.TargetTemperature));
+            else if (t.Running) view.state = t.Mode == "cool" ? TrF("Cooling to {0}", target)
+                                                         : TrF("Heating to {0}", target);
+            else view.state = TrF("{0} · set to {1}", ModeWords(t.Mode), target);
             view.eventKey = t.Mode + (t.Running ? ":running" : ":idle");
             break;
         }
@@ -203,6 +210,13 @@ DeviceView DescribeDevice(const SmartHomeDeviceInfo& info) {
         case SmartHomeDeviceCategory::Blind: {
             view.kind = DeviceKind::Blind;
             view.typeName = Tr("Blind");
+            if (!api.HasReading(id, "position")) {
+                // Where it is, it has not said: not "Closed · 0 %".
+                view.state = kNoValue;
+                view.value = kNoValue;
+                view.eventKey = "unknown";
+                break;
+            }
             const int position = api.GetBlindPosition(id);
             view.state = position >= 99 ? TrC("blind", "Open") : position <= 1 ? TrC("blind", "Closed") : Tr("Partly open");
             view.value = FormatPercent(position);
@@ -216,7 +230,8 @@ DeviceView DescribeDevice(const SmartHomeDeviceInfo& info) {
             view.typeName = SensorTypeName(reading.Type);
             if (reading.Type == SmartHomeSensorType::Temperature || reading.Type == SmartHomeSensorType::Humidity) {
                 view.kind = DeviceKind::ClimateSensor;
-                view.value = reading.Type == SmartHomeSensorType::Temperature
+                view.value = !reading.HasValue ? std::string(kNoValue)
+                           : reading.Type == SmartHomeSensorType::Temperature
                            ? FormatTemperature(reading.Value)
                            : FormatPercent(static_cast<int>(std::lround(reading.Value)));
                 view.state = reading.Type == SmartHomeSensorType::Temperature ? Tr("Temperature") : Tr("Humidity");
@@ -278,8 +293,11 @@ HomeSummary SummarizeHome(const std::vector<DeviceView>& devices) {
         }
         if (d.kind == DeviceKind::Thermostat && d.online) {
             const SmartHomeThermostatState t = SmartHomeAPI::Instance().GetThermostatState(d.info.DeviceId);
-            temperatureSum += t.CurrentTemperature;
-            ++temperatures;
+            // One that has not reported would pull the average towards 0.
+            if (t.HasCurrentTemperature) {
+                temperatureSum += t.CurrentTemperature;
+                ++temperatures;
+            }
             if (t.Running) ++summary.heating;
         }
         if (d.metered) summary.power += d.power;

@@ -116,6 +116,11 @@ void StyleAddButton(const std::shared_ptr<UltraCanvasButton>& button) {
     });
 }
 
+// Seconds on a clock that only goes forward, for "how long ago".
+int64_t SteadySeconds() {
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 } // namespace
 
 // ===== TABLE MODELS =====
@@ -151,7 +156,7 @@ public:
             case 2: return v->typeName;
             case 3: return v->value.empty() ? v->state : v->value + " · " + v->state;
             case 4: return v->battery >= 0 ? FormatPercent(v->battery) : Tr("mains");
-            case 5: return v->metered ? FormatPower(v->power) : std::string("-");
+            case 5: return v->metered ? FormatPower(v->power) : std::string(kNoValue);
             case 6: return ProtocolTypeToString(v->info.Protocol);
             case 7: return AgoText(v->info.LastSeen);
             default: return {};
@@ -205,6 +210,8 @@ SmartHomeCenterWindow::~SmartHomeCenterWindow() {
     // A Matter device being added notes its outcome here; it gives up within
     // its own time limit.
     if (commissionThread_.joinable()) commissionThread_.join();
+    // So does a reading of the mesh: each router answers or times out.
+    if (radioLinksThread_.joinable()) radioLinksThread_.join();
 }
 
 bool SmartHomeCenterWindow::Initialize(bool demoHome, bool firstRun) {
@@ -277,6 +284,9 @@ bool SmartHomeCenterWindow::Initialize(bool demoHome, bool firstRun) {
     }
     Log("SmartHome Center", "", demoHome_ ? Tr("Opened the demo home - every device here is simulated")
                                           : Tr("Opened the home"), false);
+    // Phones that say who is home, when they did when the window last closed.
+    const std::string phones = SettingsPage::RestorePhones();
+    if (!phones.empty()) Log(Tr("Presence"), "", TrF("Phones cannot say who is home: {0}", phones), true);
 
     if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
         uiTimer_ = app->StartTimer(kUiTimerMs, /*periodic=*/true, [this](TimerId) { OnTimer(); });
@@ -541,7 +551,7 @@ SmartHomeCenterWindow::Stat SmartHomeCenterWindow::MakeStat(const std::string& i
 
     // Both wrap rather than cut off: "Alle verriegelt" or a long device
     // name takes a second line in a narrow card.
-    stat.value = Text(id + "Value", "-", Type::Title, Palette::Ink, true);
+    stat.value = Text(id + "Value", kNoValue, Type::Title, Palette::Ink, true);
     stat.value->SetWrap(TextWrap::WrapWord);
     stat.value->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     stat.card->AddChild(stat.value);
@@ -1103,7 +1113,7 @@ void SmartHomeCenterWindow::UpdateEnergy() {
     energyNowStat_.detail->SetText(TrN("{n} metered plug", "{n} metered plugs", static_cast<long long>(metered)));
     energyTotalStat_.value->SetText(FormatEnergy(total));
     energyTotalStat_.detail->SetText(Tr("since each plug started metering"));
-    energyTopStat_.value->SetText(topName.empty() || allIdle ? "-" : topName);
+    energyTopStat_.value->SetText(topName.empty() || allIdle ? std::string(kNoValue) : topName);
     energyTopStat_.detail->SetText(!allIdle && topWatts > 0 ? TrF("{0} now", FormatPower(topWatts)) : "");
     for (Stat* s : {&energyNowStat_, &energyTotalStat_, &energyTopStat_}) PaintToneBadge(s->badge, s->icon, kLit);
 }
@@ -1207,13 +1217,18 @@ void SmartHomeCenterWindow::OnTimer() {
     }
     for (const auto& [note, alert] : notes) Log("SmartHome Center", "", note, alert);
     for (const SmartHomePairingInput& request : inputs) AskPairingInput(request);
+    bool presence = false;
     for (const SmartHomeEvent& event : events) {
+        presence = presence || event.Kind == "presence";
         const std::string who = event.Kind == "scene"      ? Tr("Scene")
                               : event.Kind == "presence" ? Tr("Presence")
                               : event.Kind == "error"    ? std::string("SmartHome")
                                                          : Tr("Automation");
         Log(who, "", event.Text, event.Kind == "error" || event.Text.rfind("Notice:", 0) == 0);
     }
+    // Someone came or went - a phone, an automation, the switch: the
+    // Settings page's switches follow.
+    if (presence && page_ == Page::Settings) settingsPage_->PresenceChanged();
     if (all) {
         ReloadAll();
     } else if (!ids.empty()) {
@@ -1229,6 +1244,11 @@ void SmartHomeCenterWindow::OnTimer() {
         // The page in view follows the home at once.
         if (page_ == Page::Rooms) roomsPage_->UpdateStates();
         if (page_ == Page::Device) devicePage_->UpdateStates();
+    }
+    // The routers' tables, read on their own thread, are in.
+    if (linksMeasured_.exchange(false)) {
+        if (page_ == Page::Network) topology_->RefreshTopology();
+        UpdateNetworkFoot();
     }
     // Once a second, the things that change with time alone: "last seen",
     // the subtitle, the pairing button.
@@ -1246,6 +1266,7 @@ void SmartHomeCenterWindow::OnTimer() {
         }
         if (page_ == Page::Device) devicePage_->Tick();
         if (page_ == Page::Scenes) scenesPage_->Refresh();
+        if (page_ == Page::Settings) settingsPage_->Tick();
     }
 }
 
@@ -1311,7 +1332,7 @@ void SmartHomeCenterWindow::ApplyChanged(const std::set<std::string>& ids) {
 void SmartHomeCenterWindow::UpdateSummary() {
     const HomeSummary s = SummarizeHome(views_);
 
-    climateStat_.value->SetText(s.hasInsideTemperature ? FormatTemperature(s.insideTemperature) : "-");
+    climateStat_.value->SetText(s.hasInsideTemperature ? FormatTemperature(s.insideTemperature) : std::string(kNoValue));
     climateStat_.detail->SetText(s.heating > 0 ? TrN("{n} room heating", "{n} rooms heating", s.heating)
                                                : Tr("Heating idle"));
     const Tone climate = s.heating > 0 ? kHeat : kClimate;
@@ -1407,7 +1428,38 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildNetworkPage() 
         });
     }
     Grow(topology_);
+    SmartHome::SmartHomeNetworkTopologyWords words;
+    words.force = TrC("map layout", "Force");
+    words.radial = TrC("map layout", "Radial");
+    words.tree = TrC("map layout", "Tree");
+    words.allRadios = Tr("All radios");
+    words.router = Tr("Router");
+    words.noRoom = Tr("No room");
+    words.thisComputer = Tr("This computer");
+    words.adapter = Tr("{0} adapter");
+    words.strongLink = Tr("Strong link");
+    words.fairLink = Tr("Fair link");
+    words.weakLink = Tr("Weak link");
+    words.notMeasured = Tr("Not measured");
+    words.noDevices = Tr("No devices to map");
+    words.linkQuality = Tr("Link quality {0} of 255");
+    words.summary = [](int devices, int links, int measured) {
+        std::string text = TrN("{n} device", "{n} devices", devices) + ", " + TrN("{n} link", "{n} links", links);
+        if (measured > 0) text += ", " + TrN("{n} measured", "{n} measured", measured);
+        return text;
+    };
+    words.state = [](SmartHome::SmartHomeDeviceState state) {
+        return state == SmartHome::SmartHomeDeviceState::Online ? Tr("Online") : Tr("Offline");
+    };
+    topology_->SetWords(words);
     topology_->SetOnNodeSelected([this](const std::string& id) {
+        if (SmartHome::SmartHomeNetworkTopology::IsAdapterNode(id)) {
+            // "adapter:Zigbee": the radio's name after the colon.
+            networkHint_->SetText(TrF("This computer's {0} adapter: the devices of that radio reach it through the routers",
+                                      id.substr(id.find(':') + 1)));
+            networkOpen_->SetDisabled(true);
+            return;
+        }
         std::string name = id;
         for (const DeviceView& v : views_) if (v.info.DeviceId == id) name = v.info.Name;
         networkHint_->SetText(TrF("{0} - double-click it, or Open, to see its page", name));
@@ -1428,11 +1480,44 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildNetworkPage() 
     networkOpen_->SetOnClick([this]() {
         if (!topology_->GetSelectedNode().empty()) OpenDevice(topology_->GetSelectedNode());
     });
+    // Asks the routers again how well they hear each other: they are not
+    // asked by themselves more than every ten minutes, a reading being radio
+    // traffic on every router.
+    networkMeasure_ = MakeButton("shcNetworkMeasure", Tr("Measure links"), ButtonKind::Secondary, 36);
+    Fixed(networkMeasure_, -1, 36);
+    networkMeasure_->SetOnClick([this]() { MeasureRadioLinks(); });
     foot->AddChild(networkHint_);
+    foot->AddChild(networkMeasure_);
     foot->AddChild(networkOpen_);
     card->AddChild(foot);
     page->AddChild(card);
     return page;
+}
+
+void SmartHomeCenterWindow::MeasureRadioLinks() {
+    if (measuringLinks_) return;
+    if (radioLinksThread_.joinable()) radioLinksThread_.join();   // the last one, finished
+    measuringLinks_ = true;
+    linksReadAt_ = SteadySeconds();
+    UpdateNetworkFoot();
+    radioLinksThread_ = std::thread([this]() {
+        SmartHomeAPI::Instance().RefreshRadioLinks();
+        measuringLinks_ = false;
+        linksMeasured_ = true;
+    });
+}
+
+void SmartHomeCenterWindow::UpdateNetworkFoot() {
+    const bool measuring = measuringLinks_;
+    if (networkMeasure_) {
+        networkMeasure_->SetText(measuring ? Tr("Measuring…") : Tr("Measure links"));
+        networkMeasure_->SetDisabled(measuring);
+    }
+    if (page_ != Page::Network) return;
+    pageSubtitle_->SetText(topology_->HasMeasuredLinks()
+        ? Tr("Link quality as the routers measured it, 0-255  ·  double-click a device to open it")
+        : measuring ? Tr("Asking the routers how well they hear each other…")
+                    : Tr("Each device linked to a router of its radio  ·  double-click one to open it"));
 }
 
 // ===== PAGES =====
@@ -1474,8 +1559,11 @@ void SmartHomeCenterWindow::ShowPage(Page page) {
             break;
         case Page::Network:
             pageTitle_->SetText(PageName(Page::Network));
-            pageSubtitle_->SetText(Tr("Each device linked to a router of its radio  ·  double-click one to open it"));
             topology_->RefreshTopology();
+            // The routers' tables, read again when the last reading is ten
+            // minutes old: the map shows the last one meanwhile.
+            if (linksReadAt_ == 0 || SteadySeconds() - linksReadAt_ > 600) MeasureRadioLinks();
+            UpdateNetworkFoot();
             break;
         case Page::Activity:
             pageTitle_->SetText(PageName(Page::Activity));

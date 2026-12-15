@@ -301,6 +301,12 @@ public:
     }
     // The bus says where it is, not whether it is on its way.
     bool IsMoving() const override { return false; }
+    bool HasReading(const std::string& attribute) const override {
+        double v = 0;
+        if (attribute == "position") return Value(KNXRole::Position, v) || Value(KNXRole::UpDown, v);
+        if (attribute == "tilt") return Value(KNXRole::Slat, v);
+        return true;
+    }
 
 protected:
     std::vector<std::string> Commands() const override {
@@ -356,10 +362,22 @@ public:
         state.CurrentTemperature = GetCurrentTemperature();
         state.TargetTemperature = GetTargetTemperature();
         state.Humidity = GetHumidity();
+        state.HasCurrentTemperature = HasReading("temperature");
+        state.HasTargetTemperature = HasReading("target");
+        state.HasHumidity = HasReading("humidity");
         state.Mode = GetMode();
         state.FanMode = GetFanMode();
         state.Running = IsRunning();
         return state;
+    }
+    // A group object that has not been read or written since the gateway
+    // came up has no value yet.
+    bool HasReading(const std::string& attribute) const override {
+        double v = 0;
+        if (attribute == "temperature") return Value(KNXRole::Temperature, v);
+        if (attribute == "target") return Value(KNXRole::Setpoint, v);
+        if (attribute == "humidity") return Value(KNXRole::Humidity, v);
+        return true;
     }
 
 protected:
@@ -397,6 +415,13 @@ public:
     float GetValue() const override { return GetReading().Value; }
     std::string GetUnit() const override { return Primary().Unit; }
     bool IsTriggered() const override { return GetReading().Triggered; }
+    // A measurement the sensor has not sent; an event sensor rests until it
+    // fires.
+    bool HasReading(const std::string& attribute) const override {
+        if (attribute != "value" && attribute != "temperature" && attribute != "humidity") return true;
+        const Choice choice = Primary();
+        return choice.Binary || choice.Known;
+    }
 
 protected:
     std::vector<std::string> Commands() const override { return {}; }
@@ -407,14 +432,15 @@ private:
         bool Binary = false;
         double Value = 0;
         std::string Unit;
+        bool Known = false;   // the group object has a value
     };
 
     Choice Primary() const {
         double v = 0;
         int main = 0, sub = -1;
         if (Has(KNXRole::Presence)) {
-            Value(KNXRole::Presence, v);
-            return {SmartHomeSensorType::Motion, true, v != 0 ? 1.0 : 0.0, ""};
+            const bool known = Value(KNXRole::Presence, v);
+            return {SmartHomeSensorType::Motion, true, v != 0 ? 1.0 : 0.0, "", known};
         }
         if (Has(KNXRole::Contact)) {
             // 1.019 says 1 for open; 1.009 says 0 for open.
@@ -422,45 +448,45 @@ private:
             bool open = v != 0;
             if (known && protocol.GetRoleDatapointType(deviceId, KNXRole::Contact, main, sub) && main == 1 && sub == 9)
                 open = v == 0;
-            return {SmartHomeSensorType::Contact, true, (known && open) ? 1.0 : 0.0, ""};
+            return {SmartHomeSensorType::Contact, true, (known && open) ? 1.0 : 0.0, "", known};
         }
         if (Has(KNXRole::Alarm)) {
-            Value(KNXRole::Alarm, v);
+            const bool known = Value(KNXRole::Alarm, v);
             const SmartHomeSensorType type = protocol.GetSensorType(deviceId);
             return {type == SmartHomeSensorType::Smoke || type == SmartHomeSensorType::Water ? type
                                                                                              : SmartHomeSensorType::Unknown,
-                    true, v != 0 ? 1.0 : 0.0, ""};
+                    true, v != 0 ? 1.0 : 0.0, "", known};
         }
         if (Has(KNXRole::Temperature)) {
-            Value(KNXRole::Temperature, v);
-            return {SmartHomeSensorType::Temperature, false, v, "°C"};
+            const bool known = Value(KNXRole::Temperature, v);
+            return {SmartHomeSensorType::Temperature, false, v, "°C", known};
         }
         if (Has(KNXRole::Humidity)) {
-            Value(KNXRole::Humidity, v);
-            return {SmartHomeSensorType::Humidity, false, v, "%"};
+            const bool known = Value(KNXRole::Humidity, v);
+            return {SmartHomeSensorType::Humidity, false, v, "%", known};
         }
         if (Has(KNXRole::Illuminance)) {
-            Value(KNXRole::Illuminance, v);
-            return {SmartHomeSensorType::Light, false, v, "lx"};
+            const bool known = Value(KNXRole::Illuminance, v);
+            return {SmartHomeSensorType::Light, false, v, "lx", known};
         }
         if (Has(KNXRole::Pressure)) {
-            Value(KNXRole::Pressure, v);   // pascals: hectopascals, as weather is told
-            return {SmartHomeSensorType::Pressure, false, v / 100.0, "hPa"};
+            const bool known = Value(KNXRole::Pressure, v);   // pascals: hectopascals, as weather is told
+            return {SmartHomeSensorType::Pressure, false, v / 100.0, "hPa", known};
         }
         if (Has(KNXRole::AirQuality)) {
-            Value(KNXRole::AirQuality, v);
-            return {SmartHomeSensorType::AirQuality, false, v, "ppm"};
+            const bool known = Value(KNXRole::AirQuality, v);
+            return {SmartHomeSensorType::AirQuality, false, v, "ppm", known};
         }
         if (Has(KNXRole::Power)) {
-            Value(KNXRole::Power, v);
+            const bool known = Value(KNXRole::Power, v);
             if (protocol.GetRoleDatapointType(deviceId, KNXRole::Power, main, sub) && main == 9) v *= 1000.0;
-            return {SmartHomeSensorType::Power, false, v, "W"};
+            return {SmartHomeSensorType::Power, false, v, "W", known};
         }
         if (Has(KNXRole::Energy)) {
-            Value(KNXRole::Energy, v);
+            const bool known = Value(KNXRole::Energy, v);
             if (protocol.GetRoleDatapointType(deviceId, KNXRole::Energy, main, sub) && main == 13 && sub == 10)
                 v /= 1000.0;
-            return {SmartHomeSensorType::Power, false, v, "kWh"};
+            return {SmartHomeSensorType::Power, false, v, "kWh", known};
         }
         return {};
     }

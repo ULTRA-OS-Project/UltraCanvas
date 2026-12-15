@@ -203,6 +203,10 @@ public:
     bool JoinNetwork(const std::string& networkId) override;
     bool LeaveNetwork() override;
     NetworkTopology GetTopology() const override;
+    // Every neighbour-table entry RefreshTopology read, as (whose table, the
+    // neighbour, its LQI); the coordinator is "". Refreshing reads them anew.
+    std::vector<SmartHomeRadioLink> GetRadioLinks() const override;
+    bool RefreshRadioLinks() override { return RefreshTopology(); }
     
     // ===== DISCOVERY =====
     
