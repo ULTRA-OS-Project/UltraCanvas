@@ -375,6 +375,7 @@
   "Could not look for devices: {0}": "无法查找设备：{0}",
   "Could not pair. Is the device in pairing mode?": "无法配对。设备是否处于配对模式？",
   "Could not pair: {0}. Is the device in pairing mode?": "无法配对：{0}。设备是否处于配对模式？",
+  "Could not read any geometry from {0}": "无法从 {0} 读取任何几何数据",
   "Could not remove the device: {0}": "无法移除设备：{0}",
   "Could not stop looking for Bluetooth devices.": "无法停止查找蓝牙设备。",
   "Could not unmount {0}: {1}": "无法卸载 {0}：{1}",
@@ -561,6 +562,7 @@
   "The pivot table's data comes from outside the workbook.": "数据透视表的数据来自工作簿之外。",
   "The repaired copy is saved as \"{0}\". The original file is unchanged.": "修复后的副本已另存为“{0}”。原始文件未更改。",
   "The repaired copy needs a name of its own - the original is kept as it is.": "修复后的副本需要自己的名称 - 原始文件保持不变。",
+  "The requested raster size ({0} x {1}) is larger than this rasterization allows": "请求的栅格尺寸（{0} x {1}）超出此栅格化允许的上限",
   "The screen's brightness could not be changed.": "无法更改屏幕亮度。",
   "The selected block {0} contains {n} formula cell.": {
     "other": "所选区域 {0} 包含 {n} 个公式单元格。"
@@ -731,6 +733,7 @@
   "Corrupt project: missing layer data": "项目已损坏：缺少图层数据",
   "Corrupt project: undecodable layer": "项目已损坏：图层无法解码",
   "Corrupt project: {0}": "项目已损坏：{0}",
+  "Could not allocate the raster layer": "无法为栅格图层分配内存",
   "Could not connect: {0}": "无法连接：{0}",
   "Could not create the file. {0}": "无法创建文件。{0}",
   "Could not decode {0}": "无法解码 {0}",
@@ -1254,6 +1257,7 @@
   "Next-gen image — lossless and lossy modes": "新一代图像格式 — 无损和有损模式",
   "Nextcloud: create an app password under Settings → Security and use it here.": "Nextcloud：请在“设置 → 安全”中创建应用密码，并在此处使用。",
   "No": "否",
+  "No 3D reader in this build handles .{0}": "此版本没有可处理 .{0} 的 3D 读取器",
   "no answer": "无响应",
   "No application to open: no English set under the locale folder.": "没有可打开的应用程序：locale 文件夹下没有英语文本集。",
   "no broker listens on {0}": "没有代理在 {0} 上侦听",
@@ -1610,6 +1614,10 @@
   "The folder may be locked or in use by another program. Close it there, then try again.": "该文件夹可能已被锁定或正被另一个程序使用。请在该程序中关闭它，然后重试。",
   "The location service did not answer in time.": "定位服务未能及时响应。",
   "The menus as they were opened, the toolbars as the program has them": "菜单为打开时的状态，工具栏为程序当前的状态",
+  "The model has {n} triangle, more than this renderer draws": {
+    "other": "模型有 {n} 个三角形，超出此渲染器可绘制的数量"
+  },
+  "The model holds no drawable geometry": "模型中没有可绘制的几何体",
   "The output could not be muted.": "无法将输出静音。",
   "The output's volume control could not be opened.": "无法打开输出的音量控制。",
   "The output's volume could not be read.": "无法读取输出的音量。",
@@ -1631,9 +1639,11 @@
   "The proxy asks for a user name and password (HTTP 407).": "代理要求提供用户名和密码（HTTP 407）。",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "代理设置是共享的：每个 ULTRA OS 应用程序从其下一次连接起都将通过这些设置进行连接。在此处选择代理之前，将应用系统的代理设置。",
   "The proxy settings could not be saved.": "无法保存代理设置。",
+  "The raster size must be at least 1 x 1 pixel": "栅格尺寸至少须为 1 x 1 像素",
   "the read-only attribute is set": "已设置只读属性",
   "The remembered proxy passwords could not be removed.": "无法删除已记住的代理密码。",
   "The remembered proxy passwords were removed.": "已删除记住的代理密码。",
+  "The rendered model exposed no pixels": "渲染后的模型未提供任何像素",
   "The screen picture could not be prepared.": "无法准备屏幕图像。",
   "The selection window could not be opened.": "无法打开选择窗口。",
   "The server answered with an error (HTTP {0}).": "服务器返回了错误（HTTP {0}）。",
@@ -1852,6 +1862,7 @@
   "{0} of {n} item moved to \"{1}\" ({2} skipped)": {
     "other": "已将 {n} 个项目中的 {0} 个移动到“{1}”（已跳过 {2} 个）"
   },
+  "{0} options": "{0} 选项",
   "{0} Program": "{0} 程序",
   "{0} rows drafted; review them before saving": "已起草 {0} 行；请在保存前审阅",
   "{0} rows, {1} columns": "{0} 行 {1} 列",

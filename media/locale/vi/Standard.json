@@ -375,6 +375,7 @@
   "Could not look for devices: {0}": "Không thể tìm kiếm thiết bị: {0}",
   "Could not pair. Is the device in pairing mode?": "Không ghép đôi được. Thiết bị có đang ở chế độ ghép đôi không?",
   "Could not pair: {0}. Is the device in pairing mode?": "Không ghép đôi được: {0}. Thiết bị có đang ở chế độ ghép đôi không?",
+  "Could not read any geometry from {0}": "Không thể đọc dữ liệu hình học nào từ {0}",
   "Could not remove the device: {0}": "Không gỡ được thiết bị: {0}",
   "Could not stop looking for Bluetooth devices.": "Không thể dừng tìm kiếm thiết bị Bluetooth.",
   "Could not unmount {0}: {1}": "Không thể ngắt gắn kết {0}: {1}",
@@ -561,6 +562,7 @@
   "The pivot table's data comes from outside the workbook.": "Dữ liệu của bảng tổng hợp đến từ bên ngoài sổ làm việc.",
   "The repaired copy is saved as \"{0}\". The original file is unchanged.": "Bản sao đã sửa được lưu thành “{0}”. Tệp gốc không thay đổi.",
   "The repaired copy needs a name of its own - the original is kept as it is.": "Bản sao đã sửa cần một tên riêng - tệp gốc được giữ nguyên.",
+  "The requested raster size ({0} x {1}) is larger than this rasterization allows": "Kích thước raster yêu cầu ({0} x {1}) lớn hơn mức quá trình raster hóa này cho phép",
   "The screen's brightness could not be changed.": "Không thể thay đổi độ sáng màn hình.",
   "The selected block {0} contains {n} formula cell.": {
     "other": "Vùng được chọn {0} chứa {n} ô công thức."
@@ -731,6 +733,7 @@
   "Corrupt project: missing layer data": "Dự án bị hỏng: thiếu dữ liệu lớp",
   "Corrupt project: undecodable layer": "Dự án bị hỏng: không giải mã được lớp",
   "Corrupt project: {0}": "Dự án bị hỏng: {0}",
+  "Could not allocate the raster layer": "Không thể cấp phát bộ nhớ cho lớp raster",
   "Could not connect: {0}": "Không thể kết nối: {0}",
   "Could not create the file. {0}": "Không thể tạo tệp. {0}",
   "Could not decode {0}": "Không thể giải mã {0}",
@@ -1254,6 +1257,7 @@
   "Next-gen image — lossless and lossy modes": "Ảnh thế hệ mới — chế độ không mất và có mất dữ liệu",
   "Nextcloud: create an app password under Settings → Security and use it here.": "Nextcloud: hãy tạo mật khẩu ứng dụng trong Cài đặt → Bảo mật và dùng nó ở đây.",
   "No": "Không",
+  "No 3D reader in this build handles .{0}": "Bản dựng này không có trình đọc 3D cho .{0}",
   "no answer": "không có phản hồi",
   "No application to open: no English set under the locale folder.": "Không có ứng dụng để mở: không có bộ tiếng Anh trong thư mục ngôn ngữ.",
   "no broker listens on {0}": "không có trình môi giới nào lắng nghe tại {0}",
@@ -1610,6 +1614,10 @@
   "The folder may be locked or in use by another program. Close it there, then try again.": "Thư mục có thể đang bị khóa hoặc đang được một chương trình khác sử dụng. Hãy đóng thư mục ở đó, rồi thử lại.",
   "The location service did not answer in time.": "Dịch vụ vị trí không trả lời kịp thời.",
   "The menus as they were opened, the toolbars as the program has them": "Các menu như khi được mở, các thanh công cụ như chương trình đã có",
+  "The model has {n} triangle, more than this renderer draws": {
+    "other": "Mô hình có {n} tam giác, nhiều hơn mức trình kết xuất này vẽ được"
+  },
+  "The model holds no drawable geometry": "Mô hình không chứa hình học nào vẽ được",
   "The output could not be muted.": "Không thể tắt tiếng đầu ra.",
   "The output's volume control could not be opened.": "Không thể mở điều khiển âm lượng của đầu ra.",
   "The output's volume could not be read.": "Không thể đọc âm lượng của đầu ra.",
@@ -1631,9 +1639,11 @@
   "The proxy asks for a user name and password (HTTP 407).": "Proxy yêu cầu tên người dùng và mật khẩu (HTTP 407).",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "Cài đặt proxy được dùng chung: mọi ứng dụng ULTRA OS đều kết nối qua đó, kể từ lần kết nối tiếp theo. Cho đến khi chọn một proxy tại đây, cài đặt proxy của hệ thống sẽ được áp dụng.",
   "The proxy settings could not be saved.": "Không thể lưu cài đặt proxy.",
+  "The raster size must be at least 1 x 1 pixel": "Kích thước raster phải tối thiểu 1 x 1 điểm ảnh",
   "the read-only attribute is set": "đặc tính chỉ đọc đang được bật",
   "The remembered proxy passwords could not be removed.": "Không thể xóa các mật khẩu proxy đã ghi nhớ.",
   "The remembered proxy passwords were removed.": "Đã xóa các mật khẩu proxy đã ghi nhớ.",
+  "The rendered model exposed no pixels": "Mô hình đã kết xuất không trả về điểm ảnh nào",
   "The screen picture could not be prepared.": "Không thể chuẩn bị ảnh màn hình.",
   "The selection window could not be opened.": "Không thể mở cửa sổ chọn vùng.",
   "The server answered with an error (HTTP {0}).": "Máy chủ đã trả về lỗi (HTTP {0}).",
@@ -1852,6 +1862,7 @@
   "{0} of {n} item moved to \"{1}\" ({2} skipped)": {
     "other": "Đã di chuyển {0} trong số {n} mục vào “{1}” (đã bỏ qua {2})"
   },
+  "{0} options": "Tùy chọn {0}",
   "{0} Program": "Chương trình {0}",
   "{0} rows drafted; review them before saving": "Đã soạn nháp {0} hàng; hãy xem lại trước khi lưu",
   "{0} rows, {1} columns": "{0} hàng, {1} cột",

@@ -375,6 +375,7 @@
   "Could not look for devices: {0}": "장치를 검색할 수 없습니다: {0}",
   "Could not pair. Is the device in pairing mode?": "페어링할 수 없습니다. 장치가 페어링 모드입니까?",
   "Could not pair: {0}. Is the device in pairing mode?": "페어링할 수 없습니다: {0}. 장치가 페어링 모드입니까?",
+  "Could not read any geometry from {0}": "{0}에서 지오메트리를 읽을 수 없습니다",
   "Could not remove the device: {0}": "장치를 제거할 수 없습니다: {0}",
   "Could not stop looking for Bluetooth devices.": "Bluetooth 장치 검색을 중지할 수 없습니다.",
   "Could not unmount {0}: {1}": "{0}을(를) 마운트 해제할 수 없습니다: {1}",
@@ -561,6 +562,7 @@
   "The pivot table's data comes from outside the workbook.": "피벗 테이블의 데이터가 통합 문서 밖에서 옵니다.",
   "The repaired copy is saved as \"{0}\". The original file is unchanged.": "복구된 사본을 \"{0}\"(으)로 저장했습니다. 원본 파일은 바뀌지 않았습니다.",
   "The repaired copy needs a name of its own - the original is kept as it is.": "복구된 사본에는 별도의 이름이 필요합니다 - 원본은 그대로 유지됩니다.",
+  "The requested raster size ({0} x {1}) is larger than this rasterization allows": "요청한 래스터 크기({0} x {1})가 이 래스터화에서 허용하는 크기보다 큽니다",
   "The screen's brightness could not be changed.": "화면 밝기를 변경할 수 없습니다.",
   "The selected block {0} contains {n} formula cell.": {
     "other": "선택한 범위 {0}에 수식 셀이 {n}개 있습니다."
@@ -731,6 +733,7 @@
   "Corrupt project: missing layer data": "손상된 프로젝트: 레이어 데이터 누락",
   "Corrupt project: undecodable layer": "손상된 프로젝트: 디코딩할 수 없는 레이어",
   "Corrupt project: {0}": "손상된 프로젝트: {0}",
+  "Could not allocate the raster layer": "래스터 레이어에 메모리를 할당할 수 없습니다",
   "Could not connect: {0}": "연결할 수 없습니다: {0}",
   "Could not create the file. {0}": "파일을 만들 수 없습니다. {0}",
   "Could not decode {0}": "{0}을(를) 디코딩할 수 없습니다",
@@ -1254,6 +1257,7 @@
   "Next-gen image — lossless and lossy modes": "차세대 이미지 — 무손실 및 손실 모드",
   "Nextcloud: create an app password under Settings → Security and use it here.": "Nextcloud: 설정 → 보안에서 앱 암호를 만들어 여기에 사용하십시오.",
   "No": "아니요",
+  "No 3D reader in this build handles .{0}": "이 빌드에는 .{0}용 3D 리더가 없습니다",
   "no answer": "응답 없음",
   "No application to open: no English set under the locale folder.": "열 애플리케이션이 없습니다: locale 폴더에 영어 세트가 없습니다.",
   "no broker listens on {0}": "{0}에서 수신 대기 중인 브로커가 없습니다",
@@ -1610,6 +1614,10 @@
   "The folder may be locked or in use by another program. Close it there, then try again.": "폴더가 잠겨 있거나 다른 프로그램에서 사용 중일 수 있습니다. 해당 프로그램에서 폴더를 닫은 후 다시 시도하십시오.",
   "The location service did not answer in time.": "위치 서비스가 제시간에 응답하지 않았습니다.",
   "The menus as they were opened, the toolbars as the program has them": "메뉴는 열었을 때의 상태, 도구 모음은 프로그램의 현재 상태",
+  "The model has {n} triangle, more than this renderer draws": {
+    "other": "모델의 삼각형이 {n}개로, 이 렌더러가 그릴 수 있는 수보다 많습니다"
+  },
+  "The model holds no drawable geometry": "모델에 그릴 수 있는 지오메트리가 없습니다",
   "The output could not be muted.": "출력을 음소거할 수 없습니다.",
   "The output's volume control could not be opened.": "출력의 볼륨 컨트롤을 열 수 없습니다.",
   "The output's volume could not be read.": "출력의 볼륨을 읽을 수 없습니다.",
@@ -1631,9 +1639,11 @@
   "The proxy asks for a user name and password (HTTP 407).": "프록시에서 사용자 이름과 암호를 요구합니다(HTTP 407).",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "프록시 설정은 공유됩니다. 모든 ULTRA OS 애플리케이션은 다음 연결부터 이 설정을 통해 연결합니다. 여기서 프록시를 선택하기 전까지는 시스템 프록시 설정이 적용됩니다.",
   "The proxy settings could not be saved.": "프록시 설정을 저장할 수 없습니다.",
+  "The raster size must be at least 1 x 1 pixel": "래스터 크기는 1 x 1픽셀 이상이어야 합니다",
   "the read-only attribute is set": "읽기 전용 특성이 설정되어 있음",
   "The remembered proxy passwords could not be removed.": "기억된 프록시 암호를 제거할 수 없습니다.",
   "The remembered proxy passwords were removed.": "기억된 프록시 암호를 제거했습니다.",
+  "The rendered model exposed no pixels": "렌더링된 모델에서 픽셀을 얻지 못했습니다",
   "The screen picture could not be prepared.": "화면 이미지를 준비할 수 없습니다.",
   "The selection window could not be opened.": "선택 창을 열 수 없습니다.",
   "The server answered with an error (HTTP {0}).": "서버가 오류로 응답했습니다(HTTP {0}).",
@@ -1852,6 +1862,7 @@
   "{0} of {n} item moved to \"{1}\" ({2} skipped)": {
     "other": "항목 {n}개 중 {0}개를 \"{1}\"(으)로 이동했습니다 ({2}개 건너뜀)"
   },
+  "{0} options": "{0} 옵션",
   "{0} Program": "{0} 프로그램",
   "{0} rows drafted; review them before saving": "{0}개 행의 초안을 작성했습니다. 저장하기 전에 검토하십시오",
   "{0} rows, {1} columns": "{0}행 {1}열",

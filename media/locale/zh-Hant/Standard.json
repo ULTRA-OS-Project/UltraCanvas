@@ -375,6 +375,7 @@
   "Could not look for devices: {0}": "無法尋找裝置：{0}",
   "Could not pair. Is the device in pairing mode?": "無法配對。裝置是否處於配對模式？",
   "Could not pair: {0}. Is the device in pairing mode?": "無法配對：{0}。裝置是否處於配對模式？",
+  "Could not read any geometry from {0}": "無法從 {0} 讀取任何幾何資料",
   "Could not remove the device: {0}": "無法移除裝置：{0}",
   "Could not stop looking for Bluetooth devices.": "無法停止尋找藍牙裝置。",
   "Could not unmount {0}: {1}": "無法卸載 {0}：{1}",
@@ -561,6 +562,7 @@
   "The pivot table's data comes from outside the workbook.": "樞紐分析表的資料來自活頁簿之外。",
   "The repaired copy is saved as \"{0}\". The original file is unchanged.": "修復後的副本已儲存為「{0}」。原始檔案未變更。",
   "The repaired copy needs a name of its own - the original is kept as it is.": "修復後的副本需要自己的名稱 - 原始檔案保持不變。",
+  "The requested raster size ({0} x {1}) is larger than this rasterization allows": "要求的點陣尺寸（{0} x {1}）超出此點陣化允許的上限",
   "The screen's brightness could not be changed.": "無法變更螢幕亮度。",
   "The selected block {0} contains {n} formula cell.": {
     "other": "選取的範圍 {0} 包含 {n} 個公式儲存格。"
@@ -731,6 +733,7 @@
   "Corrupt project: missing layer data": "專案已損毀：缺少圖層資料",
   "Corrupt project: undecodable layer": "專案已損毀：圖層無法解碼",
   "Corrupt project: {0}": "專案已損毀：{0}",
+  "Could not allocate the raster layer": "無法為點陣圖層配置記憶體",
   "Could not connect: {0}": "無法連線：{0}",
   "Could not create the file. {0}": "無法建立檔案。{0}",
   "Could not decode {0}": "無法解碼 {0}",
@@ -1254,6 +1257,7 @@
   "Next-gen image — lossless and lossy modes": "新一代影像格式 — 無失真與失真模式",
   "Nextcloud: create an app password under Settings → Security and use it here.": "Nextcloud：請在「設定 → 安全性」中建立應用程式密碼，並在此處使用。",
   "No": "否",
+  "No 3D reader in this build handles .{0}": "此版本沒有可處理 .{0} 的 3D 讀取器",
   "no answer": "沒有回應",
   "No application to open: no English set under the locale folder.": "沒有可開啟的應用程式：locale 資料夾下沒有英文文字集。",
   "no broker listens on {0}": "沒有代理程式在 {0} 上接聽",
@@ -1610,6 +1614,10 @@
   "The folder may be locked or in use by another program. Close it there, then try again.": "資料夾可能已鎖定或正被另一個程式使用。請在該程式中關閉它，然後再試一次。",
   "The location service did not answer in time.": "定位服務未能及時回應。",
   "The menus as they were opened, the toolbars as the program has them": "選單為開啟時的狀態，工具列為程式目前的狀態",
+  "The model has {n} triangle, more than this renderer draws": {
+    "other": "模型有 {n} 個三角形，超出此算繪器可繪製的數量"
+  },
+  "The model holds no drawable geometry": "模型中沒有可繪製的幾何",
   "The output could not be muted.": "無法將輸出靜音。",
   "The output's volume control could not be opened.": "無法開啟輸出的音量控制。",
   "The output's volume could not be read.": "無法讀取輸出的音量。",
@@ -1631,9 +1639,11 @@
   "The proxy asks for a user name and password (HTTP 407).": "Proxy 要求提供使用者名稱和密碼（HTTP 407）。",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "Proxy 設定為共用：每個 ULTRA OS 應用程式從下一次連線起都會透過這些設定連線。在此處選擇 Proxy 之前，將套用系統的 Proxy 設定。",
   "The proxy settings could not be saved.": "無法儲存 Proxy 設定。",
+  "The raster size must be at least 1 x 1 pixel": "點陣尺寸至少須為 1 x 1 像素",
   "the read-only attribute is set": "已設定唯讀屬性",
   "The remembered proxy passwords could not be removed.": "無法移除已記住的 Proxy 密碼。",
   "The remembered proxy passwords were removed.": "已移除記住的 Proxy 密碼。",
+  "The rendered model exposed no pixels": "算繪後的模型未提供任何像素",
   "The screen picture could not be prepared.": "無法準備螢幕影像。",
   "The selection window could not be opened.": "無法開啟選取視窗。",
   "The server answered with an error (HTTP {0}).": "伺服器傳回了錯誤（HTTP {0}）。",
@@ -1852,6 +1862,7 @@
   "{0} of {n} item moved to \"{1}\" ({2} skipped)": {
     "other": "已將 {n} 個項目中的 {0} 個移動到「{1}」（已略過 {2} 個）"
   },
+  "{0} options": "{0} 選項",
   "{0} Program": "{0} 程式",
   "{0} rows drafted; review them before saving": "已草擬 {0} 列；請在儲存前檢閱",
   "{0} rows, {1} columns": "{0} 列 {1} 欄",

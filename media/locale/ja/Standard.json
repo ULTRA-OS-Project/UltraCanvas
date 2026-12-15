@@ -375,6 +375,7 @@
   "Could not look for devices: {0}": "デバイスを検索できませんでした: {0}",
   "Could not pair. Is the device in pairing mode?": "ペアリングできませんでした。デバイスはペアリングモードになっていますか?",
   "Could not pair: {0}. Is the device in pairing mode?": "ペアリングできませんでした: {0}。デバイスはペアリングモードになっていますか?",
+  "Could not read any geometry from {0}": "{0} からジオメトリを読み込めませんでした",
   "Could not remove the device: {0}": "デバイスを削除できませんでした: {0}",
   "Could not stop looking for Bluetooth devices.": "Bluetooth デバイスの検索を停止できませんでした。",
   "Could not unmount {0}: {1}": "{0} をマウント解除できませんでした: {1}",
@@ -561,6 +562,7 @@
   "The pivot table's data comes from outside the workbook.": "ピボットテーブルのデータがブックの外から来ています。",
   "The repaired copy is saved as \"{0}\". The original file is unchanged.": "修復したコピーを「{0}」として保存しました。元のファイルは変更されていません。",
   "The repaired copy needs a name of its own - the original is kept as it is.": "修復したコピーには別の名前が必要です - 元のファイルはそのまま残ります。",
+  "The requested raster size ({0} x {1}) is larger than this rasterization allows": "要求されたラスターのサイズ ({0} x {1}) は、このラスタライズで扱える上限を超えています",
   "The screen's brightness could not be changed.": "画面の明るさを変更できませんでした。",
   "The selected block {0} contains {n} formula cell.": {
     "other": "選択範囲 {0} には数式セルが {n} 個含まれています。"
@@ -731,6 +733,7 @@
   "Corrupt project: missing layer data": "破損したプロジェクト: レイヤー データがありません",
   "Corrupt project: undecodable layer": "破損したプロジェクト: デコードできないレイヤーがあります",
   "Corrupt project: {0}": "破損したプロジェクト: {0}",
+  "Could not allocate the raster layer": "ラスターレイヤーのメモリを確保できませんでした",
   "Could not connect: {0}": "接続できませんでした: {0}",
   "Could not create the file. {0}": "ファイルを作成できませんでした。{0}",
   "Could not decode {0}": "{0} をデコードできませんでした",
@@ -1254,6 +1257,7 @@
   "Next-gen image — lossless and lossy modes": "次世代の画像形式 — 可逆・非可逆モード",
   "Nextcloud: create an app password under Settings → Security and use it here.": "Nextcloud: 設定 → セキュリティ でアプリパスワードを作成し、ここで使用してください。",
   "No": "いいえ",
+  "No 3D reader in this build handles .{0}": "このビルドには .{0} 用の 3D リーダーがありません",
   "no answer": "応答なし",
   "No application to open: no English set under the locale folder.": "開くアプリケーションがありません: locale フォルダーに英語のセットがありません。",
   "no broker listens on {0}": "{0} で待ち受けているブローカーがありません",
@@ -1610,6 +1614,10 @@
   "The folder may be locked or in use by another program. Close it there, then try again.": "フォルダーがロックされているか、別のプログラムで使用されている可能性があります。そのプログラムでフォルダーを閉じてから、もう一度お試しください。",
   "The location service did not answer in time.": "位置情報サービスが時間内に応答しませんでした。",
   "The menus as they were opened, the toolbars as the program has them": "メニューは開いた時点の状態、ツールバーはプログラムの現在の状態",
+  "The model has {n} triangle, more than this renderer draws": {
+    "other": "モデルの三角形が {n} 個あり、このレンダラーで描画できる数を超えています"
+  },
+  "The model holds no drawable geometry": "モデルに描画できるジオメトリがありません",
   "The output could not be muted.": "出力をミュートできませんでした。",
   "The output's volume control could not be opened.": "出力の音量コントロールを開けませんでした。",
   "The output's volume could not be read.": "出力の音量を読み取れませんでした。",
@@ -1631,9 +1639,11 @@
   "The proxy asks for a user name and password (HTTP 407).": "プロキシがユーザー名とパスワードを要求しています (HTTP 407)。",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "プロキシ設定は共有されます。すべての ULTRA OS アプリケーションは、次回の接続からこの設定を使用して接続します。ここでプロキシを選択するまでは、システムのプロキシ設定が適用されます。",
   "The proxy settings could not be saved.": "プロキシ設定を保存できませんでした。",
+  "The raster size must be at least 1 x 1 pixel": "ラスターのサイズは 1 x 1 ピクセル以上である必要があります",
   "the read-only attribute is set": "読み取り専用属性が設定されています",
   "The remembered proxy passwords could not be removed.": "記憶されたプロキシ パスワードを削除できませんでした。",
   "The remembered proxy passwords were removed.": "記憶されたプロキシ パスワードを削除しました。",
+  "The rendered model exposed no pixels": "レンダリングしたモデルからピクセルを取得できませんでした",
   "The screen picture could not be prepared.": "画面の画像を準備できませんでした。",
   "The selection window could not be opened.": "選択ウィンドウを開けませんでした。",
   "The server answered with an error (HTTP {0}).": "サーバーからエラーが返されました (HTTP {0})。",
@@ -1852,6 +1862,7 @@
   "{0} of {n} item moved to \"{1}\" ({2} skipped)": {
     "other": "{n} 個の項目のうち {0} 個を「{1}」に移動しました ({2} 個をスキップ)"
   },
+  "{0} options": "{0} のオプション",
   "{0} Program": "{0} プログラム",
   "{0} rows drafted; review them before saving": "{0} 行を下書きしました。保存する前に確認してください",
   "{0} rows, {1} columns": "{0} 行 {1} 列",

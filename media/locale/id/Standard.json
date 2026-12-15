@@ -375,6 +375,7 @@
   "Could not look for devices: {0}": "Tidak dapat mencari perangkat: {0}",
   "Could not pair. Is the device in pairing mode?": "Tidak dapat menyandingkan. Apakah perangkat dalam mode penyandingan?",
   "Could not pair: {0}. Is the device in pairing mode?": "Tidak dapat menyandingkan: {0}. Apakah perangkat dalam mode penyandingan?",
+  "Could not read any geometry from {0}": "Tidak dapat membaca geometri apa pun dari {0}",
   "Could not remove the device: {0}": "Tidak dapat menghapus perangkat: {0}",
   "Could not stop looking for Bluetooth devices.": "Tidak dapat menghentikan pencarian perangkat Bluetooth.",
   "Could not unmount {0}: {1}": "Tidak dapat melepas kait {0}: {1}",
@@ -561,6 +562,7 @@
   "The pivot table's data comes from outside the workbook.": "Data tabel pivot berasal dari luar buku kerja.",
   "The repaired copy is saved as \"{0}\". The original file is unchanged.": "Salinan yang diperbaiki disimpan sebagai \"{0}\". File asli tidak berubah.",
   "The repaired copy needs a name of its own - the original is kept as it is.": "Salinan yang diperbaiki memerlukan nama sendiri - file asli tetap seperti adanya.",
+  "The requested raster size ({0} x {1}) is larger than this rasterization allows": "Ukuran raster yang diminta ({0} x {1}) melebihi batas yang diizinkan rasterisasi ini",
   "The screen's brightness could not be changed.": "Kecerahan layar tidak dapat diubah.",
   "The selected block {0} contains {n} formula cell.": {
     "other": "Blok terpilih {0} berisi {n} sel rumus."
@@ -731,6 +733,7 @@
   "Corrupt project: missing layer data": "Proyek rusak: data lapisan hilang",
   "Corrupt project: undecodable layer": "Proyek rusak: lapisan tidak dapat didekode",
   "Corrupt project: {0}": "Proyek rusak: {0}",
+  "Could not allocate the raster layer": "Tidak dapat mengalokasikan memori untuk lapisan raster",
   "Could not connect: {0}": "Tidak dapat terhubung: {0}",
   "Could not create the file. {0}": "Tidak dapat membuat file. {0}",
   "Could not decode {0}": "Tidak dapat mendekode {0}",
@@ -1254,6 +1257,7 @@
   "Next-gen image — lossless and lossy modes": "Gambar generasi baru — mode lossless dan lossy",
   "Nextcloud: create an app password under Settings → Security and use it here.": "Nextcloud: buat kata sandi aplikasi di Pengaturan → Keamanan lalu gunakan di sini.",
   "No": "Tidak",
+  "No 3D reader in this build handles .{0}": "Versi ini tidak memiliki pembaca 3D untuk .{0}",
   "no answer": "tidak ada jawaban",
   "No application to open: no English set under the locale folder.": "Tidak ada aplikasi untuk dibuka: tidak ada set bahasa Inggris di folder locale.",
   "no broker listens on {0}": "tidak ada broker yang mendengarkan di {0}",
@@ -1610,6 +1614,10 @@
   "The folder may be locked or in use by another program. Close it there, then try again.": "Folder mungkin terkunci atau sedang digunakan oleh program lain. Tutup di sana, lalu coba lagi.",
   "The location service did not answer in time.": "Layanan lokasi tidak menjawab tepat waktu.",
   "The menus as they were opened, the toolbars as the program has them": "Menu seperti saat dibuka, bilah alat seperti yang dimiliki program",
+  "The model has {n} triangle, more than this renderer draws": {
+    "other": "Model memiliki {n} segitiga, lebih banyak daripada yang dapat digambar oleh perender ini"
+  },
+  "The model holds no drawable geometry": "Model tidak berisi geometri yang dapat digambar",
   "The output could not be muted.": "Output tidak dapat dibisukan.",
   "The output's volume control could not be opened.": "Kontrol volume output tidak dapat dibuka.",
   "The output's volume could not be read.": "Volume output tidak dapat dibaca.",
@@ -1631,9 +1639,11 @@
   "The proxy asks for a user name and password (HTTP 407).": "Proxy meminta nama pengguna dan kata sandi (HTTP 407).",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "Pengaturan proxy digunakan bersama: setiap aplikasi ULTRA OS terhubung melaluinya, mulai dari koneksi berikutnya. Selama belum ada proxy yang dipilih di sini, pengaturan proxy sistem yang berlaku.",
   "The proxy settings could not be saved.": "Pengaturan proxy tidak dapat disimpan.",
+  "The raster size must be at least 1 x 1 pixel": "Ukuran raster harus minimal 1 x 1 piksel",
   "the read-only attribute is set": "atribut hanya-baca diaktifkan",
   "The remembered proxy passwords could not be removed.": "Kata sandi proxy yang diingat tidak dapat dihapus.",
   "The remembered proxy passwords were removed.": "Kata sandi proxy yang diingat telah dihapus.",
+  "The rendered model exposed no pixels": "Model yang dirender tidak menghasilkan piksel apa pun",
   "The screen picture could not be prepared.": "Gambar layar tidak dapat disiapkan.",
   "The selection window could not be opened.": "Jendela pemilihan tidak dapat dibuka.",
   "The server answered with an error (HTTP {0}).": "Server menjawab dengan kesalahan (HTTP {0}).",
@@ -1852,6 +1862,7 @@
   "{0} of {n} item moved to \"{1}\" ({2} skipped)": {
     "other": "{0} dari {n} item dipindahkan ke \"{1}\" ({2} dilewati)"
   },
+  "{0} options": "Opsi {0}",
   "{0} Program": "Program {0}",
   "{0} rows drafted; review them before saving": "{0} baris dibuatkan draf; tinjau sebelum menyimpan",
   "{0} rows, {1} columns": "{0} baris, {1} kolom",

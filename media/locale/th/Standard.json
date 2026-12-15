@@ -375,6 +375,7 @@
   "Could not look for devices: {0}": "ไม่สามารถค้นหาอุปกรณ์ได้: {0}",
   "Could not pair. Is the device in pairing mode?": "ไม่สามารถจับคู่ได้ อุปกรณ์อยู่ในโหมดจับคู่หรือไม่",
   "Could not pair: {0}. Is the device in pairing mode?": "ไม่สามารถจับคู่ได้: {0} อุปกรณ์อยู่ในโหมดจับคู่หรือไม่",
+  "Could not read any geometry from {0}": "ไม่สามารถอ่านรูปทรงเรขาคณิตจาก {0} ได้",
   "Could not remove the device: {0}": "ไม่สามารถนำอุปกรณ์ออกได้: {0}",
   "Could not stop looking for Bluetooth devices.": "ไม่สามารถหยุดค้นหาอุปกรณ์ Bluetooth ได้",
   "Could not unmount {0}: {1}": "ไม่สามารถยกเลิกการเมานต์ {0}: {1}",
@@ -561,6 +562,7 @@
   "The pivot table's data comes from outside the workbook.": "ข้อมูลของ PivotTable มาจากนอกเวิร์กบุ๊ก",
   "The repaired copy is saved as \"{0}\". The original file is unchanged.": "บันทึกสำเนาที่ซ่อมแล้วเป็น “{0}” ไฟล์ต้นฉบับไม่เปลี่ยนแปลง",
   "The repaired copy needs a name of its own - the original is kept as it is.": "สำเนาที่ซ่อมแล้วต้องมีชื่อของตัวเอง - ต้นฉบับยังคงอยู่เหมือนเดิม",
+  "The requested raster size ({0} x {1}) is larger than this rasterization allows": "ขนาดแรสเตอร์ที่ขอ ({0} x {1}) ใหญ่เกินกว่าที่การแปลงเป็นแรสเตอร์นี้อนุญาต",
   "The screen's brightness could not be changed.": "ไม่สามารถเปลี่ยนความสว่างของหน้าจอได้",
   "The selected block {0} contains {n} formula cell.": {
     "other": "บล็อกที่เลือก {0} มีเซลล์สูตร {n} เซลล์"
@@ -731,6 +733,7 @@
   "Corrupt project: missing layer data": "โปรเจกต์เสียหาย: ไม่มีข้อมูลเลเยอร์",
   "Corrupt project: undecodable layer": "โปรเจกต์เสียหาย: ถอดรหัสเลเยอร์ไม่ได้",
   "Corrupt project: {0}": "โปรเจกต์เสียหาย: {0}",
+  "Could not allocate the raster layer": "ไม่สามารถจัดสรรหน่วยความจำสำหรับเลเยอร์แรสเตอร์ได้",
   "Could not connect: {0}": "ไม่สามารถเชื่อมต่อได้: {0}",
   "Could not create the file. {0}": "ไม่สามารถสร้างไฟล์ได้ {0}",
   "Could not decode {0}": "ไม่สามารถถอดรหัส {0} ได้",
@@ -1254,6 +1257,7 @@
   "Next-gen image — lossless and lossy modes": "ภาพยุคใหม่ — โหมดไม่สูญเสียและสูญเสียข้อมูล",
   "Nextcloud: create an app password under Settings → Security and use it here.": "Nextcloud: สร้างรหัสผ่านแอปใน การตั้งค่า → ความปลอดภัย แล้วใช้ที่นี่",
   "No": "ไม่ใช่",
+  "No 3D reader in this build handles .{0}": "บิลด์นี้ไม่มีตัวอ่าน 3D สำหรับ .{0}",
   "no answer": "ไม่มีการตอบกลับ",
   "No application to open: no English set under the locale folder.": "ไม่มีแอปพลิเคชันให้เปิด: ไม่มีชุดภาษาอังกฤษในโฟลเดอร์ภาษา",
   "no broker listens on {0}": "ไม่มีโบรกเกอร์รอรับการเชื่อมต่อที่ {0}",
@@ -1610,6 +1614,10 @@
   "The folder may be locked or in use by another program. Close it there, then try again.": "โฟลเดอร์อาจถูกล็อกหรือกำลังถูกใช้งานโดยโปรแกรมอื่น ปิดโฟลเดอร์ในโปรแกรมนั้น แล้วลองอีกครั้ง",
   "The location service did not answer in time.": "บริการตำแหน่งไม่ตอบกลับภายในเวลาที่กำหนด",
   "The menus as they were opened, the toolbars as the program has them": "เมนูตามที่เปิดมา แถบเครื่องมือตามที่โปรแกรมกำหนด",
+  "The model has {n} triangle, more than this renderer draws": {
+    "other": "โมเดลมีสามเหลี่ยม {n} รูป มากกว่าที่ตัวเรนเดอร์นี้วาดได้"
+  },
+  "The model holds no drawable geometry": "โมเดลไม่มีรูปทรงเรขาคณิตที่วาดได้",
   "The output could not be muted.": "ไม่สามารถปิดเสียงเอาต์พุตได้",
   "The output's volume control could not be opened.": "ไม่สามารถเปิดตัวควบคุมระดับเสียงของเอาต์พุตได้",
   "The output's volume could not be read.": "ไม่สามารถอ่านระดับเสียงของเอาต์พุตได้",
@@ -1631,9 +1639,11 @@
   "The proxy asks for a user name and password (HTTP 407).": "พร็อกซีขอชื่อผู้ใช้และรหัสผ่าน (HTTP 407)",
   "The proxy settings are shared: every ULTRA OS application connects through them, from its next connection on. Until a proxy is chosen here, the system's proxy settings apply.": "การตั้งค่าพร็อกซีใช้ร่วมกัน: แอปพลิเคชัน ULTRA OS ทุกตัวจะเชื่อมต่อผ่านการตั้งค่านี้ตั้งแต่การเชื่อมต่อครั้งถัดไป จนกว่าจะเลือกพร็อกซีที่นี่ จะใช้การตั้งค่าพร็อกซีของระบบ",
   "The proxy settings could not be saved.": "ไม่สามารถบันทึกการตั้งค่าพร็อกซีได้",
+  "The raster size must be at least 1 x 1 pixel": "ขนาดแรสเตอร์ต้องมีอย่างน้อย 1 x 1 พิกเซล",
   "the read-only attribute is set": "มีการตั้งค่าแอตทริบิวต์อ่านอย่างเดียว",
   "The remembered proxy passwords could not be removed.": "ไม่สามารถลบรหัสผ่านพร็อกซีที่จดจำไว้ได้",
   "The remembered proxy passwords were removed.": "ลบรหัสผ่านพร็อกซีที่จดจำไว้แล้ว",
+  "The rendered model exposed no pixels": "โมเดลที่เรนเดอร์แล้วไม่ได้ให้พิกเซลใดๆ ออกมา",
   "The screen picture could not be prepared.": "ไม่สามารถเตรียมภาพหน้าจอได้",
   "The selection window could not be opened.": "ไม่สามารถเปิดหน้าต่างการเลือกได้",
   "The server answered with an error (HTTP {0}).": "เซิร์ฟเวอร์ตอบกลับด้วยข้อผิดพลาด (HTTP {0})",
@@ -1852,6 +1862,7 @@
   "{0} of {n} item moved to \"{1}\" ({2} skipped)": {
     "other": "ย้าย {0} จาก {n} รายการไปที่ “{1}” แล้ว (ข้าม {2} รายการ)"
   },
+  "{0} options": "ตัวเลือก {0}",
   "{0} Program": "โปรแกรม {0}",
   "{0} rows drafted; review them before saving": "ร่างแล้ว {0} แถว ตรวจทานก่อนบันทึก",
   "{0} rows, {1} columns": "{0} แถว {1} คอลัมน์",
