@@ -219,7 +219,21 @@ that the screen is never left empty:
   the desktop is up, hides minimized windows instead of parking them at the
   screen's corner, and starts the programs that start with Windows (the `Run`
   and `RunOnce` keys, the policy `Run` lists, the Startup folders — except
-  those switched off in Task Manager).
+  those switched off in Task Manager);
+- before the desktop, every time it starts it, it starts the host Windows 11
+  has for a session without Explorer,
+  `%SystemRoot%\System32\ShellAppRuntime.exe`, unless someone holds the
+  session's shell window (`GetShellWindow`) already, and waits up to five
+  seconds for the host to hold it. The host is what lets a Microsoft Store
+  application (Settings, Calculator) show its window: with no host,
+  `IApplicationActivationManager::ActivateApplication` and an `ms-settings:`
+  link end in `0x80040900` or at a splash screen, and a host started after
+  the desktop leaves them at the splash screen too. A Windows without the
+  file (Windows 10) goes without, and the log says so. The host starts the
+  programs that start with Windows itself, as Explorer does, so where it
+  holds the shell window the guard leaves them to it; and the guard ends it
+  before it starts Explorer, which takes the desktop only while no one holds
+  the shell window.
 
 It is a program of its own, linking nothing of the framework and its C++
 runtime statically, so a desktop that cannot even load — a DLL missing after
@@ -229,10 +243,21 @@ What it did is logged to `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`. Exit
 codes: 0 the desktop exited normally or Explorer took over, 1 it could not be
 started, 2 no program named, 3 three failures within a minute.
 
+Two `DWORD` values under `HKEY_CURRENT_USER\Software\UltraCanvas\DesktopShell`,
+read when the guard starts as the session's shell, are for a Windows on which
+the host misbehaves: `StartShellAppRuntime` = 0 does not start it, and
+`StartupProgramsByGuard` = 1 has the guard start the programs that start with
+Windows also beside it.
+
 Without Explorer, Windows has nobody for the parts of its interface Explorer
 hosts: the Start menu, the quick settings and the notification centre,
 Explorer's own keyboard shortcuts (Win+E, Win+R, Win+X …), and programs that
-measure the taskbar (`SHAppBarMessage`) are told there is none.
+measure the taskbar (`SHAppBarMessage`) are told there is none. Microsoft
+Store applications open where the guard's host runs — Windows 11 — with a
+plain backdrop in place of Mica and acrylic, whose wallpaper surface Explorer
+supplies; on Windows 10 `LaunchApplication` of a Store application,
+`OpenDisplaySettings` and `UltraCanvasWireless::OpenSystemSettings` start
+nothing a user sees while the desktop runs instead of Explorer.
 
 ### The notification area
 

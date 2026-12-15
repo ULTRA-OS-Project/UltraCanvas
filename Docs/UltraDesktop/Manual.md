@@ -634,10 +634,23 @@ Explorer shortcuts such as Win+E, Win+R and Win+X. In their place:
 | You want | Do this |
 |---|---|
 | a program from the Start menu | Win key, or Applications on the taskbar |
-| Windows Settings (Wi-Fi, sound, display) | Applications → **Settings** |
+| Windows Settings (Wi-Fi, sound, display) | Windows 11: Applications → **Settings**. Windows 10: see below |
 | a File Explorer window | Applications → **File Explorer** (it opens *This PC*), or UltraFiler |
 | Task Manager or Run | Ctrl+Shift+Esc; **Run new task** there replaces Win+R |
 | to lock the screen | Win+L, or Ctrl+Alt+Del |
+
+**Microsoft Store apps: Settings, Calculator, Photos.** These apps need a
+part of Windows that Explorer normally brings up.
+
+- **Windows 11:** the guard starts Windows' own stand-in for it
+  (*ShellAppRuntime*) before UltraDesktop, so these apps open, Windows
+  Settings among them. They look plainer than usual: the translucent
+  background is a flat colour, and the wallpaper previews in Settings can
+  stay empty.
+- **Windows 10:** there is no such stand-in, so Store apps, Windows Settings
+  among them, do not open instead of Explorer. Use the Control Panel
+  (Ctrl+Shift+Esc, **Run new task**, `control`), or choose **UltraDesktop
+  beside Explorer** if you need Windows Settings.
 
 **The safety net.** At sign-in Windows starts *UltraCanvasShellGuard*, which
 then starts UltraDesktop. It makes sure your screen is never left empty:
@@ -646,8 +659,9 @@ then starts UltraDesktop. It makes sure your screen is never left empty:
 - After the third crash within a minute, or if UltraDesktop cannot start at
   all, the guard starts the Windows desktop for that session and tells you
   why. UltraDesktop is tried again at the next sign-in.
-- The guard starts the programs that start with Windows, as Explorer would.
-  The ones you switched off in Task Manager stay off.
+- The programs that start with Windows start as usual: on Windows 11
+  ShellAppRuntime starts them, a little after sign-in, and on Windows 10 the
+  guard does. The ones you switched off in Task Manager stay off.
 - It writes what it did to `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`.
 
 To keep Explorer after all, choose **Keep Explorer running beside
@@ -718,8 +732,17 @@ check for this: sign out and back in once after updating.
 **The screen stays empty after signing in (Windows).** Press
 **Ctrl+Shift+Esc**, choose **Run new task**, and run
 `UltraDesktop --restore-desktop`. If even that does not help, run
-`explorer.exe` there to get the Windows desktop for this session. Then look at
+`explorer.exe` there to get the Windows desktop for this session. If that
+opens a folder window and no desktop, end **ShellAppRuntime.exe** on Task
+Manager's **Details** page and run `explorer.exe` again. Then look at
 `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`.
+
+**Windows Settings, or another Microsoft Store app, does not open (Windows,
+instead of Explorer).** On Windows 10 that is expected: see section 6.3. On
+Windows 11, look for *ShellAppRuntime* in
+`%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`: it says whether the guard
+started it at sign-in and whether it came up. Sign out and in again; if it
+stays that way, choose **UltraDesktop beside Explorer**.
 
 **I chose "instead of Explorer" but got the Windows desktop, with a message.**
 UltraDesktop crashed three times within a minute, or could not start. The
