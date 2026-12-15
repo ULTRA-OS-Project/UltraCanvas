@@ -1,3 +1,51 @@
+#### 2026-12-15 *0.1.18*
+- **An area stays on one monitor.** With several monitors, the rectangle
+  you drag stops at the edges of the monitor you began on, however far the
+  pointer goes on; it could run across onto the next screen. (The
+  framework's `UltraCanvasScreenAreaPicker`, framework changelog.)
+- **The size label stays in sight at a monitor's bottom.** Near the bottom
+  of the monitor it moves over the rectangle, and just inside the
+  rectangle's foot when the rectangle is the monitor's full height. It went
+  by the whole desktop's height, so on a monitor shorter than the one beside
+  it the label was below the monitor's edge.
+- **The hint under the bar, the glass on your monitor.** With several
+  monitors the line "Drag an area · Enter · Esc" lay across the gap between
+  two screens; it is now under the bar, on the bar's screen. The
+  magnification glass sat in a corner of the whole desktop - on another
+  screen, or off every screen; it is now in a corner of the screen the
+  pointer is on.
+- **Settings say when Print Screen is not UltraSnip's.** Where another
+  program already holds the key - on many Linux desktops the window
+  manager's or the desktop's own screenshot shortcut - UltraSnip could not
+  take it and said so only in its log. *Settings > Behaviour > After a snip*
+  now says so in red under the box, with what to do, and *Try again* takes
+  the key once it is free. The text in all 30 other languages UltraSnip
+  ships (machine drafts).
+- **Settings: no text cut off.** A checkbox or choice longer than the page
+  is wide - "Starts a snip while UltraSnip runs, instead of the system's
+  screenshot tool", and more of them in a translation - goes on to a second
+  line instead of being cut off. A page taller than the window - in German
+  *File type* and *After a snip* - scrolls; their notes were cut off at the
+  foot.
+
+#### 2026-12-14 *0.1.17*
+- **Full screen with more than one monitor asks which.** With two or more
+  monitors connected, *Full screen* (the shape on the bar, the Print Screen
+  key with that shape, `UltraSnip --screen`) no longer takes all of them at
+  once: the screen freezes, dimmed, and a small window over it shows a panel
+  for each monitor - its own part of the screen on it, its number under it
+  (1, 2, 3 ...; on Windows the numbers its display settings show) - and
+  *All*. Click one, or press its number; A or Enter takes all of them,
+  Escape cancels, and a drag on the dimmed screen takes an area instead. A
+  video works the same way. With one monitor, and on a Mac (which takes the
+  display the pointer is on), the whole screen is taken at once as before.
+- **Each monitor's number on the monitor too.** While the panels are up,
+  the dimmed screen shows each monitor's number large in its middle, so
+  panel 2 is plainly the screen marked 2 (the framework's
+  `UltraCanvasScreenAreaPicker::SetScreenMarks`).
+- **The choice of monitor in every language.** Its texts have machine
+  drafts in the 29 other languages UltraSnip ships.
+
 #### 2026-12-13 *0.1.16*
 - **A magnification glass while you choose an area.** A small square in a
   corner of the dimmed screen shows the pixels around the pointer four

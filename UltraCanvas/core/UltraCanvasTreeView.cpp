@@ -1,6 +1,7 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
+// Version: 1.22.0 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
 // Version: 1.21.0 - ScrollTo measures the rows first: a row that came on show since the last
 //                  frame (its parent opened through TreeNode::Expand) is reached, not stopped
 //                  short of at the old end of the list
@@ -2396,6 +2397,11 @@ namespace UltraCanvas {
         if (verticalScrollbar) {
             verticalScrollbar->SetWindow(win);
         }
+    }
+
+    void UltraCanvasTreeView::ForgetDestroyedWindow() {
+        UltraCanvasUIElement::ForgetDestroyedWindow();
+        if (verticalScrollbar) verticalScrollbar->ForgetDestroyedWindow();
     }
 
     void UltraCanvasTreeView::CreateScrollbar() {

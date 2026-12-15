@@ -1,7 +1,8 @@
 // Apps/UltraAIApp/UltraAIHuggingFaceDialog.cpp
 // "Search Hugging Face" (UltraAIHuggingFaceDialog.h).
+// Version: 0.1.1 - the dark look: the theme's colours, followed on a theme change
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAIHuggingFaceDialog.h"
@@ -97,6 +98,9 @@ std::shared_ptr<UltraCanvasListView> Table(const std::string& id,
     auto delegate = std::make_shared<UltraCanvasDefaultListDelegate>();
     delegate->SetFontSize(kTextFontSize);
     table->SetDelegate(delegate);
+    // The style above is set by hand, which stops the list's own following:
+    // the theme's roles go over it now and on every theme change (dark look).
+    table->SetFollowTheme(true);
     table->SetSelection(std::make_shared<UltraCanvasSingleSelection>());
     table->size.height = CSSLayout::Dimension::Px(height);
     table->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -133,7 +137,7 @@ void UltraAIHuggingFaceDialog::CreateHuggingFaceDialog() {
                       Tr("Find a model on huggingface.co by its name, or type a repository as "
                          "organisation/repository. A model in GGUF format runs on llama-server; a "
                          "whisper.cpp model (ggml-….bin) is a speech-to-text model."),
-                      kInnerWidth, kNoteFontSize, kNoteTextColor));
+                      kInnerWidth, kNoteFontSize, NoteTextColor()));
 
     // ===== The search =====
     auto searchRow = Row("uai-hf-search-row", 28);
@@ -193,7 +197,7 @@ void UltraAIHuggingFaceDialog::CreateHuggingFaceDialog() {
     optionsRow->AddChild(projectorBox_);
     AddChild(optionsRow);
 
-    statusLabel_ = MakeText("uai-hf-status", "", kInnerWidth, kNoteFontSize, kNoteTextColor);
+    statusLabel_ = MakeText("uai-hf-status", "", kInnerWidth, kNoteFontSize, NoteTextColor());
     AddChild(statusLabel_);
 
     // ===== Footer =====

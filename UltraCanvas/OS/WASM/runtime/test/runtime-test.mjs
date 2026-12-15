@@ -12,6 +12,11 @@
 //   3. The extension installed: both pages take the runtime from it, the
 //      app answers clicks, and the site sends only the page, the loader and
 //      the app.
+//   4. The applications on the runtime (UCR_APPS), where the site has them:
+//      UltraPaint.html and ArtCreator.html load their side module and file
+//      package on the runtime from the site, and present a frame with a
+//      clean console. What each sent of its own is listed, apart from the
+//      runtime a visitor with the extension already has.
 //
 //   node runtime-test.mjs <build dir of UltraCanvas/OS/WASM/runtime>
 //
@@ -25,6 +30,7 @@
 //   UCR_PLAYWRIGHT  the playwright package when not resolvable from here
 //   UCR_TIMEOUT     ms to wait for the app to start (default 120000)
 //
+// Version: 0.2.0 - 4: UltraPaint and ArtCreator on the runtime
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 import fs from 'node:fs';
@@ -46,7 +52,7 @@ const { chromium } = await import(process.env.UCR_PLAYWRIGHT || 'playwright');
 
 // ===== A static server that counts what it sends =====
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm',
-                '.data': 'application/octet-stream' };
+                '.data': 'application/octet-stream', '.json': 'application/json' };
 let served = [];
 const server = http.createServer((req, res) => {
     const file = path.join(site, decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -188,6 +194,30 @@ if (process.env.UCR_CHROME) launch.executablePath = process.env.UCR_CHROME;
     }
     await context.close();
     fs.rmSync(profile, { recursive: true, force: true });
+}
+
+// ===== 4. The applications on the runtime =====
+for (const app of ['UltraPaint', 'ArtCreator']) {
+    if (!fs.existsSync(path.join(site, app + '.html'))) {
+        console.log(`     (no ${app}.html on the site: built without UCR_APPS)`);
+        continue;
+    }
+    const browser = await chromium.launch(launch);
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    const name = '4-' + app;
+    const log = watch(page, name);
+    served = [];
+    await page.goto(base + app + '.html');
+    const s = await waitState(page);
+    check(s.state === 'running', `${app}: the app runs (${s.status})`);
+    check(await log.waitFor('first frame presented', startTimeout), `${app}: the window presented a frame`);
+    await page.waitForTimeout(3000);   // the panels' icons, the status bar
+    await page.screenshot({ path: path.join(out, name + '.png') });
+    log.done();
+    await browser.close();
+    const own = served.filter((r) => !r.path.startsWith('runtime'));
+    console.log(`     ${app} sent ${kib(total(own))} of its own (the runtime is ${kib(total(served) - total(own))} more without the extension):`);
+    for (const r of own) console.log(`       ${r.path.padEnd(34)} ${kib(r.bytes)}`);
 }
 
 server.close();

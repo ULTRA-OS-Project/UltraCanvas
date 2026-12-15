@@ -2,7 +2,7 @@
 # FilerFolderPreviewTest, FilerTextPreviewTest, FilerNameEncodingTest,
 # FilerRetireTest,
 # FilerHostIconsTest, FilerShortcutEntryTest, FilerHistoryTest, FilerFavoriteHighlightTest,
-# FilerPaneDragTest, FilerRescanKeepsThumbnailsTest, FilerFollowsUploadsTest, FileRemovalTest, ElevatedFileOperationsTest and
+# FilerPaneDragTest, FilerDeleteDialogTest, FilerRescanKeepsThumbnailsTest, FilerFollowsUploadsTest, FileRemovalTest, ElevatedFileOperationsTest and
 # FilerVanishedFolderTest, FilerFolderActivatedTest. Included by
 # Tests/CMakeLists.txt under BUILD_TESTS, and by the top-level CMakeLists.txt
 # on its own under ULTRACANVAS_BUILD_FILER_TESTS - so the Windows CI row,
@@ -298,6 +298,30 @@ else()
     message(STATUS "  FilerPaneDragTest skipped (UltraCanvas target not present)")
 endif()
 
+# FilerDeleteDialogTest - the question a delete asks, in the progress window's
+# look: the entry's icon, the question and the folder it is in, a strip of
+# figures (size, files and folders filled in from the background walk; type,
+# size and date for a file), the note in a box of its own; Cancel keeps,
+# Delete permanently deletes. Opens a real window, so it runs under Xvfb
+# (xvfb-run -a) and skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FilerDeleteDialogTest...")
+    add_executable(FilerDeleteDialogTest
+        ${_FT_DIR}/FilerDeleteDialogTest.cpp
+    )
+    target_include_directories(FilerDeleteDialogTest PRIVATE ${_FT_INCLUDE_DIR})
+    target_compile_features(FilerDeleteDialogTest PRIVATE cxx_std_20)
+    target_link_libraries(FilerDeleteDialogTest PRIVATE UltraCanvas)
+    set_target_properties(FilerDeleteDialogTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME FilerDeleteDialogTest COMMAND FilerDeleteDialogTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: FilerDeleteDialogTest")
+else()
+    message(STATUS "  FilerDeleteDialogTest skipped (UltraCanvas target not present)")
+endif()
+
 # FilerRescanKeepsThumbnailsTest - a rescan of the folder shown (a file
 # deleted or changed) keeps the thumbnails of the files that did not change;
 # a changed file is made again in the background; another folder lets them
@@ -338,6 +362,34 @@ if(TARGET UltraCanvas)
     add_test(NAME FilerFollowsUploadsTest COMMAND FilerFollowsUploadsTest
              WORKING_DIRECTORY ${_FT_BIN_DIR})
     message(STATUS "    Test registered: FilerFollowsUploadsTest")
+endif()
+
+# FilerFtpServerTest - UltraFiler's remote drives against a real FTP server:
+# the commands a batch of uploads puts on the wire (one listing of the folder
+# after the last, not one per file), mayExist, a refused upload reaching
+# onTransferFailed, DropQueuedTransfers. Skips unless ULTRAFILER_FTP_TEST_URL
+# names a server (Tests/ftp_test_server.py starts one). Needs UltraCloud.
+if(TARGET UltraCanvas AND TARGET UltraCloudUI)
+    message(STATUS "  Building FilerFtpServerTest...")
+    add_executable(FilerFtpServerTest
+        ${_FT_DIR}/FilerFtpServerTest.cpp
+        ${_FT_DIR}/../Apps/UltraFiler/UltraFilerRemoteDrives.cpp
+        ${_FT_DIR}/../Apps/UltraFiler/UltraFilerDeviceProvider.cpp
+    )
+    target_include_directories(FilerFtpServerTest PRIVATE
+        ${_FT_INCLUDE_DIR}
+        ${_FT_DIR}/../Apps/UltraFiler
+    )
+    target_compile_features(FilerFtpServerTest PRIVATE cxx_std_20)
+    target_compile_definitions(FilerFtpServerTest PRIVATE ULTRAFILER_HAS_ULTRACLOUD=1)
+    # UltraCloudUI before the core library, as for UltraFiler itself.
+    target_link_libraries(FilerFtpServerTest PRIVATE UltraCloudUI UltraCanvas)
+    set_target_properties(FilerFtpServerTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME FilerFtpServerTest COMMAND FilerFtpServerTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: FilerFtpServerTest")
 endif()
 
 # ===== FILE REMOVAL TEST =====
@@ -437,4 +489,33 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FilerFolderActivatedTest")
 else()
     message(STATUS "  FilerFolderActivatedTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== DRIVE HOLDERS TEST =====
+# UltraCanvasRemovableDrives' steps after a refused removal - who holds a
+# drive, which of them can be closed, closing one, the elevated helper that
+# looks as administrator - against a temporary folder standing in for a
+# mount point. Here rather than in Tests/CMakeLists.txt so the Windows row
+# builds and runs it too: the handle-table scan, services seen elevated, a
+# plain user's copy of the test. Needs no display and no drive. advapi32 for
+# the plain user's token (SaferComputeTokenFromLevel).
+if(TARGET UltraCanvas)
+    message(STATUS "  Building DriveHoldersTest...")
+    add_executable(DriveHoldersTest
+        ${_FT_DIR}/DriveHoldersTest.cpp
+    )
+    target_include_directories(DriveHoldersTest PRIVATE ${_FT_INCLUDE_DIR})
+    target_compile_features(DriveHoldersTest PRIVATE cxx_std_20)
+    target_link_libraries(DriveHoldersTest PRIVATE UltraCanvas)
+    if(WIN32)
+        target_link_libraries(DriveHoldersTest PRIVATE advapi32)
+    endif()
+    set_target_properties(DriveHoldersTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME DriveHoldersTest COMMAND DriveHoldersTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: DriveHoldersTest")
+else()
+    message(STATUS "  DriveHoldersTest skipped (UltraCanvas target not present)")
 endif()

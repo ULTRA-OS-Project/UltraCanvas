@@ -18,6 +18,9 @@
 // UltraCanvasShellGuard, which brings Explorer back should it fail);
 // --restore-desktop undoes either - the way back the installer's
 // uninstaller and a stuck user (Ctrl+Shift+Esc, Run new task) take.
+// Version: 0.3.0 - one desktop per user (UltraCanvasSingleInstance): a second start - the
+//                  sign-in's and one from a menu - quits, and a newer build takes over
+//                  from an older one; two desktops on one screen took turns in front
 // Version: 0.2.0 - --use-instead-of-explorer, --shell
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -30,6 +33,7 @@
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
 
 #include <csignal>
@@ -240,6 +244,23 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    // One desktop per user. Two - the sign-in's and one started again from a
+    // menu or a terminal, or an old build still running beside an update -
+    // each keep a full-screen window at the bottom of the stack and each run
+    // the taskbar: a click on one lifted the other into view, with its own
+    // slightly different bars, and the two fought over the foreground. A
+    // later start of the same build quits; a newer build takes over from an
+    // older one (the desktop keeps nothing unsaved: every change is written
+    // to its settings at once). Before the application exists: a start that
+    // quits opens no window.
+    UltraCanvasSingleInstance instance("org.ultraos.ultradesktop", "UltraDesktop");
+    instance.TakeOverOlderCopies(ULTRADESKTOP_VERSION, true);
+    const UltraCanvasSingleInstance::Start start = instance.Claim();
+    if (start != UltraCanvasSingleInstance::Start::First) {
+        std::printf("UltraDesktop is already running for this user.\n");
+        return EXIT_SUCCESS;
+    }
+
     UltraCanvasApplication app;
 
 #ifdef __linux__
@@ -269,8 +290,12 @@ int main(int argc, char* argv[]) {
             exitCode = EXIT_FAILURE;
         } else {
             desktop.Show();
+            // A later start asks the desktop to come forward: it stays where
+            // it is, under the applications - it is already there.
+            instance.Listen([](const JSONValue&) {});
             app.Run();
         }
+        instance.Close();   // before the desktop's windows go
     } catch (const std::exception& e) {
         debugOutput << "Unhandled exception: " << e.what() << std::endl;
         exitCode = EXIT_FAILURE;

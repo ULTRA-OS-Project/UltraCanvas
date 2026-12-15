@@ -8,6 +8,7 @@
 // presence colours, the avatar palette) and a fallback for each, so a theme
 // that does not name them still looks right.
 //
+// Version: 0.2.4 - PaintMuted: a muted conversation's mark, a bell crossed out
 // Version: 0.2.3 - PaintNote: a sound file's mark
 // Version: 0.2.2 - Look::readTicks: a message read in a colour of its own (blue), not the bubble's green
 // Version: 0.2.1 - PaintPauseMark: a voice message that is playing
@@ -130,6 +131,8 @@ int  TicksWidth(int count, double height);
 // A pin - the mark of a conversation pinned to the top of the list - as
 // strokes centred in `area` (the shape of media/icons/clipboard/pin.svg).
 void PaintPin(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Dd& area, const UltraCanvas::Color& color);
+// A bell crossed out - the mark of a muted conversation - centred in `area`.
+void PaintMuted(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Dd& area, const UltraCanvas::Color& color);
 // A presence dot at the avatar's lower right, ringed in the surface it sits on.
 void PaintPresence(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Point2Dd& avatarCentre, double avatarRadius,
                    const UltraCanvas::Color& presence, const UltraCanvas::Color& ring);

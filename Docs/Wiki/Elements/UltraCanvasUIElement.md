@@ -192,6 +192,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `DoAccessibleAction` | `virtual bool DoAccessibleAction()` |  |
 | `NotifyAccessibility` | `void NotifyAccessibility(AccessibilityEventType type)` | Tells the platform bridges about a change (ValueChanged, StateChanged, NameChanged, ...). Cheap when nobody listens. |
 | `DrawsTextComposition` | `virtual bool DrawsTextComposition() const` | True for an element that shows an input method's pre-edit text in place (TextComposition events). While one has focus the platform input method leaves the composing to it; any other element gets the input method's own composition window. |
+| `ForgetDestroyedWindow` | `virtual void ForgetDestroyedWindow()` | Its window is being destroyed: this element and every element inside it forget it - the pointer only, none of SetWindow's work (giving up the focus asks the window, which is past answering). UltraCanvasWindowBase's destructor calls it on its elements before it releases them, so nothing they do on their way out - nor … |
 | `Render` | `virtual void Render(IRenderContext* ctx, const Rect2Df& dirtyRect)` | dirtyRect is in element-local coordinates (matches the translated ctx). |
 | `Arrange` | `void Arrange(const Rect2Df& newFinalRect, const CSSLayout::LayoutContext& ctx) override` |  |
 | `ArrangeOwnBox` | `void ArrangeOwnBox(const Rect2Df& newFinalRect)` | Arrange() for an element that places its children itself: takes the box and redraws what it covered, but runs no layout of the children. |

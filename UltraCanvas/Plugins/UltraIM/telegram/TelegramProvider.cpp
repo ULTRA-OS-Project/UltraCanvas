@@ -1,5 +1,12 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.5 - a message that was not sent says why: TDLib's error (code and words) rides on the
+//                  MessageDelivered event's errorText, from a refused send and from updateMessageSendFailed
+// Version: 0.2.4 - FetchMessages reads TDLib's database first (only_local) and asks the network only
+//                  for what it does not hold: a chat opens without waiting on round trips
+// Version: 0.2.3 - a Lottie sticker's file (.tgs) is fetched by itself, as a picture's is, for the app to play
+// Version: 0.2.2 - an animated emoji (messageAnimatedEmoji) comes as a sticker: its preview picture, or
+//                  its emoji; a sticker's preview that is an animation itself is not fetched
 // Version: 0.2.1 - a failed step sets the connection state before it answers the caller (SetState, then
 //                  Finish), so the caller reads the new state at once
 // Version: 0.2.0 - the shared proxy setting reaches TDLib: told before its parameters (addProxy /
@@ -108,6 +115,27 @@ bool IsError(const TdObject& o) {
 
 std::string ErrorText(const TdObject& o) {
     return o["message"].GetString("TDLib error " + std::to_string(o["code"].GetInteger(0)));
+}
+
+// Why a message was not sent, for the person who asks: Telegram's code and
+// its words ("400 PHOTO_INVALID_DIMENSIONS"). From an error object, or from
+// updateMessageSendFailed - whose error is an object since TDLib 1.8.20 and
+// error_code / error_message before.
+std::string SendErrorText(const TdObject& error) {
+    const int64_t code = error["code"].GetInteger(0);
+    const std::string words = error["message"].GetString();
+    if (words.empty()) return code ? "TDLib error " + std::to_string(code) : std::string();
+    return code ? std::to_string(code) + " " + words : words;
+}
+
+std::string SendFailedText(const TdObject& update) {
+    std::string why = SendErrorText(update["error"]);
+    if (why.empty()) {
+        const int64_t code = update["error_code"].GetInteger(0);
+        const std::string words = update["error_message"].GetString();
+        why = code ? std::to_string(code) + (words.empty() ? "" : " " + words) : words;
+    }
+    return why;
 }
 
 std::string Trim(const std::string& s) {
@@ -1237,6 +1265,7 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
                 e.conversationId = m.conversationId;
                 e.message = m;
                 e.deliveryStatus = m.deliveryStatus;
+                if (failed) e.errorText = SendFailedText(update);
                 events.push_back(e);
                 if (!failed) {
                     // And the message itself, as the echo of our own.
@@ -1573,11 +1602,17 @@ void TelegramProvider::FetchMedia(Chat& chat, const UltraIMMessage& message) {
     const UltraIMAttachment& a = message.attachment;
     // A picture comes by itself; a video, a file or a voice note is large,
     // so its preview picture comes and the rest waits to be asked for.
+    // A Lottie sticker or animated emoji (.tgs) is a few kilobytes, and
+    // the app plays it: it comes by itself too.
     const bool picture = message.type == UltraIMMessageType::Image ||
-                         (message.type == UltraIMMessageType::Sticker && a.mimeType == "image/webp");
+                         (message.type == UltraIMMessageType::Sticker &&
+                          (a.mimeType == "image/webp" || a.mimeType == "application/x-tgsticker"));
     if (picture && !a.isDownloaded)
         WantFile(media.fileId, {FileUse::Kind::MessageContent, chat.id, message.messageId}, kPriorityMedia);
-    if (!picture && a.thumbnailPath.empty())
+    // A Lottie sticker's preview picture comes as well: an app that cannot
+    // play the animation shows it instead.
+    const bool lottie = message.type == UltraIMMessageType::Sticker && a.mimeType == "application/x-tgsticker";
+    if ((!picture || lottie) && a.thumbnailPath.empty())
         WantFile(media.thumbnailId, {FileUse::Kind::MessageThumbnail, chat.id, message.messageId}, kPriorityMedia);
 }
 
@@ -1796,6 +1831,13 @@ bool TelegramProvider::MessageFrom(const TdObject& message, UltraIMMessage& out)
         out.type = UltraIMMessageType::Sticker;
         out.text = content["sticker"]["emoji"].GetString();
         AttachmentFrom(content, out, media);
+    } else if (type == "messageAnimatedEmoji") {
+        // An emoji sent alone, which Telegram plays as an animation: a
+        // sticker (its first frame as a picture where one can be drawn),
+        // the emoji itself where it has none.
+        out.type = UltraIMMessageType::Sticker;
+        out.text = content["emoji"].GetString();
+        AttachmentFrom(content, out, media);
     } else if (type == "messageBasicGroupChatCreate" || type == "messageSupergroupChatCreate") {
         out.type = UltraIMMessageType::SystemEvent;
         out.text = who + " created the group \"" + content["title"].GetString() + "\"";
@@ -1883,10 +1925,14 @@ void TelegramProvider::AttachmentFrom(const TdObject& content, UltraIMMessage& o
         file = FileFrom(vn["voice"]);
         a.durationSeconds = static_cast<double>(TdInt(vn["duration"]));
         a.mimeType = vn["mime_type"].GetString("audio/ogg");
-    } else if (type == "messageSticker") {
-        const TdObject& st = content["sticker"];
+    } else if (type == "messageSticker" || type == "messageAnimatedEmoji") {
+        const TdObject& st = type == "messageSticker" ? content["sticker"] : content["animated_emoji"]["sticker"];
         file = FileFrom(st["sticker"]);
-        thumbnail = FileFrom(st["thumbnail"]["file"]);
+        // Its preview picture, when it is one: an animated sticker's can be
+        // an animation itself (Lottie, a video), which nothing here draws.
+        const std::string preview = TdType(st["thumbnail"]["format"]);
+        if (preview != "thumbnailFormatTgs" && preview != "thumbnailFormatWebm" && preview != "thumbnailFormatMpeg4")
+            thumbnail = FileFrom(st["thumbnail"]["file"]);
         a.width = static_cast<int>(TdInt(st["width"]));
         a.height = static_cast<int>(TdInt(st["height"]));
         const std::string format = TdType(st["format"]);
@@ -2020,11 +2066,16 @@ void TelegramProvider::FetchMessages(const std::string& conversationId, const st
     if (limit <= 0) limit = 50;
     // TDLib answers a page with what it has at hand, often fewer than asked:
     // ask again from the oldest until the page is full or history ends.
+    // What its database holds first (no network: milliseconds), the network
+    // only for what it does not hold - each network round costs a round trip,
+    // and a chat that waited for ten of them took seconds to open.
     struct Page {
         std::vector<UltraIMMessage> messages;   // newest first
         int64_t before = 0;
         int wanted = 0;
-        int rounds = 0;
+        int rounds = 0;                         // network rounds
+        int localRounds = 0;
+        bool local = true;
     };
     auto page = std::make_shared<Page>();
     page->before = ToId(beforeMessageId);
@@ -2033,7 +2084,8 @@ void TelegramProvider::FetchMessages(const std::string& conversationId, const st
     *next = [this, chatId, page, next, onResult]() {
         const int64_t from = page->messages.empty() ? page->before : ToId(page->messages.back().messageId);
         const int ask = std::min(100, page->wanted - static_cast<int>(page->messages.size()) + 1);
-        Client()->Send(Request::GetChatHistory(chatId, from, ask), [this, chatId, page, next, onResult](const TdObject& a) {
+        Client()->Send(Request::GetChatHistory(chatId, from, ask, page->local),
+                       [this, chatId, page, next, onResult](const TdObject& a) {
             if (IsError(a)) {
                 onResult(UltraIMResult::Error(UltraIMResultCode::NetworkError, ErrorText(a)), {});
                 *next = nullptr;
@@ -2060,7 +2112,15 @@ void TelegramProvider::FetchMessages(const std::string& conversationId, const st
                 }
             }
             FlushDownloads();
-            if (added && static_cast<int>(page->messages.size()) < page->wanted && ++page->rounds < 10) {
+            const bool short_ = static_cast<int>(page->messages.size()) < page->wanted;
+            if (page->local) {
+                // The database has no more of it: the network for the rest.
+                if (!added || ++page->localRounds >= 20) page->local = false;
+                if (short_) {
+                    (*next)();
+                    return;
+                }
+            } else if (added && short_ && ++page->rounds < 10) {
                 (*next)();
                 return;
             }
@@ -2501,6 +2561,7 @@ UltraIMResult TelegramProvider::SendContent(const std::string& conversationId, c
             e.message.clientMessageId = clientId;
             e.message.messageId = clientId;
             e.deliveryStatus = UltraIMDeliveryStatus::Failed;
+            e.errorText = SendErrorText(sent);
             Emit(e);
             return;
         }

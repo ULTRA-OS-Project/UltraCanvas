@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 tahun",
   "Aa  Case": "Aa  Huruf besar/kecil",
+  "After copying an entry": "Setelah menyalin entri",
   "Classic: the picture floating over the list": "Klasik: gambar melayang di atas daftar",
   "Clear clipboard history": "Hapus riwayat papan klip",
   "Clear history…": "Hapus riwayat…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Gambar clipboard",
   "Clipboard image {0}x{1}": "Gambar clipboard {0}x{1}",
   "Clipboard text": "Teks clipboard",
+  "Close the window": "Tutup jendela",
   "Could not copy {n} file to {0}:": {
     "other": "Tidak dapat menyalin {n} file ke {0}:"
   },
@@ -30,6 +32,7 @@
   "Keep at most": "Simpan paling banyak",
   "Keep the original entry as well": "Simpan juga entri aslinya",
   "Keep the text without its formatting": "Simpan teks tanpa format",
+  "Keep the window open": "Biarkan jendela tetap terbuka",
   "kept for a time|For": "Selama",
   "kept for {0}": "disimpan selama {0}",
   "Largest copy kept": "Salinan terbesar yang disimpan",
@@ -37,6 +40,7 @@
   "Links": "Tautan",
   "lower case": "huruf kecil",
   "Make the text one line": "Jadikan teks satu baris",
+  "Minimize the window": "Minimalkan jendela",
   "Modern: a pane on the right, with its info line": "Modern: panel di kanan, dengan baris infonya",
   "More": "Lainnya",
   "Move the files to": "Pindahkan file ke",

@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 έτος",
   "Aa  Case": "Aa  Πεζά/κεφαλαία",
+  "After copying an entry": "Μετά την αντιγραφή μιας καταχώρισης",
   "Classic: the picture floating over the list": "Κλασική: η εικόνα να επιπλέει πάνω από τη λίστα",
   "Clear clipboard history": "Εκκαθάριση ιστορικού προχείρου",
   "Clear history…": "Εκκαθάριση ιστορικού…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Εικόνα προχείρου",
   "Clipboard image {0}x{1}": "Εικόνα προχείρου {0}x{1}",
   "Clipboard text": "Κείμενο προχείρου",
+  "Close the window": "Κλείσιμο του παραθύρου",
   "Could not copy {n} file to {0}:": {
     "one": "Δεν ήταν δυνατή η αντιγραφή {n} αρχείου στο {0}:",
     "other": "Δεν ήταν δυνατή η αντιγραφή {n} αρχείων στο {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Διατήρηση το πολύ",
   "Keep the original entry as well": "Διατήρηση και της αρχικής καταχώρισης",
   "Keep the text without its formatting": "Διατήρηση του κειμένου χωρίς τη μορφοποίησή του",
+  "Keep the window open": "Το παράθυρο παραμένει ανοιχτό",
   "kept for a time|For": "Για",
   "kept for {0}": "διατηρείται για {0}",
   "Largest copy kept": "Μεγαλύτερο αντίγραφο που διατηρείται",
@@ -39,6 +42,7 @@
   "Links": "Σύνδεσμοι",
   "lower case": "πεζά",
   "Make the text one line": "Το κείμενο σε μία γραμμή",
+  "Minimize the window": "Ελαχιστοποίηση του παραθύρου",
   "Modern: a pane on the right, with its info line": "Σύγχρονη: ένα τμήμα στα δεξιά, με τη γραμμή πληροφοριών του",
   "More": "Περισσότερα",
   "Move the files to": "Μετακίνηση των αρχείων σε",

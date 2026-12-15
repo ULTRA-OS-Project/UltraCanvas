@@ -111,7 +111,10 @@ UltraClipboard previews an image whose thumbnail the pointer rests on:
 the viewer's info line, or `Classic`, the picture alone floating over the
 middle of the list), `iconSide` (where a row's action icons stand:
 `ClipboardIconSide::Right`, after the text at the row's right edge, or `Left`,
-between the thumbnail and the text) and `excludedApplications` (`Defaults()`: UltraPassword,
+between the thumbnail and the text), `afterCopy` (what UltraClipboard's window
+does once an entry is copied from its list: `ClipboardAfterCopy::KeepOpen`,
+`Minimize`, or `Close` - hidden, the program staying in the background so the
+copy can still be pasted) and `excludedApplications` (`Defaults()`: UltraPassword,
 UltraAuthenticator, KeePassXC, Bitwarden, 1Password).
 
 `EditClipboardText(text, edit)` is the edit dialog's text tools:

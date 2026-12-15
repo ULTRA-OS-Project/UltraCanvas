@@ -239,6 +239,31 @@ local modifications.
 
 ---
 
+## Moonshine Voice (+ ONNX Runtime)
+
+- **Used by:** the UltraAI local text-to-speech adapter
+  (`ULTRAAI_ADAPTER_MOONSHINE`, off by default).
+- **Website:** https://github.com/moonshine-ai/moonshine
+- **Upstream:** the prebuilt library archive of release v0.1.6, fetched at
+  configure time and checked against the SHA-256 recorded in
+  `UltraAI/adapters/moonshine/CMakeLists.txt`; not vendored in this
+  repository.
+- **License:** MIT License - Copyright (c) 2025 Useful Sensors, Inc. (dba
+  Moonshine AI) - for the code. The archive carries ONNX Runtime (MIT
+  License - Copyright (c) Microsoft Corporation).
+- **Full text:** `LICENSE` in the Moonshine repository.
+
+Linked into `UltraAI_AdapterMoonshine` only when the adapter option is
+enabled. Moonshine's speech-to-text models for some languages are under its
+own Community License; the adapter uses none of them. The voices it speaks
+with are not in the archive: they are fetched by the user's machine and
+have their own terms - Kokoro-82M's weights are Apache-2.0, and a Piper
+voice carries the licence of its training data, which is why the adapter
+speaks only the reviewed ones (`Docs/Modules/UltraAI/Adapters.md`,
+"Which voices").
+
+---
+
 ## llama.cpp (+ ggml)
 
 - **Used by:** the UltraAI local inference adapter
@@ -356,6 +381,35 @@ The vendored copy is unmodified upstream source (`yyjson.h` / `yyjson.c`).
 
 MPL-2.0 is file-level copyleft: the vendored files stay under MPL-2.0 and
 their source is published here; UltraCanvas's own files are unaffected.
+
+---
+
+## rlottie (Lottie animation renderer)
+
+- **Used by:** ChatCube (`Apps/ChatCube/ui/ChatCubeLottie.cpp`), to play
+  Telegram's animated stickers and animated emoji; no rlottie type appears in
+  a header of its own. Built from the vendored copy only where the system has
+  no rlottie package (Windows / MSYS2, macOS).
+- **Upstream:** https://github.com/Samsung/rlottie (commit `e3026b1`).
+- **Vendored at:** `UltraCanvas/third_party/rlottie`; what was removed and the
+  two build files added are in `VENDORED.md` there. Sources are unmodified.
+- **Licenses:**
+  - rlottie — MIT License, Copyright 2020 (see `AUTHORS`). Full text:
+    `UltraCanvas/third_party/rlottie/licenses/COPYING.MIT`.
+  - `src/vector` (parts from Skia) — BSD 3-Clause, Copyright (c) 2011 Google
+    Inc. Full text: `.../licenses/COPYING.SKIA`.
+  - `src/vector/freetype` — The FreeType Project License (FTL). Full text:
+    `.../licenses/COPYING.FTL`.
+  - `src/vector/stb` (stb_image) — MIT License, Copyright (c) 2017 Sean
+    Barrett. Full text: `.../licenses/COPYING.STB`.
+  - `src/lottie/rapidjson` — MIT License, Copyright (C) 2015 THL A29 Limited,
+    a Tencent company, and Milo Yip. Full text: `.../licenses/COPYING.RPD`.
+  - `src/vector/vinterpolator.cpp` — Mozilla Public License 2.0. Full text:
+    `.../licenses/COPYING.MPL`.
+
+The FTL asks that documentation of a product built with it credit The
+FreeType Project; this entry does that. MPL-2.0 is file-level copyleft: the
+one MPL file stays under it and its source is published here.
 
 ---
 

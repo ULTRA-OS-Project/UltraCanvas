@@ -8,6 +8,14 @@
 // block, the notes that explain the setting. A page's "Restore defaults"
 // button sits at the left end of the bottom bar, opposite Close. A page
 // taller than the window scrolls, vertically, as UOS-Settings' pages do.
+// Version: 0.7.2 - the services' names (Default providers, the endpoint editor's
+//                  modes) are translated: CapabilityTitle
+// Version: 0.7.1 - the dark look: the window, the tree, the page area and every
+//                  page take the theme's roles and follow a theme change, where they kept
+//                  a light look's fixed colours (white pages, a light tree under light text)
+// Version: 0.7.0 - Services > Colibri: colibri's setup and server, Start / Stop, an
+//                  endpoint for it (UltraAIColibriPage); "colibri" in the endpoint
+//                  editor's Fetch models
 // Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraAI alone (MakeAppLookPage)
 // Version: 0.5.0 - every page scrolls when it is taller than the window (the
 //                  Local models page lost its notes under the bottom bar); the
@@ -17,7 +25,7 @@
 // Version: 0.3.0 - the Model topics page
 // Version: 0.2.0 - the Local models page; the local provider's models in the endpoint editor
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAISettingsWindow.h"
@@ -25,6 +33,7 @@
 #include "UltraAI.h"
 #include "UltraAILocalRuntime.h"
 #include "UltraAIAppSettings.h"
+#include "UltraAIColibriPage.h"
 #include "UltraAILocalModelsPage.h"
 #include "UltraAITopicsPage.h"
 #include "UltraAISettingsWidgets.h"
@@ -79,6 +88,7 @@ namespace {
     constexpr const char* kPageLocalAndCloud    = "services/local-and-cloud";
     constexpr const char* kPageLocalModels      = "services/local-models";
     constexpr const char* kPageTopics           = "services/topics";
+    constexpr const char* kPageColibri          = "services/colibri";
     constexpr const char* kPageProxy            = "services/proxy";
     constexpr const char* kPageAccounts         = "accounts";
     constexpr const char* kPageEndpointEditor   = "accounts/editor";
@@ -120,6 +130,7 @@ namespace {
         std::shared_ptr<UltraCanvasCheckbox>  cloudFallbackBox;
         std::shared_ptr<UltraAILocalModelsPage> localModels;
         std::shared_ptr<UltraAITopicsPage>      topics;
+        std::shared_ptr<UltraAIColibriPage>     colibri;
 
         // Inline endpoint editor (the one reusable "accounts/editor" page).
         std::shared_ptr<UltraCanvasTextInput> epName;
@@ -175,25 +186,47 @@ namespace {
     // Hand the settings to UltraAI's routing, save them, and bring the
     // "resolves to" column up to date — a change on one page can move what
     // "Automatic" resolves to on the other.
-    void ApplyAndSave(DialogState* d) {
-        auto& settings = UltraAIAppSettings::Instance();
-        settings.Apply();
-        settings.Save();
-
+    // The "resolves to" column: the provider, green when it runs here and
+    // amber when it is a cloud service. Painted again on a theme change.
+    void PaintResolvedColumn(DialogState* d) {
         for (auto& row : d->serviceRows) {
             if (!row.resolved) continue;
             const std::string resolved = ResolvedDefaultProvider(row.cap);
             if (resolved.empty()) {
                 row.resolved->SetText(Tr("→ nothing available"));
-                row.resolved->SetTextColor(kNoteTextColor);
+                row.resolved->SetTextColor(NoteTextColor());
                 continue;
             }
             const std::string kind = ProviderKind(resolved);
             row.resolved->SetText("→ " + resolved);
-            row.resolved->SetTextColor(kind == "local" ? kLocalColor
-                                     : kind == "cloud" ? kCloudColor
-                                                       : kNoteTextColor);
+            row.resolved->SetTextColor(kind == "local" ? LocalColor()
+                                     : kind == "cloud" ? CloudColor()
+                                                       : NoteTextColor());
         }
+    }
+
+    void ApplyAndSave(DialogState* d) {
+        auto& settings = UltraAIAppSettings::Instance();
+        settings.Apply();
+        settings.Save();
+        PaintResolvedColumn(d);
+    }
+
+    // Put the Default providers page's choices back in step with the
+    // settings, after another page changed them (Services > Colibri).
+    void SyncDefaultProviderRows(DialogState* d) {
+        const auto& settings = UltraAIAppSettings::Instance();
+        for (auto& row : d->serviceRows) {
+            if (!row.dropdown) continue;
+            const std::string chosen = settings.DefaultProviderFor(row.cap);
+            for (size_t i = 0; i < row.providerIds.size(); ++i) {
+                if (row.providerIds[i] == chosen) {
+                    row.dropdown->SetSelectedIndex(static_cast<int>(i), /*runNotifications=*/false);
+                    break;
+                }
+            }
+        }
+        ApplyAndSave(d);
     }
 
     // ===== PAGES =====
@@ -216,7 +249,7 @@ namespace {
             line->size.width  = CSSLayout::Dimension::Px(kTextWidth);
             line->size.height = CSSLayout::Dimension::Px(28);
 
-            auto name = MakeLabel(idBase + "-lbl", info.label);
+            auto name = MakeLabel(idBase + "-lbl", CapabilityTitle(info.cap));
             name->size.width = CSSLayout::Dimension::Px(kServiceLabelWidth);
             line->AddChild(name);
 
@@ -403,7 +436,7 @@ namespace {
             Tr("A model on this computer? Pick \"local\" and Fetch models; no URL, "
             "no key. A server you run (Ollama, llama.cpp)? Pick \"openai\", set "
             "Base URL http://127.0.0.1:8080, leave the key empty."),
-            kTextWidth, kNoteFontSize, kNoteTextColor));
+            kTextWidth, kNoteFontSize, NoteTextColor()));
 
         form->AddChild(MakeField("uai-ep-baseurl",
             Tr("Base URL (optional, for self-hosted)"),
@@ -469,12 +502,8 @@ namespace {
         for (size_t i = 0; i < caps.size(); ++i) {
             auto cb = std::make_shared<UltraCanvasCheckbox>(
                 std::string("uai-ep-mode-") + caps[i].id, 0, 0, 0, 24,
-                caps[i].label);
-            cb->SetFontSize(kTextFontSize);
-            CheckboxVisualStyle style = cb->GetVisualStyle();
-            style.base.textColor      = kTextColor;
-            style.base.textHoverColor = kTextColor;
-            cb->SetVisualStyle(style);
+                CapabilityTitle(caps[i].cap));
+            StyleCheckbox(cb);
             cb->size.height = CSSLayout::Dimension::Px(24);
             d->epModes[caps[i].cap] = cb;
             modesCol->AddChild(cb);
@@ -491,7 +520,7 @@ namespace {
         footer->size.height = CSSLayout::Dimension::Px(34);
         footer->AddChild(MakeButton("uai-ep-save", Tr("Save endpoint"), 150,
                                     [d]() { SaveEndpoint(d); }));
-        d->epStatus = MakeLabel("uai-ep-status", "", kTextFontSize, kNoteTextColor);
+        d->epStatus = MakeLabel("uai-ep-status", "", kTextFontSize, NoteTextColor());
         d->epStatus->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         // Between the two buttons the status has about 200 px of the form's
         // 480. On one line ("Editing a new endpoint - fill in the form and
@@ -565,6 +594,7 @@ namespace {
         // shown: an engine may have stopped, a service may have installed.
         if (target == kPageLocalModels && d->localModels) d->localModels->Refresh();
         if (target == kPageTopics && d->topics) d->topics->Refresh();
+        if (target == kPageColibri && d->colibri) d->colibri->Refresh();
         UpdateRestoreButton(d);
     }
 
@@ -590,12 +620,19 @@ namespace {
         // overflow of its own width. A page that fits shows no bar, and its
         // spacer still holds the notes at the foot. The bar is the theme's,
         // as the lists' beside it are; the page's own flags stay.
-        ContainerStyle scrolling = ContainerStyle::FromTheme(UltraCanvasTheme::Current(),
-                                                             page->GetContainerStyle());
-        scrolling.autoShowScrollbars          = true;
-        scrolling.autoShowVerticalScrollbar   = true;
-        scrolling.autoShowHorizontalScrollbar = false;
-        page->SetContainerStyle(scrolling);
+        auto scrollVertically = [](UltraCanvasUIElement& e) {
+            auto& container = static_cast<UltraCanvasContainer&>(e);
+            ContainerStyle scrolling = ContainerStyle::FromTheme(UltraCanvasTheme::Current(),
+                                                                 container.GetContainerStyle());
+            scrolling.autoShowScrollbars          = true;
+            scrolling.autoShowVerticalScrollbar   = true;
+            scrolling.autoShowHorizontalScrollbar = false;
+            container.SetContainerStyle(scrolling);
+        };
+        scrollVertically(*page);
+        // A style set by hand stops the page's own following: its scroll
+        // bar takes the theme again here when the look changes.
+        SettingsPageKit::FollowKitLook(page, scrollVertically);
         d->pages[pageId] = page;
         d->pageArea->AddChild(page);
     }
@@ -763,6 +800,41 @@ namespace {
         }
 
         const std::string baseUrl = d->epBaseUrl ? d->epBaseUrl->GetText() : "";
+#ifdef ULTRAAI_HAS_COLIBRI_ADAPTER
+        // colibri serves one model: ask its server (the setup's address when
+        // the Base URL is empty) which one.
+        if (provider == "colibri") {
+            d->epFetching = true;
+            if (d->epStatus) d->epStatus->SetText(Tr("Asking colibri which model it serves…"));
+            std::thread([d, alive = d->alive, baseUrl]() {
+                ColibriSetup setup;
+                const bool haveSetup = baseUrl.empty() && ReadColibriSetup(setup);
+                const ColibriServerStatus status = ProbeColibriServer(
+                    baseUrl.empty() ? (haveSetup ? setup.baseUrl : std::string()) : baseUrl,
+                    {}, nullptr, 3000, /*requireColibri=*/baseUrl.empty());
+                auto deliver = [d, alive, status]() {
+                    if (!alive->load()) return;    // the window is gone
+                    d->epFetching = false;
+                    d->epModels.clear();
+                    if (status.state == ColibriServerState::Ready && !status.modelId.empty()) {
+                        Endpoint::DiscoveredModel dm;
+                        dm.name = status.modelId;
+                        dm.task = "chat";   // data, compared: stays English
+                        d->epModels.push_back(std::move(dm));
+                    }
+                    PopulateModelDropdown(d);
+                    // The model may stay empty: the adapter asks the server
+                    // each time it starts, so a model switched in colibri's
+                    // setup is followed.
+                    if (d->epStatus) d->epStatus->SetText(ColibriServerText(status));
+                };
+                auto* app = UltraCanvasApplicationBase::GetCurrent();
+                if (app) app->PostToUIThread(std::move(deliver));
+                else deliver();
+            }).detach();
+            return;
+        }
+#endif
         if (baseUrl.empty()) {
             if (d->epStatus)
                 d->epStatus->SetText(Tr("Set a Base URL first (e.g. https://ai.ultraos.eu)."));
@@ -822,7 +894,7 @@ namespace {
 
         d->window->layout.SetFlexColumn()
                          .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-        d->window->SetBackgroundColor(Color(249, 249, 251, 255));
+        d->window->SetBackgroundColor(WindowBackground());
 
         // ----- settings-page tree | page area -----
         auto content = std::make_shared<UltraCanvasContainer>("uai-set-content");
@@ -836,7 +908,7 @@ namespace {
         d->tree->SetRowHeight(24);
         d->tree->SetSelectionMode(TreeSelectionMode::Single);
         d->tree->SetLineStyle(TreeLineStyle::NoLine);
-        d->tree->SetBackgroundColor(Color(243, 243, 246, 255));
+        d->tree->SetBackgroundColor(TreeBackground());
         d->tree->SetShowFirstChildOnExpand(true);
         d->tree->SetAutoExpandSelectedNode(true);
         d->tree->size.width = CSSLayout::Dimension::Px(180);
@@ -852,6 +924,7 @@ namespace {
         AddTreeNode(d, kPageServices, kPageDefaultProviders, Tr("Default providers"));
         AddTreeNode(d, kPageServices, kPageLocalModels, Tr("Local models"));
         AddTreeNode(d, kPageServices, kPageTopics, Tr("Model topics"));
+        AddTreeNode(d, kPageServices, kPageColibri, Tr("Colibri"));
         AddTreeNode(d, kPageServices, kPageLocalAndCloud, Tr("Local & cloud"));
         AddTreeNode(d, "settings", kPageAccounts, Tr("Accounts"));
         // Accounts' children — "New endpoint" plus one node per endpoint — are
@@ -874,7 +947,7 @@ namespace {
                            .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         d->pageArea->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                                .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        d->pageArea->SetBackgroundColor(Color(255, 255, 255, 255));
+        d->pageArea->SetBackgroundColor(PageBackground());
         content->AddChild(d->pageArea);
 
         AddPage(d, kPageDefaultProviders, BuildDefaultProvidersPage(d));
@@ -887,6 +960,13 @@ namespace {
         AddPage(d, kPageTopics, d->topics->Build(d->window.get()));
         d->resets[kPageTopics] = {Tr("Restore defaults"), 150, [d]() {
             if (d->topics) d->topics->RestoreDefaults();
+        }};
+        d->colibri = std::make_shared<UltraAIColibriPage>(d->alive);
+        AddPage(d, kPageColibri, d->colibri->Build(d->window.get()));
+        d->colibri->onEndpointsChanged = [d]() { RebuildEndpointNodes(d, ""); };
+        d->colibri->onDefaultsChanged  = [d]() { SyncDefaultProviderRows(d); };
+        d->resets[kPageColibri] = {Tr("Restore default"), 150, [d]() {
+            if (d->colibri) d->colibri->RestoreDefaults();
         }};
         AddPage(d, kPageLocalAndCloud, BuildLocalAndCloudPage(d));
         // Every provider is reached over UltraNet, so through this proxy; a
@@ -905,7 +985,7 @@ namespace {
         bottom->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
                           .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         bottom->SetPadding(8, 12, 8, 12);
-        bottom->SetBorderTop(1, Color(225, 225, 230, 255));
+        bottom->SetBorderTop(1, Rule());
 
         auto bottomLeft = std::make_shared<UltraCanvasContainer>("uai-set-bottom-left");
         bottomLeft->layout.SetFlexRow()
@@ -924,6 +1004,24 @@ namespace {
         bottom->AddChild(MakeButton("uai-set-close", Tr("Close"), 90,
                 [d]() { if (d->window) d->window->Close(); }));
         d->window->AddChild(bottom);
+
+        // The window's own surfaces follow a theme change - Display > Theme
+        // switches it while the window is open - as its pages' parts do
+        // (UltraAISettingsWidgets.h). The window owns these elements, and
+        // they the restyles: `d` outlives every one of them.
+        SettingsPageKit::FollowKitLook(d->window, [](UltraCanvasUIElement& e) {
+            e.SetBackgroundColor(WindowBackground());
+        });
+        SettingsPageKit::FollowKitLook(d->tree, [](UltraCanvasUIElement& e) {
+            e.SetBackgroundColor(TreeBackground());
+        });
+        SettingsPageKit::FollowKitLook(d->pageArea, [d](UltraCanvasUIElement& e) {
+            e.SetBackgroundColor(PageBackground());
+            PaintResolvedColumn(d);
+        });
+        SettingsPageKit::FollowKitLook(bottom, [](UltraCanvasUIElement& e) {
+            e.SetBorderTop(1, Rule());
+        });
 
         d->tree->onNodeSelected = [d](TreeNode* node) {
             if (!node) return;
@@ -986,6 +1084,7 @@ void UltraAISettingsWindow::Show(UltraCanvasWindowBase* parent, Page page) {
         case Page::DefaultProviders: pageId = kPageDefaultProviders; break;
         case Page::LocalModels:      pageId = kPageLocalModels; break;
         case Page::Topics:           pageId = kPageTopics; break;
+        case Page::Colibri:          pageId = kPageColibri; break;
         case Page::LocalAndCloud:    pageId = kPageLocalAndCloud; break;
         case Page::Endpoints:        pageId = kNodeNewEndpoint; break;
         default: break;

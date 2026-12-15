@@ -6,6 +6,8 @@
 // UltraCanvasZoomPanImage, a recording in the media viewer). Until there is
 // a snip the window is the bar alone. The window hides itself while a snip
 // is taken, so it is never in the picture, and comes back with the result.
+// Version: 0.8.0 - printKeyProblem_: why the Print Screen key could not be taken, for the settings page
+// Version: 0.7.0 - a whole-screen snip with more than one monitor asks which (OpenScreenChooser)
 // Version: 0.6.2 - screenScale_: the capture's scale, for what is placed from its pixels
 // Version: 0.6.1 - the bar over the selection on macOS too, at the top centre of its screen
 // Version: 0.6.0 - the Print Screen key brings the bar up over the dimmed screen, as a start
@@ -25,6 +27,7 @@
 #include "UltraSnipCapture.h"
 #include "UltraSnipRecorder.h"
 #include "UltraSnipRecordingBar.h"
+#include "UltraSnipScreenChooser.h"
 #include "UltraSnipSettings.h"
 #include "UltraSnipTypes.h"
 
@@ -88,6 +91,11 @@ private:
 
     // The capture, step by step
     void TakeScreen();
+    // More than one monitor in a whole-screen capture: the frozen screen
+    // dimmed behind a panel a monitor and All; a drag on the dimmed screen
+    // takes an area instead
+    void OpenScreenChooser(const std::vector<SnipScreen>& screens);
+    void CloseScreenChooser();
     // The window out of the way, the delay, then ArmNow
     void BeginArm(int delaySeconds);
     void ArmNow();
@@ -133,6 +141,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     UltraSnipSettings settings_;
     UltraCanvas::UltraCanvasGlobalShortcut printKey_;   // the Print Screen key, taken from the system
+    std::string printKeyProblem_;                       // why it could not be taken; "" when it was or is not wanted
     bool resident_ = false;                             // --background: a close hides the window
 
     // The bar
@@ -175,6 +184,7 @@ private:
     UltraCanvas::Rect2Di screenBounds_;                 // where the shot lies
     float screenScale_ = 1.0f;                          // the shot's pixels per unit a window is placed in
     std::unique_ptr<UltraCanvas::UltraCanvasScreenAreaPicker> overlay_;   // the dimmed screen
+    std::unique_ptr<UltraSnipScreenChooser> screenChooser_;               // which monitor, over the dim
     std::unique_ptr<UltraSnipRecorder> recorder_;
     std::unique_ptr<UltraSnipRecordingBar> recordingBar_;
     UltraCanvas::TimerId recordingTimer_ = 0;

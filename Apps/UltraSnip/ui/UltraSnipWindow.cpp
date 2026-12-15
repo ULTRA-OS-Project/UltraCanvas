@@ -1,5 +1,10 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.12.0 - the selection's hint centred under the bar (SetHintCentre), on its monitor, not
+//                   across two; the settings page says when another program holds Print Screen
+// Version: 0.11.0 - Full screen with two or more monitors connected: a panel a monitor (1, 2, 3 ...,
+//                   its part of the capture on it) and All, over the frozen screen dimmed, each
+//                   monitor's number drawn large in its middle there (SetScreenMarks)
 // Version: 0.10.5 - the selection is told where the bar is (SetCoveredArea), also when the bar is
 //                   moved: the magnification glass lies in the corner and gives way to the bar only
 // Version: 0.10.4 - the selection shows the mouse pointer magnification glass as the settings say
@@ -149,6 +154,7 @@ UltraSnipWindow::~UltraSnipWindow() {
     recordingBar_.reset();
     if (recorder_) recorder_->Stop();
     recorder_.reset();
+    screenChooser_.reset();
     overlay_.reset();
     if (window_) {
         window_->onWindowClosing = nullptr;
@@ -425,13 +431,20 @@ void UltraSnipWindow::ApplySettingsToControls() {
 void UltraSnipWindow::ApplyPrintKey() {
     if (!settings_.takePrintKey) {
         printKey_.Stop();
+        printKeyProblem_.clear();
         return;
     }
-    if (printKey_.IsRunning()) return;
+    if (printKey_.IsRunning()) {
+        printKeyProblem_.clear();
+        return;
+    }
     std::string error;
     const bool taken = printKey_.StartExclusive("Print", [this]() {
         app_.PostToUIThread([this]() { OnPrintKey(); });   // the shortcut's thread
     }, &error);
+    // The settings page says so too (a window manager's own screenshot
+    // shortcut holds it on many Linux desktops), where the log alone went unread
+    printKeyProblem_ = taken ? std::string() : (error.empty() ? std::string("Print") : error);
     if (!taken) std::cerr << "UltraSnip: the Print Screen key stays the system's: " << error << std::endl;
 }
 
@@ -459,7 +472,8 @@ void UltraSnipWindow::OnPrintKey() {
 void UltraSnipWindow::OpenSettings() {
     if (!window_) return;
     Disarm();   // the settings window would open under the dimmed screen
-    UltraSnipSettingsDialog::Show(window_.get(), &settings_, [this]() { ApplySettingsToControls(); });
+    UltraSnipSettingsDialog::Show(window_.get(), &settings_, [this]() { ApplySettingsToControls(); },
+                                  [this]() { return printKeyProblem_; });
 }
 
 SnipRequest UltraSnipWindow::RequestFromControls() const {
@@ -635,6 +649,9 @@ void UltraSnipWindow::PlaceHintUnderBar() {
     window_->GetNativeWindowSize(width, height);
     if (overlay_->GetPlacement(dimmed) && width > 0 && height > 0) {
         overlay_->SetCoveredArea(Rect2Di(x, dimmed.y, width, std::max(0, y + height - dimmed.y)));
+        // ... and the hint centred under it, on the bar's monitor: centred
+        // on the whole desktop it lay across the seam of two monitors
+        overlay_->SetHintCentre(x + width / 2);
     }
 }
 
@@ -770,7 +787,14 @@ void UltraSnipWindow::TakeScreen() {
     screenBounds_ = Rect2Di(shot_.x, shot_.y, shot_.width, shot_.height);
     screenScale_ = shot_.scale > 0.0f ? shot_.scale : 1.0f;
     if (pending_.mode == SnipMode::FullScreen) {
-        OnAreaChosen(screenBounds_);
+        // One monitor (or a Mac, which captures the pointer's display
+        // alone): all of it at once; more: which one
+        const std::vector<SnipScreen> screens = ScreensInShot(UltraCanvasDesktopShell::ListScreens(), screenBounds_, screenScale_);
+        if (screens.size() < 2) {
+            OnAreaChosen(screenBounds_);
+            return;
+        }
+        OpenScreenChooser(screens);
         return;
     }
     std::vector<SnipWindowBounds> windows;
@@ -794,6 +818,77 @@ void UltraSnipWindow::TakeScreen() {
         overlay_.reset();
         Fail(error);
     }
+}
+
+// The frozen screen goes up dimmed, as for a rectangle - it is what the
+// panels choose from - and the chooser over it. A panel takes its monitor,
+// All (or Enter, held for the dimmed screen) the whole capture; a drag on
+// the dimmed screen an area of it; Escape gives up.
+void UltraSnipWindow::OpenScreenChooser(const std::vector<SnipScreen>& screens) {
+    std::string error;
+    overlay_ = std::make_unique<UltraCanvasScreenAreaPicker>();
+    overlay_->SetTitle("UltraSnip");
+    overlay_->SetMagnifier(settings_.magnifierEnabled, settings_.magnifierFactor, settings_.magnifierSize);
+    overlay_->onSelected = [this](const Rect2Di& area) {
+        app_.PostToUIThread([this, area]() {
+            if (!overlay_) return;   // the chooser answered first
+            overlay_.reset();
+            CloseScreenChooser();
+            OnAreaChosen(area);
+        });
+    };
+    overlay_->onCancelled = [this]() {
+        app_.PostToUIThread([this]() {
+            if (!overlay_) return;   // the chooser answered first (Escape reaches both)
+            overlay_.reset();
+            CloseScreenChooser();
+            OnCaptureCancelled();
+        });
+    };
+    // A click on the dimmed screen raises it over the chooser: the chooser comes back
+    overlay_->onReleased = [this]() {
+        if (screenChooser_) screenChooser_->Raise();
+    };
+    // Each monitor's number large in its middle, as on the panels
+    std::vector<ScreenAreaMark> marks;
+    for (const SnipScreen& screen : screens) marks.push_back({screen.pixels, std::to_string(screen.number)});
+    overlay_->SetScreenMarks(marks);
+    if (!overlay_->Open(shot_, SnipMode::Rectangle, {}, &error)) {
+        // Without the dimmed screen the panels are still a choice
+        overlay_.reset();
+    }
+    screenChooser_ = std::make_unique<UltraSnipScreenChooser>();
+    screenChooser_->onChosen = [this](const Rect2Di& area) {
+        app_.PostToUIThread([this, area]() {
+            if (!screenChooser_) return;   // the dimmed screen answered first
+            screenChooser_.reset();
+            if (overlay_) overlay_->Close();   // closed without a word: no onCancelled
+            overlay_.reset();
+            OnAreaChosen(area);
+        });
+    };
+    screenChooser_->onCancelled = [this]() {
+        app_.PostToUIThread([this]() {
+            if (!screenChooser_) return;
+            screenChooser_.reset();
+            if (overlay_) overlay_->Close();
+            overlay_.reset();
+            OnCaptureCancelled();
+        });
+    };
+    if (!screenChooser_->Open(shot_, screens)) {
+        // No chooser: the dimmed screen alone, where Enter takes everything
+        screenChooser_.reset();
+        if (!overlay_) OnAreaChosen(screenBounds_);
+    }
+}
+
+void UltraSnipWindow::CloseScreenChooser() {
+    if (!screenChooser_) return;
+    screenChooser_->onChosen = nullptr;
+    screenChooser_->onCancelled = nullptr;
+    screenChooser_->Close();
+    screenChooser_.reset();
 }
 
 void UltraSnipWindow::OnCaptureCancelled() {

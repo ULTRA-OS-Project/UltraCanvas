@@ -502,6 +502,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `DeleteElevated(paths)` — one consent prompt, one helper run; returns
     `ElevatedDeleteResult` (Completed with per-entry failures / Declined /
     Failed / Unavailable).
+  - `RegisterHelperTask(flag, task)` / `RunElevatedTask(flag, arguments)` —
+    another module's task run by the same helper (one consent prompt; the
+    task's exit code and report file handed back); only a registered flag is
+    ever started elevated. UltraCanvasRemovableDrives lists a drive's holders
+    this way, and closes those only an administrator may close.
   `UltraCanvasFilerWidget` offers it from its delete-problem dialog wherever
   the host wired the helper - for `FileRemovalProblem::NotPermitted` only.
   See `Docs/UltraCanvas/UltraCanvasElevatedFileOperations.md`.
@@ -1234,7 +1239,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `UltraCanvasFontFace`, so the font need not be installed. Embedded by
   `UltraCanvasMediaViewer` as the display for `MediaKind::Font` (which is what
   gives a file manager's detail pane something to show for a font), and usable
-  standalone by a font manager or a coverage-aware font picker. Public surface:
+  standalone by a font manager or a coverage-aware font picker - UltraCharMap
+  (`Apps/UltraCharMap`) is the character map built on it. Public surface:
   - `LoadFont` / `CloseFont` / `IsFontLoaded` / `GetFontPath` / `GetFace`, and
     `GetFaceCount` / `GetFaceIndex` / `SetFaceIndex` for a `.ttc` collection.
   - `SetCellSize`, `ShowRange`, `ScrollToCodepoint`, `ScrollToEntry`,
@@ -1489,11 +1495,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `RemovableDrive { id, name, bus, sizeBytes, mountPoints, labels }` (the
   system's own drive never listed); `SafelyRemove(id)` unmounts every volume
   and powers the drive off or ejects it, failing with a sentence when a file
-  is still open. Core in `core/UltraCanvasRemovableDrives.cpp` (order,
+  is still open. When it fails: `ListDriveHolders(mountPoints)` →
+  `DriveHolder { pid, name, files, workingFolder, isService, canClose,
+  canCloseAsAdministrator, ... }` (who holds it, whether it is a system
+  service, whether this process may close it or only an elevated copy;
+  `AdministratorWouldSeeMore` - Windows, not elevated - says an elevated
+  program would find more, and `ListDriveHoldersAsAdministrator`, where
+  `CanLookAsAdministrator`, has an elevated copy of the program look through
+  UltraCanvasElevatedFileOperations' helper; `CloseHoldersAsAdministrator`
+  closes that way what only an administrator may), `CloseHolder(pid, force)`
+  (never a critical Windows process, nor a service's or the window manager's program - its
+  account from its token or the session manager), `CloseFileManagerWindows` (Explorer's windows on
+  it) and `ForceRemove(id)` (Windows, macOS). Core in `core/UltraCanvasRemovableDrives.cpp` (order,
   fallback); backends `OS/Linux/UltraCanvasLinuxRemovableDrives.cpp`
   (UDisks2 over GDBus, sharing `OS/Linux/UltraCanvasLinuxSystemBus.h` with
   the wireless backend), `OS/MSWindows/UltraCanvasWindowsRemovableDrives.cpp`
-  (SetupAPI, storage ioctls, `CM_Request_Device_Eject`),
+  (SetupAPI, storage ioctls, `CM_Request_Device_Eject`; the handle table
+  for the holders, `FSCTL_DISMOUNT_VOLUME` to force),
   `OS/MacOS/UltraCanvasMacOSRemovableDrives.mm` (volume resource values
   grouped by DiskArbitration's whole disk, `NSWorkspace
   unmountAndEjectDeviceAtURL`). See
@@ -2069,7 +2087,13 @@ through any text LLM (`UltraAITextLLMTranslator.h`: `CreateTextLLMTranslator`,
 `CreateTextBatch`, `CreateSequentialTextBatch`, `RunBatch`,
 `ValidateBatchItems`, `IsFinished`; `CreateAnthropicTextBatch`,
 `CreateOpenAITextBatch`) send many chat requests as one job at about half
-the price; `Docs/Modules/UltraAI/Batches.md`. The local runtime
+the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
+(`UltraAIMoonshine.h`, opt-in `ULTRAAI_ADAPTER_MOONSHINE`, provider
+`moonshine`: `CreateMoonshineTextToSpeech`, `MoonshineVoiceFiles`,
+`InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
+`IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
+`ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. The local runtime
 (`UltraAILocalRuntime.h`, `UltraAI/runtime/`: `LocalRuntime::Instance()`,
 `ListModels` / `ListEngines` / `Recommend` / `Fit`, `InstallModel` /
 `InstallEngine` / `Cancel` / `RemoveModel`, `AddModelFile` /

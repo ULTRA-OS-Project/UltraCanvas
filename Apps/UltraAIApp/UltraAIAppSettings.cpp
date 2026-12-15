@@ -1,6 +1,7 @@
 // Apps/UltraAIApp/UltraAIAppSettings.cpp
+// Version: 0.2.0 - colibri.autostart
 // Version: 0.1.0
-// Last Modified: 2026-09-24
+// Last Modified: 2026-12-13
 
 #include "UltraAIAppSettings.h"
 
@@ -27,6 +28,7 @@ std::string Trim(const std::string& s) {
 
 constexpr const char* kCloudFallbackKey  = "routing.cloud.fallback";
 constexpr const char* kDefaultKeyPrefix  = "routing.default.";
+constexpr const char* kColibriAutostart  = "colibri.autostart";
 
 } // namespace
 
@@ -124,6 +126,10 @@ bool UltraAIAppSettings::Load() {
         allowCloudFallback =
             it->second == "true" || it->second == "1" || it->second == "yes";
     }
+    if (auto it = kv.find(kColibriAutostart); it != kv.end()) {
+        colibriAutostart =
+            it->second == "true" || it->second == "1" || it->second == "yes";
+    }
     defaultProviders.clear();
     for (const auto& info : AllCapabilities()) {
         auto it = kv.find(std::string(kDefaultKeyPrefix) + info.id);
@@ -150,6 +156,7 @@ bool UltraAIAppSettings::Save() const {
         file << kDefaultKeyPrefix << info.id << " = "
              << (provider.empty() ? "auto" : provider) << "\n";
     }
+    file << kColibriAutostart << " = " << (colibriAutostart ? "true" : "false") << "\n";
     return file.good();
 }
 

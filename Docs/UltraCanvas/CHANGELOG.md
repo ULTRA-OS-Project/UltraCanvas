@@ -1,3 +1,536 @@
+#### 2026-12-15 *0.9.697*
+- UltraCanvas runtime for browsers (`OS/WASM/runtime`, 0.3.0): UltraPaint and ArtCreator run on it as side modules, `site/UltraPaint.html` and `site/ArtCreator.html` (`UCR_APPS`, on by default), so a visitor downloads the framework once for both instead of once in each 25-30 MB page. The main module takes the Vector plugin whole, as it does the core. `ultracanvas_wasm_app` gains `USES <library>` (compile as if linked with a library the runtime carries) and `FILES <path>@<destination>` (the app's file package, `<target>.files.json` and `.files.data` from Emscripten's `file_packager`). The loader's `data-files` writes that package into the virtual file system before the app starts. `runtime-test.mjs` opens both pages and checks that each presents a frame with a clean console, and lists what each sent of its own. The WebAssembly workflow's dynamic variant lists their sizes and puts them in `ultracanvas-runtime-dynamic`.
+- WebAssembly: `UltraCanvasFileLoader`'s Open, Open multiple and Save work in the browser, for every application built as a page (`OS/WASM/UltraCanvasWASMFileLoader.{h,cpp}`). Open is the browser's file picker, and its types become the picker's accepted types. It answers a copy of each picked file under `/tmp/picked/<n>/`. Save asks the file name (`window.prompt` with native dialogs, the input dialog without) and answers a path under `/tmp/downloads/<n>/`. Each write the application makes to a path either dialog answered is downloaded under the file's name, once it has held still for half a second, so a Save after Save As, or a Save of an opened file, downloads again. Before this every one of these dialogs reported Cancel in the browser. Select Folder still does.
+- CI: the WebAssembly workflow builds `wasm-filedialogs.html` (`OS/WASM/demo`) in every variant, and `filedialogs.mjs` drives it in Chrome. It saves under a typed name and checks the download. It cancels a save and checks nothing downloads. Then it opens that download through the file chooser and checks the page's write back to it downloads again.
+- CI: the WebAssembly workflow's baseline variant also builds UltraPaint and ArtCreator as pages (`UltraPaint.html`, `ArtCreator.html`), lists their sizes, puts them into the `wasm-demo-baseline` download and opens both in the Chrome smoke test; a change under `Apps/UltraPaint/` or `Apps/ArtCreator/` starts the workflow on main.
+
+#### 2026-12-15 *0.9.696*
+- **Screen-area picker: the hint and the glass on one monitor.** With
+  several monitors the hint line ("Drag an area · Enter · Esc") was centred
+  on the whole desktop, across the seam of two monitors, and the mouse
+  pointer magnification glass sat in a corner of the desktop's bounding
+  rectangle - on another monitor, or where there is none. The hint is now
+  centred on the monitor the pointer is on, or under a window the caller
+  keeps over the picker (`UltraCanvasScreenAreaPicker::SetHintCentre`), and
+  the glass lies in a corner of the monitor the pointer (or the drag) is on.
+- **Screen-area picker: a drag stays on one monitor.** With several
+  monitors, the rectangle dragged in `UltraCanvasScreenAreaPicker` stops at
+  the edges of the monitor the drag began on, however far the pointer goes
+  on; an area could run across onto the next monitor. The monitors are
+  `ListScreens`', read when the picker opens (on macOS the capture is one
+  display already).
+- **The size label keeps to that monitor.** It goes over the rectangle when
+  the rectangle comes near the monitor's bottom, and just inside its foot
+  when it fills the monitor's height. It was placed by the whole desktop's
+  height, so on a monitor shorter than the one beside it the label went
+  below the monitor's edge, out of sight. Pure helpers for both:
+  `ScreenArea::ScreenIndexAt`, `KeepInRect` and `PlaceSizeLabel`, checked in
+  `UltraSnipCaptureTest`.
+
+#### 2026-12-15 *0.9.695*
+- **UltraClaude is out of the standard build.** `BUILD_ULTRACLAUDE` is off
+  by default, so a plain configure and CI leave UltraClaude and its
+  `UltraClaudeProxyEnvironmentTest` out, and the Linux package
+  (`package-linux.sh`) no longer carries it. `-DBUILD_ULTRACLAUDE=ON` builds
+  it again; in CI it is listed in `.github/ci-apps.json` beside UltraFIBU, so
+  a pull request labelled `ci:UltraClaude`, or a Build dispatch naming it in
+  `apps`, builds and tests it.
+
+#### 2026-12-15 *0.9.694*
+- **`UltraCanvasWindowBase::RequestAttention(bool)`**: draws the person's eye
+  to a window without taking the focus - a message came in, say. The taskbar
+  button flashes and stays lit until the window is activated
+  (`FlashWindowEx`) on Windows; the urgency hint and
+  `_NET_WM_STATE_DEMANDS_ATTENTION` on X11; the Dock icon bounces on macOS.
+  `false` ends it; nothing happens while the window is the active one.
+- **`UltraCanvasWindowBase::SetBadgeCount(int)`**: a number on the window's
+  taskbar button - a red disc as its overlay icon, `9+` above nine
+  (`ITaskbarList3::SetOverlayIcon`) - on Windows, and the Dock tile's badge
+  on macOS; `0` takes it away. X11 has no common badge, so an application
+  shows the number in its title there too. Elsewhere both do nothing.
+
+#### 2026-12-15 *0.9.693*
+- **The file loader reads every picture upright.** A photo that a camera or
+  phone stored on its side, with an EXIF orientation of 2 to 8, is turned
+  upright by default and the tag is dropped. This now applies everywhere a
+  picture is read for showing or processing:
+  - `UCImage`: its size, its pixmaps and its pixels;
+  - `UCRasterDocument::LoadFromFile` (UltraPaint);
+  - OCR's `RecognizeFile`, the QR code reader and the vectorizer.
+
+  Before, each reader decided for itself: `UCImage` and UltraPaint turned the
+  picture, while OCR, the QR reader and the vectorizer read it sideways.
+  - `UltraCanvasFileLoader` (1.25.0) holds the setting:
+    `SetReadImagesUpright` / `GetReadImagesUpright`, on by default.
+  - `OrientDecodedImage(image, sequential)` is the one turn every reader
+    applies to what it decoded. A picture opened for sequential access, like
+    OCR's, is decoded into memory first, since a turn alone fails with "out of
+    order read".
+  - With the setting off, pictures read afterwards keep the size and pixels
+    stored in the file. Pixmaps are then made with libvips' `no_rotate`, the
+    in-memory pixmap cache keys on the setting, and only upright pixmaps are
+    kept on disk.
+  - `PixelFX::PFXImage::FromFile` and `ExtractImageInfo` still read the file
+    as stored, for its metadata.
+
+  `ImageUprightTest` checks both settings. Two of its checks fail without the
+  cache key and `no_rotate`.
+
+#### 2026-12-15 *0.9.692*
+- **`DrawPartOfImage` crashed on a picture it could not decode.**
+  `IRenderContext::DrawPartOfImage` (`UltraCanvasRenderContext.h` 2.16.1),
+  by image and by path, passed the picture's pixmap on without looking, and
+  `GetPixmap` is null for a file that is gone or one whose header reads but
+  whose pixels do not decode (a PNG cut short, a HEIC without its decoder).
+  The profile picture's cropper and previews check the size, which such a
+  file has, and then crashed the application. It now draws nothing, as
+  `DrawImage` and `DrawMask` already did. `ImageUndecodableTest` draws a
+  truncated PNG and a missing file through both overloads; against the old
+  header it ended in a segmentation fault.
+- **The profile picture cropper showed a black square on a desktop scaled to
+  120%.** `RenderContextCairo::DrawPartOfPixmap` (1.0.21) refused a source
+  rectangle that reached past the pixmap's `GetWidth()` / `GetHeight()`, and
+  at a fractional device scale those read one pixel short: a 4000-pixel
+  picture is decoded at 4800 raw pixels and tagged 1.2, and 4800 / 1.2 is
+  truncated to 3999. The cropper (ChatCube's "Place your picture") draws the
+  whole picture and was always refused; its previews draw a full-height square
+  and stayed empty until the slider zoomed in. It now measures the pixmap
+  unrounded (raw pixels over the device scale) and draws the part of a source
+  rectangle that is on the pixmap, in the matching part of the destination -
+  as a canvas's `drawImage` does - rather than nothing. `ProfilePictureTest`
+  renders the cropper and a preview at 120%.
+- **A phone photo turned by its EXIF tag is reported at its upright size.**
+  `UCImageRaster::GetVImage` (ImageCairo 2.14.0) applies an orientation of 2
+  to 8 and drops the tag, as libvips' thumbnail already did for every pixmap.
+  Before, `GetWidth()` / `GetHeight()` were the size stored in the file while
+  every pixmap was drawn upright. A portrait taken on a phone read as
+  landscape. The profile picture cropper mapped its frame onto the wrong
+  shape and drew only part of the picture, squashed, and the crop stretched
+  the upright picture into the stored shape. `Save` and the media viewer's colour
+  adjustments read the picture sideways, as stored. `ProfilePictureTest` tags
+  a two-colour JPEG with orientation 6 and checks its size, its pixels, a
+  crop and the cropper.
+- **The profile picture dialog turns the picture a quarter clockwise.** A
+  button beside the zoom slider ("Rotate 90° Clockwise", the
+  `rotate-right.svg` icon) and **R** on the cropper turn the picture. The
+  part that was in the middle of the circle stays there, and four turns
+  bring it back as it started. `ProfilePictureFrame` (1.2.0) gains
+  `quarterTurns`, `TurnedSize`, `SourceSquareIn` and `TurnedClockwise`.
+  `SquareIn` and `Clamped` still take the picture's own size and work in the
+  turned picture. The cropper and the previews draw the picture turned, and
+  `CropProfilePicture` turns its pixels before it crops.
+  `UltraCanvasProfilePictureCropper::TurnClockwise` / `GetQuarterTurns`
+  turn the picture from code. `ProfilePictureTest` checks the frame for each
+  turn and the crop both ways (red on top after one turn, blue after three),
+  and that the cropper and a preview draw the picture turned.
+
+#### 2026-12-15 *0.9.691*
+- **A dialog keeps the width its row of buttons needs.** The footer is one
+  row that does not wrap, and each button is as wide as its label, so five
+  buttons - or four in German or Finnish - need more than the 500 or 600
+  pixels a dialog is usually given. `ShowModal` already widened the dialog
+  to the row, but the widening did not stick: `GetWidth()` follows
+  `SetWindowSize()` only at the next render, so the height step that came
+  after read the old width back and narrowed the dialog again, and the last
+  buttons ran off its right edge. `AutoSizeToContent` now lays the dialog
+  out at the width it chose, wraps the message there, and sets width and
+  height in one resize; `DialogConfig::maxWidth`, when set, caps the
+  widening. A caller gives the width the message reads well at and never
+  estimates its labels. New window test `DialogFooterWidthTest` (Linux,
+  virtual display) shows five German buttons at 520 and four Finnish ones
+  at 460 and checks that every button lies inside the dialog.
+- **A folder watch no longer keeps a USB stick from being removed (Windows).**
+  `UltraCanvasFolderWatcher` holds the folder it watches open, and an open
+  handle vetoes "Safely remove" - Windows' own, Explorer's, UltraFiler's - so
+  any UltraCanvas program showing a folder on a stick kept it from being
+  removed. The watch now registers for the drive's removal events
+  (`CM_Register_Notification`): asked whether the drive may go, it lets go of
+  the folder; if the removal is refused after all it watches again (and
+  reports one change); if the drive goes, `onFailed` runs. macOS and Linux
+  watches never held a drive.
+- **UltraCanvasRemovableDrives: the steps after a refused removal.**
+  `ListDriveHolders(mountPoints)` names the programs holding a drive - with
+  the files they have open there, a current folder on it (a terminal left
+  there), or the program itself started from it - from `/proc` on Linux, the
+  system's handle table on Windows and `libproc` on macOS.
+  `CloseHolder(pid, force)` asks one to quit as its Quit command would, or
+  ends it; `CloseFileManagerWindows(mountPoints)` closes Explorer's windows
+  showing the drive (Explorer itself is never closed: it is the taskbar too);
+  `ForceRemove(id)` writes out what the system holds, dismounts the volumes
+  from under the programs and ejects the drive (Windows, macOS -
+  `CanForceRemove`; Linux has no safe way). **DriveHoldersTest** checks the
+  holders and closing against a temporary folder and a child process.
+- **Holders behind administrator rights (Windows).** Not elevated, a
+  program sees only its user's own programs; `AdministratorWouldSeeMore()`
+  says so, for a caller to tell the person that starting it as administrator
+  finds the rest. Elevated, `ListDriveHolders` switches the debug privilege
+  on for the scan and looks into other users' programs and the system's
+  services as well. `ListDriveHoldersAsAdministrator` gets that list without
+  restarting the program: an elevated copy of it, started after one consent
+  prompt, does the scan and hands the list back (`CanLookAsAdministrator`
+  says when it can be offered).
+- **A holder says whether it can be closed.** `DriveHolder::isService` marks
+  a system service (Windows: session 0; Linux and macOS: a system account),
+  and `DriveHolder::canClose` whether this program may ask it to quit or end
+  it - not a service, not Explorer or Finder, not another user's program nor
+  one running as administrator while this one does not. A caller names such
+  a holder without offering to close it.
+- **Closing as administrator (Windows).** `DriveHolder::canCloseAsAdministrator`
+  marks a holder only an elevated program may close - one started as
+  administrator in the person's own session - and
+  `CloseHoldersAsAdministrator(mountPoints, pids, force)` closes it through
+  the elevated helper, after one consent prompt, and hands back what stayed
+  and who holds the drive now. The elevated copy closes a program only while
+  its own list shows it holding the drive and closable, so a program that
+  went meanwhile, or a reused process number, is left alone.
+- **Never a process Windows cannot run without.** `CloseHolder` and
+  `canClose` leave out the processes Windows marks critical (csrss,
+  lsass...), and on Windows a holder running under a system account
+  (LocalSystem, LocalService, NetworkService, the window manager's) that is
+  not the caller's own counts as a service. `CanCloseHolder` refuses such a
+  program itself, and both checks refuse one whose account is not known:
+  an administrator with the debug privilege on opens winlogon too, which
+  not every Windows reports critical (the CI runner's did not). A program's
+  account is its token's user or, where that is not readable, the session
+  manager's (`WTSEnumerateProcessesW`, what Task Manager shows).
+- **UltraCanvasElevatedFileOperations runs other modules' tasks as
+  administrator.** `RegisterHelperTask(flag, task)` adds a task to the
+  elevated helper that deletes protected files, and `RunElevatedTask(flag,
+  arguments)` runs it in an elevated copy of the program - one consent
+  prompt - and returns its exit code and report. Only a registered flag is
+  ever started elevated. `ProcessIsElevated` now also asks the token's
+  integrity level: a program started with a token restricted from an
+  elevated one (`runas /trustlevel`) is a plain user's, and is offered the
+  administrator's retry like one.
+
+#### 2026-12-14 *0.9.690*
+- **`extract_ui_strings.py`: a text one branch retires stays retired, and
+  `--unused` lists the ones to retire.** A conflicted catalogue is rebuilt
+  from the two sides git keeps and now their merge base too: a
+  `Standard.json` key one side removed since the base stays removed, where
+  taking every key of both sides brought a retired text back from the other
+  branch. `--unused` lists the standard texts no `Tr()` site in the
+  repository's sources uses, grouped: left over (no source has the text and
+  the localisation proposal's vocabulary, Appendix A.1, does not list it -
+  the ones to retire, from `en` and every translation), in a source as a
+  plain literal (perhaps translated through a variable - look first), and
+  the vocabulary no application uses yet (it stays). It writes nothing. Today
+  it finds 9 left over and 31 of the vocabulary. `test_extract_ui_strings.py`
+  checks the merge rule, the vocabulary's items and the three groups.
+- **The Filer's delete question is drawn in the progress window's look.**
+  The question no longer reads as a page of Markdown - a plain line, a
+  folder path in red monospace, a bold *Size:* line and a grey note. It
+  is the entry's own icon beside the question in bold, the folder the
+  entries are in as breadcrumbs under it, and a strip of figures on the
+  theme's well as the progress window has: *Type* / *Size* / *Modified* for
+  a file, *Size* / *Files* / *Folders* for what goes with a folder (from the
+  background walk, filled in as it lands), *Items* in front for several.
+  The note on what can be undone sits in a tinted box with a glyph: the
+  accent's beside a trash, the danger colour's when only *Delete
+  permanently* is offered. The answers, the list and what each button does
+  are unchanged, and the dialog keeps the question and its facts as its
+  message and details. `OperationDialogSpec::noteTone`
+  (`OperationNoteTone::Plain` / `Info` / `Caution`) gives any operation
+  dialog the tinted note. One folder asked about alone is called one:
+  `Delete folder "X"?` (new in the standard set, drafted in every
+  language) - a file, a link to a folder and several entries keep
+  `Delete "X"?` / `Delete 4 items?`. The other texts come from the
+  standard set already. **FilerDeleteDialogTest** opens the question on
+  a virtual display: its elements, the walk's figures filling in, Cancel
+  keeping and *Delete permanently* deleting.
+- **The Filer reads an entry's date and read-only flag through the wide
+  Windows call.** `StatEntryForPath` - which reads the entries of a search
+  or `ShowFileList`, the two sides of the paste and rename conflict
+  questions, and now the rows of a delete question - asked `stat()` with
+  the UTF-8 path, which Windows reads in the ANSI code page: a Thai, CJK or
+  emoji name came back with no date and never read-only. It
+  asks `GetFileAttributesExW` with the wide path now, as the folder listing
+  does (the two share `FileTimeToTimeT`). **FilerNameEncodingTest** lists
+  Thai, Chinese and emoji names through `ShowFileList` and checks each has
+  its date and type, and that a read-only one says so.
+- **A delete from the folder tree lists its entries as the display does.**
+  Entries handed in by their path alone (`ConfirmDeletePaths`) are read
+  before the question lists them (`ReadForDisplay`), so their rows have the
+  type icon and the date - they were grey and undated.
+- **The Modified column of an operation dialog's list is as wide as its
+  dates.** It was a fixed 130 px, which cut an English date off at the
+  minutes ("12/14/2026 4:05 …") while the list had room to spare at the
+  right. The dates are measured in the row font, and the name column takes
+  what the other columns leave of the list. **FilerDeleteDialogTest** checks
+  the columns fill the list, and now waits for a permanent delete to finish
+  before going on, where it had left the operation open when its window
+  was torn down.
+- **Every Filer file question in the delete question's look.** The paste and
+  delete problems (could not be copied / moved / deleted, write-protected, in
+  use, administrator permission, Trash), the name-taken questions of a paste
+  and a rename, the extract folder-taken question, Run or open, the refusal to
+  delete the program's own folder and the summary at the end now open with the
+  entry's icon beside the question and the places as breadcrumbs
+  (`BuildOperationHead`, new, private), the failure's reason - and who holds
+  a file in use - in a strip of figures (`BuildOperationFigures`, new; the
+  delete question's strip is built by it too), and their notes in the tinted
+  box: the accent's for advice, the danger colour's for what cannot be undone.
+  The summary takes its places as breadcrumbs (`OperationPlace`) instead of a
+  Markdown line.
+- **What German cut off in them fits.** The *Apply to all …* checkbox has a
+  row of its own above the buttons: beside three or four of them its label was
+  cut short and the last button pushed out of the window (*Stopp*, *Trotzdem
+  löschen*). A note is as tall as it wraps to - measured with the display's
+  render context, up to six lines - where a plain one had two lines of room.
+  The list's label column (*Vorhanden*) and note column (*gleiches Datum*) are
+  as wide as their texts, within the list, and a list of folders alone leaves
+  the empty Size column out, short names leaving their spare room to the
+  note. A question of two lines is measured in its bold font, where an
+  estimate by characters cut the German *wird von einem anderen Programm
+  verwendet* off at the top and bottom. In the compress and extract options
+  the drag hint wraps onto a second line and each button is as wide as its
+  label (*Komprimieren* ran past its 104 px).
+- **The copy / move question's rows have their icons and dates**, read from
+  disk as the delete question's are; they were grey and undated. The compress
+  and extract options show the destination as breadcrumbs.
+  **FilerDeleteDialogTest** checks a paste whose names are taken (the head,
+  the breadcrumbs, the note box, the checkbox on its own row) and Run or open.
+- **The old extract dialog's two texts leave the catalogues.** *Folder
+  Already Exists* and *Choose where to extract "{0}":* were used only by the
+  dialog the folder-taken question replaced; they are removed from
+  `Standard.json` in English and the 29 translations.
+- **A Filer destroyed with its window while a copy, move or delete runs no
+  longer crashes the program as it ends.** The widget's destructor stops a
+  running operation and waits for it; ending it hid the busy pointer through
+  the window, which a window releasing its elements has already half
+  destroyed, and the process died in the cursor code. The destructor now
+  forgets a window that is going (`UltraCanvasWindowBase::IsAlive`, new: whether
+  a window's destruction has begun, told by the pointer alone), so the busy
+  pointer, the compress dialog's key filter and the drag overlay are left
+  alone, and it drops `onError` with `onBackgroundProgress`: the stopped
+  operation's errors no longer reach a host that went before its windows.
+  **FilerDeleteDialogTest** ends with a permanent delete of 3,000 files
+  still running; the exit code is the check (it died with SIGSEGV after every
+  check had passed). The same teardown with the progress window showing,
+  a rename editor open or the compress options open ends cleanly too.
+- **A window destroyed with its elements inside has them forget it first.**
+  The elements go last, from the base classes' destructors, once the window's
+  own has finished; until now they kept naming it, so a destructor that
+  reached for the window called into a half-destroyed object, and removing a
+  child (a Filer's rename box or compress fields still open at exit) read the
+  dying window's focused element. `~UltraCanvasWindowBase` now calls
+  `ForgetDestroyedWindow` (new, `UltraCanvasUIElement`) on every element it
+  holds, so `GetWindow()` is null from then on - also for an element the
+  program keeps alive after the window is gone, which used to keep a dangling
+  pointer for good. The elements whose `SetWindow` hands the window to parts
+  outside their children pass it on to the same parts: Container and
+  ListView (their scrollbars), TreeView (its scrollbar), Dropdown and
+  AutoComplete (the popup list), DatePicker (the calendar), TimePicker (the
+  popup) and FontPicker (its two lists). The destructors that take an
+  overlay, event filter or popup off their window (FileDragIcon, ColorPicker,
+  ToolGroupButton, ToolPanelStack, MediaViewer, the Filer) already skip a
+  null window. **WindowShutdownTest** checks it: an element destroyed with
+  its window finds no window, one kept alive names none, and neither does a
+  kept date picker's calendar.
+- **The Filer's "Run or open" question is translated.** Its question, note
+  and buttons went to the screen in English in every language; the two new
+  texts are in all 31 catalogues.
+
+#### 2026-12-14 *0.9.689*
+- **`ClipboardHistoryPolicy::afterCopy`** (`UltraCanvasClipboardHistory` 1.4.0):
+  what UltraClipboard's window does once an entry is copied from its list -
+  `ClipboardAfterCopy::KeepOpen` (the default), `Minimize` or `Close`. Kept
+  with the rest of the policy in the history's database (`"afterCopy"`:
+  `"keepOpen"`, `"minimize"`, `"close"`); a history written before reads as
+  `KeepOpen`.
+
+#### 2026-12-14 *0.9.688*
+- **The macOS packager's proof run of UltraCanvasStart waits for Rosetta.**
+  `package-macos.sh` runs the packaged UltraCanvasStart with `--version`
+  and stopped it after 30 s, the limit meant for apps that never end. On
+  CI's Intel row the x86_64 bundle is built on Apple silicon and runs under
+  Rosetta, whose first launch translates the program and every library it
+  loads: 23 to 25 s, and once past 30 s, which failed a package that was
+  fine. UltraCanvasStart now has 180 s (`STANDALONE_ANSWER_LIMIT`); the apps
+  that open a window keep 30 s, and the log says how long the answer took.
+- **UltraAI can install colibri.** The colibri adapter (`UltraAIColibri.h`)
+  gains three blocking calls with progress and cancel:
+  `InstallColibriRuntime` (a Python 3.10 or newer - the system's, else a
+  portable CPython 3.13 from python-build-standalone, downloaded, checked
+  against its built-in SHA-256 and unpacked into colibri's setup home - and
+  colibri's prebuilt release, checked against its `SHA256SUMS.txt` and
+  unpacked where colibri's own setup puts one), `ListColibriModels` (colibri's
+  catalogue as it fits this computer) and `RunColibriSetup` (colibri's own
+  setup for one model, its progress read from `install-state.json`, stopped
+  through a lease that also ends it when the application goes away; a
+  stopped download goes on where it stopped). `StartColibriServer` and
+  `StopColibriServer` then use the installed Python first.
+  `ColibriCanInstall()` says whether the build has what it needs (UltraNet,
+  UltraCrypt, VirtualFS); new test `ultraai.colibri_install`.
+
+#### 2026-12-14 *0.9.687*
+- Build: the UltraStore web store's desktop program (`ultrastore-web`) is built wherever the store's core is, not only with `BUILD_WASM_DEMOS`. The WebAssembly build runs on main alone, so until now no pull request compiled the web store's pages, and a change to the store's look (StoreTheme.h 0.3.0) broke them unseen until main's WebAssembly run went red.
+
+#### 2026-12-14 *0.9.686*
+- **An application can be started as administrator, and on Windows in a
+  compatibility mode.** `UltraCanvasDesktopShell::LaunchApplication` takes
+  `DesktopLaunchOptions`: `asAdministrator` goes through the shell's `runas`
+  verb on Windows (the UAC prompt) and through `pkexec` on Linux and the BSDs;
+  `compatibilityMode` - one of `CompatibilityModes()`, Windows 95 to Windows 8 -
+  reaches the program as `__COMPAT_LAYER` for that start alone, without
+  touching the registry. `CanLaunchAsAdministrator()` says whether it can work
+  here. Underneath is the new `ShellLaunchProcess` (`UltraCanvasUtils.h`).
+- **`ApplicationEntryFromFile`** turns a file dropped on a launcher into an
+  entry, as `ListApplications` lists one: a desktop entry, a Windows shortcut,
+  a macOS `.app` bundle or a program file, with the icon read from the file
+  where it has one.
+- **`UCDesktopEntry::entryFile`**: the `.desktop` file `ReadDesktopEntry` read
+  an entry from.
+
+#### 2026-12-14 *0.9.685*
+- **UltraAI: colibri as a local provider.** The new `colibri` text-LLM
+  provider (`UltraAIColibri.h`, `ULTRAAI_ADAPTER_COLIBRI`, on by default)
+  talks to [colibri](https://github.com/JustVugg/colibri), a program that
+  runs mixture-of-experts models far larger than the computer's memory (GLM,
+  Kimi, DeepSeek, Qwen 3.6, MiMo, ...) by streaming their experts from the
+  disk. Nothing to configure: the address comes from colibri's own
+  `setup.json`, the server must say it is colibri (vLLM shares its port
+  8000), and the model is the one it serves, followed when `coli setup`
+  switches it. A request waits while the model loads and fails with
+  `providerCode` `loading`, `not-running` or `not-installed` otherwise;
+  `providerOptions["autostart"]` starts it with colibri's own launcher.
+  `ReadColibriSetup`, `ProbeColibriServer`, `StartColibriServer` and
+  `StopColibriServer` give an application its setup, its state and start /
+  stop; `ProbeColibriServerFor` asks the server a config names (what a
+  request is waiting for), and `ColibriChatPageAnswers` /
+  `ColibriChatPageCommand` say whether colibri's own chat page runs and how
+  to start it. It routes as local, after `local` and `llama-cpp`; the default route
+  takes it only where colibri is set up, so elsewhere it goes on to `qwen`
+  as before.
+
+#### 2026-12-14 *0.9.684*
+- **`UltraCanvasScreenAreaPicker::SetScreenMarks`.** Labels drawn large in
+  the middle of rectangles of the dimmed screen - a monitor's number on the
+  monitor, as display settings identify them - for a choice of monitor made
+  in a window beside the picker (UltraSnip's *Full screen* with several
+  monitors). Under the dragged rectangle and the hint; none unless set.
+- **A toolbar item no longer sticks to the pointer after a press whose
+  release went to another window.** With item reordering on
+  (`EnableItemReordering`), a press on an item makes it a drag candidate
+  until the release. When the press brought another window up over the
+  pointer, as UltraDesktop's taskbar buttons do, the release went to that
+  window. The next move over the bar then started a drag, with the mouse
+  captured, and the bar swallowed every later press as the drag's end. The
+  toolbar now ends such a press at the first move with no button held, and
+  a new press always ends a drag still under way.
+- **`UCEvent::heldButtons`**: a `MouseMove` carries the mouse buttons held
+  as it moved (`UCMouseButton` values or'ed together) on Windows (`MK_*`)
+  and X11 (the motion's state), and `-1` where the platform does not say.
+- **`UltraCanvasButton::SetToggleOnRelease`**: a toggle button that changes,
+  and calls `onToggle`, when the press ends over it, as a plain button
+  clicks, instead of as it begins. A press that becomes a drag, or that ends
+  off the button, changes nothing.
+
+#### 2026-12-13 *0.9.683*
+- **The Windows installer never leaves two desktops running.** A desktop
+  that runs while UltraCanvas is installed or updated is closed before the
+  files are copied - asked first, ended after five seconds; as the session's
+  shell its UltraCanvasShellGuard goes first, so neither Explorer nor a
+  restart steps in - and started again afterwards the way it ran (the shell,
+  the sign-in's desktop beside Explorer, or by hand). Before, its files were
+  in use, and the finish page's choice opened the new desktop beside the old.
+- **The finish page shows the whole "Use UltraDesktop" choice.** The
+  checkbox is one line high, so "(switch back any time in UOS-Settings)"
+  was cut off; the label is now "Use UltraDesktop as my Windows desktop"
+  and the way back is in the page text above it.
+- **Uninstalling no longer waits on a stuck shell guard.** As the session's
+  shell, UltraCanvasShellGuard starts Explorer once UltraDesktop has closed
+  and only then frees its file; the uninstaller waited up to twenty seconds
+  for that, and left the file behind when the guard hung. It now waits five,
+  then ends the guard (not the Explorer it started) and starts Explorer
+  itself if none runs, so the file goes and the session keeps a desktop.
+- **Uninstalling closes a desktop started by hand.** Switching back to the
+  Windows desktop closes only the desktop the sign-in started; one started
+  from the Start menu kept running, its files stayed in use, and they were
+  left in the folder. The uninstaller now closes it the way setup does -
+  asked first, ended after five seconds - once the shell guard is gone, so
+  nothing starts it again.
+
+#### 2026-12-13 *0.9.682*
+- **UltraDatabase: MariaDB is tested as MariaDB, not only as MySQL.** The
+  MySQL / MariaDB driver (MariaDB Connector/C) always registered both driver
+  ids, `"mysql"` and `"mariadb"`, and kept MariaDB-only paths (sequences,
+  `COLUMN_DEFAULT` written as SQL, the settings and status views of
+  `UltraDatabaseServer.h`), but CI ran its tests against MySQL 8 alone, so
+  none of them had ever met a MariaDB server. Linux CI now runs the
+  `UltraDatabaseTests` binary a second time, against the MariaDB LTS in a
+  container, with its connections opened as `"mariadb"`; all 106 tests pass
+  there and on MariaDB 10.11.
+  - New tests: `mysql_server_is_the_flavour_asked_for` (with
+    `ULTRADB_TEST_MYSQL_FLAVOUR`, a MariaDB run that reached MySQL fails),
+    `mysql_mariadb_driver_id_is_the_same_driver`, and
+    `mariadb_sequences_returning_types_and_defaults`: a sequence is listed as
+    a sequence and advanced with `NEXTVAL`, `INSERT ... RETURNING` and
+    `DELETE ... RETURNING` hand their rows back from a prepared statement, the
+    `UUID` and `INET6` types (10.7+) round-trip as text, and a column's
+    default reads back as the SQL it was declared with (`'it''s'`, an
+    expression, `NEXTVAL(...)`, none for `DEFAULT NULL`).
+  - `Tests/UltraDatabase/test_mysql.h` takes the driver id from
+    `ULTRADB_TEST_MYSQL_DRIVER` (default `"mysql"`).
+  - `Docs/Modules/UltraDatabase/UltraDatabaseOverview.svg`: a diagram of the
+    framework's modules, the applications on UltraDatabase and the engines it
+    supports, shown at the top of the module's README.
+- **UltraDatabase: row locks on SQL Server.** `UltraDb_RowLockSuffix` is
+  `" FOR UPDATE"` on SQL Server as on PostgreSQL and MySQL, and the driver
+  rewrites every `SELECT ... FOR UPDATE` it prepares, runs or opens as a
+  cursor into table hints - `WITH (UPDLOCK, ROWLOCK)` after each table it
+  reads - since T-SQL has no `FOR UPDATE` and refuses locking hints in
+  `OPTION (TABLE HINT(...))`. A statement whose tables cannot be found for
+  certain (`UNION`, `APPLY`, `INTO`, a subquery in `FROM`, ...) is refused
+  with `Unsupported` rather than run unlocked, so code that relies on row
+  locks - UltraFIBU's number sequences - is protected on SQL Server without
+  a change.
+- **UltraDatabase: `UltraDb_MssqlScriptBatches`.** A SQL Server script's
+  `GO` batches as `UltraDb_ExecBatch` cuts them, for an editor that runs the
+  batch under the caret (UltraDBAdmin's SQL tab).
+- **UltraDatabase: Microsoft SQL Server and MongoDB drivers.** Two engines
+  of Stage 3 are built into the module wherever their client library is
+  found at configure time.
+  - **SQL Server** (`driver = "sqlserver"` or `"mssql"`,
+    `UltraDatabaseMssqlDriver.cpp`): over ODBC, with Microsoft's ODBC Driver
+    18 / 17 for SQL Server or FreeTDS, whichever is installed
+    (`options["odbc_driver"]` names one). `?` parameters are bound, never
+    pasted; TLS verified by default (FreeTDS, which cannot verify, is refused
+    unless `Require` is asked for); the password from UltraVault; scripts cut
+    at `GO` lines as `sqlcmd` cuts them; streaming cursors, cancelling
+    (`SQLCancel`), a read-only connection that rolls back and refuses any
+    statement that wrote, migrations, the introspection of
+    `UltraDatabaseSchema.h` and the server views of `UltraDatabaseServer.h`
+    (`KILL` to stop a session), SSH tunnels.
+  - **MongoDB** (`driver = "mongodb"` or `"mongo"`,
+    `UltraDatabaseMongoDriver.cpp`): over the MongoDB C driver (libmongoc,
+    Apache-2.0), used through the new document calls of
+    `UltraDatabaseDocument.h` - `UltraDb_DocInsert`, `UltraDb_DocFind`,
+    `UltraDb_DocUpdate`, `UltraDb_DocDelete`, `UltraDb_DocAggregate`,
+    `UltraDb_DocCommand`, indexes and cursors. Values are bound into the JSON
+    as `?` (`UltraDb_DocBindJson`), so a value cannot add a field or an
+    operator; replica sets and `mongodb+srv` (Atlas) addresses; cancelling
+    through `killOp` (an update or a replace only from libmongoc 1.22 - with
+    1.21, Ubuntu 22.04's, it goes untagged, since that version puts the tag
+    where the server refuses it); a read-only connection refuses every
+    write, `$out` / `$merge` and every command that is not a read; the databases,
+    collections, indexes and sampled fields through the introspection calls,
+    and the server views.
+  - `IUltraDbConnection` gains `Documents()` (a document store, `nullptr` for
+    SQL engines) and `CreateVersionTableSql()` (the migrations table in the
+    engine's own DDL); a SQL engine answers the document calls with
+    `Unsupported`, MongoDB answers SQL the same way.
+  - 23 new tests (129 in all): the `GO` splitter and the JSON binding without
+    a server, and the rest against SQL Server 2022 (over FreeTDS and over
+    Microsoft's ODBC Driver 18) and MongoDB 7. Linux CI installs
+    `unixodbc-dev`, `tdsodbc` and `libmongoc-dev`, registers FreeTDS with
+    unixODBC (Ubuntu's `tdsodbc` does not by default - a connection then
+    reports unixODBC's "Can't open lib 'FreeTDS'"), checks that both drivers
+    were configured in, and runs the suite against both servers in
+    containers.
+  - `Docs/Modules/UltraDatabase/UltraDatabaseOverview.svg` shows SQL Server
+    and MongoDB as supported.
+
 #### 2026-12-13 *0.9.681*
 - **UltraCanvasImageElement** (1.13.0): a press the picture has no use for -
   not clickable, not draggable, no context menu - is no longer taken: it goes

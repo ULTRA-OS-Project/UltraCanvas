@@ -1,0 +1,18 @@
+[Desktop Entry]
+# The freedesktop shortcut for UltraCharMap. `Icon=UltraCharMap` is resolved
+# through the icon themes; the install rules put
+# media/appicon/UltraCharMap.png and .svg into share/icons/hicolor.
+Type=Application
+Version=1.5
+Name=UltraCharMap
+GenericName=Character Map
+Comment=Every character of any font: insert it into your text or copy it
+Exec=UltraCharMap %f
+TryExec=UltraCharMap
+Icon=UltraCharMap
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraCharMap
+Categories=Utility;
+MimeType=font/ttf;font/otf;font/collection;font/woff;font/woff2;application/x-font-ttf;application/x-font-otf;
+Keywords=character;map;glyph;symbol;unicode;font;emoji;special;insert;copy;

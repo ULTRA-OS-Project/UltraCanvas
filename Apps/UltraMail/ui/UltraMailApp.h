@@ -3,6 +3,8 @@
 // the main window, and wires the start page, the account bar, the mail view
 // (inbox table + message details) and the account-setup wizard together.
 // Texter-style app-composition class.
+// Version: 0.16.0 - RunMailboxAction's onStart / onFailure and RunMessagesAction's eachDone: a
+//                  deletion shows in the list from its start and row by row as it is done
 // Version: 0.15.0 - RunMessagesAction and the Handle...Messages of a selection of several
 // Version: 0.14.0 - ApplyLook and the theme change handler: every open window follows a
 //                  change of the desktop's look
@@ -416,11 +418,16 @@ private:
     void HandleMarkRead(const MessageEnvelope& env);
     // Run one IMAP mailbox op on a worker (credentials resolved off the UI
     // thread), then Refresh() on success or alert `actionName` on failure.
+    // `onStart` runs on the UI thread as the op is handed to the worker (not
+    // when it could not be started - no server, no sign-in); `onFailure` when
+    // the op failed, before the alert - so what `onStart` showed is undone.
     void RunMailboxAction(const std::string& accountId,
                           std::function<SyncOutcome(SyncEngine&, const std::string& serverUrl,
                                                     const UltraNetMailOptions&)> op,
                           const std::string& actionName,
-                          std::function<void()> onSuccess = nullptr);
+                          std::function<void()> onSuccess = nullptr,
+                          std::function<void()> onStart = nullptr,
+                          std::function<void()> onFailure = nullptr);
     // The folder tree's menu. Add folder asks for the name (`typed` fills the
     // box again after a name that cannot be used) and makes the folder below
     // `parent` - the account's top level when empty; Delete folder asks first
@@ -440,12 +447,17 @@ private:
     // The same for several messages selected in the list (all of one account
     // and folder): one connection does them in turn, and the list is
     // refreshed once. `each` is the server step for one message; the first
-    // that fails ends the run and is reported under `actionName`.
+    // that fails ends the run and is reported under `actionName`. `eachDone`
+    // runs on the UI thread for every message the server has done, as it is
+    // done; `onStart` and `onFailure` as for RunMailboxAction.
     void RunMessagesAction(const std::vector<MessageEnvelope>& mail,
                            std::function<SyncOutcome(SyncEngine&, const MessageEnvelope&,
                                                      const std::string& serverUrl,
                                                      const UltraNetMailOptions&)> each,
-                           const std::string& actionName);
+                           const std::string& actionName,
+                           std::function<void(const MessageEnvelope&)> eachDone = nullptr,
+                           std::function<void()> onStart = nullptr,
+                           std::function<void()> onFailure = nullptr);
     // Deleting several asks first when there is no trash to take them (or
     // they are in it already): they are then gone for good.
     void HandleDeleteMessages(const std::vector<MessageEnvelope>& mail);

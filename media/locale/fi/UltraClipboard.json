@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 vuosi",
   "Aa  Case": "Aa  Kirjainkoko",
+  "After copying an entry": "Merkinnän kopioinnin jälkeen",
   "Classic: the picture floating over the list": "Perinteinen: kuva leijuu luettelon päällä",
   "Clear clipboard history": "Tyhjennä leikepöydän historia",
   "Clear history…": "Tyhjennä historia…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Leikepöydän kuva",
   "Clipboard image {0}x{1}": "Leikepöydän kuva {0}x{1}",
   "Clipboard text": "Leikepöydän teksti",
+  "Close the window": "Sulje ikkuna",
   "Could not copy {n} file to {0}:": {
     "one": "{n} tiedostoa ei voitu kopioida kohteeseen {0}:",
     "other": "{n} tiedostoa ei voitu kopioida kohteeseen {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Säilytä enintään",
   "Keep the original entry as well": "Säilytä myös alkuperäinen merkintä",
   "Keep the text without its formatting": "Säilytä teksti ilman muotoilua",
+  "Keep the window open": "Pidä ikkuna auki",
   "kept for a time|For": "Ajan",
   "kept for {0}": "säilytetään {0}",
   "Largest copy kept": "Suurin säilytettävä kopio",
@@ -39,6 +42,7 @@
   "Links": "Linkit",
   "lower case": "pienet kirjaimet",
   "Make the text one line": "Tee tekstistä yksi rivi",
+  "Minimize the window": "Pienennä ikkuna",
   "Modern: a pane on the right, with its info line": "Moderni: ruutu oikealla tietoriveineen",
   "More": "Lisää",
   "Move the files to": "Siirrä tiedostot kansioon",

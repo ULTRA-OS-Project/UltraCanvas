@@ -1,7 +1,7 @@
 # UltraAI Adapters
 
-**Version:** 0.1.0
-**Last Modified:** 2026-10-07
+**Version:** 0.2.1
+**Last Modified:** 2026-12-14
 
 ## Overview
 
@@ -36,8 +36,10 @@ and friends report what this build actually has.
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
+| `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
+| `moonshine` | `ITextToSpeech` | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
 
 ---
@@ -285,6 +287,112 @@ errors — is in `LocalRuntime.md`.
 
 ---
 
+## `moonshine` — speech on this computer
+
+Header: `UltraAIMoonshine.h`. Built only with
+`-DULTRAAI_ADAPTER_MOONSHINE=ON`, which fetches the prebuilt library of
+[Moonshine Voice](https://github.com/moonshine-ai/moonshine) (release
+v0.1.6, pinned by SHA-256; MIT, with ONNX Runtime inside) or takes an
+extracted one from `ULTRAAI_MOONSHINE_LIBRARY_DIR`. It runs Kokoro and
+Piper voices in-process with Moonshine's own grapheme-to-phoneme code, so
+nothing GPL (espeak-ng, the Piper engine) is linked or run.
+
+```cpp
+#include <UltraAIMoonshine.h>
+using namespace UltraAI;
+
+TextToSpeechConfig cfg;
+cfg.providerId = "moonshine";
+cfg.providerOptions["assetRoot"] = "/path/to/voices";   // where the voice files are
+cfg.providerOptions["language"]  = "de-de";
+auto tts = CreateTextToSpeech(cfg);
+
+SpeakRequest say;
+say.text   = "Wo ist der nächste Bahnhof?";
+say.format = TtsAudioFormat::Wav;      // or PcmS16Le, PcmF32Le
+SpeakResponse spoken = tts->Speak(say); // spoken.audio.bytes: mono, 24 kHz
+```
+
+| `providerOptions` key | Meaning |
+|---|---|
+| `assetRoot` | The folder the voice files are in, laid out as Moonshine's download host has them (`de/dict.tsv`, `de/piper-voices/<voice>.*`, `kokoro/...`). Required to speak |
+| `language` | Moonshine's language tag (`de-de`, `en-us`, `fr-fr`, ...), default `en-us`. `SpeakRequest::language` wins |
+| `voice` | The default voice (`piper_de_DE-thorsten-medium`, `kokoro_af_heart`). `SpeakRequest::voiceId` wins; empty is the language's reviewed default |
+| `allowUnreviewedVoices` | `true` to speak a Piper voice outside the reviewed list (below) |
+
+**Installing a voice.** `MoonshineVoiceFiles` (language, voice, asset
+root) lists the files a voice needs, as the library names them, each marked
+present or not. `InstallMoonshineVoice` (the same, and a transport)
+fetches the missing ones over https through an `ITransport`,
+each to a `.part` file renamed when whole; `baseUrl` names a mirror with
+the same layout. Moonshine publishes no checksums for these files, so none
+is verified. The German voice is six files, 47 MB (30 MB of it the
+pronunciation dictionary). `Speak` on a voice that is not installed answers
+`ModelNotFound` with the number of missing files.
+
+**Which voices.** Every Kokoro voice is accepted (Apache-2.0 weights;
+English, Spanish, French, Hindi, Italian, Japanese, Portuguese, Mandarin -
+no German). A Piper voice is accepted only when its training data and the
+model it was fine-tuned from were checked for commercial use
+(`ReviewedMoonshineVoices`); today that is one,
+`piper_de_DE-thorsten-medium` (the CC0 Thorsten-Voice dataset on Piper's
+CC0 "rdh" base), which is also German's default. Any other Piper voice, and
+a language whose own default is one, is refused with `InvalidRequest`
+unless `allowUnreviewedVoices` is set: some are non-commercial
+(`de_DE-pavoque` is CC BY-NC-SA), and for others (`thorsten-high` and
+`-low`, fine-tuned from the lessac and Ryan English voices; the M-AILABS
+voices) the terms were not read. `ListVoices` returns what may be spoken,
+with `"installed"` in `styles` for a voice whose files are there.
+
+**Limits.**
+
+- **German is hard to understand.** Ten everyday German sentences spoken
+  with the Thorsten voice and transcribed back with Whisper Small came
+  back with 27 to 34 % of the words wrong over four runs (28 to 36 of
+  105); the same voice through Piper's own engine, which uses espeak-ng,
+  had 7 to 11 % wrong, part of it Whisper's own spelling. Moonshine's
+  phonemiser drops sounds ("Bitte rufen Sie" comes back as "Bitte ufen
+  Sie"). Its own documentation gives German twice the reference's error
+  rate. Measured with Moonshine 0.1.6 and Piper 1.8.0 on 2026-12-05.
+  English through Kokoro was not measured.
+
+  `scripts/tts_roundtrip.py` is that measurement: it speaks its built-in
+  sentences (German, English, or a file) through any engine that reads
+  text and writes a WAV, transcribes them with whisper.cpp's `whisper-cli`
+  and counts the wrong words; `--max-wer` makes it fail above a rate. For
+  this adapter the engine is `ultraai_moonshine_say`, built beside the
+  test (`--assets <folder> --language de-de --out {out}`). Run it again
+  when the library or a voice changes, and before a voice is added to the
+  reviewed list. A voice's timing varies, so compare ranges, not single
+  runs.
+
+  **Decided for German (2026-12-05): Piper, not this adapter.** Spoken
+  German for the translator goes through Piper's own engine, run as a
+  separate program and never linked, as
+  `Docs/Research/UltraAILocalRuntimeDesignProposal.md` planned (its
+  GPL-3.0 licence labelled in the catalogue, its source offered); that
+  engine is not built yet. This adapter stays for the languages Kokoro
+  covers and as the path with no GPL program at all.
+- WAV (16-bit mono) and raw PCM only; a request for MP3, the default
+  `SpeakRequest::format`, answers `UnsupportedFormat`. No SSML, no pitch,
+  no voice cloning (Moonshine has ZipVoice cloning; the adapter does not
+  expose it).
+- `SpeakStream` synthesizes the whole text, then delivers one chunk and
+  `Done`: a sentence takes a fraction of a second (4 CPU threads: about
+  18 times faster than real time).
+- A Piper voice's timing varies from run to run, so the same text does not
+  give byte-identical audio.
+- Only the Linux x86_64 library has been built and run
+  (`.github/workflows/ultraai-moonshine.yml`). Linux arm64, macOS arm64
+  (a static library) and Windows x86_64 (MSVC static libraries) are wired
+  from their archives' contents and untested; Moonshine publishes nothing
+  for macOS x86_64 or Windows arm64.
+- The local runtime does not know this adapter yet: its catalogue, the
+  *Local models* page and the routing offer no Moonshine voice, and the
+  applications are not built with it.
+
+---
+
 ## `qwen` — Qwen on a local OpenAI-compatible server
 
 Header: `UltraAIQwen.h`. Runs against Ollama, vLLM, llama.cpp's server or
@@ -327,12 +435,154 @@ model. `ChatRequest::model` always wins.
 Studio or a locked-down vLLM and it is sent as a bearer token.
 
 **Routing.** The adapter reports `runsLocally = true` and sits in
-`KnownLocalProviders("textllm")` after `llama-cpp`, so an empty
-`providerId` prefers in-process llama.cpp, then a local Qwen server, then
-cloud providers.
+`KnownLocalProviders("textllm")` after `local`, `llama-cpp` and `colibri`,
+so an empty `providerId` prefers the local runtime, in-process llama.cpp
+and a set-up colibri, then a local Qwen server, then cloud providers.
 
 An explicitly configured `baseUrl` that refuses `/v1/models` is still used:
 requests that name a model work, and the model list is simply empty.
+
+---
+
+## `colibri` — very large models through a local colibri server
+
+Header: `UltraAIColibri.h`. [colibri](https://github.com/JustVugg/colibri)
+is a program of its own that runs mixture-of-experts models far larger than
+the computer's memory — GLM, Kimi, DeepSeek, Qwen 3.6, MiMo and others — by
+streaming their experts from the disk, and serves them over an
+OpenAI-compatible API. The user installs it with its own setup
+(`start-here.sh`, `START-HERE.bat` or `coli setup`), which picks a model for
+the machine and writes `setup.json` — or an application installs it with
+the calls under *Installing it* below. The wire protocol is the OpenAI
+adapter's; this adapter adds what colibri needs:
+
+```cpp
+TextLLMConfig cfg;
+cfg.providerId = "colibri";      // no URL, no model, no key
+auto llm = CreateTextLLM(cfg);
+
+ChatRequest req;
+Message m; m.role = Role::User; m.text = "summarise this changelog";
+req.messages.push_back(std::move(m));
+ChatResponse resp = llm->Chat(req);
+```
+
+**Finding it.** With an empty `baseUrl` the address comes from colibri's
+own `setup.json`, in its setup home (`COLI_SETUP_HOME`, else
+`%LOCALAPPDATA%\colibri` on Windows, `~/Library/Application Support/colibri`
+on macOS, `$XDG_DATA_HOME/colibri` or `~/.local/share/colibri` elsewhere —
+`ColibriSetupHome()`); with no setup, `http://127.0.0.1:8000`. A server
+found this way must answer `Server: colibri …`: vLLM's default port is
+8000 too, and another server there is reported (`providerCode`
+`not-colibri`), never talked to. A configured `baseUrl` (a trailing `/v1`
+is taken off) is used whatever answers, since a reverse proxy may drop the
+header.
+
+**The model.** colibri serves one model and answers a request that names
+another with 404. An empty `defaultModel` — leave it empty — takes the one
+`GET /v1/models` reports, so a model switched with `coli setup` is
+followed. `GetCapabilities()` reports that model with its context length,
+`runsLocally = true`, vision when it takes images, and no tools for the
+Inkling and OLMoE families, which refuse them.
+
+**Its state.** colibri binds its port before it reads the model and
+answers nothing until the model is in, so a probe (`GET /health`, two
+seconds) that is accepted and never answered means *loading*; a 503 means
+its engine is starting again. A request waits through both, up to
+`providerOptions["start_timeout_ms"]` (15 minutes by default — the largest
+models take minutes to load), then fails with `ErrorCode::Timeout` and
+`providerCode` `loading`. Nothing listening is `ErrorCode::NetworkError`
+with `providerCode` `not-running` (the message says to run `coli start`)
+or `not-installed` (no setup, or one that has not finished; the message
+says where colibri comes from). After a call fails that way, the next one
+looks for the server again; construction does no I/O at all.
+
+| Config field | Meaning |
+|---|---|
+| `baseUrl` | the server root; empty: colibri's setup, else `http://127.0.0.1:8000` |
+| `defaultModel` | empty (recommended): the model the server serves |
+| `apiKey` / `apiKeyVaultRef` | only when colibri was started with `COLI_API_KEY` (sent as a bearer token); without it such a server fails with `AuthenticationFailed`, `providerCode` `needs-key` |
+| `timeoutMs` | the default 60 s is raised to 30 minutes: an answer read from the disk can take minutes |
+| `providerOptions["setup_home"]` | the folder of colibri's `setup.json`, when it is not `ColibriSetupHome()` |
+| `providerOptions["autostart"]` | `true`: when nothing answers and the setup is finished, run `coli start` and wait for the model (off by default) |
+| `providerOptions["start_timeout_ms"]` | how long a request waits for the model to load (default 900000) |
+
+**Starting and stopping.** `StartColibriServer(setup)` and
+`StopColibriServer(setup)` run colibri's own launcher (`coli start --json
+--no-browser`, `coli stop --port N`) with the setup's Python 3
+(`py -3`, `python` or `python3` on Windows, as colibri's `coli.cmd` looks
+for one), `COLI_SETUP_HOME` and no colours; `ProbeColibriServer(baseUrl)`
+says what answers, and `ProbeColibriServerFor(config)` asks the server a
+config would use - what an application shows while a request waits
+("loading its model"). `ReadColibriSetup` reads the setup (model, backend,
+address, colibri's own chat page at the API port + 790); that page is a
+server of its own, which `coli serve` does not start:
+`ColibriChatPageAnswers(setup)` says whether it answers, and
+`ColibriChatPageCommand(setup)` gives the `coli ui` command that adds it.
+The launcher needs
+the UltraCanvas core in the build (`RunProcessCaptured`;
+`ColibriCanRunLauncher()`); a standalone UltraAI build reports that it
+cannot run it. The launcher runs with the Python an install put in the
+setup home (`ColibriManagedPythonPath()`) when it is there, before the
+system's.
+
+**Installing it.** Three blocking calls (for a worker thread), each with
+progress (`ColibriInstallOptions::onProgress`, a `ColibriInstallStage` with
+bytes, speed and time left) and a `cancel` flag it stops on:
+
+```cpp
+ColibriInstallOptions opt;
+opt.cancel     = std::make_shared<std::atomic<bool>>(false);
+opt.onProgress = [](const ColibriInstallProgress& p) { /* post to the UI thread */ };
+
+ColibriRuntime rt = InstallColibriRuntime(opt);          // Python + colibri's release
+ColibriModelList list = ListColibriModels(rt, opt);      // what fits this computer
+ColibriSetupRun run = RunColibriSetup(rt, "bonsai-4b", opt);   // the engine and the model
+if (run.ok) StartColibriServer(run.setup);
+```
+
+- `InstallColibriRuntime` finds a Python 3.10 or newer: the one an earlier
+  install put in `<setupHome>/python`, else the system's (as the launcher
+  looks for one). Where there is none it downloads a portable CPython
+  (python-build-standalone, `ColibriPortablePythonVersion()`; the file's
+  URL and SHA-256 are built in per system) and unpacks it there. It then
+  takes colibri's prebuilt release for the system — the latest, or
+  `releaseTag` — from `github.com/JustVugg/colibri/releases`, checks it
+  against the release's `SHA256SUMS.txt` and unpacks it into
+  `<setupHome>/runtime/colibri-<tag>`, where colibri's own setup puts one.
+  Nothing already there is fetched again, and a setup that already names a
+  launcher is used as it is. A file whose SHA-256 does not match is
+  removed, never unpacked.
+- `ListColibriModels` runs `coli setup --list --json` (a few seconds: it
+  measures the memory, the processor and the disk) and gives colibri's
+  catalogue with what fits, its pick, its download and memory figures (in
+  GB of 10^9 bytes, as colibri gives them) and its speed estimate.
+- `RunColibriSetup` runs colibri's own setup for one model (`coli setup
+  --json --no-start --no-browser --model <id>`, `--dir` with
+  `modelsFolder`): it chooses the engine build, downloads the model from
+  Hugging Face and writes `setup.json`. Its progress is read from
+  colibri's `install-state.json`. A cancel stops colibri's setup through a
+  small Python watcher that holds a lease file (also when the application
+  itself goes away), and a download that was stopped goes on where it
+  stopped the next time. A second setup in the same folder while one runs
+  is refused.
+
+Supported where colibri publishes a prebuilt release: Linux on x86-64 and
+ARM64, macOS on Apple silicon, Windows on x86-64
+(`ColibriInstallPlatformHere().supported`); elsewhere colibri is built
+from its source. The calls need the UltraCanvas core, UltraNet (the
+downloads; `ColibriInstallOptions::fetch` replaces it), UltraCrypt
+(SHA-256) and VirtualFS (unpacking, symlinks and permissions kept) in the
+build — `ColibriCanInstall()`; without them each fails and says so.
+
+**Routing.** `colibri` sits in `KnownLocalProviders` for `textllm` and
+`translator` after `local` and `llama-cpp`, before `qwen`. The default
+route (no `providerId`) takes it only where colibri is set up
+(`ColibriTakesDefaultRoute`), so on a computer without colibri it goes on
+to `qwen` as before; a provider named `"colibri"` is always created.
+
+**Limits.** colibri serves one model and one generation at a time (others
+queue; a full queue answers 429, `RateLimited`). Embeddings are not served.
 
 ---
 
@@ -575,8 +825,8 @@ formality-aware; `supportedLanguages` is left empty, as a chat model takes
 any language it was trained on, and `maxBatchSize` is 0 because batches
 are split internally.
 
-**Routing.** `KnownLocalProviders("translator")` is `llama-cpp` then
-`qwen`, so an empty `providerId` translates through a local model when one
+**Routing.** `KnownLocalProviders("translator")` is `local`, `llama-cpp`,
+`colibri` then `qwen`, so an empty `providerId` translates through a local model when one
 is registered and goes to a cloud LLM only when cloud fallback is allowed
 or `ULTRAAI_DEFAULT_TRANSLATOR` names it.
 

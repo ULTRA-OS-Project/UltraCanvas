@@ -1,5 +1,11 @@
 // core/UltraCanvasScreenAreaPicker.cpp
 // See the header.
+// Version: 1.6.0 - the hint centred on the pointer's monitor or under the caller's bar
+//                  (SetHintCentre); the glass in a corner of the pointer's monitor
+// Version: 1.5.0 - a drag stays on the monitor it began on (the rectangle stops at its edges);
+//                  the size label keeps to that monitor and goes over the rectangle near its
+//                  bottom - it went by the whole desktop's height, under a shorter monitor's foot
+// Version: 1.4.0 - SetScreenMarks: a monitor's number drawn large in its middle
 // Version: 1.3.1 - SetCoveredArea; the glass in the very corner, giving way to what covers it
 // Version: 1.3.0 - the mouse pointer magnification glass: the capture's pixels around the
 //                  pointer four times enlarged in a corner, UltraPaint's glass
@@ -16,7 +22,7 @@
 //                  whole desktop while it is open (Windows, X11)
 // Version: 1.0.0 - from UltraSnip's overlay 0.4.0 and its capture helpers;
 //                  on macOS placed in points, above the menu bar (WindowType::Overlay)
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScreenAreaPicker.h"
@@ -78,6 +84,43 @@ bool CropToRgba(const DesktopScreenImage& shot, const Rect2Di& area, ClipboardDi
     return true;
 }
 
+int ScreenIndexAt(const std::vector<Rect2Di>& screens, const Point2Di& point) {
+    int nearest = -1;
+    long long nearestDistance = 0;
+    for (size_t i = 0; i < screens.size(); ++i) {
+        const Rect2Di& r = screens[i];
+        if (r.width <= 0 || r.height <= 0) continue;
+        const long long dx = std::max({r.x - point.x, 0, point.x - (r.x + r.width - 1)});
+        const long long dy = std::max({r.y - point.y, 0, point.y - (r.y + r.height - 1)});
+        const long long distance = dx * dx + dy * dy;
+        if (distance == 0) return static_cast<int>(i);
+        if (nearest < 0 || distance < nearestDistance) {
+            nearest = static_cast<int>(i);
+            nearestDistance = distance;
+        }
+    }
+    return nearest;
+}
+
+Point2Di KeepInRect(const Point2Di& point, const Rect2Di& rect) {
+    if (rect.width <= 0 || rect.height <= 0) return point;
+    return Point2Di(std::clamp(point.x, rect.x, rect.x + rect.width - 1),
+                    std::clamp(point.y, rect.y, rect.y + rect.height - 1));
+}
+
+Rect2Df PlaceSizeLabel(const Rect2Df& hole, float width, float height, const Rect2Df& screen, float gap) {
+    const float screenRight = screen.x + screen.width, screenBottom = screen.y + screen.height;
+    float x = hole.x + hole.width / 2 - width / 2;
+    x = std::clamp(x, screen.x + gap, std::max(screen.x + gap, screenRight - width - gap));
+    float y = hole.y + hole.height + gap;                     // under the rectangle
+    if (y + height + gap > screenBottom) {
+        y = hole.y - gap - height;                            // over it
+        if (y < screen.y + gap) y = hole.y + hole.height - gap - height;   // inside, at its foot
+    }
+    y = std::clamp(y, screen.y + gap, std::max(screen.y + gap, screenBottom - height - gap));
+    return Rect2Df(x, y, width, height);
+}
+
 int TopmostWindowAt(const std::vector<ScreenAreaWindow>& windows, const Point2Di& point) {
     for (int i = static_cast<int>(windows.size()) - 1; i >= 0; --i) {
         const Rect2Di& r = windows[static_cast<size_t>(i)].bounds;
@@ -117,6 +160,12 @@ const Color kPillText(255, 255, 255, 255);
 constexpr float kPillPadX = 10.0f;
 constexpr float kPillPadY = 5.0f;
 constexpr float kPillRadius = 6.0f;
+// Between the size label and the rectangle, and the label and a monitor's edge
+constexpr float kSizeLabelGap = 6.0f;
+// A screen mark: white on a dark rounded square, its size from the monitor's
+const Color kMarkBackground(20, 20, 20, 190);
+const Color kMarkText(255, 255, 255, 255);
+const Color kMarkBorder(255, 255, 255, 140);
 
 // The magnification glass, as UltraPaint draws its own: a dark square with
 // a light hairline around it, a pixel of the dark between the line and the
@@ -204,12 +253,16 @@ void UltraCanvasScreenAreaSelection::SetCoveredArea(const Rect2Df& area) {
 }
 
 Rect2Df UltraCanvasScreenAreaSelection::MagnifierRectForCorner(int corner) const {
-    const float w = GetWidth(), h = GetHeight();
+    // A corner of the monitor the pointer (or the drag) is on - not of the
+    // whole desktop, whose corner may be on another monitor or on none
+    const Rect2Di screen = ActiveScreen();
+    const float sx = static_cast<float>(screen.x), sy = static_cast<float>(screen.y);
+    const float w = static_cast<float>(screen.width), h = static_cast<float>(screen.height);
     // A screen smaller than the glass and its margins gets a smaller glass
     const float room = std::min(w, h) - 2 * kGlassMargin;
     const float size = std::max(0.0f, std::min(static_cast<float>(magnifierSize_), room));
-    const float x = (corner % 2 == 0) ? kGlassMargin : w - size - kGlassMargin;
-    float y = (corner < 2) ? kGlassMargin : h - size - kGlassMargin;
+    const float x = sx + ((corner % 2 == 0) ? kGlassMargin : w - size - kGlassMargin);
+    float y = sy + ((corner < 2) ? kGlassMargin : h - size - kGlassMargin);
     // Under what the caller keeps over the picker (a bar), margin and all:
     // below it in a top corner, above it in a bottom one - as far as the
     // screen has room for that
@@ -218,7 +271,7 @@ Rect2Df UltraCanvasScreenAreaSelection::MagnifierRectForCorner(int corner) const
         y - kGlassMargin < covered_.y + covered_.height && y + size + kGlassMargin > covered_.y) {
         const float clear = (corner < 2) ? covered_.y + covered_.height + kGlassMargin
                                          : covered_.y - size - kGlassMargin;
-        y = std::clamp(clear, kGlassMargin, std::max(kGlassMargin, h - size - kGlassMargin));
+        y = std::clamp(clear, sy + kGlassMargin, std::max(sy + kGlassMargin, sy + h - size - kGlassMargin));
     }
     return Rect2Df(x, y, size, size);
 }
@@ -339,13 +392,16 @@ bool UltraCanvasScreenAreaSelection::OnEvent(const UCEvent& event) {
             if (event.button != UCMouseButton::Left) return false;
             dragging_ = true;
             anchor_ = current_ = event.pointer;
+            // The monitor the drag begins on is the one it stays on
+            dragScreen_ = ScreenRectAt(anchor_);
+            anchor_ = current_ = ScreenArea::KeepInRect(anchor_, dragScreen_);
             KeepMagnifierClear();
             RequestRedraw();
             return true;
         case UCEventType::MouseEnter:   // the overlay opens under the pointer: light its window at once
         case UCEventType::MouseMove:
             pointerKnown_ = true;
-            current_ = event.pointer;
+            current_ = dragging_ ? ScreenArea::KeepInRect(event.pointer, dragScreen_) : event.pointer;
             if (mode_ == ScreenAreaMode::Window && !dragging_) hoverWindow_ = WindowUnder(current_);
             KeepMagnifierClear();
             RequestRedraw();
@@ -358,7 +414,7 @@ bool UltraCanvasScreenAreaSelection::OnEvent(const UCEvent& event) {
         case UCEventType::MouseUp: {
             if (event.button != UCMouseButton::Left || !dragging_) return false;
             dragging_ = false;
-            current_ = event.pointer;
+            current_ = ScreenArea::KeepInRect(event.pointer, dragScreen_);
             const Rect2Di r = ScreenArea::RectBetween(anchor_, current_);
             // A click (no drag to speak of): the window under it in Window
             // mode, nothing in Rectangle mode
@@ -394,19 +450,69 @@ void UltraCanvasScreenAreaSelection::DrawDim(IRenderContext* ctx, const Rect2Df&
 }
 
 void UltraCanvasScreenAreaSelection::DrawPill(IRenderContext* ctx, const std::string& text, float centreX, float y,
-                                         bool below) {
+                                         bool below, const Rect2Df& area) {
+    const Rect2Df within = area.width > 0 && area.height > 0 ? area : Rect2Df(0, 0, GetWidth(), GetHeight());
     ctx->SetFontSize(13.0);
     const Point2Di size = ctx->GetTextDimension(text);
     const float pw = size.x + 2 * kPillPadX, ph = size.y + 2 * kPillPadY;
     float px = centreX - pw / 2;
-    px = std::clamp(px, 4.0f, std::max(4.0f, GetWidth() - pw - 4));
+    px = std::clamp(px, within.x + 4, std::max(within.x + 4, within.x + within.width - pw - 4));
     float py = below ? y : y - ph;
-    py = std::clamp(py, 4.0f, std::max(4.0f, GetHeight() - ph - 4));
+    py = std::clamp(py, within.y + 4, std::max(within.y + 4, within.y + within.height - ph - 4));
     ctx->SetFillPaint(kPillBackground);
     ctx->FillRoundedRectangle(Rect2Dd(px, py, pw, ph), kPillRadius);
     ctx->SetTextPaint(kPillText);
     ctx->SetTextAlignment(TextAlignment::Center);
     ctx->DrawTextInRect(text, Rect2Dd(px, py, pw, ph));
+}
+
+Rect2Di UltraCanvasScreenAreaSelection::ActiveScreen() const {
+    return dragging_ ? dragScreen_ : ScreenRectAt(current_);
+}
+
+Rect2Di UltraCanvasScreenAreaSelection::ScreenRectAt(const Point2Di& point) const {
+    const int index = ScreenArea::ScreenIndexAt(screens_, point);
+    if (index >= 0) return screens_[static_cast<size_t>(index)];
+    return Rect2Di(0, 0, static_cast<int>(std::ceil(GetWidth())), static_cast<int>(std::ceil(GetHeight())));
+}
+
+void UltraCanvasScreenAreaSelection::DrawSizeLabel(IRenderContext* ctx, const std::string& text, const Rect2Df& hole,
+                                                   const Rect2Df& screen) {
+    ctx->SetFontSize(13.0);
+    const Point2Di size = ctx->GetTextDimension(text);
+    const float pw = size.x + 2 * kPillPadX, ph = size.y + 2 * kPillPadY;
+    // Not wider than the monitor: a long window title is cut by the pill
+    const Rect2Df pill = ScreenArea::PlaceSizeLabel(hole, std::min(pw, std::max(1.0f, screen.width - 2 * kSizeLabelGap)),
+                                                    ph, screen, kSizeLabelGap);
+    ctx->SetFillPaint(kPillBackground);
+    ctx->FillRoundedRectangle(Rect2Dd(pill.x, pill.y, pill.width, pill.height), kPillRadius);
+    ctx->SetTextPaint(kPillText);
+    ctx->SetTextAlignment(TextAlignment::Center);
+    ctx->DrawTextInRect(text, Rect2Dd(pill.x, pill.y, pill.width, pill.height));
+}
+
+void UltraCanvasScreenAreaSelection::DrawMarks(IRenderContext* ctx) {
+    for (const Mark& mark : marks_) {
+        if (mark.text.empty() || mark.bounds.width <= 0 || mark.bounds.height <= 0) continue;
+        // A fifth of the monitor's shorter side, as display settings show it
+        const float fontSize = std::clamp(std::min(mark.bounds.width, mark.bounds.height) * 0.2f, 32.0f, 160.0f);
+        ctx->SetFontWeight(FontWeight::Bold);
+        ctx->SetFontSize(fontSize);
+        const Point2Di size = ctx->GetTextDimension(mark.text);
+        const float side = std::max(static_cast<float>(size.y), static_cast<float>(size.x)) + fontSize * 0.8f;
+        const float bw = std::max(side, size.x + fontSize * 0.8f), bh = side;
+        const float bx = mark.bounds.x + (mark.bounds.width - bw) / 2;
+        const float by = mark.bounds.y + (mark.bounds.height - bh) / 2;
+        ctx->SetFillPaint(kMarkBackground);
+        ctx->FillRoundedRectangle(Rect2Dd(bx, by, bw, bh), fontSize * 0.2f);
+        ctx->SetStrokeWidth(2.0);
+        ctx->SetStrokePaint(kMarkBorder);
+        ctx->DrawRoundedRectangle(Rect2Dd(bx, by, bw, bh), fontSize * 0.2f);
+        ctx->SetTextPaint(kMarkText);
+        ctx->SetTextAlignment(TextAlignment::Center);
+        ctx->DrawTextInRect(mark.text, Rect2Dd(bx, by, bw, bh));
+    }
+    ctx->SetFontWeight(FontWeight::Normal);
 }
 
 void UltraCanvasScreenAreaSelection::Render(IRenderContext* ctx, const Rect2Df&) {
@@ -421,6 +527,7 @@ void UltraCanvasScreenAreaSelection::Render(IRenderContext* ctx, const Rect2Df&)
         hole = windows_[static_cast<size_t>(hoverWindow_)].bounds;
     }
     DrawDim(ctx, hole);
+    DrawMarks(ctx);
 
     if (hole.width > 0 && hole.height > 0) {
         const bool window = !dragging_;
@@ -437,8 +544,11 @@ void UltraCanvasScreenAreaSelection::Render(IRenderContext* ctx, const Rect2Df&)
             const std::string& title = windows_[static_cast<size_t>(hoverWindow_)].title;
             if (!title.empty()) label = title + "  -  " + label;
         }
-        const bool below = hole.y + hole.height + 30 < h;
-        DrawPill(ctx, label, hole.x + hole.width / 2, below ? hole.y + hole.height + 6 : hole.y - 6, below);
+        // On the monitor the drag is on; a lit window's, the one its middle is on
+        const Rect2Di screen = dragging_ ? dragScreen_
+                                         : ScreenRectAt(Point2Di(static_cast<int>(hole.x + hole.width / 2),
+                                                                 static_cast<int>(hole.y + hole.height / 2)));
+        DrawSizeLabel(ctx, label, hole, Rect2Df(screen));
     } else if (pointerKnown_ && mode_ == ScreenAreaMode::Rectangle) {
         ctx->SetStrokeWidth(1.0);
         ctx->SetStrokePaint(kCrosshair);
@@ -449,7 +559,14 @@ void UltraCanvasScreenAreaSelection::Render(IRenderContext* ctx, const Rect2Df&)
     const std::string hint = mode_ == ScreenAreaMode::Window
                            ? Tr("Click a window, or drag an area  \xC2\xB7  Enter: the window under the pointer  \xC2\xB7  Esc: cancel")
                            : Tr("Drag an area  \xC2\xB7  Enter: the whole screen  \xC2\xB7  Esc: cancel");
-    DrawPill(ctx, hint, w / 2, hintTop_, true);
+    // On the pointer's monitor - not across the seam of two - or under the
+    // caller's bar, which is on its own monitor; kept on that monitor
+    const Rect2Df hintScreen(ActiveScreen());
+    const float hintCentre = hintCentreX_ >= 0.0f ? hintCentreX_ : hintScreen.x + hintScreen.width / 2;
+    const Rect2Df hintArea(hintCentreX_ >= 0.0f
+                               ? ScreenRectAt(Point2Di(static_cast<int>(hintCentreX_), static_cast<int>(hintTop_)))
+                               : ActiveScreen());
+    DrawPill(ctx, hint, hintCentre, hintTop_, true, hintArea);
     // Over everything else of the marquee: the lines, the label, the hint
     if (ShowsMagnifier()) DrawMagnifier(ctx, dragging_ ? hole : Rect2Df(0, 0, 0, 0));
     ctx->PopState();
@@ -590,6 +707,24 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
         logical.push_back(ow);
     }
     marquee_->SetWindows(std::move(logical));
+    // The monitors, for a drag that keeps to one. macOS captures the one
+    // display the picker covers: the whole marquee is that one there.
+#if !defined(__APPLE__)
+    std::vector<Rect2Di> monitors;
+    const Rect2Di shotRect(shot.x, shot.y, shot.width, shot.height);
+    for (const DesktopScreenInfo& s : UltraCanvasDesktopShell::ListScreens()) {
+        const Rect2Di inside = ScreenArea::ClipRect(Rect2Di(s.x, s.y, s.width, s.height), shotRect);
+        if (inside.width <= 0 || inside.height <= 0) continue;
+        // To the marquee's logical pixels, covering every physical one
+        const int left = static_cast<int>(std::floor((inside.x - shot.x) / scale_));
+        const int top = static_cast<int>(std::floor((inside.y - shot.y) / scale_));
+        const int right = static_cast<int>(std::ceil((inside.x + inside.width - shot.x) / scale_));
+        const int bottom = static_cast<int>(std::ceil((inside.y + inside.height - shot.y) / scale_));
+        monitors.emplace_back(left, top, right - left, bottom - top);
+    }
+    marquee_->SetScreens(std::move(monitors));
+#endif
+    PassMarks();
     marquee_->onSelected = [this](const Rect2Df& r) {
         const Rect2Di area(static_cast<int>(std::lround(r.x * scale_)) + shotX_,
                            static_cast<int>(std::lround(r.y * scale_)) + shotY_,
@@ -696,6 +831,21 @@ void UltraCanvasScreenAreaPicker::SetHintTop(float top) {
     if (marquee_) marquee_->SetHintTop(top);
 }
 
+void UltraCanvasScreenAreaPicker::SetHintCentre(int x) {
+    Rect2Di placement;
+    if (!marquee_ || !GetPlacement(placement)) return;
+    if (x < placement.x) {
+        marquee_->SetHintCentreX(-1.0f);
+        return;
+    }
+#if defined(__APPLE__)
+    const float perLogical = 1.0f;
+#else
+    const float perLogical = scale_ > 0.0f ? scale_ : 1.0f;
+#endif
+    marquee_->SetHintCentreX((x - placement.x) / perLogical);
+}
+
 void UltraCanvasScreenAreaPicker::SetCoveredArea(const Rect2Di& area) {
     Rect2Di placement;
     if (!marquee_ || !GetPlacement(placement)) return;
@@ -713,6 +863,26 @@ void UltraCanvasScreenAreaPicker::SetCoveredArea(const Rect2Di& area) {
 #endif
     marquee_->SetCoveredArea(Rect2Df((area.x - placement.x) / perLogical, (area.y - placement.y) / perLogical,
                                      area.width / perLogical, area.height / perLogical));
+}
+
+void UltraCanvasScreenAreaPicker::SetScreenMarks(const std::vector<ScreenAreaMark>& marks) {
+    marks_ = marks;
+    PassMarks();
+}
+
+void UltraCanvasScreenAreaPicker::PassMarks() {
+    if (!marquee_) return;
+    // Screen pixels to the marquee's logical ones, as the windows go
+    const float scale = scale_ > 0.0f ? scale_ : 1.0f;
+    std::vector<UltraCanvasScreenAreaSelection::Mark> logical;
+    for (const ScreenAreaMark& m : marks_) {
+        UltraCanvasScreenAreaSelection::Mark mark;
+        mark.text = m.text;
+        mark.bounds = Rect2Df((m.bounds.x - shotX_) / scale, (m.bounds.y - shotY_) / scale, m.bounds.width / scale,
+                              m.bounds.height / scale);
+        logical.push_back(mark);
+    }
+    marquee_->SetMarks(std::move(logical));
 }
 
 void UltraCanvasScreenAreaPicker::SetMagnifier(bool enabled, int factor, int size) {

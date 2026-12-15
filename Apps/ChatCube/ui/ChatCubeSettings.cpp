@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
+// Version: 0.7.0 - ChatMarks under "chats.muted" too
+// Version: 0.6.0 - alerts.sound, alerts.desktop, alerts.taskbar
 // Version: 0.5.0 - the magnification glass (display.magnifier.*)
 // Version: 0.4.0 - features.<key> (field, menu, off) and features.emoji-set
 // Version: 0.3.1 - ChatMarks under "chats.pinned" and "chats.unread"
@@ -52,6 +54,9 @@ void Settings::Load() {
                      == "ctrl-enter";
     sendTyping = file.GetBool("messages.send-typing", defaults.sendTyping);
     showTyping = file.GetBool("messages.show-typing", defaults.showTyping);
+    alertSound = file.GetBool("alerts.sound", defaults.alertSound);
+    alertDesktop = file.GetBool("alerts.desktop", defaults.alertDesktop);
+    alertTaskbar = file.GetBool("alerts.taskbar", defaults.alertTaskbar);
     showNearby = file.GetBool("networks.show-nearby", defaults.showNearby);
     relayServer = file.GetString("networks.relay", defaults.relayServer);
     for (Feature f : kAllFeatures) {
@@ -76,6 +81,9 @@ bool Settings::Save() const {
     file.Set("messages.send-key", ctrlEnterSends ? "ctrl-enter" : "enter");
     file.Set("messages.send-typing", sendTyping);
     file.Set("messages.show-typing", showTyping);
+    file.Set("alerts.sound", alertSound);
+    file.Set("alerts.desktop", alertDesktop);
+    file.Set("alerts.taskbar", alertTaskbar);
     file.Set("networks.show-nearby", showNearby);
     file.Set("networks.relay", relayServer);
     for (Feature f : kAllFeatures) file.Set(std::string("features.") + FeatureKey(f), PlaceKey(features.Get(f)));
@@ -91,8 +99,10 @@ void ChatMarks::Load() {
     file.Load();
     const std::vector<std::string> p = file.GetList("chats.pinned");
     const std::vector<std::string> u = file.GetList("chats.unread");
+    const std::vector<std::string> m = file.GetList("chats.muted");
     pinned = std::set<std::string>(p.begin(), p.end());
     unread = std::set<std::string>(u.begin(), u.end());
+    muted = std::set<std::string>(m.begin(), m.end());
 }
 
 bool ChatMarks::Save() const {
@@ -100,6 +110,7 @@ bool ChatMarks::Save() const {
     file.Load();                // keeps the Settings window's keys
     file.Set("chats.pinned", std::vector<std::string>(pinned.begin(), pinned.end()));
     file.Set("chats.unread", std::vector<std::string>(unread.begin(), unread.end()));
+    file.Set("chats.muted", std::vector<std::string>(muted.begin(), muted.end()));
     return file.Save();
 }
 

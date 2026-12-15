@@ -17,13 +17,17 @@
 //     name inside a character;
 //   * a real folder scan lists such names intact, and a non-UTF-8 name keeps
 //     its real bytes for every file operation while showing decoded;
+//   * the same names listed one by one (ShowFileList) come with their dates,
+//     types and write-protection - on Windows too;
 //   * NormalizePath gives that folder, asked for with a separator at its
 //     end, exactly one native separator there (Windows doubled it), and a
 //     path that does not exist back whole (Linux cut it short); a name
 //     ending in '\' outside Windows is a file's, with no '/' put after it.
+// Version: 1.3.0 - the names listed one by one (ShowFileList) carry their dates, types and
+//                  write-protection: on Windows the read was a narrow ::stat
 // Version: 1.2.0 - a file name ending in '\' (Linux, macOS) keeps it last
 // Version: 1.1.0
-// Last Modified: 2026-10-16
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"
@@ -235,6 +239,33 @@ int main() {
         Check(fs::exists(fs::path(legacy->path)), "and its path still reaches the file");   // path-string-ok: POSIX-only, the entry keeps the raw non-UTF-8 bytes
     }
 #endif
+
+    std::cout << "\n-- The same names listed one by one (a search's results) --\n";
+    // ShowFileList reads each path on its own (StatEntryForPath), as the
+    // delete question reads the rows of its list. On Windows that read was
+    // a narrow ::stat, which takes the name in the ANSI code page: every
+    // Thai, Chinese and emoji name came back without a date or its
+    // write-protection. Run under code page 1252 in Windows CI.
+    {
+        std::vector<std::string> paths;
+        for (const std::string& name : names) paths.push_back(PathToUtf8(dir) + "/" + name);
+        const fs::path locked = PathFromUtf8(PathToUtf8(dir) + "/" + kThai + ".txt");
+        fs::permissions(locked, fs::perms::owner_write | fs::perms::group_write |
+                                fs::perms::others_write, fs::perm_options::remove, ec);
+        filer.ShowFileList(paths);
+        Check(filer.GetEntries().size() == names.size(), "every name is listed");
+        for (const std::string& name : names) {
+            const FilerEntry* e = FindByDisplayName(filer, name);
+            Check(e && e->modifiedTime != 0, "with its date: \"" + name + "\"");
+            Check(e && !e->typeName.empty(), "and its type: \"" + name + "\"");
+        }
+        const FilerEntry* thai = FindByDisplayName(filer, kThai + ".txt");
+        Check(thai && thai->isReadOnly, "a write-protected Thai name reads write-protected");
+        const FilerEntry* chinese = FindByDisplayName(filer, kChinese + ".txt");
+        Check(chinese && !chinese->isReadOnly, "and one that is not does not");
+        fs::permissions(locked, fs::perms::owner_write, fs::perm_options::add, ec);
+        filer.SetPath(PathToUtf8(dir));
+    }
 
     std::cout << "\n-- NormalizePath: one separator at a folder's end --\n";
     // The file display's icon folders are NormalizePath(... + "/") with a

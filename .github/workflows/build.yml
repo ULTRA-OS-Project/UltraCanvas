@@ -1182,6 +1182,9 @@ jobs:
           scripts/ci-apt.sh install libcurl4-openssl-dev libpsl-dev libssh2-1-dev
           # libsodium: cryptographic backend for UltraCrypt
           scripts/ci-apt.sh install libsodium-dev
+          # rlottie: ChatCube plays Telegram's animated stickers and emoji
+          # (.tgs, Lottie) with it; without it they show a still picture
+          scripts/ci-apt.sh install librlottie-dev
           # UltraMail's OpenPGP: GPGME, and GnuPG for its tests (S/MIME uses
           # libssl-dev, which libcurl4-openssl-dev brings)
           scripts/ci-apt.sh install libgpgme-dev gnupg libssl-dev
@@ -2392,14 +2395,21 @@ jobs:
       # test runs the administrator helper's delete on them, and the
       # vanished-folder test checks a display whose folder is deleted moves up,
       # and the folder-activated test that a host can take over a folder
-      # opened in a display (UltraFiler's folder preview).
+      # opened in a display (UltraFiler's folder preview). The drive-holders
+      # test finds the program holding a folder in the handle table and closes
+      # it, finds the services holding the Windows folder (the runner is
+      # elevated; an elevated program is offered no elevated helper), and
+      # starts a copy of itself as a plain user, which sees none of the
+      # services. That copy does not ask for elevation: Windows would ask it
+      # for an administrator's password, which nobody types here
+      # (UC_TEST_PLAIN_USER_ELEVATION, for a person at the machine).
       # ULTRACANVAS_BUILD_FILER_TESTS builds
       # them without the Linux-only BUILD_TESTS; Linux runs them in the full
       # pass.
       - name: Run Filer tests (Windows)
         if: runner.os == 'Windows'
         working-directory: build
-        run: ctest --output-on-failure --no-tests=error -R "^(FilerFolderPreviewTest|FilerNameEncodingTest|FilerHostIconsTest|FilerShortcutEntryTest|FilerHistoryTest|FilerRetireTest|FileRemovalTest|ElevatedFileOperationsTest|FilerVanishedFolderTest|FilerFolderActivatedTest)$"
+        run: ctest --output-on-failure --no-tests=error -R "^(FilerFolderPreviewTest|FilerNameEncodingTest|FilerHostIconsTest|FilerShortcutEntryTest|FilerHistoryTest|FilerRetireTest|FileRemovalTest|ElevatedFileOperationsTest|FilerVanishedFolderTest|FilerFolderActivatedTest|DriveHoldersTest)$"
 
       # The bundled emoji fonts on Windows, where emoji drew as boxes of hex
       # digits: the emoji setting's file under %APPDATA%, the generic font
@@ -2907,10 +2917,10 @@ jobs:
             ColorPickerDesignSelectorTest ColorPickerDragTest
             ColorPickerSaveSpaceTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
-            DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
+            DialogFooterWidthTest DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
             EmbeddedWindowFrameTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
-            FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
+            FilerDeleteDialogTest FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest
             MediaViewerWordDocumentTest MouseClickBubblingTest

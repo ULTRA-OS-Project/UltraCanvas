@@ -1,3 +1,76 @@
+#### 2026-12-15 *0.1.47*
+- A voice message or a song that was paused goes on from where it stopped when you press Play again; it started again from the beginning.
+- The icons over a message have a Download button when the message carries a picture, a video, a song or a file: it saves the file where you choose, fetching it first when it is not on this computer yet.
+- The new group's form (the *Group* button) can be left without making a group: *Cancel* beside *Create group*, Escape in its fields, or the *Group* button, which reads *Chats* (with an arrow back) while the form is open. Closing it empties the form and gives the chat list its place back.
+- The new group's members are ticked from the people you chat with, under *Members* in the form (five show, more scroll); the ID field under them takes anyone else. A group is on one network, so ticking someone greys out the people of the other networks.
+- *Mute* / *Unmute* in a chat's menu (a right-click in the list): a muted chat plays no sound, shows no notification and does not flash the taskbar; its row shows a bell crossed out and its count in grey, and its messages are not counted on the taskbar or in the title.
+- Nothing is announced during a call, a ringing one too: the count goes up quietly.
+- Your profile picture shows beside your ChatCube ID at the top left, in place of the ChatCube logo; the logo stays while you have no picture.
+- A click on that picture (or the logo) opens Edit profile.
+- A new message that comes while you look elsewhere is announced: a short chime, a notification on the desktop (a click on it opens the chat), and the taskbar button flashes with the number of unread messages on it (Windows), on the Dock icon (macOS) and in the window title, "(3) ChatCube". Each can be switched off in *Settings > Messages > New messages*.
+- On Windows a click on ChatCube's notification opens the chat even after the program that showed it has quit, or ChatCube itself: ChatCube registers as the notification's activator, and Windows starts it for the click when needed.
+
+#### 2026-12-15 *0.1.46*
+- **The relay starts again without an SMS or public-URL setting.** The
+  unified settings read `CHATCUBE_RELAY_SMS` and `CHATCUBE_RELAY_PUBLIC_URL`
+  with no default, and `.lower()` / `.rstrip("/")` on the missing value
+  stopped the relay at start (`AttributeError: 'NoneType'`): every relay
+  set up without SMS, and UltraIM's `DirectProviderTests` on Linux ("the
+  relay did not come up"). An unset one now keeps its default, as
+  `CHATCUBE_RELAY_SMTP_SECURITY` does.
+
+#### 2026-12-14 *0.1.45*
+- **Switching chats is instant.** Opening a chat took two to three seconds
+  on Telegram, the chat blank meanwhile. ChatCube now keeps the messages of
+  the last 40 chats opened, and fetches the newest 8 chats of the list in
+  the background once it is there, so those open with their messages at
+  once; what is new is fetched behind them and joins without a jump. A chat
+  not kept shows its newest 40 messages first and the rest of its history
+  after them. A message that arrives in a kept chat is added to it while it
+  is closed.
+- **Telegram reads its own database first.** A chat's history comes from
+  what TDLib holds on the computer (milliseconds) before the network is
+  asked for the rest: it used to wait on up to ten round trips.
+- **Kept chats survive a restart.** The kept messages are saved to disk,
+  encrypted (XChaCha20-Poly1305 with a random key readable by your account
+  only), ten seconds after a change and when ChatCube closes, and read again
+  at the start: chats open at once from the first click. Nothing is saved
+  while ChatCube signs in with a password or an UltraAuthenticator code, and
+  a file saved before such a choice is deleted. Signing out of a messenger
+  deletes its kept chats too.
+- **A tool bar over the message under the pointer.** Hovering a bubble shows
+  four small icons over its top right corner, as UltraFiler shows them over
+  a file: *Reply*, *Edit*, *Copy text* and *Delete*. A button the message
+  does not allow (Edit on someone else's message, Copy on a picture without
+  words) is greyed, and its tooltip says so. Copy answers with a check mark
+  that flashes on its button; Delete asks *for me* or *for everyone* in a
+  small menu when both can be done. The right-click menu stays as it was.
+- **Telegram's animated emoji and stickers play.** An emoji sent alone,
+  which Telegram plays as an animation, showed as "[AnimatedEmoji - not
+  shown in ChatCube yet]". It now plays in its bubble, looping, as do
+  Telegram's animated stickers (Lottie, .tgs), drawn by rlottie. The chat
+  repaints only while one is in sight. A ChatCube built without rlottie
+  shows the sticker's still picture instead, or the emoji itself, large.
+- **Animated stickers play on Windows and macOS too.** MSYS2 and Homebrew
+  have no rlottie, so those builds showed the still picture. ChatCube now
+  builds the copy of rlottie bundled in `UltraCanvas/third_party/rlottie`
+  wherever the system has none; Linux keeps using `librlottie-dev`.
+- **Video stickers show their picture.** A Telegram sticker that is a video
+  (.webm) showed an empty box once its file had come; it shows its preview
+  picture, or its emoji.
+- **The date tooltip no longer covers the tool bar.** A message's tooltip
+  (its date, and how far our message got) opens under the bubble, and only
+  while the pointer is on the bubble.
+- **A message that was not sent says why.** It said only "A message could
+  not be sent." Now the network's own answer travels with it — Telegram's
+  error code and words (such as `400 PHOTO_INVALID_DIMENSIONS`), Matrix's
+  HTTP status and `errcode` — and shows in the status line and in the
+  message's tooltip. A click on the bubble, or *Why was it not sent?* in its
+  right-click menu, opens a report: the network, the chat, what was sent
+  (its file, size, type and pixel size, and whether the file is still
+  there), when, the reason, and for the usual refusals what it most likely
+  means. *Copy report* puts it on the clipboard for a bug report.
+
 #### 2026-12-13 *0.1.44*
 - **Settings > Display > Mouse pointer magnification glass.** The
   screenshot button's area picker shows a glass in a corner of the screen

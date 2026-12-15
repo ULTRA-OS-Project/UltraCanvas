@@ -14,6 +14,7 @@
 // std::filesystem, so it is safe on background threads and costs no
 // dependency; nothing here launches anything (see UltraCanvasFileAssociations
 // for that).
+// Version: 1.4.0 - entryFile: the .desktop file an entry was read from
 // Version: 1.3.0 - appUserModelId, for Microsoft Store applications on Windows
 // Version: 1.2.0 - shortcutPath, for the Start menu's applications on Windows
 // Last Modified: 2026-10-15
@@ -62,6 +63,10 @@ namespace UltraCanvas {
         // which has no program file of its own to start and no shortcut on
         // disk. Launching activates the application by it. Empty otherwise.
         std::string appUserModelId;
+        // The file the entry was read from (ReadDesktopEntry sets it): where
+        // a launcher's Properties say the application is defined. Empty for
+        // an entry made in memory.
+        std::string entryFile;
     };
 
     // Extension test only, no file access.

@@ -1,6 +1,10 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.30.0 - Launcher > Display: Removed apps, and a button that shows them again
+// Version: 0.29.0 - Launcher > Display: Card style (classic, or the sub-categories in boxes) and
+//                  Card headings (the category names' size)
+// Version: 0.28.1 - Launcher > Display: Cards first in the Apps window's choices (the default)
 // Version: 0.28.0 - Desktop: "Dim the screen after", "Suspend on battery after", "Suspend on mains
 //                  power after", each a time or never (idleDim_, idleSuspendBattery_, idleSuspendMains_)
 // Version: 0.27.0 - Desktop: the two battery warnings, each at a level or off (batteryLow_, batteryCritical_)
@@ -108,6 +112,8 @@ namespace {
     // how many applications Recent shows.
     constexpr int kAppsSplitChoices[] = {0, 4, 6, 8, 10, 12, 16, 20};
     constexpr int kRecentShownChoices[] = {4, 6, 8, 10, 12, 16, 24};
+    // The size of a card's heading, the category's name, in px.
+    constexpr int kCardHeadingChoices[] = {10, 11, 12, 13, 14, 16, 18, 20, 24};
 
     template <size_t N>
     int NearestChoice(const int (&choices)[N], int value) {
@@ -576,8 +582,8 @@ void UOSSettingsWindow::BuildLauncherPage() {
     // sub-categories, and how many applications Recent shows. (On the
     // Desktop page until 0.26.0; the identifiers are the ones they had.)
     appsDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appsdisplay", 0, 0, 200, 28);
-    appsDisplay_->AddItem(Tr("Group boxes"), "groups");
     appsDisplay_->AddItem(Tr("Cards"), "cards");
+    appsDisplay_->AddItem(Tr("Group boxes"), "groups");
     appsDisplay_->AddItem(Tr("Tree and list"), "tree");
     appsDisplay_->onSelectionChanged = [this](int, const DropdownItem&) {
         if (!refreshing_) SaveLauncherPage();
@@ -611,6 +617,55 @@ void UOSSettingsWindow::BuildLauncherPage() {
     };
     addRow("uos-la-iconplate-row", Tr("App icons"), appsIconPlate_);
 
+    // The cards' look: the sub-categories side by side under their headings
+    // (classic), or each in a box of its own with its name small on top; and
+    // how large a card's heading - the category's name - is.
+    appsCardStyle_ = std::make_shared<UltraCanvasDropdown>("uos-la-cardstyle", 0, 0, 200, 28);
+    appsCardStyle_->AddItem(Tr("Classic"), "classic");
+    appsCardStyle_->AddItem(Tr("Sub-categories in boxes"), "boxed");
+    appsCardStyle_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-la-cardstyle-row", Tr("Card style"), appsCardStyle_);
+
+    appsCardHeading_ = std::make_shared<UltraCanvasDropdown>("uos-la-cardheading", 0, 0, 120, 28);
+    for (int size : kCardHeadingChoices) {
+        appsCardHeading_->AddItem(TrF("{0} px", std::to_string(size)), std::to_string(size));
+    }
+    appsCardHeading_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-la-cardheading-row", Tr("Card headings"), appsCardHeading_);
+
+    // The applications removed from the Apps window (its right-click menu):
+    // how many, and a button that lists them all again.
+    {
+        auto field = std::make_shared<UltraCanvasContainer>("uos-la-removed");
+        field->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        removedApps_ = MakeLabel("uos-la-removed-count", "", TextFontSize());
+        removedApps_->layoutItem.SetFlexShrink(0);
+        field->AddChild(removedApps_);
+        showRemovedApps_ = std::make_shared<UltraCanvasButton>("uos-la-removed-show", 0, 0, 150, 28,
+                                                                Tr("Show them again"));
+        showRemovedApps_->SetFontSize(TextFontSize());
+        showRemovedApps_->layoutItem.SetFlexShrink(0);
+        showRemovedApps_->SetOnClick([this]() {
+            const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+            if (path.empty()) return;
+            UltraDesktop::DesktopSettings settings;
+            std::string error;
+            settings.Load(path, &error);
+            settings.hiddenApps.clear();
+            if (!settings.Save(path, &error) && launcherStatus_) {
+                launcherStatus_->SetText(TrF("Not saved: {0}", error));
+                return;
+            }
+            RefreshLauncherPage();
+        });
+        field->AddChild(showRemovedApps_);
+        addRow("uos-la-removed-row", Tr("Removed apps"), field);
+    }
+
     FitCaptionColumn(captions);
     page->AddChild(body);
 
@@ -631,6 +686,14 @@ void UOSSettingsWindow::BuildLauncherPage() {
                "them as group boxes, with your taskbar's pins first, as a card per "
                "category, or as a tree beside a list; the switch at the window's top "
                "left changes it too."),
+            Tr("Removed apps: the applications you removed from the Apps window with its "
+               "right-click menu - they stay installed. Show them again lists them all "
+               "again. An application you dropped on the Apps window is added to it; "
+               "removing it lets it go."),
+            Tr("Card style and Card headings: how the cards show a split category - its "
+               "sub-categories side by side under their names, or each in a box of its "
+               "own - and how large the category's name is on its card. The settings "
+               "button at the Apps window's top right opens this page."),
             Tr("App icons: each application's icon alone, or on a background plate - a "
                "light rounded square, white in the light look. The icons stand in the "
                "same columns either way."),
@@ -648,12 +711,22 @@ void UOSSettingsWindow::RefreshLauncherPage() {
     const bool read = settings.Load(path, &error);
     refreshing_ = true;
     if (appsDisplay_) {
-        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "cards" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
+        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "groups" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
                                        false);
     }
     if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
     if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
     if (appsIconPlate_) appsIconPlate_->SetChecked(settings.appsIconPlate);
+    if (appsCardStyle_) appsCardStyle_->SetSelectedIndex(settings.appsCardStyle == "boxed" ? 1 : 0, false);
+    if (removedApps_) {
+        removedApps_->SetText(settings.hiddenApps.empty()
+                ? Tr("None")
+                : TrN("1 application", "{n} applications", static_cast<long long>(settings.hiddenApps.size())));
+    }
+    if (showRemovedApps_) showRemovedApps_->SetDisabled(settings.hiddenApps.empty());
+    if (appsCardHeading_) {
+        appsCardHeading_->SetSelectedIndex(NearestChoice(kCardHeadingChoices, settings.appsCardHeadingSize), false);
+    }
     refreshing_ = false;
     if (launcherStatus_) {
         launcherStatus_->SetText(read ? TrF("Settings file: {0}", path)
@@ -671,11 +744,15 @@ void UOSSettingsWindow::SaveLauncherPage() {
     settings.Load(path, &error);
     if (appsDisplay_) {
         const int chosen = appsDisplay_->GetSelectedIndex();
-        settings.appsDisplay = chosen == 1 ? "cards" : chosen == 2 ? "tree" : "groups";
+        settings.appsDisplay = chosen == 1 ? "groups" : chosen == 2 ? "tree" : "cards";
     }
     if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
     if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);
     if (appsIconPlate_) settings.appsIconPlate = appsIconPlate_->IsChecked();
+    if (appsCardStyle_) settings.appsCardStyle = appsCardStyle_->GetSelectedIndex() == 1 ? "boxed" : "classic";
+    if (appsCardHeading_) {
+        settings.appsCardHeadingSize = ChoiceAt(kCardHeadingChoices, appsCardHeading_->GetSelectedIndex(), 13);
+    }
     if (!settings.Save(path, &error)) {
         if (launcherStatus_) launcherStatus_->SetText(TrF("Not saved: {0}", error));
         return;

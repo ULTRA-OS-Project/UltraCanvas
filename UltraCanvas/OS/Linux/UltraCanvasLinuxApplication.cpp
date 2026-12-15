@@ -1,5 +1,6 @@
 // OS/Linux/UltraCanvasLinuxApplication.cpp
 // Complete Linux application implementation with all methods
+// Version: 1.15.0 - a MouseMove carries the buttons held (UCEvent::heldButtons, from the state)
 // Version: 1.14.1 - a window that appeared (MapNotify) or that the window manager has framed
 //                   (_NET_FRAME_EXTENTS) takes its position into its config: where it appeared is
 //                   no move, and the frame's corner is not the content's
@@ -11,7 +12,7 @@
 // Version: 1.10.0 - a held key is one press, its repeats, and one release: detectable
 //                   auto-repeat, and the fake releases dropped where the server lacks it
 // Version: 1.9.0 - Property events of a clipboard copy sent in pieces go to the clipboard
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxAccessibility.h"
@@ -713,6 +714,10 @@ namespace UltraCanvas {
                 event.ctrl = (xEvent.xmotion.state & ControlMask) != 0;
                 event.alt = (xEvent.xmotion.state & Mod1Mask) != 0;
                 event.meta = (xEvent.xmotion.state & Mod4Mask) != 0;
+                event.heldButtons =
+                        ((xEvent.xmotion.state & Button1Mask) ? static_cast<int>(UCMouseButton::Left) : 0) |
+                        ((xEvent.xmotion.state & Button2Mask) ? static_cast<int>(UCMouseButton::Middle) : 0) |
+                        ((xEvent.xmotion.state & Button3Mask) ? static_cast<int>(UCMouseButton::Right) : 0);
                 break;
             }
 

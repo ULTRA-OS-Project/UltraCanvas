@@ -498,9 +498,11 @@ emulator (MobilePC, second display)*, reported **skipped**.
 **Apps outside the standard build.** Every app built makes every row
 longer, so an app whose code few pull requests touch can be taken out of the
 standard build: it is listed in `.github/ci-apps.json` with the CMake options
-that build it and its tests (UltraFIBU, since 2026-12-05). The Build gate
+that build it and its tests (UltraFIBU, since 2026-12-05; UltraClaude, since
+2026-12-15). The Build gate
 passes those options OFF - on pull requests and on main alike - unless a pull
-request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`) or a
+request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
+`ci:UltraClaude`) or a
 Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. Adding the label starts a run. Label a
 pull request `ci:<app>` whenever it changes that app, or code the app
@@ -527,7 +529,13 @@ llama.cpp adapter is built (the engine is fetched from GitHub, or taken from
 `ULTRAAI_LLAMACPP_SOURCE_DIR`) and its test runs on a model the build
 generates (`UltraAI/tests/make_tiny_llama_gguf.py`, needs Python with
 numpy); `ultraai-llamacpp.yml` runs that in CI, since the build rows never
-compile the adapter. Framework tests live under `Tests/`.
+compile the adapter. With `-DULTRAAI_ADAPTER_MOONSHINE=ON` the Moonshine
+text-to-speech adapter is built on Moonshine's prebuilt library (fetched
+from GitHub, or `ULTRAAI_MOONSHINE_LIBRARY_DIR`), and with
+`-DULTRAAI_MOONSHINE_TEST_ASSETS=ON` its test fetches the German voice
+(47 MB) and speaks; `ultraai-moonshine.yml` runs that in CI, on Linux
+x86_64 only. `scripts/tts_roundtrip.py` measures how well a voice is
+understood (speak, transcribe with whisper.cpp, count the wrong words). Framework tests live under `Tests/`.
 
 **Downloads in CI retry.** Apt installs go through `ci-apt.sh`; every other
 download a CI step makes retries too: a file through
@@ -807,6 +815,7 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraNotifications/CHANGELOG.md` | UltraNotifications — the notifications after their pop-up |
 | `Docs/UltraSnip/CHANGELOG.md` | UltraSnip — screenshots and screen recordings |
 | `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
+| `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |
 | `Docs/UOSLocalisation/CHANGELOG.md` | UOS-Localisation — the ULTRA OS translation editor |
@@ -1043,7 +1052,12 @@ and never introduce a new literal copy of one:
    (marked `machine draft … reviewed by -` like the rest). A word every
    application has is in `Standard.json` or a base set already (the
    proposal's appendices): an application's own catalogue holds only what
-   is its own. The demo app is no exception: its pages have gone through
+   is its own. The extractor never removes a standard text, so one the
+   framework stops using stays, translated in every language:
+   `python3 scripts/extract_ui_strings.py --unused` lists them - the left
+   over ones to retire (remove the line from `en/Standard.json` and every
+   translation's), apart from a text a source passes to `Tr` through a
+   variable and the appendix's vocabulary, which stay. The demo app is no exception: its pages have gone through
    `Tr` since 0.9.516, `scripts/extract_ui_strings.py` builds its catalogue
    (`media/locale/en/UltraCanvasDemo.json`, translated in every language
    under `media/locale/`), and `check_locale_catalogues.py` fails a pull
@@ -1055,7 +1069,8 @@ and never introduce a new literal copy of one:
    merge is never merged by hand:** whichever branch merges second merges
    the base and runs `python3 scripts/extract_ui_strings.py` - it rebuilds a
    conflicted catalogue from both sides git keeps (its `@bases` and other
-   metadata) and the merged sources - then `git add`s it.
+   metadata), their merge base (a text one side retired stays retired) and
+   the merged sources - then `git add`s it.
    `check_pr_overlap.py` reports such a file as *rebuilt*, not as a
    conflict. (A hand-merge, or the script before it learned this, can drop
    `@bases`, and the application then stops inheriting its base set without

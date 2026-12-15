@@ -14,6 +14,7 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.5.1 - the Apps window's default display is the cards
 // Version: 1.5.0 - dimming and suspending on idle: the three times and IdleWatch
 // Version: 1.4.0 - the battery warnings: the two levels and BatteryWatch
 // Version: 1.3.0 - trayOnBar: the tray icons with a place on the info bar
@@ -463,7 +464,7 @@ void TestSettings() {
     Check(loaded.appsSplitAbove == 12 && loaded.recentAppsShown == 6,
           "the threshold and Recent's count survive a save");
     Check(loaded.appsDisplay == "groups", "the Apps window's display survives a save");
-    Check(DesktopSettings().appsDisplay == "groups", "the Apps window shows group boxes by default");
+    Check(DesktopSettings().appsDisplay == "cards", "the Apps window shows cards by default");
     Check(loaded.appsIconPlate, "the icons' plate survives a save");
     Check(!DesktopSettings().appsIconPlate, "the Apps window's icons stand on no plate by default");
     DesktopSettings before;
@@ -474,7 +475,7 @@ void TestSettings() {
     Check(odd.FromJson(R"({"appsView":"cards","appsSplitAbove":1,"recentAppsShown":99})"), "odd values read");
     Check(odd.appsSplitAbove == 2 && odd.recentAppsShown == 24,
           "a view from an older file is ignored; the numbers are kept in range");
-    Check(odd.appsDisplay == "groups", "an old appsView other than the tree is the default, the group boxes");
+    Check(odd.appsDisplay == "cards", "an old appsView other than the tree is the default, the cards");
     DesktopSettings oldTree;
     Check(oldTree.FromJson(R"({"appsView":"tree"})") && oldTree.appsDisplay == "tree",
           "an old file's tree view is the tree display");
@@ -486,8 +487,8 @@ void TestSettings() {
     DesktopSettings treeLoaded;
     Check(treeLoaded.FromJson(treeSaved.ToJson()) && treeLoaded.appsDisplay == "tree", "the tree survives a save");
     DesktopSettings unknown;
-    Check(unknown.FromJson(R"({"appsDisplay":"carousel"})") && unknown.appsDisplay == "groups",
-          "a display this version does not know is the group boxes");
+    Check(unknown.FromJson(R"({"appsDisplay":"carousel"})") && unknown.appsDisplay == "cards",
+          "a display this version does not know is the default, the cards");
 }
 
 void TestPinnedAndSuite() {

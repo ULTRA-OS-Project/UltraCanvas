@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 ปี",
   "Aa  Case": "Aa  ตัวพิมพ์",
+  "After copying an entry": "หลังจากคัดลอกรายการ",
   "Classic: the picture floating over the list": "แบบคลาสสิก: รูปภาพลอยอยู่เหนือรายการ",
   "Clear clipboard history": "ล้างประวัติคลิปบอร์ด",
   "Clear history…": "ล้างประวัติ…",
@@ -10,6 +11,7 @@
   "Clipboard image": "รูปภาพในคลิปบอร์ด",
   "Clipboard image {0}x{1}": "รูปภาพในคลิปบอร์ด {0}x{1}",
   "Clipboard text": "ข้อความในคลิปบอร์ด",
+  "Close the window": "ปิดหน้าต่าง",
   "Could not copy {n} file to {0}:": {
     "other": "คัดลอก {n} ไฟล์ไปยัง {0} ไม่ได้:"
   },
@@ -30,6 +32,7 @@
   "Keep at most": "เก็บไว้ไม่เกิน",
   "Keep the original entry as well": "เก็บรายการต้นฉบับไว้ด้วย",
   "Keep the text without its formatting": "เก็บข้อความโดยไม่มีการจัดรูปแบบ",
+  "Keep the window open": "เปิดหน้าต่างไว้",
   "kept for a time|For": "เป็นเวลา",
   "kept for {0}": "เก็บไว้ {0}",
   "Largest copy kept": "สำเนาที่ใหญ่ที่สุดที่เก็บไว้",
@@ -37,6 +40,7 @@
   "Links": "ลิงก์",
   "lower case": "ตัวพิมพ์เล็ก",
   "Make the text one line": "ทำให้ข้อความเป็นบรรทัดเดียว",
+  "Minimize the window": "ย่อหน้าต่าง",
   "Modern: a pane on the right, with its info line": "แบบทันสมัย: บานหน้าต่างทางขวาพร้อมบรรทัดข้อมูล",
   "More": "เพิ่มเติม",
   "Move the files to": "ย้ายไฟล์ไปที่",

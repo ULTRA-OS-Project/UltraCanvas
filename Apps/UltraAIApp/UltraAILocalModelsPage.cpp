@@ -1,5 +1,6 @@
 // Apps/UltraAIApp/UltraAILocalModelsPage.cpp
 // The settings window's "Local models" page (UltraAILocalModelsPage.h).
+// Version: 0.2.2 - the dark look: the theme's colours, followed on a theme change
 // Version: 0.2.1 - the settings window scrolls its pages, so the page no longer squeezes itself into
 //                  800 px: the usual spacing, the note on the catalogue and the search, and the
 //                  catalogue's line beside an action's
@@ -7,7 +8,7 @@
 //                  catalogue sources, search and filters; Hugging Face search
 // Version: 0.1.1 - speech-to-text models: labelled, added as a whisper .bin
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAILocalModelsPage.h"
@@ -151,7 +152,7 @@ std::shared_ptr<UltraCanvasContainer> UltraAILocalModelsPage::Build(UltraCanvasW
 // ===== BUILDING =====
 
 void UltraAILocalModelsPage::BuildHardwareLine(UltraCanvasContainer& body) {
-    hardwareLabel_ = MakeText("uai-lm-hardware", "", kTextWidth, kNoteFontSize, kNoteTextColor);
+    hardwareLabel_ = MakeText("uai-lm-hardware", "", kTextWidth, kNoteFontSize, NoteTextColor());
     body.AddChild(hardwareLabel_);
 }
 
@@ -236,6 +237,9 @@ void UltraAILocalModelsPage::BuildModelTable(UltraCanvasContainer& body) {
     auto delegate = std::make_shared<UltraCanvasDefaultListDelegate>();
     delegate->SetFontSize(kTextFontSize);
     table_->SetDelegate(delegate);
+    // The style above is set by hand, which stops the list's own following:
+    // the theme's roles go over it now and on every theme change (dark look).
+    table_->SetFollowTheme(true);
     table_->SetSelection(std::make_shared<UltraCanvasSingleSelection>());
     table_->size.width  = CSSLayout::Dimension::Px(kTextWidth);
     table_->size.height = CSSLayout::Dimension::Px(kTableHeight);
@@ -257,14 +261,14 @@ void UltraAILocalModelsPage::BuildActionRow(UltraCanvasContainer& body) {
     body.AddChild(row);
     // What the last action did, on a line of its own: it names models and
     // sources and needs the page's width.
-    statusLabel_ = MakeText("uai-lm-status", "", kTextWidth, kNoteFontSize, kNoteTextColor);
+    statusLabel_ = MakeText("uai-lm-status", "", kTextWidth, kNoteFontSize, NoteTextColor());
     statusLabel_->SetVisible(false);        // no line while there is nothing to say
     body.AddChild(statusLabel_);
 }
 
 void UltraAILocalModelsPage::BuildProgressRow(UltraCanvasContainer& body) {
     progressRow_ = MakeRow("uai-lm-progress-row", 26);
-    progressLabel_ = MakeLabel("uai-lm-progress-lbl", "", kNoteFontSize, kNoteTextColor);
+    progressLabel_ = MakeLabel("uai-lm-progress-lbl", "", kNoteFontSize, NoteTextColor());
     progressLabel_->size.width = CSSLayout::Dimension::Px(250);
     progressRow_->AddChild(progressLabel_);
     // The framework's progress bar is the gauge in LinearBar mode; at this
@@ -298,7 +302,7 @@ void UltraAILocalModelsPage::BuildAddRow(UltraCanvasContainer& body) {
     row->AddChild(MakeButton("uai-lm-sources", Tr("Sources"), 72, [this]() { OnSources(); }));
     body.AddChild(row);
     // The catalogue sources and what each holds.
-    sourcesLabel_ = MakeText("uai-lm-sources-line", "", kTextWidth, kNoteFontSize, kNoteTextColor);
+    sourcesLabel_ = MakeText("uai-lm-sources-line", "", kTextWidth, kNoteFontSize, NoteTextColor());
     body.AddChild(sourcesLabel_);
 }
 
@@ -347,7 +351,7 @@ void UltraAILocalModelsPage::BuildSettingsRows(UltraCanvasContainer& body) {
     }
     {
         auto row = MakeRow("uai-lm-disk-row", 28);
-        diskLabel_ = MakeLabel("uai-lm-disk", "", kNoteFontSize, kNoteTextColor);
+        diskLabel_ = MakeLabel("uai-lm-disk", "", kNoteFontSize, NoteTextColor());
         diskLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         row->AddChild(diskLabel_);
         row->AddChild(MakeButton("uai-lm-open-folder", Tr("Open folder"), 110, [this]() { OnOpenFolder(); }));

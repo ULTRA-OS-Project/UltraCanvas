@@ -61,7 +61,8 @@ a back arrow. Building, packaging and what is not there yet:
    then works on your local network alone - the ChatCubes there find each other (mDNS) and
    talk directly. *Also find people on this network* does that next to a
    relay.
-2. **Edit profile** - the person button beside your ID - changes your
+2. **Edit profile** - the person button beside your ID, or your picture at
+   its left (the ChatCube logo until you set one) - changes your
    picture, name, e-mail address and phone number, and how signing in is
    protected. *Choose a picture* opens a picture, the crop window places it
    in the circle (drag it, zoom with the slider or the wheel), and *Save
@@ -101,7 +102,14 @@ a back arrow. Building, packaging and what is not there yet:
    network are listed under *On this network* - **Add** takes them over
    without typing anything. The person you add is told: your chat appears in
    their list at once (or at their next sign-in), before you write.
-4. **New group** takes a name and the members' IDs, separated by commas.
+4. **Group** (beside *Add messenger*) opens the new group's form over the
+   chat list: a name, the **Members** to tick - everyone you have a chat
+   with on a network that makes groups, with the network beside each name
+   when there are several - and, under them, the IDs of anyone else,
+   separated by commas. A group is on one network: ticking someone greys
+   out the people of the others. **Create group** makes it. While the form is open the **Group** button
+   reads **Chats**, with an arrow back: it, **Cancel** or Escape closes the
+   form and leaves the chats as they were.
    **Public groups** under it lists the ChatCube groups anyone may join -
    the biggest first, with how many are in each - and **Join** puts you in
    one at once, no invitation needed (what was written before you joined is
@@ -259,6 +267,9 @@ a back arrow. Building, packaging and what is not there yet:
    yours. A file deleted for everyone is removed from the other person's
    ChatCube as well; a copy they saved elsewhere is theirs. Matrix deletes
    for everyone only; Telegram has both.
+   Hovering over a message shows the most used of these as small icons
+   over its top right corner: Reply, Edit, Copy, Delete and - on a picture,
+   a video, a song or a file - Download, which is *Save as*.
 
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at
@@ -295,8 +306,10 @@ a back arrow. Building, packaging and what is not there yet:
 
 8. **A right-click on a chat** in the list opens its menu, and leaves the
    open chat as it is. Every chat: *Open*, *Mark as read* / *Mark as
-   unread* (a dot until you open it) and *Pin to top* / *Unpin* (pinned
-   chats stay first, with a pin). A person: *Voice call*, *Video call*,
+   unread* (a dot until you open it), *Pin to top* / *Unpin* (pinned
+   chats stay first, with a pin) and *Mute* / *Unmute* (a muted chat shows
+   a bell crossed out and its count in grey, and announces nothing - see
+   *New messages* below). A person: *Voice call*, *Video call*,
    *Copy ChatCube ID* (*Copy address* on the other networks), *Add to
    group* and *Delete chat* - the chat and its messages go from this
    computer; they keep theirs. A group: *Members*, each with *Send a
@@ -313,7 +326,8 @@ a back arrow. Building, packaging and what is not there yet:
    any member changes the name and description; in a public one, the owner. What the chat's network
    cannot do is not offered, and what it refuses the account (in most
    Telegram groups only administrators rename or take people out) says so
-   on the status line. Pins and unread marks are kept in the settings file.
+   on the status line. Pins, unread marks and muted chats are kept in the
+   settings file.
 
 9. **Settings** - the gear beside the copy button at the top of the sidebar
    - opens a window laid out as UltraFiler's: the sections on the left, the
@@ -330,7 +344,17 @@ a back arrow. Building, packaging and what is not there yet:
    sends, and whether typing is shown to the other side and to you. Someone
    typing shows in the chat's header and in its row of the list, in the
    accent colour - in a group with their name ("Anna is typing…", "Anna and
-   Ben are typing…").
+   Ben are typing…"). *Messages > New messages*: how a message that comes
+   while you look elsewhere is announced, each switch on its own - a
+   **sound** (a short chime, for a message in another chat or while ChatCube
+   is not in front), a **notification on the desktop** (the sender, the
+   group and the start of the message; a click opens the chat, and opening
+   the chat takes it away) and the **taskbar** (the button flashes, or the
+   Dock icon bounces once, and the number of unread messages shows on the
+   button on Windows, on the Dock icon on macOS and in the title -
+   "(3) ChatCube" - everywhere). Nothing is announced during a call (one
+   ringing too) - the count goes up quietly - nor for a muted chat, whose
+   messages are not counted on the taskbar or in the title either.
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
@@ -453,6 +477,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
 | `ui/ChatCubeViews.*` | list models and delegates: conversation rows, chat bubbles, date separators |
 | `ui/ChatCubeSettings.*` | the preferences the Settings window sets, in `settings.json` |
+| `ui/ChatCubeAlerts.*` | a new message announced: the chime, the desktop notification over UltraMessage and a click on it |
 | `ui/ChatCubeSettingsWindow.*` | the Settings window: the tree of pages, each page, Restore defaults |
 | `ui/ChatCubeFeatures.*` | the feature icons around the message field and where each one is (the field, behind the +, off) |
 | `ui/ChatCubeEmoji.*` | the smiley button's sets and picker: the emoji grids, the sticker grid, the list of sets by example |
@@ -462,3 +487,14 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `tools/screenshot.sh`, `tools/xinput.c` | screenshots of the app under Xvfb, driven through XTest |
 
 Version: `Docs/ChatCube/CHANGELOG.md` (first line).
+
+### Animated stickers
+
+Telegram's animated stickers and animated emoji (`.tgs`, Lottie) play in
+their bubble, drawn by rlottie. CMake uses the system's rlottie where there
+is one (`librlottie-dev` on Debian / Ubuntu) and reports
+`ChatCube: rlottie <version>`; elsewhere (Windows / MSYS2, macOS: neither
+packages it) it builds the copy in `UltraCanvas/third_party/rlottie` with
+ChatCube and reports `ChatCube: rlottie BUNDLED`. `-DCHATCUBE_BUNDLED_RLOTTIE=OFF`
+leaves that copy out; ChatCube then shows the sticker's still picture, or
+the emoji itself.

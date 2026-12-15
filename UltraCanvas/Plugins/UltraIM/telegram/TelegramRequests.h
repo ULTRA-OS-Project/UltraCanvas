@@ -2,6 +2,7 @@
 // Telegram provider - the TDLib requests it sends, built in one place (td_api
 // names and fields), so the tests can hand every one of them to a real TDLib
 // and have it say whether it parses.
+// Version: 0.1.9 - GetChatHistory: onlyLocal, what the database holds without the network
 // Version: 0.1.8 - the proxy TDLib connects through: AddProxy, DisableProxy, GetProxies, RemoveProxy;
 //                  SetNetworkAvailable
 // Version: 0.1.7 - GetSupergroupMembers (a page of them, the recent ones first)
@@ -79,7 +80,8 @@ TdObject RegisterUser(const std::string& firstName, const std::string& lastName)
 TdObject GetMe();
 TdObject LoadChats(int32_t limit);              // the main list
 TdObject GetChat(int64_t chatId);
-TdObject GetChatHistory(int64_t chatId, int64_t fromMessageId, int32_t limit);
+// onlyLocal: only what TDLib has in its database, without asking the network.
+TdObject GetChatHistory(int64_t chatId, int64_t fromMessageId, int32_t limit, bool onlyLocal = false);
 TdObject SendText(int64_t chatId, const std::string& text, int64_t replyToMessageId);
 // A file of ours (inputFileLocal) as a photo, a video or a document, with a
 // caption ("" for none). TDLib uploads it and reports the message as it

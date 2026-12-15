@@ -3,6 +3,7 @@
 // the body (HTML rendered natively through HTMLReader / CSSLayout, plain text
 // in a read-only text area) and the attachment strip. Fed one envelope at a
 // time from the mail view's list; the cached .eml body is decoded on show.
+// Version: 0.20.0 - copiedButton_ / copySerial_: the copy button that is green from the last copy
 // Version: 0.19.0 - a link of a message the warning strip warns of asks first: "Do you
 //                   really want to open the link?" with the strip's reasons
 //                   (LinkNeedsConfirmation, LinkCautionText)
@@ -349,6 +350,11 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> codeBar_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     codeText_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    codeCopy_;
+    // The copy button that is green from the last copy (CopyCode), and the
+    // number of that copy: a later copy turns the earlier button back at once,
+    // and the earlier copy's timer then leaves the buttons alone.
+    std::weak_ptr<UltraCanvas::UltraCanvasButton>      copiedButton_;
+    std::shared_ptr<uint64_t>                          copySerial_ = std::make_shared<uint64_t>(0);
     AttachmentStrip attachmentStrip_;
     SourceMessage   current_;   // the shown message, for Reply / Forward
     MessageEnvelope curEnv_;    // the shown message's identity, for Delete / Junk / Mark-Unread

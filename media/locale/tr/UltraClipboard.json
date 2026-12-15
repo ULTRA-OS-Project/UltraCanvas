@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 yıl",
   "Aa  Case": "Aa  Büyük/küçük harf",
+  "After copying an entry": "Bir öğe kopyalandıktan sonra",
   "Classic: the picture floating over the list": "Klasik: listenin üzerinde yüzen resim",
   "Clear clipboard history": "Pano geçmişini temizle",
   "Clear history…": "Geçmişi temizle…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Pano resmi",
   "Clipboard image {0}x{1}": "Pano resmi {0}x{1}",
   "Clipboard text": "Pano metni",
+  "Close the window": "Pencereyi kapat",
   "Could not copy {n} file to {0}:": {
     "one": "{n} dosya {0} konumuna kopyalanamadı:",
     "other": "{n} dosya {0} konumuna kopyalanamadı:"
@@ -32,6 +34,7 @@
   "Keep at most": "En fazla tut",
   "Keep the original entry as well": "Özgün girdiyi de tut",
   "Keep the text without its formatting": "Metni biçimlendirmesi olmadan tut",
+  "Keep the window open": "Pencereyi açık tut",
   "kept for a time|For": "Süre",
   "kept for {0}": "{0} süreyle saklanıyor",
   "Largest copy kept": "Saklanan en büyük kopya",
@@ -39,6 +42,7 @@
   "Links": "Bağlantılar",
   "lower case": "küçük harf",
   "Make the text one line": "Metni tek satır yap",
+  "Minimize the window": "Pencereyi simge durumuna küçült",
   "Modern: a pane on the right, with its info line": "Modern: sağda, bilgi satırıyla bir bölme",
   "More": "Daha fazla",
   "Move the files to": "Dosyaları şuraya taşı",

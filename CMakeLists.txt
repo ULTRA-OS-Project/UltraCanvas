@@ -390,6 +390,7 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
+    set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -522,6 +523,7 @@ if(IOS)
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
+    set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -879,7 +881,11 @@ endif()
 # A chat window for Claude on a Claude Pro / Max subscription: it runs the
 # official Claude Code CLI as a child process and shows its streamed output,
 # with a sign-in page that hands login to the CLI (claude auth login).
-option(BUILD_ULTRACLAUDE "Build the UltraClaude application" ON)
+# Off: UltraClaude is not built by default and not in the distribution
+# packages. -DBUILD_ULTRACLAUDE=ON builds it again (with its
+# UltraClaudeProxyEnvironmentTest); CI builds it on a pull request labelled
+# ci:UltraClaude (.github/ci-apps.json).
+option(BUILD_ULTRACLAUDE "Build the UltraClaude application" OFF)
 if(BUILD_ULTRACLAUDE)
     message(STATUS "")
     message(STATUS "── Building UltraClaude ──")
@@ -1006,6 +1012,15 @@ endif()
 option(BUILD_FONTFINDER "Build the FontFinder application" ON)
 if(BUILD_FONTFINDER)
     add_subdirectory(Apps/FontFinder)
+endif()
+
+# ===== ULTRACHARMAP =====
+# Every character of any font - an installed family or a font file - in a
+# grid (UltraCanvasFontViewer), to insert into a text set in that font or to
+# copy.
+option(BUILD_ULTRACHARMAP "Build the UltraCharMap application" ON)
+if(BUILD_ULTRACHARMAP)
+    add_subdirectory(Apps/UltraCharMap)
 endif()
 
 # ===== ULTRASNIP =====
@@ -1182,10 +1197,13 @@ endif()
 
 # The UltraStore web store (Apps/UltraStore/web, Docs/UltraStore/WebstoreBrief.md):
 # under emcmake a side module for that runtime and the site folder the admin
-# backend publishes; natively a desktop program over a publish folder, when
-# the store's core is built. With the demos, since it is looked at the same
-# way.
-if(BUILD_WASM_DEMOS AND ((EMSCRIPTEN AND ULTRACANVAS_WASM_DYNAMIC) OR (NOT EMSCRIPTEN AND TARGET UltraStoreCore)))
+# backend publishes, with the demos, since it is looked at the same way;
+# natively a desktop program over a publish folder, whenever the store's core
+# is built. Natively always, not only with the demos: the WebAssembly build
+# runs on main alone, so this program is the one build of the web store's
+# pages a pull request makes - without it a change to the store's look
+# (StoreTheme.h) broke them unseen until main.
+if((BUILD_WASM_DEMOS AND EMSCRIPTEN AND ULTRACANVAS_WASM_DYNAMIC) OR (NOT EMSCRIPTEN AND TARGET UltraStoreCore))
     add_subdirectory(Apps/UltraStore/web)
 endif()
 
@@ -2579,11 +2597,14 @@ if (BUILD_ULTRAPAINT_APP)
             Apps/UltraPaint/UltraPaintDialogs.cpp
             Apps/UltraPaint/UltraPaintSettingsDialog.cpp
     )
-    # One copy per user; a second start's files open here (UltraCanvasSingleInstance.h).
-    ultracanvas_single_instance(UltraPaint)
-    # Export dynamic symbols so on-demand plugin modules can resolve core
-    # symbols when the core is linked statically (see UltraCanvasDemo).
-    set_target_properties(UltraPaint PROPERTIES ENABLE_EXPORTS ON)
+    if(NOT EMSCRIPTEN)
+        # One copy per user; a second start's files open here (UltraCanvasSingleInstance.h).
+        # A page has no second copy to hand files to.
+        ultracanvas_single_instance(UltraPaint)
+        # Export dynamic symbols so on-demand plugin modules can resolve core
+        # symbols when the core is linked statically (see UltraCanvasDemo).
+        set_target_properties(UltraPaint PROPERTIES ENABLE_EXPORTS ON)
+    endif()
 
     target_include_directories(UltraPaint PRIVATE
             ${ULTRACANVAS_INCLUDE_DIRS}
@@ -2610,6 +2631,33 @@ if (BUILD_ULTRAPAINT_APP)
     endif()
 
     target_compile_features(UltraPaint PRIVATE cxx_std_20)
+
+    # ===== UltraPaint as a web page (emcmake; UltraCanvas/OS/WASM/README.md) =====
+    # UltraPaint.html with its .js, .wasm and .data: the fonts, the icons and the
+    # app icon preloaded at /share/ (GetResourcesDir() in the browser), and a
+    # shell page of its own. Built when asked for (the root's
+    # WebAssembly defaults switch the app off): -DBUILD_ULTRAPAINT_APP=ON, as the
+    # baseline variant of .github/workflows/wasm-build.yml does. Open and
+    # Save are the browser's file picker and downloads, through the file
+    # loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
+    if(EMSCRIPTEN)
+        # The tool icons are SVG, which the browser's libvips does not read:
+        # the Vector plugin does. Linking it defines
+        # ULTRACANVAS_HAS_VECTOR_PLUGIN, and main.cpp registers it.
+        if(TARGET UltraCanvasVectorPlugin)
+            target_link_libraries(UltraPaint PRIVATE UltraCanvasVectorPlugin)
+        endif()
+        set_target_properties(UltraPaint PROPERTIES SUFFIX ".html")
+        foreach(_web_preload media/fonts media/icons media/appicon/UltraPaint.png)
+            target_link_options(UltraPaint PRIVATE
+                "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/${_web_preload}@/share/${_web_preload}")
+        endforeach()
+        unset(_web_preload)
+        target_link_options(UltraPaint PRIVATE
+            "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraPaint/web/shell.html")
+        set_property(TARGET UltraPaint APPEND PROPERTY LINK_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraPaint/web/shell.html")
+    endif()
 
     target_compile_definitions(UltraPaint PRIVATE
             # UltraPaint versions itself: Docs/UltraPaint/CHANGELOG.md is the
@@ -2670,9 +2718,12 @@ if (BUILD_ARTCREATOR_APP)
             Apps/ArtCreator/ArtCreatorIcon.cpp
             Apps/ArtCreator/ArtCreatorPictureEffects.cpp
     )
-    # One copy per user; a second start's files open here (UltraCanvasSingleInstance.h).
-    ultracanvas_single_instance(ArtCreator)
-    set_target_properties(ArtCreator PROPERTIES ENABLE_EXPORTS ON)
+    if(NOT EMSCRIPTEN)
+        # One copy per user; a second start's files open here (UltraCanvasSingleInstance.h).
+        # A page has no second copy to hand files to.
+        ultracanvas_single_instance(ArtCreator)
+        set_target_properties(ArtCreator PROPERTIES ENABLE_EXPORTS ON)
+    endif()
 
     target_include_directories(ArtCreator PRIVATE
             ${ULTRACANVAS_INCLUDE_DIRS}
@@ -2703,6 +2754,27 @@ if (BUILD_ARTCREATOR_APP)
     endif()
 
     target_compile_features(ArtCreator PRIVATE cxx_std_20)
+
+    # ===== ArtCreator as a web page (emcmake; UltraCanvas/OS/WASM/README.md) =====
+    # ArtCreator.html with its .js, .wasm and .data: the fonts, the icons and the
+    # app icon preloaded at /share/ (GetResourcesDir() in the browser), and a
+    # shell page of its own. Built when asked for (the root's
+    # WebAssembly defaults switch the app off): -DBUILD_ARTCREATOR_APP=ON, as the
+    # baseline variant of .github/workflows/wasm-build.yml does. Open and
+    # Save are the browser's file picker and downloads, through the file
+    # loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
+    if(EMSCRIPTEN)
+        set_target_properties(ArtCreator PROPERTIES SUFFIX ".html")
+        foreach(_web_preload media/fonts media/icons media/appicon/ArtCreator.png)
+            target_link_options(ArtCreator PRIVATE
+                "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/${_web_preload}@/share/${_web_preload}")
+        endforeach()
+        unset(_web_preload)
+        target_link_options(ArtCreator PRIVATE
+            "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/Apps/ArtCreator/web/shell.html")
+        set_property(TARGET ArtCreator APPEND PROPERTY LINK_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/Apps/ArtCreator/web/shell.html")
+    endif()
 
     target_compile_definitions(ArtCreator PRIVATE
             # ArtCreator versions itself: Docs/ArtCreator/CHANGELOG.md is the
@@ -2752,6 +2824,7 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
         Apps/UltraAIApp/UltraAITopicsPage.cpp
         Apps/UltraAIApp/UltraAISettingsWidgets.cpp
         Apps/UltraAIApp/UltraAILocalModelsPage.cpp
+        Apps/UltraAIApp/UltraAIColibriPage.cpp
         Apps/UltraAIApp/UltraAILocalModelText.cpp
         Apps/UltraAIApp/UltraAIHuggingFaceDialog.cpp
         Apps/UltraAIApp/UltraAICatalogueSourcesDialog.cpp
@@ -3120,6 +3193,19 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # UltraCharMap's text half: a code point written as UTF-8, UTF-16 and
+    # HTML, and the Find box's forms (a character, U+20AC, &#8364; ...) read
+    # back. Headless.
+    if(TARGET UltraCharMapCore)
+        add_executable(UltraCharMapTests Tests/UltraCharMapTests.cpp)
+        target_link_libraries(UltraCharMapTests PRIVATE UltraCharMapCore)
+        set_target_properties(UltraCharMapTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraCharMapTests COMMAND UltraCharMapTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Authenticator vault: confidentiality on disk, wrong-password refusal,
     # tamper detection over the whole container, and durability of each
     # mutation. Links only UltraCrypt, so it runs headless.
@@ -3470,7 +3556,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder)
+            UltraDBAdmin FontFinder UltraCharMap)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()
