@@ -201,15 +201,15 @@ int main() {
 
     // Raw PCM: no header, two or four bytes a sample. A Piper voice varies
     // its timing from one run to the next, so lengths are compared loosely.
-    const auto near = [](double a, double b) { return a > b * 0.75 && a < b * 1.25; };
+    const auto closeTo = [](double a, double b) { return a > b * 0.75 && a < b * 1.25; };
     SpeakResponse s16 = tts->Speak(Request(TtsAudioFormat::PcmS16Le));
     EXPECT_TRUE(s16.error.IsOk() && s16.audio.bytes.size() % 2 == 0);
     EXPECT_TRUE(s16.audio.bytes.size() == static_cast<size_t>(std::llround(s16.durationSec * rate)) * 2);
-    EXPECT_TRUE(near(s16.durationSec, wav.durationSec));
+    EXPECT_TRUE(closeTo(s16.durationSec, wav.durationSec));
     SpeakResponse f32 = tts->Speak(Request(TtsAudioFormat::PcmF32Le));
     EXPECT_TRUE(f32.error.IsOk());
     EXPECT_TRUE(f32.audio.bytes.size() == static_cast<size_t>(std::llround(f32.durationSec * rate)) * 4);
-    EXPECT_TRUE(near(f32.durationSec, wav.durationSec));
+    EXPECT_TRUE(closeTo(f32.durationSec, wav.durationSec));
 
     // Faster speech is shorter; volume 0 is silence.
     SpeakRequest fast = Request();
@@ -230,7 +230,7 @@ int main() {
 
     // Async and streaming deliver the same audio.
     SpeakResponse later = tts->SpeakAsync(Request()).get();
-    EXPECT_TRUE(later.error.IsOk() && near(later.durationSec, wav.durationSec));
+    EXPECT_TRUE(later.error.IsOk() && closeTo(later.durationSec, wav.durationSec));
     size_t chunkBytes = 0;
     bool done = false, failed = false;
     StreamHandle handle = tts->SpeakStream(Request(), [&](const TtsStreamEvent& e) {
@@ -239,7 +239,7 @@ int main() {
         if (e.kind == TtsStreamEventKind::Error) failed = true;
     });
     tts.reset();   // joins the stream's thread
-    EXPECT_TRUE(handle->IsDone() && done && !failed && near(static_cast<double>(chunkBytes), static_cast<double>(b.size())));
+    EXPECT_TRUE(handle->IsDone() && done && !failed && closeTo(static_cast<double>(chunkBytes), static_cast<double>(b.size())));
 
     std::cout << "test_moonshine_adapter: all checks passed" << std::endl;
     return 0;

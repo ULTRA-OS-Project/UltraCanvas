@@ -429,7 +429,12 @@ public:
 
         Options options;
         if (request.speed > 0.0 && std::fabs(request.speed - 1.0) > 1e-6) {
-            options.Add("speed", std::to_string(request.speed));
+            // Written from integers: a point as the decimal separator in
+            // every locale (std::to_string follows LC_NUMERIC).
+            const long thousandths = std::lround(std::clamp(request.speed, 0.1, 10.0) * 1000.0);
+            std::string fraction = std::to_string(thousandths % 1000);
+            fraction.insert(0, 3 - fraction.size(), '0');
+            options.Add("speed", std::to_string(thousandths / 1000) + "." + fraction);
         }
         float* samples = nullptr;
         uint64_t count = 0;

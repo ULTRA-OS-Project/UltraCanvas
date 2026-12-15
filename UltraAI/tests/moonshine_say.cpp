@@ -13,7 +13,8 @@
 #include "UltraAIMoonshine.h"
 #include "../../UltraCanvas/include/UltraCanvasPathUtf8.h"
 
-#include <cstdlib>
+#include <locale>
+#include <sstream>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -33,7 +34,12 @@ int main(int argc, char** argv) {
         if (a == "--assets" && hasValue) config.providerOptions["assetRoot"] = std::string(argv[++i]);
         else if (a == "--language" && hasValue) config.providerOptions["language"] = std::string(argv[++i]);
         else if (a == "--voice" && hasValue) config.providerOptions["voice"] = std::string(argv[++i]);
-        else if (a == "--speed" && hasValue) request.speed = std::atof(argv[++i]);
+        else if (a == "--speed" && hasValue) {
+            // The classic locale: "1.5" whatever the desktop's decimal separator is.
+            std::istringstream value(argv[++i]);
+            value.imbue(std::locale::classic());
+            value >> request.speed;
+        }
         else if (a == "--out" && hasValue) out = argv[++i];
         else if (a == "--allow-unreviewed") config.providerOptions["allowUnreviewedVoices"] = true;
         else {
