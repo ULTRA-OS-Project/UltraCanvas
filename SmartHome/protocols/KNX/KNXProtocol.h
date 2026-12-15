@@ -1,5 +1,9 @@
 // KNXProtocol.h
 // KNX Protocol Implementation for UltraCanvas SmartHome
+// Version: 1.2.0 - devices made of group addresses (lights, switches, blinds, thermostats, sensors), imported
+//                  from any ETS export and kept between runs; telegrams as the bus expects them (one-bit
+//                  values in the APCI, routing as L_Data.ind); the tunnel is opened at start, watched and
+//                  re-opened; nothing a caller is told about runs on the receive thread
 // Version: 1.1.0 - IsHardwareAvailable: a gateway that answers a search, or one set by hand -
 //                  not "always" (it made every start a KNX home, with no gateway anywhere)
 // Version: 1.0.0
@@ -20,6 +24,7 @@
 #include <thread>
 #include <atomic>
 #include <queue>
+#include <deque>
 #include <condition_variable>
 #include <chrono>
 #include <cstdint>
@@ -400,6 +405,10 @@ struct KNXTelegram {
     bool Repeated = false;
     KNXAPCI APCI = KNXAPCI::GroupValueWrite;
     std::vector<uint8_t> Data;
+    // The value is at most six bits and travels in the APCI octet itself, as
+    // every one-, two- and four-bit datapoint (DPT 1, 2, 3) does. Data then
+    // holds one byte.
+    bool ShortData = false;
     
     // Encode to raw bytes
     std::vector<uint8_t> Encode() const;
@@ -541,7 +550,26 @@ struct KNXGroupObject {
     std::string Name;
     std::string Description;
     KNXDatapointType DPT = KNXDatapointType::DPT_Unknown;
-    
+    // The datapoint type as ETS names it, main.sub ("5.001" is 5 and 1):
+    // DPT holds only the subtypes that fit it. DptMain 0 when the export
+    // gave none; DptSub -1 when it gave only the main type.
+    int DptMain = 0;
+    int DptSub = -1;
+    // The export gave no type: DptMain / DptSub are the usual ones for what
+    // the address does (KNXRoleDatapointType), so it is read and written as
+    // that. Not kept as if ETS had said it.
+    bool DptAssumed = false;
+
+    // Where ETS put it: the names of the main and middle groups it is in, and
+    // - from a project - the function (one device: "Ceiling light") it is
+    // part of, with that function's room and floor. Empty where not given.
+    std::string MainGroup;
+    std::string MiddleGroup;
+    std::string FunctionId;
+    std::string FunctionName;
+    std::string Room;
+    std::string Floor;
+
     bool ReadEnabled = true;
     bool WriteEnabled = true;
     bool TransmitEnabled = true;
@@ -600,6 +628,70 @@ struct KNXProject {
 };
 
 // ============================================================================
+// DEVICES MADE OF GROUP ADDRESSES
+// ============================================================================
+
+/**
+ * What one group address does for the device it belongs to. A KNX device is
+ * not a node on the bus but a function spread over several group addresses -
+ * a dimmable light is a switch, a brightness value and the status of each -
+ * and these say which is which. A ...State role is the status an actuator
+ * sends back for the role before it.
+ */
+enum class KNXRole : uint8_t {
+    Switch, SwitchState,
+    Brightness, BrightnessState,
+    Dimming,                        // 3.007, relative: brighter / darker
+    Colour, ColourState,            // 232.600 RGB
+    ColourTemp, ColourTempState,    // 7.600 kelvin
+    UpDown,                         // 1.008 (0 up, 1 down)
+    StepStop,                       // 1.007 / 1.010: stops a moving blind
+    Position, PositionState,        // 5.001, 0 open .. 100 closed
+    Slat, SlatState,                // 5.001 slat angle
+    Setpoint, SetpointState,        // 9.001 target temperature
+    HvacMode, HvacModeState,        // 20.102
+    Heating,                        // 5.001 valve, or 1.001 heating on
+    Temperature,                    // 9.001 measured
+    Humidity,                       // 9.007
+    Illuminance,                    // 9.004
+    Pressure,                       // 9.006 pascals
+    AirQuality,                     // 9.008 ppm
+    Power,                          // 14.056 W, 9.024 kW
+    Energy,                         // 13.010 Wh, 13.013 kWh
+    Presence,                       // 1.018
+    Contact,                        // 1.019 (0 closed), 1.009 (0 open)
+    Alarm,                          // 1.005
+    Scene,                          // 17.001 / 18.001
+    Other
+};
+
+// "switch", "brightnessState", ... - the key a device's state is listed under.
+const char* KNXRoleName(KNXRole role);
+// The role one group address plays, from its datapoint type and, where that
+// is missing or says too little, the words of its name (English and German).
+KNXRole KNXRoleOf(const KNXGroupObject& object);
+// The datapoint type a role is read and written as when the export gave none.
+void KNXRoleDatapointType(KNXRole role, int& main, int& sub);
+
+struct KNXDeviceModel {
+    std::string DeviceId;           // "knx-" + its main group address
+    std::string Name;
+    std::string Room;
+    SmartHomeDeviceCategory Category = SmartHomeDeviceCategory::Unknown;
+    SmartHomeSensorType SensorType = SmartHomeSensorType::Unknown;   // a sensor's
+    std::map<KNXRole, KNXGroupAddress> Roles;
+};
+
+/**
+ * The devices a set of group addresses makes. Addresses a project's function
+ * puts together are one device; otherwise addresses whose names differ only
+ * in what they do ("Kitchen light", "Kitchen light status", "Kitchen light
+ * dim value"), in the same main and middle group, are. An address that does
+ * nothing a device can show (a scene, an unknown type) is in none.
+ */
+std::vector<KNXDeviceModel> BuildKNXDeviceModels(const std::vector<KNXGroupObject>& objects);
+
+// ============================================================================
 // CALLBACKS
 // ============================================================================
 
@@ -622,7 +714,7 @@ using KNXConnectionCallback = std::function<void(bool connected, const std::stri
  * - ETS project import
  * - Datapoint type conversion
  */
-class KNXProtocol : public SmartHomeProtocolBase {
+class KNXProtocol : public SmartHomeProtocolBase, public IKNXProtocol {
 public:
     KNXProtocol();
     virtual ~KNXProtocol();
@@ -692,6 +784,48 @@ public:
                        std::map<std::string, std::string>& state) override;
     
     std::vector<SmartHomeDeviceInfo> GetPairedDevices() override;
+
+    // ===== IKNXProtocol =====
+
+    bool ConnectTunnel(const std::string& gatewayIp, int port = 3671) override;
+    // Routing goes to the standard group (224.0.23.12); another is refused.
+    bool ConnectRouting(const std::string& multicastIp = "224.0.23.12") override;
+    bool SendGroupWrite(const std::string& groupAddress, const std::vector<uint8_t>& data) override;
+    bool SendGroupRead(const std::string& groupAddress) override;
+    bool LoadGroupAddresses(const std::string& etsExportPath) override;
+
+    // ===== Devices =====
+    // A device is made of group addresses (KNXDeviceModel); these answer for
+    // the device objects, from what the bus last said.
+
+    SmartHomeDeviceInfo GetKNXDeviceInfo(const std::string& deviceId) const;
+    bool HasRole(const std::string& deviceId, KNXRole role) const;
+    // A role's value, decoded by its datapoint type: 0 or 1 for one bit,
+    // percent for 5.001, degrees for 5.003, the number of 9.x / 13.x / 14.x,
+    // kelvin for 7.600, r << 16 | g << 8 | b for RGB. A command role is read
+    // from its status role when the device has one and that has been heard.
+    // False when nothing has been heard for it yet.
+    bool GetRoleValue(const std::string& deviceId, KNXRole role, double& value) const;
+    // The datapoint type the role's address is read as (as the export gave
+    // it, or the role's usual one when it gave none).
+    bool GetRoleDatapointType(const std::string& deviceId, KNXRole role, int& main, int& sub) const;
+    // What a sensor device measures, as its addresses say (Unknown for a
+    // device that is not a sensor).
+    SmartHomeSensorType GetSensorType(const std::string& deviceId) const;
+    // A name for the device that replaces the one the import gave; kept.
+    bool SetDeviceName(const std::string& deviceId, const std::string& name);
+    // Reads the device's addresses back off the bus (its status addresses,
+    // and those with no status address); the answers arrive as updates.
+    bool RefreshDevice(const std::string& deviceId);
+
+    // ===== The installation =====
+
+    // Where the imported group addresses are kept (knx-groups.json); the
+    // default is the ULTRA/SmartHome folder of the user's data. UTF-8.
+    void SetUserPath(const std::string& folder);
+    std::string GetGroupFilePath() const;
+    // Why the last import failed; empty after one that worked.
+    std::string GetLastImportError() const;
     
     // ===== KNXnet/IP Connection =====
     
@@ -717,7 +851,7 @@ public:
     /**
      * @brief Disconnect from gateway
      */
-    void Disconnect();
+    void Disconnect() override;
     
     /**
      * @brief Check if connected
@@ -956,16 +1090,18 @@ public:
     // ===== Project Import =====
     
     /**
-     * @brief Import ETS project file
-     * @param filePath Path to .knxproj or .esf file
-     * @return true if imported
+     * @brief Import an ETS project (.knxproj without a password)
+     * Its functions and rooms decide which group addresses are one device.
      */
     bool ImportProject(const std::string& filePath);
     
     /**
-     * @brief Import group addresses from CSV
-     * @param filePath Path to CSV file
-     * @return true if imported
+     * @brief Import the installation's group addresses from an ETS export
+     * The group-address CSV or XML, or a project: what the file is, is read
+     * from it. Replaces what was imported before (a device whose addresses
+     * are still there keeps its id and its name), is kept, and the home hears
+     * of devices that came and went. False, with GetLastImportError(), when
+     * the file holds no group addresses.
      */
     bool ImportGroupAddresses(const std::string& filePath);
     
@@ -997,9 +1133,9 @@ public:
     /**
      * @brief Get registered group object
      * @param address Group address
-     * @return Group object (nullptr if not found)
+     * @return false when the address is not registered
      */
-    const KNXGroupObject* GetGroupObject(const KNXGroupAddress& address) const;
+    bool GetGroupObject(const KNXGroupAddress& address, KNXGroupObject& out) const;
     
     /**
      * @brief Get all registered group objects
@@ -1015,46 +1151,90 @@ public:
     void SetOnConnection(KNXConnectionCallback callback) { onConnection = callback; }
 
 private:
-    // ===== Network Communication =====
-    
+    // ===== The link to the bus =====
+
+    // A telegram as cEMI (L_Data.req through a tunnel, L_Data.ind on routing).
+    static std::vector<uint8_t> BuildCemi(const KNXTelegram& telegram, uint8_t messageCode);
     bool SendTelegram(const KNXTelegram& telegram);
+    bool SendTo(int socket, const std::string& ip, uint16_t port, const std::vector<uint8_t>& frame);
+    // A KNXnet/IP frame: header, then body.
+    static std::vector<uint8_t> Frame(KNXnetIPServiceType service, const std::vector<uint8_t>& body);
+    // This side's endpoint for the gateway to answer to: the address the
+    // gateway is reached from and the socket's port, or 0.0.0.0:0 ("answer
+    // where it came from") when that cannot be told.
+    std::vector<uint8_t> LocalHpai() const;
+    bool SendConnectRequest();
     void ReceiveLoop();
-    void HeartbeatLoop();
-    
-    bool SendKNXnetIPFrame(KNXnetIPServiceType service, const std::vector<uint8_t>& data);
-    bool ProcessKNXnetIPFrame(const std::vector<uint8_t>& frame);
-    
-    void HandleSearchResponse(const std::vector<uint8_t>& data);
+    void LinkLoop();
+    void ProcessKNXnetIPFrame(const std::vector<uint8_t>& frame, bool routing);
     void HandleConnectResponse(const std::vector<uint8_t>& data);
     void HandleConnectionstateResponse(const std::vector<uint8_t>& data);
-    void HandleDisconnectResponse(const std::vector<uint8_t>& data);
+    void HandleDisconnectRequest(const std::vector<uint8_t>& data);
     void HandleTunnelingRequest(const std::vector<uint8_t>& data);
     void HandleTunnelingAck(const std::vector<uint8_t>& data);
-    void HandleRoutingIndication(const std::vector<uint8_t>& data);
-    
-    void SendTunnelingAck(uint8_t channelId, uint8_t sequenceCounter);
+    void HandleCemi(const uint8_t* cemi, size_t length);
+    void SendTunnelingAck(uint8_t channel, uint8_t sequence);
     void SendConnectionstateRequest();
-    
-    
-    // ===== Helper Methods =====
-    
+    // The tunnel is gone (the gateway said so, or stopped answering): the
+    // home hears its devices are out of reach, and the link opens it again.
+    void ConnectionLost(const std::string& why);
+    void ConnectionUp();
+    bool GatewayKnown() const;
+    // Sends GroupValueRead for each, one every 50 ms, from the link thread.
+    void QueueReads(const std::vector<uint16_t>& addresses);
+    void QueueAllReads();
+    // A search on a socket of its own; stops at the first answer when asked.
+    static std::vector<KNXnetIPDeviceInfo> Search(int timeoutMs, bool firstOnly);
+
+    // ===== Devices =====
+
+    // Group objects into devices, objects for them, and the home told of
+    // the ones that came, changed and went. Takes modelMutex.
+    void RebuildDevices(bool announce);
+    SmartHomeDeviceInfo ModelToDeviceInfoLocked(const KNXDeviceModel& model) const;
+    bool RoleValueLocked(const KNXDeviceModel& model, KNXRole role, double& value) const;
+    // The value last heard on an address, by its datapoint type; when, too.
+    bool DecodeValue(uint16_t raw, double& value,
+                     std::chrono::system_clock::time_point* when = nullptr) const;
+    bool DeviceCommand(const KNXDeviceModel& model, const std::string& command,
+                       const std::map<std::string, std::string>& params);
+    bool LoadGroups();
+    bool SaveGroups();
+    bool SaveGroupsTo(const std::string& file);
+
+    // ===== Notifications =====
+
+    // Runs on the notification thread, in order: never on the receive
+    // thread, which would deadlock a callback that sends.
+    void Notify(std::function<void()> task);
+    void NotifyLoop();
+    void ReportDeviceChanged(const std::string& deviceId);
+    void NotifyTelegram(const KNXTelegram& telegram);
+    void NotifyGroupValue(const KNXGroupAddress& address, const std::vector<uint8_t>& value);
+
+    // ===== Helpers =====
+
     SmartHomeDeviceInfo ConvertToDeviceInfo(const KNXGroupObject& obj) const;
     SmartHomeDeviceCategory DetermineCategory(const KNXGroupObject& obj) const;
     std::string MakeDeviceId(const KNXGroupAddress& address) const;
     KNXGroupAddress ParseDeviceId(const std::string& deviceId) const;
-    
-    void NotifyTelegram(const KNXTelegram& telegram);
-    void NotifyGroupValue(const KNXGroupAddress& address, const std::vector<uint8_t>& value);
-    
+
     // ===== State =====
-    
+
     std::atomic<bool> initialized{false};
-    std::atomic<bool> discovering{false};
     std::atomic<bool> connected{false};
     std::atomic<bool> routingEnabled{false};
-    
+    // The link opens the tunnel and opens it again when it is lost, until
+    // Disconnect() says not to.
+    std::atomic<bool> autoConnect{true};
+
+    mutable std::mutex gatewayMutex;
     std::string gatewayIP = "192.168.1.1";
     uint16_t gatewayPort = 3671;
+    // Where tunnelling requests go: the data endpoint the gateway named in
+    // its connect response, or the control endpoint when it named none.
+    std::string dataIP;
+    uint16_t dataPort = 0;
     // SetGateway / SelectAdapter / Configure named one: it counts as there
     // without a search.
     bool gatewaySetByHand = false;
@@ -1065,44 +1245,83 @@ private:
     // Sends one SEARCH_REQUEST and waits up to timeoutMs for the first
     // SEARCH_RESPONSE, on a socket of its own; the answering address or "".
     static std::string ProbeForGateway(int timeoutMs, uint16_t* port);
-    
+
     // KNXnet/IP connection
     int udpSocket = -1;
+    int routingSocket = -1;
     uint8_t channelId = 0;
-    uint8_t sequenceCounter = 0;
-    uint8_t receivedSequence = 0;
-    
+    uint8_t sendSequence = 0;
+    uint8_t receiveSequence = 0;
+    KNXIndividualAddress tunnelAddress;
+
+    // One telegram in flight through the tunnel, as the protocol allows.
+    std::mutex sendMutex;
+    std::mutex ackMutex;
+    std::condition_variable ackCondition;
+    bool ackReceived = false;
+    uint8_t ackSequence = 0;
+    uint8_t ackStatus = 0;
+
+    // The connect request and its answer; one attempt at a time.
+    std::mutex attemptMutex;
+    std::mutex connectMutex;
+    std::condition_variable connectCondition;
+    bool connectPending = false;
+    bool connectAnswered = false;
+    uint8_t connectStatus = 0;
+    std::atomic<int64_t> heartbeatAnsweredMs{0};
+
     // Threads
     std::thread receiveThread;
-    std::thread heartbeatThread;
+    std::thread linkThread;
     std::atomic<bool> stopThreads{false};
-    
+    std::mutex linkMutex;
+    std::condition_variable linkCondition;
+    std::vector<uint16_t> readQueue;     // under linkMutex
+    bool connectNow = false;             // under linkMutex
+    std::atomic<int> discoveryMs{3000};  // how long the search StartDiscovery asked for runs
+
     // Project and group objects
     KNXProject project;
     mutable std::mutex groupObjectsMutex;
     std::map<uint16_t, KNXGroupObject> groupObjects;
-    
+
     // Value cache
     mutable std::mutex valueCacheMutex;
     std::map<uint16_t, std::vector<uint8_t>> valueCache;
     std::map<uint16_t, std::chrono::system_clock::time_point> valueCacheTime;
-    
+
+    // Devices: their models, which device each address is in, the names the
+    // person gave, and the objects the home reads them through.
+    mutable std::mutex modelMutex;
+    std::map<std::string, KNXDeviceModel> deviceModels;
+    std::map<uint16_t, std::vector<std::string>> addressDevices;
+    std::map<std::string, std::string> deviceNames;
+    std::map<std::string, std::shared_ptr<ISmartHomeDevice>> deviceObjects;
+    std::map<std::string, SmartHomeDeviceCategory> objectCategories;   // what each object was made as
+    std::string userPath;
+    std::string lastImportError;
+    std::string importFormat;
+
+    // Notifications
+    std::thread notifyThread;
+    std::mutex notifyMutex;
+    std::condition_variable notifyCondition;
+    std::deque<std::function<void()>> notifyQueue;
+    std::set<std::string> pendingChanges;
+    bool notifyStop = false;
+
     // Discovered devices
     mutable std::mutex discoveredMutex;
     std::vector<KNXnetIPDeviceInfo> discoveredGateways;
-    std::vector<SmartHomeDeviceInfo> discoveredDevices;
-    
+    std::vector<SmartHomeDeviceInfo> discoveredDevicesList;
+
     // Callbacks
     KNXTelegramCallback onTelegram;
     KNXGroupValueCallback onGroupValue;
     KNXDeviceCallback onDeviceDiscovered;
     KNXConnectionCallback onConnection;
-    
-    // Pending acknowledgments
-    std::mutex ackMutex;
-    std::condition_variable ackCondition;
-    bool ackReceived = false;
-    
+
     // Multicast for routing
     static constexpr const char* KNX_MULTICAST_ADDR = "224.0.23.12";
     static constexpr uint16_t KNX_PORT = 3671;

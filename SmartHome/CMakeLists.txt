@@ -102,6 +102,13 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
              protocols/Zigbee/ezsp/EzspFrame.cpp
              protocols/Zigbee/ezsp/AshTransport.cpp)
     endif()
+    if(_sh_proto STREQUAL "KNX")
+        list(APPEND SMARTHOME_SOURCES
+             protocols/KNX/KNXProtocolState.cpp
+             protocols/KNX/KNXModel.cpp
+             protocols/KNX/KNXImport.cpp
+             protocols/KNX/KNXDevices.cpp)
+    endif()
     if(_sh_proto STREQUAL "Matter")
         list(APPEND SMARTHOME_SOURCES
              protocols/Matter/MatterDevices.cpp
@@ -325,6 +332,18 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
         endif()
         add_test(NAME SmartHomeZWaveSecurity COMMAND SmartHomeZWaveSecurityTest)
         set_tests_properties(SmartHomeZWaveSecurity PROPERTIES TIMEOUT 300)
+    endif()
+
+    # The KNX backend against a simulated KNXnet/IP gateway on 127.0.0.1:
+    # ETS imports, the devices they make, the exact telegrams of each
+    # command, the tunnel's sequence numbers, resends and reconnects, and the
+    # kept table.
+    if("KNX" IN_LIST _sh_backends)
+        add_executable(SmartHomeKNXGatewayTest tests/KNXGatewayTest.cpp)
+        target_link_libraries(SmartHomeKNXGatewayTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeKNXGatewayTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/KNX)
+        add_test(NAME SmartHomeKNXGateway COMMAND SmartHomeKNXGatewayTest)
+        set_tests_properties(SmartHomeKNXGateway PROPERTIES TIMEOUT 120)
     endif()
 
     # The Zigbee backend end to end against a fake EZSP stick on a pseudo
