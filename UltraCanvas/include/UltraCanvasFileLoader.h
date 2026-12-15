@@ -4,6 +4,8 @@
 // UltraCanvasNativeDialogs. NotifyRecentFile is implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.25.0 - pictures read upright: SetReadImagesUpright / GetReadImagesUpright (on by
+//                  default), OrientDecodedImage - what every reader of a picture file applies
 // Version: 1.24.0 - SetMaxDecompressedSize / GetMaxDecompressedSize: the in-memory limit for
 //                  what LoadFile decompresses (and every in-memory decoder that asks), 2 GiB
 //                  unless set; a file over it fails to load instead of arriving compressed
@@ -42,7 +44,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -55,6 +57,11 @@
 #include <memory>
 #include <functional>
 #include <initializer_list>
+#ifdef HAS_LIBVIPS
+// OrientDecodedImage takes and gives libvips' image. Declared, not included:
+// a file that calls it has libvips already, and the others stay without it.
+namespace vips { class VImage; }
+#endif
 
 namespace UltraCanvas {
 
@@ -738,6 +745,39 @@ namespace UltraCanvas {
         // Save (UltraCanvasImageExportDialog). The size is not stored. False
         // for a format without settings, or when they could not be written.
         static bool SetImageExportOptions(const UCImageSave::ImageExportOptions& options);
+
+        // ===== PICTURES READ UPRIGHT =====
+        // A camera or phone stores a photo as its sensor read it, and its
+        // EXIF orientation (2 to 8) says how to turn it to look right. Every
+        // picture this build reads is turned upright by it, as a viewer
+        // shows it:
+        //  - UCImage: its size (GetWidth / GetHeight), its pixmaps, its pixels
+        //    (GetVImage, and so Save and the media viewer's adjustments);
+        //  - a picture opened as a raster document (UCRasterDocument::LoadFromFile);
+        //  - the readers that recognise or trace what a picture shows: OCR,
+        //    the QR code reader, the vectorizer.
+        // The tag goes with the turn, so a picture saved again is upright and
+        // carries no turn of its own; the rest of its metadata stays.
+        //
+        // SetReadImagesUpright(false) reads pictures as they are stored, for
+        // a program that shows or applies the tag itself. It holds for the
+        // pictures read after it: UCImage keeps those it has already read.
+        // What a file says about itself is always as stored:
+        // PixelFX::PFXImage::FromFile (the media viewer's metadata, with its
+        // Orientation row) and PixelFX::ExtractImageInfo.
+        static void SetReadImagesUpright(bool upright);
+        static bool GetReadImagesUpright();
+#ifdef HAS_LIBVIPS
+        // A picture just decoded by libvips, as this build reads pictures:
+        // turned upright by its EXIF orientation with the tag dropped, or as
+        // it is when SetReadImagesUpright(false) or the orientation is 1 or
+        // missing. Every reader of a picture file calls this on what it
+        // decoded; a turn is lazy, so a reader that wants only the size
+        // decodes nothing. `sequential`: the image was opened for sequential
+        // access, which a turn cannot read (it reads out of order), so a
+        // picture to be turned is decoded into memory first.
+        static vips::VImage OrientDecodedImage(vips::VImage image, bool sequential = false);
+#endif
     };
 
 } // namespace UltraCanvas

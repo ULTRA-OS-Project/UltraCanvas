@@ -55,6 +55,9 @@
 #include "UltraCanvasVectorPreview.h"   // the Vector plugin's readers/writers, installed at start-up
 #include "UltraCanvasVectorRaster.h"    // RasterizeVectorDocument: a drawing saved as a bitmap
 #include "UltraCanvasRasterDocument.h"  // ... written through the image writer
+#ifdef HAS_LIBVIPS
+#include <vips/vips8>                   // OrientDecodedImage
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -1457,6 +1460,33 @@ namespace UltraCanvas {
             onResult(true, "");
         }
     }
+
+    // ===== PICTURES READ UPRIGHT =====
+    // See the header. On by default: a photo is read as it is shown.
+    namespace {
+        std::atomic<bool> g_readImagesUpright{true};
+    }
+
+    void UltraCanvasFileLoader::SetReadImagesUpright(bool upright) {
+        g_readImagesUpright.store(upright);
+    }
+
+    bool UltraCanvasFileLoader::GetReadImagesUpright() {
+        return g_readImagesUpright.load();
+    }
+
+#ifdef HAS_LIBVIPS
+    vips::VImage UltraCanvasFileLoader::OrientDecodedImage(vips::VImage image, bool sequential) {
+        if (!g_readImagesUpright.load() || !image.get_image()) return image;
+        if (!image.get_typeof(VIPS_META_ORIENTATION)) return image;
+        const int orientation = image.get_int(VIPS_META_ORIENTATION);
+        if (orientation < 2 || orientation > 8) return image;
+        // A sequential image is read top to bottom once; a turn reads it by
+        // columns ("out of order read"), so it is turned in memory.
+        if (sequential) image = image.copy_memory();
+        return image.autorot();
+    }
+#endif
 
 #if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(ULTRACANVAS_IOS)
     // The shared desktop definition of a UltraCanvasNativeDialogs static.
