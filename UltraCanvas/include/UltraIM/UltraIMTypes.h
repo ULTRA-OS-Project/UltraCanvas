@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.17 - MessageDelivered: errorText, when Failed, says why (documented; the field was there)
 // Version: 0.1.16 - UltraIMAccountProfile::picturePath, pictureSupported, pictureChanged: the owner's profile picture
 // Version: 0.1.15 - UltraIMConversation::description, UltraIMPublicGroup::description
 // Version: 0.1.14 - UltraIMConversation::isPublic, UltraIMPublicGroup: public groups found and joined
@@ -487,7 +488,8 @@ enum class UltraIMCallState {
 
 enum class UltraIMEventType {
     MessageReceive,         // message: a new message (also the server echo of our own)
-    MessageDelivered,       // message.clientMessageId / messageId, deliveryStatus
+    MessageDelivered,       // message.clientMessageId / messageId, deliveryStatus; when Failed,
+                            // errorText says why in the network's own words, where it gave any
     MessageUpdate,          // message: edited text or reactions
     MessageDelete,          // message.messageId removed
     TypingChange,           // contactId, isTyping

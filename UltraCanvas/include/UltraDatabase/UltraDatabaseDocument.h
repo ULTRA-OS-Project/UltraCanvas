@@ -1,0 +1,169 @@
+// include/UltraDatabase/UltraDatabaseDocument.h
+// Document stores - MongoDB first - through the same named connections as
+// the SQL engines: a connection registered with driver "mongodb" is reached
+// with the verbs below rather than with SQL. Documents, filters, updates,
+// projections, sorts and pipelines are JSON text (MongoDB Extended JSON, so
+// {"$oid": ...}, {"$date": ...} and {"$numberDecimal": ...} say what plain
+// JSON cannot), and documents come back as Relaxed Extended JSON - parse them
+// with UltraCanvasJSON or any JSON reader.
+//
+// **Values are bound, never pasted in.** Every `?` that stands where a JSON
+// value may stand - outside a string - takes the next value of `params`, in
+// order (a filter's before an update's): text is escaped as a JSON string,
+// an Int becomes {"$numberLong": ...}, a Double {"$numberDouble": ...}, a
+// Blob {"$binary": ...}. So
+//     UltraDb_DocFind("crm", "contacts", R"({"name": ?, "age": {"$gte": ?}})", { name, 18 }, {}, docs);
+// finds the name a user typed whatever it holds - quotes, braces, "$where" -
+// where building the JSON by hand would let a user's text become an operator.
+// A `?` inside a JSON string is the character itself.
+//
+// A read-only connection (UltraDbConnectionConfig::readOnly) refuses every
+// verb that writes - inserts, updates, deletes, drops, index builds, a
+// pipeline with $out or $merge, and every command that is not one of the
+// read-only ones - before anything is sent.
+//
+// The SQL calls (UltraDb_Query, UltraDb_Exec, transactions) answer
+// Unsupported on a document store. Introspection works: UltraDb_ListSchemas
+// lists the databases, UltraDb_ListObjects the collections and views of one,
+// and UltraDb_DescribeTable a collection - its indexes, its size, and the
+// fields a sample of its documents holds (MongoDB keeps no schema). The
+// server calls of UltraDatabaseServer.h report its operations, parameters,
+// sizes and status; UltraDb_CancelQuery stops what the connection is
+// running (killOp).
+//
+// doc-check: example
+//   #include <UltraDatabase/UltraDatabase.h>
+//
+//   UltraDbConnectionConfig cfg;
+//   cfg.name = "crm"; cfg.driver = "mongodb";
+//   cfg.host = "db.example.com"; cfg.database = "crm";
+//   cfg.user = "crm-app"; cfg.credentials = "vault:crm-mongo";
+//   UltraDb_RegisterConnection(cfg);
+//
+//   std::string id;
+//   UltraDb_DocInsert("crm", "contacts", R"({"name": ?, "tags": ["new"]})", { "Erika" }, &id);
+//
+//   UltraDbFindOptions options;
+//   options.sort = R"({"name": 1})";
+//   options.limit = 50;
+//   std::vector<std::string> docs;
+//   UltraDb_DocFind("crm", "contacts", R"({"tags": ?})", { "new" }, options, docs);
+//
+//   UltraDbDocumentWrite written;
+//   UltraDb_DocUpdate("crm", "contacts", R"({"name": ?})", R"({"$set": {"seen": true}})", { "Erika" },
+//                     UltraDbDocUpdate::Many, false, written);
+//
+// Version: 0.1.0
+// Author: UltraCanvas Framework / ULTRA OS
+#pragma once
+
+#include "UltraDatabaseCore.h"
+#include "UltraDatabaseValue.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// How a find reads: which fields, in what order, how many. Each JSON field
+// may hold `?` too; their values follow the filter's in `params`.
+struct UltraDbFindOptions {
+    std::string projection;   // {"name": 1, "_id": 0}; "" for whole documents
+    std::string sort;         // {"date": -1}; "" for the store's order
+    int64_t     limit = 0;    // at most this many; 0 for all
+    int64_t     skip = 0;     // after leaving out this many
+};
+
+// What a write did.
+struct UltraDbDocumentWrite {
+    int64_t                  matched = 0;    // update / replace: documents the filter found
+    int64_t                  modified = 0;   // inserted, modified or deleted
+    std::vector<std::string> insertedIds;    // each inserted document's _id, as JSON ({"$oid": "..."})
+    std::string              upsertedId;     // an upsert that inserted: the new _id, as JSON; else ""
+};
+
+enum class UltraDbDocUpdate {
+    One,        // the first document the filter matches
+    Many,       // every document it matches
+    Replace     // the first, replaced whole by the update document (no operators)
+};
+
+// Insert one document. Without an _id it is given an ObjectId, returned in
+// `insertedId` (as JSON) when asked for.
+UltraDbResult UltraDb_DocInsert(const std::string& connection, const std::string& collection,
+                                const std::string& document, const UltraDbParams& params = {},
+                                std::string* insertedId = nullptr);
+
+// Insert one document per entry of `rows`: `document` is bound with each in
+// turn - a template, as a prepared INSERT is. Sent as one batch; ordered, so
+// a failure stops it there (`out.modified` says how many went in).
+UltraDbResult UltraDb_DocInsertMany(const std::string& connection, const std::string& collection,
+                                    const std::string& document, const std::vector<UltraDbParams>& rows,
+                                    UltraDbDocumentWrite& out);
+
+// The documents `filter` matches ("" or "{}" for all).
+UltraDbResult UltraDb_DocFind(const std::string& connection, const std::string& collection,
+                              const std::string& filter, const UltraDbParams& params,
+                              const UltraDbFindOptions& options, std::vector<std::string>& out);
+
+// How many documents `filter` matches.
+UltraDbResult UltraDb_DocCount(const std::string& connection, const std::string& collection,
+                               const std::string& filter, const UltraDbParams& params, int64_t& count);
+
+// Update (or replace) what `filter` matches; `params` bind the filter's `?`
+// first, then the update's. With `upsert`, a filter that matches nothing
+// inserts a document instead (out.upsertedId).
+UltraDbResult UltraDb_DocUpdate(const std::string& connection, const std::string& collection,
+                                const std::string& filter, const std::string& update,
+                                const UltraDbParams& params, UltraDbDocUpdate mode, bool upsert,
+                                UltraDbDocumentWrite& out);
+
+// Delete the first document `filter` matches, or every one with `many`.
+UltraDbResult UltraDb_DocDelete(const std::string& connection, const std::string& collection,
+                                const std::string& filter, const UltraDbParams& params, bool many,
+                                int64_t& deleted);
+
+// Run an aggregation pipeline (a JSON array of stages) and return what it
+// produces.
+UltraDbResult UltraDb_DocAggregate(const std::string& connection, const std::string& collection,
+                                   const std::string& pipeline, const UltraDbParams& params,
+                                   std::vector<std::string>& out);
+
+// Run a database command ({"ping": 1}, {"dbStats": 1}, {"distinct": ...})
+// on the connection's database; its reply as JSON.
+UltraDbResult UltraDb_DocCommand(const std::string& connection, const std::string& command,
+                                 const UltraDbParams& params, std::string& reply);
+
+// The collections (and views) of the connection's database, sorted.
+UltraDbResult UltraDb_DocListCollections(const std::string& connection, std::vector<std::string>& out);
+
+// Drop a collection with its documents and indexes; one that is not there is
+// not an error.
+UltraDbResult UltraDb_DocDropCollection(const std::string& connection, const std::string& collection);
+
+// Build an index on `keys` ({"name": 1, "date": -1}); its name - the store's
+// own, from the keys - in `name`.
+UltraDbResult UltraDb_DocCreateIndex(const std::string& connection, const std::string& collection,
+                                     const std::string& keys, bool unique, std::string& name);
+
+// ---- Cursors ---------------------------------------------------------------
+// A find read a page at a time, so a collection too large to hold is never
+// held. The handle is closed with UltraDb_DocCloseCursor.
+
+UltraDbHandle UltraDb_DocOpenCursor(const std::string& connection, const std::string& collection,
+                                    const std::string& filter, const UltraDbParams& params,
+                                    const UltraDbFindOptions& options, UltraDbResult* error = nullptr);
+
+// Up to `maxDocuments` more (out cleared first); `exhausted` once the last is read.
+UltraDbResult UltraDb_DocFetch(UltraDbHandle cursor, size_t maxDocuments, std::vector<std::string>& out,
+                               bool& exhausted);
+
+UltraDbResult UltraDb_DocCloseCursor(UltraDbHandle cursor);
+
+// ---- Binding ---------------------------------------------------------------
+
+// `json` with each `?` outside a string replaced by the next of `params`
+// (from `next`, which is advanced), as the calls above bind them. For a
+// caller building a document for another tool, and for the tests.
+// InvalidArgument when `params` runs out.
+UltraDbResult UltraDb_DocBindJson(const std::string& json, const UltraDbParams& params, size_t& next,
+                                  std::string& out);

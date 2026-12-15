@@ -343,7 +343,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (tolerant HTML/XHTML: unclosed elements, void and self-closing tags,
   comments, CDATA, doctype and `quirksMode`, entities, raw-text `<style>` /
   `<script>`; `Errors()` lists repairs; inside an inline `<svg>` / `<math>`
-  the names keep their vocabulary's case, `linearGradient`, `viewBox`).
+  the names keep their vocabulary's case, `linearGradient`, `viewBox`;
+  every node read from the text carries `sourceStart` / `sourceEnd`, its
+  byte range there).
   `Node` (one struct per node; HTML tag and attribute names lower-case,
   attribute lookup exact then case-insensitive) with `GetAttribute`, `HasClass`,
   `ClassList`, `TextContent`, `FindFirst`, `ForEachElement`; `Document` with
@@ -359,6 +361,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `<br>`, table rows and cells, list items, `<pre>` - and leaves out hidden
   content; `ExtractPlainText(const Node&)` the single line for a parsed
   element).
+- **HTMLSourceText** (`HTMLReader/HTMLSourceText.h`) — a line of text edited
+  in the HTML source and nowhere else: `SourceText(source, parts)` maps the
+  nodes one line shows (`SourceTextPart`; the element builder's
+  `BuildResult::textRuns` lists them per label) onto the bytes they were
+  read from, `Text()` is the line as a field shows it, `EditsFor(edited)`
+  the fewest `SourceEdit`s that make it read `edited` (word-level diff,
+  entities and markup kept, typed text escaped, a newline the line's own
+  `<br>`, `asciiOnly` for files that are not UTF-8); `ApplySourceEdits`,
+  `EscapeSourceText`. Used by UltraPress's website editor.
 - **CSSStyleSheet** (`HTMLReader/CSSStyleSheet.h`) — `StyleSheet::ParseAppend`
   (rules with specificity and source order, `@media` against
   `SetMediaWidth`, comments), `ParseDeclarationList` (a `style=""` value),
@@ -491,6 +502,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `DeleteElevated(paths)` — one consent prompt, one helper run; returns
     `ElevatedDeleteResult` (Completed with per-entry failures / Declined /
     Failed / Unavailable).
+  - `RegisterHelperTask(flag, task)` / `RunElevatedTask(flag, arguments)` —
+    another module's task run by the same helper (one consent prompt; the
+    task's exit code and report file handed back); only a registered flag is
+    ever started elevated. UltraCanvasRemovableDrives lists a drive's holders
+    this way, and closes those only an administrator may close.
   `UltraCanvasFilerWidget` offers it from its delete-problem dialog wherever
   the host wired the helper - for `FileRemovalProblem::NotPermitted` only.
   See `Docs/UltraCanvas/UltraCanvasElevatedFileOperations.md`.
@@ -561,6 +577,24 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
   General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+- **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
+  for the user, without an administrator, and taking it away again:
+  `InstallUserFontFile(source, options, result, error)` (`fileName` to install
+  under, `replaceExisting`, `makeAvailableHere` - registered in this program
+  too), `UninstallUserFontFile(path, error)` (only a file in the user's font
+  folder, never one reached through a link or `..`), `IsUserFontFile(path)`,
+  `GetUserFontFiles()`, `GetUserFontDirectory()`,
+  `UserFontInstallAvailable()`. Only TrueType and OpenType files FreeType
+  reads are installed (`.ttf`, `.otf`, `.ttc`, `.otc`). Backends:
+  `OS/Linux/UltraCanvasLinuxUserFonts.cpp` (`$XDG_DATA_HOME/fonts`, its
+  fontconfig cache rebuilt), `OS/MSWindows/UltraCanvasWindowsUserFonts.cpp`
+  (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, the HKCU `Fonts` value,
+  `AddFontResourceEx`, `WM_FONTCHANGE`; Windows 10 1809 and later) and
+  `OS/MacOS/UltraCanvasMacOSUserFonts.cpp` (`~/Library/Fonts`). Not available
+  in a Flatpak, a Snap, an MSIX package or an App Sandbox; Android, iOS and
+  WebAssembly get the fallback in `core/UltraCanvasUserFonts.cpp`
+  (`ULTRACANVAS_HAS_NATIVE_USER_FONTS` unset). For FontFinder. See
+  `Docs/UltraCanvas/UltraCanvasUserFonts.md`.
 - **UltraCanvasFileTimes** (`UltraCanvasFileTimes.h`) — a file's dates read,
   set, and carried to a copy. `FileTimes` (created / modified / accessed,
   nanoseconds since 1970, 0 = unknown), `GetFileTimes(path, out)`,
@@ -628,7 +662,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -735,6 +769,20 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     (`OS/MacOS/UltraCanvasMacOSAlias.mm`); elsewhere the resolver reports
     false rather than guessing.
   See `Docs/UltraCanvas/UltraCanvasMacBundle.md`.
+
+- **UltraCanvasFolderAccess** (`UltraCanvasFolderAccess.h`) — folders a
+  person picked kept reachable across launches. On iOS a folder outside the
+  app's container is reachable only through the document picker
+  (`UltraCanvasNativeDialogs::SelectFolder`) and only until the app quits:
+  `Remember` keeps the access as a security-scoped bookmark and `Restore`
+  opens it again at the next start (`OS/iOS/UltraCanvasiOSFolderAccess.mm`);
+  `Forget` ends it. Elsewhere `Supported()` is false and nothing is kept
+  (`core/UltraCanvasFolderAccess.cpp`). Files a provider has not put on the
+  device: `ReadCloudPlaceholder` (an iCloud `.<name>.icloud` stand-in read as
+  its file, every platform), `NeedsDownload` and `Download` (a coordinated
+  read on iOS, done on the UI thread) - the file display lists and fetches
+  them on open (`FilerEntry::notDownloaded`). Test: `FolderAccessTest`.
+  See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
 
 - **UltraCanvasCompoundFile** (`UltraCanvasCompoundFile.h`) — read-only OLE2
   compound files ([MS-CFB]), the container of the legacy Office formats
@@ -1145,6 +1193,28 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UOS-Settings, UltraClipboard and UltraStore offer it.
   See `Docs/UltraCanvas/UltraCanvasProxySettings.md`.
 
+  One application's own look, whatever the desktop shows
+  (`UltraCanvasApplication::GetAppLook` / `SetAppLook`: "system", "light" or
+  "dark", kept in `Appearance.<App>.conf` - `AppearanceSettings::LoadFor` /
+  `SaveFor` - and applied over the host after `Appearance.conf`, the source
+  gaining `+app`). The control for it is `UltraCanvasAppLookChoice.h`:
+  `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`,
+  `MakeAppLookPage` / `MakeAppLookRow` for a settings window and
+  `ShowAppLookDialog` for an application with no settings screen; every
+  application under `Apps/` that follows the desktop offers it.
+  See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
+
+  Colours an application sets by hand follow a change of look through
+  `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
+  of the application's that returns a colour) and `Style(element, slot,
+  apply)` run at once and again after every `UltraCanvasTheme::SetCurrent`,
+  after the application's own walk of its windows; an entry ends with its
+  element. An application whose light look is a design of its own returns
+  its constants under a light theme and the theme's roles under a dark one
+  (UltraPaint, UltraStoreAdmin, UltraAIServerAdmin). `UltraCanvasThemeTest`
+  covers it. See *Colours set by hand that follow the look* in
+  `Docs/UltraCanvas/UltraCanvasTheme.md`.
+
   A click on an application's notification that reaches it outside the bus
   - on Windows a toast clicked in the Action Center after the broker host
   quit, or with the application closed, which Windows then starts - comes to
@@ -1169,7 +1239,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `UltraCanvasFontFace`, so the font need not be installed. Embedded by
   `UltraCanvasMediaViewer` as the display for `MediaKind::Font` (which is what
   gives a file manager's detail pane something to show for a font), and usable
-  standalone by a font manager or a coverage-aware font picker. Public surface:
+  standalone by a font manager or a coverage-aware font picker - UltraCharMap
+  (`Apps/UltraCharMap`) is the character map built on it. Public surface:
   - `LoadFont` / `CloseFont` / `IsFontLoaded` / `GetFontPath` / `GetFace`, and
     `GetFaceCount` / `GetFaceIndex` / `SetFaceIndex` for a `.ttc` collection.
   - `SetCellSize`, `ShowRange`, `ScrollToCodepoint`, `ScrollToEntry`,
@@ -1229,7 +1300,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   area of the screen chosen over a frozen capture: dimmed, a rectangle
   dragged or a window clicked, Enter for the window under the pointer or the
   whole screen, Escape to give up; the answer in screen pixels, cropped out
-  of the capture with `ScreenArea::CropToRgba`. Moved from UltraSnip, which
+  of the capture with `ScreenArea::CropToRgba`. A mouse pointer
+  magnification glass in a corner shows the pixels around the pointer
+  enlarged, as UltraPaint's does (`SetMagnifier`: on or off, 2 to 6 times,
+  its size; `SetCoveredArea`: a window of the caller's over the picker that
+  the glass keeps out from under). Moved from UltraSnip, which
   takes its snips with it; ChatCube's screenshot button puts the area into
   the message being written. On macOS placed in points above the menu bar
   (`WindowType::Overlay`). Core in `core/UltraCanvasScreenAreaPicker.cpp`.
@@ -1283,8 +1358,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `OS/Linux/UltraCanvasLinuxDesktopShellSession.cpp`,
   `UltraCanvasLinuxDesktopShellAudio.cpp` and `UltraCanvasLinuxTrayHost.cpp`;
   a null backend elsewhere - except the screen capture on macOS
-  (ScreenCaptureKit, the main display) in
-  `OS/MacOS/UltraCanvasMacOSScreenCapture.mm`; `CanCaptureScreen` says
+  (ScreenCaptureKit, the display the mouse pointer is on) in
+  `OS/MacOS/UltraCanvasMacOSScreenCapture.mm` and its displays and mouse
+  pointer (Quartz Display Services, in points) in
+  `OS/MacOS/UltraCanvasMacOSScreens.cpp`; `CanCaptureScreen` says
   whether a build captures at all. On
   Windows also the standalone **UltraCanvasShellGuard** program
   (`OS/MSWindows/ShellGuard/`), what the sign-in starts when a desktop runs
@@ -1418,15 +1495,44 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `RemovableDrive { id, name, bus, sizeBytes, mountPoints, labels }` (the
   system's own drive never listed); `SafelyRemove(id)` unmounts every volume
   and powers the drive off or ejects it, failing with a sentence when a file
-  is still open. Core in `core/UltraCanvasRemovableDrives.cpp` (order,
+  is still open. When it fails: `ListDriveHolders(mountPoints)` →
+  `DriveHolder { pid, name, files, workingFolder, isService, canClose,
+  canCloseAsAdministrator, ... }` (who holds it, whether it is a system
+  service, whether this process may close it or only an elevated copy;
+  `AdministratorWouldSeeMore` - Windows, not elevated - says an elevated
+  program would find more, and `ListDriveHoldersAsAdministrator`, where
+  `CanLookAsAdministrator`, has an elevated copy of the program look through
+  UltraCanvasElevatedFileOperations' helper; `CloseHoldersAsAdministrator`
+  closes that way what only an administrator may), `CloseHolder(pid, force)`
+  (never a critical Windows process, nor a service's or the window manager's program - its
+  account from its token or the session manager), `CloseFileManagerWindows` (Explorer's windows on
+  it) and `ForceRemove(id)` (Windows, macOS). Core in `core/UltraCanvasRemovableDrives.cpp` (order,
   fallback); backends `OS/Linux/UltraCanvasLinuxRemovableDrives.cpp`
   (UDisks2 over GDBus, sharing `OS/Linux/UltraCanvasLinuxSystemBus.h` with
   the wireless backend), `OS/MSWindows/UltraCanvasWindowsRemovableDrives.cpp`
-  (SetupAPI, storage ioctls, `CM_Request_Device_Eject`),
+  (SetupAPI, storage ioctls, `CM_Request_Device_Eject`; the handle table
+  for the holders, `FSCTL_DISMOUNT_VOLUME` to force),
   `OS/MacOS/UltraCanvasMacOSRemovableDrives.mm` (volume resource values
   grouped by DiskArbitration's whole disk, `NSWorkspace
   unmountAndEjectDeviceAtURL`). See
   `Docs/UltraCanvas/UltraCanvasRemovableDrives.md`.
+
+- **UltraCanvasSystemPower** (`UltraCanvasSystemPower.h`) — what a desktop
+  needs to save power while nobody is at the computer, where it is the only
+  desktop in its session. `HasSystemPowerManager` (Windows, macOS, or a
+  desktop environment's power manager on the session bus: then the caller
+  keeps its hands off); `GetIdleSeconds`; `IsIdleInhibited` (logind's idle
+  inhibitors, and `org.freedesktop.ScreenSaver.Inhibit` once
+  `ServeIdleInhibition` serves it); `GetScreenBrightness` /
+  `SetScreenBrightness` (the backlight, 1..100); `IsOnBattery`;
+  `CanSuspend` / `Suspend`. Core in `core/UltraCanvasSystemPower.cpp`
+  (argument checks, the fallback that says "the system does it" on Windows
+  and macOS); backend `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
+  server's `IDLETIME` counter and its screen saver's state, or the
+  compositor's `ext-idle-notify` in a Wayland build; logind over GDBus,
+  `/sys/class/backlight`, `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
+  Used by UltraDesktop (dimming and suspend on idle) and UOS-Settings. See
+  `Docs/UltraCanvas/UltraCanvasSystemPower.md`.
 
 - **UltraCanvasClipboardHistory** (`UltraCanvasClipboardHistory.h`,
   `UltraCanvasClipboardHistoryView.h`; library `UltraClipboardHistory`) — the
@@ -1466,6 +1572,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
+  line at a width in screen pixels, for a line width field: the width at the
+  view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
+  `SetFieldColors`, `CreateStrokePreview`. See
+  `Docs/UltraCanvas/UltraCanvasStrokePreview.md`.
+
 - **UltraCanvasToolbar item badges, reordering and scrolling**
   (`UltraCanvasToolbar.h`, 1.6.0) — `SetItemBadge` / `SetItemBadgeCount` /
   `SetItemBadgeDot` / `ClearItemBadge` / `GetItemBadge` anchor an
@@ -1488,6 +1600,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `SetSlotShowsLastPicked` (adaptive: the tool last picked; static: always
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
+
+- **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
+  size of a new table picked on a grid: the pointer lights rows × columns
+  from the top-left square, a label says "3 × 4 table", a click picks
+  (`onPick(rows, columns)`, else `onCancel`); the arrow keys, Enter and
+  Escape too. Starts 6 × 8 and grows at its last row or column up to
+  `SetMaximumSize` (15 × 20) and the window (`SetStartSize`, `SetHighlight`,
+  `Reset`, `Pick`). Shown as a popup under a button: `OpenBelow`, `Toggle`,
+  `Close`, `AttachTo(button)`. Themed (`TableSizePickerStyle::FromTheme`).
+  Core in `core/UltraCanvasTableSizePicker.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableSizePicker.md`.
 
 - **UltraCanvasVolumeMonitor** (`UltraCanvasVolumeMonitor.h`) — the mounted
   volumes of the machine, and a notification when that set changes: a USB
@@ -1517,7 +1640,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     / WebDAV share) as labelled volumes; part of `ListMountedVolumes`, watched
     by the Linux monitor every two seconds.
   Wired up per platform by the `ULTRACANVAS_HAS_NATIVE_VOLUME_MONITOR`
-  condition in the **top-level** `CMakeLists.txt`; without it the core file
+  condition in `cmake/UltraCanvasPlatformFeatures.cmake`; without it the core file
   compiles null-returning fallbacks and the monitor polls.
   See `Docs/UltraCanvas/UltraCanvasVolumeMonitor.md`.
 
@@ -1564,7 +1687,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   registered; calls on the UI thread, once per change),
   `IsWatchingSessionLock`, `NotifySessionLockChanged` (what backends, hosts
   with a lock of their own and tests call). Wired up by
-  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in the **top-level** `CMakeLists.txt`;
+  `ULTRACANVAS_HAS_NATIVE_SESSION_LOCK` in `cmake/UltraCanvasPlatformFeatures.cmake`;
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
@@ -1817,6 +1940,11 @@ engine; these classes hold the pixels being edited and hand them to it.
   is as wide as the widest caption in the form, so the controls line up and a
   translated caption widens the column rather than clipping. Doc:
   `Docs/UltraCanvas/UltraCanvasFormLayout.md`.
+- **UltraCanvasGoToLineDialog** (`UltraCanvasGoToLineDialog.h`) — Go to
+  Line for a text editor: "Line number:", a field, Go / Cancel;
+  `Initialize(line, lines, column)` takes `line:column` as well,
+  `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
+  CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text
@@ -1912,6 +2040,24 @@ engine; these classes hold the pixels being edited and hand them to it.
   PDF - Windows GDI, GutenPrint, IPP without PDF - which draw them instead of
   refusing the job. `IPrintPageTarget::GetRenderContext()` lets a source draw
   straight into a target's render context.
+- **Printing a picture or a PDF** (`UltraCanvasMediaPrint.h`) — what the
+  Media Viewer's *Print* (Ctrl+P) sends: `MakePicturePrintPdf(picture, page,
+  pdf, error)` puts a `PrintablePicture` (RGBA pixels, or a drawing as
+  vectors) on the page that fits it - the dialog's paper turned to the
+  picture, fitted inside the margins (`LayoutPictureOnPage`,
+  `PrepareOptionsForPicture`); `CreatePicturePrintPages(picture)` and
+  `CreatePdfPrintPages(pdf, error)` are the same as pages to draw for the
+  printers that cannot read a PDF (turned a quarter where they fit larger,
+  up to 300 dpi); `MakeDrawnPagesPdf(document, pdf, error)` draws an open
+  `IPDFDocument`'s pages into a new PDF with no password - a PDF opened with
+  its password prints that way. `PrintPictureWithDialog` /
+  `LoadPrintablePicture` print a picture in one call, and
+  `ClassifyPrintableFile` / `PrintFileWithDialog(path, parent)` print a file
+  by its type (picture, drawing, PDF, word-processing document, deck);
+  `PrintFileWithDialog(path, parent, password)` prints a protected PDF's
+  unlocked pages, `PrintNeedsPassword(result)` says one was refused for want
+  of it, and `PrintFileAskingForPassword(path, parent, done)` asks for it -
+  UltraFiler's *Print* uses them. Tested by `MediaPrintTest`.
 - **RichDocumentPrintPages** / `CreateRichDocumentPrintPages(editor)`
   (`UltraCanvasRichTextPrint.h`) — a word-processing document's pages as an
   `IPrintPageSource`, the pages `ExportToPdf` writes, laid out by a hidden
@@ -2208,8 +2354,9 @@ given machine. See `Docs/Modules/UltraNet/README.md`.
 Unified database access layer. Central registry of **named connections**
 that apps define once and reference everywhere; the backing engine is a
 configuration detail. Bundles **SQLite** for zero-config embedded storage
-and adds other engines (PostgreSQL, MySQL/MariaDB, MSSQL, Redis, MongoDB,
-DuckDB) as driver plug-ins under `Plugins/UltraDatabase/` via the
+and adds other engines (PostgreSQL, MySQL/MariaDB, Microsoft SQL Server and
+MongoDB built in where their client library is found; Redis and DuckDB
+planned) as driver plug-ins under `Plugins/UltraDatabase/` via the
 `IDatabaseDriverPlugin` interface — the core binary does not change to add
 an engine.
 
@@ -2224,7 +2371,7 @@ UltraDatabase elements must comply with the same rules as UltraNet:
   transaction / cursor / async operations return `UltraDbHandle`
 
 Like UltraNet, it encapsulates open-source libraries (bundled SQLite,
-`libpq`, `libmariadb`, ODBC, `hiredis`) so a backing library can be
+`libpq`, `libmariadb`, ODBC, `libmongoc`, `hiredis`) so a backing library can be
 extended or replaced without changing callers.
 
 **Available Functions (Core, Tier 1):**
@@ -2257,6 +2404,13 @@ extended or replaced without changing callers.
   each, within its limits and a statement time-out, every statement audited; `UltraDb_UseUltraNetRelay()` in
   `UltraDatabaseRelayUltraNet.h` is a transport over UltraNet's WebSocket -
   how UltraDBAdmin's browser build reaches its databases)
+- `UltraDb_DocInsert`, `UltraDb_DocInsertMany`, `UltraDb_DocFind`,
+  `UltraDb_DocCount`, `UltraDb_DocUpdate`, `UltraDb_DocDelete`,
+  `UltraDb_DocAggregate`, `UltraDb_DocCommand`, `UltraDb_DocListCollections`,
+  `UltraDb_DocDropCollection`, `UltraDb_DocCreateIndex`,
+  `UltraDb_DocOpenCursor` / `UltraDb_DocFetch` / `UltraDb_DocCloseCursor`,
+  `UltraDb_DocBindJson` (`UltraDatabaseDocument.h`: a document store's verbs,
+  values bound into the JSON as `?` - MongoDB)
 
 **Driver Categories (Tier 2 / Tier 3, located under `Plugins/UltraDatabase/`):**
 - Relational (SQL): PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
@@ -2269,8 +2423,12 @@ Store, and any other UltraCanvas-based application that needs local or
 networked storage. It depends on UltraVault for credentials and,
 optionally, on UltraNet for TLS transport to networked engines.
 
-**Implementation status (this branch):** Stage 1 implemented, and the
-PostgreSQL and MySQL / MariaDB drivers from Stage 2. The SQLite core, the
+**Implementation status (this branch):** Stage 1 implemented, the
+PostgreSQL and MySQL / MariaDB drivers from Stage 2, and the Microsoft SQL
+Server driver (`UltraDatabaseMssqlDriver.cpp`, over ODBC with Microsoft's
+ODBC Driver 18 / 17 or FreeTDS, built wherever an ODBC driver manager is
+found) and the MongoDB driver (`UltraDatabaseMongoDriver.cpp`, over
+libmongoc, built wherever it is found) from Stage 3. The SQLite core, the
 connection registry, parameterized queries, prepared statements,
 transactions and versioned migrations are built and tested
 (`UltraCanvas/{include,core}/UltraDatabase/`, `Tests/UltraDatabase`); the
@@ -2283,8 +2441,7 @@ PostgreSQL. Also built: schema introspection, server administration
 (`UltraDatabaseServer.h`: sessions, settings, sizes, stopping a session,
 the status a monitor samples), SSH tunnels, the relay,
 streaming cursors, per-statement scripts and cancelling. Still the Stage 2/3
-plan: the other drivers (MSSQL, Redis, MongoDB, DuckDB), async queries,
-pooling and at-rest encryption. Details in
+plan: the other drivers (Redis, DuckDB), async queries and pooling. Details in
 `Docs/Modules/UltraDatabase/README.md`.
 
 ### **7. UltraWin**
@@ -2582,7 +2739,10 @@ bundler and FileLoader: `VirtualFS_CompressBuffer`,
 `VirtualFS_DecompressBuffer`, `VirtualFS_DetectCompressionMethod`,
 `VirtualFS_IsCompressionMethodAvailable`. Methods: `Store`, `Deflate`,
 `Zstd`, `LZ4` (frame format), `Brotli`, each subject to its
-`VIRTUALFS_USE_*` build option.
+`VIRTUALFS_USE_*` build option. A decompressed buffer, and an archive
+entry read into memory, grows with the bytes that arrive - not to the size
+its header announces - and stops at `VirtualFS_GetMaxDecompressedSize()`
+(`VirtualFS_SetMaxDecompressedSize`; 2 GiB by default) with `TooLarge`.
 
 **RAM discs** (`VirtualFSRamDisk.h`) — OS-visible scratch volumes, backed by
 each platform's own facility (`/dev/shm` tmpfs on Linux, `hdiutil

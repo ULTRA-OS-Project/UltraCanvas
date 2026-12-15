@@ -1,5 +1,6 @@
 // Apps/UltraWeb/ui/UltraWebWindow.cpp
 // The browser window (UltraWebWindow.h).
+// Version: 0.11.0 - a Theme button in the toolbar: System, Light or Dark for UltraWeb alone
 // Version: 0.10.0 - tabs show their Page (the device permission bar above the
 //                   area); Ctrl+Shift+Delete forgets the device permissions too
 // Version: 0.9.0 - a streamed download sends the site's cookies; the cookie
@@ -20,6 +21,7 @@
 #include "../host/UltraWebDownloads.h"
 #include "../host/UltraWebPermissions.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasFileLoader.h"
@@ -166,6 +168,12 @@ bool UltraWebWindow::Initialize() {
     downloadsButton_->SetTooltip("Show or hide the downloads");
     downloadsButton_->SetOnClick([this]() { ShowDownloads(!downloadsShown_); });
     toolbar->AddChild(downloadsButton_);
+    // No settings window here: the browser's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto lookButton = CreateButton("uwTheme", 0, 0, 80, 28, AppLookCaption());
+    lookButton->SetTooltip(AppLookNote());
+    lookButton->SetOnClick([this]() { ShowAppLookDialog(window_.get()); });
+    toolbar->AddChild(lookButton);
     page_->AddChild(toolbar);
 
     page_->AddChild(tabPages_);

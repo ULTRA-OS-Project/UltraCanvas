@@ -1,7 +1,8 @@
 // UltraCanvasCheckbox.cpp
 // Checkbox indicator rendering and three-state toggle logic.
+// Version: 2.2.0 - SetFont / SetFontSize kept through ApplyTheme
 // Version: 2.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCheckbox.h"
@@ -43,7 +44,15 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    void UltraCanvasCheckbox::ApplyTheme(const UltraCanvasTheme& theme) {
+        CheckboxVisualStyle themed = CheckboxVisualStyle::FromTheme(theme, visualStyle);
+        if (fontSizeByHand) themed.base.fontSize = visualStyle.base.fontSize;
+        if (fontFamilyByHand) themed.base.fontFamily = visualStyle.base.fontFamily;
+        SetVisualStyle(themed);
+    }
+
     void UltraCanvasCheckbox::SetFont(const std::string& family, float size, FontWeight weight) {
+        if (!IsApplyingTheme()) fontFamilyByHand = fontSizeByHand = true;
         visualStyle.base.fontFamily = family;
         visualStyle.base.fontSize = size;
         visualStyle.base.fontWeight = weight;
@@ -53,6 +62,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasCheckbox::SetFontSize(float size) {
+        if (!IsApplyingTheme()) fontSizeByHand = true;
         visualStyle.base.fontSize = size;
         layoutDirty = true;
         InvalidateLayout();

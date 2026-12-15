@@ -58,6 +58,10 @@ namespace {
             case ArtToolId::Mould:        return "tool.mould";
             case ArtToolId::Zoom:         return "tool.zoom";
             case ArtToolId::Push:         return "tool.push";
+            case ArtToolId::Spiral:       return "tool.spiral";
+            case ArtToolId::Wave:         return "tool.wave";
+            case ArtToolId::Bubble:       return "tool.speech-bubble";
+            case ArtToolId::Crop:         return "tool.crop";
             default:                      return "tool." + std::to_string(static_cast<int>(id));
         }
     }
@@ -72,9 +76,9 @@ namespace {
     std::vector<PaletteGroup> PaletteGroups() {
         using T = ArtToolId;
         return {
-            { "select",  Tr("Select"),  { T::Selector, T::ShapeEditor } },
+            { "select",  Tr("Select"),  { T::Selector, T::ShapeEditor, T::Crop } },
             { "draw",    Tr("Draw"),    { T::Pen, T::Freehand, T::Line } },
-            { "shapes",  Tr("Shapes"),  { T::Rectangle, T::Ellipse, T::QuickShape } },
+            { "shapes",  Tr("Shapes"),  { T::Rectangle, T::Ellipse, T::QuickShape, T::Spiral, T::Wave, T::Bubble } },
             { "text",    Tr("Text"),    { T::Text } },
             { "fill",    Tr("Fill"),    { T::Fill, T::Transparency } },
             { "effects", Tr("Effects"), { T::Shadow, T::Feather, T::Contour, T::Bevel } },   // drawn around a shape
@@ -477,7 +481,7 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                          Item("heading.line-pixels"), Item("line.px-1"), Item("line.px-2"), Item("line.px-3"), Item("line.px-4") }),
         Submenu("Bitmap", { Item("file.import"), Sep(),
                          Item("bitmap.fill"), Item("bitmap.replace"), Item("bitmap.save"), Sep(),
-                         Item("bitmap.effects"), Item("bitmap.crop"), Sep(),
+                         Item("bitmap.effects"), Item("tool.crop"), Item("bitmap.crop"), Sep(),
                          Item("bitmap.trace"), Item("bitmap.trace-mono"), Sep(),
                          Item("bitmap.convert"), Item("bitmap.convert-300") }),
         Submenu("Layer", { Item("layer.new"), Item("layer.delete"), Sep(), Item("layer.up"), Item("layer.down"), Sep(),

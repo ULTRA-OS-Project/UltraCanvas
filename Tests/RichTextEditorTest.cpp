@@ -70,6 +70,7 @@ static std::string Runs(const UCRichDocumentEditor& editor, int blockIndex) {
         out += run.text;
         out += "{";
         if (run.bold) out += "b";
+        if (run.notBold) out += "n";
         if (run.italic) out += "i";
         if (run.underline) out += "u";
         if (run.strikethrough) out += "s";
@@ -1019,6 +1020,64 @@ static void TestTableInsertion() {
     UCRichDocumentEditor empty(MakeDocument({""}));
     CHECK_EQ(empty.InsertTable(1, 1), 0);
     CHECK(empty.GetBlock(0).type == RichBlockType::Table);
+}
+
+static void TestTableBorderStyle() {
+    std::cout << "\n--- Table border style ---\n";
+
+    UCRichDocumentEditor ed(MakeDocument({"intro"}));
+    const int table = ed.InsertTable(2, 2);
+    ed.ClearUndoHistory();
+    RichTableProperties props;
+    CHECK(ed.GetTableProperties(table, props));
+    CHECK(props.borderWidthPt < 0.0f && props.borderStyle == RichBorderStyle::Solid && !props.borderStyleMixed);
+    // A style on the view's own grid has no lines to go to: nothing changes.
+    props.borderStyle = RichBorderStyle::Dashed;
+    CHECK(!ed.SetTableProperties(table, props));
+    CHECK(!ed.CanUndo());
+
+    // Lines of the document's own, double: every side of every cell, one step.
+    props.borderWidthPt = 1.5f;
+    props.borderStyle = RichBorderStyle::Double;
+    CHECK(ed.SetTableProperties(table, props));
+    bool everySide = true;
+    for (const RichTableRow& row : ed.GetBlock(table).tableRows) {
+        for (const RichTableCell& cell : row.cells) {
+            for (const RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight})
+                everySide = everySide && side->style == RichBorderStyle::Double && side->widthPt == 1.5f;
+        }
+    }
+    CHECK(everySide);
+    RichTableProperties back;
+    CHECK(ed.GetTableProperties(table, back));
+    CHECK(back == props);
+    CHECK(!ed.SetTableProperties(table, back));      // the same again changes nothing
+
+    // Lines that differ read as mixed, the first line's style named; set
+    // with the style as read (a header row turned on), each keeps its own.
+    ed.GetDocument()->blocks[static_cast<size_t>(table)].tableRows[1].cells[1].borderBottom.style = RichBorderStyle::Dotted;
+    CHECK(ed.GetTableProperties(table, back));
+    CHECK(back.borderStyleMixed && back.borderStyle == RichBorderStyle::Double);
+    back.headerRow = true;
+    CHECK(ed.SetTableProperties(table, back));
+    CHECK(ed.GetBlock(table).tableRows[1].cells[1].borderBottom.style == RichBorderStyle::Dotted);
+    CHECK(ed.GetBlock(table).tableRows[0].cells[0].borderTop.style == RichBorderStyle::Double);
+    // A style chosen: every line takes it.
+    back.borderStyle = RichBorderStyle::Dashed;
+    back.borderStyleMixed = false;
+    CHECK(ed.SetTableProperties(table, back));
+    CHECK(ed.GetTableProperties(table, props));
+    CHECK(!props.borderStyleMixed && props.borderStyle == RichBorderStyle::Dashed);
+    CHECK(ed.GetBlock(table).tableRows[1].cells[1].borderBottom.style == RichBorderStyle::Dashed);
+
+    // Each change one undo step.
+    CHECK(ed.Undo());
+    CHECK(ed.GetBlock(table).tableRows[1].cells[1].borderBottom.style == RichBorderStyle::Dotted);
+    CHECK(ed.Undo());
+    CHECK(!ed.GetBlock(table).tableRows[0].header);
+    CHECK(ed.Undo());
+    CHECK(!ed.GetBlock(table).tableBordersFromDocument);
+    CHECK(ed.GetBlock(table).tableRows[0].cells[0].borderTop.style == RichBorderStyle::Solid);
 }
 
 static void TestTableRowsAndColumns() {
@@ -1994,6 +2053,116 @@ static void TestNamedStyles() {
     CHECK(captured.paragraph.headingLevel.value_or(0) == 1 && captured.character.bold.value_or(false));
 }
 
+// A chart in a frame: found by its placeholder and by its frame, changed
+// in one undo step that takes the frame back, its shapes drawn again.
+static void TestCharts() {
+    auto doc = MakeDocument({"Before ", "After"});
+    UCRichDocumentEditor ed(doc);
+    ed.SetCaret(RichDocPosition(0, 7));
+    RichChart chart;
+    chart.kind = RichChart::Kind::Column;
+    chart.title = "Sales";
+    chart.categories = {"A", "B", "C"};
+    RichChartSeries series;
+    series.name = "2026";
+    series.values = {4.0, 7.0, 5.0};
+    chart.series.push_back(series);
+    const int frame = ed.InsertChart(chart, 300.0f, 180.0f);
+    CHECK(frame >= 0);
+    const RichDocPosition at(0, 7);
+    CHECK_EQ(ed.GetFrameIndexAt(at), frame);
+    CHECK_EQ(ed.GetFrameIndexAt(RichDocPosition(0, 0)), -1);       // text, not an object
+    RichDocPosition found;
+    CHECK(ed.FindFrame(frame, found) && found == at);
+    CHECK(!ed.FindFrame(frame + 100, found));
+    CHECK(ed.GetChart(frame) && ed.GetChart(frame)->kind == RichChart::Kind::Column);
+    // A text frame is no chart.
+    RichTextFrame words;
+    doc->frames.push_back(words);
+    CHECK(ed.GetChart(static_cast<int>(doc->frames.size()) - 1) == nullptr);
+
+    // Another kind and title: one undo step, the shapes drawn again.
+    const size_t shapesBefore = doc->frames[static_cast<size_t>(frame)].shapes.size();
+    RichChart bars = *ed.GetChart(frame);
+    bars.kind = RichChart::Kind::Bar;
+    bars.title = "Costs";
+    bars.legend = true;
+    CHECK(ed.SetChart(frame, bars));
+    CHECK(ed.GetChart(frame)->kind == RichChart::Kind::Bar && ed.GetChart(frame)->legend);
+    CHECK_EQ(doc->frames[static_cast<size_t>(frame)].name, std::string("Costs"));
+    CHECK_EQ(ed.GetBlock(0).runs.back().imageAltText, std::string("Costs"));
+    CHECK(doc->frames[static_cast<size_t>(frame)].shapes.size() == shapesBefore && shapesBefore == 1);
+    CHECK(ed.IsModified());
+    CHECK(!ed.SetChart(frame, bars));                // nothing changes
+    RichChart none;
+    CHECK(!ed.SetChart(frame, none));                // no chart
+    CHECK(!ed.SetChart(static_cast<int>(doc->frames.size()) + 5, bars));
+
+    CHECK(ed.Undo());
+    CHECK(ed.GetChart(frame)->kind == RichChart::Kind::Column && !ed.GetChart(frame)->legend);
+    CHECK_EQ(ed.GetChart(frame)->title, std::string("Sales"));
+    CHECK_EQ(ed.GetBlock(0).runs.back().imageAltText, std::string("Sales"));
+    CHECK(ed.Redo());
+    CHECK(ed.GetChart(frame)->kind == RichChart::Kind::Bar);
+    CHECK_EQ(ed.GetChart(frame)->title, std::string("Costs"));
+    // Undone again, then the insertion too: the text as it was.
+    CHECK(ed.Undo());
+    CHECK(ed.Undo());
+    CHECK_EQ(Shape(ed), std::string("Before |After"));
+}
+
+// A heading is bold of its own. The bold button reads its text as bold,
+// bold off sets it regular (notBold) and bold on makes it bold again - plain
+// bold off left it as bold as the heading.
+static void TestBoldInHeading() {
+    std::cout << "\n--- bold in a heading ---\n";
+    auto doc = MakeDocument({"Title words", "plain"});
+    doc->blocks[0].type = RichBlockType::Heading;
+    doc->blocks[0].headingLevel = 2;
+    UCRichDocumentEditor ed(doc);
+    using Tri = RichCharFormatState::Tri;
+
+    // Text that only the heading makes bold reads as bold.
+    ed.SetSelection({0, 0}, {0, 5});
+    CHECK(ed.GetFormatState().bold == Tri::On);
+    ed.SetCaret({0, 2});
+    CHECK(ed.GetFormatState().bold == Tri::On);
+
+    // Bold off: regular.
+    ed.SetSelection({0, 6}, {0, 11});
+    ed.ToggleBold();
+    CHECK_EQ(Runs(ed, 0), std::string("[Title {}][words{n}]"));
+    CHECK(ed.GetFormatState().bold == Tri::Off);
+    ed.SetSelection({0, 0}, {0, 11});
+    CHECK(ed.GetFormatState().bold == Tri::Mixed);
+
+    // Bold on: bold again, the runs merged back.
+    ed.SetSelection({0, 6}, {0, 11});
+    ed.ToggleBold();
+    CHECK_EQ(Runs(ed, 0), std::string("[Title {}][words{b}]"));
+    CHECK(ed.GetFormatState().bold == Tri::On);
+
+    // At a collapsed caret, bold off arms regular text to type.
+    ed.SetCaret({0, 5});
+    ed.ToggleBold();
+    CHECK(ed.GetFormatState().bold == Tri::Off);
+    ed.InsertText("X");
+    CHECK_EQ(Runs(ed, 0), std::string("[Title{}][X{n}][ {}][words{b}]"));
+
+    // Clearing the formatting gives the text back to the heading's bold.
+    ed.SetSelection({0, 5}, {0, 6});
+    ed.ClearFormatting();
+    CHECK(ed.GetFormatState().bold == Tri::On);
+    CHECK(ed.GetBlock(0).runs.size() >= 2 && !ed.GetBlock(0).runs[1].notBold);
+
+    // A paragraph is not bold of its own: bold off there is plain off.
+    ed.SetSelection({1, 0}, {1, 5});
+    ed.ToggleBold();
+    CHECK_EQ(Runs(ed, 1), std::string("[plain{b}]"));
+    ed.ToggleBold();
+    CHECK_EQ(Runs(ed, 1), std::string("[plain{}]"));
+}
+
 int main() {
     TestPositionsAndNavigation();
     TestTypingAndDeleting();
@@ -2009,6 +2178,7 @@ int main() {
     TestTableOpensDocument();
     TestTableGrid();
     TestTableInsertion();
+    TestTableBorderStyle();
     TestTableRowsAndColumns();
     TestTableStructureWithSpans();
     TestTableMergeAndSplit();
@@ -2024,6 +2194,8 @@ int main() {
     TestSections();
     TestHtmlImport();
     TestLeadingLineBreak();
+    TestCharts();
+    TestBoldInHeading();
 
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED (" << checks << " checks)\n";

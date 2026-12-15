@@ -6,6 +6,11 @@
 // UltraCanvasZoomPanImage, a recording in the media viewer). Until there is
 // a snip the window is the bar alone. The window hides itself while a snip
 // is taken, so it is never in the picture, and comes back with the result.
+// Version: 0.7.0 - a whole-screen snip with more than one monitor asks which (OpenScreenChooser)
+// Version: 0.6.2 - screenScale_: the capture's scale, for what is placed from its pixels
+// Version: 0.6.1 - the bar over the selection on macOS too, at the top centre of its screen
+// Version: 0.6.0 - the Print Screen key brings the bar up over the dimmed screen, as a start
+//                  does (it opened the selection alone); the bar is kept above the selection
 // Version: 0.5.2 - the bar on the screen the mouse pointer is on
 // Version: 0.5.1 - the overlay is the framework's UltraCanvasScreenAreaPicker
 // Version: 0.5.0 - the picture zooms (the wheel, about the cursor) and moves
@@ -21,6 +26,7 @@
 #include "UltraSnipCapture.h"
 #include "UltraSnipRecorder.h"
 #include "UltraSnipRecordingBar.h"
+#include "UltraSnipScreenChooser.h"
 #include "UltraSnipSettings.h"
 #include "UltraSnipTypes.h"
 
@@ -76,16 +82,34 @@ private:
     void SetCompact(bool compact);
     void ApplySettingsToControls();
     // The Print Screen key, held while the setting says so (and given back
-    // when it does not); a press starts a snip as Start does
+    // when it does not); a press brings the bar up over the dimmed screen
+    // for a new snip (the whole screen at once when that is the shape)
     void ApplyPrintKey();
     void OnPrintKey();
     SnipRequest RequestFromControls() const;
 
     // The capture, step by step
     void TakeScreen();
+    // More than one monitor in a whole-screen capture: the frozen screen
+    // dimmed behind a panel a monitor and All; a drag on the dimmed screen
+    // takes an area instead
+    void OpenScreenChooser(const std::vector<SnipScreen>& screens);
+    void CloseScreenChooser();
+    // The window out of the way, the delay, then ArmNow
+    void BeginArm(int delaySeconds);
     void ArmNow();
     void Disarm();
+    // No longer armed: the bar an ordinary window again, its line of news
+    // and a snip that was on show back as they were
+    void LeaveArmed();
+    // Escape or a right click over the dimmed screen: the selection goes;
+    // the bar stays for a start, and goes too where the Print Screen key
+    // brought it up over a hidden window
+    void CancelArmed();
     void PlaceBarTopCentre();
+    // The selection's hint line under the bar, wherever its content lies
+    // once the system has given the bar its title bar
+    void PlaceHintUnderBar();
     std::vector<SnipWindowBounds> ListPickableWindows() const;
     void OnAreaChosen(const UltraCanvas::Rect2Di& area);
     void OnCaptureCancelled();
@@ -148,10 +172,17 @@ private:
     bool capturing_ = false;
     bool windowWasShown_ = false;
     bool armed_ = false;                                // the dimmed screen is up under the bar
+    bool armedByKey_ = false;                           // ... for the Print Screen key, not for a start
+    bool shownBeforeArm_ = false;                       // the window was on screen when the key was pressed
+    std::string statusBeforeArm_;                       // the line of news the armed bar's hint replaced
+    bool statusErrorBeforeArm_ = false;
     UltraCanvas::TimerId delayTimer_ = 0;
+    UltraCanvas::TimerId hintTimer_ = 0;                // PlaceHintUnderBar once the bar has its frame
     UltraCanvas::DesktopScreenImage shot_;              // the frozen screen
     UltraCanvas::Rect2Di screenBounds_;                 // where the shot lies
+    float screenScale_ = 1.0f;                          // the shot's pixels per unit a window is placed in
     std::unique_ptr<UltraCanvas::UltraCanvasScreenAreaPicker> overlay_;   // the dimmed screen
+    std::unique_ptr<UltraSnipScreenChooser> screenChooser_;               // which monitor, over the dim
     std::unique_ptr<UltraSnipRecorder> recorder_;
     std::unique_ptr<UltraSnipRecordingBar> recordingBar_;
     UltraCanvas::TimerId recordingTimer_ = 0;

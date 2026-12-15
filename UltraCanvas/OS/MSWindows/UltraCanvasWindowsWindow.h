@@ -1,10 +1,12 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.h
 // Windows platform window implementation for UltraCanvas Framework
+// Version: 1.6.0 - RequestAttention (FlashWindowEx) and SetBadgeCount (the taskbar's overlay icon)
+// Version: 1.5.0 - SetAlwaysOnTop: topmost or not, while the window lives
 // Version: 1.4.0 - a destructor, which releases the native half
 // Version: 1.3.0 - SetTransientParent: the parent becomes the owner window
 // Version: 1.2.0 - SetNativeWindowShape
 // Version: 1.1.0 - Per-Monitor HiDPI (deviceScale) support
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -57,6 +59,7 @@ namespace UltraCanvas {
         HWND hwnd;
         HDC hdc;
         HICON hIconBig = nullptr;
+        int badgeCount_ = 0;            // the number on the taskbar button (SetBadgeCount)
         HICON hIconSmall = nullptr;
 
         UltraCanvasWindowsDropTarget* dropTarget;
@@ -86,6 +89,9 @@ namespace UltraCanvas {
         void Show() override;
         void Hide() override;
         void RaiseAndFocus() override;
+        void SetAlwaysOnTop(bool onTop) override;
+        void RequestAttention(bool on) override;
+        void SetBadgeCount(int count) override;
         // The parent becomes the window's owner: Windows keeps an owned
         // window above its owner (and only above it), and hides it with
         // the owner when that is minimised.

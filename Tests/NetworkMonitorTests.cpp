@@ -14,8 +14,10 @@
 //
 // Self-contained: no test framework, no UI stack, links only NetworkMonitor.
 //
+// Version: 0.6.1 - the loopback filter check counts only loopback sockets on the test's
+//                 ports: another process's connection elsewhere can share a port number
 // Version: 0.6.0
-// Last Modified: 2026-09-23
+// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitor.h"
 #include "NetworkMonitor/NetworkMonitorAddress.h"
@@ -313,9 +315,14 @@ static const NetworkConnection* FindTcp(const std::vector<NetworkConnection>& co
     return nullptr;
 }
 
-static bool HasTcpOnPort(const std::vector<NetworkConnection>& connections, uint16_t port) {
+// A loopback TCP socket on `port`: what the loopback filter must drop. Only
+// loopback ones count - the snapshot lists every process's sockets, and
+// another's connection to a non-loopback address can have the same local
+// port number (a port is unique per address pair, not per machine), which
+// on a CI runner running tests in parallel it once did.
+static bool HasLoopbackTcpOnPort(const std::vector<NetworkConnection>& connections, uint16_t port) {
     for (const auto& c : connections) {
-        if (c.transport == NetworkTransport::Tcp && c.localPort == port) return true;
+        if (c.transport == NetworkTransport::Tcp && c.localPort == port && c.IsLoopback()) return true;
     }
     return false;
 }
@@ -442,7 +449,7 @@ static void TestLiveSnapshot() {
     noLoopback.includeLoopback = false;
     std::vector<NetworkConnection> filtered;
     NetworkMonitor_ListConnections(filtered, noLoopback);
-    CHECK(!HasTcpOnPort(filtered, listenerPort) && !HasTcpOnPort(filtered, clientPort),
+    CHECK(!HasLoopbackTcpOnPort(filtered, listenerPort) && !HasLoopbackTcpOnPort(filtered, clientPort),
           "includeLoopback = false removes both");
 
     NetworkMonitorOptions noListeners;

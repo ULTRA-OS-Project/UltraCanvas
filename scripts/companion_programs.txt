@@ -1,0 +1,23 @@
+# scripts/companion_programs.txt - programs of the suite that travel with an
+# application packaged on its own for a store, beside its executable.
+#
+# An application starts another program of the suite by name
+# (UltraCanvasDesktopShell::LaunchProgram), which looks beside the running
+# executable first. In the suite every program is there; in a package of one
+# application nothing else is, unless it is carried along. UltraFeedback is
+# the report window behind "Report a problem" in UltraTexter, ArtCreator,
+# UltraPaint, UltraClipboard and UltraOffice: the store packages left it out,
+# and the menu entry answered "UltraFeedback could not be started".
+#
+# Read by the packagers of one application:
+#   scripts/package-store-app.sh   UltraStore (Linux, Windows)
+#   scripts/make_msix_layout.py    the Microsoft Store (package-win-msix.sh --app)
+#   package-macos.sh               --store-app, which package-store-app.sh zips
+#                                  for UltraStore on macOS
+# Each copies the program beside the application's executable, with the
+# libraries it loads, and fails when the suite it cuts from has not got it
+# (package-store-app.sh --companions none leaves them out on purpose).
+#
+# One executable name per line, as the suite has it; '#' starts a comment.
+
+UltraFeedback

@@ -1,9 +1,10 @@
 {% extends "console/base.html" %}
+{% load portal_pictures %}
 {% load portal_ui %}
 {% block title %}{% if campaign %}Change the campaign{% else %}Promote {{ app.name }}{% endif %} - Developer console{% endblock %}
 {% block content %}
 <div class="page-head">
-  {% if app.icon %}<img class="app-icon" src="{{ app.icon.url }}" alt="" width="64" height="64">{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+  {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
   <div><h1>{% if campaign %}Change the campaign{% else %}Promote {{ app.name }}{% endif %}</h1><span class="text-secondary">Its card is shown, marked <i>Sponsored</i>, where you tick below. You pay when someone clicks it.</span></div>
 </div>
 <div class="panels">

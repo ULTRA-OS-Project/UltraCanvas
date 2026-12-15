@@ -29,7 +29,7 @@ six phases, is
 | Part | What it does |
 |---|---|
 | The tabs | **Start**, then one tab per open file; the icon says its kind, a dot marks unsaved changes, **+** goes to the Start tab (shown only while a file is open beside it) |
-| The Start tab | On a wide window the title and its overview at the left; the six files opened last as pictures with their names, **Open a file...** with **Show more recent files** beside it (all those kept, up to 50, in a box with a scrollbar), the three new kinds as tiles with their signs, the templates. A narrow window puts the title above |
+| The Start tab | On a wide window the UltraOffice logo, the title and its overview at the left; the six files opened last as pictures with their names (whole, at any length, in the theme's font), **Open a file...** with **Show more recent files** beside it (all those kept, up to 50, in a box with a scrollbar), the three new kinds as tiles with their signs, the templates. A narrow window puts the logo and the title above |
 | The toolbar | One row at the top: **File** (the menu below), **Undo**, **Redo**, **Save**, and last, at its right end, the kind's **view group** (below), which is never a panel |
 | The tool panels | At the left of the document, sheet or slides: the kind's tools in a column of panels (*The tool panels*, below), a splitter between them and the document; the navigator stays at the document's right |
 | The status line | Where the caret is (documents), the cell and the sum, average and count of the selection (spreadsheets), the number of slides (presentations) |
@@ -87,7 +87,7 @@ selection holds, and goes with it:
 
 | Kind | Panels, in their first order | Open at first | Context panels (when) |
 |---|---|---|---|
-| Document | Clipboard, Style, Font, Paragraph, Lists, Insert, Page, Review | Font, Paragraph | Table (the caret in a table), Picture (a picture selected) |
+| Document | Clipboard, Style, Font, Paragraph, Lists, Insert, Page, Review | Font, Paragraph | Table (the caret in a table), Picture (a picture selected - a chart too), Chart (a chart selected) |
 | Spreadsheet | Clipboard, Cell, Alignment, Number, Data, Insert, Page | Cell, Number | Chart (a chart selected), Pivot table (a pivot table's cell active: its tools and the field list) |
 | Presentation | Clipboard, Slide, Insert, Transitions, Slide show | Slide (and Text when shown) | Text (text, or a shape with text, selected), Arrange and Shape (shapes selected: position, size, rotation, fill, line colour and width), Picture, Table, Chart |
 
@@ -100,10 +100,25 @@ panel**'s orientation (Portrait, Landscape), page size (A3, A4, A5, Letter,
 Legal, and Custom for a size of the document's own), margins (Narrow 1.27
 cm, Normal 2 cm, Moderate 2.54 cm, Wide; Custom opens Page setup) and
 columns; the Table panel's merge (the selected cells, or a cell with the one
-at its right), merge down, split, header row, borders and **cell shading**
-(No shading takes it away); the Picture panel's width, height and *Keep
-proportions*. A presentation's Slide panel has the slide's **background**
-colour.
+at its right), merge down, split, header row, borders, **border style**
+(Solid, Dashed, Dotted, Double; "-" while the table's lines differ, and on
+the editor's grid a style gives the table lines of the grid's width) and
+**cell shading** (No shading takes it away); the Picture panel's width, height and *Keep
+proportions*. A document's **Chart panel** comes when a chart in the text is
+selected (a click on it, as on a picture): its *Chart type* - the kinds a
+sheet's *Insert chart* offers, by the same names (Columns, Columns stacked,
+Bars, Line, Area, Pie, Doughnut, Scatter, Radar ...) -, *Chart title* (asked
+for in a dialog; empty takes it away), *Legend* on or off and *Delete chart*
+(or Delete); each change is one undo step and the chart is drawn anew. The
+Insert panel's (and the Insert tab's) **Chart** puts a column chart of three
+categories of sample data at the caret, selected, for the Chart panel to
+make it the chart wanted; the Layout tab holds the Chart panel's tools in
+toolbar mode. A presentation's Slide panel has the slide's **background**
+colour, and its Table panel the **cell fill** of the cell being edited (else
+the one edited last; *No fill* takes it away). A spreadsheet's Number panel
+has *Currency* and *Percent style* beside the number format, as its Home bar
+does; a slide's Chart panel the selected chart's **type**, as its Format bar
+does.
 
 The Start tab says once where the tools went - in the panels at the left -
 with *Settings*, where *Tools: Toolbar at the top* brings the toolbar back,
@@ -159,14 +174,16 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   alignment, *Paragraph* (indents, space before and after, line spacing,
   alignment, tab stops) and *Styles* (apply a named style, change one, or
   make a new paragraph style from the selection). *Insert*: table, picture,
-  link, page break, *Footnote* (a footnote or an endnote, with its text or
+  chart (a column chart of sample data, selected), link, page break, *Footnote* (a footnote or an endnote, with its text or
   opened for typing), *Contents* (headings to a level; a document that has
   contents rebuilds them), *Caption* (Figure, Table or Equation, numbered),
   *Cross-reference* (to a caption or a bookmark, its text or its page).
   *Layout*: *Page setup* (paper, orientation, size, margins, header and
   footer distance), *Table* (width, alignment, indent, header row, fitting
-  the contents, borders and their colour, cell padding, the cells' vertical
-  alignment) and *Picture* (alt text, wrapping, position, size). *Review*:
+  the contents, borders with their width, colour and line style, cell
+  padding, the cells' vertical alignment), *Picture* (alt text, wrapping,
+  position, size) and the selected chart's type, title, legend and *Delete
+  chart*. *Review*:
   a new comment, the previous and next comment, *All comments* (go to, edit,
   resolve or reopen, delete), show or hide comments (and their pane); track
   changes, the previous and next change, accept, reject, accept all, reject
@@ -225,7 +242,9 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   The lists follow the document as it is edited, read again once the typing
   pauses.
 - **Spreadsheets** - *Home*: cut, copy, paste, bold, italic, alignment,
-  wrap, number format, decimals. *Insert*: *Chart* opens the chart gallery
+  wrap, number format, *Currency* and *Percent style* (pressed while the
+  active cell is one; clicked again, the selection is General), decimals.
+  *Insert*: *Chart* opens the chart gallery
   over the selected cells - every chart of the framework, 52 types in nine
   categories (column and bar, line and area, pie and circular, scatter and
   bubble, statistical, financial, flow and hierarchy, matrix and maps,
@@ -287,11 +306,14 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
 - **Presentations** - *Home*: new slide (Ctrl+M) or one from the deck's
   layouts, duplicate, delete and hide a slide, present. *Insert*: text box,
   drawn shape (rectangle, rounded rectangle, ellipse, triangle, arrow, star),
-  picture. *Arrange*: group and ungroup (Ctrl+G, Ctrl+Shift+G); align the
+  picture, chart (a column chart of sample figures in the middle of the
+  slide, selected, its data open to type over). *Arrange*: group and ungroup (Ctrl+G, Ctrl+Shift+G); align the
   left edges, centres, right edges, tops, middles or bottoms (to each other,
   or to the slide when one shape is selected), distribute across or down;
   bring to front, forward, backward, to back; duplicate and delete shapes.
-  *Format*: crop a picture with its handles, reset the crop; a chart's data.
+  *Format*: crop a picture with its handles, reset the crop; a chart's type
+  (columns, bars or areas, side by side or stacked, line, pie, doughnut,
+  scatter, radar - its data kept, one undo step) and its data.
   *Text*: bold, italic, underline, strikethrough, font,
   size, larger and smaller, colour, alignment, bullets, numbering, list
   level - on the text being edited, or all the text of the selected shapes.
@@ -325,6 +347,35 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
 The **Start** tab opens a file, lists the recent ones, starts a new
 document, spreadsheet or presentation, shows the templates (below), and has
 a *Settings...* button with a gear.
+
+## Dropping and pasting files and pictures
+
+| What | Where | What happens |
+|---|---|---|
+| Documents, spreadsheets, presentations dragged from a file manager | anywhere on the window - the Start tab, the tabs, a toolbar, an open file | each opens in a tab of its kind, as from *Open...* (a template as a new untitled one; a file that is none of the three kinds with the reason said) |
+| Picture files dragged from a file manager | a document | pictures in the line where they were let go |
+| | a slide | pictures with their middle where they were let go (beside the slide: in its middle), a quarter of an inch apart, all selected |
+| Picture files copied in a file manager, then Ctrl+V | a document, a slide | the pictures - not their paths - at the caret, or in the middle of the slide |
+| A picture on the clipboard (a screenshot, *Copy image* in a browser, a selection in a drawing program), then Ctrl+V | a document, a slide | the picture |
+| Text with a picture of it beside it (a spreadsheet's cells, a browser's selection) | a document, a slide | the text |
+
+Pictures of every type this build reads are taken, by *Insert > Picture*
+too: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF are stored as they are (WebP
+too in a document), anything else - HEIC, AVIF, TGA, a camera's raw file, and
+WebP on a slide - as PNG, no larger than 4096 pixels on its longer side, so
+that Word, PowerPoint and LibreOffice show the saved file's pictures. A file
+whose name ends like a picture's and is none adds nothing.
+
+Not yet: a drop that mixes documents and pictures opens the documents and
+leaves the pictures; a spreadsheet takes no pictures (its model has none).
+On macOS files dragged from the Finder are taken as on Linux and Windows,
+and so is a picture dragged out of a program that only promises a file (a
+web page's picture in Safari, a photo in Photos, an attachment in Mail): it
+is written to a temporary folder first and lands a moment after the drop.
+`Tests/OfficeClipboardTest.cpp`, `Tests/SlideEditElementTest.cpp`,
+`Tests/RichTextEditElementTest.cpp` and
+`Tests/UltraOfficeTemplateWindowTest.cpp` (files dropped on the window) hold
+it.
 
 ## New from template
 

@@ -1,1 +1,1 @@
-{% if app.icon %}<img class="app-icon s96" src="{{ app.icon.url }}" alt="The current icon" width="96" height="96">{% else %}<span class="app-icon s96">{{ app.name|slice:":1" }}</span>{% endif %}
+{% load portal_pictures %}{% if app.icon %}{% picture app.icon_picture "96px" class="app-icon s96" width=96 height=96 alt="The current icon" lazy=False %}{% else %}<span class="app-icon s96">{{ app.name|slice:":1" }}</span>{% endif %}

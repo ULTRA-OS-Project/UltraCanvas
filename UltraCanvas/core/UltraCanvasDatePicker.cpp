@@ -1,6 +1,7 @@
 // core/UltraCanvasDatePicker.cpp
 // Implementation of UCDate, UltraCanvasCalendarView and UltraCanvasDatePicker.
 // The history is in the header (include/UltraCanvasDatePicker.h).
+// Version: 1.5.0 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
 // Version: 1.4.0 - SetPlaceholder reaches the field after it was built
 // Version: 1.3.2 - the range field's separator is an en dash
 // Version: 1.3.1 - the calendar is kept inside the window vertically
@@ -1586,6 +1587,11 @@ namespace UltraCanvas {
     void UltraCanvasDatePicker::SetWindow(UltraCanvasWindowBase* win) {
         UltraCanvasContainer::SetWindow(win);
         if (calendar) calendar->SetWindow(win);
+    }
+
+    void UltraCanvasDatePicker::ForgetDestroyedWindow() {
+        UltraCanvasContainer::ForgetDestroyedWindow();
+        if (calendar) calendar->ForgetDestroyedWindow();
     }
 
     std::string UltraCanvasDatePicker::BuildDisplayText() const {

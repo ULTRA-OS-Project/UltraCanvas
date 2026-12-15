@@ -104,6 +104,22 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.70.0 - every file question in the delete question's look: BuildOperationHead (the
+//                  entry's icon, the question, the places as breadcrumbs), BuildOperationFigures
+//                  (the strip, a wrapped reason), OperationPlace / OperationFigure; the summary
+//                  takes places instead of a Markdown line
+// Version: 1.69.0 - ReadForDisplay: an entry handed in by its path alone, read as the display
+//                   lists it (type, icon, date) before an operation dialog lists it
+// Version: 1.68.0 - the delete question in the progress window's look (BuildDeleteSummary): the
+//                   entry's icon, the question and where, a strip of figures, the note in a
+//                   tinted box (OperationDialogSpec::noteTone)
+// Version: 1.67.0 - FilerEntry::notDownloaded: an iCloud file not on the device, fetched before it opens
+// Version: 1.66.0 - onFolderActivated: a host can take a double-click / Enter on a folder over
+//                   (UltraFiler's folder preview hands the step to the display beside it)
+// Version: 1.65.0 - New Folder on a remote drive puts the folder up for renaming once the server
+//                  has made it; a paste, a move and a rename carry the thumbnails along
+//                  (ThumbnailDiskCache::CarryOver); RevealWhenListed, IsEntryOnScreen; Refresh
+//                  waits for a rename being typed (IsRenaming, FinishRename)
 // Version: 1.64.0 - NewDocumentIconPath, NewFolderIconPath: the menu icons of New's entries;
 //                  New > and Open with > carry an icon on every entry
 // Version: 1.63.0 - onClipboardSet: entries went to the clipboard (Copy / Cut), for a confirmation
@@ -199,7 +215,7 @@
 // Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
 //                  end before it destroys the widget
 // Version: 1.39.2
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -685,6 +701,10 @@ namespace UltraCanvas {
         // on disk, but it is drawn with the application's icon, named by the
         // application, and activated by launching it.
         bool isBundle    = false;
+        // A file a cloud provider (iCloud Drive) keeps elsewhere and has not
+        // put on this device: listed under its own name and size from the
+        // provider's stand-in, and fetched before it is opened (iOS).
+        bool notDownloaded = false;
         std::string linkTarget;
         // The name a shortcut calls itself, when that is not its file name:
         // a desktop entry's `Name=` ("Firefox Web Browser" for a file called
@@ -981,7 +1001,17 @@ namespace UltraCanvas {
         // onPathChanged reports it). A folder whose volume went with it (a
         // USB stick pulled out, a share dropped) is waited for instead: the
         // display stays on it and re-lists itself when the volume returns.
+        // While a name is being typed in the inline rename editor the rescan
+        // is held, and runs once the rename ends - committed or cancelled -
+        // so a host that refreshes on its own schedule (uploads to a drive
+        // landing, a folder watch, a copy finishing) does not throw the name
+        // away. Several held refreshes run as one.
         void Refresh();
+        // True while the inline rename editor is open.
+        bool IsRenaming() const { return renamingIndex >= 0; }
+        // Ends the inline rename as Enter (`commit`) or Escape does; nothing
+        // when no rename is open.
+        void FinishRename(bool commit);
 
         // ===== FILE LIST (SEARCH RESULTS) =====
         // Display an explicit list of paths (e.g. search results) instead of
@@ -1878,6 +1908,14 @@ namespace UltraCanvas {
                                         FilerDeleteMode preferred) const;
         void DuplicateSelection(); // copy alongside with a unique name
         void StartRename(size_t entryIndex);   // inline rename editor
+        // Scrolls the entry `path` into view once the next scan of the folder
+        // on screen lists it - a file the host has just added there, such as
+        // an upload to a drive that has landed. Dropped when that scan does
+        // not list it. The selection is left as it is.
+        void RevealWhenListed(const std::string& path);
+        // Whether some of the entry `path` is in the visible part of the view
+        // now. False when it is not listed or is scrolled out of sight.
+        bool IsEntryOnScreen(const std::string& path);
         // What a delete that wipes out the whole selection leaves selected.
         // Off (default): nothing — the selection is simply gone. On: the entry
         // that took the deleted one's place becomes the selection (the next
@@ -1999,6 +2037,16 @@ namespace UltraCanvas {
 
         // ===== CALLBACKS =====
         std::function<void(const FilerEntry&)> onFileActivated;   // double-click / Enter on a file
+        // Double-click / Enter on an entry the widget would enter: a folder,
+        // or an archive it can browse (entry.isArchive). Return true when the
+        // host has done the navigating itself - the widget then stays where
+        // it is; false, or no callback, and it enters the entry as it always
+        // did (SetPath). For a display that is one part of a larger one:
+        // UltraFiler's folder preview hands the step to the folder display
+        // beside it, which moves to the previewed folder while the preview
+        // moves on to the one opened. A shortcut to a folder is followed by
+        // the widget and does not ask.
+        std::function<bool(const FilerEntry&)> onFolderActivated;
         std::function<void(const std::string&)> onPathChanged;    // after SetPath / folder entered
         std::function<void(const std::vector<FilerEntry>&)> onSelectionChanged;
         // After every (re)scan of the shown folder — the listing changed
@@ -2380,6 +2428,15 @@ namespace UltraCanvas {
         // (now gone) old selection — one selection change, none of it empty.
         bool selectNextAfterDelete = false;
         std::string selectAfterScanPath;
+        // A folder New Folder asked a drive for (CreateNewFolder): put up for
+        // renaming by the first ScanFolder of `renameWhenListedFolder` that
+        // lists it, within kRenameWhenListedFor of the request.
+        std::string renameWhenListedFolder;
+        std::string renameWhenListedName;
+        std::chrono::steady_clock::time_point renameWhenListedSince{};
+        static constexpr std::chrono::seconds kRenameWhenListedFor{30};
+        // RevealWhenListed: the entry the next ScanFolder scrolls into view.
+        std::string revealWhenListedPath;
         // A committed rename, so the rescan can follow the entry from its old
         // path to its new one: the selection is restored by path, and without
         // this the renamed entry would drop out of it (leaving nothing
@@ -3226,6 +3283,15 @@ namespace UltraCanvas {
         // Fills `e` by stat-ing `path` (name, sizes, times, type info); false
         // when the path no longer exists. Used by the file-list display.
         bool StatEntryForPath(const std::string& path, FilerEntry& e) const;
+        // `e` as the display lists it: an entry handed in by its path alone
+        // (EntriesForPaths - a delete from the folder tree) has no type, no
+        // icon and no date, and is read with StatEntryForPath; one that
+        // cannot be read here (a remote drive, an archive) comes back as is.
+        FilerEntry ReadForDisplay(const FilerEntry& e) const;
+        // The entry at `path` as a question pictures it: read as the display
+        // lists it, or - gone, or never there - its name, `isDirectory` and
+        // the type its name says, so the head still shows the right icon.
+        FilerEntry EntryForQuestion(const std::string& path, bool isDirectory) const;
         // The per-entry finishing pass every listing gets: weight, attribute
         // letters, shortcut resolution and the info column (the shortcut's
         // target, a compression ratio, or whatever infoProvider returns).
@@ -3670,6 +3736,13 @@ namespace UltraCanvas {
 
         void HandleItemClick(int index, bool ctrl, bool shift);
         void ActivateEntry(size_t index);          // double-click / Enter
+        void OpenActivatedEntry(const FilerEntry& e);   // ActivateEntry's last step: host or OS
+        // A file a cloud provider has not put on the device (notDownloaded,
+        // or FolderAccess::NeedsDownload): fetches it and calls `open` with
+        // it once it is here, and answers true; false, doing nothing, for any
+        // other file.
+        bool FetchBeforeOpening(const FilerEntry& e,
+                                std::function<void(const FilerEntry&)> open);
         void OpenContextMenu(const Point2Di& localPoint);
         std::vector<size_t> SelectionOrItem(int index) const;
         void SelectionToClipboard(bool cut);
@@ -3821,6 +3894,14 @@ namespace UltraCanvas {
         // path must not steal the focus back from whatever just took it.
         void CommitRename(bool restoreFocus = true);
         void CancelRename(bool restoreFocus = true);
+        // CancelRename without running a refresh held for the rename: for a
+        // caller that rescans next anyway (SetPath) or opens another editor
+        // on an entry index it holds (StartRename).
+        void CloseRenameEditor(bool restoreFocus = true);
+        // A Refresh() asked for while the rename editor was open, run now
+        // that it is closed.
+        void RunRefreshHeldForRename();
+        bool refreshHeldForRename = false;
         // The name-field rectangle the rename editor covers (content space).
         Rect2Di RenameFieldRect(const ItemLayout& item) const;
         // Moves the rename editor onto the renamed item (widget-local, scroll
@@ -4219,10 +4300,13 @@ namespace UltraCanvas {
         // The summary a paste or delete ends on when entries were skipped:
         // how many were done, the skipped ones with why, and a button that
         // runs the operation again for those.
+        // `places`: the folder the items went into, the archive they came
+        // from - breadcrumbs under the message.
+        struct OperationPlace;
         void ShowOperationSummary(const std::string& title,
                                   const std::string& message,
                                   const std::vector<SkippedItem>& skipped,
-                                  const std::string& facts,
+                                  const std::vector<OperationPlace>& places,
                                   const std::string& retryLabel,
                                   std::function<void()> onRetry,
                                   std::shared_ptr<UltraCanvasCollapsiblePanel> options = nullptr,
@@ -4233,10 +4317,34 @@ namespace UltraCanvas {
         // question line, the facts under it (from / into / reason, as
         // Markdown), an optional list of entries, a note, and a footer with
         // an optional "Apply to all …" checkbox at the left and the answers
-        // as buttons at the right. The answer is the button: Return takes
+        // as buttons at the right (the checkbox on a row of its own above
+        // them: beside four buttons it pushed the last one out of a German
+        // window). The answer is the button: Return takes
         // the one with the Default role, Escape the one with the Cancel
         // role, and each button has a mnemonic letter. Every button is as
         // wide as its label.
+        // How an operation dialog shows its note: a quiet line under the
+        // list (Plain), or a tinted box with a glyph at its left - the
+        // accent's tint and the information glyph (Info), the danger
+        // colour's and the warning glyph (Caution) - for a note that says
+        // what can be undone and what cannot.
+        enum class OperationNoteTone { Plain, Info, Caution };
+        // A line of breadcrumbs in an operation question's head: the caption
+        // ("From:", translated) and the path, its last folder or file bold.
+        // An empty path reads "several folders".
+        struct OperationPlace {
+            std::string caption;
+            std::string path;
+        };
+        // One cell of the strip of figures under the head: a quiet caption
+        // over a bold value. `wrap`: a sentence - the system's reason for a
+        // failure - wrapped over up to three lines, in the regular weight,
+        // the strip growing to hold it.
+        struct OperationFigure {
+            std::string caption;
+            std::string value;
+            bool wrap = false;
+        };
         struct OperationDialogButton {
             std::string label;
             DialogButtonRole role = DialogButtonRole::Normal;
@@ -4250,6 +4358,7 @@ namespace UltraCanvas {
             std::string question;                 // the message line
             std::string facts;                    // Markdown under it, may be empty
             std::string note;                     // Markdown under the list, may be empty
+            OperationNoteTone noteTone = OperationNoteTone::Plain;
             // Elements under the question and the facts, above the list:
             // each carries its own height.
             std::vector<std::shared_ptr<UltraCanvasUIElement>> content;
@@ -4312,6 +4421,43 @@ namespace UltraCanvas {
         void BuildTransferCards(OperationDialogSpec& spec,
                                 const std::vector<FilerEntry>& entries,
                                 const std::string& from, const std::string& destDir);
+        // The delete question's elements, put into `spec` (content,
+        // liveContent): the entry's icon beside the question and the folder
+        // the entries are in, as breadcrumbs; under them a strip of figures
+        // in the progress window's look - type, size and date for a file;
+        // size, files and folders for what goes with a folder (filled in as
+        // the background walks land; `walkable` false: a folder on a remote
+        // drive or in an archive, which cannot be walked, and `folderItems`
+        // is what it holds).
+        void BuildDeleteSummary(OperationDialogSpec& spec,
+                                const std::vector<FilerEntry>& victims,
+                                const std::string& from, bool walkable,
+                                size_t folderItems);
+        // The head every file question opens with, in the progress window's
+        // look: the entry's icon - or, with none (`pictured` null), the glyph
+        // of the dialog's type - beside the question in bold, and under the
+        // question each place as breadcrumbs. Sets messageAsElements: the
+        // dialog keeps `question` and `facts` as its message and details for
+        // anything that asks what it says, without showing them twice.
+        void BuildOperationHead(OperationDialogSpec& spec, const FilerEntry* pictured,
+                                const std::vector<OperationPlace>& places);
+        // The strip of figures under the head: a cell per figure, each as
+        // wide as what it holds wants within limits. `live`, when given, is
+        // asked again as background walks land, and the values follow it.
+        void BuildOperationFigures(OperationDialogSpec& spec,
+                                   const std::vector<OperationFigure>& initial,
+                                   std::function<std::vector<OperationFigure>()> live = nullptr);
+        // How tall `text` is wrapped by word at `width`, at `fontSize`:
+        // measured with the display's render context when it has one (an
+        // estimated line height cut a five-line German note's last line),
+        // estimated without one, at most `maxLines` lines.
+        float WrappedTextHeight(const std::string& text, float fontSize, float width,
+                                int maxLines) const;
+        // The tinted box an operation dialog's note goes into (Info,
+        // Caution), `width` wide: its height follows the lines the note
+        // wraps to.
+        std::shared_ptr<UltraCanvasUIElement> BuildOperationNote(
+                const std::string& note, OperationNoteTone tone, float fontSize, int width);
         // The entry list the operation dialogs share (the delete confirmation's
         // list, generalised): at most kOperationListRows rows, `visibleRows`
         // of them at a time, the rest behind a scrollbar. `width` is the room

@@ -45,6 +45,17 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.22.0 - DesktopLaunchOptions: LaunchApplication as administrator and, on Windows,
+//                  in a compatibility mode (CanLaunchAsAdministrator, CompatibilityModes);
+//                  ApplicationEntryFromFile - a program, shortcut or desktop entry a person
+//                  dropped on a launcher
+// Version: 1.21.0 - DesktopDeviceActivity::batterySecondsToEmpty and batterySecondsToFull: the
+//                  time the battery lasts or takes to fill, where the system says (-1 else)
+// Version: 1.20.0 - DesktopScreenInfo::scale and DesktopScreenImage::scale: capture pixels per
+//                  unit of ListScreens (1 except on macOS, a display's backing scale there);
+//                  macOS captures the display the mouse pointer is on, not always the main one
+// Version: 1.19.0 - macOS answers GetScreenSize, ListScreens and GetPointerPosition: its
+//                  displays and the pointer in points, the units its windows are placed in
 // Version: 1.18.0 - KillProcess: end a program by its process id (a newer copy of an
 //                  application ending an older one, UltraCanvasSingleInstance);
 //                  FindApplicationIcon: an application's icon from its id
@@ -78,7 +89,7 @@
 // Version: 1.4.0 - instead of the system's desktop (DesktopReplacement::Instead),
 //                  the notification area (UltraCanvasTrayHost), EndSession
 // Version: 1.3.0 - in place of the system's desktop (ReplaceSystemDesktop)
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -125,6 +136,12 @@ namespace UltraCanvas {
     // Physical pixels of the whole virtual screen. On Windows the primary
     // monitor's top-left corner is 0,0, and a monitor left of or above it
     // lies at negative coordinates; on X11 they are the root window's.
+    // On macOS they are points - what a window is placed and sized in there
+    // (SetWindowPosition), so a rectangle from here goes to a window as it
+    // is on every platform: the main display's top-left corner (the one
+    // with the menu bar) is 0,0, y runs down, and a display left of or
+    // above it lies at negative coordinates. A capture there counts a
+    // display's own pixels, `scale` times as many (CaptureScreenImage).
     struct DesktopScreenInfo {
         int  x = 0;
         int  y = 0;
@@ -135,9 +152,15 @@ namespace UltraCanvas {
         // Windows: n of its \\.\DISPLAYn device, which its display settings
         // show in the same way - else 0 (X11 numbers none).
         int number = 0;
+        // Capture pixels per unit of this rectangle: 1 where it is in
+        // pixels already (X11, Wayland, Windows), the display's backing
+        // scale on macOS - 2 on a Retina display. x * scale, y * scale,
+        // width * scale and height * scale are the monitor in the pixels
+        // CaptureScreenImage and CaptureScreenArea count.
+        float scale = 1.0f;
         bool operator==(const DesktopScreenInfo& other) const {
             return x == other.x && y == other.y && width == other.width && height == other.height &&
-                   primary == other.primary;
+                   primary == other.primary && scale == other.scale;
         }
     };
 
@@ -147,10 +170,18 @@ namespace UltraCanvas {
     // scanner calls BGRA32 - so a row can be handed to either without a copy.
     struct DesktopScreenImage {
         int x = 0;                      // where the image's top-left corner lies on the
-        int y = 0;                      // screen, in the pixels of ListScreens (0,0 for the whole screen on X11)
+        int y = 0;                      // screen, in the pixels of ListScreens (0,0 for the whole screen on X11;
+                                        // on macOS in the captured display's own pixels: its place in points
+                                        // times `scale`)
         int width  = 0;
         int height = 0;
         int stride = 0;                 // bytes between row starts, >= width * 4
+        // Pixels of this image per unit of ListScreens - the unit a window
+        // is placed in: x / scale, y / scale, width / scale and height /
+        // scale are where the image lies as ListScreens counts. 1 except on
+        // macOS, where it is the backing scale of the display captured
+        // (DesktopScreenInfo::scale).
+        float scale = 1.0f;
         std::vector<uint8_t> pixels;    // height * stride bytes
         bool IsValid() const { return width > 0 && height > 0 && !pixels.empty(); }
     };
@@ -184,6 +215,12 @@ namespace UltraCanvas {
         bool batteryPresent = false;
         int  batteryPercent = -1;
         bool batteryCharging = false;
+        // How long the battery lasts at the rate it is drained right now,
+        // and how long until it is full at the rate it is charged, in
+        // seconds; -1 when the system does not say (no rate yet just after
+        // the plug was pulled; no time to full on Windows).
+        int  batterySecondsToEmpty = -1;
+        int  batterySecondsToFull = -1;
 
         std::string keyboardLayout;     // "us", "de", ... the layout in use; "" if unknown
 
@@ -259,6 +296,25 @@ namespace UltraCanvas {
     // shows it as the badge on the mail icon. The transport is a small JSON
     // file per application in NoticesDirectory(), so a publisher needs no
     // link to the desktop and the desktop needs no link to the publisher.
+    // How LaunchApplication starts an application beyond its entry: as
+    // administrator (Windows: the UAC prompt; Linux: pkexec) and, on Windows,
+    // in a compatibility mode - one of CompatibilityModes()' ids, handed to
+    // the program as the __COMPAT_LAYER variable, which is what Explorer's
+    // Compatibility tab sets, here for this start alone and without touching
+    // the registry. Empty: neither.
+    struct DesktopLaunchOptions {
+        bool asAdministrator = false;
+        std::string compatibilityMode;   // "WIN7RTM", "WINXPSP3" ... or ""
+        bool Any() const { return asAdministrator || !compatibilityMode.empty(); }
+    };
+
+    // A compatibility mode a launcher offers: the id that goes into
+    // DesktopLaunchOptions and the name a person reads ("Windows 7").
+    struct DesktopCompatibilityMode {
+        std::string id;
+        std::string name;
+    };
+
     struct DesktopNotice {
         std::string application;        // the publisher's name, as it was given
         int         count = 0;
@@ -316,9 +372,14 @@ namespace UltraCanvas {
         // ("5319275a.WhatsAppDesktop_cv1g1gvanyjgm!App",
         // "Telegram.TelegramDesktop"), whose icon is the one the Start menu
         // shows; elsewhere, and when Windows lists nothing under it, an
-        // icon-theme name or desktop-entry id ("telegram"). "" when none is
-        // found. Cached for the process; the first look for an id can take
-        // a moment on Windows (the shell is asked).
+        // icon-theme name or desktop-entry id ("telegram"); failing that,
+        // the entry of ListApplications whose AppUserModelID, StartupWMClass
+        // (the window class), program, icon name or name is the id - or, for
+        // a reverse-DNS id such as an UltraCanvas application's bus id
+        // ("org.ultraos.ultramail"), one of its parts after the domain
+        // ("ultramail"), the last first. "" when none is found. Cached for
+        // the process (the applications list for a minute); the first look
+        // for an id can take a moment (the shell is asked, the list is read).
         static std::string FindApplicationIcon(const std::string& appId, int size = 48);
         // Brings the application known only by `appId` - what a notification
         // names its sender with - in front: a window of it that is open is
@@ -326,8 +387,12 @@ namespace UltraCanvas {
         // application is started - on Windows through the Applications
         // folder by its AppUserModelID, as the Start menu starts it;
         // elsewhere the entry of ListApplications whose AppUserModelID,
-        // StartupWMClass, program, icon name or name is the id. False with
-        // the reason when there is nothing to bring forward or start.
+        // StartupWMClass, program, icon name or name is the id. A
+        // reverse-DNS id ("org.ultraos.ultramail", an UltraCanvas
+        // application's bus id) also names a window or entry by one of its
+        // parts after the domain ("ultramail"), the last first, as
+        // FindApplicationIcon does. False with the reason when there is
+        // nothing to bring forward or start.
         static bool OpenApplication(const std::string& appId, std::string* error = nullptr);
 
         // ===== VIRTUAL DESKTOPS =====
@@ -341,15 +406,16 @@ namespace UltraCanvas {
         static bool GetScreenSize(int& width, int& height);
         // Every monitor, the primary first (Windows: EnumDisplayMonitors;
         // X11: RandR's monitors, where no primary chosen means the one at the
-        // origin). Where the platform tells none apart, the one screen
+        // origin; macOS: the active displays, the one with the menu bar the
+        // primary). Where the platform tells none apart, the one screen
         // GetScreenSize reports; empty where it reports none either.
         // A desktop covers the ones its own window does not with windows of
         // WindowType::Desktop and WindowConfig::desktopArea.
         static std::vector<DesktopScreenInfo> ListScreens();
-        // Where the mouse pointer is, in the pixels of ListScreens - to open
-        // a window on the monitor the person is working on. X11 and Windows
-        // say; false (with 0,0) on Wayland, which tells a client the pointer
-        // only over its own windows, and on macOS.
+        // Where the mouse pointer is, in the units of ListScreens - to open
+        // a window on the monitor the person is working on. X11, Windows and
+        // macOS say; false (with 0,0) on Wayland, which tells a client the
+        // pointer only over its own windows.
         static bool GetPointerPosition(int& x, int& y);
         // Reserve strips along the screen's edges for `windowId` - a desktop's
         // bars, a dock - so that maximised and tiled windows stop short of
@@ -376,7 +442,10 @@ namespace UltraCanvas {
         // promise a capture: it can still fail, with its reason.
         static bool CanCaptureScreen();
         // The whole screen, written as PNG to `pngPath`. The directory is
-        // created. False with the reason in `error`.
+        // created. False with the reason in `error`. On macOS, here and in
+        // CaptureScreenImage, "the screen" is the display the mouse pointer
+        // is on (the main one where that cannot be told): every display has
+        // pixels of its own there, and a window cannot span two.
         static bool CaptureScreen(const std::string& pngPath, std::string* error = nullptr);
         // The whole screen as pixels in memory, for a caller that must not
         // leave a file behind: UltraAuthenticator reads an enrolment QR code
@@ -385,7 +454,10 @@ namespace UltraCanvas {
         // False with the reason in `error`; `out` is then empty.
         static bool CaptureScreenImage(DesktopScreenImage& out, std::string* error = nullptr);
         // One rectangle of the screen - `x`, `y`, `width`, `height` in the
-        // pixels of ListScreens - as pixels in memory, the same layout as
+        // pixels of ListScreens (macOS: in a display's own pixels, as
+        // CaptureScreenImage counts them - a monitor of ListScreens times its
+        // `scale`; where displays of different scales make that fit two, the
+        // display captured last) - as pixels in memory, the same layout as
         // CaptureScreenImage. The rectangle is clipped to the screen; `out.x`
         // and `out.y` say where the pixels came from. Cheaper than the whole
         // screen and a crop, which is what a screen recorder taking twenty
@@ -445,8 +517,11 @@ namespace UltraCanvas {
         // The application a window belongs to, among `applications`
         // (ListApplications): the entry whose StartupWMClass is the window's
         // WM_CLASS, else whose program, icon name or name the window's class
-        // or instance spells (case aside: "Gimp-2.10" is gimp-2.10's).
-        // nullptr when none matches.
+        // or instance spells (case aside: "Gimp-2.10" is gimp-2.10's). A
+        // class or instance that is a reverse-DNS id with no entry of its
+        // own ("org.ultraos.ultramail", an UltraCanvas application's bus id)
+        // is then read by its parts after the domain ("ultramail"), the last
+        // first, as FindApplicationIcon reads an id. nullptr when none matches.
         static const UCDesktopEntry* MatchApplication(const DesktopWindowInfo& window,
                                                       const std::vector<UCDesktopEntry>& applications);
         // Start an application from its entry, detached: the launcher is never
@@ -455,8 +530,33 @@ namespace UltraCanvas {
         static bool LaunchApplication(const UCDesktopEntry& entry,
                                       const std::vector<std::string>& files = {},
                                       std::string* error = nullptr);
+        // The same, as `options` ask (as administrator, a compatibility
+        // mode); with none it is the call above. A Microsoft Store
+        // application takes neither and fails with the reason.
+        static bool LaunchApplication(const UCDesktopEntry& entry,
+                                      const std::vector<std::string>& files,
+                                      const DesktopLaunchOptions& options,
+                                      std::string* error = nullptr);
+        // Whether DesktopLaunchOptions::asAdministrator can work here
+        // (ShellLaunchProcess, UltraCanvasUtils.h): Windows; Linux and the
+        // BSDs with pkexec installed.
+        static bool CanLaunchAsAdministrator();
+        // The compatibility modes a launcher offers, oldest Windows first;
+        // empty where there are none (everywhere but Windows).
+        static std::vector<DesktopCompatibilityMode> CompatibilityModes();
+        // An entry for a file a person dropped on a launcher, as
+        // ListApplications would list it: a desktop entry (.desktop), a
+        // Windows shortcut (.lnk, shortcutPath set), a macOS application
+        // bundle (.app), or a program file (an .exe, an AppImage, anything
+        // executable). The icon comes from the entry's icon name, or from the
+        // file itself (a program's or shortcut's own icon, saved as a PNG in
+        // the disk cache), at `iconSize` px. False for anything else - a
+        // document, a folder - and for a file that is not there.
+        static bool ApplicationEntryFromFile(const std::string& path, UCDesktopEntry& out, int iconSize = 48);
         // Start a program by name - "UltraFiler" - looked up next to this
-        // executable first (a build tree, a bundle), then on PATH. On macOS,
+        // executable first (a package, a bundle), then - when this runs from
+        // a CMake build tree - in the tree's other output folders (build/,
+        // build/bin/, their Debug/ ...), then on PATH. On macOS,
         // where every application is a bundle of its own, the <name>.app
         // beside this application's bundle and in ~/Applications and
         // /Applications are tried before PATH. An application hosted in this

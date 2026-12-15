@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminStructureEdit.cpp
+// Version: 0.3.0 - SQL Server: ALTER COLUMN, sp_rename, ADD without COLUMN; defaults refused
 // Version: 0.2.0 - MySQL / MariaDB: MODIFY COLUMN, DROP INDEX ... ON, each step committing on its own
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -158,6 +159,10 @@ bool StructureEdit::CheckColumn(const ColumnDraft& draft, const ColumnDraft* rep
     }
     if (engine_ == SqlEngine::MySql && draft.type.empty()) {
         error = "MySQL needs a type: varchar(80), int, decimal(12,2), datetime…";
+        return false;
+    }
+    if (engine_ == SqlEngine::SqlServer && draft.type.empty()) {
+        error = "SQL Server needs a type: nvarchar(80), int, decimal(12,2), datetime2…";
         return false;
     }
     if (!draft.type.empty() && !CheckSqlFragment(draft.type, "The type", error)) return false;
@@ -371,6 +376,14 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
     const std::string alter = "ALTER TABLE " + target;
     const bool sqlite = engine_ == SqlEngine::Sqlite;
     const bool mysql = engine_ == SqlEngine::MySql;
+    const bool mssql = engine_ == SqlEngine::SqlServer;
+    // sp_rename takes the object as text ([schema].[table]), the new name bare.
+    auto rename = [&](const std::string& object, const std::string& newName, const char* kind) {
+        std::string sql = "EXEC sp_rename " + SqlLiteral(UltraDbValue(object), SqlEngine::SqlServer) + ", " +
+                          SqlLiteral(UltraDbValue(newName), SqlEngine::SqlServer);
+        if (kind) sql += std::string(", '") + kind + "'";
+        return sql;
+    };
     // MySQL commits before and after each ALTER TABLE: no transaction can
     // hold them, so its steps run one by one, outside one.
     const DdlStep::Phase inside = mysql ? DdlStep::Phase::Before : DdlStep::Phase::Inside;
@@ -378,7 +391,7 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
     // 1. Indexes to drop, first: a rebuild does not put them back. MySQL
     // names an index's table, not its schema.
     for (const auto& name : droppedIndexes_)
-        add(inside, mysql ? "DROP INDEX " + quote(name) + " ON " + target : "DROP INDEX " + qualify(name));
+        add(inside, mysql || mssql ? "DROP INDEX " + quote(name) + " ON " + target : "DROP INDEX " + qualify(name));
 
     // 2. Definitions, under the old names.
     if (sqlite && NeedsRebuild()) {
@@ -487,6 +500,27 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
                       : "");
             first = false;
         }
+    } else if (mssql) {
+        // ALTER COLUMN states the type and NULL again; a default is a
+        // constraint of its own, with a name the server chose.
+        for (size_t i = 0; i < columns_.size(); ++i) {
+            const ColumnDraft& draft = columns_[i];
+            const UltraDbColumnSchema* original = Original(i);
+            if (!original || draft.dropped || !DefinitionChanged(i)) continue;
+            const ColumnDraft was = DraftOf(*original);
+            if (draft.hasDefault != was.hasDefault ||
+                (draft.hasDefault && draft.defaultExpression != was.defaultExpression)) {
+                result = UltraDbResult::Error(
+                    UltraDbResultCode::Unsupported,
+                    "SQL Server keeps a column's default as a named constraint: change the default of " +
+                        draft.origin + " with ALTER TABLE ... DROP CONSTRAINT / ADD CONSTRAINT ... DEFAULT in the "
+                        "SQL tab.");
+                break;
+            }
+            if (draft.type != was.type || draft.notNull != was.notNull)
+                add(inside, alter + " ALTER COLUMN " + quote(draft.origin) + " " + draft.type +
+                                (draft.notNull ? " NOT NULL" : " NULL"));
+        }
     } else if (!sqlite) {
         for (size_t i = 0; i < columns_.size(); ++i) {
             const ColumnDraft& draft = columns_[i];
@@ -516,7 +550,8 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
     // 3. Renames, 4. drops, 5. new columns.
     for (const auto& draft : columns_) {
         if (!draft.origin.empty() && !draft.dropped && draft.name != draft.origin)
-            add(inside, alter + " RENAME COLUMN " + quote(draft.origin) + " TO " + quote(draft.name));
+            add(inside, mssql ? rename(target + "." + quote(draft.origin), draft.name, "COLUMN")
+                              : alter + " RENAME COLUMN " + quote(draft.origin) + " TO " + quote(draft.name));
     }
     for (const auto& draft : columns_) {
         if (!draft.origin.empty() && draft.dropped)
@@ -524,7 +559,7 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
     }
     for (const auto& draft : columns_) {
         if (draft.origin.empty())
-            add(inside, alter + " ADD COLUMN " + ColumnDefinition(draft, quote(draft.name)));
+            add(inside, alter + (mssql ? " ADD " : " ADD COLUMN ") + ColumnDefinition(draft, quote(draft.name)));
     }
 
     // 6. New indexes. SQLite puts the schema on the index's name, PostgreSQL
@@ -540,7 +575,9 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
 
     // 7. The table's own name, last.
     const std::string finalName = newName_.empty() ? table_.name : newName_;
-    if (!newName_.empty()) add(inside, alter + " RENAME TO " + quote(newName_));
+    if (!newName_.empty())
+        add(inside, mssql ? rename(target, newName_, nullptr)
+                          : alter + " RENAME TO " + quote(newName_));
 
     // The rebuild ran with foreign keys off: nothing may refer to a row that is not there.
     if (sqlite && NeedsRebuild() && source.foreignKeys) {

@@ -155,6 +155,26 @@ AppearanceSettings settings = AppearanceSettings::Parse("look=dark\nscale=1.25\n
 bool applied = settings.ApplyTo(host);                 // dark, scale 1.25, source "default+settings"
 ```
 
+### One application's own file
+
+`Appearance.<App>.conf` beside it holds the same choices for one application
+alone - in practice its `look` (`UltraCanvasApplication::SetAppLook`, the
+control of [`UltraCanvasAppLookChoice.md`](UltraCanvasAppLookChoice.md)).
+The application applies it after `Appearance.conf` and before the override,
+so the order is the host, `Appearance.conf`, `Appearance.<App>.conf`,
+`ULTRACANVAS_HOST_APPEARANCE`; the source gains `+app`
+(`linux:gsettings+app`, `default+settings+app+override`). `<App>` is the name
+given to `Initialize`; a path (`argv[0]`) counts by its last part, without
+`.exe`. The file is watched like `Appearance.conf`.
+
+```cpp
+HostAppearance host = DefaultHostAppearance();
+AppearanceSettings own = AppearanceSettings::LoadFor("UltraMail");   // Appearance.UltraMail.conf, or the defaults
+own.look = "dark";
+bool applied = own.ApplyTo(host, "+app");                            // dark, source "default+app"
+std::string name = AppearanceSettings::FileNameFor("UltraMail");     // "Appearance.UltraMail.conf"
+```
+
 ## The pure half
 
 The header holds what a test can hold without a desktop: the value, the

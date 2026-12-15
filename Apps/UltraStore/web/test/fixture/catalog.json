@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "generated": "2026-11-14T19:25:29Z",
+  "generated": "2026-12-07T19:25:31Z",
   "sequence": 1,
   "trusted_keys": [
-    "0028b0498a4572845697cee27f2b10342b1a92d8ed68c8de89cb37878a9555bf"
+    "b8f68ddfed4c97330df894d537848aa44ba0de0d934ce8c3742d0f7f521fad3a"
   ],
   "publishers": [
     {
@@ -28,9 +28,9 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/702bb719d7317d6b0d933b6a3e9e9e7d7e62c8007367ff644baa633c121b7725.zip",
+              "url": "https://store.example/packages/34d515703c34dd2c26012edcb117397b550edec4f1ebf08a9ffdf1f6f53c3e22.zip",
               "size": 197,
-              "sha256": "702bb719d7317d6b0d933b6a3e9e9e7d7e62c8007367ff644baa633c121b7725"
+              "sha256": "34d515703c34dd2c26012edcb117397b550edec4f1ebf08a9ffdf1f6f53c3e22"
             }
           ]
         }
@@ -56,22 +56,91 @@
       ],
       "license": "MIT",
       "homepage": "https://ultraos.eu",
-      "icon": "media/org.ultraos.anchorpoint/AnchorPoint.png",
+      "icon": "media/org.ultraos.anchorpoint/AnchorPoint-256.webp",
       "icon_variants": [
+        {
+          "format": "avif",
+          "width": 64,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-64.avif",
+          "height": 64
+        },
         {
           "format": "webp",
           "width": 64,
-          "url": "media/org.ultraos.anchorpoint/AnchorPoint-64.webp"
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-64.webp",
+          "height": 64
+        },
+        {
+          "format": "avif",
+          "width": 72,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-72.avif",
+          "height": 72
+        },
+        {
+          "format": "webp",
+          "width": 72,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-72.webp",
+          "height": 72
+        },
+        {
+          "format": "avif",
+          "width": 112,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-112.avif",
+          "height": 112
+        },
+        {
+          "format": "webp",
+          "width": 112,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-112.webp",
+          "height": 112
+        },
+        {
+          "format": "avif",
+          "width": 128,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-128.avif",
+          "height": 128
         },
         {
           "format": "webp",
           "width": 128,
-          "url": "media/org.ultraos.anchorpoint/AnchorPoint-128.webp"
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-128.webp",
+          "height": 128
+        },
+        {
+          "format": "avif",
+          "width": 144,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-144.avif",
+          "height": 144
+        },
+        {
+          "format": "webp",
+          "width": 144,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-144.webp",
+          "height": 144
+        },
+        {
+          "format": "avif",
+          "width": 224,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-224.avif",
+          "height": 224
+        },
+        {
+          "format": "webp",
+          "width": 224,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-224.webp",
+          "height": 224
+        },
+        {
+          "format": "avif",
+          "width": 256,
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-256.avif",
+          "height": 256
         },
         {
           "format": "webp",
           "width": 256,
-          "url": "media/org.ultraos.anchorpoint/AnchorPoint-256.webp"
+          "url": "media/org.ultraos.anchorpoint/AnchorPoint-256.webp",
+          "height": 256
         }
       ],
       "open_source": true,
@@ -94,27 +163,27 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/eb0e9446bf733d8f8bd82f158ca5523a654763b3e285d690294cf4e53823739c.zip",
+              "url": "https://store.example/packages/2323e33ddf5d1395743c45e81546f2e589869bde4d74ea08aae60f647cb09621.zip",
               "size": 173,
-              "sha256": "eb0e9446bf733d8f8bd82f158ca5523a654763b3e285d690294cf4e53823739c",
+              "sha256": "2323e33ddf5d1395743c45e81546f2e589869bde4d74ea08aae60f647cb09621",
               "entry": "anchorpoint/README.txt"
             },
             {
               "os": "windows",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/eb0e9446bf733d8f8bd82f158ca5523a654763b3e285d690294cf4e53823739c.zip",
+              "url": "https://store.example/packages/2323e33ddf5d1395743c45e81546f2e589869bde4d74ea08aae60f647cb09621.zip",
               "size": 173,
-              "sha256": "eb0e9446bf733d8f8bd82f158ca5523a654763b3e285d690294cf4e53823739c",
+              "sha256": "2323e33ddf5d1395743c45e81546f2e589869bde4d74ea08aae60f647cb09621",
               "entry": "anchorpoint/README.txt"
             },
             {
               "os": "macos",
               "arch": "arm64",
               "format": "zip",
-              "url": "https://store.example/packages/eb0e9446bf733d8f8bd82f158ca5523a654763b3e285d690294cf4e53823739c.zip",
+              "url": "https://store.example/packages/2323e33ddf5d1395743c45e81546f2e589869bde4d74ea08aae60f647cb09621.zip",
               "size": 173,
-              "sha256": "eb0e9446bf733d8f8bd82f158ca5523a654763b3e285d690294cf4e53823739c",
+              "sha256": "2323e33ddf5d1395743c45e81546f2e589869bde4d74ea08aae60f647cb09621",
               "entry": "anchorpoint/README.txt"
             }
           ]
@@ -139,22 +208,91 @@
       ],
       "license": "MIT",
       "homepage": "https://ultraos.eu",
-      "icon": "media/org.ultraos.artcreator/ArtCreator.png",
+      "icon": "media/org.ultraos.artcreator/ArtCreator-256.webp",
       "icon_variants": [
+        {
+          "format": "avif",
+          "width": 64,
+          "url": "media/org.ultraos.artcreator/ArtCreator-64.avif",
+          "height": 64
+        },
         {
           "format": "webp",
           "width": 64,
-          "url": "media/org.ultraos.artcreator/ArtCreator-64.webp"
+          "url": "media/org.ultraos.artcreator/ArtCreator-64.webp",
+          "height": 64
+        },
+        {
+          "format": "avif",
+          "width": 72,
+          "url": "media/org.ultraos.artcreator/ArtCreator-72.avif",
+          "height": 72
+        },
+        {
+          "format": "webp",
+          "width": 72,
+          "url": "media/org.ultraos.artcreator/ArtCreator-72.webp",
+          "height": 72
+        },
+        {
+          "format": "avif",
+          "width": 112,
+          "url": "media/org.ultraos.artcreator/ArtCreator-112.avif",
+          "height": 112
+        },
+        {
+          "format": "webp",
+          "width": 112,
+          "url": "media/org.ultraos.artcreator/ArtCreator-112.webp",
+          "height": 112
+        },
+        {
+          "format": "avif",
+          "width": 128,
+          "url": "media/org.ultraos.artcreator/ArtCreator-128.avif",
+          "height": 128
         },
         {
           "format": "webp",
           "width": 128,
-          "url": "media/org.ultraos.artcreator/ArtCreator-128.webp"
+          "url": "media/org.ultraos.artcreator/ArtCreator-128.webp",
+          "height": 128
+        },
+        {
+          "format": "avif",
+          "width": 144,
+          "url": "media/org.ultraos.artcreator/ArtCreator-144.avif",
+          "height": 144
+        },
+        {
+          "format": "webp",
+          "width": 144,
+          "url": "media/org.ultraos.artcreator/ArtCreator-144.webp",
+          "height": 144
+        },
+        {
+          "format": "avif",
+          "width": 224,
+          "url": "media/org.ultraos.artcreator/ArtCreator-224.avif",
+          "height": 224
+        },
+        {
+          "format": "webp",
+          "width": 224,
+          "url": "media/org.ultraos.artcreator/ArtCreator-224.webp",
+          "height": 224
+        },
+        {
+          "format": "avif",
+          "width": 256,
+          "url": "media/org.ultraos.artcreator/ArtCreator-256.avif",
+          "height": 256
         },
         {
           "format": "webp",
           "width": 256,
-          "url": "media/org.ultraos.artcreator/ArtCreator-256.webp"
+          "url": "media/org.ultraos.artcreator/ArtCreator-256.webp",
+          "height": 256
         }
       ],
       "pricing": {
@@ -188,27 +326,27 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/restricted/82764e1302cd184ec6ec32e9811e3fbbb3bef1b5e5240e28927bd47b6bfce612.zip",
+              "url": "https://store.example/restricted/3b8f9c18c707c5e650945222bb6710c9aa21de4236c59792f7bc5c028aa18726.zip",
               "size": 170,
-              "sha256": "82764e1302cd184ec6ec32e9811e3fbbb3bef1b5e5240e28927bd47b6bfce612",
+              "sha256": "3b8f9c18c707c5e650945222bb6710c9aa21de4236c59792f7bc5c028aa18726",
               "entry": "artcreator/README.txt"
             },
             {
               "os": "windows",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/restricted/82764e1302cd184ec6ec32e9811e3fbbb3bef1b5e5240e28927bd47b6bfce612.zip",
+              "url": "https://store.example/restricted/3b8f9c18c707c5e650945222bb6710c9aa21de4236c59792f7bc5c028aa18726.zip",
               "size": 170,
-              "sha256": "82764e1302cd184ec6ec32e9811e3fbbb3bef1b5e5240e28927bd47b6bfce612",
+              "sha256": "3b8f9c18c707c5e650945222bb6710c9aa21de4236c59792f7bc5c028aa18726",
               "entry": "artcreator/README.txt"
             },
             {
               "os": "macos",
               "arch": "arm64",
               "format": "zip",
-              "url": "https://store.example/restricted/82764e1302cd184ec6ec32e9811e3fbbb3bef1b5e5240e28927bd47b6bfce612.zip",
+              "url": "https://store.example/restricted/3b8f9c18c707c5e650945222bb6710c9aa21de4236c59792f7bc5c028aa18726.zip",
               "size": 170,
-              "sha256": "82764e1302cd184ec6ec32e9811e3fbbb3bef1b5e5240e28927bd47b6bfce612",
+              "sha256": "3b8f9c18c707c5e650945222bb6710c9aa21de4236c59792f7bc5c028aa18726",
               "entry": "artcreator/README.txt"
             }
           ]
@@ -233,22 +371,91 @@
       ],
       "license": "MIT",
       "homepage": "https://ultraos.eu",
-      "icon": "media/org.ultraos.texter/Texter.png",
+      "icon": "media/org.ultraos.texter/Texter-256.webp",
       "icon_variants": [
+        {
+          "format": "avif",
+          "width": 64,
+          "url": "media/org.ultraos.texter/Texter-64.avif",
+          "height": 64
+        },
         {
           "format": "webp",
           "width": 64,
-          "url": "media/org.ultraos.texter/Texter-64.webp"
+          "url": "media/org.ultraos.texter/Texter-64.webp",
+          "height": 64
+        },
+        {
+          "format": "avif",
+          "width": 72,
+          "url": "media/org.ultraos.texter/Texter-72.avif",
+          "height": 72
+        },
+        {
+          "format": "webp",
+          "width": 72,
+          "url": "media/org.ultraos.texter/Texter-72.webp",
+          "height": 72
+        },
+        {
+          "format": "avif",
+          "width": 112,
+          "url": "media/org.ultraos.texter/Texter-112.avif",
+          "height": 112
+        },
+        {
+          "format": "webp",
+          "width": 112,
+          "url": "media/org.ultraos.texter/Texter-112.webp",
+          "height": 112
+        },
+        {
+          "format": "avif",
+          "width": 128,
+          "url": "media/org.ultraos.texter/Texter-128.avif",
+          "height": 128
         },
         {
           "format": "webp",
           "width": 128,
-          "url": "media/org.ultraos.texter/Texter-128.webp"
+          "url": "media/org.ultraos.texter/Texter-128.webp",
+          "height": 128
+        },
+        {
+          "format": "avif",
+          "width": 144,
+          "url": "media/org.ultraos.texter/Texter-144.avif",
+          "height": 144
+        },
+        {
+          "format": "webp",
+          "width": 144,
+          "url": "media/org.ultraos.texter/Texter-144.webp",
+          "height": 144
+        },
+        {
+          "format": "avif",
+          "width": 224,
+          "url": "media/org.ultraos.texter/Texter-224.avif",
+          "height": 224
+        },
+        {
+          "format": "webp",
+          "width": 224,
+          "url": "media/org.ultraos.texter/Texter-224.webp",
+          "height": 224
+        },
+        {
+          "format": "avif",
+          "width": 256,
+          "url": "media/org.ultraos.texter/Texter-256.avif",
+          "height": 256
         },
         {
           "format": "webp",
           "width": 256,
-          "url": "media/org.ultraos.texter/Texter-256.webp"
+          "url": "media/org.ultraos.texter/Texter-256.webp",
+          "height": 256
         }
       ],
       "open_source": true,
@@ -271,27 +478,27 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/9223d65efceeee4b10921050af96ea456a63874405c6127c4212dc4ebbe143e0.zip",
+              "url": "https://store.example/packages/8824bebabbcffc7699df0d42807b733c6a544950b272bd57db077d8ad905ae1c.zip",
               "size": 158,
-              "sha256": "9223d65efceeee4b10921050af96ea456a63874405c6127c4212dc4ebbe143e0",
+              "sha256": "8824bebabbcffc7699df0d42807b733c6a544950b272bd57db077d8ad905ae1c",
               "entry": "texter/README.txt"
             },
             {
               "os": "windows",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/9223d65efceeee4b10921050af96ea456a63874405c6127c4212dc4ebbe143e0.zip",
+              "url": "https://store.example/packages/8824bebabbcffc7699df0d42807b733c6a544950b272bd57db077d8ad905ae1c.zip",
               "size": 158,
-              "sha256": "9223d65efceeee4b10921050af96ea456a63874405c6127c4212dc4ebbe143e0",
+              "sha256": "8824bebabbcffc7699df0d42807b733c6a544950b272bd57db077d8ad905ae1c",
               "entry": "texter/README.txt"
             },
             {
               "os": "macos",
               "arch": "arm64",
               "format": "zip",
-              "url": "https://store.example/packages/9223d65efceeee4b10921050af96ea456a63874405c6127c4212dc4ebbe143e0.zip",
+              "url": "https://store.example/packages/8824bebabbcffc7699df0d42807b733c6a544950b272bd57db077d8ad905ae1c.zip",
               "size": 158,
-              "sha256": "9223d65efceeee4b10921050af96ea456a63874405c6127c4212dc4ebbe143e0",
+              "sha256": "8824bebabbcffc7699df0d42807b733c6a544950b272bd57db077d8ad905ae1c",
               "entry": "texter/README.txt"
             }
           ]
@@ -316,22 +523,91 @@
       ],
       "license": "MIT",
       "homepage": "https://ultraos.eu",
-      "icon": "media/org.ultraos.ultrafiler/UltraFiler.png",
+      "icon": "media/org.ultraos.ultrafiler/UltraFiler-256.webp",
       "icon_variants": [
+        {
+          "format": "avif",
+          "width": 64,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-64.avif",
+          "height": 64
+        },
         {
           "format": "webp",
           "width": 64,
-          "url": "media/org.ultraos.ultrafiler/UltraFiler-64.webp"
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-64.webp",
+          "height": 64
+        },
+        {
+          "format": "avif",
+          "width": 72,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-72.avif",
+          "height": 72
+        },
+        {
+          "format": "webp",
+          "width": 72,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-72.webp",
+          "height": 72
+        },
+        {
+          "format": "avif",
+          "width": 112,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-112.avif",
+          "height": 112
+        },
+        {
+          "format": "webp",
+          "width": 112,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-112.webp",
+          "height": 112
+        },
+        {
+          "format": "avif",
+          "width": 128,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-128.avif",
+          "height": 128
         },
         {
           "format": "webp",
           "width": 128,
-          "url": "media/org.ultraos.ultrafiler/UltraFiler-128.webp"
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-128.webp",
+          "height": 128
+        },
+        {
+          "format": "avif",
+          "width": 144,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-144.avif",
+          "height": 144
+        },
+        {
+          "format": "webp",
+          "width": 144,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-144.webp",
+          "height": 144
+        },
+        {
+          "format": "avif",
+          "width": 224,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-224.avif",
+          "height": 224
+        },
+        {
+          "format": "webp",
+          "width": 224,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-224.webp",
+          "height": 224
+        },
+        {
+          "format": "avif",
+          "width": 256,
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-256.avif",
+          "height": 256
         },
         {
           "format": "webp",
           "width": 256,
-          "url": "media/org.ultraos.ultrafiler/UltraFiler-256.webp"
+          "url": "media/org.ultraos.ultrafiler/UltraFiler-256.webp",
+          "height": 256
         }
       ],
       "open_source": true,
@@ -354,27 +630,27 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/b8877fd127ab81f549c835be75a66d932df4086451675477ed8500a2178ddeda.zip",
+              "url": "https://store.example/packages/549b2c1cb4a8618513df399afb5b6deabef39a668bab34df9282d17ba68e26b4.zip",
               "size": 170,
-              "sha256": "b8877fd127ab81f549c835be75a66d932df4086451675477ed8500a2178ddeda",
+              "sha256": "549b2c1cb4a8618513df399afb5b6deabef39a668bab34df9282d17ba68e26b4",
               "entry": "ultrafiler/README.txt"
             },
             {
               "os": "windows",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/b8877fd127ab81f549c835be75a66d932df4086451675477ed8500a2178ddeda.zip",
+              "url": "https://store.example/packages/549b2c1cb4a8618513df399afb5b6deabef39a668bab34df9282d17ba68e26b4.zip",
               "size": 170,
-              "sha256": "b8877fd127ab81f549c835be75a66d932df4086451675477ed8500a2178ddeda",
+              "sha256": "549b2c1cb4a8618513df399afb5b6deabef39a668bab34df9282d17ba68e26b4",
               "entry": "ultrafiler/README.txt"
             },
             {
               "os": "macos",
               "arch": "arm64",
               "format": "zip",
-              "url": "https://store.example/packages/b8877fd127ab81f549c835be75a66d932df4086451675477ed8500a2178ddeda.zip",
+              "url": "https://store.example/packages/549b2c1cb4a8618513df399afb5b6deabef39a668bab34df9282d17ba68e26b4.zip",
               "size": 170,
-              "sha256": "b8877fd127ab81f549c835be75a66d932df4086451675477ed8500a2178ddeda",
+              "sha256": "549b2c1cb4a8618513df399afb5b6deabef39a668bab34df9282d17ba68e26b4",
               "entry": "ultrafiler/README.txt"
             }
           ]
@@ -399,38 +675,145 @@
       ],
       "license": "MIT",
       "homepage": "https://ultraos.eu",
-      "icon": "media/org.ultraos.ultramail/UltraMail.png",
+      "icon": "media/org.ultraos.ultramail/UltraMail-255.webp",
       "screenshots": [
-        "media/org.ultraos.ultramail/shot-mail.png"
+        "media/org.ultraos.ultramail/shot-mail-1400.webp"
       ],
       "icon_variants": [
         {
+          "format": "avif",
+          "width": 64,
+          "url": "media/org.ultraos.ultramail/UltraMail-64.avif",
+          "height": 64
+        },
+        {
           "format": "webp",
           "width": 64,
-          "url": "media/org.ultraos.ultramail/UltraMail-64.webp"
+          "url": "media/org.ultraos.ultramail/UltraMail-64.webp",
+          "height": 64
+        },
+        {
+          "format": "avif",
+          "width": 72,
+          "url": "media/org.ultraos.ultramail/UltraMail-72.avif",
+          "height": 72
+        },
+        {
+          "format": "webp",
+          "width": 72,
+          "url": "media/org.ultraos.ultramail/UltraMail-72.webp",
+          "height": 72
+        },
+        {
+          "format": "avif",
+          "width": 112,
+          "url": "media/org.ultraos.ultramail/UltraMail-112.avif",
+          "height": 112
+        },
+        {
+          "format": "webp",
+          "width": 112,
+          "url": "media/org.ultraos.ultramail/UltraMail-112.webp",
+          "height": 112
+        },
+        {
+          "format": "avif",
+          "width": 128,
+          "url": "media/org.ultraos.ultramail/UltraMail-128.avif",
+          "height": 129
         },
         {
           "format": "webp",
           "width": 128,
-          "url": "media/org.ultraos.ultramail/UltraMail-128.webp"
+          "url": "media/org.ultraos.ultramail/UltraMail-128.webp",
+          "height": 129
+        },
+        {
+          "format": "avif",
+          "width": 144,
+          "url": "media/org.ultraos.ultramail/UltraMail-144.avif",
+          "height": 145
         },
         {
           "format": "webp",
-          "width": 256,
-          "url": "media/org.ultraos.ultramail/UltraMail-256.webp"
+          "width": 144,
+          "url": "media/org.ultraos.ultramail/UltraMail-144.webp",
+          "height": 145
+        },
+        {
+          "format": "avif",
+          "width": 224,
+          "url": "media/org.ultraos.ultramail/UltraMail-224.avif",
+          "height": 225
+        },
+        {
+          "format": "webp",
+          "width": 224,
+          "url": "media/org.ultraos.ultramail/UltraMail-224.webp",
+          "height": 225
+        },
+        {
+          "format": "avif",
+          "width": 255,
+          "url": "media/org.ultraos.ultramail/UltraMail-255.avif",
+          "height": 256
+        },
+        {
+          "format": "webp",
+          "width": 255,
+          "url": "media/org.ultraos.ultramail/UltraMail-255.webp",
+          "height": 256
         }
       ],
       "screenshot_variants": [
         [
           {
+            "format": "avif",
+            "width": 560,
+            "url": "media/org.ultraos.ultramail/shot-mail-560.avif",
+            "height": 360
+          },
+          {
             "format": "webp",
             "width": 560,
-            "url": "media/org.ultraos.ultramail/shot-mail-560.webp"
+            "url": "media/org.ultraos.ultramail/shot-mail-560.webp",
+            "height": 360
+          },
+          {
+            "format": "avif",
+            "width": 1120,
+            "url": "media/org.ultraos.ultramail/shot-mail-1120.avif",
+            "height": 720
           },
           {
             "format": "webp",
             "width": 1120,
-            "url": "media/org.ultraos.ultramail/shot-mail-1120.webp"
+            "url": "media/org.ultraos.ultramail/shot-mail-1120.webp",
+            "height": 720
+          },
+          {
+            "format": "avif",
+            "width": 1280,
+            "url": "media/org.ultraos.ultramail/shot-mail-1280.avif",
+            "height": 823
+          },
+          {
+            "format": "webp",
+            "width": 1280,
+            "url": "media/org.ultraos.ultramail/shot-mail-1280.webp",
+            "height": 823
+          },
+          {
+            "format": "avif",
+            "width": 1400,
+            "url": "media/org.ultraos.ultramail/shot-mail-1400.avif",
+            "height": 900
+          },
+          {
+            "format": "webp",
+            "width": 1400,
+            "url": "media/org.ultraos.ultramail/shot-mail-1400.webp",
+            "height": 900
           }
         ]
       ],
@@ -455,27 +838,27 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/91a9debead90df1111fe0c7dc3cc7a0eca2a508a37377e8b7294a9636891f4f5.zip",
+              "url": "https://store.example/packages/50e9598986d73f91998f3cf0bce60df45956e68e9e917b8c58a0be5e2fd9d953.zip",
               "size": 167,
-              "sha256": "91a9debead90df1111fe0c7dc3cc7a0eca2a508a37377e8b7294a9636891f4f5",
+              "sha256": "50e9598986d73f91998f3cf0bce60df45956e68e9e917b8c58a0be5e2fd9d953",
               "entry": "ultramail/README.txt"
             },
             {
               "os": "windows",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/91a9debead90df1111fe0c7dc3cc7a0eca2a508a37377e8b7294a9636891f4f5.zip",
+              "url": "https://store.example/packages/50e9598986d73f91998f3cf0bce60df45956e68e9e917b8c58a0be5e2fd9d953.zip",
               "size": 167,
-              "sha256": "91a9debead90df1111fe0c7dc3cc7a0eca2a508a37377e8b7294a9636891f4f5",
+              "sha256": "50e9598986d73f91998f3cf0bce60df45956e68e9e917b8c58a0be5e2fd9d953",
               "entry": "ultramail/README.txt"
             },
             {
               "os": "macos",
               "arch": "arm64",
               "format": "zip",
-              "url": "https://store.example/packages/91a9debead90df1111fe0c7dc3cc7a0eca2a508a37377e8b7294a9636891f4f5.zip",
+              "url": "https://store.example/packages/50e9598986d73f91998f3cf0bce60df45956e68e9e917b8c58a0be5e2fd9d953.zip",
               "size": 167,
-              "sha256": "91a9debead90df1111fe0c7dc3cc7a0eca2a508a37377e8b7294a9636891f4f5",
+              "sha256": "50e9598986d73f91998f3cf0bce60df45956e68e9e917b8c58a0be5e2fd9d953",
               "entry": "ultramail/README.txt"
             }
           ]
@@ -500,38 +883,145 @@
       ],
       "license": "MIT",
       "homepage": "https://ultraos.eu",
-      "icon": "media/org.ultraos.ultrapaint/UltraPaint.png",
+      "icon": "media/org.ultraos.ultrapaint/UltraPaint-256.webp",
       "screenshots": [
-        "media/org.ultraos.ultrapaint/shot-paint.png"
+        "media/org.ultraos.ultrapaint/shot-paint-1400.webp"
       ],
       "icon_variants": [
         {
+          "format": "avif",
+          "width": 64,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-64.avif",
+          "height": 64
+        },
+        {
           "format": "webp",
           "width": 64,
-          "url": "media/org.ultraos.ultrapaint/UltraPaint-64.webp"
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-64.webp",
+          "height": 64
+        },
+        {
+          "format": "avif",
+          "width": 72,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-72.avif",
+          "height": 72
+        },
+        {
+          "format": "webp",
+          "width": 72,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-72.webp",
+          "height": 72
+        },
+        {
+          "format": "avif",
+          "width": 112,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-112.avif",
+          "height": 112
+        },
+        {
+          "format": "webp",
+          "width": 112,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-112.webp",
+          "height": 112
+        },
+        {
+          "format": "avif",
+          "width": 128,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-128.avif",
+          "height": 128
         },
         {
           "format": "webp",
           "width": 128,
-          "url": "media/org.ultraos.ultrapaint/UltraPaint-128.webp"
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-128.webp",
+          "height": 128
+        },
+        {
+          "format": "avif",
+          "width": 144,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-144.avif",
+          "height": 144
+        },
+        {
+          "format": "webp",
+          "width": 144,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-144.webp",
+          "height": 144
+        },
+        {
+          "format": "avif",
+          "width": 224,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-224.avif",
+          "height": 224
+        },
+        {
+          "format": "webp",
+          "width": 224,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-224.webp",
+          "height": 224
+        },
+        {
+          "format": "avif",
+          "width": 256,
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-256.avif",
+          "height": 256
         },
         {
           "format": "webp",
           "width": 256,
-          "url": "media/org.ultraos.ultrapaint/UltraPaint-256.webp"
+          "url": "media/org.ultraos.ultrapaint/UltraPaint-256.webp",
+          "height": 256
         }
       ],
       "screenshot_variants": [
         [
           {
+            "format": "avif",
+            "width": 560,
+            "url": "media/org.ultraos.ultrapaint/shot-paint-560.avif",
+            "height": 360
+          },
+          {
             "format": "webp",
             "width": 560,
-            "url": "media/org.ultraos.ultrapaint/shot-paint-560.webp"
+            "url": "media/org.ultraos.ultrapaint/shot-paint-560.webp",
+            "height": 360
+          },
+          {
+            "format": "avif",
+            "width": 1120,
+            "url": "media/org.ultraos.ultrapaint/shot-paint-1120.avif",
+            "height": 720
           },
           {
             "format": "webp",
             "width": 1120,
-            "url": "media/org.ultraos.ultrapaint/shot-paint-1120.webp"
+            "url": "media/org.ultraos.ultrapaint/shot-paint-1120.webp",
+            "height": 720
+          },
+          {
+            "format": "avif",
+            "width": 1280,
+            "url": "media/org.ultraos.ultrapaint/shot-paint-1280.avif",
+            "height": 823
+          },
+          {
+            "format": "webp",
+            "width": 1280,
+            "url": "media/org.ultraos.ultrapaint/shot-paint-1280.webp",
+            "height": 823
+          },
+          {
+            "format": "avif",
+            "width": 1400,
+            "url": "media/org.ultraos.ultrapaint/shot-paint-1400.avif",
+            "height": 900
+          },
+          {
+            "format": "webp",
+            "width": 1400,
+            "url": "media/org.ultraos.ultrapaint/shot-paint-1400.webp",
+            "height": 900
           }
         ]
       ],
@@ -556,27 +1046,27 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/8f37863cd58323ced06d5d167bddd5ceeaf58171dff2cb705ab525e4fdfc671b.zip",
+              "url": "https://store.example/packages/69336b320e3cdac0d087f5a66232e28d2499fb8ab8a48b8101a7350a8b4dd1d3.zip",
               "size": 170,
-              "sha256": "8f37863cd58323ced06d5d167bddd5ceeaf58171dff2cb705ab525e4fdfc671b",
+              "sha256": "69336b320e3cdac0d087f5a66232e28d2499fb8ab8a48b8101a7350a8b4dd1d3",
               "entry": "ultrapaint/README.txt"
             },
             {
               "os": "windows",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/8f37863cd58323ced06d5d167bddd5ceeaf58171dff2cb705ab525e4fdfc671b.zip",
+              "url": "https://store.example/packages/69336b320e3cdac0d087f5a66232e28d2499fb8ab8a48b8101a7350a8b4dd1d3.zip",
               "size": 170,
-              "sha256": "8f37863cd58323ced06d5d167bddd5ceeaf58171dff2cb705ab525e4fdfc671b",
+              "sha256": "69336b320e3cdac0d087f5a66232e28d2499fb8ab8a48b8101a7350a8b4dd1d3",
               "entry": "ultrapaint/README.txt"
             },
             {
               "os": "macos",
               "arch": "arm64",
               "format": "zip",
-              "url": "https://store.example/packages/8f37863cd58323ced06d5d167bddd5ceeaf58171dff2cb705ab525e4fdfc671b.zip",
+              "url": "https://store.example/packages/69336b320e3cdac0d087f5a66232e28d2499fb8ab8a48b8101a7350a8b4dd1d3.zip",
               "size": 170,
-              "sha256": "8f37863cd58323ced06d5d167bddd5ceeaf58171dff2cb705ab525e4fdfc671b",
+              "sha256": "69336b320e3cdac0d087f5a66232e28d2499fb8ab8a48b8101a7350a8b4dd1d3",
               "entry": "ultrapaint/README.txt"
             }
           ]
@@ -601,22 +1091,91 @@
       ],
       "license": "MIT",
       "homepage": "https://ultraos.eu",
-      "icon": "media/org.ultraos.ultrapassword/UltraPassword.png",
+      "icon": "media/org.ultraos.ultrapassword/UltraPassword-256.webp",
       "icon_variants": [
+        {
+          "format": "avif",
+          "width": 64,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-64.avif",
+          "height": 64
+        },
         {
           "format": "webp",
           "width": 64,
-          "url": "media/org.ultraos.ultrapassword/UltraPassword-64.webp"
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-64.webp",
+          "height": 64
+        },
+        {
+          "format": "avif",
+          "width": 72,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-72.avif",
+          "height": 72
+        },
+        {
+          "format": "webp",
+          "width": 72,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-72.webp",
+          "height": 72
+        },
+        {
+          "format": "avif",
+          "width": 112,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-112.avif",
+          "height": 112
+        },
+        {
+          "format": "webp",
+          "width": 112,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-112.webp",
+          "height": 112
+        },
+        {
+          "format": "avif",
+          "width": 128,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-128.avif",
+          "height": 128
         },
         {
           "format": "webp",
           "width": 128,
-          "url": "media/org.ultraos.ultrapassword/UltraPassword-128.webp"
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-128.webp",
+          "height": 128
+        },
+        {
+          "format": "avif",
+          "width": 144,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-144.avif",
+          "height": 144
+        },
+        {
+          "format": "webp",
+          "width": 144,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-144.webp",
+          "height": 144
+        },
+        {
+          "format": "avif",
+          "width": 224,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-224.avif",
+          "height": 224
+        },
+        {
+          "format": "webp",
+          "width": 224,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-224.webp",
+          "height": 224
+        },
+        {
+          "format": "avif",
+          "width": 256,
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-256.avif",
+          "height": 256
         },
         {
           "format": "webp",
           "width": 256,
-          "url": "media/org.ultraos.ultrapassword/UltraPassword-256.webp"
+          "url": "media/org.ultraos.ultrapassword/UltraPassword-256.webp",
+          "height": 256
         }
       ],
       "open_source": true,
@@ -639,27 +1198,27 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/15ca7634cdc417743ee85dbb440cadb1f05fc2f69388e6b6cf49fa57958fad82.zip",
+              "url": "https://store.example/packages/e498f34d695c6932127460bd9deea53cc3446409cae269963d1f2ac4aeda1e4e.zip",
               "size": 179,
-              "sha256": "15ca7634cdc417743ee85dbb440cadb1f05fc2f69388e6b6cf49fa57958fad82",
+              "sha256": "e498f34d695c6932127460bd9deea53cc3446409cae269963d1f2ac4aeda1e4e",
               "entry": "ultrapassword/README.txt"
             },
             {
               "os": "windows",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/15ca7634cdc417743ee85dbb440cadb1f05fc2f69388e6b6cf49fa57958fad82.zip",
+              "url": "https://store.example/packages/e498f34d695c6932127460bd9deea53cc3446409cae269963d1f2ac4aeda1e4e.zip",
               "size": 179,
-              "sha256": "15ca7634cdc417743ee85dbb440cadb1f05fc2f69388e6b6cf49fa57958fad82",
+              "sha256": "e498f34d695c6932127460bd9deea53cc3446409cae269963d1f2ac4aeda1e4e",
               "entry": "ultrapassword/README.txt"
             },
             {
               "os": "macos",
               "arch": "arm64",
               "format": "zip",
-              "url": "https://store.example/packages/15ca7634cdc417743ee85dbb440cadb1f05fc2f69388e6b6cf49fa57958fad82.zip",
+              "url": "https://store.example/packages/e498f34d695c6932127460bd9deea53cc3446409cae269963d1f2ac4aeda1e4e.zip",
               "size": 179,
-              "sha256": "15ca7634cdc417743ee85dbb440cadb1f05fc2f69388e6b6cf49fa57958fad82",
+              "sha256": "e498f34d695c6932127460bd9deea53cc3446409cae269963d1f2ac4aeda1e4e",
               "entry": "ultrapassword/README.txt"
             }
           ]
@@ -684,51 +1243,196 @@
       ],
       "license": "MIT",
       "homepage": "https://ultraos.eu",
-      "icon": "media/org.ultraos.ultravideo/UltraVideo.png",
+      "icon": "media/org.ultraos.ultravideo/UltraVideo-256.webp",
       "screenshots": [
-        "media/org.ultraos.ultravideo/shot-timeline.png",
-        "media/org.ultraos.ultravideo/shot-grading.png"
+        "media/org.ultraos.ultravideo/shot-timeline-1400.webp",
+        "media/org.ultraos.ultravideo/shot-grading-1400.webp"
       ],
       "icon_variants": [
         {
+          "format": "avif",
+          "width": 64,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-64.avif",
+          "height": 64
+        },
+        {
           "format": "webp",
           "width": 64,
-          "url": "media/org.ultraos.ultravideo/UltraVideo-64.webp"
+          "url": "media/org.ultraos.ultravideo/UltraVideo-64.webp",
+          "height": 64
+        },
+        {
+          "format": "avif",
+          "width": 72,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-72.avif",
+          "height": 72
+        },
+        {
+          "format": "webp",
+          "width": 72,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-72.webp",
+          "height": 72
+        },
+        {
+          "format": "avif",
+          "width": 112,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-112.avif",
+          "height": 112
+        },
+        {
+          "format": "webp",
+          "width": 112,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-112.webp",
+          "height": 112
+        },
+        {
+          "format": "avif",
+          "width": 128,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-128.avif",
+          "height": 128
         },
         {
           "format": "webp",
           "width": 128,
-          "url": "media/org.ultraos.ultravideo/UltraVideo-128.webp"
+          "url": "media/org.ultraos.ultravideo/UltraVideo-128.webp",
+          "height": 128
+        },
+        {
+          "format": "avif",
+          "width": 144,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-144.avif",
+          "height": 144
+        },
+        {
+          "format": "webp",
+          "width": 144,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-144.webp",
+          "height": 144
+        },
+        {
+          "format": "avif",
+          "width": 224,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-224.avif",
+          "height": 224
+        },
+        {
+          "format": "webp",
+          "width": 224,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-224.webp",
+          "height": 224
+        },
+        {
+          "format": "avif",
+          "width": 256,
+          "url": "media/org.ultraos.ultravideo/UltraVideo-256.avif",
+          "height": 256
         },
         {
           "format": "webp",
           "width": 256,
-          "url": "media/org.ultraos.ultravideo/UltraVideo-256.webp"
+          "url": "media/org.ultraos.ultravideo/UltraVideo-256.webp",
+          "height": 256
         }
       ],
       "screenshot_variants": [
         [
           {
+            "format": "avif",
+            "width": 560,
+            "url": "media/org.ultraos.ultravideo/shot-timeline-560.avif",
+            "height": 360
+          },
+          {
             "format": "webp",
             "width": 560,
-            "url": "media/org.ultraos.ultravideo/shot-timeline-560.webp"
+            "url": "media/org.ultraos.ultravideo/shot-timeline-560.webp",
+            "height": 360
+          },
+          {
+            "format": "avif",
+            "width": 1120,
+            "url": "media/org.ultraos.ultravideo/shot-timeline-1120.avif",
+            "height": 720
           },
           {
             "format": "webp",
             "width": 1120,
-            "url": "media/org.ultraos.ultravideo/shot-timeline-1120.webp"
+            "url": "media/org.ultraos.ultravideo/shot-timeline-1120.webp",
+            "height": 720
+          },
+          {
+            "format": "avif",
+            "width": 1280,
+            "url": "media/org.ultraos.ultravideo/shot-timeline-1280.avif",
+            "height": 823
+          },
+          {
+            "format": "webp",
+            "width": 1280,
+            "url": "media/org.ultraos.ultravideo/shot-timeline-1280.webp",
+            "height": 823
+          },
+          {
+            "format": "avif",
+            "width": 1400,
+            "url": "media/org.ultraos.ultravideo/shot-timeline-1400.avif",
+            "height": 900
+          },
+          {
+            "format": "webp",
+            "width": 1400,
+            "url": "media/org.ultraos.ultravideo/shot-timeline-1400.webp",
+            "height": 900
           }
         ],
         [
           {
+            "format": "avif",
+            "width": 560,
+            "url": "media/org.ultraos.ultravideo/shot-grading-560.avif",
+            "height": 360
+          },
+          {
             "format": "webp",
             "width": 560,
-            "url": "media/org.ultraos.ultravideo/shot-grading-560.webp"
+            "url": "media/org.ultraos.ultravideo/shot-grading-560.webp",
+            "height": 360
+          },
+          {
+            "format": "avif",
+            "width": 1120,
+            "url": "media/org.ultraos.ultravideo/shot-grading-1120.avif",
+            "height": 720
           },
           {
             "format": "webp",
             "width": 1120,
-            "url": "media/org.ultraos.ultravideo/shot-grading-1120.webp"
+            "url": "media/org.ultraos.ultravideo/shot-grading-1120.webp",
+            "height": 720
+          },
+          {
+            "format": "avif",
+            "width": 1280,
+            "url": "media/org.ultraos.ultravideo/shot-grading-1280.avif",
+            "height": 823
+          },
+          {
+            "format": "webp",
+            "width": 1280,
+            "url": "media/org.ultraos.ultravideo/shot-grading-1280.webp",
+            "height": 823
+          },
+          {
+            "format": "avif",
+            "width": 1400,
+            "url": "media/org.ultraos.ultravideo/shot-grading-1400.avif",
+            "height": 900
+          },
+          {
+            "format": "webp",
+            "width": 1400,
+            "url": "media/org.ultraos.ultravideo/shot-grading-1400.webp",
+            "height": 900
           }
         ]
       ],
@@ -764,27 +1468,27 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/restricted/64473bbb5278fcb40adfd4bfe60173bdf4d44093ffdeb8317e3b15f4e25f0e68.zip",
+              "url": "https://store.example/restricted/51dcb236c4a235530bb01b7d232070072ad0de9fbc6896745b3541b73501734c.zip",
               "size": 170,
-              "sha256": "64473bbb5278fcb40adfd4bfe60173bdf4d44093ffdeb8317e3b15f4e25f0e68",
+              "sha256": "51dcb236c4a235530bb01b7d232070072ad0de9fbc6896745b3541b73501734c",
               "entry": "ultravideo/README.txt"
             },
             {
               "os": "windows",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/restricted/64473bbb5278fcb40adfd4bfe60173bdf4d44093ffdeb8317e3b15f4e25f0e68.zip",
+              "url": "https://store.example/restricted/51dcb236c4a235530bb01b7d232070072ad0de9fbc6896745b3541b73501734c.zip",
               "size": 170,
-              "sha256": "64473bbb5278fcb40adfd4bfe60173bdf4d44093ffdeb8317e3b15f4e25f0e68",
+              "sha256": "51dcb236c4a235530bb01b7d232070072ad0de9fbc6896745b3541b73501734c",
               "entry": "ultravideo/README.txt"
             },
             {
               "os": "macos",
               "arch": "arm64",
               "format": "zip",
-              "url": "https://store.example/restricted/64473bbb5278fcb40adfd4bfe60173bdf4d44093ffdeb8317e3b15f4e25f0e68.zip",
+              "url": "https://store.example/restricted/51dcb236c4a235530bb01b7d232070072ad0de9fbc6896745b3541b73501734c.zip",
               "size": 170,
-              "sha256": "64473bbb5278fcb40adfd4bfe60173bdf4d44093ffdeb8317e3b15f4e25f0e68",
+              "sha256": "51dcb236c4a235530bb01b7d232070072ad0de9fbc6896745b3541b73501734c",
               "entry": "ultravideo/README.txt"
             }
           ]
@@ -809,22 +1513,91 @@
       ],
       "license": "MIT",
       "homepage": "https://ultraos.eu",
-      "icon": "media/org.ultraos.ultraviewer/UltraViewer.png",
+      "icon": "media/org.ultraos.ultraviewer/UltraViewer-256.webp",
       "icon_variants": [
+        {
+          "format": "avif",
+          "width": 64,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-64.avif",
+          "height": 64
+        },
         {
           "format": "webp",
           "width": 64,
-          "url": "media/org.ultraos.ultraviewer/UltraViewer-64.webp"
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-64.webp",
+          "height": 64
+        },
+        {
+          "format": "avif",
+          "width": 72,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-72.avif",
+          "height": 72
+        },
+        {
+          "format": "webp",
+          "width": 72,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-72.webp",
+          "height": 72
+        },
+        {
+          "format": "avif",
+          "width": 112,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-112.avif",
+          "height": 112
+        },
+        {
+          "format": "webp",
+          "width": 112,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-112.webp",
+          "height": 112
+        },
+        {
+          "format": "avif",
+          "width": 128,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-128.avif",
+          "height": 128
         },
         {
           "format": "webp",
           "width": 128,
-          "url": "media/org.ultraos.ultraviewer/UltraViewer-128.webp"
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-128.webp",
+          "height": 128
+        },
+        {
+          "format": "avif",
+          "width": 144,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-144.avif",
+          "height": 144
+        },
+        {
+          "format": "webp",
+          "width": 144,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-144.webp",
+          "height": 144
+        },
+        {
+          "format": "avif",
+          "width": 224,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-224.avif",
+          "height": 224
+        },
+        {
+          "format": "webp",
+          "width": 224,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-224.webp",
+          "height": 224
+        },
+        {
+          "format": "avif",
+          "width": 256,
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-256.avif",
+          "height": 256
         },
         {
           "format": "webp",
           "width": 256,
-          "url": "media/org.ultraos.ultraviewer/UltraViewer-256.webp"
+          "url": "media/org.ultraos.ultraviewer/UltraViewer-256.webp",
+          "height": 256
         }
       ],
       "open_source": true,
@@ -847,27 +1620,27 @@
               "os": "linux",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/55edab6c7b35ed5451780406e4711b6c36514520fb541c37eb75a1aa3a4f2468.zip",
+              "url": "https://store.example/packages/e789398b16f240d3a9d4b41dff3a9b15e82c7734d9f4c8a549440eab8072800d.zip",
               "size": 173,
-              "sha256": "55edab6c7b35ed5451780406e4711b6c36514520fb541c37eb75a1aa3a4f2468",
+              "sha256": "e789398b16f240d3a9d4b41dff3a9b15e82c7734d9f4c8a549440eab8072800d",
               "entry": "ultraviewer/README.txt"
             },
             {
               "os": "windows",
               "arch": "x86_64",
               "format": "zip",
-              "url": "https://store.example/packages/55edab6c7b35ed5451780406e4711b6c36514520fb541c37eb75a1aa3a4f2468.zip",
+              "url": "https://store.example/packages/e789398b16f240d3a9d4b41dff3a9b15e82c7734d9f4c8a549440eab8072800d.zip",
               "size": 173,
-              "sha256": "55edab6c7b35ed5451780406e4711b6c36514520fb541c37eb75a1aa3a4f2468",
+              "sha256": "e789398b16f240d3a9d4b41dff3a9b15e82c7734d9f4c8a549440eab8072800d",
               "entry": "ultraviewer/README.txt"
             },
             {
               "os": "macos",
               "arch": "arm64",
               "format": "zip",
-              "url": "https://store.example/packages/55edab6c7b35ed5451780406e4711b6c36514520fb541c37eb75a1aa3a4f2468.zip",
+              "url": "https://store.example/packages/e789398b16f240d3a9d4b41dff3a9b15e82c7734d9f4c8a549440eab8072800d.zip",
               "size": 173,
-              "sha256": "55edab6c7b35ed5451780406e4711b6c36514520fb541c37eb75a1aa3a4f2468",
+              "sha256": "e789398b16f240d3a9d4b41dff3a9b15e82c7734d9f4c8a549440eab8072800d",
               "entry": "ultraviewer/README.txt"
             }
           ]

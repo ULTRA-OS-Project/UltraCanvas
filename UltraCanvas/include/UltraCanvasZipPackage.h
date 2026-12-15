@@ -4,9 +4,11 @@
 // library behind a pimpl so consumers never see miniz types.
 // The writer supports the ODF rule that the "mimetype" entry must be the
 // first entry and stored uncompressed.
+// Version: 1.4.0 - ReadEntry refuses an entry larger than the in-memory limit
+//                  (SetMaxEntrySize / GetMaxEntrySize), before allocating for it
 // Version: 1.3.0 - UCZipInflateRaw: a raw deflate stream, as an encrypted ODF entry holds
 // Version: 1.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -41,9 +43,17 @@ public:
 
     bool HasEntry(const std::string& entryName) const;
     // Extracts an entry into text/bytes. Returns false if the entry is
-    // absent or the archive data is corrupt.
+    // absent, the archive data is corrupt, or the entry is larger than
+    // GetMaxEntrySize() - its header's size is a claim a few bytes of
+    // crafted ZIP can make in gigabytes.
     bool ReadEntry(const std::string& entryName, std::string& out) const;
     bool ReadEntry(const std::string& entryName, std::vector<uint8_t>& out) const;
+
+    // The largest entry ReadEntry will unpack, process-wide: the in-memory
+    // limit, which UltraCanvasFileLoader::SetMaxDecompressedSize sets here
+    // too. 2 GiB unless set; 0 restores that. Safe from any thread.
+    static void SetMaxEntrySize(size_t bytes);
+    static size_t GetMaxEntrySize();
     std::vector<std::string> EntryNames() const;
 
     // Reason for the most recent failed call. Empty after success.

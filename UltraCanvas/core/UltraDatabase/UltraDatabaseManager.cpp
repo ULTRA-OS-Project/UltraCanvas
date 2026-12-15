@@ -2,6 +2,8 @@
 // The UltraDatabase manager: driver registry, named-connection registry with
 // lazy opening, and the public UltraDb_* entrypoints for queries, prepared
 // statements, transactions and migrations.
+// Version: 0.7.0 - the SQL Server and MongoDB drivers; the document calls (UltraDatabaseDocument.h);
+//                  the migrations table in the engine's own DDL (CreateVersionTableSql)
 // Version: 0.6.0 - SSH tunnels (UltraDatabaseTunnel.h): opened with a connection, closed with it;
 //                  the server's status for a monitor (UltraDb_ServerStatus)
 // Version: 0.5.0 - the MySQL / MariaDB driver, server administration (UltraDatabaseServer.h)
@@ -52,6 +54,8 @@ void EnsureBuiltins() {
     (void)ultradb_internal::BuiltinSqliteDriver();
     (void)ultradb_internal::BuiltinPostgresDriver();
     (void)ultradb_internal::BuiltinMysqlDriver();
+    (void)ultradb_internal::BuiltinMssqlDriver();
+    (void)ultradb_internal::BuiltinMongoDriver();
     (void)ultradb_internal::BuiltinRelayDriver();
 }
 
@@ -749,10 +753,16 @@ UltraDbResult UltraDb_Rollback(UltraDbHandle transaction) {
 
 namespace {
 
+// In the engine's own words (IUltraDbConnection::CreateVersionTableSql).
 UltraDbResult EnsureVersionTable(const std::string& connection) {
-    return UltraDb_Exec(connection,
-        "CREATE TABLE IF NOT EXISTS ultradb_schema_version("
-        "version INTEGER NOT NULL, name TEXT, applied_at TEXT)");
+    std::string sql;
+    {
+        UltraDbResult err;
+        Session conn = Resolve(connection, err);
+        if (!conn) return err;
+        sql = conn->CreateVersionTableSql();
+    }
+    return UltraDb_Exec(connection, sql);
 }
 
 } // namespace
@@ -1096,5 +1106,292 @@ UltraDbResult UltraDb_CloseCursor(UltraDbHandle cursor) {
     // round trip, and other handles should not wait for it. A fetch still
     // running holds its own share and closes it when it returns.
     entry.cursor.reset();
+    return UltraDbResult::Ok();
+}
+
+// ============================================================================
+// Document stores (public, declared in UltraDatabaseDocument.h)
+// ============================================================================
+
+namespace {
+
+struct DocCursorEntry {
+    std::shared_ptr<ConnEntry>              keepAlive;
+    std::shared_ptr<IUltraDbDocumentCursor> cursor;
+};
+std::map<UltraDbHandle, DocCursorEntry>& DocCursorTable() {
+    static auto* t = new std::map<UltraDbHandle, DocCursorEntry>;
+    return *t;
+}
+
+// The document verbs of `connection` for one call; `session` holds it.
+IUltraDbDocumentStore* DocStore(const std::string& connection, Session& session, UltraDbResult& err) {
+    session = Resolve(connection, err);
+    if (!session) return nullptr;
+    IUltraDbDocumentStore* store = session->Documents();
+    if (store == nullptr)
+        err = UltraDbResult::Error(UltraDbResultCode::Unsupported,
+                                   "'" + connection + "' is a " + session->DriverName() +
+                                       " connection: the document calls need a document store (MongoDB)",
+                                   session->DriverName());
+    return store;
+}
+
+// Each of `parts` bound in turn from `params`, which must all be used.
+UltraDbResult BindParts(std::initializer_list<std::pair<const std::string*, std::string*>> parts,
+                        const UltraDbParams& params) {
+    size_t next = 0;
+    for (const auto& part : parts) {
+        UltraDbResult r = UltraDb_DocBindJson(*part.first, params, next, *part.second);
+        if (!r) return r;
+    }
+    if (next != params.size())
+        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
+                                    "the JSON has " + std::to_string(next) + " '?' but " +
+                                        std::to_string(params.size()) + " values were given");
+    return UltraDbResult::Ok();
+}
+
+// What an observer is shown: the call as the mongo shell writes it, with its
+// `?` - never the values.
+std::string DocText(const std::string& collection, const char* verb, const std::string& a,
+                    const std::string& b = std::string()) {
+    std::string text = collection.empty() ? std::string("db.") + verb : "db." + collection + "." + verb;
+    text += "(" + (a.empty() ? std::string("{}") : a);
+    if (!b.empty()) text += ", " + b;
+    return text + ")";
+}
+
+} // namespace
+
+UltraDbResult UltraDb_DocInsert(const std::string& connection, const std::string& collection,
+                                const std::string& document, const UltraDbParams& params, std::string* insertedId) {
+    if (insertedId != nullptr) insertedId->clear();
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    std::string bound;
+    if (store != nullptr) r = BindParts({ { &document, &bound } }, params);
+    UltraDbDocumentWrite written;
+    if (store != nullptr && r) r = store->Insert(collection, { bound }, written);
+    if (r && insertedId != nullptr && !written.insertedIds.empty()) *insertedId = written.insertedIds[0];
+    watch.Report(Kind::Exec, connection, DocText(collection, "insertOne", document), params.size(), 0, false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocInsertMany(const std::string& connection, const std::string& collection,
+                                    const std::string& document, const std::vector<UltraDbParams>& rows,
+                                    UltraDbDocumentWrite& out) {
+    out = UltraDbDocumentWrite{};
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    std::vector<std::string> documents;
+    for (size_t i = 0; store != nullptr && r && i < rows.size(); ++i) {
+        documents.emplace_back();
+        r = BindParts({ { &document, &documents.back() } }, rows[i]);
+        if (!r) r.message = "document " + std::to_string(i + 1) + ": " + r.message;
+    }
+    if (store != nullptr && r) {
+        if (documents.empty()) r = UltraDbResult::Ok();
+        else r = store->Insert(collection, documents, out);
+    }
+    watch.Report(Kind::Exec, connection, DocText(collection, "insertMany", "[" + document + ", ...]"), rows.size(),
+                 0, false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocFind(const std::string& connection, const std::string& collection,
+                              const std::string& filter, const UltraDbParams& params,
+                              const UltraDbFindOptions& options, std::vector<std::string>& out) {
+    out.clear();
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    std::string boundFilter;
+    UltraDbFindOptions bound = options;
+    if (store != nullptr)
+        r = BindParts({ { &filter, &boundFilter }, { &options.projection, &bound.projection },
+                        { &options.sort, &bound.sort } }, params);
+    if (store != nullptr && r) r = store->Find(collection, boundFilter, bound, out);
+    watch.Report(Kind::Query, connection, DocText(collection, "find", filter, options.projection), params.size(),
+                 out.size(), false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocCount(const std::string& connection, const std::string& collection,
+                               const std::string& filter, const UltraDbParams& params, int64_t& count) {
+    count = 0;
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    std::string bound;
+    if (store != nullptr) r = BindParts({ { &filter, &bound } }, params);
+    if (store != nullptr && r) r = store->Count(collection, bound, count);
+    watch.Report(Kind::Query, connection, DocText(collection, "countDocuments", filter), params.size(), 1, false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocUpdate(const std::string& connection, const std::string& collection,
+                                const std::string& filter, const std::string& update,
+                                const UltraDbParams& params, UltraDbDocUpdate mode, bool upsert,
+                                UltraDbDocumentWrite& out) {
+    out = UltraDbDocumentWrite{};
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    std::string boundFilter, boundUpdate;
+    if (store != nullptr) r = BindParts({ { &filter, &boundFilter }, { &update, &boundUpdate } }, params);
+    if (store != nullptr && r) r = store->Update(collection, boundFilter, boundUpdate, mode, upsert, out);
+    if (r) r.affectedRows = out.modified;
+    const char* verb = mode == UltraDbDocUpdate::Many ? "updateMany" : mode == UltraDbDocUpdate::Replace ? "replaceOne"
+                                                                                                         : "updateOne";
+    watch.Report(Kind::Exec, connection, DocText(collection, verb, filter, update), params.size(), 0, false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocDelete(const std::string& connection, const std::string& collection,
+                                const std::string& filter, const UltraDbParams& params, bool many, int64_t& deleted) {
+    deleted = 0;
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    std::string bound;
+    if (store != nullptr) r = BindParts({ { &filter, &bound } }, params);
+    if (store != nullptr && r) r = store->Delete(collection, bound, many, deleted);
+    if (r) r.affectedRows = deleted;
+    watch.Report(Kind::Exec, connection, DocText(collection, many ? "deleteMany" : "deleteOne", filter),
+                 params.size(), 0, false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocAggregate(const std::string& connection, const std::string& collection,
+                                   const std::string& pipeline, const UltraDbParams& params,
+                                   std::vector<std::string>& out) {
+    out.clear();
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    std::string bound;
+    if (store != nullptr) r = BindParts({ { &pipeline, &bound } }, params);
+    if (store != nullptr && r) r = store->Aggregate(collection, bound, out);
+    watch.Report(Kind::Query, connection, DocText(collection, "aggregate", pipeline), params.size(), out.size(),
+                 false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocCommand(const std::string& connection, const std::string& command,
+                                 const UltraDbParams& params, std::string& reply) {
+    reply.clear();
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    std::string bound;
+    if (store != nullptr) r = BindParts({ { &command, &bound } }, params);
+    if (store != nullptr && r) r = store->Command(bound, reply);
+    watch.Report(Kind::Exec, connection, DocText("", "runCommand", command), params.size(), 0, false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocListCollections(const std::string& connection, std::vector<std::string>& out) {
+    out.clear();
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    if (store != nullptr) r = store->ListCollections(out);
+    watch.Report(Kind::Introspection, connection, "-- list the collections", 0, out.size(), false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocDropCollection(const std::string& connection, const std::string& collection) {
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    if (store != nullptr) r = store->DropCollection(collection);
+    watch.Report(Kind::Exec, connection, "db." + collection + ".drop()", 0, 0, false, r);
+    return r;
+}
+
+UltraDbResult UltraDb_DocCreateIndex(const std::string& connection, const std::string& collection,
+                                     const std::string& keys, bool unique, std::string& name) {
+    name.clear();
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    if (store != nullptr) r = store->CreateIndex(collection, keys, unique, name);
+    watch.Report(Kind::Exec, connection,
+                 DocText(collection, "createIndex", keys, unique ? std::string("{\"unique\": true}") : std::string()), 0,
+                 0, false, r);
+    return r;
+}
+
+UltraDbHandle UltraDb_DocOpenCursor(const std::string& connection, const std::string& collection,
+                                    const std::string& filter, const UltraDbParams& params,
+                                    const UltraDbFindOptions& options, UltraDbResult* error) {
+    const Watch watch;
+    Session session;
+    UltraDbResult r;
+    IUltraDbDocumentStore* store = DocStore(connection, session, r);
+    std::string boundFilter;
+    UltraDbFindOptions bound = options;
+    if (store != nullptr)
+        r = BindParts({ { &filter, &boundFilter }, { &options.projection, &bound.projection },
+                        { &options.sort, &bound.sort } }, params);
+    std::unique_ptr<IUltraDbDocumentCursor> cursor;
+    if (store != nullptr && r) cursor = store->OpenCursor(collection, boundFilter, bound, r);
+    watch.Report(Kind::Cursor, connection, DocText(collection, "find", filter, options.projection), params.size(), 0,
+                 false, cursor ? UltraDbResult::Ok() : r);
+    if (!cursor) {
+        if (error) *error = r;
+        return UltraDbInvalidHandle;
+    }
+    UltraDbHandle h = g_nextHandle.fetch_add(1);
+    {
+        std::lock_guard<std::mutex> lk(HandleMutex());
+        DocCursorTable()[h] = DocCursorEntry{ session.entry, std::shared_ptr<IUltraDbDocumentCursor>(std::move(cursor)) };
+    }
+    if (error) *error = UltraDbResult::Ok();
+    return h;
+}
+
+UltraDbResult UltraDb_DocFetch(UltraDbHandle cursor, size_t maxDocuments, std::vector<std::string>& out,
+                               bool& exhausted) {
+    out.clear();
+    exhausted = false;
+    DocCursorEntry held;   // this call's share: see PreparedEntry
+    {
+        std::lock_guard<std::mutex> lk(HandleMutex());
+        auto it = DocCursorTable().find(cursor);
+        if (it == DocCursorTable().end())
+            return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, "invalid document cursor handle");
+        held = it->second;
+    }
+    if (maxDocuments == 0)
+        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, "a page must hold at least one document");
+    return held.cursor->Fetch(maxDocuments, out, exhausted);
+}
+
+UltraDbResult UltraDb_DocCloseCursor(UltraDbHandle cursor) {
+    DocCursorEntry entry;
+    {
+        std::lock_guard<std::mutex> lk(HandleMutex());
+        auto it = DocCursorTable().find(cursor);
+        if (it == DocCursorTable().end())
+            return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, "invalid document cursor handle");
+        entry = std::move(it->second);
+        DocCursorTable().erase(it);
+    }
+    entry.cursor.reset();   // outside the lock: closing it is a round trip
     return UltraDbResult::Ok();
 }

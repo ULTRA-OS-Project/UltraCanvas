@@ -201,6 +201,15 @@ count->SetStyle(SpinnerVisualStyle::FromTheme(UltraCanvasTheme::Current(), wide)
 count->SetFollowTheme(true);
 ```
 
+For only a different text size, `SetFontSize` keeps the following: a theme
+change brings the new colours and keeps the size. (A size written into
+`GetStyle()` lasts only until the next theme change.)
+
+```cpp
+auto radius = std::make_shared<UltraCanvasSpinner>("radius", 90, 24);
+radius->SetFontSize(11.0f);
+```
+
 ## Notes
 
 - In **List** mode `GetValue()` returns the selected index as a `double`; use

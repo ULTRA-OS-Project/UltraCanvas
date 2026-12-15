@@ -40,7 +40,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onWindowClosing` | `std::function<bool()> onWindowClosing` | _Window closing_ |
 | `onWindowClosed` | `std::function<void()> onWindowClosed` | _Window closed_ |
 | `onWindowResize` | `std::function<void(int, int)> onWindowResize` | _Window resize_ |
-| `onWindowMove` | `std::function<void(int, int)> onWindowMove` | _Window move_ |
+| `onWindowMove` | `std::function<void(int, int)> onWindowMove` | The window was moved, by the person or by the program: its new position as GetWindowPosition gives it - the outer frame's corner, which GetConfig()'s x and y hold by then. Not on Wayland, where a window is not told where it is |
 | `onWindowFocus` | `std::function<void()> onWindowFocus` | _Window focus_ |
 | `onWindowBlur` | `std::function<void()> onWindowBlur` | _Window blur_ |
 | `onWindowMinimize` | `std::function<void()> onWindowMinimize` | _Window minimize_ |
@@ -68,6 +68,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `HideBusyPointer` | `void HideBusyPointer()` |  |
 | `Show` | `virtual void Show() = 0` |  |
 | `Hide` | `virtual void Hide() = 0` |  |
+| `SetAlwaysOnTop` | `virtual void SetAlwaysOnTop(bool onTop)` | Kept above every other window from now on, or no longer: what WindowConfig::alwaysOnTop asks for when the window is made, changed while it lives - a bar that belongs over a window itself kept above everything (UltraSnip's, over the screen-area picker) and is an ordinary window the rest of the time. A window whose type … |
+| `SetBadgeCount` | `virtual void SetBadgeCount(int count)` | A number on the window's taskbar button (Windows: an overlay badge) or on the application's Dock icon (macOS) - unread messages, say; 0 takes it away. X11 has no common badge: show the number in the title there (the title is what a panel shows). Nothing elsewhere. |
 | `SetWindowTitle` | `virtual void SetWindowTitle(const std::string& title) = 0` |  |
 | `SetWindowIcon` | `virtual void SetWindowIcon(const std::string& iconPath) = 0` |  |
 | `SetWindowPosition` | `virtual void SetWindowPosition(int x, int y) = 0` |  |
@@ -101,6 +103,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetScreenBounds` | `virtual void GetScreenBounds(int& x, int& y, int& width, int& height) const` | Full bounds of the screen/monitor most relevant to this window (origin x/y plus width/height, in the same coordinate space that SetWindowPosition uses). When the native window exists, returns the monitor it currently resides on; otherwise returns the primary monitor. Default implementation delegates to GetScreenSize … |
 | `IsWindowFocused` | `bool IsWindowFocused() const` |  |
 | `GetFocusedElement` | `UltraCanvasUIElement* GetFocusedElement() const` | Get the currently focused element in this window |
+| `IsAlive` | `static bool IsAlive(const UltraCanvasWindowBase* win)` | Whether `win` is a window whose destruction has not begun. A window leaves the registry this reads as UltraCanvasWindowBase's own destructor runs - after the platform window's, before the window releases its elements - so an element going down with its window can tell, by the pointer alone and without calling it, that … |
 | `HasFocus` | `bool HasFocus() const` | Check if this window has focus (any element focused) |
 | `GetNativeHandle` | `virtual NativeWindowHandle GetNativeHandle() const = 0` | Platform-specific |
 | `HasDragOverlay` | `bool HasDragOverlay() const` |  |
@@ -113,8 +116,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetHostedPopup` | `UltraCanvasUIElement* GetHostedPopup() const` |  |
 | `FindElementAtPoint` | `UltraCanvasUIElement* FindElementAtPoint(const Point2Df& pos, bool interactiveElementOnly = false)` | The element at `pos` (window coordinates), as UltraCanvasContainer finds it - and a popup in its own window, and what is in it, also where it reaches past this window's edges |
 | `GetWindowTitle` | `std::string GetWindowTitle() const` |  |
-| `GetWindowPosition` | `virtual void GetWindowPosition(int& x, int& y) const` | / Get the actual screen position of the window in native screen / coordinates. Platform backends override this to query the live / geometry (the cached config position can be stale on platforms that / don't report window moves, e.g. X11); the default returns the last / configured position. |
-| `GetContentScreenOrigin` | `virtual void GetContentScreenOrigin(int& x, int& y) const` | / Screen position, in native screen pixels, of the top-left corner of / the window's CONTENT - where window coordinate (0, 0) is drawn. / Differs from GetWindowPosition() where that reports the outer frame / (Windows: the title bar and borders). Screen readers and other / assistive technology are told where elements … |
+| `GetWindowPosition` | `virtual void GetWindowPosition(int& x, int& y) const` | / Get the actual screen position of the window in native screen / coordinates: the corner of its outer frame (the title bar's), the / position SetWindowPosition takes - one read here and set again / leaves the window where it is. Platform backends override this to / query the live geometry; the default returns the … |
+| `GetContentScreenOrigin` | `virtual void GetContentScreenOrigin(int& x, int& y) const` | / Screen position, in native screen pixels, of the top-left corner of / the window's CONTENT - where window coordinate (0, 0) is drawn. / Differs from GetWindowPosition(), which reports the outer frame / (the title bar and borders), by that frame. Screen readers and other / assistive technology are told where elements … |
 | `GetWindowSize` | `void GetWindowSize(int& w, int& h) const` |  |
 | `GetNativeWindowSize` | `virtual void GetNativeWindowSize(int& w, int& h) const` | Window outer size in the platform's NATIVE window-geometry space — the space SetWindowPosition() and GetScreenBounds() operate in. On X11/Windows that is PHYSICAL px (logical × deviceScale); on macOS the window geometry is in logical points, so it equals the logical size (macOS overrides this). Used by the CenterOn* … |
 | `IsCreated` | `bool IsCreated() const` |  |
@@ -147,6 +150,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SelectMouseCursor` | `bool SelectMouseCursor(UCMouseCursor ptr, const char* filename, int hotspotX, int hotspotY)` |  |
 | `RaiseAndFocus` | `virtual void RaiseAndFocus() = 0` | In front of every other window, with the keyboard. A window that is on another virtual desktop (workspace) than the one in view is brought to this one first, with the window it belongs to: the person asked for it here, and a window manager asked only to activate it marks it "wants attention" where it lies, or changes … |
 | `MoveToCurrentDesktop` | `virtual bool MoveToCurrentDesktop()` | Brings the window to the virtual desktop in view, and the window it belongs to (its parent) with it; nothing else changes - it is neither raised nor focused. True when a move was asked for, false when the window was there already or the platform cannot move it. |
+| `RequestAttention` | `virtual void RequestAttention(bool on)` | Draws the person's eye to the window without taking the focus - something in it wants them (a message came in): its taskbar button flashes and stays lit (Windows), the panel marks it as wanting attention (X11: _NET_WM_STATE_DEMANDS_ATTENTION and the urgency hint), the Dock icon bounces (macOS). false ends it; … |
 | `Minimize` | `virtual void Minimize() = 0` | Window operations |
 | `Maximize` | `virtual void Maximize() = 0` |  |
 | `Restore` | `virtual void Restore() = 0` |  |
@@ -200,6 +204,7 @@ Hooks for a class that derives from this one.
 | `DoResizeNative` | `virtual void DoResizeNative() = 0` |  |
 | `QueryNativeDeviceScale` | `virtual float QueryNativeDeviceScale() const` | OS override: query the live native backing scale for this window (macOS: \[nsWindow backingScaleFactor\]; Windows: GetDpiForWindow()/96; Linux: env / Xft.dpi / XRandR per-monitor DPI). Default 1.0 keeps non-HiDPI back-ends correct. |
 | `RecreateNativeSurface` | `virtual bool RecreateNativeSurface() = 0` | OS override: (re)build nativeSurface at the current deviceScale (physical pixel dimensions + cairo_surface_set_device_scale). Returns false on failure. Called by DoResizeNative() and HandleDeviceScaleChange(). |
+| `TellMoveWithResize` | `virtual void TellMoveWithResize()` | For a backend that learns a move with the resize event (X11's ConfigureNotify, a move and a resize alike): called once that event has been taken, it tells onWindowMove when the window is somewhere else than at the event before |
 | `RenderWindowBackground` | `virtual void RenderWindowBackground(IRenderContext* ctx)` |  |
 
 ## Option types in this header
@@ -272,7 +277,7 @@ Where the time of one frame went (see onFrameRendered), in milliseconds.
 | `autoResizeToContent` | `bool autoResizeToContent = false` |  |
 | `iconPath` | `std::string iconPath` | Window icon (empty = use application default) |
 | `windowClassSuffix` | `std::string windowClassSuffix` | Window class suffix (Windows only; empty = use "Main" default class) Examples: "Dialog", "Tool", "Popup" |
-| `desktopArea` | `Rect2Di desktopArea` | WindowType::Desktop only: the part of the screen it covers, in physical pixels of the whole virtual screen - one monitor of UltraCanvasDesktopShell::ListScreens(), say. Empty (the default): the primary monitor on Windows, the whole screen on X11. |
+| `desktopArea` | `Rect2Di desktopArea` | WindowType::Desktop only: the part of the screen it covers, in physical pixels of the whole virtual screen - one monitor of UltraCanvasDesktopShell::ListScreens(), say. Empty (the default): the primary monitor on Windows, the whole screen on X11. macOS has no desktop window: the type is an ordinary window there and … |
 
 ### struct `PopupElement`
 

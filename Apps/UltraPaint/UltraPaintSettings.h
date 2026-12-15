@@ -4,6 +4,7 @@
 // config.ini - ~/.config/UltraCanvas/UltraPaint/config.ini on Linux). The
 // settings window (UltraPaintSettingsDialog) applies a change to the running
 // editor at once and saves it right away, so there is no OK / Cancel.
+// Version: 1.6.0 - the magnifying glass enlarges up to six times (kMaxMagnifierFactor; it ended at four)
 // Version: 1.5.0 - the text bar's recent fonts (text.recentfonts)
 // Version: 1.4.0 - the palettes made with "Add palette" (picker.userpalettes)
 // Version: 1.3.0 - the colour palettes under the picker (picker.palettes)
@@ -42,7 +43,7 @@ public:
     static constexpr int kMaxMagnifierSize     = 400;
     static constexpr int kDefaultMagnifierSize = 180;
     static constexpr int kMinMagnifierFactor     = 2;   // times the view's own zoom
-    static constexpr int kMaxMagnifierFactor     = 4;
+    static constexpr int kMaxMagnifierFactor     = 6;
     static constexpr int kDefaultMagnifierFactor = 3;
 
     bool magnifierEnabled = true;

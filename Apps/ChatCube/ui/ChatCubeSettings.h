@@ -2,10 +2,16 @@
 // ChatCube's own preferences: what the Settings window sets, kept in
 // <settings folder>/ChatCube/settings.json (UltraCanvasAppSettings) - the
 // look, how times and dates are written, which key sends, whether typing is
-// shown either way, and whether the people on the local network are listed.
+// shown either way, whether the people on the local network are listed, and
+// the magnification glass of the screenshot's selection.
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
+// Version: 0.7.0 - ChatMarks::muted: the chats that announce nothing (the list's menu, Mute)
+// Version: 0.6.0 - a new message's alerts: the chime, the desktop notification, the taskbar (Messages >
+//                  New messages)
+// Version: 0.5.0 - the mouse pointer magnification glass of the screenshot's selection: shown or
+//                  not, its factor and size (Display > Mouse pointer magnification glass)
 // Version: 0.4.0 - features: where each feature icon around the message field is (Display > Feature
 //                  icons); emojiSet: the smileys or stickers shown last
 // Version: 0.3.2 - the look applies at once (ChatCube::SetLookChoice / DarkLook replace DarkFor)
@@ -13,7 +19,7 @@
 // Version: 0.3.0 - the relay server is a setting (Networks > Relay), ULTRA OS's own relay by default
 // Version: 0.2.0 - the look is system, light or dark; system follows the desktop
 // Version: 0.1.0
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -40,10 +46,20 @@ struct Settings {
     // The set of smileys or stickers the smiley button opens on (its key,
     // ChatCubeEmoji.h); the one chosen last with the arrow beside it
     std::string emojiSet = "smileys";
+    // The glass that shows the pixels around the pointer enlarged while an
+    // area of the screen is chosen for a screenshot (the framework's
+    // UltraCanvasScreenAreaPicker draws it and gives the limits)
+    bool      magnifierEnabled = true;
+    int       magnifierFactor = 4;                  // 2..6 times the screen's size
+    int       magnifierSize = 180;                  // 100..400 logical pixels, the square's side
     // Messages
     bool      ctrlEnterSends = false;               // Ctrl+Enter sends and Enter breaks the line
     bool      sendTyping = true;                    // tell the other side while I type
     bool      showTyping = true;                    // show "typing…" when they do
+    // A message that comes while ChatCube is not in front, or in another chat
+    bool      alertSound = true;                    // a short chime
+    bool      alertDesktop = true;                  // a notification on the desktop (not in front only)
+    bool      alertTaskbar = true;                  // the button flashes; the count on it and in the title
     // Networks
     bool      showNearby = true;                    // "On this network" in the sidebar
     // The relay ChatCube Direct signs in through, finds people and keeps
@@ -62,12 +78,13 @@ struct Settings {
 
 // What the chat list's menu sets on a conversation and ChatCube keeps
 // between starts, in the same file under "chats.*": pinned to the top of the
-// list, marked unread. Keys are ConversationListModel::MarkKey's
+// list, marked unread, muted (no sound, notification or taskbar for it). Keys are ConversationListModel::MarkKey's
 // ("<provider>/<conversation id>"). Kept apart from Settings, whose Save is
 // the Settings window's: the two write their own keys and leave the other's.
 struct ChatMarks {
     std::set<std::string> pinned;
     std::set<std::string> unread;
+    std::set<std::string> muted;
 
     void Load();
     bool Save() const;

@@ -33,6 +33,7 @@
 // the bottom bar, opposite Close. Changes apply live and are saved at once.
 // Version: 1.23.0 - Spam/scam warnings: "Re:" or "Fw:" from a sender never written to
 //                   (strangerReplies)
+// Version: 1.23.0 - Display > Theme: System, Light or Dark for UltraMail alone (MakeAppLookPage)
 // Version: 1.22.0 - Spam/scam warnings: fake designer goods (counterfeits), SEO offers
 //                   from strangers (seoOffers); that page's switches and every page's
 //                   "Restore default" button go through Tr
@@ -85,6 +86,7 @@
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
+#include "UltraCanvasAppLookChoice.h"         // the shared Theme page
 #include "UltraCanvasRadio.h"
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasTreeView.h"
@@ -166,6 +168,7 @@ namespace {
     constexpr const char* kPageSenderIcons = "privacy/sender-icons";
     constexpr const char* kPagePrimaryPassword = "privacy/primary-password";
     constexpr const char* kPageDisplay     = "display";
+    constexpr const char* kPageTheme       = "display/theme";
     constexpr const char* kPageLinks       = "display/links";
     constexpr const char* kPageNotify      = "display/notifications";
     constexpr const char* kPageTreeview    = "display/treeview";
@@ -1607,6 +1610,9 @@ namespace {
         AddTreeNode(d, kPagePrivacy, kPageSenderIcons, Tr("Sender icons"));
         AddTreeNode(d, kPagePrivacy, kPagePrimaryPassword, Tr("Primary Password"));
         AddTreeNode(d, "settings", kPageDisplay, Tr("Display"), "section-display");
+        // Display > Theme: System, Light or Dark for UltraMail alone - the
+        // application's own look, which the framework keeps and applies.
+        AddTreeNode(d, kPageDisplay, kPageTheme, AppLookCaption());
         AddTreeNode(d, kPageDisplay, kPageLinks, Tr("Links"));
         AddTreeNode(d, kPageDisplay, kPageNotify, Tr("Notifications"));
         AddTreeNode(d, kPageDisplay, kPageTreeview, Tr("Treeview"));
@@ -1634,6 +1640,7 @@ namespace {
         // IMAP, SMTP, JMAP and the sign-in go through it; an HTTP proxy
         // carries the mail connections as a CONNECT tunnel.
         AddPage(d, kPageProxy, MakeProxySettingsPage("um-set-proxy", d->window.get()));
+        AddPage(d, kPageTheme, MakeAppLookPage("um-set-theme"));
         AddPage(d, kPageLayout, BuildLayoutPage(d));
         AddPage(d, kPageMessages, BuildMessagesPage(d));
         AddPage(d, kPageWaiting, BuildWaitingPage(d));

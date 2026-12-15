@@ -3,6 +3,7 @@
 // and posts progress and the outcome to the UI thread; the Downloads panel
 // shows the queue. The engine and the client are touched by the worker only
 // while a job runs and by the UI thread only while none does.
+// Version: 0.5.1 - a dark look: a queued job's card and its bar take the look in force and follow a change
 // Version: 0.5.0 - the refresh fetches the outcome of the reports sent
 // Version: 0.4.0 - the refresh syncs the licences (renewals, licences taken back)
 // Version: 0.3.1 - every text through Tr; an update to buy is told by the licence, not the message
@@ -447,10 +448,13 @@ void StoreWindow::RebuildQueuePanel() {
     for (QueueEntry& e : queue_) {
         const std::string id = "usQ" + std::to_string(n++);
         auto card = Theme::Pin(CreateCard(id, e.title, e.status));
-        CardStyle style = card->GetStyle();
-        style.padding = 8.0f;
-        style.cornerRadius = 6.0f;
-        card->SetStyle(style);
+        // The theme's card in a tighter shape, and again when the look changes.
+        UltraCanvasThemeFollow::Style(card, "style", [](UltraCanvasCard& c, const UltraCanvasTheme& theme) {
+            CardStyle style = CardStyle::FromTheme(theme, c.GetStyle());
+            style.padding = 8.0f;
+            style.cornerRadius = 6.0f;
+            c.SetStyle(style);
+        });
         e.statusLabel = card->GetSubtitleLabel();
 
         auto gauge = Theme::Pin(CreateGaugeDiagramElement(id + ".bar", 0, 0, 0, 10));
@@ -458,10 +462,14 @@ void StoreWindow::RebuildQueuePanel() {
         gauge->SetMinValue(0.0);
         gauge->SetMaxValue(100.0);
         gauge->SetShowLabels(false);
-        gauge->SetGaugeColor(e.state == QueueState::Failed || e.state == QueueState::Cancelled ? Theme::kDanger
-                             : e.state == QueueState::Done ? Theme::kSuccess : Theme::kAccent);
-        gauge->SetTrackColor(Theme::kTrack);
-        gauge->SetBackgroundColor(Theme::kSurface);
+        // The bar on the card's own surface (the theme's raised one under a dark look).
+        const Theme::Tone bar = e.state == QueueState::Failed || e.state == QueueState::Cancelled ? Theme::Danger
+                                : e.state == QueueState::Done ? Theme::Positive : Theme::Accent;
+        UltraCanvasThemeFollow::Style(gauge, "look", [bar](UltraCanvasGaugeDiagramElement& g, const UltraCanvasTheme&) {
+            g.SetGaugeColor(bar());
+            g.SetTrackColor(Theme::Track());
+            g.SetBackgroundColor(Theme::Look(Color(255, 255, 255), &ThemeRoles::raised));
+        });
         gauge->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(10));
         if (e.state == QueueState::Running && e.fraction < 0.0) gauge->SetIndeterminate(true);
         else gauge->SetValue(e.state == QueueState::Done ? 100.0 : std::max(0.0, e.fraction) * 100.0);

@@ -465,9 +465,13 @@ a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
 either, only when asked for: a pull request labelled `ci:intel`, or a Build dispatch
 with its `intel` input (a release dispatch with it set is the only release
-that carries x86_64 macOS archives). Its runner is five to ten times slower
-than the rest and held the scarce macOS runners for up to three hours a
-run. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
+that carries x86_64 macOS archives). It is built on the Apple silicon
+runner, not on GitHub's Intel one (which ends in 2027, has no Homebrew
+bottles any more, and took up to three hours a run): the row is told its
+architecture (`UC_MACOS_ARCH`, CMake's `CMAKE_APPLE_SILICON_PROCESSOR`),
+Rosetta runs its tests, and a step reads the architecture back from what
+was built. It is still a second whole macOS build on the scarce macOS
+runners, so it stays opt-in. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
 that row alone to keep its ccache and vcpkg libraries warm - a pull request
 restores only main's caches, and without it every `ci:intel` run started
 cold, about three and a half hours; build-result.yml leaves those runs out
@@ -491,6 +495,19 @@ so it is seen running on a device before it merges rather than after;
 adding the label starts a run with those jobs. Without it they are left out
 under the names *android emulator (${{ matrix.label }})* and *android
 emulator (MobilePC, second display)*, reported **skipped**.
+**Apps outside the standard build.** Every app built makes every row
+longer, so an app whose code few pull requests touch can be taken out of the
+standard build: it is listed in `.github/ci-apps.json` with the CMake options
+that build it and its tests (UltraFIBU, since 2026-12-05). The Build gate
+passes those options OFF - on pull requests and on main alike - unless a pull
+request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`) or a
+Build dispatch names the app in its `apps` input; then they are ON and the
+app's tests run on every row built. Adding the label starts a run. Label a
+pull request `ci:<app>` whenever it changes that app, or code the app
+compiles directly from the framework (UltraFIBU compiles the PDF writer and
+VectorStorage itself) - nothing else builds it. To take another app out,
+add it to the file; a step that runs its tests or checks them by name asks
+`contains(fromJSON(needs.gate.outputs.apps), '<app>')`.
 There is no nightly run (switched off on 2026-11-25; `build.yml`'s `on:`
 says how to turn it back on). A change in a runner image or in the
 libraries the runners install fresh (MSYS2, Homebrew, apt) therefore shows
@@ -795,6 +812,8 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraClipboard/CHANGELOG.md` | UltraClipboard — the clipboard history |
 | `Docs/UltraNotifications/CHANGELOG.md` | UltraNotifications — the notifications after their pop-up |
 | `Docs/UltraSnip/CHANGELOG.md` | UltraSnip — screenshots and screen recordings |
+| `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
+| `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |
 | `Docs/UOSLocalisation/CHANGELOG.md` | UOS-Localisation — the ULTRA OS translation editor |
@@ -1018,7 +1037,7 @@ and never introduce a new literal copy of one:
    `NOTIFICATION_ACTIVATORS` in `scripts/make_msix_layout.py`, which declares
    the activator in the MSIX package's manifest — run
    `python3 scripts/check_notification_activators.py`; CI runs that too. Writing text a person reads in a window? Through `Tr`
-   (`UltraLocalisation/UltraLocalisation.h`: `Tr("Save")`, `TrC`, `TrN`,
+   (`UltraLocalisation/UltraLocalisation.h`: `Tr("Save")`, `TrC`, `TrN`, `TrNC`,
    `TrF`), never a bare literal in a label, a menu or a dialog — then run
    `python3 scripts/extract_ui_strings.py` so the English catalogues under
    `media/locale/en/` carry the key, and `python3
@@ -1031,7 +1050,12 @@ and never introduce a new literal copy of one:
    (marked `machine draft … reviewed by -` like the rest). A word every
    application has is in `Standard.json` or a base set already (the
    proposal's appendices): an application's own catalogue holds only what
-   is its own. The demo app is no exception: its pages have gone through
+   is its own. The extractor never removes a standard text, so one the
+   framework stops using stays, translated in every language:
+   `python3 scripts/extract_ui_strings.py --unused` lists them - the left
+   over ones to retire (remove the line from `en/Standard.json` and every
+   translation's), apart from a text a source passes to `Tr` through a
+   variable and the appendix's vocabulary, which stay. The demo app is no exception: its pages have gone through
    `Tr` since 0.9.516, `scripts/extract_ui_strings.py` builds its catalogue
    (`media/locale/en/UltraCanvasDemo.json`, translated in every language
    under `media/locale/`), and `check_locale_catalogues.py` fails a pull
@@ -1043,7 +1067,8 @@ and never introduce a new literal copy of one:
    merge is never merged by hand:** whichever branch merges second merges
    the base and runs `python3 scripts/extract_ui_strings.py` - it rebuilds a
    conflicted catalogue from both sides git keeps (its `@bases` and other
-   metadata) and the merged sources - then `git add`s it.
+   metadata), their merge base (a text one side retired stays retired) and
+   the merged sources - then `git add`s it.
    `check_pr_overlap.py` reports such a file as *rebuilt*, not as a
    conflict. (A hand-merge, or the script before it learned this, can drop
    `@bases`, and the application then stops inheriting its base set without
@@ -1140,7 +1165,9 @@ now" must find it without reading the report.
    **This one is checked, not remembered.** `.claude/settings.json` (committed,
    so every clone has it) runs `.claude/hooks/check-delivery.sh` on `Stop`: a
    turn that would end with an uncommitted tracked file or an unpushed commit
-   is blocked once, with the offending paths and commits listed. Stopping
+   is blocked once, with the offending paths and commits listed (a commit
+   the default branch already has is never listed: after a squash merge the
+   restarted branch carries `main`'s merge commit, which is delivered). Stopping
    again is allowed — the check refuses silence, not unfinished work — so
    commit and push, or write the block and say what you are leaving behind.
    The same script runs on `SessionStart` with `--brief`, which restates the
@@ -1275,6 +1302,29 @@ For assistants:
 4. **Keep the base fresh.** Before the rebase in rule 2, always fetch —
    `main` usually moved while the session ran; resolve conflicts locally so
    the new PR is mergeable from the start.
+
+   **Ask who else is in the files when a task starts, not when it ends:**
+
+   ```
+   python3 scripts/check_pr_overlap.py --paths <file or folder> ...
+   ```
+
+   lists the open pull requests - and the branches pushed to in the last
+   three days that have none yet, which is what most work in progress is -
+   that change those files or anything under those folders. Run it as soon as
+   you know where a task will work, before the first edit; nothing of your own
+   branch is compared, so it answers on an empty branch. When it names one,
+   read what that work does (the pull request's description,
+   `git diff origin/main...origin/<branch> -- <file>`). The same task or the
+   same lines: stop and tell the user - build on that branch, wait for it, or
+   split the work. Only the same file: carry on, and say in the reply that the
+   branches meet there. `.claude/hooks/check-overlap.sh` asks for you the
+   first time a session edits each file (a `PostToolUse` hook; once per file,
+   three times per branch, never blocking) - but it only knows a file once
+   you have changed it, and the folder you are about to work in is known
+   sooner. Two sessions once built the same decompression limit and the same
+   five fuzz targets, each for a day, and met at the second one's pull request
+   (#1492); most of the second's work was put aside.
 
    **Check the other open pull requests before opening one, and before every
    push to one:**

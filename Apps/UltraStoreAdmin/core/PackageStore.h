@@ -5,6 +5,8 @@
 // hash and size are measured, never typed. The entry an app is started by
 // is suggested from the archive's listing (VirtualFS) and confirmed by the
 // admin.
+// Version: 0.4.0 - the variants at the slots of the HTML store and its detail view, within the largest size
+//                  (MediaMaxSize, 1920 x 1440 for a screenshot); MediaVariantWidths, MediaVariantsCurrent, a variant's height
 // Version: 0.3.1 - SuggestEntry: the launcher beside bin/ before the executable under it (Linux)
 // Version: 0.3.0 - ImportMediaVariants: the picture at the web store's sizes in AVIF and WebP, with the budgets
 // Version: 0.2.0 - ImportMedia, AdminStore, DefaultAdminStoreDir (shared by the commands and the window)
@@ -50,13 +52,21 @@ Result<std::vector<std::string>> ListPackageEntries(const std::string& fileUtf8)
 Result<std::string> ImportMedia(const std::string& sourceUtf8, const std::string& storeDirUtf8, const std::string& componentId);
 
 // ----- the picture variants (Docs/UltraStore/WebstoreBrief.md, *The picture rules*) -----
-// The web store never resizes a picture in the browser: the sizes it shows
-// are produced here, once, beside the original, and the catalog names them
-// (Component::iconVariants, screenshotVariants). An icon at 64, 128 and
-// 256 px (the card, the app page, the hero at 2x); a screenshot at 560 and
-// 1120 px wide (the design's column at 1x and 2x), never above the
-// original's width - a smaller original gives the sizes it has. Each size
-// as AVIF (quality 65) and WebP (lossless for an icon, quality 80 for a
+// The web store never resizes a picture in the browser and never shows the
+// file that was imported: the sizes it shows are produced here, once,
+// beside the original, and the catalog names them (Component::iconVariants,
+// screenshotVariants) - and, at publish, names their largest WebP as `icon`
+// and `screenshots` (CatalogPublisher.h), so the original is not published.
+// The sizes are the HTML store's slots (WebStoreHtml.cpp) at 1x and 2x:
+//   icon        64 (a card), 72 (Discover's hero), 112 (an app's page), and
+//               their 2x 128, 144, 224; 256 (the page's preview picture)
+//   screenshot  the strip on an app's page, 352 px high (and 704), whose
+//               widths the picture's shape gives; Discover's hero 560 and
+//               1120 wide; the detail view a click opens, 1280 and 1920
+// every one within the kind's largest size (MediaMaxSize), never above the
+// original - a smaller original gives the sizes it has, and its own size
+// once. Two widths closer than 6 % are one file. Each size as AVIF
+// (quality 65) and WebP (lossless for an icon, quality 80 for a
 // screenshot), metadata stripped, a screenshot without alpha. The files are
 // `<stem>-<width>.avif` / `.webp` in the component's media folder.
 enum class MediaKind { Icon, Screenshot };
@@ -67,13 +77,36 @@ struct ImportedMedia {
     std::vector<std::string> warnings;               // a format this machine cannot write, a file over its budget
 };
 
-// The sizes of a kind, ascending.
+// The largest size of a kind, the box every variant is fitted into: an
+// icon 256 x 256, a screenshot 1920 x 1440 - its detail view filling a
+// full-HD window, a portrait screenshot no taller than a large window
+// shows it.
+struct MediaSize {
+    int width = 0, height = 0;
+};
+MediaSize MediaMaxSize(MediaKind kind);
+
+// The fixed widths of a kind, ascending (a screenshot's strip widths come
+// from its shape: MediaVariantWidths).
 const std::vector<int>& MediaWidths(MediaKind kind);
 
+// The heights of the screenshot strip on an app's page, 1x and 2x.
+const std::vector<int>& MediaStripHeights();
+
+// The variant widths of a picture of this kind whose size, fitted into
+// MediaMaxSize, is width x height: ascending, the last its own width.
+std::vector<int> MediaVariantWidths(MediaKind kind, int width, int height);
+
+// Whether a variant list is what this version writes: not empty, and every
+// variant knows its height. A list from before (no heights) is written
+// again at publish, from the original in the media store.
+bool MediaVariantsCurrent(const std::vector<UltraStore::MediaVariant>& variants);
+
 // What a published file of the kind and width may weigh, in bytes: an icon
-// 12 KB at 256 px, a screenshot 120 KB at 1120 px, scaled down with the
-// width (the budget is per pixel), never under 2 KB (a container's own
-// bytes). ImportMediaVariants and publish warn above it.
+// 12 KB at 256 px, a screenshot 120 KB at 1120 px, scaled with the area
+// (the budget is per pixel: 352 KB at the detail view's 1920 px), never
+// under 2 KB (a container's own bytes). ImportMediaVariants and publish
+// warn above it.
 size_t MediaBudget(MediaKind kind, int width);
 
 // ImportMedia, then the variants beside the original. A format the image

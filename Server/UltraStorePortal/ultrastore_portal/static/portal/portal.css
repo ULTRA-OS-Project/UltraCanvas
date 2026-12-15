@@ -4,8 +4,9 @@
    #0F172A, UltraStore blue #2563EB, cards with a 20 px radius (16 px in the
    console), pill buttons - and adds the few things Bootstrap has no component
    for: an app's icon, the front page's hero, the screenshot strip, a list of
-   facts, the upload areas.
+   facts, the upload areas, the pictures' detail view.
 
+   Version: 0.4.0 - the pictures as <picture>, the detail view
    Version: 0.3.0 - a theme on Bootstrap in place of the portal's own classes */
 :root, [data-bs-theme=light] {
   --us-ink: #0F172A; --us-soft: #F1F5F9; --us-admin-ground: #F8FAFC;
@@ -131,6 +132,33 @@ a.card.app-card:hover { border-color: #BFDBFE; box-shadow: 0 10px 30px rgba(37, 
 .app-head h1 { font-size: 2.5rem; }
 .shots { display: flex; gap: 1rem; overflow-x: auto; padding-bottom: .75rem; scroll-snap-type: x mandatory; }
 .shots img { height: 340px; width: auto; max-width: none; border-radius: 1rem; border: 1px solid var(--bs-border-color); scroll-snap-align: start; }
+.shots a { flex: none; scroll-snap-align: start; }
+/* A picture's <picture> (web/pictures.py) is no box of its own: the <img>
+   in it is laid out as the element it replaced was. */
+picture.pic { display: contents; }
+/* The <img> carries the picture's width and height so the page does not
+   shift while it loads; where a rule sets only the width (the hero, the
+   gallery, a shop's card), the height follows the shape. :where() keeps
+   this below every rule that sets a height (.shots img, .app-icon). */
+:where(picture.pic) > img { height: auto; }
+a[data-zoom] { cursor: zoom-in; }
+.thumbs a { display: block; }
+.gallery-main { display: block; }
+.gallery .thumbs a[aria-current] img { outline: 2px solid var(--us-accent); outline-offset: 2px; }
+
+/* The detail view (portal.js): the picture at the window's size, on dark. */
+dialog.zoom { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: #fff; overflow: hidden; }
+dialog.zoom[open] { display: grid; place-items: center; }
+dialog.zoom::backdrop { background: rgba(10, 14, 24, .92); }
+dialog.zoom figure { margin: 0; display: grid; justify-items: center; gap: .5rem; }
+dialog.zoom img { display: block; width: auto; height: auto; max-width: 92vw; max-height: 86vh; border-radius: .75rem; background: #fff; box-shadow: 0 20px 60px rgba(0, 0, 0, .45); }
+dialog.zoom figcaption { font-size: .875rem; opacity: .8; min-height: 1.25rem; }
+dialog.zoom button { position: absolute; border: 0; background: rgba(255, 255, 255, .14); color: #fff; width: 3rem; height: 3rem; border-radius: 50%; font-size: 2rem; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+dialog.zoom button:hover, dialog.zoom button:focus-visible { background: rgba(255, 255, 255, .28); }
+dialog.zoom button[hidden] { display: none; }
+.zoom-close { top: 1rem; right: 1rem; }
+.zoom-prev { left: 1rem; top: calc(50% - 1.5rem); }
+.zoom-next { right: 1rem; top: calc(50% - 1.5rem); }
 .prose { max-width: 72ch; overflow-wrap: anywhere; }
 .prose p { margin-bottom: .875rem; }
 

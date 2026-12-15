@@ -1,10 +1,13 @@
 // Apps/UltraDBAdmin/engine/DbAdminRoutines.cpp
+// Version: 0.3.0 - SQL Server: triggers, functions and procedures from sys.objects; CREATE OR ALTER to edit
 // Version: 0.2.0 - MySQL / MariaDB: triggers, functions and procedures; DELIMITER scripts to edit
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminRoutines.h"
 
 #include "DbAdminExport.h"   // QuotedName
+
+#include <cctype>
 
 namespace UltraDBAdmin {
 namespace {
@@ -98,6 +101,86 @@ UltraDbResult ListMysqlRoutines(const std::string& connection, const std::string
     return UltraDbResult::Ok();
 }
 
+// SQL Server: a schema's triggers (by the schema of their table), scalar and
+// table-valued functions and procedures, each with OBJECT_DEFINITION - the
+// text it was created with, so the server's own encrypted ones have none.
+UltraDbResult ListMssqlRoutines(const std::string& connection, const std::string& schema,
+                                std::vector<RoutineInfo>& out) {
+    UltraDbResultSet rows;
+    UltraDbResult result = UltraDb_Query(
+        connection,
+        "SELECT t.name AS name, p.name AS tbl, OBJECT_DEFINITION(t.object_id) AS def"
+        "  FROM sys.triggers t"
+        "  JOIN sys.objects p ON p.object_id = t.parent_id"
+        " WHERE SCHEMA_NAME(p.schema_id) = ? AND t.parent_class = 1"
+        " ORDER BY p.name, t.name",
+        {UltraDbValue(schema)}, rows);
+    if (!result) return result;
+    for (size_t i = 0; i < rows.Size(); ++i) {
+        RoutineInfo routine;
+        routine.kind = RoutineInfo::Kind::Trigger;
+        routine.schema = schema;
+        routine.name = Text(rows.Row(i), "name");
+        routine.table = Text(rows.Row(i), "tbl");
+        routine.definition = Text(rows.Row(i), "def");
+        out.push_back(std::move(routine));
+    }
+    rows.Clear();
+    result = UltraDb_Query(
+        connection,
+        "SELECT o.name AS name, RTRIM(o.type) AS type, OBJECT_DEFINITION(o.object_id) AS def,"
+        "       CASE WHEN o.type IN ('IF', 'TF') THEN 'TABLE' ELSE"
+        "         (SELECT TYPE_NAME(r.user_type_id) FROM sys.parameters r"
+        "           WHERE r.object_id = o.object_id AND r.parameter_id = 0) END AS returns,"
+        "       STUFF((SELECT ', ' + a.name + ' ' + TYPE_NAME(a.user_type_id)"
+        "                FROM sys.parameters a WHERE a.object_id = o.object_id AND a.parameter_id > 0"
+        "               ORDER BY a.parameter_id FOR XML PATH('')), 1, 2, '') AS args"
+        "  FROM sys.objects o"
+        " WHERE SCHEMA_NAME(o.schema_id) = ? AND o.type IN ('FN', 'IF', 'TF', 'P') AND o.is_ms_shipped = 0"
+        " ORDER BY o.name",
+        {UltraDbValue(schema)}, rows);
+    if (!result) return result;
+    for (size_t i = 0; i < rows.Size(); ++i) {
+        const UltraDbRow& row = rows.Row(i);
+        RoutineInfo routine;
+        const bool procedure = Text(row, "type") == "P";
+        routine.kind = procedure ? RoutineInfo::Kind::Procedure : RoutineInfo::Kind::Function;
+        routine.schema = schema;
+        routine.name = Text(row, "name");
+        routine.arguments = Text(row, "args");
+        routine.returns = procedure ? std::string() : Text(row, "returns");
+        routine.language = "T-SQL";
+        routine.definition = Text(row, "def");
+        out.push_back(std::move(routine));
+    }
+    return UltraDbResult::Ok();
+}
+
+// The first CREATE of a definition made CREATE OR ALTER (SQL Server 2016 SP1),
+// so running the text again replaces the object instead of failing on it.
+std::string CreateOrAlter(const std::string& sql) {
+    size_t at = 0;
+    for (;;) {
+        while (at < sql.size() && (sql[at] == ' ' || sql[at] == '\n' || sql[at] == '\r' || sql[at] == '\t')) ++at;
+        if (sql.compare(at, 2, "--") == 0) {
+            at = sql.find('\n', at);
+            if (at == std::string::npos) return sql;
+            continue;
+        }
+        if (sql.compare(at, 2, "/*") == 0) {
+            at = sql.find("*/", at);
+            if (at == std::string::npos) return sql;
+            at += 2;
+            continue;
+        }
+        break;
+    }
+    std::string word = sql.substr(at, 6);
+    for (char& c : word) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    if (word != "CREATE") return sql;
+    return sql.substr(0, at + 6) + " OR ALTER" + sql.substr(at + 6);
+}
+
 std::string Trimmed(std::string sql) {
     while (!sql.empty() && (sql.back() == ';' || sql.back() == ' ' || sql.back() == '\n' || sql.back() == '\r' ||
                             sql.back() == '\t'))
@@ -139,6 +222,7 @@ UltraDbResult ListRoutines(const std::string& connection, SqlEngine engine, cons
     out.clear();
     UltraDbResultSet rows;
     if (engine == SqlEngine::MySql) return ListMysqlRoutines(connection, schema, out);
+    if (engine == SqlEngine::SqlServer) return ListMssqlRoutines(connection, schema, out);
     if (engine == SqlEngine::Sqlite) {
         const UltraDbResult result = UltraDb_Query(
             connection,
@@ -228,6 +312,19 @@ OperationPlan DropRoutinePlan(SqlEngine engine, const RoutineInfo& routine) {
                                  "not check.");
         return plan;
     }
+    if (engine == SqlEngine::SqlServer) {
+        // A name is unique in its schema: no arguments, and a trigger is
+        // named with the schema of its table.
+        const char* what = routine.kind == RoutineInfo::Kind::Trigger     ? "TRIGGER "
+                           : routine.kind == RoutineInfo::Kind::Procedure ? "PROCEDURE "
+                                                                          : "FUNCTION ";
+        plan.statements.push_back(std::string("DROP ") + what + QualifiedName(engine, routine.schema, routine.name));
+        plan.beginText = "BEGIN TRANSACTION";
+        if (routine.kind != RoutineInfo::Kind::Trigger)
+            plan.notes.push_back("A view or a function bound WITH SCHEMABINDING to it makes the server refuse; "
+                                 "other callers fail from now on.");
+        return plan;
+    }
     switch (routine.kind) {
         case RoutineInfo::Kind::Trigger:
             plan.statements.push_back(engine == SqlEngine::Sqlite
@@ -290,6 +387,36 @@ std::string RoutineTemplate(SqlEngine engine, RoutineInfo::Kind kind, const std:
                "END$$\n"
                "DELIMITER ;\n";
     }
+    if (engine == SqlEngine::SqlServer) {
+        // Each CREATE is a batch of its own: GO between them.
+        if (kind == RoutineInfo::Kind::Trigger)
+            return "-- A new trigger: name it, pick its event, write its body.\n"
+                   "CREATE OR ALTER TRIGGER " + QualifiedName(engine, schema, "trigger_name") + "\n"
+                   "ON " + target + "\n"
+                   "AFTER INSERT, UPDATE\n"
+                   "AS\n"
+                   "BEGIN\n"
+                   "    SET NOCOUNT ON;\n"
+                   "    -- inserted and deleted hold the rows changed\n"
+                   "END;\n"
+                   "GO\n";
+        if (kind == RoutineInfo::Kind::Procedure)
+            return "CREATE OR ALTER PROCEDURE " + QualifiedName(engine, schema, "procedure_name") + "\n"
+                   "    @arg INT\n"
+                   "AS\n"
+                   "BEGIN\n"
+                   "    SET NOCOUNT ON;\n"
+                   "    SELECT @arg;\n"
+                   "END;\n"
+                   "GO\n";
+        return "CREATE OR ALTER FUNCTION " + QualifiedName(engine, schema, "function_name") + "(@arg INT)\n"
+               "RETURNS INT\n"
+               "AS\n"
+               "BEGIN\n"
+               "    RETURN @arg * 2;\n"
+               "END;\n"
+               "GO\n";
+    }
     if (engine == SqlEngine::Sqlite) {
         // SQLite has triggers alone.
         return "-- A new trigger: name it, pick its event, write its body.\n"
@@ -343,6 +470,11 @@ std::string EditableDefinition(SqlEngine engine, const RoutineInfo& routine) {
                "DROP " + std::string(what) + "IF EXISTS " + QualifiedName(engine, routine.schema, routine.name) +
                "$$\n" + Trimmed(WithoutDefiner(routine.definition)) + "$$\n"
                "DELIMITER ;\n";
+    }
+    if (engine == SqlEngine::SqlServer) {
+        // OBJECT_DEFINITION is the text as written; CREATE OR ALTER replaces
+        // the object in place, its permissions kept.
+        return Trimmed(CreateOrAlter(routine.definition)) + "\nGO\n";
     }
     if (engine == SqlEngine::Sqlite) {
         return "-- SQLite replaces no trigger: it is dropped and created again, in one transaction.\n"

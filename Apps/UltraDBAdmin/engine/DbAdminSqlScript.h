@@ -13,6 +13,7 @@
 // splits them - backslash escapes, backticks, # comments, DELIMITER lines,
 // BEGIN ... END bodies - which is how UltraDb_ExecBatch runs them there
 // (UltraDb_MysqlScriptStatements).
+// Version: 0.5.0 - SQL Server: GO batches; no Explain
 // Version: 0.4.0 - MySQL / MariaDB: split as the mysql client splits
 // Version: 0.3.0 - StatementSpans, StatementAt, ExplainSql: the statement under the caret
 // Version: 0.2.0 - StatementTable
@@ -77,6 +78,7 @@ bool StatementAt(SqlEngine engine, const std::string& script, size_t offset, Sta
 
 // The statement's plan, not its rows: EXPLAIN QUERY PLAN on SQLite, EXPLAIN
 // on PostgreSQL and MySQL. Never EXPLAIN ANALYZE, which runs the statement.
+// "" on SQL Server, which has no EXPLAIN: Explain is not offered there.
 std::string ExplainSql(SqlEngine engine, const std::string& statement);
 
 } // namespace UltraDBAdmin

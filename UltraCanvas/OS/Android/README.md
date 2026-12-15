@@ -16,9 +16,12 @@ arm64-v8a only; main both), whose emulator job installs the x86_64 one and requi
 in it (`scripts/android-emulator-smoke.sh`). That is the whole of what is
 observed so far on an emulator: the first frame (at 160 and 420 dpi), a tap
 on the demo's tree filter field landing on it, a word typed into that field
-reaching it, and an in-place rotation to landscape. Dialogs, the IME's own
-composing path, gestures and everything else past that are still designed
-and reviewed, not seen working. See
+reaching it, and an in-place rotation to landscape. The smoke test also
+starts the demo as a person does - with its About window over the main one -
+and requires a tap on that window's OK button to land on it and to bring the
+main window back (written 2026-12-06, not yet run on an emulator). Dialogs,
+the IME's own composing path, gestures and everything else past that are
+still designed and reviewed, not seen working. See
 [`packaging/`](packaging/README.md), and
 [`AndroidOnLinuxInvestigation.md`](../../../Docs/UltraCanvas/AndroidOnLinuxInvestigation.md)
 for how to run the first APK on a Linux box rather than a phone (and what to
@@ -32,7 +35,7 @@ Android).
 | `UltraCanvasAndroidApplication.{h,cpp}` | All `UltraCanvasApplicationBase` pure virtuals + `GetInstance()`. `CollectAndProcessNativeEvents` pumps the glue's `ALooper` (activity commands + input); cross-thread wakeup is `ALooper_wake` (no eventfd needed). Touch → mouse translation (pointer 0, with double-tap synthesis), `AKEYCODE_*` → `UCKeys` mapping with layout-aware Unicode text via JNI `KeyCharacterMap` (US-ASCII derivation kept as fallback), back button → `WindowCloseRequest`, fontconfig/Pango bundled-font registration, Roboto / Droid Sans Mono defaults. Soft keyboard: `Show/HideSoftKeyboard()` (JNI `InputMethodManager` — the NDK's `ANativeActivity_showSoftInput` is unreliable by long-standing platform bug), driven automatically by `UltraCanvasCaret::onTextEditingChanged` with hides deferred one loop turn so focus moves between text widgets don't flicker the IME. Cursor + mouse-capture virtuals are folded in as accepted no-ops (no separate cursor file). |
 | `UltraCanvasAndroidJni.{h,cpp}` | Shared JNI plumbing: lazy `AttachCurrentThread` for the glue thread (detached once at shutdown), activity handle, exception clear+log, UTF-8 ↔ jstring both ways (`ToStdString` / `ToJString`: real UTF-8, not JNI's modified UTF-8, so emoji survive and malformed bytes become U+FFFD instead of aborting under CheckJNI). Never use `NewStringUTF` for anything but a literal. |
 | `UltraCanvasAndroidClipboard.{h,cpp}` | `UltraCanvasClipboardBackend` over JNI `ClipboardManager`. Text both ways; images and files can be **pasted** (the clip's `content://` items are copied into the app cache through `UltraCanvasActivity`, as the file picker does) but not **copied** — see Clipboard below. `GetAvailableFormats` reports what the clip actually advertises, in the same MIME spelling the Linux backend uses. Change detection via `ClipDescription.getTimestamp()` (API 26+). Android 10+ denies reads while the app lacks input focus; callers just see "nothing there" then. |
-| `UltraCanvasAndroidWindow.{h,cpp}` | All `UltraCanvasWindowBase` pure virtuals. Cairo **image** surface at physical px (the Windows backend's model), presented via `ANativeWindow_lock` → xRGB→RGBX row copy → `unlockAndPost`. `QueryNativeDeviceScale()` = `AConfiguration_getDensity`/160. Handles `APP_CMD_INIT_WINDOW`/`TERM_WINDOW`/`WINDOW_RESIZED` surface lifecycle (see Lifecycle below); desktop window-management calls are no-ops. |
+| `UltraCanvasAndroidWindow.{h,cpp}` | All `UltraCanvasWindowBase` pure virtuals. Cairo **image** surface at physical px (the Windows backend's model), presented via `ANativeWindow_lock` → xRGB→RGBX row copy → `unlockAndPost`. `QueryNativeDeviceScale()` = `AConfiguration_getDensity`/160. Handles `APP_CMD_INIT_WINDOW`/`TERM_WINDOW`/`WINDOW_RESIZED` surface lifecycle (see Lifecycle below); a phone window reports its creation, `Show`, `RaiseAndFocus`, `Hide` and destruction to the application's stack of phone windows (see *Phone mode: one surface, a stack of windows* below) and presents only while it is the top one; the other desktop window-management calls are no-ops. |
 | `UltraCanvasAndroidDesktop.{h,cpp}` | **Desktop mode** (below): every window after `Enable()` one of [`UltraCanvasEmbeddedWindowManager`](../../../Docs/UltraCanvas/UltraCanvasEmbeddedWindowManager.md)'s, composited onto an external display's `Presentation` surface or the phone's own; the captured mouse, an uncaptured one and a touchpad driving its pointer; the desktop shell's embedded host (window list, screen, hosted applications). JNI entry points for the external surface and the captured pointer. |
 | `UltraCanvasAndroidMain.cpp` | `android_main()` on top of `android_native_app_glue` (compiled from the NDK by CMake). Exports `HOME`/`TMPDIR`/`XDG_CACHE_HOME` into the app sandbox, unpacks the APK's assets (below), waits for the first surface, then calls the app-provided `extern "C" int ultracanvas_app_main(int argc, char** argv)` — an app's existing `main()` under a different name; its arguments after `argv[0]` are the launching intent's `ultracanvas.args` string extra split on whitespace (`am start -e ultracanvas.args "--no-about" ...`), none from the launcher (`Apps/DemoApp/main.cpp` is the worked example; [`packaging/`](packaging/README.md#the-app-library) has the CMake side). |
 | `UltraCanvasAndroidLog.{h,cpp}` | stdout/stderr → logcat pump, installed by `android_main` before anything can log. A native app's stdio goes to `/dev/null`, so without it every warning from cairo/Pango/fontconfig and every `std::cout`/`std::cerr` call site in shared framework code is discarded. The framework's own `debugOutput` does **not** come through here — it reaches logcat directly (see Diagnostics below). |
@@ -126,6 +129,46 @@ mode), screen capture of the desktop, the GLES compositor that 4K wants, and
 the wireless stream for phones without a presentation display - see
 [`Docs/Research/MobilePCDesignProposal.md`](../../../Docs/Research/MobilePCDesignProposal.md).
 
+## Phone mode: one surface, a stack of windows
+
+An activity has one surface, and every phone window fills it. An application
+that opens a second window - a dialog, the demo's About window over its main
+window - therefore has several windows the size of the screen, and exactly
+one of them can be seen. `UltraCanvasAndroidApplication` keeps them as a
+stack (`phoneWindows`, an `UltraCanvasScreenWindowStack` from
+`UltraCanvas/include/` - the class the iOS backend keeps its windows in too,
+tested without a device by `Tests/ScreenWindowStackTest.cpp`):
+
+- **The topmost visible window is the screen.** It alone presents
+  (`PresentSurface` returns early for every other one, so a window beneath
+  cannot paint over the one a person sees), and it is what
+  `GetPrimaryWindow()` returns - the window that receives touches, keys, the
+  IME's text and the back button.
+- **`Show()` and `RaiseAndFocus()` put a window on top**; `Hide()` and closing
+  uncover the one beneath, which is repainted in full and, while the activity
+  has the input focus, sent `WindowFocus`. Each change writes one logcat line,
+  `phone screen: window '<title>'`.
+- **A gesture stays with the window it began in**: the moves and the release
+  of a touch go where its `ACTION_DOWN` went, even if that press closed the
+  window or opened another.
+- **The back button** asks the top window to close (`WindowCloseRequest`), so
+  it closes a dialog before it closes the application.
+- **The surface's lifecycle reaches every window** (below): each one keeps its
+  own Cairo surface and render context at the surface's size, so a window that
+  was beneath during a rotation has the right size when it is uncovered.
+
+Until 2026-12-06 the first window made was the one that received every touch
+and key, whatever was shown over it. The core's modal check then discarded
+the tap, because it was not aimed at the modal window: the demo's About
+window was drawn and its OK button could not be pressed. The emulator smoke
+test had always started the demo with `--no-about`; its last step now starts
+it without.
+
+Not handled: a window made while the surface is gone (the application is in
+the background) fails to create, as before; and a window smaller than the
+screen is still stretched to it - there are no floating windows in phone mode
+(desktop mode has them).
+
 ## System bars
 
 `UltraCanvasActivity` runs in sticky immersive mode: the status bar and the
@@ -139,6 +182,8 @@ that problem.
 
 `Run()` survives the whole activity lifecycle; only `APP_CMD_DESTROY`
 (observed as `destroyRequested`) exits it.
+
+Each command below goes to every phone window, not only the one on screen.
 
 - **Backgrounding** (`APP_CMD_TERM_WINDOW`): the presentation surface is
   destroyed and the window auto-hides, so `UpdateAndRender` stops doing

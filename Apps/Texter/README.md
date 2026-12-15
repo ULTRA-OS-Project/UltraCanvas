@@ -102,7 +102,6 @@ from the first line of the changelog.
 |---|---|
 | `main.cpp` | Command line, single instance, the application and its window |
 | `UltraCanvasTextEditor.{h,cpp}` | The editor: tabs, menus, toolbars, documents, autosave, loading and saving |
-| `UltraCanvasTextEditorDialogs.{h,cpp}` | Find / Replace, Go to Line, About and the other dialogs |
 | `UltraCanvasTextEditorHelpers.{h,cpp}` | Language detection by extension, file-type lists, small helpers |
 | `UltraCanvasTextEditorSpellCheck.cpp`, `UltraCanvasMarkdownSpellRanges.{h,cpp}` | Spell checking, and which parts of a Markdown file are checked |
 | `UltraCanvasSearchBar.{h,cpp}` | The search-as-you-type bar |

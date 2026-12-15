@@ -170,6 +170,7 @@
   "copy in {0}": "{0} 中的副本",
   "Copy link": "複製連結",
   "Copy the code": "複製驗證碼",
+  "Copy the code {0}": "複製驗證碼 {0}",
   "Could not fetch mail for {0}: {1}": "無法擷取 {0} 的郵件：{1}",
   "Could not read the picture {0}": "無法讀取圖片 {0}",
   "counterfeit goods": "仿冒商品",
@@ -184,6 +185,9 @@
   "Delete the folder \"{0}\" and all the mail in it from the server?": "要從伺服器刪除資料夾「{0}」及其中所有郵件嗎？",
   "Delete {n} message for good?": {
     "other": "永久刪除 {n} 封郵件？"
+  },
+  "deleting {n}…": {
+    "other": "正在刪除 {n} 封…"
   },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "顯示 - 連結地址顯示在狀態列還是以工具提示顯示、新郵件是否在螢幕上顯示通知，以及資料夾樹狀結構列出目前帳號或所有帳號。",
   "Display success in status bar": "在狀態列顯示成功訊息",
@@ -278,8 +282,10 @@
   "It is not stored anywhere. Forgotten, it cannot be recovered: the mail kept on this computer has to be downloaded again from the mail servers, and the mail passwords entered again. Mail that is only on this computer - the outbox - is lost.": "它不會儲存於任何地方。忘記後無法復原：保留在此電腦上的郵件必須從郵件伺服器重新下載，郵件密碼也必須重新輸入。僅存在此電腦上的郵件 - 寄件匣 - 會遺失。",
   "It needs the secret key it was encrypted to in your GnuPG keyring.": "需要 GnuPG 金鑰環中用於加密的私密金鑰。",
   "Its copy in the Drafts folder could not be deleted yet - the server could not be reached. UltraMail deletes it the next time it does.": "其在草稿資料夾中的副本尚無法刪除 - 無法連線至伺服器。UltraMail 會在下次可連線時刪除。",
+  "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "其清單只顯示篩選條件允許的郵件。保留篩選，還是重新顯示全部郵件？",
   "its terms (\"{0}\")": "其條件（「{0}」）",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "垃圾郵件與可疑郵件絕不會自動載入圖片；其上方的「顯示圖片」仍可針對該封郵件載入。",
+  "Keep filter": "保留篩選",
   "Keep UltraMail open": "保持 UltraMail 開啟",
   "Known senders: the services on UltraMail's own list (banks, shops, social networks, ...) are asked for their icon once each, from the address on that list.": "已知寄件者：UltraMail 自身清單上的服務（銀行、商店、社群網路等）會各自從清單上的地址要求一次圖示。",
   "Last attempt": "上次嘗試",
@@ -308,6 +314,12 @@
   "Mail security…": "郵件安全性…",
   "Mail server connection": "郵件伺服器連線",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "您已在別處讀過的郵件，以及新帳號的首次下載，不會產生通知。",
+  "mail|{n} message": {
+    "other": "{n} 封郵件"
+  },
+  "mail|{n} unread": {
+    "other": "{n} 封未讀"
+  },
   "Mark as Unread": "標示為未讀",
   "Message sent to {0}.": "已將郵件寄給 {0}。",
   "Message source": "郵件原始碼",
@@ -402,6 +414,7 @@
   "Remove them, or switch Encrypt off.": "請移除它們，或關閉加密。",
   "Remove...": "移除...",
   "Replies would not go back to {0} but to {1}.": "回覆不會寄回 {0}，而是寄往 {1}。",
+  "Reset filter": "重設篩選",
   "Restore default": "還原預設值",
   "Restore default layout": "還原預設版面配置",
   "Restore default view": "還原預設檢視",
@@ -431,6 +444,7 @@
   "Sender domain: {0}": "寄件者網域：{0}",
   "Sender icons": "寄件者圖示",
   "Sender or recipient address": "寄件者或收件者地址",
+  "Sender or recipient: {0}": "寄件者或收件者：{0}",
   "Sender: green = contact, blue = business contact, black = new, dark blue = advertisement, orange = spam, red = likely scam": "寄件者：綠色 = 聯絡人，藍色 = 商務聯絡人，黑色 = 新寄件者，深藍色 = 廣告，橘色 = 垃圾郵件，紅色 = 疑似詐騙",
   "Sending…": "傳送中…",
   "sends the browser on to {0}": "會將瀏覽器轉往 {0}",
@@ -479,6 +493,7 @@
   "Signed: the recipient can check that it is from you and unchanged": "已簽署：收件者可確認其來自您且未被更改",
   "Signing in to {0} for {1} could not be started.": "無法開始為 {1} 登入 {0}。",
   "Signing in to {0} for {1} did not succeed, so its mail cannot be fetched.": "為 {1} 登入 {0} 未成功，因此無法擷取其郵件。",
+  "Since {0}": "自 {0} 起",
   "Size of the selected text, in points": "所選文字的大小（點）",
   "Social media": "社群媒體",
   "soft fail (not authorised, but the domain does not insist)": "軟性失敗（未獲授權，但該網域並不強制要求）",
@@ -488,6 +503,7 @@
   "Spam/scam warnings": "垃圾郵件／詐騙警告",
   "Stop trusting this sender": "不再信任此寄件者",
   "Subject contains": "主旨包含",
+  "Subject: {0}": "主旨：{0}",
   "Suspicious because of:": "可疑原因：",
   "Suspicious link": "可疑連結",
   "Take every condition off": "清除所有條件",
@@ -502,6 +518,7 @@
   "The account was added without a password, so its mail cannot be fetched.": "帳號已新增但沒有密碼，因此無法擷取其郵件。",
   "The account was added, but its password could not be saved to the credential vault.": "帳號已新增，但其密碼無法儲存到認證保管庫。",
   "The account was added, but UltraMail cannot sign in to {0} yet.": "帳號已新增，但 UltraMail 尚無法登入 {0}。",
+  "The account {0} has the filter activated \"{1}\".": "帳戶 {0} 已啟用篩選「{1}」。",
   "The address book could not be opened.": "無法開啟通訊錄。",
   "The address could not be deleted.": "無法刪除地址。",
   "The attached page \"{0}\" {1}. A document has no reason to; a page that does is built to steal what you type or to install something.": "附加的頁面「{0}」{1}。文件沒有理由這麼做；會這麼做的頁面是為了竊取您輸入的內容或安裝某些東西而設計的。",
@@ -670,6 +687,7 @@
   "Unsubscribe from mail sent by {0}?": "要取消訂閱 {0} 寄來的郵件嗎？",
   "Unsubscribed from {0}.": "已取消訂閱 {0}。",
   "Unsubscribe…": "取消訂閱…",
+  "Until {0}": "至 {0}",
   "Update": "更新",
   "Update contacts the server now.": "「更新」會立即聯絡伺服器。",
   "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.": "工具列的「更新」一律立即回報。完全無法連線的伺服器會每分鐘重試一次，並在十分鐘後回報，不受此處設定影響。",
@@ -713,6 +731,7 @@
   "{0} (\"{1}\")": "{0}（「{1}」）",
   "{0} ({1})": "{0}（{1}）",
   "{0} - {1}": "{0}——{1}",
+  "{0} to {1}": "{0} 至 {1}",
   "{0} {1}": "{0}{1}",
   "{0} — {1}, not yet in your address book.": "{0} — {1}，尚未加入您的通訊錄。",
   "{0}. {1}": "{0}。{1}",

@@ -40,8 +40,10 @@
 // bottom-left origin with y running up. Both map to the document's y-down
 // page; ArtIsYDown() picks between them from %AI3_Cropmarks, which states
 // the convention, or from the art's own extent when the file declares none.
+// Version: 1.0.1 - a private data index or an object number of more digits than an
+//                  int holds no longer overflows it
 // Version: 1.0.0
-// Last Modified: 2026-09-17
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"
@@ -224,7 +226,7 @@ namespace {
                 size_t cursor = pos + key.size();
                 int index = 0;
                 while (cursor < data.size() && std::isdigit(static_cast<unsigned char>(data[cursor]))) {
-                    index = index * 10 + (data[cursor] - '0');
+                    index = AppendDigit(index, data[cursor]);
                     ++cursor;
                 }
                 int object = 0;
@@ -234,6 +236,14 @@ namespace {
             return refs;
         }
 
+        // `value` with one more decimal digit. A block index or an object
+        // number of more digits than an int holds stays at its largest
+        // nine-digit prefix: no file has such an object, and the
+        // multiplication would overflow.
+        static int AppendDigit(int value, char digit) {
+            return value > 99999999 ? value : value * 10 + (digit - '0');
+        }
+
         // Reads " 12 0 R" at cursor; leaves cursor past it on success.
         bool ReadReference(size_t& cursor, int& object) const {
             size_t i = cursor;
@@ -241,7 +251,7 @@ namespace {
             size_t digits = i;
             int number = 0;
             while (i < data.size() && std::isdigit(static_cast<unsigned char>(data[i]))) {
-                number = number * 10 + (data[i] - '0');
+                number = AppendDigit(number, data[i]);
                 ++i;
             }
             if (i == digits) return false;

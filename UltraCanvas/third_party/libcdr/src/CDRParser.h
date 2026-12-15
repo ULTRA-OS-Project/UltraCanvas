@@ -96,6 +96,8 @@ private:
   void _readX6StyleString(librevenge::RVNGInputStream *input, unsigned long length, CDRStyle &style);
   void _skipX3Optional(librevenge::RVNGInputStream *input);
   void _resolveColorPalette(CDRColor &color);
+  // UltraCanvas: bytes left in the object record being read (see m_recordEnd).
+  unsigned long _remainingInRecord(librevenge::RVNGInputStream *input) const;
 
   const std::vector<std::unique_ptr<librevenge::RVNGInputStream>> &m_externalStreams;
 
@@ -107,6 +109,9 @@ private:
   unsigned m_version;
   unsigned m_waldoOutlId;
   unsigned m_waldoFillId;
+  // UltraCanvas: where the object record being read ends in its stream, or
+  // -1 outside one. A point count is limited by this, not by the stream.
+  long m_recordEnd;
 
 };
 

@@ -13,11 +13,13 @@
 // merge back into one text element with spans. Unknown record types are
 // counted and reported through the warning callback, never dropped
 // silently.
+// Version: 1.2.1 - a field is read only inside its record and a point count is no more
+//          than the record holds; the header's frame is subtracted as doubles
 // Version: 1.2.0 - EMF+ records played (UltraCanvasEMFPlus.h): GDI+'s own drawing, alpha
 //                  included, in place of the GDI copy a dual file carries for older players
 // Version: 1.1.0 - SETPOLYFILLMODE read into ShapeFillRule (ALTERNATE, GDI's default, is even-odd)
 // Version: 1.0.0
-// Last Modified: 2026-11-20
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"
@@ -74,18 +76,20 @@ class EmfParser {
 public:
     EmfParser(const std::string& bytes, std::function<void(const std::string&)> warnFn)
             : data(reinterpret_cast<const uint8_t*>(bytes.data())),
-              size(bytes.size()), warn(std::move(warnFn)) {}
+              size(bytes.size()), limit(bytes.size()), warn(std::move(warnFn)) {}
 
     std::shared_ptr<VectorDocument> Parse() {
         if (size < 88) return nullptr;
         // EMR_HEADER: rclFrame at offset 24 (0.01 mm).
-        int32_t fl = I32(24), ft = I32(28), fr = I32(32), fb = I32(36);
+        // Subtracted as doubles: the edges are any 32-bit numbers a file
+        // cares to hold, and their difference need not fit an int.
+        const double fl = I32(24), ft = I32(28), fr = I32(32), fb = I32(36);
         pageW = (fr - fl) * 72.0 / 2540.0;
         pageH = (fb - ft) * 72.0 / 2540.0;
         if (pageW <= 0 || pageH <= 0) {
             // Fall back to the device bounds at 96 dpi.
-            pageW = (I32(16) - I32(8) + 1) * 72.0 / 96.0;
-            pageH = (I32(20) - I32(12) + 1) * 72.0 / 96.0;
+            pageW = (static_cast<double>(I32(16)) - I32(8) + 1) * 72.0 / 96.0;
+            pageH = (static_cast<double>(I32(20)) - I32(12) + 1) * 72.0 / 96.0;
         }
         if (pageW <= 0 || pageH <= 0) { pageW = 595; pageH = 842; }
 
@@ -97,11 +101,13 @@ public:
 
         size_t pos = U32(4);   // header nSize -> first record
         if (pos < 88 || pos >= size) pos = 88;
-        while (pos + 8 <= size) {
+        while (pos <= size && size - pos >= 8) {
             uint32_t type = U32(pos);
             uint32_t nSize = U32(pos + 4);
-            if (nSize < 8 || pos + nSize > size) break;
+            if (nSize < 8 || nSize > size - pos) break;
+            limit = pos + nSize;
             Record(type, pos, nSize);
+            limit = size;
             if (type == 14) break;   // EMR_EOF
             pos += nSize;
         }
@@ -123,6 +129,7 @@ public:
 private:
     const uint8_t* data;
     size_t size;
+    size_t limit;   // where the record being read ends (Has)
     std::function<void(const std::string&)> warn;
     double pageW = 0, pageH = 0;
     std::shared_ptr<VectorDocument> doc;
@@ -177,16 +184,32 @@ private:
         }
     }
 
+    // A field is read only where it lies inside the record being read
+    // (`limit`; the file while its header is read): a record names its own
+    // length, and the offsets and counts inside it are the file's word too,
+    // so a damaged one pointed these reads past the end of the file. A field
+    // that is not there reads as zero.
+    bool Has(size_t off, size_t bytes) const { return off <= limit && bytes <= limit - off; }
     uint32_t U32(size_t off) const {
+        if (!Has(off, 4)) return 0;
         uint32_t v;
         std::memcpy(&v, data + off, 4);
         return v;   // x86-family little-endian; matches the writer
     }
     int32_t I32(size_t off) const { return static_cast<int32_t>(U32(off)); }
     uint16_t U16(size_t off) const {
+        if (!Has(off, 2)) return 0;
         uint16_t v;
         std::memcpy(&v, data + off, 2);
         return v;
+    }
+    uint8_t U8(size_t off) const { return Has(off, 1) ? data[off] : 0; }
+    // A count of items of `each` bytes starting at `off`, no more than the
+    // record holds: a count of four thousand million was otherwise four
+    // thousand million points, each of them read as zero.
+    uint32_t Fit(uint32_t count, size_t off, size_t each) const {
+        const size_t room = off <= limit ? (limit - off) / each : 0;
+        return count > room ? static_cast<uint32_t>(room) : count;
     }
 
     double PX(double xLog) const {
@@ -204,7 +227,7 @@ private:
         switch (type) {
             case 70: {   // EMR_COMMENT: DataSize, then the data - EMF+ records after "EMF+"
                 const uint32_t dataSize = U32(b);
-                if (dataSize >= 4 && b + 4 + dataSize <= at + nSize && std::memcmp(data + b + 4, "EMF+", 4) == 0)
+                if (dataSize >= 4 && nSize >= 12 && dataSize <= nSize - 12 && std::memcmp(data + b + 4, "EMF+", 4) == 0)
                     plus->Play(data + b + 8, dataSize - 4);
                 return;
             }
@@ -251,7 +274,7 @@ private:
             case 5: case 88: {   // POLYBEZIERTO / POLYBEZIERTO16
                 bool wide = (type == 5);
                 size_t p = b + 16;   // skip bounds
-                uint32_t count = U32(p);
+                uint32_t count = Fit(U32(p), p + 4, wide ? 8 : 4);
                 p += 4;
                 EnsurePath();
                 if (!subpathOpen) {
@@ -273,7 +296,7 @@ private:
             }
             case 89: {   // POLYLINETO16
                 size_t p = b + 16;
-                uint32_t count = U32(p);
+                uint32_t count = Fit(U32(p), p + 4, 4);
                 p += 4;
                 EnsurePath();
                 for (uint32_t i = 0; i < count; ++i) {
@@ -341,9 +364,9 @@ private:
                 int32_t height = I32(p);
                 o.font.sizeLogical = std::fabs(static_cast<double>(height));
                 o.font.bold = I32(p + 16) >= 600;
-                o.font.italic = data[p + 20] != 0;
-                o.font.underline = data[p + 21] != 0;
-                o.font.strike = data[p + 22] != 0;
+                o.font.italic = U8(p + 20) != 0;
+                o.font.underline = U8(p + 21) != 0;
+                o.font.strike = U8(p + 22) != 0;
                 for (int i = 0; i < 32; ++i) {
                     uint16_t ch = U16(p + 28 + 2 * i);
                     if (!ch) break;
@@ -479,16 +502,17 @@ private:
         size_t b = at + 8;
         // EMRTEXT after bounds(16) + graphics mode(4) + ex/ey scale(8).
         size_t t = b + 28;
-        if (t + 40 > at + nSize) return;
+        if (nSize < 76) return;   // the EMRTEXT's 40 bytes at 36
         Point2Dd ref(I32(t), I32(t + 4));
         uint32_t nChars = U32(t + 8);
         uint32_t offString = U32(t + 12);
+        if (offString > nSize) return;
         size_t str = at + offString;
-        if (str + (wide ? nChars * 2 : nChars) > at + nSize) return;
+        if (nChars > (nSize - offString) / (wide ? 2 : 1)) return;
 
         std::string utf8;
         for (uint32_t i = 0; i < nChars; ++i) {
-            uint32_t cp = wide ? U16(str + 2 * i) : data[str + i];
+            uint32_t cp = wide ? U16(str + 2 * i) : U8(str + i);
             if (cp >= 0xD800 && cp < 0xDC00 && wide && i + 1 < nChars) {
                 uint32_t lo = U16(str + 2 * (i + 1));
                 if (lo >= 0xDC00 && lo < 0xE000) {
@@ -540,7 +564,7 @@ private:
 
     void Polygon(size_t b, bool wide, bool closed) {
         size_t p = b + 16;
-        uint32_t count = U32(p);
+        uint32_t count = Fit(U32(p), p + 4, wide ? 8 : 4);
         p += 4;
         if (count < 2) return;
         if (closed) {

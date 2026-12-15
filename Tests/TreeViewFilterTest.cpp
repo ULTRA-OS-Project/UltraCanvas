@@ -20,10 +20,14 @@
 // - Setting the same text again re-applies it to rows added since.
 // - FirstShownChild skips the children a filter hid, and so does the tree's
 //   "jump to first entry" when a click expands a heading under a filter.
+// - Under SetTextIsMarkup(true) a row is matched against what it shows, not
+//   its tags or entities, and a row whose text changes is matched against
+//   the new text; a plain-text tree matches the text as written.
 //
 // Runs headless.
+// Version: 1.1.0 - the filter on a markup tree (SetTextIsMarkup)
 // Version: 1.0.0
-// Last Modified: 2026-10-15
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTreeView.h"
@@ -258,6 +262,45 @@ void TestFirstShownChild() {
          selected == g.N("line"));
 }
 
+void TestMarkup() {
+    // The same three rows in a markup tree and in a plain one.
+    auto build = [](Fixture& f, bool markup) {
+        f.tree->SetTextIsMarkup(markup);
+        f.tree->AddNode("ext", Node("bold", "<b>New</b> Grid"));
+        f.tree->AddNode("ext", Node("qa", "Q&amp;A"));
+        f.tree->AddNode("ext", Node("span", "<span foreground=\"red\">Alert</span> Log"));
+    };
+    Fixture m;
+    build(m, true);
+    m.tree->SetFilterText("b");
+    TEST("markup: \"b\" finds the rows that show a b, not every <b> row",
+         m.Rows() == "root basic button input check charts bar" && m.tree->GetFilterMatchCount() == 4);
+    m.tree->SetFilterText("amp");
+    TEST("markup: an entity's name is not part of the row", m.Rows() == "root");
+    m.tree->SetFilterText("Q&A");
+    TEST("markup: \"Q&A\" finds Q&amp;A", m.Rows() == "root ext qa");
+    m.tree->SetFilterText("foreground");
+    TEST("markup: an attribute is not part of the row", m.Rows() == "root");
+    m.tree->SetFilterText("alert log");
+    TEST("markup: text across a tag is found", m.Rows() == "root ext span");
+
+    // The shown text is kept per row; a row whose text changes is matched
+    // against the new one.
+    m.N("qa")->data.text = "<i>Release</i> notes";
+    m.tree->SetFilterText("release");
+    TEST("markup: a row's changed text is matched, not the one kept",
+         m.Rows() == "root ext qa" && m.N("qa")->filterShownText == "Release notes");
+    m.tree->SetFilterText("q&a");
+    TEST("markup: the old text no longer matches", m.Rows() == "root");
+
+    Fixture p;
+    build(p, false);
+    p.tree->SetFilterText("amp");
+    TEST("plain: the text is matched as written", p.Rows() == "root ext qa");
+    p.tree->SetFilterText("<b>");
+    TEST("plain: a tag in the text is text", p.Rows() == "root ext bold");
+}
+
 } // namespace
 
 int main() {
@@ -268,6 +311,7 @@ int main() {
     TestHiddenRoot();
     TestReapply();
     TestFirstShownChild();
+    TestMarkup();
     std::cerr << testCount - failCount << "/" << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;
 }

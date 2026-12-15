@@ -3,6 +3,7 @@
 // stylesheets (specificity + source order), then inline style="" attributes.
 // Produces one ComputedStyle per element with inherited text properties and
 // resolved-px box properties. Framework-independent.
+// Version: 1.22.0 - BorderLineStyle::Double: border-style double is kept, not read as solid
 // Version: 1.21.0 - ComputedStyle::fontFamilyList: the whole font-family list, for a
 //                  renderer that draws in its first installed entry
 // Version: 1.20.0 - flex and grid containers and items: BoxLayoutMode, flex-*, order,
@@ -50,9 +51,10 @@
 namespace UltraCanvas {
 namespace HTML {
 
-// border-style, as drawn: double, groove, ridge, inset and outset draw
-// solid. (NoBorder, not None: X11 defines None.)
-enum class BorderLineStyle { NoBorder, Solid, Dashed, Dotted };
+// border-style: groove, ridge, inset and outset read as solid; double is
+// kept (a document importer keeps a double line) and is drawn solid by the
+// element builder. (NoBorder, not None: X11 defines None.)
+enum class BorderLineStyle { NoBorder, Solid, Dashed, Dotted, Double };
 
 // One side of a box's border.
 struct BorderSide {

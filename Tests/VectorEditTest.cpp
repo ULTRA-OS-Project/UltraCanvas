@@ -11,6 +11,7 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
+// Version: 1.3.1 - ConvertToPath keeps the effects
 // Version: 1.3.0 - PaintBounds: a line's width in the box, caps, joins, transforms
 // Version: 1.2.0 - the canvas's turned frame, rotation handle and kept rotation centre
 // Version: 1.1.0
@@ -320,9 +321,13 @@ int main() {
         Check(IndexInParent(dups[0]) == IndexInParent(a1) + 1, "the duplicate sits just above the original");
         DeleteElements({dups[0], a2, a3});
         Check(!doc->FindElementById(dups[0]->Id) && ParentOf(a2) == nullptr, "DeleteElements detaches");
+        circle->Effects.Shadow = ShadowEffect{};
+        circle->Effects.Feather = FeatherEffect{6.0f};
         auto asPath = ConvertToPath(circle);
         Check(asPath && asPath->Type == VectorElementType::Path && ParentOf(asPath) == layer && !doc->FindElementById("c1")->Style.Fill.has_value(),
               "ConvertToPath replaces the circle in place, keeping style and Id");
+        Check(asPath && asPath->Effects.Shadow.has_value() && asPath->Effects.Feather && asPath->Effects.Feather->Radius == 6.0f,
+              "ConvertToPath keeps the shadow and the feather");
         Check(asPath->Path.commands.size() >= 5, "the circle became four cubics");
         auto outline = OutlineOf(*r1);
         Check(outline && outline->commands.size() == 6 && outline->commands.back().Type == PathCommandType::ClosePath, "OutlineOf a rectangle is M L L L L Z");

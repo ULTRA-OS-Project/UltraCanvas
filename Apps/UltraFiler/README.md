@@ -43,7 +43,12 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   replaces the folder display, so clicking a tab returns to browsing it.
 - **Navigation:** the row starts with two flat buttons, **Home** (the home
   folder) and **Computer** (the Computer page: the main folders and a card
-  per drive). Then come Back / Forward history (per tab), Up, Refresh, the Split
+  per drive). A right-click on a drive's card opens its menu: Open, Open in
+  new tab, Open prompt, Copy path, Pin, then **Safely remove** for a USB
+  stick, a memory card or an external disk (its volumes unmounted and the
+  drive powered off, so it can be pulled out; the tree's row of such a drive
+  offers it too), Eject RAM disc for a RAM disc, Configure / Remove drive for
+  an FTP server or cloud account, and Refresh drives. Then come Back / Forward history (per tab), Up, Refresh, the Split
   view toggle (see below), clickable breadcrumb path (each segment's dropdown
   lists sibling folders), folder tree with lazy expansion, and the History
   toggle (see below).
@@ -520,8 +525,17 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   pane; double-click / Enter opens it there too. **Clicking a folder shows
   that folder's content in the same pane** — a small-thumbnail folder
   listing instead of a file preview, so a folder can be peeked into without
-  leaving the one on display. The peek is live: double-clicking a subfolder
-  in it descends further, a file activated in it opens with its OS default
+  leaving the one on display. The peek is live: **opening a subfolder in it
+  (double-click or Enter) takes the whole window one level down** — the
+  folder display moves to the folder the pane was showing, with the opened
+  subfolder selected in it, and the pane shows the opened subfolder. The
+  path bar, Back / Forward and the folder tree follow the folder display as
+  for any navigation (the tree also scrolls its newly selected folder into
+  view), so they always say where the pane is looking: one level below the
+  folder on display. Opening another subfolder in the pane
+  repeats the step, and **Back** undoes one. (An archive opened in the pane
+  is browsed in the pane, as the folder display does not preview archives.)
+  A file activated in it opens with its OS default
   application (a picture, audio file or video with UltraViewer), files can be dropped into it, and its context menu offers
   the usual file commands (only the hover icon menu stays off). Selecting
   more files with **Ctrl** held (Ctrl+click, a Ctrl marquee, Ctrl+A) leaves
@@ -538,6 +552,18 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   would cut it off.
   The viewer provides zoom, rotation, color adjustments, slideshow, and
   per-kind views for documents, spreadsheets, models, audio and video.
+  **Zooming the previewed file** - a PDF or another document shown as pages,
+  a picture, a drawing: the **mouse wheel** over it zooms about the pointer,
+  and so does **Ctrl+wheel**; over a PDF, **Shift+wheel** scrolls the page
+  and turns pages at its edges. A touchpad's two-finger scroll zooms by
+  how far the fingers moved on Windows and macOS, and elsewhere in steps
+  down to a third the size of a wheel notch's. The zoom reached stands at
+  the right of the bar under the preview, beside Details. From the keyboard, **Ctrl++**
+  and **Ctrl+-** step in and out and **Ctrl+0** goes back to the fit (Cmd on
+  a Mac), wherever the focus is - it stays in the file display after the
+  click that selected the file. Once the preview has been clicked into, the
+  bare **+** / **-** / **0** / **1** (actual size) work as well, and are not
+  taken for the file display's type-ahead.
   A file with real transparency - an alpha channel that is used, or a vector
   document (SVG) - shows a strip of backdrop colours right under the picture:
   greys and colours to click, and the checkered swatch to go back to the

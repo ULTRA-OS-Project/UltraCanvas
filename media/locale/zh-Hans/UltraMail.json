@@ -170,6 +170,7 @@
   "copy in {0}": "{0} 中的副本",
   "Copy link": "复制链接",
   "Copy the code": "复制验证码",
+  "Copy the code {0}": "复制验证码 {0}",
   "Could not fetch mail for {0}: {1}": "无法获取 {0} 的邮件：{1}",
   "Could not read the picture {0}": "无法读取图片 {0}",
   "counterfeit goods": "假冒商品",
@@ -184,6 +185,9 @@
   "Delete the folder \"{0}\" and all the mail in it from the server?": "要从服务器删除文件夹“{0}”及其中的所有邮件吗？",
   "Delete {n} message for good?": {
     "other": "永久删除 {n} 封邮件？"
+  },
+  "deleting {n}…": {
+    "other": "正在删除 {n} 封…"
   },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "显示：链接地址显示在状态栏还是作为工具提示，新邮件是否在屏幕上显示通知，以及文件夹树列出当前账户还是所有账户。",
   "Display success in status bar": "在状态栏显示成功信息",
@@ -278,8 +282,10 @@
   "It is not stored anywhere. Forgotten, it cannot be recovered: the mail kept on this computer has to be downloaded again from the mail servers, and the mail passwords entered again. Mail that is only on this computer - the outbox - is lost.": "它不存储在任何地方。一旦忘记就无法找回：保存在这台计算机上的邮件必须从邮件服务器重新下载，邮件密码也需重新输入。仅存在于这台计算机上的邮件（发件箱）将会丢失。",
   "It needs the secret key it was encrypted to in your GnuPG keyring.": "它需要您 GnuPG 密钥环中用于加密的私钥。",
   "Its copy in the Drafts folder could not be deleted yet - the server could not be reached. UltraMail deletes it the next time it does.": "其在“草稿”文件夹中的副本暂时无法删除：无法连接到服务器。UltraMail 会在下次能连接时将其删除。",
+  "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "其列表只显示筛选条件允许的邮件。保留筛选，还是重新显示全部邮件？",
   "its terms (\"{0}\")": "其条件（“{0}”）",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "垃圾邮件和可疑邮件绝不会自动加载图片；其上方的“显示图片”仍可对该封邮件加载。",
+  "Keep filter": "保留筛选",
   "Keep UltraMail open": "保持 UltraMail 打开",
   "Known senders: the services on UltraMail's own list (banks, shops, social networks, ...) are asked for their icon once each, from the address on that list.": "已知发件人：UltraMail 自带列表中的服务（银行、商店、社交网络等），会根据列表中的地址各请求一次其图标。",
   "Last attempt": "上次尝试",
@@ -308,6 +314,12 @@
   "Mail security…": "邮件安全…",
   "Mail server connection": "邮件服务器连接",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "您已在别处读过的邮件以及新账户的首次下载不会触发通知。",
+  "mail|{n} message": {
+    "other": "{n} 封邮件"
+  },
+  "mail|{n} unread": {
+    "other": "{n} 封未读"
+  },
   "Mark as Unread": "标为未读",
   "Message sent to {0}.": "邮件已发送给 {0}。",
   "Message source": "邮件源码",
@@ -402,6 +414,7 @@
   "Remove them, or switch Encrypt off.": "请移除它们，或关闭“加密”。",
   "Remove...": "移除...",
   "Replies would not go back to {0} but to {1}.": "回复不会发回 {0}，而是发往 {1}。",
+  "Reset filter": "重置筛选",
   "Restore default": "恢复默认",
   "Restore default layout": "恢复默认布局",
   "Restore default view": "恢复默认视图",
@@ -431,6 +444,7 @@
   "Sender domain: {0}": "发件人域名：{0}",
   "Sender icons": "发件人图标",
   "Sender or recipient address": "发件人或收件人地址",
+  "Sender or recipient: {0}": "发件人或收件人：{0}",
   "Sender: green = contact, blue = business contact, black = new, dark blue = advertisement, orange = spam, red = likely scam": "发件人：绿色 = 联系人，蓝色 = 商务联系人，黑色 = 新发件人，深蓝色 = 广告，橙色 = 垃圾邮件，红色 = 疑似诈骗",
   "Sending…": "正在发送…",
   "sends the browser on to {0}": "会将浏览器转到 {0}",
@@ -479,6 +493,7 @@
   "Signed: the recipient can check that it is from you and unchanged": "已签名：收件人可以确认邮件来自您且未被篡改",
   "Signing in to {0} for {1} could not be started.": "无法开始为 {1} 登录 {0}。",
   "Signing in to {0} for {1} did not succeed, so its mail cannot be fetched.": "为 {1} 登录 {0} 未成功，因此无法获取其邮件。",
+  "Since {0}": "自 {0} 起",
   "Size of the selected text, in points": "所选文本的大小，以磅为单位",
   "Social media": "社交媒体",
   "soft fail (not authorised, but the domain does not insist)": "软失败（未获授权，但该域名并不强制要求）",
@@ -488,6 +503,7 @@
   "Spam/scam warnings": "垃圾邮件/诈骗警告",
   "Stop trusting this sender": "不再信任此发件人",
   "Subject contains": "主题包含",
+  "Subject: {0}": "主题：{0}",
   "Suspicious because of:": "可疑原因：",
   "Suspicious link": "可疑链接",
   "Take every condition off": "清除所有条件",
@@ -502,6 +518,7 @@
   "The account was added without a password, so its mail cannot be fetched.": "账户已添加但没有密码，因此无法获取其邮件。",
   "The account was added, but its password could not be saved to the credential vault.": "账户已添加，但无法将其密码保存到凭据保险库。",
   "The account was added, but UltraMail cannot sign in to {0} yet.": "账户已添加，但 UltraMail 尚无法登录 {0}。",
+  "The account {0} has the filter activated \"{1}\".": "账户 {0} 已启用筛选“{1}”。",
   "The address book could not be opened.": "无法打开通讯录。",
   "The address could not be deleted.": "无法删除该地址。",
   "The attached page \"{0}\" {1}. A document has no reason to; a page that does is built to steal what you type or to install something.": "附加的页面“{0}”{1}。文档没有理由这样做；这样做的页面是为了窃取您输入的内容或安装某些东西而设计的。",
@@ -670,6 +687,7 @@
   "Unsubscribe from mail sent by {0}?": "要退订 {0} 发送的邮件吗？",
   "Unsubscribed from {0}.": "已退订 {0}。",
   "Unsubscribe…": "退订…",
+  "Until {0}": "至 {0}",
   "Update": "更新",
   "Update contacts the server now.": "“更新”会立即联系服务器。",
   "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.": "工具栏中的“更新”总是立即报告。完全无法连接的服务器会每分钟重试一次，并在十分钟后报告，不受此处设置影响。",
@@ -713,6 +731,7 @@
   "{0} (\"{1}\")": "{0}（“{1}”）",
   "{0} ({1})": "{0}（{1}）",
   "{0} - {1}": "{0}——{1}",
+  "{0} to {1}": "{0} 至 {1}",
   "{0} {1}": "{0}{1}",
   "{0} — {1}, not yet in your address book.": "{0}（{1}），尚未加入您的通讯录。",
   "{0}. {1}": "{0}。{1}",

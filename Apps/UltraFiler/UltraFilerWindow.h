@@ -81,6 +81,19 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.50.0 - ShowComputerCardMenu: a drive card's context menu (Safely remove, Eject,
+//                  Open in new tab, Copy path, Pin, ...); RemovableDriveFor, SafelyRemoveDrive with
+//                  its steps (CloseDriveViews, RunDriveRemovalStep, ShowDriveInUseDialog)
+// Version: 1.49.0 - PreviewZooms, PreviewHasKeyboard: Ctrl++ / Ctrl+- / Ctrl+0 zoom the previewed file
+// Version: 1.48.0 - iOS: "+ Drive > Folder from the Files app..." and the tree's "Files app"
+//                  section, kept across launches (FolderAccess)
+// Version: 1.47.0 - a folder uploads as a tree (QueueRemoteFolderUpload; merged into a folder on
+//                  the drive, a subfolder is made only when the drive does not list it); a failed transfer asks
+//                  Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files
+//                  take their thumbnails from the files they were uploaded from
+//                  (remoteThumbnails, AttachRemoteThumbnails); a display showing the folder
+//                  follows the uploads into it as they land (uploadsFollowed)
+// Version: 1.46.0 - PrintProtectedFiles: Print asks for a protected PDF's password
 // Version: 1.45.0 - EntryCountOf: what a tab lists for a folder (MobilePC's emulator test)
 // Version: 1.44.0 - RecordHistoryStep, GoToHistoryStep: the Computer page is a step of Back / Forward
 // Version: 1.43.0 - ClipboardNote: the status line after Copy / Cut
@@ -125,7 +138,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -150,6 +163,8 @@
 #include "UltraCanvasVolumeMonitor.h" // mounted volumes + mount/unmount notification
 #include "UltraCanvasPortableDevices.h" // phones and cameras over MTP / PTP
 #include "UltraCanvasNetworkPlaces.h"   // the network's computers and shares, WSL
+#include "UltraCanvasRemovableDrives.h" // the drives' "Safely remove"
+#include "UltraCanvasFolderWatcher.h"   // UltraCanvasFolderWatchHold: watches kept off a drive being removed
 #include "Plugins/Charts/UltraCanvasPieChart.h"  // the drive cards' used / free pie
 #include "UltraCanvasImageElement.h"              // ... and the symbol for a drive with no size
 #include "UltraFilerFavorites.h"
@@ -157,6 +172,7 @@
 #include "UltraFilerFolderViews.h"
 #include "UltraFilerHistory.h"
 #include "UltraFilerRemoteDrives.h"
+#include "UltraFilerRemoteThumbnails.h"
 #include "UltraFilerRamDisks.h"
 
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"   // the transfer bar
@@ -416,8 +432,11 @@ private:
     // The UI-thread half: the RAM disc rows first (one row per path - a disc
     // that is also a mounted volume gets its row where it can be ejected),
     // then the drive rows brought in line with `volumes`.
+    // `removable` is the drives that can be removed safely, read in the
+    // same pass (knownRemovableDrives).
     void ApplyDriveLists(const std::vector<UltraFilerRamDisks::RamDisc>& discs,
-                         const std::vector<MountedVolume>& volumes);
+                         const std::vector<MountedVolume>& volumes,
+                         const std::vector<RemovableDrive>& removable);
     // ===== REMOTE DRIVES =====
     // The "+ Drive" button in the navigation row: it offers an FTP / SFTP
     // server or a cloud account, adds it through UltraCloud's shared
@@ -545,6 +564,21 @@ private:
     // Home first, and its row leaves the tree. Everything on it is lost,
     // which is why the question names the disc.
     void ConfirmEjectRamDisk(const std::string& mountPath);
+    // ===== FOLDERS FROM THE FILES APP (iOS) =====
+    // "+ Drive > Folder from the Files app...": the document picker
+    // (UltraCanvasNativeDialogs::SelectFolder) for a folder outside the
+    // app's container - iCloud Drive, On My iPhone, another app's, a server
+    // the Files app knows - remembered (FolderAccess::Remember), shown under
+    // the tree's "Files app" section and opened. Only where
+    // FolderAccess::Supported().
+    void AddFilesAppFolder();
+    // Brings the "Files app" rows in line with `filesAppFolders`, and hides
+    // the section while there are none.
+    void RefreshFilesAppNodes();
+    // "Remove from the list" on such a row: forgets the folder
+    // (FolderAccess::Forget) - nothing in it is touched. Displays inside it
+    // go to the home folder first, as nothing there can be read any more.
+    void RemoveFilesAppFolder(const std::string& path);
     // Adds one drive row. Unlike AddTreeFolderNode this queues no subfolder
     // probe: that probe reads the local filesystem, which has nothing to say
     // about a path on a server. The row's expand button comes from the
@@ -880,6 +914,68 @@ private:
     // The folders the page lists: the home folder, then the cloud folders
     // under the tree's Cloud Storage section, in the tree's order.
     std::vector<std::string> ComputerPageFolderPaths() const;
+    // What a card on the Computer page stands for: its context menu offers
+    // what can be done to that kind of drive.
+    enum class ComputerCardKind { Volume, Device, RamDisc, Remote };
+    // The context menu of a drive card, at the pointer: Open, Open in new
+    // tab, Copy path, Pin, then what the kind allows - Safely remove for a
+    // USB stick or card, Eject for a RAM disc, Configure / Remove for a
+    // remote drive, Open prompt and Attributes for a local volume - and
+    // Refresh drives.
+    void ShowComputerCardMenu(ComputerCardKind kind, const std::string& path,
+                              const UCEvent& event);
+    // The Pin submenu (To Treeview / To Favorites) for `target`, shared by
+    // the tree's context menu and the drive cards'.
+    MenuItemData BuildPinSubmenu(const std::string& target, bool enabled);
+
+    // ===== SAFELY REMOVE (USB sticks, memory cards, external disks) =====
+    // The removable drive `mountPath` is a volume of, from the list the last
+    // drive pass read; null when it is none (the system drive, an internal
+    // disk, a network drive) or the list has not come in yet.
+    const RemovableDrive* RemovableDriveFor(const std::string& mountPath) const;
+    // Unmounts every volume of the drive holding `mountPath` and powers it
+    // off, on a worker thread. First every view of it in this window goes
+    // (CloseDriveViews) and a watch hold keeps the process's watches off it -
+    // a folder being shown is a handle the system refuses to remove a drive
+    // with - and Explorer's windows on it are closed. The status line says
+    // when it can be pulled out. Refused, it finds out who holds the drive
+    // and offers the next steps (ShowDriveInUseDialog).
+    void SafelyRemoveDrive(const std::string& mountPath);
+    // Every view of the drive in this window goes: a tab showing it is
+    // closed (the last one goes Home), the split view's other display goes
+    // Home, a preview of a file or folder on it is closed.
+    void CloseDriveViews(const std::vector<std::string>& mountPoints);
+    // The steps of a removal, each on the worker: remove (closing Explorer's
+    // windows on the drive first), ask the programs holding it to quit and
+    // remove, end them and remove, take the drive from under them - or only
+    // look for who holds it, as administrator, through the elevated helper.
+    enum class DriveRemovalStep {
+        Remove, ClosePrograms, EndPrograms, Force, LookAsAdministrator, CloseAsAdministrator, EndAsAdministrator
+    };
+    struct DriveRemovalAnswer {
+        bool removed = false;
+        std::string error;                  // why the system refused
+        std::vector<DriveHolder> holders;   // who holds it now, when refused
+        std::string holdersError;           // why they could not be looked up
+        std::vector<std::string> notClosed; // "Word (4312): still running - ..."
+        bool lookedAsAdministrator = false; // the holders are an elevated copy's list
+        bool declined = false;              // an elevated step: No at the consent prompt
+        bool elevatedRan = false;           // Close / End as administrator: the elevated copy ran
+        std::vector<int64_t> askedAsAdministrator;   // ... and the programs it was asked to close
+    };
+    void RunDriveRemovalStep(DriveRemovalStep step, std::vector<DriveHolder> programs = {});
+    void OnDriveRemovalAnswer(DriveRemovalStep step, const DriveRemovalAnswer& answer);
+    // The refusal, who holds the drive and what each holds, and the steps:
+    // Look as administrator (nothing found that can be closed), Try again,
+    // Close programs (each asked to quit, as its Quit would), End programs
+    // (for those that did not), Close / End as administrator (programs only
+    // an elevated copy may close, after Windows' consent prompt), Force
+    // remove (Windows, macOS: after a warning that what those programs have
+    // not saved is lost), Cancel.
+    void ShowDriveInUseDialog(const DriveRemovalAnswer& answer);
+    void ConfirmForceRemove();
+    // The removal is over - done or given up: the watch hold lifts.
+    void FinishDriveRemoval();
     // Rebuilds the breadcrumb for `path`, with the strip's leading
     // "Computer" node opening the Computer page rather than the drive root.
     void RebuildBreadcrumb(const std::string& path);
@@ -1007,9 +1103,45 @@ private:
     // Queues (local file, name on the drive - empty for its own) pairs and
     // puts on the status bar how many are on their way where, and why any
     // were left out.
+    // A local folder among them goes up as a tree (QueueRemoteFolderUpload);
+    // one whose name is in `mergeInto` - a folder already there - is merged
+    // into it rather than made.
     int QueueRemoteUploads(const std::string& folder,
                            const std::vector<std::pair<std::string, std::string>>& items,
-                           std::string& firstRefusal);
+                           std::string& firstRefusal,
+                           const std::set<std::string>& mergeInto = {});
+    // Whether the folder an upload goes into is on the drive already.
+    enum class RemoteFolderThere {
+        No,        // made (MakeDirectory)
+        Yes,       // merged into: not made
+        Maybe      // a subfolder of one merged into: made only if the drive's
+                   // listing does not show it (Submit's mayExist)
+    };
+    // The local folder `localDir` uploaded into the remote folder `parent` as
+    // `name`: the folder made there as `there` says, then its files uploaded
+    // into it and its subfolders the same way, in the order the drive's queue
+    // runs them. At most `budget` files, counted down; links to folders are
+    // not followed. Returns how many files were queued.
+    int QueueRemoteFolderUpload(const std::string& parent, const std::string& localDir,
+                                const std::string& name, RemoteFolderThere there,
+                                std::string& firstRefusal, std::size_t& budget);
+    static constexpr std::size_t kMaxFolderUploadFiles = 10000;
+    // An upload's thumbnail source (remoteThumbnails): the local file it
+    // sends, under the remote path it gets.
+    void RecordRemoteUpload(const std::string& folder, const std::string& localFile,
+                            const std::string& remoteName);
+    void SaveRemoteThumbnailSources();
+    static std::string RemoteThumbnailSourcesFile();
+    // Each remote file of a listing that has a local file to draw its
+    // thumbnail from - the one it was uploaded from, or a preview copy
+    // fetched before - is given it (FilerEntry::thumbnailPath).
+    void AttachRemoteThumbnails(std::vector<FilerEntry>& entries) const;
+    // A failed upload or download (onTransferFailed): asked about - Retry,
+    // Skip, Skip all, Stop - one at a time, in the order they failed. False
+    // for a failure that is not asked about (a file fetched to be opened,
+    // which says why on its own).
+    bool AskAboutFailedTransfer(const RemoteFailedTransfer& failed);
+    void ShowNextTransferFailure();
     // The mirror of it: queues the download of the remote `files` into the
     // local folder `folder`, one request per file, and puts what happened on
     // the status bar. Returns the number queued, with the first reason for
@@ -1093,6 +1225,13 @@ private:
     // marquee drag or Ctrl+A with Ctrl held - a multiple selection being
     // gathered, which leaves the detail pane as it is.
     static bool SelectionChangedWithCtrl();
+    // The pane shows a file that zooms: a picture, a drawing, a PDF or
+    // another document shown as pages, an e-book. What Ctrl++ / Ctrl+- /
+    // Ctrl+0 act on (the "ufl-preview-zoom" filter).
+    bool PreviewZooms() const;
+    // The keyboard focus is in the preview - it was clicked into - so its own
+    // zoom keys (+ / - / 0 / 1) are its to take, not the type-ahead's.
+    bool PreviewHasKeyboard() const;
     // Opens `path` in the media viewer for the preview pane and remembers the
     // file as it was when opened (size and modification time, stamped before
     // the viewer reads it) for ReloadChangedPreview. `asCopy`: a remote file's
@@ -1168,14 +1307,38 @@ private:
     // detail pane currently shows, and the pane - having nothing left to
     // preview - folds away.
     void PromoteFolderPreview();
+    // A folder opened in the folder preview (double-click or Enter on it
+    // there) takes the whole window one level down: the folder display
+    // moves to the folder the pane was showing - so the path bar, Back /
+    // Forward and the folder tree follow, as for any navigation, the tree
+    // bringing its row into view - with the opened folder selected in it,
+    // and the pane moves on to the opened folder. The display and the pane therefore always stand one level
+    // apart, the pane showing what is selected beside it, and every further
+    // folder opened in the pane repeats the step. True when the step was
+    // taken here; false leaves the entry to the pane, which then enters it
+    // in place - an archive, which the display does not preview as a
+    // folder, is browsed that way.
+    bool OpenFolderFromPreview(const FilerEntry& entry);
+    // The second half of that step where the display could not select the
+    // opened folder at once - a drive's folder whose listing arrives later:
+    // run when the active display has listed a folder, it selects the
+    // folder waited for (which brings the pane up on it), or lets the wait
+    // go when the display has moved elsewhere or something was selected
+    // meanwhile.
+    void FinishPendingPreviewStep();
     // Mirrors the preview toggle into every tab's filer: while the preview is
     // on, deleting the previewed file hands the selection to the neighbouring
     // entry, so the pane shows that file instead of folding away.
     void ApplyPreviewSelectionPolicy();
 
     // ===== EXTRAS (context menu: Print / Share / Attributes / Access) =====
-    // Prints the text files among `targets` through the OS print dialog.
+    // Prints the printable files among `targets` - text, pictures, drawings,
+    // PDFs, documents, decks - each through the OS print dialog.
     void HandlePrint(const std::vector<FilerEntry>& targets);
+    // The password-protected PDFs Print met, one after another once the rest
+    // are sent: each asks for its password, then prints its unlocked pages
+    // (PrintFileAskingForPassword). A cancelled dialog leaves the rest.
+    void PrintProtectedFiles(std::vector<FilerEntry> queue);
     // Hands the files among `targets` to the platform's e-mail composer as
     // attachments (UltraFilerShare).
     void HandleShare(const std::vector<FilerEntry>& targets);
@@ -1369,6 +1532,7 @@ private:
     std::shared_ptr<UltraCanvasContainer>       computerRamRow;
     std::vector<ComputerDriveCard>              computerDriveCards;
     std::shared_ptr<UltraCanvasMenu>            treeContextMenu; // folder tree right-click
+    std::shared_ptr<UltraCanvasMenu>            computerCardMenu; // a drive card's right-click
     std::shared_ptr<UltraCanvasButton>          addDriveButton;  // "+ Drive" in the navigation row
     std::shared_ptr<UltraCanvasMenu>            addDriveMenu;    // its FTP / Cloud choice
     std::shared_ptr<UltraCanvasButton>          newButton;       // "New folder ▾" split button
@@ -1430,6 +1594,20 @@ private:
         std::vector<std::string> files;
     };
     std::vector<UploadsAwaitingListing> uploadsAwaitingListing;
+    // Which local file each upload came from, kept between runs: the drives'
+    // thumbnails (UltraFilerRemoteThumbnails.h). And the preview copies'
+    // folder, looked up once.
+    RemoteThumbnailSources remoteThumbnails;
+    std::string remotePreviewDirectory;
+    // The failed transfers waiting to be asked about, the one being asked
+    // about first; and Skip all, which holds until the next drop or paste.
+    std::deque<RemoteFailedTransfer> transferFailures;
+    bool askingAboutTransferFailure = false;
+    bool skipTransferFailures = false;
+    // The upload each folder display scrolled to last (onUploadLanded), so
+    // it follows the next one only while that one is still on screen.
+    // Cleared when a new batch of uploads starts.
+    std::map<const UltraCanvasFilerWidget*, std::string> uploadsFollowed;
     // What the drives last said they were doing. Idle most of the time; the
     // status line and the bar are drawn from it.
     RemoteActivity remoteActivity;
@@ -1554,6 +1732,10 @@ private:
     std::vector<std::string> treeDeviceNodeIds;
     // Node ids (the mount paths) of the "RAM Discs" rows.
     std::vector<std::string> treeRamDiskNodeIds;
+    // The folders picked from the Files app and remembered (iOS), in the
+    // order they were added, and the "Files app" rows shown for them.
+    std::vector<std::string> filesAppFolders;
+    std::vector<std::string> treeFilesAppNodeIds;
     // The RAM discs as last listed (ApplyRamDiskList), for the Computer page.
     std::vector<UltraFilerRamDisks::RamDisc> knownRamDiscs;
     // The start-up probe (StartRamDiskProbe) and what it answered. Both
@@ -1589,6 +1771,23 @@ private:
     std::atomic<bool> deviceListBusy{false};
     std::atomic<bool> deviceListPending{false};
     std::vector<MountedVolume> knownVolumes;
+    // The drives that can be removed safely, as the same pass last read them
+    // (UltraCanvasRemovableDrives::List is a system-service query, so it is
+    // asked on the worker, never when a menu opens).
+    std::vector<RemovableDrive> knownRemovableDrives;
+    // SafelyRemoveDrive's worker: one removal at a time - the system writes
+    // out what the drive still holds, which on a slow stick takes seconds.
+    std::thread safeRemoveWorker;
+    std::atomic<bool> safeRemoveBusy{false};
+    // The removal under way, from the first step to the last answer.
+    struct DriveRemoval {
+        RemovableDrive drive;
+        std::string name;                                   // as the card and the row call it
+        std::shared_ptr<UltraCanvasFolderWatchHold> hold;   // this process's watches kept off it
+        std::set<int64_t> askedToClose;                     // asked to quit once already
+        DriveRemovalAnswer lastAnswer;                      // the dialog shown again after a "no"
+    };
+    std::unique_ptr<DriveRemoval> driveRemoval;
     // The last failure reported for a drive operation. Deleting five entries
     // queues five operations, and five identical "permission denied" dialogs
     // in a row tell the user nothing the first one did not - so a repeat of
@@ -1681,6 +1880,17 @@ private:
     TimerId folderPreviewDelayTimer = InvalidTimerId;
     std::string pendingFolderPreviewPath;
     std::string folderPreviewReadyPath;
+    // OpenFolderFromPreview at work: the folder display is being moved and
+    // its selection set, and UpdatePreviewPane stands back until both are
+    // done - it would fold the pane away on the selection the navigation
+    // clears and bring it back a moment later, under the very double-click
+    // being handled inside it.
+    bool previewStepInProgress = false;
+    // The step's second half still owed (FinishPendingPreviewStep): the
+    // folder the display was moved to, and the folder to select in it once
+    // it is listed. Both empty when nothing is waited for.
+    std::string pendingPreviewStepParent;
+    std::string pendingPreviewStepFolder;
     // The file the preview pane last opened in the media viewer, as it was
     // then (its size and modification time, UltraCanvasFileStamp.h), and
     // when; the timer applies a change the throttle or a playing video held

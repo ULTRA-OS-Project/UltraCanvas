@@ -18,6 +18,8 @@
 // resources are the bundle's share/ (core/UltraCanvasConfig.cpp's
 // exeDir + "/share/"), so path-based resource, settings and font code works
 // unchanged. See Docs/UltraCanvas/iOSPortInvestigation.md 3.2 (option A).
+// Version: 1.7.0 - resizable on iPad (no UIRequiresFullScreen): the scene's smallest size is the smallest iPhone's
+// Version: 1.6.1 - a size change reaches every window, not only the one on screen
 // Version: 1.6.0 - autocorrection: the focused text before the caret is the keyboard's document; field kinds pick the keyboard
 // Version: 1.5.0 - the safe area and the keyboard: the frame inside them, the status bar and home indicator shown
 // Version: 1.4.0 - an iPad's trackpad or mouse (indirect-pointer touches, hover, scrolling) and the pointer's shape
@@ -25,7 +27,7 @@
 // Version: 1.2.0 - the UIScene lifecycle: a scene delegate owns the window and the foreground events
 // Version: 1.1.0 - the view takes the software keyboard (UIKeyInput) and hardware keys
 // Version: 1.0.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -833,10 +835,9 @@ namespace {
     const CGSize size = frame.size;
     if (CGSizeEqualToSize(size, _lastSize)) return;
     _lastSize = size;
+    // Every window, the covered ones too (UltraCanvasiOSApplication).
     if (auto* app = App()) {
-        if (auto* win = app->GetPrimaryWindow()) {
-            win->HandleViewResized(static_cast<int>(size.width), static_cast<int>(size.height));
-        }
+        app->HandleViewResized(static_cast<int>(size.width), static_cast<int>(size.height));
     }
 }
 
@@ -905,7 +906,18 @@ namespace {
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session
       options:(UISceneConnectionOptions*)connectionOptions {
     if (![scene isKindOfClass:[UIWindowScene class]]) return;
-    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene*)scene];
+    UIWindowScene* windowScene = (UIWindowScene*)scene;
+    // On an iPad the scene is resizable - Split View, Slide Over, Stage
+    // Manager and iPadOS 26's windows; the app no longer opts out with the
+    // deprecated UIRequiresFullScreen (packaging/Info.plist.in). Every size
+    // change reaches the windows as HandleViewResized, so any size works,
+    // but none smaller than the smallest iPhone's (320 x 480 points), which
+    // every application is already laid out for. An iPhone has no
+    // restrictions object, and nothing to restrict.
+    if (windowScene.sizeRestrictions) {
+        windowScene.sizeRestrictions.minimumSize = CGSizeMake(320, 480);
+    }
+    self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
     UltraCanvasiOSViewController* controller = [[UltraCanvasiOSViewController alloc] init];
     self.window.rootViewController = controller;
     [self.window makeKeyAndVisible];

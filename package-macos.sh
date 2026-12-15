@@ -21,7 +21,9 @@
 #   --start-dir DIR    Where that goes (default: dist-start)
 #   --store-app NAME   Also cut the app NAME out of the suite on its own, as
 #                      --start-app does UltraCanvasStart, for UltraStore
-#                      (scripts/package-store-app.sh zips it); repeatable
+#                      (scripts/package-store-app.sh zips it), with the
+#                      programs of scripts/companion_programs.txt (UltraFeedback)
+#                      in its Contents/MacOS/; repeatable
 #   --store-dir DIR    Where those go (default: dist-store-macos)
 #
 # Environment variables:
@@ -29,6 +31,9 @@
 #                        Written as each app's LSMinimumSystemVersion; fails
 #                        if a binary in the suite needs a newer macOS. Unset,
 #                        each app gets the newest minimum its binaries declare
+#   UC_MACOS_ARCH        The architecture the build was made for, arm64 or
+#                        x86_64, when it is not this machine's (CI's x86_64
+#                        suite is built on Apple silicon). Names the images
 #   APPLE_SIGN_ID        Override the default code-signing identity
 #   APPLE_ID             Apple ID email (for --notarize)
 #   APPLE_TEAM_ID        Apple Developer Team ID (for --notarize)
@@ -135,6 +140,22 @@ BUILD_LIB_DIR=""
 if [ -d "$BUILD_DIR/lib" ]; then
     BUILD_LIB_DIR="$(cd "$BUILD_DIR/lib" && pwd -P)"
 fi
+
+# The architecture the images are named for: the one the build was made for.
+# That is this machine's unless UC_MACOS_ARCH says otherwise - CI builds the
+# x86_64 suite on an Apple silicon runner. Checked against the shared core,
+# so an image never carries the name of an architecture it does not hold.
+PKG_ARCH="${UC_MACOS_ARCH:-$(uname -m)}"
+for core in "$BUILD_DIR/lib/libUltraCanvas.1.dylib" "$BUILD_DIR/lib/libUltraCanvas.dylib"; do
+    [ -f "$core" ] || continue
+    core_archs=$(lipo -archs "$core")
+    if [ "$core_archs" != "$PKG_ARCH" ]; then
+        echo "Error: $core is built for $core_archs, but the package is for $PKG_ARCH"
+        echo "  (set UC_MACOS_ARCH to the architecture the build was configured for)"
+        exit 1
+    fi
+    break
+done
 
 # True when $1 is a library this script bundles: one under the dependency
 # prefix or Homebrew's, or one the build made (the shared core). Spelled out
@@ -791,8 +812,21 @@ codesign_bundle() {
         case "$(file -b "$module")" in Mach-O*) sign_code "$module" ;; esac
     done < <(find "$app_bundle/Contents/PlugIns" -type f -print0 2>/dev/null)
 
-    # Sign the main executable with hardened runtime + secure timestamp
-    sign_code "$app_bundle/Contents/MacOS/"*
+    # Sign the main executable with hardened runtime + secure timestamp.
+    # A companion beside it (an app on its own for the store carries
+    # UltraFeedback there) is a program of its own and gets its own app's
+    # entitlements: without disable-library-validation the hardened runtime
+    # would not let it load the bundle's dylibs.
+    local exe main
+    main="$(basename "$app_bundle" .app)"
+    for exe in "$app_bundle/Contents/MacOS/"*; do
+        if [ "$(basename "$exe")" != "$main" ] && \
+           [ -f "$APP_ENTITLEMENTS_DIR/$(basename "$exe").entitlements" ]; then
+            sign_code --entitlements "$APP_ENTITLEMENTS_DIR/$(basename "$exe").entitlements" "$exe"
+        else
+            sign_code "$exe"
+        fi
+    done
 
     # Sign the outer bundle with hardened runtime, secure timestamp, and the
     # app's entitlements (write_app_entitlements)
@@ -1409,14 +1443,32 @@ finish_suite() {
 # loads (scripts/package-store-app.sh zips the bundle). Its Resources keep
 # the translations and the emoji fonts besides (STORE_MEDIA), and its
 # plug-ins - UltraNet's under PlugIns/UltraNet/ - come along with their
-# closure.
+# closure. So do the companions (STANDALONE_COMPANIONS, from
+# scripts/companion_programs.txt): the programs an app starts by name,
+# UltraFeedback behind "Report a problem". In the suite UltraFeedback.app is
+# beside the app and UltraCanvasDesktopShell::FindProgram finds it there; an
+# app on its own has nothing beside it, and the menu entry answered
+# "UltraFeedback could not be started". Each companion's executable goes in
+# the app's Contents/MacOS/, next to the app's own, where FindProgram looks
+# first: it shares the bundle's Frameworks/ and Resources/ (the same media),
+# so it costs its executable and the few dylibs only it loads.
 STANDALONE_FW_REF="@executable_path/../Frameworks"
 STANDALONE_MEDIA=(fonts icons appicon lib microtex)
 STORE_MEDIA=(fonts icons appicon lib locale emoji microtex)
 STANDALONE_APP=""
 LAST_STANDALONE_APP=""
-# How long the proof run of an app on its own may take (build_standalone_app).
+# The programs build_standalone_app puts beside the app's executable; set for
+# --store-app only (UltraCanvasStart has no "Report a problem").
+STANDALONE_COMPANIONS=""
+# How long the proof run of an app on its own may take (build_standalone_app):
+# an app that does not know --version opens its window and is stopped then.
 STANDALONE_RUN_LIMIT=30
+# UltraCanvasStart answers --version and ends, and has to: it may take
+# longer. An x86_64 bundle built on Apple silicon (UC_MACOS_ARCH, CI's Intel
+# row) runs under Rosetta, which translates the program and every library
+# it loads on its first launch - 23 to 25 s there, and once past 30 s, which
+# failed a package that was fine.
+STANDALONE_ANSWER_LIMIT=180
 
 # build_standalone_app NAME OUT_DIR MEDIA... - NAME.app out of the suite into
 # OUT_DIR, with its own Frameworks/ and the media folders named; the bundle
@@ -1439,6 +1491,23 @@ build_standalone_app() {
     cp -R "$src_app" "$app"
     mkdir -p "$fw"
 
+    # The companions, out of their own bundles in the suite. Their load
+    # commands point at the suite's Frameworks/ from the same depth as the
+    # app's, so the closure and the rewrite below treat them like it.
+    local companion companions=""
+    for companion in $STANDALONE_COMPANIONS; do
+        [ "$companion" = "$exe_name" ] && continue
+        if [ ! -x "$SUITE_DIR/$companion.app/Contents/MacOS/$companion" ]; then
+            echo "Error: $companion.app is not in the suite - a package of one application carries" >&2
+            echo "  $companion beside it (scripts/companion_programs.txt): build $companion" >&2
+            exit 1
+        fi
+        cp "$SUITE_DIR/$companion.app/Contents/MacOS/$companion" "$contents/MacOS/$companion"
+        chmod 755 "$contents/MacOS/$companion"
+        companions+=" $companion"
+        echo "  Beside it: Contents/MacOS/$companion"
+    done
+
     # The resources it loads, nothing else.
     local res="$contents/Resources" entry name keep m
     rm -rf "$res/Docs" "$res/DemoApp"
@@ -1457,6 +1526,7 @@ build_standalone_app() {
     local queue_file count=0 current dep
     queue_file=$(mktemp)
     echo "$contents/MacOS/$exe_name" > "$queue_file"
+    for companion in $companions; do echo "$contents/MacOS/$companion" >> "$queue_file"; done
     # Every plug-in, the ones in PlugIns/UltraNet/ too.
     while IFS= read -r -d '' current; do
         case "$(file -b "$current")" in Mach-O*) echo "$current" >> "$queue_file" ;; esac
@@ -1518,6 +1588,9 @@ build_standalone_app() {
         done
     done < <(find "$contents/MacOS" "$contents/PlugIns" "$fw" -type f -print0 2>/dev/null)
     install_name_tool -add_rpath "$STANDALONE_FW_REF" "$contents/MacOS/$exe_name"
+    for companion in $companions; do
+        install_name_tool -add_rpath "$STANDALONE_FW_REF" "$contents/MacOS/$companion"
+    done
 
     # Every reference now resolves inside the bundle or to the system.
     local errors=0
@@ -1564,42 +1637,53 @@ build_standalone_app() {
     # UltraCanvasStart answers --version and ends; an app that does not know
     # the option (UltraMail, for --store-app) opens its window instead and
     # never ends - which held a CI row for hours - so the program runs in the
-    # background and is stopped after STANDALONE_RUN_LIMIT seconds. The
+    # background and is stopped after STANDALONE_RUN_LIMIT seconds
+    # (UltraCanvasStart: STANDALONE_ANSWER_LIMIT, as Rosetta's first launch
+    # of an x86_64 bundle is slow). The
     # loader refusing a library fails the package either way; for any other
     # app than UltraCanvasStart, not answering is not a failure: every
     # reference was checked against the bundle above.
-    echo "  Running the packaged application..."
-    local run_out run_pid run_status=0 waited=0
-    run_out=$(mktemp)
-    "$contents/MacOS/$exe_name" --version > "$run_out" 2>&1 < /dev/null &
-    run_pid=$!
-    while kill -0 "$run_pid" 2>/dev/null && [ "$waited" -lt "$STANDALONE_RUN_LIMIT" ]; do
-        sleep 1
-        waited=$((waited + 1))
+    # Each companion is run the same way, from the bundle it is now in.
+    local run_name run_out run_pid run_status waited limit
+    for run_name in "$exe_name" $companions; do
+        echo "  Running the packaged $run_name..."
+        run_status=0
+        waited=0
+        limit=$STANDALONE_RUN_LIMIT
+        if [ "$run_name" = "UltraCanvasStart" ]; then
+            limit=$STANDALONE_ANSWER_LIMIT
+        fi
+        run_out=$(mktemp)
+        "$contents/MacOS/$run_name" --version > "$run_out" 2>&1 < /dev/null &
+        run_pid=$!
+        while kill -0 "$run_pid" 2>/dev/null && [ "$waited" -lt "$limit" ]; do
+            sleep 1
+            waited=$((waited + 1))
+        done
+        if kill -0 "$run_pid" 2>/dev/null; then
+            kill "$run_pid" 2>/dev/null || true
+            sleep 2
+            kill -9 "$run_pid" 2>/dev/null || true
+        fi
+        wait "$run_pid" 2>/dev/null || run_status=$?
+        if grep -q 'Library not loaded\|Symbol not found' "$run_out"; then
+            echo "  ERROR: $run_name does not load from the $exe_name bundle:" >&2
+            cat "$run_out" >&2
+            rm -f "$run_out"
+            exit 1
+        fi
+        if [ "$run_status" -eq 0 ]; then
+            echo "  $(head -1 "$run_out") (answered in about ${waited}s)"
+        elif [ "$run_name" = "UltraCanvasStart" ]; then
+            echo "  ERROR: $run_name --version ended with status $run_status:" >&2
+            cat "$run_out" >&2
+            rm -f "$run_out"
+            exit 1
+        else
+            echo "  $run_name did not answer --version (status $run_status; stopped after ${limit}s if it was still running) - its references were checked against the bundle above"
+        fi
+        rm -f "$run_out"
     done
-    if kill -0 "$run_pid" 2>/dev/null; then
-        kill "$run_pid" 2>/dev/null || true
-        sleep 2
-        kill -9 "$run_pid" 2>/dev/null || true
-    fi
-    wait "$run_pid" 2>/dev/null || run_status=$?
-    if grep -q 'Library not loaded\|Symbol not found' "$run_out"; then
-        echo "  ERROR: $exe_name does not load from its bundle:" >&2
-        cat "$run_out" >&2
-        rm -f "$run_out"
-        exit 1
-    fi
-    if [ "$run_status" -eq 0 ]; then
-        head -1 "$run_out"
-    elif [ "$exe_name" = "UltraCanvasStart" ]; then
-        echo "  ERROR: $exe_name --version ended with status $run_status:" >&2
-        cat "$run_out" >&2
-        rm -f "$run_out"
-        exit 1
-    else
-        echo "  $exe_name did not answer --version (status $run_status; stopped after ${STANDALONE_RUN_LIMIT}s if it was still running) - its references were checked against the bundle above"
-    fi
-    rm -f "$run_out"
 
     if $NOTARIZE; then
         notarize_bundle "$app"
@@ -1814,6 +1898,26 @@ package_if_built "UltraSnip" build_app_bundle \
     "public.app-category.utilities" \
     ""
 
+# Package FontFinder: openly licensed fonts from the ULTRA OS font mirror,
+# tried and installed for the user (built only with libsodium and UltraNet)
+package_if_built "FontFinder" build_app_bundle \
+    "FontFinder" \
+    "FontFinder" \
+    "com.cloverleaf.FontFinder" \
+    "media/appicon/FontFinder.png" \
+    "public.app-category.graphics-design" \
+    ""
+
+# Package UltraCharMap: every character of any font, inserted into a text or
+# copied
+package_if_built "UltraCharMap" build_app_bundle \
+    "UltraCharMap" \
+    "UltraCharMap" \
+    "com.cloverleaf.UltraCharMap" \
+    "media/appicon/UltraCharMap.png" \
+    "public.app-category.utilities" \
+    ""
+
 # Document types for UltraVideo (the video editor): its own projects as the
 # editor, and the media it edits under "Open With" without claiming them.
 ULTRAVIDEO_DOC_TYPES='    <key>CFBundleDocumentTypes</key>
@@ -1918,9 +2022,11 @@ if $START_APP; then
 fi
 if [ "${#STORE_APPS[@]}" -gt 0 ]; then
     rm -rf "$STORE_OUTPUT_DIR"
+    STANDALONE_COMPANIONS="$(sed -e 's/#.*//' "$SCRIPT_DIR/scripts/companion_programs.txt" | awk 'NF { print $1 }')"
     for store_app in "${STORE_APPS[@]}"; do
         build_standalone_app "$store_app" "$STORE_OUTPUT_DIR" "${STORE_MEDIA[@]}"
     done
+    STANDALONE_COMPANIONS=""
 fi
 
 # ── DMG creation ────────────────────────────────────────────────────────────
@@ -1960,7 +2066,7 @@ create_dmg() {
             open_step="3. Open $base from Applications."
         fi
         cat > "$staging/Unsigned build - read me.txt" <<README
-UltraCanvas $VERSION ($(uname -m)) - unsigned build
+UltraCanvas $VERSION (${PKG_ARCH}) - unsigned build
 
 This disk image comes from a pull request or a manual build. Its apps are
 signed ad hoc, not with the project's Developer ID, and Apple has not
@@ -2041,13 +2147,13 @@ if $CREATE_DMG; then
         DMG_VOLNAME="UltraCanvas $VERSION (unsigned)"
     fi
     create_dmg "$SUITE_DIR" "$OUTPUT_DIR" \
-        "UCDemo-MacOS-${VERSION}-$(uname -m)${DMG_SUFFIX}.dmg" "$DMG_VOLNAME"
+        "UCDemo-MacOS-${VERSION}-${PKG_ARCH}${DMG_SUFFIX}.dmg" "$DMG_VOLNAME"
     # UltraCanvasStart on its own: named like the SDK archives, after the
     # framework version, in its own folder (the suite's artifact upload
     # takes every image in $OUTPUT_DIR).
     if $START_APP; then
         create_dmg "$STANDALONE_APP" "$START_OUTPUT_DIR" \
-            "UltraCanvasStart-MacOS-${VERSION}-$(uname -m)${DMG_SUFFIX}.dmg" \
+            "UltraCanvasStart-MacOS-${VERSION}-${PKG_ARCH}${DMG_SUFFIX}.dmg" \
             "UltraCanvasStart $VERSION${DMG_SUFFIX:+ (unsigned)}"
     fi
 fi
@@ -2110,7 +2216,7 @@ fi
 rm -f "$MIN_MACOS_LOG"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {
-        echo "### macOS suite sizes ($(uname -m))"
+        echo "### macOS suite sizes (${PKG_ARCH})"
         echo ""
         echo "$SIZE_TABLE"
     } >> "$GITHUB_STEP_SUMMARY"

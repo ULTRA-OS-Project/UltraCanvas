@@ -384,6 +384,35 @@ their source is published here; UltraCanvas's own files are unaffected.
 
 ---
 
+## rlottie (Lottie animation renderer)
+
+- **Used by:** ChatCube (`Apps/ChatCube/ui/ChatCubeLottie.cpp`), to play
+  Telegram's animated stickers and animated emoji; no rlottie type appears in
+  a header of its own. Built from the vendored copy only where the system has
+  no rlottie package (Windows / MSYS2, macOS).
+- **Upstream:** https://github.com/Samsung/rlottie (commit `e3026b1`).
+- **Vendored at:** `UltraCanvas/third_party/rlottie`; what was removed and the
+  two build files added are in `VENDORED.md` there. Sources are unmodified.
+- **Licenses:**
+  - rlottie — MIT License, Copyright 2020 (see `AUTHORS`). Full text:
+    `UltraCanvas/third_party/rlottie/licenses/COPYING.MIT`.
+  - `src/vector` (parts from Skia) — BSD 3-Clause, Copyright (c) 2011 Google
+    Inc. Full text: `.../licenses/COPYING.SKIA`.
+  - `src/vector/freetype` — The FreeType Project License (FTL). Full text:
+    `.../licenses/COPYING.FTL`.
+  - `src/vector/stb` (stb_image) — MIT License, Copyright (c) 2017 Sean
+    Barrett. Full text: `.../licenses/COPYING.STB`.
+  - `src/lottie/rapidjson` — MIT License, Copyright (C) 2015 THL A29 Limited,
+    a Tencent company, and Milo Yip. Full text: `.../licenses/COPYING.RPD`.
+  - `src/vector/vinterpolator.cpp` — Mozilla Public License 2.0. Full text:
+    `.../licenses/COPYING.MPL`.
+
+The FTL asks that documentation of a product built with it credit The
+FreeType Project; this entry does that. MPL-2.0 is file-level copyleft: the
+one MPL file stays under it and its source is published here.
+
+---
+
 ## OpenCV frontal-face Haar cascade (face model data)
 
 - **Used by:** VideoFX's built-in face detector (`VideoFX/core/VideoFXFaces.*`,

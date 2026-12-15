@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterDevicePage.cpp
+// Version: 0.3.0 - a dark look: the history chart, the badge and the facts take the colours of the look in force
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterControls.h"
@@ -68,8 +69,8 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     badge->AddChild(icon);
     head->AddChild(badge);
     auto names = Column("shcDevNames", 2);
-    name = Text("shcDevName", "", 20, kInk, true, 28);
-    type = Text("shcDevType", "", 13, kMuted, false, 18);
+    name = Text("shcDevName", "", 20, Palette::Ink, true, 28);
+    type = Text("shcDevType", "", 13, Palette::Muted, false, 18);
     names->AddChild(name);
     names->AddChild(type);
     Grow(names);
@@ -104,10 +105,10 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
         auto row = Row(std::string("shcDevFact_") + fact, 8);
         Fixed(row, -1, 22);
         row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto key = Text(std::string("shcDevFactKey_") + fact, fact, 13, kMuted, false, 20);
+        auto key = Text(std::string("shcDevFactKey_") + fact, fact, 13, Palette::Muted, false, 20);
         Fixed(key, 96, 20);
         row->AddChild(key);
-        auto value = Text(std::string("shcDevFactValue_") + fact, "", 13, kInk, false, 20);
+        auto value = Text(std::string("shcDevFactValue_") + fact, "", 13, Palette::Ink, false, 20);
         Grow(value);
         row->AddChild(value);
         details->AddChild(row);
@@ -122,20 +123,18 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     auto historyCard = Column("shcDevHistory", 8);
     Card(historyCard, 16);
     Grow(historyCard);
-    historyTitle = Text("shcDevHistoryTitle", "History", 15, kInk, true, 22);
+    historyTitle = Text("shcDevHistoryTitle", "History", 15, Palette::Ink, true, 22);
     historyCard->AddChild(historyTitle);
     chartData = std::make_shared<ChartDataVector>();
     chart = CreateLineChartElement("shcDevChart", 0, 0, 600, 300);
     chart->SetXAxisLabelMode(XAxisLabelMode::DataLabel);
-    chart->SetLineColor(kAccent);
+    UltraCanvasThemeFollow::Style(chart, "line", [](UltraCanvasLineChartElement& c, const UltraCanvasTheme&) {
+        c.SetLineColor(Palette::Accent());
+    });
     chart->SetLineWidth(2.0f);
     chart->SetShowDataPoints(false);
     chart->SetShowValueLabels(false);
-    chart->SetBackgroundColor(kSurface);
-    chart->SetPlotAreaColor(kSurface);
-    chart->SetGridColor(Color(236, 239, 245));
-    chart->SetEmptyMessageColor(kMuted);
-    chart->SetEmptyIcon(host.IconsDir() + "activity.svg", kIdle.fg, kIdle.soft);
+    ChartLook(chart, host.IconsDir() + "activity.svg");
     chart->SetDataSource(chartData);
     Grow(chart);
     historyCard->AddChild(chart);
@@ -149,7 +148,7 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     auto nameRow = Row("shcDevNameRow", 10);
     Fixed(nameRow, -1, 38);
     nameRow->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto nameLabel = Text("shcDevNameLabel", "Name", 13, kMuted, false, 20);
+    auto nameLabel = Text("shcDevNameLabel", "Name", 13, Palette::Muted, false, 20);
     Fixed(nameLabel, 60, 20);
     nameRow->AddChild(nameLabel);
     nameInput = MakeInput("shcDevNameInput", "", "The device's name");
@@ -165,7 +164,7 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     auto roomRow = Row("shcDevRoomRow", 10);
     Fixed(roomRow, -1, 38);
     roomRow->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto roomLabel = Text("shcDevRoomLabel", "Room", 13, kMuted, false, 20);
+    auto roomLabel = Text("shcDevRoomLabel", "Room", 13, Palette::Muted, false, 20);
     Fixed(roomLabel, 60, 20);
     roomRow->AddChild(roomLabel);
     roomChoice = std::make_shared<UltraCanvasDropdown>("shcDevRoomChoice", 240, 34);
@@ -184,7 +183,7 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     roomRow->AddChild(remove);
     settings->AddChild(roomRow);
     settings->AddChild(Paragraph("shcDevRenameNote",
-        "A new name is kept by SmartHome Center; the device itself keeps the one it was given.", 12, kMuted, 1));
+        "A new name is kept by SmartHome Center; the device itself keeps the one it was given.", 12, Palette::Muted, 1));
     right->AddChild(settings);
     body->AddChild(right);
     page->AddChild(body);
@@ -236,7 +235,7 @@ void DevicePage::UpdateStates() {
     if (!controls->Update(*v)) controls->Build(*v);
     const Tone tone = ToneOf(*v);
     icon->LoadFromFile(host.IconsDir() + v->icon + ".svg");
-    PaintDeviceBadge(*badge, *icon, *v);
+    PaintDeviceBadge(badge, icon, *v);
     name->SetText(v->info.Name);
     type->SetText(v->typeName + " · " + RoomText(v->info.Room));
     status->SetText(v->state);
@@ -256,7 +255,7 @@ void DevicePage::UpdateStates() {
         else if (fact == "Last seen") text = AgoText(v->info.LastSeen);
         else if (fact == "Id") text = v->info.DeviceId;
         label->SetText(text.empty() ? "-" : text);
-        label->SetTextColor(fact == "Battery" && v->battery >= 0 && v->battery < 15 ? kAlarm.fg : kInk);
+        Ink(label, fact == "Battery" && v->battery >= 0 && v->battery < 15 ? Palette::Alarm : Palette::Ink);
     }
     // The room may have changed elsewhere.
     if (!fillingRooms) {

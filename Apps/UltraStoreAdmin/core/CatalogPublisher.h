@@ -8,7 +8,8 @@
 //
 // The publish folder is what the web server serves:
 //   <out>/catalog.json, catalog.json.sig    the signed catalog
-//   <out>/media/<id>/<file>                 icons and screenshots (relative URLs in the catalog)
+//   <out>/media/<id>/<file>                 icons and screenshots as AVIF and WebP (relative URLs in
+//                                           the catalog); never the PNG or JPEG imported
 //   <out>/packages/<sha256>.<format>        the packages everyone may fetch (free apps)
 //   <out>/restricted/<sha256>.<format>      the packages of paid apps - the server hands
 //                                           these out only through a buyer's short-lived
@@ -16,6 +17,9 @@
 //   <out>/index.html, app/<id>/, ...        the web store, as web.output says: HTML + JavaScript
 //                                           (WebStoreHtml.h, the default) or WebAssembly (WebSite.h,
 //                                           from web.site_dir; the default where that is set)
+// Version: 0.6.0 - the pictures published as WebP and AVIF alone: `icon` and `screenshots` name the largest WebP
+//                  variant, the original is not copied; variants from before (no heights) written again
+//                  (RefreshMediaVariants)
 // Version: 0.5.0 - web.output: the web store as HTML + JavaScript (WebStoreHtml.h) or WebAssembly
 // Version: 0.4.0 - the web store's site (WebSite.h) when web.site_dir is set: the pages, the module, the runtime under its hash
 // Version: 0.3.2 - a join page per partner, join/<affiliate>/index.html, behind the join QR code; a closed or
@@ -53,6 +57,7 @@ struct PublishReport {
     std::string signaturePath;
     std::string publicKeyHex;
     size_t apps = 0, components = 0, packagesCopied = 0, mediaCopied = 0;
+    size_t mediaRefreshed = 0;       // pictures whose variants were written again (RefreshMediaVariants)
     size_t codePages = 0;            // go/<CODE>/index.html written, one per code in the catalog
     size_t joinPages = 0;            // join/<affiliate>/index.html written, one per enabled partner
     size_t retiredPages = 0;         // the pages of codes out of the catalog and of partners switched off or removed, saying so
@@ -66,8 +71,18 @@ struct PublishReport {
 // The catalog as the database describes it, with the packages' URLs laid out
 // for the publish folder (no files touched, nothing signed). Every app and
 // component the database holds is included; what has no release yet is
-// listed in the warnings and left out, as the store would refuse it.
+// listed in the warnings and left out, as the store would refuse it. A
+// picture with WebP variants is named by its largest WebP (`icon`, each of
+// `screenshots`), so the file imported is never what the catalog names.
 Result<Catalog> BuildCatalog(const AdminDatabase& db, const PublishOptions& options, std::vector<std::string>* warnings = nullptr);
+
+// The pictures whose variants are not what this version writes (no
+// variants, or variants without heights: PackageStore.h,
+// MediaVariantsCurrent) made again from their originals in the media
+// store (`mediaRootUtf8`) and saved; a picture that is not there or does not
+// decode keeps what it had, with a warning. Publish runs it first. Returns
+// how many pictures were written again.
+size_t RefreshMediaVariants(AdminDatabase& db, const std::string& mediaRootUtf8, std::vector<std::string>& warnings);
 
 // Build, write, copy, sign with the key (its seed opened with the
 // passphrase), verify, and only then record the sequence in the database.

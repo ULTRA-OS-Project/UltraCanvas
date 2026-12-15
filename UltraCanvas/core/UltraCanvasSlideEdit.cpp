@@ -1,6 +1,8 @@
 // core/UltraCanvasSlideEdit.cpp
 // The presentation editor element (include/UltraCanvasSlideEdit.h).
 //
+// Version: 1.6.0 - picture files dropped on the slide (OnFileDrop, onFilesDropped); Paste takes pictures
+//                  through GetClipboardPictures: picture files copied in a file manager too
 // Version: 1.5.0 - groups (Ctrl+G / Ctrl+Shift+G, a double-click enters one, a group framed, resized and
 //                  turned as one); crop mode; the slide sorter (SetView); onEditChart, onModeChange
 // Version: 1.4.0 - Copy / Cut / Paste through the system clipboard (UltraCanvasOfficeClipboard.h); the
@@ -845,6 +847,13 @@ bool UltraCanvasSlideEdit::OnEvent(const UCEvent& event) {
             }
             return true;
         }
+        case UCEventType::DragEnter:
+        case UCEventType::DragOver: {
+            // Files from another program are taken on the slide being edited.
+            const Point2Df p(static_cast<float>(event.pointer.x), static_cast<float>(event.pointer.y));
+            return view_ == SlideEditView::Normal && Contains(p) && editor_.CurrentSlide() != nullptr;
+        }
+        case UCEventType::Drop: return OnFileDrop(event);
         case UCEventType::MouseWheel: {
             const Point2Df p(static_cast<float>(event.pointer.x), static_cast<float>(event.pointer.y));
             if (!Contains(p)) return false;
@@ -1339,6 +1348,7 @@ SlideBox CentredBox(const UCSlideDeckEditor& editor, double width, double height
 
 constexpr double kEmuPerPixel = 9525.0;      // at 96 pixels to the inch
 constexpr double kEmuPerPoint = 12700.0;
+constexpr int64_t kPictureStep = 228600;     // a quarter of an inch between pictures that come together
 
 } // namespace
 
@@ -1382,6 +1392,24 @@ bool UltraCanvasSlideEdit::PasteFromSystemClipboard() {
         if (shape >= 0) return true;
     }
 
+    // Pictures: an image with no text beside it (a screenshot, a picture
+    // copied in a browser or a drawing program), or picture files copied in
+    // a file manager - the files, not their names. Each a step from the last,
+    // all of them selected.
+    std::vector<OfficePicture> pictures;
+    if (GetClipboardPictures(OfficePictureUse::Slide, pictures)) {
+        std::vector<int> inserted;
+        for (const OfficePicture& picture : pictures) {
+            const int64_t step = static_cast<int64_t>(inserted.size()) * kPictureStep;
+            const int shape = editor_.InsertPictureAt(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
+                                                      picture.widthPx, picture.heightPx, editor_.SlideWidth() / 2 + step,
+                                                      editor_.SlideHeight() / 2 + step, picture.title);
+            if (shape >= 0) inserted.push_back(shape);
+        }
+        if (inserted.size() > 1) editor_.Select(inserted);
+        if (!inserted.empty()) return true;
+    }
+
     PptxRun look;
     look.sizePt = 18;
     look.font = editor_.GetDeck() ? editor_.GetDeck()->minorFont : std::string();
@@ -1414,23 +1442,48 @@ bool UltraCanvasSlideEdit::PasteFromSystemClipboard() {
     }
     std::string text;
     const bool haveText = GetClipboardText(text) && !text.empty();
-    // A picture (another program's image, no text beside it).
-    if (UltraCanvasClipboard* clipboard = GetClipboard(); clipboard && !haveText) {
-        std::vector<uint8_t> bytes;
-        std::string format;
-        if (clipboard->GetImage(bytes, format) && !bytes.empty()) {
-            int width = 0, height = 0;
-            UCRichDocument::SniffImagePixelSize(bytes, width, height);
-            std::string extension = format;
-            if (extension.find('/') != std::string::npos) extension = UCRichDocument::FileExtensionForMimeType(extension);
-            if (extension.empty()) extension = "png";
-            if (editor_.InsertPicture(bytes, extension, width, height) >= 0) return true;
-        }
-    }
     if (!haveText) return false;
     ClipboardCellRows rows;
     if (ClipboardTableFromTabbedText(text, rows) && insertTable(PptxTableCellsFromRows(rows))) return true;
     return insertText(PptxParagraphsFromClipboardText(text, look));
+}
+
+// ===== FILES DROPPED FROM ANOTHER PROGRAM =====
+
+bool UltraCanvasSlideEdit::OnFileDrop(const UCEvent& event) {
+    const Point2Df p(static_cast<float>(event.pointer.x), static_cast<float>(event.pointer.y));
+    if (!Contains(p) || event.droppedFiles.empty()) return false;
+    if (onFilesDropped && onFilesDropped(event.droppedFiles)) return true;
+    // Pictures go on the slide being edited; the sorter shows no slide to
+    // put one on, and a drop without a picture is the host's (a document
+    // dropped on the window opens).
+    if (view_ != SlideEditView::Normal || !editor_.CurrentSlide()) return false;
+    bool pictures = false;
+    for (const std::string& path : event.droppedFiles) pictures = pictures || IsOfficePictureFile(path);
+    if (!pictures) return false;
+
+    // Where it was let go: on the slide there, beside it (the strip, the
+    // desk around the slide) the middle of the slide.
+    const Rect2Dd slide = SlideRect();
+    const bool onSlide = p.x >= slide.x && p.x < slide.x + slide.width && p.y >= slide.y && p.y < slide.y + slide.height;
+    const Point2Dd at = onSlide ? ToSlide(p)
+                                : Point2Dd(static_cast<double>(editor_.SlideWidth()) / 2.0,
+                                           static_cast<double>(editor_.SlideHeight()) / 2.0);
+    std::vector<int> inserted;
+    for (const std::string& path : event.droppedFiles) {
+        OfficePicture picture;
+        if (!IsOfficePictureFile(path) || !LoadOfficePicture(path, OfficePictureUse::Slide, picture)) continue;
+        const int64_t step = static_cast<int64_t>(inserted.size()) * kPictureStep;
+        const int shape = editor_.InsertPictureAt(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
+                                                  picture.widthPx, picture.heightPx, static_cast<int64_t>(at.x) + step,
+                                                  static_cast<int64_t>(at.y) + step, picture.title);
+        if (shape >= 0) inserted.push_back(shape);
+    }
+    if (inserted.empty()) return false;
+    if (inserted.size() > 1) editor_.Select(inserted);
+    stripActive_ = false;
+    SetFocus(true);
+    return true;
 }
 
 // ===== ACCESSIBILITY =====

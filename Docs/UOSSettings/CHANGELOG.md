@@ -1,3 +1,41 @@
+#### 2026-12-14 *0.38.0*
+- **Launcher > Display: Card style and Card headings.** *Card style* shows
+  the Apps window's split categories as before (Classic) or with each
+  sub-category in a box of its own; *Card headings* sets the size of a
+  category's name on its card (10 to 24 px, 13 px by default). *Apps
+  window* lists Cards first, the default display now.
+- **Launcher > Display: Removed apps.** How many applications were removed
+  from the Apps window, and *Show them again*, which lists them all again.
+
+#### 2026-12-12 *0.37.0*
+- **Desktop: the two battery warnings.** *First battery warning* (at 15 to
+  50 %, 25 % by default) and *Second battery warning* (at 3 to 10 %, 5 % by
+  default) choose when UltraDesktop warns that the battery runs low, or
+  switch a warning off. A running desktop follows the change at once.
+- **Desktop: when the screen is dimmed and the computer suspended.** *Dim
+  the screen after* (5 minutes by default), *Suspend on battery after* (15
+  minutes) and *Suspend on mains power after* (never) choose what
+  UltraDesktop does while nobody is at the computer, each one of a few times
+  or *Never*. A running desktop follows the change at once. Where another
+  power manager does this - another desktop's, Windows, macOS - the fields
+  say in their tooltip that they are not used in this session.
+- **Launcher > Display, a page for the desktop's Apps window.** A new
+  section of the page tree, after Desktop, with one page: *Apps window*
+  (group boxes, cards, or tree and list), *Sub-categories* and *Recent
+  shows* - moved here from the Desktop page, which was the longest - and a
+  new one, **App icons**: *On a background plate*, a tick box. Ticked, each
+  application's icon stands on a light rounded square, white in the light
+  look, as it did until now; unticked, the default, the icon stands alone
+  (`appsIconPlate` in `desktop.json`). `UOS-Settings --page launcher/display`
+  opens the window on the page.
+- A running desktop now follows all four within a second, an open Apps
+  window included (see UltraDesktop's changelog: it used not to take the
+  first three from the file at all).
+- **The documentation names every program of "Start with the desktop".**
+  The Desktop page's table said ChatCube and UltraMail; the row offers six
+  (ChatCube, UltraMail, UltraClipboard, UltraNotifications, UltraSnip, the
+  Sticker board), and the table now says what each start does.
+
 #### 2026-12-05 *0.36.0*
 - **Desktop > Apps window: Group boxes, Cards or Tree and list.** How
   UltraDesktop's Apps window shows its groups - a titled box per group

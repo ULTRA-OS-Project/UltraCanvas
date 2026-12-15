@@ -40,6 +40,7 @@ libassuan and libgpg-error) but no GnuPG, which stays the user's own
 | `ports/libvips` | vcpkg's port with the features it lacks (FITS, MAT, OpenEXR, JPEG 2000, JPEG XL, HEIF / AVIF, RAW, FFTW, highway, dzsave archives, and the built-in GIF/PPM/Radiance/Analyze loaders, which vcpkg's portfile turns off unless named) |
 | `ports/mupdf` | MuPDF, not in vcpkg: a shared libmupdf against vcpkg's freetype, harfbuzz and friends, as Homebrew built it, with its lcms2mt fork's `cms*` symbols kept out of the library's exports. Without libcrypto (PDF signatures, which the apps do not use), and with pkg-config confined to vcpkg's prefix, so it never links a library of the build machine's Homebrew |
 | `ports/zbar` | zbar, not in vcpkg: the library only |
+| `ports/pango` | vcpkg's port with Objective-C named among the build's languages on macOS: pango's CoreText backend needs the compiler, and in a cross build (the x86_64 libraries on Apple silicon) meson takes it only from what the port names |
 | `ports/librevenge` | librevenge, not in vcpkg: needed by the vendored libcdr (CorelDRAW plug-in) |
 
 The vcpkg commit is pinned in `scripts/macos-deps.sh` (`VCPKG_COMMIT`); every
@@ -54,6 +55,30 @@ cmake -B build -DULTRACANVAS_MACOS_DEPS_PREFIX="$prefix" ...
 cmake --build build
 UC_MACOS_DEPS_PREFIX="$prefix" MACOSX_DEPLOYMENT_TARGET=14.0 ./package-macos.sh --no-sign
 ```
+
+### The Intel build on an Apple silicon Mac
+
+An Apple silicon Mac builds the x86_64 suite as well; CI's Intel row is built
+this way, because GitHub's Intel runners end in 2027 and Homebrew has no
+bottles for them. Apple's compilers build either architecture and Rosetta
+runs the result, so the build is told the architecture and otherwise runs as
+on an Intel Mac:
+
+```bash
+export UC_MACOS_ARCH=x86_64                  # macos-deps.sh: the x64 triplet; package-macos.sh: the names
+prefix=$(scripts/macos-deps.sh)
+export CMAKE_APPLE_SILICON_PROCESSOR=x86_64  # CMake: an Intel Mac, in every project of the build
+rustup target add x86_64-apple-darwin        # the Vectorizer and Matrix crates
+cmake -B build-x86_64 -DULTRACANVAS_MACOS_DEPS_PREFIX="$prefix" ...
+cmake --build build-x86_64
+UC_MACOS_DEPS_PREFIX="$prefix" MACOSX_DEPLOYMENT_TARGET=14.0 ./package-macos.sh --build-dir build-x86_64 --no-sign
+```
+
+`scripts/macos-deps.sh` builds the libraries with the `x64-osx-ultracanvas`
+triplet and the tools some ports build for themselves for the Mac it runs on;
+`cmake/UltraCanvasRust.cmake` names cargo's target; `package-macos.sh`
+refuses to name an image for an architecture its binaries are not built for.
+Rosetta must be installed (`softwareupdate --install-rosetta`).
 
 The libraries install into `~/.cache/ultracanvas/vcpkg-installed/<triplet>`
 (`UC_DEPS_INSTALL_ROOT` moves it), and the script prints that prefix. It must
@@ -71,6 +96,10 @@ library builds it from that copy, so its home site being down - as
 download.gnome.org was for glib on 2026-10-08 - no longer fails the build.
 `UC_VCPKG_ONLY_DOWNLOADS=1 scripts/macos-deps.sh` fetches the sources without
 building anything, which is how CI fills it.
+Fetching vcpkg itself (the pinned commit, then the tool its bootstrap
+downloads) is tried up to four times, 15, 30 and 60 seconds apart
+(`UC_NET_ATTEMPTS`, `UC_NET_RETRY_DELAY`), so one moment of a runner's DNS
+being down does not fail the row.
 `cmake/UltraCanvasMacOSDeps.cmake` is what makes CMake use the prefix instead
 of `brew --prefix`; `package-macos.sh` bundles from it and checks that every
 binary in the suite runs on `MACOSX_DEPLOYMENT_TARGET`.

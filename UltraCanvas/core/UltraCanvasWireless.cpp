@@ -3,6 +3,9 @@
 // lists come in, and the fallback backend for platforms with none. The
 // platform halves are OS/Linux/UltraCanvasLinuxWireless.cpp and
 // OS/MSWindows/UltraCanvasWindowsWireless.cpp.
+// Version: 1.3.0 - the reasons a call fails with are translated (Tr): they
+//   are shown to the person as they are, in a panel's status line and in a
+//   warning dialog
 // Version: 1.2.0 - SetPairingHandler tells the backend (PairingHandlerChanged)
 // Version: 1.1.0 - the pairing handler (SetPairingHandler, AskPairing)
 // Version: 1.0.0
@@ -10,6 +13,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWirelessBackend.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -116,42 +120,42 @@ WirelessWifiStatus UltraCanvasWireless::ReadWifi() {
 bool UltraCanvasWireless::RequestWifiScan(std::string* error) {
     std::string reason;
     if (WirelessBackend::RequestWifiScan(reason)) return true;
-    return Fail(error, reason.empty() ? "The Wi-Fi adapter could not scan." : reason);
+    return Fail(error, reason.empty() ? Tr("The Wi-Fi adapter could not scan.") : reason);
 }
 
 bool UltraCanvasWireless::SetWifiEnabled(bool enabled, std::string* error) {
     std::string reason;
     if (WirelessBackend::SetWifiEnabled(enabled, reason)) return true;
-    return Fail(error, reason.empty() ? std::string("Wi-Fi could not be switched ") + (enabled ? "on." : "off.")
-                                      : reason);
+    if (!reason.empty()) return Fail(error, reason);
+    return Fail(error, enabled ? Tr("Wi-Fi could not be switched on.") : Tr("Wi-Fi could not be switched off."));
 }
 
 bool UltraCanvasWireless::ConnectWifi(const std::string& ssid, const std::string& passphrase, std::string* error) {
-    if (ssid.empty()) return Fail(error, "No network was named.");
-    if (ssid.size() > 32) return Fail(error, "A network name is at most 32 bytes long.");
+    if (ssid.empty()) return Fail(error, Tr("No network was named."));
+    if (ssid.size() > 32) return Fail(error, Tr("A network name is at most 32 bytes long."));
     if (!passphrase.empty() && (passphrase.size() < 8 || passphrase.size() > 63)) {
         // WEP keys are 5 or 13 characters; the backends say whether they
         // take them.
         if (passphrase.size() != 5 && passphrase.size() != 13) {
-            return Fail(error, "A Wi-Fi password has 8 to 63 characters.");
+            return Fail(error, Tr("A Wi-Fi password has 8 to 63 characters."));
         }
     }
     std::string reason;
     if (WirelessBackend::ConnectWifi(ssid, passphrase, reason)) return true;
-    return Fail(error, reason.empty() ? "Could not join " + ssid + "." : reason);
+    return Fail(error, reason.empty() ? TrF("Could not join {0}.", ssid) : reason);
 }
 
 bool UltraCanvasWireless::DisconnectWifi(std::string* error) {
     std::string reason;
     if (WirelessBackend::DisconnectWifi(reason)) return true;
-    return Fail(error, reason.empty() ? "Could not leave the network." : reason);
+    return Fail(error, reason.empty() ? Tr("Could not leave the network.") : reason);
 }
 
 bool UltraCanvasWireless::ForgetWifi(const std::string& ssid, std::string* error) {
-    if (ssid.empty()) return Fail(error, "No network was named.");
+    if (ssid.empty()) return Fail(error, Tr("No network was named."));
     std::string reason;
     if (WirelessBackend::ForgetWifi(ssid, reason)) return true;
-    return Fail(error, reason.empty() ? "Could not forget " + ssid + "." : reason);
+    return Fail(error, reason.empty() ? TrF("Could not forget {0}.", ssid) : reason);
 }
 
 // ===== BLUETOOTH =====
@@ -169,48 +173,49 @@ bool UltraCanvasWireless::CanSetBluetoothPower() {
 bool UltraCanvasWireless::SetBluetoothPowered(bool powered, std::string* error) {
     std::string reason;
     if (WirelessBackend::SetBluetoothPowered(powered, reason)) return true;
-    return Fail(error, reason.empty() ? std::string("Bluetooth could not be switched ") + (powered ? "on." : "off.")
-                                      : reason);
+    if (!reason.empty()) return Fail(error, reason);
+    return Fail(error,
+                powered ? Tr("Bluetooth could not be switched on.") : Tr("Bluetooth could not be switched off."));
 }
 
 bool UltraCanvasWireless::StartBluetoothDiscovery(std::string* error) {
     std::string reason;
     if (WirelessBackend::StartBluetoothDiscovery(reason)) return true;
-    return Fail(error, reason.empty() ? "Could not look for Bluetooth devices." : reason);
+    return Fail(error, reason.empty() ? Tr("Could not look for Bluetooth devices.") : reason);
 }
 
 bool UltraCanvasWireless::StopBluetoothDiscovery(std::string* error) {
     std::string reason;
     if (WirelessBackend::StopBluetoothDiscovery(reason)) return true;
-    return Fail(error, reason.empty() ? "Could not stop looking for Bluetooth devices." : reason);
+    return Fail(error, reason.empty() ? Tr("Could not stop looking for Bluetooth devices.") : reason);
 }
 
 namespace {
     template <typename Call>
-    bool DeviceCall(const std::string& address, std::string* error, const char* failure, Call call) {
+    bool DeviceCall(const std::string& address, std::string* error, const std::string& failure, Call call) {
         const std::string normalized = NormalizeAddress(address);
-        if (normalized.empty()) return Fail(error, "\"" + address + "\" is not a Bluetooth address.");
+        if (normalized.empty()) return Fail(error, TrF("\"{0}\" is not a Bluetooth address.", address));
         std::string reason;
         if (call(normalized, reason)) return true;
-        return Fail(error, reason.empty() ? std::string(failure) : reason);
+        return Fail(error, reason.empty() ? failure : reason);
     }
 } // namespace
 
 bool UltraCanvasWireless::PairBluetoothDevice(const std::string& address, std::string* error) {
-    return DeviceCall(address, error, "The device could not be paired.", WirelessBackend::PairBluetoothDevice);
+    return DeviceCall(address, error, Tr("The device could not be paired."), WirelessBackend::PairBluetoothDevice);
 }
 
 bool UltraCanvasWireless::ConnectBluetoothDevice(const std::string& address, std::string* error) {
-    return DeviceCall(address, error, "The device could not be connected.", WirelessBackend::ConnectBluetoothDevice);
+    return DeviceCall(address, error, Tr("The device could not be connected."), WirelessBackend::ConnectBluetoothDevice);
 }
 
 bool UltraCanvasWireless::DisconnectBluetoothDevice(const std::string& address, std::string* error) {
-    return DeviceCall(address, error, "The device could not be disconnected.",
+    return DeviceCall(address, error, Tr("The device could not be disconnected."),
                       WirelessBackend::DisconnectBluetoothDevice);
 }
 
 bool UltraCanvasWireless::RemoveBluetoothDevice(const std::string& address, std::string* error) {
-    return DeviceCall(address, error, "The device could not be removed.", WirelessBackend::RemoveBluetoothDevice);
+    return DeviceCall(address, error, Tr("The device could not be removed."), WirelessBackend::RemoveBluetoothDevice);
 }
 
 // ===== PAIRING CODES =====
@@ -268,7 +273,7 @@ bool UltraCanvasWireless::HasSystemSettings(WirelessRadio radio) {
 bool UltraCanvasWireless::OpenSystemSettings(WirelessRadio radio, std::string* error) {
     std::string reason;
     if (WirelessBackend::OpenSystemSettings(radio, reason)) return true;
-    return Fail(error, reason.empty() ? "There are no system settings to open for this." : reason);
+    return Fail(error, reason.empty() ? Tr("There are no system settings to open for this.") : reason);
 }
 
 // ===== FALLBACK BACKEND =====
@@ -277,38 +282,38 @@ bool UltraCanvasWireless::OpenSystemSettings(WirelessRadio radio, std::string* e
 namespace WirelessBackend {
 
     namespace {
-        const char* kNone = "Wi-Fi and Bluetooth are not operated on this platform yet.";
+        std::string NotOperated() { return Tr("Wi-Fi and Bluetooth are not operated on this platform yet."); }
     }
 
     std::string BackendName() { return "null"; }
 
     WirelessWifiStatus ReadWifi() {
         WirelessWifiStatus status;
-        status.error = kNone;
+        status.error = NotOperated();
         return status;
     }
-    bool RequestWifiScan(std::string& error) { error = kNone; return false; }
-    bool SetWifiEnabled(bool, std::string& error) { error = kNone; return false; }
-    bool ConnectWifi(const std::string&, const std::string&, std::string& error) { error = kNone; return false; }
-    bool DisconnectWifi(std::string& error) { error = kNone; return false; }
-    bool ForgetWifi(const std::string&, std::string& error) { error = kNone; return false; }
+    bool RequestWifiScan(std::string& error) { error = NotOperated(); return false; }
+    bool SetWifiEnabled(bool, std::string& error) { error = NotOperated(); return false; }
+    bool ConnectWifi(const std::string&, const std::string&, std::string& error) { error = NotOperated(); return false; }
+    bool DisconnectWifi(std::string& error) { error = NotOperated(); return false; }
+    bool ForgetWifi(const std::string&, std::string& error) { error = NotOperated(); return false; }
 
     WirelessBluetoothStatus ReadBluetooth() {
         WirelessBluetoothStatus status;
-        status.error = kNone;
+        status.error = NotOperated();
         return status;
     }
     bool CanSetBluetoothPower() { return false; }
-    bool SetBluetoothPowered(bool, std::string& error) { error = kNone; return false; }
-    bool StartBluetoothDiscovery(std::string& error) { error = kNone; return false; }
-    bool StopBluetoothDiscovery(std::string& error) { error = kNone; return false; }
-    bool PairBluetoothDevice(const std::string&, std::string& error) { error = kNone; return false; }
-    bool ConnectBluetoothDevice(const std::string&, std::string& error) { error = kNone; return false; }
-    bool DisconnectBluetoothDevice(const std::string&, std::string& error) { error = kNone; return false; }
-    bool RemoveBluetoothDevice(const std::string&, std::string& error) { error = kNone; return false; }
+    bool SetBluetoothPowered(bool, std::string& error) { error = NotOperated(); return false; }
+    bool StartBluetoothDiscovery(std::string& error) { error = NotOperated(); return false; }
+    bool StopBluetoothDiscovery(std::string& error) { error = NotOperated(); return false; }
+    bool PairBluetoothDevice(const std::string&, std::string& error) { error = NotOperated(); return false; }
+    bool ConnectBluetoothDevice(const std::string&, std::string& error) { error = NotOperated(); return false; }
+    bool DisconnectBluetoothDevice(const std::string&, std::string& error) { error = NotOperated(); return false; }
+    bool RemoveBluetoothDevice(const std::string&, std::string& error) { error = NotOperated(); return false; }
 
     bool HasSystemSettings(WirelessRadio) { return false; }
-    bool OpenSystemSettings(WirelessRadio, std::string& error) { error = kNone; return false; }
+    bool OpenSystemSettings(WirelessRadio, std::string& error) { error = NotOperated(); return false; }
     void PairingHandlerChanged(bool) {}
 
 } // namespace WirelessBackend

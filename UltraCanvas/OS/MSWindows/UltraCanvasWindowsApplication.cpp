@@ -1,5 +1,8 @@
 // OS/MSWindows/UltraCanvasWindowsApplication.cpp
 // Complete Windows application implementation with all methods
+// Version: 1.14.0 - a MouseMove carries the buttons held (UCEvent::heldButtons, from MK_*)
+// Version: 1.13.0 - a wheel event carries the travel WM_MOUSEWHEEL / WM_MOUSEHWHEEL measured
+//                  (UCEvent::wheelNotches: the delta over WHEEL_DELTA, a fraction for a touchpad)
 // Version: 1.12.0 - the destructor destroys the windows first, while the native application still stands
 // Version: 1.11.1 - the start's log line counts the fonts read from the Windows font folder
 // Version: 1.11.0 - the Windows font folders by path (GenerateWindowsFontFoldersConfig), added
@@ -17,7 +20,7 @@
 // Version: 1.5.0 - the system fonts are not waited for: with a cold font cache the
 //                  start goes on with the bundled fonts and Windows' symbol fonts
 // Version: 1.4.0 - Wheel delta normalized to +/-1 per notch
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 // winsock2.h must precede windows.h (pulled in by the headers below) so the legacy winsock.h v1
@@ -789,6 +792,11 @@ namespace UltraCanvas {
                 ClientToScreen(hwnd, &pt);
                 event.pointerGlobal = { pt.x, pt.y };
                 fillModifiers();
+                event.heldButtons = ((wParam & MK_LBUTTON) ? static_cast<int>(UCMouseButton::Left) : 0) |
+                                    ((wParam & MK_MBUTTON) ? static_cast<int>(UCMouseButton::Middle) : 0) |
+                                    ((wParam & MK_RBUTTON) ? static_cast<int>(UCMouseButton::Right) : 0) |
+                                    ((wParam & MK_XBUTTON1) ? static_cast<int>(UCMouseButton::Back) : 0) |
+                                    ((wParam & MK_XBUTTON2) ? static_cast<int>(UCMouseButton::Forward) : 0);
                 pushEventScaled(event);
                 return;
             }
@@ -802,6 +810,10 @@ namespace UltraCanvas {
                 int rawDelta = GET_WHEEL_DELTA_WPARAM(wParam);
                 event.wheelDelta = rawDelta / WHEEL_DELTA;
                 if (event.wheelDelta == 0) event.wheelDelta = (rawDelta > 0) ? 1 : -1;
+                // ... and the travel itself: a precision touchpad and a
+                // free-spinning wheel send a fraction of WHEEL_DELTA at a
+                // time, which the line above rounds up to a whole notch.
+                event.wheelNotches = static_cast<float>(rawDelta) / static_cast<float>(WHEEL_DELTA);
 
                 // WM_MOUSEWHEEL coordinates are in screen space
                 POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
@@ -819,6 +831,7 @@ namespace UltraCanvas {
                 int rawDelta = GET_WHEEL_DELTA_WPARAM(wParam);
                 event.wheelDelta = rawDelta / WHEEL_DELTA;
                 if (event.wheelDelta == 0) event.wheelDelta = (rawDelta > 0) ? 1 : -1;
+                event.wheelNotches = static_cast<float>(rawDelta) / static_cast<float>(WHEEL_DELTA);
 
                 POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
                 event.pointerGlobal = { pt.x, pt.y };

@@ -13,18 +13,27 @@
 //
 // GDI metafiles have no alpha channel (that arrived with GDI+ "EMF+"
 // records), so opacity flattens toward the white page with a warning, and
-// gradients fall back to the blend of their end stops.
+// gradients fall back to the blend of their end stops. Pictures are the
+// exception GDI itself made: an opaque one is STRETCHDIBITS (24-bit), one
+// with transparency or opacity ALPHABLEND (32-bit premultiplied), a turned
+// one resampled into the upright box around it, clear in the corners. A
+// ClipView (a crop) selects its keyholes' path as the clip region
+// (SELECTCLIPPATH) around its contents.
+// Version: 1.2.0 - pictures (STRETCHDIBITS, ALPHABLEND for transparency, resampled upright when
+//                  turned) and ClipViews (the keyholes as the clip path)
 // Version: 1.1.0 - each filled shape's fill rule (SETPOLYFILLMODE ALTERNATE / WINDING), and a
 //                  non-zero shape as the subpaths that bound its fill, for readers that ignore WINDING
 // Version: 1.0.0
-// Last Modified: 2026-08-26
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "DataFormats/UltraCanvasVectorPathOps.h"
 #include "UltraCanvasVectorFillRule.h"
+#include "UltraCanvasVectorPictures.h"   // PictureBytes, DecodePicture, PictureDib, OutlineSegs
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -56,6 +65,8 @@ enum : uint32_t {
     EMR_SETTEXTALIGN = 22,
     EMR_SETTEXTCOLOR = 24,
     EMR_MOVETOEX = 27,
+    EMR_SAVEDC = 33,
+    EMR_RESTOREDC = 34,
     EMR_SELECTOBJECT = 37,
     EMR_CREATEBRUSHINDIRECT = 39,
     EMR_DELETEOBJECT = 40,
@@ -66,9 +77,12 @@ enum : uint32_t {
     EMR_FILLPATH = 62,
     EMR_STROKEANDFILLPATH = 63,
     EMR_STROKEPATH = 64,
+    EMR_SELECTCLIPPATH = 67,
+    EMR_STRETCHDIBITS = 81,
     EMR_EXTCREATEFONTINDIRECTW = 82,
     EMR_EXTTEXTOUTW = 84,
     EMR_EXTCREATEPEN = 95,
+    EMR_ALPHABLEND = 114,
 };
 
 constexpr uint32_t kStockNullPen = 0x80000008;    // NULL_PEN
@@ -196,6 +210,7 @@ private:
     uint32_t nextHandle = 1;
     uint32_t polyFillMode = 2;   // the mode in force: 1 ALTERNATE (even-odd), 2 WINDING (non-zero)
     bool warnedAlpha = false, warnedGradient = false, warnedAnchor = false;
+    int clipDepth = 0;   // ClipViews open: the first replaces the clip, one inside intersects it
 
     template <typename Fn>
     void Rec(uint32_t type, Fn&& fill) {
@@ -392,6 +407,12 @@ private:
             case VectorElementType::Text:
                 EmitText(static_cast<const VectorText&>(e), eff, ctm);
                 break;
+            case VectorElementType::Image:
+                EmitImage(static_cast<const VectorImage&>(e), eff, ctm);
+                break;
+            case VectorElementType::ClipView:
+                EmitClipView(static_cast<const VectorClipView&>(e), eff, ctm);
+                break;
             default:
                 warn("EMF export: element type not supported, skipped (type " +
                      std::to_string(static_cast<int>(e.Type)) + ")");
@@ -469,6 +490,21 @@ private:
             Select(kStockNullPen);
         }
 
+        PathRecords(segs, ctm);
+
+        auto pageBounds = [&](EmfBuf& b) {
+            b.I32(0); b.I32(0); b.I32(devW - 1); b.I32(devH - 1);
+        };
+        if (filled && stroked) Rec(EMR_STROKEANDFILLPATH, pageBounds);
+        else if (filled) Rec(EMR_FILLPATH, pageBounds);
+        else Rec(EMR_STROKEPATH, pageBounds);
+
+        if (pen) Delete(pen);
+        if (brush) Delete(brush);
+    }
+
+    // BEGINPATH, the outline in logical units, ENDPATH.
+    void PathRecords(const std::vector<FlatSeg>& segs, const Matrix3x3& ctm) {
         Rec(EMR_BEGINPATH, [](EmfBuf&) {});
         for (const auto& s : segs) {
             switch (s.kind) {
@@ -503,16 +539,144 @@ private:
             if (s.closeAfter) Rec(EMR_CLOSEFIGURE, [](EmfBuf&) {});
         }
         Rec(EMR_ENDPATH, [](EmfBuf&) {});
+    }
 
-        auto pageBounds = [&](EmfBuf& b) {
-            b.I32(0); b.I32(0); b.I32(devW - 1); b.I32(devH - 1);
-        };
-        if (filled && stroked) Rec(EMR_STROKEANDFILLPATH, pageBounds);
-        else if (filled) Rec(EMR_FILLPATH, pageBounds);
-        else Rec(EMR_STROKEPATH, pageBounds);
+    // ===== PICTURES AND CLIPS =====
 
-        if (pen) Delete(pen);
-        if (brush) Delete(brush);
+    // A picture, its bounds the destination in logical units. A turned or
+    // sheared one is resampled into the upright box around it, clear in
+    // the corners: a world transform would say it as well, but readers
+    // (LibreOffice among them) stretch a bitmap upright whatever the
+    // transform. Opaque, STRETCHDIBITS; with transparency or opacity,
+    // ALPHABLEND, the opacity as the constant alpha.
+    void EmitImage(const VectorImage& image, const VectorStyle& style, const Matrix3x3& ctm) {
+        const Rect2Dd& r = image.Bounds;
+        if (r.width <= 0 || r.height <= 0) return;
+        std::vector<uint8_t> bytes;
+        std::string mime;
+        PicturePixels pixels;
+        if (!PictureBytes(image, bytes, mime) || !DecodePicture(bytes, pixels)) {
+            warn("EMF export: a picture with no readable bytes, skipped");
+            return;
+        }
+        const double opacity = std::clamp(static_cast<double>(style.Opacity), 0.0, 1.0);
+        if (opacity <= 0) return;
+
+        int32_t x = 0, y = 0, cx = 0, cy = 0;
+        if (!AxisAligned(ctm)) {
+            PicturePixels turned;
+            Rect2Dd box;
+            TurnPicture(pixels, r, ctm, turned, box);
+            pixels = std::move(turned);
+            x = LX(box.x); y = LY(box.y);
+            cx = LX(box.x + box.width) - x; cy = LY(box.y + box.height) - y;
+        } else {
+            // A mirrored picture keeps its sign: a negative extent flips it.
+            const Point2Dd a = ctm.Transform(Point2Dd(r.x, r.y));
+            const Point2Dd b = ctm.Transform(Point2Dd(r.x + r.width, r.y + r.height));
+            x = LX(a.x); y = LY(a.y);
+            cx = LX(b.x) - x; cy = LY(b.y) - y;
+        }
+        const bool blend = !pixels.opaque || opacity < 0.999;
+        std::vector<uint8_t> bmi, bits;
+        PictureDib(pixels, blend, 1.0, bmi, bits);
+        auto bounds = [&](EmfBuf& b) { b.I32(0); b.I32(0); b.I32(devW - 1); b.I32(devH - 1); };
+        const uint32_t w = static_cast<uint32_t>(pixels.width), h = static_cast<uint32_t>(pixels.height);
+        if (blend) {
+            Rec(EMR_ALPHABLEND, [&](EmfBuf& b) {
+                bounds(b);
+                b.I32(x); b.I32(y); b.I32(cx); b.I32(cy);
+                b.U8(0); b.U8(0);                                              // AC_SRC_OVER, flags
+                b.U8(static_cast<uint8_t>(std::lround(opacity * 255)));        // constant alpha
+                b.U8(1);                                                       // AC_SRC_ALPHA
+                b.I32(0); b.I32(0);                                            // source origin
+                b.F32(1); b.F32(0); b.F32(0); b.F32(1); b.F32(0); b.F32(0);    // source transform
+                b.U32(0);                                                      // background colour
+                b.U32(0);                                                      // DIB_RGB_COLORS
+                b.U32(108); b.U32(static_cast<uint32_t>(bmi.size()));
+                b.U32(108 + static_cast<uint32_t>(bmi.size())); b.U32(static_cast<uint32_t>(bits.size()));
+                b.U32(w); b.U32(h);
+                b.bytes.insert(b.bytes.end(), bmi.begin(), bmi.end());
+                b.bytes.insert(b.bytes.end(), bits.begin(), bits.end());
+            });
+        } else {
+            Rec(EMR_STRETCHDIBITS, [&](EmfBuf& b) {
+                bounds(b);
+                b.I32(x); b.I32(y);
+                b.I32(0); b.I32(0); b.U32(w); b.U32(h);                        // the whole source
+                b.U32(80); b.U32(static_cast<uint32_t>(bmi.size()));
+                b.U32(80 + static_cast<uint32_t>(bmi.size())); b.U32(static_cast<uint32_t>(bits.size()));
+                b.U32(0);                                                      // DIB_RGB_COLORS
+                b.U32(0x00CC0020);                                             // SRCCOPY
+                b.I32(cx); b.I32(cy);
+                b.bytes.insert(b.bytes.end(), bmi.begin(), bmi.end());
+                b.bytes.insert(b.bytes.end(), bits.begin(), bits.end());
+            });
+        }
+    }
+
+    // A ClipView: its keyholes (each in its own transform) as the clip
+    // path - non-zero, their union - around its contents, inside SAVEDC /
+    // RESTOREDC; the keyholes themselves not drawn.
+    void EmitClipView(const VectorClipView& clip, const VectorStyle& style, const Matrix3x3& ctm) {
+        std::vector<std::pair<std::vector<FlatSeg>, Matrix3x3>> keyholes;
+        for (const auto& k : clip.KeyholeShapes()) {
+            if (!k) continue;
+            auto segs = OutlineSegs(*k);
+            if (!segs.empty()) keyholes.emplace_back(std::move(segs), k->Transform ? ctm * (*k->Transform) : ctm);
+        }
+        if (keyholes.empty()) return;   // no keyhole: nothing shows
+        // Nothing of the drawing before selected over the restore.
+        Select(kStockNullPen);
+        Select(kStockNullBrush);
+        Rec(EMR_SAVEDC, [](EmfBuf&) {});
+        const uint32_t modeBefore = polyFillMode;
+        if (polyFillMode != 2) {
+            Rec(EMR_SETPOLYFILLMODE, [&](EmfBuf& b) { b.U32(2); });   // WINDING: the union
+            polyFillMode = 2;
+        }
+        Rec(EMR_BEGINPATH, [](EmfBuf&) {});
+        for (const auto& [segs, kctm] : keyholes) {
+            // One path of every keyhole's figures.
+            for (const auto& s : segs) {
+                switch (s.kind) {
+                    case FlatSeg::Move: {
+                        const Point2Dd p = kctm.Transform(s.p[0]);
+                        Rec(EMR_MOVETOEX, [&](EmfBuf& b) { b.I32(LX(p.x)); b.I32(LY(p.y)); });
+                        break;
+                    }
+                    case FlatSeg::Line: {
+                        const Point2Dd p = kctm.Transform(s.p[0]);
+                        Rec(EMR_LINETO, [&](EmfBuf& b) { b.I32(LX(p.x)); b.I32(LY(p.y)); });
+                        break;
+                    }
+                    case FlatSeg::Cubic: {
+                        const Point2Dd c1 = kctm.Transform(s.p[0]), c2 = kctm.Transform(s.p[1]), e = kctm.Transform(s.p[2]);
+                        Rec(EMR_POLYBEZIERTO, [&](EmfBuf& b) {
+                            b.I32(0); b.I32(0); b.I32(-1); b.I32(-1);
+                            b.U32(3);
+                            b.I32(LX(c1.x)); b.I32(LY(c1.y));
+                            b.I32(LX(c2.x)); b.I32(LY(c2.y));
+                            b.I32(LX(e.x)); b.I32(LY(e.y));
+                        });
+                        break;
+                    }
+                }
+                if (s.closeAfter) Rec(EMR_CLOSEFIGURE, [](EmfBuf&) {});
+            }
+            if (!segs.empty() && !segs.back().closeAfter) Rec(EMR_CLOSEFIGURE, [](EmfBuf&) {});
+        }
+        Rec(EMR_ENDPATH, [](EmfBuf&) {});
+        Rec(EMR_SELECTCLIPPATH, [&](EmfBuf& b) { b.U32(clipDepth == 0 ? 5 : 1); });   // RGN_COPY / RGN_AND
+        ++clipDepth;
+        for (const auto& child : clip.Contents()) {
+            if (child) EmitElement(*child, style, ctm);
+        }
+        --clipDepth;
+        Select(kStockNullPen);
+        Select(kStockNullBrush);
+        Rec(EMR_RESTOREDC, [](EmfBuf& b) { b.I32(-1); });
+        polyFillMode = modeBefore;   // as the restore leaves it
     }
 
     // ===== TEXT =====

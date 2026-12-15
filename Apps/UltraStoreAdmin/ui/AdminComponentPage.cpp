@@ -3,6 +3,7 @@
 // the texts per language, the pictures, the releases with their packages.
 // The form edits a draft; Save writes it whole (AdminDatabase::PutComponent,
 // which reads it back the way the store does before storing it).
+// Version: 0.1.2 - the editors inside the form take the look in force (a dark look)
 // Version: 0.1.1 - categories from the store's fixed list only (UltraStore::StoreCategories)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -236,8 +237,8 @@ void AdminWindow::BuildComponentPage() {
     fDescription_->SetShowLineNumbers(false);
     fDescription_->SetHighlightSyntax(false);
     fDescription_->SetFontSize(12.0f);
-    fDescription_->SetBackgroundColor(Theme::kPageBackground);
-    fDescription_->SetBorders(1.0f, Theme::kBorder, 4.0f);
+    Theme::Fill(fDescription_, Theme::PageBackground);
+    Theme::Frame(fDescription_, 1.0f, Theme::Border, 4.0f);
     texts->AddChild(Theme::Text("uaC.descriptionLabel", Tr("Description"), 12.0f));
     texts->AddChild(fDescription_);
     fTexts_ = texts;
@@ -273,8 +274,8 @@ void AdminWindow::BuildComponentPage() {
     releases->AddChild(fReleases_);
     // The add-release editor.
     releaseEditor_ = Theme::Column("uaC.releaseEditor", Theme::kInnerGap);
-    releaseEditor_->SetBackgroundColor(Theme::kPageBackground);
-    releaseEditor_->SetBorders(1.0f, Theme::kBorder, 6.0f);
+    Theme::Fill(releaseEditor_, Theme::PageBackground);
+    Theme::Frame(releaseEditor_, 1.0f, Theme::Border, 6.0f);
     releaseEditor_->SetPadding(8.0f);
     rVersion_ = input("uaC.rVersion", 140);
     rVersion_->SetPlaceholder("1.2.0");
@@ -302,8 +303,8 @@ void AdminWindow::BuildComponentPage() {
     releases->AddChild(releaseEditor_);
     // The add-package editor.
     packageEditor_ = Theme::Column("uaC.packageEditor", Theme::kInnerGap);
-    packageEditor_->SetBackgroundColor(Theme::kPageBackground);
-    packageEditor_->SetBorders(1.0f, Theme::kBorder, 6.0f);
+    Theme::Fill(packageEditor_, Theme::PageBackground);
+    Theme::Frame(packageEditor_, 1.0f, Theme::Border, 6.0f);
     packageEditor_->SetPadding(8.0f);
     pFile_ = Theme::Text("uaC.pFile", "", 12.0f);
     packageEditor_->AddChild(pFile_);
@@ -669,8 +670,8 @@ void AdminWindow::RebuildReleasesSection() {
     for (const Release& r : draft_.releases) {
         const std::string id = "uaC.rel" + std::to_string(n++);
         auto surface = Theme::Column(id, 4.0f);
-        surface->SetBackgroundColor(Theme::kPageBackground);
-        surface->SetBorders(1.0f, Theme::kBorder, 6.0f);
+        Theme::Fill(surface, Theme::PageBackground);
+        Theme::Frame(surface, 1.0f, Theme::Border, 6.0f);
         surface->SetPadding(8.0f);
         std::string title = r.version + " · " + (r.channel.empty() ? "stable" : r.channel);
         if (!r.date.empty()) title += " · " + r.date;

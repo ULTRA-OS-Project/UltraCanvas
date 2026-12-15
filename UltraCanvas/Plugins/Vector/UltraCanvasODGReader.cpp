@@ -20,9 +20,11 @@
 //    turning it counter-clockwise), at the edges of an axial one and on the
 //    outside of the radial family, the end colour opposite; draw:border is
 //    the share of the axis held at the start colour.
+// Version: 1.1.1 - an ellipse's sweep is computed, not counted (SweepDegrees); a modifier
+//          index is checked before it is converted
 // Version: 1.1.0 - ellipsoid gradients drawn elliptical and turned (a placed unit circle)
 // Version: 1.0.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasODGConverter.h"
@@ -52,6 +54,18 @@ using tinyxml2::XMLNode;
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
+
+// An angle difference in degrees as the sweep it stands for: more than
+// `least`, at most a full turn above it. Computed, not counted - adding 360
+// until the number was positive took as many steps as the file's angle was
+// large (draw:end-angle="-1e300"), and never ended on one that was not a
+// number at all, which is read as a full turn.
+static double SweepDegrees(double difference, double least) {
+    if (!std::isfinite(difference)) return 360.0;
+    double sweep = std::fmod(difference, 360.0);
+    if (sweep <= least) sweep += 360.0;
+    return sweep;
+}
 constexpr double kPointsPerCm = 72.0 / 2.54;
 // LibreOffice's hairline (stroke width 0) is one device pixel; in the model
 // that is drawn as a thin line of this width.
@@ -636,9 +650,7 @@ public:
         auto angleEllipse = [&](const std::vector<double>& v, bool connect) {
             // Centre, radii, then start and end angle in degrees counted
             // counter-clockwise on the page.
-            double sweep = v[5] - v[4];
-            while (sweep <= 1e-9) sweep += 360.0;
-            while (sweep > 360.0 + 1e-9) sweep -= 360.0;
+            const double sweep = SweepDegrees(v[5] - v[4], 1e-9);
             arc(v[0], v[1], v[2], v[3], -v[4] * kPi / 180.0, -sweep * kPi / 180.0, connect);
         };
         auto endPart = [&]() {
@@ -795,8 +807,10 @@ private:
         if (t[0] == '$') {
             double idx = 0;
             TryParseFloat(t.substr(1), idx);
-            const size_t k = static_cast<size_t>(std::max(0.0, idx));
-            return k < Modifiers.size() ? Modifiers[k] : 0;
+            // Compared as the number it is before it becomes an index:
+            // "$1e308" is not a size_t, and converting it is undefined.
+            if (!(idx >= 0 && idx < static_cast<double>(Modifiers.size()))) return 0;
+            return Modifiers[static_cast<size_t>(idx)];
         }
         double v;
         if (TryParseFloat(t, v)) return v;
@@ -1716,9 +1730,7 @@ private:
     // chord, "arc" stays open.
     static std::shared_ptr<VectorPath> EllipsePart(const Rect2Dd& f, double startDeg, double endDeg, const std::string& kind) {
         const double cx = f.x + f.width / 2, cy = f.y + f.height / 2, rx = f.width / 2, ry = f.height / 2;
-        double sweep = endDeg - startDeg;
-        while (sweep <= 0) sweep += 360;
-        while (sweep > 360) sweep -= 360;
+        const double sweep = SweepDegrees(endDeg - startDeg, 0);
         auto path = std::make_shared<VectorPath>();
         const double t0 = -startDeg * kPi / 180.0, dt = -sweep * kPi / 180.0;
         auto pt = [&](double t) { return Point2Dd(cx + rx * std::cos(t), cy + ry * std::sin(t)); };

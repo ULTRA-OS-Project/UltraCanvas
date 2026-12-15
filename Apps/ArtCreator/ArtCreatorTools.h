@@ -9,6 +9,10 @@
 // user-editable state (line width, shape sides, text font, ...) that
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
+// Version: 1.9.0 - ArtOptionWidgets::AddLineWidthRow / RefreshLineWidthRows (a 0.25 pt field and a
+//                  preview at the zoom); ArtToolId::Spiral, Wave, Bubble and Crop, their options; AddLengthRow
+// Version: 1.8.0 - rounded corners: ArtToolOptions::roundCorners and cornerRadius for rectangles,
+//                  polygons and stars; ArtToolContext::lengthUnit
 // Version: 1.7.0 - text is typed on the page: ArtToolContext::requestText starts typing at a
 //                  point or in a text; ArtToolOptions' text attributes are the window's text
 //                  bar's (italic, underline, strikethrough, alignment, line and letter spacing)
@@ -18,7 +22,7 @@
 // Version: 1.3.0 - ArtToolContext::lockAspectRatio
 // Version: 1.2.0 - ArtToolContext::iconPixel
 // Version: 1.1.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -41,6 +45,7 @@ namespace UltraCanvas {
 enum class ArtToolId {
     Selector = 0, ShapeEditor, Pen, Freehand, Line, Rectangle, Ellipse, QuickShape,
     Text, Fill, Transparency, Shadow, Feather, Contour, Bevel, Blend, Mould, Zoom, Push,
+    Spiral, Wave, Bubble, Crop,
     Count
 };
 
@@ -75,10 +80,37 @@ struct ArtToolOptions {
     bool  shapeFill = true;
     bool  shapeStroke = true;
     float strokeWidth = 2.0f;
-    float cornerRadius = 0.0f;         // rectangles
+    // Rounded corners for new rectangles, polygons and stars (Xara's curved
+    // corners): the switch, and the radius in document units it rounds to.
+    bool  roundCorners = false;
+    float cornerRadius = 10.0f;
     int   quickShapeSides = 5;
     bool  quickShapeStar = true;
     float quickShapeInner = 0.5f;      // star inner radius as a fraction
+    // Spiral: its turns, whether they widen outward (else evenly spaced),
+    // which way it winds outward, and where it starts (a fraction of its
+    // radius).
+    float spiralTurns = 4.0f;
+    bool  spiralWidening = false;
+    bool  spiralClockwise = true;
+    float spiralInner = 0.0f;
+    // Wave: its form (ArtShapes::WaveForm), a full wave's length in
+    // document units, and whether its height oscillates - over how long, and
+    // down to how low (a fraction of the full height).
+    int   waveForm = 0;
+    float waveLength = 72.0f;
+    bool  waveOscillate = false;
+    float waveOscillation = 240.0f;
+    float waveMinHeight = 0.3f;
+    // Speech bubble: its body (BubbleBody: rounded, oval or a cloud), the
+    // corners' radius (a cloud's puff size) and the tail's width where it
+    // meets the body, document units; the tail straight, curved or a
+    // thought bubble's dots (BubbleTail), and how many dots.
+    int   bubbleBody = 0;
+    int   bubbleTail = 0;
+    int   bubbleDots = 3;
+    float bubbleRadius = 12.0f;
+    float bubbleTailWidth = 24.0f;
     float freehandSmoothing = 2.0f;    // simplification tolerance in screen pixels
     int   fillKind = 1;                // 0 flat, 1 linear, 2 radial, 3 bitmap, 4 fractal cloud
     uint32_t fractalSeed = 1;          // the fractal fill's and fractal transparency's cloud
@@ -168,6 +200,10 @@ struct ArtToolContext {
     // The Selector's Dial / Stem switch: the window shows the rotation
     // handle that way and keeps the choice in its settings.
     std::function<void(VectorRotationHandleStyle)> setRotationHandleStyle;
+    // The unit lengths are typed in, as the transform bar's: the page's
+    // (or icon pixels in icon mode) - document points per unit and the
+    // unit's symbol.
+    std::function<void(double& pointsPerUnit, std::string& symbol)> lengthUnit;
 };
 
 class ArtTool {
@@ -256,6 +292,28 @@ namespace ArtOptionWidgets {
     // section's rows to the returned box.
     std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, const std::string& id,
                                                      const std::string& title);
+    // The line width: a field in points from 0.25 (hairline) whose arrows
+    // step finer for thin lines and coarser for thick ones, and a preview of
+    // the line at the view's zoom (`zoom`) in the line colour. `onChange`
+    // gets the width and whether it continues a held arrow's run (one undo
+    // step). Every row shows the same width: RefreshLineWidthRows updates
+    // them all.
+    void AddLineWidthRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
+                         float widthPt, double zoom, const Color& colour,
+                         const std::function<void(float, bool)>& onChange);
+    // The rows' fields and previews after the width, the zoom or the line
+    // colour changed.
+    void RefreshLineWidthRows(float widthPt, double zoom, const Color& colour);
+    // The step of the width field's arrows at a width: 0.25 pt below 1 pt,
+    // then 0.5, 1, 2 and 5 pt.
+    double LineWidthStep(double widthPt);
+    // A length in the page's unit (`perUnit` document units each, shown
+    // with `symbol`), from `minPt` up: a field whose `onChange` gets the
+    // length in document units and whether it continues a held arrow's run
+    // (one undo step).
+    void AddLengthRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
+                      double valuePt, double minPt, double perUnit, const std::string& symbol,
+                      const std::string& tooltip, const std::function<void(double, bool)>& onChange);
     // A segmented switch between a few modes, `selected` lit; `icons`
     // (full paths, one per item, or none) go before the captions, in the
     // caption's colour.

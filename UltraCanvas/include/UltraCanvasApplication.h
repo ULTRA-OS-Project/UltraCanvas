@@ -5,6 +5,8 @@
 // Version: 1.19.2 - GetInstalledFontFamilies on the installed fonts' catalogue's enumeration
 //                  (UltraCanvasInstalledFonts.h)
 // Version: 1.19.1 - iOS: the UIKit backend in OS/iOS; fontconfig paths compiled for iOS too
+// Version: 1.20.0 - the application's own look (GetAppLook / SetAppLook): light or dark for this
+//                  application alone, kept in Appearance.<App>.conf and applied over the host
 // Version: 1.19.0 - Appearance.conf over the host, the settings watcher (a change reaches a running application)
 // Version: 1.18.0 - under FollowHost, Light and Dark the elements follow the theme by default
 // Version: 1.17.0 - the theme policy (SetThemePolicy / SetThemeProvider): the theme built
@@ -394,6 +396,11 @@ namespace UltraCanvas {
         void StartSettingsWatcher();
         void StopSettingsWatcher();
         int nextHostAppearanceHandlerId_ = 1;
+        // The look SetAppLook chose when its file could not be written
+        // ("light" or "dark"): applied over the host for this run. Empty
+        // when the file holds the choice.
+        std::string unsavedAppLook_;
+        HostAppearance ReadHostAppearanceWithSettings();
 
         // Font files handed to RegisterFontFile(), by resolved path, so a
         // second call for the same file does not register it twice.
@@ -585,6 +592,27 @@ namespace UltraCanvas {
         using HostAppearanceHandler = std::function<void(const HostAppearance&)>;
         int AddHostAppearanceHandler(HostAppearanceHandler handler);
         void RemoveHostAppearanceHandler(int id);
+
+        // ===== THE APPLICATION'S OWN LOOK =====
+        // Light or dark for this application alone, whatever the desktop
+        // and Appearance.conf say: "system" (the default: what they say),
+        // "light" or "dark". It is the look line of the application's own
+        // appearance file, Appearance.<App>.conf in the settings folder
+        // (UltraCanvasAppearanceSettings.h), applied over the host after
+        // Appearance.conf on every read - so the theme policy, an Own
+        // provider and every host appearance handler see the chosen look as
+        // they see a dark desktop, and nothing else in the application has
+        // to know. SetAppLook writes the file and reads the host again: the
+        // windows re-style at once, and the next start begins with it. When
+        // the file cannot be written it returns false with the reason in
+        // `error` and the choice still holds until the application ends. A
+        // look that is not one of the three words is refused. The choice
+        // elements an application's settings show for it are in
+        // UltraCanvasAppLookChoice.h. An application fixed at
+        // ThemePolicy::Light or Dark, or with a look setting of its own,
+        // decides for itself and does not need it. UI thread.
+        std::string GetAppLook() const;
+        bool SetAppLook(const std::string& look, std::string* error = nullptr);
 
         // ===== THE THEME POLICY =====
         // What the theme follows: FollowHost (the default) builds

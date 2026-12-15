@@ -1,5 +1,6 @@
 // core/HTMLReader/HTMLRichDocumentImporter.cpp
 // HTML → UCRichDocument. See the header for what is mapped and what is not.
+// Version: 1.7.0 - a cell's border keeps its line style (dashed, dotted, double)
 // Version: 1.6.0 - a word of a heading that is not bold (font-weight:normal) is notBold
 // Version: 1.5.1 - a run's font size to the hundredth of a point, not the half: 9 px stays 6.75 pt
 // Version: 1.5.0 - line-height: a paragraph's set height (a length or percentage) or multiple of its
@@ -1005,6 +1006,12 @@ private:
             const HTML::BorderSide& side = style.WidestBorder();   // one border per cell
             border.widthPt = side.Width() * kPxToPt;
             border.color = HexColor(side.color);
+            switch (side.style) {
+                case HTML::BorderLineStyle::Dashed: border.style = RichBorderStyle::Dashed; break;
+                case HTML::BorderLineStyle::Dotted: border.style = RichBorderStyle::Dotted; break;
+                case HTML::BorderLineStyle::Double: border.style = RichBorderStyle::Double; break;
+                default: break;
+            }
         } else if (tableBorder > 0) {
             border.widthPt = std::max(0.75f, static_cast<float>(tableBorder) * kPxToPt);
             border.color = "#808080";

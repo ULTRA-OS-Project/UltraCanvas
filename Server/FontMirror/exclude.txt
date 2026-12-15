@@ -1,0 +1,4 @@
+# Families of google/fonts the mirror leaves out, one "<licence folder>/<family
+# folder>" per line, with the reason after a '#'. Empty to begin with: every
+# family under ofl/, apache/ and ufl/ that passes the build's checks is
+# published.

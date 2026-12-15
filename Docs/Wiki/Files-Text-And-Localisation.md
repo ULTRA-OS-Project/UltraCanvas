@@ -77,6 +77,7 @@ keyed by the English text written at the call site:
 std::string save     = Tr("Save");                                   // "Speichern"
 std::string open     = TrC("button", "Open");                        // with a context
 std::string files    = TrN("{n} file", "{n} files", count);          // the language's plural rule
+std::string mails    = TrNC("mail", "{n} message", "{n} messages", count);   // a plural with a context
 std::string progress = TrF("Deleted {0} of {1}", done, count);       // formatted
 ```
 

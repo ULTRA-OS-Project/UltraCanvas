@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.2.7*
+- **A theme of its own: System, Light or Dark.** A Theme button beside the title opens the choice. System follows the desktop, Light and Dark hold for AnchorPoint alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-02 *0.2.6*
 - **"AnchorPoint Receive" in the Linux application menu.** A new desktop
   entry for `anchorpoint-cli` (`Apps/AnchorPoint/anchorpoint-cli.desktop`)

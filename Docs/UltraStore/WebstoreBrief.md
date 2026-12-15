@@ -100,19 +100,29 @@ The catalog's pictures are produced once, at publish, by the admin backend,
 never resized in the browser or in the store's code.
 
 - **Formats.** Every raster picture is published as **AVIF** (quality 65)
-  and **WebP** (quality 80) with the original kept as the fallback the
-  catalog names today; the web store asks the browser which it decodes
+  and **WebP** (quality 80), and only so: the catalog's `icon` and
+  `screenshots` name the largest WebP, the PNG or JPEG imported stays in
+  the admin store (decided 2026-12-07); the web store asks the browser which it decodes
   (`<picture>`-style choice in the loader: AVIF first, WebP second). Icons
   that exist as SVG (`media/appicon/*.svg`) are rasterised at publish: the
   runtime has no Vector plugin, and an inline SVG icon would cost the
   plugin in the module. Lossless WebP for icons and flat UI pictures,
   lossy for screenshots. JPEG XL waits for the browsers.
-- **Sizes.** Icons at 64, 128 and 256 px (the card, the app page, the hero
-  at 2×); screenshots at 560 and 1120 px wide (the design's 560 px column,
-  at 1× and 2×), never above 1120; the hero picture at 1280 and 1920 px.
-  The store picks by the device pixel ratio and the slot, never
-  downscales a bigger file in the browser. Metadata stripped; sRGB; no
-  alpha where the picture has none.
+- **Sizes.** Icons at 64, 72, 112, 128, 144, 224 and 256 px (the card,
+  the hero, the app page, each at 1× and 2×), never above 256 × 256;
+  screenshots at 560 and 1120 px wide (the design's 560 px column), at the
+  widths the app page's 352 px strip needs for the picture's shape (1× and
+  2×), and at 1280 and 1920 px for the **detail view** a click on a
+  screenshot opens - every one fitted into **1920 × 1440 at most**, never
+  above the original; two widths within 6 % are one file. The store picks
+  by the device pixel ratio and the slot (`srcset` in widths with
+  `sizes`), never downscales a bigger file in the browser. Metadata
+  stripped; sRGB; no alpha where the picture has none.
+- **The detail view.** A screenshot links to its largest WebP, which a
+  browser without script opens; the HTML store's `zoom` module opens it in
+  a dialog at the window's size instead, the browser picking among the
+  variants, with the arrow keys, a swipe and buttons to step through the
+  app's screenshots, Escape or a click beside the picture to close.
 - **Budgets per file.** An icon ≤ 12 KB at 256 px, a screenshot ≤ 120 KB
   at 1120 px, the hero ≤ 180 KB at 1920 px; `ImportMedia` warns above
   them and publish lists the offenders.
@@ -138,7 +148,8 @@ never resized in the browser or in the store's code.
   `format` the file's (`avif`, `webp`, `png`, `jpeg`), `url` relative to
   the catalog like every media path. A store that does not know the keys
   ignores them, so the catalog stays schema 2; `Catalog.h` gains the two
-  fields (`MediaVariant {format, width, url}`), `ParseCatalog` reads them
+  fields (`MediaVariant {format, width, url}`, and since 2026-12-07 an
+  optional `height`), `ParseCatalog` reads them
   leniently, the writer emits them when present, and the store's README,
   *Catalog*, lists them in the Media row with this shape. The web store
   picks the variant by format the browser decodes, then the smallest width

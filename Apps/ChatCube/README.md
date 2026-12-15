@@ -61,7 +61,8 @@ a back arrow. Building, packaging and what is not there yet:
    then works on your local network alone - the ChatCubes there find each other (mDNS) and
    talk directly. *Also find people on this network* does that next to a
    relay.
-2. **Edit profile** - the person button beside your ID - changes your
+2. **Edit profile** - the person button beside your ID, or your picture at
+   its left (the ChatCube logo until you set one) - changes your
    picture, name, e-mail address and phone number, and how signing in is
    protected. *Choose a picture* opens a picture, the crop window places it
    in the circle (drag it, zoom with the slider or the wheel), and *Save
@@ -101,7 +102,14 @@ a back arrow. Building, packaging and what is not there yet:
    network are listed under *On this network* - **Add** takes them over
    without typing anything. The person you add is told: your chat appears in
    their list at once (or at their next sign-in), before you write.
-4. **New group** takes a name and the members' IDs, separated by commas.
+4. **Group** (beside *Add messenger*) opens the new group's form over the
+   chat list: a name, the **Members** to tick - everyone you have a chat
+   with on a network that makes groups, with the network beside each name
+   when there are several - and, under them, the IDs of anyone else,
+   separated by commas. A group is on one network: ticking someone greys
+   out the people of the others. **Create group** makes it. While the form is open the **Group** button
+   reads **Chats**, with an arrow back: it, **Cancel** or Escape closes the
+   form and leaves the chats as they were.
    **Public groups** under it lists the ChatCube groups anyone may join -
    the biggest first, with how many are in each - and **Join** puts you in
    one at once, no invitation needed (what was written before you joined is
@@ -110,15 +118,36 @@ a back arrow. Building, packaging and what is not there yet:
    end-to-end encrypted either way. A public group holds up to 256 people,
    and someone you take out of it cannot join again by themselves. Needs a
    relay of version 1.5.0 or later.
-   **Matrix account** signs in to a Matrix homeserver (`matrix.org`, or your
+   **Add messenger**, beside *Group*, connects another network. Its menu
+   lists, with logo and name, the messengers that are not connected yet -
+   Matrix, Telegram, Mastodon, Mattermost, Zulip, Signal, XMPP, IRC, those
+   whose module is installed - and the one you choose signs in in a window
+   of its own, over the main one; the window closes by itself once you are
+   signed in (also after the Telegram or Signal QR code was scanned), and
+   Escape or its close button puts it away before. A connected messenger
+   leaves the menu and has a row above the chat list instead - and ChatCube's
+   own chats have one too from then on. The chats of all your messengers
+   are in the one list; a row's logo and name are a switch that narrows it:
+   switch *Telegram* on and the list shows the Telegram chats only, switch
+   *Matrix* on as well and it shows both, switch them off again for every
+   chat. Beside the name the row says how many messages are new in how many
+   of its chats (*3 new messages · 2 chats*; *No new messages* otherwise),
+   and while one of those messages is less than half an hour old the figures
+   blink - so a messenger the list leaves out still shows when something
+   came. The arrow at the end of the row opens its menu: *Open the newest
+   unread chat*, *Sign out*, and for Matrix the room keys. With every
+   messenger connected the button goes. A session that ended elsewhere says
+   so in the status line, and the messenger is back in the menu to sign in
+   again.
+   **Matrix** signs in to a Matrix homeserver (`matrix.org`, or your
    own) with your user name and password; your Matrix rooms then sit in the
    same list, and a Matrix ID (`@name:server`) in *Add* or *New group* goes
    there. Encrypted rooms work as in Element, and the rooms ChatCube starts
    are encrypted (*end-to-end encrypted* under the name). Signed in, the
-   Matrix account button shows **Export keys** / **Import keys**: a
+   menu of the Matrix row (its arrow) has **Export keys** / **Import keys**: a
    passphrase-protected file of the room keys, the one Element reads and
    writes, so a new device can read the messages from before it.
-   **Telegram account** signs in with your phone number: ChatCube asks for
+   **Telegram** signs in with your phone number: ChatCube asks for
    the code Telegram sends, then your two-step password if you have one (a
    new number asks for your name). Telegram also wants this application's
    API ID and hash from my.telegram.org: your relay hands them out when it
@@ -141,7 +170,7 @@ a back arrow. Building, packaging and what is not there yet:
    have one. Your
    Telegram chats join the list; `@username`, `t.me/name` or `+phone` in
    *Add* or *New group* goes to Telegram.
-   **Mastodon** (beside Telegram) asks for your server (`mastodon.social`,
+   **Mastodon** asks for your server (`mastodon.social`,
    or any other) and opens its own sign-in page in your browser: you sign
    in there and allow ChatCube, and ChatCube is signed in - your password
    never passes through it. Your direct messages (statuses "only for the
@@ -151,8 +180,7 @@ a back arrow. Building, packaging and what is not there yet:
    Messages are text, pictures, videos and sound - Mastodon takes no other
    file - and come every few seconds (ChatCube asks the server; Mastodon
    has no typing, read ticks or calls).
-   **Mattermost** and **Zulip**, the team chats, have the third row of
-   buttons: your server, your user name or e-mail (Zulip: the e-mail) and
+   **Mattermost** and **Zulip**, the team chats, ask for your server, your user name or e-mail (Zulip: the e-mail) and
    your password; a Mattermost account with two-factor sign-in then asks
    for the code from your authenticator app. Mattermost brings your direct
    and group messages and your teams' channels (`Town Square (Team A)`),
@@ -239,6 +267,9 @@ a back arrow. Building, packaging and what is not there yet:
    yours. A file deleted for everyone is removed from the other person's
    ChatCube as well; a copy they saved elsewhere is theirs. Matrix deletes
    for everyone only; Telegram has both.
+   Hovering over a message shows the most used of these as small icons
+   over its top right corner: Reply, Edit, Copy, Delete and - on a picture,
+   a video, a song or a file - Download, which is *Save as*.
 
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at
@@ -275,8 +306,10 @@ a back arrow. Building, packaging and what is not there yet:
 
 8. **A right-click on a chat** in the list opens its menu, and leaves the
    open chat as it is. Every chat: *Open*, *Mark as read* / *Mark as
-   unread* (a dot until you open it) and *Pin to top* / *Unpin* (pinned
-   chats stay first, with a pin). A person: *Voice call*, *Video call*,
+   unread* (a dot until you open it), *Pin to top* / *Unpin* (pinned
+   chats stay first, with a pin) and *Mute* / *Unmute* (a muted chat shows
+   a bell crossed out and its count in grey, and announces nothing - see
+   *New messages* below). A person: *Voice call*, *Video call*,
    *Copy ChatCube ID* (*Copy address* on the other networks), *Add to
    group* and *Delete chat* - the chat and its messages go from this
    computer; they keep theirs. A group: *Members*, each with *Send a
@@ -293,7 +326,8 @@ a back arrow. Building, packaging and what is not there yet:
    any member changes the name and description; in a public one, the owner. What the chat's network
    cannot do is not offered, and what it refuses the account (in most
    Telegram groups only administrators rename or take people out) says so
-   on the status line. Pins and unread marks are kept in the settings file.
+   on the status line. Pins, unread marks and muted chats are kept in the
+   settings file.
 
 9. **Settings** - the gear beside the copy button at the top of the sidebar
    - opens a window laid out as UltraFiler's: the sections on the left, the
@@ -310,7 +344,17 @@ a back arrow. Building, packaging and what is not there yet:
    sends, and whether typing is shown to the other side and to you. Someone
    typing shows in the chat's header and in its row of the list, in the
    accent colour - in a group with their name ("Anna is typing…", "Anna and
-   Ben are typing…").
+   Ben are typing…"). *Messages > New messages*: how a message that comes
+   while you look elsewhere is announced, each switch on its own - a
+   **sound** (a short chime, for a message in another chat or while ChatCube
+   is not in front), a **notification on the desktop** (the sender, the
+   group and the start of the message; a click opens the chat, and opening
+   the chat takes it away) and the **taskbar** (the button flashes, or the
+   Dock icon bounces once, and the number of unread messages shows on the
+   button on Windows, on the Dock icon on macOS and in the title -
+   "(3) ChatCube" - everywhere). Nothing is announced during a call (one
+   ringing too) - the count goes up quietly - nor for a muted chat, whose
+   messages are not counted on the taskbar or in the title either.
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
@@ -349,7 +393,7 @@ UltraIM, UltraRTC (OpenSSL) and UltraNet; the provider modules are built next
 to it in `<build>/Plugins/UltraIM/`. Only the modules in use are loaded:
 ChatCube Direct, and the networks signed in to (UltraIM keeps them in
 `ultraim-providers.txt` in ChatCube's data folder); another network's module
-is loaded when its button is pressed, and one signed out of is not loaded at
+is loaded when it is chosen under *Add messenger*, and one signed out of is not loaded at
 the next start. Matrix encryption needs a Rust toolchain
 (cargo) at build time; without one the Matrix module cannot open encrypted
 rooms. Telegram needs `libtdjson` from TDLib (Telegram Database Library) at
@@ -414,8 +458,9 @@ Xvfb: it starts a relay and Bob on this machine, drives ChatCube through
 XTest (`tools/xinput.c`, built once into the build directory) - sign in as
 Alice, add Bob, two messages each way, open Edit profile - and writes
 `signin.png`, `empty.png`, `chat.png`, `message-menu.png`, `reply-bar.png`,
-`reply.png`, `edit.png`, `edited.png`, `search.png` and `profile.png` (and the
-list's menus) to `<build>/chatcube-screenshots/<look>/`
+`reply.png`, `edit.png`, `edited.png`, `search.png`, `add-messenger.png` (the
+Add messenger menu), `account-window.png` (a messenger's sign-in window) and
+`profile.png` (and the list's menus) to `<build>/chatcube-screenshots/<look>/`
 (`--out` elsewhere). For looking at a change to the window by eye and for
 pictures in the docs. It needs `xvfb-run`, ImageMagick's `import`, a C
 compiler with the libX11 and libXtst headers, and the relay's `.venv`.
@@ -432,6 +477,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
 | `ui/ChatCubeViews.*` | list models and delegates: conversation rows, chat bubbles, date separators |
 | `ui/ChatCubeSettings.*` | the preferences the Settings window sets, in `settings.json` |
+| `ui/ChatCubeAlerts.*` | a new message announced: the chime, the desktop notification over UltraMessage and a click on it |
 | `ui/ChatCubeSettingsWindow.*` | the Settings window: the tree of pages, each page, Restore defaults |
 | `ui/ChatCubeFeatures.*` | the feature icons around the message field and where each one is (the field, behind the +, off) |
 | `ui/ChatCubeEmoji.*` | the smiley button's sets and picker: the emoji grids, the sticker grid, the list of sets by example |
@@ -441,3 +487,14 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `tools/screenshot.sh`, `tools/xinput.c` | screenshots of the app under Xvfb, driven through XTest |
 
 Version: `Docs/ChatCube/CHANGELOG.md` (first line).
+
+### Animated stickers
+
+Telegram's animated stickers and animated emoji (`.tgs`, Lottie) play in
+their bubble, drawn by rlottie. CMake uses the system's rlottie where there
+is one (`librlottie-dev` on Debian / Ubuntu) and reports
+`ChatCube: rlottie <version>`; elsewhere (Windows / MSYS2, macOS: neither
+packages it) it builds the copy in `UltraCanvas/third_party/rlottie` with
+ChatCube and reports `ChatCube: rlottie BUNDLED`. `-DCHATCUBE_BUNDLED_RLOTTIE=OFF`
+leaves that copy out; ChatCube then shows the sticker's still picture, or
+the emoji itself.

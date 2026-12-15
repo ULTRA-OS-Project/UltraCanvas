@@ -3,7 +3,7 @@
 # static archives built for the right Apple platform, and a pkg-config file
 # for every library the core asks pkg-config for.
 #
-# Usage: scripts/ios-check-sysroot.sh <prefix> <simulator|device> [--with-net] [--with-gl]
+# Usage: scripts/ios-check-sysroot.sh <prefix> <simulator|simulator-x86_64|device> [--with-net] [--with-gl]
 #   <prefix> is the last line scripts/ios-bootstrap-sysroot.sh prints.
 #   --with-net: the sysroot was built with the manifest's net feature (the
 #   bootstrap script's --with-net), so OpenSSL, curl and c-ares must be there.
@@ -28,9 +28,9 @@ for option in "${@:3}"; do
     esac
 done
 case "$kind" in
-    simulator) want=7; want_name="iOS simulator" ;;
+    simulator|simulator-x86_64) want=7; want_name="iOS simulator" ;;
     device)    want=2; want_name="iOS" ;;
-    *) echo "ios-check-sysroot: kind must be simulator or device, not '$kind'" >&2; exit 2 ;;
+    *) echo "ios-check-sysroot: kind must be simulator, simulator-x86_64 or device, not '$kind'" >&2; exit 2 ;;
 esac
 
 if [ ! -d "$prefix/lib" ]; then

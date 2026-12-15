@@ -19,6 +19,11 @@
   UIApplicationSupportsIndirectInputEvents makes an iPad's trackpad or mouse
   press as touches of its own kind, which the backend turns into mouse events
   with their buttons, rather than as fingers.
+  No UIRequiresFullScreen: iPadOS 26 deprecates it (Apple's TN3192) and will
+  ignore it, so an app on an iPad is resizable - Split View, Slide Over,
+  Stage Manager, windows. The backend follows any size (HandleViewResized);
+  the scene's smallest is set in OS/iOS/UltraCanvasiOSMain.mm. Resizing needs
+  every iPad orientation, which UISupportedInterfaceOrientations~ipad lists.
 -->
 <plist version="1.0">
 <dict>
@@ -54,8 +59,6 @@
         <false/>
     </dict>
     <key>UIApplicationSupportsIndirectInputEvents</key>
-    <true/>
-    <key>UIRequiresFullScreen</key>
     <true/>
     <key>UIDeviceFamily</key>
     <array>

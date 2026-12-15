@@ -5,12 +5,13 @@
 // looked at: fits, zoom, panes - is a toolbar of its own at the right end
 // (MakeViewToolbar), which stays whichever command tab is chosen.
 //
+// Version: 0.5.0 - AttachTableSizePicker: a tool's button opens the grid a new table's size is picked on
 // Version: 0.4.0 - AddFontList (the framework's font list on a bar, the recent fonts in the settings),
 //                  FontListSettings for a font field, ApplyFontChoice (a choice onto rich text)
 // Version: 0.3.0 - AddActionGroup (several tools in one slot); an icon-only tool is narrower
 // Version: 0.2.0 - MakeViewToolbar; the zoom level box and the percent lists (AddPercentBox)
 // Version: 0.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -27,6 +28,7 @@
 namespace UltraCanvas {
 class UltraCanvasAppSettings;
 class UltraCanvasRichTextEdit;
+class UltraCanvasTableSizePicker;
 }
 
 namespace UltraOffice {
@@ -58,6 +60,13 @@ struct GroupTool {
 std::shared_ptr<UltraCanvas::UltraCanvasToolGroupButton> AddActionGroup(UltraCanvas::UltraCanvasToolbar& toolbar,
                                                                          const std::string& id,
                                                                          const std::vector<GroupTool>& tools);
+
+// A new table's size: a click on `button` opens the framework's grid
+// (UltraCanvasTableSizePicker) under it, and the size picked there goes to
+// `pick`; a second click, Escape or a click elsewhere closes it. The button
+// keeps the grid; a bar's tool and a panel's alike.
+std::shared_ptr<UltraCanvas::UltraCanvasTableSizePicker> AttachTableSizePicker(
+        UltraCanvas::UltraCanvasButton& button, std::function<void(int rows, int columns)> pick);
 
 // The view group's bar: as wide as its tools, never shrunk and never cut
 // behind a chevron - the command tab's bar beside it gives way instead.

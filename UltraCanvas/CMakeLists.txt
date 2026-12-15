@@ -42,6 +42,10 @@ include("${CMAKE_CURRENT_LIST_DIR}/../cmake/UltraCanvasVersion.cmake")
 # Where the macOS dependency libraries are (Homebrew's, or CI's vcpkg prefix);
 # a no-op include when the root CMakeLists.txt already did it.
 include("${CMAKE_CURRENT_LIST_DIR}/../cmake/UltraCanvasMacOSDeps.cmake")
+# Which platform backends this library compiles (ULTRACANVAS_HAS_NATIVE_* and
+# friends); a no-op include when the root CMakeLists.txt already decided, and
+# the decision for an application that adds this directory on its own.
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/UltraCanvasPlatformFeatures.cmake")
 set(ULTRACANVAS_LIB_NAME "UltraCanvas")
 
 message(STATUS "")
@@ -588,6 +592,11 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
     # screenshot button. Not REQUIRED: without it the capture is compiled
     # out (__has_include) and says why.
     find_library(SCREENCAPTUREKIT_FRAMEWORK ScreenCaptureKit)
+    # A recording reads ScreenCaptureKit's stream of one area: its frames
+    # are CoreMedia sample buffers holding CoreVideo pixel buffers. The
+    # video backend links both as well, but only when video is enabled.
+    find_library(COREMEDIA_FRAMEWORK CoreMedia)
+    find_library(COREVIDEO_FRAMEWORK CoreVideo)
     # OpenGL (CGL) backs only the GL surface. Apple has deprecated it since
     # macOS 10.14, so it is looked up only when that surface is wanted, and an
     # SDK without it turns the surface off instead of failing the configure -
@@ -767,6 +776,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPagination.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRating.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasReferencePointPicker.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTableSizePicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasStepper.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasChip.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasChipGroup.cpp
@@ -777,6 +787,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSidebarNavigation.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBadge.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasWaveSeparator.cpp
+        # A sample of a line at a width in screen pixels (a line width field's preview)
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasStrokePreview.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDesktopShell.cpp
         # A window manager inside the program, for a backend that draws one
         # output for many windows (Android's desktop mode, MobilePC), and the
@@ -800,6 +812,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # The drives a person plugs in and "Safely remove" for them; backends
         # OS/<Platform>/UltraCanvas*RemovableDrives.*, by the platform glob.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRemovableDrives.cpp
+        # How long the person has been away, the backlight and suspend, for a
+        # desktop that is the only one in its session; backend
+        # OS/Linux/UltraCanvasLinuxSystemPower.cpp, by the platform glob.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemPower.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBusyIndicator.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorPicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorSwatchBar.cpp
@@ -833,6 +849,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # applications with their real names and icons.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPropertyList.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMacBundle.cpp
+        # Folders the user picked, kept reachable across launches - a
+        # security-scoped bookmark on iOS (OS/iOS/UltraCanvasiOSFolderAccess.mm),
+        # nothing to keep elsewhere.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFolderAccess.cpp
         # Preview bitmaps vector documents (Xara, ZIP-based CorelDRAW)
         # carry inside themselves - what the filer thumbnails them from.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasEmbeddedPreview.cpp
@@ -866,6 +886,8 @@ set(ULTRACANVAS_CORE_SOURCES
         # by UltraNet), and the dialog that sets it.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProxySettings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProxySettingsDialog.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAppLookChoice.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasThemeFollow.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAppearanceSettings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSettingsWatcher.cpp
         # Whether the computer has a font for a text, by script.
@@ -880,6 +902,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileSaveSettingsDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileDragIcon.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProgressDialog.cpp
+        # Go to Line (a text editor's line / line:column question).
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasGoToLineDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFolderWatcher.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPortableDevices.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNetworkPlaces.cpp
@@ -927,6 +951,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # lives in OS/<Platform>/UltraCanvas*LaunchAtLogin.* and is picked up
         # by the platform glob.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLaunchAtLogin.cpp
+        # Installing a font for the user (a font manager's "Install"). The
+        # platform backend lives in OS/<Platform>/UltraCanvas*UserFonts.* and
+        # is picked up by the platform glob.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasUserFonts.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoader.cpp
         # ExtractText: the words in a file (documents, PDF, spreadsheets,
         # pictures through text recognition, recordings through speech to text).
@@ -957,6 +985,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # plugin's SVG reader use it. Docs/UltraCanvas/UltraCanvasHTMLReader.md.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLDocument.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLParser.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLSourceText.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/CSSStyleSheet.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLStyleResolver.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLElementBuilder.cpp
@@ -1361,6 +1390,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextFormatBar.cpp
         # Its pages, for the printers that draw rather than take its PDF.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRichTextPrint.cpp
+        # A picture or a drawing on one page, and a PDF's pages, for printing
+        # (the Media Viewer's Print).
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaPrint.cpp
         # Word-processing formats: ODT/DOCX/DOC readers and writers
         # (used by FileLoader::OpenTextDocument and Texter)
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Documents/Word/UltraCanvasWordDocumentIO.cpp
@@ -2086,7 +2118,8 @@ if(ULTRACANVAS_PLATFORM STREQUAL "Linux" AND ULTRACANVAS_WAYLAND)
     # wayland-protocols does not carry, and ext-workspace (the virtual
     # desktops), which it carries only from 1.39, and the window capture
     # (ext-foreign-toplevel-list, ext-image-capture-source,
-    # ext-image-copy-capture: a taskbar's window pictures), from 1.37.
+    # ext-image-copy-capture: a taskbar's window pictures), from 1.37, and
+    # ext-idle-notify (UltraCanvasSystemPower's idle time), from 1.27.
     set(_ultracanvas_wayland_protocols
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml
@@ -2098,6 +2131,7 @@ if(ULTRACANVAS_PLATFORM STREQUAL "Linux" AND ULTRACANVAS_WAYLAND)
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-foreign-toplevel-list-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-image-capture-source-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-image-copy-capture-v1.xml
+        ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-idle-notify-v1.xml
     )
     foreach(_xml IN LISTS _ultracanvas_wayland_protocols)
         get_filename_component(_name ${_xml} NAME_WE)
@@ -2885,6 +2919,12 @@ endif()
 if(ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN)
     target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN)
 endif()
+# Installing fonts for the user: the same arrangement for
+# UltraCanvasUserFonts. Only its core file reads the define
+# (UserFontInstallAvailable() answers the rest), so it stays PRIVATE.
+if(ULTRACANVAS_HAS_NATIVE_USER_FONTS)
+    target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_NATIVE_USER_FONTS)
+endif()
 # Copied dates: the same arrangement for UltraCanvasFileTimes. Only its core
 # file reads the define, so it stays PRIVATE.
 if(ULTRACANVAS_HAS_NATIVE_FILE_TIMES)
@@ -3149,7 +3189,7 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
                 ${UNIFORMTYPEIDENTIFIERS_FRAMEWORK})
     endif()
     foreach(_uc_wireless_fw COREWLAN_FRAMEWORK IOBLUETOOTH_FRAMEWORK CORELOCATION_FRAMEWORK DISKARBITRATION_FRAMEWORK
-                            SCREENCAPTUREKIT_FRAMEWORK)
+                            SCREENCAPTUREKIT_FRAMEWORK COREMEDIA_FRAMEWORK COREVIDEO_FRAMEWORK)
         if(${_uc_wireless_fw})
             target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC ${${_uc_wireless_fw}})
         endif()
@@ -4468,6 +4508,16 @@ if(ULTRACANVAS_ENABLE_DATABASE)
             message(STATUS "  [!] libmariadb found only as a static archive: MySQL / MariaDB driver left out "
                            "(Connector/C is LGPL-2.1 and is linked dynamically)")
         endif()
+        # Microsoft SQL Server, over ODBC: the system's driver manager
+        # (odbc32 on Windows, unixODBC or iODBC elsewhere) and whichever SQL
+        # Server driver is installed - Microsoft's "ODBC Driver 18/17 for SQL
+        # Server", or FreeTDS. Optional and soft-failing as libpq is.
+        find_package(ODBC QUIET)
+        # MongoDB, over the MongoDB C driver (libmongoc 1.x, Apache-2.0).
+        # Optional and soft-failing too.
+        if(PkgConfig_FOUND)
+            pkg_check_modules(LIBMONGOC libmongoc-1.0)
+        endif()
         # The archive is uc-database; UltraDatabase is its home (see
         # "MODULE HOMES" above).
         add_library(uc-database STATIC ${ULTRADATABASE_SOURCES})
@@ -4509,11 +4559,26 @@ if(ULTRACANVAS_ENABLE_DATABASE)
         else()
             string(APPEND ULTRADATABASE_DRIVERS_NOTE " (no libmariadb)")
         endif()
+        if(ODBC_FOUND)
+            target_link_libraries(uc-database PRIVATE ODBC::ODBC)
+            target_compile_definitions(uc-database PRIVATE ULTRADATABASE_HAS_MSSQL=1)
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " + SQL Server")
+        else()
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " (no ODBC)")
+        endif()
+        if(LIBMONGOC_FOUND)
+            target_include_directories(uc-database PRIVATE ${LIBMONGOC_INCLUDE_DIRS})
+            target_link_libraries(uc-database PRIVATE ${LIBMONGOC_LINK_LIBRARIES})
+            target_compile_definitions(uc-database PRIVATE ULTRADATABASE_HAS_MONGO=1)
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " + MongoDB")
+        else()
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " (no libmongoc)")
+        endif()
         # A server connection's `credentials` is an UltraVault key ("vault:…"),
         # never a literal password, so the drivers read it from the vault.
         # Without this link and define every password login refuses with
         # "UltraVault is not built in" - which it did until 0.9.66.
-        if((LIBPQ_LIBRARIES OR LIBMARIADB_LIBRARIES) AND TARGET uc-vault)
+        if((LIBPQ_LIBRARIES OR LIBMARIADB_LIBRARIES OR ODBC_FOUND OR LIBMONGOC_FOUND) AND TARGET uc-vault)
             target_link_libraries(uc-database PRIVATE uc-vault)
             target_compile_definitions(uc-database PRIVATE ULTRADATABASE_HAS_VAULT=1)
             string(APPEND ULTRADATABASE_DRIVERS_NOTE " (passwords from UltraVault)")

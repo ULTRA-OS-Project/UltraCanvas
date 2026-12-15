@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterScenesPage.cpp
+// Version: 0.3.0 - a dark look: the scene cards and the editor take the colours of the look in force
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterPages.h"
@@ -226,7 +227,7 @@ std::shared_ptr<UltraCanvasContainer> ScenesPage::Build() {
     Card(editor, 18);
     Fixed(editor, 420, -1);
     editor->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    editorTitle = Text("shcSceneEditTitle", "Edit scene", 17, kInk, true, 24);
+    editorTitle = Text("shcSceneEditTitle", "Edit scene", 17, Palette::Ink, true, 24);
     editor->AddChild(editorTitle);
     editor->AddChild(Caption("shcSceneNameCap", "NAME"));
     nameInput = MakeInput("shcSceneName", "", "What to call the scene");
@@ -239,7 +240,7 @@ std::shared_ptr<UltraCanvasContainer> ScenesPage::Build() {
     StyleTable(actionsList);
     actionsList->SetShowHeader(true);
     actionsList->SetRowHeight(30);
-    actionsList->SetBorders(1.0f, kBorder);
+    Frame(actionsList, 1.0f, Palette::Border);
     Grow(actionsList);
     editor->AddChild(actionsList);
     auto removeAction = MakeButton("shcSceneActionRemove", "Remove the selected action", ButtonKind::Quiet, 30);
@@ -310,7 +311,7 @@ void ScenesPage::RebuildCards() {
     if (scenes.empty()) {
         cards->AddChild(Paragraph("shcScenesEmpty",
             "No scenes yet. Set the home the way you like it and press \"Capture current state\", or build one with "
-            "\"New scene\".", 14, kMuted, 2));
+            "\"New scene\".", 14, Palette::Muted, 2));
     }
     int index = 0;
     for (const SmartHomeScene& scene : scenes) {
@@ -325,19 +326,21 @@ void ScenesPage::RebuildCards() {
         auto badge = Row("shcSceneBadge_" + key, 0);
         badge->layout.SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
         badge->SetBorderRadius(11);
-        badge->SetBackgroundColor(kAccentSoft);
+        Fill(badge, Palette::AccentSoft);
         Fixed(badge, 40, 40);
         auto icon = CreateImageElement("shcSceneIcon_" + key, 22, 22);
         icon->LoadFromFile(host.IconsDir() + (scene.Icon.empty() ? std::string("scenes") : scene.Icon) + ".svg");
         icon->SetFitMode(ImageFitMode::Contain);
-        icon->SetTintColor(kAccent);
+        UltraCanvasThemeFollow::Style(icon, "tint", [](UltraCanvasImageElement& i, const UltraCanvasTheme&) {
+            i.SetTintColor(Palette::Accent());
+        });
         Fixed(icon, 22, 22);
         badge->AddChild(icon);
         top->AddChild(badge);
         auto names = Column("shcSceneNames_" + key, 0);
-        names->AddChild(Text("shcSceneName_" + key, scene.Name, 15, kInk, true, 22));
+        names->AddChild(Text("shcSceneName_" + key, scene.Name, 15, Palette::Ink, true, 22));
         names->AddChild(Text("shcSceneCount_" + key, std::to_string(scene.Actions.size()) +
-                             (scene.Actions.size() == 1 ? " action" : " actions"), 12, kMuted, false, 16));
+                             (scene.Actions.size() == 1 ? " action" : " actions"), 12, Palette::Muted, false, 16));
         Grow(names);
         top->AddChild(names);
         card->AddChild(top);
@@ -349,7 +352,7 @@ void ScenesPage::RebuildCards() {
             summary += (i ? ", " : "") + (a.DeviceId.empty() ? DescribeAction(a) : NameOf(a.DeviceId) + ": " + DescribeAction(a));
         }
         if (scene.Actions.size() > 3) summary += " …";
-        card->AddChild(Paragraph("shcSceneSummary_" + key, summary.empty() ? "Does nothing yet" : summary, 12, kMuted, 2));
+        card->AddChild(Paragraph("shcSceneSummary_" + key, summary.empty() ? "Does nothing yet" : summary, 12, Palette::Muted, 2));
 
         auto buttons = Row("shcSceneButtons_" + key, 8);
         Fixed(buttons, -1, 32);

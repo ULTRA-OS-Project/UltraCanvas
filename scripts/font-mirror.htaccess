@@ -1,0 +1,35 @@
+# FontFinder's font mirror: the server's settings, for Apache. Put next to
+# catalog.json by scripts/upload-font-mirror.sh on every publish; another
+# web server takes the same rules from Server/FontMirror/README.md
+# (Publishing). Version: 0.1.0
+
+Options -Indexes
+
+AddType application/json .json
+AddType application/octet-stream .sig
+AddType font/ttf .ttf
+AddType font/otf .otf
+AddType font/collection .ttc .otc
+AddDefaultCharset utf-8
+
+<IfModule mod_headers.c>
+    # Named by their content: they never change.
+    <FilesMatch "^[0-9a-f]{64}\.(ttf|otf|ttc|otc|txt|png)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    # Replaced on every publish: asked again each time, answered with 304
+    # while the ETag matches.
+    <FilesMatch "^catalog\.json(\.sig)?$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    Header set Access-Control-Allow-Origin "*"
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE application/json text/plain
+</IfModule>
+
+# The upload's own files are not for readers.
+<FilesMatch "(^published\.txt|\.part)$">
+    Require all denied
+</FilesMatch>

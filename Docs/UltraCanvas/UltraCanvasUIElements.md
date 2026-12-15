@@ -75,6 +75,7 @@ from an external "Show password" checkbox. See
 | Pick one (or several) of a row of chips - categories, filters, tags ([doc](UltraCanvasChipGroup.md)) | `UltraCanvasChipGroup` | `UltraCanvasChipGroup.h` |
 | A value on a range | `UltraCanvasSlider` | `UltraCanvasSlider.h` |
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
+| The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
 | A score out of N | `UltraCanvasRating` | `UltraCanvasRating.h` |
@@ -134,6 +135,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 | Several tools sharing one slot of a palette or toolbar - the slot shows one, a bar of the whole group folds out while the pointer rests on it, the slot then shows the tool last picked (or always the main one) ([doc](UltraCanvasToolGroupButton.md)) | `UltraCanvasToolGroupButton` (`UltraCanvasToolbar::AddToolGroup`) | `UltraCanvasToolGroupButton.h` |
 | A rule or a gap | `UltraCanvasSeparator`, `UltraCanvasSpacer` | matching `*.h` |
 | The S-curve between two groups on one bar (a taskbar's system group flowing into its running apps) — one group's colour up to the curve, the next group's after it ([doc](UltraCanvasWaveSeparator.md)) | `UltraCanvasWaveSeparator` | `UltraCanvasWaveSeparator.h` |
+| A sample of a line at a width in screen pixels, beside a line width field: the width at the view's zoom, in the line's colour ([doc](UltraCanvasStrokePreview.md)) | `UltraCanvasStrokePreview` | `UltraCanvasStrokePreview.h` |
 
 Positioning inside a container is the CSS layout engine's job (`layout` /
 `layoutItem` — see [CSSLayout.md](../CSSLayout.md)), not manual arithmetic on
@@ -177,6 +179,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | Native OS file, message and print dialog | `UltraCanvasNativeDialogs` ([doc](UltraCanvasSystemDialogs.md)) | `UltraCanvasNativeDialogs.h` |
 | The icon of a file about to be saved, dragged onto a folder of the window to choose where it goes (the RISC OS save box's icon; the Save dialog has a big one left of its name and type, "Drag to Folder" under it) | `UltraCanvasFileDragIcon` (`CreateFileDragIcon`; [doc](UltraCanvasFileDialog.md#the-file-icon)) | `UltraCanvasFileDragIcon.h` |
 | The proxy every application connects through - the system's (the default), none, or HTTP / SOCKS with exceptions and a sign-in, Check connection; one setting (`Proxy.conf`) for every application ([doc](UltraCanvasProxySettings.md)); `MakeProxySettingsPage` is its page for a settings window | `ShowProxySettingsDialog`, `MakeProxySettingsPage` (`ProxySettings`, the setting without UI) | `UltraCanvasProxySettingsDialog.h` |
+| The theme of one application - System (the desktop's), Light or Dark, whatever the desktop shows - applied at once and kept for the next start (`UltraCanvasApplication::SetAppLook`, `Appearance.<App>.conf`); as a dropdown, a segmented control, a "Theme" submenu, a settings page or a dialog ([doc](UltraCanvasAppLookChoice.md)) | `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`, `MakeAppLookPage`, `MakeAppLookRow`, `ShowAppLookDialog` | `UltraCanvasAppLookChoice.h` |
 | One file format's save settings (JPEG quality, PNG compression, TIFF codec ...), kept for every application - and, for a picture, the size to write it at this once | `UltraCanvasFileLoader::ShowSaveSettingsDialog` ([doc](UltraCanvasFileDialog.md#save-settings)) | `UltraCanvasFileLoader.h` |
 | Edit an image's tone curves (per channel, over a histogram) | `UltraCanvasCurvesDialog` | `dialogs/UltraCanvasCurvesDialog.h` |
 | Save a bitmap with per-format options - opened on the format's save settings (and the format the file name has), which Save stores back | `UltraCanvasImageExportDialog` ([save settings](UltraCanvasFileDialog.md#save-settings)) | `dialogs/UltraCanvasImageExportDialog.h` |
@@ -372,6 +375,17 @@ for a chart, diagram or document view — with a doc in `Docs/UltraCanvas/`, a
 row in the tables above, and a changelog entry. A one-off painted into a single
 dialog helps one screen; an element helps every caller and gets the keyboard,
 focus and theming behaviour right once.
+
+**Its destructor may run after its window's.** A window releases its elements
+last, from the base classes' destructors, once its own has finished. It has
+each of them forget it first (`ForgetDestroyedWindow`), so an element going
+down with its window finds `GetWindow()` null and must take nothing off it: no
+event filter, overlay or popup to unregister, since they all went with the
+window. An element kept alive elsewhere, after its window is destroyed, names
+no window either. An element whose `SetWindow` hands the window to a part that
+is not among its children - a popup list, a calendar, its own scrollbars -
+overrides `ForgetDestroyedWindow` to pass it on to the same parts, as
+`UltraCanvasContainer`, `UltraCanvasDropdown` and `UltraCanvasDatePicker` do.
 
 **The row is not optional.** `scripts/check_element_catalogue.py` fails when an
 element in the tree is not named on this page, because a page with holes in it

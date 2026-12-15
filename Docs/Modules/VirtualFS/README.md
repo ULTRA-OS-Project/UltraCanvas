@@ -92,6 +92,20 @@ option is enabled; query with `VirtualFS_IsCompressionMethodAvailable()`.
 `VirtualFS_DetectCompressionMethod()` identifies a stream by its magic
 bytes (Brotli excepted — it has none).
 
+Decompression held in memory stops at one process-wide limit, 2 GiB unless
+set: `VirtualFS_DecompressBuffer` and an archive entry read with `ReadFile`
+return `VirtualFSResult::TooLarge` past it, so a few kilobytes of crafted
+stream - or an entry that claims gigabytes - cannot make a reader allocate
+until the process dies. A program that opens files from strangers sets a
+lower one at start-up:
+
+```cpp
+VirtualFS_SetMaxDecompressedSize(size_t(256) << 20);   // 0 restores 2 GiB
+```
+
+In an UltraCanvas program call `UltraCanvasFileLoader::SetMaxDecompressedSize`
+instead: it sets this limit and the ZIP package reader's (`.odg`, `.docx`).
+
 Note on the UltraCanvas bridge: `UCVFSBridge::LZ4Compress` (in
 `UltraCanvasVirtualFSBridge`) predates this API and emits the LZ4
 *block* format, which has no header and is **not** readable by frame

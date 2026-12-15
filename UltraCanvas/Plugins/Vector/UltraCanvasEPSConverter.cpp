@@ -6,16 +6,24 @@
 // emitted coordinates (EPS could carry matrices, but baked points keep the
 // output trivially portable and share the PathOps normalisation), and the
 // Y axis flips from the document's Y-down points to PostScript's Y-up.
+//
+// A picture is a level-2 `image` (RGB, ASCII85 data in the file); PostScript
+// has no transparency, so a picture's is flattened toward white like any
+// other, with the warning. A ClipView (a crop) clips its contents to the
+// union of its keyholes (`clip`), as the renderer shows it.
+// Version: 1.2.0 - pictures (image, ASCII85 data) and ClipViews (the keyholes as a clipping path)
 // Version: 1.1.0 - an even-odd shape is filled with eofill
 // Version: 1.0.0
-// Last Modified: 2026-08-26
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEPSConverter.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "DataFormats/UltraCanvasVectorPathOps.h"
 #include "UltraCanvasTextUtils.h"   // FormatFixedClassic - dot-decimal, fixed point
+#include "UltraCanvasVectorPictures.h"   // PictureBytes, DecodePicture, Ascii85, OutlineSegs
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -260,6 +268,12 @@ namespace UltraCanvas {
                         case VectorElementType::Text:
                             EmitText(static_cast<const VectorText&>(e), eff, ctm);
                             break;
+                        case VectorElementType::Image:
+                            EmitImage(static_cast<const VectorImage&>(e), eff, ctm);
+                            break;
+                        case VectorElementType::ClipView:
+                            EmitClipView(static_cast<const VectorClipView&>(e), eff, ctm);
+                            break;
                         default:
                             warn("EPS export: element type not supported, skipped (type " +
                                  std::to_string(static_cast<int>(e.Type)) + ")");
@@ -279,6 +293,86 @@ namespace UltraCanvas {
                     EmitPath(segs, style, ctm, true);
                 }
 
+                // ===== PICTURES AND CLIPS =====
+
+                // The path's operators, in page space.
+                std::string PathString(const std::vector<FlatSeg>& segs, const Matrix3x3& ctm) const {
+                    std::string ops;
+                    for (const auto& s : segs) {
+                        switch (s.kind) {
+                            case FlatSeg::Move: ops += " " + Pt(ctm.Transform(s.p[0])) + " m"; break;
+                            case FlatSeg::Line: ops += " " + Pt(ctm.Transform(s.p[0])) + " l"; break;
+                            case FlatSeg::Cubic:
+                                ops += " " + Pt(ctm.Transform(s.p[0])) + " " + Pt(ctm.Transform(s.p[1])) +
+                                       " " + Pt(ctm.Transform(s.p[2])) + " c";
+                                break;
+                        }
+                        if (s.closeAfter) ops += " cp";
+                    }
+                    return ops;
+                }
+
+                // A picture: the unit square, which `concat` maps onto its
+                // bounds (turned with its transform), filled by the image
+                // with its first row at the top.
+                void EmitImage(const VectorImage& image, const VectorStyle& style, const Matrix3x3& ctm) {
+                    const Rect2Dd& r = image.Bounds;
+                    if (r.width <= 0 || r.height <= 0) return;
+                    std::vector<uint8_t> bytes;
+                    std::string mime;
+                    PicturePixels pixels;
+                    if (!PictureBytes(image, bytes, mime) || !DecodePicture(bytes, pixels)) {
+                        warn("EPS export: a picture with no readable bytes, skipped");
+                        return;
+                    }
+                    const double opacity = std::clamp(static_cast<double>(style.Opacity), 0.0, 1.0);
+                    if ((!pixels.opaque || opacity < 0.999) && !warnedOpacity) {
+                        warnedOpacity = true;
+                        warn("EPS export: PostScript has no transparency; "
+                             "opacity is flattened toward white");
+                    }
+                    const size_t count = static_cast<size_t>(pixels.width) * pixels.height;
+                    std::vector<uint8_t> rgb(count * 3);
+                    for (size_t i = 0; i < count; ++i) {
+                        const double a = pixels.rgba[i * 4 + 3] / 255.0 * opacity;
+                        for (int c = 0; c < 3; ++c)
+                            rgb[i * 3 + c] = static_cast<uint8_t>(std::lround(pixels.rgba[i * 4 + c] * a + 255.0 * (1.0 - a)));
+                    }
+                    auto page = [&](double x, double y) {
+                        const Point2Dd p = ctm.Transform(Point2Dd(x, y));
+                        return Point2Dd(p.x, pageH - p.y);
+                    };
+                    const Point2Dd origin = page(r.x, r.y + r.height);   // the image's bottom left
+                    const Point2Dd across = page(r.x + r.width, r.y + r.height);
+                    const Point2Dd up = page(r.x, r.y);
+                    out << "gsave [" << Num(across.x - origin.x) << " " << Num(across.y - origin.y) << " "
+                        << Num(up.x - origin.x) << " " << Num(up.y - origin.y) << " "
+                        << Num(origin.x) << " " << Num(origin.y) << "] concat\n"
+                        << "/DeviceRGB setcolorspace\n"
+                        << "<< /ImageType 1 /Width " << pixels.width << " /Height " << pixels.height
+                        << " /BitsPerComponent 8 /Decode [0 1 0 1 0 1] /ImageMatrix [" << pixels.width
+                        << " 0 0 " << -pixels.height << " 0 " << pixels.height
+                        << "] /DataSource currentfile /ASCII85Decode filter >> image\n"
+                        << Ascii85(rgb.data(), rgb.size()) << "\ngrestore\n";
+                }
+
+                // A ClipView: its contents clipped to the union of its
+                // keyholes (each in its own transform), the keyholes
+                // themselves not drawn.
+                void EmitClipView(const VectorClipView& clip, const VectorStyle& style, const Matrix3x3& ctm) {
+                    std::string path;
+                    for (const auto& k : clip.KeyholeShapes()) {
+                        if (!k) continue;
+                        path += PathString(OutlineSegs(*k), k->Transform ? ctm * (*k->Transform) : ctm);
+                    }
+                    if (path.empty()) return;   // no keyhole: nothing shows
+                    out << "gsave n" << path << " clip n\n";
+                    for (const auto& child : clip.Contents()) {
+                        if (child) EmitElement(*child, style, ctm);
+                    }
+                    out << "grestore\n";
+                }
+
                 // ===== PATH + PAINT =====
 
                 void EmitPath(const std::vector<FlatSeg>& segs, const VectorStyle& style,
@@ -288,24 +382,7 @@ namespace UltraCanvas {
                     bool stroked = HasVisibleStroke(style);
                     if (!filled && !stroked) return;
 
-                    out << "n";
-                    for (const auto& s : segs) {
-                        switch (s.kind) {
-                            case FlatSeg::Move:
-                                out << " " << Pt(ctm.Transform(s.p[0])) << " m";
-                                break;
-                            case FlatSeg::Line:
-                                out << " " << Pt(ctm.Transform(s.p[0])) << " l";
-                                break;
-                            case FlatSeg::Cubic:
-                                out << " " << Pt(ctm.Transform(s.p[0]))
-                                    << " " << Pt(ctm.Transform(s.p[1]))
-                                    << " " << Pt(ctm.Transform(s.p[2])) << " c";
-                                break;
-                        }
-                        if (s.closeAfter) out << " cp";
-                    }
-                    out << "\n";
+                    out << "n" << PathString(segs, ctm) << "\n";
 
                     if (filled) {
                         Color fc = FlattenFill(*style.Fill);

@@ -134,7 +134,7 @@ namespace UltraCanvas {
         ctx->SetTextPaint(columnStyle.groupHeaderTextColor);
         ctx->SetTextAlignment(TextAlignment::Center);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        auto layout = ctx->GetOrCreateTextLayout(node->data.text, Size2Di(rowWidth - 2, rowHeight), true);
+        auto layout = ctx->GetOrCreateTextLayout(node->data.text, Size2Di(rowWidth - 2, rowHeight), GetTextIsMarkup());
         if (layout) {
             ctx->DrawTextLayout(*layout, Point2Dd(contentRect.x + 1, nodeY));
         }
@@ -209,7 +209,7 @@ namespace UltraCanvas {
 
             ctx->SetTextAlignment(col.alignment);
             ctx->SetTextPaint(color);
-            auto l = ctx->GetOrCreateTextLayout(text, Size2Di(colW, rowHeight), true);
+            auto l = ctx->GetOrCreateTextLayout(text, Size2Di(colW, rowHeight), GetTextIsMarkup());
             if (l) {
                 ctx->DrawTextLayout(*l, Point2Dd(colX, nodeY));
             }
@@ -240,7 +240,7 @@ namespace UltraCanvas {
             const TreeViewColumn &col = columns_[i];
             if (layout[i].w <= 0 || col.title.empty()) continue;
             ctx->SetTextAlignment(col.alignment);
-            auto l = ctx->GetOrCreateTextLayout(col.title, Size2Di(layout[i].w, headerRect.height), true);
+            auto l = ctx->GetOrCreateTextLayout(col.title, Size2Di(layout[i].w, headerRect.height), GetTextIsMarkup());
             if (l) {
                 ctx->DrawTextLayout(*l, Point2Dd(layout[i].x, headerRect.y));
             }

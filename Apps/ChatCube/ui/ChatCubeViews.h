@@ -4,6 +4,17 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.15 - muted conversations (SetMarks, IsMuted): a bell crossed out in the row, the count in grey
+// Version: 0.2.14 - the hover action bar: Download on a message that carries a file (actionShown)
+// Version: 0.2.13 - MessageListModel::failureReason: a message that was not sent says why in its tooltip
+// Version: 0.2.12 - a message's date tooltip under its bubble, never over the action bar (ShowDateTip)
+// Version: 0.2.11 - a Lottie sticker plays in its bubble: TakeAnimating, the list's repaint timer
+// Version: 0.2.10 - MessageListView: the hover action bar over a bubble's top right corner (Reply,
+//                   Edit, Copy, Delete, as UltraFiler's icon menu over a file); BubbleRect
+// Version: 0.2.9 - the conversation list shows the chats of some providers only (SetProviderFilter):
+//                  Conversations() are its rows, All() every conversation
+// Version: 0.2.8 - MessageListView: the messages' list view, which says when it was scrolled and
+//                  whether its last row's foot is in sight (onScrolled, IsAtEnd, ScrollToEnd)
 // Version: 0.2.7 - the conversation list says who is typing (SetTyping), in place of the last message
 // Version: 0.2.6 - a file on its way shows its progress (SetTransfer); a sound file is played as audio
 //                  (IsAudioMessage), with a note; the file name measured as drawn (bold)
@@ -17,7 +28,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -25,9 +36,13 @@
 
 #include "UltraCanvasListDelegate.h"
 #include "UltraCanvasListModel.h"
+#include "UltraCanvasListView.h"
+#include "UltraCanvasTimer.h"
 #include "UltraIM/UltraIMTypes.h"
 
+#include <chrono>
 #include <functional>
+#include <memory>
 #include <map>
 #include <set>
 #include <string>
@@ -104,6 +119,10 @@ public:
     void ClearTransfer(const std::string& clientId);
     const Transfer* TransferOf(const std::string& clientId) const;
 
+    // Why our message with this client id was not sent, for its tooltip
+    // (empty: not known); the window keeps the reasons.
+    std::function<std::string(const std::string& clientId)> failureReason;
+
     const std::vector<MessageRow>& Rows() const { return rows_; }
 
     int GetRowCount() const override { return static_cast<int>(rows_.size()); }
@@ -151,6 +170,12 @@ public:
     // relative to the row's top left (the space of a click's posInCell).
     // False for a row with nothing to open.
     bool MediaRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
+    // Where a row's bubble was last painted, relative to the row's top left.
+    // False for a row not painted yet, or one that is no message.
+    bool BubbleRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
+    // A sticker played (a Lottie animation) in the rows painted since the
+    // last call: the list paints again when its next frame is due.
+    bool TakeAnimating() { const bool was = animating_; animating_ = false; return was; }
 
 private:
     int BubbleMaxWidth() const;
@@ -163,6 +188,101 @@ private:
     std::string playing_;
     std::map<std::string, int> measured_;               // client id -> height at viewWidth_
     std::map<std::string, UltraCanvas::Rect2Di> media_; // client id -> what MediaRect answers
+    std::map<std::string, UltraCanvas::Rect2Di> bubble_; // client id -> what BubbleRect answers
+    bool animating_ = false;
+};
+
+// What the hover action bar over a message offers.
+// Download is shown on a message that carries a file only (actionShown).
+enum class MessageAction { Reply, Edit, Copy, Delete, Download };
+
+// The list the messages are shown in: an UltraCanvasListView that says when
+// its rows were scrolled - by the reader (the wheel, the scrollbar, a finger,
+// the keys) or by the code - so the window can tell whether the newest
+// message is in sight. A new message then follows the end only when the
+// reader was there, and a "Down" button stands in for it otherwise.
+class MessageListView : public UltraCanvas::UltraCanvasListView {
+public:
+    using UltraCanvas::UltraCanvasListView::UltraCanvasListView;
+
+    // How far above the end still counts as at the end, in pixels: the
+    // rows' last few pixels are not worth a button.
+    static constexpr int kEndSlack = 24;
+
+    // The rows were scrolled; atEnd: the last row's foot is in sight. Called
+    // after the paint that shows the new place (posted to the UI thread, so
+    // the handler may show and hide elements), once per new place.
+    std::function<void(bool atEnd)> onScrolled;
+
+    // The last row's foot is in sight (within kEndSlack), or there is
+    // nothing to scroll.
+    bool IsAtEnd() const;
+    // Scrolls to the foot of the last row, however tall it is; before the
+    // view has its size, once it has it.
+    void ScrollToEnd();
+
+    // ---- the hover action bar --------------------------------------------
+    // Over the top right corner of the bubble under the pointer, as a
+    // tooltip sits: Reply, Edit, Copy, Download (a message with a file) and
+    // Delete as small icons, like UltraFiler's icon menu over a file. A button the message does not allow
+    // (actionEnabled false) is greyed and does nothing; a press on one calls
+    // onMessageAction with the row and where the button is in the window
+    // (for a menu under it). The bar needs the bubbles' delegate to know
+    // where a bubble is (SetBubbles). Copy answers by itself: its button
+    // flashes with a check mark (FlashAction).
+    std::function<bool(int row, MessageAction action)> actionEnabled;
+    // Whether the bar has the button at all for this row (unset: every one
+    // but Download); Download stands before Delete when it is shown.
+    std::function<bool(int row, MessageAction action)> actionShown;
+    std::function<void(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow)>
+        onMessageAction;
+    // Also takes over the rows' tooltip (when, and how far our message got):
+    // shown under the bubble, where it cannot cover the bar over its top.
+    void SetBubbles(std::shared_ptr<MessageBubbleDelegate> bubbles) {
+        bubbles_ = std::move(bubbles);
+        SetShowItemTooltips(false);
+    }
+    void SetActionBarEnabled(bool enabled);
+    void FlashAction(int row, MessageAction action);
+    ~MessageListView() override;
+
+    void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
+    bool OnEvent(const UltraCanvas::UCEvent& event) override;
+
+private:
+    struct ActionHit {
+        UltraCanvas::Rect2Di rect;   // element-local
+        MessageAction action;
+        bool enabled;
+    };
+    // Where the bar over a row goes (element-local); false when the row has
+    // no bubble painted, or it is out of sight.
+    bool ActionBarRect(int row, UltraCanvas::Rect2Di& bar) const;
+    // The buttons of the bar over a row, left to right.
+    std::vector<MessageAction> BarActions(int row) const;
+    // The rows' area (element-local, less the scrollbar) and the row at an
+    // element-local y in it (-1: none).
+    UltraCanvas::Rect2Di RowsArea() const;
+    int RowAt(int y) const;
+    void PaintActionBar(UltraCanvas::IRenderContext* ctx);
+    void StopFlash();
+    // The date tooltip of the bubble under the pointer (row -1: none).
+    void ShowDateTip(int row, const UltraCanvas::Point2Di& pointer);
+
+    int reportedOffset_ = -1;   // the scroll offset onScrolled was last told of
+    std::shared_ptr<MessageBubbleDelegate> bubbles_;
+    bool actionBar_ = true;
+    int barRow_ = -1;                       // the row the bar was painted for
+    std::vector<ActionHit> barHits_;        // its buttons, as painted
+    int hotAction_ = -1;                    // the button under the pointer
+    int tipRow_ = -1;                       // the row whose date tooltip shows
+    int pressedAction_ = -1;                // the button pressed, until the release
+    // Copy's answer: the button flashes the accent with a check mark.
+    int flashRow_ = -1;
+    int flashAction_ = -1;
+    std::chrono::steady_clock::time_point flashStart_{};
+    UltraCanvas::TimerId flashTimer_ = UltraCanvas::InvalidTimerId;
+    UltraCanvas::TimerId repaintTimer_ = UltraCanvas::InvalidTimerId;   // a sticker's next frame
 };
 
 // ============================================================================
@@ -174,13 +294,23 @@ public:
     // The key of a conversation in the marks: "<provider>/<conversation id>".
     static std::string MarkKey(const UltraIMConversation& conversation);
     // Pinned conversations come first (newest first among them); one marked
-    // unread shows so with nothing new in it. Keys as MarkKey makes them.
-    void SetMarks(std::set<std::string> pinned, std::set<std::string> markedUnread);
+    // unread shows so with nothing new in it; a muted one shows its mark and
+    // its count in grey. Keys as MarkKey makes them.
+    void SetMarks(std::set<std::string> pinned, std::set<std::string> markedUnread,
+                  std::set<std::string> muted);
     bool IsPinned(const UltraIMConversation& conversation) const;
     bool IsMarkedUnread(const UltraIMConversation& conversation) const;
+    bool IsMuted(const UltraIMConversation& conversation) const;
+
+    // Only the conversations of these providers are rows (none named: all
+    // of them). The others are kept: Find, Upsert, Remove and All() reach
+    // them, and they are rows again when the filter lets them through.
+    void SetProviderFilter(std::set<std::string> providers);
+    const std::set<std::string>& ProviderFilter() const { return filter_; }
 
     void SetConversations(std::vector<UltraIMConversation> conversations);
-    // Inserts or replaces one, keeping newest first. Returns its row.
+    // Inserts or replaces one, keeping newest first. Returns its row (-1:
+    // the filter keeps it out of the rows).
     int Upsert(const UltraIMConversation& conversation);
     bool Remove(const std::string& conversationId);
     void SetPresence(const std::string& contactId, UltraIMPresence presence);
@@ -188,9 +318,13 @@ public:
     // typing…"), shown in its row in place of the last message; "" clears it.
     void SetTyping(const std::string& conversationId, const std::string& text);
     std::string TypingText(const std::string& conversationId) const;
+    // The row of a conversation (-1: none, or not shown) and the
+    // conversation itself, shown or not.
     int  FindRow(const std::string& conversationId) const;
     const UltraIMConversation* Find(const std::string& conversationId) const;
+    // The rows, in the list's order; and every conversation, shown or not.
     const std::vector<UltraIMConversation>& Conversations() const { return list_; }
+    const std::vector<UltraIMConversation>& All() const { return all_; }
 
     int GetRowCount() const override { return static_cast<int>(list_.size()); }
     int GetColumnCount() const override { return 1; }
@@ -201,16 +335,20 @@ public:
 
 private:
     void Sort();
-    std::vector<UltraIMConversation> list_;
+    std::vector<UltraIMConversation> all_;          // every conversation, sorted
+    std::vector<UltraIMConversation> list_;         // the rows: those of all_ the filter lets through
+    std::set<std::string> filter_;                  // provider ids (empty: no filter)
     std::set<std::string> pinned_;
     std::set<std::string> markedUnread_;
+    std::set<std::string> muted_;
     std::map<std::string, std::string> typing_;     // conversation id -> who is typing, in words
 };
 
 // One row: the avatar (initials on the person's colour, a presence dot at
 // its corner; a group mark for a group), the title, the last message, its
-// time and the unread count - a dot when it was marked unread - and a pin
-// when pinned, on a rounded tint when selected or hovered.
+// time and the unread count - a dot when it was marked unread, grey when the
+// chat is muted - a bell crossed out when muted and a pin when pinned, on a
+// rounded tint when selected or hovered.
 class ConversationDelegate : public UltraCanvas::IItemDelegate {
 public:
     void RenderItem(UltraCanvas::IRenderContext* ctx, const UltraCanvas::IListModel* model,

@@ -24,6 +24,14 @@
 // publish has just built; the native store verifies it again before it
 // installs anything. Nothing in the folder is swept: it holds the catalog,
 // its media and packages, and the partner pages too.
+//
+// The pictures are the catalog's AVIF and WebP variants as a <picture>,
+// every width in the srcset and `sizes` the slot the layout gives it, the
+// WebP closest above the slot as the <img>; the file imported only for a
+// catalog without variants. A screenshot links to its detail view: the
+// largest WebP without script, with the `zoom` module the picture at the
+// window's size in a dialog (arrows, swipe, Escape).
+// Version: 0.2.0 - the pictures at the slot's size, the screenshots' detail view (zoom)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once

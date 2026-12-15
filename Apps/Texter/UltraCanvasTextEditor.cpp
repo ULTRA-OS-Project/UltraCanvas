@@ -1,5 +1,10 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
+// Version: 2.15.1 - a tab dragged out and let go over its own window stays in that window instead
+//                  of opening a new one; ScreenPointFromEvent, ContentContainsScreenPoint
+// Version: 2.15.0 - the theme is this program's own choice: View > Theme (System, Light, Dark) and Toggle Theme set the
+//                  application's look (SetAppLook) instead of writing Appearance.conf, which changed every application
+// Version: 2.14.1 - Go to Line brings the status bar's Line / Col up to date
 // Version: 2.14.0 - View > Navigator (F5): the document navigator at the left of a word-processing tab
 // Version: 2.13.0 - a document saved as .odp / .otp / .fodp is laid out as a deck too
 // Version: 2.12.0 - a document saved as .pptx is laid out as a deck (a slide per first-level heading);
@@ -39,7 +44,7 @@
 // Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
 //                  and shortcut colours
 // Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -47,7 +52,7 @@
 #include "UltraCanvasSpacer.h"
 #include "CSSLayout/CSSLayout.h"
 #include "UltraCanvasTextEditor.h"
-#include "UltraCanvasAppearanceSettings.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasLanguageDetect.h"
 #include "UltraCanvasDataFolder.h"   // UltraCanvasDataFolder
@@ -61,7 +66,7 @@
 #include "UltraCanvasListModel.h"
 #include "UltraCanvasListDelegate.h"
 #include "UltraCanvasTextEditorHelpers.h"
-#include "UltraCanvasTextEditorDialogs.h"
+#include "UltraCanvasGoToLineDialog.h"
 #include "UltraCanvasEncoding.h"
 #include "UltraCanvasNativeDialogs.h"
 #include "UltraCanvasRichTextPrint.h"
@@ -81,6 +86,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cerrno>
+#include <cmath>
 #include <unordered_set>
 #include <map>
 #include <fmt/os.h>
@@ -774,6 +780,9 @@ namespace {
                         MenuItemData::ActionWithShortcut(Tr("Toggle Theme"), "Ctrl+T", NormalizePath(GetResourcesDir() + "media/icons/texter/theme_mode.svg"), [this]() {
                             OnViewToggleTheme();
                         }),
+                        // System, Light or Dark for this program alone
+                        // (UltraCanvasAppLookChoice.h).
+                        AppLookMenuItem(),
                         // A provider, so the radio mark follows the setting
                         // although the menu bar is built once.
                         MenuItemData::Submenu(Tr("Dark Mode: Document Background"), [this]() {
@@ -1117,6 +1126,13 @@ namespace {
 
         tabContainer->onTabDragOut = [this](int tabIndex, int screenX, int screenY) -> bool {
             if (tabIndex < 0 || tabIndex >= static_cast<int>(documents.size())) {
+                return false;
+            }
+
+            // Let go over this window itself: there is nowhere to move it to,
+            // the tab stays where it was
+            const Point2Di drop = ScreenPointFromEvent(screenX, screenY);
+            if (ContentContainsScreenPoint(drop.x, drop.y)) {
                 return false;
             }
 
@@ -2068,6 +2084,30 @@ namespace {
 
         UpdateStatusBar();
         return doc;
+    }
+
+    Point2Di UltraCanvasTextEditor::ScreenPointFromEvent(int x, int y) const {
+        // The window's native size over its logical one is the step between
+        // the two units: the display scale on X11 and Windows, 1 on macOS
+        int logicalWidth = 0, logicalHeight = 0, nativeWidth = 0, nativeHeight = 0;
+        GetWindowSize(logicalWidth, logicalHeight);
+        GetNativeWindowSize(nativeWidth, nativeHeight);
+        if (logicalWidth <= 0 || logicalHeight <= 0 || nativeWidth <= 0 || nativeHeight <= 0) {
+            return Point2Di(x, y);
+        }
+        return Point2Di(
+            static_cast<int>(std::lround(static_cast<double>(x) * nativeWidth / logicalWidth)),
+            static_cast<int>(std::lround(static_cast<double>(y) * nativeHeight / logicalHeight)));
+    }
+
+    bool UltraCanvasTextEditor::ContentContainsScreenPoint(int screenX, int screenY) const {
+        // The content's corner and the content's size, both in the screen's
+        // units: the window's position is its frame's corner
+        int left = 0, top = 0, width = 0, height = 0;
+        GetContentScreenOrigin(left, top);
+        GetNativeWindowSize(width, height);
+        return screenX >= left && screenX < left + width &&
+               screenY >= top && screenY < top + height;
     }
 
     int UltraCanvasTextEditor::AcceptDocument(std::shared_ptr<DocumentTab> doc) {
@@ -4217,6 +4257,9 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             auto doc = GetActiveDocument();
             if (doc && doc->textArea) {
                 doc->textArea->GoToLine(lineNumber - 1); // -1 for 0-based index
+                // A caret moved from code reports to no one: the status bar's
+                // Line / Col are brought up to date here.
+                UpdateStatusBar();
             }
         };
 
@@ -5745,27 +5788,25 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
 
     void UltraCanvasTextEditor::ToggleTheme() {
         // The look is the theme's: the other one is asked of the policy,
-        // which every window of this program and every other application
-        // follow. Under the Light or Dark policy (--dark) the policy itself
-        // flips for this run; under FollowHost the choice goes into
-        // Appearance.conf, where UOS-Settings' Look page keeps it, and the
-        // host is read again at once (the settings watcher would too).
+        // which every window of this program follows. Under the Light or
+        // Dark policy (--dark) the policy itself flips for this run; under
+        // FollowHost the choice is this program's own look
+        // (UltraCanvasApplication::SetAppLook, kept in its own appearance
+        // file), so it holds here and at the next start and leaves every
+        // other application as the desktop shows it. View > Theme offers
+        // the same choice with the way back to the system's look.
         UltraCanvasApplication* app = UltraCanvasApplication::GetInstance();
         const bool wantDark = !isDarkTheme;
         if (app && (app->GetThemePolicy() == ThemePolicy::Light || app->GetThemePolicy() == ThemePolicy::Dark)) {
             app->SetThemePolicy(wantDark ? ThemePolicy::Dark : ThemePolicy::Light);
             return;
         }
-        AppearanceSettings settings = AppearanceSettings::Load();
-        settings.look = wantDark ? "dark" : "light";
-        if (settings.Save()) {
-            if (app) app->RefreshHostAppearance();
+        if (app) {
+            // Not saved (no settings folder to write): it still holds for
+            // this run.
+            app->SetAppLook(wantDark ? "dark" : "light");
         } else {
-            // No settings folder to write: this run's theme flips for its
-            // windows, as a choice nobody else can see.
-            UltraCanvasTheme theme = wantDark ? UltraCanvasTheme::Dark() : UltraCanvasTheme::Light();
-            if (app) theme.TakeHostFonts(app->GetHostAppearance());
-            UltraCanvasTheme::SetCurrent(theme);
+            UltraCanvasTheme::SetCurrent(wantDark ? UltraCanvasTheme::Dark() : UltraCanvasTheme::Light());
         }
     }
 

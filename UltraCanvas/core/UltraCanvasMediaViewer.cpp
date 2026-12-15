@@ -1,6 +1,15 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.39.0 - the info bar, the adjustment captions and the palette caption keep the dark look
+//                   in either theme (KeepDarkChrome): following a light theme, the info text was
+//                   dark on the dark bar; the zoom is a label of its own (MV_InfoZoom) that does
+//                   not shrink; the wheel zooms the picture by the travel the event measured
+// Version: 1.38.0 - ZoomIn / ZoomOut / ZoomToFit are public (were the toolbar's ZoomInAction ...);
+//                   a touchpad's stream of wheel events zooms the picture by a third of a notch each
+// Version: 1.37.0 - full screen (SetFullScreen; the toolbar's button, F11, Display > Full screen in the
+//                   right-click menu ShowContextMenu; Escape ends it, its release swallowed); the
+//                   slideshow button shows pause while it plays; a click on the picture pauses it
 // Version: 1.36.0 - a damaged MP4 / MOV: what is wrong in the Details (File structure: the boxes,
 //                   the damage in plain words) and on the info bar; Repair (info bar, toolbar)
 //                   writes a copy that plays through FileLoader's RepairVideoFile, on the Save
@@ -90,7 +99,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-12
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -121,8 +130,13 @@
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
+#include "UltraCanvasMediaPrint.h"  // Print: a picture on its page, a PDF's pages
+#include "UltraCanvasPresentationPrint.h"   // a deck's slides for the printer
+#include "UltraCanvasRasterLayer.h"     // the picture as shown, as RGBA, for Print
+#include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"   // PrintDocumentWith...
 #include "UltraCanvasFontViewer.h"
 #include "UltraCanvasToolbar.h"
+#include "UltraCanvasMenu.h"            // the right-click menu (ShowContextMenu)
 #include "UltraCanvasBreadcrumb.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasDropdown.h"
@@ -286,6 +300,24 @@ static std::shared_ptr<UltraCanvasButton> IconOnly(std::shared_ptr<UltraCanvasBu
         b->SetTooltip(tooltip);
     }
     return b;
+}
+
+// The look of the viewer's dark chrome (the path bar, the info bar, the
+// Details panel): the dark look's colours in either theme, the desktop's font.
+static UltraCanvasTheme DarkChromeLook() {
+    UltraCanvasTheme look = UltraCanvasTheme::Current();
+    look.dark = true;
+    look.roles = UltraCanvasTheme::Dark().roles;
+    return look;
+}
+
+// An element of that chrome takes the dark look and keeps it: applied by
+// hand, so the element stops following the application's theme. Left
+// following, a label on the dark info bar took a light theme's dark ink and
+// could not be read, and a button there stood white on the bar.
+static void KeepDarkChrome(UltraCanvasUIElement& element) {
+    element.ApplyTheme(DarkChromeLook());
+    element.SetFollowTheme(false);
 }
 
 // The image's error message, cut to what a person can use: libvips reports a
@@ -1540,7 +1572,11 @@ bool UltraCanvasMediaSurface::HandleWheelZoom(const UCEvent& event) {
                       });
     }
     zoomCursor = Point2Di(event.pointer.x, event.pointer.y);
-    zoomAnim.ZoomBy((event.wheelDelta > 0) ? 1.15 : (1.0 / 1.15), zoom, 0.05, 64.0);
+    // A notch of a wheel is one step; a touchpad's stream of events is a
+    // share of one each - the travel the event measured, or its timing's
+    // share (UltraCanvasWheelZoomStep).
+    const double step = wheelZoomStep.Factor(1.15, event);
+    zoomAnim.ZoomBy(UltraCanvasWheelZoomStep::ZoomsIn(event) ? step : (1.0 / step), zoom, 0.05, 64.0);
     return true;
 }
 
@@ -1755,6 +1791,47 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
 #endif
 }
 
+bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height,
+                                                 std::string& error, int maxEdge) const {
+    if (!image || !image->IsValid()) { error = "No image to print"; return false; }
+#ifdef HAS_LIBVIPS
+    try {
+        // What SaveProcessed writes at the picture's own size: the colour
+        // adjustments, then the turn, then the mirror.
+        PixelFX::PFXImage p(image->GetVImage());
+        p = ApplyColourAdjustments(p, adjust);
+        const int q = ((rotationQuarters % 4) + 4) % 4;
+        if      (q == 1) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D90);
+        else if (q == 2) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D180);
+        else if (q == 3) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D270);
+        if (flipH) p = PixelFX::Resample::FlipHorizontal(p);
+        if (flipV) p = PixelFX::Resample::FlipVertical(p);
+        const int longEdge = std::max(p.Width(), p.Height());
+        if (maxEdge > 0 && longEdge > maxEdge)
+            p = PixelFX::Resample::Resize(p, static_cast<double>(maxEdge) / longEdge);
+        UCRasterLayer layer;
+        if (!layer.FromPixelFX(p) || !layer.IsValid()) {
+            error = "The picture could not be read for printing";
+            return false;
+        }
+        width = layer.GetWidth();
+        height = layer.GetHeight();
+        rgba.assign(layer.Data(), layer.Data() + static_cast<size_t>(width) * height * 4);
+        return true;
+    } catch (const std::exception& e) {
+        error = e.what();
+        return false;
+    } catch (...) {
+        error = "Unknown error while preparing the picture";
+        return false;
+    }
+#else
+    (void)rgba; (void)width; (void)height; (void)maxEdge;
+    error = "Printing a picture requires libvips support";
+    return false;
+#endif
+}
+
 // ===========================================================================
 // MEDIA VIEWER
 // ===========================================================================
@@ -1805,6 +1882,7 @@ std::shared_ptr<UltraCanvasUIElement> UltraCanvasMediaViewer::BuildAdjustSlider(
 
     auto lbl = std::make_shared<UltraCanvasLabel>(id + "_lbl", 0, 0, 124, 16, caption);
     lbl->SetFontSize(11);
+    KeepDarkChrome(*lbl);
     lbl->SetTextColor(Color(210, 210, 216, 255));
     lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     box->AddChild(lbl);
@@ -1856,11 +1934,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     breadcrumb = std::make_shared<UltraCanvasBreadcrumb>("MV_Breadcrumb", 0, 0, 0, 30);
     {
         const Color barColor(30, 30, 36, 255);
-        // the dark look's colours, the desktop's font
-        UltraCanvasTheme darkLook = UltraCanvasTheme::Current();
-        darkLook.dark = true;
-        darkLook.roles = UltraCanvasTheme::Dark().roles;
-        BreadcrumbStyle bs = BreadcrumbStyle::FromTheme(darkLook, BreadcrumbStyle::Arrow());
+        BreadcrumbStyle bs = BreadcrumbStyle::FromTheme(DarkChromeLook(), BreadcrumbStyle::Arrow());
         bs.currentItemBackgroundColor = Color(0, 120, 215, 255);   // #0078D7, UltraFiler's default
         bs.currentItemTextColor = Colors::White;
         bs.separatorColor = barColor;
@@ -1902,6 +1976,11 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     IconOnly(toolbar->AddButton("mv_open", "", ViewerIconPath("folder-open.svg"),
                                 [this] { ShowOpenDialog(); }),
              "Open a file or folder");
+    // Always on the row, greyed where the file on show does not print
+    // (ApplyToolAvailability).
+    IconOnly(toolbar->AddButton("mv_print", "", ViewerIconPath("print.svg"),
+                                [this] { Print(); }),
+             Tr("Print") + " (Ctrl+P)");
     toolbar->AddSeparator("mv_sep0");
     IconOnly(toolbar->AddButton("mv_prev", "", ViewerIconPath("angle-left.svg"),
                                 [this] { Previous(); }),
@@ -1910,9 +1989,11 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
                                 [this] { Next(); }),
              "Next file (Right)");
     toolbar->AddSeparator("mv_sep1");
+    // The icon and tooltip follow the slideshow: play, then pause while it
+    // runs (SyncPlayButton).
     playButton = IconOnly(toolbar->AddToggleButton("mv_play", "", ViewerIconPath("slideshow.svg"),
             [this](bool on) { if (on) StartSlideshowByUser(); else PauseSlideshow(); }),
-            "Slideshow (Space)");
+            Tr("Start the slideshow") + " (Space)");
     replayButton = IconOnly(toolbar->AddToggleButton("mv_replay", "", ViewerIconPath("repeat.svg"),
             [this](bool on) { SetAutoReplay(on); }),
             Tr("Auto-replay: play every entry, then start the list again"));
@@ -1944,22 +2025,27 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         dd->SetTooltip(Tr("Slideshow transition"));
         dd->SetSelectedIndex(1, false);      // Cross fade, the default
     }
+    // In the group that is always on the row: every kind of file goes full
+    // screen, the ones without a zoom too.
+    IconOnly(toolbar->AddButton("mv_fullscreen", "", ViewerIconPath("fullscreen.svg"),
+                                [this] { ToggleFullScreen(); }),
+             Tr("Full screen") + " (F11)");
     toolbar->AddSeparator("mv_sep2");
 
     IconOnly(toolbar->AddButton("mv_zoomout", "", ViewerIconPath("zoom-out.svg"),
-                                 [this] { ZoomOutAction(); }),
+                                 [this] { ZoomOut(); }),
              "Zoom out (-)");
     toolbar->AddDropdownButton("mv_zoom", "",
             { "Fit", "25%", "50%", "75%", "100%", "150%", "200%", "400%" },
             [this](const std::string& s) {
-                if (s == "Fit") ZoomFitAction();
+                if (s == "Fit") ZoomToFit();
                 else            ZoomPercentAction(std::atof(s.c_str()));
             })->SetTooltip(Tr("Zoom level"));
     IconOnly(toolbar->AddButton("mv_zoomin", "", ViewerIconPath("zoom-in.svg"),
-                                 [this] { ZoomInAction(); }),
+                                 [this] { ZoomIn(); }),
              "Zoom in (+)");
     IconOnly(toolbar->AddButton("mv_fit", "", ViewerIconPath("zoom-fit.svg"),
-                                 [this] { ZoomFitAction(); }),
+                                 [this] { ZoomToFit(); }),
              "Fit to window");
     toolbar->AddSeparator("mv_sep3");
     IconOnly(toolbar->AddButton("mv_rotl", "", ViewerIconPath("rotate-left.svg"),
@@ -2350,9 +2436,22 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
 
     infoLabel = std::make_shared<UltraCanvasLabel>("MV_InfoLabel", 0, 0, 0, 20, Tr("No media"));
     infoLabel->SetFontSize(11);
+    KeepDarkChrome(*infoLabel);
     infoLabel->SetTextColor(Color(200, 200, 206, 255));
     infoLabel->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     bottomBar->AddChild(infoLabel);
+
+    // The zoom, a label of its own that does not shrink: at the end of the
+    // info text it was the first thing a narrow pane (UltraFiler's preview)
+    // cut off, and it is the one figure there that changes under the hand.
+    // Up only while what is shown has a zoom (UpdateInfoBar).
+    zoomLabel = std::make_shared<UltraCanvasLabel>("MV_InfoZoom", 0, 0, 0, 20, "");
+    zoomLabel->SetFontSize(11);
+    KeepDarkChrome(*zoomLabel);
+    zoomLabel->SetTextColor(Color(200, 200, 206, 255));
+    zoomLabel->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    zoomLabel->SetVisible(false);
+    bottomBar->AddChild(zoomLabel);
 
     // Up only while the shown file is password-protected and not unlocked:
     // in the info bar, so a host that hides the top bars (a preview pane)
@@ -2367,6 +2466,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     unlockButton->onClick = [this] { Unlock(); };
     unlockButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     unlockButton->SetVisible(false);
+    KeepDarkChrome(*unlockButton);
     bottomBar->AddChild(unlockButton);
 
     // Up only while the shown video is damaged in a way Repair can put right:
@@ -2381,6 +2481,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     repairButton->onClick = [this] { RepairVideo(); };
     repairButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     repairButton->SetVisible(false);
+    KeepDarkChrome(*repairButton);
     bottomBar->AddChild(repairButton);
 
     auto detailsBtn = std::make_shared<UltraCanvasButton>("MV_Details", 0, 0, 28, 20, "");
@@ -2392,6 +2493,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     detailsBtn->SetTooltip(Tr("Details"));
     detailsBtn->onClick = [this] { ToggleDetails(); };
     detailsBtn->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    KeepDarkChrome(*detailsBtn);
     bottomBar->AddChild(detailsBtn);
 
     // The host's settings (SetSettingsAction); up only once there are some.
@@ -2405,6 +2507,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     settingsButton->onClick = [this] { if (settingsAction) settingsAction(); };
     settingsButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     settingsButton->SetVisible(false);
+    KeepDarkChrome(*settingsButton);
     bottomBar->AddChild(settingsButton);
     AddChild(bottomBar);
 
@@ -2474,6 +2577,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
                            .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         caption->SetFontSize(11);
         caption->SetFontWeight(FontWeight::Bold);
+        KeepDarkChrome(*caption);
         caption->SetTextColor(Color(220, 220, 228, 255));
         caption->SetMargin(0, textInset, 0, textInset);
         caption->SetVisible(false);
@@ -2580,7 +2684,8 @@ namespace {
     enum class WordPagesResult { Opened, NeedsPassword, WrongPassword, Failed };
 
     WordPagesResult OpenWordDocumentPages(const std::string& path, const std::string& password,
-                                          std::unique_ptr<IPDFDocument>& out, std::string& error) {
+                                          std::unique_ptr<IPDFDocument>& out, std::vector<uint8_t>& pdf,
+                                          std::string& error) {
         auto document = std::make_shared<UCRichDocument>();
         if (!UCWordDocumentIO::Load(path, *document, error, password)) {
             // A protected .docx or .odt says so, so the viewer asks for
@@ -2605,6 +2710,7 @@ namespace {
             return WordPagesResult::Failed;
         }
         out = std::move(pages);
+        pdf = std::move(bytes);   // what Print sends
         return WordPagesResult::Opened;
     }
 }
@@ -3645,6 +3751,108 @@ void UltraCanvasMediaViewer::ShowImageSaveDialog() {
             });
 }
 
+// ===== PRINTING =====
+
+// The whole of a file, or nothing.
+static bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& bytes) {
+    std::FILE* file = OpenFileUtf8(path, "rb");
+    if (!file) return false;
+    bytes.clear();
+    uint8_t buffer[64 * 1024];
+    size_t got = 0;
+    while ((got = std::fread(buffer, 1, sizeof(buffer), file)) > 0) bytes.insert(bytes.end(), buffer, buffer + got);
+    const bool ok = !std::ferror(file);
+    std::fclose(file);
+    return ok && !bytes.empty();
+}
+
+// A photo's long side on paper: A3 at 300 dpi is 4961 pixels. A 50-megapixel
+// picture handed over whole is 200 MB of pixels and a PDF to match, for
+// detail no printer puts on the sheet.
+static constexpr int kMaxPrintEdge = 6000;
+
+void UltraCanvasMediaViewer::Print() {
+    if (!tools.print) return;
+    const std::string path = GetCurrentPath();
+    const std::string name = BaseName(path);
+    UltraCanvasWindowBase* parent = GetWindow();
+    // A failure says so in a message, not only in the info bar, which is
+    // easily missed; a cancelled dialog is the user's answer and says nothing.
+    auto fail = [this, name, parent](const std::string& why) {
+        if (infoLabel) infoLabel->SetText(TrF("Not printed: {0}", why));
+        UltraCanvasDialogManager::ShowError(TrF("Not printed: {0}", name) + "\n" + why,
+                                            Tr("Print"), nullptr, parent);
+    };
+    auto report = [this, name, fail](const IODeviceResult& printed) {
+        if (printed.success) {
+            if (infoLabel) infoLabel->SetText(TrF("Sent to the printer: {0}", name));
+        } else if (printed.code != IODeviceResultCode::Cancelled) {
+            fail(printed.message);
+        }
+    };
+
+    std::string error;
+#ifdef ULTRACANVAS_PLUGIN_PDF
+    IPDFDocument* shown = (activeKind == MediaKind::Document && pdfView)
+            ? static_cast<UltraCanvasPDFView*>(pdfView.get())->GetDocument() : nullptr;
+    if (shown && IsPresentationFile(path)) {
+        // A deck as its slides, drawn as the show draws them - into the PDF
+        // and, for the printers that draw, onto their pages.
+        auto* deck = dynamic_cast<UltraCanvasPresentationPages*>(shown);
+        if (!deck) {
+            fail(Tr("The file could not be read."));
+            return;
+        }
+        auto pages = std::make_shared<PresentationPrintPages>(deck->GetPresentation());
+        std::vector<uint8_t> pdf;
+        if (!pages->ExportPdf(pdf, error)) {
+            fail(error);
+            return;
+        }
+        report(PrintDocumentWithDialog(name, pdf, "application/pdf", parent, pages));
+        return;
+    }
+    if (shown && unlocked && !IsWordProcessingFile(path)) {
+        // A PDF opened with its password: its bytes stay encrypted, so the
+        // printer gets the pages it was unlocked to show, drawn into a PDF
+        // of their own - which carries no password - and as pages to draw.
+        std::vector<uint8_t> pdf;
+        if (!MakeDrawnPagesPdf(*shown, pdf, error)) {
+            fail(error);
+            return;
+        }
+        IPrintPageSourcePtr pages = CreatePdfPrintPages(pdf, error);
+        report(PrintDocumentWithDialog(name, pdf, "application/pdf", parent, pages));
+        return;
+    }
+#endif
+    if (activeKind == MediaKind::Document) {
+        // A PDF as it is, a word-processing document as the PDF it is shown
+        // as; and the same as pages to draw, for the printers that cannot
+        // read one (without them those printers only refuse the job).
+        std::vector<uint8_t> pdf = shownDocumentPdf;
+        if (pdf.empty() && !ReadWholeFile(path, pdf)) {
+            fail(Tr("The file could not be read."));
+            return;
+        }
+        IPrintPageSourcePtr pages = CreatePdfPrintPages(pdf, error);
+        report(PrintDocumentWithDialog(name, pdf, "application/pdf", parent, pages));
+        return;
+    }
+
+    // A picture as it is shown, or a drawing as vectors, on the page that
+    // fits it - which is made at the paper the dialog chose, so it asks first.
+    PrintablePicture picture;
+    if (auto drawing = DrawingToSave()) {
+        picture.drawing = drawing;
+    } else if (!surface || !surface->GetProcessedPixels(picture.rgba, picture.width, picture.height, error,
+                                                        kMaxPrintEdge)) {
+        fail(error);   // GetProcessedPixels says why
+        return;
+    }
+    report(PrintPictureWithDialog(picture, name, parent));
+}
+
 void UltraCanvasMediaViewer::Next() {
     if (playlist.empty()) return;
     currentIndex = (currentIndex + 1) % playlist.size();
@@ -3835,6 +4043,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Image);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         ucdDetails.clear();
+        shownDocumentPdf.clear();
         locked = MediaLock::NotLocked;
         unlocked = false;
         UpdateTransparencyPalette();   // nothing shown - the strip goes away
@@ -3852,6 +4061,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
     (void)kind;
     bool handled = false;
     ucdDetails.clear();   // only set while a *.ucd container is showing
+    shownDocumentPdf.clear();   // only set while a word-processing document is showing
     locked = MediaLock::NotLocked;
     unlocked = false;
 
@@ -3886,7 +4096,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         std::unique_ptr<IPDFDocument> pages;
         std::string error;
-        switch (OpenWordDocumentPages(path, std::string(), pages, error)) {
+        switch (OpenWordDocumentPages(path, std::string(), pages, shownDocumentPdf, error)) {
             case WordPagesResult::Opened:
                 pv->SetDocument(std::move(pages));
                 pv->SetZoomMode(UltraCanvasPDFView::ZoomMode::FitWidth);
@@ -4271,6 +4481,16 @@ MediaAdjustments UltraCanvasMediaViewer::SurfaceAdjustmentsFor(const std::string
     return TakesColourAdjustments(path) ? adjustments : MediaAdjustments();
 }
 
+// Whether the document view holds an open document.
+static bool DocumentViewIsOpen(const std::shared_ptr<UltraCanvasUIElement>& view) {
+#ifdef ULTRACANVAS_PLUGIN_PDF
+    return view && static_cast<UltraCanvasPDFView*>(view.get())->GetDocument() != nullptr;
+#else
+    (void)view;
+    return false;
+#endif
+}
+
 void UltraCanvasMediaViewer::UpdateToolAvailability() {
     MediaViewerTools t;
     const std::string path = GetCurrentPath();
@@ -4287,10 +4507,18 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             if (ClassifyFile(path) == MediaKind::UCDoc) break;
             t.transform = true;
             t.save = true;
+            t.print = true;
             t.colour = TakesColourAdjustments(path);
             break;
         }
         case MediaKind::Document:   // PDF page zoom
+            t.zoom = true;
+            // A PDF prints as it is (one opened with its password as the
+            // pages it shows), a word-processing document and a deck as the
+            // pages they are shown as. Nothing while it waits for Unlock.
+            if (IsWordProcessingFile(path)) t.print = !shownDocumentPdf.empty() && !IsLocked();
+            else t.print = !IsLocked() && DocumentViewIsOpen(pdfView);
+            break;
         case MediaKind::Book:       // reading text scale
             t.zoom = true;
             break;
@@ -4300,6 +4528,7 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             // hosted as it is and brings whatever controls it has.
             t.zoom = !pluginView && vectorView != nullptr;
             t.save = t.zoom && static_cast<UltraCanvasVectorElement*>(vectorView.get())->GetDocument() != nullptr;
+            t.print = t.save;
             break;
         case MediaKind::Audio:
             // The player brings its transport; Save as writes the recording
@@ -4340,6 +4569,7 @@ void UltraCanvasMediaViewer::ApplyToolAvailability() {
         show("mv_save",   tools.save);
         show("mv_unlock", tools.unlock);
         show("mv_repair", tools.repair);
+        if (auto item = toolbar->GetWidget("mv_print")) item->SetDisabled(!tools.print);
         // A separator only between two groups that are both up: the
         // navigation / slideshow group is always there, the view and edit
         // groups (Unlock and Repair among the latter) only for a file that
@@ -4493,7 +4723,7 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
     else if (locked == MediaLock::WordDocument && pdfView) {
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         std::unique_ptr<IPDFDocument> pages;
-        switch (OpenWordDocumentPages(path, password, pages, error)) {
+        switch (OpenWordDocumentPages(path, password, pages, shownDocumentPdf, error)) {
             case WordPagesResult::Opened: break;
             case WordPagesResult::NeedsPassword:
             case WordPagesResult::WrongPassword:
@@ -4850,7 +5080,7 @@ UltraCanvasVectorElement* UltraCanvasMediaViewer::ActiveVectorView() const {
     return static_cast<UltraCanvasVectorElement*>(vectorView.get());
 }
 
-void UltraCanvasMediaViewer::ZoomInAction() {
+void UltraCanvasMediaViewer::ZoomIn() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (activeKind == MediaKind::Document && pdfView) {
         static_cast<UltraCanvasPDFView*>(pdfView.get())->ZoomIn();
@@ -4865,7 +5095,7 @@ void UltraCanvasMediaViewer::ZoomInAction() {
     if (activeKind == MediaKind::Image && surface) surface->ZoomBy(1.25);
 }
 
-void UltraCanvasMediaViewer::ZoomOutAction() {
+void UltraCanvasMediaViewer::ZoomOut() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (activeKind == MediaKind::Document && pdfView) {
         static_cast<UltraCanvasPDFView*>(pdfView.get())->ZoomOut();
@@ -4880,7 +5110,7 @@ void UltraCanvasMediaViewer::ZoomOutAction() {
     if (activeKind == MediaKind::Image && surface) surface->ZoomBy(1.0 / 1.25);
 }
 
-void UltraCanvasMediaViewer::ZoomFitAction() {
+void UltraCanvasMediaViewer::ZoomToFit() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (activeKind == MediaKind::Document && pdfView) {
         static_cast<UltraCanvasPDFView*>(pdfView.get())->ZoomToFit();
@@ -5144,9 +5374,32 @@ const VideoFileInfo& UltraCanvasMediaViewer::ShownVideoInfo(const std::string& p
     return shownVideoInfo;
 }
 
+void UltraCanvasMediaViewer::SetInfoZoom(double percent) {
+    if (!zoomLabel) return;
+    std::string text;
+    if (percent > 0.0) {
+        char zbuf[32];
+        snprintf(zbuf, sizeof(zbuf), "%.0f%%", percent);
+        text = zbuf;
+    }
+    const bool show = !text.empty();
+    if (zoomLabel->GetText() == text && zoomLabel->IsVisible() == show) return;
+    zoomLabel->SetText(text);
+    zoomLabel->SetVisible(show);
+    if (bottomBar) bottomBar->InvalidateLayout();
+}
+
 void UltraCanvasMediaViewer::UpdateInfoBar() {
     UpdateZoomBox();
     if (!infoLabel) return;
+    // Whichever branch below shows something that zooms says how far; the
+    // rest leave the zoom label down.
+    double zoomPercent = 0.0;
+    struct ZoomAtExit {
+        UltraCanvasMediaViewer* viewer;
+        double& percent;
+        ~ZoomAtExit() { viewer->SetInfoZoom(percent); }
+    } zoomAtExit{this, zoomPercent};
     if (playlist.empty()) {
         // "No media" is for a viewer that was asked for nothing; one with a
         // file on its way names it.
@@ -5230,11 +5483,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
         if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
-        if (pv->HasDocument()) {
-            char zbuf[32];
-            snprintf(zbuf, sizeof(zbuf), "%.0f%%", pv->GetZoomPercent());
-            os << "   \xC2\xB7   " << zbuf;
-        }
+        if (pv->HasDocument()) zoomPercent = pv->GetZoomPercent();
         infoLabel->SetText(os.str());
         return;
     }
@@ -5372,11 +5621,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
         if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
-        if (vv && vv->GetDocument()) {
-            char zbuf[32];
-            snprintf(zbuf, sizeof(zbuf), "%.0f%%", vv->GetZoom() * 100.0);
-            os << "   \xC2\xB7   " << zbuf;
-        }
+        if (vv && vv->GetDocument()) zoomPercent = vv->GetZoom() * 100.0;
         infoLabel->SetText(os.str());
         return;
     }
@@ -5421,9 +5666,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 
     os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
 
-    char zbuf[32];
-    snprintf(zbuf, sizeof(zbuf), "%.0f%%", surface->GetZoomPercent());
-    os << "   \xC2\xB7   " << zbuf;
+    zoomPercent = surface->GetZoomPercent();
 
     int rot = surface->GetRotationQuarters();
     if (rot != 0) os << "   \xC2\xB7   " << (rot * 90) << "\xC2\xB0";
@@ -6117,7 +6360,7 @@ void UltraCanvasMediaViewer::Arrange(const Rect2Df& finalRect,
 void UltraCanvasMediaViewer::PlaySlideshow() {
     slideshowPlaying = true;
     // Space and the API reach here too; the toolbar toggle shows the state.
-    if (playButton && !playButton->IsPressed()) playButton->SetPressed(true);
+    SyncPlayButton();
     auto* app = UltraCanvasApplication::GetInstance();
     if (!app) return;
     if (slideshowTimer) app->StopTimer(slideshowTimer);
@@ -6127,11 +6370,22 @@ void UltraCanvasMediaViewer::PlaySlideshow() {
 
 void UltraCanvasMediaViewer::PauseSlideshow() {
     slideshowPlaying = false;
-    if (playButton && playButton->IsPressed()) playButton->SetPressed(false);
+    SyncPlayButton();
     if (slideshowTimer) {
         if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(slideshowTimer);
         slideshowTimer = 0;
     }
+}
+
+void UltraCanvasMediaViewer::SyncPlayButton() {
+    if (!playButton) return;
+    if (playButton->IsPressed() != slideshowPlaying) playButton->SetPressed(slideshowPlaying);
+    // Loaded once per change of state, not on every tick of the slideshow.
+    if (playButtonShowsPause == slideshowPlaying) return;
+    playButtonShowsPause = slideshowPlaying;
+    playButton->SetIcon(ViewerIconPath(slideshowPlaying ? "slideshow-pause.svg" : "slideshow.svg"));
+    playButton->SetTooltip((slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow")) + " (Space)");
+    playButton->RequestRedraw();
 }
 
 void UltraCanvasMediaViewer::ToggleSlideshow() {
@@ -6243,6 +6497,86 @@ void UltraCanvasMediaViewer::StopPresenting() {
     UpdateInfoBar();
     RequestRedraw();
 #endif
+}
+
+// ===== FULL SCREEN =====
+
+void UltraCanvasMediaViewer::SetFullScreen(bool on) {
+    if (fullScreen == on) return;
+    // The slide show fills the screen already, and ends on Escape first.
+    if (on && presenting) return;
+    if (!on && presenting) StopPresenting();
+    fullScreen = on;
+    auto* win = GetWindow();
+    if (on) {
+        fullScreenRestoreTopBars = topBarsVisible;
+        fullScreenRestoreInfoBar = infoBarVisible;
+        SetTopBarsVisible(false);
+        SetInfoBarVisible(false);
+        if (win) {
+            fullScreenRestoreWindow = win->IsFullscreen();
+            if (!fullScreenRestoreWindow) win->SetFullscreen(true);
+        }
+        // The full-screen button that was clicked goes with the toolbar:
+        // the keys (Escape, F11, the arrows) come here.
+        FocusForKeyboard();
+    } else {
+        SetTopBarsVisible(fullScreenRestoreTopBars);
+        SetInfoBarVisible(fullScreenRestoreInfoBar);
+        if (win && !fullScreenRestoreWindow && win->IsFullscreen()) win->SetFullscreen(false);
+    }
+    UpdateInfoBar();
+    RequestRedraw();
+    if (onFullScreenChanged) onFullScreenChanged(on);
+}
+
+bool UltraCanvasMediaViewer::IsOnDisplayArea(const Point2Di& windowPoint) const {
+    const Point2Df p(static_cast<float>(windowPoint.x), static_cast<float>(windowPoint.y));
+    if (!GetBoundsInWindow().Contains(p)) return false;
+    // The bars around the display, and the Details panel floating over it.
+    const UltraCanvasUIElement* around[] = { breadcrumb.get(), toolbar.get(), adjustPanel.get(),
+                                             backdropBar.get(), bottomBar.get(), detailsView.get() };
+    for (const UltraCanvasUIElement* e : around)
+        if (e && e->IsVisible() && e->GetBoundsInWindow().Contains(p)) return false;
+    return true;
+}
+
+void UltraCanvasMediaViewer::ShowContextMenu(const Point2Di& windowPoint) {
+    auto* win = GetWindow();
+    if (!win) return;
+    contextMenu = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_ContextMenu", 0, 0, 200, 0);
+    contextMenu->SetMenuType(MenuType::PopupMenu);
+
+    // Key names as the toolbar's tooltips give them.
+    const bool several = playlist.size() > 1;
+    MenuItemData previous = MenuItemData::ActionWithShortcut(Tr("Previous"), "Left", [this] { Previous(); });
+    previous.enabled = several;
+    contextMenu->AddItem(previous);
+    MenuItemData next = MenuItemData::ActionWithShortcut(Tr("Next"), "Right", [this] { Next(); });
+    next.enabled = several;
+    contextMenu->AddItem(next);
+    contextMenu->AddItem(MenuItemData::Separator());
+    contextMenu->AddItem(MenuItemData::ActionWithShortcut(
+            slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"), "Space",
+            [this] { ToggleSlideshow(); }));
+
+    std::vector<MenuItemData> display;
+    MenuItemData full = MenuItemData::Checkbox(Tr("Full screen"), fullScreen,
+                                               [this](bool on) { SetFullScreen(on); });
+    full.shortcut = "F11";
+    full.closesMenu = true;   // the screen changes under it
+    display.push_back(full);
+    if (tools.zoom) {
+        display.push_back(MenuItemData::Separator());
+        display.push_back(MenuItemData::ActionWithShortcut(Tr("Zoom In"), "+", [this] { ZoomIn(); }));
+        display.push_back(MenuItemData::ActionWithShortcut(Tr("Zoom Out"), "-", [this] { ZoomOut(); }));
+        display.push_back(MenuItemData::Action(Tr("Fit"), [this] { ZoomToFit(); }));
+    }
+    contextMenu->AddItem(MenuItemData::Submenu(Tr("Display"), display));
+
+    PopupElementSettings settings;
+    settings.popupOwner = weak_from_this();
+    contextMenu->OpenMenu(windowPoint, *win, settings);
 }
 
 void UltraCanvasMediaViewer::SetSlideshowIntervalSeconds(double sec) {
@@ -6459,7 +6793,8 @@ void UltraCanvasMediaViewer::InstallKeyFilter() {
                 lastActivity = std::chrono::steady_clock::now();
                 return HandleFilteredKey(e);
             },
-            { UCEventType::KeyDown, UCEventType::MouseDown, UCEventType::MouseMove, UCEventType::MouseWheel });
+            { UCEventType::KeyDown, UCEventType::KeyUp, UCEventType::MouseDown, UCEventType::MouseMove,
+              UCEventType::MouseWheel });
 }
 
 void UltraCanvasMediaViewer::RemoveKeyFilter() {
@@ -6539,12 +6874,32 @@ bool UltraCanvasMediaViewer::HandleFilteredKey(const UCEvent& event) {
         auto* win = GetWindow();
         if (!win || win->GetActivePopupElement()) return false;
         if (event.button != UCMouseButton::Left && event.button != UCMouseButton::Right) return false;
-        if (UltraCanvasTextArea* ta = SelectableTextAt(event.pointerWindow)) {
-            lastPressedText = ta;
+        UltraCanvasTextArea* text = SelectableTextAt(event.pointerWindow);
+        if (text) {
+            lastPressedText = text;
             if (!IsFocused()) FocusForKeyboard();
         }
-        return false;
+        if (!IsOnDisplayArea(event.pointerWindow)) return false;
+        // A click on the picture pauses a running slideshow, and that is all
+        // it does: the image surface would otherwise take it for Next.
+        if (event.button == UCMouseButton::Left) {
+            if (!slideshowPlaying) return false;
+            PauseSlideshow();
+            return true;
+        }
+        // The right button opens the viewer's menu, where the viewer has its
+        // own controls (not in a host's preview pane) and the view under the
+        // pointer has no menu of its own: the document view, the spreadsheet
+        // and the text views keep theirs.
+        if (!topBarsVisible && !fullScreen) return false;
+        if (text || activeKind == MediaKind::Document || activeKind == MediaKind::Sheet) return false;
+        if (activeKind == MediaKind::Text && !webShown) return false;
+        ShowContextMenu(event.pointerWindow);
+        return true;
     }
+    // The release of an Escape the viewer took on its way down.
+    if (event.type == UCEventType::KeyUp)
+        return event.virtualKey == UCKeys::Escape && HandleViewerKey(event);
     if (event.type != UCEventType::KeyDown) return false;
     if (!IsEffectivelyVisible()) return false;
     auto* win = GetWindow();
@@ -6562,6 +6917,24 @@ bool UltraCanvasMediaViewer::HandleFilteredKey(const UCEvent& event) {
 }
 
 bool UltraCanvasMediaViewer::HandleViewerKey(const UCEvent& event) {
+    // Escape ends full screen, the slide show or the Details on its way
+    // down; its release is the viewer's too, or a window that closes on
+    // Escape (UltraCanvasMediaViewerWindow) would close as well.
+    if (event.type == UCEventType::KeyUp) {
+        if (event.virtualKey != UCKeys::Escape || !swallowEscapeRelease) return false;
+        swallowEscapeRelease = false;
+        return true;
+    }
+    const bool escape = event.type == UCEventType::KeyDown && event.virtualKey == UCKeys::Escape;
+    // Only the viewer's own uses of Escape: a view that takes the key for
+    // itself leaves the release to the host, as before.
+    const bool ownEscape = escape && (presenting || fullScreen || IsDetailsVisible());
+    const bool taken = HandleViewerKeyDown(event);
+    if (escape) swallowEscapeRelease = ownEscape && taken;
+    return taken;
+}
+
+bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
     if (event.type != UCEventType::KeyDown) return false;
 
 #ifdef ULTRACANVAS_PLUGIN_PDF
@@ -6587,6 +6960,20 @@ bool UltraCanvasMediaViewer::HandleViewerKey(const UCEvent& event) {
         return true;
     }
 #endif
+    // F11: full screen, and back - while the viewer shows its own toolbar; a
+    // host that hides it (a preview pane) keeps the key.
+    if (event.virtualKey == UCKeys::F11 && !event.ctrl && !event.alt && !event.meta && !event.shift &&
+        (topBarsVisible || fullScreen)) {
+        ToggleFullScreen();
+        return true;
+    }
+    // Ctrl+P (Cmd+P): Print - while the viewer shows its own toolbar; a host
+    // that hides it (a preview pane) keeps the key for its own Print.
+    if (event.virtualKey == UCKeys::P && (event.ctrl || event.meta) && !event.alt && !event.shift &&
+        topBarsVisible) {
+        Print();
+        return true;
+    }
     // O: a deck as its outline, or as its slides.
     if (event.virtualKey == UCKeys::O && !event.ctrl && !event.alt && !event.meta && !event.shift &&
         IsPresentationFile(GetCurrentPath()) && locked == MediaLock::NotLocked) {
@@ -6609,6 +6996,12 @@ bool UltraCanvasMediaViewer::HandleViewerKey(const UCEvent& event) {
             case UCKeys::PageDown: dv->ScrollDown(10);       return true;
             default: break;
         }
+    }
+
+    // Escape ends full screen (the Details, when open, close first).
+    if (fullScreen && event.virtualKey == UCKeys::Escape) {
+        SetFullScreen(false);
+        return true;
     }
 
     // File browsing. Alt+Left / Alt+Right browse even while the active view

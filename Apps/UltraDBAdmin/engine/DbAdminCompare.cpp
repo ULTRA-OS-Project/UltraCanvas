@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminCompare.cpp
+// Version: 0.2.0 - SQL Server: the sync runs between BEGIN TRANSACTION and COMMIT
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminCompare.h"
@@ -302,6 +303,7 @@ bool SyncPlan(const CompareSide& right, const CompareResult& result, OperationPl
         error = std::to_string(result.Differences()) + " differences are more than were kept: compare a part at a time";
         return false;
     }
+    if (right.engine == SqlEngine::SqlServer) out.beginText = "BEGIN TRANSACTION";
     const std::string table = QualifiedName(right.engine, right.schema, right.table);
     const size_t keyWidth = result.key.size();
     auto where = [&](const std::vector<UltraDbValue>& values) {

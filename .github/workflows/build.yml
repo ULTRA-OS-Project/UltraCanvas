@@ -88,6 +88,12 @@ on:
         description: "Build the Windows ARM row too (always on with release)"
         type: boolean
         default: false
+      # The apps of .github/ci-apps.json to build as well - those the
+      # standard build leaves out (the gate's `apps` step).
+      apps:
+        description: "Apps outside the standard build to build too, comma-separated (see .github/ci-apps.json)"
+        type: string
+        default: ""
 
 # Supersede in-flight runs for the same branch when newer commits arrive, so a
 # rapid series of pushes to an open PR costs one build rather than one each.
@@ -125,6 +131,8 @@ jobs:
       include: ${{ steps.matrix.outputs.include }}
       skipped: ${{ steps.matrix.outputs.skipped }}
       sdk_linux: ${{ steps.matrix.outputs.sdk_linux }}
+      app_cmake: ${{ steps.apps.outputs.cmake }}
+      apps: ${{ steps.apps.outputs.apps }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -203,12 +211,20 @@ jobs:
       # rows (the `labeled` event above), so the failure shows on the pull
       # request rather than on main.
       #
-      # NOTE: GitHub retired macos-13 (the last x86_64 image of the
-      # macos-NN series) in December 2025. `macos-15-intel` is its
-      # designated replacement label for Intel builds, supported until
-      # macOS 15 leaves Apple support (~2027). When that goes too, the
-      # options are: drop Intel builds, use self-hosted runners, or
-      # cross-compile universal binaries.
+      # The Intel row is built on the Apple silicon runner (since
+      # 2026-12-12): its `runner` is macos-15 and its `macos_arch` x86_64,
+      # and the step "Build for another architecture (macOS)" tells the
+      # compilers, CMake, vcpkg and cargo; Rosetta runs the tests. GitHub
+      # retired macos-13 (the last x86_64 image of the macos-NN series) in
+      # December 2025 and ends `macos-15-intel`, its replacement, in 2027;
+      # Homebrew stopped building bottles for Intel Macs in September 2026,
+      # and on that runner the row took 88 to 198 minutes. The row keeps
+      # its name - `build (macos-15-intel, Release)` is what its caches,
+      # branch protection and build-result.yml know it by. To build it on
+      # the Intel runner again while that exists, take `runner` and
+      # `macos_arch` out of its row: every step then finds an Intel Mac
+      # (scripts/ci-macos-tools.sh installs its tools there without
+      # compiling them).
       #
       # Both macOS legs name their macOS version, never macos-latest, so a
       # new runner image (and its Xcode and SDK) arrives by a change here and
@@ -234,7 +250,8 @@ jobs:
           import json, sys
           rows = [
               {"os": "macos-15",         "arch_label": "arm64"},
-              {"os": "macos-15-intel",   "arch_label": "x86_64"},
+              {"os": "macos-15-intel",   "arch_label": "x86_64",
+               "runner": "macos-15", "macos_arch": "x86_64"},
               {"os": "ubuntu-22.04",     "arch_label": "x86_64"},
               {"os": "ubuntu-22.04-arm", "arch_label": "arm64"},
               {"os": "windows-latest",   "arch_label": "x86_64",
@@ -272,6 +289,40 @@ jobs:
           linux = [{"arch": "x86_64", "runner": "ubuntu-22.04"},
                    {"arch": "arm64", "runner": "ubuntu-22.04-arm"}]
           print("sdk_linux=" + json.dumps([l for l in linux if l["runner"] in [r["os"] for r in rows]]))
+          PY
+
+      # The apps outside the standard build (.github/ci-apps.json): each
+      # one's CMake options ON when it is asked for - a pull request
+      # labelled ci:<name>, in any letter case, or a dispatch whose `apps`
+      # input names it - and OFF otherwise, on main as well. Every app built
+      # makes every row longer, so an app whose code few pull requests touch
+      # is built where it is changed rather than everywhere. `cmake` goes on
+      # the configure lines; `apps` (the names built) is what a step that
+      # runs one of these apps' tests checks.
+      - id: apps
+        shell: bash
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          ASKED: ${{ inputs.apps }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          table = json.load(open(".github/ci-apps.json"))["apps"]
+          labels = {l.lower() for l in json.loads(os.environ.get("LABELS") or "[]") or []}
+          asked = {a.strip().lower() for a in (os.environ.get("ASKED") or "").split(",") if a.strip()}
+          built, flags = [], []
+          for app in table:
+              name = app["name"]
+              on = "ci:" + name.lower() in labels or name.lower() in asked
+              if on:
+                  built.append(name)
+              flags += ["-D%s=%s" % (option, "ON" if on else "OFF") for option in app["cmake"]]
+          unknown = asked - {a["name"].lower() for a in table}
+          if unknown:
+              raise SystemExit("apps input names no app of .github/ci-apps.json: " + ", ".join(sorted(unknown)))
+          print("cmake=" + " ".join(flags))
+          print("apps=" + json.dumps(built))
+          print("apps outside the standard build, built here: " + (", ".join(built) or "none"), file=sys.stderr)
           PY
 
   # A row a pull request leaves out (see the gate's `matrix` step) still
@@ -318,7 +369,9 @@ jobs:
         build_type: [Release]
         include: ${{ fromJSON(needs.gate.outputs.include) }}
 
-    runs-on: ${{ matrix.os }}
+    # A row runs on the runner of its own name, unless it names another
+    # (`runner`): the macOS Intel row, which is built on Apple silicon.
+    runs-on: ${{ matrix.runner || matrix.os }}
 
     # Normal jobs finish in ~30 minutes. Without a cap, a hang burns the
     # default 6-hour job timeout (seen once: MSYS2 ldd deadlocking while
@@ -326,6 +379,14 @@ jobs:
     # The macOS legs get longer: the first run after MacOS/deps changes
     # builds every bundled library from source before the apps (the vcpkg
     # binary cache makes later runs restore them in a minute or two).
+    # macOS Intel gets 360, the most a job may run on a hosted runner. That
+    # was for GitHub's Intel runner, about five times slower: on 2026-12-06
+    # a run that built the bundled libraries from source (2 h 10 min) and
+    # the apps (2 h 13 min), every test green, was cut off at 300 minutes
+    # in its packaging step (#1492); it needed about 320. The row is built
+    # on the Apple silicon runner now and should need what the arm64 row
+    # needs plus its tests' time under Rosetta - bring this down to 300
+    # once a few of its runs say so.
     # Windows on ARM gets 180: its build alone takes an hour and its packaging
     # half an hour on the hosted ARM runner, and on 2026-11-24 a run whose
     # every step passed was cut off twice at 120 minutes, seconds before its
@@ -335,7 +396,7 @@ jobs:
     # 2026-11-24 one pull request's run took 118 minutes while another's was
     # cut off at 120 in its last packaging step, its build and tests green
     # (#1381, #1382).
-    timeout-minutes: ${{ startsWith(matrix.os, 'macos') && 300 || ((matrix.os == 'windows-11-arm' || startsWith(matrix.os, 'ubuntu')) && 180 || 120) }}
+    timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 360 || (startsWith(matrix.os, 'macos') && 300 || ((matrix.os == 'windows-11-arm' || startsWith(matrix.os, 'ubuntu')) && 180 || 120)) }}
 
     defaults:
       run:
@@ -432,6 +493,55 @@ jobs:
             exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # ===== macOS: a row built for an architecture that is not its runner's
+      # (the Intel row, on Apple silicon - see the gate's `matrix` step).
+      # Nothing here cross-compiles in the sense of a toolchain file: Apple's
+      # compilers build either architecture, and Rosetta runs the result, so
+      # every step below is told the architecture and otherwise runs as it
+      # does on an Intel Mac.
+      #   UC_MACOS_ARCH                 scripts/macos-deps.sh (the vcpkg
+      #                                 triplet), package-macos.sh and the
+      #                                 store packagers (the archive names),
+      #                                 the Rust step (the cargo target)
+      #   CMAKE_APPLE_SILICON_PROCESSOR CMake's own switch for this: the
+      #                                 host and system processor read
+      #                                 x86_64 in every CMake project of the
+      #                                 job, the compilers are passed
+      #                                 -arch x86_64, and /opt/homebrew is
+      #                                 not searched for libraries
+      #   CMAKE_OSX_ARCHITECTURES       the same, said outright
+      # "The architecture that was built (macOS)" checks the result, and
+      # package-macos.sh refuses to name an image for another architecture
+      # than its binaries'.
+      - name: Build for another architecture (macOS)
+        if: runner.os == 'macOS' && matrix.macos_arch
+        shell: bash
+        run: |
+          set -eu
+          want="${{ matrix.macos_arch }}"
+          if [ "$(uname -m)" = "$want" ]; then
+            echo "This runner is $want itself: nothing to set."
+            exit 0
+          fi
+          if [ "$want" != x86_64 ]; then
+            echo "::error::a $(uname -m) runner cannot build for $want"
+            exit 1
+          fi
+          # Rosetta runs the tests, the tools the build makes for itself and
+          # CMake's try_run checks. GitHub's images carry it; install it
+          # where one does not.
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "No Rosetta on this runner: installing it."
+            sudo softwareupdate --install-rosetta --agree-to-license
+            arch -x86_64 /usr/bin/true
+          fi
+          {
+            echo "UC_MACOS_ARCH=$want"
+            echo "CMAKE_APPLE_SILICON_PROCESSOR=$want"
+            echo "CMAKE_OSX_ARCHITECTURES=$want"
+          } >> "$GITHUB_ENV"
+          echo "Building for $want on $(uname -m), macOS $(sw_vers -productVersion)."
 
       # ===== Windows: MSYS2/MinGW dependency management =====
       # The action only unpacks the MSYS2 release here: no package traffic.
@@ -679,20 +789,13 @@ jobs:
         # Normally under 30 s; Homebrew's own auto-update can add minutes.
         timeout-minutes: 15
         run: |
-          # The GitHub macOS runner image pre-taps aws/tap (for aws-sam-cli).
-          # Homebrew's tap-trust check prints a multi-line "not trusted"
-          # warning on *every* brew invocation while it is present. We install
-          # nothing from it, so drop the tap — that is Homebrew's own first
-          # suggestion, and it is preferable to `brew trust aws/tap` (grants
-          # blanket trust to a tap we never use) or
-          # HOMEBREW_NO_REQUIRE_TAP_TRUST=1 (deprecated, disables the check
-          # for taps we *do* use). Tolerate the tap being absent so a future
-          # runner image that drops it cannot fail this step.
-          brew untap aws/tap 2>/dev/null || true
           # Build tools only. The libraries the apps link and package-macos.sh
           # bundles come from vcpkg, two steps down, built for
           # MACOSX_DEPLOYMENT_TARGET; these are what its ports need on macOS.
-          brew install cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm
+          # The script keeps what the runner image has, installs what is
+          # missing, and compiles nothing where Homebrew has no bottle (an
+          # Intel Mac): see its header.
+          scripts/ci-macos-tools.sh cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm
           # libcurl: use Apple's system libcurl (SecureTransport-family
           # backend) — already present on every macOS install, so we add
           # no extra dependency for UltraNet on this platform.
@@ -1079,6 +1182,9 @@ jobs:
           scripts/ci-apt.sh install libcurl4-openssl-dev libpsl-dev libssh2-1-dev
           # libsodium: cryptographic backend for UltraCrypt
           scripts/ci-apt.sh install libsodium-dev
+          # rlottie: ChatCube plays Telegram's animated stickers and emoji
+          # (.tgs, Lottie) with it; without it they show a still picture
+          scripts/ci-apt.sh install librlottie-dev
           # UltraMail's OpenPGP: GPGME, and GnuPG for its tests (S/MIME uses
           # libssl-dev, which libcurl4-openssl-dev brings)
           scripts/ci-apt.sh install libgpgme-dev gnupg libssl-dev
@@ -1088,7 +1194,15 @@ jobs:
           # the runner image, because UltraDatabase soft-disables itself when
           # a header is missing - and a silently disabled database layer
           # takes the whole UltraFIBU bookkeeping suite out of CI with it.
+          # unixODBC with FreeTDS (tdsodbc) is the SQL Server driver's ODBC,
+          # libmongoc the MongoDB driver's client.
           scripts/ci-apt.sh install libsqlite3-dev libpq-dev libmariadb-dev
+          scripts/ci-apt.sh install odbcinst unixodbc-dev tdsodbc libmongoc-dev
+          # tdsodbc registers itself with unixODBC only when debconf says so,
+          # and its default is no: without this "FreeTDS" is a name unixODBC
+          # cannot load ("Can't open lib 'FreeTDS'"). The odbcinst command
+          # is a package of its own, which unixodbc-dev does not bring.
+          odbcinst -q -d -n FreeTDS >/dev/null 2>&1 || sudo odbcinst -i -d -f /usr/share/tdsodbc/odbcinst.ini
           # libarchive: VirtualFS's archive provider, which UltraFiler's
           # archive browsing and UltraStore's installer unpack with. Named
           # rather than relied on from the image for the same reason: without
@@ -1383,6 +1497,12 @@ jobs:
           fi
           scripts/ci-retry.sh -- rustup toolchain install stable --profile minimal
           rustup default stable
+          # The macOS row built for x86_64 on Apple silicon: the crates are
+          # built for that target (cmake/UltraCanvasRust.cmake names it to
+          # Corrosion), whose standard library is a download of its own.
+          if [ "${UC_MACOS_ARCH:-}" = x86_64 ] && [ "$(uname -m)" != x86_64 ]; then
+            scripts/ci-retry.sh -- rustup target add x86_64-apple-darwin
+          fi
           rustc --version
           cargo --version
 
@@ -1465,7 +1585,6 @@ jobs:
             -DULTRACANVAS_BUILD_EMAILCLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAAI_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAMAIL_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRAFIBU_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRADBADMIN_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAPRESS_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASITE_TESTS=ON \
@@ -1487,7 +1606,8 @@ jobs:
             -DULTRACANVAS_BUILD_VAULT_TESTS=ON \
             -DULTRACANVAS_BUILD_CRYPT_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
-            -DULTRACANVAS_BUILD_DATABASE_TESTS=ON 2>&1 | tee configure.log
+            -DULTRACANVAS_BUILD_DATABASE_TESTS=ON \
+            ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
       - name: Configure CMake (macOS/Linux)
         if: runner.os != 'Windows'
@@ -1509,7 +1629,6 @@ jobs:
             -DULTRACANVAS_BUILD_EMAILCLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAAI_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAMAIL_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRAFIBU_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRADBADMIN_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRAPRESS_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASITE_TESTS=ON \
@@ -1527,7 +1646,8 @@ jobs:
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
-            -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} 2>&1 | tee configure.log
+            -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} \
+            ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
       # Fail loudly if the OpenGL surface backend was silently disabled
       # (e.g. a missing GLEW on Windows) so a green build can't hide it.
@@ -1555,8 +1675,9 @@ jobs:
       # reasonable for a contributor and neither is acceptable here, because a
       # skipped module takes its tests with it - which is how the multi-user
       # bug below could have shipped. So configure has to say it got both.
-      # SQLite on every row: the UltraFIBU engine suite runs on all three
-      # below, and a row without the library would drop it without a word.
+      # SQLite on every row: the database tests run on all three (and the
+      # UltraFIBU engine suite, when a pull request asks for UltraFIBU), and
+      # a row without the library would drop them without a word.
       - name: Verify UltraDatabase built with SQLite
         shell: bash
         run: |
@@ -1578,7 +1699,7 @@ jobs:
           fi
           echo "UltraDatabase verified: SQLite + PostgreSQL"
 
-      - name: Verify UltraDatabase built with MySQL / MariaDB (Linux)
+      - name: Verify UltraDatabase built with MySQL / MariaDB, SQL Server and MongoDB (Linux)
         if: runner.os == 'Linux'
         shell: bash
         run: |
@@ -1587,7 +1708,13 @@ jobs:
             echo "::error::UltraDatabase configured without its MySQL / MariaDB driver (libmariadb-dev missing, or only its static archive found?) - the MySQL tests would silently not run"
             exit 1
           fi
-          echo "UltraDatabase verified: SQLite + PostgreSQL + MySQL/MariaDB"
+          for driver in "SQL Server" "MongoDB"; do
+            if ! grep -q "UltraDatabase - ENABLED.*+ $driver" configure.log; then
+              echo "::error::UltraDatabase configured without its $driver driver (unixodbc-dev / libmongoc-dev missing?) - its tests would silently not run"
+              exit 1
+            fi
+          done
+          echo "UltraDatabase verified: SQLite + PostgreSQL + MySQL/MariaDB + SQL Server + MongoDB"
 
       # Spell checking also degrades quietly: no Hunspell and every text widget
       # still builds, with no dictionaries and no red underlines. That passed
@@ -1706,6 +1833,36 @@ jobs:
 
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel 2
+
+      # What the build and the bundled libraries are, read from the files:
+      # every program and library of the build tree, and every library of
+      # the vcpkg prefix, must be for the row's architecture. On the row
+      # built for x86_64 on Apple silicon a compiler that was not told the
+      # architecture produces arm64 code that links, runs and tests green
+      # on that runner - and would ship under an x86_64 name.
+      - name: The architecture that was built (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eu
+          want="${UC_MACOS_ARCH:-$(uname -m)}"
+          checked=0
+          wrong=0
+          while IFS= read -r file; do
+            # lipo knows a Mach-O file; scripts and data are passed over.
+            archs=$(lipo -archs "$file" 2>/dev/null) || continue
+            checked=$((checked + 1))
+            # (A universal file that holds the architecture is fine.)
+            case " $archs " in
+              *" $want "*) ;;
+              *) wrong=$((wrong + 1))
+                 if [ "$wrong" -le 20 ]; then echo "::error::$file is built for $archs, not $want"; fi ;;
+            esac
+          done < <(find build/bin build/lib build/Plugins "$UC_MACOS_DEPS_PREFIX/lib" -type f \
+                     \( -perm -u+x -o -name '*.dylib' -o -name '*.so' \) 2>/dev/null)
+          echo "$checked programs and libraries read, $wrong not built for $want"
+          [ "$checked" -gt 0 ] || { echo "::error::found no program or library to read"; exit 1; }
+          [ "$wrong" -eq 0 ]
 
       # The installed CMake package is what an application outside this tree
       # builds against (Docs/GettingStarted.md, the out-of-tree route), and the
@@ -2196,7 +2353,9 @@ jobs:
       # Linux runs them in the full pass below; here they run on the other
       # two, so a path or locale difference is caught where it lives. Every
       # one is headless. The multi-user UltraFIBU tests stay on Linux, where
-      # the PostgreSQL server is.
+      # the PostgreSQL server is. UltraFIBU's run only where it is built
+      # (.github/ci-apps.json); the other names keep the step from finding
+      # no test at all.
       - name: Run UltraSite, UltraPress, UltraFIBU and start page tests (macOS/Windows)
         if: runner.os != 'Linux'
         working-directory: build
@@ -2234,14 +2393,23 @@ jobs:
       # delete pending, a mapped file) and checks only a refusal of the
       # access list is taken for a permission problem; the elevated-operations
       # test runs the administrator helper's delete on them, and the
-      # vanished-folder test checks a display whose folder is deleted moves up.
+      # vanished-folder test checks a display whose folder is deleted moves up,
+      # and the folder-activated test that a host can take over a folder
+      # opened in a display (UltraFiler's folder preview). The drive-holders
+      # test finds the program holding a folder in the handle table and closes
+      # it, finds the services holding the Windows folder (the runner is
+      # elevated; an elevated program is offered no elevated helper), and
+      # starts a copy of itself as a plain user, which sees none of the
+      # services. That copy does not ask for elevation: Windows would ask it
+      # for an administrator's password, which nobody types here
+      # (UC_TEST_PLAIN_USER_ELEVATION, for a person at the machine).
       # ULTRACANVAS_BUILD_FILER_TESTS builds
       # them without the Linux-only BUILD_TESTS; Linux runs them in the full
       # pass.
       - name: Run Filer tests (Windows)
         if: runner.os == 'Windows'
         working-directory: build
-        run: ctest --output-on-failure --no-tests=error -R "^(FilerFolderPreviewTest|FilerNameEncodingTest|FilerHostIconsTest|FilerShortcutEntryTest|FilerHistoryTest|FilerRetireTest|FileRemovalTest|ElevatedFileOperationsTest|FilerVanishedFolderTest)$"
+        run: ctest --output-on-failure --no-tests=error -R "^(FilerFolderPreviewTest|FilerNameEncodingTest|FilerHostIconsTest|FilerShortcutEntryTest|FilerHistoryTest|FilerRetireTest|FileRemovalTest|ElevatedFileOperationsTest|FilerVanishedFolderTest|FilerFolderActivatedTest|DriveHoldersTest)$"
 
       # The bundled emoji fonts on Windows, where emoji drew as boxes of hex
       # digits: the emoji setting's file under %APPDATA%, the generic font
@@ -2513,6 +2681,79 @@ jobs:
           ULTRADB_TEST_TUNNEL_REQUIRED: 1
         run: ctest --output-on-failure 2>&1 | tee ctest.log
 
+      # The MySQL / MariaDB driver's tests ran above against the runner's
+      # MySQL 8; the driver's MariaDB-only paths (sequences, RETURNING, the
+      # UUID and INET6 types, MariaDB's COLUMN_DEFAULT and its settings and
+      # status views) need a MariaDB server. The UltraDatabaseTests binary
+      # just built runs again against one - the current LTS, in a container
+      # on 127.0.0.1:3307, beside the MySQL on its socket - with its
+      # connections opened under the driver id "mariadb".
+      # ULTRADB_TEST_MYSQL_FLAVOUR makes a run that reached MySQL instead
+      # fail; _REQUIRED makes one that reached nothing fail.
+      - name: Run the database tests against MariaDB (Linux)
+        if: runner.os == 'Linux'
+        working-directory: build
+        run: |
+          set -euo pipefail
+          docker run -d --name ultradb-mariadb -p 127.0.0.1:3307:3306 \
+            -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=ultradb_ci \
+            mariadb:lts >/dev/null
+          for i in $(seq 60); do
+            docker exec ultradb-mariadb healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec ultradb-mariadb mariadb -uroot -e 'SELECT VERSION()'
+          ULTRADB_TEST_MYSQL_HOST=127.0.0.1 ULTRADB_TEST_MYSQL_PORT=3307 ULTRADB_TEST_MYSQL_USER=root \
+          ULTRADB_TEST_MYSQL_DB=ultradb_ci ULTRADB_TEST_MYSQL_DRIVER=mariadb \
+          ULTRADB_TEST_MYSQL_FLAVOUR=mariadb ULTRADB_TEST_MYSQL_REQUIRED=1 \
+            ./UltraDatabaseTests 2>&1 | tee ultradatabase-mariadb.log
+          docker rm -f ultradb-mariadb >/dev/null
+
+      # SQL Server and MongoDB, each in a container: the suite's SQL Server
+      # tests (and UltraDBAdmin's, UltraDBAdminServersTests) over FreeTDS and - where the runner has it - Microsoft's ODBC
+      # Driver 18, and its MongoDB tests. SQL Server's image is x86-64 only;
+      # an arm64 runner tests MongoDB alone. The sa password is a throwaway
+      # for this container, never a secret: it lives as long as the step.
+      - name: Run the database tests against SQL Server and MongoDB (Linux)
+        if: runner.os == 'Linux'
+        working-directory: build
+        run: |
+          set -euo pipefail
+          docker run -d --name ultradb-mongo -p 127.0.0.1:27017:27017 mongo:7 >/dev/null
+          mssql=0
+          if [ "$(uname -m)" = x86_64 ]; then
+            mssql=1
+            docker run -d --name ultradb-mssql -p 127.0.0.1:1433:1433 \
+              -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='UltraDb_Ci_1!' -e MSSQL_PID=Developer \
+              mcr.microsoft.com/mssql/server:2022-latest >/dev/null
+            for i in $(seq 90); do
+              docker exec ultradb-mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'UltraDb_Ci_1!' \
+                -Q "IF DB_ID('ultradb_ci') IS NULL CREATE DATABASE ultradb_ci" >/dev/null 2>&1 && break
+              sleep 2
+            done
+          fi
+          for i in $(seq 60); do
+            docker exec ultradb-mongo mongosh --quiet --eval 'db.runCommand({ping: 1}).ok' >/dev/null 2>&1 && break
+            sleep 2
+          done
+          export ULTRADB_TEST_MONGO_DB=ultradb_ci ULTRADB_TEST_MONGO_REQUIRED=1
+          if [ "$mssql" = 1 ]; then
+            export ULTRADB_TEST_MSSQL_DB=ultradb_ci ULTRADB_TEST_MSSQL_PASSWORD='UltraDb_Ci_1!' ULTRADB_TEST_MSSQL_REQUIRED=1
+          fi
+          ULTRADB_TEST_MSSQL_ODBC_DRIVER=FreeTDS ./UltraDatabaseTests 2>&1 | tee ultradatabase-mssql-freetds.log
+          if [ "$mssql" = 1 ] && odbcinst -q -d | grep -q "ODBC Driver 18 for SQL Server"; then
+            ULTRADB_TEST_MSSQL_ODBC_DRIVER="ODBC Driver 18 for SQL Server" \
+              ./UltraDatabaseTests 2>&1 | tee ultradatabase-mssql-msodbc.log
+          fi
+          # UltraDBAdmin on the same servers: Browse, structure edits,
+          # routines on SQL Server; the Documents tab on MongoDB.
+          if [ -x bin/UltraDBAdminServersTests ]; then
+            (cd bin && ULTRADB_TEST_MSSQL_ODBC_DRIVER=FreeTDS ./UltraDBAdminServersTests) 2>&1 | tee ultradbadmin-servers.log
+          fi
+          docker rm -f ultradb-mongo >/dev/null
+          [ "$mssql" = 1 ] && docker rm -f ultradb-mssql >/dev/null
+          true
+
       # "Run unit tests" runs DesktopShellTest with no display, where the X11
       # backend has nothing to talk to - so the monitor's and a global
       # shortcut's Stop() went untested, and hung for good on any display
@@ -2670,27 +2911,30 @@ jobs:
         run: |
           set -eu
           tests=(
+            AppLookChoiceTest
             CaretStackingTest ClipboardIncrTest ClipboardTargetsTest
             ColorPaletteManagerTest ColorPickerAutoHeightTest
             ColorPickerDesignSelectorTest ColorPickerDragTest
             ColorPickerSaveSpaceTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
-            DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
+            DialogFooterWidthTest DialogStackingTest DocumentNavigatorElementTest ElementPressTakenTest
+            EmbeddedWindowFrameTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
-            FilerRescanKeepsThumbnailsTest
+            FilerDeleteDialogTest FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
-            TabPillStyleScreenshotTest TagInputGrowTest
+            TabPillStyleScreenshotTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
-            TextAreaAutoCompleteTest TextAreaDetachedTest
+            TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
-            TextAreaSyntaxStateTest TextMetricsScreenshotTest
+            TextAreaSyntaxStateTest TextAreaUndoStepsTest
+            TextMetricsScreenshotTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchScrollTest
-            VideoTimelineElementTest WindowCurrentDesktopTest
+            VideoTimelineElementTest WindowCurrentDesktopTest WindowPositionX11Test
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest
           )
@@ -2726,7 +2970,8 @@ jobs:
       # already covers "it ran". What it cannot cover is the test not existing
       # at all, which is what happens when libpq is missing at configure time.
       - name: Verify the multi-user test was registered (Linux)
-        if: runner.os == 'Linux'
+        # UltraFIBU is outside the standard build (.github/ci-apps.json).
+        if: runner.os == 'Linux' && contains(fromJSON(needs.gate.outputs.apps), 'UltraFIBU')
         working-directory: build
         shell: bash
         run: |
@@ -2781,6 +3026,36 @@ jobs:
       - name: Package portable Linux bundle (Linux)
         if: runner.os == 'Linux'
         run: BUILDDIR="$PWD/build" SKIP_BUILD=1 ./package-linux.sh
+
+      # "Report a problem" in Texter, ArtCreator, UltraPaint and UltraClipboard
+      # starts UltraFeedback by name from the folder of their own executable.
+      # Every run built it and no Linux archive had it - package-linux.sh
+      # takes a list of names, the list did not say UltraFeedback, and the
+      # menu entry answered "UltraFeedback could not be started" in the
+      # download. The packager now refuses that; this step asks the archive
+      # itself, unpacked away from the build tree as a download is: the apps
+      # and the report window are in one bin/, and the report window starts
+      # there on the package's own libraries.
+      - name: Report window in the Linux package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          archive=$(ls dist/UltraCanvas-Linux-*.tar.gz | head -1)
+          dir=$(mktemp -d)
+          tar -C "$dir" -xzf "$archive"
+          pkg=$(ls -d "$dir"/UltraCanvas-Linux-*/ | head -1); pkg=${pkg%/}
+          for app in Texter ArtCreator UltraPaint UltraClipboard UltraFeedback; do
+            if [ ! -x "$pkg/bin/$app" ] || [ ! -x "$pkg/$app" ]; then
+              echo "::error::$app is not in $(basename "$archive") (bin/$app and its launcher)"
+              exit 1
+            fi
+          done
+          version=$(cd / && env -u LD_LIBRARY_PATH "$pkg/UltraFeedback" --version)
+          case "$version" in
+            "UltraFeedback "*) echo "$version, started from the unpacked archive" ;;
+            *) echo "::error::UltraFeedback --version from the archive answered '$version'"; exit 1 ;;
+          esac
+          rm -rf "$dir"
 
       # NSIS for the installer: preinstalled on the Windows Server 2022 and
       # Windows-on-Arm runner images, not on 2025's, and MSYS2 packages it
@@ -3214,8 +3489,15 @@ jobs:
       # the name says so: a pull request's image used to carry the release's
       # exact name, so UCDemo-MacOS-0.9.147-arm64 was both a notarized build
       # and one macOS calls "damaged".
+      # The disk image goes up once more if the first upload fails: a
+      # network timeout to the artifact service at the end of a macOS row
+      # (four to five hours on Intel) must not throw the row away. The retry
+      # overwrites whatever the failed attempt left; a second failure fails
+      # the row.
       - name: Upload build artifacts (macOS)
+        id: upload-macos
         if: runner.os == 'macOS'
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: UCDemo-MacOS-${{ env.VERSION }}-${{ matrix.arch_label }}${{ env.RELEASE_BUILD != 'true' && '-unsigned' || '' }}
@@ -3223,6 +3505,17 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+      - name: Upload build artifacts (macOS, retry)
+        if: runner.os == 'macOS' && steps.upload-macos.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UCDemo-MacOS-${{ env.VERSION }}-${{ matrix.arch_label }}${{ env.RELEASE_BUILD != 'true' && '-unsigned' || '' }}
+          path: dist-macos/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
 
       - name: Upload build artifacts (Linux)
         if: runner.os == 'Linux'

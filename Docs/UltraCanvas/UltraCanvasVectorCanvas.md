@@ -161,7 +161,7 @@ DeleteElements(els);
 auto copies = DuplicateElements(els, 10, 10); // above the originals, fresh Ids
 AlignElements(els, AlignMode::Left);          // to the selection, or a reference rect (the page)
 DistributeElements(els, DistributeMode::HorizontalCenters);
-auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place
+auto path = ConvertToPath(el);                // rect / circle / ellipse / line / polygon → path, in place, keeping style and effects
 auto made = CombineShapes(selection.Elements(), CombineOp::Subtract); // Xara's Combine Shapes: the front shape
                                               // cuts the others (Add / Intersect: one shape, the back one's style)
 ```

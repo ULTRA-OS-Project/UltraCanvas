@@ -5,6 +5,12 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.28.0 - DesktopWidget::x, y, width, height: a widget card moved and sized by hand
+// Version: 0.27.0 - the Apps window: hiddenApps, addedApps, appStartOptions
+// Version: 0.26.0 - appsCardStyle, appsCardHeadingSize: the cards' look
+// Version: 0.25.0 - appsDisplay: cards is the default
+// Version: 0.24.0 - trayOnBar: the other programs' tray icons that have a place of their own on the info bar
+// Version: 0.23.0 - appsIconPlate: the Apps window's icons on a plate, or (the default) without one
 // Version: 0.22.0 - appsDisplay: the Apps window as group boxes (the default), cards or a tree
 // Version: 0.21.0 - widget kinds "system" (processor, memory, disk, network) and "air" (air quality
 //                  at the weather's place)
@@ -19,6 +25,9 @@
 // Version: 0.14.0 - theme follows the system look (Appearance.conf); lookMigrated:
 //                  the desktop's earlier choice handed to it once
 // Version: 0.13.0 - hiddenInfoItems, InfoItems: each icon of the info bar on or off
+// Version: 0.14.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes: what the
+//                  desktop does while nobody is at the computer
+// Version: 0.13.0 - batteryLowPercent, batteryCriticalPercent: the two battery warnings
 // Version: 0.12.0 - batteryPercent: the battery's percentage badge, on or off
 // Version: 0.11.0 - ramDiscPath "ultrafiler" (kRamDiscFromFiler, the default
 //                  everywhere): the button asks UltraFiler for its RAM disc
@@ -74,6 +83,16 @@ struct DesktopWidget {
     std::string kind;
     std::string feed;                  // news: the RSS or Atom address
     std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"
+    // Where the card was dragged to on the board, from the board's top-left;
+    // negative = not placed by hand: the card follows the others in rows.
+    float x = -1;
+    float y = -1;
+    // The card's size as it was dragged at its corner; 0 = the standard
+    // width, and as tall as what it shows.
+    float width = 0;
+    float height = 0;
+
+    bool IsPlaced() const { return x >= 0 && y >= 0; }
 };
 
 // The widgets: the weather beside the clock on the bars, and the widget
@@ -229,6 +248,25 @@ struct DesktopSettings {
     // the icon alone - the level is in the icon's fill either way, and in
     // its tooltip. Chosen on the battery's right-click menu or in UOS-Settings.
     bool batteryPercent = true;
+    // The battery warnings: the desktop says so when the battery, not
+    // charging, has fallen to batteryLowPercent (the first warning) and
+    // again at batteryCriticalPercent (the second, which stays until
+    // closed). 0 switches a warning off; else 1..99, the second below the
+    // first (UltraDesktopBatteryWatch.h). The battery's icon is red from
+    // the first level down. Chosen in UOS-Settings (Desktop).
+    int batteryLowPercent = 25;
+    int batteryCriticalPercent = 5;
+    // While nobody is at the computer: the screen is dimmed after
+    // idleDimMinutes without a key press or a pointer movement, and the
+    // computer suspended after idleSuspendBatteryMinutes on the battery or
+    // idleSuspendMainsMinutes on mains power. 0 is "never"; else minutes,
+    // 1..1440 (UltraDesktopIdleWatch.h). Only where the desktop is the one
+    // that has to - not beside another desktop's power manager, and not on
+    // Windows or macOS, which do it themselves. Chosen in UOS-Settings
+    // (Desktop).
+    int idleDimMinutes = 5;
+    int idleSuspendBatteryMinutes = 15;
+    int idleSuspendMainsMinutes = 0;
     // The traffic panel's graph: the last 15, 30, 60 or 120 minutes.
     int trafficMinutes = 15;
     // The download and upload icons while data moves: in colour (blue,
@@ -246,6 +284,17 @@ struct DesktopSettings {
     // The info panel's icons switched off, by InfoItem::id; the others show.
     // An id the desktop does not know is kept, for a newer desktop.
     std::vector<std::string> hiddenInfoItems;
+    // The other programs' tray icons that have a place of their own on the
+    // info panel, by program (TrayProgram). Empty to begin with: a
+    // program's icon is not on the bar by itself - it waits behind the
+    // panel's "Other" button, where a switch puts it on the bar.
+    std::vector<std::string> trayOnBar;
+    bool TrayIconOnBar(const std::string& program) const;
+    void SetTrayIconOnBar(const std::string& program, bool onBar);
+    // What a tray icon's place is kept by: the program's name, or - for a
+    // program that gives none - its tooltip, so the choice outlasts the
+    // session (the icon's own id does not).
+    static std::string TrayProgram(const std::string& appClass, const std::string& tooltip);
     // Where the desktop icons lie, in work-area coordinates, by the entry's
     // name in the Desktop folder. An entry not listed is placed in the
     // first free cell of the grid.
@@ -282,12 +331,24 @@ struct DesktopSettings {
     // the recently started ones Recent shows (1..24); and the history
     // itself: the started applications' PinKeys, the latest first, at most
     // kRecentAppsKept. appsDisplay is how the window shows the groups:
-    // "groups" (a group box per group: Pinned, Recent, the ULTRA OS app
-    // suite, the categories two side by side), "cards" (a card per
-    // category) or "tree" (the groups as a tree beside a list). A file from
-    // before 0.18.0 carries "appsView" instead; its "tree" is read as the
-    // tree display, anything else as the default, the group boxes.
-    std::string appsDisplay = "groups";
+    // "cards" (a card per category; the default), "groups" (a group box
+    // per group: Pinned, Recent, the ULTRA OS app suite, the categories two
+    // side by side) or "tree" (the groups as a tree beside a list). A file
+    // from before 0.18.0 carries "appsView" instead; its "tree" is read as
+    // the tree display, anything else as the default, the cards.
+    // appsIconPlate: each application's icon on a plate - a light rounded
+    // square, white in the light look - or, the default, the icon alone.
+    std::string appsDisplay = "cards";
+    // The cards' look: "classic" (a category's sub-categories side by side
+    // under their headings; the default) or "boxed" (each sub-category in a
+    // box of its own, a little lighter than the window, its name small on
+    // top); and the size of a card's heading, the category's name, in px
+    // (kAppsCardHeadingMin..kAppsCardHeadingMax).
+    std::string appsCardStyle = "classic";
+    int appsCardHeadingSize = 13;
+    static constexpr int kAppsCardHeadingMin = 10;
+    static constexpr int kAppsCardHeadingMax = 24;
+    bool appsIconPlate = false;
     int appsSplitAbove = 8;
     int recentAppsShown = 8;
     std::vector<std::string> recentApps;
@@ -296,6 +357,26 @@ struct DesktopSettings {
     // window: PinKey -> the category's key ("office", "games", or
     // "folder:<Start-menu folder>").
     std::map<std::string, std::string> appMoves;
+    // Applications the person removed from the Apps window (PinKeys): not
+    // listed until they are shown again (UOS-Settings > Launcher > Display).
+    // The application itself stays installed.
+    std::vector<std::string> hiddenApps;
+    // Programs, shortcuts and desktop entries the person dropped on the Apps
+    // window, by their path (UltraCanvasDesktopShell::ApplicationEntryFromFile
+    // makes their entries); listed beside the installed ones until removed.
+    std::vector<std::string> addedApps;
+    // How an application starts, from its Properties (PinKey -> options): as
+    // administrator, and on Windows in a compatibility mode ("WIN7RTM" ...).
+    struct AppStartOptions {
+        bool asAdministrator = false;
+        std::string compatibilityMode;
+        bool Any() const { return asAdministrator || !compatibilityMode.empty(); }
+        bool operator==(const AppStartOptions& o) const {
+            return asAdministrator == o.asAdministrator && compatibilityMode == o.compatibilityMode;
+        }
+        bool operator!=(const AppStartOptions& o) const { return !(*this == o); }
+    };
+    std::map<std::string, AppStartOptions> appStartOptions;
 
     // "<config dir>/ultraos/desktop.json": $XDG_CONFIG_HOME, else ~/.config
     // (%APPDATA% on Windows, ~/Library/Application Support on macOS - the

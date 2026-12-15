@@ -8,6 +8,8 @@
 // Nothing here paints anything. These are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs, per the
 // framework rule that applications never hand-roll a widget.
+// Version: 0.11.0 - Done / OnDone and DoneButton: the green a copy button flashes once it has
+//                  copied (UltraFiler's icon menu green, the theme's "filer.icon-menu-done")
 // Version: 0.10.0 - ToolButtonOn and RestyleButton: a tool button switched on (the filter funnel)
 // Version: 0.9.1 - MakeDialogHeader: the explaining text starts at the top of its box; centred, a
 //                  text wrapped taller than its box spilled up over the bold title
@@ -31,7 +33,7 @@
 //                  surface's text and icons reaches the surface
 // Version: 0.4.0 - StyleSegmented (the signature editor, the compose window)
 // Version: 0.3.0 - sender-badge colours (kTrust*) and the badge metric
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -117,6 +119,21 @@ inline UltraCanvas::Color RowSelected()    { return Roles().accentSoft; }
 inline UltraCanvas::Color OnAccent()       { return Roles().onAccent; }      // text and icons on the accent
 inline UltraCanvas::Color Danger()         { return Roles().danger; }        // destructive actions, errors
 inline UltraCanvas::Color OnDanger()       { return InkOn(Roles().danger); }
+// An action that is done (a code copied): the green of UltraFiler's icon menu,
+// so a copy confirms itself the same way in both - the theme's role for it
+// where a theme names one, opaque on a button.
+inline UltraCanvas::Color Done() {
+    UltraCanvas::Color c = UltraCanvas::UltraCanvasTheme::Current().Role(
+            "filer.icon-menu-done", UltraCanvas::Color(22, 163, 74));
+    c.a = 255;
+    return c;
+}
+// The check mark on it: white, as on UltraFiler's, where white reaches 3:1
+// (an icon's contrast - "Copied" beside it is said once more by the icon).
+inline UltraCanvas::Color OnDone() {
+    const UltraCanvas::Color white(255, 255, 255, 255);
+    return UltraCanvas::UltraCanvasTheme::Contrast(white, Done()) >= 3.0 ? white : InkOn(Done());
+}
 
 // Counter tints: a soft background with a strong text colour of the same
 // hue. Blue = new today, green = unread from before today, orange = waiting
@@ -306,6 +323,27 @@ inline UltraCanvas::ButtonStyle SecondaryButton() {
     s.focusedColor     = Roles().focus;
     s.borderWidth      = 1.0f;
     s.borderColor      = CardBorder();
+    s.cornerRadius     = kControlRadius;
+    s.fontSize         = SizeBody();
+    return s;
+}
+
+// The filled green button a copy button turns into for a moment once it has
+// copied (RestyleButton there and back): the action is done, the copy icon
+// turned into a check mark on it.
+inline UltraCanvas::ButtonStyle DoneButton() {
+    UltraCanvas::ButtonStyle s;
+    s.normalColor      = Done();
+    s.hoverColor       = Shade(Done(), Dark() ? 18 : -18);
+    s.pressedColor     = Shade(Done(), Dark() ? -24 : -32);
+    s.disabledColor    = Done();
+    s.normalTextColor  = OnDone();
+    s.hoverTextColor   = OnDone();
+    s.pressedTextColor = OnDone();
+    s.disabledTextColor= OnDone();
+    s.focusedColor     = Roles().focus;
+    s.borderWidth      = 1.0f;
+    s.borderColor      = Done();
     s.cornerRadius     = kControlRadius;
     s.fontSize         = SizeBody();
     return s;

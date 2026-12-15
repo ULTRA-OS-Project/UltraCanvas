@@ -18,6 +18,12 @@
 // UltraCanvasDropdown, UltraCanvasButton and UltraCanvasColorPicker, and drive
 // them from GetFormatState() plus the formatting methods below.
 //
+// Version: 1.29.0 - Paste takes a clipboard picture and picture files copied in a file manager; a drop and
+//                   InsertImageFromFile / InsertInlineImageFromFile take every picture type this build
+//                   reads (UltraCanvasOfficeClipboard.h: LoadOfficePicture) and refuse a file that is none
+// Version: 1.28.0 - a chart selected like a picture, for a host's Chart panel: GetSelectedChartFrame,
+//                   GetSelectedChart, SelectChart, SetSelectedChart (one undo step; the engine's chart made
+//                   again), RemoveSelectedChart; InsertChart(..., select)
 // Version: 1.27.0 - what the tool panels show and set: GetEffectiveParagraphFormat (the values as they
 //                   apply: the paragraph's, its style's, the view's own spacing), GetEffectiveTableProperties
 //                   (the view's grid line and padding where the document states none), GetListMarker /
@@ -330,6 +336,11 @@ public:
     std::string GetSelectedText() const;
     void Cut();
     void Copy();
+    // What the clipboard holds, the first of: a chart copied from a
+    // spreadsheet; this editor's own copy, with its formatting; pictures - an
+    // image with no text beside it, or picture files copied in a file
+    // manager (GetClipboardPictures) - each in the line at the caret;
+    // another program's HTML; text.
     void Paste();
     void DeleteSelection();
     bool Undo();
@@ -450,6 +461,12 @@ public:
     // field, so a word processor numbers it too.
     void InsertPageNumberField();
     void InsertPageCountField();
+    // A picture as a paragraph of its own, from a file (UTF-8 path) of any
+    // picture type this build reads: kept in its type where the document
+    // formats carry it (PNG, JPEG, GIF, BMP, TIFF, SVG, WebP, EMF, WMF), stored
+    // as PNG where they do not - HEIC, AVIF, JPEG XL ... (LoadOfficePicture,
+    // UltraCanvasOfficeClipboard.h). False for a file that is missing, empty
+    // or no picture; nothing is inserted then.
     bool InsertImageFromFile(const std::string& path, const std::string& altText = "");
     void InsertImageFromMemory(const std::string& name, const std::string& mimeType,
                                const std::vector<uint8_t>& data,
@@ -462,8 +479,10 @@ public:
                                      const std::string& altText = "");
     // A chart in the line at the caret, `widthPt` x `heightPt`
     // (UCRichDocumentEditor::InsertChart). Paste puts one there when the
-    // clipboard holds a chart copied from a spreadsheet.
-    bool InsertChart(const RichChart& chart, float widthPt, float heightPt);
+    // clipboard holds a chart copied from a spreadsheet. `select`: the new
+    // chart is selected afterwards, as a click on it selects it (a host's
+    // Chart panel then shows it); otherwise the caret stands after it.
+    bool InsertChart(const RichChart& chart, float widthPt, float heightPt, bool select = false);
 
     // ===== PICTURES =====
     // Clicking a picture selects it: a frame with eight handles is drawn round
@@ -499,6 +518,28 @@ public:
     // whatever size it states. False when nothing is there or it has no
     // media that decodes (a text frame, a drawing).
     bool GetImageNaturalSize(const RichDocPosition& image, float& widthPt, float& heightPt) const;
+
+    // ===== CHARTS =====
+    // A chart (a frame holding a RichChart, RichTextFrame::chart) is selected
+    // as a picture is - a click on it, the outline and handles round it,
+    // HasSelectedImage true - and these ask for it and change it, for a host's
+    // Chart panel. Delete removes a selected chart, like any selection.
+    // The frame index of the selected chart; -1 when no chart is selected
+    // (nothing, or a picture, a text frame or a drawing).
+    int GetSelectedChartFrame() const;
+    // The selected chart's data; null when no chart is selected.
+    const RichChart* GetSelectedChart() const;
+    // Selects the chart of frame `frameIndex` where a run of the body stands
+    // for it; false when there is none.
+    bool SelectChart(int frameIndex);
+    // Gives the selected chart `chart` (UCRichDocumentEditor::SetChart: its
+    // kind, title, legend, data), one undo step; the chart engine draws it
+    // anew and it stays selected. False when no chart is selected, the
+    // element is read-only or nothing changes.
+    bool SetSelectedChart(const RichChart& chart);
+    // Removes the selected chart from its line, one undo step; false when
+    // no chart is selected.
+    bool RemoveSelectedChart();
 
     // ===== PARAGRAPH LAYOUT =====
     // The caret paragraph's indents, spacing, line spacing, alignment and tab
@@ -816,8 +857,11 @@ public:
     // at the drop it copies it.
     bool enableDragAndDrop = true;
     // Files dropped from another application, with the document position
-    // under the drop. Return true to consume them; otherwise image files are
-    // inserted there as pictures in the line and anything else is ignored.
+    // under the drop. Return true to consume them; otherwise the picture
+    // files among them (IsOfficePictureFile) are inserted there as pictures
+    // in the line. A drop that holds no picture is not handled, so it reaches
+    // the element's parents and the window - a host opens a dropped document
+    // from there.
     std::function<bool(const std::vector<std::string>& paths, const RichDocPosition& at)> onFilesDropped;
     // Right-click, before the built-in spell popup. Return true to consume it,
     // which is how a host puts the suggestions inside its own context menu.

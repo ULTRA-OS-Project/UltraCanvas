@@ -1,11 +1,12 @@
 // Apps/UltraOffice/UltraOfficeHost.cpp
 // Helpers every kind of tab shares.
 //
+// Version: 0.5.0 - AttachTableSizePicker
 // Version: 0.4.0 - AddFontList, FontListSettings, ApplyFontChoice
 // Version: 0.3.0 - AddActionGroup; an icon-only tool has a narrower padding
 // Version: 0.2.0 - the view group's bar, the percent boxes
 // Version: 0.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -13,6 +14,7 @@
 
 #include "UltraCanvasAppSettings.h"
 #include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasTableSizePicker.h"
 
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasTheme.h"
@@ -76,6 +78,14 @@ std::shared_ptr<UltraCanvasToolGroupButton> AddActionGroup(UltraCanvasToolbar& t
             if (tool.id == picked && tool.action) { tool.action(); break; }
     };
     return group;
+}
+
+std::shared_ptr<UltraCanvasTableSizePicker> AttachTableSizePicker(UltraCanvasButton& button,
+                                                                  std::function<void(int rows, int columns)> pick) {
+    auto picker = CreateTableSizePicker(button.GetIdentifier() + "-grid");
+    picker->onPick = std::move(pick);
+    picker->AttachTo(button);
+    return picker;
 }
 
 std::shared_ptr<UltraCanvasToolbar> MakeViewToolbar(const std::string& id) {

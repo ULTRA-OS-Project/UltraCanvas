@@ -1,5 +1,25 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.10.2 - the boxed cards' sub-category names smaller (8.5 px, was
+//                   11) and centred over their boxes
+// Version: 0.10.1 - a drop of applications and other files at once says
+//                   both in the status: how many were added, which were not
+// Version: 0.10.0 - the display switch as icons (cards first, the default),
+//                   the group headings smaller (their size a choice, the
+//                   card's heading); the settings button at the head's right
+//                   end; the cards' "boxed" style - each sub-category in a
+//                   box of its own; applications dropped on the window are
+//                   added (AddFiles), Remove from Apps window (RemoveApp, the
+//                   Delete key), Properties (ShowProperties) and the start
+//                   options every start uses
+// Version: 0.9.1 - an application's name on its tile in the regular weight,
+//                  not bold: bold is the headings'
+// Version: 0.9.0 - every tile on one grid of columns: a sub-category takes
+//                  its tiles' columns, and the group boxes share the columns
+//                  across the window; the icon's plate is a choice, off to
+//                  begin with; the page's width counts the scrollbar's track,
+//                  and the cards and boxes reach to 6 px of it, not a second
+//                  track's width short (kScrollbarGap)
 // Version: 0.8.0 - the tree beside a list again, as a third display; a
 //                  magnifier in the filter box
 // Version: 0.7.0 - group boxes as a second display, the switch to it; the
@@ -15,6 +35,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopAppStarter.h"
+#include "UltraDesktopAppProperties.h"
 
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
@@ -26,6 +47,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasListView.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasTextInput.h"
@@ -38,7 +60,10 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cmath>
+#include <map>
 #include <mutex>
+#include <set>
 #include <thread>
 
 using namespace UltraCanvas;
@@ -55,7 +80,11 @@ constexpr int kMinWindowHeight = 320;
 constexpr float kPagePadding = 10;
 constexpr float kHeadHeight = 30;      // the filter box's row
 constexpr float kPageGap = 8;          // between that row and the cards
-constexpr float kScrollbarRoom = 16;   // beside the cards, for the scrollbar
+// Between the cards and the scrolling area's scrollbar: enough for a card's
+// own right edge to show. The area keeps the bar's track clear of its
+// children itself, so this is no room for the bar (it was 16 px until 0.9.0,
+// a second track's width of nothing beside the first).
+constexpr float kScrollbarGap = 6;
 // A category's card: the bar, the name and the count, the tiles.
 constexpr float kCardGap = 8;          // between two cards
 constexpr float kCardPadding = 10;     // above and below a card's content
@@ -64,12 +93,22 @@ constexpr float kBarWidth = 4;
 constexpr float kTitleWidth = 180;     // the column the name and the count stand in
 constexpr float kColumnGap = 14;       // bar - name - tiles
 constexpr float kSubHeadingHeight = 20;
-constexpr float kSectionGap = 12;      // between two sub-categories on a line
-constexpr float kSectionMinWidth = 140; // room for a sub-category's heading over one tile
+constexpr float kSubHeadingIndent = 8;  // a sub-category's heading, in from its tiles' edge
+constexpr float kSubHeadingClear = 10;  // at least this far from the next sub-category's heading
 // A group box: the caption strip over the tiles, the padding round them.
 constexpr float kBoxHeader = 26;
+// The cards' "boxed" style: a sub-category's box - its padding at the sides
+// and the foot, its name's line on top, the room between two boxes, its
+// corners and its name's size; the name is centred over the box.
+constexpr float kSubBoxPad = 6;
+constexpr float kSubBoxTitle = 17;
+constexpr float kSubBoxGap = 8;
+constexpr float kSubBoxRadius = 8;
+constexpr float kSubBoxTitleSize = 8.5f;   // a quiet caption, a quarter below the tiles' names
 constexpr float kBoxPadding = 8;
-// A tile: the icon on its plate, two lines of the name under it.
+// A tile: the icon (on its plate, where the person chose one), two lines of
+// the name under it. kTileWidth is a card's tile and the narrowest a group
+// box's is (TileGrid).
 constexpr float kTileWidth = 104;
 constexpr float kTileHeight = 110;
 constexpr float kPlate = 56;
@@ -110,10 +149,31 @@ Color CardAccent(AppCategory category) {
     }
 }
 
+// The columns every tile of a display stands in: `tile` wide, `gap` apart,
+// `perLine` of them to a line. A sub-category takes whole columns of it, so
+// its tiles stand under the tiles of the line above and beside those of the
+// group next to it, however long its heading is.
+struct TileGrid {
+    float tile = kTileWidth;
+    float gap = kGap;
+    int perLine = 1;
+    float Pitch() const { return tile + gap; }
+    // `columns` columns, from the first one's left edge to the last one's right.
+    float Span(int columns) const { return static_cast<float>(columns) * Pitch() - gap; }
+};
+
 // How many tiles one line of a card holds when the card is `cardWidth` wide.
 int TilesPerLine(float cardWidth) {
     const float room = cardWidth - kBarWidth - kTitleWidth - 3 * kColumnGap;
     return std::max(1, static_cast<int>((room + kGap) / (kTileWidth + kGap)));
+}
+
+// The cards' columns: every card is as wide as the next and starts its tiles
+// at the same place, so one grid of the narrowest tiles serves them all.
+TileGrid CardGrid(float cardWidth) {
+    TileGrid grid;
+    grid.perLine = TilesPerLine(cardWidth);
+    return grid;
 }
 
 // A name as a tile shows it: a place to break the line wherever a person
@@ -141,10 +201,27 @@ std::string TileCaption(const std::string& name) {
     return caption;
 }
 
-// How many tiles one line of a group box holds when the box is `boxWidth`
-// wide.
-int BoxTilesPerLine(float boxWidth) {
-    return std::max(1, static_cast<int>((boxWidth - 2 * kBoxPadding - 2 + kGap) / (kTileWidth + kGap)));
+// The group boxes' columns, for one of two boxes side by side on a page
+// `pageWidth` wide; a box across the page holds twice as many. The columns
+// run through the window: between two tiles is what lies between the last
+// tile of the left box and the first of the right one - a box's padding and
+// hairline twice, and the gap between the boxes - so a tile of a box across
+// the page stands over the tiles of the two boxes under it. The tiles take
+// what is left of the width: kTileWidth at least, but for a box too narrow
+// for one such tile, which has the one column it can.
+TileGrid BoxGrid(float pageWidth) {
+    const float between = 2 * kBoxPadding + 2 + kCardGap;
+    const float half = (pageWidth - kCardGap) / 2;          // one box of two
+    const float room = half + kCardGap;                     // perLine columns, gap and all
+    TileGrid grid;
+    grid.perLine = std::max(1, static_cast<int>(room / (kTileWidth + between)));
+    const float pitch = room / static_cast<float>(grid.perLine);
+    // A whole number of pixels for the tile and the rest for the gap: the
+    // columns stay where they are, and the line is a hair short of the box
+    // rather than a hair over it.
+    grid.tile = std::max(48.0f, std::floor(pitch - between));
+    grid.gap = std::max(0.0f, pitch - grid.tile);
+    return grid;
 }
 
 std::string Lower(std::string text) {
@@ -192,6 +269,17 @@ bool SameApplications(const AppList& a, const AppList& b) {
         }
     }
     return true;
+}
+
+// A display's name as kept: "groups" or "tree", anything else the default,
+// "cards".
+std::string ChosenDisplay(const std::string& display) {
+    return display == "groups" || display == "tree" ? display : "cards";
+}
+
+// A display's segment in the switch: cards, group boxes, the tree.
+int DisplayIndex(const std::string& display) {
+    return display == "groups" ? 1 : display == "tree" ? 2 : 0;
 }
 
 std::shared_ptr<UltraCanvasLabel> MakeHeading(const std::string& id, const std::string& text, float size,
@@ -255,24 +343,29 @@ void UltraDesktopAppStarter::Open() {
     head->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     head->layoutItem.SetFlexShrink(0.0f);
     head->size.height = CSSLayout::Dimension::Px(kHeadHeight);
-    display_ = hooks_.display == "cards" || hooks_.display == "tree" ? hooks_.display : "groups";
+    display_ = ChosenDisplay(hooks_.display);
     // As wide as its captions, in whichever language.
+    // An icon per display, each naming itself in its tooltip.
     displaySwitch_ = std::make_shared<UltraCanvasSegmentedControl>("appsDisplay");
     displaySwitch_->SetWidthMode(SegmentWidthMode::FitContent);
     {
         SegmentedControlStyle style = displaySwitch_->GetStyle();
-        style.paddingHorizontal = 14;
+        style.paddingHorizontal = 10;
+        style.iconAsMask = true;  // the icons in the segments' text colour
         displaySwitch_->SetStyle(style);
     }
     displaySwitch_->size.height = CSSLayout::Dimension::Px(28);
-    // Group boxes, cards, the tree: in this order.
-    displaySwitch_->AddSegment(Tr("Group boxes"));
-    displaySwitch_->AddSegment(Tr("Cards"));
-    displaySwitch_->AddSegment(Tr("Tree"));
-    displaySwitch_->SetSelectedIndex(display_ == "groups" ? 0 : display_ == "tree" ? 2 : 1);
-    displaySwitch_->SetTooltip(Tr("The groups in titled boxes, a card per category, or the categories as a tree beside a list"));
+    // Cards, group boxes, the tree: in this order (DisplayIndex).
+    const std::string icons = GetResourcesDir() + "media/icons/menu/";
+    displaySwitch_->AddSegment("", NormalizePath(icons + "apps-cards.svg"));
+    displaySwitch_->AddSegment("", NormalizePath(icons + "apps-groups.svg"));
+    displaySwitch_->AddSegment("", NormalizePath(icons + "apps-tree.svg"));
+    displaySwitch_->SetSegmentTooltip(0, Tr("Cards: a card per category"));
+    displaySwitch_->SetSegmentTooltip(1, Tr("Group boxes: the groups in titled boxes"));
+    displaySwitch_->SetSegmentTooltip(2, Tr("Tree: the categories as a tree beside a list"));
+    displaySwitch_->SetSelectedIndex(DisplayIndex(display_));
     displaySwitch_->onSegmentSelected = [this](int index) {
-        SetDisplay(index == 0 ? "groups" : index == 2 ? "tree" : "cards");
+        SetDisplay(index == 1 ? "groups" : index == 2 ? "tree" : "cards");
     };
     displaySwitch_->layoutItem.SetFlexShrink(0.0f);
     head->AddChild(displaySwitch_);
@@ -291,6 +384,27 @@ void UltraDesktopAppStarter::Open() {
     status_->SetTextColor(Roles().inkMuted);
     status_->layoutItem.SetFlexShrink(0.0f);
     head->AddChild(status_);
+    // The launcher's settings (UOS-Settings > Launcher > Display), at the
+    // head's right end: a gear, drawn in the text colour.
+    if (hooks_.openSettings) {
+        settingsButton_ = std::make_shared<UltraCanvasButton>("appsSettings", 0, 0, 28, 28, "");
+        settingsButton_->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/menu/settings.svg"));
+        settingsButton_->SetIconSize(18, 18);
+        settingsButton_->SetUseIconAsMask(true);
+        settingsButton_->SetIconMaskColor(Roles().ink);
+        ButtonStyle style = settingsButton_->GetStyle();
+        style.normalColor = Colors::Transparent;
+        style.hoverColor = Roles().hover;
+        style.pressedColor = Roles().pressed;
+        style.borderWidth = 0;
+        style.cornerRadius = 6;
+        settingsButton_->SetStyle(style);
+        settingsButton_->SetTooltip(Tr("Settings of the Apps window"));
+        settingsButton_->layoutItem.SetFlexShrink(0.0f);
+        auto open = hooks_.openSettings;
+        settingsButton_->onClick = [open]() { open(); };
+        head->AddChild(settingsButton_);
+    }
     page->AddChild(head);
 
     body_ = CreateContainer("appsBody", 0, 0, 0, 0);
@@ -329,6 +443,11 @@ void UltraDesktopAppStarter::Open() {
     // and read again behind it when it is old; without one, the list is
     // read on a thread of its own.
     window_->Show();
+    // In front and active, as the desktop's panels are: shown alone, a
+    // window from a program Windows does not count as the foreground one
+    // (the Win key, caught by a hook; the activation gone elsewhere when
+    // this window was last closed) came up under the desktop's own window.
+    window_->RaiseAndFocus();
     filterBox_->SetFocus(true);
     // The look changes while the window is open (the desktop's Theme menu,
     // UOS-Settings, the host): the framework re-styles the elements that
@@ -338,6 +457,13 @@ void UltraDesktopAppStarter::Open() {
     }
     window_->InstallEventFilter("appsDrag", [this](const UCEvent& event) { return OnPointerEvent(event); },
                                 {UCEventType::MouseDown, UCEventType::MouseMove, UCEventType::MouseUp});
+    // Programs, shortcuts and desktop entries dragged in from a file manager
+    // or the desktop are added; the Delete key removes the focused tile's
+    // application.
+    window_->InstallEventFilter("appsDropIn", [this](const UCEvent& event) { return OnDropEvent(event); },
+                                {UCEventType::DragEnter, UCEventType::DragOver, UCEventType::Drop});
+    window_->InstallEventFilter("appsKeys", [this](const UCEvent& event) { return OnKeyEvent(event); },
+                                {UCEventType::KeyDown});
 
     // A host that brings its own list (Hooks::applications) is the only
     // source: nothing is read from disk, and the list kept between openings
@@ -363,7 +489,7 @@ void UltraDesktopAppStarter::Open() {
     }
     if (!fresh) {
         work_.Run<AppList>([]() { return ReadApplications(); }, [this](AppList apps) {
-            if (!SameApplications(apps, apps_)) ShowApps(std::move(apps));
+            if (!SameApplications(apps, sourceApps_)) ShowApps(std::move(apps));
         });
     }
 }
@@ -371,6 +497,13 @@ void UltraDesktopAppStarter::Open() {
 void UltraDesktopAppStarter::ApplyLook() {
     if (!open_ || !window_) return;
     if (status_) status_->SetTextColor(Roles().inkMuted);
+    if (settingsButton_) {
+        settingsButton_->SetIconMaskColor(Roles().ink);
+        ButtonStyle style = settingsButton_->GetStyle();
+        style.hoverColor = Roles().hover;
+        style.pressedColor = Roles().pressed;
+        settingsButton_->SetStyle(style);
+    }
     // The cards, the tiles, the tree's list and the drag label take the
     // theme as they are made: made again.
     HideDragLabel();
@@ -378,8 +511,18 @@ void UltraDesktopAppStarter::ApplyLook() {
     RebuildSoon();
 }
 
+void UltraDesktopAppStarter::SetCardLook(const std::string& cardStyle, int headingSize) {
+    const std::string style = cardStyle == "boxed" ? "boxed" : "classic";
+    if (style == hooks_.cardStyle && headingSize == hooks_.headingSize) return;
+    hooks_.cardStyle = style;
+    hooks_.headingSize = headingSize;
+    // Only the cards show either; the other displays take them when the
+    // person switches to the cards.
+    if (open_ && window_ && display_ == "cards") Rebuild();
+}
+
 void UltraDesktopAppStarter::SetDisplay(const std::string& display) {
-    const std::string chosen = display == "cards" || display == "tree" ? display : "groups";
+    const std::string chosen = ChosenDisplay(display);
     if (chosen == display_) return;
     display_ = chosen;
     if (hooks_.setDisplay) hooks_.setDisplay(display_);
@@ -390,13 +533,41 @@ void UltraDesktopAppStarter::SetDisplay(const std::string& display) {
     Rebuild();
 }
 
+void UltraDesktopAppStarter::SetOptions(const std::string& display, size_t splitAbove, size_t recentShown,
+                                        bool iconPlate) {
+    const std::string chosen = ChosenDisplay(display);
+    const bool displayChanged = chosen != display_;
+    if (!displayChanged && splitAbove == hooks_.splitAbove && recentShown == hooks_.recentShown &&
+        iconPlate == hooks_.iconPlate) {
+        return;
+    }
+    hooks_.display = chosen;
+    hooks_.splitAbove = splitAbove;
+    hooks_.recentShown = recentShown;
+    hooks_.iconPlate = iconPlate;
+    if (!open_ || !window_) return;
+    if (displayChanged) {
+        // As the window's own switch does it, but for telling the desktop,
+        // which is where this comes from.
+        display_ = chosen;
+        if (displaySwitch_) displaySwitch_->SetSelectedIndex(DisplayIndex(display_));
+        if (tilesScroll_) tilesScroll_->ScrollToVertical(0);
+    }
+    Rebuild();
+}
+
 void UltraDesktopAppStarter::Raise() {
-    if (window_) window_->RaiseAndFocus();
+    if (!window_) return;
+    // Minimised or under other windows, it comes back (RaiseAndFocus
+    // restores a minimised window), with the filter box ready to type in.
+    window_->RaiseAndFocus();
+    if (filterBox_) filterBox_->SetFocus(true);
 }
 
 void UltraDesktopAppStarter::ShowApps(AppList apps) {
     if (!open_ || !window_ || !apps) return;
-    apps_ = std::move(apps);
+    sourceApps_ = std::move(apps);
+    ComposeApps();
     Rebuild();
 }
 
@@ -449,6 +620,11 @@ void UltraDesktopAppStarter::Rebuild() {
         if (IsCategoryGroup(group.category)) shown += group.count;
     }
     status_->SetText(TrF("{0} of {1} applications", std::to_string(shown), std::to_string(apps_->size())));
+    // What was just added or removed says so, once, in place of the count.
+    if (!notice_.empty()) {
+        status_->SetText(notice_);
+        notice_.clear();
+    }
 
     // A pane is kept only while it is the thing on screen, there is
     // something to show in it and the theme has not changed under it.
@@ -497,7 +673,7 @@ float UltraDesktopAppStarter::BuildTiles(const std::vector<AppGroup>& groups) {
     // has not run yet, and FitWindow sizes the window before it does.
     int windowWidth = 0, windowHeight = 0;
     if (window_) window_->GetWindowSize(windowWidth, windowHeight);
-    const float pageWidth = static_cast<float>(windowWidth) - 2 * kPagePadding - kScrollbarRoom;
+    const float pageWidth = PageWidthOf(windowWidth);
     builtLines_ = LineLayoutOf(windowWidth);
     tileNo_ = 0;
     const float height = display_ == "groups" ? BuildGroupBoxes(scroll, groups, pageWidth)
@@ -513,15 +689,28 @@ float UltraDesktopAppStarter::BuildTiles(const std::vector<AppGroup>& groups) {
     return height;
 }
 
+float UltraDesktopAppStarter::PageWidthOf(int windowWidth) const {
+    // The window less the page's padding, the scrolling area's own track -
+    // its vertical scrollbar is always there, and the children are laid out
+    // clear of it - and the gap each card and row leaves beside that. (The
+    // track was not counted until the grid needed the width to the pixel: a
+    // line was reckoned 16 px wider than it was, and a tile too many.)
+    const float track = tilesScroll_
+            ? static_cast<float>(tilesScroll_->GetContainerStyle().scrollbarStyle.trackSize) : 0.0f;
+    return static_cast<float>(windowWidth) - 2 * kPagePadding - track - kScrollbarGap;
+}
+
 int UltraDesktopAppStarter::LineLayoutOf(int windowWidth) const {
-    const float pageWidth = static_cast<float>(windowWidth) - 2 * kPagePadding - kScrollbarRoom;
+    const float pageWidth = PageWidthOf(windowWidth);
     if (display_ != "groups") return TilesPerLine(pageWidth);
-    return BoxTilesPerLine(pageWidth) * 1000 + BoxTilesPerLine((pageWidth - kCardGap) / 2);
+    // The group boxes' tiles are as wide as the window lets them be, so
+    // every other width is another layout.
+    return windowWidth;
 }
 
 float UltraDesktopAppStarter::BuildCards(UltraCanvasContainer* scroll, const std::vector<AppGroup>& groups,
                                          float cardWidth) {
-    const int perLine = TilesPerLine(cardWidth);
+    const TileGrid grid = CardGrid(cardWidth);
     float cardsHeight = 0;
     const ThemeRoles& roles = Roles();
     for (const AppGroup& group : groups) {
@@ -531,7 +720,7 @@ float UltraDesktopAppStarter::BuildCards(UltraCanvasContainer* scroll, const std
         card->SetBackgroundColor(roles.panel);
         card->SetBorders(1, roles.line, kCardRadius);
         card->SetPadding(kCardPadding, kColumnGap, kCardPadding, 0);
-        card->SetMargin(0, kScrollbarRoom, 0, 0);
+        card->SetMargin(0, kScrollbarGap, 0, 0);
         if (IsCategoryGroup(group.category)) dropZones_.push_back({card.get(), group.key});
 
         // The bar at the left edge, in the category's colour.
@@ -549,7 +738,8 @@ float UltraDesktopAppStarter::BuildCards(UltraCanvasContainer* scroll, const std
                       .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
         titles->size.width = CSSLayout::Dimension::Px(kTitleWidth);
         titles->layoutItem.SetFlexShrink(0.0f).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto title = MakeHeading("appsTitle:" + group.key, AppGroupDisplayName(group), 16, roles.ink);
+        auto title = MakeHeading("appsTitle:" + group.key, AppGroupDisplayName(group),
+                                 static_cast<float>(std::clamp(hooks_.headingSize, 8, 32)), roles.ink);
         title->SetWrap(TextWrap::WrapWord);
         title->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
         titles->AddChild(title);
@@ -564,11 +754,12 @@ float UltraDesktopAppStarter::BuildCards(UltraCanvasContainer* scroll, const std
 
         // Its applications, to the right of the name.
         auto tiles = CreateContainer("appsSections:" + group.key, 0, 0, 0, 0);
-        tiles->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap, kSectionGap)
+        tiles->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap)   // the gaps: AddSections
                      .SetFlexAlignItems(CSSLayout::AlignItems::Start)
                      .SetFlexAlignContent(CSSLayout::AlignContent::Center);
         tiles->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-        const float tilesHeight = AddSections(tiles.get(), group, perLine);
+        const float tilesHeight = AddSections(tiles.get(), group, grid.tile, grid.gap, grid.perLine,
+                                              hooks_.cardStyle == "boxed");
         card->AddChild(tiles);
         scroll->AddChild(card);
         if (cardsHeight > 0) cardsHeight += kCardGap;
@@ -609,15 +800,16 @@ float UltraDesktopAppStarter::BuildGroupBoxes(UltraCanvasContainer* scroll, cons
     look.cornerRadius = 4.0f;
     look.titleFont.fontSize = 12.0f;
 
+    // One grid of columns for every box: a box across the window holds
+    // twice the columns of one of two side by side, at the same places.
+    const TileGrid grid = BoxGrid(pageWidth);
     float height = 0;
     for (size_t r = 0; r < rows.size(); ++r) {
         auto row = CreateContainer("appsRow:" + std::to_string(r), 0, 0, 0, 0);
         row->layout.SetFlexRow().SetFlexGap(kCardGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
         row->layoutItem.SetFlexShrink(0.0f);
-        row->SetMargin(0, kScrollbarRoom, 0, 0);
-        const size_t across = rows[r].size();
-        const float boxWidth = (pageWidth - static_cast<float>(across - 1) * kCardGap) / static_cast<float>(across);
-        const int perLine = BoxTilesPerLine(boxWidth);
+        row->SetMargin(0, kScrollbarGap, 0, 0);
+        const int perLine = rows[r].size() > 1 ? grid.perLine : 2 * grid.perLine;
         float rowHeight = 0;
         for (const AppGroup* group : rows[r]) {
             const std::string title = group->category == AppCategory::Recent ? Tr("Recently used apps")
@@ -625,13 +817,13 @@ float UltraDesktopAppStarter::BuildGroupBoxes(UltraCanvasContainer* scroll, cons
             auto box = std::make_shared<UltraCanvasGroupBox>("appsBox:" + group->key, title);
             box->SetFrameStyle(GroupBoxFrameStyle::Header);
             box->SetVisualStyle(look);
-            box->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap, kSectionGap)
+            box->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap)   // the gaps: AddSections
                        .SetFlexAlignItems(CSSLayout::AlignItems::Start)
                        .SetFlexAlignContent(CSSLayout::AlignContent::Start);
             box->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
             box->SetTooltip(TrN("1 app", "{n} apps", static_cast<long long>(group->count)));
             if (IsCategoryGroup(group->category)) dropZones_.push_back({box.get(), group->key});
-            const float tilesHeight = AddSections(box.get(), *group, perLine);
+            const float tilesHeight = AddSections(box.get(), *group, grid.tile, grid.gap, perLine);
             rowHeight = std::max(rowHeight, tilesHeight + kBoxHeader + 2 * kBoxPadding + 2);
             row->AddChild(box);
         }
@@ -642,79 +834,183 @@ float UltraDesktopAppStarter::BuildGroupBoxes(UltraCanvasContainer* scroll, cons
     return height;
 }
 
-float UltraDesktopAppStarter::AddSections(UltraCanvasContainer* into, const AppGroup& group, int perLine) {
+float UltraDesktopAppStarter::AddSections(UltraCanvasContainer* into, const AppGroup& group, float tileWidth,
+                                          float gap, int perLine, bool boxed) {
     // A grid of tiles - or, where the category is split, one grid under
     // each sub-category's heading, the sub-categories side by side for as
     // long as a line holds them, so three of one application each take one
-    // line and not three. The lines the sub-categories fall into are worked
-    // out as the layout will break them: `lineUsed` of `lineRoom` taken, the
-    // line `lineHeight` high.
+    // line and not three. Each takes the columns its tiles stand in and the
+    // next one starts a gap after it, on a column again: every tile of the
+    // group stands in one of `perLine` columns, whichever sub-category it
+    // belongs to. (Each used to be as wide as its heading at least, 140 px,
+    // and 12 px from the next, so the tiles of one line stood between those
+    // of the line above.) The lines the sub-categories fall into are worked
+    // out as the layout will break them: `lineColumns` of the line's columns
+    // taken, the line `lineHeight` high.
+    //
+    // A sub-category's block is wider than its tiles by `reach`, most of the
+    // gap to the next column, and the blocks are that much closer together:
+    // the next one still starts on a column, and the heading - as wide as
+    // its block, less its indent - has the room a name over a single tile
+    // needs most, kSubHeadingClear short of the next heading. The block
+    // that fills its line reaches no further than its tiles, which is where
+    // the card or the box ends.
     const ThemeRoles& roles = Roles();
-    const float lineRoom = static_cast<float>(perLine) * (kTileWidth + kGap) - kGap;
-    float tilesHeight = 0, lineUsed = 0, lineHeight = 0;
+    TileGrid grid;
+    grid.tile = tileWidth;
+    grid.gap = gap;
+    grid.perLine = std::max(1, perLine);
+    if (boxed) return AddBoxedSections(into, group, grid.tile, grid.gap, grid.perLine);
+    const float between = std::min(grid.gap, std::max(0.0f, kSubHeadingClear - kSubHeadingIndent));
+    const float reach = grid.gap - between;
+    into->layout.SetFlexGap(kGap, between);
+    float tilesHeight = 0, lineHeight = 0;
+    int lineColumns = 0;
     for (size_t s = 0; s < group.sections.size(); ++s) {
         const AppSection& section = group.sections[s];
-        const int across = std::min(perLine, static_cast<int>(section.apps.size()));
-        const int lines = (static_cast<int>(section.apps.size()) + perLine - 1) / perLine;
-        float sectionWidth = static_cast<float>(across) * (kTileWidth + kGap) - kGap;
+        const int count = static_cast<int>(section.apps.size());
+        const int columns = std::max(1, std::min(grid.perLine, count));
+        const int lines = (count + grid.perLine - 1) / grid.perLine;
+        const float tilesWidth = grid.Span(columns);
         float sectionHeight = static_cast<float>(lines) * (kTileHeight + kGap) - kGap;
         const bool titled = !section.title.empty();
-        if (titled) {
-            sectionWidth = std::min(lineRoom, std::max(sectionWidth, kSectionMinWidth));
-            sectionHeight += kSubHeadingHeight;
-        }
-        if (lineUsed > 0 && lineUsed + kSectionGap + sectionWidth > lineRoom) {
+        if (titled) sectionHeight += kSubHeadingHeight;
+        if (lineColumns > 0 && lineColumns + columns > grid.perLine) {
             tilesHeight += lineHeight + kGap;
-            lineUsed = 0;
+            lineColumns = 0;
             lineHeight = 0;
         }
-        lineUsed += (lineUsed > 0 ? kSectionGap : 0) + sectionWidth;
+        lineColumns += columns;
         lineHeight = std::max(lineHeight, sectionHeight);
+        const float sectionWidth = tilesWidth + (lineColumns >= grid.perLine ? 0.0f : reach);
 
         auto part = CreateContainer("appsSection:" + group.key + ":" + std::to_string(s), 0, 0, 0, 0);
         part->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-        // As wide as `perLine` tiles: the lines are where the window's width
-        // puts them, and a resize that changes that builds them again
+        // Its tiles' columns wide, and `reach`: the lines are where the
+        // window's width puts them, and a resize that changes that builds
+        // them again
         // (LineLayoutOf), so a group that no longer fits on one line - the
         // suite's, in a narrow window - takes another.
         part->size.width = CSSLayout::Dimension::Px(sectionWidth);
         part->layoutItem.SetFlexShrink(0.0f);
         if (titled) {
-            auto sub = MakeHeading("appsSub:" + group.key + ":" + std::to_string(s),
-                                   AppSubcategoryDisplayName(section.title), 12, roles.inkMuted);
+            // Longer than its block the heading ends in an ellipsis, and the
+            // tooltip has it whole.
+            const std::string title = AppSubcategoryDisplayName(section.title);
+            auto sub = MakeHeading("appsSub:" + group.key + ":" + std::to_string(s), title, 12, roles.inkMuted);
             sub->size.height = CSSLayout::Dimension::Px(kSubHeadingHeight);
-            sub->SetMargin(0, 0, 0, 8);
+            sub->SetMargin(0, 0, 0, kSubHeadingIndent);
+            sub->SetTooltip(title);
             part->AddChild(sub);
         }
-        auto grid = CreateContainer("appsGrid:" + group.key + ":" + std::to_string(s), 0, 0, 0, 0);
-        grid->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap)
-                    .SetFlexAlignItems(CSSLayout::AlignItems::Start);
-        grid->layoutItem.SetFlexShrink(0.0f);
-        grid->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        for (size_t index : section.apps) grid->AddChild(MakeTile(index));
-        part->AddChild(grid);
+        auto tiles = CreateContainer("appsGrid:" + group.key + ":" + std::to_string(s), 0, 0, 0, 0);
+        tiles->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap, grid.gap)
+                     .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        tiles->layoutItem.SetFlexShrink(0.0f);
+        tiles->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
+        tiles->size.width = CSSLayout::Dimension::Px(tilesWidth);
+        for (size_t index : section.apps) tiles->AddChild(MakeTile(index, grid.tile));
+        part->AddChild(tiles);
         into->AddChild(part);
     }
     return tilesHeight + lineHeight;
 }
 
-std::shared_ptr<UltraCanvasContainer> UltraDesktopAppStarter::MakeTile(size_t index) {
+float UltraDesktopAppStarter::AddBoxedSections(UltraCanvasContainer* into, const AppGroup& group,
+                                               float tileWidth, float gap, int perLine) {
+    // Each sub-category in a box of its own - the window's ground lifted
+    // halfway to the card, so a little lighter than the window around the
+    // card and set off from the card itself, with a hairline - its name
+    // small on top. A box is its tiles' columns wide and its padding; the
+    // boxes stand side by side, kSubBoxGap apart, as many as the width of
+    // `perLine` columns holds, and they are not held to the card's columns.
+    // A section without a name (a group that is not split) has no box.
+    const ThemeRoles& roles = Roles();
+    TileGrid grid;
+    grid.tile = tileWidth;
+    grid.gap = gap;
+    grid.perLine = std::max(1, perLine);
+    const float room = grid.Span(grid.perLine);
+    const float chrome = 2 * kSubBoxPad + 2;   // the padding and the hairlines across a box
+    const Color fill = roles.ground.Blend(roles.panel, 0.5f);
+    into->layout.SetFlexGap(kSubBoxGap, kSubBoxGap);
+    float tilesHeight = 0, lineHeight = 0, lineWidth = 0;
+    for (size_t s = 0; s < group.sections.size(); ++s) {
+        const AppSection& section = group.sections[s];
+        const bool titled = !section.title.empty();
+        const int count = static_cast<int>(section.apps.size());
+        // As many columns as the line holds with the box around them.
+        const int most = titled
+                ? std::max(1, static_cast<int>((room - chrome + grid.gap) / grid.Pitch()))
+                : grid.perLine;
+        const int columns = std::max(1, std::min(most, count));
+        const int lines = (count + columns - 1) / columns;
+        const float tilesWidth = grid.Span(columns);
+        const float width = tilesWidth + (titled ? chrome : 0.0f);
+        float height = static_cast<float>(lines) * (kTileHeight + kGap) - kGap;
+        if (titled) height += kSubBoxTitle + kSubBoxPad + 2;
+        if (lineWidth > 0 && lineWidth + kSubBoxGap + width > room) {
+            tilesHeight += lineHeight + kSubBoxGap;
+            lineWidth = 0;
+            lineHeight = 0;
+        }
+        lineWidth += (lineWidth > 0 ? kSubBoxGap : 0.0f) + width;
+        lineHeight = std::max(lineHeight, height);
+
+        const std::string id = group.key + ":" + std::to_string(s);
+        auto part = CreateContainer("appsSection:" + id, 0, 0, 0, 0);
+        part->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        part->size.width = CSSLayout::Dimension::Px(width);
+        part->layoutItem.SetFlexShrink(0.0f);
+        if (titled) {
+            part->SetBackgroundColor(fill);
+            part->SetBorders(1, roles.line, kSubBoxRadius);
+            part->SetPadding(0, kSubBoxPad, kSubBoxPad, kSubBoxPad);
+            const std::string title = AppSubcategoryDisplayName(section.title);
+            auto sub = CreateLabel("appsSub:" + id, title);
+            sub->SetFontSize(kSubBoxTitleSize);
+            sub->SetFontWeight(FontWeight::Bold);
+            sub->SetTextColor(roles.inkMuted);
+            sub->SetAlignment(TextAlignment::Center, VerticalAlignment::Middle);
+            sub->size.height = CSSLayout::Dimension::Px(kSubBoxTitle);
+            sub->layoutItem.SetFlexShrink(0.0f);
+            sub->SetTooltip(title);
+            part->AddChild(sub);
+        }
+        auto tiles = CreateContainer("appsGrid:" + id, 0, 0, 0, 0);
+        tiles->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap, grid.gap)
+                     .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        tiles->layoutItem.SetFlexShrink(0.0f);
+        tiles->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
+        tiles->size.width = CSSLayout::Dimension::Px(tilesWidth);
+        for (size_t index : section.apps) tiles->AddChild(MakeTile(index, grid.tile));
+        part->AddChild(tiles);
+        into->AddChild(part);
+    }
+    return tilesHeight + lineHeight;
+}
+
+std::shared_ptr<UltraCanvasContainer> UltraDesktopAppStarter::MakeTile(size_t index, float width) {
     const ThemeRoles& roles = Roles();
     const UCDesktopEntry& entry = (*apps_)[index];
     const std::string no = std::to_string(tileNo_++);
-    // A tile is two elements, one over the other: the plate the icon stands
-    // on, and a button the size of the whole tile with no fill of its own,
-    // which draws the icon and the name and takes the pointer, the keyboard
-    // and the tooltip.
-    auto tile = CreateContainer("appTile:" + no, 0, 0, kTileWidth, kTileHeight);
+    // A tile is a button the size of the whole tile with no fill of its
+    // own, which draws the icon and the name and takes the pointer, the
+    // keyboard and the tooltip - and, where the person chose it
+    // (Hooks::iconPlate), under the button the plate the icon stands on: a
+    // light rounded square, white in the light look. The icon is in the same
+    // place either way.
+    auto tile = CreateContainer("appTile:" + no, 0, 0, width, kTileHeight);
     tile->layoutItem.SetFlexShrink(0.0f);
-    auto plate = CreateContainer("appPlate:" + no, 0, 0, kPlate, kPlate);
-    plate->SetBackgroundColor(roles.raised);
-    plate->SetBorders(1, roles.line, kPlateRadius);
-    plate->SetElementAbsolutePosition(Point2Df((kTileWidth - kPlate) / 2, kPlateTop));
-    tile->AddChild(plate);
+    if (hooks_.iconPlate) {
+        auto plate = CreateContainer("appPlate:" + no, 0, 0, kPlate, kPlate);
+        plate->SetBackgroundColor(roles.raised);
+        plate->SetBorders(1, roles.line, kPlateRadius);
+        plate->SetElementAbsolutePosition(Point2Df((width - kPlate) / 2, kPlateTop));
+        tile->AddChild(plate);
+    }
 
-    auto button = std::make_shared<UltraCanvasButton>("app:" + no, 0, 0, kTileWidth, kTileHeight,
+    auto button = std::make_shared<UltraCanvasButton>("app:" + no, 0, 0, width, kTileHeight,
                                                       TileCaption(entry.name));
     if (!entry.iconFile.empty()) {
         button->SetIcon(entry.iconFile);
@@ -723,7 +1019,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopAppStarter::MakeTile(size_t in
     }
     ButtonStyle style = button->GetStyle();
     style.normalColor = Colors::Transparent;
-    // Over the plate, so a fill that lets it show through.
+    // Over the plate where there is one, so a fill that lets it show through.
     style.hoverColor = Color(roles.accent.r, roles.accent.g, roles.accent.b, 36);
     style.pressedColor = Color(roles.accent.r, roles.accent.g, roles.accent.b, 64);
     style.normalTextColor = roles.ink;
@@ -732,7 +1028,9 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopAppStarter::MakeTile(size_t in
     style.borderWidth = 0;
     style.cornerRadius = kPlateRadius;
     style.fontSize = 11;
-    style.fontWeight = FontWeight::Bold;
+    // The regular weight: bold is the headings' (a category, a
+    // sub-category), and a windowful of bold names read as all headings.
+    style.fontWeight = FontWeight::Normal;
     // From the plate's foot to the name.
     style.iconSpacing = static_cast<int>((kPlate - kTileIcon) / 2 + 4);
     // The whole name, on the two lines the tile holds - a long word
@@ -913,6 +1211,21 @@ void UltraDesktopAppStarter::ShowAppMenu(const UCDesktopEntry& entry, int window
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(entry.name));
     menu_->AddItem(MenuItemData::Action(Tr("Open"), [this, entry]() { Launch(entry); }));
+    if (UltraCanvasDesktopShell::CanLaunchAsAdministrator() && entry.appUserModelId.empty()) {
+        menu_->AddItem(MenuItemData::Action(Tr("Run as administrator"), [this, entry]() {
+            DesktopLaunchOptions options = hooks_.startOptions ? hooks_.startOptions(KeyOf(entry)) : DesktopLaunchOptions();
+            options.asAdministrator = true;
+            std::string error;
+            const bool started = hooks_.launch ? hooks_.launch(entry, options, &error)
+                                               : UltraCanvasDesktopShell::LaunchApplication(entry, {}, options, &error);
+            if (!started) {
+                if (status_) status_->SetText(TrF("Could not start {0}: {1}", entry.name, error));
+                return;
+            }
+            if (hooks_.started) hooks_.started(entry);
+            if (window_) window_->Close();
+        }));
+    }
     if (hooks_.isPinned && hooks_.setPinned) {
         const bool pinned = hooks_.isPinned(entry);
         menu_->AddItem(MenuItemData::Action(pinned ? Tr("Unpin from taskbar") : Tr("Pin to taskbar"),
@@ -962,6 +1275,12 @@ void UltraDesktopAppStarter::ShowAppMenu(const UCDesktopEntry& entry, int window
             menu_->AddItem(MenuItemData::Action(TrF("Back to {0}", title), [this, entry]() { MoveApp(entry, ""); }));
         }
     }
+    if (hooks_.hide || hooks_.removeAdded) {
+        menu_->AddItem(MenuItemData::Separator());
+        menu_->AddItem(MenuItemData::Action(Tr("Remove from Apps window"), [this, entry]() { RemoveApp(entry); }));
+    }
+    menu_->AddItem(MenuItemData::Separator());
+    menu_->AddItem(MenuItemData::Action(Tr("Properties..."), [this, entry]() { ShowProperties(entry); }));
     PopupElementSettings settings;
     menu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
 }
@@ -1114,9 +1433,147 @@ bool UltraDesktopAppStarter::OnPointerEvent(const UCEvent& event) {
     }
 }
 
+std::string UltraDesktopAppStarter::KeyOf(const UCDesktopEntry& entry) const {
+    return hooks_.keyOf ? hooks_.keyOf(entry) : entry.exec + "|" + entry.name;
+}
+
+void UltraDesktopAppStarter::ComposeApps() {
+    if (!sourceApps_) return;
+    std::set<std::string> hidden;
+    if (hooks_.hidden) {
+        for (const std::string& key : hooks_.hidden()) hidden.insert(key);
+    }
+    auto list = std::make_shared<std::vector<UCDesktopEntry>>();
+    list->reserve(sourceApps_->size());
+    std::set<std::string> keys;
+    for (const UCDesktopEntry& entry : *sourceApps_) {
+        const std::string key = KeyOf(entry);
+        if (hidden.count(key)) continue;
+        keys.insert(key);
+        list->push_back(entry);
+    }
+    // The dropped ones: made into entries once (an icon may be read from the
+    // file), each listed unless it is installed already or was hidden.
+    addedPathOf_.clear();
+    bool addedAny = false;
+    if (hooks_.added) {
+        for (const std::string& path : hooks_.added()) {
+            auto made = addedEntries_.find(path);
+            if (made == addedEntries_.end()) {
+                UCDesktopEntry entry;
+                if (!UltraCanvasDesktopShell::ApplicationEntryFromFile(path, entry, kTileIcon)) continue;
+                made = addedEntries_.emplace(path, std::move(entry)).first;
+            }
+            const std::string key = KeyOf(made->second);
+            if (hidden.count(key) || !keys.insert(key).second) continue;
+            addedPathOf_[key] = path;
+            list->push_back(made->second);
+            addedAny = true;
+        }
+    }
+    if (addedAny) {
+        // Among the installed ones, by name, as they are read.
+        std::stable_sort(list->begin(), list->end(), [](const UCDesktopEntry& a, const UCDesktopEntry& b) {
+            return Lower(a.name) < Lower(b.name);
+        });
+    }
+    apps_ = list;
+}
+
+int UltraDesktopAppStarter::AddFiles(const std::vector<std::string>& paths, const std::string& groupKey) {
+    int added = 0;
+    std::vector<std::string> refused;
+    for (const std::string& path : paths) {
+        UCDesktopEntry entry;
+        if (!UltraCanvasDesktopShell::ApplicationEntryFromFile(path, entry, kTileIcon)) {
+            refused.push_back(PathToUtf8(PathFromUtf8(path).filename()));
+            continue;
+        }
+        addedEntries_[path] = entry;
+        if (hooks_.add) hooks_.add(path);
+        // Dropped on a category: there, as a drag between categories puts it.
+        if (!groupKey.empty() && hooks_.setMoved) hooks_.setMoved(KeyOf(entry), groupKey);
+        ++added;
+    }
+    if (added > 0) {
+        ComposeApps();
+        RebuildSoon();
+    }
+    if (status_ && (added > 0 || !refused.empty())) {
+        // Both halves of a mixed drop: what was added, and what was not.
+        std::string text;
+        if (added > 0) text = TrN("1 application added", "{n} applications added", static_cast<long long>(added));
+        if (!refused.empty()) {
+            std::string names;
+            for (const std::string& name : refused) names += (names.empty() ? "" : ", ") + name;
+            text += (text.empty() ? "" : " · ") + TrF("Not an application: {0}", names);
+        }
+        // Kept through the rebuild only when one comes (something added).
+        notice_ = added > 0 ? text : std::string();
+        status_->SetText(text);
+    }
+    return added;
+}
+
+void UltraDesktopAppStarter::RemoveApp(const UCDesktopEntry& entry) {
+    const std::string key = KeyOf(entry);
+    const auto added = addedPathOf_.find(key);
+    if (added != addedPathOf_.end() && hooks_.removeAdded) {
+        hooks_.removeAdded(added->second);
+        addedEntries_.erase(added->second);
+    } else if (hooks_.hide) {
+        hooks_.hide(key);
+    } else {
+        return;
+    }
+    ComposeApps();
+    RebuildSoon();
+    notice_ = TrF("{0} removed from the Apps window", entry.name);
+    if (status_) status_->SetText(notice_);
+}
+
+void UltraDesktopAppStarter::ShowProperties(const UCDesktopEntry& entry) {
+    if (!window_) return;
+    if (properties_ && properties_->IsCreated()) properties_->Close();
+    AppPropertiesRequest request;
+    request.entry = entry;
+    const std::string key = KeyOf(entry);
+    if (hooks_.startOptions) request.options = hooks_.startOptions(key);
+    request.added = addedPathOf_.count(key) > 0;
+    if (hooks_.setStartOptions) {
+        auto set = hooks_.setStartOptions;
+        request.onSave = [set, key](const DesktopLaunchOptions& options) { set(key, options); };
+    }
+    properties_ = ShowAppProperties(window_.get(), request);
+}
+
+bool UltraDesktopAppStarter::OnDropEvent(const UCEvent& event) {
+    if (event.type == UCEventType::DragEnter || event.type == UCEventType::DragOver) return true;
+    if (event.type != UCEventType::Drop || event.droppedFiles.empty()) return false;
+    const Point2Df point(static_cast<float>(event.pointerWindow.x), static_cast<float>(event.pointerWindow.y));
+    AddFiles(event.droppedFiles, GroupAt(point));
+    return true;
+}
+
+bool UltraDesktopAppStarter::OnKeyEvent(const UCEvent& event) {
+    if (event.virtualKey != UCKeys::Delete || !window_ || !apps_) return false;
+    UltraCanvasUIElement* focused = window_->GetFocusedElement();
+    if (!focused) return false;
+    for (const auto& [tile, index] : tileApps_) {
+        if (focused == tile || focused->GetParentContainer() == tile) {
+            RemoveApp((*apps_)[index]);
+            return true;
+        }
+    }
+    return false;
+}
+
 void UltraDesktopAppStarter::Launch(const UCDesktopEntry& entry) {
     std::string error;
-    if (!UltraCanvasDesktopShell::LaunchApplication(entry, {}, &error)) {
+    const DesktopLaunchOptions options = hooks_.startOptions ? hooks_.startOptions(KeyOf(entry)) : DesktopLaunchOptions();
+    const bool started = hooks_.launch ? hooks_.launch(entry, options, &error)
+                                       : UltraCanvasDesktopShell::LaunchApplication(entry, {}, options, &error);
+    if (!started) {
         debugOutput << "UltraDesktop: could not start " << entry.name << ": " << error << std::endl;
         if (status_) status_->SetText(TrF("Could not start {0}: {1}", entry.name, error));
         return;

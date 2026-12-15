@@ -1,9 +1,11 @@
 // OS/iOS/UltraCanvasiOSWindow.mm
 // iOS window implementation for UltraCanvas Framework.
+// Version: 1.2.0 - one of the application's stack of windows: presents only while it has the screen;
+//                  Show and RaiseAndFocus put it on top; the margins' colour is the view's, not a window's
 // Version: 1.1.0 - the frame shown inside the safe area (the view's content layer), the margins in its edge colour
 // Version: 1.0.1 - the bitmap info's two enums combined without a mixed-enum warning
 // Version: 1.0.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -44,6 +46,11 @@ namespace UltraCanvas {
         CALayer* ContentLayer() {
             return (__bridge CALayer*)GetiOSContentLayer();
         }
+
+        // The margins' colour as last set, 0xRRGGBB; none yet. The view's,
+        // not a window's: the window that has the screen sets it, and one
+        // uncovered later must set its own again.
+        uint32_t g_marginColor = 0xFFFFFFFFu;
     }
 
     void* GetiOSRootView() { return (__bridge void*)g_rootView; }
@@ -90,13 +97,26 @@ namespace UltraCanvas {
             rootView = nullptr;
             return false;
         }
+        // One of the windows on the view: the screen is its once it is shown
+        // (UltraCanvasiOSApplication::ScreenWindowRaised).
+        if (auto* application = UltraCanvasiOSApplication::GetInstance()) {
+            application->ScreenWindowCreated(this);
+        }
         return true;
     }
 
     void UltraCanvasiOSWindow::DestroyNative() {
+        // Out of the stack: the window beneath has the screen again, and is
+        // drawn again.
+        auto* application = UltraCanvasiOSApplication::GetInstance();
+        if (application) application->ScreenWindowDestroyed(this);
         DestroyNativeCairoSurface();
-        if (CALayer* content = ContentLayer()) {
-            content.contents = nil;
+        // The layer keeps this window's last frame until the one beneath
+        // presents its own; with no window left to, it shows nothing.
+        if (!application || !application->AnyWindowOnScreen()) {
+            if (CALayer* content = ContentLayer()) {
+                content.contents = nil;
+            }
         }
         rootView = nullptr;   // borrowed from the view controller, never released here
     }
@@ -166,6 +186,11 @@ namespace UltraCanvas {
     void UltraCanvasiOSWindow::PresentSurface() {
         CALayer* content = ContentLayer();
         if (!nativeSurface || !content) return;
+        // Another window covers this one: what it draws meanwhile stays in
+        // its own surface, and is presented whole when the screen is its
+        // again. Presented now, it would replace the window on top.
+        auto* application = UltraCanvasiOSApplication::GetInstance();
+        if (application && !application->HasScreen(this)) return;
 
         auto* surface = static_cast<cairo_surface_t*>(nativeSurface);
         cairo_surface_flush(surface);
@@ -209,8 +234,8 @@ namespace UltraCanvas {
             // part of it. xRGB in a native-endian word: B, G, R on arm64.
             const uint8_t blue = data[0], green = data[1], red = data[2];
             const uint32_t edge = (uint32_t(red) << 16) | (uint32_t(green) << 8) | blue;
-            if (edge != marginColor) {
-                marginColor = edge;
+            if (edge != g_marginColor) {
+                g_marginColor = edge;
                 SetiOSMarginColor(red, green, blue);
             }
         }
@@ -254,6 +279,10 @@ namespace UltraCanvas {
     void UltraCanvasiOSWindow::Show() {
         if (!_created || _windowVisible) return;
         _windowVisible = true;
+        // On the phone a window shown is the one seen: on top of the rest.
+        if (auto* application = UltraCanvasiOSApplication::GetInstance()) {
+            application->ScreenWindowRaised(this);
+        }
         HandleWindowShown();
         if (onWindowShow) onWindowShow();
         AddDirtyRectangle(Rect2Di(0, 0, config_.width, config_.height));
@@ -263,11 +292,22 @@ namespace UltraCanvas {
     void UltraCanvasiOSWindow::Hide() {
         if (!_created || !_windowVisible) return;
         _windowVisible = false;
+        // The one beneath has the screen.
+        if (auto* application = UltraCanvasiOSApplication::GetInstance()) {
+            application->ScreenWindowHidden(this);
+        }
         HandleWindowHidden();
         if (onWindowHide) onWindowHide();
     }
 
-    void UltraCanvasiOSWindow::RaiseAndFocus() {}
+    void UltraCanvasiOSWindow::RaiseAndFocus() {
+        // To the top of the stack: a modal dialog the application raises
+        // over a window that was shown after it.
+        if (!_created) return;
+        if (auto* application = UltraCanvasiOSApplication::GetInstance()) {
+            application->ScreenWindowRaised(this);
+        }
+    }
     void UltraCanvasiOSWindow::SetWindowTitle(const std::string& title) {
         config_.title = title;   // no title bar; kept for GetWindowTitle()
     }

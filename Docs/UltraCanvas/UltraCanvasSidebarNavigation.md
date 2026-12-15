@@ -7,6 +7,7 @@
 - [Sections, items and badges](#sections-items-and-badges)
 - [Keyboard and mouse](#keyboard-and-mouse)
 - [Compact mode](#compact-mode)
+- [Icons on a dark look](#icons-on-a-dark-look)
 - [Key API](#key-api)
 - [Following the theme](#following-the-theme)
 - [Notes](#notes)
@@ -78,6 +79,26 @@ saved state).
 `compactWidth` wide; section headers shrink to a thin separator.
 `onCompactChanged` reports the switch, so a window can remember it.
 
+## Icons on a dark look
+
+An icon is drawn as the picture it is. A set of black line icons does not
+show on a dark column, so `SetIconsAsMask(true)` (or
+`SidebarStyle::iconsAsMask`) draws every icon as a mask in its item's text
+colour instead: ink, the selected item's ink, faint when disabled - under any
+look. A coloured icon would lose its colours that way: leave the setting off
+for a set of those, and where one coloured icon sits among line icons, keep it
+as it is with `SetItemIconInOwnColors(id, true)` (or
+`SidebarItem::iconInOwnColors`). `SetIconsAsMask` is not a `SetStyle`, so the
+sidebar keeps following the theme.
+
+```cpp
+auto nav = UltraCanvas::CreateSidebarNavigation("nav");
+nav->AddItem("models", "Models", "media/icons/list-check.svg");
+nav->AddItem("uploads", "Uploads", "media/icons/folder-download.svg");
+nav->SetIconsAsMask(true);
+nav->SetItemIconInOwnColors("uploads", true);   // a coloured folder stays coloured
+```
+
 ## Key API
 ```cpp
 int  AddSection(const std::string& title);
@@ -91,6 +112,7 @@ void SetBadgeText(const std::string& id, const std::string& text);
 void SetItemEnabled(const std::string& id, bool enabled);
 void SetItemLabel(const std::string& id, const std::string& label);
 void SetItemIcon(const std::string& id, const std::string& iconPath);
+void SetItemIconInOwnColors(const std::string& id, bool ownColors);
 void SetItemTooltip(const std::string& id, const std::string& tooltip);
 bool Select(const std::string& id, bool fireCallback = true);
 const std::string& GetSelectedId() const;
@@ -101,6 +123,8 @@ bool IsCompact() const;
 float PreferredWidth() const;
 float ContentHeight() const;
 void SetStyle(const SidebarStyle& newStyle);
+void SetIconsAsMask(bool asMask);
+bool GetIconsAsMask() const;
 Rect2Df ItemRect(const std::string& id) const;
 ```
 

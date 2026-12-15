@@ -10,11 +10,16 @@
 //   UOS-Localisation                       the last language set, first application
 //   UOS-Localisation --app UltraFiler --lang de
 //
+// Version: 0.2.0 - a Theme row under the editor: System, Light or Dark for UOS-Localisation alone
 // Version: 0.1.0
-// Last Modified: 2026-11-22
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework / ULTRA OS
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasConfig.h"
+#include "UltraCanvasContainer.h"
+#include "UltraCanvasDropdown.h"
+#include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"     // UltraCanvasDialogManager
 #include "UltraCanvasLocalisationEditor.h"
 #include "UltraCanvasPathUtf8.h"
@@ -112,6 +117,21 @@ int main(int argc, char** argv) {
     editor->SetTranslatorName(LanguageSettings::Load(settingsFolder).translator);
     editor->Open(application, language.empty() ? StartLanguage(settingsFolder) : language);
     window->AddChild(editor);
+
+    // No settings window here: the editor's own look - System, Light or
+    // Dark, whatever the desktop shows - is chosen in a row under it.
+    auto lookRow = CreateContainer("uos-localisation-theme-row", 0, 0, 0, 36);
+    lookRow->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center)
+                   .SetFlexJustifyContent(CSSLayout::JustifyContent::End);
+    lookRow->SetPadding(4, 12, 4, 12);
+    lookRow->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto lookLabel = CreateLabel("uos-localisation-theme-label", 0, 0, 0, 0, AppLookCaption());
+    lookLabel->layoutItem.SetFlexShrink(0);
+    lookRow->AddChild(lookLabel);
+    auto lookChoice = CreateAppLookDropdown("uos-localisation-theme", 160, 26);
+    lookChoice->SetTooltip(AppLookNote());
+    lookRow->AddChild(lookChoice);
+    window->AddChild(lookRow);
 
     // Unsaved edits are asked about before the window goes.
     UltraCanvasWindow* win = window.get();

@@ -1,5 +1,8 @@
 // UltraCanvas/include/UltraCanvasVirtualFSBridge.h
 // Bridge module connecting UltraCanvas to VirtualFS for compression and archive operations
+// Version: 1.4.0 - ReadFromCHM removed: it needed libmspack, which no build detects, so it
+//                  only ever reported an error; IsLZXSupported and LZXDecompress say what is
+//                  there (LZX inside a CAB, through libarchive)
 // Version: 1.3.0 - ExtractArchive's onExistingFile: what to do with an entry whose file exists
 //                  already (overwrite, skip, or write it under another name)
 // Version: 1.2.0 - UCVFSArchiveWriteOptions::method: what CreateArchive compresses
@@ -9,7 +12,7 @@
 //                  compressor level, threads and zstd long mode, the TAR header
 //                  format and what of a file CreateArchive stores
 // Version: 1.0.0
-// Last Modified: 2026-11-19
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -60,7 +63,7 @@ enum class UCVFSCompressionType {
     LZ4 = 21,           // LZ4 (fastest)
     Brotli = 22,        // Brotli (web-optimized)
     
-    // Microsoft compression (via libmspack/wimlib)
+    // Microsoft compression: read inside a CAB (libarchive), nowhere else
     LZX = 30,           // LZX (CAB, CHM, WIM, LIT)
     MSZip = 31,         // MS-ZIP (CAB variant)
     Quantum = 32        // Quantum (older CAB)
@@ -446,20 +449,17 @@ public:
     // =========================================================================
     
     /**
-     * @brief Decompresses LZX data (used in CAB, CHM, WIM formats)
+     * @brief Raw LZX data: not supported - always false, with the error set
      * @param input Compressed data
      * @param output Output data
      * @param windowSize LZX window size (32KB to 2MB, power of 2)
      * @param resetInterval Reset interval for streaming (0 = no reset)
-     * @return true on success
+     * @return false
      * 
-     * LZX is Microsoft's proprietary compression used in:
-     * - CAB files (cabinet archives)
-     * - CHM files (compiled HTML help)
-     * - WIM files (Windows imaging format)
-     * - LIT files (Microsoft Reader eBooks)
-     * 
-     * Note: LZX compression (not just decompression) requires libmspack
+     * LZX is Microsoft's compression in CAB, CHM, WIM and LIT files. The one
+     * place it is read is inside a CAB, by libarchive: use ReadFromCAB. A
+     * bare LZX stream, and CHM / LIT files, would need libmspack, which no
+     * build detects (the planned CHM provider, Docs/Modules/VirtualFS).
      */
     static bool LZXDecompress(
         const std::vector<uint8_t>& input,
@@ -482,23 +482,9 @@ public:
         std::vector<uint8_t>& output);
     
     /**
-     * @brief Reads file from CHM archive
-     * @param chmPath Path to CHM file
-     * @param entryPath Path inside CHM (e.g., "/topic.htm")
-     * @param output Output data
-     * @return true on success
-     * 
-     * CHM (Compiled HTML Help) files use LZX compression
-     * Requires libmspack for full support
-     */
-    static bool ReadFromCHM(
-        const std::string& chmPath,
-        const std::string& entryPath,
-        std::vector<uint8_t>& output);
-    
-    /**
-     * @brief Checks if LZX support is available
-     * @return true if libmspack/wimlib is linked
+     * @brief Whether LZX is read anywhere
+     * @return true: LZX inside a CAB, through libarchive (ReadFromCAB) - not
+     *         a bare stream (LZXDecompress) nor a CHM file
      */
     static bool IsLZXSupported();
     

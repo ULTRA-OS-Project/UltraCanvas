@@ -3,13 +3,17 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“Hiển thị trong bản xem trước” giữ tệp bên trong UltraFiler bất cứ khi nào có thể hiển thị - ảnh, tài liệu, bảng tính, mô hình 3D, sách điện tử, phông chữ, video, âm thanh và văn bản - nhanh hơn so với việc khởi động một chương trình chỉ để xem qua tệp.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“Khởi động chương trình đã đăng ký” là điều mà nhấp đúp thực hiện trong Explorer và Finder: tệp được mở bằng chương trình được gán cho loại của nó, và UltraFiler vẫn giữ nguyên.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" đã có trong \"{1}\" trên {2}.",
+  "\"{0}\" could not be downloaded to {1}.": "Không thể tải \"{0}\" xuống {1}.",
   "\"{0}\" could not be fetched from the drive.": "Không thể tải “{0}” từ ổ đĩa.",
+  "\"{0}\" could not be uploaded to {1}.": "Không thể tải \"{0}\" lên {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "“{0}” là một chương trình, tập lệnh hoặc trình khởi chạy. UltraFiler không chạy trực tiếp từ ổ đĩa: hãy sao chép vào máy tính này trước, rồi chạy ở đó nếu bạn tin tưởng.",
   "\"{0}\" is being downloaded from {1}.": "“{0}” đang được tải xuống từ {1}.",
   "\"{0}\" is being uploaded to {1}.": "“{0}” đang được tải lên {1}.",
   "\"{0}\" is no longer connected": "“{0}” không còn được kết nối",
   "\"{0}\" is no longer on the drive.": "“{0}” không còn trên ổ đĩa.",
   "\"{0}\" is still being fetched from the drive": "“{0}” vẫn đang được tải từ ổ đĩa",
+  "\"{0}\" was not copied: {1}": "\"{0}\" chưa được sao chép: {1}",
   "(stopped at {0})": "(dừng ở {0})",
   "5 s clip": "Đoạn 5 giây",
   "A download is still running — quit anyway?": "Một lượt tải xuống vẫn đang chạy — vẫn thoát?",
@@ -19,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Tệp chỉ đơn thuần đang mở ở nơi khác - điều mà trên loại hệ thống này không chặn gì cả - được đánh dấu O thay vào đó, và không có biểu tượng ổ khóa.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "Tệp mà hệ thống không coi là ẩn - Sti_Trace.log, Thumbs.db, desktop.ini - không thuộc phạm vi của công tắc này. Hiển thị > Tệp bị bỏ qua mới là nơi loại chúng ra.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "Tệp mà hệ thống này không có chương trình để mở vẫn được hiển thị trong bản xem trước, nên tùy chọn này không bao giờ khiến nhấp đúp không có tác dụng gì. Dù chọn cách nào, “Mở bằng” trong menu ngữ cảnh vẫn khởi động chương trình, và tệp không thể xem trước - chương trình, trình cài đặt, loại tệp UltraFiler không đọc được - luôn được giao cho hệ thống.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Thư mục \"{0}\" đã có trong \"{1}\" trên {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "Tệp bị giữ có hình ổ khóa trên biểu tượng và chữ X trong các đặc tính, và thanh thông tin cũng cho biết điều đó - đây là câu trả lời cho thao tác sao chép, đổi tên hoặc xóa thất bại với thông báo “tệp đang được mở trong chương trình khác”. Hộp thoại Đặc tính cho biết tên chương trình đó.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Loại bị tắt - hoặc một định dạng bị bỏ đánh dấu bên dưới nó - giữ ký hiệu loại tệp và hoàn toàn không được đọc. Định dạng bị làm mờ: bản dựng này không có gì để kết xuất chúng.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Loại bị tắt - hoặc một định dạng bị bỏ đánh dấu bên dưới nó - nhường toàn bộ chiều rộng cho vùng hiển thị tệp. Định dạng bị làm mờ: bản dựng này không có trình xem cho chúng.",
@@ -119,6 +124,7 @@
   "Display mode": "Chế độ hiển thị",
   "Display options": "Tùy chọn hiển thị",
   "Double-click (or Enter) on a file - what it does:": "Nhấp đúp (hoặc Enter) vào tệp - tác dụng:",
+  "Download failed": "Tải xuống thất bại",
   "Downloading {0}": "Đang tải xuống {0}",
   "Downloading {0} to {1}...": "Đang tải xuống {0} vào {1}...",
   "Drag & Drop": "Kéo và thả",
@@ -235,6 +241,7 @@
   "Its modification time (else the time it was packed)": "Thời gian sửa đổi của nó (nếu không, thời điểm đóng gói)",
   "Its owner and group (else 0, without names)": "Chủ sở hữu và nhóm của nó (nếu không, 0, không có tên)",
   "Its permissions (else 0644, folders 0755)": "Quyền của nó (nếu không, 0644, thư mục 0755)",
+  "Keep both uploads this one as \"{0}\".": "Giữ cả hai sẽ tải mục này lên với tên \"{0}\".",
   "Keep thumbnails on disk between runs": "Giữ hình thu nhỏ trên đĩa giữa các lần chạy",
   "Keep UltraFiler open": "Giữ UltraFiler mở",
   "Large icons": "Biểu tượng lớn",
@@ -259,6 +266,7 @@
   "Media player": "Trình phát đa phương tiện",
   "Medium icons": "Biểu tượng vừa",
   "Merge into the existing folder": "Hợp nhất vào thư mục hiện có",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Hợp nhất đặt các tệp của nó vào thư mục trên ổ, thay thế các tệp cùng tên. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Hợp nhất thư mục sẽ đưa các mục của nó vào thư mục đang có và hỏi về mọi tên đã được sử dụng bên trong; Thay thế sẽ xóa thư mục hiện có trước. Cho đến khi cửa sổ tiến trình mở ra, con trỏ cho thấy công việc đang được thực hiện.",
   "Message log": "Nhật ký thông báo",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Hiện đại - mỗi tab là một viên nang nổi trong dải: tab đang mở màu trắng với viền xanh lam, các tab khác chỉ là chữ thường cho đến khi con trỏ di lên",
@@ -294,6 +302,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Khi UltraFiler không có lần nhấn phím, nhấp chuột hay di chuyển chuột nào trong khoảng thời gian này, các mật khẩu sẽ bị quên và tệp đang hiện ở trạng thái mở khóa sẽ trở lại sau Mở khóa. Khóa màn hình cũng làm điều tương tự ngay lập tức, bất kể thiết lập ở đây; Không bao giờ chỉ giữ lại cách đó.",
   "Only in the Home folder": "Chỉ trong Thư mục chính",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Chỉ nút “+” tuân theo thiết lập này. Tab được mở trên một thư mục cụ thể - thư mục chứa kết quả tìm kiếm, một mục của dạng xem Lịch sử hoặc Mục ưa thích - vẫn mở trên thư mục đó.",
+  "Only the first {0} files are uploaded.": "Chỉ {0} tệp đầu tiên được tải lên.",
   "Open a file from a drive": "Mở tệp từ ổ đĩa",
   "Open a section on the left and choose the page to set:": "Mở một mục ở bên trái và chọn trang cần thiết lập:",
   "Open folder": "Mở thư mục",
@@ -318,8 +327,9 @@
   "Portable device": "Thiết bị di động",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Thư mục định sẵn: Màn hình nền, Tài liệu, Tệp đã tải xuống, Nhạc, Ảnh, Video - được xác định thông qua nền tảng, nên thư mục được chuyển hướng hoặc bản địa hóa vẫn được tính.",
   "Print: \"{0}\" is too large ({1}).": "In: “{0}” quá lớn ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "In: không in được “{0}”: {1}",
   "Print: cannot read \"{0}\".": "In: không thể đọc “{0}”.",
-  "Print: no text files selected - only text files can be printed yet.": "In: chưa chọn tệp văn bản nào - hiện chỉ có thể in tệp văn bản.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "In: chưa chọn mục nào in được - có thể in văn bản, hình ảnh, bản vẽ, PDF, tài liệu và bản trình chiếu.",
   "Progress window - shown once the operation has been running for:": "Cửa sổ tiến trình - hiện khi thao tác đã chạy được:",
   "Projects": "Dự án",
   "Protected files": "Tệp được bảo vệ",
@@ -455,7 +465,9 @@
   "UltraViewer could not be started: {0}": "Không thể khởi động UltraViewer: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer hiển thị ảnh, tệp âm thanh hoặc video ở kích thước đầy đủ, với phần còn lại của thư mục chỉ cách một lần nhấn phím. Khi UltraViewer chưa được cài, hoặc tùy chọn này bị tắt, tệp như vậy được xử lý như mọi tệp khác, theo lựa chọn bên dưới.",
   "Unlock the phone and allow file transfer": "Hãy mở khóa điện thoại và cho phép truyền tệp",
+  "Upload failed": "Tải lên thất bại",
   "Upload: the name is already taken": "Tải lên: tên đã được sử dụng",
+  "Uploaded: a folder": "Tệp tải lên: một thư mục",
   "Uploaded: {0}": "Tệp tải lên: {0}",
   "Uploading {0}": "Đang tải lên {0}",
   "Uploading {0} to {1}...": "Đang tải lên {0} vào {1}...",
@@ -525,6 +537,12 @@
   "{n} icon": {
     "other": "{n} biểu tượng"
   },
+  "{n} item not uploaded:": {
+    "other": "{n} mục chưa được tải lên:"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "Đã bỏ qua {n} mục không in được."
+  },
   "{n} result": {
     "other": "{n} kết quả"
   },
@@ -563,5 +581,8 @@
   },
   "{n} upload is still waiting — quit anyway?": {
     "other": "{n} lượt tải lên vẫn đang chờ — vẫn thoát?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "other": "Đã hủy {n} lượt truyền đang chờ."
   }
 }

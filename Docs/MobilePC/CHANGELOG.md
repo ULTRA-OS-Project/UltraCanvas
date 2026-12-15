@@ -1,3 +1,10 @@
+#### 2026-12-06 *0.1.6*
+- **A window's close, minimize and maximize buttons work.** A press on one of
+  them was taken for a press on the title: the window began to move and the
+  button did nothing. The fault was in the framework's title bar
+  (`UltraCanvasEmbeddedWindowFrame`), fixed there - see the framework's
+  changelog.
+
 #### 2026-12-05 *0.1.5*
 - **A system monitor and air quality on the widget board**, from UltraDesktop:
   processor, memory and disk rings with the processor's load as a graph, and

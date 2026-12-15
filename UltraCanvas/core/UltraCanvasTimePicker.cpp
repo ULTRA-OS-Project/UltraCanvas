@@ -1,7 +1,8 @@
 // core/UltraCanvasTimePicker.cpp
 // Platform-independent time-of-day picker implementation.
+// Version: 1.3.0 - ForgetDestroyedWindow reaches its popup, which SetWindow reaches too
 // Version: 1.2.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTimePicker.h"
@@ -993,6 +994,11 @@ namespace UltraCanvas {
     void UltraCanvasTimePicker::SetWindow(UltraCanvasWindowBase* win) {
         UltraCanvasContainer::SetWindow(win);
         if (popup) popup->SetWindow(win);
+    }
+
+    void UltraCanvasTimePicker::ForgetDestroyedWindow() {
+        UltraCanvasContainer::ForgetDestroyedWindow();
+        if (popup) popup->ForgetDestroyedWindow();
     }
 
     bool UltraCanvasTimePicker::SetFocus(bool focus) {

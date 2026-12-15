@@ -26,6 +26,7 @@ built, and the element keeps the string it is given.
 std::string save = Tr("Save");                                    // "Speichern" on a German desktop
 std::string open = TrC("button", "Open");                         // the "button|Open" entry: "Öffnen"
 std::string files = TrN("{n} file", "{n} files", count);          // "3 Dateien": the language's plural rule
+std::string mails = TrNC("mail", "{n} message", "{n} messages", count);   // the "mail|{n} message" entry: a plural with a context
 std::string progress = TrF("Deleted {0} of {1}", done, count);    // "1 von 3 gelöscht"
 ```
 

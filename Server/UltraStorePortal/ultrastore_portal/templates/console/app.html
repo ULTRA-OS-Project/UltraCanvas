@@ -1,8 +1,9 @@
 {% extends "console/base.html" %}
+{% load portal_pictures %}
 {% block title %}{{ app.name }} - Developer console{% endblock %}
 {% block content %}
 <div class="page-head">
-  {% if app.icon %}<img class="app-icon" src="{{ app.icon.url }}" alt="" width="64" height="64">{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+  {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
   <div><h1>{{ app.name }}</h1><span class="font-monospace text-secondary">{{ app.app_id }}</span></div>
   {% if app.suspended %}<span class="badge bg-danger-subtle text-danger-emphasis">Suspended</span>{% elif live %}<span class="badge bg-success-subtle text-success-emphasis">Published {{ live.version }}</span>{% else %}<span class="badge">Not published</span>{% endif %}
   {# A release goes to review with the listing: no new one before the listing has what a review needs. #}

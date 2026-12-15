@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1年",
   "Aa  Case": "Aa  大文字小文字を区別",
+  "After copying an entry": "項目をコピーした後",
   "Classic: the picture floating over the list": "クラシック: リストの上に画像を浮かせて表示",
   "Clear clipboard history": "クリップボード履歴を消去",
   "Clear history…": "履歴を消去…",
@@ -10,6 +11,7 @@
   "Clipboard image": "クリップボードの画像",
   "Clipboard image {0}x{1}": "クリップボードの画像 {0}x{1}",
   "Clipboard text": "クリップボードのテキスト",
+  "Close the window": "ウィンドウを閉じる",
   "Could not copy {n} file to {0}:": {
     "other": "{n} 個のファイルを {0} にコピーできませんでした:"
   },
@@ -30,6 +32,7 @@
   "Keep at most": "保存する上限",
   "Keep the original entry as well": "元のエントリも残す",
   "Keep the text without its formatting": "書式を除いたテキストを残す",
+  "Keep the window open": "ウィンドウを開いたままにする",
   "kept for a time|For": "期間",
   "kept for {0}": "{0}保存",
   "Largest copy kept": "最大コピーサイズ",
@@ -37,6 +40,7 @@
   "Links": "リンク",
   "lower case": "小文字",
   "Make the text one line": "テキストを1行にする",
+  "Minimize the window": "ウィンドウを最小化する",
   "Modern: a pane on the right, with its info line": "モダン: 右側のペインと情報行を表示",
   "More": "その他",
   "Move the files to": "ファイルの移動先",

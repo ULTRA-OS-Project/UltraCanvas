@@ -72,6 +72,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetRotationQuarters` | `int GetRotationQuarters() const` |  |
 | `HasGeometryEdits` | `bool HasGeometryEdits() const` | Turned or mirrored: what is shown is no longer the file as it is. |
 | `GetSavePicture` | `FileSavePicture GetSavePicture() const` | What Save writes, as the Save dialog is told it (FileDialogOptions:: SetImageSize / SetDrawingSize): the picture turned as shown - a quarter turn swaps its sides - and whether it is a drawing, an SVG, which has no pixels of its own and is drawn sharp at any size. No size without an image. |
+| `GetProcessedPixels` | `bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error, int maxEdge = 0) const` | The same picture in memory - what Print puts on paper: 8-bit RGBA, not premultiplied, top-down, width * 4 bytes per row; shrunk to `maxEdge` pixels on its long side when that is given and it is larger. False, with `error`, without an image (or without libvips). |
 | `GetFitEnlarges` | `bool GetFitEnlarges() const` |  |
 | `GetTransparentBackground` | `TransparentImageBackground GetTransparentBackground() const` |  |
 | `GetTransparentColor` | `const Color& GetTransparentColor() const` |  |
@@ -157,7 +158,7 @@ Methods: `IsIdentity`
 
 ### struct `MediaViewerTools`
 
-The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image) PDF, e-book zoom audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader); repair, for a damaged MP4 / MOV that can be put right (UltraCanvasFileLoader::CanRepairVideoFile) everything else nothing: text, spreadsheet, font and 3D model views bring their own controls
+The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image) PDF, e-book zoom audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader); repair, for a damaged MP4 / MOV that can be put right (UltraCanvasFileLoader::CanRepairVideoFile) everything else nothing: text, spreadsheet, font and 3D model views bring their own controls Print is the one tool that stays on the toolbar for every file, greyed where it does not apply: a bitmap or a drawing, a PDF, a word-processing document and a deck shown as its slides print (not while one waits for Unlock) - not a video, a sound, a 3D model, or anything else yet.
 
 | Field | Declaration | Notes |
 |---|---|---|
@@ -167,6 +168,7 @@ The view / edit groups of the toolbar that mean something for the file on show. 
 | `save` | `bool save = false` | Save as... (a picture with its edits, a drawing, a recording, a video) |
 | `unlock` | `bool unlock = false` | Unlock... (a password-protected file not unlocked yet) |
 | `repair` | `bool repair = false` | Repair... (a damaged video whose damage leaves something to repair) |
+| `print` | `bool print = false` | Print... (a picture as shown, a drawing, a PDF, a word-processing document, a deck) |
 
 ### enum `MediaUnlockResult`
 

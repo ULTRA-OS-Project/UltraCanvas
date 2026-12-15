@@ -178,6 +178,11 @@ bool UltraCanvasTextArea::ReplaceTextRange(size_t startByte, size_t byteLength,
     if (!ByteOffsetToLineColumn(startByte, from)) return false;
     if (!ByteOffsetToLineColumn(startByte + byteLength, to)) return false;
 
+    // One undo step, the deletion and the insertion together.
+    EditStep step(*this, TextEditKind::Replace,
+                  startByte < textContent.size() ? textContent.substr(startByte, byteLength) : std::string(),
+                  replacement);
+
     // Reuse the selection path so the edit is undoable, reshards correctly and
     // raises onTextChanged exactly like a typed edit.
     //

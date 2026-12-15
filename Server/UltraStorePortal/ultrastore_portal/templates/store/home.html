@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load portal_pictures %}
 {% block content %}
 {% if hero %}
 <section class="hero">
@@ -13,8 +14,8 @@
       </div>
     </div>
     {% with shot=hero.screenshots.first %}
-      {% if shot %}<div class="col-lg"><img class="shot" src="{{ shot.image.url }}" alt="{{ hero.name }}"></div>
-      {% elif hero.icon %}<div class="col-lg"><img class="shot icon" src="{{ hero.icon.url }}" alt="{{ hero.name }}"></div>{% endif %}
+      {% if shot %}<div class="col-lg">{% picture shot.picture "(min-width: 1400px) 604px, (min-width: 992px) 45vw, calc(100vw - 3rem)" class="shot" alt=hero.name lazy=False %}</div>
+      {% elif hero.icon %}<div class="col-lg">{% picture hero.icon_picture "(min-width: 1400px) 604px, (min-width: 992px) 45vw, calc(100vw - 3rem)" class="shot icon" alt=hero.name lazy=False %}</div>{% endif %}
     {% endwith %}
   </div>
 </section>

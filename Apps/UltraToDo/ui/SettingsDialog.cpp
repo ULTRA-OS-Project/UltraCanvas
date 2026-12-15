@@ -1,12 +1,15 @@
 // Apps/UltraToDo/ui/SettingsDialog.cpp
 // See SettingsDialog.h.
+// Version: 0.2.0 - Theme: System, Light or Dark for UltraToDo alone, applied as it is chosen
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SettingsDialog.h"
 
 #include "ToDoTheme.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasRadio.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -39,7 +42,7 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent, const ToDoSettings& set
     DialogConfig config;
     config.title      = Tr("UltraToDo settings");
     config.width      = 520;
-    config.height     = 340;
+    config.height     = 460;
     config.dialogType = DialogType::Custom;
     config.buttons    = DialogButtons::NoButtons;
     config.showIcon   = false;
@@ -72,6 +75,17 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent, const ToDoSettings& set
                             Tr("As Simple, and UltraToDo follows the work: a Start button to say you have begun a "
                                "task, an orange ring blinking round a task to start now and a red border "
                                "blinking round an overdue one.")));
+
+    // ----- theme -----
+    // UltraToDo's own look, whatever the desktop shows. It is the
+    // application's, not one of these settings: a choice applies at once
+    // and Cancel does not take it back.
+    dialog->AddChild(Theme::MakeRoleLine("setTheme", AppLookCaption(), 22, Theme::SizeHeading(), LabelVariant::Body,
+                                         FontWeight::Bold));
+    auto look = CreateAppLookDropdown("setThemeChoice", 180, Theme::kControlHeight);
+    look->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
+    dialog->AddChild(look);
+    dialog->AddChild(Theme::MakeRoleWrapped("setThemeMeaning", AppLookNote(), Theme::SizeSmall(), LabelVariant::Muted));
 
     auto spacer = CreateContainer("setSpacer", 0, 0, 0, 0);
     spacer->layoutItem.SetFlexGrow(1);

@@ -1,4 +1,6 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterWindow.cpp
+// Version: 0.3.0 - a dark look: the window, its sidebar, tiles, stats, inspector, charts and tables take the
+//                  colours of the look in force (SmartHomeCenterStyle.h) and again when it changes
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterWindow.h"
@@ -9,6 +11,7 @@
 #include "SmartHomeCenterControls.h"
 
 #include "Plugins/Charts/UltraCanvasSpecificChartElements.h"
+#include "Plugins/Diagrams/UltraCanvasNodeDiagram.h"   // the network map's ground and legend
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasListModel.h"
@@ -67,6 +70,25 @@ std::string Greeting() {
     if (local.tm_hour < 12) return "Good morning";
     if (local.tm_hour < 18) return "Good afternoon";
     return "Good evening";
+}
+
+// The demo panel's amber and the alarm banner's red, turned for a dark look.
+Color DemoFill()   { return Turned(Color(255, 248, 235)); }
+Color DemoEdge()   { return Turned(Color(247, 214, 150)); }
+Color DemoHover()  { return Turned(Color(255, 241, 214)); }
+Color DemoInk()    { return Turned(Color(122, 86, 20)); }
+Color AlertFill()  { return kAlarm.Soft(); }
+Color AlertEdge()  { return kAlarm.Edge(); }
+Color AlertInk()   { return Turned(Color(160, 30, 36)); }
+
+// The header's "Add device": the accent, its plus in the text's colour.
+void StyleAddButton(const std::shared_ptr<UltraCanvasButton>& button) {
+    UltraCanvasThemeFollow::Style(button, "kind", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
+        b.SetIconMaskColor(Palette::OnAccent());
+        b.SetColors(Palette::Accent(), Palette::AccentHover(), Palette::AccentPressed(), Palette::AccentFaded());
+        b.SetTextColors(Palette::OnAccent());
+        b.SetBorder(0, Colors::Transparent);
+    });
 }
 
 } // namespace
@@ -172,12 +194,13 @@ bool SmartHomeCenterWindow::Initialize(bool demoHome, bool firstRun) {
     config.height = 860;
     config.minWidth = 1000;
     config.minHeight = 720;   // the navigation and the demo panel, one above the other
-    config.backgroundColor = kCanvas;
+    config.backgroundColor = Palette::Canvas();
     window_ = CreateWindow(config);
     if (!window_) return false;
 
     root_ = Row("shcRoot", 0, CSSLayout::AlignItems::Stretch);
-    root_->SetBackgroundColor(kCanvas);
+    Fill(window_, Palette::Canvas);
+    Fill(root_, Palette::Canvas);
 
     auto sidebar = BuildSidebar();
     root_->AddChild(sidebar);
@@ -249,8 +272,10 @@ void SmartHomeCenterWindow::LayoutForSize(float width, float height) {
 
 std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildSidebar() {
     auto side = Column("shcSidebar", 4);
-    side->SetBackgroundColor(kSurface);
-    side->SetBorderRight(1.0f, kBorder);
+    Fill(side, Palette::Surface);
+    UltraCanvasThemeFollow::Style(side, "frame", [](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBorderRight(1.0f, Palette::Border());
+    });
     side->SetPadding(22, 16, 18, 16);
 
     // Brand
@@ -262,8 +287,8 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildSidebar() {
     Fixed(logo, 36, 36);
     brand->AddChild(logo);
     auto names = Column("shcBrandNames", 0);
-    names->AddChild(Text("shcBrandName", "SmartHome", 16, kInk, true, 20));
-    names->AddChild(Text("shcBrandSub", "Center", 12, kMuted, false, 16));
+    names->AddChild(Text("shcBrandName", "SmartHome", 16, Palette::Ink, true, 20));
+    names->AddChild(Text("shcBrandSub", "Center", 12, Palette::Muted, false, 16));
     Fixed(names, 150, 38);
     brand->AddChild(names);
     side->AddChild(brand);
@@ -271,7 +296,7 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildSidebar() {
     auto gap = CreateContainer("shcBrandGap");
     Fixed(gap, -1, 18);
     side->AddChild(gap);
-    side->AddChild(Text("shcNavCaption", "MENU", 11, kFaint, true, 22));
+    side->AddChild(Text("shcNavCaption", "MENU", 11, Palette::Faint, true, 22));
 
     const struct { Page page; const char* text; const char* icon; } items[] = {
         {Page::Home, "Home", "home"},
@@ -313,9 +338,11 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildSidebar() {
 
     auto about = CreateButton("shcAbout", 0, 0, 200, 34, "About SmartHome Center");
     about->SetFontSize(12);
-    about->SetTextColors(kMuted, kInk);
-    about->SetColors(Colors::Transparent, kHover);
-    about->SetBorder(0, Colors::Transparent);
+    UltraCanvasThemeFollow::Style(about, "kind", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
+        b.SetTextColors(Palette::Muted(), Palette::Ink());
+        b.SetColors(Colors::Transparent, Palette::Hover());
+        b.SetBorder(0, Colors::Transparent);
+    });
     about->SetCornerRadius(8);
     about->SetOnClick([this]() { ShowAbout(); });
     Fixed(about, -1, 34);
@@ -329,15 +356,15 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildDemoPanel() {
     // in each device's details and in the log. Its buttons stage the outside
     // world through ordinary SmartHomeAPI commands.
     auto panel = Column("shcDemo", 8);
-    panel->SetBackgroundColor(Color(255, 248, 235));
-    panel->SetBorders(1.0f, Color(247, 214, 150), 12.0f);
+    Fill(panel, DemoFill);
+    Frame(panel, 1.0f, DemoEdge, 12.0f);
     panel->SetPadding(12);
     panel->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(238));
 
     auto badge = CreateBadge("shcDemoBadge", 0, 0, "DEMO HOME", BadgeVariant::Warning);
     Fixed(badge, 108, 20);
     panel->AddChild(badge);
-    auto note = Text("shcDemoNote", "Simulated devices - nothing here controls real hardware.", 12, Color(122, 86, 20), false, 52);
+    auto note = Text("shcDemoNote", "Simulated devices - nothing here controls real hardware.", 12, DemoInk, false, 52);
     note->SetWrap(TextWrap::WrapWord);
     note->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     panel->AddChild(note);
@@ -358,9 +385,11 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildDemoPanel() {
         auto button = CreateButton(a.id, 0, 0, 180, 32, a.text);
         button->SetFontSize(12);
         button->SetCornerRadius(8);
-        button->SetColors(kSurface, Color(255, 241, 214));
-        button->SetTextColors(Color(122, 86, 20));
-        button->SetBorder(1, Color(247, 214, 150));
+        UltraCanvasThemeFollow::Style(button, "kind", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
+            b.SetColors(Palette::Surface(), DemoHover());
+            b.SetTextColors(DemoInk());
+            b.SetBorder(1, DemoEdge());
+        });
         Fixed(button, -1, 32);
         button->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         const std::string device = a.device, command = a.command, what = a.what;
@@ -375,8 +404,8 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildDemoPanel() {
 std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHeader() {
     auto header = Row("shcHeader", 12);
     auto titles = Column("shcTitles", 2);
-    pageTitle_ = Text("shcPageTitle", "Home", 24, kInk, true, 30);
-    pageSubtitle_ = Text("shcPageSubtitle", "", 13, kMuted, false, 18);
+    pageTitle_ = Text("shcPageTitle", "Home", 24, Palette::Ink, true, 30);
+    pageSubtitle_ = Text("shcPageSubtitle", "", 13, Palette::Muted, false, 18);
     titles->AddChild(pageTitle_);
     titles->AddChild(pageSubtitle_);
     Grow(titles);
@@ -385,13 +414,10 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHeader() {
     addButton_ = CreateButton("shcAdd", 0, 0, 150, 40, "Add device");
     addButton_->SetIcon(iconsDir_ + "plus.svg");
     addButton_->SetIconSize(18, 18);
-    addButton_->SetIconMaskColor(Colors::White);
     addButton_->SetIconSpacing(8);
-    addButton_->SetColors(kAccent, Color(56, 82, 214), Color(46, 68, 190), Color(170, 180, 220));
-    addButton_->SetTextColors(Colors::White);
     addButton_->SetFontSize(14);
     addButton_->SetCornerRadius(10);
-    addButton_->SetBorder(0, Colors::Transparent);
+    StyleAddButton(addButton_);
     addButton_->SetOnClick([this]() { AddDevice(); });
     Fixed(addButton_, 150, 40);
     header->AddChild(addButton_);
@@ -424,15 +450,15 @@ SmartHomeCenterWindow::Stat SmartHomeCenterWindow::MakeStat(const std::string& i
     Fixed(stat.icon, 16, 16);
     stat.badge->AddChild(stat.icon);
     top->AddChild(stat.badge);
-    auto captionLabel = Text(id + "Caption", caption, 12, kMuted, false, 18);
+    auto captionLabel = Text(id + "Caption", caption, 12, Palette::Muted, false, 18);
     Grow(captionLabel);
     captionLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
     top->AddChild(captionLabel);
     stat.card->AddChild(top);
 
-    stat.value = Text(id + "Value", "-", 20, kInk, true, 28);
+    stat.value = Text(id + "Value", "-", 20, Palette::Ink, true, 28);
     stat.card->AddChild(stat.value);
-    stat.detail = Text(id + "Detail", "", 12, kMuted, false, 16);
+    stat.detail = Text(id + "Detail", "", 12, Palette::Muted, false, 16);
     stat.card->AddChild(stat.detail);
     return stat;
 }
@@ -452,13 +478,15 @@ void SmartHomeCenterWindow::RebuildScenesRow() {
         auto button = CreateButton("shcScene_" + std::to_string(i), 0, 0, 180, 52, scene.Name);
         button->SetIcon(iconsDir_ + (scene.Icon.empty() ? std::string("scenes") : scene.Icon) + ".svg");
         button->SetIconSize(22, 22);
-        button->SetIconMaskColor(kAccent);
         button->SetIconSpacing(10);
         button->SetTextAlign(TextAlignment::Left);
         button->SetFontSize(14);
-        button->SetColors(kSurface, kAccentSoft, Color(220, 226, 252), kSurface);
-        button->SetTextColors(kInk);
-        button->SetBorder(1, kBorder);
+        UltraCanvasThemeFollow::Style(button, "kind", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
+            b.SetIconMaskColor(Palette::Accent());
+            b.SetColors(Palette::Surface(), Palette::AccentSoft(), Palette::AccentSoftPressed(), Palette::Surface());
+            b.SetTextColors(Palette::Ink());
+            b.SetBorder(1, Palette::Border());
+        });
         button->SetCornerRadius(12);
         button->SetPadding(0, 16);
         std::string hint;
@@ -498,17 +526,19 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHomePage() {
     page->AddChild(roomsColumn_);
 
     alertBanner_ = Row("shcAlert", 12);
-    alertBanner_->SetBackgroundColor(kAlarm.soft);
-    alertBanner_->SetBorders(1.0f, kAlarm.border, 12.0f);
+    Fill(alertBanner_, AlertFill);
+    Frame(alertBanner_, 1.0f, AlertEdge, 12.0f);
     alertBanner_->SetPadding(10, 16);
     Fixed(alertBanner_, -1, 48);
     alertBanner_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     auto alertIcon = CreateImageElement("shcAlertIcon", 22, 22);
     alertIcon->LoadFromFile(iconsDir_ + "water.svg");
-    alertIcon->SetTintColor(kAlarm.fg);
+    UltraCanvasThemeFollow::Style(alertIcon, "tint", [](UltraCanvasImageElement& i, const UltraCanvasTheme&) {
+        i.SetTintColor(kAlarm.Fg());
+    });
     Fixed(alertIcon, 22, 22);
     alertBanner_->AddChild(alertIcon);
-    alertText_ = Text("shcAlertText", "", 14, Color(160, 30, 36), true, 22);
+    alertText_ = Text("shcAlertText", "", 14, AlertInk, true, 22);
     Grow(alertText_);
     alertText_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
     alertBanner_->AddChild(alertText_);
@@ -525,7 +555,7 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildHomePage() {
     for (Stat* s : {&climateStat_, &lightsStat_, &securityStat_, &powerStat_}) stats->AddChild(s->card);
     roomsColumn_->AddChild(stats);
 
-    roomsColumn_->AddChild(Text("shcScenesTitle", "Scenes", 15, kInk, true, 22));
+    roomsColumn_->AddChild(Text("shcScenesTitle", "Scenes", 15, Palette::Ink, true, 22));
     scenesRow_ = Row("shcScenes", 12);
     Fixed(scenesRow_, -1, 52);
     scenesRow_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -570,12 +600,7 @@ SmartHomeCenterWindow::Tile SmartHomeCenterWindow::MakeTile(const DeviceView& vi
     if (view.canToggle || (!view.online && (view.kind == DeviceKind::Light || view.kind == DeviceKind::Switch))) {
         tile.toggle = UltraCanvasSwitch::Create("shcTileToggle_" + id, 0, 0, "", view.on);
         tile.toggle->SetTrackSize(42, 24);
-        SwitchVisualStyle style = tile.toggle->GetVisualStyle();
-        style.trackOnColor = kAccent;
-        style.trackOffColor = Color(214, 219, 230);
-        style.trackBorderColor = Colors::Transparent;
-        style.thumbBorderColor = Colors::Transparent;
-        tile.toggle->SetVisualStyle(style);
+        StyleSwitch(tile.toggle);
         Fixed(tile.toggle, 44, 26);
         // The switch is owned by the tile, which the window owns: `this` is
         // the only capture, and the id is a copy.
@@ -585,16 +610,16 @@ SmartHomeCenterWindow::Tile SmartHomeCenterWindow::MakeTile(const DeviceView& vi
         };
         top->AddChild(tile.toggle);
     } else if (!view.value.empty()) {
-        tile.value = Text("shcTileValue_" + id, view.value, 18, kInk, true, 26);
+        tile.value = Text("shcTileValue_" + id, view.value, 18, Palette::Ink, true, 26);
         tile.value->SetAlignment(TextAlignment::Right);
         Fixed(tile.value, 100, 26);
         top->AddChild(tile.value);
     }
     tile.card->AddChild(top);
 
-    tile.name = Text("shcTileName_" + id, view.info.Name, 14, kInk, true, 20);
+    tile.name = Text("shcTileName_" + id, view.info.Name, 14, Palette::Ink, true, 20);
     tile.card->AddChild(tile.name);
-    tile.state = Text("shcTileState_" + id, view.state, 12, kMuted, false, 18);
+    tile.state = Text("shcTileState_" + id, view.state, 12, Palette::Muted, false, 18);
     tile.card->AddChild(tile.state);
 
     // A press anywhere on the card that its switch did not take selects the
@@ -611,17 +636,24 @@ SmartHomeCenterWindow::Tile SmartHomeCenterWindow::MakeTile(const DeviceView& vi
 void SmartHomeCenterWindow::UpdateTile(Tile& tile, const DeviceView& view) {
     const Tone tone = ToneOf(view);
     const bool selected = view.info.DeviceId == selectedId_;
-    tile.card->SetBackgroundColor(view.active || view.alert ? tone.soft : kSurface);
-    tile.card->SetBorders(selected ? 2.0f : 1.0f, selected ? kAccent : (view.active || view.alert ? tone.border : kBorder), 14.0f);
+    // Kept with the tile's state, so a change of look paints the same state
+    // again; the next state replaces what is kept.
+    const bool lit = view.active || view.alert;
+    UltraCanvasThemeFollow::Style(tile.card, "fill", [tone, lit](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBackgroundColor(lit ? tone.Soft() : Palette::Surface());
+    });
+    UltraCanvasThemeFollow::Style(tile.card, "frame", [tone, lit, selected](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBorders(selected ? 2.0f : 1.0f, selected ? Palette::Accent() : (lit ? tone.Edge() : Palette::Border()), 14.0f);
+    });
     if (tile.iconName != view.icon) {
         tile.icon->LoadFromFile(iconsDir_ + view.icon + ".svg");
         tile.iconName = view.icon;
     }
-    PaintDeviceBadge(*tile.badge, *tile.icon, view);
+    PaintDeviceBadge(tile.badge, tile.icon, view);
     tile.name->SetText(view.info.Name);
-    tile.name->SetTextColor(view.online ? kInk : kMuted);
+    Ink(tile.name, view.online ? Palette::Ink : Palette::Muted);
     tile.state->SetText(view.state);
-    tile.state->SetTextColor(view.alert ? kAlarm.fg : kMuted);
+    Ink(tile.state, view.alert ? Palette::Alarm : Palette::Muted);
     if (tile.value) tile.value->SetText(view.value);
     if (tile.toggle) {
         updating_ = true;
@@ -653,9 +685,9 @@ void SmartHomeCenterWindow::RebuildRooms() {
         heading->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         // The count sits right after the name: the far edge of the column is
         // where the scrollbar goes.
-        auto title = Text("shcRoomTitle_" + key, room, 16, kInk, true, 24);
+        auto title = Text("shcRoomTitle_" + key, room, 16, Palette::Ink, true, 24);
         heading->AddChild(title);
-        auto countLabel = Text("shcRoomCount_" + key, "", 12, kMuted, false, 20);
+        auto countLabel = Text("shcRoomCount_" + key, "", 12, Palette::Muted, false, 20);
         Fixed(countLabel, 200, 20);
         countLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
         heading->AddChild(countLabel);
@@ -713,8 +745,8 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildInspector() {
     inspectorBadge_->AddChild(inspectorIcon_);
     head->AddChild(inspectorBadge_);
     auto names = Column("shcInspNames", 2);
-    inspectorName_ = Text("shcInspName", "", 17, kInk, true, 24);
-    inspectorType_ = Text("shcInspType", "", 12, kMuted, false, 18);
+    inspectorName_ = Text("shcInspName", "", 17, Palette::Ink, true, 24);
+    inspectorType_ = Text("shcInspType", "", 12, Palette::Muted, false, 18);
     names->AddChild(inspectorName_);
     names->AddChild(inspectorType_);
     Grow(names);
@@ -750,9 +782,8 @@ void SmartHomeCenterWindow::RebuildInspector() {
         inspectorName_->SetText("Nothing selected");
         inspectorType_->SetText("Choose a device to see its controls");
         inspectorStatus_->SetVisible(false);
-        inspectorBadge_->SetBackgroundColor(kIdle.soft);
         inspectorIcon_->LoadFromFile(iconsDir_ + "devices.svg");
-        inspectorIcon_->SetTintColor(kIdle.fg);
+        PaintToneBadge(inspectorBadge_, inspectorIcon_, kIdle);
         return;
     }
     inspectorStatus_->SetVisible(true);
@@ -767,10 +798,10 @@ void SmartHomeCenterWindow::RebuildInspector() {
         auto row = Row(std::string("shcInspFact_") + fact, 8);
         Fixed(row, -1, 22);
         row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto key = Text(std::string("shcInspFactKey_") + fact, fact, 13, kMuted, false, 20);
+        auto key = Text(std::string("shcInspFactKey_") + fact, fact, 13, Palette::Muted, false, 20);
         Fixed(key, 96, 20);
         row->AddChild(key);
-        auto value = Text(std::string("shcInspFactValue_") + fact, "", 13, kInk, false, 20);
+        auto value = Text(std::string("shcInspFactValue_") + fact, "", 13, Palette::Ink, false, 20);
         Grow(value);
         row->AddChild(value);
         inspectorBody_->AddChild(row);
@@ -810,7 +841,7 @@ void SmartHomeCenterWindow::UpdateInspector() {
     }
     const Tone tone = ToneOf(*v);
     inspectorIcon_->LoadFromFile(iconsDir_ + v->icon + ".svg");
-    PaintDeviceBadge(*inspectorBadge_, *inspectorIcon_, *v);
+    PaintDeviceBadge(inspectorBadge_, inspectorIcon_, *v);
     inspectorName_->SetText(v->info.Name);
     inspectorType_->SetText(v->typeName + " · " + RoomText(v->info.Room));
     inspectorStatus_->SetText(v->state);
@@ -825,7 +856,7 @@ void SmartHomeCenterWindow::UpdateInspector() {
         else if (fact == "Battery") text = v->battery >= 0 ? FormatPercent(v->battery) : "Mains powered";
         else if (fact == "Last seen") text = AgoText(v->info.LastSeen);
         label->SetText(text);
-        label->SetTextColor(fact == "Battery" && v->battery >= 0 && v->battery < 15 ? kAlarm.fg : kInk);
+        Ink(label, fact == "Battery" && v->battery >= 0 && v->battery < 15 ? Palette::Alarm : Palette::Ink);
     }
     inspector_->RequestRedraw();
 }
@@ -894,8 +925,8 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildEnergyPage() {
     auto card = Column("shcEnergyCard", 8);
     Card(card, 16);
     Grow(card);
-    card->AddChild(Text("shcEnergyCardTitle", "Power by device", 15, kInk, true, 22));
-    energyNoteText_ = Text("shcEnergyCardNote", kEnergyNote, 12, kMuted, false, 18);
+    card->AddChild(Text("shcEnergyCardTitle", "Power by device", 15, Palette::Ink, true, 22));
+    energyNoteText_ = Text("shcEnergyCardNote", kEnergyNote, 12, Palette::Muted, false, 18);
     card->AddChild(energyNoteText_);
 
     // The framework's bar chart, run sideways: one row per plug drawing
@@ -909,12 +940,8 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildEnergyPage() {
     energyChart_->SetBarBorderWidth(0);
     energyChart_->SetBarSpacing(0.35);
     energyChart_->SetShowValueLabels(true);
-    energyChart_->SetBackgroundColor(kSurface);
-    energyChart_->SetPlotAreaColor(kSurface);
-    energyChart_->SetGridColor(Color(236, 239, 245));
+    ChartLook(energyChart_, iconsDir_ + "plug.svg");
     energyChart_->SetSeriesName("Power");
-    energyChart_->SetEmptyMessageColor(kMuted);
-    energyChart_->SetEmptyIcon(iconsDir_ + "plug.svg", kIdle.fg, kIdle.soft);
     energyChart_->SetCustomTooltipGenerator([](const ChartDataPoint& point, size_t) {
         return point.label + ": " + FormatPower(static_cast<float>(point.y)) +
                ", " + FormatEnergy(static_cast<float>(point.value)) + " metered";
@@ -975,10 +1002,7 @@ void SmartHomeCenterWindow::UpdateEnergy() {
     energyTotalStat_.detail->SetText("since each plug started metering");
     energyTopStat_.value->SetText(topName.empty() || allIdle ? "-" : topName);
     energyTopStat_.detail->SetText(!allIdle && topWatts > 0 ? FormatPower(topWatts) + " now" : "");
-    for (Stat* s : {&energyNowStat_, &energyTotalStat_, &energyTopStat_}) {
-        s->badge->SetBackgroundColor(kLit.soft);
-        s->icon->SetTintColor(kLit.fg);
-    }
+    for (Stat* s : {&energyNowStat_, &energyTotalStat_, &energyTopStat_}) PaintToneBadge(s->badge, s->icon, kLit);
 }
 
 // ===== ACTIVITY =====
@@ -1175,26 +1199,22 @@ void SmartHomeCenterWindow::UpdateSummary() {
     climateStat_.detail->SetText(s.heating > 0 ? std::to_string(s.heating) + (s.heating == 1 ? " room heating" : " rooms heating")
                                                : "Heating idle");
     const Tone climate = s.heating > 0 ? kHeat : kClimate;
-    climateStat_.badge->SetBackgroundColor(climate.soft);
-    climateStat_.icon->SetTintColor(climate.fg);
+    PaintToneBadge(climateStat_.badge, climateStat_.icon, climate);
 
     lightsStat_.value->SetText(std::to_string(s.lightsOn) + " on");
     lightsStat_.detail->SetText("of " + std::to_string(s.lights) + " lights");
     const Tone lights = s.lightsOn > 0 ? kLit : kIdle;
-    lightsStat_.badge->SetBackgroundColor(lights.soft);
-    lightsStat_.icon->SetTintColor(lights.fg);
+    PaintToneBadge(lightsStat_.badge, lightsStat_.icon, lights);
 
     securityStat_.value->SetText(s.unlocked == 0 ? "All locked" : std::to_string(s.unlocked) + " unlocked");
     securityStat_.detail->SetText(s.unlocked == 0 ? std::to_string(s.locks) + " locks" : s.firstUnlocked);
     const Tone security = s.unlocked == 0 ? kOpen : kHeat;
-    securityStat_.badge->SetBackgroundColor(security.soft);
-    securityStat_.icon->SetTintColor(security.fg);
+    PaintToneBadge(securityStat_.badge, securityStat_.icon, security);
     securityStat_.icon->LoadFromFile(iconsDir_ + (s.unlocked == 0 ? "lock.svg" : "unlock.svg"));
 
     powerStat_.value->SetText(FormatPower(s.power));
     powerStat_.detail->SetText("metered plugs");
-    powerStat_.badge->SetBackgroundColor(kLit.soft);
-    powerStat_.icon->SetTintColor(kLit.fg);
+    PaintToneBadge(powerStat_.badge, powerStat_.icon, kLit);
 
     const bool alarming = s.alerts > 0;
     if (alarming) alertText_->SetText(s.alerts == 1 ? s.firstAlert : s.firstAlert + "  (and " + std::to_string(s.alerts - 1) + " more)");
@@ -1222,8 +1242,54 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildNetworkPage() 
 
     // The module's widget: its toolbar (layout, radio filter) and its map.
     topology_ = std::make_shared<SmartHome::SmartHomeNetworkTopology>("shcNetwork");
-    topology_->SetBackgroundColor(kSurface);
-    topology_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(300));
+    Fill(topology_, Palette::Surface);
+    // The module's widget has one look, a light one, and the map does not
+    // follow the theme. What it lets the window reach is put in the look in
+    // force here: the map's ground, its legend and the layout selector (the
+    // module's own style under a light look, the theme's roles over it under
+    // a dark one). The device cards the map shows when zoomed in stay the
+    // module's white ones.
+    if (auto* selector = topology_->GetLayoutSelector()) {
+        const SegmentedControlStyle own = selector->GetStyle();
+        UltraCanvasThemeFollow::Style(topology_, "selector", [own](SmartHome::SmartHomeNetworkTopology& t, const UltraCanvasTheme& theme) {
+            auto* s = t.GetLayoutSelector();
+            if (!s) return;
+            SegmentedControlStyle style = theme.dark ? SegmentedControlStyle::FromTheme(theme, own) : own;
+            style.fontFamily = own.fontFamily;
+            style.fontSize = own.fontSize;
+            s->SetStyle(style);
+        });
+    }
+    if (auto* diagram = topology_->GetDiagram()) {
+        const NodeDiagramLegendConfig legend = diagram->GetLegendConfig();
+        // The map's ground has no getter: the module's own colour, put back
+        // only after a dark look replaced it.
+        auto darkened = std::make_shared<bool>(false);
+        UltraCanvasThemeFollow::Style(topology_, "map", [legend, darkened](SmartHome::SmartHomeNetworkTopology& t, const UltraCanvasTheme& theme) {
+            auto* d = t.GetDiagram();
+            if (!d || (!theme.dark && !*darkened)) return;
+            *darkened = theme.dark;
+            d->SetBackgroundColor(theme.dark ? theme.roles.well : Color(0xF3, 0xF5, 0xF8));
+            // The entries are the widget's, made anew at every refresh: only the colours are set.
+            NodeDiagramLegendConfig now = d->GetLegendConfig();
+            now.textColor = theme.dark ? theme.roles.ink : legend.textColor;
+            now.backgroundColor = theme.dark ? theme.roles.raised.WithAlpha(legend.backgroundColor.a) : legend.backgroundColor;
+            now.borderColor = theme.dark ? theme.roles.lineStrong : legend.borderColor;
+            now.swatchBorderColor = theme.dark ? theme.roles.lineStrong : legend.swatchBorderColor;
+            d->SetLegendConfig(now);
+        });
+    }
+    // The count under the map is the widget's label, found by the id the
+    // widget gives it: its quiet grey is set once, so the theme's ink would
+    // replace it at the first change of look.
+    const std::string summaryId = topology_->GetIdentifier() + "_Summary";
+    if (auto* summary = dynamic_cast<UltraCanvasLabel*>(topology_->FindChildById(summaryId))) {
+        const Color own = summary->GetStyle().textColor;
+        UltraCanvasThemeFollow::Style(topology_, "summary", [own, summaryId](SmartHome::SmartHomeNetworkTopology& t, const UltraCanvasTheme& theme) {
+            if (auto* label = dynamic_cast<UltraCanvasLabel*>(t.FindChildById(summaryId)))
+                label->SetTextColor(theme.dark ? theme.roles.inkMuted : own);
+        });
+    }
     Grow(topology_);
     topology_->SetOnNodeSelected([this](const std::string& id) {
         std::string name = id;
@@ -1237,7 +1303,7 @@ std::shared_ptr<UltraCanvasContainer> SmartHomeCenterWindow::BuildNetworkPage() 
     auto foot = Row("shcNetworkFoot", 10);
     Fixed(foot, -1, 36);
     foot->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    networkHint_ = Text("shcNetworkHint", "Choose a device on the map", 12, kMuted, false, 20);
+    networkHint_ = Text("shcNetworkHint", "Choose a device on the map", 12, Palette::Muted, false, 20);
     Grow(networkHint_);
     networkHint_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
     networkOpen_ = MakeButton("shcNetworkOpen", "Open device", ButtonKind::Secondary);
@@ -1263,9 +1329,13 @@ void SmartHomeCenterWindow::ShowPage(Page page) {
     const Page highlighted = page == Page::Device ? backPage_ : page;
     for (auto& [p, button] : navButtons_) {
         const bool current = p == highlighted && page != Page::FirstRun;
-        button->SetColors(current ? kAccentSoft : Colors::Transparent, current ? kAccentSoft : kHover);
-        button->SetTextColors(current ? kAccent : Color(58, 66, 86));
-        button->SetIconMaskColor(current ? kAccent : kMuted);
+        // Kept with what is current, so a change of look paints it again.
+        UltraCanvasThemeFollow::Style(button, "kind", [current](UltraCanvasButton& b, const UltraCanvasTheme&) {
+            b.SetColors(current ? Palette::AccentSoft() : Colors::Transparent,
+                        current ? Palette::AccentSoft() : Palette::Hover());
+            b.SetTextColors(current ? Palette::Accent() : Palette::NavInk());
+            b.SetIconMaskColor(current ? Palette::Accent() : Palette::Muted());
+        });
         button->SetFont("", 14, current ? FontWeight::Bold : FontWeight::Normal);
     }
     switch (page) {

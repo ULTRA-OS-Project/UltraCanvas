@@ -1,4 +1,4 @@
-{% if hero %}{% with app=hero.app %}
+{% load portal_pictures %}{% if hero %}{% with app=hero.app %}
 <section class="hero">
   <div class="row align-items-center g-4">
     <div class="col-lg">
@@ -12,7 +12,7 @@
         {% if hero.rating_count %}{% include "shops/_stars.html" with stars=hero.stars rating_avg=hero.rating_avg rating_count=hero.rating_count %}{% endif %}
       </div>
     </div>
-    {% if app.icon %}<div class="col-lg-5"><img class="shot{% if shop != 'video' %} icon{% endif %}" src="{{ app.icon.url }}" alt="{{ app.name }}"></div>{% endif %}
+    {% if app.icon %}<div class="col-lg-5">{% if shop == 'video' %}{% picture app.icon_picture "(min-width: 1400px) 515px, (min-width: 992px) 37vw, calc(100vw - 3rem)" class="shot" alt=app.name lazy=False %}{% else %}{% picture app.icon_picture "(min-width: 1400px) 515px, (min-width: 992px) 37vw, calc(100vw - 3rem)" class="shot icon" alt=app.name lazy=False %}{% endif %}</div>{% endif %}
   </div>
 </section>
 {% endwith %}{% else %}

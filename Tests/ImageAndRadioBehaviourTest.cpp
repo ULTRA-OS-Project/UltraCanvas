@@ -20,12 +20,18 @@
 //   them (Space and Enter are checked in a dialog by DialogEscapeTest).
 //   IsFocused() without an application no longer crashes.
 //
+// - A press the image has no use for (not clickable, not draggable, no
+//   context menu) is not taken: it goes on to the parent, so a picture in a
+//   card or a row no longer swallows the click meant for the card. A press
+//   it uses is taken, and so is its release.
+//
 // Runs headless: the image element renders into an offscreen context whose
 // pixels are read back; focus moves in a window with nothing native behind
 // it; the rest is plain state.
+// Version: 1.2.0 - a press the image does not use goes on to its parent
 // Version: 1.1.0 - radios added checked, and the toggles' keyboard focus
 // Version: 1.0.0
-// Last Modified: 2026-10-07
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCheckbox.h"
@@ -334,6 +340,47 @@ void TestTogglesTakeFocus() {
     TEST("so Space does nothing to it", !box->OnEvent(Key(UCKeys::Space)) && !box->IsChecked());
 }
 
+UCEvent Press(UCEventType type, UCMouseButton button = UCMouseButton::Left) {
+    UCEvent event;
+    event.type = type;
+    event.button = button;
+    event.pointer.x = 10;
+    event.pointer.y = 10;
+    return event;
+}
+
+void TestImagePressPassesOn() {
+    auto plain = CreateImageElement("plain", 0, 0, 40, 20);
+    TEST("a plain picture does not take a press", !plain->OnEvent(Press(UCEventType::MouseDown)));
+    TEST("nor its release", !plain->OnEvent(Press(UCEventType::MouseUp)));
+    TEST("nor a right-click without a menu",
+         !plain->OnEvent(Press(UCEventType::MouseDown, UCMouseButton::Right)));
+
+    int clicks = 0;
+    plain->onClick = [&clicks]() { ++clicks; };
+    TEST("onClick alone, not clickable: still passed on",
+         !plain->OnEvent(Press(UCEventType::MouseDown)) && clicks == 0);
+
+    auto button = CreateImageElement("button", 0, 0, 40, 20);
+    button->SetClickable(true);
+    button->onClick = [&clicks]() { ++clicks; };
+    TEST("a clickable picture takes the press and clicks",
+         button->OnEvent(Press(UCEventType::MouseDown)) && clicks == 1);
+    TEST("and its release", button->OnEvent(Press(UCEventType::MouseUp)));
+    TEST("but not the next release without a press", !button->OnEvent(Press(UCEventType::MouseUp)));
+
+    auto menu = CreateImageElement("menu", 0, 0, 40, 20);
+    int menus = 0;
+    menu->onContextMenu = [&menus](const UCEvent&) { ++menus; };
+    TEST("a right-click with a menu is taken",
+         menu->OnEvent(Press(UCEventType::MouseDown, UCMouseButton::Right)) && menus == 1);
+    TEST("a left press on it is not", !menu->OnEvent(Press(UCEventType::MouseDown)));
+
+    auto drag = CreateImageElement("drag", 0, 0, 40, 20);
+    drag->SetDraggable(true);
+    TEST("a draggable picture takes the press", drag->OnEvent(Press(UCEventType::MouseDown)));
+}
+
 void TestSliderHandleShape() {
     TEST("SliderHandleShape is a scoped enum (no implicit int, no names in UltraCanvas)",
          (std::is_enum_v<SliderHandleShape> && !std::is_convertible_v<SliderHandleShape, int>));
@@ -364,6 +411,7 @@ int main() {
     TestRadioGroup();
     TestRadioAddedChecked();
     TestTogglesTakeFocus();
+    TestImagePressPassesOn();
     TestSliderHandleShape();
     TestGLSurfacePlacement();
 

@@ -8,6 +8,7 @@
 # Defines ULTRADESKTOP_UI_DIR and ULTRADESKTOP_UI_SOURCES (absolute paths).
 # A new source goes here, not into either CMakeLists.txt.
 #
+# Version: 0.4.0 - Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher)
 # Version: 0.3.0 - the system monitor's readings (UltraDesktopSystemReading)
 # Version: 0.2.0 - the widgets: the weather panel, the widget board and their data
 # Version: 0.1.0
@@ -17,12 +18,14 @@ set(ULTRADESKTOP_UI_DIR ${CMAKE_CURRENT_LIST_DIR}/ui)
 set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppCatalogue.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppCategories.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppProperties.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppStarter.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopBluetoothPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCategoryBoard.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClipboardPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDevicePanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelRow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelTheme.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPopupPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopSettings.cpp
@@ -37,7 +40,9 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetHub.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetViews.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopTrafficPanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopTrayPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWifiPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindowPreviews.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopWindowSwitcher.cpp
 )

@@ -3,6 +3,8 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
+// Version: 1.23.0 - UltraCanvasThemeFollow: a colour set by hand is set again on a theme change, per element and slot
+// Version: 1.22.0 - a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
 // Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark
 // Version: 1.20.0 - the dark selection tint shows on the panel for dark accents; the Selected button label
 // Version: 1.19.0 - the rich text page the lighter of well and panel, the desk darker (rich-text.desk)
@@ -106,6 +108,7 @@
 #ifndef UC_TEST_HAS_SLIDESHOW
 #define UC_TEST_HAS_SLIDESHOW 1
 #endif
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasToolbar.h"
 #include "UltraCanvasTooltipTypes.h"
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
@@ -1186,6 +1189,27 @@ int main() {
         sizedTree->SetFontSize(10.0f);
         sizedTree->OnThemeChanged(dark);
         CHECK(Near(sizedTree->GetFontSize(), 10.0, 1e-6) && Same(sizedTree->GetTextColor(), dark.roles.ink), "tree view: SetFontSize stays while the colours follow");
+        auto sizedPick = std::make_shared<UltraCanvasDropdown>("sized-pick", 0, 0, 120, 24);
+        sizedPick->SetFollowTheme(true);
+        sizedPick->SetFontSize(11.0f);
+        sizedPick->OnThemeChanged(dark);
+        CHECK(Near(sizedPick->GetStyle().fontSize, 11.0, 1e-6) && sizedPick->GetFollowTheme()
+              && Same(sizedPick->GetStyle().normalColor, DropdownStyle::FromTheme(dark).normalColor),
+              "dropdown: SetFontSize stays while the colours follow");
+        auto sizedSpin = std::make_shared<UltraCanvasSpinner>("sized-spin", 0, 0, 100, 24);
+        sizedSpin->SetFollowTheme(true);
+        sizedSpin->SetFontSize(11.0f);
+        sizedSpin->OnThemeChanged(dark);
+        CHECK(Near(sizedSpin->GetStyle().fontStyle.fontSize, 11.0, 1e-6) && sizedSpin->GetFollowTheme()
+              && Same(sizedSpin->GetStyle().backgroundColor, SpinnerVisualStyle::FromTheme(dark).backgroundColor),
+              "spinner: SetFontSize stays while the colours follow");
+        auto sizedBox = std::make_shared<UltraCanvasCheckbox>("sized-box", 0, 0, 0, 24, "Sized");
+        sizedBox->SetFollowTheme(true);
+        sizedBox->SetFontSize(11.0f);
+        sizedBox->OnThemeChanged(dark);
+        CHECK(Near(sizedBox->GetVisualStyle().base.fontSize, 11.0, 1e-6) && sizedBox->GetFollowTheme()
+              && Same(sizedBox->GetVisualStyle().base.textColor, CheckboxVisualStyle::FromTheme(dark).base.textColor),
+              "checkbox: SetFontSize stays while the colours follow");
     }
 
     std::printf("a delegate set after the list was made\n");
@@ -1238,6 +1262,51 @@ int main() {
         gauge->OnThemeChanged(light);
         CHECK(!gauge->IsDarkLook(), "light again after the switch back");
         UltraCanvasUIElement::SetFollowThemeByDefault(followed);
+    }
+
+    {
+        std::printf("\ncolours set by hand that follow the look (UltraCanvasThemeFollow)\n");
+        UltraCanvasTheme::SetCurrent(light);
+        const std::size_t before = UltraCanvasThemeFollow::Count();
+        auto card = std::make_shared<UltraCanvasContainer>("FollowCard");
+        auto note = std::make_shared<UltraCanvasLabel>("FollowNote", "note");
+        UltraCanvasThemeFollow::Fill(card, &ThemeRoles::panel);
+        UltraCanvasThemeFollow::Ink(note, &ThemeRoles::inkMuted);
+        CHECK(Same(card->GetBackgroundColor(), light.roles.panel) && Same(note->GetStyle().textColor, light.roles.inkMuted),
+              "set at once from the theme in force");
+        CHECK(UltraCanvasThemeFollow::Count() == before + 2, "one entry per element and slot");
+        UltraCanvasTheme::SetCurrent(dark);
+        CHECK(Same(card->GetBackgroundColor(), dark.roles.panel) && Same(note->GetStyle().textColor, dark.roles.inkMuted),
+              "set again when the theme changes");
+        // the same slot again replaces the function kept before
+        UltraCanvasThemeFollow::Fill(card, &ThemeRoles::well);
+        CHECK(Same(card->GetBackgroundColor(), dark.roles.well) && UltraCanvasThemeFollow::Count() == before + 2,
+              "a later function for the same slot replaces the earlier");
+        UltraCanvasTheme::SetCurrent(light);
+        CHECK(Same(card->GetBackgroundColor(), light.roles.well), "and it is the later one that follows");
+        // a function of the caller's own, and the order they run in
+        int calls = 0;
+        std::string order;
+        UltraCanvasThemeFollow::Style(card, "first", [&](UltraCanvasContainer&, const UltraCanvasTheme&) { ++calls; order += "a"; });
+        UltraCanvasThemeFollow::Style(note, "second", [&](UltraCanvasLabel&, const UltraCanvasTheme&) { ++calls; order += "b"; });
+        UltraCanvasThemeFollow::Style(card, "first", [&](UltraCanvasContainer&, const UltraCanvasTheme&) { ++calls; order += "c"; });
+        order.clear();
+        calls = 0;
+        UltraCanvasTheme::SetCurrent(dark);
+        CHECK(calls == 2 && order == "bc", "functions run in the order they were last set");
+        UltraCanvasThemeFollow::Forget(card.get(), "first");
+        order.clear();
+        UltraCanvasTheme::SetCurrent(light);
+        CHECK(order == "b", "a forgotten slot is not called again");
+        // an entry ends with its element
+        const std::size_t living = UltraCanvasThemeFollow::Count();
+        note.reset();
+        CHECK(UltraCanvasThemeFollow::Count() == living - 2, "an entry ends with its element");
+        order.clear();
+        UltraCanvasTheme::SetCurrent(dark);
+        CHECK(order.empty() && Same(card->GetBackgroundColor(), dark.roles.well), "and the others go on following");
+        card.reset();
+        CHECK(UltraCanvasThemeFollow::Count() == before, "nothing is left behind");
     }
 
     UltraCanvasTheme::SetCurrent(light);

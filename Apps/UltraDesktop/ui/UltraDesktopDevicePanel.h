@@ -5,6 +5,11 @@
 // of buttons to the application that goes further (DeviceExplorer, the Task
 // Manager). What to read and which buttons to show is the caller's
 // (UltraDesktopWindow::OpenDevicePanel); this class only shows it.
+// A row whose entry has a button and the status line at the foot are the
+// Wi-Fi and Bluetooth panels' (UltraDesktopPanelRow); an entry's action
+// that failed is also said in a warning dialog (UltraDesktopPopupPanel::Warn).
+// Version: 0.2.0 - the rows and the status line of the wireless panels; a
+//   failed action in a warning dialog
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -93,6 +98,7 @@ private:
     bool busy_ = false;
     bool reading_ = false;
     std::string shown_;                 // Signature of what the list shows
+    DevicePanelContent content_;        // ... and what that is, to rebuild the rows from
 
     unsigned refreshMs_ = 0;
     bool watchVolumes_ = false;

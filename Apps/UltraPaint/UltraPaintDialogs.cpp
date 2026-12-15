@@ -1,6 +1,8 @@
 // Apps/UltraPaint/UltraPaintDialogs.cpp
 // New Image, Scale Image / Canvas Size, Layer Properties, Import, Colour to
 // Alpha and Password Protection windows.
+// Version: 1.7.1 - the image picker keeps its rows of tiles together at the top when the window is
+//                  taller than they are
 // Version: 1.7.0 - every text in the person's language (Tr); Colour to Alpha's buttons size to their text
 // Version: 1.6.0 - Scale Image: Resampling (Lanczos 3 ... Nearest) and Sharpen after scaling
 // Version: 1.5.0 - "Open in new tab" in place of "Open new window"
@@ -16,6 +18,7 @@
 #include "UltraPaintTools.h"   // PaintOptionWidgets
 #include "UltraCanvasRasterLayer.h"
 #include "UltraCanvasFormLayout.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -386,7 +389,9 @@ UltraPaintPasswordDialog::UltraPaintPasswordDialog(bool protectedNow, bool hideP
     confirmInput->onEnterPressed = [this](const std::string&) { Accept(); return true; };
 
     message = CreateLabel("upw-message", 0, 0, 0, 20, "");
-    message->SetTextColor(Color(176, 32, 32, 255));
+    UltraCanvasThemeFollow::Style(message, "ink", [](UltraCanvasLabel& l, const UltraCanvasTheme&) {
+        l.SetTextColor(LookColor(Color(176, 32, 32, 255), &ThemeRoles::danger));
+    });
     message->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     AddChild(message);
     if (!available) {
@@ -478,7 +483,9 @@ UltraPaintImportDialog::UltraPaintImportDialog(const UltraPaintImportRequest& re
         if (text.empty()) return;
         auto sub = CreateLabel(id, 0, 0, 0, 18, text);
         sub->SetFontSize(11);
-        sub->SetTextColor(Color(90, 90, 100, 255));
+        UltraCanvasThemeFollow::Style(sub, "ink", [](UltraCanvasLabel& l, const UltraCanvasTheme&) {
+            l.SetTextColor(LookColor(Color(90, 90, 100, 255), &ThemeRoles::inkMuted));
+        });
         sub->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         AddChild(sub);
     };
@@ -710,8 +717,11 @@ UltraPaintImagePickerDialog::UltraPaintImagePickerDialog(const std::string& titl
     layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
     auto grid = std::make_shared<UltraCanvasContainer>("upk-grid", 0, 0, 0, 0);
+    // Rows at the top: align-content's default (stretch) shares a taller
+    // window's free height among the rows, opening gaps between them.
     grid->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+                .SetFlexAlignItems(CSSLayout::AlignItems::Start)
+                .SetFlexAlignContent(CSSLayout::AlignContent::Start);
     grid->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     AddChild(grid);
 

@@ -1,4 +1,5 @@
 // Apps/UltraStoreAdmin/core/PackageStore.cpp
+// Version: 0.4.0 - the variants at the HTML store's slots and its detail view, within MediaMaxSize; heights
 // Version: 0.3.1 - SuggestEntry takes the launcher beside bin/ on Linux
 // Version: 0.3.0 - ImportMediaVariants
 // Version: 0.1.0
@@ -16,6 +17,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <filesystem>
 #include <functional>
@@ -132,10 +134,45 @@ Result<std::string> ImportMedia(const std::string& sourceUtf8, const std::string
     return R::Succeed(relative);
 }
 
+MediaSize MediaMaxSize(MediaKind kind) {
+    return kind == MediaKind::Icon ? MediaSize{256, 256} : MediaSize{1920, 1440};
+}
+
 const std::vector<int>& MediaWidths(MediaKind kind) {
-    static const std::vector<int> icon = {64, 128, 256};
-    static const std::vector<int> shot = {560, 1120};
+    static const std::vector<int> icon = {64, 72, 112, 128, 144, 224, 256};
+    static const std::vector<int> shot = {560, 1120, 1280, 1920};
     return kind == MediaKind::Icon ? icon : shot;
+}
+
+const std::vector<int>& MediaStripHeights() {
+    static const std::vector<int> heights = {352, 704};
+    return heights;
+}
+
+std::vector<int> MediaVariantWidths(MediaKind kind, int width, int height) {
+    if (width <= 0 || height <= 0) return {};
+    std::set<int> wanted(MediaWidths(kind).begin(), MediaWidths(kind).end());
+    if (kind == MediaKind::Screenshot) {
+        for (int h : MediaStripHeights()) wanted.insert(static_cast<int>(std::lround(static_cast<double>(h) * width / height)));
+    }
+    std::vector<int> all;
+    for (int w : wanted) if (w > 0 && w < width) all.push_back(w);
+    all.push_back(width);
+    // Close widths are one file: walking down from the largest, a width
+    // within 6 % of the one kept above it is left out.
+    std::vector<int> kept;
+    for (auto it = all.rbegin(); it != all.rend(); ++it) {
+        if (!kept.empty() && *it >= kept.back() * 0.94) continue;
+        kept.push_back(*it);
+    }
+    std::reverse(kept.begin(), kept.end());
+    return kept;
+}
+
+bool MediaVariantsCurrent(const std::vector<UltraStore::MediaVariant>& variants) {
+    if (variants.empty()) return false;
+    for (const UltraStore::MediaVariant& v : variants) if (v.height <= 0) return false;
+    return true;
 }
 
 size_t MediaBudget(MediaKind kind, int width) {
@@ -171,12 +208,15 @@ Result<ImportedMedia> ImportMediaVariants(const std::string& sourceUtf8, const s
         out.warnings.push_back(out.original + ": the picture does not decode here, so no variants were written (the store shows the original)");
         return R::Succeed(std::move(out));
     }
+    // The original fitted into the largest size, never enlarged; the
+    // widths it covers, its own fitted width the last.
     const int sourceWidth = picture->GetWidth();
-    // The widths the original covers; a smaller original gives its own
-    // width once, so the store still has a browser format for it.
-    std::vector<int> widths;
-    for (int w : MediaWidths(kind)) if (w <= sourceWidth) widths.push_back(w);
-    if (widths.empty()) widths.push_back(sourceWidth);
+    const int sourceHeight = picture->GetHeight();
+    const MediaSize box = MediaMaxSize(kind);
+    const double scale = std::min({1.0, static_cast<double>(box.width) / sourceWidth, static_cast<double>(box.height) / sourceHeight});
+    const int fittedWidth = std::max(1, static_cast<int>(std::lround(sourceWidth * scale)));
+    const int fittedHeight = std::max(1, static_cast<int>(std::lround(sourceHeight * scale)));
+    const std::vector<int> widths = MediaVariantWidths(kind, fittedWidth, fittedHeight);
 
     const std::string folder = out.original.substr(0, out.original.rfind('/') + 1);
     std::string stem = out.original.substr(folder.size());
@@ -190,6 +230,7 @@ Result<ImportedMedia> ImportMediaVariants(const std::string& sourceUtf8, const s
             UltraCanvas::UCImageSave::ImageExportOptions options;
             options.format = f.format;
             options.targetWidth = width;
+            options.targetHeight = std::max(1, static_cast<int>(std::lround(static_cast<double>(width) * sourceHeight / sourceWidth)));
             options.maintainAspectRatio = true;
             options.preserveMetadata = false;
             options.preserveTransparency = kind == MediaKind::Icon;
@@ -205,7 +246,15 @@ Result<ImportedMedia> ImportMediaVariants(const std::string& sourceUtf8, const s
                 fs::remove(file, ec);
                 continue;
             }
-            out.variants.push_back({f.name, width, relative});
+            // The size as written (the library rounds): read back from the file's header.
+            int writtenWidth = width, writtenHeight = options.targetHeight;
+            if (auto written = UltraCanvas::UCImageRaster::Load(UltraCanvas::PathToUtf8(file), /*loadOnlyHeader=*/true)) {
+                if (written->GetWidth() > 0 && written->GetHeight() > 0) {
+                    writtenWidth = written->GetWidth();
+                    writtenHeight = written->GetHeight();
+                }
+            }
+            out.variants.push_back({f.name, writtenWidth, relative, writtenHeight});
             const size_t budget = MediaBudget(kind, width);
             const auto size = fs::file_size(file, ec);
             if (!ec && budget && size > budget) {

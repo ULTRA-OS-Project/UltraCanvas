@@ -1,5 +1,6 @@
 // OS/Android/UltraCanvasAndroidWindow.cpp
 // Android window implementation for UltraCanvas Framework.
+// Version: 1.6.0 - one of the phone's stack of windows: presents only while it has the screen
 // Version: 1.5.0 - desktop mode: a window of the embedded window manager
 // Version: 1.4.0 - the destructor releases the native half (the drawing surface)
 // Version: 1.3.0 - in-place rotation: re-read the window's own size, log each new frame size,
@@ -7,7 +8,7 @@
 // Version: 1.2.0 - surface at the window's real pixel size, not logical x scale
 // Version: 1.1.0 - logs the first frame it presents, for the emulator smoke test
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -106,12 +107,21 @@ namespace UltraCanvas {
             nativeWindow = nullptr;
             return false;
         }
+        // One of the windows on the phone's surface: the screen is its once
+        // it is shown (UltraCanvasAndroidApplication::PhoneWindowRaised).
+        application->PhoneWindowCreated(this);
         return true;
     }
 
     void UltraCanvasAndroidWindow::DestroyNative() {
         UltraCanvasAndroidDesktop& desktop = UltraCanvasAndroidDesktop::Get();
         if (desktopClient || desktop.IsPhoneWindow(this)) desktop.WindowDestroyed(this);
+        // Out of the phone's stack: the window beneath has the screen again.
+        if (!desktopClient) {
+            if (auto* application = UltraCanvasAndroidApplication::GetInstance()) {
+                application->PhoneWindowDestroyed(this);
+            }
+        }
         DestroyNativeCairoSurface();
         nativeWindow = nullptr;   // borrowed from the activity, never released here
     }
@@ -231,6 +241,11 @@ namespace UltraCanvas {
         // The desktop is drawn on the phone's screen: the phone's own window
         // waits until it moves to an external display.
         if (UltraCanvasAndroidDesktop::Get().DesktopOnPhone()) return;
+        // Another window covers this one: what it draws meanwhile stays in
+        // its own surface, and is presented whole when the screen is its
+        // again. Presented now, it would show through the window on top.
+        auto* application = UltraCanvasAndroidApplication::GetInstance();
+        if (application && !application->HasPhoneScreen(this)) return;
 
         auto* surface = static_cast<cairo_surface_t*>(nativeSurface);
         cairo_surface_flush(surface);
@@ -392,13 +407,22 @@ namespace UltraCanvas {
         if (onWindowShow) onWindowShow();
         AddDirtyRectangle(Rect2Di(0, 0, config_.width, config_.height));
         RequestWindowComposition();
-        if (desktopClient) UltraCanvasAndroidDesktop::Get().WindowShown(this);
+        if (desktopClient) {
+            UltraCanvasAndroidDesktop::Get().WindowShown(this);
+        } else if (auto* application = UltraCanvasAndroidApplication::GetInstance()) {
+            // On the phone a window shown is the one seen: on top of the rest.
+            application->PhoneWindowRaised(this);
+        }
     }
 
     void UltraCanvasAndroidWindow::Hide() {
         if (!_created || !_windowVisible) return;
         _windowVisible = false;
-        if (desktopClient) UltraCanvasAndroidDesktop::Get().WindowHidden(this);
+        if (desktopClient) {
+            UltraCanvasAndroidDesktop::Get().WindowHidden(this);
+        } else if (auto* application = UltraCanvasAndroidApplication::GetInstance()) {
+            application->PhoneWindowHidden(this);   // the one beneath has the screen
+        }
         HandleWindowHidden();
         if (onWindowHide) onWindowHide();
     }
@@ -406,6 +430,10 @@ namespace UltraCanvas {
     void UltraCanvasAndroidWindow::RaiseAndFocus() {
         if (desktopClient) {
             UltraCanvasAndroidDesktop::Get().GetWindowManager().Activate(UltraCanvasAndroidDesktop::IdOf(this));
+        } else if (auto* application = UltraCanvasAndroidApplication::GetInstance()) {
+            // To the top of the phone's stack: a modal dialog the application
+            // raises over a window that was shown after it.
+            application->PhoneWindowRaised(this);
         }
     }
 

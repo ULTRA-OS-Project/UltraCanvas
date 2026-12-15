@@ -6,6 +6,12 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.17.1 - a file's change time as a long long in the icon cache key: std::to_string
+//                   was ambiguous with Windows' file clock
+// Version: 1.17.0 - LaunchApplication with DesktopLaunchOptions (as administrator, a Windows
+//                  compatibility mode); ApplicationEntryFromFile
+// Version: 1.16.0 - macOS takes its displays and the mouse pointer from
+//                  OS/MacOS/UltraCanvasMacOSScreens.cpp (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
 // Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
 // Version: 1.14.0 - GetPointerPosition
 // Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
@@ -25,18 +31,27 @@
 // Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
 // Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
 // Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasDesktopEntry.h"   // FindDesktopIconFile
+#include "UltraCanvasDiskCache.h"
+#include "UltraCanvasImage.h"
+#include "UltraCanvasNativeFileIcons.h"
+#include "UltraCanvasShellLink.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasHardwareInfo.h"
 #include "UltraCanvasHostedApps.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
+
+#include <cairo.h>
+
+#include <cstdio>
+#include <functional>
 
 #include <algorithm>
 #include <atomic>
@@ -299,13 +314,100 @@ bool UltraCanvasDesktopShell::KillWindowProcess(uint64_t id, std::string* error)
     if (error) *error = reason;
     return false;
 }
+namespace {
+
+std::string LowerAscii(std::string text) {
+    for (char& ch : text) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    return text;
+}
+
+// The names an application id may stand for in the applications list: the
+// id itself, then - for a reverse-DNS id ("org.ultraos.ultramail",
+// "org.ultraos.ultradesktop.battery") - its parts after the domain, the last
+// first ("ultramail"; "battery", "ultradesktop"). Lower-cased.
+std::vector<std::string> ApplicationIdNames(const std::string& appId) {
+    std::vector<std::string> names{LowerAscii(appId)};
+    std::vector<std::string> parts;
+    size_t start = 0;
+    while (start <= appId.size()) {
+        const size_t dot = appId.find('.', start);
+        parts.push_back(LowerAscii(appId.substr(start, dot == std::string::npos ? std::string::npos : dot - start)));
+        if (dot == std::string::npos) break;
+        start = dot + 1;
+    }
+    for (size_t i = parts.size(); parts.size() >= 3 && i-- > 2;)
+        if (!parts[i].empty()) names.push_back(parts[i]);
+    return names;
+}
+
+// Whether `entry` is the application `name` (lower-cased) names: its
+// AppUserModelID, StartupWMClass (the window class its windows carry),
+// program, icon name or name, in any case.
+bool EntryIsNamed(const UCDesktopEntry& entry, const std::string& name) {
+    auto is = [&](const std::string& value) { return !value.empty() && LowerAscii(value) == name; };
+    const std::string program = entry.program.empty() ? std::string()
+                                : PathToUtf8(PathFromUtf8(entry.program).stem());
+    return is(entry.appUserModelId) || is(entry.startupWMClass) || is(program) || is(entry.iconName) ||
+           is(entry.name);
+}
+
+// The entry of `apps` that `appId` names, by ApplicationIdNames - the id's
+// own match before its parts'; null when none. `withIconOnly` passes over
+// the entries that have no icon file.
+const UCDesktopEntry* FindApplicationEntry(const std::string& appId, const std::vector<UCDesktopEntry>& apps,
+                                           bool withIconOnly) {
+    for (const std::string& name : ApplicationIdNames(appId))
+        for (const UCDesktopEntry& entry : apps)
+            if ((!withIconOnly || !entry.iconFile.empty()) && EntryIsNamed(entry, name)) return &entry;
+    return nullptr;
+}
+
+// The icon file of the entry in the applications list that `appId` names:
+// its AppUserModelID, StartupWMClass (the window class its windows carry),
+// program, icon name or name is one of ApplicationIdNames, the id's own
+// matches before its parts'. The list is read at most once a minute; the
+// answers are kept with the list they came from.
+std::string ApplicationListIconFile(const std::string& appId, int size) {
+    static std::mutex mutex;
+    static std::vector<UCDesktopEntry> apps;
+    static int listSize = 0;
+    static std::chrono::steady_clock::time_point listedAt;
+    static std::map<std::string, std::string> answers;   // lower-cased id -> file ("" = none)
+    constexpr auto kRelist = std::chrono::minutes(1);
+
+    std::lock_guard<std::mutex> lock(mutex);
+    const auto now = std::chrono::steady_clock::now();
+    const std::string key = LowerAscii(appId);
+    const bool fresh = listSize == size && now - listedAt < kRelist;
+    if (fresh) {
+        auto known = answers.find(key);
+        if (known != answers.end()) return known->second;
+    } else {
+        apps = UltraCanvasDesktopShell::ListApplications(size);
+        listSize = size;
+        listedAt = now;
+        answers.clear();
+    }
+    const UCDesktopEntry* entry = FindApplicationEntry(appId, apps, /*withIconOnly*/ true);
+    const std::string file = entry ? entry->iconFile : std::string();
+    answers[key] = file;
+    return file;
+}
+
+} // namespace
+
 std::string UltraCanvasDesktopShell::FindApplicationIcon(const std::string& appId, int size) {
     if (appId.empty()) return std::string();
 #ifdef _WIN32
     std::string file = DesktopShellBackend::AppUserModelIdIconFile(appId, size);
     if (!file.empty()) return file;
 #endif
-    return FindDesktopIconFile(appId, size);
+    std::string themed = FindDesktopIconFile(appId, size);
+    if (!themed.empty()) return themed;
+    // An UltraCanvas application on the bus ("org.ultraos.ultramail"), or
+    // one whose id is not an icon name: its entry in the applications list,
+    // by the window class or program its id names.
+    return ApplicationListIconFile(appId, size);
 }
 
 bool UltraCanvasDesktopShell::OpenApplication(const std::string& appId, std::string* error) {
@@ -314,16 +416,19 @@ bool UltraCanvasDesktopShell::OpenApplication(const std::string& appId, std::str
         return false;
     };
     if (appId.empty()) return fail("No application is named.");
-    auto lower = [](std::string text) {
-        for (char& ch : text) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-        return text;
-    };
-    const std::string id = lower(appId);
-    auto is = [&](const std::string& value) { return !value.empty() && lower(value) == id; };
+    // The id, then - for a reverse-DNS id such as an UltraCanvas
+    // application's bus id ("org.ultraos.ultramail") - its parts after the
+    // domain ("ultramail"), the last first: what its windows' class and its
+    // entry's StartupWMClass say.
+    const std::vector<std::string> names = ApplicationIdNames(appId);
     // Open already: in front, as its taskbar button would bring it.
-    for (const DesktopWindowInfo& window : ListWindows()) {
-        if (is(window.appUserModelId) || is(window.appClass) || is(window.appName))
-            if (ActivateWindow(window.id)) return true;
+    const std::vector<DesktopWindowInfo> windows = ListWindows();
+    for (const std::string& name : names) {
+        auto is = [&](const std::string& value) { return !value.empty() && LowerAscii(value) == name; };
+        for (const DesktopWindowInfo& window : windows) {
+            if (is(window.appUserModelId) || is(window.appClass) || is(window.appName))
+                if (ActivateWindow(window.id)) return true;
+        }
     }
 #ifdef _WIN32
     // The Applications folder starts Store and desktop applications alike
@@ -331,13 +436,9 @@ bool UltraCanvasDesktopShell::OpenApplication(const std::string& appId, std::str
     std::string reason;
     if (DesktopShellBackend::LaunchPackagedApplication(appId, reason)) return true;
 #endif
-    for (const UCDesktopEntry& entry : ListApplications(32)) {
-        const std::string program = entry.program.empty() ? std::string()
-                                    : PathToUtf8(PathFromUtf8(entry.program).stem());
-        if (is(entry.appUserModelId) || is(entry.startupWMClass) || is(program) || is(entry.iconName) ||
-            is(entry.name))
-            return LaunchApplication(entry, {}, error);
-    }
+    const std::vector<UCDesktopEntry> apps = ListApplications(32);
+    if (const UCDesktopEntry* entry = FindApplicationEntry(appId, apps, /*withIconOnly*/ false))
+        return LaunchApplication(*entry, {}, error);
     return fail("\"" + appId + "\" is not an application this desktop can start.");
 }
 
@@ -647,27 +748,16 @@ std::vector<UCDesktopEntry> UltraCanvasDesktopShell::ListApplications(int iconSi
     return apps;
 }
 
-const UCDesktopEntry* UltraCanvasDesktopShell::MatchApplication(const DesktopWindowInfo& window,
-                                                                const std::vector<UCDesktopEntry>& applications) {
-    auto lower = [](std::string text) {
-        std::transform(text.begin(), text.end(), text.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return text;
-    };
-    // Windows: the AppUserModelID names the application outright - a Store
-    // application has no program file to match.
-    if (!window.appUserModelId.empty()) {
-        const std::string id = lower(window.appUserModelId);
-        for (const UCDesktopEntry& entry : applications) {
-            if (!entry.appUserModelId.empty() && lower(entry.appUserModelId) == id) return &entry;
-        }
-    }
-    const std::string appClass = lower(window.appClass);
-    const std::string appName = lower(window.appName);
+namespace {
+
+// MatchApplication's passes for a window whose class and instance are
+// `appClass` and `appName`, lower-cased.
+const UCDesktopEntry* MatchWindowSpelling(const std::string& appClass, const std::string& appName,
+                                          const std::vector<UCDesktopEntry>& applications) {
     if (appClass.empty() && appName.empty()) return nullptr;
     auto spells = [&](const std::string& value) {
         if (value.empty()) return false;
-        const std::string candidate = lower(value);
+        const std::string candidate = LowerAscii(value);
         return candidate == appClass || candidate == appName;
     };
     // The entry that says which windows are its own decides; the rest is
@@ -678,7 +768,7 @@ const UCDesktopEntry* UltraCanvasDesktopShell::MatchApplication(const DesktopWin
     for (const UCDesktopEntry& entry : applications) {
         // The file name, not the stem: "gimp-2.10" has no extension to lose.
         std::string program = entry.program.empty() ? std::string() : PathToUtf8(PathFromUtf8(entry.program).filename());
-        if (program.size() > 4 && lower(program.substr(program.size() - 4)) == ".exe") program.resize(program.size() - 4);
+        if (program.size() > 4 && LowerAscii(program.substr(program.size() - 4)) == ".exe") program.resize(program.size() - 4);
         if (spells(program)) return &entry;
     }
     for (const UCDesktopEntry& entry : applications) {
@@ -686,6 +776,35 @@ const UCDesktopEntry* UltraCanvasDesktopShell::MatchApplication(const DesktopWin
     }
     for (const UCDesktopEntry& entry : applications) {
         if (spells(entry.name)) return &entry;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+const UCDesktopEntry* UltraCanvasDesktopShell::MatchApplication(const DesktopWindowInfo& window,
+                                                                const std::vector<UCDesktopEntry>& applications) {
+    // Windows: the AppUserModelID names the application outright - a Store
+    // application has no program file to match.
+    if (!window.appUserModelId.empty()) {
+        const std::string id = LowerAscii(window.appUserModelId);
+        for (const UCDesktopEntry& entry : applications) {
+            if (!entry.appUserModelId.empty() && LowerAscii(entry.appUserModelId) == id) return &entry;
+        }
+    }
+    const std::string appClass = LowerAscii(window.appClass);
+    const std::string appName = LowerAscii(window.appName);
+    if (const UCDesktopEntry* entry = MatchWindowSpelling(appClass, appName, applications)) return entry;
+    // A window whose class is a reverse-DNS id - an UltraCanvas
+    // application's bus id ("org.ultraos.ultramail"), a Flatpak's
+    // ("org.gnome.Nautilus") - and no entry under it: one of the id's parts
+    // after the domain ("ultramail"), the last first, as FindApplicationIcon
+    // and OpenApplication read an id. The class's parts before the
+    // instance's.
+    for (const std::string& id : {appClass, appName}) {
+        const std::vector<std::string> names = ApplicationIdNames(id);
+        for (size_t i = 1; i < names.size(); ++i)   // [0] is the id itself, tried above
+            if (const UCDesktopEntry* entry = MatchWindowSpelling(names[i], names[i], applications)) return entry;
     }
     return nullptr;
 }
@@ -745,6 +864,214 @@ bool UltraCanvasDesktopShell::LaunchApplication(const UCDesktopEntry& entry,
     return ok;
 }
 
+bool UltraCanvasDesktopShell::LaunchApplication(const UCDesktopEntry& entry,
+                                                const std::vector<std::string>& files,
+                                                const DesktopLaunchOptions& options,
+                                                std::string* error) {
+    if (!options.Any()) return LaunchApplication(entry, files, error);
+    if (!entry.appUserModelId.empty()) {
+        if (error) {
+            *error = "\"" + entry.name + "\" is a Microsoft Store application: it starts neither as "
+                     "administrator nor in a compatibility mode.";
+        }
+        return false;
+    }
+    std::vector<std::pair<std::string, std::string>> environment;
+    if (!options.compatibilityMode.empty()) environment.emplace_back("__COMPAT_LAYER", options.compatibilityMode);
+    std::string reason;
+    bool ok = false;
+    if (!entry.shortcutPath.empty() && files.empty()) {
+        // A shortcut - or a macOS bundle - is opened by the shell, with its
+        // own arguments and folder, the way Explorer's "Run as
+        // administrator" opens it.
+        ok = ShellLaunchProcess(entry.shortcutPath, {}, "", environment, options.asAdministrator, reason);
+    } else {
+        std::vector<std::string> argv;
+        if (!entry.shortcutPath.empty()) {
+            if (!entry.program.empty()) {
+                argv.push_back(entry.program);
+                argv.insert(argv.end(), files.begin(), files.end());
+            }
+        } else {
+            argv = DesktopEntryCommand(entry, files);
+        }
+        if (argv.empty()) {
+            if (error) *error = "\"" + entry.name + "\" has no command to run.";
+            return false;
+        }
+        const std::string program = argv.front();
+        argv.erase(argv.begin());
+        ok = ShellLaunchProcess(program, argv, entry.workingDirectory, environment, options.asAdministrator, reason);
+    }
+    if (!ok && error) *error = reason;
+    return ok;
+}
+
+bool UltraCanvasDesktopShell::CanLaunchAsAdministrator() {
+    return CanLaunchElevated();
+}
+
+std::vector<DesktopCompatibilityMode> UltraCanvasDesktopShell::CompatibilityModes() {
+#if defined(_WIN32)
+    // The layers Explorer's Compatibility tab offers, by the ids Windows
+    // knows them by.
+    return {
+        {"WIN95", "Windows 95"},
+        {"WIN98", "Windows 98 / Me"},
+        {"WINXPSP2", "Windows XP (Service Pack 2)"},
+        {"WINXPSP3", "Windows XP (Service Pack 3)"},
+        {"VISTARTM", "Windows Vista"},
+        {"VISTASP1", "Windows Vista (Service Pack 1)"},
+        {"VISTASP2", "Windows Vista (Service Pack 2)"},
+        {"WIN7RTM", "Windows 7"},
+        {"WIN8RTM", "Windows 8"},
+    };
+#else
+    return {};
+#endif
+}
+
+namespace {
+
+// A program's or shortcut's own icon as a PNG in the disk cache, made once
+// per file and change; "" when the file carries none this build reads.
+std::string FileIconPng(const std::string& path, int size) {
+    if (!NativeFileIconAvailable(path)) return {};
+    std::error_code ec;
+    const auto changed = fs::last_write_time(PathFromUtf8(path), ec);
+    const long long stamp = ec ? 0LL : static_cast<long long>(changed.time_since_epoch().count());
+    const std::string key = path + "|" + std::to_string(stamp) + "|" + std::to_string(size);
+    const std::string dir = DiskCache::Directory("launcher-icons");
+    if (dir.empty()) return {};
+    char name[32];
+    std::snprintf(name, sizeof name, "%016llx.png",
+                  static_cast<unsigned long long>(std::hash<std::string>{}(key)));
+    const std::string png = PathToUtf8(PathFromUtf8(dir) / PathFromUtf8(name));
+    if (fs::exists(PathFromUtf8(png), ec)) return png;
+    NativeFileIconThreadScope scope;
+    auto pixmap = LoadNativeFileIconPixmap(path, size);
+    if (!pixmap || !pixmap->GetSurface()) return {};
+    return cairo_surface_write_to_png(pixmap->GetSurface(), png.c_str()) == CAIRO_STATUS_SUCCESS ? png : std::string();
+}
+
+// `path` as one quoted argument of an Exec= line: inside the quotes a
+// backslash, a quote, a backtick and a dollar are escaped (DesktopEntryCommand
+// reads them back), and a percent is doubled - a Windows path keeps its
+// backslashes.
+std::string QuotedExecArgument(const std::string& path) {
+    std::string quoted = "\"";
+    for (char c : path) {
+        if (c == '\\' || c == '"' || c == '`' || c == '$') quoted += '\\';
+        if (c == '%') quoted += '%';
+        quoted += c;
+    }
+    return quoted + "\"";
+}
+
+std::string LowerExtension(const fs::path& p) {
+    std::string ext = PathToUtf8(p.extension());
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return std::tolower(c); });
+    return ext;
+}
+
+}  // namespace
+
+bool UltraCanvasDesktopShell::ApplicationEntryFromFile(const std::string& path, UCDesktopEntry& out, int iconSize) {
+    const fs::path file = PathFromUtf8(path);
+    std::error_code ec;
+    if (!fs::exists(file, ec)) return false;
+    const std::string ext = LowerExtension(file);
+    const std::string stem = PathToUtf8(file.stem());
+    UCDesktopEntry entry;
+    entry.kind = UCDesktopEntry::Kind::Application;
+    if (IsDesktopEntryPath(path)) {
+        if (!ReadDesktopEntry(path, entry) || entry.kind != UCDesktopEntry::Kind::Application) return false;
+        if (entry.iconFile.empty() && !entry.iconName.empty()) entry.iconFile = FindDesktopIconFile(entry.iconName, iconSize);
+    } else if (IsShellLinkPath(path)) {
+        UCShellLink link;
+        if (!ReadShellLink(path, link) || link.targetIsDirectory) return false;
+        entry.name = stem;
+        entry.comment = link.description;
+        entry.program = link.hostTargetPath.empty() ? link.targetPath : link.hostTargetPath;
+        entry.workingDirectory = link.workingDirectory;
+        entry.shortcutPath = path;
+        entry.iconFile = FileIconPng(path, iconSize);
+    } else if (ext == ".app" && fs::is_directory(file, ec)) {
+        entry.name = stem;
+        entry.program = path;
+        entry.exec = "open -a " + QuotedExecArgument(path);
+        entry.shortcutPath = path;   // opened by the shell, as ListApplications does on macOS
+    } else if (fs::is_regular_file(file, ec) &&
+               (IsExecutableFile(file) || ext == ".exe" || ext == ".bat" || ext == ".cmd" || ext == ".appimage")) {
+        entry.name = stem;
+        entry.program = path;
+        entry.exec = QuotedExecArgument(path);
+        entry.workingDirectory = PathToUtf8(file.parent_path());
+        entry.iconFile = FileIconPng(path, iconSize);
+    } else {
+        return false;
+    }
+    if (entry.name.empty()) entry.name = stem;
+    if (entry.startupWMClass.empty() && !entry.program.empty()) entry.startupWMClass = PathToUtf8(PathFromUtf8(entry.program).stem());
+    out = std::move(entry);
+    return true;
+}
+
+namespace {
+
+// The program `program` in `folder`, or "" - on Windows its .exe too.
+std::string ProgramInFolder(const fs::path& folder, const std::string& program) {
+    const fs::path candidate = folder / PathFromUtf8(program);
+    if (IsExecutableFile(candidate)) return PathToUtf8(candidate);
+#if defined(_WIN32)
+    const fs::path candidateExe = folder / PathFromUtf8(program + ".exe");
+    if (IsExecutableFile(candidateExe)) return PathToUtf8(candidateExe);
+#endif
+    return "";
+}
+
+// The other folders a CMake build tree puts programs in, when `here` - this
+// executable's folder - is one of them; empty anywhere else. A build tree
+// does not keep its programs in one folder: most land at its top
+// (CMAKE_RUNTIME_OUTPUT_DIRECTORY), some in bin/ (UltraTexter, UltraFeedback),
+// and a multi-config generator (Visual Studio, Xcode) adds Debug/, Release/
+// ... under each. So UltraPaint, debugged from build/, did not find the
+// UltraFeedback beside it in build/bin/, and "Report a problem" answered
+// that UltraFeedback could not be started. The tree is recognised by its
+// CMakeCache.txt, so an installed program never looks in its parent folder.
+std::vector<fs::path> BuildTreeFolders(const fs::path& here) {
+    std::error_code ec;
+    fs::path root;
+    fs::path dir = here;
+    for (int up = 0; up < 3 && !dir.empty(); ++up) {
+        if (fs::is_regular_file(dir / "CMakeCache.txt", ec)) {
+            root = dir;
+            break;
+        }
+        const fs::path parent = dir.parent_path();
+        if (parent == dir) break;
+        dir = parent;
+    }
+    if (root.empty()) return {};
+    std::string config;
+    const std::string leaf = PathToUtf8(here.filename());
+    for (const char* name : {"Debug", "Release", "RelWithDebInfo", "MinSizeRel"}) {
+        if (leaf == name) config = leaf;
+    }
+    std::vector<fs::path> folders{root, root / "bin"};
+    if (!config.empty()) {
+        folders.push_back(root / PathFromUtf8(config));
+        folders.push_back(root / "bin" / PathFromUtf8(config));
+    }
+    std::vector<fs::path> others;
+    for (const fs::path& folder : folders) {
+        if (!fs::equivalent(folder, here, ec)) others.push_back(folder);
+    }
+    return others;
+}
+
+} // namespace
+
 std::string UltraCanvasDesktopShell::FindProgram(const std::string& program) {
     if (program.empty()) return "";
     std::error_code ec;
@@ -752,16 +1079,19 @@ std::string UltraCanvasDesktopShell::FindProgram(const std::string& program) {
     if (given.is_absolute() || program.find('/') != std::string::npos) {
         return IsExecutableFile(given) ? PathToUtf8(given) : "";
     }
-    // Next to this executable first: a build tree, or a bundle where the
-    // family of applications is installed together.
+    // Next to this executable first: a package or a bundle where the family
+    // of applications is installed together, or where a store package
+    // carries the program its application starts (UltraFeedback, behind
+    // "Report a problem" - scripts/companion_programs.txt).
     const std::string here = GetExecutableDir();
     if (!here.empty()) {
-        const fs::path sibling = PathFromUtf8(here) / given;
-        if (IsExecutableFile(sibling)) return PathToUtf8(sibling);
-#if defined(_WIN32)
-        const fs::path siblingExe = PathFromUtf8(here) / PathFromUtf8(program + ".exe");
-        if (IsExecutableFile(siblingExe)) return PathToUtf8(siblingExe);
-#endif
+        const std::string sibling = ProgramInFolder(PathFromUtf8(here), program);
+        if (!sibling.empty()) return sibling;
+        // Then the build tree's other output folders, when this runs from one.
+        for (const fs::path& folder : BuildTreeFolders(PathFromUtf8(here))) {
+            const std::string built = ProgramInFolder(folder, program);
+            if (!built.empty()) return built;
+        }
     }
 #if defined(__APPLE__)
     {
@@ -815,10 +1145,30 @@ bool UltraCanvasDesktopShell::LaunchProgram(const std::string& program,
         if (error) *error = "\"" + program + "\" is not installed next to this application or on the PATH.";
         return false;
     }
+#if defined(_WIN32)
+    // A program of this MSIX package that the manifest makes an application
+    // of (UltraFeedback beside UltraTexter) starts as that application, under
+    // its own AppUserModelID: started as a plain process it ran under its
+    // parent's, so its toasts were headed with the parent's name and a click
+    // on one after it quit reached no activator of its own.
+    if (DesktopShellBackend::LaunchPackageProgram(path, arguments)) return true;
+#endif
     std::vector<std::string> argv{path};
     argv.insert(argv.end(), arguments.begin(), arguments.end());
+    std::vector<std::pair<std::string, std::string>> environment;
+#if defined(_WIN32)
+    // A build tree keeps the DLLs (libUltraCanvas.dll ...) at its top, beside
+    // most programs, not in bin/: a program found in another of its folders
+    // than this one is given this executable's folder on its PATH, as
+    // Windows searches no other program's folder for its DLLs.
+    const std::string here = GetExecutableDir();
+    if (!here.empty() && !BuildTreeFolders(PathFromUtf8(here)).empty()) {
+        const std::string inherited = EnvString("PATH");
+        environment.emplace_back("PATH", inherited.empty() ? here : here + ";" + inherited);
+    }
+#endif
     std::string reason;
-    const bool ok = LaunchDetachedProcess(argv, "", reason);
+    const bool ok = LaunchDetachedProcess(argv, "", environment, reason);
     if (!ok && error) *error = reason;
     return ok;
 }
@@ -1249,6 +1599,7 @@ namespace DesktopShellBackend {
     bool SetVirtualDesktopCount(int) { return false; }
     bool MoveWindowToVirtualDesktop(uint64_t, int) { return false; }
 
+#ifndef ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS
     bool GetScreenSize(int& width, int& height) {
         if (EmbeddedHost* host = GetEmbeddedHost()) return host->GetScreenSize(width, height);
         return false;
@@ -1261,6 +1612,7 @@ namespace DesktopShellBackend {
         x = y = 0;
         return false;
     }
+#endif // !ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS
     bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom) {
         if (EmbeddedHost* host = GetEmbeddedHost()) return host->ReserveScreenEdges(id, left, right, top, bottom);
         return false;

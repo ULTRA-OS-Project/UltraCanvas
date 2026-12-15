@@ -1,4 +1,5 @@
 // Apps/UltraFeedbackAdmin/ui/AdminWindow.cpp
+// Version: 0.2.0 - a Theme button in the top bar: System, Light or Dark for this program alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminWindow.h"
@@ -7,6 +8,7 @@
 
 #include "AdminDialogs.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasFormLayout.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -202,6 +204,13 @@ std::shared_ptr<UltraCanvasContainer> AdminWindow::BuildTopBar() {
         if (selected_ > 0) SelectItem(selected_);
     };
     bar->AddChild(refresh);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = Ui::MakePill("faTheme", AppLookCaption(), 80);
+    look->SetTooltip(AppLookNote());
+    look->onClick = [this]() { ShowAppLookDialog(window_.get()); };
+    bar->AddChild(look);
 
     account_ = Ui::MakePill("faAccount", Tr("Sign in"), 110);
     account_->onClick = [this]() {

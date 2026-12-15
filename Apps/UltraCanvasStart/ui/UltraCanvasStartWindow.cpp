@@ -1,4 +1,7 @@
 // Apps/UltraCanvasStart/ui/UltraCanvasStartWindow.cpp
+// Version: 0.7.0 - a dark look: the window, the panes, the stepper, the dialogs and the Tools step's rows
+//                  take the look in force (UltraCanvasStartTheme.h) and follow a change of it
+// Version: 0.6.0 - a Theme button in the header: System, Light or Dark for UltraCanvasStart alone
 // Version: 0.5.0 - the Framework step's "Newest SDK" row: the server's pub/LATEST
 //                  against the SDK in use, Download <version> for a newer one,
 //                  the matching UltraCanvasStart linked; Move a project...
@@ -43,6 +46,7 @@
 #error "ULTRACANVASSTART_VERSION is not defined: build through CMake, which reads it from Docs/UltraCanvasStart/CHANGELOG.md"
 #endif
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasFileLoader.h"
@@ -184,9 +188,11 @@ bool UltraCanvasStartWindow::Initialize() {
     config.height = static_cast<int>(kWindowHeight);
     config.minWidth  = 760;
     config.minHeight = 560;
-    config.backgroundColor = Theme::kPageBackground;
+    config.backgroundColor = Theme::PageBackground();
     window_ = CreateWindow(config);
     if (!window_) return false;
+    // The header, the stepper and the bands below sit on the window itself.
+    Theme::Fill(window_, Theme::PageBackground);
 
     header_ = BuildHeader();
     window_->AddChild(header_);
@@ -215,7 +221,7 @@ bool UltraCanvasStartWindow::Initialize() {
     statusBand_->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Center);
     statusBand_->SetPadding(0, Theme::kPagePadding + 6.0f);
     statusBand_->SetContainerStyle(PlainContainer());
-    statusLabel_ = Theme::MakeText("ucsStatus", "", Theme::kSizeBody, Theme::kTextSecondary);
+    statusLabel_ = Theme::MakeText("ucsStatus", "", Theme::kSizeBody, Theme::TextSecondary);
     statusLabel_->layoutItem.SetFlexGrow(1);
     statusBand_->AddChild(statusLabel_);
     window_->AddChild(statusBand_);
@@ -309,16 +315,16 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildHeader() {
     header->SetPadding(0, Theme::kPagePadding + 6.0f);
     header->SetContainerStyle(PlainContainer());
     auto title = Theme::MakeText("ucsTitle", "UltraCanvasStart", Theme::kSizeTitle,
-                                 Theme::kTextPrimary, FontWeight::Bold);
+                                 Theme::TextPrimary, FontWeight::Bold);
     title->layoutItem.SetFlexShrink(0);
     header->AddChild(title);
-    auto version = Theme::MakeText("ucsVersion", ULTRACANVASSTART_VERSION, Theme::kSizeBody, Theme::kTextMuted);
+    auto version = Theme::MakeText("ucsVersion", ULTRACANVASSTART_VERSION, Theme::kSizeBody, Theme::TextMuted);
     version->layoutItem.SetFlexShrink(0);
     header->AddChild(version);
     auto subtitle = Theme::MakeText("ucsSubtitle",
         "sets this computer up for UltraCanvas development  \xC2\xB7  " +
         PlatformName(profile_.platform) + " " + profile_.architecture + " detected",
-        Theme::kSizeBody, Theme::kTextSecondary);
+        Theme::kSizeBody, Theme::TextSecondary);
     subtitle->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     header->AddChild(subtitle);
     // The reference panes: reading matter and the report, at any time.
@@ -330,6 +336,12 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildHeader() {
     report->SetTooltip("The system, the checks, the plan and the notes as text");
     report->onClick = [this]() { ShowReportDialog(); };
     header->AddChild(report);
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = Theme::MakeButton("ucsThemeButton", AppLookCaption(), false, 70);
+    look->SetTooltip(AppLookNote());
+    look->onClick = [this]() { ShowAppLookDialog(window_.get()); };
+    header->AddChild(look);
     return header;
 }
 
@@ -348,21 +360,30 @@ std::shared_ptr<UltraCanvasStepper> UltraCanvasStartWindow::BuildStepper() {
     // UpdateNavigation locks it while something runs.
     stepper->SetNavigation(StepperNavigation::NonLinear);
     stepper->SetMarkerStyle(StepMarkerStyle::NumberedCircle);
-    auto& style = stepper->GetStyle();
-    style.completedColor          = Theme::kAccent;
-    style.activeColor             = Theme::kAccent;
-    style.connectorCompletedColor = Theme::kAccent;
-    style.upcomingColor           = Theme::kCardBorder;
-    style.upcomingGlyphColor      = Theme::kTextSecondary;
-    style.markerBackground        = Theme::kCardBackground;
-    style.connectorColor          = Theme::kCardBorder;
-    style.errorColor              = Theme::kWarnText;
-    style.titleColor              = Theme::kTextSecondary;
-    style.activeTitleColor        = Theme::kTextPrimary;
-    style.descriptionColor        = Theme::kTextMuted;
-    style.markerSize              = 24.0f;
-    style.titleFontSize           = Theme::kSizeBody + 1.0f;
-    style.descriptionFontSize     = Theme::kSizeSecondary;
+    // Under a dark look the theme's own stepper (ApplyTheme) at this design's
+    // sizes; under a light one the design's colours over it, as before. Again
+    // when the look changes.
+    UltraCanvasThemeFollow::Style(stepper, "style", [](UltraCanvasStepper& s, const UltraCanvasTheme& theme) {
+        s.ApplyTheme(theme);
+        auto& style = s.GetStyle();
+        if (!theme.dark) {
+            style.completedColor          = Theme::kAccent;
+            style.activeColor             = Theme::kAccent;
+            style.connectorCompletedColor = Theme::kAccent;
+            style.upcomingColor           = Theme::kCardBorder;
+            style.upcomingGlyphColor      = Theme::kTextSecondary;
+            style.markerBackground        = Theme::kCardBackground;
+            style.connectorColor          = Theme::kCardBorder;
+            style.errorColor              = Theme::kWarnText;
+            style.titleColor              = Theme::kTextSecondary;
+            style.activeTitleColor        = Theme::kTextPrimary;
+            style.descriptionColor        = Theme::kTextMuted;
+        }
+        style.markerSize              = 24.0f;
+        style.titleFontSize           = Theme::kSizeBody + 1.0f;
+        style.descriptionFontSize     = Theme::kSizeSecondary;
+        s.RequestRedraw();
+    });
     // The stepper lives inside the window that owns this object; a raw
     // capture of `this` is the convention (AGENTS.md: no shared_ptr in a
     // callback).
@@ -375,7 +396,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildNavigation() 
     row->layout.SetFlexRow().SetFlexGap(Theme::kGap)
                .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     row->SetContainerStyle(PlainContainer());
-    stepHint_ = Theme::MakeText("ucsStepHint", "", Theme::kSizeBody, Theme::kTextSecondary);
+    stepHint_ = Theme::MakeText("ucsStepHint", "", Theme::kSizeBody, Theme::TextSecondary);
     stepHint_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(stepHint_);
     backButton_ = Theme::MakeButton("ucsBack", "Back", false, 90);
@@ -392,7 +413,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::NewPane(const std:
     pane->layout.SetFlexColumn()
                 .SetFlexGap(Theme::kGap)
                 .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    pane->SetBackgroundColor(Theme::kPageBackground);
+    Theme::Fill(pane, Theme::PageBackground);
     pane->SetContainerStyle(PlainContainer());
     pane->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     return pane;
@@ -403,7 +424,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildGuideCard(
     std::shared_ptr<UltraCanvasTextArea>& view, float height) {
     auto card = Theme::MakeCard(id);
     auto row = Theme::MakeRow(id + ".row");
-    auto label = Theme::MakeText(id + ".label", "Read the guide for", Theme::kSizeBody, Theme::kTextSecondary);
+    auto label = Theme::MakeText(id + ".label", "Read the guide for", Theme::kSizeBody, Theme::TextSecondary);
     label->layoutItem.SetFlexShrink(0);
     row->AddChild(label);
     picker = Theme::MakeSegmented(id + ".picker",
@@ -412,7 +433,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildGuideCard(
     row->AddChild(picker);
     auto hint = Theme::MakeText(id + ".hint",
         "Preselected to this computer's platform; only that one can be checked and installed.",
-        Theme::kSizeBody, Theme::kTextMuted);
+        Theme::kSizeBody, Theme::TextMuted);
     hint->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(hint);
     card->AddChild(row);
@@ -450,7 +471,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildComputerStep(
                                              : (profile_.packageManager == PackageManager::NoPackageManager
                                                     ? "no apt, dnf, pacman, zypper or brew was found"
                                                     : PackageManagerName(profile_.packageManager) + " was not found on PATH"),
-                                       found ? Theme::kTextPrimary : Theme::kTextSecondary));
+                                       found ? Theme::TextPrimary : Theme::TextSecondary));
         computer->AddChild(row);
     }
     if (profile_.platform == Platform::Windows) {
@@ -482,7 +503,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildComputerStep(
         row->AddChild(Theme::MakeValue("ucsSysAssistantHint",
                                        any ? (ai_.claudeInstalled ? ai_.claudePath : std::string())
                                            : "step 2 says how to install one",
-                                       any ? Theme::kTextPrimary : Theme::kTextSecondary));
+                                       any ? Theme::TextPrimary : Theme::TextSecondary));
         computer->AddChild(row);
     }
     {
@@ -532,7 +553,9 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildFeaturesStep(
     assistantPicker_ = Theme::MakeSegmented("ucsAssistantPicker", names,
                                             AssistantIndex(choices_.assistant), 648);
     // None - a local IDE or the compiler, no assistant - stands out in red.
-    assistantPicker_->SetSegmentTextColor(AssistantIndex(Assistant::NoAssistant), Theme::kAlertText);
+    UltraCanvasThemeFollow::Style(assistantPicker_, "none", [](UltraCanvasSegmentedControl& picker, const UltraCanvasTheme&) {
+        picker.SetSegmentTextColor(AssistantIndex(Assistant::NoAssistant), Theme::AlertText());
+    });
     assistantPicker_->onSegmentSelected = [this](int index) { SelectAssistant(kAssistants[index]); };
     pickRow->AddChild(assistantPicker_);
     assistant->AddChild(pickRow);
@@ -580,7 +603,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildToolsStep() {
     checks->AddChild(installSummary_);
     installCommand_ = Theme::MakeHint("ucsInstallCommand", "");
     installCommand_->SetFont("monospace", Theme::kSizeBody);
-    installCommand_->SetTextColor(Theme::kCodeText);
+    Theme::Ink(installCommand_, Theme::CodeText);
     installCommand_->SetWrap(TextWrap::WrapWordChar);   // a long package manager path breaks too
     installCommand_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     installCommand_->SetVisible(false);
@@ -673,7 +696,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildFrameworkStep
         card->AddChild(updateStartRow_);
     }
     sdkRow_ = Theme::MakeRow("ucsSdkRow");
-    auto prefixLabel = Theme::MakeText("ucsSdkLabel", "SDK prefix", Theme::kSizeBody, Theme::kTextSecondary);
+    auto prefixLabel = Theme::MakeText("ucsSdkLabel", "SDK prefix", Theme::kSizeBody, Theme::TextSecondary);
     prefixLabel->SetElementSize(Size2Df(Theme::kKeyWidth, Theme::kControlHeight));
     prefixLabel->layoutItem.SetFlexShrink(0);
     sdkRow_->AddChild(prefixLabel);
@@ -712,7 +735,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildProjectStep()
 
     projectCard_ = Theme::MakeCard("ucsProjectCard", "A new application");
     auto labelFor = [](const std::string& id, const std::string& text) {
-        auto label = Theme::MakeText(id, text, Theme::kSizeBody, Theme::kTextSecondary);
+        auto label = Theme::MakeText(id, text, Theme::kSizeBody, Theme::TextSecondary);
         label->SetElementSize(Size2Df(110, Theme::kControlHeight));
         label->layoutItem.SetFlexShrink(0);
         return label;
@@ -747,7 +770,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildProjectStep()
     actionRow->AddChild(createButton_);
     auto hint = Theme::MakeText("ucsProjectHint",
         "Writes CMakeLists.txt, main.cpp, CMakePresets.json, README.md and the assistant's instruction file. Preview below.",
-        Theme::kSizeBody, Theme::kTextSecondary);
+        Theme::kSizeBody, Theme::TextSecondary);
     hint->layoutItem.SetFlexGrow(1);
     actionRow->AddChild(hint);
     projectCard_->AddChild(actionRow);
@@ -782,7 +805,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildCompileStep()
     buildCard_->AddChild(intro);
     buildCommands_ = Theme::MakeHint("ucsBuildCommands", "");
     buildCommands_->SetFont("monospace", Theme::kSizeBody);
-    buildCommands_->SetTextColor(Theme::kCodeText);
+    Theme::Ink(buildCommands_, Theme::CodeText);
     buildCommands_->SetWrap(TextWrap::WrapWordChar);
     buildCommands_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     buildCard_->AddChild(buildCommands_);
@@ -798,7 +821,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildCompileStep()
     row->AddChild(copyReport);
     auto reportHint = Theme::MakeText("ucsReportHint",
         "The report: the system, the checks, the plan and the notes as text - for a colleague, an issue or the assistant.",
-        Theme::kSizeBody, Theme::kTextSecondary);
+        Theme::kSizeBody, Theme::TextSecondary);
     reportHint->layoutItem.SetFlexGrow(1);
     row->AddChild(reportHint);
     buildCard_->AddChild(row);
@@ -816,7 +839,7 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildCompileStep()
     promptRow->AddChild(copyPrompt);
     auto promptHint = Theme::MakeText("ucsPromptHint",
         "Open the project folder with the assistant and paste this as the first message.",
-        Theme::kSizeBody, Theme::kTextSecondary);
+        Theme::kSizeBody, Theme::TextSecondary);
     promptHint->layoutItem.SetFlexGrow(1);
     promptRow->AddChild(promptHint);
     promptCard_->AddChild(promptRow);
@@ -1474,7 +1497,7 @@ void UltraCanvasStartWindow::ShowGuideDialog() {
     dialog->layout.SetFlexColumn().SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(Theme::kPagePadding);
-    dialog->SetBackgroundColor(Theme::kPageBackground);
+    Theme::Fill(dialog, Theme::PageBackground);
 
     std::shared_ptr<UltraCanvasSegmentedControl> picker;
     std::shared_ptr<UltraCanvasTextArea> view;
@@ -1512,7 +1535,7 @@ void UltraCanvasStartWindow::ShowReportDialog() {
     dialog->layout.SetFlexColumn().SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(Theme::kPagePadding);
-    dialog->SetBackgroundColor(Theme::kPageBackground);
+    Theme::Fill(dialog, Theme::PageBackground);
 
     auto card = Theme::MakeCard("ucsReportDialogCard");
     auto text = Theme::MakeConsole("ucsReportDialogText", 420, /*dark=*/false);
@@ -1525,7 +1548,7 @@ void UltraCanvasStartWindow::ShowReportDialog() {
     auto row = Theme::MakeRow("ucsReportDialogRow");
     auto hint = Theme::MakeText("ucsReportDialogHint",
         "The system, the checks, the plan and the notes as text - for a colleague, an issue or the assistant.",
-        Theme::kSizeBody, Theme::kTextSecondary);
+        Theme::kSizeBody, Theme::TextSecondary);
     hint->layoutItem.SetFlexGrow(1);
     row->AddChild(hint);
     auto copy = Theme::MakeButton("ucsReportDialogCopy", "Copy", true, 90);
@@ -1561,7 +1584,7 @@ void UltraCanvasStartWindow::RefreshCheckRows() {
         const std::string id = "ucsCheck" + std::to_string(i);
         if (i == 0 || c.group != current) {
             checksList_->AddChild(Theme::MakeLine(id + ".group", DependencyGroupTitle(c.group), 24,
-                                                  Theme::kSizeBody + 1.0f, Theme::kTextPrimary,
+                                                  Theme::kSizeBody + 1.0f, Theme::TextPrimary,
                                                   FontWeight::Bold));
             current = c.group;
         }
@@ -1591,13 +1614,18 @@ void UltraCanvasStartWindow::RefreshCheckRows() {
             row->AddChild(choice);
         }
         const std::string detail = CheckDetail(c);
-        const Color detailColor = (c.checked && !there) ? Theme::kWarnText : Theme::kTextSecondary;
+        const bool warns = c.checked && !there;
         auto text = Theme::MakeText(id + ".text", "", Theme::kSizeBody);
         text->SetTextIsMarkup(true);
-        text->SetText("<b>" + Theme::EscapeMarkup(c.title) + "</b>" +
-                      (detail.empty() ? std::string()
-                                      : "   <span foreground=\"" + detailColor.ToHexString() + "\">" +
-                                            Theme::EscapeMarkup(detail) + "</span>"));
+        // The detail's colour is part of the markup: written again when the look changes.
+        UltraCanvasThemeFollow::Style(text, "markup",
+            [title = c.title, detail, warns](UltraCanvasLabel& label, const UltraCanvasTheme&) {
+                const Color detailColor = warns ? Theme::WarnText() : Theme::TextSecondary();
+                label.SetText("<b>" + Theme::EscapeMarkup(title) + "</b>" +
+                              (detail.empty() ? std::string()
+                                              : "   <span foreground=\"" + detailColor.ToHexString() + "\">" +
+                                                    Theme::EscapeMarkup(detail) + "</span>"));
+            });
         text->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         row->AddChild(text);
         checksList_->AddChild(row);

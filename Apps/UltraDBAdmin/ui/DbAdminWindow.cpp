@@ -156,6 +156,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     tabs_->AddTab("Relations", BuildRelationsPage());
     tabs_->AddTab("Routines", BuildRoutinesPage());
     tabs_->AddTab("Server", BuildServerPage());
+    tabs_->AddTab("Documents", BuildDocumentsPage());
     tabs_->SetTabIcon(kBrowseTab, IconPath("tab-browse"));
     tabs_->SetTabIcon(kStructureTab, IconPath("tab-structure"));
     tabs_->SetTabIcon(kSqlTab, IconPath("tab-sql"));
@@ -163,6 +164,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     tabs_->SetTabIcon(kRelationsTab, IconPath("tab-relations"));
     tabs_->SetTabIcon(kRoutinesTab, IconPath("tab-routines"));
     tabs_->SetTabIcon(kServerTab, IconPath("tab-server"));
+    tabs_->SetTabIcon(kDocumentsTab, IconPath("tab-documents"));
     tabs_->SetActiveTab(kBrowseTab);
     tabs_->onTabChange = [this](int, int index) { OnPageShown(index); };
     FillWith(cardPane, tabs_);
@@ -959,7 +961,8 @@ void DbAdminWindow::ApplySchemas(const std::string& nodeId, const UltraDbResult&
     }
     const ConnectionSpec* spec = store_.Find(parent.connectionId);
     SetStatus((spec ? spec->name : std::string("Connection")) + ": " + std::to_string(schemas.size()) +
-              (schemas.size() == 1 ? " schema." : " schemas."));
+              (spec && spec->IsMongo() ? (schemas.size() == 1 ? " database." : " databases.")
+                                       : (schemas.size() == 1 ? " schema." : " schemas.")));
     // A SQLite file is one schema, "main": open it straight away.
     if (schemas.size() == 1) {
         if (TreeNode* node = tree_->FindNode(only)) tree_->ExpandNode(node);
@@ -1011,6 +1014,9 @@ void DbAdminWindow::OnNodeSelected(TreeNode* node) {
     UpdateSearchBar();
     OnPageShown(tabs_->GetActiveTab());
     if (ref->kind != NodeRef::Kind::Object) return;
+    // A MongoDB collection holds documents, not rows: the Documents tab.
+    const ConnectionSpec* spec = store_.Find(ref->connectionId);
+    if (spec && spec->IsMongo()) { OpenDocuments(*ref); return; }
     OpenFromTree(*ref);
 }
 
@@ -2413,6 +2419,9 @@ void DbAdminWindow::PreviewStructure() {
                            : engine == SqlEngine::MySql
                                ? "Apply runs these one by one: MySQL commits each ALTER TABLE, so if one fails, "
                                  "those before it stay done."
+                           : engine == SqlEngine::SqlServer
+                               ? "Apply runs these in one transaction (BEGIN TRANSACTION ... COMMIT): if one fails, "
+                                 "the table stays as it was."
                                : "Apply runs these in one transaction: if one fails, the table stays as it was.",
                            sql);
         };
@@ -3033,6 +3042,12 @@ void DbAdminWindow::RunSql(RunScope scope) {
         }
         script = ExplainSql(EngineOf(*spec),
                             script.substr(spans[0].begin, spans[0].end - spans[0].begin));
+        if (script.empty()) {
+            sqlInfo_->SetText("SQL Server shows a plan only in a session switched to it (SET SHOWPLAN_ALL ON): "
+                              "Explain is not offered on SQL Server.");
+            sqlInfo_->SetTextColor(StatusColor());
+            return;
+        }
     }
     SqlRunner* runner = RunnerFor(*spec);
     const std::string id = spec->id;
@@ -3060,7 +3075,10 @@ const CompletionCatalog* DbAdminWindow::CompletionCatalogFor(const ConnectionSpe
     // engine's default one.
     std::string connectionId, schema;
     if (!SchemaScope(connectionId, schema) || connectionId != spec.id || schema.empty())
-        schema = spec.IsSqlite() ? "main" : EngineOf(spec) == SqlEngine::MySql ? spec.database : "public";
+        schema = spec.IsSqlite()                              ? "main"
+                 : EngineOf(spec) == SqlEngine::MySql     ? spec.database
+                 : EngineOf(spec) == SqlEngine::SqlServer ? "dbo"
+                                                          : "public";
     const std::string key = spec.id + "/" + schema;
     const auto found = completionCatalogs_.find(key);
     if (found != completionCatalogs_.end()) return found->second.get();

@@ -2,8 +2,15 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.29.0 - a widget card's place and size (x, y, width, height)
+// Version: 0.28.0 - hiddenApps, addedApps, appStartOptions
+// Version: 0.27.0 - appsCardStyle ("classic" or "boxed"), appsCardHeadingSize
+// Version: 0.26.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes
+// Version: 0.25.0 - batteryLowPercent, batteryCriticalPercent
+// Version: 0.23.0 - appsIconPlate
 // Version: 0.22.0 - appsDisplay ("groups", "cards" or "tree"; an old appsView "tree" is the tree)
 // Version: 0.21.0 - two more widget kinds: "system" (the system monitor) and "air" (air quality)
+// Version: 0.24.0 - trayOnBar
 // Version: 0.20.1 - InfoItemTitle
 // Version: 0.20.0 - widgets.stocksSource and stocksKeyStamp; the Finnhub key in a vault
 // Version: 0.19.0 - widgets (the weather on the bars, the widget board)
@@ -34,6 +41,8 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopBatteryWatch.h"
+#include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopTraffic.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
@@ -140,6 +149,11 @@ std::string DesktopSettings::ToJson() const {
     root.Set("theme", theme);
     root.Set("dropFilesOn", dropFilesOn);
     root.Set("batteryPercent", batteryPercent);
+    root.Set("batteryLowPercent", batteryLowPercent);
+    root.Set("batteryCriticalPercent", batteryCriticalPercent);
+    root.Set("idleDimMinutes", idleDimMinutes);
+    root.Set("idleSuspendBatteryMinutes", idleSuspendBatteryMinutes);
+    root.Set("idleSuspendMainsMinutes", idleSuspendMainsMinutes);
     root.Set("trafficMinutes", trafficMinutes);
     root.Set("trafficIconColors", trafficIconColors);
     root.Set("toolAppsOnTaskbar", toolAppsOnTaskbar);
@@ -147,6 +161,9 @@ std::string DesktopSettings::ToJson() const {
     JSONValue hidden = JSONValue::MakeArray();
     for (const std::string& id : hiddenInfoItems) hidden.Append(JSONValue(id));
     root.Set("hiddenInfoItems", std::move(hidden));
+    JSONValue onBar = JSONValue::MakeArray();
+    for (const std::string& program : trayOnBar) onBar.Append(JSONValue(program));
+    root.Set("trayOnBar", std::move(onBar));
     JSONValue icons = JSONValue::MakeObject();
     for (const auto& [name, place] : desktopIcons) {
         JSONValue at = JSONValue::MakeObject();
@@ -207,6 +224,12 @@ std::string DesktopSettings::ToJson() const {
             for (const std::string& symbol : w.symbols) symbols.Append(JSONValue(symbol));
             card.Set("symbols", std::move(symbols));
         }
+        if (w.IsPlaced()) {
+            card.Set("x", static_cast<double>(w.x));
+            card.Set("y", static_cast<double>(w.y));
+        }
+        if (w.width > 0) card.Set("width", static_cast<double>(w.width));
+        if (w.height > 0) card.Set("height", static_cast<double>(w.height));
         cards.Append(std::move(card));
     }
     widgetsJson.Set("board", std::move(cards));
@@ -219,6 +242,9 @@ std::string DesktopSettings::ToJson() const {
     root.Set("startWithDesktop", std::move(startup));
     root.Set("startupDefaults", startupDefaults);
     root.Set("appsDisplay", appsDisplay);
+    root.Set("appsIconPlate", appsIconPlate);
+    root.Set("appsCardStyle", appsCardStyle);
+    root.Set("appsCardHeadingSize", appsCardHeadingSize);
     root.Set("appsSplitAbove", appsSplitAbove);
     root.Set("recentAppsShown", recentAppsShown);
     JSONValue recent = JSONValue::MakeArray();
@@ -227,6 +253,21 @@ std::string DesktopSettings::ToJson() const {
     JSONValue moves = JSONValue::MakeObject();
     for (const auto& [key, group] : appMoves) moves.Set(key, group);
     root.Set("appMoves", std::move(moves));
+    JSONValue hiddenList = JSONValue::MakeArray();
+    for (const std::string& key : hiddenApps) hiddenList.Append(JSONValue(key));
+    root.Set("hiddenApps", std::move(hiddenList));
+    JSONValue added = JSONValue::MakeArray();
+    for (const std::string& path : addedApps) added.Append(JSONValue(path));
+    root.Set("addedApps", std::move(added));
+    JSONValue starts = JSONValue::MakeObject();
+    for (const auto& [key, options] : appStartOptions) {
+        if (!options.Any()) continue;
+        JSONValue one = JSONValue::MakeObject();
+        one.Set("asAdministrator", options.asAdministrator);
+        one.Set("compatibilityMode", options.compatibilityMode);
+        starts.Set(key, std::move(one));
+    }
+    root.Set("appStartOptions", std::move(starts));
     JSONSerializeOptions options;
     options.pretty = true;
     return JSON::Serialize(root, options);
@@ -253,6 +294,16 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     if (loaded.ramDiscPath == "/dev/shm") loaded.ramDiscPath = kRamDiscFromFiler;
     loaded.filerProgram = root.Get("filerProgram").GetString(loaded.filerProgram);
     loaded.batteryPercent = root.Get("batteryPercent").GetBoolean(loaded.batteryPercent);
+    loaded.batteryLowPercent = static_cast<int>(root.Get("batteryLowPercent").GetInteger(loaded.batteryLowPercent));
+    loaded.batteryCriticalPercent =
+            static_cast<int>(root.Get("batteryCriticalPercent").GetInteger(loaded.batteryCriticalPercent));
+    SanitizeBatteryLevels(loaded.batteryLowPercent, loaded.batteryCriticalPercent);
+    loaded.idleDimMinutes = static_cast<int>(root.Get("idleDimMinutes").GetInteger(loaded.idleDimMinutes));
+    loaded.idleSuspendBatteryMinutes =
+            static_cast<int>(root.Get("idleSuspendBatteryMinutes").GetInteger(loaded.idleSuspendBatteryMinutes));
+    loaded.idleSuspendMainsMinutes =
+            static_cast<int>(root.Get("idleSuspendMainsMinutes").GetInteger(loaded.idleSuspendMainsMinutes));
+    SanitizeIdleMinutes(loaded.idleDimMinutes, loaded.idleSuspendBatteryMinutes, loaded.idleSuspendMainsMinutes);
     loaded.trafficIconColors = root.Get("trafficIconColors").GetBoolean(loaded.trafficIconColors);
     if (const int span = static_cast<int>(root.Get("trafficMinutes").GetInteger(loaded.trafficMinutes));
         IsTrafficSpan(span)) {
@@ -263,6 +314,10 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     const JSONValue& hidden = root.Get("hiddenInfoItems");
     for (size_t i = 0; i < hidden.GetSize(); ++i) {
         loaded.SetShowsInfoItem(hidden.At(i).GetString(), false);   // once each
+    }
+    const JSONValue& onBar = root.Get("trayOnBar");
+    for (size_t i = 0; i < onBar.GetSize(); ++i) {
+        loaded.SetTrayIconOnBar(onBar.At(i).GetString(), true);   // once each
     }
     const std::string clock = root.Get("clockStyle").GetString(loaded.clockStyle);
     if (IsClockStyle(clock)) loaded.clockStyle = clock;
@@ -351,6 +406,17 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                     const std::string text = symbol.GetString();
                     if (!text.empty()) w.symbols.push_back(text);
                 }
+                // A place or size out of reason (a hand-edited file) is dropped.
+                const float x = static_cast<float>(card.Get("x").GetNumber(-1));
+                const float y = static_cast<float>(card.Get("y").GetNumber(-1));
+                if (x >= 0 && y >= 0 && x < 100000 && y < 100000) {
+                    w.x = x;
+                    w.y = y;
+                }
+                const float width = static_cast<float>(card.Get("width").GetNumber(0));
+                const float height = static_cast<float>(card.Get("height").GetNumber(0));
+                if (width > 0 && width < 10000) w.width = width;
+                if (height > 0 && height < 10000) w.height = height;
             }
         }
     }
@@ -378,6 +444,11 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     if (!root.Contains("appsDisplay") && root.Get("appsView").GetString("") == "tree") loaded.appsDisplay = "tree";
     const std::string display = root.Get("appsDisplay").GetString(loaded.appsDisplay);
     if (display == "cards" || display == "groups" || display == "tree") loaded.appsDisplay = display;
+    loaded.appsIconPlate = root.Get("appsIconPlate").GetBoolean(loaded.appsIconPlate);
+    const std::string cardStyle = root.Get("appsCardStyle").GetString(loaded.appsCardStyle);
+    if (cardStyle == "classic" || cardStyle == "boxed") loaded.appsCardStyle = cardStyle;
+    const int heading = static_cast<int>(root.Get("appsCardHeadingSize").GetInteger(loaded.appsCardHeadingSize));
+    loaded.appsCardHeadingSize = std::clamp(heading, kAppsCardHeadingMin, kAppsCardHeadingMax);
     const int split = static_cast<int>(root.Get("appsSplitAbove").GetInteger(loaded.appsSplitAbove));
     loaded.appsSplitAbove = split <= 0 ? 0 : std::clamp(split, 2, 50);
     const int shown = static_cast<int>(root.Get("recentAppsShown").GetInteger(loaded.recentAppsShown));
@@ -397,6 +468,27 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
         for (const auto& [key, value] : moves.GetMembers()) {
             const std::string group = value.GetString();
             if (!key.empty() && !group.empty()) loaded.appMoves[key] = group;
+        }
+    }
+    // A list of unique, non-empty strings.
+    auto readList = [&root](const char* name, std::vector<std::string>& into) {
+        const JSONValue& list = root.Get(name);
+        if (!list.IsArray()) return;
+        for (size_t i = 0; i < list.GetSize(); ++i) {
+            const std::string value = list.At(i).GetString();
+            if (!value.empty() && std::find(into.begin(), into.end(), value) == into.end()) into.push_back(value);
+        }
+    };
+    readList("hiddenApps", loaded.hiddenApps);
+    readList("addedApps", loaded.addedApps);
+    const JSONValue& starts = root.Get("appStartOptions");
+    if (starts.IsObject()) {
+        for (const auto& [key, value] : starts.GetMembers()) {
+            if (key.empty() || !value.IsObject()) continue;
+            AppStartOptions options;
+            options.asAdministrator = value.Get("asAdministrator").GetBoolean(false);
+            options.compatibilityMode = value.Get("compatibilityMode").GetString("");
+            if (options.Any()) loaded.appStartOptions[key] = options;
         }
     }
     *this = std::move(loaded);
@@ -591,6 +683,21 @@ void DesktopSettings::SetShowsInfoItem(const std::string& id, bool shown) {
                               hiddenInfoItems.end());
     }
     if (!shown && showing && !id.empty()) hiddenInfoItems.push_back(id);
+}
+
+bool DesktopSettings::TrayIconOnBar(const std::string& program) const {
+    return std::find(trayOnBar.begin(), trayOnBar.end(), program) != trayOnBar.end();
+}
+
+void DesktopSettings::SetTrayIconOnBar(const std::string& program, bool onBar) {
+    if (program.empty()) return;
+    const bool already = TrayIconOnBar(program);
+    if (onBar && !already) trayOnBar.push_back(program);
+    if (!onBar && already) trayOnBar.erase(std::remove(trayOnBar.begin(), trayOnBar.end(), program), trayOnBar.end());
+}
+
+std::string DesktopSettings::TrayProgram(const std::string& appClass, const std::string& tooltip) {
+    return !appClass.empty() ? appClass : tooltip;
 }
 
 void DesktopSettings::SetPinned(const std::string& key, bool pinned) {

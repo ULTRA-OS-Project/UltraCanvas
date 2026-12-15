@@ -1,9 +1,10 @@
 // Apps/UltraOffice/UltraOfficeTools.cpp
 // The tool table's panels and the toolbars built from it.
 //
+// Version: 0.3.0 - ToolWriter::TableSize; a TableSize tool on a bar is a button opening the size grid
 // Version: 0.2.0 - ToolWriter::Custom; ToolBars tells the table's onSynced when it has read the getters
 // Version: 0.1.0 - ToolBars (the command tabs' bars and the view group's), ToolsByPanel, the panels' order
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeTools.h"
 #include "UltraOfficeToolbar.h"
@@ -115,6 +116,14 @@ ToolEntry& ToolWriter::Colour(const std::string& id, const std::string& label, T
     entry.value.type = ToolValueType::Colour;
     entry.value.getColour = std::move(get);
     entry.value.setColour = std::move(set);
+    return entry;
+}
+
+ToolEntry& ToolWriter::TableSize(const std::string& id, const std::string& icon, const std::string& label,
+                                 const std::string& tooltip, ToolPanel panel,
+                                 std::function<void(int rows, int columns)> insertTable) {
+    ToolEntry& entry = Row(ToolKind::TableSize, id, icon, label, tooltip, panel);
+    entry.insertTable = std::move(insertTable);
     return entry;
 }
 
@@ -277,6 +286,14 @@ void ToolBars::Add(UltraCanvasToolbar& bar, const ToolEntry& entry, UltraCanvasW
                 }
             }
             break;
+        case ToolKind::TableSize: {
+            auto button = AddTool(bar, entry.id, text, entry.icon, entry.tooltip, nullptr);
+            AttachTableSizePicker(*button, [row](int rows, int columns) {
+                if (row->insertTable) row->insertTable(rows, columns);
+            });
+            bound.widget = button.get();
+            break;
+        }
         case ToolKind::Custom:
             if (entry.addToBar) bound.widget = entry.addToBar(bar).get();
             break;

@@ -1,5 +1,6 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
+// Version: 1.11.0 - ForgetDestroyedWindow reaches its scrollbars, which SetWindow reaches too
 // Version: 1.10.0 - a finger's drag scrolls the rows, either way; one on a scrollbar is the bar's
 // Version: 1.9.0 - the focused row carries a dashed focus ring while the list holds the focus
 // Version: 1.8.0 - the theme reaches the delegate (IItemDelegate::ApplyTheme), also one set after construction
@@ -10,7 +11,7 @@
 // Version: 1.3.0 - the hover follows the rows when they scroll under a still pointer
 // Version: 1.2.0 - model callbacks inert once the view is destroyed; OnModelChanged
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-14
 #include "UltraCanvasListView.h"
 #include "UltraCanvasListSortFilterProxy.h"
 #include "UltraCanvasApplication.h"
@@ -1609,6 +1610,12 @@ namespace UltraCanvas {
         UltraCanvasUIElement::SetWindow(win);
         if (verticalScrollbar) verticalScrollbar->SetWindow(win);
         if (horizontalScrollbar) horizontalScrollbar->SetWindow(win);
+    }
+
+    void UltraCanvasListView::ForgetDestroyedWindow() {
+        UltraCanvasUIElement::ForgetDestroyedWindow();
+        if (verticalScrollbar) verticalScrollbar->ForgetDestroyedWindow();
+        if (horizontalScrollbar) horizontalScrollbar->ForgetDestroyedWindow();
     }
 
 

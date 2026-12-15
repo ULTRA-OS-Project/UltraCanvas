@@ -70,6 +70,12 @@ on:
       - 'UltraCanvas/core/UltraCanvasEmbedded*'
       - 'UltraCanvas/core/UltraCanvasHostedApps.cpp'
       - 'UltraCanvas/core/UltraCanvasDesktopShell.cpp'
+      # UltraNet is compiled into ChatCube for Android, and its OpenSSL TLS is
+      # the Linux file (UltraCanvas/CMakeLists.txt, UltraNet section): a
+      # change there that only Android takes (its trust roots, say) is
+      # otherwise built for Android first on main.
+      - 'UltraCanvas/core/UltraNet/**'
+      - 'UltraCanvas/OS/Linux/UltraNetTlsImpl.cpp'
       - 'Apps/DemoApp/**'
       - 'Apps/ChatCube/**'
       - 'Apps/MobilePC/**'
@@ -96,6 +102,12 @@ on:
       - 'UltraCanvas/core/UltraCanvasEmbedded*'
       - 'UltraCanvas/core/UltraCanvasHostedApps.cpp'
       - 'UltraCanvas/core/UltraCanvasDesktopShell.cpp'
+      # UltraNet is compiled into ChatCube for Android, and its OpenSSL TLS is
+      # the Linux file (UltraCanvas/CMakeLists.txt, UltraNet section): a
+      # change there that only Android takes (its trust roots, say) is
+      # otherwise built for Android first on main.
+      - 'UltraCanvas/core/UltraNet/**'
+      - 'UltraCanvas/OS/Linux/UltraNetTlsImpl.cpp'
       - 'Apps/DemoApp/**'
       - 'Apps/ChatCube/**'
       - 'Apps/MobilePC/**'

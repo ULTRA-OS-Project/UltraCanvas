@@ -4,6 +4,8 @@
 // screen capture (with an origin, as a Windows virtual screen has) into
 // straight RGBA, the topmost window under a point, where the recording bar
 // goes, the elapsed-time words, and a file written whole under its UTF-8 name.
+// Version: 0.1.3 - ScreensInShot, ShrinkToFit
+// Version: 0.1.2 - ToWindowUnits
 // Version: 0.1.1 - SnipFilePath
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -107,6 +109,19 @@ int main() {
         Check(bar.x == 0, "PlaceBarOutside: never left of the screen");
         bar = PlaceBarOutside(Rect2Di(900, 300, 400, 100), screen, 280, 44, 12);
         Check(bar.x == 720, "PlaceBarOutside: never right of the screen");
+        // The capture's pixels in the units a window is placed in
+        Rect2Di units = ToWindowUnits(Rect2Di(200, 300, 400, 200), 1.0f);
+        Check(units.x == 200 && units.y == 300 && units.width == 400 && units.height == 200,
+              "ToWindowUnits: pixels stay pixels at a scale of 1");
+        units = ToWindowUnits(Rect2Di(3840, -200, 801, 600), 2.0f);
+        Check(units.x == 1920 && units.y == -100 && units.width == 401 && units.height == 300,
+              "ToWindowUnits: a Retina display's pixels are halved into points, a display beside or above the main one too");
+        units = ToWindowUnits(Rect2Di(10, 20, 30, 40), 0.0f);
+        Check(units.x == 10 && units.width == 30, "ToWindowUnits: no scale counts as 1");
+        // A second display right of the main one, at twice its points: the bar beside an area on it
+        bar = PlaceBarOutside(ToWindowUnits(Rect2Di(3200, 400, 800, 400), 2.0f),
+                              ToWindowUnits(Rect2Di(2880, 0, 3840, 2160), 2.0f), 280, 44, 12);
+        Check(bar.x == 1660 && bar.y == 144, "PlaceBarOutside: above an area on a second display, in points");
     }
     // ---- the file of a new snip ----
     {
@@ -140,6 +155,62 @@ int main() {
         Check(CopyFileTo(file, file, error), "CopyFileTo: onto itself is nothing to do");
         Check(!CopyFileTo(PathToUtf8(dir / "missing.bin"), copy, error) && !error.empty(), "CopyFileTo: a missing source says why");
         fs::remove_all(dir, ec);
+    }
+
+    // ---- the monitors of a whole-screen capture ----
+    {
+        auto info = [](int x, int y, int w, int h, int number = 0, float scale = 1.0f) {
+            DesktopScreenInfo s;
+            s.x = x; s.y = y; s.width = w; s.height = h; s.number = number; s.scale = scale;
+            return s;
+        };
+        // Listed right one first, a monitor left of the primary (Windows' negative x)
+        std::vector<SnipScreen> found = ScreensInShot({info(0, 0, 1920, 1080), info(-1280, 56, 1280, 1024)},
+                                                      Rect2Di(-1280, 0, 3200, 1080));
+        Check(found.size() == 2, "ScreensInShot: two monitors in a capture of both");
+        Check(found.size() == 2 && found[0].pixels.x == -1280 && found[0].number == 1 && found[1].pixels.x == 0 &&
+                  found[1].number == 2,
+              "ScreensInShot: numbered 1, 2 left to right where the system gives no numbers");
+        found = ScreensInShot({info(0, 0, 1920, 1080, 1), info(1920, 0, 1920, 1080, 2), info(-1920, 0, 1920, 1080, 3)},
+                              Rect2Di(-1920, 0, 5760, 1080));
+        Check(found.size() == 3 && found[0].number == 3 && found[1].number == 1 && found[2].number == 2,
+              "ScreensInShot: the system's own numbers kept (Windows' display settings), left to right");
+        found = ScreensInShot({info(0, 0, 1920, 1080, 2), info(1920, 0, 1920, 1080, 2)}, Rect2Di(0, 0, 3840, 1080));
+        Check(found.size() == 2 && found[0].number == 1 && found[1].number == 2,
+              "ScreensInShot: numbers repeated are not the system's: 1, 2 instead");
+        found = ScreensInShot({info(0, 0, 1920, 1080), info(0, 0, 1920, 1080)}, Rect2Di(0, 0, 1920, 1080));
+        Check(found.size() == 1, "ScreensInShot: a mirrored monitor counts once");
+        // A Mac: the capture is one display in its own pixels
+        found = ScreensInShot({info(0, 0, 1440, 900, 0, 2.0f), info(1440, 0, 1920, 1080, 0, 1.0f)},
+                              Rect2Di(0, 0, 2880, 1800), 2.0f);
+        Check(found.size() == 1 && found[0].pixels.width == 2880, "ScreensInShot: a capture of one display shows one");
+        found = ScreensInShot({info(0, 0, 1920, 1080), info(1920, 0, 1920, 1200)}, Rect2Di(0, 0, 3840, 1080));
+        Check(found.size() == 2 && found[1].pixels.height == 1080, "ScreensInShot: cut to the capture");
+        Check(ScreensInShot({}, Rect2Di(0, 0, 100, 100)).empty(), "ScreensInShot: no monitors listed, none");
+    }
+    // ---- a picture made small ----
+    {
+        ClipboardDib::RgbaImage image;
+        image.width = 4;
+        image.height = 2;
+        image.pixels.assign(4 * 2 * 4, 0);
+        for (int y = 0; y < 2; ++y)
+            for (int x = 0; x < 4; ++x) {
+                uint8_t* p = image.pixels.data() + (y * 4 + x) * 4;
+                p[0] = x < 2 ? 200 : 0;
+                p[1] = x < 2 ? 0 : 100;
+                p[2] = 50;
+                p[3] = 255;
+            }
+        const ClipboardDib::RgbaImage shrunk = ShrinkToFit(image, 2, 2);
+        Check(shrunk.width == 2 && shrunk.height == 1 && shrunk.IsValid(), "ShrinkToFit: fits, proportions kept");
+        Check(shrunk.IsValid() && shrunk.pixels[0] == 200 && shrunk.pixels[1] == 0 && shrunk.pixels[4] == 0 &&
+                  shrunk.pixels[5] == 100 && shrunk.pixels[2] == 50 && shrunk.pixels[3] == 255,
+              "ShrinkToFit: each pixel the average of those it covers");
+        const ClipboardDib::RgbaImage same = ShrinkToFit(image, 10, 10);
+        Check(same.width == 4 && same.height == 2, "ShrinkToFit: a picture that fits stays as it is");
+        const ClipboardDib::RgbaImage tiny = ShrinkToFit(image, 1, 1);
+        Check(tiny.width == 1 && tiny.height == 1, "ShrinkToFit: never smaller than one pixel");
     }
 
     if (g_failures) {

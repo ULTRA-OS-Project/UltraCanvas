@@ -8,6 +8,7 @@
 // Edit(), which snapshots the document, applies the change, records it and
 // shows the document again everywhere (the timeline model, the preview, the
 // inspector, the app bar).
+// Version: 0.12.0 - ShowThemeMenu: the eye's System / Light / Dark choice
 // Version: 0.11.0 - DocumentFonts: the project's title fonts for the text bar's font list
 // Version: 0.7.0 - the theme under the Own policy: the palette from the project's look or the desktop, the host's fonts
 // Version: 0.10.0 - ColourTitle: the Clip panel's colour for the selected words of a title being typed
@@ -169,6 +170,7 @@ private:
     void PutSounds(const Document& document, VideoFX::VideoFXExportSettings& settings) const;
     void RequestBeats();               // detect the first song's beats on the worker, once per song
     void ShowTimelineMenu(const std::string& trackId, double seconds, const std::string& clipId, int x, int y);
+    void ShowThemeMenu();   // the eye: System, Light or Dark for UltraVideo alone
     void ShowBinMenu(size_t index, int x, int y);
 
     // export

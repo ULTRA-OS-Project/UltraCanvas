@@ -175,7 +175,7 @@ Per app, what the admin backend offers and the catalog carries:
 | Links | `homepage`, `support_url`, `privacy_url` | |
 | Search | `categories`, `tags` | categories from the store's fixed list (below); tags free-form |
 | Texts | `summary`, `description`, `releases[].notes` | per language, `en` the fallback; `source_language` names what the creator wrote, `machine_translated` the languages the server's UltraAI added (see *Translations*) |
-| Media | `icon`, `screenshots`, `icon_variants`, `screenshot_variants` | relative to the catalog URL, served from the same place. The variants are the pictures at the web store's sizes and browser formats, written by the admin backend at import: `icon_variants` a list of `{"format": "avif"\|"webp"\|"png"\|"jpeg", "width": <px>, "url": "media/<id>/icon-64.avif"}`, `screenshot_variants` one such list per screenshot in the screenshots' order. Icons at 64, 128 and 256 px, screenshots at 560 and 1120 px wide, never above the original. A store that does not know the keys ignores them; the web store picks the format the browser decodes and the smallest width at or above its slot times the device pixel ratio, falling back to `icon` / `screenshots` |
+| Media | `icon`, `screenshots`, `icon_variants`, `screenshot_variants` | relative to the catalog URL, served from the same place. The variants are the pictures at the web store's sizes and browser formats, written by the admin backend at import: `icon_variants` a list of `{"format": "avif"\|"webp"\|"png"\|"jpeg", "width": <px>, "height": <px>, "url": "media/<id>/icon-64.avif"}` (`height` optional), `screenshot_variants` one such list per screenshot in the screenshots' order. The sizes are the web store's slots at 1x and 2x and, for a screenshot, its detail view (the admin backend: [WebstoreBrief](WebstoreBrief.md), *The picture rules*; the portal: its README, *The pictures*), never above the original and never above the largest size. `icon` and `screenshots` name WebP files then, never the PNG that was uploaded. A store that does not know the keys ignores them; the web store picks the format the browser decodes and the smallest width at or above its slot times the device pixel ratio, falling back to `icon` / `screenshots` |
 | Codes | `codes[]` (catalog-wide) | the discount and affiliate codes in force: see *Affiliates and codes* |
 
 **Categories** come from one fixed list, so the store can name each in the
@@ -951,9 +951,9 @@ shapes:
 
 | Shape | What it carries | Release |
 |---|---|---|
-| `<App>` | the app on its own: the executable and its launcher, the plug-in families it loads (every one but UltraIM, which goes with ChatCube alone), the closure of libraries the loader resolves inside the suite with libvips', libheif's and ImageMagick's run-time modules, the media the framework loads (fonts, icons, app icons, `media/lib`, the translations, the emoji fonts), the app's own data folder | no `depends`; runs in every store |
+| `<App>` | the app on its own: the executable and its launcher, the programs it starts by name beside it (UltraFeedback, behind *Report a problem* - `scripts/companion_programs.txt`), the plug-in families it loads (every one but UltraIM, which goes with ChatCube alone), the closure of libraries the loader resolves inside the suite with libvips', libheif's and ImageMagick's run-time modules, the media the framework loads (fonts, icons, app icons, `media/lib`, the translations, the emoji fonts), the app's own data folder | no `depends`; runs in every store |
 | `--runtime` | `org.ultraos.runtime` at the framework's version: the core library and its closure, the plug-in families every app may load with theirs, the run-time modules, the media - at the top of the archive (`lib/`, `bin/Plugins/`, `share/media/` on Linux; the DLLs, `Plugins/`, `Resources/media` on Windows), as the component's folder | a component of kind `runtime` |
-| `<App> --on-runtime` | the app without what that runtime carries: the executable, its launcher, the libraries and plug-in families the runtime does not have, the app's own data | `--depends org.ultraos.runtime@<framework version>`; needs a store that starts an app on its runtime layer |
+| `<App> --on-runtime` | the app without what that runtime carries: the executable, its launcher, UltraFeedback beside it, the libraries and plug-in families the runtime does not have, the app's own data | `--depends org.ultraos.runtime@<framework version>`; needs a store that starts an app on its runtime layer |
 
 An app on the runtime is a few megabytes where the app on its own is a
 hundred, and every app built on one framework version shares one runtime.
@@ -996,11 +996,15 @@ the signed suite with a `Contents/Frameworks/` of its own (the rewrite
 `--start-app` makes for UltraCanvasStart), into `dist-store-macos/`, and
 `scripts/package-store-app.sh UltraMail` zips it, checks its signature and
 prints its `--min-os`. UltraMail is in the macOS suite since 2026-11-18, with
-UltraNet's plug-ins in its `Contents/PlugIns/UltraNet/`.
+UltraNet's plug-ins in its `Contents/PlugIns/UltraNet/`. The bundle carries
+UltraFeedback's executable in its `Contents/MacOS/`, beside the app's own,
+sharing its `Frameworks/` and `Resources/`.
 
 The version is line 1 of the application's changelog (the framework's for
 the runtime) and the id `org.ultraos.<app in lower case>`; `--version`,
-`--id`, `--plugins` and `--media` say otherwise. CI makes UltraMail's
+`--id`, `--plugins`, `--media` and `--companions` say otherwise. A suite
+without UltraFeedback fails the package rather than leave *Report a problem*
+with nothing to start; `--companions none` leaves it out on purpose. CI makes UltraMail's
 package on every Linux, Windows and macOS build and uploads it
 (`UltraMail-store-<os>-<arch>`), and on Linux and Windows the runtime and
 UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).

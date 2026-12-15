@@ -1,4 +1,5 @@
 // Apps/DeviceExplorer/ui/DeviceExplorerPanel.cpp
+// Version: 0.4.0 - AddToolbarElement: a place in the toolbar for the host's own control
 // Version: 0.3.0 - DeviceExplorerWindow's contents as a container of their own
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -269,12 +270,31 @@ std::shared_ptr<UltraCanvasContainer> DeviceExplorerPanel::BuildToolbar() {
     aboutButton_->SetOnClick([this]() { ShowAbout(); });
     bar->AddChild(aboutButton_);
 
+    // The host's own controls (AddToolbarElement); out of the row until
+    // there is one, so it takes no gap.
+    hostTools_ = CreateContainer("deHostTools", 0, 0, 0, 0);
+    hostTools_->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    hostTools_->size.width = CSSLayout::Dimension::Auto();
+    hostTools_->size.height = CSSLayout::Dimension::Auto();
+    hostTools_->layoutItem.SetFlexShrink(0);
+    hostTools_->SetContainerStyle(plainBar);
+    hostTools_->SetVisible(false);
+    bar->AddChild(hostTools_);
+
     statusLabel_ = CreateLabel("deStatus", 0, 0, 0, 0, "");
     statusLabel_->SetWrap(TextWrap::WrapWord);
     statusLabel_->layoutItem.SetFlexGrow(1);
     statusLabel_->layoutItem.SetFlexShrink(1);
     bar->AddChild(statusLabel_);
     return bar;
+}
+
+void DeviceExplorerPanel::AddToolbarElement(const std::shared_ptr<UltraCanvasUIElement>& element) {
+    if (!hostTools_ || !element) return;
+    element->layoutItem.SetFlexShrink(0);
+    hostTools_->AddChild(element);
+    hostTools_->SetVisible(true);
+    InvalidateLayout();
 }
 
 std::shared_ptr<UltraCanvasTreeView> DeviceExplorerPanel::BuildDeviceTree() {

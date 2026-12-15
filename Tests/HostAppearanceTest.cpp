@@ -5,12 +5,14 @@
 // DWM's 0xAARRGGBB, TextScaleFactor), the colour-as-text helpers, the
 // ULTRACANVAS_HOST_APPEARANCE override in every form it takes and the ones
 // it must ignore, the report line, and equality.
+// Version: 1.3.0 - one application's own file: FileNameFor, ApplyTo's "+app" over the desktop's
+//                  choice, SaveFor / LoadFor and the file gone again at "system"
 // Version: 1.2.0 - Appearance.conf: Parse, Serialize, ApplyTo over the host, the override still winning
 // Version: 1.1.0 - the Linux readers: the XSETTINGS decoder in both byte orders, the
 //                  theme-name, colour-scheme, portal, kdeglobals and GNOME accent rules,
 //                  the composer's precedence per session
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 #include "UltraCanvasHostAppearance.h"
 #include "UltraCanvasAppearanceSettings.h"
@@ -18,7 +20,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -350,6 +355,60 @@ int main() {
         dark.ApplyTo(run);
         ApplyHostAppearanceOverride(run, "light");
         CHECK(!run.dark && run.source == "default+settings+override", "ULTRACANVAS_HOST_APPEARANCE wins over Appearance.conf for the run");
+    }
+
+    std::printf("\nAppearance.<App>.conf - one application's own look\n");
+    {
+        CHECK(AppearanceSettings::FileNameFor("UltraMail") == "Appearance.UltraMail.conf", "the file is named after the application");
+        CHECK(AppearanceSettings::FileNameFor("UOS-Localisation") == "Appearance.UOS-Localisation.conf"
+              && AppearanceSettings::FileNameFor("My App: 2") == "Appearance.My_App__2.conf",
+              "'-' stays, what a file name cannot hold is '_'");
+        CHECK(AppearanceSettings::FileNameFor("/opt/ultra/bin/UltraPress") == "Appearance.UltraPress.conf"
+              && AppearanceSettings::FileNameFor("C:\\Program Files\\Ultra\\UltraPress.EXE") == "Appearance.UltraPress.conf"
+              && AppearanceSettings::FileNameFor("./UltraWeb") == "Appearance.UltraWeb.conf",
+              "a name that is a path (argv[0]) counts by the program's name, without .exe");
+        CHECK(AppearanceSettings::FileNameFor("").empty() && AppearanceSettings::FileNameFor("dir/").empty()
+              && AppearanceSettings::FilePathFor("").empty(), "no name, no file");
+
+        // the application's look over the desktop's own choice, the run's override over both
+        HostAppearance host = DefaultHostAppearance();
+        AppearanceSettings desktop;
+        desktop.look = "dark";
+        desktop.ApplyTo(host);
+        AppearanceSettings own;
+        own.look = "light";
+        own.ApplyTo(host, "+app");
+        CHECK(!host.dark && host.source == "default+settings+app", "the application's light over a dark Appearance.conf, marked +app");
+        ApplyHostAppearanceOverride(host, "dark");
+        CHECK(host.dark && host.source == "default+settings+app+override", "ULTRACANVAS_HOST_APPEARANCE still wins for the run");
+        HostAppearance untouched = DefaultHostAppearance();
+        untouched.dark = true;
+        AppearanceSettings().ApplyTo(untouched, "+app");
+        CHECK(untouched.dark && untouched.source == "default", "an application on System leaves the host as it is, unmarked");
+
+#if !defined(_WIN32)
+        // the file itself, in a settings folder of this test's own
+        std::error_code ec;
+        const std::filesystem::path root = std::filesystem::temp_directory_path(ec) / "ultracanvas-applook-test";
+        std::filesystem::remove_all(root, ec);
+        std::filesystem::create_directories(root, ec);
+        setenv("XDG_CONFIG_HOME", root.c_str(), 1);
+        const std::filesystem::path file = AppearanceSettings::FilePathFor("LookTest");
+        CHECK(!file.empty() && file.filename() == "Appearance.LookTest.conf", "the file sits in the settings folder");
+        CHECK(AppearanceSettings::LoadFor("LookTest").IsSystem(), "no file reads as System");
+        AppearanceSettings chosen;
+        chosen.look = "dark";
+        std::string why;
+        CHECK(chosen.SaveFor("LookTest", &why) && why.empty() && std::filesystem::exists(file, ec), "SaveFor writes the file");
+        CHECK(AppearanceSettings::LoadFor("LookTest").look == "dark" && AppearanceSettings::LoadFor("OtherApp").IsSystem()
+              && AppearanceSettings::Load().IsSystem(),
+              "LoadFor reads it back; another application and the desktop's file know nothing of it");
+        chosen.look = "system";
+        CHECK(chosen.SaveFor("LookTest", &why) && !std::filesystem::exists(file, ec) && AppearanceSettings::LoadFor("LookTest").IsSystem(),
+              "back on System the file is gone");
+        CHECK(!AppearanceSettings().SaveFor("", &why) && !why.empty(), "an application without a name cannot save, and says why");
+        std::filesystem::remove_all(root, ec);
+#endif
     }
 
     std::printf("\n%d of %d checks passed\n", testCount - failCount, testCount);

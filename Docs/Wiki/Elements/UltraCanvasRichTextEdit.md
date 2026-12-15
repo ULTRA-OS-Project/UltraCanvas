@@ -54,7 +54,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onCommentActivated` | `std::function<void(int commentIndex)> onCommentActivated` | A comment's box was double-clicked: a host opens its editor (SetCommentText). Its text is selected already. |
 | `onFontLinkClicked` | `std::function<bool(const std::string& url)> onFontLinkClicked` | A link in the notice was clicked. Return true to consume it; otherwise the page is opened in the browser. (Unlike onLinkClicked these are the element's own links, never the document's.) |
 | `onFontReportChanged` | `std::function<void(const FontReport& report)> onFontReportChanged` | The report changed (also when it became empty). |
-| `onFilesDropped` | `std::function<bool(const std::vector<std::string>& paths, const RichDocPosition& at)> onFilesDropped` | Files dropped from another application, with the document position under the drop. Return true to consume them; otherwise image files are inserted there as pictures in the line and anything else is ignored. |
+| `onFilesDropped` | `std::function<bool(const std::vector<std::string>& paths, const RichDocPosition& at)> onFilesDropped` | Files dropped from another application, with the document position under the drop. Return true to consume them; otherwise the picture files among them (IsOfficePictureFile) are inserted there as pictures in the line. A drop that holds no picture is not handled, so it reaches the element's parents and the window - a … |
 | `onContextMenu` | `std::function<bool(const UCEvent& event)> onContextMenu` | Right-click, before the built-in spell popup. Return true to consume it, which is how a host puts the suggestions inside its own context menu. |
 | `onPrepareSpellCheck` | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` | Called with a copy of the options and the text about to be checked, so a host can fill in SpellCheckOptions::shouldSkipRange for that text. THREADING: see SpellCheckOptions::shouldSkipRange — the hook it installs runs on the spell worker thread. |
 | `onSpellLanguageSuggested` | `std::function<void(const std::string& )> onSpellLanguageSuggested` | A finished check suggests another dictionary (automatic detection, see SpellLanguageDetectionOptions). The element does not switch: the language is shared, so the host decides. UI thread, outside the render pass. |
@@ -99,14 +99,16 @@ Everything that configures the element: appearance, behaviour and content.
 | `InsertPageBreak` | `void InsertPageBreak()` |  |
 | `InsertPageNumberField` | `void InsertPageNumberField()` | A page number or page count field at the caret: in page view it shows the page it is on (or how many there are), and DOCX/ODT save it as a field, so a word processor numbers it too. |
 | `InsertPageCountField` | `void InsertPageCountField()` |  |
-| `InsertImageFromFile` | `bool InsertImageFromFile(const std::string& path, const std::string& altText = "")` |  |
+| `InsertImageFromFile` | `bool InsertImageFromFile(const std::string& path, const std::string& altText = "")` | A picture as a paragraph of its own, from a file (UTF-8 path) of any picture type this build reads: kept in its type where the document formats carry it (PNG, JPEG, GIF, BMP, TIFF, SVG, WebP, EMF, WMF), stored as PNG where they do not - HEIC, AVIF, JPEG XL ... (LoadOfficePicture, UltraCanvasOfficeClipboard.h). False … |
 | `InsertImageFromMemory` | `void InsertImageFromMemory(const std::string& name, const std::string& mimeType, const std::vector<uint8_t>& data, const std::string& altText = "")` |  |
 | `InsertInlineImageFromFile` | `bool InsertInlineImageFromFile(const std::string& path, const std::string& altText = "")` | The same two, but placing the picture INSIDE the line at the caret rather than as a paragraph of its own. |
 | `InsertInlineImageFromMemory` | `void InsertInlineImageFromMemory(const std::string& name, const std::string& mimeType, const std::vector<uint8_t>& data, const std::string& altText = "")` |  |
-| `InsertChart` | `bool InsertChart(const RichChart& chart, float widthPt, float heightPt)` | A chart in the line at the caret, `widthPt` x `heightPt` (UCRichDocumentEditor::InsertChart). Paste puts one there when the clipboard holds a chart copied from a spreadsheet. |
+| `InsertChart` | `bool InsertChart(const RichChart& chart, float widthPt, float heightPt, bool select = false)` | A chart in the line at the caret, `widthPt` x `heightPt` (UCRichDocumentEditor::InsertChart). Paste puts one there when the clipboard holds a chart copied from a spreadsheet. `select`: the new chart is selected afterwards, as a click on it selects it (a host's Chart panel then shows it); otherwise the caret stands … |
 | `SetSelectedImageSize` | `bool SetSelectedImageSize(float widthPt, float heightPt)` |  |
 | `SetSelectedImageAltText` | `bool SetSelectedImageAltText(const std::string& altText)` |  |
 | `SetSelectedImageWrap` | `bool SetSelectedImageWrap(RichTextRun::ImageWrap wrap, RichTextAlign align = RichTextAlign::Left)` |  |
+| `SetSelectedChart` | `bool SetSelectedChart(const RichChart& chart)` | Gives the selected chart `chart` (UCRichDocumentEditor::SetChart: its kind, title, legend, data), one undo step; the chart engine draws it anew and it stays selected. False when no chart is selected, the element is read-only or nothing changes. |
+| `RemoveSelectedChart` | `bool RemoveSelectedChart()` | Removes the selected chart from its line, one undo step; false when no chart is selected. |
 | `SetParagraphFormat` | `bool SetParagraphFormat(const RichParagraphFormat& format)` |  |
 | `SetListMarker` | `bool SetListMarker(const RichListMarker& marker)` |  |
 | `InsertTable` | `void InsertTable(int rows, int columns, bool headerRow = false)` | Structural table editing, addressed from the caret: a menu item says "insert row below" and means the row the caret is in, so the element resolves the caret's cell to its grid position and the editing core does the span bookkeeping. Each returns false when the caret is not in a table (or the operation does not apply), … |
@@ -180,6 +182,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSelectedImageWrap` | `bool GetSelectedImageWrap(RichTextRun::ImageWrap& wrap, RichTextAlign& align) const` | How the text goes round the selected picture, and where a floating one sits (UCRichDocumentEditor::SetImageWrap). One undo step. |
 | `GetImageDisplaySize` | `bool GetImageDisplaySize(const RichDocPosition& image, float& widthPt, float& heightPt) const` | The size the picture at `image` is laid out at, in points: the size it states (UCRichDocumentEditor::GetImageInfo) where it states one, else - on a side stated as 0, "its own size", which Word and ODF files use for some pictures - its decoded pixels at one to each 1/96 inch, exactly as the layout sizes it. A line or … |
 | `GetImageNaturalSize` | `bool GetImageNaturalSize(const RichDocPosition& image, float& widthPt, float& heightPt) const` | Its size at 100 %: its decoded pixels at one to each 1/96 inch, whatever size it states. False when nothing is there or it has no media that decodes (a text frame, a drawing). |
+| `GetSelectedChartFrame` | `int GetSelectedChartFrame() const` | A chart (a frame holding a RichChart, RichTextFrame::chart) is selected as a picture is - a click on it, the outline and handles round it, HasSelectedImage true - and these ask for it and change it, for a host's Chart panel. Delete removes a selected chart, like any selection. The frame index of the selected chart; -1 … |
+| `GetSelectedChart` | `const RichChart* GetSelectedChart() const` | The selected chart's data; null when no chart is selected. |
 | `GetParagraphFormat` | `RichParagraphFormat GetParagraphFormat() const` | The caret paragraph's indents, spacing, line spacing, alignment and tab stops, and the same given to every paragraph the selection touches (one undo step; see UCRichDocumentEditor::SetParagraphFormat). |
 | `GetEffectiveParagraphFormat` | `RichParagraphFormatState GetEffectiveParagraphFormat() const` | The same as it is laid out, for a panel that shows the values in effect: what the paragraph states, else its style's, else the view's (UCRichDocumentEditor::GetEffectiveParagraphFormat) - a paragraph that states no spacing has the view's block spacing after it and none before, and single lines. The flags name what the … |
 | `GetListMarker` | `bool GetListMarker(RichListMarker& out, bool& mixed) const` | The caret paragraph's list marker (false: no list item; `mixed`: the selection's paragraphs differ), and every paragraph the selection touches given one, or made plain paragraphs again: one undo step each. |
@@ -240,7 +244,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SelectAll` | `void SelectAll()` |  |
 | `Cut` | `void Cut()` |  |
 | `Copy` | `void Copy()` |  |
-| `Paste` | `void Paste()` |  |
+| `Paste` | `void Paste()` | What the clipboard holds, the first of: a chart copied from a spreadsheet; this editor's own copy, with its formatting; pictures - an image with no text beside it, or picture files copied in a file manager (GetClipboardPictures) - each in the line at the caret; another program's HTML; text. |
 | `DeleteSelection` | `void DeleteSelection()` |  |
 | `Undo` | `bool Undo()` |  |
 | `Redo` | `bool Redo()` |  |
@@ -277,6 +281,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `MoveHeadingSectionDown` | `bool MoveHeadingSectionDown(int headingBlock)` |  |
 | `ChangeHeadingSectionLevel` | `bool ChangeHeadingSectionLevel(int headingBlock, int delta)` |  |
 | `SelectImage` | `bool SelectImage(const RichDocPosition& image)` | Selects the picture at `image`; false when there is none. |
+| `SelectChart` | `bool SelectChart(int frameIndex)` | Selects the chart of frame `frameIndex` where a run of the body stands for it; false when there is none. |
 | `EndList` | `bool EndList()` |  |
 | `CaretTableGeometry` | `bool CaretTableGeometry(int& outRows, int& outColumns, int& outRow, int& outColumn) const` | Geometry of the table the caret is in, for a menu that wants to say "Delete row 2 of 5". Zeroes when the caret is not in a table. |
 | `DeleteCurrentRow` | `bool DeleteCurrentRow()` |  |

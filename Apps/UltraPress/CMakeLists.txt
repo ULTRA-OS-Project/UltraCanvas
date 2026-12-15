@@ -6,6 +6,8 @@
 # emitter and the static publisher - and `UltraPress` on top of it: the
 # commands and, given a site folder, the editor window on the element
 # renderer.
+# Version: 0.10.0 - an existing website's HTML files edited where they lie (engine/UltraPressHtmlSite.cpp,
+#                   ui/UltraPressHtmlSiteWindow.cpp)
 # Version: 0.9.0 - the HTML + JavaScript output (engine/UltraPressSite.cpp, on UltraSite)
 # Version: 0.8.4 - the settings file (ui/UltraPressSettings.cpp), the start window on the framework's page
 # Version: 0.8.2 - the recent sites (ui/UltraPressRecent.cpp)
@@ -26,6 +28,7 @@ set(ULTRAPRESS_ENGINE_SOURCES
     engine/UltraPressDeploy.cpp
     engine/UltraPressMedia.cpp
     engine/UltraPressSite.cpp
+    engine/UltraPressHtmlSite.cpp
 )
 
 add_library(UltraPressEngine STATIC ${ULTRAPRESS_ENGINE_SOURCES})
@@ -104,7 +107,7 @@ endif()
 # ultrapress.dir/depend". UltraFIBU made the same move (one `UltraFIBU`).
 # The one program that was left is named `UltraPress`, as the app is.
 add_executable(UltraPress ui/main.cpp ui/UltraPressWindow.cpp ui/UltraPressMediaDialog.cpp ui/UltraPressTheme.cpp
-    ui/UltraPressStart.cpp ui/UltraPressSettings.cpp cli/UltraPressCli.cpp)
+    ui/UltraPressStart.cpp ui/UltraPressSettings.cpp ui/UltraPressHtmlSiteWindow.cpp cli/UltraPressCli.cpp)
 target_compile_features(UltraPress PRIVATE cxx_std_20)
 target_include_directories(UltraPress PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui

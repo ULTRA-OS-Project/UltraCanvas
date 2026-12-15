@@ -10,6 +10,8 @@
 // with the tool panels, beside the grid with the toolbar; each change in it is applied to the
 // pivot at once.
 //
+// Version: 0.11.0 - Currency and Percent style beside the number format (the Number panel, the Home bar): on
+//                   while the active cell is one, back to General when clicked on
 // Version: 0.10.0 - the pivot field list moves into the Pivot table panel while the tools are panels
 // Version: 0.9.0 - the tools are one table (UltraOfficeTools.h) the command tabs and the view group are
 //                  built from, with no change to what they show; the panels' own tools in it too: the
@@ -27,7 +29,7 @@
 //                  its properties and Delete chart
 // Version: 0.2.0 - Export as PDF and Print, through the sheet's print pages
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -267,7 +269,8 @@ private:
         auto print = [sheet]() -> const PrintSettings& { return sheet->GetPrintSettings(); };
         ToolWriter w(tools_);
 
-        // Home: the clipboard | B I | alignment and wrap | the number format.
+        // Home: the clipboard | B I | alignment and wrap | the number format,
+        // currency and percent style, the decimal places.
         w.Tab("home", Tr("Home"), "office-sheet-home");
         w.Button("sheet-cut", "menu/cut.svg", Tr("Cut"), Tr("Cut (Ctrl+X)"), P::Clipboard, Act([](auto& s) { s.Cut(); }));
         w.Button("sheet-copy", "menu/copy.svg", Tr("Copy"), Tr("Copy (Ctrl+C)"), P::Clipboard, Act([](auto& s) { s.Copy(); }));
@@ -316,6 +319,21 @@ private:
                 }
             };
         }
+        // Currency and percent style: on while the active cell is one; a
+        // click on one that is on gives the selection the general format back.
+        auto numberStyle = [this](std::function<NumberFormat()> format, std::function<bool(NumberFormatCategory)> is) {
+            return Act([format, is](auto& s) {
+                s.SetSelectionNumberFormat(is(s.GetActiveCellNumberFormat().category) ? NumberFormat::General() : format());
+            });
+        };
+        auto isCurrency = [](NumberFormatCategory c) { return c == NumberFormatCategory::Currency || c == NumberFormatCategory::Accounting; };
+        auto isPercent = [](NumberFormatCategory c) { return c == NumberFormatCategory::Percentage; };
+        w.Toggle("sheet-currency", "office/currency.svg", Tr("Currency"), Tr("Currency: show the selected numbers as amounts of money"),
+                 P::Number, numberStyle([] { return NumberFormat::Currency(); }, isCurrency),
+                 [sheet, isCurrency]() { return isCurrency(sheet->GetActiveCellNumberFormat().category); });
+        w.Toggle("sheet-percent", "office/percent.svg", Tr("Percent style"), Tr("Percent style: show the selected numbers as percentages"),
+                 P::Number, numberStyle([] { return NumberFormat::Percentage(0); }, isPercent),
+                 [sheet, isPercent]() { return isPercent(sheet->GetActiveCellNumberFormat().category); });
         w.Button("sheet-moredec", "", ".0+", Tr("More decimal places"), P::Number,
                  Act([](auto& s) { s.AdjustSelectionDecimalPlaces(1); })).labelOnBar = true;
         w.Button("sheet-lessdec", "", ".0-", Tr("Fewer decimal places"), P::Number,

@@ -5,17 +5,21 @@
 // actually point at the objects they claim), content (the expected
 // operators and resources are present), and rendering - when ghostscript is
 // available the export is rasterized and pixel-checked through the image
-// pipeline, proving an independent consumer accepts the file.
+// pipeline, proving an independent consumer accepts the file. A second
+// page of pictures and crops (VectorPictureFixture.h) checks the image
+// XObjects - a JPEG passed through, a PNG with a soft mask - and the clip
+// paths, rendered by ghostscript or poppler's pdftoppm when present.
 //
 // Usage: PDFVectorWriterTest [output.pdf]
 // Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-08-26
+// Version: 1.1.0 - pictures and crops
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorConverter.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "UltraCanvasImage.h"
+#include "VectorPictureFixture.h"
 
 #include <cmath>
 #include <cstdio>
@@ -137,11 +141,76 @@ bool XrefSelfConsistent(const std::string& pdf) {
     return true;
 }
 
+// The colour at (x, y) of a page rendered to `png`, as 0xRRGGBB; -1 when
+// the file does not decode.
+long PixelAt(const std::string& png, int width, int height, int x, int y) {
+    auto img = UCImage::Get(png);
+    if (!img || img->GetWidth() != width || img->GetHeight() != height) return -1;
+    auto pm = img->GetPixmap(width, height, ImageFitMode::Contain, 1.0f);
+    if (!pm) return -1;
+    return pm->GetPixelData()[y * pm->GetRawWidth() + x] & 0xFFFFFF;
+}
+
+bool Near(long rgb, int r, int g, int b, int tolerance = 40) {
+    return rgb >= 0 && std::abs(static_cast<int>((rgb >> 16) & 0xFF) - r) <= tolerance &&
+           std::abs(static_cast<int>((rgb >> 8) & 0xFF) - g) <= tolerance &&
+           std::abs(static_cast<int>(rgb & 0xFF) - b) <= tolerance;
+}
+
+void CheckPictures(const std::string& outPath) {
+    auto doc = VectorPictureFixture::BuildPictureDocument();
+    VectorConverter::PDFVectorConverter converter;
+    VectorConverter::ConversionOptions options;
+    int warnings = 0;
+    options.WarningCallback = [&warnings](const std::string& msg) {
+        ++warnings;
+        std::printf("      warning: %s\n", msg.c_str());
+    };
+    std::string pdf = converter.ExportToString(*doc, options);
+    Check(converter.Export(*doc, outPath, options), "pictures: Export() writes the file");
+    Check(XrefSelfConsistent(pdf), "pictures: xref offsets point at their objects");
+    Check(pdf.find("/XObject <<") != std::string::npos, "pictures: the page lists its image XObjects");
+    Check(pdf.find("/Subtype /Image") != std::string::npos, "pictures: image XObjects written");
+    Check(pdf.find("/Filter /DCTDecode") != std::string::npos, "pictures: the JPEG is passed through as DCT");
+    Check(pdf.find("/SMask ") != std::string::npos, "pictures: the PNG's transparency is a soft mask");
+    Check(pdf.find(" Do") != std::string::npos, "pictures: the content stream draws them");
+    Check(pdf.find("W n") != std::string::npos, "pictures: the crops clip with W n");
+    size_t images = 0;
+    for (size_t at = pdf.find("/Subtype /Image"); at != std::string::npos; at = pdf.find("/Subtype /Image", at + 1)) ++images;
+    Check(images == 3, "pictures: one XObject per picture, a shared one written once, plus the mask");
+    Check(warnings == 0, "pictures: nothing is reported as lost");
+
+    std::string png = outPath + ".png";
+    std::string cmd;
+    if (std::system("command -v gs >/dev/null 2>&1") == 0) {
+        cmd = "gs -q -dSAFER -dBATCH -dNOPAUSE -sDEVICE=png16m -r72 -sOutputFile=" + png + " " + outPath;
+    } else if (std::system("command -v pdftoppm >/dev/null 2>&1") == 0) {
+        cmd = "pdftoppm -png -r 72 -singlefile " + outPath + " " + outPath;   // writes <outPath>.png
+    } else {
+        std::printf("  note: neither ghostscript nor pdftoppm found; picture render checks skipped\n");
+        return;
+    }
+    std::remove(png.c_str());
+    Check(std::system((cmd + " >/dev/null 2>&1").c_str()) == 0, "pictures: a PDF renderer accepts the file");
+    Check(Near(PixelAt(png, 300, 200, 40, 50), 220, 20, 20), "pictures: the PNG's opaque half renders red");
+    Check(Near(PixelAt(png, 300, 200, 90, 30), 255, 255, 255, 8), "pictures: the PNG's clear corner shows the page");
+    Check(Near(PixelAt(png, 300, 200, 90, 70), 138, 138, 238, 45), "pictures: the PNG's half-clear corner blends");
+    Check(Near(PixelAt(png, 300, 200, 160, 40), 30, 170, 60), "pictures: the JPEG renders green");
+    Check(Near(PixelAt(png, 300, 200, 55, 150), 220, 20, 20), "pictures: the crop shows the picture in its keyhole");
+    Check(Near(PixelAt(png, 300, 200, 30, 150), 255, 255, 255, 8), "pictures: the crop hides the picture left of its keyhole");
+    Check(Near(PixelAt(png, 300, 200, 100, 180), 255, 255, 255, 8), "pictures: the crop hides the picture right of its keyhole");
+    Check(Near(PixelAt(png, 300, 200, 190, 140), 30, 170, 60), "pictures: the circle crop shows its middle");
+    Check(Near(PixelAt(png, 300, 200, 163, 113), 255, 255, 255, 8), "pictures: the circle crop hides its corners");
+    Check(Near(PixelAt(png, 300, 200, 260, 140), 30, 170, 60), "pictures: the turned picture renders");
+    Check(Near(PixelAt(png, 300, 200, 241, 121), 255, 255, 255, 8), "pictures: the turned picture leaves its old corner");
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
     std::string outPath = argc > 1 ? argv[1] : "pdf_writer_test.pdf";
 
+    UCImage::InitializeImageSubsysterm("PDFVectorWriterTest");
     auto doc = BuildTestDocument();
     VectorConverter::PDFVectorConverter converter;
     VectorConverter::ConversionOptions options;
@@ -174,7 +243,6 @@ int main(int argc, char** argv) {
                           "-sOutputFile=" + png + " " + outPath + " >/dev/null 2>&1";
         Check(std::system(cmd.c_str()) == 0, "ghostscript accepts the file");
 
-        UCImage::InitializeImageSubsysterm("PDFVectorWriterTest");
         auto img = UCImage::Get(png);
         Check(img && img->GetWidth() == 400 && img->GetHeight() == 300,
               "rendered page is 400x300 at 72dpi");
@@ -201,6 +269,11 @@ int main(int argc, char** argv) {
     } else {
         std::printf("  note: ghostscript not found; render checks skipped\n");
     }
+
+    std::string picturesPath = outPath;
+    const size_t dot = picturesPath.rfind(".pdf");
+    picturesPath.insert(dot == std::string::npos ? picturesPath.size() : dot, "_pictures");
+    CheckPictures(picturesPath);
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures;

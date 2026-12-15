@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.8.9*
+- **A theme of its own: System, Light or Dark.** A Theme button in the toolbar opens the choice. System follows the desktop, Light and Dark hold for UltraWeb alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-11-26 *0.8.8*
 - **Every text in 29 languages.** The application had no translation, so
   it showed English whatever the language; its whole catalogue is now

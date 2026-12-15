@@ -6,12 +6,14 @@
 // CollectAndProcessNativeEvents runs the main run loop one turn at a time, so
 // UIKit's touch and lifecycle callbacks arrive inside it
 // (Docs/UltraCanvas/iOSPortInvestigation.md 3.2, option A).
+// Version: 1.5.0 - the windows are a stack (UltraCanvasScreenWindowStack): the top one has the screen, the
+//                 finger, the pointer and the keys; a press stays with the window it began in
 // Version: 1.4.0 - autocorrection: the focused text before the caret as the keyboard's document; field kinds
 // Version: 1.3.0 - an iPad's trackpad or mouse: buttons, hover, scrolling, the pointer's shape
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
 // Version: 1.0.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -23,6 +25,7 @@
 #include "../../include/UltraCanvasWindow.h"
 #include "../../include/UltraCanvasEvent.h"
 #include "../../include/UltraCanvasCommonTypes.h"
+#include "../../include/UltraCanvasScreenWindowStack.h"
 
 #include <cstdint>
 #include <string>
@@ -75,9 +78,33 @@ namespace UltraCanvas {
             return UltraCanvasiOSApplication::instance;
         }
 
-        // The single top-level window the screen backs (the first registered
-        // window); popups and dialogs render in-process on top of it.
+        // The window the view shows and its input goes to: the top of the
+        // stack below. A window's popups render in-process on top of it.
         UltraCanvasiOSWindow* GetPrimaryWindow();
+
+        // ===== THE WINDOWS ON THE VIEW (called by UltraCanvasiOSWindow) =====
+        // The root view has one content layer, and every window covers it
+        // whole. They are kept in a stack and the topmost visible one has
+        // the screen (include/UltraCanvasScreenWindowStack.h, which the
+        // Android backend keeps too): it alone puts its frames into the
+        // layer, and the fingers, the pointer, the keys and the keyboard's
+        // text are its. Showing a window or RaiseAndFocus() puts it on top;
+        // hiding or closing it gives the screen to the window beneath, which
+        // is drawn again. Before this every window presented into the layer
+        // while all input went to the first window made: a dialog opened
+        // over the main window could be seen and not pressed.
+        void ScreenWindowCreated(UltraCanvasiOSWindow* window);
+        void ScreenWindowDestroyed(UltraCanvasiOSWindow* window);
+        void ScreenWindowRaised(UltraCanvasiOSWindow* window);
+        void ScreenWindowHidden(UltraCanvasiOSWindow* window);
+        // Whether this window is the one whose frames go into the layer.
+        bool HasScreen(const UltraCanvasiOSWindow* window) const;
+        // Whether any window is: with none, the layer shows nothing.
+        bool AnyWindowOnScreen() const;
+        // The view's content area changed size (rotation, split view, the
+        // keyboard, the safe area), in points: every window is that size,
+        // the covered ones too - the one beneath is the next to be seen.
+        void HandleViewResized(int widthPoints, int heightPoints);
 
         // ===== INPUT FROM THE VIEW (main thread) =====
         // One finger, in the view's coordinates (points = logical units).
@@ -192,7 +219,24 @@ namespace UltraCanvas {
         void EndShownComposition();
         void PushCommittedText(const std::string& utf8);
 
+        // Every window on the view.
+        UltraCanvasScreenWindowStack<UltraCanvasiOSWindow> screenWindows;
+        // The window that newly has the screen is drawn again and, while the
+        // application is active, becomes the focused window.
+        void OnScreenChanged(UltraCanvasiOSWindow* top);
+        // The window the fingers on the screen belong to: the one that had
+        // the screen when the first of them landed, until the last lifts -
+        // whichever window has it by then (a press that closes its window,
+        // or opens another, is released where it was made). None when that
+        // window closed under them.
+        UltraCanvasiOSWindow* gestureWindow = nullptr;
+        // The same for the trackpad's or mouse's press.
+        UltraCanvasiOSWindow* pointerWindow = nullptr;
+
+        // A window event (focus, blur) for the window that has the screen,
+        // or for a given one.
         void PushWindowEvent(UCEventType type);
+        void PushWindowEventTo(UltraCanvasiOSWindow* win, UCEventType type);
         void PushPointerEvent(UltraCanvasiOSWindow* win, UCEventType type, int x, int y,
                               float pressure, int fingerId, int fingersDown);
         // A mouse event of the trackpad or mouse: no finger, no pressure.

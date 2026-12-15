@@ -1,0 +1,394 @@
+  0
+SECTION
+  2
+HEADER
+  0
+ENDSEC
+  0
+SECTION
+  2
+TABLES
+  0
+TABLE
+  2
+LAYER
+  0
+LAYER
+  2
+Walls
+ 70
+0
+ 62
+1
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+Hidden
+ 70
+0
+ 62
+-3
+  0
+LAYER
+  2
+Frozen
+ 70
+1
+ 62
+5
+  0
+ENDTAB
+  0
+ENDSEC
+  0
+SECTION
+  2
+BLOCKS
+  0
+BLOCK
+  8
+0
+  2
+UNIT
+ 70
+0
+ 10
+0
+ 20
+0
+  3
+UNIT
+  0
+CIRCLE
+  8
+0
+ 62
+0
+ 10
+5
+ 20
+5
+ 40
+2
+  0
+LINE
+  8
+Walls
+ 10
+0
+ 20
+0
+ 11
+10
+ 21
+0
+  0
+ENDBLK
+  0
+BLOCK
+  8
+0
+  2
+PAIR
+ 70
+0
+ 10
+0
+ 20
+0
+  3
+PAIR
+  0
+INSERT
+  8
+0
+ 62
+0
+  2
+UNIT
+ 10
+0
+ 20
+0
+  0
+INSERT
+  8
+0
+ 62
+0
+  2
+UNIT
+ 10
+20
+ 20
+0
+  0
+ENDBLK
+  0
+BLOCK
+  8
+0
+  2
+*D1
+ 70
+1
+ 10
+0
+ 20
+0
+  3
+*D1
+  0
+LINE
+  8
+0
+ 10
+0
+ 20
+50
+ 11
+30
+ 21
+50
+  0
+TEXT
+  8
+0
+ 10
+10
+ 20
+52
+ 40
+2.5
+  1
+30.00
+  0
+ENDBLK
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+INSERT
+  8
+Walls
+ 62
+2
+  2
+PAIR
+ 10
+100
+ 20
+100
+ 41
+2
+ 42
+2
+ 50
+90
+  0
+INSERT
+  8
+Walls
+  2
+UNIT
+ 10
+200
+ 20
+100
+210
+0
+220
+0
+230
+-1
+  0
+INSERT
+  8
+Walls
+  2
+UNIT
+ 10
+0
+ 20
+0
+ 70
+3
+ 71
+2
+ 44
+15
+ 45
+15
+  0
+DIMENSION
+  8
+Walls
+  2
+*D1
+ 10
+0
+ 20
+0
+ 70
+32
+  0
+LEADER
+  8
+Walls
+ 10
+0
+ 20
+0
+ 10
+10
+ 20
+10
+ 10
+20
+ 20
+10
+  0
+3DFACE
+  8
+Walls
+ 10
+0
+ 20
+0
+ 30
+0
+ 11
+10
+ 21
+0
+ 31
+0
+ 12
+10
+ 22
+10
+ 32
+0
+ 13
+10
+ 23
+10
+ 33
+0
+  0
+POLYLINE
+  8
+Walls
+ 66
+1
+ 70
+8
+  0
+VERTEX
+  8
+Walls
+ 10
+0
+ 20
+0
+ 30
+5
+ 70
+32
+  0
+VERTEX
+  8
+Walls
+ 10
+10
+ 20
+5
+ 30
+7
+ 70
+32
+  0
+VERTEX
+  8
+Walls
+ 10
+20
+ 20
+0
+ 30
+9
+ 70
+32
+  0
+SEQEND
+  0
+LINE
+  8
+Hidden
+ 10
+0
+ 20
+0
+ 11
+1000
+ 21
+1000
+  0
+LINE
+  8
+Frozen
+ 10
+0
+ 20
+0
+ 11
+-1000
+ 21
+1000
+  0
+LINE
+  8
+Walls
+ 60
+1
+ 10
+0
+ 20
+0
+ 11
+-1000
+ 21
+-1000
+  0
+LINE
+  8
+Walls
+ 67
+1
+ 10
+5000
+ 20
+5000
+ 11
+6000
+ 21
+6000
+  0
+INSERT
+  8
+Walls
+  2
+MISSING
+ 10
+0
+ 20
+0
+  0
+ENDSEC
+  0
+EOF

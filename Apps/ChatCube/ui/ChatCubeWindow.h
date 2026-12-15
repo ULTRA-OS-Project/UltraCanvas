@@ -31,6 +31,8 @@
 // same page: [ Password ] and then [ The code UltraAuthenticator shows ].
 // The person button beside the ID opens the Edit profile window
 // (ChatCubeProfileWindow): the name, e-mail and phone, and the protection.
+// So does a click on the round picture at the left of the ID: my profile
+// picture once one is set, the ChatCube logo until then.
 //
 // Chat view:
 //
@@ -51,10 +53,31 @@
 // goes with Enter or the send button - what was typed as the caption of
 // the first picture or video.
 //
-// Next to ChatCube Direct, a Matrix, a Telegram and a Mastodon account (the
-// "matrix", "telegram" and "mastodon" providers) can be added from the
-// sidebar; their chats join the same list, and everything done in a
-// conversation goes to that conversation's provider.
+// Next to ChatCube Direct, the other messengers (Matrix, Telegram, Mastodon,
+// Mattermost, Zulip, Signal, XMPP, IRC - one UltraIM provider each) are added
+// from the sidebar's one "Add messenger" button: its menu lists, by logo and
+// name, those not connected yet, and the one chosen signs in in a window of
+// its own, over the main one (the account window):
+//
+//   | [Group] [+ Add messenger]     |        +- Telegram account - ChatCube -- x -+
+//   |          | > Matrix      |    |        |  Telegram account                  |
+//   |          | > Telegram    |    |  -->   |  [ Phone number, e.g. +44 ...    ] |
+//   |          | # IRC         |    |        |  [ Send me the code              ] |
+//   | > Mastodon (3 new messages · 2 chats) v|  [ Sign in with a QR code instead] |
+//   | ● Bob              14:05      |        |  status                            |
+//
+// A messenger that is connected has a row above the chat list instead, and
+// ChatCube's own chats one too from then on. A row's logo and name are a
+// switch: every chat is in the one list while no switch is on, and with
+// some on the list shows the chats of those messengers only. Beside the
+// name a pill says how many messages are new in how many of its chats ("No
+// new messages" in quiet words otherwise), blinking while one of those
+// messages is less than half an hour old - so a messenger the list leaves
+// out still says when something came. The arrow at the end of the row
+// opens its menu: the newest unread chat, a Matrix account's room keys,
+// Sign out.
+// Their chats join the same list, and
+// everything done in a conversation goes to that conversation's provider.
 //
 // On a narrow window - a phone, ChatCube for Android, or a desktop window
 // made narrower than kCompactWidth - the two columns take turns: the list
@@ -82,6 +105,38 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.32 - the new group's members ticked from the chat list's people (FillGroupContacts),
+//                   those of one network at a time; the ID field for anyone else
+// Version: 0.3.31 - the new group's form closes: Cancel, Escape, or the Group button again (it reads
+//                   "Chats" while the form is open) - ShowGroupForm
+// Version: 0.3.30 - Mute / Unmute in the chat list's menu (SetMuted); a call or a muted chat announces
+//                   nothing
+// Version: 0.3.29 - a new message while ChatCube is not in front, or in another chat: the chime, the
+//                   desktop notification, the taskbar button (AlertNewMessage, alerts_); the number
+//                   of new messages on the taskbar button and in the title (UpdateUnreadSignals)
+// Version: 0.3.28 - a paused sound goes on where it stopped: pausedVoice_, PauseVoicePlayback
+// Version: 0.3.27 - the hover action bar's Download on a message with a file (MessageHasFile)
+// Version: 0.3.26 - my own profile picture in place of the logo beside my ID (myPicture_,
+//                   RefreshMyPicture); a click on it, or on the logo, opens Edit profile
+// Version: 0.3.25 - a message that was not sent says why: sendFailures_ (the network's words), its
+//                   report (ShowSendFailure) on a click on its bubble or from its right-click menu
+// Version: 0.3.24 - the kept chats saved to disk, encrypted (ChatCubeKeptChats): they open at once after a
+//                   restart too; none on disk while ChatCube signs in with a password or a code
+// Version: 0.3.23 - a chat opens at once: the messages of the chats opened lately and of the newest
+//                   few are kept (keptChats_, PrefetchChats), a chat not kept shows its newest page
+//                   first; what is new is fetched behind them (ShowFetchedMessages)
+// Version: 0.3.22 - the hover action bar over a message (MessageActionAllowed, OnMessageAction)
+// Version: 0.3.21 - the rows of the connected messengers are switches: on, the chat list shows that
+//                  messenger's chats only (ToggleNetworkFilter); ChatCube's own row beside them, and an
+//                  arrow at the end of a row for its menu
+// Version: 0.3.20 - one "Add messenger" button, its menu the networks not connected yet; a network signs
+//                  in in a window of its own (ShowAccountForm), which closes once it is signed in - also
+//                  after Telegram's QR code was scanned; a connected messenger's row above the chat list
+//                  with its new messages (UpdateNetworkRows), blinking while one is under 30 minutes old
+// Version: 0.3.19 - a chat scrolled up stays where it is when a message comes or is sent; a round
+//                  Down button over the messages' corner goes back to the newest, and blinks while
+//                  messages arrived below (followEnd_, unseenBelow_, jumpDown_); those stay unread
+//                  until scrolled down to
 // Version: 0.3.18 - the search's kinds a segmented control in the search row (filterControl_); no filter row
 // Version: 0.3.17 - a location shows as a map card (its click opens openstreetmap.org); My position
 //                   in the location window
@@ -142,10 +197,11 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeAlerts.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeSettings.h"
@@ -171,6 +227,7 @@
 #include <vector>
 
 namespace UltraCanvas {
+class UltraCanvasBadge;
 class UltraCanvasButton;
 class UltraCanvasCheckbox;
 class UltraCanvasContainer;
@@ -179,6 +236,7 @@ class UltraCanvasImageElement;
 class UltraCanvasLabel;
 class UltraCanvasListView;
 class UltraCanvasMenu;
+class UltraCanvasProfilePicture;
 class UltraCanvasSegmentedControl;
 class UltraCanvasQRCode;
 class UltraCanvasTextArea;
@@ -229,8 +287,8 @@ private:
     // answered yes (a status line says so when it is answered no).
     bool HaveMediaPermission(bool camera, std::function<void()> retry);
     // Whether this build reaches `providerId`: its provider registered, or a
-    // module for it in the plug-in folder. A network it cannot reach has no
-    // button in the sidebar.
+    // module for it in the plug-in folder. A network it cannot reach is not in
+    // the "Add messenger" menu.
     bool NetworkAvailable(const std::string& providerId) const;
 
     // ---- actions -------------------------------------------------------------
@@ -243,6 +301,8 @@ private:
     // once; an authenticator finished in the Edit profile window).
     void FinishCreatedProtection(UltraIMSignInProtection chosen, const std::string& password);
     void EditProfile();
+    // My profile picture beside my ID, or the logo while there is none.
+    void RefreshMyPicture();
     // "Recover my ChatCube ID": the address, then - once the link e-mailed
     // to it was opened and approved - signed in. While it waits, the relay is
     // asked every few seconds (PollRecovery).
@@ -260,10 +320,54 @@ private:
     void RefreshPublicGroups();
     void JoinPublicGroup(const std::string& conversationId, const std::string& title);
     void SetGroupPublic(const std::string& conversationId, bool isPublic);
-    void ToggleMatrixForm();
+    // ---- the messengers next to ChatCube Direct ---------------------------------
+    // The "Add messenger" button's menu: the networks this build reaches
+    // that are not connected, each with its logo and name.
+    void OpenAddMessengerMenu();
+    // One chosen there: its module loaded, its sign-in in the account window.
+    void AddMessenger(const std::string& providerId);
+    // Signed in to, or its connection lost and coming back: the network has
+    // a row above the chat list and is not in the menu.
+    bool NetworkConnected(const std::string& providerId) const;
+    // The account window: one network's sign-in form at a time, in a window
+    // of its own over the main one, as tall as the form (a QR code makes it
+    // taller, the next step shorter). The forms are built once
+    // (BuildAccountForms) and outlive the window: one closed with a sign-in
+    // under way shows where it stands when opened again.
+    void BuildAccountForms();
+    void ShowAccountForm(const std::string& providerId);
+    // The window closed, when it shows that network's form (it signed in, or
+    // was signed out of).
+    void HideAccountForm(const std::string& providerId);
+    void CloseAccountWindow();
+    // Every network's form, by its provider.
+    std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasContainer>>> AccountForms() const;
+    // The line under the form: what the network said last (SetProviderStatus
+    // sets it too, for the network shown), or what the form misses.
+    void SetAccountStatus(const std::string& text);
+    // Something a form misses ("enter your phone number"): on the main
+    // window's status line and under the form.
+    void SetFormStatus(const std::string& text);
+    // The connected messengers' rows above the chat list, one each, and the
+    // "Add messenger" button shown while a network is left to add. Called
+    // when a network connects or goes.
+    void UpdateNetworkRows();
+    // Their figures - the new messages and the chats they are in - from the
+    // chat list, and the blink while one is fresh. Called when the list changes.
+    void UpdateNetworkStats();
+    // A row's switch: the chat list shows the chats of the messengers
+    // switched on (none on: every chat). ApplyNetworkFilter puts
+    // networkFilter_ into the list and the switches' colours.
+    void ToggleNetworkFilter(const std::string& providerId);
+    void ApplyNetworkFilter();
+    void SelectActiveRow();
+    void ColourNetworkRows();
+    // A row's menu: the newest unread chat, a Matrix account's keys, Sign out.
+    void ShowNetworkMenu(const std::string& providerId);
+    void OpenNewestUnread(const std::string& providerId);
+
     void SignInToMatrix(bool stored);
     // A Mastodon account: the server, then its sign-in page in the browser.
-    void ToggleMastodonForm();
     void SignInToMastodon(bool stored);
     // A network signed in to with a server, a user and a password - and a
     // code when the account asks for one (Mattermost's MFA): Mattermost and
@@ -271,7 +375,6 @@ private:
     struct AccountForm {
         std::string providerId;
         std::string name;                                   // "Mattermost"
-        std::shared_ptr<UltraCanvas::UltraCanvasButton>    toggle;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> form;
         std::shared_ptr<UltraCanvas::UltraCanvasTextInput> server;
         std::shared_ptr<UltraCanvas::UltraCanvasTextInput> user;
@@ -281,14 +384,12 @@ private:
         bool serverOptional = false;        // XMPP: the address's domain finds the server
         bool passwordOptional = false;      // IRC: only a registered nick has one
     };
-    void BuildAccountForm(AccountForm& f, UltraCanvas::UltraCanvasContainer& sidebar, const std::string& serverHint,
+    void BuildAccountForm(AccountForm& f, UltraCanvas::UltraCanvasContainer& page, const std::string& serverHint,
                           const std::string& userHint);
-    void ToggleAccountForm(AccountForm& f);
     void SignInToAccount(AccountForm& f, bool stored);
     AccountForm* AccountFormOf(const std::string& providerId);
     // Signal: this computer linked to the phone's Signal account by a QR
     // code, through signal-cli (a daemon address, or one ChatCube starts).
-    void ToggleSignalForm();
     void SignInToSignal(bool stored);
     bool OnSignalEvent(const UltraIMEvent& e);
     // A network's sign-in and connection events: true when they were one of these forms'.
@@ -298,7 +399,6 @@ private:
     void ExportMatrixKeys();
     void ImportMatrixKeys();
     // Telegram signs in in steps: the form shows the field the next one needs.
-    void ToggleTelegramForm();
     void SignInToTelegram(bool stored);
     // A QR code instead of the number and the code: the form shows one for
     // the phone's Telegram app to scan.
@@ -319,7 +419,15 @@ private:
     std::string ProviderOfAddress(const std::string& address) const;
     // The provider of a conversation (Direct, or Matrix for its rooms).
     std::string ProviderOf(const std::string& conversationId) const;
+    // The new group's form over the chat list, open or closed. Closed, its
+    // fields are emptied; open, the Group button reads "Chats".
     void ToggleGroupForm();
+    void ShowGroupForm(bool show);
+    // The people to tick as members: everyone the chat list has a chat with,
+    // on a network that makes groups. Ticking one on a network greys out
+    // those on the others - a group is on one network.
+    void FillGroupContacts();
+    void UpdateGroupContacts();
     void CreateGroup();
     void CopyMyId();
     void OpenConversation(const std::string& conversationId);
@@ -404,6 +512,63 @@ private:
     void ClearSearch(bool reload);
     void LoadMessages();
 
+    // ---- the chats' messages kept ------------------------------------------------
+    // Opening a chat shows its messages at once when they are kept here: the
+    // chats opened lately, and the newest few of the list, fetched in the
+    // background once it is there. A chat not kept shows its newest page
+    // first (a short fetch) and the rest of its history after it; either
+    // way the network is asked for what is new, and the chat follows.
+    struct KeptChat {
+        std::vector<UltraIMMessage> messages;   // oldest first, as shown
+        uint64_t used = 0;                      // when last opened or kept, for the oldest to go
+    };
+    void KeepMessages(const std::string& conversationId, std::vector<UltraIMMessage> messages);
+    // The open chat's rows as they are (not while a search shows its matches).
+    void KeepShownMessages();
+    // A message that came, changed or went in a chat that is kept and not open.
+    void UpdateKept(const UltraIMEvent& e);
+    // A fetch's answer for the open chat: in place of what is shown, at its
+    // end when the reader was there, else where they were reading.
+    void ShowFetchedMessages(const std::vector<UltraIMMessage>& list);
+    // The newest chats of the list not kept yet, one after the other.
+    void PrefetchChats();
+    void PrefetchNext();
+    // On disk too (ChatCubeKeptChats.h), encrypted, while ChatCube signs in
+    // without a password - with one, or a code, nothing is kept there:
+    // read once, when the chat list first comes; written a little after a
+    // change and when the window closes.
+    bool KeptOnDisk() const;
+    void LoadKeptFromDisk();
+    void ScheduleKeptSave();
+    void SaveKept();
+    void ForgetKeptOf(const std::string& providerId);
+    std::string keptFolder_;
+    bool keptLoaded_ = false;
+    UltraCanvas::TimerId keptSaveTimer_ = 0;
+    std::map<std::string, KeptChat> keptChats_;
+    uint64_t keptClock_ = 0;
+    std::deque<std::string> prefetchQueue_;
+    bool prefetching_ = false;
+
+    // ---- messages that were not sent -----------------------------------------
+    // Why each of our messages was not sent, by its client id: the network's
+    // own words (UltraIMEvent::errorText) or ChatCube's, and when. Kept while
+    // ChatCube runs; a message that failed before shows without a reason.
+    struct SendFailure {
+        std::string providerId;
+        std::string conversationId;
+        std::string reason;
+        int64_t     whenMs = 0;
+    };
+    std::map<std::string, SendFailure> sendFailures_;
+    void NoteSendFailure(const std::string& clientId, const std::string& providerId,
+                         const std::string& conversationId, const std::string& reason);
+    std::string SendFailureReason(const std::string& clientId) const;
+    // The report: what was sent, where, when, and the reason - as text to
+    // copy into a bug report - and a dialog that shows it.
+    std::string SendFailureReport(const UltraIMMessage& message) const;
+    void ShowSendFailure(const UltraIMMessage& message);
+
     // ---- recordings ------------------------------------------------------------
     // The microphone: a bar in the composer while it records (its length, x
     // to throw it away, send); sent as a voice message.
@@ -416,7 +581,7 @@ private:
     void CloseVideoRecorder(bool keepFile);
     void SendVideoMessage();
     // A sound's bubble - a voice message or a song: played here, or paused;
-    // fetched first.
+    // fetched first. A paused one goes on from where it stopped.
     void ToggleVoicePlayback(int row);
     // A video played in the chat: a player over the field, with its own
     // controls and a x; fetched first.
@@ -434,6 +599,15 @@ private:
     void OnUI(std::function<void()> f);
     void PlayVoice(const std::string& clientId, const std::string& path);
     void StopVoicePlayback();
+    // A message from someone else, new now: the chime when it is not in
+    // sight, and while ChatCube is not in front the notification on the
+    // desktop and the taskbar button (Settings > Messages > New messages).
+    void AlertNewMessage(const UltraIMEvent& e);
+    // The new messages of every chat counted: on the taskbar button (the
+    // Dock's icon) and at the head of the title, "(3) ChatCube 0.1.44".
+    void UpdateUnreadSignals();
+    // Holds the sound playing where it is (pausedVoice_); Stop forgets it.
+    void PauseVoicePlayback();
     // Where a recording is written: ChatCube's cache, a name by the time.
     std::string RecordingPath(const std::string& prefix, const std::string& extension) const;
     // Whether the open conversation's network takes pictures and files.
@@ -447,6 +621,12 @@ private:
     // everyone - as far as its messenger's rules allow now
     // (UltraIM_GetDeleteChoices).
     void ShowMessageMenu(int row, int windowX, int windowY);
+    // The hover action bar over a message (MessageListView): whether a
+    // button does something for that row's message, and what it does.
+    bool MessageActionAllowed(int row, MessageAction action) const;
+    // A picture, video, audio or file to save (a sticker is none).
+    bool MessageHasFile(int row) const;
+    void OnMessageAction(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow);
     // The message's file copied to where the user says, fetched first when
     // it is not on this computer yet.
     void SaveAttachment(const UltraIMMessage& message);
@@ -466,7 +646,21 @@ private:
     bool LoadNetwork(const std::string& providerId, UltraIMProviderInfo& info);
     void SetSignInStatus(const std::string& text);
     void RefreshConversations();
+    // The chat to its newest message, and following it again (a conversation
+    // opened, its messages loaded, a search's matches shown, the Down button).
     void ScrollToEnd();
+    // A message joined the open chat (`added`: a new row, not one changed in
+    // place): the chat follows it when the reader is at the end; scrolled
+    // up, it stays where it is and the Down button blinks.
+    void FollowNewMessage(bool added);
+    // The reader scrolled the messages (MessageListView::onScrolled).
+    void OnMessagesScrolled(bool atEnd);
+    // Messages that came while scrolled up are in sight: the chat marked read.
+    void SeeMessagesBelow();
+    // The Down button shown while the chat is scrolled away from its end,
+    // blinking while there are messages below that came meanwhile.
+    void UpdateJumpDown();
+    void ColourJumpDown();
 
     // ---- the chat list's menu --------------------------------------------------
     // A right-click on a conversation (it does not open it): what can be done
@@ -476,6 +670,7 @@ private:
     //   Open                      Members (3)  >  Bob     >  Send a message
     //   Mark as unread                             Carol      Copy ID
     //   Pin to top                                 You        Remove from group
+    //   Mute
     //   ----------------          Add members
     //   Voice call / Video call   Rename group
     //   Copy ChatCube ID          ----------------
@@ -484,8 +679,11 @@ private:
     //   Delete chat
     void ShowConversationMenu(int row, int windowX, int windowY);
     bool ProviderCan(const std::string& providerId, UltraIMCapabilityFlags capability) const;
-    // Pinned and marked unread: kept in the settings file, shown in the list.
+    // Pinned, marked unread and muted: kept in the settings file, shown in
+    // the list. A muted chat announces no new message and is not counted on
+    // the taskbar or in the title.
     void SetPinned(const std::string& conversationId, bool pinned);
+    void SetMuted(const std::string& conversationId, bool muted);
     void SetMarkedUnread(const std::string& conversationId, bool unread);
     void MarkConversationRead(const std::string& conversationId);
     void ApplyMarks();
@@ -590,10 +788,21 @@ private:
     bool compact_ = false;              // the list and the conversation take turns
     bool compactShowsChat_ = false;     // compact: the conversation is the one shown
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     myId_;
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement>    myLogo_;     // beside my ID, without a picture
+    std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture>  myPicture_;  // beside my ID, with one
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> contactId_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    newGroup_;       // opens and closes groupForm_
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> groupForm_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupTitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupMembers_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     groupContactsTitle_;  // "Members"
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> groupContacts_;       // their boxes, scrolling
+    struct GroupContact {
+        std::string providerId;
+        std::string contactId;
+        std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> box;
+    };
+    std::vector<GroupContact>                          groupContactList_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> nearbyBox_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> publicBox_;     // "Public groups"
     bool showAllPublic_ = false;                                       // past the first few
@@ -603,8 +812,6 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> matrixUser_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> matrixPassword_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    matrixSignIn_;
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> matrixKeysForm_;   // once signed in
-    std::shared_ptr<UltraCanvas::UltraCanvasButton>    telegramToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> telegramForm_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> telegramPhone_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> telegramApiId_;
@@ -620,24 +827,48 @@ private:
     std::string telegramProviderId_ = "telegram";
     std::string telegramRelayApiId_;        // from the relay; "" = the user types them
     std::string telegramRelayApiHash_;
-    std::shared_ptr<UltraCanvas::UltraCanvasButton>    matrixToggle_;
     std::string matrixProviderId_ = "matrix";
-    std::shared_ptr<UltraCanvas::UltraCanvasButton>    mastodonToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> mastodonForm_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> mastodonServer_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    mastodonSignIn_;
     std::string mastodonProviderId_ = "mastodon";
     std::string signalProviderId_ = "signal";
-    std::shared_ptr<UltraCanvas::UltraCanvasButton>    signalToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> signalForm_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> signalDaemon_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    signalLink_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     signalHint_;
     std::shared_ptr<UltraCanvas::UltraCanvasQRCode>    signalQr_;
-    AccountForm mattermost_{"mattermost", "Mattermost", {}, {}, {}, {}, {}, {}, {}};
-    AccountForm zulip_{"zulip", "Zulip", {}, {}, {}, {}, {}, {}, {}};
-    AccountForm xmpp_{"xmpp", "XMPP", {}, {}, {}, {}, {}, {}, {}, true};
-    AccountForm irc_{"irc", "IRC", {}, {}, {}, {}, {}, {}, {}, false, true};
+    AccountForm mattermost_{"mattermost", "Mattermost", {}, {}, {}, {}, {}, {}};
+    AccountForm zulip_{"zulip", "Zulip", {}, {}, {}, {}, {}, {}};
+    AccountForm xmpp_{"xmpp", "XMPP", {}, {}, {}, {}, {}, {}, true};
+    AccountForm irc_{"irc", "IRC", {}, {}, {}, {}, {}, {}, false, true};
+    // "Add messenger", its menu, and the account window with the form of
+    // the network being added.
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    addMessenger_;
+    std::shared_ptr<UltraCanvas::UltraCanvasMenu>      addMessengerMenu_;
+    std::shared_ptr<UltraCanvas::UltraCanvasWindow>    accountWindow_;
+    bool        accountClosed_ = true;      // accountWindow_ was closed (or never made)
+    std::string accountNetwork_;            // the provider whose form the window shows ("" none)
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> accountPage_;     // the heading, the forms, the status
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     accountHeading_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     accountStatus_;
+    // The connected messengers, one row each above the chat list:
+    //   > Telegram                       (3 new messages · 2 chats)
+    struct NetworkRow {
+        std::string providerId;
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> name;    // the logo and the name: the list's switch for it
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> more;    // the arrow: the row's menu (none: ChatCube's own row)
+        std::shared_ptr<UltraCanvas::UltraCanvasBadge>  news;    // the new messages, or that there are none
+        int  unread = -1;       // new messages, in all its chats (-1: not counted yet)
+        int  chats = 0;         // the chats they are in
+        bool fresh = false;     // one of them came in the last half hour: the pill blinks
+    };
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> networkRows_;
+    std::vector<NetworkRow> networkRowList_;
+    std::set<std::string> networkFilter_;   // the rows switched on: the list shows their chats only (none: all)
+    std::shared_ptr<UltraCanvas::UltraCanvasMenu> networkRowMenu_;
+    uint64_t networkBlinkTimer_ = 0;        // the pills' blink (0: none)
+    bool     networkBlinkOn_ = false;       // its lit half
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> networkMenu_;   // "Add on which network?"
     std::string activeProvider_;    // the open conversation's provider
     std::shared_ptr<UltraCanvas::UltraCanvasListView>  conversationList_;
@@ -653,7 +884,15 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    voiceCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    videoCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> emptyHint_;   // the logo and the words before a conversation is open
-    std::shared_ptr<UltraCanvas::UltraCanvasListView>  messageList_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> messagesBox_;   // the list, and the Down button over it
+    std::shared_ptr<MessageListView>                   messageList_;
+    // Over the messages' bottom right corner while the chat is scrolled up:
+    //                                               (v)    back to the newest
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    jumpDown_;
+    bool        followEnd_ = true;     // the reader is at the newest message: new ones scroll in
+    int         unseenBelow_ = 0;      // messages come while scrolled up, not yet seen
+    uint64_t    blinkTimer_ = 0;       // the Down button's blink (0: none)
+    bool        blinkOn_ = false;      // its blink's lit half
     std::shared_ptr<MessageListModel>                  messages_;
     std::shared_ptr<MessageBubbleDelegate>             bubbles_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea>  input_;
@@ -742,6 +981,7 @@ private:
     std::set<std::string>      previewAsked_;
     std::map<std::string, UltraIMAttachment> previewsMade_;   // client id -> what was learned of its video
     std::string playingVoice_;          // the client id of the voice message playing
+    std::string pausedVoice_;           // the one paused in voicePlayer_, to go on with
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> attachmentStrip_;
     std::vector<StagedAttachment>                      staged_;
     int                                                stagedCount_ = 0;   // ids for the tiles
@@ -749,6 +989,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasMenu>      messageMenu_;    // a message's right-click menu
     std::unique_ptr<ChatCubeProfileWindow>             profileWindow_;  // Edit profile
     std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;    // a group's editor
+    std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
+    std::set<std::string>                              alerted_;         // messages told of already
+    int                                                unreadShown_ = -1; // the count in the title and on the button
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
     std::string actionStatus_;
     std::map<std::string, std::string> providerStatus_;   // provider id -> its state

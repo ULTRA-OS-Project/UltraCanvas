@@ -76,7 +76,9 @@ Apps/UltraStore/web/
                          the one the test opens and CI uploads
   test/make-fixture.sh   makes test/fixture with the admin backend
   test/fixture/          a store published by the admin backend: the signed catalog, the
-                         pictures with their variants, the HTML pages, the test key's public half
+                         pictures as AVIF and WebP only (icons, and four 1400 x 900
+                         screenshots for UltraVideo, UltraPaint and UltraMail, each with
+                         its sizes), the HTML pages, the test key's public half
 ```
 
 What the build leaves under emcmake, `site/`, is what the admin backend's
@@ -92,10 +94,11 @@ immutable` and a new runtime is a new folder; Brotli is the host's
 
 ## Building
 
-Natively, with the demos, where the store's core is built:
+Natively, wherever the store's core is built (every desktop build, so
+every pull request's Build compiles these pages):
 
 ```
-cmake -S . -B build -DBUILD_WASM_DEMOS=ON
+cmake -S . -B build
 cmake --build build --target ultrastore-web ultrastoreadmin
 Apps/UltraStore/web/test/make-fixture.sh build          # a publish folder to look at
 build/ultrastore-web Apps/UltraStore/web/test/fixture [app/org.ultraos.ultravideo] \

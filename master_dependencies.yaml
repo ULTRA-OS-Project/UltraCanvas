@@ -668,6 +668,25 @@ real_time_communication:
       brew: "opus"
       msys2: "mingw-w64-x86_64-opus"
 
+# ===== ANIMATED STICKERS (ChatCube) =====
+#
+# ChatCube plays Telegram's animated stickers and animated emoji (.tgs:
+# gzipped Lottie) with rlottie, unpacked with zlib. The system's rlottie is
+# used where there is one; MSYS2 and Homebrew package none, so there the copy
+# vendored under UltraCanvas/third_party/rlottie (see VENDORED.md there) is
+# built statically. Without either, the stickers show their preview picture.
+animated_stickers:
+  core:
+    rlottie:
+      min_version: "0.1"
+      purpose: "Lottie renderer for ChatCube's animated stickers (MIT; parts FTL, BSD-3, MPL-2.0)"
+      required: false
+      platforms: ["all"]
+      pkg_config: "rlottie"
+      apt: "librlottie-dev"
+      vendored: true                  # fallback where no package exists (Windows, macOS)
+      needs: ["zlib"]
+
 # ===== WEB PUBLISHING (UltraSite) =====
 #
 # UltraSite (the HTML + JavaScript output of UltraPress and the UltraStore web

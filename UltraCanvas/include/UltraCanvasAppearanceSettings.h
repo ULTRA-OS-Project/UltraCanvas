@@ -24,11 +24,22 @@
 // change of the desktop does. On ULTRA OS, where no host sits above the
 // desktop, the file is the host.
 //
+// One application may hold the same choices for itself alone:
+// Appearance.<App>.conf beside it, <App> the name the application gave
+// Initialize ("Appearance.UltraMail.conf"), read with LoadFor and written
+// with SaveFor. The application applies it over Appearance.conf - the
+// source gains "+app" - so a person who keeps a light desktop reads their
+// mail dark; UltraCanvasApplication::SetAppLook writes its look line, and
+// the choice elements of UltraCanvasAppLookChoice.h are the control an
+// application's settings show for it.
+//
+// Version: 1.3.0 - one application's own file (FileNameFor, FilePathFor, LoadFor, SaveFor);
+//                  ApplyTo names the mark the source gains
 // Version: 1.2.0 - Save(error): the system's reason when the file cannot be written
 // Version: 1.1.1 - Save retries a refused replace, then writes in place
 // Version: 1.1.0 - lighttext=firm|plain
 // Version: 1.0.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -62,8 +73,9 @@ namespace UltraCanvas {
         std::string Serialize() const;
 
         // The choices over what the host said; true when one applied, and
-        // then the source gains "+settings". Pure.
-        bool ApplyTo(HostAppearance& host) const;
+        // then the source gains `mark` ("+settings"; "+app" for one
+        // application's own file). Pure.
+        bool ApplyTo(HostAppearance& host, const std::string& mark = "+settings") const;
 
         // <settings folder>/Appearance.conf; empty when the environment names
         // no settings folder.
@@ -79,6 +91,25 @@ namespace UltraCanvas {
         // `error`, when given, then says why in the system's words ("cannot
         // replace it: Access is denied"), for the person to read.
         bool Save(std::string* error = nullptr) const;
+
+        // ---- one application's own choices, over the file above ----
+        // "Appearance.<App>.conf", <App> the name the application gave
+        // Initialize with every character a file name cannot hold on some
+        // platform (a colon, a space ...) written as '_'. A name that is a
+        // path - a program that names itself by argv[0] - counts by its last
+        // part, without ".exe": "/opt/x/UltraPress" and "UltraPress.exe" are
+        // both "Appearance.UltraPress.conf". Empty for an empty name. Pure.
+        static std::string FileNameFor(const std::string& app);
+        // <settings folder>/Appearance.<App>.conf; empty when the environment
+        // names no settings folder or the name is empty.
+        static std::filesystem::path FilePathFor(const std::string& app);
+        // A missing or unreadable file is the defaults: every line "system",
+        // which changes nothing.
+        static AppearanceSettings LoadFor(const std::string& app);
+        // Written as Save writes Appearance.conf. A file whose every line
+        // says "system" is removed instead: the application follows the
+        // shared settings again and leaves nothing behind.
+        bool SaveFor(const std::string& app, std::string* error = nullptr) const;
     };
 
 } // namespace UltraCanvas

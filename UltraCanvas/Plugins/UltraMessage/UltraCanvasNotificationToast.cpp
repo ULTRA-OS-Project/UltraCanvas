@@ -1,5 +1,11 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasNotificationToast.cpp
 // See include/Plugins/UltraMessage/UltraCanvasNotificationToast.h.
+// Version: 0.4.0 - the sending application's icon: an icon-theme name and a file:// URI are
+//                  resolved, and a notification that names no icon shows its application's
+//                  (UltraCanvasDesktopShell::FindApplicationIcon by appId / sender / name); 18 px
+// Version: 0.3.0 - NotificationToastStyle::Light / Dark / AccentFor; the stripe by tone and urgency;
+//                  the buttons' colours from the style; the host's SetStyle restyles the toasts on
+//                  screen; Keep
 // Version: 0.2.0 - the stock accent stripe drawn as the theme's accent
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -8,11 +14,14 @@
 #include "UltraCanvasTheme.h"
 #include "UltraMessage/UltraMessageUltraCanvas.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDesktopEntry.h"   // FindDesktopIconFile: an icon-theme name's file
+#include "UltraCanvasDesktopShell.h"   // FindApplicationIcon: the sending application's icon
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <filesystem>
 
@@ -27,6 +36,7 @@ constexpr size_t kMaxBodyBytes = 600;
 constexpr size_t kMaxActionButtons = 3;
 constexpr int64_t kHoldMs = 1500;
 constexpr unsigned int kTickMs = 250;
+constexpr int kIconLookupSize = 32;   // the size asked of an icon theme; drawn at 18 px
 
 std::string Str(const JSONValue& body, const char* key) {
     const JSONValue* v = body.Find(key);
@@ -48,23 +58,98 @@ std::string OneLine(std::string text) {
     return text;
 }
 
-// The icon a notification names, as a file this element can draw: a path or
-// a file:// URI. An icon-theme name ("mail-unread") is not resolved here.
-std::string IconFile(const std::string& icon) {
-    std::string path = icon;
-    if (path.rfind("file://", 0) == 0) path = path.substr(7);
-    if (path.empty() || path[0] != '/') {
-#ifdef _WIN32
-        if (path.size() < 3 || path[1] != ':') return std::string();
-#else
-        return std::string();
-#endif
-    }
+int HexValue(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+bool IsRegularFile(const std::string& path) {
     std::error_code ec;
-    return std::filesystem::is_regular_file(PathFromUtf8(path), ec) ? path : std::string();
+    return !path.empty() && std::filesystem::is_regular_file(PathFromUtf8(path), ec);
+}
+
+// The icon a notification names, as a file this element can draw: a path, a
+// file:// URI (decoded), or an icon-theme name looked up in the installed
+// themes ("mail-unread"). "" when it names none that exists.
+std::string IconFile(const std::string& icon) {
+    if (icon.empty()) return std::string();
+    if (icon.rfind("file://", 0) == 0) {
+        std::string path;
+        for (size_t i = 7; i < icon.size(); ++i) {
+            if (icon[i] == '%' && i + 2 < icon.size() && HexValue(icon[i + 1]) >= 0 && HexValue(icon[i + 2]) >= 0) {
+                path += static_cast<char>(HexValue(icon[i + 1]) * 16 + HexValue(icon[i + 2]));
+                i += 2;
+            } else {
+                path += icon[i];
+            }
+        }
+        if (path.rfind("localhost/", 0) == 0) path = path.substr(9);
+        // file:///C:/... names a Windows drive.
+        if (path.size() > 3 && path[0] == '/' && path[2] == ':') path = path.substr(1);
+        return IsRegularFile(path) ? path : std::string();
+    }
+    const bool absolute = icon[0] == '/' || icon[0] == '\\' || (icon.size() > 2 && icon[1] == ':');
+    if (absolute) return IsRegularFile(icon) ? icon : std::string();
+    const std::string file = FindDesktopIconFile(icon, kIconLookupSize);
+    return IsRegularFile(file) ? file : std::string();
+}
+
+// The icon of the application that sent the notification, when the
+// notification names none that can be drawn: by its application id (an
+// AppUserModelID on Windows, an icon-theme or desktop-entry name elsewhere),
+// then by the bus endpoint that posted it, then by its name.
+std::string SenderIconFile(const std::vector<std::string>& ids) {
+    for (const std::string& id : ids) {
+        if (id.empty()) continue;
+        const std::string file = UltraCanvasDesktopShell::FindApplicationIcon(id, kIconLookupSize);
+        if (IsRegularFile(file)) return file;
+    }
+    return std::string();
+}
+
+// "device.warning" -> "warning", "transfer.error" -> "error": the last part of
+// a category when it is one of the two the stripe has a colour for.
+std::string ToneOf(const std::string& category) {
+    const size_t dot = category.rfind('.');
+    const std::string last = dot == std::string::npos ? category : category.substr(dot + 1);
+    return last == "warning" || last == "error" ? last : std::string();
 }
 
 } // namespace
+
+// ===========================================================================
+// Style
+// ===========================================================================
+
+NotificationToastStyle NotificationToastStyle::Light() {
+    return NotificationToastStyle{};
+}
+
+NotificationToastStyle NotificationToastStyle::Dark() {
+    NotificationToastStyle style;
+    style.background = Color(38, 42, 50);
+    style.border = Color(255, 255, 255, 40);
+    style.lowAccent = Color(120, 126, 138);
+    style.warningAccent = Color(240, 165, 40);
+    style.urgentAccent = Color(235, 80, 95);
+    style.textPrimary = Color(236, 239, 244);
+    style.textSecondary = Color(160, 167, 180);
+    style.buttonColor = Color(58, 63, 74);
+    style.buttonHoverColor = Color(74, 80, 93);
+    style.buttonBorderColor = Color(255, 255, 255, 50);
+    style.closeHoverColor = Color(255, 255, 255, 36);
+    style.closePressedColor = Color(255, 255, 255, 70);
+    return style;
+}
+
+Color NotificationToastStyle::AccentFor(const NotificationToastContent& content) const {
+    if (content.urgency == "critical" || content.tone == "error") return urgentAccent;
+    if (content.tone == "warning") return warningAccent;
+    if (content.urgency == "low") return lowAccent;
+    return accent;
+}
 
 // ===========================================================================
 // Content
@@ -81,8 +166,16 @@ bool NotificationToastContent::FromMessage(const UltraMsgMessage& message, Notif
                                                                : message.envelope.from.appId;
     out.summary = Clip(OneLine(n.summary), kMaxSummaryBytes);
     out.body = Clip(n.body, kMaxBodyBytes);
+    out.appId = !n.appId.empty() ? n.appId : message.envelope.from.appId;
     out.iconPath = IconFile(n.icon);
+    if (out.iconPath.empty()) {
+        std::string lowerName = n.appName;
+        std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        out.iconPath = SenderIconFile({n.appId, message.envelope.from.appId, n.appName, lowerName});
+    }
     out.urgency = n.urgency.empty() ? std::string("normal") : n.urgency;
+    out.tone = ToneOf(n.category);
     out.actions = n.actions;
     return true;
 }
@@ -121,7 +214,7 @@ void UltraCanvasNotificationToast::Build() {
     header_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     header_->size.height = CSSLayout::Dimension::Px(20);
 
-    icon_ = std::make_shared<UltraCanvasImageElement>(GetIdentifier() + "-icon", 16.0f, 16.0f);
+    icon_ = std::make_shared<UltraCanvasImageElement>(GetIdentifier() + "-icon", 18.0f, 18.0f);
     icon_->SetFitMode(ImageFitMode::Contain);
     icon_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     icon_->SetVisible(false);
@@ -140,8 +233,8 @@ void UltraCanvasNotificationToast::Build() {
     close_ = std::make_shared<UltraCanvasButton>(GetIdentifier() + "-close", 20.0f, 20.0f, "");
     ButtonStyle closeStyle = close_->GetStyle();
     closeStyle.normalColor = Colors::Transparent;
-    closeStyle.hoverColor = Color(0, 0, 0, 30);
-    closeStyle.pressedColor = Color(0, 0, 0, 60);
+    closeStyle.hoverColor = s.closeHoverColor;
+    closeStyle.pressedColor = s.closePressedColor;
     closeStyle.borderWidth = 0;
     closeStyle.cornerRadius = 10.0f;
     closeStyle.useIconAsMask = true;
@@ -201,7 +294,9 @@ void UltraCanvasNotificationToast::SetContent(const NotificationToastContent& co
 
 void UltraCanvasNotificationToast::ApplyContent() {
     const NotificationToastStyle& s = style_;
-    SetBorderLeft(3, content_.urgency == "critical" ? s.urgentAccent : UltraCanvasTheme::Accented(s.accent));
+    // The stock accent is drawn as the theme's; the others are what they say.
+    const Color stripe = s.AccentFor(content_);
+    SetBorderLeft(3, stripe == s.accent ? UltraCanvasTheme::Accented(s.accent) : stripe);
 
     app_->SetText(content_.appName);
     const bool hasIcon = !content_.iconPath.empty() && icon_->LoadFromFile(content_.iconPath);
@@ -226,9 +321,9 @@ void UltraCanvasNotificationToast::ApplyContent() {
             GetIdentifier() + "-action-" + std::to_string(actionButtons_.size()), width, 24.0f, label);
         button->SetFontSize(10.0f);
         button->SetCornerRadius(4.0f);
-        button->SetColors(Colors::White, Color(233, 238, 244));
+        button->SetColors(s.buttonColor, s.buttonHoverColor);
         button->SetTextColors(s.textPrimary);
-        button->SetBorder(1.0f, Color(0, 0, 0, 60));
+        button->SetBorder(1.0f, s.buttonBorderColor);
         button->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         const std::string actionId = action.id;
         button->SetOnClick([this, actionId]() { if (onAction) onAction(actionId); });
@@ -436,6 +531,13 @@ void UltraCanvasNotificationToastHost::Hold(const std::string& notificationId, i
     if (index >= 0) toasts_[static_cast<size_t>(index)].heldUntilMs = nowMs + kHoldMs;
 }
 
+void UltraCanvasNotificationToastHost::Keep(const std::string& notificationId) {
+    const int index = FindToast(notificationId);
+    if (index < 0) return;
+    toasts_[static_cast<size_t>(index)].expiresMs = 0;
+    UpdateTimer();
+}
+
 void UltraCanvasNotificationToastHost::Tick(int64_t nowMs) {
     bool removed = false;
     for (size_t i = toasts_.size(); i-- > 0;) {
@@ -487,6 +589,15 @@ void UltraCanvasNotificationToastHost::SetTimeouts(int lowMs, int normalMs) {
 
 void UltraCanvasNotificationToastHost::SetStyle(const NotificationToastStyle& style) {
     style_ = style;
+    for (auto& toast : toasts_) {
+        if (!toast.element) continue;
+        toast.element->SetStyle(style_);
+        if (toast.window) {
+            toast.window->SetBackgroundColor(style_.background);
+            toast.window->RequestRedraw();
+        }
+    }
+    Restack();
 }
 
 void UltraCanvasNotificationToastHost::Remove(size_t index) {

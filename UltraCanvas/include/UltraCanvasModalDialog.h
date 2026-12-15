@@ -1,6 +1,7 @@
 // include/UltraCanvasModalDialog.h
 // Cross-platform modal dialog system - Window-based implementation with layout managers
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.16.2 - AutoSizeToContent: the widened width sticks and maxWidth caps it.
 // Version: 3.16.1 - The file dialog has a minimize button too.
 // Version: 3.16.0 - The file dialog: Home and Computer buttons before Up (ShowDrivesMenu), the home
 //                  folder when nothing is given or remembered, resizable and maximizable.
@@ -572,8 +573,10 @@ namespace UltraCanvas {
         std::string ComposeMessageMarkdown() const;
         // Grow/shrink the window height so the message fits, clamped to the
         // monitor, after widening it when the footer row (the checkbox and
-        // the buttons) needs more than the configured width. Called from
-        // ShowModal() before the dialog is positioned.
+        // the buttons) needs more than the configured width - up to 90 % of
+        // the screen and maxWidth when set; the message wraps at the new
+        // width. One SetWindowSize() for both. Called from ShowModal()
+        // before the dialog is positioned.
         void AutoSizeToContent();
         // The width the footer's row asks for at the current layout: its
         // padding, every visible element and button, and the gaps between.

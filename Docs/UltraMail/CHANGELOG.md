@@ -1,3 +1,16 @@
+#### 2026-12-14 *0.10.107*
+- **A one-time code's copy button says it has copied.** Pressed, the button turns green with a white check mark (the bar's button also says "Copied") for a moment and then is the copy button again - the same green confirmation as the copy button of UltraFiler's icon menu. Before, only the icon changed, in the button's own grey ink, and was easy to miss. A second copy turns the first button back at once.
+- The tooltip of the copy button beside a one-time code ("Copy the code 473705") is in the interface language; it was English in every language.
+- **Deleting shows at once.** The messages being deleted turn red in the list the moment Delete is pressed, and the list's title says "deleting 3…"; each one leaves the list as soon as the server has taken it, rather than all of them together when the last is done (a group took the server some ten seconds, with nothing on screen to say anything was happening). When the server refuses, the ones it did not get to look as before, beside the error. A message already being deleted is not handed over again by a second Delete.
+- **A filter belongs to its account.** Leaving an account whose list is filtered - a *Show emails* kind such as Unread, or the conditions of the filter panel - no longer carries the panel's conditions into the next account, and does not lose the filter either: the next account's list starts unfiltered, and coming back puts the filter on again and asks: *The account erika@example.com has the filter activated "Unread, Subject: invoice".* **Keep filter** (also Return and Escape) leaves it on, **Reset filter** shows all of the account's mail again. A counter of the account bar, which sets a filter of its own, replaces the one that was kept; opening a message from the new-mail notification shows it unfiltered and keeps the filter for the next visit. A "Show emails" kind comes back in the folder it was set in.
+- **A click on the new-mail notification shows its message, whatever filters the list.** The message was hidden when a filter (a *Show emails* kind, the filter panel's conditions) or the search left it out of the list - in the account on screen, or in the one the click switches to, whose filter comes back with it. Now what hides it comes off: the message is selected and opened, and the filter waits for the account's next visit, which asks whether to keep it. A filter that lets the message through stays on.
+
+#### 2026-12-12 *0.10.106*
+- **A theme of its own: System, Light or Dark.** Settings > Display > Theme, the first page under Display. System follows the desktop, Light and Dark hold for UltraMail alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
+#### 2026-12-05 *0.10.105*
+- The message list's title counts "messages" and "unread" in mail's own words again in every language (Chinese "封邮件", Vietnamese "thư") instead of the wording shared with chat-style applications.
+
 #### 2026-12-05 *0.10.104*
 - **The message list's new texts are translated.** The filter panel, the
   several-messages menu and questions, the *Show emails* choices, "Back to

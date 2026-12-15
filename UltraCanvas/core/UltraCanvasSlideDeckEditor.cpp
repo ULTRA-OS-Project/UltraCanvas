@@ -1,6 +1,7 @@
 // core/UltraCanvasSlideDeckEditor.cpp
 // The editing core of a presentation (include/UltraCanvasSlideDeckEditor.h).
 //
+// Version: 1.5.0 - InsertPictureAt
 // Version: 1.4.0 - groups (whole groups selected, grouped and ungrouped, entered, turned as one, kept
 //                  together by the z-order commands, copied with fresh ids); align and distribute;
 //                  picture crops; a chart's data; notes as paragraphs; several slides at once
@@ -925,6 +926,11 @@ int UCSlideDeckEditor::InsertGeometry(const SlideBox& box, const std::string& ge
 
 int UCSlideDeckEditor::InsertPicture(const std::vector<uint8_t>& bytes, const std::string& extension, int widthPx,
                                      int heightPx, const std::string& altText) {
+    return InsertPictureAt(bytes, extension, widthPx, heightPx, SlideWidth() / 2, SlideHeight() / 2, altText);
+}
+
+int UCSlideDeckEditor::InsertPictureAt(const std::vector<uint8_t>& bytes, const std::string& extension, int widthPx,
+                                       int heightPx, int64_t centreX, int64_t centreY, const std::string& altText) {
     if (bytes.empty() || !CurrentSlide()) return -1;
     std::string ext = extension;
     if (!ext.empty() && ext[0] == '.') ext.erase(0, 1);
@@ -951,8 +957,9 @@ int UCSlideDeckEditor::InsertPicture(const std::vector<uint8_t>& bytes, const st
     SlideBox box;
     box.width = static_cast<int64_t>(width);
     box.height = static_cast<int64_t>(height);
-    box.x = (SlideWidth() - box.width) / 2;
-    box.y = (SlideHeight() - box.height) / 2;
+    // Its middle where asked, the whole of it on the slide.
+    box.x = std::clamp<int64_t>((2 * centreX - box.width) / 2, 0, std::max<int64_t>(0, SlideWidth() - box.width));
+    box.y = std::clamp<int64_t>((2 * centreY - box.height) / 2, 0, std::max<int64_t>(0, SlideHeight() - box.height));
     PlaceShape(shape, box);
     return InsertShape(shape);
 }

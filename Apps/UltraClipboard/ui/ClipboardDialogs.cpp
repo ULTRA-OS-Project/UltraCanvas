@@ -1,5 +1,8 @@
 // Apps/UltraClipboard/ui/ClipboardDialogs.cpp
 // The edit and settings dialogs. See ClipboardDialogs.h.
+// Version: 0.2.0 - Display has an "After copying" row: the window stays open, minimizes or closes
+// Version: 0.1.9 - Display has a Theme row: System, Light or Dark for UltraClipboard alone,
+//                  applied as it is chosen
 // Version: 0.1.8 - the text areas' borders and the security note from the theme
 //                  (UltraCanvasTheme roles), so a dark look keeps them readable
 // Version: 0.1.7 - Proxy settings at the foot of the settings dialog (the shared
@@ -11,6 +14,7 @@
 #include "ClipboardDialogs.h"
 
 #include "UltraCanvasAlert.h"
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
@@ -241,7 +245,7 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
     config.showIcon = false;
     config.buttons = DialogButtons::NoButtons;
     config.width = static_cast<int>(kDialogWidth);
-    config.height = 720;
+    config.height = 792;
     auto dialog = UltraCanvasDialogManager::CreateDialog(config);
     dialog->SetIconVisible(false);
 
@@ -282,6 +286,23 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
         {Tr("Left of the item text"), static_cast<uint64_t>(ClipboardIconSide::Left)},
         {Tr("Right of the item text"), static_cast<uint64_t>(ClipboardIconSide::Right)}};
     auto icons = ChoiceRow(dialog, "cbs.icons", Tr("Icons"), iconChoices, static_cast<uint64_t>(policy.iconSide));
+    // What the window does once an entry is copied from the list.
+    const std::vector<Choice> afterCopyChoices = {
+        {Tr("Keep the window open"), static_cast<uint64_t>(ClipboardAfterCopy::KeepOpen)},
+        {Tr("Minimize the window"), static_cast<uint64_t>(ClipboardAfterCopy::Minimize)},
+        {Tr("Close the window"), static_cast<uint64_t>(ClipboardAfterCopy::Close)}};
+    auto afterCopy = ChoiceRow(dialog, "cbs.afterCopy", Tr("After copying an entry"), afterCopyChoices,
+                               static_cast<uint64_t>(policy.afterCopy));
+    // UltraClipboard's own look, whatever the desktop shows. The
+    // application's, not part of the history's policy: it applies as it is
+    // chosen, and Cancel does not take it back.
+    auto lookRow = std::make_shared<UltraCanvasContainer>("cbs.theme.row", 0, 0, kContentWidth, 30);
+    lookRow->layout.SetFlexRow().SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    auto lookLabel = CreateLabel("cbs.theme.label", 0, 0, 220, 24, AppLookCaption());
+    lookLabel->layoutItem.SetFlexShrink(0);
+    lookRow->AddChild(lookLabel);
+    lookRow->AddChild(CreateAppLookDropdown("cbs.theme", 200, 26));
+    dialog->AddDialogElement(lookRow);
 
     dialog->AddDialogElement(CreateLabel("cbs.excludedLabel", 0, 0, kContentWidth, 24,
                                          Tr("Never record copies from these programs (one per line):")));
@@ -329,6 +350,7 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
     UltraCanvasCheckbox* thumbnailsBox = thumbnails.get();
     UltraCanvasDropdown* previewBox = preview.get();
     UltraCanvasDropdown* iconsBox = icons.get();
+    UltraCanvasDropdown* afterCopyBox = afterCopy.get();
     UltraCanvasTextArea* excludedBox = excluded.get();
     UltraCanvasDialogManager::ShowDialog(dialog, [=](DialogResult result) {
         if (result != DialogResult::OK) return;
@@ -344,6 +366,7 @@ void ShowSettingsDialog(UltraCanvasWindowBase* parent, UltraCanvasClipboardHisto
         updated.imageThumbnails = thumbnailsBox->IsChecked();
         updated.previewStyle = static_cast<ClipboardPreviewStyle>(pick(previewBox, previewChoices));
         updated.iconSide = static_cast<ClipboardIconSide>(pick(iconsBox, iconChoices));
+        updated.afterCopy = static_cast<ClipboardAfterCopy>(pick(afterCopyBox, afterCopyChoices));
         updated.excludedApplications.clear();
         std::string line;
         for (char c : excludedBox->GetText() + "\n") {

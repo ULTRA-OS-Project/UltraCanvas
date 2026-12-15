@@ -1,3 +1,84 @@
+#### 2026-12-12 *0.12.0*
+- **Pictures can be dropped on and pasted into documents and slides.**
+  Picture files dragged from a file manager land where they are let go - in
+  the line of a document, on the slide of a presentation - and Ctrl+V takes
+  picture files copied in a file manager (they pasted as their paths) and a
+  picture on the clipboard: a screenshot, *Copy image* in a browser, a
+  selection in a drawing program. A document took no pasted picture, and
+  by drop only the types on a fixed list; a slide took no dropped file at
+  all.
+- **Files dropped on the window open.** A document, spreadsheet or
+  presentation dragged from a file manager onto the window - the Start tab,
+  the tabs, a toolbar, an open file - opens in a tab of its kind, a template
+  as a new untitled one. Nothing happened before.
+- **Insert > Picture takes every picture type the build reads** in documents
+  and presentations: what an office file does not keep (HEIC, AVIF, TGA, a
+  camera's raw file; WebP on a slide) is stored as PNG, so Word, PowerPoint
+  and LibreOffice show it. A presentation stored such a file's bytes under
+  its own extension, which no other program read; a document stored any
+  file chosen, a text file included.
+- On X11, pasting while the clipboard held only a picture could fill the
+  document with pages of garbage characters (the picture's bytes as text);
+  it pastes the picture.
+
+#### 2026-12-12 *0.11.0*
+- **The Start tab shows the UltraOffice logo above the name.** The three
+  fanned-out pages of the application icon (`media/appicon/UltraOffice.svg`,
+  72 px) sit above "UltraOffice" in the title's column on a wide window, and
+  above the title on a narrow one. The page's `SetLogo` is the framework's
+  (`UltraCanvasStartPage` 1.5.0).
+- **The Start tab cut a recent file's name off after two lines, the second
+  one in half on Windows.** The name under each picture is now whole at any
+  length, in the theme's font and size like the rest of the interface; a
+  row of tiles is as tall as its longest name needs, and follows a change of
+  the text size while UltraOffice runs. The fix is the framework's
+  (`UltraCanvasStartPage` 1.6.0).
+- **The Start tab's texts are the theme's size.** The title, the overview,
+  the headings, the notes and the three "new" tiles no longer carry sizes of
+  their own: they match the rest of the interface (Segoe UI 9 on Windows,
+  the system's text size) and each part is as tall as its text needs, so a
+  long translation of a tile or of the tools note is not cut. (Framework:
+  `UltraCanvasStartPage` 1.7.1.)
+
+#### 2026-12-05 *0.10.0*
+- **A chart in a document has its Chart panel.** A click on a chart in the
+  text selects it, and the Chart panel comes: *Chart type* (the kinds a
+  sheet's *Insert chart* offers, by the same names), *Chart title* (asked for
+  in a dialog), *Legend* on or off and *Delete chart* - each one undo step,
+  the chart drawn anew. In toolbar mode the same tools are on the Layout tab.
+- **Insert > Chart in a document**: a column chart of three categories of
+  sample data at the caret, selected, for the Chart panel to make it the
+  chart wanted.
+- **Insert table picks its size on a grid.** In a document (Insert's Table)
+  and a presentation (Insert table on the Table bar), on the toolbar and in
+  the Insert panel alike, the tool opens a grid of squares under its button:
+  moving the pointer lights the rows and columns, the label says "3 × 4
+  table", and a click inserts a table of that size - in a document with a
+  header row, on a slide in its middle. The grid grows as the pointer reaches
+  its edge, up to 15 rows and 20 columns; the arrow keys and Enter work too,
+  and Escape or a click elsewhere closes it. It replaces the document's fixed
+  three-by-three table and the slides' list of six sizes. The tool table has a
+  kind for it (`ToolKind::TableSize`).
+- **Currency and Percent style** for spreadsheets, beside the number
+  format on the Home bar and in the Number panel. Each is pressed while the
+  active cell has that format; a click on a pressed one gives the selection
+  the General format back.
+- **Insert > Chart** for presentations puts a column chart of sample figures
+  in the middle of the slide, selected, and opens its data to type over
+  (Cancel keeps the sample).
+- **Chart type** for a selected slide chart, on the Format bar and in the
+  Chart panel: columns, bars or areas, side by side or stacked, line, pie,
+  doughnut, scatter or radar. The data is kept, and the change is one undo
+  step.
+- **Cell fill** in a presentation's Table panel colours the table cell being
+  edited, or the one edited last. *No fill* takes the colour away.
+- **Border style in the document's Table panel.** A choice of Solid,
+  Dashed, Dotted and Double for the lines of the table the caret is in,
+  showing the table's style ("-" while its lines differ). On a table drawn
+  with the editor's grid a style gives it lines of the grid's width, on one
+  with no lines half-point lines; one undo step. The Table properties dialog
+  (Layout) has the same as its *Line style* row.
+
 #### 2026-12-03 *0.9.0*
 - **Report a problem** in the File menu opens UltraFeedback's error report
   with UltraOffice and its version filled in.

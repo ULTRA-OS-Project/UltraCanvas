@@ -111,8 +111,8 @@ work as for the suite. What differs:
 
 | | The suite | `--app Texter` |
 |---|---|---|
-| Files | everything in `dist/` | `Texter.exe` and what it loads (below) |
-| Start menu | one entry for each application | one entry, **UltraTexter** |
+| Files | everything in `dist/` | `Texter.exe`, `UltraFeedback.exe` and what they load (below) |
+| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one) |
 | Version | the framework's (`Docs/UltraCanvas/CHANGELOG.md`) | the application's own (`Docs/Texter/CHANGELOG.md`): 1.94 becomes 1.94.0.0 |
 | Identity | `ULTRAOSDevelopment.UltraCanvas`, or the suite product's from Partner Center | `ULTRAOSDevelopment.UltraTexter`, or the UltraTexter product's from Partner Center |
 | Package name | UltraCanvas | UltraTexter (`MSIX_DISPLAY_NAME` for another) |
@@ -122,7 +122,16 @@ the way `scripts/package-store-app.sh` cuts an application out for
 UltraStore:
 
 - the program, and its console companion (`Texter.com`);
-- the DLLs its import table reaches inside `dist/`, and theirs in turn
+- `UltraFeedback.exe`, beside it: *Report a problem* starts it by name from
+  the program's own folder, and a package without it answered *UltraFeedback
+  could not be started*. `scripts/companion_programs.txt` lists the programs
+  carried this way; `dist/` without one fails the layout. It is an
+  application of the package as well, hidden from the Start menu
+  (`AppListEntry="none"`) and with its toast activator, and UltraTexter
+  starts it as that application, under its own AppUserModelID - see *From
+  the MSIX package* in
+  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md);
+- the DLLs the import tables of these reach inside `dist/`, and theirs in turn
   (`scripts/pe_imports.py`);
 - every plug-in family under `Plugins/` except UltraIM, which is ChatCube's,
   with the DLLs they import;

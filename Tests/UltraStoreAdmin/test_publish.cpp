@@ -131,19 +131,27 @@ TEST(publish_writes_what_the_store_reads_and_verifies) {
     REQUIRE_EQ(r.sequence, uint64_t(1));
     REQUIRE_EQ(r.apps, size_t(1));
     REQUIRE_EQ(r.packagesCopied, size_t(1));
-    REQUIRE_EQ(r.mediaCopied, size_t(3));     // the icon and its two sizes; the screenshot is missing (warned), the far one is a URL
-    bool warnedShot = false, warnedBudget = false;
+    // The icon's two sizes (the catalog's icon is the larger WebP, copied
+    // once; the PNG imported is not published); the screenshot is missing
+    // (warned), the far one is a URL.
+    REQUIRE_EQ(r.mediaCopied, size_t(2));
+    // The variants have no heights (a store from before): made again from the
+    // original, which here does not decode - they stay, with a warning.
+    REQUIRE_EQ(r.mediaRefreshed, size_t(0));
+    bool warnedShot = false, warnedBudget = false, warnedDecode = false;
     for (const std::string& w : r.warnings) {
+        if (w.find("icon.png") != std::string::npos && w.find("does not decode") != std::string::npos) warnedDecode = true;
         if (w.find("shot.png") != std::string::npos) warnedShot = true;
         if (w.find("icon-256.webp") != std::string::npos && w.find("over the 12 KB budget") != std::string::npos) warnedBudget = true;
     }
     REQUIRE(warnedShot);
     REQUIRE(warnedBudget);
+    REQUIRE(warnedDecode);
     REQUIRE_EQ(ReadFile(Join(options.outDirUtf8, "media/org.ultraos.hello/icon-64.webp")), std::string("WEBP"));
     REQUIRE_EQ(db.Sequence(), uint64_t(1));
     REQUIRE_EQ(db.Setting("catalog.published_at"), std::string("2026-10-27T10:00:00Z"));
     REQUIRE_EQ(ReadFile(Join(options.outDirUtf8, "packages/" + f.sha256 + ".zip")), std::string("hello bytes"));
-    REQUIRE_EQ(ReadFile(Join(options.outDirUtf8, "media/org.ultraos.hello/icon.png")), std::string("PNG"));
+    REQUIRE(!std::filesystem::exists(UltraCanvas::PathFromUtf8(Join(options.outDirUtf8, "media/org.ultraos.hello/icon.png"))));
 
     // The store's side: parse, verify with the exported public key, resolve.
     const std::string bytes = ReadFile(r.catalogPath);
@@ -156,7 +164,7 @@ TEST(publish_writes_what_the_store_reads_and_verifies) {
     REQUIRE(parsed.Ok());
     REQUIRE_EQ(parsed.Value().sequence, uint64_t(1));
     REQUIRE_EQ(parsed.Value().apps[0].releases[0].packages[0].url, "https://store.example/v1/packages/" + f.sha256 + ".zip");
-    REQUIRE_EQ(parsed.Value().apps[0].icon, std::string("media/org.ultraos.hello/icon.png"));
+    REQUIRE_EQ(parsed.Value().apps[0].icon, std::string("media/org.ultraos.hello/icon-256.webp"));   // the largest WebP
     REQUIRE_EQ(parsed.Value().apps[0].iconVariants.size(), size_t(2));   // the catalog names the sizes
     // Schema 2: the catalog announces every active key, so a store that
     // accepted it trusts the next key before the binary carrying it ships.
@@ -247,7 +255,10 @@ TEST(publish_lays_the_web_store_beside_the_catalog) {
         REQUIRE(app.find("<h1>Hello</h1>") != std::string::npos);
         REQUIRE(app.find("href=\"ultrastore://app/org.ultraos.hello\" data-us=\"install\"") != std::string::npos);
         REQUIRE(app.find("<link rel=\"canonical\" href=\"https://store.example/app/org.ultraos.hello/\">") != std::string::npos);
-        REQUIRE(app.find("type=\"image/webp\" srcset=\"/media/org.ultraos.hello/icon-128.webp 1x\"") != std::string::npos);
+        // The icon: every WebP width for the 112 px slot, the WebP closest above it as the img, never the PNG imported.
+        REQUIRE(app.find("type=\"image/webp\" srcset=\"/media/org.ultraos.hello/icon-64.webp 64w, /media/org.ultraos.hello/icon-128.webp 128w\" sizes=\"112px\"") != std::string::npos);
+        REQUIRE(app.find("src=\"/media/org.ultraos.hello/icon-128.webp\"") != std::string::npos);
+        REQUIRE(app.find("icon.png") == std::string::npos);
         REQUIRE(app.find("\"@type\":\"SoftwareApplication\"") != std::string::npos);
         REQUIRE(app.find("href=\"https://ultraos.eu/ultrastore\"") != std::string::npos);   // the store's download beside Install
         REQUIRE(app.find("hreflang=\"de\" href=\"https://store.example/de/app/org.ultraos.hello/\"") != std::string::npos);
@@ -302,10 +313,10 @@ TEST(publish_lays_the_web_store_beside_the_catalog) {
     REQUIRE(app.find("<h1>Hello</h1>") != std::string::npos);
     REQUIRE(app.find("href=\"ultrastore://app/org.ultraos.hello\"") != std::string::npos);
     REQUIRE(app.find("<link rel=\"canonical\" href=\"https://store.example/app/org.ultraos.hello/\">") != std::string::npos);
-    // The icon as a <picture>: the 1x and 2x WebP sources, the AVIF one, the original as the img.
+    // The icon as a <picture>: the 1x and 2x WebP sources, the AVIF one, the WebP at the slot as the img.
     REQUIRE(app.find("type=\"image/webp\" srcset=\"../../media/org.ultraos.hello/icon-128.webp 1x\"") != std::string::npos);
     REQUIRE(app.find("type=\"image/avif\" srcset=\"../../media/org.ultraos.hello/icon-256.avif 1x\"") != std::string::npos);
-    REQUIRE(app.find("src=\"../../media/org.ultraos.hello/icon.png\"") != std::string::npos);
+    REQUIRE(app.find("src=\"../../media/org.ultraos.hello/icon-128.webp\"") != std::string::npos);
     REQUIRE(app.find("src=\"../../ultracanvas-loader.js\" data-app=\"../../ultrastore-web.wasm\" data-runtime=\"../../runtime/" + hash + "/\"") != std::string::npos);
     const std::string category = ReadFile(Join(options.outDirUtf8, "category/utilities/index.html"));
     REQUIRE(category.find("data-page=\"category/utilities\"") != std::string::npos);
@@ -366,6 +377,30 @@ TEST(the_fixture_store_as_html_within_its_budget) {
     if (std::find(report.languages.begin(), report.languages.end(), "de") != report.languages.end()) {
         const std::string german = ReadFile(Join(out, "de/index.html"));
         REQUIRE(german.find("Entdecken") != std::string::npos);   // Discover, from the store's own German catalogue
+        // The detail view's words from the standard set.
+        const std::string app = ReadFile(Join(out, "de/app/org.ultraos.ultravideo/index.html"));
+        REQUIRE(app.find("data-close=\"Schließen\" data-previous=\"Zurück\" data-next=\"Weiter\"") != std::string::npos);
+    }
+
+    // The screenshots (the fixture's UltraVideo has two, 1400 x 900): the
+    // strip 352 px high, each picture's width from its shape (548), the WebP
+    // closest above it as the img; each a link to its detail view - the
+    // largest WebP, the files and the size for the zoom module, which the
+    // page loads. Nothing on the page is the PNG imported.
+    const std::string video = ReadFile(Join(out, "app/org.ultraos.ultravideo/index.html"));
+    REQUIRE(video.find("<div class=\"store-shots\" data-us=\"zoom\"") != std::string::npos);
+    REQUIRE(video.find("<a href=\"/v1/media/org.ultraos.ultravideo/shot-timeline-1400.webp\" data-zoom data-zoom-avif=\"") != std::string::npos ||
+            video.find("<a href=\"/v1/media/org.ultraos.ultravideo/shot-timeline-1400.webp\" data-zoom data-zoom-webp=\"") != std::string::npos);
+    REQUIRE(video.find("/v1/media/org.ultraos.ultravideo/shot-grading-1400.webp\" data-zoom") != std::string::npos);
+    REQUIRE(video.find("data-zoom-width=\"1400\" data-zoom-height=\"900\"") != std::string::npos);
+    REQUIRE(video.find("/v1/media/org.ultraos.ultravideo/shot-timeline-1280.webp 1280w") != std::string::npos);   // a detail-view size
+    REQUIRE(video.find("src=\"/v1/media/org.ultraos.ultravideo/shot-timeline-560.webp\" alt=\"UltraVideo 1\" width=\"548\" height=\"352\"") != std::string::npos);
+    REQUIRE(video.find("sizes=\"(max-width: 628px) 87.1vw, 548px\"") != std::string::npos);
+    REQUIRE(video.find("/v1/assets/js/uc-zoom.") != std::string::npos);
+    REQUIRE(video.find(".png") == std::string::npos);
+    REQUIRE(home.find("/v1/media/org.ultraos.ultravideo/UltraVideo-") != std::string::npos && home.find("UltraVideo.png") == std::string::npos);
+    for (const char* file : {"shot-timeline-1400.webp", "shot-timeline-560.webp", "UltraVideo-64.webp"}) {
+        REQUIRE(std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(Join(out, std::string("media/org.ultraos.ultravideo/") + file))));
     }
 
     // Discover's first visit without its pictures: the page, the stylesheet
@@ -382,6 +417,22 @@ TEST(the_fixture_store_as_html_within_its_budget) {
     REQUIRE(measured == 4);   // the stylesheet and the three modules, under their uc- names
     std::printf("         %zu languages; Discover without its pictures: %zu bytes compressed\n", report.languages.size(), total);
     REQUIRE(total > 0 && total <= 60 * 1024);
+    // A store with a Brazilian text: pt-BR's own words where it has them
+    // (Next), Portuguese's for the rest (Close, Previous).
+    {
+        UltraStore::Catalog brazil = catalog;
+        for (UltraStore::Component& app : brazil.apps) {
+            if (app.id == "org.ultraos.ultravideo") app.summary.byLanguage["pt-BR"] = "Corte e edite vídeo.";
+        }
+        const std::string outBr = Join(dir, "out-br");
+        std::filesystem::create_directories(UltraCanvas::PathFromUtf8(outBr), ec);
+        std::filesystem::copy(UltraCanvas::PathFromUtf8(Join(fixture, "media")), UltraCanvas::PathFromUtf8(Join(outBr, "media")),
+                              std::filesystem::copy_options::recursive, ec);
+        const auto br = WriteWebSite(brazil, outBr, web);
+        REQUIRE(br.Ok());
+        const std::string page = ReadFile(Join(outBr, "pt-BR/app/org.ultraos.ultravideo/index.html"));
+        REQUIRE(page.find("data-close=\"Fechar\" data-previous=\"Anterior\" data-next=\"Próximo\"") != std::string::npos);
+    }
     // ULTRASTORE_HTML_FIXTURE_OUT=<folder> keeps the store there, to look at in a browser.
     if (const char* keep = std::getenv("ULTRASTORE_HTML_FIXTURE_OUT")) {
         std::filesystem::copy(UltraCanvas::PathFromUtf8(out), UltraCanvas::PathFromUtf8(keep),

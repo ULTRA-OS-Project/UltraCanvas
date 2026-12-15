@@ -1,5 +1,9 @@
 // Apps/UltraPress/ui/UltraPressWindow.cpp
 // The editor window: lists, preview and the property pane from the registry.
+// Version: 0.11.0 - every text a person reads goes through Tr (UltraLocalisation): captions, buttons,
+//                   tooltips, the status line and a new block's sample text; console lines stay English
+// Version: 0.10.0 - the side column's look button opens the Theme choice: System, Light or Dark
+//                   (the framework's dialog), where it only flipped light and dark
 // Version: 0.9.0 - the look is the policy's theme (no SetCurrent here); the toggle goes through onLookChosen
 // Version: 0.8.7 - the host dialog's sign-in reported on the console, step by step
 // Version: 0.8.6 - SetDark writes no file
@@ -15,7 +19,7 @@
 // Version: 0.5.1 - Publish prunes
 // Version: 0.5.0 - Publish and Host...
 // Version: 0.3.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressWindow.h"
 #include "UltraPressMediaDialog.h"
@@ -25,6 +29,7 @@
 #include "UltraPressPublish.h"
 #include "UltraPressSite.h"
 
+#include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
@@ -36,6 +41,7 @@
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "HTMLReader/HTMLRichDocumentImporter.h"
 
 // The hosts and their dialog: module headers after the UI headers (X11
@@ -144,6 +150,15 @@ void ThemeCheckbox(const std::shared_ptr<UltraCanvasCheckbox>& box) {
     box->SetVisualStyle(look);
 }
 
+// A page's status as it is shown. The value in the site's files stays the
+// English word the engine compares.
+std::string StatusCaption(const std::string& status) {
+    if (status == "published") return Tr("Published");
+    if (status == "draft") return Tr("Draft");
+    if (status == "scheduled") return Tr("Scheduled");
+    return status;
+}
+
 std::shared_ptr<UltraCanvasContainer> Gap(float height) {
     auto spacer = CreateContainer("");
     spacer->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(height));
@@ -156,19 +171,19 @@ JSONValue DefaultFor(const BlockType& type, const BlockProperty& property) {
         case PropertyKind::Text:
             return property.name == "title" || property.name == "text" || property.name == "heading"
                        ? JSONValue(type.title) : JSONValue("");
-        case PropertyKind::LongText: return JSONValue("Text of the " + type.title + " block.");
-        case PropertyKind::Html: return JSONValue("<p>Text of the " + type.title + " block.</p>");
+        case PropertyKind::LongText: return JSONValue(TrF("Text of the {0} block.", type.title));
+        case PropertyKind::Html: return JSONValue("<p>" + TrF("Text of the {0} block.", type.title) + "</p>");
         case PropertyKind::Url:
         case PropertyKind::Image: return JSONValue("");
         case PropertyKind::Boolean: return JSONValue(false);
         case PropertyKind::Number: return JSONValue(property.name == "level" ? 2 : 32);
         case PropertyKind::Link: return JSONValue::MakeObject().Set("page", "home");
-        case PropertyKind::Links: return JSONValue::MakeArray().Append(JSONValue::MakeObject().Set("title", "Learn more").Set("page", "home").Set("primary", true));
-        case PropertyKind::Strings: return JSONValue::MakeArray().Append("The first point").Append("The second point");
+        case PropertyKind::Links: return JSONValue::MakeArray().Append(JSONValue::MakeObject().Set("title", Tr("Learn more")).Set("page", "home").Set("primary", true));
+        case PropertyKind::Strings: return JSONValue::MakeArray().Append(Tr("The first point")).Append(Tr("The second point"));
         case PropertyKind::Items:
-            if (type.name == "faq") return JSONValue::MakeArray().Append(JSONValue::MakeObject().Set("q", "A question?").Set("a", "The answer."));
-            if (type.name == "form") return JSONValue::MakeArray().Append(JSONValue::MakeObject().Set("name", "email").Set("label", "E-mail").Set("type", "email").Set("required", true));
-            if (type.name == "downloads") return JSONValue::MakeArray().Append(JSONValue::MakeObject().Set("title", "A file").Set("file", "media/file.zip"));
+            if (type.name == "faq") return JSONValue::MakeArray().Append(JSONValue::MakeObject().Set("q", Tr("A question?")).Set("a", Tr("The answer.")));
+            if (type.name == "form") return JSONValue::MakeArray().Append(JSONValue::MakeObject().Set("name", "email").Set("label", Tr("E-mail")).Set("type", "email").Set("required", true));
+            if (type.name == "downloads") return JSONValue::MakeArray().Append(JSONValue::MakeObject().Set("title", Tr("A file")).Set("file", "media/file.zip"));
             return JSONValue::MakeArray();
     }
     return JSONValue();
@@ -299,7 +314,7 @@ bool EditorWindow::SetSiteProperty(const std::string& name, const std::string& v
     dirty = true;
     RenderPreview();
     if (name == "name") RebuildSide();   // the column's title is the site's name
-    else SetStatus("Unsaved changes");
+    else SetStatus(Tr("Unsaved changes"));
     if (name == "url") SayAddress();
     return true;
 }
@@ -308,11 +323,11 @@ void EditorWindow::SayAddress() {
     std::shared_ptr<UltraCanvasLabel> note = urlNote.lock();
     if (!note) return;
     if (IsSiteAddress(site.url)) {
-        note->SetText("The published site's root; every page's canonical link, the sitemap and the feed are built from it.");
+        note->SetText(Tr("The published site's root; every page's canonical link, the sitemap and the feed are built from it."));
         FollowTheme(note, LabelVariant::Muted);
     } else {
-        note->SetText("Not an address yet: it starts with https:// and names the host, like https://example.org, "
-                      "with no trailing slash. A publish would write this into every page.");
+        note->SetText(Tr("Not an address yet: it starts with https:// and names the host, like https://example.org, "
+                         "with no trailing slash. A publish would write this into every page."));
         note->SetFollowTheme(false);
         note->SetTextColor(UltraCanvasTheme::Current().roles.danger);
     }
@@ -335,7 +350,7 @@ void EditorWindow::AddBlock(const std::string& type) {
     RenderPreview();
     RebuildSide();
     RebuildProperties();
-    SetStatus("Added " + blockType->title);
+    SetStatus(TrF("Added {0}", blockType->title));
 }
 
 void EditorWindow::MoveBlock(int index, int delta) {
@@ -367,14 +382,14 @@ bool EditorWindow::Save() {
     const bool ok = SaveSite(siteDir, site, errors);
     for (const std::string& error : errors) std::fprintf(stderr, "%s\n", error.c_str());
     if (ok) dirty = false;
-    SetStatus(ok ? "Saved" : "Not saved: " + (errors.empty() ? std::string("unknown error") : errors.front()));
+    SetStatus(ok ? Tr("Saved") : TrF("Not saved: {0}", errors.empty() ? Tr("unknown error") : errors.front()));
     return ok;
 }
 
 bool EditorWindow::Publish() {
 #if ULTRAPRESS_HAS_ULTRACLOUD
     if (publishing) {
-        SetStatus("Still uploading");
+        SetStatus(Tr("Still uploading"));
         return false;
     }
     if (dirty && !Save()) return false;
@@ -396,7 +411,7 @@ bool EditorWindow::Publish() {
         if (!Save()) return false;
         RebuildSide();
     } else if (!hosts->Find(site.hosting.account, host)) {
-        SetStatus("No host '" + site.hosting.account + "' on this computer: choose one");
+        SetStatus(TrF("No host '{0}' on this computer: choose one", site.hosting.account));
         ChooseHost();
         return false;
     }
@@ -404,12 +419,12 @@ bool EditorWindow::Publish() {
     const PublishResult written = UltraPress::Publish(site, siteDir, out);   // the site's output: HTML + JavaScript or WebAssembly
     for (const std::string& line : written.errors) std::fprintf(stderr, "%s\n", line.c_str());
     if (!written.ok) {
-        SetStatus("Not published: " + (written.errors.empty() ? std::string("cannot write the site") : written.errors.front()));
+        SetStatus(TrF("Not published: {0}", written.errors.empty() ? Tr("cannot write the site") : written.errors.front()));
         return false;
     }
     if (publishWorker.joinable()) publishWorker.join();
     publishing = true;
-    SetStatus("Uploading to " + host.accountId + JoinRemote(site.hosting.path, "") + "\xE2\x80\xA6");
+    SetStatus(TrF("Uploading to {0}\xE2\x80\xA6", host.accountId + JoinRemote(site.hosting.path, "")));
     const std::string accountId = host.accountId;
     const std::string root = site.hosting.path;
     std::shared_ptr<Hosts> theHosts = hosts;
@@ -419,7 +434,7 @@ bool EditorWindow::Publish() {
         deploy.prune = true;      // what the site no longer has goes, where the host can delete
         deploy.onProgress = [this](const std::string& relative, size_t index, size_t total) {
             Later([this, relative, index, total]() {
-                SetStatus("Uploading " + std::to_string(index) + "/" + std::to_string(total) + ": " + relative);
+                SetStatus(TrF("Uploading {0}/{1}: {2}", std::to_string(index), std::to_string(total), relative));
             });
         };
         const DeployResult sent = DeployFolder(out, theHosts->UploaderFor(accountId),
@@ -427,14 +442,14 @@ bool EditorWindow::Publish() {
         for (const std::string& line : sent.errors) std::fprintf(stderr, "%s\n", line.c_str());
         Later([this, sent, accountId]() {
             publishing = false;
-            SetStatus(sent.ok ? "Published to " + accountId + ": " + sent.Summary()
-                              : "Publish failed: " + sent.Summary() +
-                                    (sent.errors.empty() ? std::string() : " - " + sent.errors.front()));
+            SetStatus(sent.ok ? TrF("Published to {0}: {1}", accountId, sent.Summary())
+                              : TrF("Publish failed: {0}", sent.Summary() +
+                                    (sent.errors.empty() ? std::string() : " - " + sent.errors.front())));
         });
     });
     return true;
 #else
-    SetStatus("This build has no UltraCloud: `UltraPress publish` writes the folder to upload yourself");
+    SetStatus(Tr("This build has no UltraCloud: `UltraPress publish` writes the folder to upload yourself"));
     return false;
 #endif
 }
@@ -496,12 +511,12 @@ void EditorWindow::ChooseHost() {
             dirty = true;
             Save();
             Later([this]() { RebuildSide(); });
-            SetStatus("Publishes to " + site.hosting.account + JoinRemote(site.hosting.path, ""));
+            SetStatus(TrF("Publishes to {0}", site.hosting.account + JoinRemote(site.hosting.path, "")));
         },
         [](const std::string& providerId) { return Hosts::IsHostProvider(providerId); },
-        "Add a web host", std::move(watch));
+        Tr("Add a web host"), std::move(watch));
 #else
-    SetStatus("This build has no host dialog: `UltraPress hosts add` and `UltraPress hosts use`");
+    SetStatus(Tr("This build has no host dialog: `UltraPress hosts add` and `UltraPress hosts use`"));
 #endif
 }
 
@@ -511,13 +526,13 @@ std::vector<MediaFile> EditorWindow::Media() const {
 
 bool EditorWindow::AddMedia(const std::string& sourcePath, std::string& mediaPath, std::string& error) {
     if (!ImportMedia(siteDir, sourcePath, mediaPath, error)) return false;
-    SetStatus("Added " + mediaPath);
+    SetStatus(TrF("Added {0}", mediaPath));
     return true;
 }
 
 bool EditorWindow::RemoveMediaFile(const std::string& mediaPath, std::string& error) {
     if (!RemoveMedia(siteDir, mediaPath, error, &site)) return false;
-    SetStatus("Removed " + mediaPath);
+    SetStatus(TrF("Removed {0}", mediaPath));
     RenderPreview();
     return true;
 }
@@ -580,10 +595,10 @@ void EditorWindow::RenderPreview() {
         }
     };
     options.onFormSubmit = [this](const std::string& id, const std::vector<std::pair<std::string, std::string>>& fields) {
-        SetStatus("Form " + id + ": " + std::to_string(fields.size()) + " fields (preview; no server tier yet)");
+        SetStatus(TrF("Form {0}: {1} fields (preview; no server tier yet)", id, std::to_string(fields.size())));
     };
     options.onNewsletterSubscribe = [this](const std::string& list, const std::string&) {
-        SetStatus("Newsletter " + list + " (preview; no server tier yet)");
+        SetStatus(TrF("Newsletter {0} (preview; no server tier yet)", list));
     };
     PageRenderer renderer(site, options);
     shown = renderer.Render(*page);
@@ -654,17 +669,17 @@ void EditorWindow::BeginTextEdit(int binding) {
             button->SetAcceptsFocus(false);
             return button.get();
         };
-        richBold = toggle("EditRichBold", "", icon("md-bold.svg"), "Bold (Ctrl+B)", [rich]() { rich->ToggleBold(); });
-        richItalic = toggle("EditRichItalic", "", icon("md-italic.svg"), "Italic (Ctrl+I)", [rich]() { rich->ToggleItalic(); });
-        richUnderline = toggle("EditRichUnderline", "U", "", "Underline (Ctrl+U)", [rich]() { rich->ToggleUnderline(); });
-        plain("EditRichLink", "", icon("md-link.svg"), "Make the selection a link", [this, rich]() {
+        richBold = toggle("EditRichBold", "", icon("md-bold.svg"), Tr("Bold") + " (Ctrl+B)", [rich]() { rich->ToggleBold(); });
+        richItalic = toggle("EditRichItalic", "", icon("md-italic.svg"), Tr("Italic") + " (Ctrl+I)", [rich]() { rich->ToggleItalic(); });
+        richUnderline = toggle("EditRichUnderline", "U", "", Tr("Underline") + " (Ctrl+U)", [rich]() { rich->ToggleUnderline(); });
+        plain("EditRichLink", "", icon("md-link.svg"), Tr("Make the selection a link"), [this, rich]() {
             if (!rich->HasSelection()) {
-                SetStatus("Select the words the link should cover first");
+                SetStatus(Tr("Select the words the link should cover first"));
                 return;
             }
             std::shared_ptr<UltraCanvasWindow> window = windowRef.lock();
             UltraCanvasDialogManager::ShowInputDialog(
-                "The link's address (https://..., or a page's path such as /about/)", "Link", "https://", InputType::Text,
+                Tr("The link's address (https://..., or a page's path such as /about/)"), Tr("Link"), "https://", InputType::Text,
                 [this, rich](DialogResult result, const std::string& target) {
                     if (result != DialogResult::OK || target.empty() || !editRich || editRich.get() != rich) return;
                     rich->SetLink(target);
@@ -673,20 +688,20 @@ void EditorWindow::BeginTextEdit(int binding) {
                 window.get());
         });
         editToolbar->AddSeparator();
-        auto style = editToolbar->AddDropdownButton("EditRichStyle", "", {"Body text", "Heading 1", "Heading 2", "Heading 3"}, nullptr);
+        auto style = editToolbar->AddDropdownButton("EditRichStyle", "", {Tr("Body text"), TrF("Heading {0}", 1), TrF("Heading {0}", 2), TrF("Heading {0}", 3)}, nullptr);
         style->onSelectionChanged = [this, rich](int index, const DropdownItem&) {
             rich->SetHeadingLevel(index < 0 ? 0 : index);
             SyncRichToolbar();
         };
-        style->SetTooltip("Paragraph style");
+        style->SetTooltip(Tr("Paragraph style"));
         style->SetSelectedIndex(0, false);
         richStyle = style.get();
-        plain("EditRichBullets", "", icon("md-list-unordered.svg"), "Bulleted list", [rich]() { rich->ToggleBulletList(); });
-        plain("EditRichNumbers", "", icon("md-list-ordered.svg"), "Numbered list", [rich]() { rich->ToggleNumberedList(); });
-        plain("EditRichQuote", "", icon("md-quote.svg"), "Quote", [rich]() { rich->ToggleBlockQuote(); });
+        plain("EditRichBullets", "", icon("md-list-unordered.svg"), Tr("Bulleted list"), [rich]() { rich->ToggleBulletList(); });
+        plain("EditRichNumbers", "", icon("md-list-ordered.svg"), Tr("Numbered list"), [rich]() { rich->ToggleNumberedList(); });
+        plain("EditRichQuote", "", icon("md-quote.svg"), Tr("Quote"), [rich]() { rich->ToggleBlockQuote(); });
         editToolbar->AddSeparator();
-        plain("EditRichUndo", "", icon("undo.svg"), "Undo (Ctrl+Z)", [rich]() { rich->Undo(); });
-        plain("EditRichRedo", "", icon("redo.svg"), "Redo (Ctrl+Y)", [rich]() { rich->Redo(); });
+        plain("EditRichUndo", "", icon("undo.svg"), Tr("Undo") + " (Ctrl+Z)", [rich]() { rich->Undo(); });
+        plain("EditRichRedo", "", icon("redo.svg"), Tr("Redo") + " (Ctrl+Y)", [rich]() { rich->Redo(); });
         // The toolbar follows the caret; the toolbar's own actions call the
         // sync themselves, since a format armed at a collapsed caret raises
         // neither of these.
@@ -697,7 +712,7 @@ void EditorWindow::BeginTextEdit(int binding) {
         editButtons = CreateContainer("EditRichButtons", 0, 0, 0, 36);
         editButtons->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
         editButtons->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(36));
-        auto done = CreateButton("EditRichDone", 0, 0, 90, 30, "Done");
+        auto done = CreateButton("EditRichDone", 0, 0, 90, 30, Tr("Done"));
         done->SetFont(kFont, 13, FontWeight::Bold);
         done->SetColors(kAccent, Color(130, 5, 5, 255));
         done->SetTextColors(kPaper);
@@ -705,7 +720,7 @@ void EditorWindow::BeginTextEdit(int binding) {
         done->SetCornerRadius(6);
         done->SetElementSize(CSSLayout::Dimension::Px(90), CSSLayout::Dimension::Px(30));
         done->onClick = [this]() { Later([this]() { CommitTextEdit(); }); };
-        auto cancel = CreateButton("EditRichCancel", 0, 0, 90, 30, "Cancel");
+        auto cancel = CreateButton("EditRichCancel", 0, 0, 90, 30, Tr("Cancel"));
         cancel->SetFont(kFont, 13);
         cancel->SetColors(kPaperSoft, kRule);
         cancel->SetTextColors(kInk);
@@ -718,7 +733,7 @@ void EditorWindow::BeginTextEdit(int binding) {
         bound.slot->AddChild(editButtons);
         editRich->SetFocus(true);
         SyncRichToolbar();
-        SetStatus("Editing rich text; Done keeps it, Cancel drops the change");
+        SetStatus(Tr("Editing rich text; Done keeps it, Cancel drops the change"));
     } else if (bound.multiline) {
         const float height = std::max(120.f, bound.size * 1.5f * 4);
         editArea = std::make_shared<UltraCanvasTextArea>("EditArea", 0, 0, 0, height);
@@ -734,7 +749,7 @@ void EditorWindow::BeginTextEdit(int binding) {
         editArea->onFocusLost = [this]() { Later([this]() { if (editing >= 0 && editArea) CommitTextEdit(); }); };
         bound.slot->AddChild(editArea);
         editArea->SetFocus(true);
-        SetStatus("Editing; Ctrl+Enter keeps the text, Escape drops the change");
+        SetStatus(Tr("Editing; Ctrl+Enter keeps the text, Escape drops the change"));
     } else {
         editInput = CreateTextInput("EditInput", 0, 0, 0, bound.size * 1.8f);
         editInput->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(bound.size * 1.8f));
@@ -745,7 +760,7 @@ void EditorWindow::BeginTextEdit(int binding) {
         editInput->onFocusLost = [this]() { Later([this]() { if (editing >= 0) CommitTextEdit(); }); };
         bound.slot->AddChild(editInput);
         editInput->SetFocus(true);
-        SetStatus("Editing; Enter keeps the text, Escape drops the change");
+        SetStatus(Tr("Editing; Enter keeps the text, Escape drops the change"));
     }
 }
 
@@ -789,7 +804,7 @@ bool EditorWindow::CommitTextEdit(const std::string& text) {
     Page* page = CurrentPageMutable();
     Block* block = page ? ResolveBlockPath(*page, bound.blockPath) : nullptr;
     if (!block || !SetBlockText(*block, bound.where, text)) {
-        SetStatus("The text could not be written to " + bound.blockPath);
+        SetStatus(TrF("The text could not be written to {0}", bound.blockPath));
         CancelTextEdit();
         return false;
     }
@@ -806,7 +821,7 @@ bool EditorWindow::CommitTextEdit(const std::string& text) {
     RenderPreview();
     RebuildSide();
     RebuildProperties();
-    SetStatus("Text changed");
+    SetStatus(Tr("Text changed"));
     return true;
 }
 
@@ -831,7 +846,7 @@ void EditorWindow::CancelTextEdit() {
     editToolbar.reset();
     richBold = richItalic = richUnderline = nullptr;
     richStyle = nullptr;
-    SetStatus(dirty ? "Unsaved changes" : "");
+    SetStatus(dirty ? Tr("Unsaved changes") : std::string());
 }
 
 void EditorWindow::RebuildSide() {
@@ -840,10 +855,10 @@ void EditorWindow::RebuildSide() {
     const SideColors look = SideColorsOf(UltraCanvasTheme::Current());
     auto title = SideCaption("SideTitle", site.name, look.inkStrong, 18);
     side->AddChild(title);
-    status = SideCaption("SideStatus", dirty ? "Unsaved changes" : "", look.ink, 12, false);
+    status = SideCaption("SideStatus", dirty ? Tr("Unsaved changes") : std::string(), look.ink, 12, false);
     side->AddChild(status);
     side->AddChild(Gap(10));
-    auto save = CreateButton("Save", 0, 0, 0, 32, "Save site");
+    auto save = CreateButton("Save", 0, 0, 0, 32, Tr("Save site"));
     save->SetFont(kFont, 14, FontWeight::Bold);
     save->SetBorder(0, Colors::Transparent);
     save->SetCornerRadius(6);
@@ -852,7 +867,7 @@ void EditorWindow::RebuildSide() {
     save->onClick = [this]() { Save(); };
     side->AddChild(save);
     side->AddChild(Gap(6));
-    auto publish = CreateButton("Publish", 0, 0, 0, 32, "Publish");
+    auto publish = CreateButton("Publish", 0, 0, 0, 32, Tr("Publish"));
     publish->SetFont(kFont, 14, FontWeight::Bold);
     publish->SetColors(look.active, look.strong);
     publish->SetTextColors(look.inkStrong);
@@ -862,36 +877,41 @@ void EditorWindow::RebuildSide() {
     publish->onClick = [this]() { Later([this]() { Publish(); }); };
     side->AddChild(publish);
     auto host = SideButton("Host", site.hosting.account.empty()
-                                       ? std::string("Host\xE2\x80\xA6 (none yet)")
-                                       : "Host\xE2\x80\xA6 " + site.hosting.account + JoinRemote(site.hosting.path, ""),
+                                       ? Tr("Host\xE2\x80\xA6 (none yet)")
+                                       : TrF("Host\xE2\x80\xA6 {0}", site.hosting.account + JoinRemote(site.hosting.path, "")),
                            false);
     host->SetFont(kFont, 12);
     host->onClick = [this]() { Later([this]() { ChooseHost(); }); };
     side->AddChild(host);
-    auto media = SideButton("MediaLibrary", "Media library\xE2\x80\xA6", false);
+    auto media = SideButton("MediaLibrary", Tr("Media library\xE2\x80\xA6"), false);
     media->SetFont(kFont, 12);
     media->onClick = [this]() { Later([this]() { ShowMediaLibrary(); }); };
     side->AddChild(media);
-    auto settings = SideButton("SiteSettings", "Site settings\xE2\x80\xA6", siteSettings);
+    auto settings = SideButton("SiteSettings", Tr("Site settings\xE2\x80\xA6"), siteSettings);
     settings->SetFont(kFont, 12);
     settings->onClick = [this]() { Later([this]() { ShowSiteSettings(); }); };
     side->AddChild(settings);
-    auto lookToggle = SideButton("Look", dark ? "Light look" : "Dark look", false);
-    lookToggle->SetFont(kFont, 12);
-    lookToggle->onClick = [this]() {
+    // The look of UltraPress alone: System (the desktop's), Light or Dark,
+    // in the framework's dialog. The choice is the application's
+    // (SetAppLook): the policy's theme is built again from it and the change
+    // handler in ui/main.cpp hands it to SetDark.
+    auto lookChoice = SideButton("Look", AppLookCaption(), false);
+    lookChoice->SetFont(kFont, 12);
+    lookChoice->SetTooltip(AppLookNote());
+    lookChoice->onClick = [this]() {
         Later([this]() {
-            if (onLookChosen) onLookChosen(!dark);   // the program writes the choice and re-applies the policy
-            else SetDark(!dark);
+            std::shared_ptr<UltraCanvasWindow> window = windowRef.lock();
+            ShowAppLookDialog(window.get());
         });
     };
-    side->AddChild(lookToggle);
+    side->AddChild(lookChoice);
 
     side->AddChild(Gap(18));
-    side->AddChild(SideCaption("PagesTitle", "PAGES", look.accent));
+    side->AddChild(SideCaption("PagesTitle", Tr("PAGES"), look.accent));
     side->AddChild(Gap(6));
     for (const Page* page : SortedPages(site, PageOrder::Stored)) {
         auto button = SideButton("Page" + page->slug, (page->pinned ? "\xE2\x98\x85 " : "") + page->title +
-                                                           (page->IsPublished() ? "" : " (" + page->status + ")"),
+                                                           (page->IsPublished() ? "" : " (" + StatusCaption(page->status) + ")"),
                                  page->slug == current);
         const std::string slug = page->slug;
         button->onClick = [this, slug]() { Later([this, slug]() { ShowPage(slug); }); };
@@ -901,7 +921,7 @@ void EditorWindow::RebuildSide() {
     const Page* page = CurrentPageMutable();
     if (!page) return;
     side->AddChild(Gap(18));
-    side->AddChild(SideCaption("BlocksTitle", "BLOCKS OF " + page->title, look.accent));
+    side->AddChild(SideCaption("BlocksTitle", TrF("BLOCKS OF {0}", page->title), look.accent));
     side->AddChild(Gap(6));
     for (size_t i = 0; i < page->blocks.size(); ++i) {
         const Block& block = page->blocks[i];
@@ -934,7 +954,7 @@ void EditorWindow::RebuildSide() {
     auto add = CreateDropdown("AddBlock", 0, 0, 0, 30);
     add->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(30));
     add->SetFollowTheme(true);
-    add->AddItem("+ Add a block\xE2\x80\xA6", "");
+    add->AddItem(Tr("+ Add a block\xE2\x80\xA6"), "");
     for (const BlockType& type : BlockRegistry::BuiltIn().All()) add->AddItem(type.title, type.name);
     add->SetSelectedIndex(0, false);
     add->onSelectionChanged = [this](int, const DropdownItem& item) {
@@ -978,7 +998,7 @@ void EditorWindow::RebuildProperties() {
     if (siteSettings) {
         // The site's own settings; each change goes into the model after the
         // callback, as the page's title does, since the pane is not rebuilt.
-        properties->AddChild(Caption("PropsTitle", "SITE", LabelVariant::Heading));
+        properties->AddChild(Caption("PropsTitle", Tr("SITE"), LabelVariant::Heading));
         properties->AddChild(Gap(10));
         auto siteInput = [&](const std::string& id, const std::string& caption, const std::string& property, const std::string& value) {
             field(id, caption);
@@ -986,9 +1006,9 @@ void EditorWindow::RebuildProperties() {
                 Later([this, property, text]() { SetSiteProperty(property, text); });
             });
         };
-        siteInput("SiteName", "Name", "name", site.name);
-        siteInput("SiteTagline", "Tagline (under the name, and in the feed)", "tagline", site.tagline);
-        field("SiteUrl", "Address");
+        siteInput("SiteName", Tr("Name"), "name", site.name);
+        siteInput("SiteTagline", Tr("Tagline (under the name, and in the feed)"), "tagline", site.tagline);
+        field("SiteUrl", Tr("Address"));
         {
             auto edit = CreateTextInput("SiteUrl", 0, 0, 0, 32);
             edit->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(32));
@@ -1005,16 +1025,16 @@ void EditorWindow::RebuildProperties() {
             urlNote = note;
             SayAddress();
         }
-        siteInput("SiteLanguage", "Language (two letters, en or de)", "language", site.language);
-        siteInput("SiteOwner", "Owner (the organisation named in the feed and the structured data)", "owner", site.owner);
+        siteInput("SiteLanguage", Tr("Language (two letters, en or de)"), "language", site.language);
+        siteInput("SiteOwner", Tr("Owner (the organisation named in the feed and the structured data)"), "owner", site.owner);
         // The two outputs Publish writes (Docs/Research/UltraSiteStaticSitesProposal.md §2).
-        field("SiteOutput", "Publish as");
+        field("SiteOutput", Tr("Publish as"));
         {
             auto outputPick = CreateDropdown("SiteOutput", 0, 0, 0, 30);
             outputPick->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(30));
             outputPick->SetFollowTheme(true);
-            outputPick->AddItem("HTML + JavaScript - styled pages, fast on any host and in search", kOutputHtml);
-            outputPick->AddItem("WebAssembly - drawn by UltraCanvas, as in this editor", kOutputWasm);
+            outputPick->AddItem(Tr("HTML + JavaScript - styled pages, fast on any host and in search"), kOutputHtml);
+            outputPick->AddItem(Tr("WebAssembly - drawn by UltraCanvas, as in this editor"), kOutputWasm);
             outputPick->SetSelectedIndex(site.output == kOutputWasm ? 1 : 0, false);
             outputPick->onSelectionChanged = [this](int, const DropdownItem& item) {
                 const std::string value = item.value;
@@ -1024,31 +1044,31 @@ void EditorWindow::RebuildProperties() {
             properties->AddChild(Gap(10));
         }
         properties->AddChild(Gap(6));
-        properties->AddChild(Caption("PropsSiteHint", "The host the site publishes to is set with Host\xE2\x80\xA6 in the side column.",
+        properties->AddChild(Caption("PropsSiteHint", Tr("The host the site publishes to is set with Host\xE2\x80\xA6 in the side column."),
                                      LabelVariant::Muted, 13, false));
         return;
     }
     if (!page) return;
 
     if (selected < 0 || selected >= static_cast<int>(page->blocks.size())) {
-        properties->AddChild(Caption("PropsTitle", "PAGE", LabelVariant::Heading));
+        properties->AddChild(Caption("PropsTitle", Tr("PAGE"), LabelVariant::Heading));
         properties->AddChild(Gap(10));
-        field("PageTitle", "Title");
+        field("PageTitle", Tr("Title"));
         input("PageTitle", page->title, [this](const std::string& text) {
             if (Page* p = CurrentPageMutable()) { p->title = text; dirty = true; }
             Later([this]() { RenderPreview(); });
         });
-        field("PageDescription", "Description (search engines and link previews)");
+        field("PageDescription", Tr("Description (search engines and link previews)"));
         area("PageDescription", page->seo.description, 80, [this](const std::string& text) {
             if (Page* p = CurrentPageMutable()) { p->seo.description = text; dirty = true; }
         });
-        field("PageStatus", "Status");
+        field("PageStatus", Tr("Status"));
         auto statusPick = CreateDropdown("PageStatus", 0, 0, 0, 30);
         statusPick->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(30));
         statusPick->SetFollowTheme(true);
         const char* kStatuses[] = {"published", "draft", "scheduled"};
         for (int i = 0; i < 3; ++i) {
-            statusPick->AddItem(kStatuses[i], kStatuses[i]);
+            statusPick->AddItem(StatusCaption(kStatuses[i]), kStatuses[i]);
             if (page->status == kStatuses[i]) statusPick->SetSelectedIndex(i, false);
         }
         statusPick->onSelectionChanged = [this](int, const DropdownItem& item) {
@@ -1057,7 +1077,7 @@ void EditorWindow::RebuildProperties() {
         };
         properties->AddChild(statusPick);
         properties->AddChild(Gap(10));
-        auto pinned = UltraCanvasCheckbox::CreateCheckbox("PagePinned", 0, 0, 0, 28, "Pinned (first in the page list)", page->pinned);
+        auto pinned = UltraCanvasCheckbox::CreateCheckbox("PagePinned", 0, 0, 0, 28, Tr("Pinned (first in the page list)"), page->pinned);
         pinned->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(28));
         ThemeCheckbox(pinned);
         pinned->onStateChanged = [this, box = pinned.get()](CheckedState, CheckedState) {
@@ -1066,7 +1086,7 @@ void EditorWindow::RebuildProperties() {
         };
         properties->AddChild(pinned);
         properties->AddChild(Gap(16));
-        properties->AddChild(Caption("PropsHint", "Pick a block on the left to edit its properties.", LabelVariant::Muted, 13, false));
+        properties->AddChild(Caption("PropsHint", Tr("Pick a block on the left to edit its properties."), LabelVariant::Muted, 13, false));
         return;
     }
 
@@ -1076,7 +1096,7 @@ void EditorWindow::RebuildProperties() {
     if (type) properties->AddChild(Caption("PropsDescription", type->description, LabelVariant::Muted, 12, false));
     properties->AddChild(Gap(12));
     if (!type) {
-        properties->AddChild(Caption("PropsUnknown", "This block type is not in the registry; the page skips it.", LabelVariant::Muted, 13, false));
+        properties->AddChild(Caption("PropsUnknown", Tr("This block type is not in the registry; the page skips it."), LabelVariant::Muted, 13, false));
         return;
     }
     const int index = selected;
@@ -1112,7 +1132,7 @@ void EditorWindow::RebuildProperties() {
                 edit->SetText(value.GetString());
                 edit->onTextChanged = [setProperty, name](const std::string& text) { setProperty(name, text); };
                 row->AddChild(edit);
-                auto pick = CreateButton(id + "Pick", 0, 0, 70, 32, "Pick\xE2\x80\xA6");
+                auto pick = CreateButton(id + "Pick", 0, 0, 70, 32, Tr("Pick\xE2\x80\xA6"));
                 pick->SetFont(kFont, 13);
                 pick->SetBorder(1, kRule);
                 pick->SetCornerRadius(6);
@@ -1162,7 +1182,7 @@ void EditorWindow::RebuildProperties() {
                     JSONValue parsed = JSON::Parse(text, &result);
                     const bool shape = kind == PropertyKind::Link ? parsed.IsObject() : parsed.IsArray();
                     if (!result.success || !shape) {
-                        SetStatus(name + ": not valid JSON yet" + (result.success ? "" : " (" + result.errorMessage + ")"));
+                        SetStatus(TrF("{0}: not valid JSON yet", name) + (result.success ? "" : " (" + result.errorMessage + ")"));
                         return;
                     }
                     SetStatus("");

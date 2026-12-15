@@ -47,6 +47,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetMaxDecompressedSize` | `static void SetMaxDecompressedSize(size_t bytes)` |  |
 | `AddVideoSaveTypes` | `static void AddVideoSaveTypes(FileDialogOptions& opts)` | The Save dialog's file types for a video: every type ConvertVideoFile writes, each under its name, the one the proposed name ends in first. Nothing when no converter is registered. (Not AddSaveTypes(opts, Video): that lists every container this build writes, a camera recording's too, which need not be one a file can … |
 | `AddTextDocumentLoadTypes` | `static void AddTextDocumentLoadTypes(FileDialogOptions& opts)` | The Open dialog's file types for a text document: one "Documents" filter with every type LoadTextDocument reads (ODT, DOCX, DOC, LaTeX, Markdown, plain text), then each under its name. OpenTextDocument offers these when it is given no filters. |
 | `AddTextDocumentSaveTypes` | `static void AddTextDocumentSaveTypes(FileDialogOptions& opts)` | The Save dialog's file types for SaveTextDocument, each under its name, ODT first. The templates (.ott, .dotx, .potx, .otp) are left to AddOfficeTemplateSaveTypes. |
@@ -63,11 +64,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `AddSaveTypes` | `static void AddSaveTypes(FileDialogOptions& opts, MediaFormatCategory category)` | One Save filter for each format of `category` this build writes, under its name. AddImageSaveTypes is this for Bitmap. Like every Save-type call here, it puts the type the proposed name (SetDefaultFileName, set first) ends in first: the dialog starts on the first type. |
 | `SetSaveSettings` | `static bool SetSaveSettings(const FileSaveSettings& settings)` | Remembers `settings` for the format they name (FileSaveSettings:: format, or any of its extensions): every value is normalized to what its setting can hold, and a key the format does not have is dropped. False when there is no such format or the file could not be written. |
 | `SetImageExportOptions` | `static bool SetImageExportOptions(const UCImageSave::ImageExportOptions& options)` | The other way: stores the options of `options.format` (its quality, compression, colour depth ... and transparency) as that format's save settings, as a dialog that edits ImageExportOptions does on Save (UltraCanvasImageExportDialog). The size is not stored. False for a format without settings, or when they could not … |
+| `SetReadImagesUpright` | `static void SetReadImagesUpright(bool upright)` | SetReadImagesUpright(false) reads pictures as they are stored, for a program that shows or applies the tag itself. It holds for the pictures read after it: UCImage keeps those it has already read. What a file says about itself is always as stored: PixelFX::PFXImage::FromFile (the media viewer's metadata, with its … |
 
 ## Queries
 
 | Member | Signature | Notes |
 |---|---|---|
+| `GetMaxDecompressedSize` | `static size_t GetMaxDecompressedSize()` |  |
 | `IsUrl` | `static bool IsUrl(const std::string& s)` | True if `s` starts with a recognised URL scheme (http/https/ftp/ftps/sftp). |
 | `CanConvertVideoTo` | `static bool CanConvertVideoTo(const std::string& extensionOrPath)` | Whether ConvertVideoFile writes this type from another video (`extensionOrPath`: "webm", ".MKV" or a whole path): a video registration carries a converter for it. |
 | `GetVideoSaveExtensions` | `static std::vector<std::string> GetVideoSaveExtensions()` | Every type it writes so (lowercase, undotted, aliases too); empty when no converter is registered - a video then has no Save as. |
@@ -96,6 +99,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `HasStoredSaveSettings` | `static bool HasStoredSaveSettings(const std::string& extensionOrPath)` | Whether the user has set any of the format's settings. Until then a writer that has defaults of its own keeps them. |
 | `GetImageExportOptions` | `static bool GetImageExportOptions(const std::string& path, UCImageSave::ImageExportOptions& out)` | The image writer's options (UCImageRaster::Save, ExportVImage) for `path`: its format from the extension, and that format's save settings. False when the image writer does not write that extension; `out` is then untouched. UCRasterDocument::SaveToFile uses this when the user has stored settings for the format. |
 | `GetImageExportOptions` | `static bool GetImageExportOptions(const std::string& path, const FileSaveImageSize& size, UCImageSave::ImageExportOptions& out)` | ... written at `size` (targetWidth / targetHeight) unless it is the picture's own. |
+| `GetReadImagesUpright` | `static bool GetReadImagesUpright()` |  |
 
 ## Other methods
 
@@ -118,6 +122,15 @@ Everything that configures the element: appearance, behaviour and content.
 | `WhyNoTextExtraction` | `static std::string WhyNoTextExtraction(const std::string& filePath)` | Why CanExtractText is false, in a sentence for the user ("Speech to text is not available ..."); "" when it is true. |
 | `RegisterSaveFormat` | `static void RegisterSaveFormat(const FileSaveFormat& format)` | The formats: the bitmap formats the image writer takes options for are built in; a plugin or an application adds its own (or replaces a built-in one: same first extension) with RegisterSaveFormat. |
 | `ResetSaveSettings` | `static bool ResetSaveSettings(const std::string& extensionOrPath)` | Forgets what the user set for the format: back to its defaults. |
+| `OrientDecodedImage` | `static vips::VImage OrientDecodedImage(vips::VImage image, bool sequential = false)` | A picture just decoded by libvips, as this build reads pictures: turned upright by its EXIF orientation with the tag dropped, or as it is when SetReadImagesUpright(false) or the orientation is 1 or missing. Every reader of a picture file calls this on what it decoded; a turn is lazy, so a reader that wants only the … |
+
+## Public fields
+
+Fields set directly (often the element's style or state struct).
+
+| Member | Signature | Notes |
+|---|---|---|
+| `DefaultMaxDecompressedSize` | `static constexpr size_t DefaultMaxDecompressedSize = size_t(1) << 31` | The most bytes a decompression held in memory may produce: what LoadFile decompresses, VirtualFS's buffer decoders and archive reads, the entries of a ZIP package (.odg, .docx, ...), and the format readers that inflate data of their own (the XAR reader). 2 GiB unless set; 0 restores that. A program that opens files … |
 
 ## Option types in this header
 

@@ -1,5 +1,6 @@
-<div class="gallery">
-  {% if app.icon %}<img id="gallery-main" src="{{ app.icon.url }}" alt="{{ app.name }}">{% endif %}
-  {% if product.images.all %}<div class="thumbs">{% if app.icon %}<img src="{{ app.icon.url }}" alt="" data-gallery>{% endif %}{% for picture in product.images.all %}<img src="{{ picture.image.url }}" alt="{{ app.name }} picture {{ forloop.counter }}" loading="lazy" data-gallery>{% endfor %}</div>
-  <script>document.querySelectorAll('[data-gallery]').forEach(function (t) { t.addEventListener('click', function () { document.getElementById('gallery-main').src = t.src; }); });</script>{% endif %}
+{% load portal_pictures %}
+<div class="gallery" data-gallery data-zoom-group>
+  {% if app.icon %}<a class="gallery-main" {% zoom app.icon_picture %} title="Show larger">{% picture app.icon_picture "(min-width: 992px) 520px, 100vw" alt=app.name lazy=False %}</a>{% endif %}
+  {% for item in product.images.all %}<a class="gallery-main" {% zoom item.picture %} title="Show larger"{% if app.icon or not forloop.first %} hidden{% endif %}>{% picture item.picture "(min-width: 992px) 520px, 100vw" alt=app.name|add:" picture" n=forloop.counter %}</a>{% endfor %}
+  {% if product.images.all %}<div class="thumbs">{% if app.icon %}<a href="{% picture_url app.icon_picture %}" data-gallery-thumb aria-current="true">{% picture app.icon_picture "72px" width=72 height=72 %}</a>{% endif %}{% for item in product.images.all %}<a href="{% picture_url item.picture %}" data-gallery-thumb{% if not app.icon and forloop.first %} aria-current="true"{% endif %}>{% picture item.picture "72px" width=72 height=72 alt=app.name|add:" picture" n=forloop.counter %}</a>{% endfor %}</div>{% endif %}
 </div>

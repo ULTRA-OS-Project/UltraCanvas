@@ -1,4 +1,5 @@
 {% extends "console/base.html" %}
+{% load portal_pictures %}
 {% block title %}Products - Developer console{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Products in the shops</h1><a class="btn btn-primary ms-auto" href="{% url 'console:product_new' %}">List a product</a></div>
@@ -15,7 +16,7 @@
     <tbody>
     {% for product in items %}
     <tr>
-      <td><div class="d-flex align-items-center gap-3">{% if product.app.icon %}<img class="app-icon s48" src="{{ product.app.icon.url }}" alt="" width="48" height="48">{% else %}<span class="app-icon s48">{{ product.app.name|slice:":1" }}</span>{% endif %}
+      <td><div class="d-flex align-items-center gap-3">{% if product.app.icon %}{% picture product.app.icon_picture "48px" class="app-icon s48" width=48 height=48 %}{% else %}<span class="app-icon s48">{{ product.app.name|slice:":1" }}</span>{% endif %}
         <div><a href="{% url 'console:product' product.app.app_id %}"><b>{{ product.app.name }}</b></a><div class="font-monospace text-secondary">{{ product.app.app_id }}</div></div></div></td>
       <td>{{ product.kind_name }}</td>
       <td>{{ product.app.price_label }}</td>

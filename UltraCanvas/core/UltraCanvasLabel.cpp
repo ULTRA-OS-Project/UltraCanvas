@@ -179,6 +179,12 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    void UltraCanvasLabel::SetInsertHyphens(bool insert) {
+        style.insertHyphens = insert;
+        InvalidateLayout();
+        RequestRedraw();
+    }
+
     void UltraCanvasLabel::SetTextIsMarkup(bool markup) {
         if (markup != isMarkup) {
             // The rendered text, which the selection counts, is another one.
@@ -208,6 +214,7 @@ namespace UltraCanvas {
         key.align = style.horizontalAlign;
         key.valign = style.verticalAlign;
         key.lineHeightPx = style.lineHeightPx;
+        key.insertHyphens = style.insertHyphens;
         // The context we are about to draw into first, the element's window
         // second: a label rendered into an offscreen surface has no window,
         // and asking one it does not have is what left the layout null.

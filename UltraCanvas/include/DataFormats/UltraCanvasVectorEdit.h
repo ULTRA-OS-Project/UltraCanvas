@@ -11,12 +11,13 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
+// Version: 1.2.1 - ConvertToPath keeps the element's effects
 // Version: 1.2.0 - PaintBounds / OwnPaintBounds: the box an element paints, its line
 //                  included; the selection's bounds, align, distribute and ElementsIn use it
 // Version: 1.1.0 - SnapToPixels / SnapToPixel: shapes onto the pixel grid of
 //                  the size an icon is shown at
 // Version: 1.0.0
-// Last Modified: 2026-10-28
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -268,8 +269,8 @@ void AlignElements(const std::vector<ElementPtr>& elements, AlignMode mode,
 enum class DistributeMode { HorizontalCenters, VerticalCenters, HorizontalGaps, VerticalGaps };
 void DistributeElements(const std::vector<ElementPtr>& elements, DistributeMode mode);
 
-// The element's outline as a VectorPath with the same style and
-// transform, replacing it in its parent. Text and images are left alone
+// The element's outline as a VectorPath with the same style, transform
+// and effects (shadow, feather, contour, bevel), replacing it in its parent. Text and images are left alone
 // (returns null).
 std::shared_ptr<VectorStorage::VectorPath> ConvertToPath(const ElementPtr& element);
 // The outline geometry alone, in the element's own space (no replacement).

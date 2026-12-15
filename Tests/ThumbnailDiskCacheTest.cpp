@@ -25,6 +25,7 @@
 //
 // The test never touches the user's real cache: it points the cache at a
 // temporary directory of its own and removes it at the end.
+// Version: 1.3.0 - CarryOver: a copy, a move and a folder copy take the thumbnails along
 // Version: 1.2.0 - DiskCache::SweepFolders (a folder per entry: opened attachments)
 // Version: 1.1.0
 // Last Modified: 2026-10-30
@@ -129,6 +130,66 @@ void TestStoredThumbnailComesBack() {
 
     const std::vector<uint8_t> served = ThumbnailDiskCache::Load(request);
     Check(served == blob, "and comes back byte for byte");
+}
+
+// ===== CARRIED OVER =====
+// A copy, a move or a rename of a file takes the thumbnails stored for it
+// along (CarryOver), so the copy is not decoded a second time.
+void TestCarryOver() {
+    std::cout << "\nThumbnails carried to a copy, a move and a folder copy:\n";
+    const fs::path original = g_root / "carry-original.jpg";
+    WriteFile(original, "the bytes of a photograph");
+    auto tile96 = RequestFor(original, 96, 96);
+    auto odd = RequestFor(original, 200, 150);
+    odd.scale = 1.15f;   // a scale that does not survive a float round trip exactly
+    const std::vector<uint8_t> blobSmall = Blob(512, 0x11), blobOdd = Blob(700, 0x22);
+    Check(StoreMadeNow(tile96, blobSmall) && StoreMadeNow(odd, blobOdd), "the original's thumbnails are stored");
+
+    std::error_code ec;
+    const fs::path copy = g_root / "carry-copy.jpg";
+    fs::copy_file(original, copy, fs::copy_options::overwrite_existing, ec);
+    fs::last_write_time(copy, fs::last_write_time(original, ec), ec);
+    Check(ThumbnailDiskCache::CarryOver(original.string(), copy.string(), false) >= 2,
+          "a copy takes both along");
+    auto copySmall = tile96, copyOdd = odd;
+    copySmall.sourcePath = copy.string();
+    copyOdd.sourcePath = copy.string();
+    Check(ThumbnailDiskCache::Load(copySmall) == blobSmall && ThumbnailDiskCache::Load(copyOdd) == blobOdd,
+          "... and the copy is served them, at each size");
+    Check(ThumbnailDiskCache::Load(tile96) == blobSmall, "... while the original keeps its own");
+
+    const fs::path other = g_root / "carry-other.jpg";
+    WriteFile(other, "a different, longer file of other bytes");
+    Check(ThumbnailDiskCache::CarryOver(original.string(), other.string(), false) == 0,
+          "a file of another size is not given them");
+
+    const fs::path moved = g_root / "carry-moved.jpg";
+    fs::rename(copy, moved, ec);
+    Check(ThumbnailDiskCache::CarryOver(copy.string(), moved.string(), true) >= 2,
+          "a move takes them along");
+    auto movedSmall = tile96;
+    movedSmall.sourcePath = moved.string();
+    Check(ThumbnailDiskCache::Load(movedSmall) == blobSmall, "... and the moved file is served them");
+
+    WriteFile(original, "the photograph, edited since");
+    const fs::path stale = g_root / "carry-stale.jpg";
+    fs::copy_file(original, stale, fs::copy_options::overwrite_existing, ec);
+    Check(ThumbnailDiskCache::CarryOver(original.string(), stale.string(), false) == 0,
+          "thumbnails of what the file held before an edit are not carried");
+
+    const fs::path folder = g_root / "carry-folder";
+    fs::create_directories(folder / "sub", ec);
+    const fs::path inside = folder / "sub" / "inside.png";
+    WriteFile(inside, "a picture in a subfolder");
+    auto insideRequest = RequestFor(inside, 96, 96);
+    Check(StoreMadeNow(insideRequest, blobSmall), "a picture in a folder has a thumbnail");
+    const fs::path folderCopy = g_root / "carry-folder-copy";
+    fs::copy(folder, folderCopy, fs::copy_options::recursive, ec);
+    fs::last_write_time(folderCopy / "sub" / "inside.png", fs::last_write_time(inside, ec), ec);
+    Check(ThumbnailDiskCache::CarryOver(folder.string(), folderCopy.string(), false) >= 1,
+          "a folder copied takes the thumbnails of the files in it along");
+    insideRequest.sourcePath = (folderCopy / "sub" / "inside.png").string();
+    Check(ThumbnailDiskCache::Load(insideRequest) == blobSmall, "... found by the same relative path");
 }
 
 void TestGeometryIsPartOfTheIdentity() {
@@ -481,6 +542,7 @@ int main() {
 
     TestStoredThumbnailComesBack();
     TestGeometryIsPartOfTheIdentity();
+    TestCarryOver();
     TestUnknownSourceIsAMiss();
     TestEditedSourceInvalidates();
     TestSourceChangedWhileDrawingIsNotStored();

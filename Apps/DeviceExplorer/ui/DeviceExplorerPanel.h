@@ -22,6 +22,8 @@
 // already), reads, closes it again, and parks the report the same way. One
 // query runs at a time; a selection made meanwhile waits in one slot, so
 // clicking through ten printers asks the last one, not all ten.
+// Version: 0.4.0 - AddToolbarElement: the host puts a control of its own into the toolbar
+//                  (DeviceExplorer's window: the Theme button)
 // Version: 0.3.0 - the window's contents are a container of their own
 //                  (DeviceExplorerWindow hosts it); the toolbar wraps and
 //                  every label sizes to its text
@@ -71,6 +73,11 @@ public:
     // Call once, after the panel is in a window.
     void Start();
 
+    // A control of the host's own, placed in the toolbar after About -
+    // DeviceExplorer's window puts its Theme button there; the demo page,
+    // which is not the application, adds nothing.
+    void AddToolbarElement(const std::shared_ptr<UltraCanvas::UltraCanvasUIElement>& element);
+
     // The description of this computer for the root node: only the System
     // category is probed (a few file reads), not every bus.
     static MachineSummary DescribeThisMachine();
@@ -112,6 +119,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton> expandButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> collapseButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> aboutButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> hostTools_;   // AddToolbarElement's row
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> statusLabel_;
     std::shared_ptr<UltraCanvas::UltraCanvasSplitPane> split_;
     std::shared_ptr<UltraCanvas::UltraCanvasTreeView> deviceTree_;

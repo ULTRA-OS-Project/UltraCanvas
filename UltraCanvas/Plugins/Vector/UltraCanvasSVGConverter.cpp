@@ -9,6 +9,8 @@
 // importer parses with tinyxml2 and leans on the storage utilities
 // (ParsePathString, ParseColorString, ParseTransformString), and applies
 // <style> sheets through the HTMLReader's CSS parser.
+// Version: 1.10.0 - a ClipView written as a <clipPath> of its keyholes and a group clipped to it
+//                   (it was left out: a cropped picture vanished from the SVG)
 // Version: 1.9.0 - a pattern drawn once (PatternData::Extend NoExtend / Pad) written as one tile
 //                 over the whole element, a padded diamond on its outer colour
 // Version: 1.8.0 - <pattern> fills read (tile, units, viewBox, patternTransform, href), so a
@@ -25,7 +27,7 @@
 // Version: 1.2.0 - <style> sheets: class/id/type/descendant selectors cascade
 //                  with presentation attributes and style="" (SVG 2 order)
 // Version: 1.1.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorConverter.h"
@@ -209,6 +211,7 @@ private:
     std::map<std::string, std::string> arrowheadMarkers;
     // Brush stamps already written into <defs>.
     std::map<const VectorGroup*, std::string> stampDefinitions;
+    int clipViewCount = 0;
 
     std::string NL() const { return opts.Minify ? "" : "\n"; }
     std::string Ind(int level) const {
@@ -899,6 +902,32 @@ private:
                 if (!g.Children.empty()) {
                     ++depth;
                     for (const auto& child : g.Children) {
+                        if (child) WriteElement(out, *child);
+                    }
+                    --depth;
+                    CloseTag(out, "g");
+                }
+                break;
+            }
+            case VectorElementType::ClipView: {
+                // A clip view: its keyholes as a <clipPath> - in the view's
+                // own space, which is the clipped group's user space - and
+                // the rest drawn in a group clipped to it. Without this a
+                // clip view (a cropped picture) was left out.
+                const auto& cv = static_cast<const VectorClipView&>(e);
+                const std::string clipId = "clipview-" + std::to_string(++clipViewCount);
+                OpenTag(out, "clipPath", " id=\"" + clipId + "\"", false);
+                ++depth;
+                for (const auto& k : cv.KeyholeShapes()) {
+                    if (k) WriteElement(out, *k);
+                }
+                --depth;
+                CloseTag(out, "clipPath");
+                const auto contents = cv.Contents();
+                OpenTag(out, "g", CommonAttrs(e, forcedId) + " clip-path=\"url(#" + clipId + ")\"", contents.empty());
+                if (!contents.empty()) {
+                    ++depth;
+                    for (const auto& child : contents) {
                         if (child) WriteElement(out, *child);
                     }
                     --depth;

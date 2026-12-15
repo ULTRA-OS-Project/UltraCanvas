@@ -1,5 +1,7 @@
 // OS/MacOS/UltraCanvasMacOSWindow.h
 // macOS window implementation with Cocoa/Cairo support
+// Version: 2.9.0 - RequestAttention (the Dock icon bounces) and SetBadgeCount (the Dock's badge)
+// Version: 2.8.0 - SetAlwaysOnTop: the floating level or the normal one, while the window lives
 // Version: 2.7.0 - a destructor, which releases the native half
 // Version: 2.6.0 - SetTransientParent: a dialog is a child window of its parent's NSWindow
 //   while both are shown (AttachToParentWindow / DetachFromParentWindow)
@@ -8,7 +10,7 @@
 //   NSTextInputClient, and an element that draws compositions gets
 //   TextComposition events (InterpretKeyDown, the Ime* callbacks)
 // Version: 2.3.0 - GetContentView() for the VoiceOver (NSAccessibility) bridge
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -38,9 +40,11 @@ typedef struct CGContext* CGContextRef;
 #include <cairo/cairo-quartz.h>
 
 // ===== STANDARD INCLUDES =====
+#include <functional>
 #include <memory>
 #include <string>
 #include <mutex>
+#include <vector>
 
 namespace UltraCanvas {
 
@@ -141,6 +145,9 @@ namespace UltraCanvas {
         void GetNativeWindowSize(int& w, int& h) const override { w = config_.width; h = config_.height; }
         NSWindow* GetNSWindowHandle() const;
         void RaiseAndFocus() override;
+        void SetAlwaysOnTop(bool onTop) override;
+        void RequestAttention(bool on) override;
+        void SetBadgeCount(int count) override;
         // Records the parent and, for a dialog already on screen, makes it
         // the parent's child window now (Show() does it otherwise).
         void SetTransientParent(UltraCanvasWindowBase* parent) override;
@@ -191,6 +198,42 @@ namespace UltraCanvas {
         // different display). Recreates the Cairo surface at the new pixel
         // size so rendering stays crisp on the new screen.
         void OnWindowDidChangeBackingProperties();
+
+        // ===== FILES DRAGGED IN FROM ANOTHER PROGRAM =====
+        // The content view's NSDraggingDestination methods land here. Files
+        // dragged over the window from the Finder (or any program that drags
+        // files) arrive as DragEnter, DragOver and DragLeave, and as Drop
+        // with their UTF-8 paths in `droppedFiles` when they are let go - the
+        // events X11, Wayland and Windows deliver. `pointer` is in window
+        // coordinates: points, y down from the top of the content.
+        // Files the dragging program only promises (a picture out of Safari
+        // or Photos, an attachment out of Mail) are written into a folder of
+        // the drop's own in the user's temporary folder first; the Drop
+        // follows when they are there, with their paths.
+        void OnFileDrag(UCEventType type, const Point2Di& pointer);
+        void OnFileDragLeft();
+        void OnFilesDropped(const std::vector<std::string>& paths, const Point2Di& pointer);
+
+        // ===== FILES DRAGGED OUT TO ANOTHER PROGRAM =====
+        // An AppKit dragging session with the content view as its source:
+        // the files as file URLs, their icons under the pointer. The target
+        // may copy, move or link; onFinished says whether one took them and
+        // whether it moved them (the Finder does on the same volume).
+        // False when no button is held or a drag of this window is running.
+        bool StartNativeFileDrag(const std::vector<std::string>& filePaths,
+                                 std::function<void(bool accepted, bool moved)> onFinished = nullptr) override;
+        // The content view's NSDraggingSource end of that session.
+        void OnFileDragSourceEnded(bool accepted, bool moved);
+
+    private:
+        // Where a drag of files was last seen, for the DragLeave that
+        // follows: AppKit says that the drag left, not where.
+        Point2Di fileDragPoint{0, 0};
+        // The drag out of this window that is running, and who hears its end.
+        bool fileDragSourceActive = false;
+        std::function<void(bool accepted, bool moved)> fileDragFinished;
+        // The Dock's bounce RequestAttention asked for (an NSInteger), 0: none.
+        long attentionRequest = 0;
     };
 
 } // namespace UltraCanvas

@@ -1,8 +1,9 @@
 {% extends "console/base.html" %}
+{% load portal_pictures %}
 {% block title %}{{ app.name }} - Developer console{% endblock %}
 {% block content %}
 <div class="page-head">
-  {% if app.icon %}<img class="app-icon" src="{{ app.icon.url }}" alt="" width="64" height="64">{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+  {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
   <div><h1>{{ app.name }}</h1><span class="text-secondary">{{ product.kind_name }} · <span class="font-monospace">{{ app.app_id }}</span></span></div>
   {% if app.suspended %}<span class="badge bg-danger-subtle text-danger-emphasis">Suspended</span>{% elif product.published_at %}<span class="badge bg-success-subtle text-success-emphasis">Published</span>{% else %}<span class="badge">Not published</span>{% endif %}
   <div class="ms-auto d-flex flex-wrap gap-2">
@@ -30,7 +31,7 @@
 </div></form>
 <div class="card"><div class="card-body">
   <h2>Pictures</h2>
-  <div class="d-flex flex-wrap gap-2 mb-3">{% for picture in product.images.all %}<form method="post" action="{% url 'console:product_picture_delete' app.app_id picture.pk %}" class="position-relative">{% csrf_token %}<img src="{{ picture.image.url }}" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:.75rem;border:1px solid var(--bs-border-color)"><button class="btn btn-soft-danger btn-sm position-absolute top-0 end-0 m-1">Remove</button></form>{% empty %}<span class="text-secondary">The cover alone so far.</span>{% endfor %}</div>
+  <div class="d-flex flex-wrap gap-2 mb-3">{% for picture in product.images.all %}<form method="post" action="{% url 'console:product_picture_delete' app.app_id picture.pk %}" class="position-relative">{% csrf_token %}{% picture picture.picture "120px" width=120 height=120 style="width:120px;height:120px;object-fit:cover;border-radius:.75rem;border:1px solid var(--bs-border-color)" %}<button class="btn btn-soft-danger btn-sm position-absolute top-0 end-0 m-1">Remove</button></form>{% empty %}<span class="text-secondary">The cover alone so far.</span>{% endfor %}</div>
   <form method="post" enctype="multipart/form-data" action="{% url 'console:product_picture_add' app.app_id %}" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}<input class="form-control" style="max-width:360px" type="file" name="image" accept="image/png,image/jpeg,image/webp" required><button class="btn btn-outline-secondary">Add a picture</button></form>
 </div></div>
 {% if track_form %}

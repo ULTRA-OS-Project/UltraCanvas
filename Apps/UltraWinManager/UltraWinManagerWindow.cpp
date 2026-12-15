@@ -3,10 +3,13 @@
 // tab layout; the construction pattern follows the UltraAI dashboard
 // (fixed-geometry window, catalogue elements as children), and the
 // worker/PostToUIThread pattern follows UltraFiler's launch handler.
+// Version: 0.2.0 - a Theme button beside the title: System, Light or Dark for UltraWin Manager alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinManagerWindow.h"
+
+#include "UltraCanvasAppLookChoice.h"
 
 #include <cstdlib>
 #include <thread>
@@ -65,9 +68,16 @@ bool ManagerWindow::Create() {
     };
 
     auto title = std::make_shared<UltraCanvasLabel>(
-        "uwm-title", kPad, 14, kW - 2 * kPad, 22,
+        "uwm-title", kPad, 14, kW - 2 * kPad - 100, 22,
         "UltraWin Manager — Windows applications on ULTRA OS");
     window_->AddChild(title);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = MakeButton("uwm-theme", kW - kPad - 90, 10, 90, AppLookCaption(),
+                           [this]() { ShowAppLookDialog(window_.get()); });
+    look->SetTooltip(AppLookNote());
+    window_->AddChild(look);
 
     auto caps = UltraWin_GetCapabilities();
     std::string capLine =

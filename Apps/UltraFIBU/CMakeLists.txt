@@ -76,13 +76,19 @@ message(STATUS "  [✓] UltraFIBU engine - ENABLED (target: UltraFIBUEngine)")
 # the Vector plugin, for one specific reason: the plugin links the UltraCanvas
 # core library, and that would drag the whole rendering stack - pango, vips, a
 # display - into a target whose entire point is that an invoice can be produced
-# on a headless server. Both files were checked and reference nothing outside
-# VectorStorage, so this is a real separation and not a hopeful one. It is the
+# on a headless server. The files were checked and reference nothing outside
+# VectorStorage and zlib - the pictures' decoder, which does, is swapped for a
+# stand-in - so this is a real separation and not a hopeful one. It is the
 # same pattern Tests/UltraFIBU already uses for the engine sources.
 set(ULTRAFIBU_REPORT_SOURCES
     report/UltraFIBURechnungPdf.cpp
     ${CMAKE_SOURCE_DIR}/UltraCanvas/core/DataFormats/UltraCanvasVectorStorage.cpp
     ${CMAKE_SOURCE_DIR}/UltraCanvas/Plugins/Vector/UltraCanvasPDFVectorConverter.cpp
+    # The writer's pictures and crops. Their decoder needs the core, so the
+    # stand-in that decodes nothing is built instead: a JPEG logo still goes
+    # into the PDF as it is (UltraCanvasVectorPictures.h).
+    ${CMAKE_SOURCE_DIR}/UltraCanvas/Plugins/Vector/UltraCanvasVectorPictures.cpp
+    ${CMAKE_SOURCE_DIR}/UltraCanvas/Plugins/Vector/UltraCanvasVectorPictureDecodeNone.cpp
 )
 
 add_library(UltraFIBUReport STATIC ${ULTRAFIBU_REPORT_SOURCES})
@@ -95,6 +101,9 @@ target_include_directories(UltraFIBUReport PUBLIC
     ${CMAKE_SOURCE_DIR}/UltraCanvas/include
     ${CMAKE_SOURCE_DIR}/UltraCanvas/Plugins/Vector)
 target_link_libraries(UltraFIBUReport PUBLIC UltraFIBUEngine)
+# The PDF writer compresses its pictures with zlib.
+find_package(ZLIB REQUIRED)
+target_link_libraries(UltraFIBUReport PRIVATE ZLIB::ZLIB)
 
 message(STATUS "  [✓] UltraFIBU Rechnungsdruck - ENABLED (target: UltraFIBUReport)")
 

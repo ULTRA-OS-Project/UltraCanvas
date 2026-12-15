@@ -12,10 +12,13 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 
 from ..billing.models import Order
+from ..store import pictures
 from ..store.models import App, Publisher
 from . import constants
 
@@ -242,11 +245,28 @@ class Product(models.Model):
 class ProductImage(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
     image = models.ImageField(upload_to=picture_path)
+    variants = models.JSONField(default=dict, blank=True, editable=False)   # store/pictures.py
     position = models.PositiveIntegerField(default=0)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["position", "id"]
+
+    def save(self, *args, **kwargs) -> None:
+        super().save(*args, **kwargs)
+        pictures.prepare(self, "image", "variants", pictures.PICTURE)
+
+    @property
+    def picture(self) -> pictures.Picture:
+        return pictures.Picture(self.image, self.variants)
+
+
+@receiver(post_delete, sender=ProductImage)
+def picture_files_removed(sender, instance: ProductImage, **kwargs) -> None:
+    """A product's picture removed takes its file and its variants along."""
+    pictures.remove_files(instance.variants)
+    if instance.image:
+        instance.image.delete(save=False)
 
 
 class Track(models.Model):

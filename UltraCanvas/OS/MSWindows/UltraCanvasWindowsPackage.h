@@ -16,10 +16,12 @@
 // which shows the toasts and does not link the core, includes it as well.
 // Internal to the Windows sources; not a public header.
 //
+// Version: 1.2.0 - the package's folder, and the Application Id the manifest
+//                  gives one of its programs (ApplicationIdOfProgram)
 // Version: 1.1.0 - header-only; the package family name, another process's
 //                  AppUserModelID, any text in the manifest
 // Version: 1.0.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -31,10 +33,12 @@
 #endif
 #include <windows.h>
 
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <system_error>
 
 namespace UltraCanvas {
 namespace WindowsPackage {
@@ -112,6 +116,60 @@ inline std::wstring ApplicationUserModelIdOfProcess(DWORD processId) {
     }
     CloseHandle(process);
     return id;
+}
+
+// The folder the package is installed in (under C:\Program Files\WindowsApps);
+// empty outside a package.
+inline std::wstring CurrentPackagePath() {
+    static const std::wstring folder = Detail::CurrentPackageString("GetCurrentPackagePath");
+    return folder;
+}
+
+// The Id of the <Application> the package manifest declares for the program
+// `program` (a full path) - "UltraFeedback" for <package>\UltraFeedback.exe -
+// so it can be started as that application, under its own AppUserModelID
+// ("<package family name>!<Id>"); empty outside a package, for a program
+// outside it, and for one the manifest makes no application of.
+inline std::string ApplicationIdOfProgram(const std::filesystem::path& program) {
+    const std::wstring folder = CurrentPackagePath();
+    if (folder.empty()) return {};
+    std::error_code ec;
+    const std::filesystem::path relative = std::filesystem::relative(program, std::filesystem::path(folder), ec);   // path-string-ok: wide
+    if (ec || relative.empty() || relative.native().rfind(L"..", 0) == 0) return {};
+    auto lower = [](std::string text) {
+        for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return text;
+    };
+    // The manifest's Executable is relative to the package folder, with
+    // backslashes; the names are ASCII (makeappx refuses others in an Id).
+    std::string wanted;
+    for (wchar_t c : relative.native()) {
+        if (c > 0x7f) return {};
+        wanted += c == L'/' ? '\\' : static_cast<char>(c);
+    }
+    wanted = lower(wanted);
+    auto attribute = [](const std::string& tag, const std::string& name) -> std::string {
+        for (const char quote : {'"', '\''}) {
+            const std::string start = " " + name + "=" + quote;
+            const size_t at = tag.find(start);
+            if (at == std::string::npos) continue;
+            const size_t from = at + start.size();
+            const size_t to = tag.find(quote, from);
+            if (to != std::string::npos) return tag.substr(from, to - from);
+        }
+        return {};
+    };
+    const std::string& manifest = Detail::Manifest();
+    for (size_t at = manifest.find("<Application "); at != std::string::npos;
+         at = manifest.find("<Application ", at + 1)) {
+        const size_t end = manifest.find('>', at);
+        if (end == std::string::npos) break;
+        const std::string tag = manifest.substr(at, end - at);
+        std::string executable = attribute(tag, "Executable");
+        for (char& c : executable) if (c == '/') c = '\\';
+        if (!executable.empty() && lower(executable) == wanted) return attribute(tag, "Id");
+    }
+    return {};
 }
 
 // Whether the installed AppxManifest.xml contains `text` as written - a

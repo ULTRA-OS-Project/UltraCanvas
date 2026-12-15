@@ -1,7 +1,8 @@
 // Apps/UltraAIApp/UltraAICatalogueSourcesDialog.cpp
 // "Sources" (UltraAICatalogueSourcesDialog.h).
+// Version: 0.1.1 - the dark look: the theme's colours, followed on a theme change
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAICatalogueSourcesDialog.h"
@@ -85,7 +86,7 @@ void UltraAICatalogueSourcesDialog::CreateSourcesDialog() {
                       Tr("The lists the Local models page offers models from, beside the recommended "
                          "ones. A source that is turned off is kept, and its models are not offered. "
                          "Refresh catalogue on the page downloads the lists."),
-                      kInnerWidth, kNoteFontSize, kNoteTextColor));
+                      kInnerWidth, kNoteFontSize, NoteTextColor()));
 
     model_ = std::make_shared<UltraCanvasMultiColumnListModel>();
     model_->AddColumn(ListColumnDef(Tr("Source"), 250, TextAlignment::Left, Tr("The list's name")));
@@ -105,15 +106,18 @@ void UltraAICatalogueSourcesDialog::CreateSourcesDialog() {
     auto delegate = std::make_shared<UltraCanvasDefaultListDelegate>();
     delegate->SetFontSize(kTextFontSize);
     list_->SetDelegate(delegate);
+    // The style above is set by hand, which stops the list's own following:
+    // the theme's roles go over it now and on every theme change (dark look).
+    list_->SetFollowTheme(true);
     list_->SetSelection(std::make_shared<UltraCanvasSingleSelection>());
     list_->size.height = Dimension::Px(150);
     list_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     list_->onSelectionChanged = [this](const std::vector<int>&) { RefreshButtons(); };
     AddChild(list_);
 
-    addressLabel_ = MakeText("uai-src-address", "", kInnerWidth, kNoteFontSize, kNoteTextColor);
+    addressLabel_ = MakeText("uai-src-address", "", kInnerWidth, kNoteFontSize, NoteTextColor());
     AddChild(addressLabel_);
-    statusLabel_ = MakeText("uai-src-status", "", kInnerWidth, kNoteFontSize, kNoteTextColor);
+    statusLabel_ = MakeText("uai-src-status", "", kInnerWidth, kNoteFontSize, NoteTextColor());
     AddChild(statusLabel_);
 
     auto footer = std::make_shared<UltraCanvasContainer>("uai-src-footer");

@@ -1,13 +1,14 @@
 // Apps/UltraOffice/UltraOfficePanels.cpp
 // The tool panels built from a tool table (UltraOfficePanels.h).
 //
+// Version: 0.3.0 - a TableSize tool: its button opens the grid a new table's size is picked on
 // Version: 0.2.0 - a value's description where it has no number (ToolValue::describe); the size box
 //                  beside the font reads "-" while no size is shown (a language's "Size" did not fit)
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficePanels.h"
-#include "UltraOfficeToolbar.h"   // FontListSettings
+#include "UltraOfficeToolbar.h"   // FontListSettings, AttachTableSizePicker
 
 #include "UltraCanvasColorSwatchBar.h"
 #include "UltraCanvasContainer.h"
@@ -262,7 +263,7 @@ void ToolPanels::BuildPanel(const ToolPanelTools& group) {
     // A button or a toggle of the row; its tooltip the table's, with the key.
     auto addButton = [&](const std::string& id, const std::string& icon, const std::string& label,
                          const std::string& tooltip, std::function<void()> execute, const ToolEntry* toggle,
-                         std::function<bool()> enabled) {
+                         std::function<bool()> enabled) -> std::shared_ptr<UltraCanvasButton> {
         ToolRowButton spec;
         spec.id = id;
         spec.iconPath = icon.empty() ? std::string() : IconPath(icon);
@@ -278,6 +279,7 @@ void ToolPanels::BuildPanel(const ToolPanelTools& group) {
         auto button = buttonRow().AddButton(spec);
         button->SetTooltip(tooltip);
         Place(id, group.key, button.get());
+        return button;
     };
 
     const std::vector<const ToolEntry*>& tools = group.tools;
@@ -301,6 +303,15 @@ void ToolPanels::BuildPanel(const ToolPanelTools& group) {
             case ToolKind::Toggle:
                 addButton(entry.id, entry.icon, entry.label, entry.tooltip, act(entry.execute), row, entry.isEnabled);
                 break;
+            case ToolKind::TableSize: {
+                // The grid opens under the panel's button, as under the bar's.
+                auto button = addButton(entry.id, entry.icon, entry.label, entry.tooltip, nullptr, nullptr, entry.isEnabled);
+                AttachTableSizePicker(*button, [this, row, alive = std::weak_ptr<bool>(alive_)](int rows, int columns) {
+                    if (row->insertTable) row->insertTable(rows, columns);
+                    if (!alive.expired()) Sync();
+                });
+                break;
+            }
             case ToolKind::ActionGroup:
                 // Every member as a button: a panel has the room.
                 for (const ToolGroupMember& member : entry.members)

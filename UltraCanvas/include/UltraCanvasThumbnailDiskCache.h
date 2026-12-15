@@ -50,6 +50,7 @@
 // a thumbnail already on disk - the vector previews drawn "at the fit
 // squared" before 2026-09-26 stayed specks in a corner for as long as the
 // tile kept being shown, at exactly the sizes cached back then.
+// Version: 1.5.0 - CarryOver: a copy, a move or a rename takes the file's thumbnails along
 // Version: 1.4.0 - renderer generation 5: a vector document's own preview before the plugin's drawing
 // Version: 1.3.0 - renderer generation 4: a PDF's first page on white paper
 // Version: 1.2.0
@@ -154,6 +155,21 @@ namespace UltraCanvas {
         // unavailable or the blob is empty.
         bool Store(const Request& request, const std::vector<uint8_t>& blob,
                    const SourceStamp& madeFrom);
+
+        // A file copied, moved or renamed takes its thumbnails along: what is
+        // stored for `fromPath` is written again for `toPath`, so the copy
+        // shows at once instead of being decoded a second time. For each size
+        // thumbnails were asked for at in this run (an entry is found by its
+        // path and its size; none asked for yet, nothing is carried). Only
+        // entries drawn from the bytes that went: for a copy, `fromPath` as it
+        // is now, the same size as `toPath`; for a move (`moved`, `fromPath`
+        // gone), an entry of `toPath`'s size - and a move takes the old
+        // entries away. A folder carries every file in it, from the file of
+        // the same relative path under `fromPath`, `maxFiles` of them at most.
+        // Call once the copy is complete. Returns how many entries were
+        // written; any thread.
+        size_t CarryOver(const std::string& fromPath, const std::string& toPath, bool moved,
+                         size_t maxFiles = 5000);
 
         // Delete everything not served within DiskCache::kDefaultMaxAge. Call
         // once per process before the first Load; calling it again is a cheap

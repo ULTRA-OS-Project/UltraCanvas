@@ -14,7 +14,7 @@ that raised the dialog can neither dismiss it nor leak back to the parent window
 once it closes.
 
 **File Location**: `include/UltraCanvasModalDialog.h`
-**Version**: 1.1.0 - keys aimed at a blocked window reach the dialog
+**Version**: 1.2.0 - the dialog widens to its row of buttons
 **Author**: UltraCanvas Framework
 
 ## What the keyboard does
@@ -64,6 +64,14 @@ added, each as wide as its label. `AddFooterElement(element)` puts an element â€
 an "Apply to all 7 remaining conflicts" checkbox â€” at the left of the button
 bar and moves the buttons to its right end; give it an explicit size, the bar
 is laid out before the dialog has a render context to measure text with.
+
+The bar is one row and does not wrap. When its buttons and footer element need
+more than `DialogConfig::width`, `ShowModal` widens the dialog to the row - up
+to nine tenths of the screen, and no further than `maxWidth` when that is set -
+and the message wraps at the new width. So give `width` the width the message
+reads well at, and leave the labels to the dialog: they are translated, and
+five buttons, or four in German or Finnish, are wider than an English
+estimate.
 
 ```cpp
 dialog->AddCustomButton("Keep both", DialogResult::Yes, DialogButtonRole::Default);

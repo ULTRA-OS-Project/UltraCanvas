@@ -16,6 +16,8 @@
 //                  (fontconfig's 49-sansserif.conf), so an unknown family falls to the sans font
 // Version: 1.23.0 - a key pressed with the focus on a popup's own window goes to the window the popup belongs
 //                  to: Escape closes the menu, the arrow keys and Enter work in it
+// Version: 1.23.0 - the application's own look: Appearance.<App>.conf over the host, GetAppLook /
+//                  SetAppLook, the file watched as Appearance.conf is
 // Version: 1.22.0 - ApplyThemePolicy logs a theme set after Initialize (a provider, a host change)
 // Version: 1.21.0 - Appearance.conf over the host on every read; the settings watcher re-reads it on a change
 // Version: 1.20.0 - under a policy the elements follow the theme by default (SetFollowThemeByDefault)
@@ -1170,19 +1172,23 @@ namespace UltraCanvas {
         return host;
     }
 
-    namespace {
-        // The platform's answer with the override over it.
-        HostAppearance ReadHostAppearance(UltraCanvasApplicationBase& app, HostAppearance (UltraCanvasApplicationBase::*detect)()) {
-            HostAppearance host = (app.*detect)();
-            if (host.uiFont.fontFamily.empty() || host.uiFont.fontSize <= 0) host.uiFont = DefaultHostAppearance().uiFont;
-            if (host.monoFont.fontFamily.empty() || host.monoFont.fontSize <= 0) host.monoFont = DefaultHostAppearance().monoFont;
-            // The person's choices for every application (Appearance.conf),
-            // then the one run's override, which wins.
-            AppearanceSettings::Load().ApplyTo(host);
-            ApplyHostAppearanceOverride(host, GetEnvUtf8("ULTRACANVAS_HOST_APPEARANCE"));
-            return host;
-        }
+    // The platform's answer with the settings and the override over it.
+    HostAppearance UltraCanvasApplicationBase::ReadHostAppearanceWithSettings() {
+        HostAppearance host = DetectHostAppearanceNative();
+        if (host.uiFont.fontFamily.empty() || host.uiFont.fontSize <= 0) host.uiFont = DefaultHostAppearance().uiFont;
+        if (host.monoFont.fontFamily.empty() || host.monoFont.fontSize <= 0) host.monoFont = DefaultHostAppearance().monoFont;
+        // The person's choices for every application (Appearance.conf),
+        // then their choices for this one (Appearance.<App>.conf, the look
+        // SetAppLook wrote), then the one run's override, which wins.
+        AppearanceSettings::Load().ApplyTo(host);
+        AppearanceSettings own = AppearanceSettings::LoadFor(appName);
+        if (!unsavedAppLook_.empty()) own.look = unsavedAppLook_;
+        own.ApplyTo(host, "+app");
+        ApplyHostAppearanceOverride(host, GetEnvUtf8("ULTRACANVAS_HOST_APPEARANCE"));
+        return host;
+    }
 
+    namespace {
         // The host's word on light text, handed to the render context when
         // it changes - so a strength an application set itself holds until
         // the person changes the setting - and never over
@@ -1200,14 +1206,14 @@ namespace UltraCanvas {
 
     const HostAppearance& UltraCanvasApplicationBase::GetHostAppearance() {
         if (!hostAppearance_.has_value()) {
-            hostAppearance_ = ReadHostAppearance(*this, &UltraCanvasApplicationBase::DetectHostAppearanceNative);
+            hostAppearance_ = ReadHostAppearanceWithSettings();
             ApplyLightTextSetting(hostAppearance_.value());
         }
         return hostAppearance_.value();
     }
 
     void UltraCanvasApplicationBase::RefreshHostAppearance() {
-        HostAppearance fresh = ReadHostAppearance(*this, &UltraCanvasApplicationBase::DetectHostAppearanceNative);
+        HostAppearance fresh = ReadHostAppearanceWithSettings();
         if (hostAppearance_.has_value() && fresh == hostAppearance_.value()) return;
         const bool first = !hostAppearance_.has_value();
         hostAppearance_ = std::move(fresh);
@@ -1232,6 +1238,11 @@ namespace UltraCanvas {
         if (folder.empty()) return;
         settingsWatcher_ = std::make_shared<UltraCanvasSettingsWatcher>();
         settingsWatcher_->Watch("Appearance.conf", [this]() { RefreshHostAppearance(); });
+        // The application's own file too: a second instance of it, or
+        // another program writing it, changes the look here as well.
+        if (const std::string own = AppearanceSettings::FileNameFor(appName); !own.empty()) {
+            settingsWatcher_->Watch(own, [this]() { RefreshHostAppearance(); });
+        }
         const bool native = settingsWatcher_->Start(folder, [this](std::function<void()> task) { PostToUIThread(std::move(task)); });
         if (!native) {
             // No native watch in this build: the stat of a file every five
@@ -1261,6 +1272,34 @@ namespace UltraCanvas {
             hostAppearanceRefreshPending_ = false;
             RefreshHostAppearance();
         });
+    }
+
+    // ===== THE APPLICATION'S OWN LOOK =====
+
+    std::string UltraCanvasApplicationBase::GetAppLook() const {
+        if (!unsavedAppLook_.empty()) return unsavedAppLook_;
+        return AppearanceSettings::LoadFor(appName).look;
+    }
+
+    bool UltraCanvasApplicationBase::SetAppLook(const std::string& look, std::string* error) {
+        if (error) error->clear();
+        if (look != "system" && look != "light" && look != "dark") {
+            if (error) *error = "the look is system, light or dark";
+            return false;
+        }
+        // Only the look line changes: whatever else the file holds stays.
+        AppearanceSettings own = AppearanceSettings::LoadFor(appName);
+        own.look = look;
+        const bool saved = own.SaveFor(appName, error);
+        // Not written (no settings folder, a read-only one): the choice
+        // holds for this run all the same.
+        unsavedAppLook_ = saved || look == "system" ? std::string() : look;
+        debugOutput << "UltraCanvas: the application's own look is " << look
+                    << (saved ? "" : " (not saved)") << std::endl;
+        // The host read again with the choice over it: the theme policy and
+        // the handlers follow when the look changed.
+        if (hostAppearance_.has_value()) RefreshHostAppearance();
+        return saved;
     }
 
     // ===== THE THEME POLICY =====

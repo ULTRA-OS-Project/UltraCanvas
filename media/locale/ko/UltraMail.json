@@ -170,6 +170,7 @@
   "copy in {0}": "{0}의 사본",
   "Copy link": "링크 복사",
   "Copy the code": "코드 복사",
+  "Copy the code {0}": "코드 {0} 복사",
   "Could not fetch mail for {0}: {1}": "{0}의 메일을 가져올 수 없습니다: {1}",
   "Could not read the picture {0}": "그림 {0}을(를) 읽을 수 없습니다",
   "counterfeit goods": "위조품",
@@ -184,6 +185,9 @@
   "Delete the folder \"{0}\" and all the mail in it from the server?": "서버에서 폴더 \"{0}\"과(와) 그 안의 모든 메일을 삭제하시겠습니까?",
   "Delete {n} message for good?": {
     "other": "메시지 {n}개를 완전히 삭제하시겠습니까?"
+  },
+  "deleting {n}…": {
+    "other": "{n}개 삭제 중…"
   },
   "Display - whether a link's address is shown in the status bar or as a tooltip, whether new mail shows a notification on the screen, and whether the folder tree lists the current account or all of them.": "표시 - 링크 주소를 상태 표시줄에 표시할지 툴팁으로 표시할지, 새 메일을 화면 알림으로 표시할지, 폴더 트리에 현재 계정만 표시할지 모든 계정을 표시할지 설정합니다.",
   "Display success in status bar": "상태 표시줄에 성공 표시",
@@ -278,8 +282,10 @@
   "It is not stored anywhere. Forgotten, it cannot be recovered: the mail kept on this computer has to be downloaded again from the mail servers, and the mail passwords entered again. Mail that is only on this computer - the outbox - is lost.": "어디에도 저장되지 않으며 잊으면 복구할 수 없습니다. 이 컴퓨터에 보관된 메일은 메일 서버에서 다시 다운로드하고 메일 암호도 다시 입력해야 합니다. 이 컴퓨터에만 있는 메일(보낼 편지함)은 사라집니다.",
   "It needs the secret key it was encrypted to in your GnuPG keyring.": "GnuPG 키링에 암호화에 사용된 비밀 키가 필요합니다.",
   "Its copy in the Drafts folder could not be deleted yet - the server could not be reached. UltraMail deletes it the next time it does.": "임시 보관함 폴더의 사본을 아직 삭제할 수 없습니다. 서버에 연결할 수 없습니다. UltraMail이 다음에 연결되면 삭제합니다.",
+  "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "목록에는 필터를 통과한 메시지만 표시됩니다. 필터를 유지하시겠습니까, 아니면 모두 다시 표시하시겠습니까?",
   "its terms (\"{0}\")": "그 조건(\"{0}\")",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "정크 및 의심스러운 메일은 그림을 자동으로 불러오지 않습니다. 위의 \"이미지 표시\"로 해당 메시지에 한해 불러올 수 있습니다.",
+  "Keep filter": "필터 유지",
   "Keep UltraMail open": "UltraMail 열어 두기",
   "Known senders: the services on UltraMail's own list (banks, shops, social networks, ...) are asked for their icon once each, from the address on that list.": "알려진 발신자: UltraMail 자체 목록(은행, 상점, 소셜 네트워크 등)에 있는 서비스는 해당 목록의 주소에서 아이콘을 한 번씩 요청합니다.",
   "Last attempt": "마지막 시도",
@@ -308,6 +314,12 @@
   "Mail security…": "메일 보안…",
   "Mail server connection": "메일 서버 연결",
   "Mail you have already read elsewhere, and the first download of a new account, raise no notification.": "다른 곳에서 이미 읽은 메일과 새 계정의 첫 다운로드는 알림을 표시하지 않습니다.",
+  "mail|{n} message": {
+    "other": "메시지 {n}개"
+  },
+  "mail|{n} unread": {
+    "other": "읽지 않음 {n}개"
+  },
   "Mark as Unread": "읽지 않음으로 표시",
   "Message sent to {0}.": "{0}에게 메시지를 보냈습니다.",
   "Message source": "메시지 소스",
@@ -402,6 +414,7 @@
   "Remove them, or switch Encrypt off.": "제거하거나 암호화를 끄세요.",
   "Remove...": "제거...",
   "Replies would not go back to {0} but to {1}.": "답장은 {0}이(가) 아니라 {1}(으)로 전송됩니다.",
+  "Reset filter": "필터 초기화",
   "Restore default": "기본값 복원",
   "Restore default layout": "기본 레이아웃 복원",
   "Restore default view": "기본 보기 복원",
@@ -431,6 +444,7 @@
   "Sender domain: {0}": "발신자 도메인: {0}",
   "Sender icons": "발신자 아이콘",
   "Sender or recipient address": "발신자 또는 수신자 주소",
+  "Sender or recipient: {0}": "발신자 또는 수신자: {0}",
   "Sender: green = contact, blue = business contact, black = new, dark blue = advertisement, orange = spam, red = likely scam": "발신자: 녹색 = 연락처, 파란색 = 비즈니스 연락처, 검은색 = 새 발신자, 진한 파란색 = 광고, 주황색 = 스팸, 빨간색 = 사기 의심",
   "Sending…": "보내는 중…",
   "sends the browser on to {0}": "브라우저를 {0}(으)로 이동시킵니다",
@@ -479,6 +493,7 @@
   "Signed: the recipient can check that it is from you and unchanged": "서명됨: 받는 사람이 내가 보냈고 변경되지 않았음을 확인할 수 있습니다",
   "Signing in to {0} for {1} could not be started.": "{1}의 {0} 로그인을 시작할 수 없습니다.",
   "Signing in to {0} for {1} did not succeed, so its mail cannot be fetched.": "{1}의 {0} 로그인에 실패하여 메일을 가져올 수 없습니다.",
+  "Since {0}": "{0}부터",
   "Size of the selected text, in points": "선택한 텍스트의 크기(포인트)",
   "Social media": "소셜 미디어",
   "soft fail (not authorised, but the domain does not insist)": "소프트 실패(허가되지 않았지만 도메인이 엄격히 요구하지 않음)",
@@ -488,6 +503,7 @@
   "Spam/scam warnings": "스팸/사기 경고",
   "Stop trusting this sender": "이 발신자 신뢰 해제",
   "Subject contains": "제목에 포함",
+  "Subject: {0}": "제목: {0}",
   "Suspicious because of:": "의심스러운 이유:",
   "Suspicious link": "의심스러운 링크",
   "Take every condition off": "모든 조건 해제",
@@ -502,6 +518,7 @@
   "The account was added without a password, so its mail cannot be fetched.": "암호 없이 계정이 추가되어 메일을 가져올 수 없습니다.",
   "The account was added, but its password could not be saved to the credential vault.": "계정을 추가했지만 암호를 자격 증명 보관함에 저장할 수 없습니다.",
   "The account was added, but UltraMail cannot sign in to {0} yet.": "계정을 추가했지만 UltraMail이 아직 {0}에 로그인할 수 없습니다.",
+  "The account {0} has the filter activated \"{1}\".": "계정 {0}에 필터 \"{1}\"이(가) 켜져 있습니다.",
   "The address book could not be opened.": "주소록을 열 수 없습니다.",
   "The address could not be deleted.": "주소를 삭제할 수 없습니다.",
   "The attached page \"{0}\" {1}. A document has no reason to; a page that does is built to steal what you type or to install something.": "첨부된 페이지 \"{0}\"은(는) {1}. 문서라면 그럴 이유가 없습니다. 그렇게 하는 페이지는 입력한 내용을 훔치거나 무언가를 설치하도록 만들어진 것입니다.",
@@ -670,6 +687,7 @@
   "Unsubscribe from mail sent by {0}?": "{0}에서 보낸 메일의 수신을 거부하시겠습니까?",
   "Unsubscribed from {0}.": "{0}의 수신을 거부했습니다.",
   "Unsubscribe…": "수신 거부…",
+  "Until {0}": "{0}까지",
   "Update": "업데이트",
   "Update contacts the server now.": "업데이트는 지금 서버에 연결합니다.",
   "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.": "도구 모음의 업데이트는 항상 즉시 결과를 알려 줍니다. 전혀 연결할 수 없는 서버는 여기 설정과 관계없이 1분마다 다시 시도하며 10분 후에 알립니다.",
@@ -713,6 +731,7 @@
   "{0} (\"{1}\")": "{0} (\"{1}\")",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
+  "{0} to {1}": "{0}~{1}",
   "{0} {1}": "{0} {1}",
   "{0} — {1}, not yet in your address book.": "{0} — {1}, 아직 주소록에 없습니다.",
   "{0}. {1}": "{0}. {1}",

@@ -43,11 +43,17 @@ files and folders to the running viewer, which shows them by the same rule
 the front; a start without arguments just brings it forward
 (`UltraCanvasSingleInstance`). `--help` and `--version` answer on their own.
 
-- **Browsing:** Left / Right arrows (or left / right mouse click on the
-  image) move through the playlist; the folder breadcrumb at the top jumps
-  anywhere in the path.
-- **Slideshow:** toolbar toggle, selectable interval and transition
+- **Browsing:** Left / Right arrows (or a left click on the image) move
+  through the playlist; the folder breadcrumb at the top jumps anywhere in
+  the path.
+- **Slideshow:** toolbar toggle (Space), selectable interval and transition
   (cross-fade, slide, zoom, …); videos and audio auto-advance when they end.
+  While it plays the button shows a pause sign, and a click on the picture
+  pauses it.
+- **Full screen:** the toolbar's full-screen button, **F11**, or *Display >
+  Full screen* in the right-click menu shows the file alone on the whole
+  screen, without the bars; **Escape** leaves it. The right-click menu also
+  browses, starts and pauses the slideshow, and zooms.
 - **Video preview mode:** autoplay with sound (default), muted preview clip,
   or paused still frame — `SetVideoPreviewMode` on the widget.
 - **Drag & drop:** drop a folder to browse it, a file to browse its folder,
@@ -58,6 +64,13 @@ the front; a start without arguments just brings it forward
   slides; **F5** starts the slide show from the first slide (**Shift+F5** from the one shown) - full screen, the
   arrows, Space and Page Up / Down to move, **Escape** to leave. **O** shows
   the outline of the slides instead.
+- **Printing:** the printer button next to Open, or **Ctrl+P**, prints the
+  picture as it is shown (adjustments, turn and mirror applied), a drawing,
+  a PDF (one opened with its password too, from its unlocked pages), a
+  Word / OpenDocument text document or a presentation (one slide per page,
+  hidden slides left out). A picture fills the page, turned to suit it; the
+  button is greyed for videos, sounds, 3D models and the other kinds that do
+  not print yet.
 - **Password-protected files:** a protected PDF, UltraCanvas image or
   presentation (.pptx, .odp) shows
   an **Unlock** button (Enter does the same); its password is kept while

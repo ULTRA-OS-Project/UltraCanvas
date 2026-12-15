@@ -576,4 +576,34 @@ const RoutineInfo* RoutineModel::At(int row) const {
     return &routines_[static_cast<size_t>(row)];
 }
 
+ListDataValue DocumentModel::GetData(const ListIndex& index, ListDataRole role) const {
+    const std::string* document = At(index.row);
+    if (!document) return {};
+    if (role == ListDataRole::ToolTipRole) return OneLineJson(*document, 600);
+    if (role != ListDataRole::DisplayRole) return {};
+    switch (index.column) {
+        case IdField:       return DocumentId(*document);
+        case DocumentField: return OneLineJson(*document, 300);
+        default:            return {};
+    }
+}
+
+ListColumnDef DocumentModel::GetColumnDef(int column) const {
+    switch (column) {
+        case IdField:       return ListColumnDef("_id", 230);
+        case DocumentField: return ListColumnDef("Document", 600);
+        default:            return ListColumnDef("", 80);
+    }
+}
+
+void DocumentModel::Replace(std::vector<std::string> documents) {
+    documents_ = std::move(documents);
+    NotifyDataChanged();
+}
+
+const std::string* DocumentModel::At(int row) const {
+    if (row < 0 || row >= GetRowCount()) return nullptr;
+    return &documents_[static_cast<size_t>(row)];
+}
+
 } // namespace UltraDBAdmin

@@ -21,7 +21,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasCheckbox](../../UltraCanvas/UltraCanvasCheckbox.md)
 - [UltraCanvasImagePerformanceTest](../../UltraCanvas/UltraCanvasImagePerformanceTest.md)
 - [UltraCanvasToolbarExamples](../../UltraCanvas/UltraCanvasToolbarExamples.md)
-- [UltraCanvasSlideshowExamples](../../UltraCanvas/UltraCanvasSlideshowExamples.md)
+- [UltraCanvasAppLookChoice](../../UltraCanvas/UltraCanvasAppLookChoice.md)
 
 ## Creating it
 
@@ -109,6 +109,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent &event) override` |  |
 | `OnThemeChanged` | `void OnThemeChanged(const UltraCanvasTheme& theme) override` | The theme reaches every child |
+| `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` | Its children, and its two scrollbars, which are not among them. |
 | `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
 | `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
 

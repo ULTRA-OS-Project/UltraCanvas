@@ -46,7 +46,7 @@ private:
     std::shared_ptr<UltraCanvasSwitch>   hideSwitch_;
 
     static constexpr long kDialogWidth  = 460;
-    static constexpr long kDialogHeight = 330;
+    static constexpr long kDialogHeight = 372;
 };
 
 } // namespace Authenticator

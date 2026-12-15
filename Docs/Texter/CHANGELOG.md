@@ -1,3 +1,41 @@
+#### 2026-12-13 *1.100*
+- **A tab dropped on another editor window is found by that window's
+  content.** The window under the drop was looked for from the corner of
+  its frame with the size of its content, so the strip of the title bar
+  counted as the editor and the same strip at the bottom did not - on
+  Windows and macOS always, on Linux since the framework reports the
+  frame's corner there too. It is measured from the content's corner now.
+- **At a display scale above 100 % a dropped tab reaches the window under
+  it.** The drop point arrived in the dragging window's logical units and
+  was compared with the other windows' corners in the screen's pixels, so
+  on Linux (X11) and Windows at 150 % or 200 % the tab missed the window it
+  was dropped on and a new window was made instead. The point is turned
+  into the screen's own units first.
+- **A tab dropped on no window opens its new window at the drop point.**
+  The new window appeared wherever the system puts a new window; its
+  frame's corner is now where the tab was let go (the window manager may
+  still shift it to keep it on the screen).
+- **A tab dragged out and let go over its own window stays in it.** It
+  opened a new window even when it was dropped on the editor it came from;
+  it now keeps its place in the tab bar. Dropped on the window's title bar
+  or beside the window it still opens a new window.
+
+#### 2026-12-12 *1.99*
+- **View > Theme: System, Light or Dark for UltraTexter alone.** The theme followed the desktop, and
+  Toggle Theme wrote the desktop-wide `Appearance.conf` - it switched every UltraCanvas application.
+  The new submenu and Toggle Theme now set UltraTexter's own look (`Appearance.UltraTexter.conf`, the
+  framework's `SetAppLook`): it applies at once, is kept for the next start and leaves the other
+  applications as they are. System goes back to following the desktop.
+
+#### 2026-12-11 *1.98*
+- **Go to Line is the library's dialog.** It looks and works as before, with
+  one difference: an answer that is not a line number (letters, or nothing)
+  leaves the dialog open with the text selected, where it used to go to line
+  1. Texter's own dialogs file (`UltraCanvasTextEditorDialogs`) is gone; the
+  dialog is `UltraCanvasGoToLineDialog` in the framework.
+- **Go to Line brings the status bar up to date.** The caret moved to the
+  line asked for, but the status bar kept showing the line it came from.
+
 #### 2026-12-05 *1.97*
 - **Info > About UltraTexter no longer cuts off its feature list** when a
   translation runs longer than the English (German wrapped a line, and the

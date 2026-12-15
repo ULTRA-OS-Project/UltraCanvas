@@ -1,5 +1,10 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.19.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme set the punctuation, assembly and
+//                 register colours (black, unreadable on a dark ground, until now); ApplyLightTheme
+//                 puts them and the default colour back to black after the dark preset
+// Version: 3.18.1 - AppendText records no undo step and drops the history it made wrong: a
+//                  build log saved a full copy of its text per line appended, up to 100
 // Version: 3.18.0 - accessibility: in Markdown mode the text is read as rendered (markup gone,
 //                  list markers, cells between tabs, alt text), headings and list items as
 //                  attributes; spelling errors are misspelled runs; the text change is told
@@ -807,6 +812,8 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::InsertText(const std::string& textToInsert) {
         if (isReadOnly) return;
 
+        // Typing over a selection is one step, the deletion with it.
+        EditStep step(*this, TextEditKind::Typing, textToInsert);
         SaveState();
         if (HasSelection()) {
             DeleteSelection();
@@ -880,7 +887,17 @@ namespace UltraCanvas {
         ClearSelection();
         int last = std::max(0, GetLineCount() - 1);
         cursorPosition = LineColumnIndex{last, GetLineVisibleLength(last)};
+        // The program's text, not an edit of the person's: no undo step.
+        // InsertText saved one - a full copy of the text - for every line a
+        // log or a build output appended, up to 100 of them. A step from
+        // before the append would take the appended text away with it when
+        // undone, so the history goes as well (an output panel has none).
+        undoStack.clear();
+        redoStack.clear();
+        editRunOpen = false;   // no run to join across the append
+        recordingUndo = false;
         InsertText(text);
+        recordingUndo = true;
         isReadOnly = wasReadOnly;
     }
 
@@ -893,7 +910,7 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::InsertNewLine() {
         if (isReadOnly) return;
 
-        SaveState();
+        SaveState(TextEditKind::Typing, "\n");
         int line = cursorPosition.lineIndex;
         int col  = cursorPosition.columnIndex;
 
@@ -936,9 +953,11 @@ namespace UltraCanvas {
         if (isReadOnly) return;
         if (cursorPosition.lineIndex == 0 && cursorPosition.columnIndex == 0) return;
 
-        SaveState();
         int line = cursorPosition.lineIndex;
         int col  = cursorPosition.columnIndex;
+        SaveState(TextEditKind::Delete,
+                  col > 0 && line < static_cast<int>(lines.size()) ? utf8_char_at(lines[line], col - 1)
+                                                                  : std::string("\n"));
 
         if (col > 0) {
             utf8_erase(lines[line], col - 1, 1);
@@ -967,9 +986,11 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::DeleteCharacterForward() {
         if (isReadOnly) return;
 
-        SaveState();
         int line = cursorPosition.lineIndex;
         int col  = cursorPosition.columnIndex;
+        SaveState(TextEditKind::Delete,
+                  line < static_cast<int>(lines.size()) && col < GetLineVisibleLength(line)
+                      ? utf8_char_at(lines[line], col) : std::string("\n"));
 
         if (line < static_cast<int>(lines.size())) {
             int vis = GetLineVisibleLength(line);
@@ -994,7 +1015,7 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::DeleteSelection() {
         if (!HasSelection() || isReadOnly) return;
 
-        SaveState();
+        SaveState(TextEditKind::Delete, GetSelectedText());
         // Lexicographic ordering on (lineIndex, columnIndex).
         LineColumnIndex a = selectionStart, b = selectionEnd;
         if (a.lineIndex > b.lineIndex ||
@@ -1575,6 +1596,7 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::CutSelection() {
         if (!HasSelection() || isReadOnly) return;
 
+        EditStep step(*this, TextEditKind::Cut, GetSelectedText());
         CopySelection();
         DeleteSelection();
     }
@@ -1585,6 +1607,7 @@ namespace UltraCanvas {
         std::string clipboardText;
         auto result = GetClipboardText(clipboardText);
         if (result && !clipboardText.empty()) {
+            EditStep step(*this, TextEditKind::Paste, clipboardText);
             InsertText(clipboardText);
         }
     }
@@ -2644,27 +2667,35 @@ namespace UltraCanvas {
             case UCKeys::PageDown:
                 MoveCursorPageDown(event.shift);
                 break;
-            case UCKeys::Backspace:
+            case UCKeys::Backspace: {
+                // A run of Backspace is one step, its text in front.
+                EditStep step(*this, TextEditKind::Delete, {}, {}, /*join*/true, /*prepend*/true);
                 if (HasSelection()) DeleteSelection();
                 else DeleteCharacterBackward();
                 break;
+            }
             case UCKeys::Delete:
                 if (!event.shift && event.ctrl && !event.alt) {
                     CutSelection();
-                } else if (HasSelection()) {
-                    DeleteSelection();
                 } else {
-                    DeleteCharacterForward();
+                    EditStep step(*this, TextEditKind::Delete, {}, {}, /*join*/true);
+                    if (HasSelection()) DeleteSelection();
+                    else DeleteCharacterForward();
                 }
                 break;
-            case UCKeys::Enter:
+            case UCKeys::Enter: {
+                // A new line joins the typing before it; Enter over a
+                // selection replaces it in the same step.
+                EditStep step(*this, TextEditKind::Typing, "\n", {}, /*join*/true);
                 if (HasSelection()) DeleteSelection();
                 if (!IsMarkdownHybridMode() || !TryContinueMarkdownList()) {
                     InsertNewLine();
                 }
                 break;
+            }
             case UCKeys::Tab:
                 if (!event.alt && !event.ctrl && !event.shift) {
+                    EditStep step(*this, TextEditKind::Typing, "\t", {}, /*join*/true);
                     if (HasSelection()) DeleteSelection();
                     InsertTab();
                 } else {
@@ -2740,6 +2771,9 @@ namespace UltraCanvas {
                 insertTxt = charStr;
             }
             if (!event.text.empty()) {
+                // Typing over a selection is one step; typing goes on in the
+                // step before it a word at a time.
+                EditStep step(*this, TextEditKind::Typing, event.text, {}, /*join*/true);
                 if (HasSelection()) {
                     DeleteSelection();
                 }
@@ -3352,14 +3386,82 @@ namespace UltraCanvas {
     }
 // ===== UNDO/REDO =====
 
-    void UltraCanvasTextArea::SaveState() {
+    UltraCanvasTextArea::TextState UltraCanvasTextArea::CurrentState() const {
         TextState state;
         state.text           = textContent;
         state.cursorPosition = cursorPosition;
         state.selectionStart = selectionStart;
         state.selectionEnd   = selectionEnd;
+        return state;
+    }
 
-        undoStack.push_back(state);
+    namespace {
+        bool IsSpaceText(const std::string& t) {
+            return !t.empty() && (t[0] == ' ' || t[0] == '\t' || t[0] == '\n' || t[0] == '\r');
+        }
+        bool EndsInSpace(const std::string& t) {
+            return !t.empty() && (t.back() == ' ' || t.back() == '\t' || t.back() == '\n' || t.back() == '\r');
+        }
+    } // namespace
+
+    UltraCanvasTextArea::EditStep::EditStep(UltraCanvasTextArea& a, TextEditKind kind,
+                                            const std::string& text, const std::string& replacement,
+                                            bool join, bool prepend)
+            : area(a) {
+        if (area.editStepDepth++ > 0) return;   // inside another action: that one is the step
+        area.editStepSaved   = false;
+        area.editStepKind    = kind;
+        area.editStepText    = text;
+        area.editStepReplacement = replacement;
+        area.editStepJoin    = join;
+        area.editStepPrepend = prepend;
+    }
+
+    UltraCanvasTextArea::EditStep::~EditStep() {
+        if (--area.editStepDepth > 0 || !area.editStepSaved) return;
+        // A run of typing or deleting goes on from where this left the caret.
+        const bool runs = area.editStepKind == TextEditKind::Typing ||
+                          area.editStepKind == TextEditKind::Delete;
+        area.editRunOpen      = runs && area.editStepJoin && !area.undoStack.empty();
+        area.editRunStackSize = area.undoStack.size();
+        area.editRunEnd       = area.cursorPosition;
+    }
+
+    void UltraCanvasTextArea::SaveState(TextEditKind kind, const std::string& text,
+                                        const std::string& replacement) {
+        if (!recordingUndo) return;   // AppendText: the program's text
+        if (editStepDepth > 0) {
+            if (editStepSaved) return;            // this action has its step
+            editStepSaved = true;
+            kind = editStepKind;
+            const std::string joined = editStepText.empty() ? text : editStepText;
+            // Join the run the last keystroke left: same kind, caret where it
+            // stopped, nothing selected and nothing undone since; a word typed
+            // after a space starts a step of its own.
+            if (editStepJoin && editRunOpen && !undoStack.empty() &&
+                editRunStackSize == undoStack.size() && redoStack.empty() &&
+                undoStack.back().kind == kind && !HasSelection() &&
+                cursorPosition.lineIndex == editRunEnd.lineIndex &&
+                cursorPosition.columnIndex == editRunEnd.columnIndex &&
+                !(kind == TextEditKind::Typing && EndsInSpace(undoStack.back().editText) &&
+                  !IsSpaceText(joined))) {
+                std::string& run = undoStack.back().editText;
+                run = editStepPrepend ? joined + run : run + joined;
+                return;
+            }
+            TextState state = CurrentState();
+            state.kind = kind;
+            state.editText = joined;
+            state.editReplacement = editStepReplacement.empty() ? replacement : editStepReplacement;
+            undoStack.push_back(std::move(state));
+        } else {
+            TextState state = CurrentState();
+            state.kind = kind;
+            state.editText = text;
+            state.editReplacement = replacement;
+            undoStack.push_back(std::move(state));
+            editRunOpen = false;
+        }
         if (undoStack.size() > maxUndoStackSize) {
             undoStack.erase(undoStack.begin());
         }
@@ -3367,45 +3469,105 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTextArea::Undo() {
-        if (editingMode == TextAreaEditingMode::Hex) { HexUndo(); return; }
-        if (undoStack.empty()) return;
-
-        TextState currentState;
-        currentState.text           = textContent;
-        currentState.cursorPosition = cursorPosition;
-        currentState.selectionStart = selectionStart;
-        currentState.selectionEnd   = selectionEnd;
-        redoStack.push_back(currentState);
-
-        TextState previousState = undoStack.back();
-        undoStack.pop_back();
-
-        SetText(previousState.text);
-        SetCursorPosition(previousState.cursorPosition);
-        selectionStart   = previousState.selectionStart;
-        selectionEnd     = previousState.selectionEnd;
-        RequestRedraw();
+        Undo(1);
     }
 
     void UltraCanvasTextArea::Redo() {
-        if (editingMode == TextAreaEditingMode::Hex) { HexRedo(); return; }
-        if (redoStack.empty()) return;
+        Redo(1);
+    }
 
-        TextState currentState;
-        currentState.text           = textContent;
-        currentState.cursorPosition = cursorPosition;
-        currentState.selectionStart = selectionStart;
-        currentState.selectionEnd   = selectionEnd;
-        undoStack.push_back(currentState);
+    void UltraCanvasTextArea::Undo(int steps) {
+        if (editingMode == TextAreaEditingMode::Hex) {
+            for (int i = 0; i < steps && CanUndo(); ++i) HexUndo();
+            return;
+        }
+        if (steps <= 0 || undoStack.empty()) return;
+        editRunOpen = false;
 
-        TextState nextState = redoStack.back();
-        redoStack.pop_back();
-
-        SetText(nextState.text);
-        SetCursorPosition(nextState.cursorPosition);
-        selectionStart   = nextState.selectionStart;
-        selectionEnd     = nextState.selectionEnd;
+        // Each step undone goes to the redo stack as the state it left,
+        // carrying the edit that made it; the text is set once.
+        TextState current = CurrentState();
+        for (int i = 0; i < steps && !undoStack.empty(); ++i) {
+            TextState previous = std::move(undoStack.back());
+            undoStack.pop_back();
+            current.kind            = previous.kind;
+            current.editText        = previous.editText;
+            current.editReplacement = previous.editReplacement;
+            redoStack.push_back(std::move(current));
+            current = std::move(previous);
+        }
+        SetText(current.text);
+        SetCursorPosition(current.cursorPosition);
+        selectionStart = current.selectionStart;
+        selectionEnd   = current.selectionEnd;
+        // SetText reported the caret at the start; a status bar's Line / Col
+        // follow the caret to where it was put back.
+        if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
         RequestRedraw();
+    }
+
+    void UltraCanvasTextArea::Redo(int steps) {
+        if (editingMode == TextAreaEditingMode::Hex) {
+            for (int i = 0; i < steps && CanRedo(); ++i) HexRedo();
+            return;
+        }
+        if (steps <= 0 || redoStack.empty()) return;
+        editRunOpen = false;
+
+        TextState current = CurrentState();
+        for (int i = 0; i < steps && !redoStack.empty(); ++i) {
+            TextState next = std::move(redoStack.back());
+            redoStack.pop_back();
+            current.kind            = next.kind;
+            current.editText        = next.editText;
+            current.editReplacement = next.editReplacement;
+            undoStack.push_back(std::move(current));
+            current = std::move(next);
+        }
+        SetText(current.text);
+        SetCursorPosition(current.cursorPosition);
+        selectionStart = current.selectionStart;
+        selectionEnd   = current.selectionEnd;
+        // SetText reported the caret at the start; a status bar's Line / Col
+        // follow the caret to where it was put back.
+        if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
+        RequestRedraw();
+    }
+
+    namespace {
+        // At most 60 characters, cut with an ellipsis.
+        std::string ShortEditText(const std::string& text) {
+            const size_t limit = 60;
+            size_t chars = 0, i = 0;
+            while (i < text.size()) {
+                if (chars == limit) return text.substr(0, i) + "\xE2\x80\xA6";
+                const unsigned char c = static_cast<unsigned char>(text[i]);
+                i += c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : 4;
+                ++chars;
+            }
+            return text;
+        }
+
+        template <typename Stack>
+        std::vector<TextEditStep> StepsOf(const Stack& stack, size_t maxSteps) {
+            std::vector<TextEditStep> steps;
+            for (auto it = stack.rbegin(); it != stack.rend(); ++it) {
+                if (maxSteps && steps.size() == maxSteps) break;
+                steps.push_back(TextEditStep{it->kind, ShortEditText(it->editText),
+                                             ShortEditText(it->editReplacement)});
+            }
+            return steps;
+        }
+    } // namespace
+
+    std::vector<TextEditStep> UltraCanvasTextArea::GetUndoSteps(size_t maxSteps) const {
+        if (editingMode == TextAreaEditingMode::Hex) return {};
+        return StepsOf(undoStack, maxSteps);
+    }
+
+    std::vector<TextEditStep> UltraCanvasTextArea::GetRedoSteps(size_t maxSteps) const {
+        if (editingMode == TextAreaEditingMode::Hex) return {};
+        return StepsOf(redoStack, maxSteps);
     }
 
     bool UltraCanvasTextArea::CanUndo() const {
@@ -3534,6 +3696,11 @@ namespace UltraCanvas {
         style.tokenStyles.preprocessorStyle.color = {0xb5, 0x89, 0xbd, 255};
         style.tokenStyles.builtinStyle.color = {0x4c, 0xbb, 0xc9, 255};
         style.tokenStyles.defaultStyle.color = {210, 210, 210, 255};
+        // Left at TokenStyle's black, these vanished on the dark ground: the
+        // ',' ';' '?' ':' of every line, and an assembly listing whole.
+        style.tokenStyles.punctuationStyle.color = {210, 210, 210, 255};
+        style.tokenStyles.assemblyStyle.color = {0x4c, 0xbb, 0xc9, 255};
+        style.tokenStyles.registerStyle.color = {0x9c, 0xdc, 0xfe, 255};
 
         SetMarkdownStyle(MarkdownHybridStyle::DarkMode());
         RequestRedraw();
@@ -3568,6 +3735,11 @@ namespace UltraCanvas {
         style.tokenStyles.constantStyle.color = {0, 0, 128, 255};
         style.tokenStyles.preprocessorStyle.color = {64, 128, 128, 255};
         style.tokenStyles.builtinStyle.color = {128, 0, 255, 255};
+        // Back from the dark preset's light greys (black, TokenStyle's own).
+        style.tokenStyles.defaultStyle.color = {0, 0, 0, 255};
+        style.tokenStyles.punctuationStyle.color = {0, 0, 0, 255};
+        style.tokenStyles.assemblyStyle.color = {0, 0, 0, 255};
+        style.tokenStyles.registerStyle.color = {0, 0, 0, 255};
 
         SetMarkdownStyle(MarkdownHybridStyle::Default());
     }
@@ -3756,6 +3928,8 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::ReplaceText(const std::string& findText, const std::string& replaceText, bool all) {
         if (findText.empty()) return;
 
+        // One step, however many matches, and the deletion and insertion with it.
+        EditStep step(*this, all ? TextEditKind::ReplaceAll : TextEditKind::Replace, findText, replaceText);
         SaveState();
         int replaceLen = utf8_length(replaceText);
 
@@ -4106,7 +4280,7 @@ namespace UltraCanvas {
         const int start = AutoCompleteWordStart();
         if (start < 0) return;
         SetSelection(LineColumnIndex{cursorPosition.lineIndex, start}, cursorPosition);
-        InsertText(chosen);
+        InsertText(chosen);   // one step: the word typed so far goes with it
         SetFocus(true);
         RequestRedraw();
     }
@@ -4153,7 +4327,7 @@ namespace UltraCanvas {
             (a.lineIndex == b.lineIndex && a.columnIndex > b.columnIndex)) std::swap(a, b);
         int startLine = a.lineIndex, endLine = b.lineIndex;
 
-        SaveState();
+        SaveState(TextEditKind::Indent);
         std::string indent(tabSize, ' ');
         for (int i = startLine; i <= endLine; ) {
             lines[i].insert(0, indent);
@@ -4173,7 +4347,7 @@ namespace UltraCanvas {
             (a.lineIndex == b.lineIndex && a.columnIndex > b.columnIndex)) std::swap(a, b);
         int startLine = a.lineIndex, endLine = b.lineIndex;
 
-        SaveState();
+        SaveState(TextEditKind::Outdent);
         
         for (int i = startLine; i <= endLine; i++) {
             int spacesToRemove = 0;
@@ -5336,6 +5510,7 @@ namespace UltraCanvas {
         style.scrollbarTrackColor = r.panel;
         style.scrollbarColor = r.lineStrong;
         style.tokenStyles.defaultStyle.color = r.ink;
+        style.tokenStyles.punctuationStyle.color = r.ink;
         RequestRedraw();
     }
 } // namespace UltraCanvas

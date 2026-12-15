@@ -99,12 +99,28 @@ before it when the filesystem goes away); both arrive whether or not they were
 asked for. `IN_Q_OVERFLOW` is deliberately *not* a failure: events were lost,
 but the watch is alive and a rescan covers it.
 
+## A drive being removed
+
+A watch on Windows is also a handle on the **drive**, and an open handle vetoes
+"Safely remove" - Windows' own, Explorer's, UltraFiler's - so a file display
+left on a USB stick used to keep it from being removed. The Windows backend
+therefore registers its handle for the drive's removal events
+(`CM_Register_Notification`): asked whether the drive may go, it closes the
+handle and lets the removal proceed; if the removal is then refused it opens
+the folder again and reports one change, since what happened meanwhile went
+unseen; if the drive goes, the watch is over and `onFailed` runs, as for a
+stick pulled out. Every UltraCanvas program gets this from the watcher
+without doing anything.
+
+FSEvents (macOS) keeps nothing open in the process and inotify (Linux) does
+not hold a mount, so neither ever stands in the way of a removal.
+
 ## Backends
 
 | Platform | Backend |
 |---|---|
 | Linux, BSD | `inotify` — one watch on the directory, a thread waiting on the queue and a self-pipe so `Stop()` wakes it immediately |
-| Windows | `ReadDirectoryChangesW` — overlapped, on a directory handle opened with `FILE_SHARE_DELETE`, so the watched folder itself can be renamed or deleted; for what the handle still blocks, see [*Letting go of a folder about to change*](#letting-go-of-a-folder-about-to-change) |
+| Windows | `ReadDirectoryChangesW` — overlapped, on a directory handle opened with `FILE_SHARE_DELETE`, so the watched folder itself can be renamed or deleted; for what the handle still blocks, see [*Letting go of a folder about to change*](#letting-go-of-a-folder-about-to-change); the handle lets go of a drive being removed ([*A drive being removed*](#a-drive-being-removed)) |
 | macOS | FSEvents — a stream on the folder, delivered on a private serial dispatch queue; events for subfolders are dropped, so it answers for this folder only like the others |
 | Android, WebAssembly | none yet — `Watch()` returns false and the caller polls |
 
@@ -123,7 +139,7 @@ alive and a rescan covers them.
 Platform code lives under `UltraCanvas/OS/<Platform>/`; the core file holds no
 operating system calls at all. A platform is wired up by dropping its backend
 there and adding it to the `ULTRACANVAS_HAS_NATIVE_FOLDER_WATCH` condition in
-the **top-level** `CMakeLists.txt`. That decision has to be made above the
+`cmake/UltraCanvasPlatformFeatures.cmake`. That decision has to be made above the
 subdirectories because the library and `Tests/` both consume it: without the
 define the core file compiles a null-returning fallback, so the two scopes
 disagreeing is a duplicate symbol at link time in one direction and a missing

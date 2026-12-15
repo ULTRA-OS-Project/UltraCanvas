@@ -1,3 +1,19 @@
+#### 2026-12-13 *0.1.3*
+- **A dark look.** Under a dark desktop, or with Settings > Theme set to
+  Dark, SmartHome Center kept its light canvas, white cards and pale tiles.
+  The window, the sidebar, the device tiles and their tints (lit, heating,
+  open, alarm), the stats, the inspector, the scene cards and the editor,
+  the tables, the two charts (ground, grid, axes and labels), the switches,
+  sliders, fields and buttons now take the theme's colours under a dark
+  look, and the whole window changes at once when the look does - also back
+  to light, which no longer loses the design's colours after a change. On
+  the Network page the map's ground, its legend, the layout selector and
+  the count follow as well; the device cards the map shows when zoomed in
+  are the SmartHome module's and stay white. The light look is unchanged.
+
+#### 2026-12-12 *0.1.2*
+- **A theme of its own: System, Light or Dark.** A Theme card on the Settings page. System follows the desktop, Light and Dark hold for SmartHome Center alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-10-22 *0.1.1*
 - **A Network page.** The navigation gains *Network*: the module's map of
   the radios (`SmartHomeNetworkTopology`), every device a card with its

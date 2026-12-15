@@ -121,7 +121,8 @@ cancel the work when the element goes away.
 | `type` | the `UCEventType` (below) |
 | `pointer`, `pointerWindow`, `pointerGlobal` | position in element, window and screen coordinates |
 | `button` | `UCMouseButton::Left`, `Middle`, `Right` ... |
-| `wheelDelta` | wheel or zoom delta |
+| `wheelDelta` | wheel or zoom delta, in whole steps: never 0 on a wheel event |
+| `wheelNotches` | how far the wheel or the touchpad really moved, in notches and fractions of one, where the platform measures it (Windows, macOS); 0 elsewhere - go by `wheelDelta` then. For a handler that moves by an amount, such as a zoom ([`UltraCanvasWheelZoomStep`](../UltraCanvas/UltraCanvasSmoothScroll.md#a-touchpad-is-not-a-wheel)) |
 | `virtualKey`, `nativeKeyCode`, `character`, `text` | the key: cross-platform `UCKeys`, the platform code, the character, the typed / IME text |
 | `ctrl`, `shift`, `alt`, `meta` | modifier keys |
 | `compositionCursor` | IME pre-edit caret (with `TextComposition`) |
@@ -236,5 +237,26 @@ may make to reach the UI.
 Elements receive `DragEnter` / `DragOver` / `DragLeave` / `Drop` with the
 payload in `dragData` / `droppedFiles`. Dragging files *out* of the
 application is `window->StartNativeFileDrag(paths, onFinished)`.
+
+Files dragged in from another program arrive on every desktop platform:
+XDND on X11, the data device on Wayland, OLE on Windows, and the content
+view's `NSDraggingDestination` on macOS (files from the Finder or any
+program that drags file URLs). `Drop` carries their UTF-8 paths in
+`droppedFiles` and the pointer in window coordinates; it goes to the element
+under the pointer and up through its parents, and a window's
+`InstallEventFilter(id, fn, {UCEventType::Drop})` sees it before any of them.
+
+On macOS a program may drag a file it only *promises* - a picture out of
+Safari or Photos, an attachment out of Mail. Such files are written into a
+folder of the drop's own in the user's temporary folder first, and `Drop`
+follows when they are there (at the latest 30 seconds after the drop, with
+those that arrived), so a handler sees paths like any other; the system
+empties that folder in its own time, so a handler that wants to keep a file
+copies it.
+
+`StartNativeFileDrag` is implemented on X11, Wayland, Windows and macOS;
+`onFinished(accepted, moved)` says whether a target took the files and
+whether it moved them. `StartNativeSaveDrag` (a file still to be saved) has
+no macOS implementation.
 
 Next: [Styling and themes](Styling-And-Themes.md)

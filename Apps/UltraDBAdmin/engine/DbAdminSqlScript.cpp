@@ -151,10 +151,36 @@ ScriptSummary SummarizeMysql(const std::string& script) {
     return summary;
 }
 
+// A SQL Server script: its GO batches, each run as one unit. A batch need
+// not end its statements with ';', so what it does is read from every
+// statement's first word the ';' split finds, and a transaction of its own
+// from BEGIN TRAN / COMMIT / ROLLBACK anywhere in it.
+ScriptSummary SummarizeMssql(const std::string& script) {
+    ScriptSummary summary;
+    for (const auto& batch : UltraDb_MssqlScriptBatches(script)) {
+        ++summary.statements;
+        std::vector<SqlToken> tokens;
+        std::string error;
+        if (!CodeTokens(script.substr(batch.begin, batch.end - batch.begin), tokens, error)) continue;
+        for (size_t i = 0; i < tokens.size(); ++i) {
+            if (tokens[i].kind != SqlToken::Kind::Word) continue;
+            const std::string word = Upper(tokens[i].text);
+            const bool tran = i + 1 < tokens.size() &&
+                              (IsWord(tokens[i + 1], "TRAN") || IsWord(tokens[i + 1], "TRANSACTION"));
+            if ((word == "BEGIN" && tran) || word == "COMMIT" || word == "ROLLBACK" || (word == "SAVE" && tran))
+                summary.ownTransactions = true;
+        }
+        for (const auto& [start, end] : SplitTokens(tokens))
+            if (tokens[start].kind == SqlToken::Kind::Word) CountRisky(summary, Upper(tokens[start].text));
+    }
+    return summary;
+}
+
 } // namespace
 
 ScriptSummary SummarizeScript(SqlEngine engine, const std::string& script) {
     if (engine == SqlEngine::MySql) return SummarizeMysql(script);
+    if (engine == SqlEngine::SqlServer) return SummarizeMssql(script);
     ScriptSummary summary;
     summary.unsupported = NeedsPsql(script);
     if (!summary.unsupported.empty()) return summary;
@@ -181,6 +207,12 @@ ScriptSummary SummarizeScript(SqlEngine engine, const std::string& script) {
 
 std::vector<StatementSpan> StatementSpans(SqlEngine engine, const std::string& script) {
     std::vector<StatementSpan> spans;
+    // SQL Server runs a batch as one unit: the caret's statement is its batch.
+    if (engine == SqlEngine::SqlServer) {
+        for (const auto& batch : UltraDb_MssqlScriptBatches(script))
+            spans.push_back({batch.begin, batch.end, batch.terminatorEnd});
+        return spans;
+    }
     if (engine == SqlEngine::MySql) {
         for (const auto& statement : UltraDb_MysqlScriptStatements(script))
             spans.push_back({statement.begin, statement.end, statement.terminatorEnd});
@@ -214,6 +246,10 @@ bool StatementAt(SqlEngine engine, const std::string& script, size_t offset, Sta
 
 std::string ExplainSql(SqlEngine engine, const std::string& statement) {
     // Never EXPLAIN ANALYZE: that runs the statement, an UPDATE included.
+    // SQL Server has no EXPLAIN: its plan is a session setting
+    // (SET SHOWPLAN_ALL ON) that would outlive a failed statement on the
+    // console's session - not offered there.
+    if (engine == SqlEngine::SqlServer) return std::string();
     return (engine == SqlEngine::Sqlite ? "EXPLAIN QUERY PLAN " : "EXPLAIN ") + statement;
 }
 

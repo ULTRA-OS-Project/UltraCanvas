@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 år",
   "Aa  Case": "Aa  Store/små",
+  "After copying an entry": "Efter kopiering af et element",
   "Classic: the picture floating over the list": "Klassisk: billedet svæver over listen",
   "Clear clipboard history": "Ryd udklipsholderens historik",
   "Clear history…": "Ryd historik…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Billede fra udklipsholder",
   "Clipboard image {0}x{1}": "Billede fra udklipsholder {0}x{1}",
   "Clipboard text": "Tekst fra udklipsholder",
+  "Close the window": "Luk vinduet",
   "Could not copy {n} file to {0}:": {
     "one": "Kunne ikke kopiere {n} fil til {0}:",
     "other": "Kunne ikke kopiere {n} filer til {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Behold højst",
   "Keep the original entry as well": "Behold også den oprindelige post",
   "Keep the text without its formatting": "Behold teksten uden formatering",
+  "Keep the window open": "Hold vinduet åbent",
   "kept for a time|For": "I",
   "kept for {0}": "gemt i {0}",
   "Largest copy kept": "Største kopi, der gemmes",
@@ -39,6 +42,7 @@
   "Links": "Links",
   "lower case": "små bogstaver",
   "Make the text one line": "Gør teksten til én linje",
+  "Minimize the window": "Minimer vinduet",
   "Modern: a pane on the right, with its info line": "Moderne: et panel til højre med sin infolinje",
   "More": "Mere",
   "Move the files to": "Flyt filerne til",

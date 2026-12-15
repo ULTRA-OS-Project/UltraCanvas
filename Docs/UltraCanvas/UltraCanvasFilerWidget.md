@@ -56,6 +56,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Desktop entries (.desktop)](#desktop-entries-desktop)
   - [macOS shortcuts and application bundles](#macos-shortcuts-and-application-bundles)
   - [What the host sees](#what-the-host-sees)
+  - [Files not on the device (iOS)](#files-not-on-the-device-ios)
 - [Selection info bar](#selection-info-bar)
   - [Showing the line in the host's status bar](#showing-the-line-in-the-hosts-status-bar)
 - [Files in use](#files-in-use)
@@ -109,6 +110,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
+- [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
 - [Callbacks](#callbacks)
 - [Styling](#styling)
 - [Demo](#demo)
@@ -595,7 +597,12 @@ Notes:
 - **Compress** is a submenu of archive formats (ZIP, 7-Zip, TAR, TAR+gzip,
   TAR+bzip2, TAR+xz, TAR+Zstd). Picking one opens a modal compress dialog
   showing the archive's file-type icon, an editable file name with the chosen
-  extension fixed beside it, and the destination folder as smaller text. The
+  extension fixed beside it, and the destination folder under it in smaller
+  text, as breadcrumbs like the file questions' places (*Location:* / › tmp ›
+  **Downloads**: the folder itself bold, the middle folders of a long path
+  giving way to an ellipsis). The drag hint above the field wraps onto a
+  second line where a translation needs it, and each button is as wide as its
+  label (*Komprimieren*). The
   name field is a real `UltraCanvasTextInput`, like the inline rename editor,
   so it has a caret, click-to-position, selection, clipboard and undo; it opens
   with the suggested name selected, so typing replaces it. The suggestion is
@@ -1122,6 +1129,20 @@ the same code (`UltraCanvasDiskCache.h`), that expires the "Open with" handler
 icons — two caches orphaned by the same kinds of event should not expire on
 two different rules.
 
+**A copy, a move or a rename takes the thumbnails along.** When the widget
+pastes (copy or cut) or renames an entry, it calls
+`ThumbnailDiskCache::CarryOver(from, to, moved)` once the file is in place.
+The cache writes what it holds for the old path again under the new one, so
+the copy shows at once instead of being decoded a second time. A folder
+carries every file in it, at most 5000. The entries carried are those of the
+sizes thumbnails were asked for at in this run (an entry is found by its path
+and its size). Only an entry drawn from the bytes that went is carried: for a
+copy, the source must be unchanged since the entry was made and the same size
+as the copy; for a move, the entry must be the size of the moved file, and
+the old entries go. The copy keeps its own modification time in its entry, so
+it stays valid as long as the file is not changed. A host with its own copy
+code (an archive extraction, a download) can call it the same way.
+
 | Call | Does |
 |---|---|
 | `SetThumbnailDiskCacheEnabled(bool)` | On by default. Off stops reading and writing; what is on disk is left to expire on its own, so switching back on costs nothing |
@@ -1249,6 +1270,19 @@ and `FilerEntry::linkDisplayName` carry the result to the application.
 target is not here, or is not a file at all (a shell item, a web address) — so
 an application that can run Windows programs itself (`onFileActivated`) uses
 it to launch the real target.
+
+### Files not on the device (iOS)
+
+iCloud Drive keeps a file it has not downloaded as a hidden stand-in,
+`.Report.pdf.icloud`. On iOS the view lists it as `Report.pdf`, with the size
+the stand-in records, and sets `FilerEntry::notDownloaded`. Opening it —
+double-click, Enter, *Open with* the default application — downloads it first
+(`FolderAccess::Download`, with the busy pointer), lists the folder again and
+then opens it, through `onFileActivated` as any file; the entry the host
+receives has `notDownloaded` false. A file some other provider lists under
+its own name before fetching it (`FolderAccess::NeedsDownload`) is fetched the
+same way. A failure goes to `onError`. See
+[`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
 
 Because an icon is the file's identity rather than a courtesy preview, it is
 held apart from the content thumbnails: the two have **separate memory
@@ -1536,10 +1570,13 @@ filer->remoteDownload = [drives](const std::string& folderPath,
 - **Each entry carries its own `isDirectory`**, which is what lets a backend
   pick the right call (FTP's `DELE` against `RMD`) without a probe per entry.
 - `remoteRename` takes a **bare name**: a rename in place, never a move.
-- A remote **new folder** cannot go straight into rename mode the way a local
-  one does — the entry does not exist until the server has answered and the
-  refresh has landed. The widget names it from the listing on screen
-  (`UniqueRemoteChildName`) and the user renames it afterwards.
+- A remote **new folder** goes into rename mode once it is on screen. The
+  entry does not exist until the server has answered and the refresh has
+  landed, so the widget names it from the listing on screen
+  (`UniqueRemoteChildName`), remembers that name, and starts the rename when
+  a listing of the same folder shows it — within 30 seconds, while the view
+  is still on that folder and no other rename is open. A drive that answers
+  later than that leaves the folder under its first name.
 - **Left unset, the matching command refuses** rather than reaching
   `std::filesystem` with a path that resolves to nothing, which would fail
   with an error about a missing file instead of an answer about where it was
@@ -1558,7 +1595,30 @@ filer->remoteDownload = [drives](const std::string& folderPath,
   skip every path `isRemotePath` claims: no decoder can open
   `ultracloud://...`, and a video grab would wait out its timeout before
   giving up. A thumbnail the host supplies as a local file
-  (`FilerEntry::thumbnailPath`) is still shown.
+  (`FilerEntry::thumbnailPath`) is still shown, and it is drawn - and cached
+  between runs - exactly as that local file is, so a host that names the file
+  an upload came from shows the picture already in the cache, without a
+  transfer. UltraFiler does that for every file it uploads
+  (`Apps/UltraFiler/UltraFilerRemoteThumbnails.h`) and for a file whose
+  preview copy was fetched before.
+
+- **Following files as they arrive.** A host that adds files to the folder
+  on screen one at a time - uploads to a drive landing, one every few
+  seconds - can have the display scroll to each:
+  `RevealWhenListed(path)` scrolls the entry into view once the next scan
+  lists it (the selection stays as it is), and `IsEntryOnScreen(path)` says
+  whether an entry is in the visible part of the view now, measured against
+  where a scroll glide in flight is heading. UltraFiler reveals each upload
+  that lands while the one it revealed before is still on screen, so a person
+  who scrolls elsewhere is left there:
+
+  ```cpp
+  if (followed.empty() || filer->IsEntryOnScreen(followed)) {
+      filer->RevealWhenListed(newFile);
+      followed = newFile;
+  }
+  filer->Refresh();   // the listing now holds newFile
+  ```
 
 UltraFiler's remote drives are built on these two hooks; see
 `Apps/UltraFiler/UltraFilerRemoteDrives.h`.
@@ -1613,6 +1673,16 @@ std::erase_if(retired, [](const auto& f) { return f->BackgroundStopped(); });
 - **`BackgroundStopped()`** is true once every worker thread the widget
   started has returned; the destructor's joins are then instant.
 - A retired widget is not shown or used again.
+
+A widget that goes down with its window instead - the program ends, or its
+window closes, with a copy, move or delete still running - stops that
+operation and waits for it all the same, but reaches neither the window nor
+the host on the way: by then the window's own destructor has run and has had
+its elements forget it (`GetWindow()` is null, and a widget held elsewhere
+finds `UltraCanvasWindowBase::IsAlive` false), and the host - UltraFiler's
+window object - may be gone. What the stopped operation could not do goes to
+the diagnostic output, not to `onError`. A rename box or the compress fields
+open at that moment go down the same way, without reading the window's focus.
 
 ## Hidden entries
 
@@ -2195,6 +2265,8 @@ filer->DuplicateSelection();  // copy alongside with " (2)" style names
 filer->StartRename(entryIndex);  // inline rename editor (Enter commits, Esc cancels);
                                  // a taken name asks Replace (red) / Cancel with the
                                  // two entries side by side
+filer->IsRenaming();             // the editor is open
+filer->FinishRename(true);       // ends it as Enter does (false: as Esc)
 filer->CompressSelection();          // .zip alongside (default)
 filer->CompressSelection("tar.gz");  // pick the format via extension
 filer->ExtractSelection();           // into sibling folders; a taken folder
@@ -2206,16 +2278,38 @@ filer->CreateNewDocument({"Text", "txt", ""});
 ### Delete: to the Trash, or permanently
 
 **Del** and **Shift+Del** open the same confirmation, `Delete "X"?` /
-`Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
+`Delete folder "X"?` (one folder alone; a link to a folder is named as an
+entry, since only the link goes) / `Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
 answers are its two buttons: **Move to Trash** (*Recycle Bin* on Windows) and
 **Delete permanently**, the latter drawn red, plus Cancel. Del makes the trash
 the coloured default (Return takes it), Shift+Del the permanent delete — the
 keys Explorer gives the two — and the note under the list says what each
 means: *Move to Trash can be undone from the Trash. Delete permanently cannot
 be undone.* The context menu has both, **Delete** (Del) and **Delete
-Permanently** (Shift+Del). The facts under the question name the folder the
-entries are in (*From*) and, for several, how much is going (*Size:* `3 folders
-and 209 files (1.4 GB in the files)` — the files' own sizes, no tree walk).
+Permanently** (Shift+Del).
+
+The dialog is drawn in the [progress window](UltraCanvasProgressDialog.md)'s
+look, so the question and the work it starts read as one: the entry's own
+icon (48 px, the display's drawing - thumbnail, type glyph or host icon)
+beside the question in bold, and under it the folder the entries are in as
+breadcrumbs (*From:* C: › Users › Anna › **Downloads**). Under those, a
+**strip of figures** on the theme's well, a muted caption over a bold value
+in each cell, the cells parted by hairlines:
+
+| Asked about | The strip |
+|---|---|
+| a file | *Type* · *Size* · *Modified* |
+| a folder | *Size* · *Files* · *Folders* - what goes with it, from the background walk the info bar uses: *counting…* and a dash until the walk lands, then filled in without the question being held back |
+| several entries | *Items* · *Size* · *Files* · *Folders*, the selected entries and what their folders hold |
+| a folder on a remote drive or in an archive | *Type* · *Items* (what it holds) · *Modified* - it cannot be walked |
+
+Several entries on a remote drive or in an archive count the selection alone,
+marked *≥* (`≥ 1.4 GB`): what their folders hold is not known here. The note
+sits in a tinted box with a glyph at its left (`OperationNoteTone`): the
+accent's tint and the information glyph while the trash can take the entries,
+the danger colour's and the warning glyph when only **Delete permanently** is
+offered. The dialog keeps the question and the facts (*From*, *Size*) as its
+message and details all the same, for anything that asks it what it says.
 
 The trash is `UltraCanvasTrash` (`MoveToTrash`): the Recycle Bin through the
 shell, the Finder's Trash through NSFileManager (so *Put Back* works), and the
@@ -2384,10 +2478,11 @@ shape, and launch feedback there belongs to the Dock's bouncing icon.
 ### Delete problems (locked / failing entries)
 
 A delete that runs into trouble pauses on a **problem dialog** — an
-[operation dialog](#the-operation-dialog) with the entry's path and the reason
-as its facts, the answers as buttons, **Stop** as the last of them (it keeps
+[operation dialog](#the-operation-dialog) with the entry's icon and its folder
+(and the file inside it that stopped the delete) as breadcrumbs, the reason in
+the strip, the answers as buttons, **Stop** as the last of them (it keeps
 what was already deleted and drops the rest), and an *Apply to all …* checkbox
-beside them:
+above them:
 
 - A **write-protected (locked) entry** asks *before* the attempt —
   `"X" is write-protected.` — with **Skip** (the default) / **Delete anyway**
@@ -2742,12 +2837,27 @@ is skipped for a cut and duplicated with a unique " (2)" style name for a copy.
 ### The operation dialog
 
 Every question a copy, move or delete asks is the same dialog
-(`ShowOperationDialog`, private): the **question** on top, the **facts** under
-it as Markdown (*From*, *Into*, *Reason*, *Size* — paths in code spans, so a
-Windows backslash survives), an optional **list** of entries with the display's
-own icons (at most 200 rows, ten at a time), a **note** under the list, and a
-footer with an optional **Apply to all …** checkbox at the left and the
-**answers as buttons** at the right. The answer is the button: no switch to set
+(`ShowOperationDialog`, private), and every one opens the way the delete
+question does (`BuildOperationHead`): the entry's **icon** beside the
+**question** in bold, and under the question the places as **breadcrumbs** -
+*From*, *Into*, *Folder*, *Archive*, *Stopped at* - the folders leading up
+quiet, the folder or file each ends in bold, a long path giving up its middle
+folders, never its end. A summary, about several entries, shows the glyph of
+its kind in the icon's place. The figures follow in a **strip**
+(`BuildOperationFigures`): a failure's *Reason* - the operating system's own
+words, wrapped over up to three lines - beside *In use by* for a file a
+program holds; a delete's *Type*, *Size*, *Modified* or *Size*, *Files*,
+*Folders*. Then an optional **list** of entries with the display's own icons
+and dates (at most 200 rows, ten at a time; its label and note columns as
+wide as their texts, within the list), a **note** - in a tinted box with a
+glyph, the accent's for advice (`OperationNoteTone::Info`), the danger
+colour's for what cannot be undone (`Caution`), as tall as the note wraps
+to - an optional **Apply to all …** checkbox on a row of its own, and the
+**answers as buttons**. (The checkbox sat beside the buttons until a German
+window had no room for both: its label was cut short and the last button
+pushed out.) The dialog still holds the question and its facts as Markdown -
+paths in code spans, so a Windows backslash survives - for anything that asks
+it what it says. The answer is the button: no switch to set
 and no *Continue* to press afterwards. Each button is as wide as its label, the
 one with `DialogButtonRole::Default` is drawn in the accent colour and is what
 Return takes, a destructive one (*Delete permanently*, *Replace* a folder) is
@@ -2806,7 +2916,7 @@ With the scope checked the condition holds for the rest of the paste too, the
 files a folder merge brings in included; the panel opens with the last
 choice of the session, folded or open as it was left.
 
-The checkbox beside the buttons, **"Apply to all 7 remaining conflicts"**,
+The checkbox above the buttons, **"Apply to all 7 remaining conflicts"**,
 counts the entries still to come whose name is taken (folders and files are
 counted, and answered, apart: *Apply to all 2 remaining folder conflicts*);
 it is absent when there are none. Copy-pasting a file alongside its original
@@ -2988,15 +3098,17 @@ whole display when it is its own folder — exactly as a drag from another
 application is framed (see [Drops from elsewhere](#drops-from-elsewhere)).
 
 **Leaving the window** hands the same set over to the native OS drag (XDND on
-Linux, OLE `DoDragDrop` on Windows), so it can be dropped on any other
-application — an external file manager, an editor, another window of this
-application, … There the drop target performs the copy or move itself; when it
-reports a move the source folder is rescanned automatically. During that part
-of the drag the cursor shows whether the target accepts a copy or a move (hold
-Shift to suggest a move on Linux, Ctrl/Shift on Windows) and Escape cancels.
-On a platform with no native drag implementation (currently macOS) the
-window-wide drag simply keeps running instead of being dropped, so the gesture
-is never lost — it just cannot reach another application there.
+Linux, OLE `DoDragDrop` on Windows, an AppKit dragging session on macOS), so
+it can be dropped on any other application — an external file manager, an
+editor, another window of this application, … There the drop target performs
+the copy or move itself; when it reports a move the source folder is rescanned
+automatically. During that part of the drag the cursor shows whether the
+target accepts a copy or a move (hold Shift to suggest a move on Linux,
+Ctrl/Shift on Windows; on macOS the Finder moves within a volume and copies
+across volumes, Option makes it a copy) and Escape cancels. Where the native
+drag cannot start (no implementation on the platform, or the system refuses
+it) the window-wide drag simply keeps running instead of being dropped, so the
+gesture is never lost — it just cannot reach another application then.
 
 ### Drops from elsewhere
 
@@ -3103,7 +3215,9 @@ filer->onSelectionChanged = [&](const std::vector<FilerEntry>& selected) {
 };
 ```
 Double-clicking an entry with the **left** button opens/activates it (folders
-and archives are entered, files fire `onFileActivated`); the right and middle
+and archives are entered — unless the host's `onFolderActivated` takes the
+step, see [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder) —
+files fire `onFileActivated`); the right and middle
 buttons do not, although Windows reports a double-click for those too — a
 second right-click on an entry is aimed at the context menu. A single click on the **name** of the entry that
 is already the only selected one starts an inline rename after a short delay
@@ -3164,6 +3278,18 @@ keeps the selection on the files that are still there — it is remembered by
 path, not by row index. Files that vanished drop out of it, which is reported
 through `onSelectionChanged`; every rescan also fires `onFolderRefreshed` so a
 host can refresh what it shows about the folder (item counts, status bar).
+
+**A name being typed is not thrown away.** While the inline rename editor is
+open, `Refresh()` is held: rescanning would rebuild the entries under the
+editor and close it, and the name typed so far went with it - every few
+seconds while uploads to a drive landed, each refreshing the folder, or
+whenever the folder watch noticed a change. The held refresh runs once the
+rename ends, whether it is committed (before the rename itself is carried
+out) or cancelled, and several held ones run as one. Opening the editor on
+another entry keeps it held; navigating to another folder or showing a file
+list rescans anyway, so nothing more is run. `IsRenaming()` tells a host the
+editor is open - UltraFiler does not follow uploads in such a display until
+the rename ends.
 
 ## Folder modifications
 
@@ -3423,11 +3549,42 @@ types only shows **"No files of the chosen type"** rather than "Folder is
 empty!". The [hidden-items notice](#hidden-items-notice) is not involved: it
 reports what the system hides, not what the host asked for.
 
+## A host that takes over an opened folder
+
+A display that is one part of a larger one does not always want to enter a
+folder by itself. UltraFiler's folder preview shows the content of the folder
+selected in the folder display beside it; a folder opened in the preview is a
+step of the whole window — the folder display moves to the folder the preview
+showed, with the opened folder selected, and the preview moves on to the
+opened folder — so the path bar and the folder tree say where the user is.
+`onFolderActivated` is asked before the widget enters a folder (double-click
+or Enter), and the host answers whether it took the step:
+
+<!-- doc-check: std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> display; std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> peek; -->
+```cpp
+// `display` shows a folder, `peek` the content of the folder selected in it.
+peek->onFolderActivated = [display = display.get(), peek = peek.get()](const FilerEntry& opened) {
+    if (!opened.isDirectory) return false;      // an archive: browse it in place
+    const std::string parent = peek->GetPath(); // copies - both displays re-list below
+    const std::string folder = opened.path;
+    display->SetPath(parent);                   // the display one level down
+    if (!display->SelectPath(folder)) return false;
+    peek->SetPath(folder);                      // and the peek on to the opened folder
+    return true;                                // the widget leaves its path alone
+};
+```
+
+The entry handed over is a copy, so the host may re-point and re-list the
+widget from inside the callback. Returning `false` (or installing no
+callback) keeps the built-in behaviour: the widget enters the folder and
+`onPathChanged` reports it. A file never asks — it goes to `onFileActivated`.
+
 ## Callbacks
 
 | Callback | Fired |
 |---|---|
 | `onFileActivated(entry)` | Double-click / Enter on a file — never on one a [type filter](#file-type-filter-load--save-dialogs) dims |
+| `onFolderActivated(entry)` → `bool` | Double-click / Enter on a folder, or on an archive the widget can browse (`entry.isArchive`), before it is entered. Return `true` when the host did the navigating itself: the widget then stays where it is — or where the host put it from inside the callback. `false`, or no callback, and the widget enters it. A shortcut to a folder is followed without asking — see [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder) |
 | `onPathChanged(path)` | After `SetPath` / entering a folder or archive |
 | `onSelectionChanged(entries)` | Selection changed |
 | `onFolderRefreshed()` | After every (re)scan of the shown folder — the listing changed (file operation, drop, rename, `Refresh()`) |

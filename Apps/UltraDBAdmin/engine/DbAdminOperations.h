@@ -25,6 +25,7 @@
 // columns, comments - and an identity column's counter moved past the rows
 // copied. Triggers are not copied on either: a trigger names its table in
 // its body, and a copy firing the original's triggers is a surprise.
+// Version: 0.3.0 - SQL Server: sp_rename, SELECT ... INTO, IDENTITY, DBCC and statistics
 // Version: 0.2.0 - MySQL / MariaDB
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -43,6 +44,7 @@ namespace UltraDBAdmin {
 struct OperationPlan {
     std::vector<std::string> statements;
     bool transaction = true;       // all of them or none; VACUUM cannot run inside one
+    std::string beginText = "BEGIN";   // how the preview starts the transaction (SQL Server: BEGIN TRANSACTION)
     std::vector<std::string> notes;   // said above the SQL in the preview
 };
 

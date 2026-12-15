@@ -1,3 +1,32 @@
+#### 2026-12-14 *0.2.48*
+- The image picker (templates, stickers and the like) keeps its rows of
+  tiles together at the top when its window is taller than they are; the
+  rows used to spread apart over the window.
+
+#### 2026-12-13 *0.2.47*
+- **The magnification glass enlarges up to six times.** *Settings > Display
+  > Mouse pointer magnification glass* stopped at 4x; it now offers 5x and
+  6x as well, as UltraSnip's glass does. The settings window is taller for
+  the two choices, which are in all 31 languages.
+- **The note on the pixel grid fits every magnification.** It gave the
+  view's zoom at which the grid appears in the glass for 4x only. It now
+  says the rule - the magnification times the view's zoom, from 8x - with
+  2x, 4x and 6x as examples. The settings window is taller again, so the
+  note is not cut off in a longer language.
+
+#### 2026-12-12 *0.2.46*
+- **A dark look.** Under a dark desktop, or with Edit > Settings > Display >
+  Theme set to Dark, UltraPaint was half dark and half light: the toolbar,
+  the tool palette's slots, the desk behind the image, the status line, the
+  colour picker, the start page's buttons and the settings window kept their
+  light colours next to dark menus and cards. They now take the theme's
+  colours under a dark look - the start page's buttons the same hues as dark
+  tiles, their icons in light ink - and the whole window changes at once
+  when the look does, without a restart. The light look is unchanged.
+
+#### 2026-12-12 *0.2.45*
+- **A theme of its own: System, Light or Dark.** Edit > Settings > Display > Theme; Restore defaults on that page goes back to System. System follows the desktop, Light and Dark hold for UltraPaint alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-03 *0.2.44*
 - **Help > Report a problem** opens UltraFeedback's error report with UltraPaint
   and its version filled in.

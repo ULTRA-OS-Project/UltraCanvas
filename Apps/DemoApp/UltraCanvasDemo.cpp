@@ -480,6 +480,8 @@ namespace UltraCanvas {
         categoryTreeView->SetRowHeight(24);
         categoryTreeView->SetSelectionMode(TreeSelectionMode::Single);
         categoryTreeView->SetLineStyle(TreeLineStyle::Solid);
+        // Its entries are markup: "Progress &amp; Linear" and the like.
+        categoryTreeView->SetTextIsMarkup(true);
         categoryTreeView->SetShowFirstChildOnExpand(true);
         categoryTreeView->SetAutoExpandSelectedNode(true);
         //categoryTreeView->SetPadding(1,3,1,3);

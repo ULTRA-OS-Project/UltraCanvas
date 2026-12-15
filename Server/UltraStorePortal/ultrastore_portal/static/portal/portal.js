@@ -19,8 +19,15 @@
      dialog (a package's edit form).
    - Upload areas: an element with data-upload takes files dropped on it or
      picked through it and uploads each at once.
+   - The detail view: a link with data-zoom (web/pictures.py, {% zoom %})
+     opens its picture at the window's size in a viewer of its own, with the
+     other pictures of its data-zoom-group before and after it (the arrow
+     keys, Escape, a click beside the picture). Without the script the link
+     opens the large WebP itself.
+   - A product's gallery (data-gallery): a thumbnail shows its picture as
+     the main one, which opens the detail view.
 
-   Version: 0.3.0 */
+   Version: 0.4.0 - the detail view of the pictures, the gallery */
 (function () {
   "use strict";
 
@@ -350,6 +357,104 @@
       });
     });
   }
+
+  // ----------------------------------------------------------- detail view
+  // One <dialog> for the page, made the first time a picture is opened: a
+  // <picture> whose sources the browser picks from at the window's size.
+  var viewer = null;
+
+  function makeViewer() {
+    var dialog = document.createElement("dialog");
+    dialog.className = "zoom";
+    dialog.setAttribute("aria-label", "Picture");
+    dialog.innerHTML =
+      '<button type="button" class="zoom-close" data-zoom-close aria-label="Close">&times;</button>' +
+      '<button type="button" class="zoom-step zoom-prev" data-zoom-step="-1" aria-label="Previous picture">&#8249;</button>' +
+      '<figure><picture><source type="image/avif"><source type="image/webp"><img alt=""></picture>' +
+      '<figcaption></figcaption></figure>' +
+      '<button type="button" class="zoom-step zoom-next" data-zoom-step="1" aria-label="Next picture">&#8250;</button>';
+    document.body.appendChild(dialog);
+    var state = { dialog: dialog, links: [], index: 0 };
+    dialog.addEventListener("click", function (event) {
+      var step = event.target.closest("[data-zoom-step]");
+      if (step) { show(state.index + parseInt(step.getAttribute("data-zoom-step"), 10)); return; }
+      // The close button, or a click beside the picture.
+      if (event.target.closest("[data-zoom-close]") || !event.target.closest("img")) dialog.close();
+    });
+    dialog.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowRight") { show(state.index + 1); event.preventDefault(); }
+      if (event.key === "ArrowLeft") { show(state.index - 1); event.preventDefault(); }
+    });
+    // A swipe across the picture on a touch screen.
+    var startX = null;
+    dialog.addEventListener("touchstart", function (event) { startX = event.touches.length === 1 ? event.touches[0].clientX : null; }, { passive: true });
+    dialog.addEventListener("touchend", function (event) {
+      if (startX === null || !event.changedTouches.length) return;
+      var dx = event.changedTouches[0].clientX - startX;
+      if (Math.abs(dx) > 50) show(state.index + (dx < 0 ? 1 : -1));
+      startX = null;
+    });
+    dialog.addEventListener("close", function () {
+      var link = state.links[state.index];
+      if (link && link.focus) link.focus();
+    });
+    return state;
+  }
+
+  function show(index) {
+    var state = viewer;
+    var count = state.links.length;
+    if (!count) return;
+    state.index = (index + count) % count;
+    var link = state.links[state.index];
+    var dialog = state.dialog;
+    var sources = dialog.querySelectorAll("source");
+    var img = dialog.querySelector("img");
+    var width = parseInt(link.getAttribute("data-zoom-width"), 10) || 0;
+    var height = parseInt(link.getAttribute("data-zoom-height"), 10) || 0;
+    // The width the picture takes in the window: what the browser picks the file for.
+    var shown = Math.round(window.innerWidth * 0.92);
+    if (width && height) shown = Math.min(shown, Math.round(window.innerHeight * 0.86 * width / height), width);
+    var sizes = shown + "px";
+    sources[0].srcset = link.getAttribute("data-zoom-avif") || "";
+    sources[1].srcset = link.getAttribute("data-zoom-webp") || "";
+    sources[0].sizes = sizes;
+    sources[1].sizes = sizes;
+    img.sizes = sizes;
+    img.removeAttribute("srcset");
+    img.src = link.getAttribute("href");
+    if (width && height) { img.width = width; img.height = height; }
+    var inner = link.querySelector("img");
+    img.alt = inner ? inner.alt : "";
+    dialog.querySelector("figcaption").textContent = count > 1 ? (state.index + 1) + " / " + count : "";
+    all(dialog, "[data-zoom-step]").forEach(function (button) { button.hidden = count < 2; });
+  }
+
+  document.addEventListener("click", function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    var link = event.target.closest ? event.target.closest("a[data-zoom]") : null;
+    if (!link || typeof HTMLDialogElement === "undefined") return;
+    event.preventDefault();
+    if (!viewer) viewer = makeViewer();
+    var group = link.closest("[data-zoom-group]");
+    viewer.links = group ? all(group, "a[data-zoom]") : [link];
+    show(viewer.links.indexOf(link));
+    if (!viewer.dialog.open) viewer.dialog.showModal();
+  });
+
+  // ----------------------------------------------------------- the gallery
+  // A thumbnail shows its picture as the main one; the main pictures are in
+  // the page already, all but one hidden, so nothing is fetched twice.
+  document.addEventListener("click", function (event) {
+    var thumb = event.target.closest ? event.target.closest("[data-gallery-thumb]") : null;
+    var gallery = thumb && thumb.closest("[data-gallery]");
+    if (!gallery || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    var thumbs = all(gallery, "[data-gallery-thumb]");
+    var index = thumbs.indexOf(thumb);
+    all(gallery, ".gallery-main").forEach(function (main, i) { main.hidden = i !== index; });
+    thumbs.forEach(function (other) { if (other === thumb) other.setAttribute("aria-current", "true"); else other.removeAttribute("aria-current"); });
+  });
 
   setUpFields(document);
   setUpUploads();

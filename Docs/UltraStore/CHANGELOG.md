@@ -1,3 +1,24 @@
+#### 2026-12-14 *0.1.43*
+- Web store: the rows under *New and updated* get their number and their id from the same count. The number was raised and read in one call, so in what order was up to the compiler, and a row's id could be one off from its number.
+- The web store (`Apps/UltraStore/web`) builds again: it named the colour constants (`Theme::kSurface`, `kAccent`, `kTextBody` ...) that the dark look turned into functions, so the WebAssembly runtime build (the `dynamic` variant) stopped compiling. A colour is now called where one is set and handed over uncalled where an element keeps it - texts, surfaces, the eyebrow and the badges, which take their fill and ink as functions.
+
+#### 2026-12-13 *0.1.42*
+- **A dark look.** Under a dark desktop, or with Settings > Display > Theme
+  set to Dark, the store stayed light: a white window with white cards and
+  dark text, next to a dark downloads panel and dark scrollbars. Its header,
+  pages, the featured app, the cards and rows of apps, the app page, the
+  category chips, the price filter, the search and code fields, the sign-in
+  and account pages, the queued downloads and the status line now take the
+  theme's colours under a dark look, the Refresh, Settings and link icons
+  show in the text's colour, and the whole window changes at once when the
+  look does. The light look is unchanged.
+- The colours of the texts ("Free" in green, the grey captions) no longer
+  turn to plain black after the Theme is changed in Settings, and "Nothing
+  queued" on the downloads panel keeps its grey.
+
+#### 2026-12-12 *0.1.41*
+- **A theme of its own: System, Light or Dark.** Settings > Display > Theme. System follows the desktop, Light and Dark hold for UltraStore alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-05 *0.1.40*
 - **The feedback board is part of the portal** (`Server/UltraStorePortal` 0.18.0, its README's *Feedback*). UltraFeedback's address has always been the store's - `https://store.ultraos.eu/feedback` - but behind it stood a service of its own (`Server/UltraFeedback`, FastAPI, its own database, settings, unit and nginx location) that asked the portal over HTTP whose token it had been handed. The portal answers `/feedback/` itself now, and that service is removed with its workflow.
   - **The same JSON service** under `/feedback/v1/…` (`api/feedback.py`): the products, the board, an item with its thread, the roadmap, a person's own items, votes, follows, what is unread, attachments, and the team's calls - so the UltraFeedback and UltraFeedback Admin applications speak to it as they are.

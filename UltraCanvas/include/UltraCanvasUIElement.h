@@ -5,6 +5,8 @@
 // border *visual* properties, render context, window, tooltip) stay on
 // this class; geometry, box model, identifier, parent link, z-index live
 // on the engine base.
+// Version: 4.11.0 - ForgetDestroyedWindow: an element whose window is being destroyed forgets it,
+//                   and every element inside it, without SetWindow's work
 // Version: 4.10.0 - finger-drag scrolling: CanScrollByTouch / ScrollByTouch for a scroll view,
 //                   ClaimsTouchDrag for an element that uses a finger's drag itself
 // Version: 4.9.0 - GetAccessiblePartsInterface / GetAccessibleTableInterface: what an element draws itself
@@ -19,7 +21,7 @@
 // Version: 4.3.0 - accessible name/description overrides, toggle state, range value, value text and default action
 // Version: 4.2.0 - ArrangeOwnBox: take a box without laying the children out
 // Version: 4.1.0 - SetBorderRadius: rounded corners without a border
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -636,6 +638,15 @@ namespace UltraCanvas {
         }
 
         virtual void SetWindow(UltraCanvasWindowBase* win);
+
+        // Its window is being destroyed: this element and every element
+        // inside it forget it - the pointer only, none of SetWindow's work
+        // (giving up the focus asks the window, which is past answering).
+        // UltraCanvasWindowBase's destructor calls it on its elements before
+        // it releases them, so nothing they do on their way out - nor
+        // anything an element kept alive elsewhere does later - reaches a
+        // half-destroyed window through GetWindow(): each finds none.
+        virtual void ForgetDestroyedWindow();
 
         // ===== CORE VIRTUAL METHODS =====
         IRenderContext* GetRenderContext() const;

@@ -118,16 +118,30 @@ catalog's URL, as the store expects, and to the admin store folder on this
 side: `app media <id> icon <file>` copies the file there and records the
 relative path, `publish` copies it into the publish folder under the same
 path. The same import writes the picture at the web store's sizes beside
-the original (`ImportMediaVariants`, `PackageStore.h`): an icon at 64, 128
-and 256 px, a screenshot at 560 and 1120 px wide, never above the
-original, each as AVIF (quality 65) and WebP (lossless for an icon,
-quality 80 for a screenshot), named `<stem>-<width>.avif` / `.webp`; the
-catalog names them (`icon_variants`, `screenshot_variants`, the store's
-README, *Catalog*). A format this machine's image library cannot write
-(no AVIF encoder) is a warning, not a failure. The budgets - 12 KB for an
-icon at 256 px, 120 KB for a screenshot at 1120 px, less for a smaller
-size but never under 2 KB - are warned about at import and listed by
-`publish`.
+the original (`ImportMediaVariants`, `PackageStore.h`), each as AVIF
+(quality 65) and WebP (lossless for an icon, quality 80 for a
+screenshot), named `<stem>-<width>.avif` / `.webp`, with its width and
+height:
+
+- **an icon** at 64, 72, 112, 128, 144, 224 and 256 px - the HTML store's
+  card, hero and app-page slots at 1x and 2x - never above 256 x 256;
+- **a screenshot** at the widths the app page's strip (352 px high, at 1x
+  and 2x) needs for its shape, and for the **detail view** a click opens
+  at 1120, 1280 and 1920 px wide, fitted into **1920 x 1440 at most**
+  (`MediaMaxSize`): a 3840 x 2400 picture gives 1920 x 1200 as its
+  largest, a portrait 1080 x 2400 one 648 x 1440. Two widths within 6 %
+  of each other are one file (`MediaVariantWidths`).
+
+Never above the original. **Only the variants are published**: the
+catalog's `icon` and `screenshots` name the largest WebP, and the PNG or
+JPEG imported stays in the admin store - `publish` copies none of it. The
+catalog names every file (`icon_variants`, `screenshot_variants`, the
+store's README, *Catalog*). A picture imported before the sizes had heights
+is written again from its original at the next `publish` (the report's
+`media refreshed`). A format this machine's image library cannot write (no
+AVIF encoder) is a warning, not a failure. The budgets - 12 KB for an icon
+at 256 px, 120 KB for a screenshot at 1120 px, scaled with the area and
+never under 2 KB - are warned about at import and listed by `publish`.
 
 The settings in `admin.sqlite`:
 

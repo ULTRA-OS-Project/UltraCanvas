@@ -592,6 +592,8 @@ if (editor->GetTableProperties(table)) {         // the caret's table
     table.headerRow = true;
     table.borderWidthPt = 0.5f;                  // < 0: the editor's own grid; 0: no lines
     table.borderColor = "#808080";
+    table.borderStyle = RichBorderStyle::Dashed; // Solid, Dashed, Dotted or Double
+    table.borderStyleMixed = false;              // every line takes it
     table.cellPaddingPt = 4.0f;                  // < 0: the view's default
     editor->SetTableProperties(table);           // one undo step
 }
@@ -604,6 +606,18 @@ header row, and what every cell has in common - its lines, padding and
 vertical alignment. A border of the document's own (`borderWidthPt >= 0`) sets
 `tableBordersFromDocument`, so the cells' lines are drawn instead of the
 editor's grid.
+
+The lines' style - `borderStyle`, a `RichBorderStyle`: `Solid` (the default),
+`Dashed`, `Dotted` or `Double` - is read from the first line a cell draws, and
+`borderStyleMixed` says the cells' lines are not all of it (a Word table with
+a double frame and single lines inside). Set back with the mixed flag still
+on and the style as read - a header row turned on, the padding changed - each
+line keeps its own style; with the flag off every line takes `borderStyle`.
+On the view's own grid (`borderWidthPt < 0`) there are no lines to have a
+style, and a style given with it changes nothing. The view draws a dashed or
+dotted line with a dash pattern and a double one as two thin lines, and the
+DOCX (`w:tcBorders` `w:val`), ODT (`fo:border`) and HTML (`border-*`) writers
+and readers keep it.
 
 `GetEffectiveTableProperties` gives the same as the table is drawn: where
 the document states no lines, the width of the view's grid line (0.75 pt),
@@ -982,8 +996,9 @@ same charts an application uses as elements
 | `Stock` | `UltraCanvasEngineFinancialChart`: series in the order high, low, close - bars - or open, high, low, close - candles |
 
 The chart is laid out for the frame's own size and scaled into its place, so
-it prints and exports as vectors and keeps its proportions under zoom. It is
-shown, not edited: there is no dialog for its data yet.
+it prints and exports as vectors and keeps its proportions under zoom. There
+is no dialog for its data yet; its kind, title and legend are changed through
+the selection below.
 
 ```cpp
 #include "UltraCanvasRichDocumentChart.h"
@@ -1004,6 +1019,51 @@ Word and in Writer, and through a conversion between the two formats. The
 frame also holds the chart as drawn shapes (`RichTextFrame::shapes`, made by
 `UCRichDocument::ChartAsShapes`): what a consumer without the UI stack has.
 
+#### Selecting and changing a chart
+
+A chart is **selected like a picture**: a click on it selects it, the
+outline and handles are drawn round it, `HasSelectedImage` is true and its
+size and wrapping are set as a picture's are. What a host's Chart panel asks
+and changes:
+
+| Call | |
+|---|---|
+| `GetSelectedChartFrame()` | the selected chart's frame index; -1 when no chart is selected (nothing, a picture, a text frame or a drawing) |
+| `GetSelectedChart()` | its `RichChart`; null when none is selected |
+| `SelectChart(frameIndex)` | selects the chart of that frame where a run of the body stands for it |
+| `SetSelectedChart(chart)` | gives it another kind, title, legend or data: one undo step; the chart engine draws it anew and it stays selected. False when nothing changes |
+| `RemoveSelectedChart()` | takes it out of its line, one undo step - as Delete does |
+| `InsertChart(chart, widthPt, heightPt, select)` | `select`: the new chart is selected (the caret otherwise stands after it) |
+
+The editing core does the same by the frame's index: `GetFrameIndexAt(position)`
+(the frame a placeholder stands for), `FindFrame(frameIndex, position)`,
+`GetChart(frameIndex)` and `SetChart(frameIndex, chart)`, which draws the
+frame's shapes again for the new chart (its name and the run's alt text
+follow the title) and records the frame in its undo step, so Undo and Redo
+give the chart back as it was.
+
+```cpp
+// A chart of three categories, selected for a Chart panel.
+RichChart chart;
+chart.kind = RichChart::Kind::Column;
+chart.title = "Sales";
+chart.categories = {"North", "South", "West"};
+RichChartSeries sales;
+sales.name = "2026";
+sales.values = {4.0, 7.0, 5.0};
+chart.series.push_back(sales);
+editor->InsertChart(chart, /*widthPt*/ 360, /*heightPt*/ 216, /*select*/ true);
+
+// The panel's type list and legend toggle: each one undo step.
+if (const RichChart* selected = editor->GetSelectedChart()) {
+    RichChart changed = *selected;
+    changed.kind = RichChart::Kind::Bar;
+    changed.legend = true;
+    editor->SetSelectedChart(changed);
+}
+if (editor->GetSelectedChartFrame() >= 0) editor->RemoveSelectedChart();
+```
+
 ### Structure
 
 ```cpp
@@ -1016,6 +1076,13 @@ editor->InsertImageFromMemory("chart.png", "image/png", bytes, "Q3 revenue");
 editor->InsertInlineImageFromFile("/path/logo.png", "Logo");
 editor->InsertInlineImageFromMemory("icon.png", "image/png", bytes, "warning");
 ```
+
+The two `...FromFile` calls read the file through `LoadOfficePicture`
+(`UltraCanvasOfficeClipboard.h`): PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF
+and WMF are stored as they are; any other picture this build reads (HEIC,
+AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
+pixels on its longer side; a file that is no picture is refused (`false`),
+whatever its name says.
 
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC
@@ -1340,10 +1407,14 @@ Automation on Windows (Narrator, NVDA, JAWS) and NSAccessibility on macOS
 Press inside the selection and drag: the text moves to where the drop caret
 shows, and stays selected; hold Ctrl at the drop to copy it instead. One undo
 step takes the move back. A press inside the selection that does not move is
-an ordinary click. Image files dropped from another application are inserted
-where they are dropped, as pictures in the line; `onFilesDropped` lets a host
-take other files (or all of them). `enableDragAndDrop = false` turns dragging
-the selection off. The editing core's `MoveRange(range, target, copy)` does the
+an ordinary click. Picture files dropped from another application are
+inserted where they are dropped, as pictures in the line - every type
+`IsOfficePictureFile` names, read as `InsertInlineImageFromFile` reads them;
+`onFilesDropped` lets a host take other files (or all of them). A drop that
+holds no picture is not handled (the event returns `false` and the caret
+stays where it was), so it reaches the element's parents and the window's
+event filters: UltraOffice opens a dropped document in a tab that way.
+`enableDragAndDrop = false` turns dragging the selection off. The editing core's `MoveRange(range, target, copy)` does the
 move.
 
 ## Find and replace
@@ -1426,6 +1497,13 @@ the text. The element also keeps the styled blocks in a process-local buffer:
 a paste whose clipboard text still matches what was copied uses them, so
 copy/paste **inside the application loses nothing** (between two documents the
 pictures come along; notes, comments and bookmarks stay behind).
+
+Pictures paste as pictures in the line at the caret
+(`GetClipboardPictures`, `UltraCanvasOfficeClipboard.h`): picture files
+copied in a file manager - the files, not their paths - and an image with no
+text beside it (a screenshot, a picture copied in a browser or a drawing
+program). Text with a picture of it beside it (a spreadsheet's cells, a
+browser's selection) pastes as the text.
 
 A paste from another application uses its HTML when it offers some
 (`UCRichDocument::FromHTML`, which reads it through the HTMLReader's

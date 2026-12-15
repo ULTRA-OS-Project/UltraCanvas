@@ -1,3 +1,6 @@
+#### 2026-12-12 *0.2.2*
+- **A theme of its own: System, Light or Dark.** A Theme button beside the status line, on every page, opens the choice. System follows the desktop, Light and Dark hold for UltraAccount alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
+
 #### 2026-12-03 *0.2.1*
 - **Create an account works when the browser is signed in already, and
   ends signed in here.** The button opened the account's sign-up page and

@@ -1,12 +1,13 @@
 {% extends "shops/base_shop.html" %}
+{% load portal_pictures %}
 {% block title %}{{ app.name }} - Video - UltraStore{% endblock %}
 {% block description %}{{ app.summary }}{% endblock %}
 {% block shop %}
 <div class="row g-4">
   <div class="col-lg-8">
-    {% if owned and product.file %}<video class="player" controls preload="metadata" {% if app.icon %}poster="{{ app.icon.url }}"{% endif %} src="{% url 'shops:play' 'video' app.app_id %}" id="player"></video>
-    {% elif product.sample %}<video class="player" controls preload="metadata" {% if app.icon %}poster="{{ app.icon.url }}"{% endif %} src="{{ product.sample.url }}"></video><div class="small text-secondary mt-1">The trailer. The video itself plays once it is bought.</div>
-    {% elif app.icon %}<img class="player" style="object-fit:cover" src="{{ app.icon.url }}" alt="">{% endif %}
+    {% if owned and product.file %}<video class="player" controls preload="metadata" {% if app.icon %}poster="{% picture_url app.icon_picture 960 %}"{% endif %} src="{% url 'shops:play' 'video' app.app_id %}" id="player"></video>
+    {% elif product.sample %}<video class="player" controls preload="metadata" {% if app.icon %}poster="{% picture_url app.icon_picture 960 %}"{% endif %} src="{{ product.sample.url }}"></video><div class="small text-secondary mt-1">The trailer. The video itself plays once it is bought.</div>
+    {% elif app.icon %}{% picture app.icon_picture "(min-width: 992px) 860px, 100vw" class="player" style="object-fit:cover" lazy=False %}{% endif %}
     <h1 class="h3 mt-3">{{ app.name }}</h1>
     <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
       <a class="fw-semibold" href="{% url 'shops:seller' 'video' app.publisher.slug %}">{{ product.creator|default:app.publisher.name }}</a>
@@ -22,7 +23,7 @@
   </div>
   <div class="col-lg-4">
     {% if not app.is_free %}{% include "shops/_buy.html" %}{% else %}<div class="buy-box"><div class="price-now">Free</div><div class="small text-secondary mt-2">From <a href="{% url 'shops:seller' 'video' app.publisher.slug %}">{{ app.publisher.name }}</a>.</div></div>{% endif %}
-    {% if up_next %}<h2 class="h5 mt-4">Up next</h2><div class="d-grid gap-2">{% for item in up_next %}<a class="d-flex gap-2 text-decoration-none" href="{{ item.get_absolute_url }}">{% if item.app.icon %}<img src="{{ item.app.icon.url }}" alt="" style="width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:.5rem">{% endif %}<span class="small"><b class="d-block text-ink">{{ item.app.name }}</b><span class="text-secondary">{{ item.creator|default:item.app.publisher.name }} · {{ item.views }} views</span></span></a>{% endfor %}</div>{% endif %}
+    {% if up_next %}<h2 class="h5 mt-4">Up next</h2><div class="d-grid gap-2">{% for item in up_next %}<a class="d-flex gap-2 text-decoration-none" href="{{ item.get_absolute_url }}">{% if item.app.icon %}{% picture item.app.icon_picture "120px" style="width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:.5rem" %}{% endif %}<span class="small"><b class="d-block text-ink">{{ item.app.name }}</b><span class="text-secondary">{{ item.creator|default:item.app.publisher.name }} · {{ item.views }} views</span></span></a>{% endfor %}</div>{% endif %}
   </div>
 </div>
 {% include "shops/_ads.html" %}

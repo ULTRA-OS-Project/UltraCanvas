@@ -284,6 +284,10 @@ int main() {
     Check(TrN("{n} file", "{n} files", 1) == "1 Datei" && TrN("{n} file", "{n} files", 5) == "5 Dateien", "German plural");
     Check(TrN("{n} item", "{n} items", 0) == "0 items" && TrN("{n} item", "{n} items", 1) == "1 item", "untranslated plural falls back to English forms");
 
+    Check(TrNC("mail", "{n} message", "{n} messages", 1) == "1 message" &&
+          TrNC("mail", "{n} message", "{n} messages", 4) == "4 messages",
+          "an untranslated plural with a context falls back to the English forms, without the context");
+
     // ===== FALLBACK WALK =====
     Check(UltraLocalisation::Load("de-AT", "UltraVideo"), "de-AT loads");
     Check(Tr("Cancel") == "Abbrechen (AT)", "the regional file wins per key");

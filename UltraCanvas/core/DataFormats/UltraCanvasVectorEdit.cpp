@@ -1,10 +1,11 @@
 // core/DataFormats/UltraCanvasVectorEdit.cpp
 // The editing layer over VectorStorage::VectorDocument: see the header.
+// Version: 1.2.2 - ConvertToPath keeps the element's effects (shadow, feather, contour, bevel)
 // Version: 1.2.1 - ElementsIn measures the elements' lines (PaintBounds)
 // Version: 1.2.0 - PaintBounds / OwnPaintBounds
 // Version: 1.1.0 - SnapToPixels / SnapToPixel
 // Version: 1.0.0
-// Last Modified: 2026-10-28
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorEdit.h"
@@ -700,6 +701,8 @@ std::shared_ptr<VectorPath> ConvertToPath(const ElementPtr& element) {
     path->Classes = element->Classes;
     path->Style = element->Style;
     path->Transform = element->Transform;
+    // Its shadow, feather, contour and bevel go with it.
+    path->Effects = element->Effects;
     auto parent = ParentOf(element);
     const int index = IndexInParent(element);
     if (parent) {

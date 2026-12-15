@@ -13,6 +13,7 @@
 //   * SidesHorizontal - [dec] field [inc] with buttons flanking the field
 //   * FieldOnly      - the field alone; the arrow keys and the wheel still step
 //
+// Version: 1.9.0 - SetFontSize: a size set by hand, kept when the theme changes
 // Version: 1.8.0 - a Decimal value in the person's language: "2,5" in German, shown, typed (the "." and
 //                  "," keys both put the decimal point in) and read back
 // Version: 1.7.0 - SpinnerVisualStyle::FromTheme, ApplyTheme: the spinner follows the theme;
@@ -23,7 +24,7 @@
 //                  released, the wheel at rest), not on every step
 // Version: 1.3.0 - SetSnapToStep: a Decimal value off the step grid
 // Version: 1.2.0
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -151,6 +152,7 @@ namespace UltraCanvas {
         // ===== LAYOUT / STYLE =====
         SpinnerLayout layout = SpinnerLayout::UpDownRight;
         SpinnerVisualStyle style;
+        bool fontSizeByHand = false;     // SetFontSize: ApplyTheme keeps the size
 
         // ===== INTERACTION STATE =====
         Part hoveredPart = Part::NonePart;
@@ -296,7 +298,19 @@ namespace UltraCanvas {
         SpinnerVisualStyle& GetStyle() { return style; }
         const SpinnerVisualStyle& GetStyle() const { return style; }
         void SetStyle(const SpinnerVisualStyle& s) { StyleSetByHand(); style = s; RequestRedraw(); }
-        void ApplyTheme(const UltraCanvasTheme& theme) override { SetStyle(SpinnerVisualStyle::FromTheme(theme, style)); }
+        // The field's text size, kept when the theme changes while the
+        // colours still follow it - as a label's. (A size written into
+        // GetStyle() is the theme's again at the next change.)
+        void SetFontSize(float size) {
+            if (!IsApplyingTheme()) fontSizeByHand = true;
+            style.fontStyle.fontSize = size;
+            RequestRedraw();
+        }
+        void ApplyTheme(const UltraCanvasTheme& theme) override {
+            SpinnerVisualStyle themed = SpinnerVisualStyle::FromTheme(theme, style);
+            if (fontSizeByHand) themed.fontStyle.fontSize = style.fontStyle.fontSize;
+            SetStyle(themed);
+        }
 
         // ===== BASE OVERRIDES =====
         bool AcceptsFocus() const override { return true; }

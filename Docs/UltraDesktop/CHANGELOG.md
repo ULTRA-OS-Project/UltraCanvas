@@ -1,3 +1,323 @@
+#### 2026-12-14 *0.4.43*
+- **Widget cards are moved and sized by hand.** Drag a card on the widget
+  board by its title (or anywhere on it that is not a button, a headline or a
+  field) to put it where you want it: from the first drag on, every card keeps
+  its own place, and a card added later goes to the first free spot. The grip
+  in a card's bottom-right corner sizes it - what it shows is laid out again
+  for the new width, and a card given a height scrolls what does not fit: a
+  taller news card lists up to 30 headlines, a taller weather card the whole
+  week, a taller clock is larger. A double click on the grip gives the card
+  its standard size back, and **Arrange** in the board's bar puts the cards
+  back in rows at the sizes they have. A card follows the mouse while it is
+  dragged and settles on a 16-pixel grid - the gap between the cards - when
+  it is let go, so cards line up and keep even gaps (a card made twice as
+  wide is as wide as two side by side); hold **Shift** as you let go to keep
+  it exactly where you dropped it. The standard card is 336 pixels wide (was 340), a
+  whole number of grid steps. Places and sizes are kept in the
+  settings (`x`, `y`, `width`, `height` on each of `widgets.board`).
+
+#### 2026-12-14 *0.4.42*
+- **The Apps window's display switch is three icons, and Cards comes first.**
+  The switch at the window's top left shows an icon for each display -
+  Cards, Group boxes, Tree - in place of their names, and each icon names
+  its display in a tooltip. Cards is the first and, for a new settings
+  file, the default display.
+- **A settings button in the Apps window.** The gear at the right end of the
+  search row opens UOS-Settings on *Launcher > Display*.
+- **The cards' look is a choice.** *Card style* shows a split category's
+  sub-categories side by side under their names (Classic, as before) or
+  each in a box of its own, a little lighter than the window, with its name
+  small and centred on top. *Card headings* sets the size of a category's name on its
+  card; it is smaller by default now (13 px, was 16 px). An open Apps window
+  follows a change at once.
+- **Drag applications into the Apps window.** A program, a shortcut, a desktop
+  entry or a macOS application dropped on the window from a file manager or
+  the desktop is added to it - dropped on a category's card, into that
+  category. Anything else dropped is named in the status line and left out.
+- **Remove from Apps window** in an application's right-click menu (or the
+  Delete key on a tile): an added application is let go of, an installed one
+  is hidden - it stays installed, and UOS-Settings shows it again. Moving an
+  application to another category still works by dragging it onto the
+  category, or with *Move to*.
+- **Properties** in the same menu: what the application is and where it is
+  defined (its program, shortcut or desktop entry, the command, the folder it
+  starts in, its categories), *Open file location*, and how it starts - *Run
+  as administrator* and, on Windows, *Run this program in compatibility mode
+  for* Windows 95 to Windows 8. Every start from the window uses the choice;
+  *Run as administrator* is in the menu too, for one start.
+
+#### 2026-12-14 *0.4.41*
+- **A click on the taskbar brings the application forward again, and its
+  button no longer follows the mouse.** A taskbar button brings its
+  application forward as it is pressed. That window often came up under the
+  pointer, so the button's release went to it, and the bar still held the
+  press. The next time the mouse came onto the bar, the bar took that press
+  for a drag. The application's button followed the pointer, and while it
+  did, every later click on the taskbar and on the organiser bar was taken
+  as the drag's end. Applications seemed not to come forward, except through
+  Alt+Tab. The bar now ends the press as soon as the mouse moves with no
+  button held, or at the next press (framework: `UltraCanvasToolbar`,
+  `UCEvent::heldButtons`). A taskbar window button now acts when the mouse
+  button is released, as Windows' own taskbar does, so the window comes up
+  after the click is over and dragging a button switches nothing
+  (`UltraCanvasButton::SetToggleOnRelease`).
+- **One desktop per user.** A second start of UltraDesktop - the sign-in's
+  and one from a menu or a terminal, or an old build still running after an
+  update - now quits, and a newer build takes over from an older one. With
+  two desktops, each kept a full-screen window at the bottom of the stack and
+  ran its own taskbar. A click on one lifted the other into view, with
+  slightly different bars, and the two took the foreground from each other.
+- **Alt+Tab shows an overview of the open windows.** Where UltraDesktop owns
+  the session (on Linux, and on Windows instead of Explorer), Alt+Tab opens
+  every window of the virtual desktop in view as a tile in the middle of the
+  screen: the window's picture (live on Windows), its icon and its title,
+  the most recently used first. Tab moves on while Alt is held (Shift+Tab
+  and the arrow keys go back), and letting go of Alt brings the chosen window
+  forward. Enter and a click on a tile do the same; Escape and a click
+  elsewhere change nothing. Where the window manager keeps Alt+Tab for
+  itself, its own switcher stays.
+
+#### 2026-12-14 *0.4.40*
+- The widget board keeps its cards' rows together at the top: with a few
+  cards on a tall board, the empty height was shared out among the rows,
+  opening gaps between them.
+
+#### 2026-12-13 *0.4.39*
+- **A notification shows the icon of the application that sent it.** The
+  toast in the top-right corner had the application's name, but its icon
+  only when the notification named an image file - so a notification from
+  most applications, and a tray icon's balloon, came without one. Every
+  toast now has the sending application's icon before its name; a balloon
+  shows the tray icon's own picture.
+
+#### 2026-12-13 *0.4.38*
+- **On a Mac with two displays the desktop stays one window.** The desktop
+  module lists the Mac's displays now (it listed none), and UltraDesktop
+  covers every monitor but its own with a wallpaper window - which is an
+  ordinary window on macOS, where UltraDesktop runs as a program on the
+  system's desktop. The wallpaper windows are opened only where the desktop
+  module has a backend (X11, Wayland, Windows, Android's desktop mode); on a
+  Mac the second display is left to macOS, as before.
+- On a Mac the desktop knows the main display's size now: its panels stay
+  on that display, and the info panel takes its compact form on a display
+  under 960 points high.
+- On a Mac a display whose size changes (another resolution, another main
+  display) leaves the desktop's window where it is. Knowing the size, the
+  desktop would have opened a new window for it and closed the one in use,
+  as it does where it covers a monitor; it only measures its panels and
+  notices anew there.
+
+#### 2026-12-12 *0.4.37*
+- **The Apps window's application names are no longer bold.** Every tile
+  had its name in bold, like the headings of the categories and
+  sub-categories above them, so a window full of applications read as all
+  headings. The names are in the regular weight now; the headings stay bold.
+- **The Apps window's icons stand in one grid.** In a category split into
+  its sub-categories each sub-category was as wide as its own content - at
+  least 140 px, for its heading - and 12 px from the next, so the icons of
+  one line stood between those of the line above: *Calendar*, *Databases*
+  and *Finance* at one set of places, *Planning* and *Presentations* under
+  them at another. A sub-category now takes the columns of one grid its
+  tiles stand in, and the next one beside it starts on a column again
+  (`UltraDesktopAppStarter::AddSections`, `TileGrid`). Its heading has those
+  columns and the gap after them; a longer one ends in "…" as before, and
+  its tooltip now has it whole.
+  - The group boxes share their columns across the window: a box across it
+    (*Recently used apps*, the *ULTRA OS app suite*) holds twice the columns
+    of one of two side by side, at the same places, so an icon up there
+    stands over the icons of the two boxes under it. Between two tiles is
+    what lies between the last tile of the left box and the first of the
+    right one, and the tiles take the width that leaves (104 px at least),
+    so a box is filled to its right edge rather than ending in a strip too
+    narrow for one more tile.
+  - The group boxes' tiles follow the window's width, so any change of it
+    lays them out again; the cards' still only when a line holds another
+    number of tiles.
+  - The width of a line was reckoned 16 px too wide - the scrolling area's
+    own scrollbar track was not counted - so a line could be given one tile
+    more than it held, which then went to the next line. It is counted now
+    (`PageWidthOf`).
+  - The cards and the group boxes reach to the scrollbar. Each kept 16 px
+    free at its right "for the scrollbar", which the scrolling area already
+    keeps clear of them itself, so a strip of nothing as wide as a second
+    scrollbar stood beside the first. They stop 6 px short of it now, enough
+    for their own right edge to show (`kScrollbarGap`), and a line has the
+    10 px more.
+- **The plate behind an icon is a choice, and off to begin with.** Each icon
+  stood on a light rounded square - white in the light look. It stands
+  alone now unless *App icons: On a background plate* is ticked in
+  UOS-Settings > Launcher > Display (`appsIconPlate` in the desktop's
+  settings, `Hooks::iconPlate`). The icon is in the same place either way.
+- **What UOS-Settings changes about the Apps window reaches a running
+  desktop.** The desktop took the taskbar, the wallpaper, the widgets and
+  the rest from the settings file within a second, but not the Apps
+  window's display, its *Sub-categories* or *Recent shows*: it kept its own
+  and wrote them back over the choice with its next save, so the three
+  fields only worked while no desktop ran. They, and the plate, are taken
+  over now, and an open Apps window is built again with them
+  (`UltraDesktopWindow::CheckSettingsFile`, `UltraDesktopAppStarter::
+  SetOptions`).
+- **The bar's ULTRA OS button shows the logo with its lettering.** The
+  settings button at the head of the taskbar (the dock layout's strip, the
+  panel layout's header) showed the emblem alone; it now shows the emblem
+  with "ULTRA OS" under it - white "ULTRA" and red "OS" on a dark bar, dark
+  "ULTRA" and dark red "OS" on a light one (`ultraos-logo-text-dark.png`,
+  `ultraos-logo-text-light.png` in `media/icons/desktop/`). The button uses
+  the whole width of a vertical bar and the height of a horizontal one, and
+  the lettering's strokes are drawn heavier than in the full-size logo, so
+  that it can still be read at the bar's size.
+- **The desktop warns when the battery runs low.** The battery's icon
+  turned red below 25 % and that was all: nothing said so, and UOS-Settings'
+  Info bar page promised a warning that did not exist. When the battery, not
+  charging, has fallen to 25 % a notification now says "Battery low: 25%"
+  with what to do and a *Battery details...* button; at 5 % a second,
+  "Battery almost empty: 5%", takes its place with the red stripe of a
+  critical notification and stays until it is closed or the battery
+  charges. Each comes once in a discharge, also with the battery's icon
+  hidden. The battery panel says the same while the battery is at a
+  warning level.
+- **The two warning levels can be chosen.** UOS-Settings > Desktop has
+  *First battery warning* and *Second battery warning*, each at one of a few
+  levels or *Off* (`batteryLowPercent`, `batteryCriticalPercent` in
+  `desktop.json`); *Battery warnings...* on the battery's right-click menu
+  opens the page, and a running desktop follows a change at once. The
+  battery's icon is red from the first level down - at 25 % itself, where it
+  was red only below it.
+- **The Bluetooth panel's device rows show their whole info line.** A
+  device's kind and battery ("Headphones · battery 80%") shared the row
+  with *Disconnect* and *Remove* and were cut off where the buttons began,
+  as the Wi-Fi panel's were. The line now stands under the name and the
+  buttons at the row's whole width; both panels build their rows from one
+  place (`MakePanelRow`, `UltraDesktopPanelRow`).
+- **A Bluetooth change that fails says so in a warning dialog.** A device
+  that did not pair or connect, Bluetooth that did not switch, a search that
+  did not start: the reason stood only in the small line at the foot of the
+  panel. It now comes in a warning dialog over the panel, which stays open
+  under it, or over the desktop when the panel has closed meanwhile
+  (`UltraDesktopPopupPanel::Warn`, which the Wi-Fi panel uses too). A
+  pairing the person refuses in the panel's own prompt raises none.
+- **The status line of the Wi-Fi and Bluetooth panels is no longer cut
+  after two lines.** It is as tall as its text, from two lines up to five,
+  and the list above gives it the room; a text longer still is also the
+  line's tooltip.
+- **"connecting..." in the Wi-Fi panel is translated** in every language
+  the desktop has, not only in German.
+- **The Bluetooth panel's row says what is being done to its device.** While
+  a device is paired, connected, disconnected or removed, its info line reads
+  "Keyboard · connecting..." (pairing..., disconnecting..., removing...), as
+  the Wi-Fi panel's row of the network being joined does; before, only the
+  status line at the foot of the panel said so. Translated in every language
+  the desktop has.
+- **A failed *Safely remove* says so in a warning dialog.** The USB panel
+  wrote the reason only into the small line at its foot, and dropped it when
+  the panel had closed before the drive answered - a drive that could not be
+  unmounted then looked removed. The reason now comes in a warning dialog
+  over the panel, or over the desktop when the panel has closed
+  (`UltraDesktopPopupPanel::Warn`, as in the Wi-Fi and Bluetooth panels).
+- **The USB panel's drive rows show their whole info line.** A drive's size
+  and mount point shared the row with *Safely remove* and were cut off where
+  the button began. They now stand under the name and the button at the row's
+  whole width (`MakePanelRow`), the status line grows with its text from two
+  lines up to five (`MakePanelMessage`), and while one drive is being removed
+  the other rows' buttons are grey.
+- **Wi-Fi and Bluetooth failures are in the desktop's language.** The reasons
+  the panels and their warning dialogs show ("Could not join HomeNet - is the
+  password right?") and a Bluetooth device's kind ("Headphones") came from
+  the framework in English whatever the language; they are translated now
+  (see the framework's changelog).
+- **The Bluetooth panel shows a device's signal as a bar.** Where the system
+  reports how strongly a device is received - BlueZ on Linux, while *Add
+  device* looks for devices - the device's *Pair* or *Connect* / *Disconnect*
+  button has the bar of five sections under it that a Wi-Fi network's
+  button has. While any device has one every row is as tall, so the list
+  stays even; with none the rows are as before.
+- **The screen is dimmed and the computer suspended while nobody is at
+  it.** On Linux that is the desktop's job, and where UltraDesktop was the
+  only desktop in the session nobody did it. After 5 minutes without input
+  the screen is now dimmed to 30 % of its brightness and lit again the
+  moment the person is back; after 15 minutes on the battery the computer
+  is suspended (never on mains power unless chosen). A film keeps the
+  screen on: the desktop serves `org.freedesktop.ScreenSaver`, which
+  browsers and players ask, and honours logind's idle inhibitors - and a
+  player that only suspends or resets the X screen saver. In a Wayland
+  session the idle time comes from the compositor. Beside
+  another desktop's power manager, and on Windows and macOS, the system
+  does this itself and the desktop leaves it alone. The three times are in
+  UOS-Settings > Desktop (`idleDimMinutes`, `idleSuspendBatteryMinutes`,
+  `idleSuspendMainsMinutes` in `desktop.json`).
+- **Notifications wear the bars' theme.** The toasts were light also
+  beside dark bars; they are dark there now, in the colours of the panels
+  the bars open, and follow a change of theme.
+- **The first battery warning is amber and stays.** Its stripe was the
+  accent blue of any notification, and it left after 8 seconds, missed by
+  whoever was not looking. It has the amber stripe of a warning now and
+  stays, like the second, until it is closed or the battery charges.
+- **The battery warnings and the battery panel say how long it lasts.**
+  "About 40 min left." before the advice in a warning and in the panel,
+  "Full in about 1 h 10 min." while the battery charges - where the system
+  gives a time.
+- **The info bar no longer fills up with every program's tray icon.** Where
+  the desktop hosts the tray, each program that has an icon got a place on
+  the bar by itself. Now only the icons the person puts there are on the
+  bar; the others wait behind an **Other** button, the first of the info
+  panel's icons, which opens a small panel with a row for each program
+  (`UltraDesktopTrayPanel`): a click on the row is a click on the icon, a
+  right click opens the program's menu, and the switch *On the bar* gives
+  the icon a place of its own on the bar or takes it back (`trayOnBar` in
+  `desktop.json`). No icon is on the bar to begin with; the button shows
+  only while an icon waits behind it, and carries the marker of a balloon
+  such a program shows where no toast draws it.
+- **Tray icons on the bar stand above the services again when the Email
+  icon is hidden.** A new icon was put "before Email", so without that icon
+  it landed under the services, at the bar's foot. It now goes before the
+  first service that is shown.
+- **The organiser's icons stand closer together.** The desktops, the
+  Sticker board, the notes, the widgets, UltraClipboard, Snip and UltraToDo
+  were 6 px apart, the info panel's icons under them 2 px; the organiser's
+  are 2 px apart too, in every layout.
+- **The Wi-Fi panel asks for a password under the network's name.** *Connect*
+  on a new network that needs a password opened the password field at the
+  foot of the panel, under the whole list and away from the network it was
+  for. The field now opens in the list, directly under that network's name,
+  in one frame with it, with *Join* and *Cancel* beside it; the list
+  scrolls so that it shows, and stands still while a password is typed.
+- **A Wi-Fi change that fails says so in a warning dialog.** A wrong
+  password, a network out of reach, Wi-Fi that did not switch on or off, a
+  network that was not left or forgotten: the reason stood only in the small
+  line at the foot of the panel, easy to miss, and was lost when the panel
+  had been closed while the network was still being joined. It now comes in
+  a warning dialog over the panel, which stays open under it
+  (`UltraDesktopPopupPanel::HoldOpen`), or over the desktop when the panel
+  has closed. After a wrong password the field is back under the network
+  for another try.
+- **A network's signal and state are no longer cut off beside its
+  buttons.** The line under a network's name ("82% signal · WPA2 ·
+  connected") shared the row with *Disconnect* and *Forget* and ended in
+  "co…" where they began. It now has a line of its own under the name and
+  the buttons, at the row's whole width, and the network being joined says
+  "connecting..." there until it is joined or has failed.
+- **The Wi-Fi panel shows each network's signal as a bar.** The signal stood
+  only as a number in the line under the network's name ("82% signal"),
+  which has to be read row by row to find the strongest network. Under each
+  network's *Connect* or *Disconnect* button there is now a 4 px high bar of
+  five sections, as wide as the button: one section is lit for each fifth
+  of the signal's strength (up to 20 %, 40 %, 60 %, 80 %, 100 %), none without a
+  signal. The number stays in the line under the name. The rows are 6 px
+  taller for it.
+
+#### 2026-12-10 *0.4.36*
+- **The Apps window opens in front, and comes back when asked for again.**
+  On Windows it could open behind the desktop - from the Win key, or after
+  it had been closed once - and the Apps button then seemed to do nothing.
+  It was shown without being raised or activated (the desktop's panels do
+  both), and Windows leaves a window shown by a program it does not count
+  as the foreground one where it was put. It is now raised and activated as
+  it opens (`UltraDesktopAppStarter::Open`), and the Apps button or the Win
+  key on an open one - minimised or under other windows - brings it back
+  with the filter box ready to type in. A window the system destroyed
+  without closing it no longer counts as open, so the next Apps opens a new
+  one.
+
 #### 2026-12-05 *0.4.35*
 - **The Apps window has three displays: group boxes, cards and the tree.**
   A switch at the window's top left - *Group boxes*, *Cards*, *Tree* -

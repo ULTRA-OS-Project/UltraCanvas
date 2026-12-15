@@ -13,8 +13,9 @@
 // Extra DWG files are decoded and reported (entity histogram, page size);
 // with DWG_TEST_SVG_DIR set, each is also exported as SVG there for a look.
 // Exit code is the number of failed checks.
+// Version: 1.2.0 - the dwg2dxf fallback with a stand-in program (TestExternalConverter)
 // Version: 1.1.0
-// Last Modified: 2026-09-16
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"
@@ -26,6 +27,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -33,6 +35,9 @@
 #include <algorithm>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
+#if !defined(_WIN32) && !defined(_WIN64)
+#include <unistd.h>   // getpid
+#endif
 
 using namespace UltraCanvas;
 using namespace UltraCanvas::VectorStorage;
@@ -817,6 +822,91 @@ void ReportFile(const std::string& path) {
     }
 }
 
+#if !defined(_WIN32) && !defined(_WIN64)
+// The dwg2dxf fallback, with a stand-in for LibreDWG's program: a script
+// that records the drawing it was given and answers with a DXF of ours. It
+// lives in a directory with a space in its name - the command line this
+// used to be pasted into broke there - and what is checked is where the
+// drawing went (a private directory, gone afterwards), and which drawings
+// reach a program at all.
+void TestExternalConverter() {
+    std::printf("== dwg2dxf fallback\n");
+    namespace fs = std::filesystem;
+    using VectorConverter::DWGConverter;
+
+    std::error_code ec;
+    const fs::path home = fs::temp_directory_path() / ("uc dwg test " + std::to_string(getpid()));
+    fs::remove_all(home, ec);
+    fs::create_directories(home);
+    const fs::path dxfPath = home / "answer.dxf";
+    const fs::path logPath = home / "seen.txt";
+    const fs::path tool = home / "dwg2dxf";
+    {
+        std::ofstream(dxfPath, std::ios::binary)
+                << VectorConverter::DXFConverter().ExportToString(*BuildTestDocument());
+        std::ofstream(tool) << "#!/bin/sh\n"
+                               "# dwg2dxf -y -o <out.dxf> <in.dwg>\n"
+                               "printf '%s\\n' \"$4\" > \"$UC_FAKE_SEEN\"\n"
+                               "cp \"$UC_FAKE_ANSWER\" \"$3\"\n";
+    }
+    fs::permissions(tool, fs::perms::owner_all);
+    setenv("UC_FAKE_SEEN", logPath.c_str(), 1);
+    setenv("UC_FAKE_ANSWER", dxfPath.c_str(), 1);
+    const std::string savedPath = std::getenv("PATH") ? std::getenv("PATH") : "";
+
+    auto seen = [&]() {
+        std::string line;
+        std::ifstream in(logPath);
+        std::getline(in, line);
+        in.close();
+        fs::remove(logPath, ec);
+        return line;
+    };
+
+    // A drawing older than the decoder reads, and one it reads but refuses.
+    const std::string old = "AC1009" + std::string(200, '\0');
+    const std::string damaged = "AC1015" + std::string(200, '\x5a');
+    DWGConverter converter;
+
+    setenv("ULTRACANVAS_DWG2DXF", tool.c_str(), 1);
+    Check(DWGConverter::FindDwg2Dxf() == tool.string(), "dwg2dxf: named by ULTRACANVAS_DWG2DXF");
+    auto doc = converter.ImportFromString(old);
+    const std::string where = seen();
+    Check(doc != nullptr, "dwg2dxf: a pre-R13 drawing is converted by a program in \"" + home.string() + "\"");
+    Check(!where.empty() && where.rfind("/tmp/uc_dwg_in_", 0) != 0 &&
+          fs::path(where).parent_path().filename().string().rfind("uc-dwg-", 0) == 0,
+          "dwg2dxf: the drawing was staged in a directory of its own (" + where + ")");
+    Check(!where.empty() && !fs::exists(fs::path(where).parent_path()),
+          "dwg2dxf: that directory is gone afterwards");
+    doc = converter.ImportFromString(damaged);
+    Check(doc != nullptr && !seen().empty(), "dwg2dxf: a damaged drawing goes to the program the variable names");
+
+    unsetenv("ULTRACANVAS_DWG2DXF");
+    setenv("PATH", (home.string() + ":" + savedPath).c_str(), 1);
+    Check(DWGConverter::FindDwg2Dxf() == tool.string(), "dwg2dxf: found on PATH");
+    doc = converter.ImportFromString(old);
+    Check(doc != nullptr && !seen().empty(), "dwg2dxf: a pre-R13 drawing goes to the one on PATH");
+    std::string warning;
+    VectorConverter::ConversionOptions options;
+    options.WarningCallback = [&](const std::string& text) { warning += text + "\n"; };
+    doc = converter.ImportFromString(damaged, options);
+    Check(doc == nullptr && seen().empty(), "dwg2dxf: a damaged drawing does not go to one that is merely on PATH");
+    Check(warning.find("ULTRACANVAS_DWG2DXF") != std::string::npos, "dwg2dxf: the warning says how to have it tried");
+
+    // "" in PATH is the current directory: not a place to find a converter.
+    const fs::path cwd = fs::current_path();
+    fs::current_path(home);
+    setenv("PATH", (":" + std::string("/nonexistent-uc")).c_str(), 1);
+    Check(DWGConverter::FindDwg2Dxf().empty(), "dwg2dxf: not picked up from the current directory");
+    fs::current_path(cwd);
+
+    setenv("PATH", savedPath.c_str(), 1);
+    unsetenv("UC_FAKE_SEEN");
+    unsetenv("UC_FAKE_ANSWER");
+    fs::remove_all(home, ec);
+}
+#endif
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -834,6 +924,9 @@ int main(int argc, char** argv) {
     TestPenWidthIgnoresBlockScale();
     TestFixture();
     TestDrawingFamily();
+#if !defined(_WIN32) && !defined(_WIN64)
+    TestExternalConverter();
+#endif
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures;
 }

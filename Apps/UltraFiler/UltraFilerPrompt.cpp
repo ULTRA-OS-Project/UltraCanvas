@@ -4,8 +4,12 @@
 // (its own session on POSIX, ShellExecuteEx on Windows) so closing the file
 // manager never takes the terminal down with it, and it starts in the folder
 // the active tab is showing.
+// On iOS an app cannot start another program: there is no prompt to
+// find, and Launch says so.
+// Version: 1.1.0 - iOS: no prompt; Launch reports that an iOS app starts no
+//                  other program (the macOS branches are macOS only)
 // Version: 1.0.0
-// Last Modified: 2026-08-08
+// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 
 #include "UltraFilerPrompt.h"
@@ -61,7 +65,7 @@ namespace {
 
 #endif  // !_WIN32
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
     bool IsAppBundle(const std::string& path) {
         return path.size() >= 4 &&
                path.compare(path.size() - 4, 4, ".app") == 0;
@@ -82,6 +86,9 @@ std::string DetectSystemPrompt() {
     // The Windows command processor; %COMSPEC% points at it on every install.
     const char* comspec = std::getenv("COMSPEC");
     return comspec ? std::string(comspec) : std::string("cmd.exe");
+#elif defined(ULTRACANVAS_IOS)
+    // No terminal, and no way to start one.
+    return {};
 #elif defined(__APPLE__)
     static const char* const kTerminals[] = {
             "/System/Applications/Utilities/Terminal.app",
@@ -112,6 +119,14 @@ std::string DetectSystemPrompt() {
 bool Launch(const std::string& application, const std::string& workingDirectory,
             std::string& outError) {
     outError.clear();
+#ifdef ULTRACANVAS_IOS
+    // iOS starts no program on an app's behalf (no fork/exec in the sandbox,
+    // no Terminal), whatever the settings name.
+    (void)application;
+    (void)workingDirectory;
+    outError = "An iOS app cannot start a command line program.";
+    return false;
+#else
 
     std::string app = application;
     const bool configured = !app.empty();
@@ -143,7 +158,7 @@ bool Launch(const std::string& application, const std::string& workingDirectory,
     return false;
 #else
     std::vector<std::string> argv;
-#if defined(__APPLE__)
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
     if (IsAppBundle(app)) {
         // `open -a <bundle> <folder>` hands the folder to the application,
         // which is how Terminal.app is told where to start.
@@ -165,6 +180,7 @@ bool Launch(const std::string& application, const std::string& workingDirectory,
     argv = {app};
     return LaunchDetachedProcess(argv, dir, outError);
 #endif
+#endif  // !ULTRACANVAS_IOS
 }
 
 // ===== FILE DIALOG HELPERS =====
@@ -172,7 +188,7 @@ bool Launch(const std::string& application, const std::string& workingDirectory,
 ApplicationFilter GetApplicationFilter() {
 #if defined(_WIN32) || defined(_WIN64)
     return {"Applications", {"exe", "com", "bat", "cmd"}};
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
     return {"Applications", {"app"}};
 #else
     // Linux executables carry no extension - everything has to stay visible.
@@ -188,6 +204,9 @@ std::string GetApplicationsDirectory() {
     const std::string system32 =
             systemRoot.empty() ? std::string() : systemRoot + "\\System32";
     return DirectoryExists(system32) ? system32 : std::string();
+#elif defined(ULTRACANVAS_IOS)
+    // An app sees only its own container.
+    return {};
 #elif defined(__APPLE__)
     if (DirectoryExists("/Applications/Utilities")) return "/Applications/Utilities";
     return DirectoryExists("/Applications") ? "/Applications" : std::string();

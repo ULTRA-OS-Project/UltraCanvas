@@ -1,18 +1,38 @@
-name: HTML fuzz
+name: Fuzz
 
-# Fuzzes the HTMLReader's parser and CSS (Tests/Fuzz) with libFuzzer under
-# AddressSanitizer and UndefinedBehaviorSanitizer, for a few minutes per
-# target, whenever the reader or its fuzz targets change - and longer once a
-# week. Everything UltraMail and the eBook viewer render goes through this
-# code, and none of what they render is trusted. A crash uploads the input
-# that caused it as an artifact; reproduce with
+# Fuzzes the readers of other people's files (Tests/Fuzz) with libFuzzer
+# under AddressSanitizer and UndefinedBehaviorSanitizer, for a few minutes
+# per target, whenever a reader or its fuzz target changes - and longer once
+# a week:
+#   - the HTMLReader's parser and CSS: everything UltraMail and the eBook
+#     viewer render goes through this code;
+#   - the Vector plug-in's Adobe Illustrator, DXF, DWG, EMF and WMF readers:
+#     a drawing somebody sent;
+#   - the QOI image decoder and the zip package reader every packaged
+#     document (.odg, .docx, .xlsx, .epub) is opened with;
+#   - VirtualFS's archive reader (over libarchive) and the stream
+#     decompressors: an archive somebody sent, a .gz / .zst / .lz4 file.
+# None of what they read is trusted. A crash uploads the input that caused it
+# as an artifact; reproduce with
 #   build-fuzz/bin/HTMLParserFuzzer <crash-file>
 # See Tests/Fuzz/README.md.
 #
-# The standalone Tests/Fuzz project needs no dependency but clang, so this
-# job does not build the rest of the framework. The builder-and-layout smoke
-# run (HTMLBuilderFuzzSmoke) needs the full library and runs in build.yml's
+# The standalone Tests/Fuzz project needs no dependency but clang for the
+# HTML, QOI and zip targets, cairo and zlib for the drawing readers, and
+# libarchive, zlib, Zstandard and LZ4 for the archive targets, so the `fuzz`
+# job does not build the rest of the framework. The smoke runs that need the
+# full library (HTMLBuilderFuzzSmoke, PptReaderFuzzSmoke) run in build.yml's
 # ctest instead.
+#
+# The `readers` job fuzzes the file readers that are the framework's own
+# code the same way: CorelDRAW (the patched libcdr and the CDR plug-in), Xara,
+# OpenDocument Drawing (with the ZIP package reader), EPS (the PostScript
+# interpreter) and icons (.ico, .icns, PE resources) -
+# Tests/Fuzz/ReaderFuzzers.cmake. They need the library: it is built with
+# every app and module off but the vector plug-ins, as in
+# vector-libreoffice.yml, and without the sanitizers; each fuzzer compiles its
+# reader's own sources again with them. Reproduce a crash with
+#   build/bin/XARReaderFuzzer <crash-file>
 
 # Trigger policy matches build.yml / source-checks.yml: `pull_request` covers
 # feature branches, so listing them under `push` too would run this twice
@@ -26,6 +46,45 @@ on:
       - 'UltraCanvas/core/UltraCanvasTextUtils.cpp'
       - 'Tests/Fuzz/**'
       - 'Tests/HTMLReaderCoreSources.cmake'
+      # The drawing readers and what they are compiled with
+      # (VECTOR_READER_FUZZ_SOURCES in Tests/Fuzz/CMakeLists.txt).
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasAI*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasDXF*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasDWG*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasEMF*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasWMF*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasMetafileConverters.h'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasPDFVectorConverter.cpp'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasVectorPictures.*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasVectorPictureDecodeNone.cpp'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasVectorConverter.h'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasVectorFillRule.*'
+      - 'UltraCanvas/core/DataFormats/UltraCanvasVectorStorage.cpp'
+      - 'UltraCanvas/include/DataFormats/UltraCanvasVectorStorage.h'
+      - 'UltraCanvas/core/DataFormats/UltraCanvasCADPalette.cpp'
+      - 'UltraCanvas/core/UltraCanvasClipboardDib.cpp'
+      # The QOI decoder and the zip package reader's own.
+      - 'UltraCanvas/libspecific/Cairo/qoi.*'
+      - 'UltraCanvas/include/UltraCanvasZipPackage.h'
+      - 'UltraCanvas/third_party/miniz/**'
+      # VirtualFS and its bridge (FUZZ_VFS_SOURCES).
+      - 'VirtualFS/**'
+      - 'UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp'
+      - 'UltraCanvas/include/UltraCanvasVirtualFSBridge.h'
+      - 'UltraCanvas/include/UltraCanvasPathUtf8.h'
+      - 'media/vector/AI/mandalorian-star-wars.ai'    # seeds beside the corpus
+      - 'media/vector/DWG/Audi-Q5-DWGFree.com_.dwg'
+      # The readers of the library (the `readers` job).
+      - 'UltraCanvas/Plugins/Vector/CDR/**'
+      - 'UltraCanvas/Plugins/Vector/XAR/**'
+      - 'UltraCanvas/Plugins/Vector/EPS/**'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasODG*'
+      - 'UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.*'
+      - 'UltraCanvas/third_party/libcdr/**'
+      - 'UltraCanvas/core/UltraCanvasZipPackage.cpp'
+      - 'UltraCanvas/core/UltraCanvasIconResource.cpp'
+      - 'scripts/ci-apt.sh'
       - '.github/workflows/html-fuzz.yml'
   pull_request:
     # `branches` filters the BASE branch -- the branch the pull request
@@ -55,25 +114,66 @@ jobs:
           - target: CSS
             corpus: css
             max_len: 16384
+          # `sample`: a drawing under media/vector that is a seed too, and
+          # too large to keep a second copy of in the corpus.
+          - target: AiReader
+            corpus: ai
+            max_len: 131072
+            sample: media/vector/AI/mandalorian-star-wars.ai
+          - target: DxfReader
+            corpus: dxf
+            max_len: 65536
+          - target: DwgReader
+            corpus: dwg
+            max_len: 262144
+            sample: media/vector/DWG/Audi-Q5-DWGFree.com_.dwg
+          - target: EmfReader
+            corpus: emf
+            max_len: 65536
+          # The EMF+ records of an .emf's comments, on their own.
+          - target: EmfPlus
+            corpus: emfplus
+            max_len: 16384
+          - target: WmfReader
+            corpus: wmf
+            max_len: 65536
+          - target: QoiImage
+            corpus: qoi
+            max_len: 16384
+          - target: ZipPackage
+            corpus: zip
+            max_len: 16384
+          - target: ArchiveReader
+            corpus: archive
+            max_len: 16384
+          - target: Decompress
+            corpus: decompress
+            max_len: 4096
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install clang and its libFuzzer runtime
+      # cairo and zlib are what the drawing readers' sources link; libarchive,
+      # Zstandard and LZ4 what the archive targets do; the HTML, QOI and zip
+      # targets need the compiler alone.
+      - name: Install clang, its libFuzzer runtime and the readers' libraries
         run: |
           scripts/ci-apt.sh update
-          scripts/ci-apt.sh install clang libclang-rt-dev ninja-build
+          scripts/ci-apt.sh install clang libclang-rt-dev ninja-build \
+            pkg-config libcairo2-dev zlib1g-dev libarchive-dev libzstd-dev liblz4-dev
 
-      - name: Build the fuzz targets
+      - name: Build the fuzz target
         run: |
           cmake -S Tests/Fuzz -B build-fuzz -G Ninja \
-            -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DULTRACANVAS_BUILD_FUZZERS=ON
-          cmake --build build-fuzz
+          cmake --build build-fuzz \
+            --target ${{ matrix.target }}Fuzzer ${{ matrix.target }}FuzzSmoke
 
       - name: Smoke run (the ctest one)
         run: |
-          build-fuzz/bin/${{ matrix.target }}FuzzSmoke -runs=3000 \
-            -dict=Tests/Fuzz/${{ matrix.corpus }}.dict Tests/Fuzz/corpus/${{ matrix.corpus }}
+          build-fuzz/bin/${{ matrix.target }}FuzzSmoke -runs=3000 -max_len=${{ matrix.max_len }} \
+            -dict=Tests/Fuzz/${{ matrix.corpus }}.dict Tests/Fuzz/corpus/${{ matrix.corpus }} \
+            ${{ matrix.sample }}
 
       - name: Fuzz
         run: |
@@ -81,6 +181,7 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then SECONDS_TO_RUN=2400; fi
           mkdir -p work artifacts
           cp Tests/Fuzz/corpus/${{ matrix.corpus }}/* work/
+          if [ -n "${{ matrix.sample }}" ]; then cp "${{ matrix.sample }}" work/; fi
           build-fuzz/bin/${{ matrix.target }}Fuzzer work \
             -dict=Tests/Fuzz/${{ matrix.corpus }}.dict \
             -max_len=${{ matrix.max_len }} -timeout=10 -rss_limit_mb=2048 \
@@ -92,5 +193,88 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}-fuzz-artifacts
+          path: artifacts/
+          if-no-files-found: ignore
+
+  readers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install clang, its libFuzzer runtime and the core's dependencies
+        run: |
+          scripts/ci-apt.sh update
+          # The core's (as in vector-libreoffice.yml), and the vendored
+          # libcdr's: librevenge, lcms2, ICU and the Boost headers.
+          scripts/ci-apt.sh install --no-install-recommends \
+            cmake ninja-build clang libclang-rt-dev pkg-config build-essential \
+            libcairo2-dev libpango1.0-dev libharfbuzz-dev libvips-dev \
+            libglib2.0-dev libfreetype-dev libtinyxml2-dev libfmt-dev zlib1g-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxfixes-dev \
+            libgl1-mesa-dev libgtk-3-dev \
+            librevenge-dev liblcms2-dev libicu-dev libboost-dev
+
+      # Every BUILD_* option and every ULTRACANVAS_{PLUGIN,USE,ENABLE}_*
+      # option off, read from the CMake files so a new app or module is off
+      # here too, then the four plug-ins that hold the readers on.
+      - name: Configure the core and the vector plug-ins
+        run: |
+          off=$(grep -h -oE '^option\((BUILD_[A-Z_]+|ULTRACANVAS_(PLUGIN|USE|ENABLE)_[A-Z_]+)' \
+                  CMakeLists.txt UltraCanvas/CMakeLists.txt |
+                sed 's/^option(/-D/; s/$/=OFF/' | sort -u)
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ $off \
+                -DULTRACANVAS_PLUGIN_VECTOR=ON -DULTRACANVAS_PLUGIN_CDR=ON \
+                -DULTRACANVAS_PLUGIN_XAR=ON -DULTRACANVAS_PLUGIN_EPS=ON \
+                -DULTRACANVAS_BUILD_FUZZERS=ON
+
+      - name: Build the reader fuzzers
+        run: |
+          cmake --build build --target CDRReaderFuzzer XARReaderFuzzer \
+                ODGReaderFuzzer EPSReaderFuzzer IconReaderFuzzer
+
+      # All five at once, one per core (the fifth shares), each on a copy of
+      # its seeds. The EPS reader runs a PostScript program up to its
+      # operation budget, which under the sanitizers takes longer than ten
+      # seconds; its timeout is longer so only a real hang trips it.
+      - name: Fuzz
+        run: |
+          SECONDS_TO_RUN=240
+          if [ "${{ github.event_name }}" = "schedule" ]; then SECONDS_TO_RUN=2400; fi
+          mkdir -p artifacts
+          pids=""
+          for target in CDR XAR ODG EPS Icon; do
+            corpus=$(echo "$target" | tr '[:upper:]' '[:lower:]')
+            timeout=10
+            if [ "$target" = EPS ]; then timeout=90; fi
+            mkdir -p "work/$corpus" "artifacts/$target"
+            cp Tests/Fuzz/corpus/$corpus/* "work/$corpus/"
+            build/bin/${target}ReaderFuzzer "work/$corpus" \
+              -dict=Tests/Fuzz/$corpus.dict \
+              -max_len=65536 -timeout=$timeout -rss_limit_mb=2048 \
+              -max_total_time=$SECONDS_TO_RUN -print_final_stats=1 \
+              -artifact_prefix="artifacts/$target/" > "artifacts/$target.log" 2>&1 &
+            pids="$pids $target:$!"
+          done
+          failed=""
+          for entry in $pids; do
+            if ! wait "${entry#*:}"; then failed="$failed ${entry%%:*}"; fi
+          done
+          for target in CDR XAR ODG EPS Icon; do
+            echo "::group::$target"
+            grep -E 'ERROR|SUMMARY|runtime error|stat::|DONE' "artifacts/$target.log" | tail -20
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Fuzzing found a problem in:$failed (inputs and logs in the artifact)"
+            exit 1
+          fi
+
+      - name: Upload the crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-fuzz-artifacts
           path: artifacts/
           if-no-files-found: ignore

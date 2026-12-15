@@ -204,7 +204,7 @@ def product_card(product) -> dict:
     app = product.app
     out = {"id": app.app_id, "shop": product.shop, "kind": app.kind, "name": app.name, "summary": app.summary, "creator": product.creator,
            "genre": product.genre, "publisher": {"id": app.publisher.slug, "name": app.publisher.name},
-           "cover": settings.BASE_URL + app.icon.url if app.icon else "",
+           "cover": settings.BASE_URL + app.icon_picture.best(640) if app.icon else "",
            "pricing": {"model": app.pricing_model, "price": format(app.price, "f") if app.price else "", "currency": app.currency},
            "rating": {"average": format(product.rating_avg, "f"), "count": product.rating_count}, "sold": product.sold, "views": product.views,
            "published": product.published_at.strftime("%Y-%m-%d") if product.published_at else "", "featured": app.featured,

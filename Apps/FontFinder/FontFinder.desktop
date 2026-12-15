@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The freedesktop shortcut for FontFinder. `Icon=FontFinder` is resolved
+# through the icon themes; the install rules put media/appicon/FontFinder.png
+# and .svg into share/icons/hicolor.
+Type=Application
+Version=1.5
+Name=FontFinder
+GenericName=Font Finder
+Comment=Openly licensed fonts not yet on this computer, tried and installed for you
+Exec=FontFinder
+TryExec=FontFinder
+Icon=FontFinder
+Terminal=false
+StartupNotify=true
+StartupWMClass=FontFinder
+Categories=Graphics;Utility;
+Keywords=font;fonts;typeface;typography;install;

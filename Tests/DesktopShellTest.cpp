@@ -72,6 +72,9 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.14.0 - Wayland: UltraCanvasSystemPower's idle time from the compositor counts and
+//                  goes back to 0 with a key press
+// Version: 1.13.2 - every screen of ListScreens has a scale
 // Version: 1.13.1 - the Wayland GL check waits 45 s for the child's first frame and reports its
 //                  exit code, so a slow runner and a child that died read apart
 // Version: 1.13.0 - KeepMinimizedWindowsHidden: beside Explorer nothing, on a desktop without it
@@ -93,10 +96,11 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-11-04
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasSystemPower.h"
 
 #include <algorithm>
 #include <atomic>
@@ -119,6 +123,7 @@
 #include <utility>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasUtils.h"   // GetExecutableDir
 #include "DisplayRequired.h"
 
 #if defined(_WIN32)
@@ -1727,6 +1732,37 @@ int main(int argc, char** argv) {
         std::string error;
         Check(!UltraCanvasDesktopShell::LaunchProgram("no-such-program-ultracanvas", {}, &error) && !error.empty(),
               "launching an unknown program fails with a reason: " + error);
+
+        // A program in the build tree's other output folder is found: this
+        // test runs from the tree (build/bin/, or build/ with the DLLs on
+        // Windows), and a probe put in the other one stands for UltraFeedback
+        // in build/bin/ seen from UltraPaint in build/ - which "Report a
+        // problem" did not find.
+        const fs::path here = PathFromUtf8(GetExecutableDir());
+        fs::path root;
+        for (fs::path dir = here; !dir.empty() && root.empty(); dir = dir.parent_path()) {
+            if (fs::exists(dir / "CMakeCache.txt")) root = dir;
+            if (dir == dir.parent_path()) break;
+        }
+        if (root.empty()) {
+            std::printf("  (not run from a CMake build tree: the build-tree lookup is not checked)\n");
+        } else {
+            std::error_code ec;
+            const fs::path other = fs::equivalent(here, root, ec) ? root / "bin" : root;
+            const std::string name = "uc-buildtree-probe-" + std::to_string(std::rand());
+#if defined(_WIN32)
+            const fs::path probe = other / (name + ".exe");
+            WriteFile(probe, "MZ");
+#else
+            const fs::path probe = other / name;
+            WriteFile(probe, "#!/bin/sh\n");
+            fs::permissions(probe, fs::perms::owner_all, fs::perm_options::replace, ec);
+#endif
+            const std::string found = UltraCanvasDesktopShell::FindProgram(name);
+            Check(!found.empty() && fs::equivalent(PathFromUtf8(found), probe, ec),
+                  "a program in the build tree's other output folder (" + PathToUtf8(other) + ") is found: " + found);
+            fs::remove(probe, ec);
+        }
     }
 
     // ===== APPLICATIONS =====
@@ -1828,6 +1864,31 @@ int main(int argc, char** argv) {
             Check(apps[1].name == "My Writer", "the user's entry shadows the system's");
             Check(apps[1].comment == "Writes", "the entry's fields come through");
         }
+
+        // A notification's application by the id it posts on the bus: an
+        // UltraCanvas application's reverse-DNS id names its window class,
+        // whose entry has the icon (an icon theme has no "org.ultraos.mailer").
+        const fs::path mailerIcon = scratch / "icons" / "Mailer.svg";
+        WriteFile(mailerIcon, "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/>");
+        WriteFile(scratch / "system/applications/Mailer.desktop",
+                  "[Desktop Entry]\nType=Application\nName=Ultra Mailer\nExec=true\nStartupWMClass=Mailer\n"
+                  "Icon=" + PathToUtf8(mailerIcon) + "\n");
+        const std::string byBusId = UltraCanvasDesktopShell::FindApplicationIcon("org.ultraos.mailer", 32);
+        std::error_code same;
+        Check(!byBusId.empty() && fs::equivalent(PathFromUtf8(byBusId), mailerIcon, same),
+              "a bus id finds its application's icon by the window class: " + byBusId);
+        Check(UltraCanvasDesktopShell::FindApplicationIcon("MAILER", 32) == byBusId,
+              "the window class itself, in any case");
+        Check(UltraCanvasDesktopShell::FindApplicationIcon("org.ultraos.nobody", 32).empty(),
+              "an id no application has finds nothing");
+        // ... and a notification's Open starts it by the same id (Exec=true:
+        // nothing runs that stays).
+        std::string openWhy;
+        Check(UltraCanvasDesktopShell::OpenApplication("org.ultraos.mailer", &openWhy),
+              "a bus id starts its application by the window class" + (openWhy.empty() ? "" : ": " + openWhy));
+        openWhy.clear();
+        Check(!UltraCanvasDesktopShell::OpenApplication("org.ultraos.nobody", &openWhy) && !openWhy.empty(),
+              "an id no application has is not started, with the reason: " + openWhy);
     }
 
 #endif
@@ -1862,6 +1923,13 @@ int main(int argc, char** argv) {
         Check(match("kate-editor", "kate") == "Kate", "StartupWMClass wins over a later guess");
         Check(match("xterm", "xterm") == "(none)", "a window of no listed application has none");
         Check(match("", "") == "(none)", "nor has a window with no class");
+        // A window classed by an UltraCanvas application's bus id: its
+        // application by the id's last part, the entry's StartupWMClass.
+        Check(match("org.ultraos.ultrapaint", "") == "UltraPaint",
+              "a bus id as the class names its application (got " + match("org.ultraos.ultrapaint", "") + ")");
+        Check(match("", "org.ultraos.kate") == "Kate", "so does one as the instance, by the program");
+        Check(match("org.ultraos.nobody", "") == "(none)", "a bus id no application has names none");
+        Check(match("ultraos.kate", "") == "(none)", "a two-part name is not split (no domain to drop)");
     }
 
     // ===== THE SCREENSHOT NAME =====
@@ -1902,7 +1970,9 @@ int main(int argc, char** argv) {
         // at all where there is no display.
         const auto screens = UltraCanvasDesktopShell::ListScreens();
         bool sized = true;
-        for (const DesktopScreenInfo& screen : screens) sized = sized && screen.width > 0 && screen.height > 0;
+        for (const DesktopScreenInfo& screen : screens) {
+            sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f;
+        }
         int screenWidth = 0, screenHeight = 0;
         const bool haveScreen = UltraCanvasDesktopShell::GetScreenSize(screenWidth, screenHeight);
         Check(sized && (!haveScreen || (!screens.empty() && screens[0].primary)),
@@ -2662,6 +2732,26 @@ int main(int argc, char** argv) {
                           std::to_string(exit) + ")");
             }
 #endif
+            // ----- the idle time -----
+            // UltraCanvasSystemPower asks the compositor (ext-idle-notify):
+            // 0 until its notification of a few seconds comes, counting
+            // from there, and 0 again with the next input. A key from
+            // wtype is that input where the run has it on the seat.
+            {
+                const int idle = UltraCanvasSystemPower::GetIdleSeconds();
+                if (idle < 0) {
+                    std::printf("  (idle time: this compositor has no ext-idle-notify)\n");
+                } else {
+                    Check(WaitUntil([]() { return UltraCanvasSystemPower::GetIdleSeconds() >= 5; }, 15000),
+                          "the idle time counts once the compositor reports the seat idle");
+                    const char* keyboard = std::getenv("DESKTOPSHELLTEST_WAYLAND_KEYBOARD");
+                    if (keyboard && std::strcmp(keyboard, "1") == 0) {
+                        const int typed = std::system("wtype -k Shift_L");
+                        Check(typed == 0 && WaitUntil([]() { return UltraCanvasSystemPower::GetIdleSeconds() == 0; }, 5000),
+                              "and is 0 again after a key press");
+                    }
+                }
+            }
             FinishesWithin([&monitor]() { monitor.Stop(); }, 5000, "the monitor stops within seconds");
             Check(!monitor.IsRunning(), "and is stopped");
 

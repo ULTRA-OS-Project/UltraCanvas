@@ -242,6 +242,33 @@ if(TARGET UltraAI_AdapterQwen)
     add_test(NAME ultraai.qwen_adapter COMMAND ultraai_test_qwen_adapter)
 endif()
 
+if(TARGET UltraAI_AdapterColibri)
+    add_executable(ultraai_test_colibri_adapter test_colibri_adapter.cpp)
+    target_link_libraries(ultraai_test_colibri_adapter PRIVATE
+        UltraAI_Core UltraAI_AdapterColibri)
+    target_include_directories(ultraai_test_colibri_adapter PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/include")
+    target_compile_features(ultraai_test_colibri_adapter PRIVATE cxx_std_20)
+    add_test(NAME ultraai.colibri_adapter COMMAND ultraai_test_colibri_adapter)
+
+    # Installing colibri: archives made in the test (VirtualFS) and checked
+    # (UltraCrypt), as the installer does; in-tree only.
+    if(TARGET VirtualFS AND TARGET UltraCrypt)
+        add_executable(ultraai_test_colibri_install test_colibri_install.cpp)
+        target_link_libraries(ultraai_test_colibri_install PRIVATE
+            UltraAI_Core UltraAI_AdapterColibri VirtualFS UltraCrypt)
+        if(ULTRACANVAS_LIBRARY AND TARGET ${ULTRACANVAS_LIBRARY})
+            target_link_libraries(ultraai_test_colibri_install PRIVATE ${ULTRACANVAS_LIBRARY})
+        endif()
+        target_include_directories(ultraai_test_colibri_install PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/include")
+        target_compile_features(ultraai_test_colibri_install PRIVATE cxx_std_20)
+        add_test(NAME ultraai.colibri_install COMMAND ultraai_test_colibri_install)
+    endif()
+endif()
+
 if(TARGET UltraAI_AdapterComfyUI)
     add_executable(ultraai_test_comfyui_adapter test_comfyui_adapter.cpp)
     target_link_libraries(ultraai_test_comfyui_adapter PRIVATE

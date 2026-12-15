@@ -4,8 +4,16 @@
 // one, the last window worked in), and the files a later start hands over.
 // Its own header so that a host carrying Texter in its process (MobilePC,
 // Apps/MobilePC/MobilePCHostedApps.cpp) keeps the windows as main() does.
+// Version: 1.0.3 - the drop point's conversion and the test for a window's content are the
+//                  editor's (ScreenPointFromEvent, ContentContainsScreenPoint): the editor
+//                  asks them of itself too, so that a tab let go over its own window stays
+// Version: 1.0.2 - a dragged-out tab's drop point is turned into the windows' own screen units
+//                  before it is compared with them (at a display scale above 1 the drop missed
+//                  the window under it on X11 and Windows), and the window made for a tab
+//                  dropped on no window opens at the drop point
+// Version: 1.0.1 - FindEditorAtScreenPoint measures from the window's content, not its frame
 // Version: 1.0.0 - out of main.cpp, unchanged
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -44,11 +52,14 @@ private:
 
         // Tab dragged out: move to target window or create a new one
         editorPtr->onTabDraggedOut = [this, editorPtr](std::shared_ptr<DocumentTab> doc, int screenX, int screenY) {
-            auto target = FindEditorAtScreenPoint(screenX, screenY, editorPtr);
+            // The event gives the drop point in the dragging window's logical
+            // units; the windows are placed and found in the screen's own
+            const Point2Di drop = editorPtr->ScreenPointFromEvent(screenX, screenY);
+            auto target = FindEditorAtScreenPoint(drop.x, drop.y, editorPtr);
             if (target) {
                 target->AcceptDocument(doc);
             } else {
-                CreateWindowWithDocument(doc, screenX, screenY);
+                CreateWindowWithDocument(doc, drop.x, drop.y);
             }
 
             if (editorPtr->GetDocumentCount() == 0) {
@@ -81,22 +92,14 @@ private:
         };
     }
 
-    // Find which editor window (if any) is at the given screen coordinates,
-    // excluding the source editor.
+    // Find which editor window (if any) has its content at the given point of
+    // the screen (native units, as ScreenPointFromEvent gives them), excluding
+    // the source editor.
     std::shared_ptr<UltraCanvasTextEditor> FindEditorAtScreenPoint(int screenX, int screenY,
                                                                     UltraCanvasTextEditor* exclude) {
         for (auto& ed : editors) {
             if (ed.get() == exclude) continue;
-
-            int wx, wy;
-            ed->GetWindowPosition(wx, wy);
-            int ww = ed->GetWidth();
-            int wh = ed->GetHeight();
-
-            if (screenX >= wx && screenX < wx + ww &&
-                screenY >= wy && screenY < wy + wh) {
-                return ed;
-            }
+            if (ed->ContentContainsScreenPoint(screenX, screenY)) return ed;
         }
         return nullptr;
     }
@@ -105,13 +108,18 @@ public:
     TexterWindowManager(UltraCanvasApplication* appPtr, const TextEditorConfig& config)
         : app(appPtr), baseConfig(config) {}
 
-    std::shared_ptr<UltraCanvasTextEditor> CreateNewWindow(int screenX = -1, int screenY = -1) {
+    // A new editor window, where the system puts it - or, with placeAt, with
+    // its frame's corner at (screenX, screenY) in the screen's native units.
+    std::shared_ptr<UltraCanvasTextEditor> CreateNewWindow(bool placeAt = false,
+                                                           int screenX = 0, int screenY = 0) {
         auto editor = CreateTextEditor(baseConfig);
 
         if (!editor) {
             debugOutput << "Failed to create text editor window" << std::endl;
             return nullptr;
         }
+
+        if (placeAt) editor->SetWindowPosition(screenX, screenY);
 
         // Wire callbacks
         WireEditorCallbacks(editor);
@@ -122,7 +130,8 @@ public:
 
     std::shared_ptr<UltraCanvasTextEditor> CreateWindowWithDocument(
             std::shared_ptr<DocumentTab> doc, int screenX, int screenY) {
-        auto editor = CreateNewWindow(screenX, screenY);
+        // At the drop point: the tab stays where it was let go
+        auto editor = CreateNewWindow(true, screenX, screenY);
         if (!editor) return nullptr;
 
         // The constructor created an empty "Untitled" tab — extract it

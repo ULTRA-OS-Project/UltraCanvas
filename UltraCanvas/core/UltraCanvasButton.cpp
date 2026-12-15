@@ -1,5 +1,6 @@
 // core/UltraCanvasButton.cpp
 // Interactive button component implementation with secondary icon support
+// Version: 2.17.0 - SetToggleOnRelease: the toggle changes on a release over the button
 // Version: 2.16.0 - Selected: the ink as the label where the accent does not read on the soft fill
 // Version: 2.15.1 - the one-character centring is the shared DrawTextCentredOnInk
 // Version: 2.15.0 - a one-character label ("+", "x", a check mark) is centred on its ink, across and down:
@@ -24,7 +25,7 @@
 // Version: 2.8.0 - icons are drawn on whole pixels (SnapToPixelGrid): an icon
 //                  centred half a pixel off was resampled and blurred
 // Version: 2.7.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasButton.h"
@@ -1300,6 +1301,14 @@ namespace UltraCanvas {
                         onDoubleClick();
                         return true;
                     }
+                    if (canToggled && toggleOnRelease) {
+                        // Armed only: the release over the button toggles.
+                        toggleArmed = true;
+                        SetFocus(true);
+                        if (onPress) onPress();
+                        RequestRedraw();
+                        return true;
+                    }
                     if (IsPressed() && canToggled) {
                         SetPressed(false);
                     } else {
@@ -1317,6 +1326,17 @@ namespace UltraCanvas {
                 break;
 
             case UCEventType::MouseUp:
+                if (toggleArmed) {
+                    toggleArmed = false;
+                    if (onRelease) onRelease();
+                    if (Contains(event.pointer)) {
+                        SetPressed(!IsPressed());
+                        if (onToggle) onToggle(IsPressed());
+                        NotifyAccessibility(AccessibilityEventType::StateChanged);
+                    }
+                    RequestRedraw();
+                    return true;
+                }
                 if (IsPressed() && !canToggled) {
                     bool wasInside = Contains(event.pointer);
                     SetPressed(false);

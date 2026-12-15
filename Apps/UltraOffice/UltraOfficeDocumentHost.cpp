@@ -13,6 +13,12 @@
 // chosen and the share. A new document starts with the Settings window's
 // font, size and page.
 //
+// Version: 0.12.0 - Insert's Table opens a grid under its button (UltraCanvasTableSizePicker): the pointer
+//                   lights the rows and columns, a click inserts a table of that size with a header row
+// Version: 0.11.0 - the Chart panel, while a chart is selected: its type (the sheet's Insert chart kinds), its
+//                   title, its legend and Delete chart, on the Layout tab too; Insert's Chart: a column chart
+//                   of sample data, selected for the panel
+// Version: 0.10.0 - the Table panel's border style (solid, dashed, dotted, double; "-" while the lines differ)
 // Version: 0.9.1 - the font sizes and "exactly 14,5 pt" with the language's decimal separator
 // Version: 0.9.0 - the panels show the values in effect (the paragraph's, its style's, the view's; the table's
 //                  grid line), "-" only for a selection that differs; the Page panel's orientation, page size,
@@ -40,7 +46,7 @@
 //                  cross-reference and footnote (Insert), page setup, table and picture
 //                  (Layout, a new tab), comments and tracked changes (Review, a new tab)
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -59,6 +65,7 @@
 #include "UltraCanvasRichTextEditDialogs.h"
 #include "UltraCanvasRichTextPrint.h"
 #include "UltraCanvasSplitPane.h"
+#include "UltraCanvasSpreadsheetChart.h"   // SpreadsheetChartChoices: the chart kinds the sheet offers
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
@@ -345,6 +352,7 @@ private:
             switch (context) {
                 case ToolContext::InTable: return edit->IsCaretInTable();
                 case ToolContext::PictureSelected: return edit->HasSelectedImage();
+                case ToolContext::ChartSelected: return edit->GetSelectedChartFrame() >= 0;
                 default: return false;
             }
         };
@@ -453,10 +461,16 @@ private:
         // Insert: table, picture, link | page break | notes, contents,
         // captions and cross-references.
         w.Tab("insert", Tr("Insert"), "office-document-insert");
-        w.Button("doc-table", "table.svg", Tr("Table"), Tr("Table: insert a table of three rows and three columns"), P::Insert,
-                 Act([](auto& e) { e.InsertTable(3, 3, true); }));
+        w.TableSize("doc-table", "table.svg", Tr("Table"), Tr("Table: insert a table, its size picked on a grid"), P::Insert,
+                    [this, edit](int rows, int columns) {
+                        edit->InsertTable(rows, columns, true);
+                        Sync();
+                        edit->SetFocus(true);
+                    });
         w.Button("doc-picture", "image.svg", Tr("Picture"), Tr("Picture: insert a picture from a file"), P::Insert,
                  [this]() { InsertPicture(); });
+        w.Button("doc-chart", "chart.svg", Tr("Chart"), Tr("Chart: insert a column chart of sample data, then change it in the Chart panel"),
+                 P::Insert, Act([](auto& e) { InsertSampleChart(e); }));
         w.Button("doc-link", "link.svg", Tr("Link"), Tr("Link: make the selection a link"), P::Insert, [this]() { InsertLink(); });
         w.NextGroup();
         w.Button("doc-pagebreak", "", Tr("Page break"), Tr("Start a new page here"), P::Insert,
@@ -489,6 +503,56 @@ private:
                                           Dialog([](auto& e, RichDialogClosed done) { ShowPictureDialog(e, std::move(done)); }));
             picture.labelOnBar = true;
             picture.context = ToolContext::PictureSelected;
+        }
+        // The selected chart: its type, title and legend, and deleting it
+        // (the Chart panel; the tools are off while no chart is selected).
+        w.NextGroup();
+        {
+            auto chartSelected = [edit]() { return edit->GetSelectedChartFrame() >= 0; };
+            auto onChart = [chartSelected](ToolEntry& entry) -> ToolEntry& {
+                entry.context = ToolContext::ChartSelected;
+                entry.isEnabled = chartSelected;
+                return entry;
+            };
+            // The kinds a sheet's Insert chart offers, by the same names.
+            ToolEntry& type = onChart(w.List("doc-chart-type", Tr("Chart type"), Tr("The selected chart's type"), P::Chart));
+            type.barWidth = 140;
+            type.list.placeholder = "-";
+            type.list.items = []() {
+                std::vector<std::string> names;
+                for (size_t i = 0; i < SpreadsheetChartChoices().size(); ++i) names.push_back(SpreadsheetChartChoiceName(i));
+                return names;
+            };
+            type.list.choose = [this, edit](int index) {
+                const auto& choices = SpreadsheetChartChoices();
+                const RichChart* now = edit->GetSelectedChart();
+                if (!now || index < 0 || index >= static_cast<int>(choices.size())) return;
+                RichChart chart = *now;
+                chart.kind = choices[static_cast<size_t>(index)].kind;
+                chart.stacked = choices[static_cast<size_t>(index)].stacked;
+                if (!chart.stacked) chart.percent = false;
+                edit->SetSelectedChart(chart);
+                Sync();
+                edit->SetFocus(true);
+            };
+            type.list.selected = [edit]() {
+                const RichChart* now = edit->GetSelectedChart();
+                return now ? SpreadsheetChartChoiceOf(*now) : -1;
+            };
+            onChart(w.Button("doc-chart-title", "add_text.svg", Tr("Chart title"), Tr("The title over the selected chart"), P::Chart,
+                             [this]() { EditChartTitle(); })).labelOnBar = true;
+            onChart(w.Toggle("doc-chart-legend", "", Tr("Legend"), Tr("Show the series' names beside the selected chart"), P::Chart,
+                             Act([](auto& e) {
+                                 if (const RichChart* now = e.GetSelectedChart()) {
+                                     RichChart chart = *now;
+                                     chart.legend = !chart.legend;
+                                     e.SetSelectedChart(chart);
+                                 }
+                             }),
+                             [edit]() { const RichChart* now = edit->GetSelectedChart(); return now && now->legend; }))
+                .labelOnBar = true;
+            onChart(w.Button("doc-chart-delete", "delete.svg", Tr("Delete chart"), Tr("Remove the selected chart (Delete)"), P::Chart,
+                             Act([](auto& e) { e.RemoveSelectedChart(); }))).labelOnBar = true;
         }
 
         // Review: comments | tracked changes.
@@ -691,6 +755,41 @@ private:
                              edit->SetTableProperties(table);
                              Sync();
                          }));
+        // How the table's lines are drawn; "-" while they differ. A table on
+        // the view's grid takes lines of the grid's width in the style, one
+        // with no lines the Table properties dialog's half point.
+        {
+            ToolEntry& lineStyle = w.List("doc-table-borderstyle", Tr("Border style"),
+                                          Tr("How the table's lines are drawn: solid, dashed, dotted or double"), P::Table);
+            lineStyle.list.items = []() {
+                std::vector<std::string> names;
+                for (const TableLineStyle& choice : TableLineStyles()) names.push_back(choice.name);
+                return names;
+            };
+            lineStyle.list.placeholder = "-";
+            lineStyle.list.choose = [this, edit](int index) {
+                const std::vector<TableLineStyle> choices = TableLineStyles();
+                RichTableProperties table, drawn;
+                if (index < 0 || index >= static_cast<int>(choices.size()) || !edit->GetTableProperties(table)
+                    || !edit->GetEffectiveTableProperties(drawn)) return;
+                if (table.borderWidthPt < 0.0f) table.borderWidthPt = drawn.borderWidthPt;
+                else if (table.borderWidthPt == 0.0f) table.borderWidthPt = 0.5f;
+                table.borderStyle = choices[static_cast<size_t>(index)].style;
+                table.borderStyleMixed = false;
+                edit->SetTableProperties(table);
+                Sync();
+                edit->SetFocus(true);
+            };
+            lineStyle.list.selected = [edit]() {
+                RichTableProperties table;
+                if (!edit->GetEffectiveTableProperties(table) || table.borderStyleMixed) return -1;
+                const std::vector<TableLineStyle> choices = TableLineStyles();
+                for (size_t i = 0; i < choices.size(); ++i)
+                    if (choices[i].style == table.borderStyle) return static_cast<int>(i);
+                return -1;
+            };
+            inTable(lineStyle);
+        }
         // The fill of this cell, or of the selected cells; "No shading" takes it away.
         inTable(w.Colour("doc-cell-shading", Tr("Cell shading"), P::Table,
                          [edit]() -> std::optional<Color> {
@@ -856,7 +955,17 @@ private:
                  });
     }
 
-    // ===== LISTS AND PAGES, AS THE PANELS OFFER THEM =====
+    // ===== TABLE LINES, LISTS AND PAGES, AS THE PANELS OFFER THEM =====
+    struct TableLineStyle {
+        std::string name;
+        RichBorderStyle style;
+    };
+    static std::vector<TableLineStyle> TableLineStyles() {
+        return {{Tr("Solid"), RichBorderStyle::Solid},
+                {Tr("Dashed"), RichBorderStyle::Dashed},
+                {Tr("Dotted"), RichBorderStyle::Dotted},
+                {Tr("Double"), RichBorderStyle::Double}};
+    }
     struct ListStyleChoice {
         std::string name;
         RichListMarker marker;
@@ -1036,6 +1145,37 @@ private:
                 if (result != DialogResult::OK || target.empty()) return;
                 edit->SetLink(target);
                 Sync();
+            }, window_);
+    }
+
+    // A column chart of three categories of sample data at the caret,
+    // selected: the Chart panel shows it, to be given its type and title.
+    static void InsertSampleChart(UltraCanvasRichTextEdit& edit) {
+        RichChart chart;
+        chart.kind = RichChart::Kind::Column;
+        chart.title = Tr("Chart title");
+        chart.categories = {TrF("Category {0}", 1), TrF("Category {0}", 2), TrF("Category {0}", 3)};
+        RichChartSeries series;
+        series.name = TrF("Series {0}", 1);
+        series.values = {4.0, 7.0, 5.0};
+        chart.series.push_back(std::move(series));
+        edit.InsertChart(chart, 360.0f, 216.0f, /*select*/ true);   // 5 x 3 inches
+    }
+
+    // The selected chart's title, asked for; empty takes it away.
+    void EditChartTitle() {
+        UltraCanvasRichTextEdit* edit = editor_.get();
+        const RichChart* now = edit->GetSelectedChart();
+        if (!now) return;
+        UltraCanvasDialogManager::ShowInputDialog(Tr("The title over the chart (empty for none)"), Tr("Chart title"), now->title,
+            InputType::Text, [this, edit](DialogResult result, const std::string& title) {
+                const RichChart* chosen = edit->GetSelectedChart();
+                if (result != DialogResult::OK || !chosen) return;
+                RichChart chart = *chosen;
+                chart.title = title;
+                edit->SetSelectedChart(chart);
+                Sync();
+                edit->SetFocus(true);
             }, window_);
     }
 

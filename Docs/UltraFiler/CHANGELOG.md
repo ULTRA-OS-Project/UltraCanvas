@@ -1,3 +1,270 @@
+#### 2026-12-15 *1.107.50*
+- **Computer page: a drive card has a context menu.** A right-click anywhere
+  on a card - the ring, the symbol, the name, the lines under it - offers
+  **Open**, **Open in new tab**, **Open prompt** (the command line, started
+  on the drive), **Copy path** and **Pin** (to the tree or to Favorites),
+  then what that kind of drive allows: **Safely remove** for a USB stick, a
+  memory card or an external disk, **Eject RAM disc** for a RAM disc,
+  **Configure drive** and **Remove drive** for an FTP server or cloud
+  account - and **Refresh drives**. Safely remove writes out what the
+  system still holds for the drive, unmounts every volume on it and powers
+  it off (Windows' own "Safely Remove Hardware", UDisks2 on Linux, Finder's
+  eject on macOS). The tree's row of such a drive offers Safely remove too.
+- **Safely remove closes everything that keeps the drive.** Every view of
+  the drive in the window goes first - a tab showing it is closed (the last
+  one goes Home), the split view's other side leaves it, a preview of a file
+  on it closes - and no folder watch of UltraFiler's is let back onto it
+  until the removal is over. Explorer's windows showing the drive are closed
+  too. The status line says when the drive can be pulled out.
+- **When the system still refuses, UltraFiler says who holds the drive and
+  what to do.** A dialog names the reason and every program using the drive,
+  with the files it has open there ("Microsoft Word (4312):
+  `D:\Reports\Q4 report.docx`"), a terminal whose current folder is on it,
+  or a program started from it, and offers the steps: **Try again**, **Close
+  programs** (each asked to quit as its Quit command would - it may still ask
+  to save), **End programs** for one that did not go (what it has not saved
+  is lost), **Force remove** on Windows and macOS (after a warning: the
+  drive's files stay whole, what the programs using it have not saved is
+  lost), or Cancel. On Linux and macOS it says that a program running as
+  administrator or a system service may be reading the drive.
+- **Look as administrator (Windows).** Not started as administrator,
+  UltraFiler sees only the person's own programs, and the one that keeps the
+  stick is often another: a program started as administrator, a service.
+  With no program to name, the dialog says so and offers **Look as
+  administrator**: Windows asks for permission once, a second copy of
+  UltraFiler looks into every program and hands the list back - the window,
+  its tabs and its selection stay as they were. Without the helper (an MSIX
+  package without the elevation capability) it says UltraFiler must be
+  started with administrator rights.
+- **What cannot be closed is still named.** A system service, or another
+  user's program, is listed with a **Can't be closed** badge and the reason
+  ("a system service"); **Close programs** and **End programs** are offered
+  only for the programs UltraFiler may close.
+- **Close as administrator (Windows).** A program started as administrator
+  is marked **Needs administrator rights to close**, and the dialog offers
+  **Close as administrator**: Windows asks for permission once, and a
+  second copy of UltraFiler asks the program to quit - **End as
+  administrator** if it did not - then says who still holds the drive. With
+  UltraFiler's own programs to close too, both buttons are offered, the
+  dialog widening to fit them.
+- **No dialog loses a button in a long language.** The Safely remove
+  dialog worked out its own width from its labels; it now gives the width
+  its message reads well at and the dialog widens to its buttons, as the
+  upload-conflict question (four buttons and an "Apply to all" box) and the
+  failed-transfer question (Retry, Skip, Skip All, Stop) now do too - their
+  last buttons ran off the edge in German or Finnish.
+
+#### 2026-12-14 *1.107.49*
+- **The delete question looks like the copy progress window.** Del and
+  Shift+Del ask in the same style now: the item's icon beside the question,
+  the folder it is in as breadcrumbs (no more red monospace path), and a strip
+  of figures - type, size and date for a file; size, files and folders for a
+  folder, filled in while it is counted. The note on what can be undone sits
+  in a tinted box, red where the item cannot go to the Recycle Bin / Trash.
+  A single folder is asked about as one: *Delete folder "Downloads"?*
+  (*Ordner „Downloads" löschen?*). The buttons and what they do are
+  unchanged.
+- **Dates show in full in the delete question's list.** The *Modified*
+  column fits its dates ("12/14/2026 4:05 PM" was cut off at the minutes),
+  and the name column takes the rest of the width.
+- **Deleting from the folder tree lists the entries with their icons and
+  dates**, as Del in the file list does - they were grey and had no date.
+- **On Windows, files with Thai, Chinese, Japanese, Korean or emoji names
+  have their date** in search results, in the delete question's list and
+  in the questions that compare two files when a paste or a rename meets a
+  name already there, and a read-only one is shown as read-only.
+- **Every question about files looks like the delete question.** When a copy,
+  move or delete runs into a problem, a name that is taken, an archive whose
+  folder exists, or a script that can be run or opened, the question shows the
+  file's icon, where it is as a path of folders, the reason
+  in a box of figures and the advice in a tinted box. In German the
+  *Apply to all* checkbox and the last button no longer get cut off, and long
+  notes are shown in full. The *Compress* window shows its whole
+  *Komprimieren* button and its hint on two lines.
+- **Copying or moving several items lists them with their icons and dates.**
+- **Closing UltraFiler while a copy, move or delete is still running no longer
+  crashes it on the way out.** The operation is stopped as its Cancel would
+  stop it, and the program ends normally.
+- **"Run or open" asks in your language.** Opening an executable script asked
+  whether to run it or show its contents in English, whatever language
+  UltraFiler was set to.
+
+#### 2026-12-13 *1.107.48*
+- **A rename on a drive no longer waits for the uploads queued.** Renaming a
+  file, deleting one or making a folder on an FTP or cloud drive while a copy
+  was going up was carried out only after the last file of the copy, which on
+  a slow line could be minutes - and the display went on showing the old
+  name until then. Such a change now goes ahead of the uploads and downloads
+  waiting and is carried out as soon as the file being sent is in. It still
+  waits where it has to: a folder renamed or deleted while files are going
+  into it, or a file a download has still to fetch, keeps its place behind
+  them, and changes are carried out in the order they were asked for. A
+  folder copied onto a drive now has its subfolders made first, then the
+  files.
+- **FilerFtpServerTest** runs the drive layer against a real FTP server
+  (`Tests/ftp_test_server.py`, pyftpdlib): the commands a batch of uploads
+  puts on the wire (one listing of the folder after the last, not one per
+  file), a folder made only when missing, a refused upload reaching the Retry
+  / Skip question, queued uploads dropped, and changes going ahead of the
+  queue. It skips unless `ULTRAFILER_FTP_TEST_URL` names a server.
+
+#### 2026-12-13 *1.107.47*
+- **Preview pane: the info bar under the preview can be read in the light
+  look, and always shows the zoom.** Its text was dark grey on the bar's
+  near-black; it is light now, and the Details button matches the bar. The
+  zoom percentage stands at the right, beside Details, and is no longer the
+  part a narrow pane cuts off.
+- **Zooming the preview with a touchpad on Windows and macOS goes by how far
+  the fingers moved**, not by an estimate from how fast the scroll events
+  arrive (the framework's `UCEvent::wheelNotches`).
+
+#### 2026-12-12 *1.107.46*
+- **The previewed PDF zooms from the keyboard and with Ctrl+wheel.**
+  **Ctrl++** and **Ctrl+-** zoom the file in the preview pane in and out, and
+  **Ctrl+0** goes back to the fit (Cmd on a Mac), wherever the keyboard focus
+  is. Until now only the bare `+` / `-` / `0` did, and only after a click into
+  the page: the focus stays in the file display after the click that selects
+  a file, so the keys never reached the preview. The same keys zoom a
+  previewed picture, drawing, word-processing document or deck.
+  - **Ctrl+wheel** over the page zooms, as the plain wheel does. It used to
+    scroll, which on a page that fits the pane did nothing at all - the
+    gesture every PDF reader zooms with looked dead. **Shift+wheel** now
+    scrolls the page and turns pages at its edges.
+  - Once the preview has been clicked into, `+` / `-` / `0` / `1` are its
+    own: the file display's type-ahead no longer takes a `1` to jump to a
+    file called `1.pdf`.
+- **A touchpad zooms the preview in steps down to a third the size.** A
+  two-finger scroll arrives as dozens of wheel events a second, each of which
+  zoomed as far as a whole wheel notch, so a short swipe threw the page far
+  past what was wanted. Wheel events that follow each other closer than a
+  wheel's notches do (under 60 ms) now count for their share of a notch, a
+  third in the middle of a swipe; a mouse wheel turned notch by notch zooms
+  as before. Pictures and PDF pages alike.
+- **A zoomed PDF page is sharp at every step.** At about every other zoom
+  step the page was drawn half a pixel off and its text came out blurred.
+- The framework side - `UltraCanvasPDFView`'s wheel, `UltraCanvasWheelZoomStep`
+  and the media viewer's `ZoomIn` / `ZoomOut` / `ZoomToFit` - is in the
+  framework changelog.
+
+#### 2026-12-12 *1.107.45*
+- **iOS: folders from the Files app.** *+ Drive > Folder from the Files
+  app...* opens the document picker for a folder outside UltraFiler's own
+  container - iCloud Drive, On My iPhone, another app's documents, a server
+  the Files app knows. The folder opens at once and gets a row under the
+  tree's new *Files app* section, which comes back at every start with its
+  access (`FolderAccess`). *Remove from the list* in a row's context menu
+  forgets it and leaves the folder as it is; Delete stays off on such a row,
+  as on every root. On iOS the *+ Drive* button is enabled for this even
+  without UltraCloud or RAM discs.
+- **iOS: iCloud files not on the device.** In a folder from iCloud Drive a
+  file the iPhone has not downloaded is listed under its own name and size
+  instead of being hidden, and opening it downloads it first, with the busy
+  pointer, then opens it. If it cannot be downloaded the status line says
+  why.
+
+#### 2026-12-12 *1.107.44*
+- **A folder opened in the folder preview takes the whole window with it.**
+  The pane on the right shows the content of the folder selected in the
+  folder display. Double-clicking a subfolder there (or Enter on it) used to
+  move only the pane: the folder display, the path bar and the folder tree
+  stayed where they were, and nothing on screen said where the pane had got
+  to. Now the folder display moves to the folder the pane was showing, with
+  the opened subfolder selected in it, and the pane shows the opened
+  subfolder - one level down in both. The path bar, Back / Forward and the
+  folder tree follow the folder display as for any navigation - the tree
+  also scrolls its newly selected folder into view, since the step was made
+  in the pane - every further subfolder opened in the pane repeats the step,
+  and Back undoes one. On a
+  drive whose folder arrives a moment later, the subfolder is selected - and
+  the pane comes back up on it - as soon as the listing is in. An archive
+  opened in the pane is still browsed in the pane, since the folder display
+  does not preview archives.
+- **The navigation row's icons are all one height.** Home, Computer, the
+  split view, History and Favorites looked smaller than Back and Reload
+  beside them. The house, the monitor and the heart were: their drawings
+  leave a margin inside the icon box, so they stood 11 to 12 px tall next to
+  Reload's 15 px, and are now drawn at 15 px. The clock and the split screen
+  were already that tall but drawn in hairlines half as heavy, which read as
+  smaller; the row now uses heavier copies of the same drawings
+  (`clock-five-bold.svg`, `split-screen-bold.svg`).
+- **The path bar's parent folders are a shade darker by default: `#D0D2D4`**
+  (was `#E4E6E9`), so the segments stand out from the row they sit on.
+  *Settings > Display > Path bar > Restore defaults* gives the new colour. A
+  settings file that still holds the old default - every one written since
+  the path bar had colours does, chosen or not - takes the new one; a colour
+  of your own is kept. Under a dark theme the parent folders are the theme's
+  dark grey as before.
+
+#### 2026-12-10 *1.107.43*
+- **iOS: UltraFiler runs as an iOS app.** On iOS `main()` is
+  `ultracanvas_app_main`, which the framework calls once UIKit has launched,
+  as in DemoApp; the window opens the app's container. The branches that
+  took every Apple system for macOS are macOS only now: Open prompt and Share
+  by e-mail say an iOS app cannot start another program instead of looking
+  for Terminal.app, Mail.app and `/Applications`; an `.app` folder is never a
+  bundle to launch or hide from the tree; no pre-1.72.4 settings folder is
+  looked for; no RAM disc is offered.
+
+#### 2026-12-06 *1.107.42*
+- **Print prints more than text.** The context menu's *Print* now prints a
+  picture, a drawing (SVG, DXF, EMF and the other kinds the framework reads),
+  a PDF, a Word / OpenDocument text document and a presentation (PPTX, ODP,
+  PPT) the way UltraViewer prints them: the print dialog, then the PDF and its
+  pages for printers that cannot read PDF. A picture fills the page it prints
+  on, turned to suit it. Plain text prints as before. Other kinds are still
+  skipped, and the status bar counts them (framework: `PrintFileWithDialog`,
+  `UltraCanvasMediaPrint.h`).
+- **A password-protected PDF prints from the filer.** *Print* asks for its
+  password, asking again if it is wrong, after the other selected files are
+  sent. It then prints the unlocked pages. The pages go to the printer as a
+  new PDF without a password, so no printer needs one. The password is used
+  for that print only and is not kept.
+- **A file uploaded to a drive shows its thumbnail without a download.**
+  UltraFiler remembers, for every upload to an FTP, SFTP, WebDAV or cloud
+  drive, the local file it came from and its size, and the drive's listing
+  draws that file's thumbnail - usually already in the thumbnail cache - for
+  as long as the local file is there at the same size. A file whose preview
+  was fetched before shows that copy. A rename on the drive keeps the link.
+  The record survives a restart (`remote-thumbnails/sources.txt` in the cache
+  folder, at most 4096 uploads, the oldest dropped first).
+- **A folder can be pasted or dropped onto a drive.** Paste into a drive
+  folder used to say it was not a writable folder, and a dropped folder was
+  left out. The folder is now made on the drive and its files uploaded into
+  it, subfolders included, at most 10000 files per folder; a symbolic link to
+  a folder is not followed. When a folder of that name is already there, the
+  conflict question offers *Merge* (its files go into the folder on the drive,
+  replacing files of the same name) besides *Keep both*; *Replace* for a
+  folder merges as well. Merged, each subfolder is looked for on the drive
+  when its turn comes and made only when it is not there, so a subfolder the
+  drive already has is filled rather than reported as a failure.
+- **The upload conflict question is in the reader's language.** The line
+  naming the taken name and where it is, what *Keep both* would call the file,
+  and the status bar's count of items not uploaded were English in every
+  language.
+- **A new folder on a drive is ready to be named.** *New folder* on a drive
+  goes into rename mode as soon as the drive has made it and the listing
+  shows it, as it does on this computer.
+- **A failed upload or download asks what to do.** Instead of a line in the
+  status bar, a dialog names the file and the folder and offers *Retry*,
+  *Skip*, *Skip All* (the rest of this copy reports its failures in the status
+  bar only) and *Stop* (the transfers still waiting are dropped, and the
+  status bar says how many). A file being fetched to be opened still reports
+  as before.
+- **Each upload shows in the folder as soon as it is on the drive.** The
+  folder display used to ask the server for the whole folder again after
+  every file, and the next upload went first, so the display caught up only
+  every other file or so - and each of those listings, slow on FTP, held the
+  uploads up. A file that went through is now put into the folder's listing
+  at once, from the local file's name, size and date, and the server is asked
+  for the folder once, after the last upload into it. The display scrolls to
+  each new file as it lands, as long as the one before is still on screen:
+  scrolled elsewhere, it stays where it was put.
+- **Uploads landing no longer interrupt a rename.** Each upload refreshed the
+  folder display, which closed a name being typed in it - the new folder made
+  on the drive while files went up, say - and lost what was typed. The
+  display now waits for the rename to end, then shows what arrived meanwhile.
+  The same holds for any other refresh while a name is typed.
+
 #### 2026-12-05 *1.107.41*
 - **The toolbar's New menu has icons**, the same as the file display's
   New > submenu: the folder, and a picture per document kind.

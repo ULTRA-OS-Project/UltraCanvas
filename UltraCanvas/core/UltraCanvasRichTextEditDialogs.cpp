@@ -4,6 +4,8 @@
 // element's calls, so each change is one undo step where the editor keeps one
 // - and the form that shows them, built of the framework's own elements
 // (UltraCanvasFormLayout in an UltraCanvasModalDialog).
+// Version: 1.2.0 - the Table properties dialog's line style (solid, dashed, dotted, double; "As they are"
+//                  for a table whose lines differ)
 // Version: 1.1.1 - the Picture dialog shows a picture of its own size at that size (GetImageDisplaySize), not 0 x 0
 // Version: 1.1.0 - the Styles dialog's font from every installed font (UltraCanvasFontPicker), not nine
 // Version: 1.0.0
@@ -1055,6 +1057,16 @@ std::vector<std::string> BorderColourNames() {
     return {Tr("Black"), Tr("Grey"), Tr("Blue"), Tr("Red"), Tr("Green")};
 }
 
+// The line styles offered, and their names in the same order.
+const std::vector<RichBorderStyle>& BorderStyles() {
+    static const std::vector<RichBorderStyle> styles = {RichBorderStyle::Solid, RichBorderStyle::Dashed,
+                                                        RichBorderStyle::Dotted, RichBorderStyle::Double};
+    return styles;
+}
+std::vector<std::string> BorderStyleNames() {
+    return {Tr("Solid"), Tr("Dashed"), Tr("Dotted"), Tr("Double")};
+}
+
 struct TableDialogState {
     RichTableProperties values;
     int widthKind = 0;          // the whole column, a share of it, a width
@@ -1106,6 +1118,18 @@ void ShowTablePropertiesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed o
         if (now.borderColor == BorderColours()[i]) colourIndex = static_cast<int>(i);
     }
     auto colour = MakeChoice("TableLineColour", BorderColourNames(), colourIndex);
+    // Lines of several styles add a last choice that leaves each as it is
+    // (and is chosen to begin with).
+    std::vector<std::string> styleNames = BorderStyleNames();
+    int styleIndex = 0;
+    for (size_t i = 0; i < BorderStyles().size(); ++i) {
+        if (now.borderStyle == BorderStyles()[i]) styleIndex = static_cast<int>(i);
+    }
+    if (now.borderStyleMixed) {
+        styleNames.push_back(Tr("As they are"));
+        styleIndex = static_cast<int>(styleNames.size()) - 1;
+    }
+    auto lineStyle = MakeChoice("TableLineStyle", styleNames, styleIndex);
     auto padding = MakePoints("TablePadding", now.cellPaddingPt, 72.0, true, 0.5);
     auto vertical = MakeChoice("TableVertical", {Tr("Top"), Tr("Middle"), Tr("Bottom")}, static_cast<int>(now.verticalAlign));
 
@@ -1117,6 +1141,7 @@ void ShowTablePropertiesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed o
     AddRow(form, "TableBorders", Tr("Borders") + ":", borders);
     FormRow rowLineWidth = AddRow(form, "TableLineWidth", Tr("Line width") + ":", lineWidth);
     FormRow rowColour = AddRow(form, "TableLineColour", Tr("Line colour") + ":", colour);
+    FormRow rowStyle = AddRow(form, "TableLineStyle", Tr("Line style") + ":", lineStyle);
     AddRow(form, "TablePadding", Tr("Cell padding") + ":", padding);
     AddRow(form, "TableVertical", Tr("Text in the cells") + ":", vertical);
     built.dialog->AddDialogElement(form);
@@ -1129,12 +1154,14 @@ void ShowTablePropertiesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed o
     UltraCanvasModalDialog* dialogRaw = built.dialog.get();
     UltraCanvasContainer* formRaw = form.get();
     auto bordersShown = std::make_shared<int>(borderKind);
-    auto refresh = [state, shareRaw, widthCmRaw, rowIndent, rowLineWidth, rowColour, bordersShown, dialogRaw, formRaw]() {
+    auto refresh = [state, shareRaw, widthCmRaw, rowIndent, rowLineWidth, rowColour, rowStyle, bordersShown, dialogRaw,
+                    formRaw]() {
         shareRaw->SetVisible(state->widthKind == 1);
         widthCmRaw->SetVisible(state->widthKind == 2);
         rowIndent.Show(state->values.align == RichTextAlign::Left || state->values.align == RichTextAlign::Default);
         rowLineWidth.Show(*bordersShown == 2);
         rowColour.Show(*bordersShown == 2);
+        rowStyle.Show(*bordersShown == 2);
         FitForm(dialogRaw, formRaw);
     };
     // The width the choice and its number give.
@@ -1174,6 +1201,15 @@ void ShowTablePropertiesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed o
     };
     lineWidth->onValueChanged = [setBorders](double) { setBorders(); };
     colour->onSelectionChanged = [setBorders](int, const DropdownItem&) { setBorders(); };
+    lineStyle->onSelectionChanged = [state, now](int index, const DropdownItem&) {
+        if (index >= 0 && index < static_cast<int>(BorderStyles().size())) {
+            state->values.borderStyle = BorderStyles()[static_cast<size_t>(index)];
+            state->values.borderStyleMixed = false;
+        } else {
+            state->values.borderStyle = now.borderStyle;          // "As they are"
+            state->values.borderStyleMixed = now.borderStyleMixed;
+        }
+    };
     padding->onValueChanged = [state](double v) { state->values.cellPaddingPt = v < 0.0 ? -1.0f : static_cast<float>(v); };
     vertical->onSelectionChanged = [state](int index, const DropdownItem&) {
         state->values.verticalAlign = static_cast<RichVerticalAlign>(std::clamp(index, 0, 2));

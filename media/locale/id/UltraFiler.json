@@ -3,13 +3,17 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "\"Tampilkan di pratinjau\" menjaga file tetap di dalam UltraFiler setiap kali file dapat ditampilkan - gambar, dokumen, spreadsheet, model 3D, e-book, font, video, audio, dan teks - yang lebih cepat daripada memulai program hanya untuk melihat file.",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "\"Jalankan program terdaftar\" adalah yang dilakukan klik ganda di Explorer dan Finder: file terbuka di program yang ditetapkan untuk jenisnya, dan UltraFiler tetap seperti apa adanya.",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" sudah ada di \"{1}\" pada {2}.",
+  "\"{0}\" could not be downloaded to {1}.": "\"{0}\" tidak dapat diunduh ke {1}.",
   "\"{0}\" could not be fetched from the drive.": "\"{0}\" tidak dapat diambil dari drive.",
+  "\"{0}\" could not be uploaded to {1}.": "\"{0}\" tidak dapat diunggah ke {1}.",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "\"{0}\" adalah program, skrip, atau peluncur. UltraFiler tidak menjalankannya langsung dari drive: salin dulu ke komputer ini, lalu jalankan di sana jika Anda memercayainya.",
   "\"{0}\" is being downloaded from {1}.": "\"{0}\" sedang diunduh dari {1}.",
   "\"{0}\" is being uploaded to {1}.": "\"{0}\" sedang diunggah ke {1}.",
   "\"{0}\" is no longer connected": "\"{0}\" tidak lagi tersambung",
   "\"{0}\" is no longer on the drive.": "\"{0}\" tidak lagi ada di drive.",
   "\"{0}\" is still being fetched from the drive": "\"{0}\" masih diambil dari drive",
+  "\"{0}\" was not copied: {1}": "\"{0}\" tidak disalin: {1}",
   "(stopped at {0})": "(berhenti di {0})",
   "5 s clip": "Klip 5 dtk",
   "A download is still running — quit anyway?": "Sebuah unduhan masih berjalan — tetap keluar?",
@@ -19,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "File yang hanya terbuka di tempat lain - yang pada sistem jenis ini tidak memblokir apa pun - ditandai O sebagai gantinya, dan tidak diberi gembok.",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "File yang tidak disebut tersembunyi oleh sistem - Sti_Trace.log, Thumbs.db, desktop.ini - tidak tercakup oleh sakelar ini. Yang menyisihkannya adalah Tampilan > File yang diabaikan.",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "File yang tidak memiliki program di sistem ini tetap ditampilkan di pratinjau, jadi pengaturan ini tidak pernah membuat klik ganda tidak berbuat apa-apa. Apa pun pilihannya, \"Buka dengan\" di menu konteks tetap menjalankan program, dan file yang tidak dapat dipratinjau - program, penginstal, jenis file yang tidak dibaca UltraFiler - selalu diserahkan ke sistem.",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "Folder \"{0}\" sudah ada di \"{1}\" pada {2}.",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "File yang ditahan diberi gembok pada ikonnya dan X di antara atributnya, dan bilah info menyebutkannya - itulah jawaban untuk penyalinan, penggantian nama, atau penghapusan yang gagal dengan \"file sedang dibuka di program lain\". Dialog Atribut menyebutkan nama program tersebut.",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "Jenis yang dimatikan - atau satu format yang tidak dicentang di bawahnya - tetap memakai glif jenisnya dan sama sekali tidak dibaca. Format berwarna abu-abu: tidak ada yang dapat merendernya di build ini.",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "Jenis yang dimatikan - atau satu format yang tidak dicentang di bawahnya - menyerahkan seluruh lebar kepada tampilan file. Format berwarna abu-abu: build ini tidak memiliki penampil untuknya.",
@@ -119,6 +124,7 @@
   "Display mode": "Mode tampilan",
   "Display options": "Opsi tampilan",
   "Double-click (or Enter) on a file - what it does:": "Klik ganda (atau Enter) pada file - apa yang dilakukannya:",
+  "Download failed": "Unduhan gagal",
   "Downloading {0}": "Mengunduh {0}",
   "Downloading {0} to {1}...": "Mengunduh {0} ke {1}...",
   "Drag & Drop": "Seret & Lepas",
@@ -235,6 +241,7 @@
   "Its modification time (else the time it was packed)": "Waktu modifikasinya (jika tidak, waktu saat dikemas)",
   "Its owner and group (else 0, without names)": "Pemilik dan grupnya (jika tidak, 0, tanpa nama)",
   "Its permissions (else 0644, folders 0755)": "Izinnya (jika tidak, 0644, folder 0755)",
+  "Keep both uploads this one as \"{0}\".": "Simpan keduanya mengunggah yang ini sebagai \"{0}\".",
   "Keep thumbnails on disk between runs": "Simpan gambar mini di disk antar-sesi",
   "Keep UltraFiler open": "Biarkan UltraFiler terbuka",
   "Large icons": "Ikon besar",
@@ -259,6 +266,7 @@
   "Media player": "Pemutar media",
   "Medium icons": "Ikon sedang",
   "Merge into the existing folder": "Gabungkan ke folder yang sudah ada",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "Gabungkan menaruh berkasnya ke folder di drive, menggantikan berkas dengan nama yang sama. ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "Menggabungkan folder memasukkan entrinya ke folder yang sudah ada dan menanyakan setiap nama yang sudah dipakai di dalamnya; Ganti menghapus folder yang sudah ada terlebih dahulu. Sampai jendela kemajuan terbuka, penunjuk menunjukkan bahwa pekerjaan sedang berlangsung.",
   "Message log": "Log pesan",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "Modern - setiap tab berupa kapsul yang melayang di strip: tab yang terbuka berwarna putih dengan garis tepi biru, yang lain hanya teks biasa sampai penunjuk berada di atasnya",
@@ -294,6 +302,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "Setelah UltraFiler tidak menerima tekanan tombol, klik, atau gerakan mouse selama waktu ini, kata sandi dilupakan dan file yang ditampilkan dalam keadaan terbuka kembali berada di balik Buka kunci. Mengunci layar melakukan hal yang sama seketika, apa pun yang diatur di sini; Tidak pernah hanya menyisakan itu.",
   "Only in the Home folder": "Hanya di folder Beranda",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "Hanya \"+\" yang mengikuti ini. Tab yang dibuka pada folder tertentu - folder yang berisi hasil pencarian, entri tampilan Riwayat atau Favorit - tetap terbuka di folder tersebut.",
+  "Only the first {0} files are uploaded.": "Hanya {0} berkas pertama yang diunggah.",
   "Open a file from a drive": "Buka file dari drive",
   "Open a section on the left and choose the page to set:": "Buka bagian di sebelah kiri dan pilih halaman yang akan diatur:",
   "Open folder": "Buka folder",
@@ -318,8 +327,9 @@
   "Portable device": "Perangkat portabel",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "Folder bawaan: Desktop, Dokumen, Unduhan, Musik, Gambar, Video - ditentukan melalui platform, sehingga folder yang dialihkan atau dilokalkan tetap terhitung.",
   "Print: \"{0}\" is too large ({1}).": "Cetak: \"{0}\" terlalu besar ({1}).",
+  "Print: \"{0}\" was not printed: {1}": "Cetak: \"{0}\" tidak dicetak: {1}",
   "Print: cannot read \"{0}\".": "Cetak: tidak dapat membaca \"{0}\".",
-  "Print: no text files selected - only text files can be printed yet.": "Cetak: tidak ada file teks yang dipilih - untuk saat ini hanya file teks yang dapat dicetak.",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "Cetak: tidak ada yang dapat dicetak yang dipilih - teks, gambar, gambar vektor, PDF, dokumen, dan presentasi dapat dicetak.",
   "Progress window - shown once the operation has been running for:": "Jendela kemajuan - ditampilkan setelah operasi berjalan selama:",
   "Projects": "Proyek",
   "Protected files": "File yang dilindungi",
@@ -455,7 +465,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer tidak dapat dijalankan: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer menampilkan gambar, file audio, atau video dalam ukuran penuh, dengan sisa foldernya hanya sejauh satu tekanan tombol. Jika UltraViewer tidak terpasang, atau opsi ini dimatikan, file seperti itu ditangani seperti file lainnya, sesuai pilihan di bawahnya.",
   "Unlock the phone and allow file transfer": "Buka kunci ponsel dan izinkan transfer file",
+  "Upload failed": "Unggahan gagal",
   "Upload: the name is already taken": "Unggah: nama sudah dipakai",
+  "Uploaded: a folder": "Diunggah: sebuah folder",
   "Uploaded: {0}": "Diunggah: {0}",
   "Uploading {0}": "Mengunggah {0}",
   "Uploading {0} to {1}...": "Mengunggah {0} ke {1}...",
@@ -525,6 +537,12 @@
   "{n} icon": {
     "other": "{n} ikon"
   },
+  "{n} item not uploaded:": {
+    "other": "{n} item tidak diunggah:"
+  },
+  "{n} item that does not print was skipped.": {
+    "other": "{n} item yang tidak dapat dicetak dilewati."
+  },
   "{n} result": {
     "other": "{n} hasil"
   },
@@ -563,5 +581,8 @@
   },
   "{n} upload is still waiting — quit anyway?": {
     "other": "{n} unggahan masih menunggu — tetap keluar?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "other": "{n} transfer yang menunggu dibatalkan."
   }
 }

@@ -19,6 +19,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | [`UltraCanvasSpacer`](../Elements/UltraCanvasSpacer.md) | A rule or a gap | (+5 inherited) |
 | [`UltraCanvasSplitPane`](../Elements/UltraCanvasSplitPane.md) | Resizable panes | `onSplitterDragStart`, `onSplitterDragEnd`, `onWeightsChanged`, `onSplitterIconClicked` (+8 inherited) |
 | [`UltraCanvasSplitter`](../Elements/UltraCanvasSplitter.md) | Resizable panes | (+5 inherited) |
+| [`UltraCanvasStrokePreview`](../Elements/UltraCanvasStrokePreview.md) | A sample of a line at a width in screen pixels, beside a line width field: the width at the view's zoom, in the line's colour | (+5 inherited) |
 | [`UltraCanvasTabbedContainer`](../Elements/UltraCanvasTabbedContainer.md) | Tabs | `onNewTabRequest`, `onTabChange`, `onTabSelect`, `onTabClose`, `onTabReorder`, `onTabRename`, `onTabBarRightClick`, `onTabContextMenu` … (+8 inherited) |
 | [`UltraCanvasToolButtonRow`](../Elements/UltraCanvasToolButtonRow.md) | What a tool panel holds: a wrapping row of 28 × 28 icon tools and toggles with "Bold (Ctrl+B)" tooltips; labelled values (spinner, dropdown, colour swatches) on a form grid, full-width lists and the font picker - each … | `AddButton`, `AddToggle` (+8 inherited) |
 | `UltraCanvasToolGroupButton` | Several tools sharing one slot of a palette or toolbar - the slot shows one, a bar of the whole group folds out while the pointer rests on it, the slot then shows the tool last picked (or always the main one) | - |

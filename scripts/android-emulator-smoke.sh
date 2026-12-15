@@ -21,7 +21,10 @@
 # fails here. Last, it turns the display to landscape and waits for a frame
 # at the new size that again fills the window: the activity is kept across a
 # rotation (configChanges in the manifest), so the backend must see the
-# window resize in place and rebuild its surface.
+# window resize in place and rebuild its surface. Then the demo is started
+# once more the way the launcher starts it, with its About window, which must
+# close on a tap on its OK button and uncover the main window (see
+# about_window_check).
 #
 # Whatever happens it leaves the evidence in OUT_DIR: a screenshot, the whole
 # logcat, the crash buffer, and the app's own lines (tags UltraCanvas and
@@ -48,6 +51,119 @@ collect() {
     adb logcat -d -v time -s UltraCanvas:V UltraCanvas-stdio:V > "$out/logcat-ultracanvas.txt" || true
 }
 trap collect EXIT
+
+# The About window: the demo's second window, modal, shown over its main
+# window when the app is started without arguments. Both cover the activity's
+# one surface, so the backend keeps a stack of them and the top one has the
+# screen - its frames are the ones presented and the taps are its - and says
+# so in logcat each time the screen changes hands ("phone screen: window
+# '...'"). The demo logs where the About window's OK button is; a tap there
+# must land on that button, close the window and give the screen back to the
+# main window, which then presents its own first frame. Before there was a
+# stack the About window was drawn, every tap went to the main window beneath
+# it, and those were thrown away because the About window is modal: the demo
+# could not be used on a phone at all. On a display so small that the button
+# is below its edge, the back button closes the window instead - the same
+# close request, to the same window on top.
+about_window_check() {
+    local ok="" first="" scale="" window="" screens=0 frames=0 now_screens=0 now_frames=0
+    local bx="" by="" bw="" bh="" tx="" ty="" how="" tap="" last="" waited
+
+    adb shell settings put system user_rotation 0
+    adb shell am force-stop "$package"
+    sleep 3   # the display is portrait again before the app measures it
+    adb logcat -c
+    adb shell am start -W -n "$package/$activity"
+    for ((waited = 0; waited < 90; waited += 2)); do
+        ok="$(adb logcat -d -s UltraCanvas:V | grep -m1 'Demo: About OK button at' || true)"
+        first="$(adb logcat -d -s UltraCanvas:V | grep -m1 'first frame presented' || true)"
+        [ -n "$ok" ] && [ -n "$first" ] && break
+        if [ "$waited" -ge 10 ] && [ -z "$(adb shell pidof "$package" | tr -d '\r')" ]; then
+            echo "::error::$package died when started with its About window (see logcat-crash.txt)"
+            adb logcat -d -b crash | tail -40 || true
+            exit 1
+        fi
+        sleep 2
+    done
+    if [ -z "$ok" ] || [ -z "$first" ]; then
+        echo "::error::started with its About window, the demo did not present it within 90s (frame: ${first:-none}; OK button: ${ok:-not reported})"
+        exit 1
+    fi
+    sleep 3   # the screenshot shows the About window, settled
+    adb exec-out screencap -p > "$out/screenshot-about.png" || true
+
+    # The screen went to the main window when it was shown and to the About
+    # window after it; only the About window, on top, has presented a frame.
+    screens="$(adb logcat -d -s UltraCanvas:V | grep -c 'phone screen: window' || true)"
+    frames="$(adb logcat -d -s UltraCanvas:V | grep -c 'first frame presented' || true)"
+    if [ "${screens:-0}" -lt 2 ]; then
+        echo "::error::with the About window open the screen changed hands ${screens:-0} time(s): the main window and then the About window were expected"
+        adb logcat -d -s UltraCanvas:V | grep 'phone screen: window' || true
+        exit 1
+    fi
+
+    scale="$(sed -n 's/.*, scale \([0-9.]*\).*/\1/p' <<<"$first")"
+    window="$(sed -n 's/.*, window \([0-9]*x[0-9]*\).*/\1/p' <<<"$first")"
+    read -r bx by bw bh < <(sed -n 's/.*Demo: About OK button at \(-\{0,1\}[0-9]*\),\(-\{0,1\}[0-9]*\) \([0-9]*\)x\([0-9]*\).*/\1 \2 \3 \4/p' <<<"$ok") || true
+    if [ -z "$scale" ] || [ -z "$window" ] || [ -z "$bh" ]; then
+        echo "::error::could not read the About window's frame or its OK button's place (frame: $first; button: $ok)"
+        exit 1
+    fi
+    read -r tx ty < <(awk -v x="$bx" -v y="$by" -v w="$bw" -v h="$bh" -v s="$scale" \
+        'BEGIN { printf "%d %d\n", (x + w / 2) * s, (y + h / 2) * s }')
+    if [ "$tx" -gt 0 ] && [ "$ty" -gt 0 ] && [ "$tx" -lt "${window%x*}" ] && [ "$ty" -lt "${window#*x}" ]; then
+        adb shell input tap "$tx" "$ty"
+        how="a tap on OK at $tx,$ty px"
+        for ((waited = 0; waited < 20; waited += 1)); do
+            tap="$(adb logcat -d -s UltraCanvas:V | grep -m1 'first tap:' || true)"
+            [ -n "$tap" ] && break
+            sleep 1
+        done
+        if [ -z "$tap" ]; then
+            echo "::error::a tap at $tx,$ty px (the About window's OK button) never reached the app"
+            exit 1
+        fi
+        echo "android-emulator-smoke: ${tap#*: }"
+        if ! grep -q "element 'OkButton'" <<<"$tap"; then
+            echo "::error::the tap at $tx,$ty px went to the window under the About window, or beside its OK button: ${tap#*: }"
+            exit 1
+        fi
+    else
+        adb shell input keyevent KEYCODE_BACK
+        how="the back button (OK is at $tx,$ty px, outside the ${window} window)"
+    fi
+
+    # The About window gone, the main window has the screen and presents the
+    # first frame of its own.
+    for ((waited = 0; waited < 30; waited += 1)); do
+        now_screens="$(adb logcat -d -s UltraCanvas:V | grep -c 'phone screen: window' || true)"
+        now_frames="$(adb logcat -d -s UltraCanvas:V | grep -c 'first frame presented' || true)"
+        [ "${now_screens:-0}" -gt "${screens:-0}" ] && [ "${now_frames:-0}" -gt "${frames:-0}" ] && break
+        if [ -z "$(adb shell pidof "$package" | tr -d '\r')" ]; then
+            echo "::error::$package died when its About window was closed by $how (see logcat-crash.txt)"
+            adb logcat -d -b crash | tail -40 || true
+            exit 1
+        fi
+        sleep 1
+    done
+    if [ "${now_screens:-0}" -le "${screens:-0}" ]; then
+        echo "::error::$how did not close the About window: it still has the screen"
+        adb logcat -d -s UltraCanvas:V | grep 'phone screen: window' || true
+        exit 1
+    fi
+    if [ "${now_frames:-0}" -le "${frames:-0}" ]; then
+        echo "::error::the About window closed by $how, but the main window beneath presented no frame"
+        exit 1
+    fi
+    last="$(adb logcat -d -s UltraCanvas:V | grep 'first frame presented' | tail -1 || true)"
+    if ! grep -q 'with content' <<<"$last"; then
+        echo "::error::the main window's frame after the About window closed was blank: ${last#*: }"
+        exit 1
+    fi
+    sleep 2   # the screenshot shows the main window, uncovered
+    adb exec-out screencap -p > "$out/screenshot-about-closed.png" || true
+    echo "android-emulator-smoke: $how closed the About window; the main window has the screen ($(adb logcat -d -s UltraCanvas:V | grep 'phone screen: window' | tail -1 | sed 's/.*phone screen: //'))"
+}
 
 echo "android-emulator-smoke: $(adb shell getprop ro.build.version.release | tr -d '\r') " \
      "(API $(adb shell getprop ro.build.version.sdk | tr -d '\r'), $(adb shell getprop ro.product.cpu.abi | tr -d '\r'))"
@@ -179,6 +295,8 @@ for ((elapsed = 0; elapsed < timeout; elapsed += 2)); do
                 exit 1
             fi
             sleep 3   # the landscape screenshot shows the settled UI
+            adb exec-out screencap -p > "$out/screenshot-landscape.png" || true
+            about_window_check
             echo "android-emulator-smoke: PASS"
             exit 0
         fi

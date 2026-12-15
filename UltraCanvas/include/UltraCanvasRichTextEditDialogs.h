@@ -28,6 +28,7 @@
 //     ApplyParagraphDialogValues(*edit, format);     // one undo step
 //     ShowParagraphDialog(*edit, [](bool applied) { (void)applied; });
 //
+// Version: 1.1.0 - the Table properties form's line style (RichTableProperties::borderStyle)
 // Version: 1.0.1 - RichPictureDialogValues read a picture of its own size at that size, not 0 x 0
 // Version: 1.0.0 - page setup, paragraph, styles, table properties, picture, contents, caption,
 //                  cross-reference, footnote, comment and comments dialogs
@@ -107,7 +108,10 @@ void ShowStylesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed onClosed =
 
 // ===== TABLE PROPERTIES =====
 // The caret's table; Read gives the defaults when the caret is in none (and
-// Show then says so instead of opening a form).
+// Show then says so instead of opening a form). The form's lines are the
+// editor's grid, none, or lines round every cell of a width, a colour and a
+// line style (solid, dashed, dotted, double - or "As they are" for a table
+// whose lines differ, which leaves each its own).
 RichTableProperties ReadTableDialogValues(const UltraCanvasRichTextEdit& edit);
 bool ApplyTableDialogValues(UltraCanvasRichTextEdit& edit, const RichTableProperties& values);
 void ShowTablePropertiesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed onClosed = nullptr);

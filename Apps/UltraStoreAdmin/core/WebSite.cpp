@@ -1,5 +1,6 @@
 // Apps/UltraStoreAdmin/core/WebSite.cpp
 // The web store's site in the publish folder (WebSite.h).
+// Version: 0.2.1 - pictures: the WebP at the slot's size as the <img>, a screenshot links to its largest WebP
 // Version: 0.2.0 - output "html" writes the HTML + JavaScript store (WebStoreHtml.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -186,7 +187,8 @@ const UltraStore::Release* NewestOf(const Component& app) {
 }
 
 // An icon as <picture>: the AVIF and WebP sources the catalog names at the
-// slot's size (and its 2x), the original as the <img>.
+// slot's size (and its 2x), the WebP at the slot's size as the <img> (the
+// catalog's own file when it names no variants).
 std::string PictureHtml(const std::string& root, const std::string& original, const std::vector<MediaVariant>& variants,
                         int width, const std::string& alt, const std::string& cssClass) {
     if (original.empty()) return "<span class=\"" + cssClass + "\"></span>";
@@ -199,7 +201,8 @@ std::string PictureHtml(const std::string& root, const std::string& original, co
         if (two && two != one) srcset += ", " + Escape(root + two->url) + " 2x";
         html += "<source type=\"image/" + std::string(format) + "\" srcset=\"" + srcset + "\">";
     }
-    html += "<img class=\"" + cssClass + "\" src=\"" + Escape(root + original) + "\" alt=\"" + Escape(alt) + "\" loading=\"lazy\"></picture>";
+    const MediaVariant* fallback = VariantFor(variants, "webp", width);
+    html += "<img class=\"" + cssClass + "\" src=\"" + Escape(root + (fallback ? fallback->url : original)) + "\" alt=\"" + Escape(alt) + "\" loading=\"lazy\"></picture>";
     return html;
 }
 
@@ -305,7 +308,7 @@ std::string WebPageHtml(const Catalog& catalog, const std::string& page, const s
         if (!app) return {};
         const UltraStore::Release* release = NewestOf(*app);
         const std::string summary = Text(app->summary, *app);
-        const MediaVariant* preview = VariantFor(app->iconVariants, "png", 256);
+        const MediaVariant* preview = VariantFor(app->iconVariants, "webp", 256);
         const std::string image = absolute(preview ? preview->url : app->icon);
         std::string html = Head(app->name + " - " + options.storeName, summary, absolute("app/" + app->id + "/"), image, page, root, options, site);
         html += Header(root, "discover", options);
@@ -336,7 +339,11 @@ std::string WebPageHtml(const Catalog& catalog, const std::string& page, const s
             html += "<section><h2>Screenshots</h2><div class=\"shots\">";
             for (size_t i = 0; i < app->screenshots.size(); ++i) {
                 const std::vector<MediaVariant> none;
-                html += PictureHtml(root, app->screenshots[i], i < app->screenshotVariants.size() ? app->screenshotVariants[i] : none, 560, app->name + " screenshot " + std::to_string(i + 1), "shot");
+                const std::vector<MediaVariant>& variants = i < app->screenshotVariants.size() ? app->screenshotVariants[i] : none;
+                // The picture links to its largest WebP: the detail view.
+                const MediaVariant* detail = VariantFor(variants, "webp", 1 << 30);
+                html += "<a href=\"" + Escape(root + (detail ? detail->url : app->screenshots[i])) + "\">" +
+                        PictureHtml(root, app->screenshots[i], variants, 560, app->name + " screenshot " + std::to_string(i + 1), "shot") + "</a>";
             }
             html += "</div></section>\n";
         }

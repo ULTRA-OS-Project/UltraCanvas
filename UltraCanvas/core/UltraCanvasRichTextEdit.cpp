@@ -7,6 +7,14 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.29.0 - Paste takes pictures: a clipboard image with no text beside it and picture files copied in a
+//                   file manager (GetClipboardPictures); a drop and InsertImageFromFile / InsertInlineImageFromFile
+//                   take every picture type this build reads, stored as PNG where the document formats do not
+//                   carry it (LoadOfficePicture), and refuse a file that is no picture; a drop holding no
+//                   picture is left to the host
+// Version: 1.28.0 - a selected chart: GetSelectedChartFrame, GetSelectedChart, SelectChart, SetSelectedChart (its
+//                   engine chart made again), RemoveSelectedChart; InsertChart selects the new chart on request;
+//                   an undo or redo makes the charts anew (a chart's data may have changed)
 // Version: 1.27.0 - a notBold run (a regular word in a heading) is drawn regular
 // Version: 1.26.1 - a space hidden at a line's end is out of the line's set height: a line of "exactly" or
 //                   "at least" no longer grows by it, nor jumps as the caret comes to its end or leaves it
@@ -4549,6 +4557,47 @@ bool UltraCanvasRichTextEdit::SetSelectedImageAltText(const std::string& altText
     return true;
 }
 
+// ===== CHARTS =====
+
+int UltraCanvasRichTextEdit::GetSelectedChartFrame() const {
+    // (A frame's words being edited: the selection is in them, no chart.)
+    if (furnitureEdit || !HasSelectedImage()) return -1;
+    const int frame = editor.GetFrameIndexAt(selectedImage);
+    return editor.GetChart(frame) ? frame : -1;
+}
+
+const RichChart* UltraCanvasRichTextEdit::GetSelectedChart() const {
+    const int frame = GetSelectedChartFrame();
+    return frame >= 0 ? editor.GetChart(frame) : nullptr;
+}
+
+bool UltraCanvasRichTextEdit::SelectChart(int frameIndex) {
+    if (furnitureEdit || !editor.GetChart(frameIndex)) return false;
+    RichDocPosition at;
+    return editor.FindFrame(frameIndex, at) && SelectImage(at);
+}
+
+bool UltraCanvasRichTextEdit::SetSelectedChart(const RichChart& chart) {
+    if (readOnly) return false;
+    const int frame = GetSelectedChartFrame();
+    if (frame < 0) return false;
+    const RichDocPosition at = selectedImage;
+    if (!editor.SetChart(frame, chart)) return false;
+    // The engine's chart was made from the old data: made again at the next paint.
+    chartCache.erase(frame);
+    AfterEdit();
+    SelectImage(at);
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::RemoveSelectedChart() {
+    if (readOnly || GetSelectedChartFrame() < 0) return false;
+    editor.DeleteSelection();
+    imageSelected = false;
+    AfterEdit();
+    return true;
+}
+
 void UltraCanvasRichTextEdit::DrawImageSelection(IRenderContext* ctx) {
     if (!HasSelectedImage() || printing) return;
     Rect2Df rect;
@@ -5530,11 +5579,19 @@ bool UltraCanvasRichTextEdit::HandleFileDrop(const UCEvent& event) {
         RequestRedraw();
         return true;
     }
+    // Every picture among them, of any type this build reads; a drop that
+    // holds none is not this element's (a document dropped on the window is
+    // its host's to open) and leaves the caret where it was.
+    bool pictures = false;
+    for (const std::string& path : event.droppedFiles) pictures = pictures || IsOfficePictureFile(path);
+    if (!pictures) {
+        RequestRedraw();
+        return false;
+    }
     bool inserted = false;
     editor.SetCaret(at, false);
     for (const std::string& path : event.droppedFiles) {
-        const std::string mime = UCRichDocument::MimeTypeForImageName(path);
-        if (mime.rfind("image/", 0) != 0) continue;
+        if (!IsOfficePictureFile(path)) continue;
         inserted = InsertInlineImageFromFile(path) || inserted;
     }
     if (!inserted) AfterSelectionChange();
@@ -6163,12 +6220,12 @@ void UltraCanvasRichTextEdit::Paste() {
         return;
     }
     std::string text;
-    if (!GetClipboardText(text)) return;
+    const bool haveText = GetClipboardText(text);
 
     // Formatting survives a copy/paste inside the application: the system
     // clipboard carries the plain text, and when it still matches what was
     // copied the richer payload is used instead.
-    if (!internalClipboard.empty() && text == internalClipboardText) {
+    if (haveText && !internalClipboard.empty() && text == internalClipboardText) {
         if (internalClipboardSource == editor.GetDocument().get()) {
             editor.InsertBlocks(internalClipboard);
         } else {
@@ -6179,6 +6236,20 @@ void UltraCanvasRichTextEdit::Paste() {
         AfterEdit();
         return;
     }
+    // Pictures: a clipboard image with no text beside it (a screenshot, a
+    // picture copied in a browser or a drawing program), or picture files
+    // copied in a file manager - the files, not their names, which is the
+    // text the clipboard holds beside them. Each goes into the line at the
+    // caret, as a dropped one does.
+    std::vector<OfficePicture> pictures;
+    if (GetClipboardPictures(OfficePictureUse::Document, pictures)) {
+        for (const OfficePicture& picture : pictures) {
+            editor.InsertInlineImage(picture.name, picture.mimeType, picture.bytes, std::string());
+        }
+        AfterEdit();
+        return;
+    }
+    if (!haveText) return;
     // From another application: its HTML, when it put some there.
     std::string html;
     if (GetClipboardHtml(html) && !html.empty()) {
@@ -6205,6 +6276,8 @@ bool UltraCanvasRichTextEdit::Undo() {
     const RichPageSetup page = editor.GetDocument()->page;
     bool done = editor.Undo();
     if (done) {
+        // A chart's data may be what changed back: its engine chart is made anew.
+        chartCache.clear();
         // A page setup undone: another page, so every block is laid out again.
         if (!(editor.GetDocument()->page == page)) {
             visibleAreaDirty = true;
@@ -6220,6 +6293,8 @@ bool UltraCanvasRichTextEdit::Redo() {
     const RichPageSetup page = editor.GetDocument()->page;
     bool done = editor.Redo();
     if (done) {
+        // A chart's data may be what changed back: its engine chart is made anew.
+        chartCache.clear();
         if (!(editor.GetDocument()->page == page)) {
             visibleAreaDirty = true;
             InvalidateDocument();
@@ -6619,17 +6694,12 @@ int UltraCanvasRichTextEdit::GetCurrentHeadingLevel() const {
 bool UltraCanvasRichTextEdit::InsertInlineImageFromFile(const std::string& path,
                                                         const std::string& altText) {
     if (readOnly) return false;
-    // The path is UTF-8 on every platform (see UltraCanvasPathUtf8.h).
-    std::ifstream in(PathFromUtf8(path), std::ios::binary);
-    if (!in) return false;
-    std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)),
-                              std::istreambuf_iterator<char>());
-    if (data.empty()) return false;
-
-    std::string name = path;
-    size_t slash = name.find_last_of("/\\");
-    if (slash != std::string::npos) name = name.substr(slash + 1);
-    InsertInlineImageFromMemory(name, UCRichDocument::MimeTypeForImageName(name), data, altText);
+    // A picture of any type this build reads, kept in its type where the
+    // document formats carry it and stored as PNG where they do not (HEIC,
+    // AVIF, JPEG XL ...); a file that is no picture is refused.
+    OfficePicture picture;
+    if (!LoadOfficePicture(path, OfficePictureUse::Document, picture)) return false;
+    InsertInlineImageFromMemory(picture.name, picture.mimeType, picture.bytes, altText);
     return true;
 }
 
@@ -6642,7 +6712,7 @@ void UltraCanvasRichTextEdit::InsertInlineImageFromMemory(const std::string& nam
     AfterEdit();
 }
 
-bool UltraCanvasRichTextEdit::InsertChart(const RichChart& chart, float widthPt, float heightPt) {
+bool UltraCanvasRichTextEdit::InsertChart(const RichChart& chart, float widthPt, float heightPt, bool select) {
     if (readOnly) return false;
     // No wider than the text: a chart copied from a wide sheet is scaled down.
     const RichPageSetup& page = editor.GetDocument()->page;
@@ -6651,8 +6721,10 @@ bool UltraCanvasRichTextEdit::InsertChart(const RichChart& chart, float widthPt,
         heightPt *= column / widthPt;
         widthPt = column;
     }
-    if (editor.InsertChart(chart, widthPt, heightPt) < 0) return false;
+    const int frame = editor.InsertChart(chart, widthPt, heightPt);
+    if (frame < 0) return false;
     AfterEdit();
+    if (select) SelectChart(frame);
     return true;
 }
 
@@ -6668,17 +6740,10 @@ void UltraCanvasRichTextEdit::InsertImageFromMemory(const std::string& name,
 bool UltraCanvasRichTextEdit::InsertImageFromFile(const std::string& path,
                                                   const std::string& altText) {
     if (readOnly) return false;
-    // The path is UTF-8 on every platform (see UltraCanvasPathUtf8.h).
-    std::ifstream in(PathFromUtf8(path), std::ios::binary);
-    if (!in) return false;
-    std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)),
-                              std::istreambuf_iterator<char>());
-    if (data.empty()) return false;
-
-    std::string name = path;
-    size_t slash = name.find_last_of("/\\");
-    if (slash != std::string::npos) name = name.substr(slash + 1);
-    InsertImageFromMemory(name, UCRichDocument::MimeTypeForImageName(name), data, altText);
+    // As InsertInlineImageFromFile reads it.
+    OfficePicture picture;
+    if (!LoadOfficePicture(path, OfficePictureUse::Document, picture)) return false;
+    InsertImageFromMemory(picture.name, picture.mimeType, picture.bytes, altText);
     return true;
 }
 

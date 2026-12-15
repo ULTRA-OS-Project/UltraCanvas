@@ -8,6 +8,9 @@
 #include "UltraCanvasImage.h"
 #include "Verifier.h"
 
+#include <algorithm>
+#include <cmath>
+
 using namespace UltraStoreAdmin;
 using namespace admin_test;
 
@@ -113,10 +116,12 @@ TEST(a_picture_is_imported_with_the_web_stores_sizes) {
         REQUIRE(v.url.rfind("media/org.ultraos.hello/icon-", 0) == 0);
         (v.format == "webp" ? webpWidths : avifWidths).push_back(v.width);
     }
-    REQUIRE(webpWidths == (std::vector<int>{64, 128, 256}));
+    // The HTML store's icon slots at 1x and 2x (64 cards, 72 hero, 112 an app's page).
+    REQUIRE(webpWidths == (std::vector<int>{64, 72, 112, 128, 144, 224, 256}));
     bool avifWarned = false;
     for (const std::string& w : icon.Value().warnings) if (w.find("no avif") != std::string::npos) avifWarned = true;
-    REQUIRE(avifWidths.empty() ? avifWarned : avifWidths == (std::vector<int>{64, 128, 256}));
+    REQUIRE(avifWidths.empty() ? avifWarned : avifWidths == webpWidths);
+    for (const UltraStore::MediaVariant& v : icon.Value().variants) REQUIRE_EQ(v.height, v.width);
     // A written icon of a flat picture is inside the budget the brief names (256 px).
     for (const UltraStore::MediaVariant& v : icon.Value().variants) {
         if (v.width == 256) REQUIRE(std::filesystem::file_size(UltraCanvas::PathFromUtf8(Join(store, v.url))) <= MediaBudget(MediaKind::Icon, v.width));
@@ -126,13 +131,39 @@ TEST(a_picture_is_imported_with_the_web_stores_sizes) {
     REQUIRE(shot.Ok());
     webpWidths.clear();
     for (const UltraStore::MediaVariant& v : shot.Value().variants) if (v.format == "webp") webpWidths.push_back(v.width);
-    REQUIRE(webpWidths == (std::vector<int>{560, 1120}));
+    // The strip's 352 px height at 1x and 2x (548, 1095) is within 6 % of 560
+    // and 1120, so those serve it; the detail view 1280 and the picture's own
+    // width; every one with its height.
+    REQUIRE(webpWidths == (std::vector<int>{560, 1120, 1280, 1400}));
+    for (const UltraStore::MediaVariant& v : shot.Value().variants) REQUIRE_EQ(v.height, static_cast<int>(std::lround(v.width * 900.0 / 1400)));
     // Never above the original: a 400 px picture gives 400 px once.
     const auto small = ImportMediaVariants(Join(dir, "small.png"), store, "org.ultraos.hello", MediaKind::Screenshot);
     REQUIRE(small.Ok());
     webpWidths.clear();
     for (const UltraStore::MediaVariant& v : small.Value().variants) if (v.format == "webp") webpWidths.push_back(v.width);
     REQUIRE(webpWidths == (std::vector<int>{400}));
+    // The detail view's largest size: a 3840 x 2400 screenshot is fitted into
+    // 1920 x 1440 (1920 x 1200), a 1080 x 2400 portrait one into 648 x 1440;
+    // an icon is never above 256 x 256.
+    REQUIRE_EQ(MediaMaxSize(MediaKind::Screenshot).width, 1920);
+    REQUIRE_EQ(MediaMaxSize(MediaKind::Screenshot).height, 1440);
+    REQUIRE_EQ(MediaMaxSize(MediaKind::Icon).width, 256);
+    REQUIRE(WritePng(Join(dir, "large.png"), 3840, 2400));
+    const auto large = ImportMediaVariants(Join(dir, "large.png"), store, "org.ultraos.hello", MediaKind::Screenshot);
+    REQUIRE(large.Ok());
+    webpWidths.clear();
+    int largestHeight = 0;
+    for (const UltraStore::MediaVariant& v : large.Value().variants) {
+        if (v.format != "webp") continue;
+        webpWidths.push_back(v.width);
+        largestHeight = std::max(largestHeight, v.height);
+    }
+    REQUIRE(webpWidths == (std::vector<int>{563, 1126, 1280, 1920}));
+    REQUIRE_EQ(largestHeight, 1200);
+    REQUIRE(MediaVariantWidths(MediaKind::Screenshot, 648, 1440) == (std::vector<int>{158, 317, 560, 648}));
+    REQUIRE(MediaVariantsCurrent(large.Value().variants));
+    REQUIRE(!MediaVariantsCurrent({{"webp", 560, "media/a-560.webp"}}));   // a catalog from before heights: made again
+    REQUIRE(!MediaVariantsCurrent({}));
     // The budgets: 12 KB at 256, 120 KB at 1120, less for a smaller size.
     REQUIRE_EQ(MediaBudget(MediaKind::Icon, 256), size_t(12 * 1024));
     REQUIRE_EQ(MediaBudget(MediaKind::Screenshot, 1120), size_t(120 * 1024));

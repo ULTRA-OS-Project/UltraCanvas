@@ -1,0 +1,18 @@
+%!PS-Adobe-3.0 EPSF-3.0
+%%BoundingBox: 0 0 120 90
+%%Title: fuzz seed
+%%EndComments
+/box { 4 dict begin /h exch def /w exch def /y exch def /x exch def
+  newpath x y moveto w 0 rlineto 0 h rlineto w neg 0 rlineto closepath end } bind def
+gsave 0.2 0.4 0.8 setrgbcolor 10 10 40 30 box fill grestore
+0 1 5 { /i exch def gsave i 12 mul 60 translate i 15 mul rotate
+  0 0 moveto 10 0 lineto 5 8 lineto closepath i 6 div setgray stroke grestore } for
+[3 2] 0 setdash 1.5 setlinewidth 10 50 moveto 30 80 60 20 100 50 curveto stroke
+/Helvetica findfont 9 scalefont setfont 10 75 moveto (seed \(text\)) show
+1 1 3 { dup 2 mod 0 eq { pop } { 3 mul 20 add 5 moveto 2 2 rlineto stroke } ifelse } for
+gsave 60 10 translate 16 16 scale
+8 8 8 [8 0 0 -8 0 8] { <ff818181818181ff> } image grestore
+/a [1 2 3 (x) /n] def a length 0 gt { a 0 get pop } if
+<< /K 1 >> begin K pop end
+showpage
+%%EOF

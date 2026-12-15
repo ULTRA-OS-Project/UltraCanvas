@@ -91,7 +91,6 @@ target_sources(MobilePC PRIVATE
     ${_mpc_root}/Texter/UltraCanvasTextEditorTranslate.cpp
     ${_mpc_root}/Texter/UltraCanvasTextEditor.cpp
     ${_mpc_root}/Texter/UltraCanvasTextEditorHelpers.cpp
-    ${_mpc_root}/Texter/UltraCanvasTextEditorDialogs.cpp
     ${_mpc_root}/Texter/UltraCanvasTextEditorInfoFileStatistics.cpp
     ${_mpc_root}/Texter/UltraCanvasTextEditorSpellCheck.cpp
     ${_mpc_root}/Texter/UltraCanvasMarkdownSpellRanges.cpp

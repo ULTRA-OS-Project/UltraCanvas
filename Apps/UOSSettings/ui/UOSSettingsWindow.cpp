@@ -1,6 +1,15 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.30.0 - Launcher > Display: Removed apps, and a button that shows them again
+// Version: 0.29.0 - Launcher > Display: Card style (classic, or the sub-categories in boxes) and
+//                  Card headings (the category names' size)
+// Version: 0.28.1 - Launcher > Display: Cards first in the Apps window's choices (the default)
+// Version: 0.28.0 - Desktop: "Dim the screen after", "Suspend on battery after", "Suspend on mains
+//                  power after", each a time or never (idleDim_, idleSuspendBattery_, idleSuspendMains_)
+// Version: 0.27.0 - Desktop: the two battery warnings, each at a level or off (batteryLow_, batteryCritical_)
+// Version: 0.26.0 - Launcher > Display: the Apps window's rows moved here from Desktop, and
+//                  App icons - each icon alone or on a background plate (appsIconPlate_)
 // Version: 0.25.0 - Desktop: the Apps window as group boxes, cards or a tree (appsDisplay_)
 // Version: 0.24.1 - Desktop > Info bar: the note names the switch in an icon's menu, not "Hide this icon"
 // Version: 0.24.0 - Desktop > Widgets: the weather's place, units and refresh, the stocks source and the Finnhub key
@@ -50,6 +59,9 @@
 #include "UltraCanvasCheckbox.h"
 #include "UltraDesktopSettings.h"   // Apps/UltraDesktop: the desktop's settings file
 #include "UltraDesktopTraffic.h"    // the spans of the traffic panel's graph
+#include "UltraDesktopBatteryWatch.h"   // the battery warnings' levels
+#include "UltraDesktopIdleWatch.h"      // the times offered for dimming and suspending
+#include "UltraCanvasSystemPower.h"     // whether something else dims and suspends here
 #include "UltraDesktopWidgetFeeds.h"   // the place search, WeatherPlace
 
 #include "UltraCanvasButton.h"
@@ -100,6 +112,8 @@ namespace {
     // how many applications Recent shows.
     constexpr int kAppsSplitChoices[] = {0, 4, 6, 8, 10, 12, 16, 20};
     constexpr int kRecentShownChoices[] = {4, 6, 8, 10, 12, 16, 24};
+    // The size of a card's heading, the category's name, in px.
+    constexpr int kCardHeadingChoices[] = {10, 11, 12, 13, 14, 16, 18, 20, 24};
 
     template <size_t N>
     int NearestChoice(const int (&choices)[N], int value) {
@@ -146,6 +160,8 @@ namespace {
     constexpr const char* kPageDesktop        = "desktop";
     constexpr const char* kPageInfoBar        = "desktop/info-bar";
     constexpr const char* kPageWidgets        = "desktop/widgets";
+    constexpr const char* kSectionLauncher    = "launcher";
+    constexpr const char* kPageLauncherDisplay = "launcher/display";
     constexpr const char* kSectionFileDialogs = "file-dialogs";
     constexpr const char* kPageLastFolder     = "file-dialogs/last-folder";
     constexpr const char* kSectionAppearance  = "appearance";
@@ -365,6 +381,8 @@ bool UOSSettingsWindow::Create() {
     AddTreeNode("settings", kPageDesktop, Tr("Desktop"));
     AddTreeNode(kPageDesktop, kPageInfoBar, Tr("Info bar"));
     AddTreeNode(kPageDesktop, kPageWidgets, Tr("Widgets"));
+    AddTreeNode("settings", kSectionLauncher, Tr("Launcher"));
+    AddTreeNode(kSectionLauncher, kPageLauncherDisplay, Tr("Display"));
     AddTreeNode("settings", kPageLanguage, Tr("Language"));
     AddTreeNode("settings", kSectionFileDialogs, Tr("File dialogs"));
     AddTreeNode(kSectionFileDialogs, kPageLastFolder, Tr("Last used folder"));
@@ -381,6 +399,7 @@ bool UOSSettingsWindow::Create() {
     BuildDesktopPage();
     BuildInfoBarPage();
     BuildWidgetsPage();
+    BuildLauncherPage();
     BuildLastFolderPage();
     BuildLanguagePage();
     BuildLookPage();
@@ -396,6 +415,7 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageDesktop) RefreshDesktopPage();
         if (pageId == kPageInfoBar) RefreshInfoBarPage();
         if (pageId == kPageWidgets) RefreshWidgetsPage();
+        if (pageId == kPageLauncherDisplay) RefreshLauncherPage();
         if (pageId == kPageCertificates) RefreshCertificatesPage();
         if (pageId == kPageLook) RefreshLookPage();
         if (pageId == kPageEmoji) RefreshEmojiPage();
@@ -403,9 +423,10 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageRegistrations) RefreshNotificationsPage();
     };
     // Opens on the desktop's page - what the desktop's settings button is
-    // usually pressed for - with the File dialogs section open below it.
-    // Show() shows the window.
+    // usually pressed for - with the Launcher and File dialogs sections open
+    // below it. Show() shows the window.
     Finish(kPageDesktop, /*show=*/false);
+    if (TreeNode* section = tree->FindNode(kSectionLauncher)) tree->ExpandNode(section);
     if (TreeNode* section = tree->FindNode(kSectionFileDialogs)) tree->ExpandNode(section);
     SelectPage(kPageDesktop);
     return true;
@@ -506,6 +527,237 @@ void UOSSettingsWindow::SaveInfoBarPage() {
         return;
     }
     if (infoBarStatus_) infoBarStatus_->SetText(TrF("Saved to {0}", path));
+}
+
+// ===== LAUNCHER > DISPLAY =====
+
+void UOSSettingsWindow::BuildLauncherPage() {
+    auto page = std::make_shared<UltraCanvasContainer>("uos-page-launcher");
+    page->layout.SetFlexColumn().SetFlexGap(0)
+                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    {
+        ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
+        cs.autoShowScrollbars = true;
+        cs.autoShowHorizontalScrollbar = false;
+        page->SetContainerStyle(cs);
+    }
+
+    auto title = MakeLabel("uos-la-title", Tr("Display"), TitleFontSize());
+    title->SetFontWeight(FontWeight::Bold);
+    page->AddChild(title);
+    auto caption = MakeText("uos-la-caption",
+            Tr("The launcher - the desktop's Apps window, which lists every installed "
+               "application: how it shows them."));
+    caption->SetMargin(6, 0, 0, 0);
+    page->AddChild(caption);
+
+    auto body = std::make_shared<UltraCanvasContainer>("uos-la-body");
+    body->layout.SetFlexColumn().SetFlexGap(8)
+                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    body->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    body->SetMargin(14, 0, 0, 0);
+
+    // caption | field, the captions in one column (FitCaptionColumn).
+    std::vector<std::shared_ptr<UltraCanvasLabel>> captions;
+    auto addRow = [&](const std::string& id, const std::string& captionText,
+                      const std::shared_ptr<UltraCanvasUIElement>& field) {
+        auto row = std::make_shared<UltraCanvasContainer>(id);
+        row->layout.SetFlexRow().SetFlexGap(8)
+                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->size.height = CSSLayout::Dimension::Px(30);
+        auto label = MakeLabel(id + "-label", captionText);
+        captions.push_back(label);
+        row->AddChild(label);
+        field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        field->size.width = CSSLayout::Dimension::Px(0);
+        row->AddChild(field);
+        body->AddChild(row);
+    };
+
+    // How the window shows the groups, when a category is split into its
+    // sub-categories, and how many applications Recent shows. (On the
+    // Desktop page until 0.26.0; the identifiers are the ones they had.)
+    appsDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appsdisplay", 0, 0, 200, 28);
+    appsDisplay_->AddItem(Tr("Cards"), "cards");
+    appsDisplay_->AddItem(Tr("Group boxes"), "groups");
+    appsDisplay_->AddItem(Tr("Tree and list"), "tree");
+    appsDisplay_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-dt-appsdisplay-row", Tr("Apps window"), appsDisplay_);
+
+    appsSplit_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appssplit", 0, 0, 200, 28);
+    for (int above : kAppsSplitChoices) {
+        appsSplit_->AddItem(above == 0 ? Tr("Never") : TrF("Above {0} applications", std::to_string(above)),
+                            std::to_string(above));
+    }
+    appsSplit_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-dt-appssplit-row", Tr("Sub-categories"), appsSplit_);
+
+    recentShown_ = std::make_shared<UltraCanvasDropdown>("uos-dt-recent", 0, 0, 120, 28);
+    for (int shown : kRecentShownChoices) recentShown_->AddItem(std::to_string(shown), std::to_string(shown));
+    recentShown_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-dt-recent-row", Tr("Recent shows"), recentShown_);
+
+    // Each application's icon alone - the default - or on a plate: a light
+    // rounded square behind it, white in the light look.
+    appsIconPlate_ = std::make_shared<UltraCanvasCheckbox>("uos-la-iconplate", 0, 0, 420, 26,
+                                                           Tr("On a background plate"));
+    appsIconPlate_->SetTooltip(Tr("A light rounded square behind each application's icon - white in the light look. Off: the icon alone."));
+    appsIconPlate_->onStateChanged = [this](CheckedState, CheckedState) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-la-iconplate-row", Tr("App icons"), appsIconPlate_);
+
+    // The cards' look: the sub-categories side by side under their headings
+    // (classic), or each in a box of its own with its name small on top; and
+    // how large a card's heading - the category's name - is.
+    appsCardStyle_ = std::make_shared<UltraCanvasDropdown>("uos-la-cardstyle", 0, 0, 200, 28);
+    appsCardStyle_->AddItem(Tr("Classic"), "classic");
+    appsCardStyle_->AddItem(Tr("Sub-categories in boxes"), "boxed");
+    appsCardStyle_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-la-cardstyle-row", Tr("Card style"), appsCardStyle_);
+
+    appsCardHeading_ = std::make_shared<UltraCanvasDropdown>("uos-la-cardheading", 0, 0, 120, 28);
+    for (int size : kCardHeadingChoices) {
+        appsCardHeading_->AddItem(TrF("{0} px", std::to_string(size)), std::to_string(size));
+    }
+    appsCardHeading_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveLauncherPage();
+    };
+    addRow("uos-la-cardheading-row", Tr("Card headings"), appsCardHeading_);
+
+    // The applications removed from the Apps window (its right-click menu):
+    // how many, and a button that lists them all again.
+    {
+        auto field = std::make_shared<UltraCanvasContainer>("uos-la-removed");
+        field->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        removedApps_ = MakeLabel("uos-la-removed-count", "", TextFontSize());
+        removedApps_->layoutItem.SetFlexShrink(0);
+        field->AddChild(removedApps_);
+        showRemovedApps_ = std::make_shared<UltraCanvasButton>("uos-la-removed-show", 0, 0, 150, 28,
+                                                                Tr("Show them again"));
+        showRemovedApps_->SetFontSize(TextFontSize());
+        showRemovedApps_->layoutItem.SetFlexShrink(0);
+        showRemovedApps_->SetOnClick([this]() {
+            const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+            if (path.empty()) return;
+            UltraDesktop::DesktopSettings settings;
+            std::string error;
+            settings.Load(path, &error);
+            settings.hiddenApps.clear();
+            if (!settings.Save(path, &error) && launcherStatus_) {
+                launcherStatus_->SetText(TrF("Not saved: {0}", error));
+                return;
+            }
+            RefreshLauncherPage();
+        });
+        field->AddChild(showRemovedApps_);
+        addRow("uos-la-removed-row", Tr("Removed apps"), field);
+    }
+
+    FitCaptionColumn(captions);
+    page->AddChild(body);
+
+    launcherStatus_ = MakeLabel("uos-la-status", "", TextFontSize(), MutedTextColor());
+    launcherStatus_->SetMargin(10, 0, 0, 0);
+    page->AddChild(launcherStatus_);
+
+    auto spacer = std::make_shared<UltraCanvasContainer>("uos-la-spacer");
+    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    spacer->size.height = CSSLayout::Dimension::Px(24);
+    page->AddChild(spacer);
+    page->AddChild(MakeNotes("uos-la-note", {
+            Tr("The Apps window sorts the applications into Office, Internet, "
+               "Graphics, Video, Audio, CAD, Games, Tools and System, after the "
+               "ones started last (Recent) and the ULTRA OS app suite. A category "
+               "with more applications than the Sub-categories choice is split into "
+               "its kinds - Web browsers, Painting, Board games. Apps window shows "
+               "them as group boxes, with your taskbar's pins first, as a card per "
+               "category, or as a tree beside a list; the switch at the window's top "
+               "left changes it too."),
+            Tr("Removed apps: the applications you removed from the Apps window with its "
+               "right-click menu - they stay installed. Show them again lists them all "
+               "again. An application you dropped on the Apps window is added to it; "
+               "removing it lets it go."),
+            Tr("Card style and Card headings: how the cards show a split category - its "
+               "sub-categories side by side under their names, or each in a box of its "
+               "own - and how large the category's name is on its card. The settings "
+               "button at the Apps window's top right opens this page."),
+            Tr("App icons: each application's icon alone, or on a background plate - a "
+               "light rounded square, white in the light look. The icons stand in the "
+               "same columns either way."),
+            Tr("Changes are saved at once, and a running desktop takes them over "
+               "within a second - an open Apps window too.")}));
+
+    pages[kPageLauncherDisplay] = page;
+    pageArea->AddChild(page);
+}
+
+void UOSSettingsWindow::RefreshLauncherPage() {
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    const bool read = settings.Load(path, &error);
+    refreshing_ = true;
+    if (appsDisplay_) {
+        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "groups" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
+                                       false);
+    }
+    if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
+    if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
+    if (appsIconPlate_) appsIconPlate_->SetChecked(settings.appsIconPlate);
+    if (appsCardStyle_) appsCardStyle_->SetSelectedIndex(settings.appsCardStyle == "boxed" ? 1 : 0, false);
+    if (removedApps_) {
+        removedApps_->SetText(settings.hiddenApps.empty()
+                ? Tr("None")
+                : TrN("1 application", "{n} applications", static_cast<long long>(settings.hiddenApps.size())));
+    }
+    if (showRemovedApps_) showRemovedApps_->SetDisabled(settings.hiddenApps.empty());
+    if (appsCardHeading_) {
+        appsCardHeading_->SetSelectedIndex(NearestChoice(kCardHeadingChoices, settings.appsCardHeadingSize), false);
+    }
+    refreshing_ = false;
+    if (launcherStatus_) {
+        launcherStatus_->SetText(read ? TrF("Settings file: {0}", path)
+                                      : TrF("The settings file could not be read: {0}", error));
+    }
+}
+
+void UOSSettingsWindow::SaveLauncherPage() {
+    if (refreshing_) return;
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    if (path.empty()) return;
+    // Read, change, write: only the Apps window's choices are this page's.
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    settings.Load(path, &error);
+    if (appsDisplay_) {
+        const int chosen = appsDisplay_->GetSelectedIndex();
+        settings.appsDisplay = chosen == 1 ? "groups" : chosen == 2 ? "tree" : "cards";
+    }
+    if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
+    if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);
+    if (appsIconPlate_) settings.appsIconPlate = appsIconPlate_->IsChecked();
+    if (appsCardStyle_) settings.appsCardStyle = appsCardStyle_->GetSelectedIndex() == 1 ? "boxed" : "classic";
+    if (appsCardHeading_) {
+        settings.appsCardHeadingSize = ChoiceAt(kCardHeadingChoices, appsCardHeading_->GetSelectedIndex(), 13);
+    }
+    if (!settings.Save(path, &error)) {
+        if (launcherStatus_) launcherStatus_->SetText(TrF("Not saved: {0}", error));
+        return;
+    }
+    if (launcherStatus_) launcherStatus_->SetText(TrF("Saved to {0}", path));
 }
 
 // ===== DESKTOP > WIDGETS =====
@@ -977,6 +1229,45 @@ void UOSSettingsWindow::BuildDesktopPage() {
     };
     addRow("uos-dt-battery-row", Tr("Battery"), battery_);
 
+    // The battery warnings: the desktop says so when the battery, not
+    // charging, has fallen to the first level, and again - until closed -
+    // at the second. Each at one of a few levels, or off; the items are
+    // filled in RefreshDesktopPage, with the level the settings hold.
+    batteryLow_ = std::make_shared<UltraCanvasDropdown>("uos-dt-battery-low", 0, 0, 220, 28);
+    batteryLow_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveDesktopPage();
+    };
+    addRow("uos-dt-battery-low-row", Tr("First battery warning"), batteryLow_);
+    batteryCritical_ = std::make_shared<UltraCanvasDropdown>("uos-dt-battery-critical", 0, 0, 220, 28);
+    batteryCritical_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveDesktopPage();
+    };
+    addRow("uos-dt-battery-critical-row", Tr("Second battery warning"), batteryCritical_);
+
+    // While nobody is at the computer: when the desktop dims the screen and
+    // when it suspends the computer, on the battery and on mains power.
+    // Each after one of a few times, or never; the items are filled in
+    // RefreshDesktopPage. Where something else does this already - another
+    // desktop's power manager, Windows, macOS - the desktop leaves it alone,
+    // and the fields say so.
+    std::string powerManager;
+    const bool managed = UltraCanvasSystemPower::HasSystemPowerManager(&powerManager);
+    const auto addIdle = [&](std::shared_ptr<UltraCanvasDropdown>& list, const std::string& id,
+                             const std::string& caption) {
+        list = std::make_shared<UltraCanvasDropdown>(id, 0, 0, 220, 28);
+        list->onSelectionChanged = [this](int, const DropdownItem&) {
+            if (!refreshing_) SaveDesktopPage();
+        };
+        if (managed) {
+            list->SetTooltip(TrF("Not used in this session: {0} dims the screen and suspends the computer itself.",
+                                 powerManager));
+        }
+        addRow(id + "-row", caption, list);
+    };
+    addIdle(idleDim_, "uos-dt-idle-dim", Tr("Dim the screen after"));
+    addIdle(idleSuspendBattery_, "uos-dt-idle-suspend-battery", Tr("Suspend on battery after"));
+    addIdle(idleSuspendMains_, "uos-dt-idle-suspend-mains", Tr("Suspend on mains power after"));
+
     // The time the traffic panel's graph covers (a click on the info bar's
     // download or upload icon); the panel has the same choice.
     traffic_ = std::make_shared<UltraCanvasDropdown>("uos-dt-traffic", 0, 0, 220, 28);
@@ -1033,34 +1324,6 @@ void UOSSettingsWindow::BuildDesktopPage() {
         if (!refreshing_) SaveDesktopPage();
     };
     addRow("uos-dt-toolapps-row", Tr("Tool applications"), toolApps_);
-
-    // The Apps window: how it shows the groups, when a category is split
-    // into its sub-categories, and how many applications Recent shows.
-    appsDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appsdisplay", 0, 0, 200, 28);
-    appsDisplay_->AddItem(Tr("Group boxes"), "groups");
-    appsDisplay_->AddItem(Tr("Cards"), "cards");
-    appsDisplay_->AddItem(Tr("Tree and list"), "tree");
-    appsDisplay_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-appsdisplay-row", Tr("Apps window"), appsDisplay_);
-
-    appsSplit_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appssplit", 0, 0, 200, 28);
-    for (int above : kAppsSplitChoices) {
-        appsSplit_->AddItem(above == 0 ? Tr("Never") : TrF("Above {0} applications", std::to_string(above)),
-                            std::to_string(above));
-    }
-    appsSplit_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-appssplit-row", Tr("Sub-categories"), appsSplit_);
-
-    recentShown_ = std::make_shared<UltraCanvasDropdown>("uos-dt-recent", 0, 0, 120, 28);
-    for (int shown : kRecentShownChoices) recentShown_->AddItem(std::to_string(shown), std::to_string(shown));
-    recentShown_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-recent-row", Tr("Recent shows"), recentShown_);
 
     // The Sticker board: how a card shows its file, and the size of the
     // preview that opens when the pointer rests on one.
@@ -1147,14 +1410,6 @@ void UOSSettingsWindow::BuildDesktopPage() {
                "empty, no button. The file manager is the program its folder buttons start. "
                "Virtual desktops are asked of the window manager, which may offer a "
                "different number."),
-            Tr("The Apps window sorts the applications into Office, Internet, "
-               "Graphics, Video, Audio, CAD, Games, Tools and System, after the "
-               "ones started last (Recent) and the ULTRA OS app suite. A category "
-               "with more applications than the Sub-categories choice is split into "
-               "its kinds - Web browsers, Painting, Board games. Apps window shows "
-               "them as group boxes, with your taskbar's pins first, as a card per "
-               "category, or as a tree beside a list; the switch at the window's top "
-               "left changes it too."),
             Tr("A program that starts with the desktop opens minimized a few seconds "
                "after it - unless it is running already - and keeps working in the "
                "background: ChatCube receives messages, UltraMail fetches mail and "
@@ -1215,6 +1470,55 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     }
     if (dropFiles_) dropFiles_->SetSelectedIndex(settings.dropFilesOn == "desktop" ? 1 : 0, false);
     if (battery_) battery_->SetSelectedIndex(settings.batteryPercent ? 0 : 1, false);
+    // "Off", the levels offered and - between them, where it belongs - a
+    // level written into the file by hand.
+    const auto fillLevels = [](UltraCanvasDropdown& list, const int* offered, size_t count, int current) {
+        std::vector<int> levels(offered, offered + count);
+        if (current > 0 && std::find(levels.begin(), levels.end(), current) == levels.end()) levels.push_back(current);
+        std::sort(levels.begin(), levels.end());
+        list.ClearItems();
+        list.AddItem(Tr("Off"), "0");
+        int index = 0;
+        for (size_t i = 0; i < levels.size(); ++i) {
+            list.AddItem(TrF("At {0}%", levels[i]), std::to_string(levels[i]));
+            if (levels[i] == current) index = static_cast<int>(i) + 1;
+        }
+        list.SetSelectedIndex(index, false);
+    };
+    if (batteryLow_) {
+        fillLevels(*batteryLow_, UltraDesktop::kBatteryLowLevels, std::size(UltraDesktop::kBatteryLowLevels),
+                   settings.batteryLowPercent);
+    }
+    if (batteryCritical_) {
+        fillLevels(*batteryCritical_, UltraDesktop::kBatteryCriticalLevels,
+                   std::size(UltraDesktop::kBatteryCriticalLevels), settings.batteryCriticalPercent);
+    }
+    // "Never", then the times offered and the one the settings hold.
+    const auto fillMinutes = [](UltraCanvasDropdown& list, const int* offered, size_t count, int current) {
+        std::vector<int> times(offered, offered + count);
+        if (current > 0 && std::find(times.begin(), times.end(), current) == times.end()) times.push_back(current);
+        std::sort(times.begin(), times.end());
+        list.ClearItems();
+        list.AddItem(Tr("Never"), "0");
+        int index = 0;
+        for (size_t i = 0; i < times.size(); ++i) {
+            list.AddItem(TrF("{0} min", times[i]), std::to_string(times[i]));
+            if (times[i] == current) index = static_cast<int>(i) + 1;
+        }
+        list.SetSelectedIndex(index, false);
+    };
+    if (idleDim_) {
+        fillMinutes(*idleDim_, UltraDesktop::kIdleDimMinutes, std::size(UltraDesktop::kIdleDimMinutes),
+                    settings.idleDimMinutes);
+    }
+    if (idleSuspendBattery_) {
+        fillMinutes(*idleSuspendBattery_, UltraDesktop::kIdleSuspendMinutes,
+                    std::size(UltraDesktop::kIdleSuspendMinutes), settings.idleSuspendBatteryMinutes);
+    }
+    if (idleSuspendMains_) {
+        fillMinutes(*idleSuspendMains_, UltraDesktop::kIdleSuspendMinutes,
+                    std::size(UltraDesktop::kIdleSuspendMinutes), settings.idleSuspendMainsMinutes);
+    }
     if (trafficIcons_) trafficIcons_->SetSelectedIndex(settings.trafficIconColors ? 0 : 1, false);
     if (traffic_) {
         int index = 0;
@@ -1228,12 +1532,6 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     if (filer_) filer_->SetText(settings.filerProgram);
     if (desktops_) desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
     if (toolApps_) toolApps_->SetSelectedIndex(settings.toolAppsOnTaskbar ? 1 : 0, false);
-    if (appsDisplay_) {
-        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "cards" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
-                                       false);
-    }
-    if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
-    if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
     if (boardDisplay_) {
         const std::string& display = settings.categoryBoard.display;
         boardDisplay_->SetSelectedIndex(display == "text" ? 0 : display == "row" ? 2 : 1, false);
@@ -1286,6 +1584,24 @@ void UOSSettingsWindow::SaveDesktopPage() {
     }
     if (dropFiles_) settings.dropFilesOn = dropFiles_->GetSelectedIndex() == 1 ? "desktop" : "board";
     if (battery_) settings.batteryPercent = battery_->GetSelectedIndex() != 1;
+    // The item's value is its level, "0" for off.
+    const auto level = [](const UltraCanvasDropdown& list, int otherwise) {
+        const DropdownItem* item = list.GetSelectedItem();
+        return item && !item->value.empty() ? std::atoi(item->value.c_str()) : otherwise;
+    };
+    if (batteryLow_) settings.batteryLowPercent = level(*batteryLow_, settings.batteryLowPercent);
+    if (batteryCritical_) settings.batteryCriticalPercent = level(*batteryCritical_, settings.batteryCriticalPercent);
+    UltraDesktop::SanitizeBatteryLevels(settings.batteryLowPercent, settings.batteryCriticalPercent);
+    // The item's value is its time in minutes, "0" for never.
+    if (idleDim_) settings.idleDimMinutes = level(*idleDim_, settings.idleDimMinutes);
+    if (idleSuspendBattery_) {
+        settings.idleSuspendBatteryMinutes = level(*idleSuspendBattery_, settings.idleSuspendBatteryMinutes);
+    }
+    if (idleSuspendMains_) {
+        settings.idleSuspendMainsMinutes = level(*idleSuspendMains_, settings.idleSuspendMainsMinutes);
+    }
+    UltraDesktop::SanitizeIdleMinutes(settings.idleDimMinutes, settings.idleSuspendBatteryMinutes,
+                                      settings.idleSuspendMainsMinutes);
     if (trafficIcons_) settings.trafficIconColors = trafficIcons_->GetSelectedIndex() != 1;
     if (traffic_) {
         const int index = traffic_->GetSelectedIndex();
@@ -1297,12 +1613,6 @@ void UOSSettingsWindow::SaveDesktopPage() {
     if (filer_ && !filer_->GetText().empty()) settings.filerProgram = filer_->GetText();
     if (desktops_) settings.virtualDesktops = std::clamp(desktops_->GetSelectedIndex() + 1, 1, 9);
     if (toolApps_) settings.toolAppsOnTaskbar = toolApps_->GetSelectedIndex() == 1;
-    if (appsDisplay_) {
-        const int chosen = appsDisplay_->GetSelectedIndex();
-        settings.appsDisplay = chosen == 1 ? "cards" : chosen == 2 ? "tree" : "groups";
-    }
-    if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
-    if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);
     if (boardDisplay_) {
         const int index = boardDisplay_->GetSelectedIndex();
         settings.categoryBoard.display = index == 0 ? "text" : index == 2 ? "row" : "thumbnail";

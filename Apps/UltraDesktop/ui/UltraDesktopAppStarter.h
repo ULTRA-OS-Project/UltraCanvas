@@ -4,11 +4,20 @@
 // Audio, CAD, Games, Tools, System), each category a card of its own: a
 // coloured bar at its left edge, the category's name over the number of
 // applications in it, and to the right of that its applications as tiles -
-// the icon on a plate, the name under it.
+// the icon, the name under it. The icon stands on a plate (a light rounded
+// square, white in the light look) where the person chose that
+// (DesktopSettings::appsIconPlate, UOS-Settings > Launcher > Display); it
+// stands alone to begin with.
 // A category with more applications than the desktop's threshold
 // (DesktopSettings::appsSplitAbove, 8 by default) is split into its
 // sub-categories, each a heading over its own tiles inside the card. Recent
 // - the last applications started, eight by default - comes first.
+// Every tile of a display stands in one grid of columns: a sub-category
+// takes the columns its tiles stand in, so the tiles of one line stand
+// under those of the line above (its heading has those columns and the gap
+// after them, and ends in an ellipsis when it is longer); and the group
+// boxes share their columns across the window - a box across it holds
+// twice the columns of one of two side by side, at the same places.
 // The window is as high as its cards need, up to the screen's height, and
 // scrolls past that.
 //
@@ -30,6 +39,21 @@
 // of time (Preload, a little after it starts), and a later Open shows that
 // list at once and reads it again behind it. One click starts an
 // application; a right click pins it to the taskbar or unpins it.
+// Version: 0.10.0 - the display switch as icons, the cards first and the
+//                   default; a settings button (Hooks::openSettings); the
+//                   cards' style and heading size (Hooks::cardStyle,
+//                   Hooks::headingSize, SetCardLook); applications dropped on
+//                   the window are added (Hooks::added, AddFiles), Remove from
+//                   Apps window (Hooks::hidden, RemoveApp, the Delete key),
+//                   Properties with how an application starts (Hooks::
+//                   startOptions, ShowProperties)
+// Version: 0.9.0 - one grid of columns for every tile (a sub-category takes
+//                  its tiles' columns; the group boxes share them across the
+//                  window); the icon's plate is a choice (Hooks::iconPlate,
+//                  off to begin with); SetOptions
+// Version: 0.8.1 - in front and active when it opens, and when it is asked
+//                  for again while open (it came up behind the desktop on
+//                  Windows, and a minimised one stayed minimised)
 // Version: 0.8.0 - the tree beside a list is back, as a third display
 // Version: 0.7.0 - a second display: group boxes (Pinned, Recently used apps,
 //                  the ULTRA OS app suite, the categories in pairs), and the
@@ -53,6 +77,7 @@
 #include "UltraDesktopPanelWork.h"
 
 #include "UltraCanvasDesktopEntry.h"
+#include "UltraCanvasDesktopShell.h"   // DesktopLaunchOptions
 
 #include "UltraCanvasWindow.h"
 
@@ -64,6 +89,7 @@
 #include <vector>
 
 namespace UltraCanvas {
+    class UltraCanvasButton;
     class UltraCanvasContainer;
     class UltraCanvasMenu;
     class UltraCanvasTextInput;
@@ -98,11 +124,47 @@ public:
         size_t recentShown = 8;
         size_t splitAbove = 8;
         // How the window shows the groups (DesktopSettings::appsDisplay):
-        // "groups" (group boxes, the default), "cards" or "tree" (a tree
-        // beside a list), and the person's switch between them, remembered
-        // for the next time.
-        std::string display = "groups";
+        // "cards" (the default), "groups" (group boxes) or "tree" (a tree
+        // beside a list), and the person's switch between them - three
+        // icons, in that order - remembered for the next time.
+        std::string display = "cards";
         std::function<void(const std::string& display)> setDisplay;
+        // Each icon on a plate - a light rounded square behind it, white in
+        // the light look (DesktopSettings::appsIconPlate) - or, the default,
+        // the icon alone.
+        bool iconPlate = false;
+        // The cards' look (DesktopSettings::appsCardStyle,
+        // appsCardHeadingSize): "classic" (the sub-categories side by side
+        // under their headings) or "boxed" (each sub-category in a box a
+        // little lighter than the window, its name small on top), and the
+        // size of a card's heading, the category's name, in px.
+        std::string cardStyle = "classic";
+        int headingSize = 13;
+        // The settings button at the head's right end: the launcher's page
+        // of the system settings (UOS-Settings > Launcher > Display). Unset,
+        // the window has no settings button.
+        std::function<void()> openSettings;
+        // Applications removed from the window (DesktopSettings::hiddenApps,
+        // by keyOf): not listed. hide(key) removes one; the application
+        // itself stays installed.
+        std::function<std::vector<std::string>()> hidden;
+        std::function<void(const std::string& key)> hide;
+        // Programs, shortcuts and desktop entries dropped on the window
+        // (DesktopSettings::addedApps, by path): listed beside the installed
+        // ones. add(path) keeps a new one, removeAdded(path) lets one go -
+        // "Remove from Apps window" on an added application.
+        std::function<std::vector<std::string>()> added;
+        std::function<void(const std::string& path)> add;
+        std::function<void(const std::string& path)> removeAdded;
+        // How an application starts (DesktopSettings::appStartOptions, by
+        // keyOf): as administrator, in a compatibility mode. Properties shows
+        // and sets it; every start from the window uses it.
+        std::function<UltraCanvas::DesktopLaunchOptions(const std::string& key)> startOptions;
+        std::function<void(const std::string& key, const UltraCanvas::DesktopLaunchOptions&)> setStartOptions;
+        // Starts an application - the framework's LaunchApplication with the
+        // options, when unset. A test hands one in that starts nothing.
+        std::function<bool(const UltraCanvas::UCDesktopEntry&, const UltraCanvas::DesktopLaunchOptions&,
+                           std::string* error)> launch;
         // The taskbar's pins (history keys, in the taskbar's order): the
         // group boxes' Pinned group, shown only when there are any.
         std::function<std::vector<std::string>()> pinned;
@@ -128,7 +190,36 @@ public:
 
     void Open();
     void Raise();
-    bool IsOpen() const { return open_; }
+    // Open while its window is: a window destroyed without its close
+    // (the system took it down) opens anew rather than being raised.
+    bool IsOpen() const { return open_ && window_ && window_->IsCreated(); }
+
+    // What UOS-Settings changed while the desktop runs (Launcher > Display):
+    // the display, when a category is split, how many applications Recent
+    // shows and whether the icons stand on a plate. Kept for the next
+    // opening, and an open window is built again with them - nothing is
+    // told back to the desktop, which is where they come from.
+    void SetOptions(const std::string& display, size_t splitAbove, size_t recentShown, bool iconPlate);
+    // The same for the cards' look (Hooks::cardStyle, Hooks::headingSize).
+    void SetCardLook(const std::string& cardStyle, int headingSize);
+
+    // Files dropped on the window (or handed in by a test): every one that
+    // is an application - a desktop entry, a shortcut, a program, an .app
+    // bundle - is added (Hooks::add) and, dropped on a category
+    // (`groupKey`), put there; the rest are named in the status. Returns
+    // how many were added.
+    int AddFiles(const std::vector<std::string>& paths, const std::string& groupKey = "");
+    // "Remove from Apps window": an added application is let go of
+    // (Hooks::removeAdded), an installed one hidden (Hooks::hide).
+    void RemoveApp(const UltraCanvas::UCDesktopEntry& entry);
+    // The application's Properties (UltraDesktopAppProperties.h): its
+    // window, kept while it is open, for a test to look into.
+    void ShowProperties(const UltraCanvas::UCDesktopEntry& entry);
+    const std::shared_ptr<UltraCanvas::UltraCanvasWindow>& PropertiesWindow() const { return properties_; }
+    // The applications listed now - the installed ones less those removed,
+    // with the ones dropped on the window - in the order the window keeps
+    // them.
+    const AppList& Applications() const { return apps_; }
 
     // Show these applications in place of the ones the window read for
     // itself: the window's own loader calls this, and so does a host - or a
@@ -139,9 +230,13 @@ public:
     // The window the page lives in, once Open() has made one: for a host
     // that places or raises it, and for a test that looks the page's
     // elements up by their identifiers ("appsFilter", "appsDisplay",
-    // "appsTree", "appsList", "appsTiles", a category's "appsCard:<key>", "appsTitle:<key>" and
+    // "appsSettings", "appsTree", "appsList", "appsTiles", a category's "appsCard:<key>", "appsTitle:<key>" and
     // "appsCount:<key>"; in the group boxes a group's "appsBox:<key>" -
-    // "pinned", "recent", "suite", "office" - and a row's "appsRow:<n>").
+    // "pinned", "recent", "suite", "office" - and a row's "appsRow:<n>"; a
+    // group's sub-category "appsSection:<key>:<n>", its heading
+    // "appsSub:<key>:<n>" and its tiles "appsGrid:<key>:<n>"; the tiles
+    // "appTile:<n>" in the order they are made, each with its button
+    // "app:<n>" and, with Hooks::iconPlate, its plate "appPlate:<n>").
     const std::shared_ptr<UltraCanvas::UltraCanvasWindow>& Window() const { return window_; }
 
     // Read the application list on a thread of its own and keep it, so the
@@ -161,17 +256,29 @@ private:
                      float cardWidth);
     float BuildGroupBoxes(UltraCanvas::UltraCanvasContainer* scroll, const std::vector<AppGroup>& groups,
                           float pageWidth);
-    // A group's tiles into `into`, `perLine` to a line - a grid per section
-    // under its heading where the group is split, the sections side by side
-    // for as long as a line holds them. Returns their height.
-    float AddSections(UltraCanvas::UltraCanvasContainer* into, const AppGroup& group, int perLine);
-    // How many tiles a line holds at a window `windowWidth` wide, in the
-    // display shown (for the group boxes: a box across the window and one of
-    // two side by side, as one number). A resize that changes it lays the
-    // tiles out again.
+    // A group's tiles into `into`, in `perLine` columns `tileWidth` wide and
+    // `gap` apart - a grid per section under its heading where the group is
+    // split, the sections side by side for as long as a line holds them,
+    // each on the columns its tiles stand in. Returns their height.
+    // `boxed` (the cards' "boxed" style): each titled section in a box of
+    // its own, a little lighter than the window, its heading small on top;
+    // the boxes are packed by width, `perLine` columns' worth a line.
+    float AddSections(UltraCanvas::UltraCanvasContainer* into, const AppGroup& group, float tileWidth,
+                      float gap, int perLine, bool boxed = false);
+    // AddSections' boxed half.
+    float AddBoxedSections(UltraCanvas::UltraCanvasContainer* into, const AppGroup& group, float tileWidth,
+                           float gap, int perLine);
+    // How wide a card, or a row of group boxes, is in a window
+    // `windowWidth` wide.
+    float PageWidthOf(int windowWidth) const;
+    // What the tiles' lines depend on at a window `windowWidth` wide, in the
+    // display shown: how many tiles a card's line holds, and for the group
+    // boxes - whose tiles are as wide as the window lets them be - the width
+    // itself. A resize that changes it lays the tiles out again.
     int LineLayoutOf(int windowWidth) const;
-    // One application's tile: the plate, the button over it.
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeTile(size_t index);
+    // One application's tile, `width` wide: the plate where there is one,
+    // the button over it.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeTile(size_t index, float width);
     // "cards", "tree" or "groups": shown now and kept.
     void SetDisplay(const std::string& display);
     // Build the tree pane - the tree, the list beside it - once, and fill
@@ -188,6 +295,15 @@ private:
     // filter box would move under the pointer.
     void FitWindow(float cardsHeight);
     void Launch(const UltraCanvas::UCDesktopEntry& entry);
+    // The history key of an entry: Hooks::keyOf, else its command and name.
+    std::string KeyOf(const UltraCanvas::UCDesktopEntry& entry) const;
+    // apps_ from sourceApps_: the hidden ones out, the added ones in.
+    void ComposeApps();
+    // Files dropped from another program (the window's event filter): AddFiles
+    // on the category under the pointer.
+    bool OnDropEvent(const UltraCanvas::UCEvent& event);
+    // The Delete key on a focused tile: RemoveApp.
+    bool OnKeyEvent(const UltraCanvas::UCEvent& event);
     void ShowAppMenu(const UltraCanvas::UCDesktopEntry& entry, int windowX, int windowY);
 
     // ----- Dragging an application to another category -----
@@ -240,10 +356,16 @@ private:
     int tileNo_ = 0;                  // the next tile's number, for its identifiers
     bool fitted_ = false;    // FitWindow has sized this opening's window
     int builtLines_ = 0;     // LineLayoutOf the width the tiles were laid out for
-    AppList apps_;
+    AppList apps_;           // what the window lists (ComposeApps)
+    AppList sourceApps_;     // the installed applications, as read or handed in
+    std::map<std::string, std::string> addedPathOf_;                    // key -> the dropped file
+    std::map<std::string, UltraCanvas::UCDesktopEntry> addedEntries_;   // path -> its entry, made once
+    std::shared_ptr<UltraCanvas::UltraCanvasWindow> properties_;
+    std::string notice_;     // the status after the next rebuild: what was added or removed
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> displaySwitch_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filterBox_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> settingsButton_;   // Hooks::openSettings
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> body_;
     // The tree display: the group tree, the list beside it, and which

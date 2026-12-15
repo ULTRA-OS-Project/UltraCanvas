@@ -3,13 +3,17 @@
   "@translated-by": "machine draft 2026-11-04, reviewed by -",
   "\"Show it in the preview\" keeps the file inside UltraFiler whenever it can show it - pictures, documents, spreadsheets, 3D models, e-books, fonts, video, audio and text - which is faster than starting a program for a look at a file.": "“इसे पूर्वावलोकन में दिखाएँ” फ़ाइल को जब भी संभव हो UltraFiler के भीतर ही रखता है - चित्र, दस्तावेज़, स्प्रेडशीट, 3D मॉडल, ई-बुक, फ़ॉन्ट, वीडियो, ऑडियो और टेक्स्ट - जो किसी फ़ाइल पर एक नज़र डालने के लिए प्रोग्राम शुरू करने से तेज़ है।",
   "\"Start the registered program\" is what a double-click does in Explorer and the Finder: the file opens in the program its type is assigned to, and UltraFiler stays as it is.": "“पंजीकृत प्रोग्राम शुरू करें” वही करता है जो Explorer और Finder में डबल-क्लिक करता है: फ़ाइल उस प्रोग्राम में खुलती है जिसे उसका प्रकार सौंपा गया है, और UltraFiler जैसा है वैसा ही रहता है।",
+  "\"{0}\" already exists in \"{1}\" on {2}.": "\"{0}\" पहले से {2} पर \"{1}\" में मौजूद है।",
+  "\"{0}\" could not be downloaded to {1}.": "\"{0}\" को {1} में डाउनलोड नहीं किया जा सका।",
   "\"{0}\" could not be fetched from the drive.": "“{0}” ड्राइव से प्राप्त नहीं किया जा सका।",
+  "\"{0}\" could not be uploaded to {1}.": "\"{0}\" को {1} पर अपलोड नहीं किया जा सका।",
   "\"{0}\" is a program, a script or a launcher. UltraFiler does not start one straight from a drive: copy it to this computer first, and start it there if you trust it.": "“{0}” एक प्रोग्राम, स्क्रिप्ट या लॉन्चर है। UltraFiler इसे सीधे ड्राइव से शुरू नहीं करता: पहले इसे इस कंप्यूटर पर कॉपी करें, और भरोसा हो तो वहीं से शुरू करें।",
   "\"{0}\" is being downloaded from {1}.": "“{0}” {1} से डाउनलोड किया जा रहा है।",
   "\"{0}\" is being uploaded to {1}.": "“{0}” {1} पर अपलोड किया जा रहा है।",
   "\"{0}\" is no longer connected": "“{0}” अब कनेक्ट नहीं है",
   "\"{0}\" is no longer on the drive.": "“{0}” अब ड्राइव पर नहीं है",
   "\"{0}\" is still being fetched from the drive": "“{0}” अभी ड्राइव से प्राप्त किया जा रहा है",
+  "\"{0}\" was not copied: {1}": "\"{0}\" कॉपी नहीं हुआ: {1}",
   "(stopped at {0})": "({0} पर रुका)",
   "5 s clip": "5 सेकंड की क्लिप",
   "A download is still running — quit anyway?": "एक डाउनलोड अभी भी चल रहा है — फिर भी बाहर निकलें?",
@@ -19,6 +23,7 @@
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "जो फ़ाइल केवल कहीं और खुली है - जो इस तरह के सिस्टम पर कुछ भी नहीं रोकती - उसे इसके बजाय O से चिह्नित किया जाता है, और उस पर ताला नहीं लगता।",
   "A file the system does not call hidden - Sti_Trace.log, Thumbs.db, desktop.ini - is not covered by this switch. Display > Ignored files is what leaves those out.": "जिस फ़ाइल को सिस्टम छिपा हुआ नहीं मानता - Sti_Trace.log, Thumbs.db, desktop.ini - वह इस स्विच के दायरे में नहीं आती। उन्हें दृश्य > अनदेखी फ़ाइलें छोड़ता है।",
   "A file this system has no program for is shown in the preview either way, so this never turns a double-click into nothing happening. Whichever is chosen, the context menu's \"Open with\" still starts a program, and a file that cannot be previewed - a program, an installer, a file type UltraFiler does not read - always goes to the system.": "जिस फ़ाइल के लिए इस सिस्टम में कोई प्रोग्राम नहीं है, वह हर हाल में पूर्वावलोकन में दिखाई जाती है, इसलिए डबल-क्लिक कभी बेअसर नहीं होता। जो भी चुना जाए, संदर्भ मेनू का “इसके साथ खोलें” फिर भी प्रोग्राम शुरू करता है, और जिस फ़ाइल का पूर्वावलोकन नहीं हो सकता - कोई प्रोग्राम, इंस्टॉलर, या ऐसा फ़ाइल प्रकार जिसे UltraFiler नहीं पढ़ता - वह हमेशा सिस्टम को जाती है।",
+  "A folder \"{0}\" already exists in \"{1}\" on {2}.": "फ़ोल्डर \"{0}\" पहले से {2} पर \"{1}\" में मौजूद है।",
   "A held file wears a padlock on its icon and an X among its attributes, and the info bar says so - which is the answer to a copy, a rename or a delete that fails with \"the file is open in another program\". The Attributes dialog names that program.": "रोकी गई फ़ाइल के आइकन पर ताला और उसकी विशेषताओं में X होता है, और जानकारी बार भी यह बताता है - यही उस कॉपी, नाम बदलने या हटाने का जवाब है जो “फ़ाइल किसी अन्य प्रोग्राम में खुली है” के साथ विफल होता है। विशेषताएँ संवाद उस प्रोग्राम का नाम बताता है।",
   "A kind switched off - or one format ticked off under it - keeps its type glyph and is not read at all. Greyed formats: nothing in this build renders them.": "बंद किया गया प्रकार - या उसके नीचे अनचेक किया गया कोई एक फ़ॉर्मेट - अपना प्रकार चिह्न रखता है और बिल्कुल नहीं पढ़ा जाता। धूसर फ़ॉर्मेट: इस बिल्ड में कुछ भी उन्हें रेंडर नहीं करता।",
   "A kind switched off - or one format ticked off under it - leaves the whole width to the file display. Greyed formats: this build has no view for them.": "बंद किया गया प्रकार - या उसके नीचे अनचेक किया गया कोई एक फ़ॉर्मेट - पूरी चौड़ाई फ़ाइल डिस्प्ले के लिए छोड़ देता है। धूसर फ़ॉर्मेट: इस बिल्ड में उनके लिए कोई दृश्य नहीं है।",
@@ -123,6 +128,7 @@
   "Display mode": "डिस्प्ले मोड",
   "Display options": "डिस्प्ले विकल्प",
   "Double-click (or Enter) on a file - what it does:": "किसी फ़ाइल पर डबल-क्लिक (या Enter) - यह क्या करता है:",
+  "Download failed": "डाउनलोड विफल रहा",
   "Downloading {0}": "डाउनलोड हो रहा है: {0}",
   "Downloading {0} to {1}...": "{0} को {1} में डाउनलोड किया जा रहा है...",
   "Drag & Drop": "ड्रैग और ड्रॉप",
@@ -239,6 +245,7 @@
   "Its modification time (else the time it was packed)": "इसका संशोधन समय (वरना पैक करने का समय)",
   "Its owner and group (else 0, without names)": "इसका स्वामी और समूह (वरना 0, बिना नामों के)",
   "Its permissions (else 0644, folders 0755)": "इसकी अनुमतियाँ (वरना 0644, फ़ोल्डर 0755)",
+  "Keep both uploads this one as \"{0}\".": "दोनों रखें इसे \"{0}\" नाम से अपलोड करता है।",
   "Keep thumbnails on disk between runs": "रन के बीच थंबनेल डिस्क पर रखें",
   "Keep UltraFiler open": "UltraFiler खुला रखें",
   "Large icons": "बड़े आइकन",
@@ -263,6 +270,7 @@
   "Media player": "मीडिया प्लेयर",
   "Medium icons": "मध्यम आइकन",
   "Merge into the existing folder": "मौजूदा फ़ोल्डर में मर्ज करें",
+  "Merge puts its files into the folder on the drive, replacing files of the same name. ": "मर्ज करें इसकी फ़ाइलों को ड्राइव के फ़ोल्डर में रखता है और उसी नाम की फ़ाइलों को बदल देता है। ",
   "Merging a folder puts its entries into the folder that is there and asks about any name that is taken inside it; Replace deletes the existing folder first. Until the progress window opens, the pointer shows that the work is under way.": "फ़ोल्डर मर्ज करने से उसकी प्रविष्टियाँ वहाँ मौजूद फ़ोल्डर में चली जाती हैं और उसके भीतर पहले से लिए गए किसी भी नाम के बारे में पूछा जाता है; बदलें पहले मौजूदा फ़ोल्डर को हटा देता है। प्रगति विंडो खुलने तक, पॉइंटर दिखाता है कि काम चल रहा है।",
   "Message log": "संदेश लॉग",
   "Modern - each tab a capsule floating in the strip: the open one white with a blue outline, the others plain text until the pointer is over them": "आधुनिक - हर टैब पट्टी में तैरता एक कैप्सूल: खुला टैब नीली रूपरेखा के साथ सफ़ेद, बाकी सादा टेक्स्ट जब तक पॉइंटर उन पर न हो",
@@ -298,6 +306,7 @@
   "Once UltraFiler has had no key press, click or mouse movement for this long, the passwords are forgotten and a file shown unlocked goes back behind Unlock. Locking the screen does the same at once, whatever is set here; Never leaves only that.": "जब UltraFiler पर इतनी देर तक कोई कुंजी दबाई न जाए, क्लिक न हो या माउस न हिले, तो पासवर्ड भुला दिए जाते हैं और अनलॉक करके दिखाई गई फ़ाइल फिर से अनलॉक करें के पीछे चली जाती है। स्क्रीन लॉक करना यहाँ जो भी सेट हो, तुरंत यही करता है; कभी नहीं केवल वही छोड़ता है।",
   "Only in the Home folder": "केवल होम फ़ोल्डर में",
   "Only the \"+\" follows this. A tab opened on a named folder - the containing folder of a search result, an entry of the History or Favorites view - still opens on that folder.": "केवल “+” इसका पालन करता है। किसी नामित फ़ोल्डर पर खोला गया टैब - खोज परिणाम वाला फ़ोल्डर, इतिहास या पसंदीदा दृश्य की कोई प्रविष्टि - फिर भी उसी फ़ोल्डर पर खुलता है।",
+  "Only the first {0} files are uploaded.": "केवल पहली {0} फ़ाइलें अपलोड की जाती हैं।",
   "Open a file from a drive": "ड्राइव से फ़ाइल खोलें",
   "Open a section on the left and choose the page to set:": "बाईं ओर कोई अनुभाग खोलें और सेट करने के लिए पेज चुनें:",
   "Open folder": "फ़ोल्डर खोलें",
@@ -322,8 +331,9 @@
   "Portable device": "पोर्टेबल डिवाइस",
   "Predefined folders: Desktop, Documents, Downloads, Music, Pictures, Videos - resolved through the platform, so a redirected or localized folder counts.": "पूर्वनिर्धारित फ़ोल्डर: डेस्कटॉप, दस्तावेज़, डाउनलोड, संगीत, चित्र, वीडियो - प्लेटफ़ॉर्म के माध्यम से हल किए जाते हैं, इसलिए पुनर्निर्देशित या स्थानीयकृत फ़ोल्डर भी गिना जाता है।",
   "Print: \"{0}\" is too large ({1}).": "प्रिंट करें: “{0}” बहुत बड़ी है ({1})।",
+  "Print: \"{0}\" was not printed: {1}": "प्रिंट करें: “{0}” प्रिंट नहीं हुई: {1}",
   "Print: cannot read \"{0}\".": "प्रिंट करें: “{0}” पढ़ी नहीं जा सकती।",
-  "Print: no text files selected - only text files can be printed yet.": "प्रिंट करें: कोई टेक्स्ट फ़ाइल नहीं चुनी गई - अभी केवल टेक्स्ट फ़ाइलें प्रिंट की जा सकती हैं।",
+  "Print: nothing printable is selected - text, pictures, drawings, PDFs, documents and presentations print.": "प्रिंट करें: प्रिंट करने योग्य कुछ नहीं चुना गया - टेक्स्ट, चित्र, ड्रॉइंग, PDF, दस्तावेज़ और प्रस्तुतियाँ प्रिंट होती हैं।",
   "Progress window - shown once the operation has been running for:": "प्रगति विंडो - ऑपरेशन के इतनी देर चलने के बाद दिखाई जाती है:",
   "Projects": "प्रोजेक्ट",
   "Protected files": "सुरक्षित फ़ाइलें",
@@ -460,7 +470,9 @@
   "UltraViewer could not be started: {0}": "UltraViewer शुरू नहीं किया जा सका: {0}",
   "UltraViewer shows the picture, audio file or video full size, with the rest of its folder a key press away. When UltraViewer is not installed, or this is switched off, such a file is handled like any other, by the choice below it.": "UltraViewer चित्र, ऑडियो फ़ाइल या वीडियो को पूरे आकार में दिखाता है, और उसके फ़ोल्डर की बाकी फ़ाइलें बस एक कुंजी दबाने की दूरी पर होती हैं। जब UltraViewer इंस्टॉल न हो, या यह बंद हो, तो ऐसी फ़ाइल को किसी अन्य फ़ाइल की तरह, उसके नीचे के विकल्प के अनुसार संभाला जाता है।",
   "Unlock the phone and allow file transfer": "फ़ोन अनलॉक करें और फ़ाइल स्थानांतरण की अनुमति दें",
+  "Upload failed": "अपलोड विफल रहा",
   "Upload: the name is already taken": "अपलोड करें: नाम पहले से लिया हुआ है",
+  "Uploaded: a folder": "अपलोड की जा रही: एक फ़ोल्डर",
   "Uploaded: {0}": "अपलोड की जा रही: {0}",
   "Uploading {0}": "अपलोड हो रहा है: {0}",
   "Uploading {0} to {1}...": "{0} को {1} पर अपलोड किया जा रहा है...",
@@ -540,6 +552,14 @@
     "one": "{n} आइकन",
     "other": "{n} आइकन"
   },
+  "{n} item not uploaded:": {
+    "one": "{n} आइटम अपलोड नहीं हुआ:",
+    "other": "{n} आइटम अपलोड नहीं हुए:"
+  },
+  "{n} item that does not print was skipped.": {
+    "one": "प्रिंट न होने वाला {n} आइटम छोड़ दिया गया।",
+    "other": "प्रिंट न होने वाले {n} आइटम छोड़ दिए गए।"
+  },
   "{n} result": {
     "one": "{n} परिणाम",
     "other": "{n} परिणाम"
@@ -591,5 +611,9 @@
   "{n} upload is still waiting — quit anyway?": {
     "one": "{n} अपलोड अभी भी प्रतीक्षा में है — फिर भी बाहर निकलें?",
     "other": "{n} अपलोड अभी भी प्रतीक्षा में हैं — फिर भी बाहर निकलें?"
+  },
+  "{n} waiting transfer was dropped.": {
+    "one": "{n} प्रतीक्षारत स्थानांतरण हटा दिया गया।",
+    "other": "{n} प्रतीक्षारत स्थानांतरण हटा दिए गए।"
   }
 }

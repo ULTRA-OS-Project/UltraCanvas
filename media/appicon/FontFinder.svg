@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- FontFinder's icon: a lavender tile with a letter A built from strokes
+       and a magnifying glass over its foot - a font, being looked for.
+       Paths only, no text, so it draws the same without any font. -->
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="#E3DAFB" stroke="#9C86E8" stroke-width="6"/>
+  <!-- The A: two stems and a bar. -->
+  <path d="M72 186 L120 58 L136 58 L184 186" fill="none" stroke="#2E2557" stroke-width="20"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M93 140 L163 140" fill="none" stroke="#2E2557" stroke-width="16" stroke-linecap="round"/>
+  <!-- The glass. -->
+  <circle cx="170" cy="168" r="34" fill="#FFFFFF" fill-opacity="0.82" stroke="#6C4FD8" stroke-width="12"/>
+  <path d="M195 193 L221 219" fill="none" stroke="#6C4FD8" stroke-width="16" stroke-linecap="round"/>
+</svg>
