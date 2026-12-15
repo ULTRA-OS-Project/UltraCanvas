@@ -1,2 +1,0 @@
-- Your profile picture shows beside your ChatCube ID at the top left, in place of the ChatCube logo; the logo stays while you have no picture.
-- A click on that picture (or the logo) opens Edit profile.

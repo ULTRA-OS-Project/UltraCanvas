@@ -1,1 +1,0 @@
-- The new group's members are ticked from the people you chat with, under *Members* in the form (five show, more scroll); the ID field under them takes anyone else. A group is on one network, so ticking someone greys out the people of the other networks.

@@ -1,2 +1,0 @@
-- *Mute* / *Unmute* in a chat's menu (a right-click in the list): a muted chat plays no sound, shows no notification and does not flash the taskbar; its row shows a bell crossed out and its count in grey, and its messages are not counted on the taskbar or in the title.
-- Nothing is announced during a call, a ringing one too: the count goes up quietly.
