@@ -1,3 +1,17 @@
+#### 2026-12-15 *0.9.698*
+- **A picture in the paint surface was soft at 100 %.** `UltraCanvasPaintSurface`
+  centred the image at (view - image) / 2 and kept the middle through a
+  resize, both of which leave the image's corner on half a pixel whenever the
+  difference is odd. Below 200 % the picture is drawn smoothed, so half a
+  pixel off every pixel came out the mean of two: a pasted screenshot's text
+  was blurred although the picture held every pixel. The image's corner is
+  now put on a whole device pixel (`SnapOrigin`, at the screen's device
+  scale) after every change of the view and before each paint, so a pixel of
+  the picture is a pixel of the screen wherever the zoom makes them the same
+  size. `RasterEditingTest` draws one-pixel stripes at 100 % in a view with
+  an odd number of pixels to spare and finds each column its own black or
+  white.
+
 #### 2026-12-15 *0.9.697*
 - UltraCanvas runtime for browsers (`OS/WASM/runtime`, 0.3.0): UltraPaint and ArtCreator run on it as side modules, `site/UltraPaint.html` and `site/ArtCreator.html` (`UCR_APPS`, on by default), so a visitor downloads the framework once for both instead of once in each 25-30 MB page. The main module takes the Vector plugin whole, as it does the core. `ultracanvas_wasm_app` gains `USES <library>` (compile as if linked with a library the runtime carries) and `FILES <path>@<destination>` (the app's file package, `<target>.files.json` and `.files.data` from Emscripten's `file_packager`). The loader's `data-files` writes that package into the virtual file system before the app starts. `runtime-test.mjs` opens both pages and checks that each presents a frame with a clean console, and lists what each sent of its own. The WebAssembly workflow's dynamic variant lists their sizes and puts them in `ultracanvas-runtime-dynamic`.
 - WebAssembly: `UltraCanvasFileLoader`'s Open, Open multiple and Save work in the browser, for every application built as a page (`OS/WASM/UltraCanvasWASMFileLoader.{h,cpp}`). Open is the browser's file picker, and its types become the picker's accepted types. It answers a copy of each picked file under `/tmp/picked/<n>/`. Save asks the file name (`window.prompt` with native dialogs, the input dialog without) and answers a path under `/tmp/downloads/<n>/`. Each write the application makes to a path either dialog answered is downloaded under the file's name, once it has held still for half a second, so a Save after Save As, or a Save of an opened file, downloads again. Before this every one of these dialogs reported Cancel in the browser. Select Folder still does.

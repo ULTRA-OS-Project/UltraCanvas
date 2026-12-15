@@ -2,13 +2,15 @@
 // Editable raster view: zoom / pan, checkerboard, pixel grid, marching-ants
 // selection, brush cursor, and pointer events forwarded to the active tool
 // in image coordinates.
+// Version: 1.2.2 - the image is drawn from a whole device pixel (SnapOrigin): centred with an odd
+//                 number of pixels to spare it lay half a pixel off and was soft at 100 %
 // Version: 1.2.1 - a document change that moves the view (a pending resize, a new canvas size)
 //                  reports it through onViewChanged
 // Version: 1.2.0 - FollowResize: a resized view keeps the image point at its centre (and
 //                  re-centres an image smaller than itself) at once, not at the next edit
 // Version: 1.1.1 - the surfaces showing one document share one marching-ants clock
 // Version: 1.1.0 - loupe mode: a second surface that shows the pixels around a point magnified
-// Last Modified: 2026-10-16
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPaintSurface.h"
@@ -122,6 +124,20 @@ void UltraCanvasPaintSurface::ClampView() {
     // A small image is nicer centred.
     if (imgW <= b.width) view.originX = (b.width - imgW) * 0.5;
     if (imgH <= b.height) view.originY = (b.height - imgH) * 0.5;
+    SnapOrigin();
+}
+
+// The image's corner on a whole device pixel. Centring leaves it on a half
+// - (view - image) / 2 with an odd difference - and so does a resize that
+// keeps the middle; a picture drawn half a pixel off is resampled, every
+// pixel the mean of two, which below 200 % (where the picture is smoothed)
+// made a picture shown at 100 % soft: a pasted screenshot's text blurred
+// though its pixels were all there. On the grid, a pixel of the picture is
+// a pixel of the screen wherever the zoom makes them the same size.
+void UltraCanvasPaintSurface::SnapOrigin() {
+    const double scale = deviceScale > 0.0 ? deviceScale : 1.0;
+    view.originX = std::round(view.originX * scale) / scale;
+    view.originY = std::round(view.originY * scale) / scale;
 }
 
 void UltraCanvasPaintSurface::SetZoomAt(double zoom, const Point2Di& at) {
@@ -421,6 +437,10 @@ void UltraCanvasPaintSurface::Render(IRenderContext* ctx, const Rect2Df& /*dirty
             if (onViewChanged) onViewChanged();
         }
         if (fitPending) ZoomToFit();
+        // Whatever moved the view last - a fit, a resize, a scroll - the
+        // picture is drawn from a whole pixel of this screen.
+        deviceScale = ctx->GetDeviceScale();
+        SnapOrigin();
         const double iw = document->GetWidth(), ih = document->GetHeight();
         const Rect2Dd imageArea = view.ImageToView(Rect2Dd(0, 0, iw, ih));
         // visible part of the image, in image pixels (whole pixels)
