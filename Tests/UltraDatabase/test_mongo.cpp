@@ -4,7 +4,9 @@
 // counting, updating, upserting, deleting, aggregating, commands, indexes,
 // cursors, the error codes a caller reacts to, a read-only connection,
 // cancelling a running operation, the introspection and the server views,
-// and a batch of different documents inserted in one call.
+// and a batch of different documents inserted in one call; the document
+// calls run asynchronously.
+// Version: 0.3.0 - mongo_async_document_calls: find, count, aggregate, a write and a cancel off the caller's thread
 // Version: 0.2.2 - a filter, projection, sort, command or index keys that is an array refused
 // Version: 0.2.1 - a replacement that is an array refused; an update that is a pipeline
 // Version: 0.2.0 - mongo_insert_batch: UltraDb_DocInsertBatch ordered and not
@@ -20,6 +22,8 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -418,4 +422,79 @@ TEST(mongo_introspection_and_server_views) {
     REQUIRE(UltraDb_StopSession(kMongo, 999999999, false, stopped).success);
     REQUIRE(!stopped);   // no such operation
     UltraDb_DocDropCollection(kMongo, "ut_shape_view");
+}
+
+TEST(mongo_async_document_calls) {
+    if (!ultradb_test::OpenMongoTestConnection(kMongo)) return;
+    REQUIRE(UltraDb_DocDropCollection(kMongo, "ut_async").success);
+    UltraDbDocumentWrite w;
+    REQUIRE(UltraDb_DocInsertMany(kMongo, "ut_async", R"({"_id": ?, "k": ?})", { { 1, "a" }, { 2, "b" }, { 3, "a" } }, w)
+                .success);
+    std::mutex m;
+    UltraDbResult found, counted, grouped, sql;
+    std::vector<std::string> docs, groups;
+    int64_t n = -1;
+    UltraDbFindOptions options;
+    options.sort = R"({"_id": -1})";
+    const UltraDbHandle f = UltraDb_DocFindAsync(kMongo, "ut_async", R"({"k": ?})", { "a" }, options,
+                                                 [&](UltraDbResult r, std::vector<std::string> d) {
+                                                     std::lock_guard<std::mutex> lk(m);
+                                                     found = r;
+                                                     docs = std::move(d);
+                                                 });
+    const UltraDbHandle c = UltraDb_DocCountAsync(kMongo, "ut_async", "{}", {}, [&](UltraDbResult r, int64_t count) {
+        std::lock_guard<std::mutex> lk(m);
+        counted = r;
+        n = count;
+    });
+    const UltraDbHandle g = UltraDb_DocAggregateAsync(
+        kMongo, "ut_async", R"([{"$group": {"_id": "$k", "n": {"$sum": 1}}}, {"$sort": {"_id": 1}}])", {},
+        [&](UltraDbResult r, std::vector<std::string> d) {
+            std::lock_guard<std::mutex> lk(m);
+            grouped = r;
+            groups = std::move(d);
+        });
+    // A write through the line, and SQL - which is not MongoDB's.
+    auto changed = std::make_shared<UltraDbDocumentWrite>();
+    std::atomic<int64_t> modified{-1};
+    const UltraDbHandle u = UltraDb_RunAsync(
+        kMongo,
+        [changed]() {
+            return UltraDb_DocUpdate(kMongo, "ut_async", R"({"k": ?})", R"({"$set": {"seen": true}})", { "a" },
+                                     UltraDbDocUpdate::Many, false, *changed);
+        },
+        [changed, &modified](UltraDbResult r) { modified = r ? changed->modified : -1; });
+    const UltraDbHandle q = UltraDb_QueryAsync(kMongo, "SELECT 1", {}, [&](UltraDbResult r, UltraDbResultSet) {
+        std::lock_guard<std::mutex> lk(m);
+        sql = r;
+    });
+    for (UltraDbHandle h : { f, c, g, u, q }) REQUIRE(UltraDb_WaitAsync(h).success);
+    REQUIRE(found.success);
+    REQUIRE_EQ(docs.size(), (size_t)2);
+    REQUIRE(Has(docs[0], "\"_id\" : 3"));
+    REQUIRE(counted.success);
+    REQUIRE_EQ(n, int64_t(3));
+    REQUIRE(grouped.success);
+    REQUIRE_EQ(groups.size(), (size_t)2);
+    REQUIRE_EQ(groups[0], std::string(R"({ "_id" : "a", "n" : 2 })"));
+    REQUIRE_EQ(modified.load(), int64_t(2));
+    REQUIRE(sql.code == UltraDbResultCode::Unsupported);
+    // A find that runs long, cancelled through its handle.
+    UltraDbResult slow;
+    const UltraDbHandle s = UltraDb_DocFindAsync(kMongo, "ut_async", R"({"$where": "sleep(5000) || true"})", {}, {},
+                                                 [&](UltraDbResult r, std::vector<std::string>) {
+                                                     std::lock_guard<std::mutex> lk(m);
+                                                     slow = r;
+                                                 });
+    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+    const auto start = std::chrono::steady_clock::now();
+    REQUIRE(UltraDb_CancelAsync(s).success);
+    REQUIRE(UltraDb_WaitAsync(s).success);
+    if (!slow.success && slow.message.find("$where") != std::string::npos) {
+        std::printf("         [SKIP] server-side JavaScript is off on this server\n");
+    } else {
+        REQUIRE(slow.code == UltraDbResultCode::Cancelled);
+        REQUIRE(std::chrono::steady_clock::now() - start < std::chrono::seconds(4));
+    }
+    REQUIRE(UltraDb_DocDropCollection(kMongo, "ut_async").success);
 }

@@ -1,6 +1,7 @@
 // include/UltraDatabase/UltraDatabaseQuery.h
 // The query surface. Values are always passed separately from SQL text and
 // bound by the driver, so user input never becomes part of a SQL string.
+// Version: 0.8.0 - UltraDb_RunAsync: any work in a connection's line
 // Version: 0.7.0 - UltraDb_QueryAsync, UltraDb_CancelAsync, UltraDb_WaitAsync
 // Version: 0.6.0 - UltraDb_MssqlScriptBatches
 // Version: 0.5.0 - UltraDb_MysqlScriptStatements
@@ -138,6 +139,26 @@ UltraDbHandle UltraDb_QueryAsync(const std::string& connection,
                                  const UltraDbParams& params,
                                  UltraDbQueryCallback onDone,
                                  UltraDbResult* error = nullptr);
+
+// Any work in `connection`'s line, on the same workers: `work` runs when the
+// connection's turn comes - a transaction, the document calls of
+// UltraDatabaseDocument.h, several calls that belong together - and
+// `onDone` gets what it returned, on the worker, exactly once (Cancelled,
+// without `work` running, for one cancelled before its turn). `work` should
+// make its calls on `connection`: that is the line that keeps them in order,
+// and the connection UltraDb_CancelAsync cancels while it runs. What it
+// reads, it hands to `onDone` through a shared object of its own; an
+// exception it throws comes back as Internal. The handle, and
+// UltraDbInvalidHandle, as for UltraDb_QueryAsync.
+//     auto changed = std::make_shared<UltraDbDocumentWrite>();
+//     UltraDb_RunAsync("crm",
+//         [changed] { return UltraDb_DocUpdate("crm", "contacts", R"({"_id": ?})", R"({"$set": {"seen": true}})",
+//                                              { 7 }, UltraDbDocUpdate::One, false, *changed); },
+//         [changed](UltraDbResult result) { /* post result and changed->modified to the UI */ });
+UltraDbHandle UltraDb_RunAsync(const std::string& connection,
+                               std::function<UltraDbResult()> work,
+                               std::function<void(UltraDbResult)> onDone,
+                               UltraDbResult* error = nullptr);
 
 // Stop an asynchronous query, from any thread. One still waiting for its turn
 // never runs: its callback gets Cancelled. One running is cancelled as

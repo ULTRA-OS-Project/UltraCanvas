@@ -4,7 +4,11 @@
 // were started, different connections' side by side; a query cancelled while
 // it waits never runs, one cancelled while it runs is stopped; every outcome
 // - a failed statement, an unknown name - reaches the callback; waiting with
-// a time-out, and a callback that may not wait. SQLite in memory: no server.
+// a time-out, and a callback that may not wait; any work in a connection's
+// line (UltraDb_RunAsync): a transaction kept in order with the queries
+// around it, work cancelled before its turn never run, work that throws.
+// SQLite in memory: no server.
+// Version: 0.2.0 - UltraDb_RunAsync
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
@@ -14,6 +18,7 @@
 #include <atomic>
 #include <chrono>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -201,5 +206,69 @@ TEST(async_callback_may_start_but_not_wait) {
     REQUIRE(chained != UltraDbInvalidHandle);
     REQUIRE(UltraDb_WaitAsync(chained).success);
     REQUIRE(next.result.success && next.rows.Row(0)["two"].AsInt64() == 2);
+    UltraDb_CloseConnection(c);
+}
+
+TEST(async_run_any_work_in_the_line) {
+    const std::string c = Register("async-run");
+    REQUIRE(UltraDb_Exec(c, "CREATE TABLE t(v INTEGER)").success);
+    // A transaction as one job, between two queries: the first sees none of
+    // it, the last all of it.
+    Answer before, after;
+    const UltraDbHandle a = UltraDb_QueryAsync(c, "SELECT count(*) AS n FROM t", {}, Into(before));
+    std::atomic<int> answered{-1};
+    const UltraDbHandle b = UltraDb_RunAsync(
+        c,
+        [c]() {
+            UltraDbResult begun;
+            const UltraDbHandle tx = UltraDb_Begin(c, &begun);
+            if (!begun) return begun;
+            for (int i = 0; i < 3; ++i) {
+                const UltraDbResult r = UltraDb_ExecInTx(tx, "INSERT INTO t(v) VALUES (?)", { i });
+                if (!r) { UltraDb_Rollback(tx); return r; }
+            }
+            return UltraDb_Commit(tx);
+        },
+        [&answered](UltraDbResult result) { answered = static_cast<int>(result.code); });
+    const UltraDbHandle d = UltraDb_QueryAsync(c, "SELECT count(*) AS n FROM t", {}, Into(after));
+    REQUIRE(a != UltraDbInvalidHandle && b != UltraDbInvalidHandle && d != UltraDbInvalidHandle);
+    REQUIRE(UltraDb_WaitAsync(d).success);
+    REQUIRE(UltraDb_WaitAsync(a).success && UltraDb_WaitAsync(b).success);
+    REQUIRE_EQ(before.rows.Row(0)["n"].AsInt64(), int64_t(0));
+    REQUIRE(answered == static_cast<int>(UltraDbResultCode::Ok));
+    REQUIRE_EQ(after.rows.Row(0)["n"].AsInt64(), int64_t(3));
+    UltraDb_CloseConnection(c);
+}
+
+TEST(async_run_cancelled_before_its_turn_and_throwing) {
+    const std::string c = Register("async-run-cancel");
+    Answer slow;
+    const UltraDbHandle first = UltraDb_QueryAsync(c, kSlowCount, {}, Into(slow));
+    std::atomic<bool> ran{false};
+    std::atomic<int> code{-1};
+    const UltraDbHandle second = UltraDb_RunAsync(
+        c, [&ran]() { ran = true; return UltraDbResult::Ok(); },
+        [&code](UltraDbResult result) { code = static_cast<int>(result.code); });
+    REQUIRE(UltraDb_CancelAsync(second).success);   // still waiting behind the count
+    REQUIRE(UltraDb_WaitAsync(second).success);
+    REQUIRE(!ran);
+    REQUIRE(code == static_cast<int>(UltraDbResultCode::Cancelled));
+    REQUIRE(UltraDb_CancelAsync(first).success);
+    REQUIRE(UltraDb_WaitAsync(first).success);
+    // Work that throws comes back as Internal; the worker carries on.
+    std::atomic<int> thrown{-1};
+    const UltraDbHandle third = UltraDb_RunAsync(
+        c, []() -> UltraDbResult { throw std::runtime_error("no"); },
+        [&thrown](UltraDbResult result) { thrown = static_cast<int>(result.code); });
+    REQUIRE(UltraDb_WaitAsync(third).success);
+    REQUIRE(thrown == static_cast<int>(UltraDbResultCode::Internal));
+    Answer still;
+    REQUIRE(UltraDb_WaitAsync(UltraDb_QueryAsync(c, "SELECT 1 AS one", {}, Into(still))).success);
+    REQUIRE(still.result.success);
+    // Without work, or without a callback, nothing starts.
+    UltraDbResult error;
+    REQUIRE(UltraDb_RunAsync(c, nullptr, [](UltraDbResult) {}, &error) == UltraDbInvalidHandle);
+    REQUIRE(error.code == UltraDbResultCode::InvalidArgument);
+    REQUIRE(UltraDb_RunAsync(c, [] { return UltraDbResult::Ok(); }, nullptr, &error) == UltraDbInvalidHandle);
     UltraDb_CloseConnection(c);
 }

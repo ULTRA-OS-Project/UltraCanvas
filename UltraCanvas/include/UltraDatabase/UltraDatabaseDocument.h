@@ -64,6 +64,7 @@
 //   for (const UltraDbDocumentError& refused : written.errors)
 //       if (!refused.duplicateKey) { /* refused.index, refused.message */ }
 //
+// Version: 0.3.0 - UltraDb_DocFindAsync, UltraDb_DocAggregateAsync, UltraDb_DocCountAsync
 // Version: 0.2.2 - every JSON that must be an object refuses an array, not only documents
 // Version: 0.2.1 - a replacement that is a JSON array is refused
 // Version: 0.2.0 - UltraDb_DocInsertBatch: different documents in one batch, each one refused reported
@@ -76,6 +77,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -192,6 +194,34 @@ UltraDbResult UltraDb_DocDropCollection(const std::string& connection, const std
 // own, from the keys - in `name`.
 UltraDbResult UltraDb_DocCreateIndex(const std::string& connection, const std::string& collection,
                                      const std::string& keys, bool unique, std::string& name);
+
+// ---- Asynchronous -----------------------------------------------------------
+
+// The reads a view shows, run as UltraDb_QueryAsync runs a query: on
+// UltraDatabase's worker threads, in the connection's line - one after
+// another in the order started, different connections side by side - and
+// answered exactly once, on the worker (post to your own thread from there;
+// do not block). The documents, or the count, are the callback's to keep;
+// every outcome reaches it, Cancelled included. UltraDb_CancelAsync and
+// UltraDb_WaitAsync (UltraDatabaseQuery.h) take the handle. The other
+// document calls - the writes, a command, a cursor's pages - run there
+// through UltraDb_RunAsync. UltraDb_QueryAsync itself is SQL: on a document
+// store it answers Unsupported, as UltraDb_Query does.
+using UltraDbDocumentsCallback = std::function<void(UltraDbResult result, std::vector<std::string> documents)>;
+using UltraDbCountCallback     = std::function<void(UltraDbResult result, int64_t count)>;
+
+UltraDbHandle UltraDb_DocFindAsync(const std::string& connection, const std::string& collection,
+                                   const std::string& filter, const UltraDbParams& params,
+                                   const UltraDbFindOptions& options, UltraDbDocumentsCallback onDone,
+                                   UltraDbResult* error = nullptr);
+
+UltraDbHandle UltraDb_DocAggregateAsync(const std::string& connection, const std::string& collection,
+                                        const std::string& pipeline, const UltraDbParams& params,
+                                        UltraDbDocumentsCallback onDone, UltraDbResult* error = nullptr);
+
+UltraDbHandle UltraDb_DocCountAsync(const std::string& connection, const std::string& collection,
+                                    const std::string& filter, const UltraDbParams& params,
+                                    UltraDbCountCallback onDone, UltraDbResult* error = nullptr);
 
 // ---- Cursors ---------------------------------------------------------------
 // A find read a page at a time, so a collection too large to hold is never

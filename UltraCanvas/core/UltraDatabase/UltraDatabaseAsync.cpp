@@ -1,20 +1,27 @@
 // core/UltraDatabase/UltraDatabaseAsync.cpp
-// Asynchronous queries (UltraDb_QueryAsync, UltraDatabaseQuery.h): a small
-// pool of worker threads, one queue per connection name. A connection's
-// queries run one after another in the order they were started, its
-// callbacks in that order too; different connections run side by side, on
-// up to kWorkers threads, a connection with work going to the back of the
-// line after each query so none waits behind another's long list.
+// Asynchronous calls (UltraDb_QueryAsync, UltraDb_RunAsync,
+// UltraDatabaseQuery.h; UltraDb_DocFindAsync and its kin,
+// UltraDatabaseDocument.h): a small pool of worker threads, one queue per
+// connection name. A connection's calls run one after another in the order
+// they were started, its callbacks in that order too; different connections
+// run side by side, on up to kWorkers threads, a connection with work going
+// to the back of the line after each call so none waits behind another's
+// long list. Every one is a job of two parts on the worker: the work - the
+// call - and the answer, the callback, given Cancelled instead when the job
+// was cancelled before its turn.
+// Version: 0.2.0 - any work in a connection's line (UltraDb_RunAsync); the document calls' own
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 
+#include "UltraDatabase/UltraDatabaseDocument.h"
 #include "UltraDatabase/UltraDatabaseQuery.h"
 
 #include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <exception>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -32,11 +39,10 @@ constexpr size_t kWorkers = 4;
 thread_local bool t_asyncWorker = false;
 
 struct AsyncQuery {
-    UltraDbHandle        handle = UltraDbInvalidHandle;
-    std::string          connection;
-    std::string          sql;
-    UltraDbParams        params;
-    UltraDbQueryCallback onDone;
+    UltraDbHandle                      handle = UltraDbInvalidHandle;
+    std::string                        connection;   // the line it waits in
+    std::function<UltraDbResult()>     work;         // the call, on the worker
+    std::function<void(UltraDbResult)> answer;       // then the callback, on the worker
 
     // Under `m`. A cancel holds `m` while it reaches a running statement, so
     // the worker cannot finish this query and start the connection's next
@@ -143,7 +149,6 @@ private:
 
     static void Run(AsyncQuery& query) {
         UltraDbResult result;
-        UltraDbResultSet rows;
         bool run = false;
         {
             std::lock_guard<std::mutex> lk(query.m);
@@ -151,17 +156,24 @@ private:
             query.state = run ? AsyncQuery::State::Running : AsyncQuery::State::Answering;
         }
         if (run) {
-            result = UltraDb_Query(query.connection, query.sql, query.params, rows);
+            try {
+                result = query.work();
+            } catch (const std::exception& e) {
+                result = UltraDbResult::Error(UltraDbResultCode::Internal,
+                                              std::string("the asynchronous work threw: ") + e.what());
+            } catch (...) {
+                result = UltraDbResult::Error(UltraDbResultCode::Internal, "the asynchronous work threw");
+            }
             std::lock_guard<std::mutex> lk(query.m);   // waits for a cancel under way
             query.state = AsyncQuery::State::Answering;
         } else {
             result = UltraDbResult::Error(UltraDbResultCode::Cancelled, "cancelled before it ran");
         }
         try {
-            query.onDone(std::move(result), std::move(rows));
+            query.answer(std::move(result));
         } catch (...) {
             // A callback's exception has nowhere to go on this thread; the
-            // worker carries on with the next query.
+            // worker carries on with the next job.
         }
     }
 
@@ -185,21 +197,17 @@ AsyncPool& Pool() {
 
 } // namespace
 
-UltraDbHandle UltraDb_QueryAsync(const std::string& connection, const std::string& sql,
-                                 const UltraDbParams& params, UltraDbQueryCallback onDone,
-                                 UltraDbResult* error) {
-    if (!onDone) {
-        if (error)
-            *error = UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                          "an asynchronous query needs a callback for its result");
-        return UltraDbInvalidHandle;
-    }
+namespace {
+
+// Queue `work` and `answer` in `connection`'s line: the handle, or
+// UltraDbInvalidHandle with `error` when no thread could be started.
+UltraDbHandle StartJob(const std::string& connection, std::function<UltraDbResult()> work,
+                       std::function<void(UltraDbResult)> answer, UltraDbResult* error) {
     auto query = std::make_shared<AsyncQuery>();
     query->handle = ultradb_internal::NextHandle();
     query->connection = connection;
-    query->sql = sql;
-    query->params = params;
-    query->onDone = std::move(onDone);
+    query->work = std::move(work);
+    query->answer = std::move(answer);
     UltraDbResult started = UltraDbResult::Ok();
     if (!Pool().Start(query, started)) {
         if (error) *error = started;
@@ -207,6 +215,78 @@ UltraDbHandle UltraDb_QueryAsync(const std::string& connection, const std::strin
     }
     if (error) *error = UltraDbResult::Ok();
     return query->handle;
+}
+
+bool NoCallback(bool missing, UltraDbResult* error) {
+    if (missing && error)
+        *error = UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
+                                      "an asynchronous call needs a callback for its result");
+    return missing;
+}
+
+} // namespace
+
+UltraDbHandle UltraDb_QueryAsync(const std::string& connection, const std::string& sql,
+                                 const UltraDbParams& params, UltraDbQueryCallback onDone,
+                                 UltraDbResult* error) {
+    if (NoCallback(!onDone, error)) return UltraDbInvalidHandle;
+    // The rows are the work's to fill and the answer's to hand over: both
+    // run on the one worker, one after the other.
+    auto rows = std::make_shared<UltraDbResultSet>();
+    return StartJob(
+        connection,
+        [connection, sql, params, rows]() { return UltraDb_Query(connection, sql, params, *rows); },
+        [rows, onDone = std::move(onDone)](UltraDbResult result) { onDone(std::move(result), std::move(*rows)); },
+        error);
+}
+
+UltraDbHandle UltraDb_RunAsync(const std::string& connection, std::function<UltraDbResult()> work,
+                               std::function<void(UltraDbResult)> onDone, UltraDbResult* error) {
+    if (NoCallback(!work || !onDone, error)) return UltraDbInvalidHandle;
+    return StartJob(connection, std::move(work), std::move(onDone), error);
+}
+
+UltraDbHandle UltraDb_DocFindAsync(const std::string& connection, const std::string& collection,
+                                   const std::string& filter, const UltraDbParams& params,
+                                   const UltraDbFindOptions& options, UltraDbDocumentsCallback onDone,
+                                   UltraDbResult* error) {
+    if (NoCallback(!onDone, error)) return UltraDbInvalidHandle;
+    auto docs = std::make_shared<std::vector<std::string>>();
+    return StartJob(
+        connection,
+        [connection, collection, filter, params, options, docs]() {
+            return UltraDb_DocFind(connection, collection, filter, params, options, *docs);
+        },
+        [docs, onDone = std::move(onDone)](UltraDbResult result) { onDone(std::move(result), std::move(*docs)); },
+        error);
+}
+
+UltraDbHandle UltraDb_DocAggregateAsync(const std::string& connection, const std::string& collection,
+                                        const std::string& pipeline, const UltraDbParams& params,
+                                        UltraDbDocumentsCallback onDone, UltraDbResult* error) {
+    if (NoCallback(!onDone, error)) return UltraDbInvalidHandle;
+    auto docs = std::make_shared<std::vector<std::string>>();
+    return StartJob(
+        connection,
+        [connection, collection, pipeline, params, docs]() {
+            return UltraDb_DocAggregate(connection, collection, pipeline, params, *docs);
+        },
+        [docs, onDone = std::move(onDone)](UltraDbResult result) { onDone(std::move(result), std::move(*docs)); },
+        error);
+}
+
+UltraDbHandle UltraDb_DocCountAsync(const std::string& connection, const std::string& collection,
+                                    const std::string& filter, const UltraDbParams& params,
+                                    UltraDbCountCallback onDone, UltraDbResult* error) {
+    if (NoCallback(!onDone, error)) return UltraDbInvalidHandle;
+    auto count = std::make_shared<int64_t>(0);
+    return StartJob(
+        connection,
+        [connection, collection, filter, params, count]() {
+            return UltraDb_DocCount(connection, collection, filter, params, *count);
+        },
+        [count, onDone = std::move(onDone)](UltraDbResult result) { onDone(std::move(result), *count); },
+        error);
 }
 
 UltraDbResult UltraDb_CancelAsync(UltraDbHandle handle) {

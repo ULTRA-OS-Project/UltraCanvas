@@ -8,3 +8,12 @@
   waiting off the list or stops one running; `UltraDb_WaitAsync` waits for
   the callback, with a time-out, and refuses to block a worker thread. A
   WebAssembly build without threads refuses it (`Unsupported`).
+- **UltraDatabase: `UltraDb_RunAsync` and the document calls' async forms.**
+  `UltraDb_RunAsync(connection, work, onDone)` runs any work - a
+  transaction, several calls that belong together, a document write - in
+  the connection's line on the same workers, `onDone` getting its result
+  (or `Cancelled`, the work never run, when it was cancelled before its
+  turn; `Internal` when it threw). MongoDB's reads have typed forms:
+  `UltraDb_DocFindAsync`, `UltraDb_DocAggregateAsync` and
+  `UltraDb_DocCountAsync`. `UltraDb_QueryAsync` stays SQL: on a document
+  store it answers `Unsupported`, as `UltraDb_Query` does.
