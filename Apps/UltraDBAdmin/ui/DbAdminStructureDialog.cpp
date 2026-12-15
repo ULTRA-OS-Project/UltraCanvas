@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminStructureDialog.cpp
+// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.4.0 - SQL Server types
 // Version: 0.3.0 - how a form works under its buttons
 // Version: 0.2.0 - MySQL / MariaDB types
@@ -16,6 +17,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasTextInput.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <memory>
@@ -67,14 +69,14 @@ std::shared_ptr<UltraCanvasModalDialog> MakeDialog(const std::string& title, int
 std::shared_ptr<UltraCanvasLabel> MakeIntro(const std::string& id, const std::string& text) {
     auto intro = CreateLabel(id, 0, 0, 0, 36, text);
     intro->SetWrap(TextWrap::WrapWord);
-    intro->SetTextColor(StatusColor());
+    MessageInk(intro);
     intro->layoutItem.SetFlexShrink(0);
     return intro;
 }
 
 std::shared_ptr<UltraCanvasLabel> MakeError(const std::string& id) {
     auto error = CreateLabel(id, 0, 0, 0, 36, "");
-    error->SetTextColor(ErrorColor());
+    MessageInk(error, true);
     error->SetWrap(TextWrap::WrapWord);
     error->layoutItem.SetFlexShrink(0);
     return error;
@@ -87,7 +89,7 @@ void AddButtons(UltraCanvasModalDialog* dialog, const std::string& id, const std
     buttons->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttons->layoutItem.SetFlexShrink(0);
     buttons->AddStretchSpacer(1);
-    auto cancel = MakeDialogButton(id + "-cancel", "Cancel", 90);
+    auto cancel = MakeDialogButton(id + "-cancel", Tr("Cancel"), 90);
     cancel->SetOnClick([dialog]() { dialog->CloseDialog(DialogResult::Cancel); });
     buttons->AddChild(cancel);
     auto save = MakeDialogButton(id + "-save", primary, 120, ButtonRole::Primary);
@@ -147,8 +149,8 @@ std::string MadeUpName(const IndexForm& form) {
 void SyncIndex(IndexForm& form) {
     std::string key;
     for (const auto& column : form.columns) key += (key.empty() ? "" : ", ") + column;
-    form.order->SetText(key.empty() ? std::string("Key: none yet - tick the columns, first column first.")
-                                    : "Key: " + key);
+    form.order->SetText(key.empty() ? Tr("Key: none yet - tick the columns, first column first.")
+                                    : TrF("Key: {0}", key));
     if (form.name->GetText() == form.autoName) {
         form.autoName = MadeUpName(form);
         form.name->SetText(form.autoName);
@@ -176,16 +178,16 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
     auto form = std::make_shared<ColumnForm>();
     form->onSave = std::move(onSave);
     form->generated = original && original->generated;
-    auto dialog = MakeDialog(adding ? "New column in " + edit.Table().name
-                                    : "Column " + current.name + " of " + edit.Table().name,
+    auto dialog = MakeDialog(adding ? TrF("New column in {0}", edit.Table().name)
+                                    : TrF("Column {0} of {1}", current.name, edit.Table().name),
                              400);
     if (!dialog) return;
     form->dialog = dialog.get();
 
-    std::string intro = "The change is staged: Apply in Structure writes it, Revert drops it.";
-    if (form->generated) intro = "Computed by the database: only its name can change here.";
-    else if (!adding && sqlite) intro = "SQLite changes a type, NOT NULL or default by rebuilding the table, which "
-                                        "Apply does for you, keeping its rows, indexes and triggers.";
+    std::string intro = Tr("The change is staged: Apply in Structure writes it, Revert drops it.");
+    if (form->generated) intro = Tr("Computed by the database: only its name can change here.");
+    else if (!adding && sqlite) intro = Tr("SQLite changes a type, NOT NULL or default by rebuilding the table, which "
+                                           "Apply does for you, keeping its rows, indexes and triggers.");
 
     auto grid = CreateFormGrid("dbcForm", 8.0f, 10.0f);
     grid->layoutItem.SetFlexShrink(0);
@@ -193,7 +195,7 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
     auto name = CreateTextInput("dbcName", 0, 0, 0, kRowHeight);
     name->SetText(current.name);
     form->name = name.get();
-    AddFormRow(grid, CreateFormCaption("dbcName-caption", "Name"), name);
+    AddFormRow(grid, CreateFormCaption("dbcName-caption", Tr("Name")), name);
 
     auto typeLine = CreateFormCellRow("dbcType-line", 8.0f, static_cast<int>(kRowHeight));
     auto type = CreateTextInput("dbcType", 0, 0, 0, kRowHeight);
@@ -201,21 +203,24 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
     type->SetText(current.type);
     const bool mysql = edit.Engine() == SqlEngine::MySql;
     const bool mssql = edit.Engine() == SqlEngine::SqlServer;
-    type->SetPlaceholder(sqlite  ? "none: SQLite takes any value"
+    type->SetPlaceholder(sqlite  ? Tr("none: SQLite takes any value")
                          : mysql ? "varchar(80), int, decimal(12,2)…"
                          : mssql ? "nvarchar(80), int, decimal(12,2)…"
                                  : "text, integer, numeric(12,2)…");
-    type->SetTooltip("As the database spells it. A changed type converts the values: " +
-                     std::string(sqlite  ? "by SQLite's type affinity."
-                                 : mysql ? "MySQL's MODIFY COLUMN converts them itself."
-                                 : mssql ? "SQL Server's ALTER COLUMN converts them itself; a default is changed "
-                                           "with SQL, as it is a constraint of its own."
-                                         : "with CAST(column AS type)."));
+    type->SetTooltip(sqlite  ? Tr("As the database spells it. A changed type converts the values: by SQLite's type "
+                                  "affinity.")
+                     : mysql ? Tr("As the database spells it. A changed type converts the values: MySQL's MODIFY "
+                                  "COLUMN converts them itself.")
+                     : mssql ? Tr("As the database spells it. A changed type converts the values: SQL Server's ALTER "
+                                  "COLUMN converts them itself; a default is changed with SQL, as it is a constraint "
+                                  "of its own.")
+                             : Tr("As the database spells it. A changed type converts the values: with CAST(column "
+                                  "AS type)."));
     form->type = type.get();
     typeLine->AddChild(type);
     auto common = CreateDropdown("dbcCommon", 0, 0, 170, kRowHeight);
     common->layoutItem.SetFlexShrink(0);
-    common->AddItem("Common types…");
+    common->AddItem(Tr("Common types…"));
     for (const auto& typeName : CommonTypes(edit.Engine())) common->AddItem(typeName);
     common->SetSelectedIndex(0, false);
     UltraCanvasTextInput* rawType = type.get();
@@ -224,15 +229,16 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
         if (index >= 1 && static_cast<size_t>(index) <= types.size()) rawType->SetText(types[static_cast<size_t>(index - 1)]);
     };
     typeLine->AddChild(common);
-    AddFormRow(grid, CreateFormCaption("dbcType-caption", "Type"), typeLine);
+    AddFormRow(grid, CreateFormCaption("dbcType-caption", Tr("Type")), typeLine);
 
     auto notNull = UltraCanvasCheckbox::CreateCheckbox("dbcNotNull", 0, 0, 300, 24,
-                                                       "NOT NULL - every row has a value", current.notNull);
+                                                       Tr("NOT NULL - every row has a value"), current.notNull);
     form->notNull = notNull.get();
-    AddFormRow(grid, CreateFormCaption("dbcNotNull-caption", "Null"), notNull);
+    AddFormRow(grid, CreateFormCaption("dbcNotNull-caption", Tr("Null")), notNull);
 
     auto defaultLine = CreateFormCellRow("dbcDefault-line", 8.0f, static_cast<int>(kRowHeight));
-    auto hasDefault = UltraCanvasCheckbox::CreateCheckbox("dbcHasDefault", 0, 0, 86, 24, "Default", current.hasDefault);
+    auto hasDefault = UltraCanvasCheckbox::CreateCheckbox("dbcHasDefault", 0, 0, 86, 24, Tr("Default"),
+                                                          current.hasDefault);
     hasDefault->layoutItem.SetFlexShrink(0);
     form->hasDefault = hasDefault.get();
     defaultLine->AddChild(hasDefault);
@@ -242,10 +248,10 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
     expression->SetPlaceholder(edit.Engine() == SqlEngine::Postgres    ? "0, 'text', now()"
                                : edit.Engine() == SqlEngine::SqlServer ? "0, N'text', SYSDATETIME()"
                                                                        : "0, 'text', CURRENT_TIMESTAMP");
-    expression->SetTooltip("SQL, as written after DEFAULT: a string needs its quotes.");
+    expression->SetTooltip(Tr("SQL, as written after DEFAULT: a string needs its quotes."));
     form->defaultExpression = expression.get();
     defaultLine->AddChild(expression);
-    AddFormRow(grid, CreateFormCaption("dbcDefault-caption", "Default"), defaultLine);
+    AddFormRow(grid, CreateFormCaption("dbcDefault-caption", Tr("Default")), defaultLine);
     dialog->AddChild(grid);
 
     if (form->generated) {
@@ -261,7 +267,8 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
     auto error = MakeError("dbcError");
     form->error = error.get();
     dialog->AddChild(error);
-    AddButtons(dialog.get(), "dbcButtons", adding ? "Add column" : "Stage change", [form]() { SaveColumn(*form); });
+    AddButtons(dialog.get(), "dbcButtons", adding ? Tr("Add column") : Tr("Stage change"),
+               [form]() { SaveColumn(*form); });
     dialog->AddChild(MakeIntro("dbcIntro", intro));
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, parent);
 }
@@ -278,7 +285,7 @@ void ShowIndexDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, c
     if (std::find(columns.begin(), columns.end(), firstColumn) != columns.end()) form->columns.push_back(firstColumn);
 
     const int listHeight = std::min(260, 26 * static_cast<int>(columns.size()));
-    auto dialog = MakeDialog("New index on " + edit.Table().name, 300 + listHeight);
+    auto dialog = MakeDialog(TrF("New index on {0}", edit.Table().name), 300 + listHeight);
     if (!dialog) return;
     form->dialog = dialog.get();
 
@@ -286,11 +293,11 @@ void ShowIndexDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, c
     grid->layoutItem.SetFlexShrink(0);
     auto name = CreateTextInput("dbiName", 0, 0, 0, kRowHeight);
     form->name = name.get();
-    AddFormRow(grid, CreateFormCaption("dbiName-caption", "Name"), name);
+    AddFormRow(grid, CreateFormCaption("dbiName-caption", Tr("Name")), name);
     auto unique = UltraCanvasCheckbox::CreateCheckbox("dbiUnique", 0, 0, 340, 24,
-                                                      "UNIQUE - no two rows share a key", false);
+                                                      Tr("UNIQUE - no two rows share a key"), false);
     form->unique = unique.get();
-    AddFormRow(grid, CreateFormCaption("dbiUnique-caption", "Kind"), unique);
+    AddFormRow(grid, CreateFormCaption("dbiUnique-caption", Tr("Kind")), unique);
     dialog->AddChild(grid);
 
     // The columns, one box each; they scroll when there are many.
@@ -326,9 +333,9 @@ void ShowIndexDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, c
     auto error = MakeError("dbiError");
     form->error = error.get();
     dialog->AddChild(error);
-    AddButtons(dialog.get(), "dbiButtons", "Add index", [form]() { SaveIndex(*form); });
-    dialog->AddChild(MakeIntro("dbiIntro", "The index is staged: Apply in Structure creates it. The key is in the "
-                                           "order you tick the columns."));
+    AddButtons(dialog.get(), "dbiButtons", Tr("Add index"), [form]() { SaveIndex(*form); });
+    dialog->AddChild(MakeIntro("dbiIntro", Tr("The index is staged: Apply in Structure creates it. The key is in the "
+                                              "order you tick the columns.")));
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, parent);
 }
 

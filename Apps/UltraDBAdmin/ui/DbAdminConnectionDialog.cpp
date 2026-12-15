@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminConnectionDialog.cpp
+// Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.5.0 - Microsoft SQL Server and MongoDB servers, each with its default port
 // Version: 0.4.0 - SSH tunnels: the bastion, signing in there, the host key trusted
 // Version: 0.3.0 - MySQL / MariaDB servers, each with its default port
@@ -19,6 +20,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSpacer.h"
 #include "UltraCanvasTextInput.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <memory>
 #include <utility>
@@ -33,13 +35,17 @@ constexpr int kDialogWidth  = 520;
 constexpr int kDialogHeight = 724;
 constexpr float kRowHeight  = 28.0f;
 
-// The TLS dropdown, in UltraDbTls order.
-const char* const kTlsLabels[] = {
-    "Off - never encrypt",
-    "Prefer - encrypt when the server offers it",
-    "Require - encrypt, do not check the certificate",
-    "Verify - encrypt and check certificate and host name",
-};
+// The TLS dropdown's items, in UltraDbTls order.
+constexpr int kTlsCount = 4;
+
+std::string TlsLabel(int at) {
+    switch (at) {
+        case 0:  return Tr("Off - never encrypt");
+        case 1:  return Tr("Prefer - encrypt when the server offers it");
+        case 2:  return Tr("Require - encrypt, do not check the certificate");
+        default: return Tr("Verify - encrypt and check certificate and host name");
+    }
+}
 
 std::string Trim(const std::string& text) {
     const size_t begin = text.find_first_not_of(" \t\r\n");
@@ -144,18 +150,19 @@ void ShowRowsFor(Form& form) {
     // A server's own default port, and its kind of local socket.
     const std::string driver = DriverChoice(form);
     form.port->SetPlaceholder(std::to_string(DefaultPort(form)));
-    form.host->SetPlaceholder(driver == "mysql" ? "localhost, a name, an address or a socket file (/run/mysqld/mysqld.sock)"
+    form.host->SetPlaceholder(driver == "mysql"
+                                  ? Tr("localhost, a name, an address or a socket file (/run/mysqld/mysqld.sock)")
                               : driver == "sqlserver"
-                                  ? "localhost, a name, an address, or name\\INSTANCE for a named instance"
+                                  ? Tr("localhost, a name, an address, or name\\INSTANCE for a named instance")
                               : driver == "mongodb"
-                                  ? "localhost, a name, an address, or host1,host2 for a replica set"
-                                  : "localhost, a name, an address or a socket directory");
-    form.database->SetPlaceholder(driver == "mongodb"     ? "the database to sign in to (default: admin) - every "
-                                                            "database is shown"
-                                  : driver == "sqlserver" ? "the database, as USE names it"
-                                                          : "");
-    form.user->SetPlaceholder(driver == "sqlserver" ? "a SQL Server login; empty for Windows / Kerberos sign-in"
-                                                    : "");
+                                  ? Tr("localhost, a name, an address, or host1,host2 for a replica set")
+                                  : Tr("localhost, a name, an address or a socket directory"));
+    form.database->SetPlaceholder(driver == "mongodb"     ? Tr("the database to sign in to (default: admin) - every "
+                                                               "database is shown")
+                                  : driver == "sqlserver" ? Tr("the database, as USE names it")
+                                                          : std::string());
+    form.user->SetPlaceholder(driver == "sqlserver" ? Tr("a SQL Server login; empty for Windows / Kerberos sign-in")
+                                                    : std::string());
     form.error->SetText("");
 }
 
@@ -166,12 +173,12 @@ bool SaveTunnel(Form& form, ConnectionSpec& spec, ConnectionStore::SecretChanges
     spec.sshHost = Trim(form.sshHost->GetText());
     spec.sshUser = Trim(form.sshUser->GetText());
     if (spec.sshHost.empty()) {
-        form.error->SetText("Name the SSH server (the bastion) the database is reached through.");
+        form.error->SetText(Tr("Name the SSH server (the bastion) the database is reached through."));
         return false;
     }
     const int port = ParsePort(form.sshPort->GetText());
     if (port < 0) {
-        form.error->SetText("The SSH port is a number from 1 to 65535, or empty for 22.");
+        form.error->SetText(Tr("The SSH port is a number from 1 to 65535, or empty for 22."));
         return false;
     }
     spec.sshPort = port;
@@ -187,26 +194,26 @@ bool SaveTunnel(Form& form, ConnectionSpec& spec, ConnectionStore::SecretChanges
         secrets.sshSecret = form.sshPassword->GetText();
         secrets.clearSshPassphrase = true;
         if (secrets.sshSecret.empty() && !(sameAuth && before.hasSshSecret)) {
-            form.error->SetText("Type the password for the SSH server.");
+            form.error->SetText(Tr("Type the password for the SSH server."));
             return false;
         }
     } else {
         const std::string path = Trim(form.sshKeyFile->GetText());
         if (path.empty()) {
             if (!(sameAuth && before.hasSshSecret)) {
-                form.error->SetText("Choose the private key file that signs in at the SSH server.");
+                form.error->SetText(Tr("Choose the private key file that signs in at the SSH server."));
                 return false;
             }
         } else {
             const FileBytesResult file = UltraCanvasFileLoader::LoadFile(path);
             if (!file.success) {
-                form.error->SetText("The key file cannot be read: " + file.error);
+                form.error->SetText(TrF("The key file cannot be read: {0}", file.error));
                 return false;
             }
             const std::string text(file.bytes.begin(), file.bytes.end());
             if (text.rfind("-----BEGIN ", 0) != 0 || text.find("PRIVATE KEY-----") == std::string::npos) {
-                form.error->SetText("That is not a private key file (it begins \"-----BEGIN ... PRIVATE KEY-----\"; "
-                                    "the .pub file beside it is the public half).");
+                form.error->SetText(Tr("That is not a private key file (it begins \"-----BEGIN ... PRIVATE KEY-----\"; "
+                                       "the .pub file beside it is the public half)."));
                 return false;
             }
             secrets.sshSecret = text;
@@ -224,8 +231,8 @@ bool SaveTunnel(Form& form, ConnectionSpec& spec, ConnectionStore::SecretChanges
 
 void ChooseKeyFile(Form& form) {
     FileDialogOptions options;
-    options.SetTitle("SSH private key")
-           .AddFilter("All files", "*");
+    options.SetTitle(Tr("SSH private key"))
+           .AddFilter(Tr("All files"), "*");
     UltraCanvasTextInput* file = form.sshKeyFile;
     UltraCanvasFileLoader::OpenFileDialog(options, [file](DialogResult result, const std::string& path) {
         if (result == DialogResult::OK && !path.empty()) file->SetText(path);
@@ -251,7 +258,7 @@ void Save(Form& form) {
         // connection goes.
         clearPassword = spec.hasPassword;
         if (spec.database.empty()) {
-            form.error->SetText("Choose the database file, or type the path of a new one.");
+            form.error->SetText(Tr("Choose the database file, or type the path of a new one."));
             return;
         }
     } else {
@@ -260,8 +267,8 @@ void Save(Form& form) {
         spec.user = Trim(form.user->GetText());
         const int port = ParsePort(form.port->GetText());
         if (port < 0) {
-            form.error->SetText("The port is a number from 1 to 65535, or empty for the default (" +
-                                std::to_string(DefaultPort(form)) + ").");
+            form.error->SetText(TrF("The port is a number from 1 to 65535, or empty for the default ({0}).",
+                                    DefaultPort(form)));
             return;
         }
         spec.port = port;
@@ -270,7 +277,7 @@ void Save(Form& form) {
         // MongoDB signs in to one database (admin when none is named) and
         // shows them all.
         if (spec.database.empty() && !spec.IsMongo()) {
-            form.error->SetText("Name the database to connect to.");
+            form.error->SetText(Tr("Name the database to connect to."));
             return;
         }
         password = form.password->GetText();
@@ -292,9 +299,9 @@ void Save(Form& form) {
 
 void ChooseFile(Form& form) {
     FileDialogOptions options;
-    options.SetTitle("SQLite database")
-           .AddFilter("SQLite databases", std::vector<std::string>{ "db", "sqlite", "sqlite3", "db3" })
-           .AddFilter("All files", "*");
+    options.SetTitle(Tr("SQLite database"))
+           .AddFilter(Tr("SQLite databases"), std::vector<std::string>{ "db", "sqlite", "sqlite3", "db3" })
+           .AddFilter(Tr("All files"), "*");
     UltraCanvasTextInput* file = form.file;
     // The dialog outlives the file chooser it opened: the chooser is modal
     // over it, so `file` is still there when the answer comes.
@@ -323,7 +330,7 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
     const ConnectionSpec& spec = form->original;
 
     DialogConfig config;
-    config.title      = existing ? "Edit connection" : "Add connection";
+    config.title      = existing ? Tr("Edit connection") : Tr("Add connection");
     config.width      = kDialogWidth;
     config.height     = kDialogHeight;
     config.dialogType = DialogType::Custom;
@@ -340,33 +347,33 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
 
     auto name = CreateTextInput("dbcName", 0, 0, 0, kRowHeight);
     name->SetText(spec.name);
-    name->SetPlaceholder("What the tree calls it (default: the database)");
-    AddFormRow(grid, "dbcName", "Name:", name);
+    name->SetPlaceholder(Tr("What the tree calls it (default: the database)"));
+    AddFormRow(grid, "dbcName", Tr("Name:"), name);
     form->name = name.get();
 
     auto driver = CreateDropdown("dbcDriver", 0, 0, 0, kRowHeight);
-    driver->AddItem("SQLite file", "sqlite");
-    driver->AddItem("PostgreSQL server", "postgresql");
-    driver->AddItem("MySQL / MariaDB server", "mysql");
+    driver->AddItem(Tr("SQLite file"), "sqlite");
+    driver->AddItem(Tr("PostgreSQL server"), "postgresql");
+    driver->AddItem(Tr("MySQL / MariaDB server"), "mysql");
     driver->AddItem("Microsoft SQL Server", "sqlserver");
-    driver->AddItem("MongoDB server (documents)", "mongodb");
+    driver->AddItem(Tr("MongoDB server (documents)"), "mongodb");
     driver->SetSelectedIndex(DriverIndex(spec), /*runNotifications=*/false);
-    AddFormRow(grid, "dbcDriver", "Type:", driver);
+    AddFormRow(grid, "dbcDriver", Tr("Type:"), driver);
     form->driver = driver.get();
 
     // SQLite: the file, typed or chosen.
     auto fileRow = CreateFormCellRow("dbcFileRow", 8.0f, static_cast<int>(kRowHeight));
     auto file = CreateTextInput("dbcFile", 0, 0, 0, kRowHeight);
     file->SetText(spec.IsSqlite() ? spec.database : std::string());
-    file->SetPlaceholder("/path/to/database.db");
+    file->SetPlaceholder(Tr("/path/to/database.db"));
     file->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     fileRow->AddChild(file);
-    auto browse = CreateButton("dbcBrowse", 0, 0, 0, kRowHeight, "Choose");
-    StyleButton(*browse, ButtonRole::Standard);
+    auto browse = CreateButton("dbcBrowse", 0, 0, 0, kRowHeight, Tr("Choose"));
+    StyleButton(browse, ButtonRole::Standard);
     browse->SetPadding(4.0f, 11.0f);
     browse->layoutItem.SetFlexShrink(0);
     fileRow->AddChild(browse);
-    AddTypedRow(grid, "dbcFile", "File:", fileRow, form->sqliteRows);
+    AddTypedRow(grid, "dbcFile", Tr("File:"), fileRow, form->sqliteRows);
     form->file = file.get();
     browse->SetOnClick([form]() { ChooseFile(*form); });
 
@@ -380,50 +387,50 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
     hostRow->AddChild(host);
     auto port = CreateTextInput("dbcPort", 0, 0, 64, kRowHeight);
     port->SetText(server && spec.port > 0 ? std::to_string(spec.port) : std::string());
-    port->SetTooltip("The port; empty for the engine's own");
+    port->SetTooltip(Tr("The port; empty for the engine's own"));
     port->layoutItem.SetFlexShrink(0);
     hostRow->AddChild(port);
-    AddTypedRow(grid, "dbcHost", "Host, port:", hostRow, form->serverRows);
+    AddTypedRow(grid, "dbcHost", Tr("Host, port:"), hostRow, form->serverRows);
     form->host = host.get();
     form->port = port.get();
 
     auto database = CreateTextInput("dbcDatabase", 0, 0, 0, kRowHeight);
     database->SetText(server ? spec.database : std::string());
-    AddTypedRow(grid, "dbcDatabase", "Database:", database, form->serverRows);
+    AddTypedRow(grid, "dbcDatabase", Tr("Database:"), database, form->serverRows);
     form->database = database.get();
 
     auto user = CreateTextInput("dbcUser", 0, 0, 0, kRowHeight);
     user->SetText(server ? spec.user : std::string());
-    AddTypedRow(grid, "dbcUser", "User:", user, form->serverRows);
+    AddTypedRow(grid, "dbcUser", Tr("User:"), user, form->serverRows);
     form->user = user.get();
 
     auto password = CreatePasswordInput("dbcPassword", 0, 0, 0, kRowHeight);
-    password->SetPlaceholder(spec.hasPassword ? "stored in the vault - type to replace it"
-                                              : "kept in the app's encrypted vault");
-    AddTypedRow(grid, "dbcPassword", "Password:", password, form->serverRows);
+    password->SetPlaceholder(spec.hasPassword ? Tr("stored in the vault - type to replace it")
+                                              : Tr("kept in the app's encrypted vault"));
+    AddTypedRow(grid, "dbcPassword", Tr("Password:"), password, form->serverRows);
     form->password = password.get();
 
     if (spec.hasPassword) {
         auto forget = UltraCanvasCheckbox::CreateCheckbox("dbcForget", 0, 0, 0, 24,
-                                                          "Forget the stored password", false);
+                                                          Tr("Forget the stored password"), false);
         AddFormWideRow(grid, forget);
         form->serverRows.push_back(forget.get());
         form->forget = forget.get();
     }
 
     auto tls = CreateDropdown("dbcTls", 0, 0, 0, kRowHeight);
-    for (const char* label : kTlsLabels) tls->AddItem(label);
+    for (int at = 0; at < kTlsCount; ++at) tls->AddItem(TlsLabel(at));
     tls->SetSelectedIndex(static_cast<int>(spec.tls), /*runNotifications=*/false);
-    AddTypedRow(grid, "dbcTls", "Encryption:", tls, form->serverRows);
+    AddTypedRow(grid, "dbcTls", Tr("Encryption:"), tls, form->serverRows);
     form->tls = tls.get();
 
     // The SSH tunnel: host and port above are then the database's as the
     // bastion reaches it.
     auto tunnel = UltraCanvasCheckbox::CreateCheckbox("dbcTunnel", 0, 0, 0, 24,
-                                                      "Through an SSH tunnel - the database sits behind a bastion",
+                                                      Tr("Through an SSH tunnel - the database sits behind a bastion"),
                                                       server && spec.UsesTunnel());
-    tunnel->SetTooltip("Host and port above are then the database's as the SSH server reaches it "
-                       "(empty host: the SSH server itself).");
+    tunnel->SetTooltip(Tr("Host and port above are then the database's as the SSH server reaches it "
+                          "(empty host: the SSH server itself)."));
     AddFormWideRow(grid, tunnel);
     form->serverRows.push_back(tunnel.get());
     form->tunnel = tunnel.get();
@@ -439,89 +446,94 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
     sshPort->SetPlaceholder("22");
     sshPort->layoutItem.SetFlexShrink(0);
     sshRow->AddChild(sshPort);
-    AddTypedRow(grid, "dbcSshHost", "SSH server, port:", sshRow, form->tunnelRows);
+    AddTypedRow(grid, "dbcSshHost", Tr("SSH server, port:"), sshRow, form->tunnelRows);
     form->sshHost = sshHost.get();
     form->sshPort = sshPort.get();
 
     auto sshUser = CreateTextInput("dbcSshUser", 0, 0, 0, kRowHeight);
     sshUser->SetText(spec.sshUser);
-    sshUser->SetPlaceholder("who signs in there");
-    AddTypedRow(grid, "dbcSshUser", "SSH user:", sshUser, form->tunnelRows);
+    sshUser->SetPlaceholder(Tr("who signs in there"));
+    AddTypedRow(grid, "dbcSshUser", Tr("SSH user:"), sshUser, form->tunnelRows);
     form->sshUser = sshUser.get();
 
     auto sshAuth = CreateDropdown("dbcSshAuth", 0, 0, 0, kRowHeight);
-    sshAuth->AddItem("The SSH agent, then my default keys", "agent");
-    sshAuth->AddItem("A password", "password");
-    sshAuth->AddItem("A private key file", "key");
+    sshAuth->AddItem(Tr("The SSH agent, then my default keys"), "agent");
+    sshAuth->AddItem(Tr("A password"), "password");
+    sshAuth->AddItem(Tr("A private key file"), "key");
     sshAuth->SetSelectedIndex(spec.sshAuth == "password" ? 1 : spec.sshAuth == "key" ? 2 : 0,
                               /*runNotifications=*/false);
-    AddTypedRow(grid, "dbcSshAuth", "Sign in with:", sshAuth, form->tunnelRows);
+    AddTypedRow(grid, "dbcSshAuth", Tr("Sign in with:"), sshAuth, form->tunnelRows);
     form->sshAuth = sshAuth.get();
 
     const bool storedSecret = spec.UsesTunnel() && spec.hasSshSecret;
     auto sshPassword = CreatePasswordInput("dbcSshPassword", 0, 0, 0, kRowHeight);
-    sshPassword->SetPlaceholder(storedSecret && spec.sshAuth == "password" ? "stored in the vault - type to replace it"
-                                                                          : "kept in the app's encrypted vault");
-    AddTypedRow(grid, "dbcSshPassword", "SSH password:", sshPassword, form->sshPasswordRows);
+    sshPassword->SetPlaceholder(storedSecret && spec.sshAuth == "password"
+                                    ? Tr("stored in the vault - type to replace it")
+                                    : Tr("kept in the app's encrypted vault"));
+    AddTypedRow(grid, "dbcSshPassword", Tr("SSH password:"), sshPassword, form->sshPasswordRows);
     form->sshPassword = sshPassword.get();
 
     auto keyRow = CreateFormCellRow("dbcSshKeyRow", 8.0f, static_cast<int>(kRowHeight));
     auto keyFile = CreateTextInput("dbcSshKey", 0, 0, 0, kRowHeight);
-    keyFile->SetPlaceholder(storedSecret && spec.sshAuth == "key" ? "stored in the vault - choose a file to replace it"
-                                                                  : "~/.ssh/id_ed25519 - read into the vault");
+    keyFile->SetPlaceholder(storedSecret && spec.sshAuth == "key"
+                                ? Tr("stored in the vault - choose a file to replace it")
+                                : Tr("~/.ssh/id_ed25519 - read into the vault"));
     keyFile->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     keyRow->AddChild(keyFile);
-    auto chooseKey = CreateButton("dbcSshKeyChoose", 0, 0, 0, kRowHeight, "Choose");
-    StyleButton(*chooseKey, ButtonRole::Standard);
+    auto chooseKey = CreateButton("dbcSshKeyChoose", 0, 0, 0, kRowHeight, Tr("Choose"));
+    StyleButton(chooseKey, ButtonRole::Standard);
     chooseKey->SetPadding(4.0f, 11.0f);
     chooseKey->layoutItem.SetFlexShrink(0);
     keyRow->AddChild(chooseKey);
-    AddTypedRow(grid, "dbcSshKey", "Private key:", keyRow, form->sshKeyRows);
+    AddTypedRow(grid, "dbcSshKey", Tr("Private key:"), keyRow, form->sshKeyRows);
     form->sshKeyFile = keyFile.get();
     chooseKey->SetOnClick([form]() { ChooseKeyFile(*form); });
 
     auto passphrase = CreatePasswordInput("dbcSshPassphrase", 0, 0, 0, kRowHeight);
-    passphrase->SetPlaceholder(spec.UsesTunnel() && spec.hasSshPassphrase ? "stored in the vault - type to replace it"
-                                                                         : "the key's, if it has one");
-    AddTypedRow(grid, "dbcSshPassphrase", "Passphrase:", passphrase, form->sshKeyRows);
+    passphrase->SetPlaceholder(spec.UsesTunnel() && spec.hasSshPassphrase
+                                   ? Tr("stored in the vault - type to replace it")
+                                   : Tr("the key's, if it has one"));
+    AddTypedRow(grid, "dbcSshPassphrase", Tr("Passphrase:"), passphrase, form->sshKeyRows);
     form->sshPassphrase = passphrase.get();
 
     // The key trusted, and beside it a way to forget it.
     auto hostKeyRow = CreateFormCellRow("dbcSshHostKeyRow", 8.0f, static_cast<int>(kRowHeight));
     auto hostKey = CreateLabel("dbcSshHostKey", 0, 0, 0, kRowHeight,
-                               spec.sshHostKey.empty() ? "asked to be trusted on the first connection"
+                               spec.sshHostKey.empty() ? Tr("asked to be trusted on the first connection")
                                                        : spec.sshHostKey);
-    if (spec.sshHostKey.empty()) hostKey->SetTextColor(StatusColor());
+    if (spec.sshHostKey.empty()) MessageInk(hostKey);
     // The whole fingerprint in the tooltip: the label is too narrow for it.
     hostKey->SetTooltip((spec.sshHostKey.empty() ? std::string() : spec.sshHostKey + "\n") +
-                        "The SSH server's host key, as ssh-keygen -l prints it. A server that presents another "
-                        "is refused.");
+                        Tr("The SSH server's host key, as ssh-keygen -l prints it. A server that presents another "
+                           "is refused."));
     hostKey->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     hostKeyRow->AddChild(hostKey);
-    auto forgetHostKey = UltraCanvasCheckbox::CreateCheckbox("dbcSshForgetKey", 0, 0, 80, 24, "Forget", false);
-    forgetHostKey->SetTooltip("Forget the trusted host key - the server was reinstalled; the next connection asks again");
+    auto forgetHostKey = UltraCanvasCheckbox::CreateCheckbox("dbcSshForgetKey", 0, 0, 80, 24, Tr("Forget"), false);
+    forgetHostKey->SetTooltip(
+        Tr("Forget the trusted host key - the server was reinstalled; the next connection asks again"));
     forgetHostKey->layoutItem.SetFlexShrink(0);
     forgetHostKey->SetVisible(!spec.sshHostKey.empty());
     hostKeyRow->AddChild(forgetHostKey);
-    AddTypedRow(grid, "dbcSshHostKey", "Host key:", hostKeyRow, form->tunnelRows);
+    AddTypedRow(grid, "dbcSshHostKey", Tr("Host key:"), hostKeyRow, form->tunnelRows);
     form->forgetHostKey = forgetHostKey.get();
 
     auto readOnly = UltraCanvasCheckbox::CreateCheckbox("dbcReadOnly", 0, 0, 0, 24,
-                                                        "Read only - the database refuses every change",
+                                                        Tr("Read only - the database refuses every change"),
                                                         spec.readOnly);
     AddFormWideRow(grid, readOnly);
     form->readOnly = readOnly.get();
 
     auto production = UltraCanvasCheckbox::CreateCheckbox("dbcProduction", 0, 0, 0, 24,
-                                                          "Production - shown in red, so a slip is visible",
+                                                          Tr("Production - shown in red, so a slip is visible"),
                                                           spec.production);
     AddFormWideRow(grid, production);
     form->production = production.get();
 
     auto autoCommit = UltraCanvasCheckbox::CreateCheckbox(
-        "dbcAutoCommit", 0, 0, 0, 24, "Auto-commit - a row change is written at once",
+        "dbcAutoCommit", 0, 0, 0, 24, Tr("Auto-commit - a row change is written at once"),
         spec.autoCommit);
-    autoCommit->SetTooltip("As phpMyAdmin does. A deletion, and any change on a production connection, still asks first.");
+    autoCommit->SetTooltip(
+        Tr("As phpMyAdmin does. A deletion, and any change on a production connection, still asks first."));
     AddFormWideRow(grid, autoCommit);
     form->autoCommit = autoCommit.get();
 
@@ -533,15 +545,15 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
     auto buttons = CreateContainer("dbcButtons", 0, 0, 0, 40);
     buttons->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     auto error = CreateLabel("dbcError", 0, 0, 0, 40, "");
-    error->SetTextColor(ErrorColor());
+    MessageInk(error, true);
     error->SetWrap(TextWrap::WrapWord);
     error->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     buttons->AddChild(error);
     form->error = error.get();
-    auto cancel = MakeDialogButton("dbcCancel", "Cancel", 90);
+    auto cancel = MakeDialogButton("dbcCancel", Tr("Cancel"), 90);
     cancel->SetOnClick([form]() { form->dialog->CloseDialog(DialogResult::Cancel); });
     buttons->AddChild(cancel);
-    auto save = MakeDialogButton("dbcSave", "Save", 90, ButtonRole::Primary);
+    auto save = MakeDialogButton("dbcSave", Tr("Save"), 90, ButtonRole::Primary);
     save->SetOnClick([form]() { Save(*form); });
     buttons->AddChild(save);
     dialog->AddChild(buttons);

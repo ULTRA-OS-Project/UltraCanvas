@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminSqlScript.cpp
+// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.4.0 - MySQL / MariaDB through UltraDb_MysqlScriptStatements
 // Version: 0.3.0 - StatementSpans, StatementAt, ExplainSql
 // Version: 0.1.0
@@ -8,11 +9,16 @@
 #include "DbAdminSqliteTable.h"
 
 #include <UltraDatabase/UltraDatabase.h>
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <set>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 std::string Upper(std::string text) {
@@ -39,13 +45,13 @@ std::string NeedsPsql(const std::string& script) {
         const size_t first = line.find_first_not_of(" \t\r");
         if (first != std::string::npos) {
             if (line[first] == '\\') {
-                return "it uses psql's backslash commands (" + line.substr(first, line.find_first_of(" \t\r", first) - first) +
-                       "), which only psql runs";
+                return TrF("it uses psql's backslash commands ({0}), which only psql runs",
+                           line.substr(first, line.find_first_of(" \t\r", first) - first));
             }
             const std::string upper = Upper(line.substr(first));
             if (upper.rfind("COPY ", 0) == 0 && upper.find("FROM STDIN") != std::string::npos) {
-                return "its rows are COPY ... FROM stdin, which only psql reads - dump it again with "
-                       "pg_dump --inserts, or load it with psql";
+                return Tr("its rows are COPY ... FROM stdin, which only psql reads - dump it again with "
+                          "pg_dump --inserts, or load it with psql");
             }
         }
         at = end + 1;
@@ -59,7 +65,7 @@ bool ScriptFromBytes(const std::vector<uint8_t>& bytes, std::string& script, std
     size_t from = 0;
     if (bytes.size() >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) from = 3;
     if (std::find(bytes.begin() + static_cast<std::ptrdiff_t>(from), bytes.end(), 0) != bytes.end()) {
-        error = "it is not a text file (it holds a NUL byte)";
+        error = Tr("it is not a text file (it holds a NUL byte)");
         return false;
     }
     script.assign(bytes.begin() + static_cast<std::ptrdiff_t>(from), bytes.end());
@@ -187,7 +193,7 @@ ScriptSummary SummarizeScript(SqlEngine engine, const std::string& script) {
     std::vector<SqlToken> tokens;
     std::string error;
     if (!CodeTokens(script, tokens, error)) {
-        summary.unsupported = "it does not read as SQL: " + error;
+        summary.unsupported = TrF("it does not read as SQL: {0}", error);
         return summary;
     }
 
