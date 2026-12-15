@@ -43,15 +43,22 @@ in the palette on the left, and only that tool's - two rows of them, a
 caption and its field to a cell, two cells to a column:
 
 - **Selector**: the selection's place, size, scale and angles (the
-  *transform fields*, below), then the *handles* switch (Scale | Rotate -
-  the rotate handles' edges skew - which follows a second click on the
-  selection) with the rotation handle's (Dial | Stem, kept as
-  `handles.rotation` in the settings file) under it, and flat icon buttons
-  with tooltips: arrange (to front, forward, backward, to back) over
-  distribute (centres evenly | equal gaps), and align across (left, centre,
-  right | centre on page) over align down (top, middle, bottom). Each row
-  of buttons is greyed until the selection holds enough objects for it -
-  one, two, three.
+  *transform fields*, below), then the *handles* switch - three icons:
+  Scale | Crop | Rotate (the rotate handles' edges skew) - with the rotation
+  handle's (Dial | Stem, kept as `handles.rotation` in the settings file)
+  under it, and flat icon buttons with tooltips: arrange (to front, forward,
+  backward, to back) over distribute (centres evenly | equal gaps), and
+  align across (left, centre, right | centre on page) over align down (top,
+  middle, bottom). Each row of buttons is greyed until the selection holds
+  enough objects for it - one, two, three.
+  - **A click on the selected object steps to the next handles**: Scale,
+    then Crop where it is a picture, then Rotate, and round again. The
+    switch follows, and does the same from the bar.
+  - **Crop** is for one picture (greyed otherwise): the part of it that
+    shows is made smaller, the picture itself not scaled. Its handles are
+    crop marks - an angle at each corner, a bar on each side - not the
+    squares of Scale. It is the Crop tool (X), which shows the same switch,
+    so Scale and Rotate are one click back.
 - **Every other tool**: its own options - what the *Tool Options* card on
   the right held before. Zoom and Push have none, and the bar is empty.
 - **A line's options** - arrowheads, their size, a width profile and a

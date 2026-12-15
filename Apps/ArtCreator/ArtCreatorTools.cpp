@@ -3,6 +3,9 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.11.0 - cropping as the Selector's middle handles: a click on the selected picture steps
+//                  Scale, Crop, Rotate, the handles switch (three icons) stands in both tools'
+//                  options, and the Crop tool's handles are crop marks, not squares
 // Version: 1.10.0 - the tools' options are cells of the option bar (ArtOptionBar), two rows of them,
 //                  not rows of a card: every ArtOptionWidgets helper makes either
 // Version: 1.9.1 - the Speech Bubble's Tail option adds Swept and Flush (the flush tail's first tip
@@ -894,6 +897,57 @@ namespace {
         ctx.selection->Set(fresh);
     }
 
+    // Whether the selection is what the Crop tool crops: one picture, or one
+    // cropped picture (CropTool, below).
+    bool SelectionCanBeCropped(ArtToolContext& ctx);
+
+    // What the handles round the selection do: Scale and Rotate are the
+    // Selector's two sets of handles, Crop - of a picture, the part of it
+    // that shows made smaller without scaling it - is the Crop tool's. The
+    // one switch stands in the options of both tools, so cropping reads as a
+    // third way of the Selector's and either of the others is one click
+    // back; a click on the selected object steps through the same three
+    // (Scale, Crop for a picture, Rotate). `lit` is the segment for the tool
+    // and handles in use.
+    enum HandlesSwitchSegment { kHandlesScale = 0, kHandlesCrop = 1, kHandlesRotate = 2 };
+
+    // From the Crop tool to the Selector with these handles showing. The
+    // Selector always starts on its Scale handles, so Rotate is set once it
+    // is the tool, and its options built again to show it.
+    void BackToSelector(ArtToolContext& ctx, VectorHandleMode handles) {
+        if (!ctx.selectTool) return;
+        ctx.selectTool(ArtToolId::Selector);
+        if (handles == VectorHandleMode::Scale) return;
+        ctx.canvas->SetHandleMode(handles);
+        if (ctx.refreshOptions) ctx.refreshOptions();
+    }
+    std::shared_ptr<UltraCanvasSegmentedControl> AddHandlesSwitch(ArtToolContext& ctx, UltraCanvasContainer& section,
+                                                                 const std::string& id, int lit) {
+        using namespace ArtOptionWidgets;
+        const auto icon = [&ctx](const char* file) {
+            return ctx.iconPath ? ctx.iconPath((std::string("16/") + file).c_str()) : std::string(file);
+        };
+        const bool cropping = lit == kHandlesCrop;
+        // Three icons and no words, so the switch is no wider than the two it
+        // had; each says what it is as the pointer rests on it. Rotate's edge
+        // handles skew: the tooltip says so, the icon only names the corners'.
+        auto handles = AddSwitch(section, id, { "", "", "" }, lit,
+            [&ctx, cropping](int i) {
+                if (i == kHandlesCrop) {
+                    if (!cropping && ctx.selectTool && SelectionCanBeCropped(ctx)) ctx.selectTool(ArtToolId::Crop);
+                    return;
+                }
+                const VectorHandleMode handles = i == kHandlesRotate ? VectorHandleMode::Rotate : VectorHandleMode::Scale;
+                if (cropping) BackToSelector(ctx, handles);
+                else ctx.canvas->SetHandleMode(handles);
+            },
+            { icon("scale.svg"), icon("crop.svg"), icon("rotate.svg") });
+        handles->SetSegmentTooltip(kHandlesScale, Tr("Scale: the handles resize the selection"));
+        handles->SetSegmentTooltip(kHandlesCrop, Tr("Crop: the handles set the part of a picture that shows"));
+        handles->SetSegmentTooltip(kHandlesRotate, Tr("Rotate: the handles turn and shear the selection"));
+        return handles;
+    }
+
 // ===========================================================================
 // SELECTOR
 // ===========================================================================
@@ -972,6 +1026,14 @@ public:
             else {
                 ctx.history->CancelEdit();
                 if (toggleModePending) {
+                    // The next handles: scale, crop (a picture's), rotate,
+                    // and round again. Cropping is the Crop tool's, whose
+                    // click on the picture goes on to Rotate.
+                    toggleModePending = false;
+                    if (canvas->GetHandleMode() == VectorHandleMode::Scale && SelectionCanBeCropped(ctx) && ctx.selectTool) {
+                        ctx.selectTool(ArtToolId::Crop);
+                        return;
+                    }
                     canvas->SetHandleMode(canvas->GetHandleMode() == VectorHandleMode::Scale
                                           ? VectorHandleMode::Rotate : VectorHandleMode::Scale);
                     SyncModeSwitch(ctx);
@@ -1058,16 +1120,12 @@ public:
 
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         const auto icon = [&ctx](const char* file) { return ctx.iconPath ? ctx.iconPath(file) : std::string(file); };
-        const auto menuIcon = [&icon](const char* file) { return icon((std::string("16/") + file).c_str()); };
         // Which handles a click on the selection shows; a second click on it
         // switches them too, and the switch follows (SyncModeSwitch).
         auto handles = AddSection(panel, "ac-sel-handles", Tr("Handles"));
-        // Rotate mode's edge handles skew; the switch only names the corners'.
-        modeSwitch = AddSwitch(*handles, "ac-sel-mode", { Tr("Scale"), Tr("Rotate") },
-                               ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? 1 : 0,
-                               [&ctx](int i) { ctx.canvas->SetHandleMode(i == 1 ? VectorHandleMode::Rotate : VectorHandleMode::Scale); },
-                               { menuIcon("scale.svg"), menuIcon("rotate.svg") });
-        modeSwitch->SetTooltip(Tr("The handles round the selection: scale it, or rotate and shear it"));
+        // Crop is for a picture: greyed for anything else (UpdateButtons).
+        modeSwitch = AddHandlesSwitch(ctx, *handles, "ac-sel-mode",
+                                      ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? kHandlesRotate : kHandlesScale);
         // How Rotate shows its handle: a ring of degrees round the centre,
         // or a stem from it to just beyond the frame. Kept in the settings.
         auto handleStyle = AddSwitch(*handles, "ac-sel-rothandle", { Tr("Dial"), Tr("Stem") },
@@ -1129,10 +1187,15 @@ private:
         enable({ pageButton }, n >= 1);
         enable(alignButtons, n >= 2);
         enable(distributeButtons, n >= 3);
+        // Crop: with one picture selected.
+        if (modeSwitch) {
+            const bool picture = SelectionCanBeCropped(ctx);
+            if (modeSwitch->IsSegmentEnabled(kHandlesCrop) != picture) modeSwitch->SetSegmentEnabled(kHandlesCrop, picture);
+        }
     }
 
     void SyncModeSwitch(ArtToolContext& ctx) {
-        const int index = ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? 1 : 0;
+        const int index = ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? kHandlesRotate : kHandlesScale;
         if (modeSwitch && modeSwitch->GetSelectedIndex() != index) modeSwitch->SetSelectedIndex(index);
     }
 
@@ -2896,9 +2959,13 @@ public:
                 ReselectByIds(ctx, {drag->pressId});
             }
         }
+        // A click on the picture, nothing dragged: the next handles, the
+        // Selector's Rotate (as its own click steps from Scale to here).
+        const bool clicked = !drag->moved && drag->handle == kMove;
         drag.reset();
         EndGhost();
         ctx.canvas->Refresh();
+        if (clicked) BackToSelector(ctx, VectorHandleMode::Rotate);
     }
     void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
         UCMouseCursor cursor = Cursor();
@@ -2938,14 +3005,45 @@ public:
             ctx->DrawLinePath(whole, true);
             ctx->SetLineDash(UCDashPattern());
         }
-        for (int i = 0; i < 8; ++i)
-            DrawViewSquare(ctx, v.DocToView(t->image->LocalToGlobal(HandleLocal(t->crop, i))), 7.0,
-                           Colors::White, Color(30, 100, 220, 255));
+        // The handles are crop marks, not the Selector's squares, so the
+        // frame says what a drag does to it: an angle bracket at each corner
+        // and a bar on the middle of each side, heavy, in the frame's blue
+        // on a white edge that shows on any picture. They follow the frame's
+        // own sides (a turned picture's are turned) and shorten with it.
+        const double side = std::min(std::hypot(frame[1].x - frame[0].x, frame[1].y - frame[0].y),
+                                     std::hypot(frame[3].x - frame[0].x, frame[3].y - frame[0].y));
+        const double arm = std::clamp(side * 0.28, 5.0, 14.0);
+        auto towards = [arm](const Point2Dd& from, const Point2Dd& to) {
+            const double d = std::hypot(to.x - from.x, to.y - from.y);
+            if (d < 1e-6) return from;
+            return Point2Dd(from.x + (to.x - from.x) / d * arm, from.y + (to.y - from.y) / d * arm);
+        };
+        std::vector<std::vector<Point2Dd>> marks;
+        for (int c = 0; c < 4; ++c) {
+            const Point2Dd& corner = frame[c];
+            const Point2Dd& next = frame[(c + 1) % 4];
+            marks.push_back({ towards(corner, frame[(c + 3) % 4]), corner, towards(corner, next) });
+            const Point2Dd middle((corner.x + next.x) / 2, (corner.y + next.y) / 2);
+            marks.push_back({ towards(middle, corner), towards(middle, next) });
+        }
+        ctx->SetLineCap(LineCap::Square);
+        ctx->SetLineJoin(LineJoin::Miter);
+        for (const bool edge : { true, false }) {
+            ctx->SetStrokeWidth(edge ? 6.0 : 4.0);
+            ctx->SetStrokePaint(edge ? Colors::White : Color(30, 100, 220, 255));
+            for (const auto& mark : marks) ctx->DrawLinePath(mark, false);
+        }
+        ctx->SetStrokeWidth(1.0);
+        ctx->SetLineCap(LineCap::Butt);
     }
 
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
-        AddCaption(panel, "ac-crop-help", Tr("Drag the handles to crop a picture"));
-        AddButtonRow(panel, "ac-crop-actions", {
+        // The Selector's handles switch with Crop lit: Scale or Rotate goes
+        // back to the Selector with those handles. Kept by the tool, since
+        // the bar it stands in is emptied while its click is still running.
+        auto handles = AddSection(panel, "ac-crop-handles", Tr("Handles"));
+        modeSwitch = AddHandlesSwitch(ctx, *handles, "ac-crop-mode", kHandlesCrop);
+        AddButtonRow(*handles, "ac-crop-actions", {
             {Tr("Show whole picture"), [this, &ctx]() {
                 auto t = Current(ctx);
                 if (!t || !t->clip) return;
@@ -2953,11 +3051,16 @@ public:
                 ctx.canvas->Refresh();
             }},
         });
+        AddCaption(panel, "ac-crop-help", Tr("Drag the handles to crop a picture"));
     }
+
+    // Whether the selection is one picture, or one cropped picture.
+    static bool Crops(ArtToolContext& ctx) { return Current(ctx).has_value(); }
+
 
 private:
     static constexpr int kMove = 8;           // the frame dragged, not a handle
-    static constexpr double kHandleReach = 6.0;   // view pixels
+    static constexpr double kHandleReach = 9.0;   // view pixels: the crop marks' arms
 
     struct Target {
         ElementPtr top;                          // the picture, or the clip view round it
@@ -3121,7 +3224,11 @@ private:
     std::optional<Drag> drag;
     std::shared_ptr<VectorImage> ghost;
     std::unique_ptr<VectorRenderer> ghostRenderer;
+    std::shared_ptr<UltraCanvasSegmentedControl> modeSwitch;   // from the last BuildOptions
 };
+
+bool SelectionCanBeCropped(ArtToolContext& ctx) { return CropTool::Crops(ctx); }
+
 
 // ===========================================================================
 // TEXT
