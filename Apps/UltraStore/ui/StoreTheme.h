@@ -2,11 +2,17 @@
 // The store window's look, after the UltraStore shop design (the canvas
 // "UltraStore Shop Design", 2026-11-05): a white ground, ink text, the
 // UltraStore blue of the app icon as the one accent, Manrope for display
-// text over Inter for body text (both in media/fonts, registered with
-// every application), 20 px card corners, pill buttons and chips. The few
+// text (in media/fonts, registered with every application) over the
+// theme's interface font for every other, at the theme's sizes, 20 px
+// card corners, pill buttons and chips. The few
 // helpers every page uses: a wrapping text, the headings, a caption, a
 // styled button, a plain row or column, a card surface. Nothing here
 // paints; the elements do.
+// Version: 0.4.0 - the theme's type: a size here is the design's CSS pixels and Pt() makes it the theme's points
+//                  (the design's 14 px body is the theme's Body, every other size in its proportion - they
+//                  were handed over as points, a third larger than drawn, and followed no font size or text
+//                  scale); the body text in the theme's interface font, as the fields beside it are; Face
+//                  names a text's font; every text is set again when the theme's fonts change
 // Version: 0.3.0 - a dark look: each colour is a function (Panel(), TextSecondary() ...) - the design's token
 //                  under a light look, the theme's role under a dark one - and every element styled here is
 //                  styled again when the look changes
@@ -30,6 +36,7 @@
 #include <glib.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -121,11 +128,62 @@ template <class E> void Frame(const std::shared_ptr<E>& e, float width, Tone ton
 }
 
 // ===== type =====
-// Manrope carries the display text (the wordmark, headings, card titles),
-// Inter everything else. Both ship in media/fonts; a machine without them
-// falls back to its sans-serif through fontconfig.
+// Manrope carries the display text (the wordmark, headings, card titles):
+// it ships in media/fonts, and a machine without it falls back to its
+// sans-serif through fontconfig. Every other text is in the theme's
+// interface font - the desktop's, or Appearance.conf's over it - as the
+// fields, dropdowns, badges and the downloads panel beside it are, which
+// take their font from the theme themselves; a code or a key in its
+// monospace font.
 inline const char* kDisplayFont = "Manrope";
-inline const char* kBodyFont    = "Inter";
+enum class Face { Body, Display, Mono };
+// A body face of the program's own, in place of the theme's: set before the
+// first page is built. The web store's Inter - a browser has no desktop
+// font to take, and its runtime carries Manrope and Inter alone
+// (UCR_FONTS=subset), so the theme's family there names a font that is not
+// in it.
+inline std::string& BodyFontPin() { static std::string family; return family; }
+inline std::string Family(Face face) {
+    const UltraCanvas::ThemeFonts& fonts = UltraCanvas::UltraCanvasTheme::Current().fonts;
+    switch (face) {
+        case Face::Display: return kDisplayFont;
+        case Face::Mono:    return fonts.mono.fontFamily;
+        case Face::Body:    break;
+    }
+    return BodyFontPin().empty() ? fonts.ui.fontFamily : BodyFontPin();
+}
+
+// A size of the design, in the points the text engine takes. The design is
+// drawn in CSS pixels around a 14 px body (13 px captions, 12 px eyebrows -
+// the theme's Body, Caption and Small to the pixel); here that body is the
+// theme's Body - the desktop's font size under its text scale, the size of
+// every field and menu on the machine - and every other size keeps its
+// proportion to it, to the quarter point as the theme's own roles are. A
+// size is never written as points: Pt(14), not 14.
+constexpr float kDesignBody = 14.0f;
+inline float Pt(float designPx) {
+    const double body = UltraCanvas::UltraCanvasTheme::Current().FontSize(UltraCanvas::ThemeTextRole::Body);
+    return static_cast<float>(std::round(body * designPx / kDesignBody * 4.0) / 4.0);
+}
+
+// A face, a size of the design and a weight on an element with SetFont (a
+// label), and again when the theme's fonts change.
+template <class E>
+void Type(const std::shared_ptr<E>& e, float designPx, UltraCanvas::FontWeight weight = UltraCanvas::FontWeight::Normal,
+          Face face = Face::Body) {
+    UltraCanvas::UltraCanvasThemeFollow::Style(e, "type", [designPx, weight, face](E& x, const UltraCanvas::UltraCanvasTheme&) {
+        x.SetFont(Family(face), Pt(designPx), weight);
+    });
+}
+
+// A size of the design on an element that keeps its own font (a text
+// area), and again when the theme's fonts change.
+template <class E>
+void TypeSize(const std::shared_ptr<E>& e, float designPx = kDesignBody) {
+    UltraCanvas::UltraCanvasThemeFollow::Style(e, "type", [designPx](E& x, const UltraCanvas::UltraCanvasTheme&) {
+        x.SetFontSize(Pt(designPx));
+    });
+}
 
 // ===== sizes =====
 constexpr float kPagePadding   = 24.0f;   // the gutter of a page
@@ -168,13 +226,14 @@ inline std::string AppIcon(const char* name) {
 
 // ===== text =====
 // A label that wraps to the width it is given and sizes to its lines.
+// `size` is the design's, in its pixels (Pt).
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Text(const std::string& id, const std::string& text,
-                                                           float size = 14.0f,
+                                                           float size = kDesignBody,
                                                            UltraCanvas::FontWeight weight = UltraCanvas::FontWeight::Normal,
                                                            Tone color = TextPrimary,
-                                                           const char* family = kBodyFont) {
+                                                           Face face = Face::Body) {
     auto label = std::make_shared<UltraCanvas::UltraCanvasLabel>(id, text);
-    label->SetFont(family, size, weight);
+    Type(label, size, weight, face);
     Ink(label, color);
     label->SetWrap(UltraCanvas::TextWrap::WrapWordChar);
     label->SetAlignment(UltraCanvas::TextAlignment::Left, UltraCanvas::VerticalAlignment::Top);
@@ -184,7 +243,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Text(const std::string& id
 // Display text in Manrope: the page title, a section heading, a card title.
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Display(const std::string& id, const std::string& text, float size = 22.0f,
                                                               Tone color = TextPrimary) {
-    return Text(id, text, size, UltraCanvas::FontWeight::Bold, color, kDisplayFont);
+    return Text(id, text, size, UltraCanvas::FontWeight::Bold, color, Face::Display);
 }
 
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel> Title(const std::string& id, const std::string& text) {
@@ -222,8 +281,8 @@ inline UltraCanvas::ButtonStyle ButtonStyleFor(ButtonKind kind, float height = k
     UltraCanvas::ButtonStyle s;
     s.borderWidth  = kind == ButtonKind::Secondary ? 1.0f : 0.0f;
     s.cornerRadius = height / 2.0f;   // a pill
-    s.fontFamily   = kBodyFont;
-    s.fontSize     = 14.0f;
+    s.fontFamily   = Family(Face::Body);
+    s.fontSize     = Pt(kDesignBody);
     s.fontWeight   = UltraCanvas::FontWeight::Bold;
     s.focusedColor = Accent();
     // A black line icon (Refresh, Settings, a link) in the text's colour on
@@ -322,6 +381,8 @@ inline UltraCanvas::ChipStyle ChipStyleFor() {
     s.height = kControlHeight;
     s.cornerRadius = kControlHeight / 2.0f;
     s.paddingH = 14.0f;
+    s.fontStyle.fontFamily = Family(Face::Body);
+    s.fontStyle.fontSize = Pt(kDesignBody);
     return s;
 }
 
@@ -349,11 +410,12 @@ inline UltraCanvas::TextInputStyle SearchStyle(const UltraCanvas::TextInputStyle
 
 // The search pill on a field, and again when the look changes: the theme's
 // own colours for what the pill does not name (the selection, the disabled
-// field) under it, the field's font as it is.
-inline void SearchLook(const std::shared_ptr<UltraCanvas::UltraCanvasTextInput>& input) {
-    UltraCanvas::UltraCanvasThemeFollow::Style(input, "style", [](UltraCanvas::UltraCanvasTextInput& i, const UltraCanvas::UltraCanvasTheme& theme) {
+// field) under it, the theme's interface font at a size of the design (the
+// body's, as every field has, unless one is given).
+inline void SearchLook(const std::shared_ptr<UltraCanvas::UltraCanvasTextInput>& input, float designPx = kDesignBody) {
+    UltraCanvas::UltraCanvasThemeFollow::Style(input, "style", [designPx](UltraCanvas::UltraCanvasTextInput& i, const UltraCanvas::UltraCanvasTheme& theme) {
         UltraCanvas::TextInputStyle themed = UltraCanvas::TextInputStyle::FromTheme(theme, i.GetStyle());
-        themed.fontStyle = i.GetStyle().fontStyle;
+        themed.fontStyle.fontSize = Pt(designPx);
         i.SetStyle(SearchStyle(themed));
     });
 }

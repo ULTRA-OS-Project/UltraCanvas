@@ -1,6 +1,8 @@
 // Apps/UltraStore/web/WebStore.cpp
 // The web store's pages: Discover, Categories, an app's page, and the
 // catalog behind them (WebStore.h).
+// Version: 0.1.2 - the design's sizes as the theme's points (StoreTheme.h 0.4.0, Pt): they were a third larger
+//                  than drawn; Inter pinned as the body face, which the native store now takes from the theme
 // Version: 0.1.1 - the store's colours as functions (StoreTheme.h 0.3.0): a colour is called where
 //                  one is set, handed over uncalled where an element keeps it (a badge, a text)
 // Version: 0.1.0
@@ -170,6 +172,9 @@ WebStore::WebStore(UltraCanvasApplication& app, std::shared_ptr<UltraCanvasWindo
     if (!languages.empty()) lang_ = languages.front();
     downloadUrl_ = Platform::Option("store-download");
     contactUrl_ = Platform::Option("store-contact");
+    // The design's body face: a browser has no desktop font, and the runtime
+    // carries Manrope and Inter alone (StoreTheme.h, BodyFontPin).
+    Theme::BodyFontPin() = "Inter";
 }
 
 void WebStore::Start() {
@@ -380,7 +385,7 @@ void WebStore::BuildHeader() {
     {
         ButtonStyle s = Theme::ButtonStyleFor(Theme::ButtonKind::Ghost, 44);
         s.fontFamily = Theme::kDisplayFont;
-        s.fontSize = 21.0f;
+        s.fontSize = Theme::Pt(21.0f);
         s.fontWeight = FontWeight::Bold;
         s.normalTextColor = s.hoverTextColor = s.pressedTextColor = Theme::TextPrimary();
         logo->SetStyle(s);
@@ -412,7 +417,7 @@ void WebStore::BuildHeader() {
 
     search_input_ = Theme::Pin(CreateTextInput("web.search", 0, 0, 240, Theme::kControlHeight + 4));
     search_input_->SetStyle(Theme::SearchStyle(search_input_->GetStyle()));
-    search_input_->SetFontSize(15.0f);
+    search_input_->SetFontSize(Theme::Pt(15.0f));
     search_input_->SetPlaceholder(Tr("Search apps"));
     search_input_->SetAccessibleName(Tr("Search apps"));
     search_input_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(200));

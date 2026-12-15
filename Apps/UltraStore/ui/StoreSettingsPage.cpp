@@ -57,7 +57,7 @@ std::shared_ptr<UltraCanvasTextArea> ListArea(const std::string& id, float heigh
     area->SetWordWrap(false);
     area->SetShowLineNumbers(false);
     area->SetHighlightSyntax(false);
-    area->SetFontSize(12.0f);
+    Theme::TypeSize(area);
     area->GetStyle().textPadding = 6.0f;
     // The frame is the element's own: the style's colours paint the text and
     // its gutter, not the box. In the look in force, and again when it changes.

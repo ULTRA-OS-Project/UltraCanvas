@@ -524,7 +524,7 @@ void StoreWindow::RebuildAccount() {
         form->AddChild(FieldRow("usA.p.yearRow", Tr("Year of birth · private, for age ratings"), apYear_));
         apAbout_ = Theme::Pin(std::make_shared<UltraCanvasTextArea>("usA.p.about", 0.0f, 72.0f));
         apAbout_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(72.0f));
-        apAbout_->SetWordWrap(true); apAbout_->SetShowLineNumbers(false); apAbout_->SetHighlightSyntax(false); apAbout_->SetFontSize(12.0f);
+        apAbout_->SetWordWrap(true); apAbout_->SetShowLineNumbers(false); apAbout_->SetHighlightSyntax(false); Theme::TypeSize(apAbout_);
         Theme::Fill(apAbout_, Theme::Field); Theme::Frame(apAbout_, 1.0f, Theme::FieldBorder, 4.0f);
         apAbout_->SetText(p.about, false);
         form->AddChild(Theme::Text("usA.p.aboutLabel", Tr("About you · shown on reviews and public playlists"), 12.0f));
@@ -594,7 +594,7 @@ void StoreWindow::RebuildAccount() {
             codes->AddChild(Theme::Text("usA.s.codes.title", Tr("Your recovery codes - shown once. Keep them in UltraPassword or on paper."), 13.0f, FontWeight::Bold));
             std::string joined;
             for (const std::string& c : recoveryCodes_) joined += (joined.empty() ? "" : "   ") + c;
-            codes->AddChild(Theme::Text("usA.s.codes.list", joined, 14.0f, FontWeight::Bold, Theme::TextPrimary, "monospace"));
+            codes->AddChild(Theme::Text("usA.s.codes.list", joined, 14.0f, FontWeight::Bold, Theme::TextPrimary, Theme::Face::Mono));
             auto kept = Theme::Button("usA.s.codes.kept", Tr("I kept them"), 120);
             kept->onClick = [this]() { recoveryCodes_.clear(); RebuildAccount(); };
             codes->AddChild(kept);
@@ -602,7 +602,7 @@ void StoreWindow::RebuildAccount() {
         }
         if (!p.twoFactor && !twoFactorSetup_.secret.empty()) {
             tfa->AddChild(Theme::Text("usA.s.setup", Tr("Add this key to your authenticator app, then enter the code it shows:"), 13.0f));
-            tfa->AddChild(Theme::Text("usA.s.secret", twoFactorSetup_.secret, 16.0f, FontWeight::Bold, Theme::TextPrimary, "monospace"));
+            tfa->AddChild(Theme::Text("usA.s.secret", twoFactorSetup_.secret, 16.0f, FontWeight::Bold, Theme::TextPrimary, Theme::Face::Mono));
             auto openApp = Theme::Button("usA.s.openApp", Tr("Open in the authenticator app"), 220, Theme::ButtonKind::Ghost);
             openApp->onClick = [this]() { OpenURL(twoFactorSetup_.otpauthUrl); };
             tfa->AddChild(openApp);

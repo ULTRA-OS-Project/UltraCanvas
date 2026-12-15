@@ -1,6 +1,8 @@
 // Apps/UltraStore/ui/StoreWindow.cpp
 // The shell, the pages and the app page after the shop design; the jobs are
 // in StoreJobs.cpp, the settings page in StoreSettingsPage.cpp.
+// Version: 0.7.1 - the theme's type: the sizes of the cards, the wordmark and the search pill through Theme::Pt, the
+//                  checkboxes and the report's text area at the theme's body size (StoreTheme.h 0.4.0)
 // Version: 0.7.0 - a dark look: the shell, the cards, the hero, the pills and the status line take the look in force and follow a change
 // Version: 0.6.2 - Open starts the app on its runtime layer (PlanLaunch)
 // Version: 0.6.1 - Report a problem on the app page, the outcome of a report
@@ -195,10 +197,10 @@ CardStyle CardStyleFor(float radius = Theme::kCardRadius, float padding = Theme:
     style.iconSize = iconSize;
     style.iconGap = 14.0f;
     style.titleFont.fontFamily = Theme::kDisplayFont;
-    style.titleFont.fontSize = 17.0;
+    style.titleFont.fontSize = Theme::Pt(17.0f);
     style.titleFont.fontWeight = FontWeight::Bold;
-    style.subtitleFont.fontFamily = Theme::kBodyFont;
-    style.subtitleFont.fontSize = 13.0;
+    style.subtitleFont.fontFamily = Theme::Family(Theme::Face::Body);
+    style.subtitleFont.fontSize = Theme::Pt(13.0f);
     style.titleColor = Theme::TextPrimary();
     style.subtitleColor = Theme::TextSecondary();
     return style;
@@ -321,7 +323,7 @@ void StoreWindow::BuildHeader() {
     UltraCanvasThemeFollow::Style(logoButton_, "style", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
         ButtonStyle s = Theme::ButtonStyleFor(Theme::ButtonKind::Ghost, 48);
         s.fontFamily = Theme::kDisplayFont;
-        s.fontSize = 21.0f;
+        s.fontSize = Theme::Pt(21.0f);
         s.fontWeight = FontWeight::Bold;
         s.normalTextColor = s.hoverTextColor = s.pressedTextColor = Theme::TextPrimary();
         s.useIconAsMask = false;   // the app icon in its own colours under either look
@@ -361,8 +363,7 @@ void StoreWindow::BuildHeader() {
     // The search pill: it fills the middle, and turns Discover into the
     // results while it holds text.
     searchInput_ = Theme::Pin(CreateTextInput("usSearch", 0, 0, 240, Theme::kControlHeight + 4));
-    Theme::SearchLook(searchInput_);
-    searchInput_->SetFontSize(15.0f);
+    Theme::SearchLook(searchInput_, 15.0f);
     searchInput_->SetPlaceholder(Tr("Search apps, publishers, tags"));
     searchInput_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     // The pill gives way first when the labels around it are long (a
@@ -537,11 +538,9 @@ void StoreWindow::BuildShell() {
             auto group = Theme::Column("usC.more", Theme::kInnerGap);
             group->AddChild(Theme::Eyebrow("usC.more.title", Tr("More")));
             openSourceBox_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usC.oss", 0, 0, 200, 32, Tr("Open source only")));
-            openSourceBox_->SetFont(Theme::kBodyFont, 14.0f);
             openSourceBox_->onStateChanged = [this](CheckedState, CheckedState) { RebuildCategories(); };
             group->AddChild(openSourceBox_);
             hideInstalledBox_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usC.hide", 0, 0, 200, 32, Tr("Hide installed")));
-            hideInstalledBox_->SetFont(Theme::kBodyFont, 14.0f);
             hideInstalledBox_->onStateChanged = [this](CheckedState, CheckedState) { RebuildCategories(); };
             group->AddChild(hideInstalledBox_);
             aside->AddChild(group);
@@ -1139,7 +1138,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeWhyStrip() {
         auto tile = Theme::Surface("usWhy." + std::to_string(n++), 6.0f, Theme::PanelSoft);
         tile->SetElementSize(CSSLayout::Dimension::Px(Theme::kCardWidth - 40.0f), CSSLayout::Dimension::Auto());
         tile->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-        tile->AddChild(Theme::Text("usWhy." + std::to_string(n) + ".title", r.title, 16.0f, FontWeight::Bold, Theme::TextPrimary, Theme::kDisplayFont));
+        tile->AddChild(Theme::Text("usWhy." + std::to_string(n) + ".title", r.title, 16.0f, FontWeight::Bold, Theme::TextPrimary, Theme::Face::Display));
         tile->AddChild(Theme::Text("usWhy." + std::to_string(n) + ".text", r.text, 13.0f, FontWeight::Normal, Theme::TextBody));
         grid->AddChild(tile);
     }
@@ -1149,7 +1148,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeWhyStrip() {
 
 std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeCodeRow() {
     auto surface = Theme::Surface("usCode", Theme::kInnerGap, Theme::PanelSoft);
-    surface->AddChild(Theme::Text("usCode.title", Tr("Have a partner or discount code?"), 16.0f, FontWeight::Bold, Theme::TextPrimary, Theme::kDisplayFont));
+    surface->AddChild(Theme::Text("usCode.title", Tr("Have a partner or discount code?"), 16.0f, FontWeight::Bold, Theme::TextPrimary, Theme::Face::Display));
     surface->AddChild(Theme::Caption("usCode.hint", TrF("A code from a partner's QR code or page, or a discount code: the prices show what it takes off, for {0} days, and the partner is credited when you buy.", StoreSettings::kCodeDays)));
     auto row = Theme::Row("usCode.row", Theme::kInnerGap, true);
     codeInput_ = Theme::Pin(CreateTextInput("usCode.input", 0, 0, 220, Theme::kControlHeight));
@@ -1620,7 +1619,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeAppRow(const AppListing& 
     auto card = Theme::Pin(CreateCard(id, std::to_string(number) + "   " + app.name, line));
     CardLook(card, []() {
         CardStyle style = CardStyleFor(Theme::kRowRadius, 12.0f, 44.0f);
-        style.titleFont.fontSize = 16.0;
+        style.titleFont.fontSize = Theme::Pt(16.0f);
         style.gap = 0.0f;
         return style;
     });
@@ -1652,7 +1651,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeAppLink(const AppListing&
     auto card = Theme::Pin(CreateCard(id, app.name, line));
     CardLook(card, []() {
         CardStyle style = CardStyleFor(Theme::kRowRadius, 8.0f, 40.0f);
-        style.titleFont.fontSize = 14.0;
+        style.titleFont.fontSize = Theme::Pt(14.0f);
         style.borderWidth = 0.0f;
         style.gap = 0.0f;
         return style;
@@ -1808,7 +1807,7 @@ void StoreWindow::RebuildDetails() {
                 reportText_->SetWordWrap(true);
                 reportText_->SetShowLineNumbers(false);
                 reportText_->SetHighlightSyntax(false);
-                reportText_->SetFontSize(12.0f);
+                Theme::TypeSize(reportText_);
                 Theme::Fill(reportText_, Theme::Field);
                 Theme::Frame(reportText_, 1.0f, Theme::FieldBorder, 4.0f);
                 reportForm_->AddChild(reportText_);

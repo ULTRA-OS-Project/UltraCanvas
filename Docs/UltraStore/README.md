@@ -688,8 +688,16 @@ build found different, is [`WebstoreBrief.md`](WebstoreBrief.md).
 opens the window; `Apps/UltraStore/ui/`. It follows the UltraStore shop
 design (the canvas *UltraStore Shop Design*, 2026-11-05): a white ground,
 ink text, the UltraStore blue of the app icon as the one accent, Manrope
-for display text over Inter for body text (both in `media/fonts`), 20 px
-card corners, pill buttons and chips (`StoreTheme.h`). A header carries
+for display text (in `media/fonts`), 20 px card corners, pill buttons and
+chips (`StoreTheme.h`). Its type follows the theme
+(`Docs/UltraCanvas/UltraCanvasTheme.md`): every text but the display text
+is in the theme's interface font - the desktop's, or `Appearance.conf`'s -
+and a size is the design's CSS pixels made the theme's points by
+`Theme::Pt`: the design's 14 px body is the theme's `Body`, the size of
+every field and menu on the machine under its text scale, and each other
+size keeps its proportion to it (a 36 px title is 2.57 of the body). A size
+is never written as points, and a text is set again when the desktop's
+font, its size or the text scale changes. A header carries
 the wordmark (the way home), the sections as pills - Discover, Categories,
 Installed, Updates with its count - the search pill, Refresh, *Sign in*
 (the person's initials and name once signed in; the pill is there when the
