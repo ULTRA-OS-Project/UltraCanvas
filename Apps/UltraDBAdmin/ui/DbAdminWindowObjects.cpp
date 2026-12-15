@@ -5,6 +5,7 @@
 // as SQL), the Search tab and the SQL log under the tabs, and the console's
 // saved snippets; DbAdminWindowSchema.cpp has Relations, Routines and Server. DbAdminWindow.cpp has the rest; DbAdminWindow.h says what
 // the window is.
+// Version: 0.2.1 - the SQL log marks Browse's own session (Browse)
 // Version: 0.2.0 - the tree menu leads to Relations, Routines and Server
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -1175,8 +1176,11 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildLogPanel() {
 std::string DbAdminWindow::ConnectionLabel(const std::string& registered) const {
     const ConnectionSpec* spec = store_.Find(ConnectionIdOf(registered));
     if (!spec) return registered;
-    const bool console = registered.size() > 8 && registered.compare(registered.size() - 8, 8, ".console") == 0;
-    return spec->name + (console ? " (SQL)" : "");
+    auto endsWith = [&](const std::string& tail) {
+        return registered.size() > tail.size() &&
+               registered.compare(registered.size() - tail.size(), tail.size(), tail) == 0;
+    };
+    return spec->name + (endsWith(".console") ? " (SQL)" : endsWith(".browse") ? " (Browse)" : "");
 }
 
 void DbAdminWindow::RefreshLog() {

@@ -66,13 +66,20 @@
 // Nothing is painted by hand: UltraCanvasTreeView, UltraCanvasListView over
 // the models in DbAdminModels, UltraCanvasTextArea.
 //
-// No database call is made on the UI thread. The tree, Browse and Structure
-// queue theirs on one worker (JobQueue), on the connection's own session;
-// the SQL console runs on its own thread (SqlRunner) on a second session
-// (ConsoleName), so a long script holds up neither. Results come back through
+// No database call is made on the UI thread. The tree and Structure queue
+// theirs on one worker (JobQueue), on the connection's own session; Browse's
+// pages and row count run on UltraDatabase's workers (UltraDb_RunAsync) on a
+// session of their own (BrowseName), one after another in the order asked
+// for, and a page or a count no longer wanted - another page, sort, filter
+// or table asked for meanwhile, the table closed - is cancelled: dropped
+// while it waits, stopped while it runs. The SQL console runs on its own
+// thread (SqlRunner) on a third session (ConsoleName), so a long script
+// holds up none of them. Results come back through
 // PostToUIThread, guarded by a token that dies with the window. A result for
 // something no longer shown - another table was picked meanwhile - is
 // recognised by its generation number and dropped.
+// Version: 0.8.0 - Browse's pages and count on UltraDatabase's workers, on a session of their own,
+//                 the ones no longer wanted cancelled
 // Version: 0.7.0 - the Documents tab's Export and Import
 // Version: 0.6.0 - SQL Server connections; the Documents tab for MongoDB collections
 // Version: 0.5.0 - the Server tab's monitor charts; completion in the SQL editor; data compare;
@@ -177,6 +184,13 @@ private:
     // thread afterwards, unless the window has gone. `work` must not touch
     // the window: it captures what it needs by value.
     void Background(std::function<std::function<void()>()> work);
+    // `work` in `session`'s line on UltraDatabase's workers (UltraDb_RunAsync);
+    // `apply` gets its result on the UI thread, while the window lives. `work`
+    // must not touch the window: it may outlive it. The handle, to cancel.
+    UltraDbHandle RunOnSession(const std::string& session, std::function<UltraDbResult()> work,
+                               std::function<void(const UltraDbResult&)> apply);
+    // Cancel the page and count still asked for; none is wanted any more.
+    void CancelBrowseQueries();
     void SetStatus(const std::string& text, bool error = false);
 
     // ===== CONNECTIONS AND THE TREE =====
@@ -600,6 +614,9 @@ private:
     bool pageLoading_ = false;
     uint64_t objectGen_ = 0;
     uint64_t viewGen_ = 0;
+    uint64_t pageSeq_ = 0;               // the page asked for last; an older answer is dropped
+    UltraDbHandle pageQuery_ = UltraDbInvalidHandle;    // that page's, until it is answered
+    UltraDbHandle countQuery_ = UltraDbInvalidHandle;   // the row count's, until it is answered
 
     // SQL
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> sqlEditor_;

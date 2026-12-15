@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminConnections.cpp
+// Version: 0.7.0 - BrowseName, registered and closed with the others
 // Version: 0.6.0 - SQL Server connections (EngineOf)
 // Version: 0.5.0 - relay connections (UltraDatabaseRelay.h); without a vault, secrets in memory
 // Version: 0.4.0 - SSH tunnels: the bastion in the list, its secrets in the vault
@@ -151,6 +152,10 @@ std::string ConsoleName(const ConnectionSpec& spec) {
     return RegisteredName(spec) + ".console";
 }
 
+std::string BrowseName(const ConnectionSpec& spec) {
+    return RegisteredName(spec) + ".browse";
+}
+
 std::string DatabaseSessionName(const ConnectionSpec& spec, const std::string& database) {
     return RegisteredName(spec) + ".db." + database;
 }
@@ -159,7 +164,7 @@ std::string ConnectionIdOf(const std::string& registeredName) {
     static const std::string prefix = "ultradbadmin.";
     if (registeredName.rfind(prefix, 0) != 0) return std::string();
     // An id holds no dot ("c" and hex digits): what follows one is the
-    // session's - ".console", ".db.<database>".
+    // session's - ".console", ".browse", ".db.<database>".
     std::string id = registeredName.substr(prefix.size());
     const size_t dot = id.find('.');
     if (dot != std::string::npos) id.resize(dot);
@@ -329,6 +334,7 @@ bool ConnectionStore::Remove(const std::string& id, std::string& error) {
     }
     UltraDb_CloseConnection(RegisteredName(*it));
     UltraDb_CloseConnection(ConsoleName(*it));
+    UltraDb_CloseConnection(BrowseName(*it));
     CloseDatabaseSessions(*it);
     specs_.erase(it);
     return Save(error);
@@ -383,8 +389,9 @@ UltraDbResult RegisterSession(const ConnectionSpec& spec, const std::string& nam
 UltraDbResult ConnectionStore::Register(const ConnectionSpec& spec) const {
     CloseDatabaseSessions(spec);
     UltraDbResult result = RegisterSession(spec, RegisteredName(spec));
+    if (result) result = RegisterSession(spec, ConsoleName(spec));
     if (!result) return result;
-    return RegisterSession(spec, ConsoleName(spec));
+    return RegisterSession(spec, BrowseName(spec));
 }
 
 UltraDbResult ConnectionStore::RegisterDatabase(const ConnectionSpec& spec, const std::string& database,

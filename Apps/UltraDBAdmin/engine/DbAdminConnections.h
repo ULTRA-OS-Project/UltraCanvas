@@ -8,6 +8,7 @@
 // its user and its host key (the fingerprint the user trusted) are kept in
 // the list; the SSH password or private key, and the key's passphrase, in
 // the vault beside the database password (UltraDatabaseTunnel.h).
+// Version: 0.6.0 - BrowseName: Browse's pages on a session of their own
 // Version: 0.5.0 - Microsoft SQL Server and MongoDB connections; IsSqlServer, IsMongo
 // Version: 0.4.0 - SSH tunnels
 // Version: 0.3.0 - MySQL / MariaDB connections; EngineOf
@@ -83,8 +84,16 @@ struct ConnectionSpec {
 SqlEngine EngineOf(const ConnectionSpec& spec);
 
 // The name a spec is registered under in UltraDatabase: the session the
-// tree, Browse and Structure use.
+// tree, Structure, the edits and the operations use.
 std::string RegisteredName(const ConnectionSpec& spec);
+
+// A session of Browse's own: its pages and its row count, run on
+// UltraDatabase's workers (UltraDb_RunAsync) in this session's line. On a
+// session of its own a page never runs inside a transaction of the window's
+// - an edit being saved, an import - a page no longer wanted is cancelled
+// without stopping anything else, and a long operation does not hold up
+// paging.
+std::string BrowseName(const ConnectionSpec& spec);
 
 // A second session to the same database, the SQL console's own. A script
 // that runs for minutes holds its session (the drivers serialise each
@@ -98,8 +107,8 @@ std::string ConsoleName(const ConnectionSpec& spec);
 // RegisteredName.
 std::string DatabaseSessionName(const ConnectionSpec& spec, const std::string& database);
 
-// The connection id a registered name - RegisteredName's, ConsoleName's or
-// DatabaseSessionName's -
+// The connection id a registered name - RegisteredName's, ConsoleName's,
+// BrowseName's or DatabaseSessionName's -
 // is for; "" for a name that is not the app's. The SQL log's filter.
 std::string ConnectionIdOf(const std::string& registeredName);
 
@@ -149,9 +158,9 @@ public:
     // connection until its last call returns).
     bool Remove(const std::string& id, std::string& error);
 
-    // Register (or re-register) the spec with UltraDatabase under both its
-    // names (RegisteredName, ConsoleName), so they can be queried. Opens
-    // neither: the first query does. Re-registering is safe at any time: a
+    // Register (or re-register) the spec with UltraDatabase under its names
+    // (RegisteredName, ConsoleName, BrowseName), so they can be queried.
+    // Opens none: the first query does. Re-registering is safe at any time: a
     // query running on the old settings finishes on them, and the next one
     // opens a session with the new.
     UltraDbResult Register(const ConnectionSpec& spec) const;

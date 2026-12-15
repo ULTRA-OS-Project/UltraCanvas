@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
+// Version: 0.5.0 - Browse's pages and count on UltraDatabase's workers (RunOnSession), on its own session
 // Version: 0.4.1 - the empty window and a new connection name SQL Server and MongoDB
 // Version: 0.4.0 - the relay: its sign-in, a ticket brought back to the page
 // Version: 0.3.0 - tabs of open objects, the tree's operations, Search, the SQL log, Run statement,
@@ -67,6 +68,13 @@ DbAdminWindow::~DbAdminWindow() {
     }
     if (logObserver_) UltraDb_RemoveStatementObserver(logObserver_);
     alive_.reset();
+    // Browse's page and count: stopped, and waited for a moment, so none is
+    // still in a driver while the program ends (their work holds nothing of
+    // the window's).
+    const UltraDbHandle page = pageQuery_, count = countQuery_;
+    CancelBrowseQueries();
+    for (const UltraDbHandle h : {page, count})
+        if (h != UltraDbInvalidHandle) UltraDb_WaitAsync(h, 2000);
     jobs_.Stop();
     runners_.clear();
 }
@@ -777,6 +785,29 @@ void DbAdminWindow::Background(std::function<std::function<void()>()> work) {
     });
 }
 
+UltraDbHandle DbAdminWindow::RunOnSession(const std::string& session, std::function<UltraDbResult()> work,
+                                          std::function<void(const UltraDbResult&)> apply) {
+    std::weak_ptr<char> alive = alive_;
+    auto answer = [alive, apply](UltraDbResult result) {
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app || alive.expired()) return;
+        app->PostToUIThread([alive, apply, result = std::move(result)]() {
+            if (!alive.expired()) apply(result);
+        });
+    };
+    UltraDbResult error;
+    const UltraDbHandle h = UltraDb_RunAsync(session, std::move(work), answer, &error);
+    if (h == UltraDbInvalidHandle) apply(error);   // nothing started: say so now, on this thread
+    return h;
+}
+
+void DbAdminWindow::CancelBrowseQueries() {
+    for (UltraDbHandle* h : {&pageQuery_, &countQuery_}) {
+        if (*h != UltraDbInvalidHandle) UltraDb_CancelAsync(*h);
+        *h = UltraDbInvalidHandle;
+    }
+}
+
 void DbAdminWindow::SetStatus(const std::string& text, bool error) {
     if (!statusLabel_) return;
     statusLabel_->SetText(OneLine(text));
@@ -1281,6 +1312,7 @@ void DbAdminWindow::RefreshSelected() {
 
 void DbAdminWindow::ClearObject(const std::string& message) {
     FinishCellEdit(false);
+    CancelBrowseQueries();
     ++objectGen_;
     ++viewGen_;
     objectConnectionId_.clear();
@@ -1376,7 +1408,9 @@ void DbAdminWindow::ApplyTable(uint64_t generation, const UltraDbResult& result,
     structureInfo_->SetText(info);
     structureInfoText_ = info;
 
-    pager_ = std::make_shared<TablePager>(RegisteredName(*store_.Find(objectConnectionId_)), table, kPageSize,
+    // On Browse's own session: its pages never run inside the window's
+    // transactions, and one no longer wanted is cancelled alone.
+    pager_ = std::make_shared<TablePager>(BrowseName(*store_.Find(objectConnectionId_)), table, kPageSize,
                                           spec ? EngineOf(*spec) : SqlEngine::Sqlite);
     edits_ = EditBuffer(table);
     if (activeTab_ >= 0) openTabs_[static_cast<size_t>(activeTab_)].loaded = true;
@@ -1420,12 +1454,19 @@ void DbAdminWindow::LoadPage(size_t page) {
     pageLoading_ = true;
     UpdateBrowseBar();
     const uint64_t generation = viewGen_;
+    const uint64_t seq = ++pageSeq_;
     std::shared_ptr<const TablePager> pager = pager_;
-    Background([this, pager, page, generation]() -> std::function<void()> {
-        UltraDbResultSet rows;
-        const UltraDbResult result = pager->LoadPage(page, rows);
-        return [this, generation, page, result, rows]() { ApplyPage(generation, page, result, rows); };
-    });
+    // The page asked for before is not wanted any more: still waiting, it
+    // never runs; running, it is stopped.
+    if (pageQuery_ != UltraDbInvalidHandle) UltraDb_CancelAsync(pageQuery_);
+    auto rows = std::make_shared<UltraDbResultSet>();
+    pageQuery_ = RunOnSession(
+        pager->Connection(), [pager, page, rows]() { return pager->LoadPage(page, *rows); },
+        [this, generation, page, seq, rows](const UltraDbResult& result) {
+            if (seq != pageSeq_) return;   // a later page was asked for: this one was cancelled or is stale
+            pageQuery_ = UltraDbInvalidHandle;
+            ApplyPage(generation, page, result, std::move(*rows));
+        });
 }
 
 void DbAdminWindow::ApplyPage(uint64_t generation, size_t page, const UltraDbResult& result, UltraDbResultSet rows) {
@@ -1467,11 +1508,15 @@ void DbAdminWindow::CountRows() {
     UpdateBrowseBar();
     const uint64_t generation = ++countGen_;
     std::shared_ptr<const TablePager> pager = pager_;
-    Background([this, pager, generation]() -> std::function<void()> {
-        int64_t rows = 0;
-        const UltraDbResult result = pager->CountRows(rows);
-        return [this, generation, result, rows]() { ApplyCount(generation, result, rows); };
-    });
+    if (countQuery_ != UltraDbInvalidHandle) UltraDb_CancelAsync(countQuery_);   // an older filter's
+    auto rows = std::make_shared<int64_t>(0);
+    countQuery_ = RunOnSession(
+        pager->Connection(), [pager, rows]() { return pager->CountRows(*rows); },
+        [this, generation, rows](const UltraDbResult& result) {
+            if (generation != countGen_) return;   // a later count was asked for
+            countQuery_ = UltraDbInvalidHandle;
+            ApplyCount(generation, result, *rows);
+        });
 }
 
 void DbAdminWindow::ApplyCount(uint64_t generation, const UltraDbResult& result, int64_t rows) {
