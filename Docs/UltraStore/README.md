@@ -689,15 +689,27 @@ opens the window; `Apps/UltraStore/ui/`. It follows the UltraStore shop
 design (the canvas *UltraStore Shop Design*, 2026-11-05): a white ground,
 ink text, the UltraStore blue of the app icon as the one accent, Manrope
 for display text (in `media/fonts`), 20 px card corners, pill buttons and
-chips (`StoreTheme.h`). Its type follows the theme
+chips (`StoreTheme.h`). Its type and its sizes follow the theme
 (`Docs/UltraCanvas/UltraCanvasTheme.md`): every text but the display text
 is in the theme's interface font - the desktop's, or `Appearance.conf`'s -
-and a size is the design's CSS pixels made the theme's points by
-`Theme::Pt`: the design's 14 px body is the theme's `Body`, the size of
-every field and menu on the machine under its text scale, and each other
-size keeps its proportion to it (a 36 px title is 2.57 of the body). A size
-is never written as points, and a text is set again when the desktop's
-font, its size or the text scale changes. A header carries
+and the design's 14 px body is the theme's `Body`, the size of every field
+and menu on the machine under its text scale. `Theme::Unit()` is one pixel
+of the design in the window's pixels at that size (12/14 under a 9 pt
+desktop font, 16/14 under a 12 pt one, half as much again at a text scale
+of 1.5), and every number of the design reaches the framework through it:
+`Theme::Pt` for a font size, `Theme::Px` for a length - a pill's height, a
+card's width and padding, a gap, an icon - or a helper of `StoreTheme.h`,
+which all take the design's pixels. So the window is the design at any
+text size: a larger text never meets a control made for a smaller one.
+When the unit changes while the window is open (the desktop's font size,
+its text scale), the texts are set again and the shell is built again at
+the new one, on the page that was open (`StoreWindow::RebuildShell`; a
+form's typed, unsaved text does not survive it). The first window is the
+design's 1180 x 760 at the unit in force, never more than the screen; its
+least size is the design's 900 x 560 at it, never more than 1280 x 720.
+The web store pins the unit at 1 and Inter as the body face
+(`Theme::UnitPin`, `Theme::BodyFontPin`): a browser has no desktop font or
+text size, and its runtime carries Manrope and Inter alone. A header carries
 the wordmark (the way home), the sections as pills - Discover, Categories,
 Installed, Updates with its count - the search pill, Refresh, *Sign in*
 (the person's initials and name once signed in; the pill is there when the

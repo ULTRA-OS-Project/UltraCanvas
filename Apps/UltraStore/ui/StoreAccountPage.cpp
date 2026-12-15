@@ -7,6 +7,7 @@
 // data - every section asking the account service (Account.h) on a thread
 // and drawing what it answers. The header's pill is "Sign in" until the
 // store is signed in, then the person's initials and name.
+// Version: 0.1.2 - the fields' sizes in the design's unit (StoreTheme.h 0.5.0, Px)
 // Version: 0.1.1 - a dark look: the colours are the theme header's functions, the About field follows the look
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -55,7 +56,7 @@ std::string SectionTitle(const std::string& section) {
 std::shared_ptr<UltraCanvasContainer> FieldRow(const std::string& id, const std::string& label, const std::shared_ptr<UltraCanvasUIElement>& control) {
     auto row = Theme::Row(id, Theme::kGap);
     auto text = Theme::Text(id + ".label", label, 12.0f);
-    text->SetElementSize(CSSLayout::Dimension::Px(180), CSSLayout::Dimension::Auto());
+    text->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(180)), CSSLayout::Dimension::Auto());
     row->AddChild(text);
     row->AddChild(Theme::Pin(control));
     return row;
@@ -69,7 +70,9 @@ std::shared_ptr<UltraCanvasContainer> Stack(const std::string& id, const std::st
 }
 
 std::shared_ptr<UltraCanvasTextInput> Input(const std::string& id, const std::string& placeholder, float width = 360.0f, bool password = false) {
-    auto input = Theme::Pin(password ? CreatePasswordInput(id, 0, 0, width, Theme::kControlHeight) : CreateTextInput(id, 0, 0, width, Theme::kControlHeight));
+    width = Theme::Px(width);   // the design's pixels
+    const float height = Theme::Px(Theme::kControlHeight);
+    auto input = Theme::Pin(password ? CreatePasswordInput(id, 0, 0, width, height) : CreateTextInput(id, 0, 0, width, height));
     input->SetPlaceholder(placeholder);
     return input;
 }
@@ -177,7 +180,7 @@ void StoreWindow::RebuildSignIn() {
 
     // The brand panel: what the account is for.
     auto brand = Theme::Surface("usSI.brand", Theme::kGap, Theme::AccentFaint);
-    brand->SetElementSize(CSSLayout::Dimension::Px(380), CSSLayout::Dimension::Auto());
+    brand->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(380)), CSSLayout::Dimension::Auto());
     brand->layoutItem.SetFlexShrink(0);
     brand->AddChild(Theme::Eyebrow("usSI.brand.eyebrow", Tr("UltraStore")));
     brand->AddChild(Theme::Display("usSI.brand.title", Tr("One account for every shop of UltraStore")));
@@ -209,7 +212,7 @@ void StoreWindow::RebuildSignIn() {
         siPassword_ = Input("usSI.password", Tr("at least 12 characters"), 360.0f, true);
         form->AddChild(Stack("usSI.passwordRow", Tr("Password"), siPassword_));
         auto where = Theme::Row("usSI.where", Theme::kGap, true);
-        siCountry_ = Theme::Pin(CreateDropdown("usSI.country", 0, 0, 220, Theme::kControlHeight));
+        siCountry_ = Theme::Pin(CreateDropdown("usSI.country", 0, 0, Theme::Px(220), Theme::Px(Theme::kControlHeight)));
         for (const auto& c : kCountries) siCountry_->AddItem(Tr(c[1]), c[0]);
         siCountry_->SetSelectedIndex(0, false);
         where->AddChild(Stack("usSI.countryRow", Tr("Country"), siCountry_));
@@ -217,9 +220,9 @@ void StoreWindow::RebuildSignIn() {
         where->AddChild(Stack("usSI.yearRow", Tr("Year of birth"), siYear_));
         form->AddChild(where);
         form->AddChild(Theme::Caption("usSI.whereHint", Tr("The country sets VAT and the currency; the year is for age-rated games and videos and is never shown.")));
-        siConsent_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usSI.consent", 0, 0, 520, Theme::kControlHeight, Tr("I accept the terms of service and have read the privacy notice."), false));
+        siConsent_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usSI.consent", 0, 0, Theme::Px(520), Theme::Px(Theme::kControlHeight), Tr("I accept the terms of service and have read the privacy notice."), false));
         form->AddChild(siConsent_);
-        siMarketing_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usSI.marketing", 0, 0, 520, Theme::kControlHeight, Tr("Send me the release notes of apps I own and the deals of the month. One mail a month at most."), false));
+        siMarketing_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usSI.marketing", 0, 0, Theme::Px(520), Theme::Px(Theme::kControlHeight), Tr("Send me the release notes of apps I own and the deals of the month. One mail a month at most."), false));
         form->AddChild(siMarketing_);
         auto buttons = Theme::Row("usSI.buttons", Theme::kInnerGap, true);
         auto go = Theme::Button("usSI.continue", Tr("Continue"), 130, Theme::ButtonKind::Primary);
@@ -447,7 +450,7 @@ void StoreWindow::BuildAccountPage() {
     auto split = Theme::Row("usA.split", Theme::kSectionGap);
     split->layout.SetFlexAlignItems(CSSLayout::AlignItems::Start);
     accountRail_ = Theme::Column("usA.rail", 2.0f);
-    accountRail_->SetElementSize(CSSLayout::Dimension::Px(240), CSSLayout::Dimension::Auto());
+    accountRail_->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(240)), CSSLayout::Dimension::Auto());
     accountRail_->layoutItem.SetFlexShrink(0);
     split->AddChild(accountRail_);
     accountBody_ = Theme::Column("usA.body", Theme::kGap);
@@ -522,8 +525,8 @@ void StoreWindow::RebuildAccount() {
         form->AddChild(FieldRow("usA.p.countryRow", Tr("Country · private, sets VAT and currency"), apCountry_));
         apYear_ = Input("usA.p.year", "1990", 120.0f); apYear_->SetText(p.yearOfBirth ? std::to_string(p.yearOfBirth) : "");
         form->AddChild(FieldRow("usA.p.yearRow", Tr("Year of birth · private, for age ratings"), apYear_));
-        apAbout_ = Theme::Pin(std::make_shared<UltraCanvasTextArea>("usA.p.about", 0.0f, 72.0f));
-        apAbout_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(72.0f));
+        apAbout_ = Theme::Pin(std::make_shared<UltraCanvasTextArea>("usA.p.about", 0.0f, Theme::Px(72.0f)));
+        apAbout_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::Px(72.0f)));
         apAbout_->SetWordWrap(true); apAbout_->SetShowLineNumbers(false); apAbout_->SetHighlightSyntax(false); Theme::TypeSize(apAbout_);
         Theme::Fill(apAbout_, Theme::Field); Theme::Frame(apAbout_, 1.0f, Theme::FieldBorder, 4.0f);
         apAbout_->SetText(p.about, false);
@@ -753,7 +756,7 @@ void StoreWindow::RebuildAccount() {
             if (std::string(key) == "security") {
                 row->AddChild(Theme::Caption(id + ".v", Tr("Always by email")));
             } else {
-                auto drop = Theme::Pin(CreateDropdown(id + ".drop", 0, 0, 220, Theme::kControlHeight));
+                auto drop = Theme::Pin(CreateDropdown(id + ".drop", 0, 0, Theme::Px(220), Theme::Px(Theme::kControlHeight)));
                 int selected = 0, i = 0;
                 for (const char* option : {"email", "email_and_devices", "devices", "monthly_email", "off"}) {
                     drop->AddItem(NotificationWord(option), option);
@@ -802,10 +805,10 @@ void StoreWindow::RebuildAccount() {
     } else if (accountSection_ == "privacy") {
         accountBody_->AddChild(Theme::Caption("usA.v.lead", Tr("What the account keeps, where, and how to take it with you or end it.")));
         auto keep = Theme::Surface("usA.v.keep", Theme::kInnerGap);
-        auto history = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usA.v.history", 0, 0, 600, Theme::kControlHeight,
+        auto history = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usA.v.history", 0, 0, Theme::Px(600), Theme::Px(Theme::kControlHeight),
                                                                       Tr("Listening and watch history on the account (off: each machine keeps its own, mixes are computed there)"), p.settings.historyOnAccount));
         keep->AddChild(history);
-        auto publicProfile = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usA.v.public", 0, 0, 600, Theme::kControlHeight,
+        auto publicProfile = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usA.v.public", 0, 0, Theme::Px(600), Theme::Px(Theme::kControlHeight),
                                                                             Tr("Public profile: reviews, comments and shared playlists show the name and the handle"), p.settings.publicProfile));
         keep->AddChild(publicProfile);
         auto save = Theme::Button("usA.v.save", Tr("Save"), 90, Theme::ButtonKind::Primary);

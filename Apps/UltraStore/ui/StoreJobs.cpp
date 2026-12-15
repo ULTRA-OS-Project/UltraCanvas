@@ -3,6 +3,7 @@
 // and posts progress and the outcome to the UI thread; the Downloads panel
 // shows the queue. The engine and the client are touched by the worker only
 // while a job runs and by the UI thread only while none does.
+// Version: 0.5.2 - a queued job's card and bar in the design's unit (StoreTheme.h 0.5.0, Px)
 // Version: 0.5.1 - a dark look: a queued job's card and its bar take the look in force and follow a change
 // Version: 0.5.0 - the refresh fetches the outcome of the reports sent
 // Version: 0.4.0 - the refresh syncs the licences (renewals, licences taken back)
@@ -451,13 +452,13 @@ void StoreWindow::RebuildQueuePanel() {
         // The theme's card in a tighter shape, and again when the look changes.
         UltraCanvasThemeFollow::Style(card, "style", [](UltraCanvasCard& c, const UltraCanvasTheme& theme) {
             CardStyle style = CardStyle::FromTheme(theme, c.GetStyle());
-            style.padding = 8.0f;
-            style.cornerRadius = 6.0f;
+            style.padding = Theme::Px(8.0f);
+            style.cornerRadius = Theme::Px(6.0f);
             c.SetStyle(style);
         });
         e.statusLabel = card->GetSubtitleLabel();
 
-        auto gauge = Theme::Pin(CreateGaugeDiagramElement(id + ".bar", 0, 0, 0, 10));
+        auto gauge = Theme::Pin(CreateGaugeDiagramElement(id + ".bar", 0, 0, 0, Theme::Px(10)));
         gauge->SetMode(GaugeMode::LinearBar);
         gauge->SetMinValue(0.0);
         gauge->SetMaxValue(100.0);
@@ -470,7 +471,7 @@ void StoreWindow::RebuildQueuePanel() {
             g.SetTrackColor(Theme::Track());
             g.SetBackgroundColor(Theme::Look(Color(255, 255, 255), &ThemeRoles::raised));
         });
-        gauge->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(10));
+        gauge->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::Px(10)));
         if (e.state == QueueState::Running && e.fraction < 0.0) gauge->SetIndeterminate(true);
         else gauge->SetValue(e.state == QueueState::Done ? 100.0 : std::max(0.0, e.fraction) * 100.0);
         card->AddContent(gauge);

@@ -1,6 +1,7 @@
 // Apps/UltraStoreAdmin/ui/AdminWindow.cpp
 // The shell, the store's pages (Overview, Settings, Keys, Publish) and the
 // worker thread; the component form is in AdminComponentPage.cpp.
+// Version: 0.9.1 - the theme's type (AdminTheme.h 0.4.0)
 // Version: 0.9.0 - a dark look: the shell, the charts, the rows and the status line take the look in force and follow a change
 // Version: 0.8.0 - Settings > Display > Theme: System, Light or Dark for UltraStoreAdmin alone
 // Version: 0.7.0 - the Apps and components page
@@ -345,7 +346,7 @@ void AdminWindow::BuildOverviewPage() {
         surface->SetElementSize(CSSLayout::Dimension::Px(220), CSSLayout::Dimension::Auto());
         surface->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         surface->AddChild(Theme::Caption(id + ".title", title));
-        value = Theme::Text(id + ".value", "", 24.0f, FontWeight::Bold, Theme::TextPrimary, Theme::kDisplayFont);
+        value = Theme::Text(id + ".value", "", 24.0f, FontWeight::Bold, Theme::TextPrimary, Theme::Face::Display);
         surface->AddChild(value);
         sub = Theme::Caption(id + ".sub", "");
         surface->AddChild(sub);

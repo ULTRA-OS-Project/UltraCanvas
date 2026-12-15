@@ -1,8 +1,9 @@
 // Apps/UltraStore/web/WebStore.cpp
 // The web store's pages: Discover, Categories, an app's page, and the
 // catalog behind them (WebStore.h).
-// Version: 0.1.2 - the design's sizes as the theme's points (StoreTheme.h 0.4.0, Pt): they were a third larger
-//                  than drawn; Inter pinned as the body face, which the native store now takes from the theme
+// Version: 0.1.2 - the design's sizes as they are drawn (StoreTheme.h 0.5.0: the unit pinned at 1, a browser
+//                  having no desktop text size): the texts were a third larger; Inter pinned as the body face,
+//                  which the native store now takes from the theme, and the search field in it too
 // Version: 0.1.1 - the store's colours as functions (StoreTheme.h 0.3.0): a colour is called where
 //                  one is set, handed over uncalled where an element keeps it (a badge, a text)
 // Version: 0.1.0
@@ -172,9 +173,11 @@ WebStore::WebStore(UltraCanvasApplication& app, std::shared_ptr<UltraCanvasWindo
     if (!languages.empty()) lang_ = languages.front();
     downloadUrl_ = Platform::Option("store-download");
     contactUrl_ = Platform::Option("store-contact");
-    // The design's body face: a browser has no desktop font, and the runtime
-    // carries Manrope and Inter alone (StoreTheme.h, BodyFontPin).
+    // The design as it is drawn: a browser has no desktop font or text size
+    // to take (its zoom is the reader's scale), and the runtime carries
+    // Manrope and Inter alone (StoreTheme.h, BodyFontPin and UnitPin).
     Theme::BodyFontPin() = "Inter";
+    Theme::UnitPin() = 1.0f;
 }
 
 void WebStore::Start() {
@@ -416,8 +419,14 @@ void WebStore::BuildHeader() {
     header_->AddChild(nav);
 
     search_input_ = Theme::Pin(CreateTextInput("web.search", 0, 0, 240, Theme::kControlHeight + 4));
-    search_input_->SetStyle(Theme::SearchStyle(search_input_->GetStyle()));
-    search_input_->SetFontSize(Theme::Pt(15.0f));
+    {
+        // The field takes its font from the theme, whose family the runtime
+        // does not carry: the body face, as every text beside it.
+        TextInputStyle style = Theme::SearchStyle(search_input_->GetStyle());
+        style.fontStyle.fontFamily = Theme::Family(Theme::Face::Body);
+        style.fontStyle.fontSize = Theme::Pt(15.0f);
+        search_input_->SetStyle(style);
+    }
     search_input_->SetPlaceholder(Tr("Search apps"));
     search_input_->SetAccessibleName(Tr("Search apps"));
     search_input_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(200));

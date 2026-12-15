@@ -82,9 +82,12 @@ Publish.
 
 `ultrastoreadmin` alone, or `ultrastoreadmin --store <dir>` alone, opens
 the window on the store. It wears the store's look (the UltraStore shop
-design: a white ground, ink text, the UltraStore blue, Manrope over Inter,
-rounded surfaces and pill buttons - `AdminTheme.h`, the store's
-`StoreTheme.h` a notch denser) (the default store is
+design: a white ground, ink text, the UltraStore blue, Manrope for the
+headings, rounded surfaces and pill buttons - `AdminTheme.h`, the store's
+`StoreTheme.h` a notch denser; its type follows the theme as the store's
+does - every other text in the theme's interface font, a size the design's
+CSS pixels made the theme's points by `Theme::Pt`, the design's 14 px body
+the theme's `Body`) (the default store is
 `<data folder>/UltraStoreAdmin`, created on the first start). A sidebar
 (`UltraCanvasSidebarNavigation`) lists the store's pages and then every
 app and every runtime or library the database has, an item marked
