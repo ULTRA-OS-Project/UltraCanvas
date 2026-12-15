@@ -51,6 +51,14 @@
 // of its own over the picker (a bar) says where that is (SetCoveredArea),
 // and a corner the window reaches gives way to it.
 //
+// One monitor at a time: with several monitors a drag stays on the one it
+// began on - the rectangle stops at that monitor's edges, wherever the
+// pointer goes on - and the size label beside the rectangle keeps to that
+// monitor too: under the rectangle, or over it when the rectangle comes
+// near the monitor's bottom, or just inside its bottom edge when it fills
+// the monitor's height. The monitors are ListScreens', read at Open; a
+// lit window in Window mode places its label on the monitor its middle is on.
+//
 // Screen marks: SetScreenMarks puts a large label in the middle of each
 // rectangle it is given - a monitor's, numbered 1, 2, 3 - over the dimmed
 // screen, so a choice of monitor made in a window of the caller's beside the
@@ -60,6 +68,9 @@
 // Moved here from UltraSnip (Apps/UltraSnip/ui/UltraSnipOverlay.*,
 // UltraSnipCapture.*), which it serves along with ChatCube's screenshot
 // button. Docs: Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md
+// Version: 1.5.0 - a drag stays on the monitor it began on; the size label keeps to that
+//                  monitor, over the rectangle near its bottom (ScreenIndexAt, KeepInRect,
+//                  PlaceSizeLabel); it went by the whole desktop, off a shorter monitor's foot
 // Version: 1.4.0 - SetScreenMarks: a large number (or any short text) drawn in the middle of each
 //                  monitor of the dimmed screen, as display settings identify them - for a choice
 //                  of monitor made beside the picker (UltraSnip's Full screen with several)
@@ -76,7 +87,7 @@
 //                  for it while it is open: it answers after a key that no window had (the
 //                  Print Screen key through a hook), when the system leaves the keyboard elsewhere
 // Version: 1.0.0 - from UltraSnip's overlay 0.4.0 and its capture helpers
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASSCREENAREAPICKER_H
@@ -138,6 +149,22 @@ bool CropToRgba(const DesktopScreenImage& shot, const Rect2Di& area, ClipboardDi
 // topmost window under `point`; -1 when none is
 int TopmostWindowAt(const std::vector<ScreenAreaWindow>& windows, const Point2Di& point);
 
+// The index in `screens` of the monitor `point` is on; where it is on
+// none of them (the gap between two monitors of different sizes, which the
+// picker covers too), the nearest one. -1 when `screens` is empty.
+int ScreenIndexAt(const std::vector<Rect2Di>& screens, const Point2Di& point);
+
+// `point` moved the least way into `rect`: onto its last column or row
+// where it lies past it. As it is when `rect` is empty.
+Point2Di KeepInRect(const Point2Di& point, const Rect2Di& rect);
+
+// Where the size label (`width` x `height`) of the rectangle `hole` goes
+// on `screen`: centred under it with `gap` between; above it with the same
+// gap where there is no room under it before the screen's bottom; just
+// inside its bottom edge where there is room neither under nor over it.
+// Kept on the screen from side to side.
+Rect2Df PlaceSizeLabel(const Rect2Df& hole, float width, float height, const Rect2Df& screen, float gap);
+
 // The mouse pointer magnification glass: how large the square may be
 // (logical pixels) and how many times the screen's size it shows. The sizes
 // are UltraPaint's; the factor goes further (UltraPaint's ends at four, on
@@ -182,6 +209,9 @@ public:
         std::string text;
     };
     void SetMarks(std::vector<Mark> marks) { marks_ = std::move(marks); RequestRedraw(); }
+    // The monitors (logical coordinates): a drag stays on the one it began
+    // on, and the size label keeps to it. Empty: the whole element is one.
+    void SetScreens(std::vector<Rect2Di> screens) { screens_ = std::move(screens); }
     // Logical to physical pixels, for the size label
     void SetScale(float scale) { scale_ = scale; }
     // Where the hint line starts from the top (logical)
@@ -216,6 +246,10 @@ public:
 private:
     void DrawDim(IRenderContext* ctx, const Rect2Df& hole);
     void DrawPill(IRenderContext* ctx, const std::string& text, float centreX, float y, bool below);
+    // The size label of `hole`, on the monitor `screen` (logical)
+    void DrawSizeLabel(IRenderContext* ctx, const std::string& text, const Rect2Df& hole, const Rect2Df& screen);
+    // The monitor `point` is on, or the whole element where none are known
+    Rect2Di ScreenRectAt(const Point2Di& point) const;
     void DrawMarks(IRenderContext* ctx);
     int WindowUnder(const Point2Di& point) const;
     bool Finish(const Rect2Df& rect);
@@ -231,6 +265,8 @@ private:
     ScreenAreaMode mode_ = ScreenAreaMode::Rectangle;
     std::vector<Window> windows_;
     std::vector<Mark> marks_;
+    std::vector<Rect2Di> screens_;
+    Rect2Di dragScreen_;                // the monitor the drag began on
     float scale_ = 1.0f;
     float hintTop_ = 16.0f;
     bool dragging_ = false;
