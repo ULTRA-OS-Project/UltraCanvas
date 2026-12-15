@@ -76,7 +76,6 @@
   "Could not read \"{0}\".": "Nie można odczytać „{0}”.",
   "Could not replace \"{0}\": {1}": "Nie można zastąpić „{0}”: {1}",
   "Could not start {0}: {1}": "Nie można uruchomić {0}: {1}",
-  "Could not write \"{0}\".": "Nie można zapisać „{0}”.",
   "Dark": "Ciemny",
   "Databases": "Bazy danych",
   "default": "domyślne",

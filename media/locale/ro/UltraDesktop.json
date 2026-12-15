@@ -76,7 +76,6 @@
   "Could not read \"{0}\".": "Nu s-a putut citi „{0}”.",
   "Could not replace \"{0}\": {1}": "Nu s-a putut înlocui „{0}”: {1}",
   "Could not start {0}: {1}": "Nu s-a putut porni {0}: {1}",
-  "Could not write \"{0}\".": "Nu s-a putut scrie „{0}”.",
   "Dark": "Întunecat",
   "Databases": "Baze de date",
   "default": "implicit",

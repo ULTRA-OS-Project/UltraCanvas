@@ -76,7 +76,6 @@
   "Could not read \"{0}\".": "„{0}“ se nepodařilo přečíst.",
   "Could not replace \"{0}\": {1}": "„{0}“ se nepodařilo nahradit: {1}",
   "Could not start {0}: {1}": "{0} se nepodařilo spustit: {1}",
-  "Could not write \"{0}\".": "„{0}“ se nepodařilo zapsat.",
   "Dark": "Tmavý",
   "Databases": "Databáze",
   "default": "výchozí",

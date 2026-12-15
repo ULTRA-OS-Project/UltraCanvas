@@ -76,7 +76,6 @@
   "Could not read \"{0}\".": "Det gick inte att läsa ”{0}”.",
   "Could not replace \"{0}\": {1}": "Det gick inte att ersätta ”{0}”: {1}",
   "Could not start {0}: {1}": "Det gick inte att starta {0}: {1}",
-  "Could not write \"{0}\".": "Det gick inte att skriva ”{0}”.",
   "Dark": "Mörk",
   "Databases": "Databaser",
   "default": "standard",

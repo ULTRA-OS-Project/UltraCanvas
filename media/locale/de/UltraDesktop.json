@@ -96,7 +96,6 @@
   "Could not read \"{0}\".": "„{0}“ konnte nicht gelesen werden.",
   "Could not replace \"{0}\": {1}": "„{0}“ konnte nicht ersetzt werden: {1}",
   "Could not start {0}: {1}": "{0} konnte nicht gestartet werden: {1}",
-  "Could not write \"{0}\".": "„{0}“ konnte nicht geschrieben werden.",
   "Dark": "Dunkel",
   "Databases": "Datenbanken",
   "default": "Standard",

@@ -76,7 +76,6 @@
   "Could not read \"{0}\".": "Kohteen ”{0}” lukeminen epäonnistui.",
   "Could not replace \"{0}\": {1}": "Kohteen ”{0}” korvaaminen epäonnistui: {1}",
   "Could not start {0}: {1}": "Kohteen {0} käynnistäminen epäonnistui: {1}",
-  "Could not write \"{0}\".": "Kohteen ”{0}” kirjoittaminen epäonnistui.",
   "Dark": "Tumma",
   "Databases": "Tietokannat",
   "default": "oletus",

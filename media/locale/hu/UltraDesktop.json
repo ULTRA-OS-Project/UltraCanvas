@@ -76,7 +76,6 @@
   "Could not read \"{0}\".": "Nem sikerült olvasni: „{0}”.",
   "Could not replace \"{0}\": {1}": "Nem sikerült lecserélni: „{0}”: {1}",
   "Could not start {0}: {1}": "Nem sikerült elindítani: {0}: {1}",
-  "Could not write \"{0}\".": "Nem sikerült írni: „{0}”.",
   "Dark": "Sötét",
   "Databases": "Adatbázisok",
   "default": "alapértelmezett",

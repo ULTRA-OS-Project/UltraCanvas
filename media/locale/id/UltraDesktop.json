@@ -76,7 +76,6 @@
   "Could not read \"{0}\".": "Tidak dapat membaca \"{0}\".",
   "Could not replace \"{0}\": {1}": "Tidak dapat mengganti \"{0}\": {1}",
   "Could not start {0}: {1}": "Tidak dapat memulai {0}: {1}",
-  "Could not write \"{0}\".": "Tidak dapat menulis \"{0}\".",
   "Dark": "Gelap",
   "Databases": "Basis data",
   "default": "default",
