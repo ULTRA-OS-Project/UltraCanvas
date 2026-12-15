@@ -54,6 +54,7 @@ enum : uint8_t {
     RequestNodeInfo = 0x60,
     RemoveFailedNode = 0x61,
     IsFailedNode = 0x62,
+    ReplaceFailedNode = 0x63,
     GetRoutingInfo = 0x80,
 };
 }  // namespace Function

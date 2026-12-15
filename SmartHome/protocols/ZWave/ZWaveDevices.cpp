@@ -1,6 +1,6 @@
 // ZWaveDevices.cpp
-// Version: 1.0.0
-// Last Modified: 2026-12-14
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "ZWaveDevices.h"
@@ -323,11 +323,27 @@ public:
     std::string GetMode() const override { return Mode(Node()); }
     bool SetMode(const std::string& mode) override { return Send("setMode", {{"mode", mode}}); }
     std::vector<std::string> GetSupportedModes() const override {
-        if (Node().CommandClasses.count(CC::ThermostatMode)) return {"heat", "cool", "auto", "off"};
-        return {"heat"};   // a radiator valve with a setpoint only
+        const ZWaveNode node = Node();
+        if (!node.CommandClasses.count(CC::ThermostatMode)) return {"heat"};   // a radiator valve with a setpoint only
+        // The thermostat's own list once it has given it.
+        const ZWaveValue* v = Find(node, CC::ThermostatMode, 0);
+        if (v && v->ListItems.size() > 1) return v->ListItems;
+        return {"heat", "cool", "auto", "off"};
     }
-    std::string GetFanMode() const override { return "auto"; }
-    bool SetFanMode(const std::string&) override { return false; }
+    // Fan modes as ZWaveCC::ThermostatFanModeName names them ("auto",
+    // "low", "high", ...), "off" while the fan is stopped.
+    std::string GetFanMode() const override {
+        const ZWaveNode node = Node();
+        const ZWaveValue* v = Find(node, CC::ThermostatFanMode, 0);
+        if (v && v->IsSet && v->ListSelection >= 0 && v->ListSelection < static_cast<int>(v->ListItems.size())) {
+            return v->ListItems[v->ListSelection];
+        }
+        return "auto";
+    }
+    bool SetFanMode(const std::string& mode) override {
+        if (!Node().CommandClasses.count(CC::ThermostatFanMode)) return false;
+        return Send("setFanMode", {{"mode", mode}});
+    }
     bool IsRunning() const override {
         const ZWaveNode node = Node();
         const ZWaveValue* v = Find(node, CC::ThermostatOperatingState, 0);
@@ -346,7 +362,10 @@ public:
     }
 
 protected:
-    std::vector<std::string> Commands() const override { return {"setTargetTemp", "setMode"}; }
+    std::vector<std::string> Commands() const override {
+        if (Node().CommandClasses.count(CC::ThermostatFanMode)) return {"setTargetTemp", "setMode", "setFanMode"};
+        return {"setTargetTemp", "setMode"};
+    }
 
 private:
     static std::string Mode(const ZWaveNode& node) {

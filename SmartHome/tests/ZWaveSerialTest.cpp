@@ -6,8 +6,10 @@
 // from the Z-Wave specifications rather than against the code's own output.
 // The second runs the whole backend against a fake controller on a pseudo
 // terminal: start-up, the node list, an interview, a switch command, a report
-// a node sends on its own, and a sleeping node's wake-up. A pseudo terminal
-// is POSIX, so on Windows only the first half runs.
+// a node sends on its own, a sleeping node's wake-up, a thermostat's fan mode,
+// reading every configuration parameter a node lists, and a failed node
+// replaced by a new device. A pseudo terminal is POSIX, so on Windows only
+// the first half runs.
 //
 // Author: UltraCanvas Framework
 
@@ -16,6 +18,7 @@
 #include "ZWaveProtocol.h"
 #include "ZWaveSerialFrame.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -170,12 +173,62 @@ static void CodecTests() {
         framed.back() ^= 0xFF;
         Check(ZWaveCC::Unwrap(framed).empty(), "unwrap: CRC-16 with a bad checksum is dropped");
     }
+
+    // ---- thermostat fan mode and the supported lists ----
+    Check(ZWaveCC::ThermostatFanModeSet(3, false) == Bytes({0x44, 0x01, 0x03}), "fan mode set: high is 44 01 03");
+    Check(ZWaveCC::ThermostatFanModeSet(5, true) == Bytes({0x44, 0x01, 0x85}), "fan mode set: off keeps the mode in the low bits");
+    Check(ZWaveCC::ThermostatFanModeFromName("ON") == 1 && ZWaveCC::ThermostatFanModeFromName("autoHigh") == 2 &&
+              ZWaveCC::ThermostatFanModeFromName("off") == -1,
+          "fan mode names: on is low, any case; off is a flag, not a mode");
+    Check(ZWaveCC::ThermostatModeFromName("AutoChangeover") == 10, "thermostat mode names in any case");
+    {
+        ZWaveCC::Report r;
+        Check(ZWaveCC::ParseReport({0x44, 0x03, 0x83}, r) && r.What == ZWaveCC::Report::Kind::FanMode &&
+                  r.Mode == 3 && r.Off,
+              "fan mode report: high, switched off");
+        Check(ZWaveCC::ParseReport({0x44, 0x05, 0x2B}, r) && r.What == ZWaveCC::Report::Kind::ModesSupported &&
+                  r.Modes == Bytes({0, 1, 3, 5}),
+              "fan modes supported: auto, low, high, medium");
+        Check(ZWaveCC::ParseReport({0x40, 0x05, 0x0F, 0x08}, r) && r.What == ZWaveCC::Report::Kind::ModesSupported &&
+                  r.Modes == Bytes({0, 1, 2, 3, 11}),
+              "thermostat modes supported across two bitmask bytes");
+        Check(ZWaveCC::ParseReport({0x45, 0x03, 0x02}, r) && r.What == ZWaveCC::Report::Kind::FanState &&
+                  ZWaveCC::ThermostatFanStateName(static_cast<uint8_t>(r.Mode)) == "runningHigh",
+              "fan state report: running high");
+    }
+
+    // ---- configuration properties (version 3 and 4) ----
+    Check(ZWaveCC::ConfigurationPropertiesGet(0x0102) == Bytes({0x70, 0x0E, 0x01, 0x02}), "properties get: 70 0E MSB LSB");
+    {
+        ZWaveCC::Report r;
+        Check(ZWaveCC::ParseReport({0x70, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x03}, r) &&
+                  r.What == ZWaveCC::Report::Kind::ConfigProperties && r.Size == 0 && r.NextParameter == 3,
+              "properties of parameter 0: no such parameter, the first is 3");
+        Check(ZWaveCC::ParseReport({0x70, 0x0F, 0x00, 0x03, 0x01, 0x80, 0x7F, 0x32, 0x00, 0x07, 0x01}, r) &&
+                  r.ParameterNumber == 3 && r.Size == 1 && r.Format == 0 && r.MinValue == -128 && r.MaxValue == 127 &&
+                  r.DefaultValue == 50 && r.NextParameter == 7 && r.Advanced && !r.ReadOnly,
+              "properties: signed byte -128..127, default 50, advanced, next 7");
+        Check(ZWaveCC::ParseReport({0x70, 0x0F, 0x00, 0x07, 0x0A, 0x00, 0x00, 0xFF, 0xFF, 0x01, 0x2C, 0x00, 0x0C}, r) &&
+                  r.Format == 1 && r.Size == 2 && r.MinValue == 0 && r.MaxValue == 65535 && r.DefaultValue == 300 &&
+                  r.NextParameter == 12 && !r.Advanced,
+              "properties: unsigned 16 bits read as 0..65535 (version 3, no last byte)");
+        Check(ZWaveCC::ParseReport({0x70, 0x0F, 0x00, 0x0C, 0x51, 0x00, 0x02, 0x01, 0x00, 0x00}, r) && r.ReadOnly &&
+                  r.Format == 2 && r.NextParameter == 0,
+              "properties: a read-only list, the last parameter");
+        Check(!ZWaveCC::ParseReport({0x70, 0x0F, 0x00, 0x07, 0x0A, 0x00, 0x00}, r), "properties: a short report is refused");
+        Check(ZWaveCC::ParseReport({0x70, 0x0B, 0x00, 0x03, 0x01, 'L', 'E', 'D', ' '}, r) &&
+                  r.What == ZWaveCC::Report::Kind::ConfigName && r.ParameterNumber == 3 && r.Text == "LED " &&
+                  r.ReportsToFollow == 1,
+              "name report: the first of two parts");
+    }
 }
 
 #ifdef ZWAVE_TEST_HAS_PTY
 
-// A controller with three nodes: itself (1), a mains-powered binary switch
-// (2) and a battery temperature sensor (3) that sleeps.
+// A controller with five nodes: itself (1), a mains-powered binary switch
+// (2), a battery temperature sensor (3) that sleeps, a thermostat with a fan
+// and configuration parameters it can list (4), and a switch that has failed
+// (5), which a dimmer replaces when ReplaceFailedNode is asked.
 class FakeStick {
 public:
     bool Start(std::string& slaveName) {
@@ -207,6 +260,10 @@ public:
         std::lock_guard<std::mutex> lock(mutex);
         return switchOn;
     }
+    bool Replaced() {
+        std::lock_guard<std::mutex> lock(mutex);
+        return replaced;
+    }
     bool Received(uint8_t node, const Bytes& command) {
         std::lock_guard<std::mutex> lock(mutex);
         for (const auto& [to, sent] : delivered) {
@@ -229,6 +286,67 @@ private:
     }
     void Respond(uint8_t function, const Bytes& payload) { Send(ZWaveSerial::FrameType::Response, function, payload); }
 
+    // Something to do a moment from now, on this thread (a person pressing
+    // the new device's button).
+    void Later(int ms, std::function<void()> what) {
+        later.emplace_back(std::chrono::steady_clock::now() + std::chrono::milliseconds(ms), std::move(what));
+    }
+    void RunDue() {
+        const auto now = std::chrono::steady_clock::now();
+        for (size_t i = 0; i < later.size();) {
+            if (later[i].first <= now) {
+                auto what = std::move(later[i].second);
+                later.erase(later.begin() + static_cast<std::ptrdiff_t>(i));
+                what();
+            } else {
+                ++i;
+            }
+        }
+    }
+
+    // What the thermostat (node 4) answers.
+    void Thermostat(const Bytes& c) {
+        if (c.size() < 2) return;
+        if (c == Bytes({0x40, 0x02})) FromNode(4, {0x40, 0x03, thermostatMode});
+        if (c == Bytes({0x40, 0x04})) FromNode(4, {0x40, 0x05, 0x4F});   // off, heat, cool, auto, fan
+        if (c[0] == 0x40 && c[1] == 0x01 && c.size() >= 3) thermostatMode = c[2] & 0x1F;
+        if (c == Bytes({0x44, 0x02})) FromNode(4, {0x44, 0x03, static_cast<uint8_t>((fanOff ? 0x80 : 0x00) | fanMode)});
+        if (c == Bytes({0x44, 0x04})) FromNode(4, {0x44, 0x05, 0x2B});   // auto, low, high, medium
+        if (c[0] == 0x44 && c[1] == 0x01 && c.size() >= 3) {
+            fanMode = c[2] & 0x0F;
+            fanOff = (c[2] & 0x80) != 0;
+        }
+        if (c == Bytes({0x45, 0x02})) FromNode(4, {0x45, 0x03, 0x01});
+        if (c[0] != 0x70) return;
+        const uint16_t parameter = c.size() >= 4 ? static_cast<uint16_t>((c[2] << 8) | c[3]) : 0;
+        if (c[1] == 0x0E) {   // properties: 0 points at 3, then 3, 7, 12
+            if (parameter == 0) FromNode(4, {0x70, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x03});
+            if (parameter == 3) FromNode(4, {0x70, 0x0F, 0x00, 0x03, 0x01, 0x00, 0x63, 0x32, 0x00, 0x07, 0x00});
+            if (parameter == 7) FromNode(4, {0x70, 0x0F, 0x00, 0x07, 0x0A, 0x00, 0x00, 0xFF, 0xFF, 0x01, 0x2C, 0x00, 0x0C, 0x00});
+            if (parameter == 12) FromNode(4, {0x70, 0x0F, 0x00, 0x0C, 0x51, 0x00, 0x02, 0x01, 0x00, 0x00, 0x01});
+        }
+        auto text = [&](uint8_t command, uint8_t follow, const std::string& part) {
+            Bytes r = {0x70, command, 0x00, static_cast<uint8_t>(parameter), follow};
+            r.insert(r.end(), part.begin(), part.end());
+            FromNode(4, r);
+        };
+        if (c[1] == 0x0A) {   // names, the first in two parts
+            if (parameter == 3) { text(0x0B, 1, "LED "); text(0x0B, 0, "brightness"); }
+            if (parameter == 7) text(0x0B, 0, "Auto-off delay");
+            if (parameter == 12) text(0x0B, 0, "Operating mode");
+        }
+        if (c[1] == 0x0C) {   // help texts
+            if (parameter == 3) text(0x0D, 0, "0 is off, 99 is full");
+            if (parameter == 7) text(0x0D, 0, "Seconds");
+            if (parameter == 12) text(0x0D, 0, "Set at the factory");
+        }
+        if (c[1] == 0x05 && c.size() >= 3) {   // values; 60000 needs the unsigned reading
+            if (c[2] == 3) FromNode(4, {0x70, 0x06, 0x03, 0x01, 0x32});
+            if (c[2] == 7) FromNode(4, {0x70, 0x06, 0x07, 0x02, 0xEA, 0x60});
+            if (c[2] == 12) FromNode(4, {0x70, 0x06, 0x0C, 0x01, 0x02});
+        }
+    }
+
     void Loop() {
         ZWaveSerial::Reader reader;
         uint8_t buffer[256];
@@ -237,6 +355,7 @@ private:
             FD_ZERO(&set);
             FD_SET(master, &set);
             timeval tv{0, 50000};
+            RunDue();
             if (select(master + 1, &set, nullptr, nullptr, &tv) <= 0) continue;
             const ssize_t n = read(master, buffer, sizeof buffer);
             if (n <= 0) continue;
@@ -277,7 +396,7 @@ private:
             case F::GetInitData: {
                 Bytes r = {0x05, 0x08, 29};
                 Bytes mask(29, 0x00);
-                mask[0] = 0x07;   // nodes 1, 2 and 3
+                mask[0] = 0x1F;   // nodes 1 to 5
                 r.insert(r.end(), mask.begin(), mask.end());
                 r.push_back(0x05);
                 r.push_back(0x00);
@@ -289,10 +408,38 @@ private:
                 // Capability (bit 7 listening, bit 6 routing), security, reserved, basic, generic, specific.
                 if (node == 2) Respond(F::GetNodeProtocolInfo, {0xD3, 0x16, 0x00, 0x04, 0x10, 0x01});
                 else if (node == 3) Respond(F::GetNodeProtocolInfo, {0x53, 0x1C, 0x00, 0x04, 0x21, 0x01});
+                else if (node == 4) Respond(F::GetNodeProtocolInfo, {0xD3, 0x16, 0x00, 0x04, 0x08, 0x06});
+                else if (node == 5 && !Replaced()) Respond(F::GetNodeProtocolInfo, {0xD3, 0x16, 0x00, 0x04, 0x10, 0x01});
+                else if (node == 5) Respond(F::GetNodeProtocolInfo, {0xD3, 0x16, 0x00, 0x04, 0x11, 0x01});
                 else Respond(F::GetNodeProtocolInfo, {0xD3, 0x16, 0x00, 0x02, 0x02, 0x07});
                 return;
             }
-            case F::IsFailedNode: Respond(F::IsFailedNode, {0x00}); return;
+            case F::IsFailedNode: {
+                const uint8_t node = p.empty() ? 0 : p[0];
+                Respond(F::IsFailedNode, {static_cast<uint8_t>(node == 5 && !Replaced() ? 0x01 : 0x00)});
+                return;
+            }
+            case F::ReplaceFailedNode: {
+                // Started (0); ready for the new device (3); a moment later
+                // somebody presses its button and it has the id (4).
+                if (p.size() < 2) return;
+                const uint8_t callbackId = p[1];
+                if (p[0] != 5) {   // it answers: not failed, nothing to replace (0)
+                    Respond(F::ReplaceFailedNode, {0x00});
+                    Send(ZWaveSerial::FrameType::Request, F::ReplaceFailedNode, {callbackId, 0x00});
+                    return;
+                }
+                Respond(F::ReplaceFailedNode, {0x00});
+                Send(ZWaveSerial::FrameType::Request, F::ReplaceFailedNode, {callbackId, 0x03});
+                Later(300, [this, callbackId] {
+                    {
+                        std::lock_guard<std::mutex> lock(mutex);
+                        replaced = true;
+                    }
+                    Send(ZWaveSerial::FrameType::Request, ZWaveSerial::Function::ReplaceFailedNode, {callbackId, 0x04});
+                });
+                return;
+            }
             case F::GetRoutingInfo: {
                 Bytes r(29, 0x00);
                 r[0] = 0x07;
@@ -302,11 +449,17 @@ private:
             case F::RequestNodeInfo: {
                 const uint8_t node = p.empty() ? 0 : p[0];
                 Respond(F::RequestNodeInfo, {0x01});
+                if (node == 5 && !Replaced()) {   // gone: the request fails
+                    Send(ZWaveSerial::FrameType::Request, F::ApplicationUpdate, {0x81, node, 0x00});
+                    return;
+                }
                 Bytes classes;
-                if (node == 2) classes = {0x5E, 0x25, 0x72, 0x86, 0x85};
+                uint8_t generic = 0x21, specific = 0x01;
+                if (node == 2) { classes = {0x5E, 0x25, 0x72, 0x86, 0x85}; generic = 0x10; }
                 else if (node == 3) classes = {0x5E, 0x31, 0x80, 0x84, 0x85, 0x72};
-                Bytes update = {0x84, node, static_cast<uint8_t>(3 + classes.size()), 0x04,
-                                static_cast<uint8_t>(node == 2 ? 0x10 : 0x21), 0x01};
+                else if (node == 4) { classes = {0x5E, 0x40, 0x43, 0x44, 0x45, 0x31, 0x70, 0x72, 0x86}; generic = 0x08; specific = 0x06; }
+                else if (node == 5) { classes = {0x5E, 0x26, 0x72, 0x86}; generic = 0x11; }
+                Bytes update = {0x84, node, static_cast<uint8_t>(3 + classes.size()), 0x04, generic, specific};
                 update.insert(update.end(), classes.begin(), classes.end());
                 Send(ZWaveSerial::FrameType::Request, F::ApplicationUpdate, update);
                 return;
@@ -326,7 +479,11 @@ private:
                     }
                 }
                 Respond(F::SendData, {0x01});
-                Send(ZWaveSerial::FrameType::Request, F::SendData, {callbackId, 0x00, 0x00, 0x02});
+                // A failed node does not acknowledge (transmit status 1).
+                const uint8_t status = node == 5 && !Replaced() ? 0x01 : 0x00;
+                Send(ZWaveSerial::FrameType::Request, F::SendData, {callbackId, status, 0x00, 0x02});
+                if (status != 0) return;
+                if (node == 4) Thermostat(command);
                 // What the node answers to a Get.
                 if (node == 2 && command == Bytes({0x25, 0x02})) FromNode(2, {0x25, 0x03, static_cast<uint8_t>(SwitchOn() ? 0xFF : 0x00)});
                 if (command == Bytes({0x72, 0x04})) FromNode(node, {0x72, 0x05, 0x00, 0x86, 0x00, 0x03, 0x00, 0x06});
@@ -346,8 +503,21 @@ private:
     std::mutex writeMutex;
     std::mutex mutex;
     bool switchOn = false;
+    bool replaced = false;
     std::vector<std::pair<uint8_t, Bytes>> delivered;
+    // The thermostat's state; only the stick's own thread touches these.
+    uint8_t thermostatMode = 0x01;
+    uint8_t fanMode = 0x00;
+    bool fanOff = false;
+    std::vector<std::pair<std::chrono::steady_clock::time_point, std::function<void()>>> later;
 };
+
+static const ZWaveValue* FindValue(const ZWaveNode& node, ZWaveCommandClass cc, uint16_t index) {
+    for (const auto& [id, value] : node.Values) {
+        if (value.CommandClass == cc && value.Index == index) return &value;
+    }
+    return nullptr;
+}
 
 static bool WaitFor(const std::function<bool()>& condition, int ms = 5000) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
@@ -368,6 +538,9 @@ static void EndToEndTests() {
     // Security keys, should any be made, go to a directory of the test's own.
     namespace fs = std::filesystem;
     const fs::path keys = fs::temp_directory_path() / ("ultracanvas-zwave-serial-test-" + std::to_string(::getpid()));
+    // What the controller state callback said; outlives the backend.
+    std::mutex stateMutex;
+    std::vector<std::string> states;
     {
         ZWaveProtocol zwave;
         zwave.SetUserPath(PathToUtf8(keys));
@@ -377,7 +550,7 @@ static void EndToEndTests() {
         Check(zwave.GetOpenPort() == port, "the controller is open on the chosen port");
 
         const auto devices = zwave.GetPairedDevices();
-        Check(devices.size() == 2, "two devices: the controller itself is not one");
+        Check(devices.size() == 4, "four devices: the controller itself is not one");
         const std::string switchId = "zwave-c0ffee01-2";
         const std::string sensorId = "zwave-c0ffee01-3";
 
@@ -415,6 +588,94 @@ static void EndToEndTests() {
             Check(WaitFor([&] { return stick.Received(3, {0x84, 0x08}); }, 10000),
                   "after its wake-up the node is sent No More Information");
             Check(WaitFor([&] { return sensor->GetBatteryLevel() == 90; }), "its battery was read while awake (90 %)");
+        }
+
+        // ---- a thermostat with a fan ----
+        Check(WaitFor([&] {
+                  ZWaveNode node;
+                  return zwave.CopyNode(4, node) && node.IsReady;
+              }),
+              "node 4, the thermostat, is interviewed");
+        auto thermostat = std::dynamic_pointer_cast<ISmartThermostat>(zwave.GetDevice("zwave-c0ffee01-4"));
+        Check(thermostat != nullptr, "node 4 is a thermostat device");
+        if (thermostat) {
+            Check(WaitFor([&] {
+                      return thermostat->GetSupportedModes() == std::vector<std::string>({"off", "heat", "cool", "auto", "fan"});
+                  }),
+                  "its modes are the ones it listed: off, heat, cool, auto, fan");
+            Check(WaitFor([&] { return thermostat->GetMode() == "heat" && thermostat->GetFanMode() == "auto"; }),
+                  "it reads heat, fan on auto");
+            ZWaveNode node;
+            const ZWaveValue* fan = zwave.CopyNode(4, node) ? FindValue(node, ZWaveCommandClass::ThermostatFanMode, 0) : nullptr;
+            Check(fan && fan->ListItems == std::vector<std::string>({"auto", "low", "high", "medium"}),
+                  "its fan modes are the ones it listed: auto, low, high, medium");
+            Check(thermostat->SupportsCommand("setFanMode"), "a thermostat with a fan takes setFanMode");
+
+            Check(thermostat->SetFanMode("high"), "SetFanMode(high) is sent");
+            Check(stick.Received(4, {0x44, 0x01, 0x03}), "the stick sent 44 01 03 to node 4");
+            Check(WaitFor([&] { return thermostat->GetFanMode() == "high"; }), "the fan reads high");
+            Check(thermostat->SetFanMode("Off"), "SetFanMode(Off) is sent");
+            Check(stick.Received(4, {0x44, 0x01, 0x83}), "off keeps high underneath: 44 01 83");
+            Check(WaitFor([&] { return thermostat->GetFanMode() == "off"; }), "the fan reads off");
+            Check(!thermostat->SetFanMode("sideways"), "a fan mode name that does not exist is refused");
+            Check(zwave.SendCommand("zwave-c0ffee01-4", "setFanMode", {{"mode", "medium"}}) &&
+                      stick.Received(4, {0x44, 0x01, 0x05}),
+                  "setFanMode medium through SendCommand: 44 01 05");
+            Check(WaitFor([&] { return zwave.CopyNode(4, node) && FindValue(node, ZWaveCommandClass::ThermostatFanState, 0) &&
+                                       FindValue(node, ZWaveCommandClass::ThermostatFanState, 0)->ListItems.size() == 1 &&
+                                       FindValue(node, ZWaveCommandClass::ThermostatFanState, 0)->ListItems[0] == "running"; }),
+                  "the fan state reads running");
+        }
+
+        // ---- every configuration parameter the thermostat lists ----
+        Check(!zwave.RequestAllConfigParams(2), "a node without Configuration has no parameters to list");
+        Check(zwave.RequestAllConfigParams(4), "the walk over node 4's parameters starts");
+        auto parameter = [&](uint16_t index) -> ZWaveValue {
+            ZWaveNode node;
+            if (!zwave.CopyNode(4, node)) return {};
+            const ZWaveValue* v = FindValue(node, ZWaveCommandClass::Configuration, index);
+            return v ? *v : ZWaveValue{};
+        };
+        Check(WaitFor([&] { return parameter(12).IsSet && parameter(12).Help == "Set at the factory"; }, 15000),
+              "the walk reaches the last parameter, 12");
+        Check(stick.Received(4, {0x70, 0x0E, 0x00, 0x00}), "it began with Properties Get 0");
+        {
+            const ZWaveValue p3 = parameter(3);
+            Check(p3.Label == "LED brightness" && p3.IntValue == 50 && p3.HasRange && p3.MinValue == 0 &&
+                      p3.MaxValue == 99 && p3.DefaultValue == 50 && p3.Help == "0 is off, 99 is full" &&
+                      p3.Genre == ZWaveValueGenre::Config,
+                  "parameter 3: its name in two parts, 50 of 0..99, its help text");
+            const ZWaveValue p7 = parameter(7);
+            Check(p7.Label == "Auto-off delay" && p7.IntValue == 60000 && p7.MaxValue == 65535,
+                  "parameter 7: unsigned, so EA 60 reads 60000");
+            const ZWaveValue p12 = parameter(12);
+            Check(p12.Label == "Operating mode" && p12.ReadOnly && p12.IntValue == 2, "parameter 12: read-only, 2");
+            Check(!stick.Received(4, {0x70, 0x0E, 0x00, 0x0D}), "the walk stops where the node said it ends");
+        }
+
+        // ---- a failed node replaced by a new device ----
+        {
+            ZWaveNode old;
+            Check(zwave.CopyNode(5, old) && old.IsFailed, "node 5 is failed");
+            zwave.SetOnControllerState([&](ZWaveControllerState, const std::string& message) {
+                std::lock_guard<std::mutex> lock(stateMutex);
+                states.push_back(message);
+            });
+            Check(!zwave.ReplaceFailedNode(2), "a node the controller will not replace is refused");
+            Check(zwave.ReplaceFailedNode(5), "the controller waits for the new device");
+            Check(WaitFor([&] {
+                      ZWaveNode node;
+                      return zwave.CopyNode(5, node) && node.IsReady && !node.IsFailed && node.GenericType == 0x11 &&
+                             node.CommandClasses.count(ZWaveCommandClass::SwitchMultilevel) > 0;
+                  }, 10000),
+                  "node 5 is now the dimmer, interviewed under the same id");
+            auto light = zwave.GetDevice("zwave-c0ffee01-5");
+            Check(light && light->GetCategory() == SmartHomeDeviceCategory::Light, "its device object is a light now");
+            Check(WaitFor([&] {
+                      std::lock_guard<std::mutex> lock(stateMutex);
+                      return std::find(states.begin(), states.end(), "Device replaced") != states.end();
+                  }),
+                  "the controller state says the device was replaced");
         }
         zwave.Shutdown();
     }

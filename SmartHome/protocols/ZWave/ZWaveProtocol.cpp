@@ -1,6 +1,6 @@
 // ZWaveProtocol.cpp
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
-// Version: 2.1.0
+// Version: 2.2.0
 // Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
@@ -45,6 +45,12 @@ using CC = ZWaveCommandClass;
 constexpr uint8_t kTransmitOptions = 0x25;    // ACK | AUTO_ROUTE | EXPLORE
 constexpr int kSendDataTimeoutMs = 15000;     // the transmit report; routed frames take a while
 constexpr int kNodeInfoTimeoutMs = 6000;
+// A node answering a Configuration Get of one kind or another; and at most
+// this many parameters, so a node naming its parameters in a ring stops.
+constexpr int kConfigAnswerMs = 3000;
+constexpr int kMaxConfigParams = 256;
+// REPLACE_FAILED_NODE: the controller checks the old node is gone first.
+constexpr int kReplaceStartMs = 20000;
 constexpr int kDefaultPairingSeconds = 60;
 constexpr uint32_t kWakeUpIntervalSeconds = 3600;
 constexpr size_t kMaxCommandBytes = 46;       // what SEND_DATA carries without security
@@ -581,6 +587,11 @@ bool ZWaveProtocol::SendCommand(const std::string& deviceId, const std::string& 
         if (mode == params.end()) return false;
         return SetThermostatMode(nodeId, mode->second);
     }
+    if (command == "setFanMode") {
+        auto mode = params.find("mode");
+        if (mode == params.end()) return false;
+        return SetThermostatFanMode(nodeId, mode->second);
+    }
     if (command == "setTargetTemp" || command == "setSetpoint") {
         if (!ParamNumber(params, "temperature", number)) return false;
         double type = 1;
@@ -610,6 +621,8 @@ bool ZWaveProtocol::SendCommand(const std::string& deviceId, const std::string& 
     }
     if (command == "refresh") return RefreshNodeInfo(nodeId);
     if (command == "heal") return HealNode(nodeId, true);
+    if (command == "readConfig") return RequestAllConfigParams(nodeId);
+    if (command == "replaceFailed") return ReplaceFailedNode(nodeId);
     if (command == "setConfig") {
         double param = 0, size = 4;
         if (!ParamNumber(params, "param", param) || !ParamNumber(params, "value", number)) return false;
@@ -805,6 +818,7 @@ bool ZWaveProtocol::StopInclusion() {
     if (!initialized || !controller) return false;
     const bool sent = controller->Send(F::AddNodeToNetwork, {0x05, 0x00}, false) != 0;
     including = false;
+    replacingNode = 0;   // a replacement waiting for its device stops the same way
     controllerState = ZWaveControllerState::Normal;
     return sent;
 }
@@ -845,10 +859,115 @@ bool ZWaveProtocol::RemoveFailedNode(uint8_t nodeId) {
     return true;
 }
 
-bool ZWaveProtocol::ReplaceFailedNode(uint8_t) {
-    // REPLACE_FAILED_NODE is not implemented: remove the failed node and
-    // include the replacement as a new one.
-    return false;
+bool ZWaveProtocol::ReplaceFailedNode(uint8_t nodeId) {
+    if (!initialized || !controller || nodeId == 0 || nodeId == controllerNodeId) return false;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        if (!nodes.count(nodeId)) return false;
+    }
+    if (replacingNode != 0) return false;   // one at a time
+    if (including) StopInclusion();
+    uint8_t idle = 0;
+    if (!replacingNode.compare_exchange_strong(idle, nodeId)) return false;
+    // The controller makes sure the node is gone before it gives its id away.
+    // Its first callback: 3 waiting for the new device's inclusion button,
+    // 0 the node answered after all (it is not failed), 5 it would not start.
+    // The Response carries no news the callback does not (0 is "started"),
+    // so only the callback is read.
+    std::vector<uint8_t> callback;
+    const bool asked = controller->RequestWithCallback(F::ReplaceFailedNode, {nodeId}, false, &callback, kReplaceStartMs);
+    if (!asked || callback.empty() || callback[0] != 0x03) {
+        replacingNode = 0;
+        if (asked && !callback.empty() && callback[0] == 0x00) {
+            bool changed = false;
+            {
+                std::lock_guard<std::mutex> lock(nodesMutex);
+                auto it = nodes.find(nodeId);
+                if (it != nodes.end() && it->second.IsFailed) { it->second.IsFailed = false; changed = true; }
+                missedReplies[nodeId] = 0;
+            }
+            if (changed) NotifyUpdate(nodeId);
+        }
+        return false;
+    }
+    controllerState = ZWaveControllerState::Waiting;
+    Post([this, nodeId] {
+        if (replacingNode == nodeId && onControllerState) {
+            onControllerState(ZWaveControllerState::Waiting, "Press the new device's inclusion button");
+        }
+    });
+    return true;
+}
+
+void ZWaveProtocol::HandleReplaceFailedNode(const std::vector<uint8_t>& payload) {
+    // Callback id, status: 4 the new device has the id, 5 it did not join.
+    if (payload.size() < 2) return;
+    const uint8_t nodeId = replacingNode.load();
+    if (nodeId == 0) return;
+    if (payload[1] == 0x04) {
+        Post([this, nodeId] { FinishReplacement(nodeId); });
+    } else if (payload[1] == 0x05) {
+        replacingNode = 0;
+        Post([this] {
+            controllerState = ZWaveControllerState::Failed;
+            if (onControllerState) onControllerState(ZWaveControllerState::Failed, "Replacing the device failed");
+            if (onInclusionResult) onInclusionResult(false, 0, "Replacing the device failed");
+        });
+    }
+}
+
+void ZWaveProtocol::FinishReplacement(uint8_t nodeId) {
+    // The same node id on a new device: nothing the old one said holds, its
+    // keys least of all. The person's name for it stays.
+    ZWaveNode fresh;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto it = nodes.find(nodeId);
+        if (it != nodes.end()) {
+            fresh.Name = it->second.Name;
+            fresh.Location = it->second.Location;
+        }
+        wakeUpQueue.erase(nodeId);
+        missedReplies.erase(nodeId);
+        associations.erase(nodeId);
+        nodeInfoAnswer.erase(nodeId);
+        configWalkOnWake.erase(nodeId);
+        for (auto c = configSizes.begin(); c != configSizes.end();) c = c->first.first == nodeId ? configSizes.erase(c) : std::next(c);
+        for (auto c = configParams.begin(); c != configParams.end();) c = c->first.first == nodeId ? configParams.erase(c) : std::next(c);
+    }
+    security->ForgetPeer(nodeId);
+    bool hadKeys = false;
+    {
+        std::lock_guard<std::mutex> lock(securityMutex);
+        hadKeys = storedSecurity.erase(nodeId) > 0;
+        lastSecureSend.erase(nodeId);
+    }
+    if (hadKeys) SaveSecurityState();
+    {
+        // A dimmer in place of a switch is another kind of device object.
+        std::lock_guard<std::mutex> lock(devicesMutex);
+        deviceObjects.erase(nodeId);
+    }
+    fresh.HomeId = homeId;
+    fresh.NodeId = nodeId;
+    ReadProtocolInfo(fresh);
+    // Freshly included, a battery device stays awake for a while.
+    fresh.IsAwake = !fresh.IsListening && !fresh.IsFrequentListening;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        nodes[nodeId] = fresh;
+    }
+    // Its command classes, before anything else: whether it asks for keys.
+    std::vector<uint8_t> r;
+    if (controller && controller->Request(F::RequestNodeInfo, {nodeId}, &r) && !r.empty() && r[0] != 0) {
+        std::unique_lock<std::mutex> lock(nodesMutex);
+        nodeInfoArrived.wait_for(lock, std::chrono::milliseconds(kNodeInfoTimeoutMs),
+                                 [&] { return nodeInfoAnswer.count(nodeId) > 0 || stopWorker.load(); });
+    }
+    replacingNode = 0;
+    controllerState = ZWaveControllerState::Completed;
+    if (onControllerState) onControllerState(ZWaveControllerState::Completed, "Device replaced");
+    FinishInclusion(nodeId, true);
 }
 
 bool ZWaveProtocol::RequestNodeNeighborUpdate(uint8_t nodeId) {
@@ -869,11 +988,70 @@ bool ZWaveProtocol::RefreshNodeInfo(uint8_t nodeId) {
     return true;
 }
 
-bool ZWaveProtocol::RequestAllConfigParams(uint8_t) {
-    // Which parameters a device has is in its manual, not in the protocol;
-    // without a device database there is no list to ask for. Ask for one
-    // parameter at a time with RequestConfigParam.
-    return false;
+bool ZWaveProtocol::RequestAllConfigParams(uint8_t nodeId) {
+    if (!initialized) return false;
+    ZWaveNode node;
+    if (!CopyNode(nodeId, node) || !node.CommandClasses.count(CC::Configuration)) return false;
+    if (IsAsleep(nodeId)) {
+        // One question per wake-up would take days: the walk runs while it is awake.
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        configWalkOnWake.insert(nodeId);
+        return true;
+    }
+    Post([this, nodeId] { WalkConfigParams(nodeId); });
+    return true;
+}
+
+void ZWaveProtocol::WalkConfigParams(uint8_t nodeId) {
+    // Version 3 and later list their own parameters: Properties Get 0 names
+    // the first, and each answer names the one after it. A node that does not
+    // answer has an older version, whose parameters only its manual lists.
+    const auto key = [nodeId](uint16_t parameter) { return std::make_pair(nodeId, parameter); };
+    // Sends `get`, then waits (nodesMutex held while it looks) for `answered`.
+    auto askAndWait = [&](const std::vector<uint8_t>& get, const std::function<bool()>& answered) {
+        if (!SendToNode(nodeId, get)) return false;
+        std::unique_lock<std::mutex> lock(nodesMutex);
+        configEvent.wait_for(lock, std::chrono::milliseconds(kConfigAnswerMs),
+                             [&] { return answered() || stopWorker.load(); });
+        return answered() && !stopWorker;
+    };
+    std::set<uint16_t> asked;
+    uint16_t parameter = 0;
+    for (int step = 0; step < kMaxConfigParams; ++step) {
+        {
+            std::lock_guard<std::mutex> lock(nodesMutex);
+            ConfigParam& entry = configParams[key(parameter)];
+            entry.Described = false;
+            entry.Name.clear();
+            entry.Info.clear();
+            entry.NameDone = false;
+            entry.InfoDone = false;
+            entry.ValueRead = false;
+        }
+        if (!askAndWait(ZWaveCC::ConfigurationPropertiesGet(parameter),
+                        [&] { return configParams[key(parameter)].Described; })) {
+            break;
+        }
+        ConfigParam described;
+        {
+            std::lock_guard<std::mutex> lock(nodesMutex);
+            described = configParams[key(parameter)];
+        }
+        if (parameter != 0 && described.Size != 0) {
+            askAndWait(ZWaveCC::ConfigurationNameGet(parameter), [&] { return configParams[key(parameter)].NameDone; });
+            askAndWait(ZWaveCC::ConfigurationInfoGet(parameter), [&] { return configParams[key(parameter)].InfoDone; });
+            // Configuration Get takes a one-byte parameter number; the rare
+            // parameter above 255 is described but not read.
+            if (parameter <= 0xFF) {
+                askAndWait(ZWaveCC::ConfigurationGet(static_cast<uint8_t>(parameter)),
+                           [&] { return configParams[key(parameter)].ValueRead; });
+            }
+        }
+        asked.insert(parameter);
+        if (described.Next == 0 || asked.count(described.Next)) break;
+        parameter = described.Next;
+    }
+    NotifyUpdate(nodeId);
 }
 
 const ZWaveNode* ZWaveProtocol::GetNode(uint8_t nodeId) const {
@@ -994,6 +1172,29 @@ bool ZWaveProtocol::SetValueOnNode(uint8_t nodeId, ZWaveCommandClass cc, uint8_t
             expected.Mode = mode;
             break;
         }
+        case CC::ThermostatFanMode: {
+            // "off" stops the fan and keeps its mode for when it is on again.
+            // (Thermostat mode 0 is also "off", in any case.)
+            const bool off = !text.empty() && ZWaveCC::ThermostatModeFromName(text) == 0;
+            int mode = text.empty() ? static_cast<int>(number) : ZWaveCC::ThermostatFanModeFromName(text);
+            if (off) {
+                mode = 0;
+                std::lock_guard<std::mutex> lock(nodesMutex);
+                auto it = nodes.find(nodeId);
+                if (it != nodes.end()) {
+                    for (const auto& [id, value] : it->second.Values) {
+                        if (value.CommandClass == CC::ThermostatFanMode && value.IsSet) mode = value.IntValue;
+                    }
+                }
+            }
+            if (mode < 0 || mode > 0x0F) return false;
+            command = ZWaveCC::ThermostatFanModeSet(static_cast<uint8_t>(mode), off);
+            confirm = ZWaveCC::ThermostatFanModeGet();
+            expected.What = K::FanMode;
+            expected.Mode = mode;
+            expected.Off = off;
+            break;
+        }
         case CC::Configuration: {
             uint8_t size = 0;
             {
@@ -1083,6 +1284,8 @@ bool ZWaveProtocol::RefreshValue(uint8_t nodeId, ZWaveCommandClass commandClass,
         case CC::DoorLock: get = ZWaveCC::DoorLockGet(); break;
         case CC::ThermostatSetpoint: get = ZWaveCC::ThermostatSetpointGet(static_cast<uint8_t>(index)); break;
         case CC::ThermostatMode: get = ZWaveCC::ThermostatModeGet(); break;
+        case CC::ThermostatFanMode: get = ZWaveCC::ThermostatFanModeGet(); break;
+        case CC::ThermostatFanState: get = ZWaveCC::ThermostatFanStateGet(); break;
         case CC::Configuration: get = ZWaveCC::ConfigurationGet(static_cast<uint8_t>(index)); break;
         case CC::WakeUp: get = ZWaveCC::WakeUpIntervalGet(); break;
         default: return false;
@@ -1116,9 +1319,8 @@ bool ZWaveProtocol::SetThermostatMode(uint8_t nodeId, const std::string& mode) {
     return SetValueOnNode(nodeId, CC::ThermostatMode, 1, 0, 0, mode);
 }
 
-bool ZWaveProtocol::SetThermostatFanMode(uint8_t, const std::string&) {
-    // Thermostat Fan Mode is not implemented.
-    return false;
+bool ZWaveProtocol::SetThermostatFanMode(uint8_t nodeId, const std::string& mode) {
+    return SetValueOnNode(nodeId, CC::ThermostatFanMode, 1, 0, 0, mode);
 }
 
 bool ZWaveProtocol::LockDoor(uint8_t nodeId) {
@@ -1428,6 +1630,9 @@ void ZWaveProtocol::InterviewNode(uint8_t nodeId, bool configure) {
         // A sleeping node wakes to tell somebody; make that somebody us.
         if (has(CC::WakeUp)) SendToNode(nodeId, ZWaveCC::WakeUpIntervalSet(kWakeUpIntervalSeconds, controllerNodeId));
     }
+    // The modes it has, which are the choices the home offers.
+    if (has(CC::ThermostatMode)) SendToNode(nodeId, ZWaveCC::ThermostatModeSupportedGet());
+    if (has(CC::ThermostatFanMode)) SendToNode(nodeId, ZWaveCC::ThermostatFanModeSupportedGet());
     ReadValues(nodeId);
 
     ZWaveNode ready;
@@ -1461,6 +1666,8 @@ void ZWaveProtocol::ReadValues(uint8_t nodeId) {
     if (has(CC::DoorLock)) SendToNode(nodeId, ZWaveCC::DoorLockGet());
     if (has(CC::ThermostatSetpoint)) SendToNode(nodeId, ZWaveCC::ThermostatSetpointGet(1));
     if (has(CC::ThermostatMode)) SendToNode(nodeId, ZWaveCC::ThermostatModeGet());
+    if (has(CC::ThermostatFanMode)) SendToNode(nodeId, ZWaveCC::ThermostatFanModeGet());
+    if (has(CC::ThermostatFanState)) SendToNode(nodeId, ZWaveCC::ThermostatFanStateGet());
     if (has(CC::ThermostatOperatingState)) SendToNode(nodeId, {static_cast<uint8_t>(CC::ThermostatOperatingState), 0x02});
 }
 
@@ -1487,6 +1694,12 @@ void ZWaveProtocol::NodeWokeUp(uint8_t nodeId) {
         }
     }
     for (const auto& command : waiting) Transmit(nodeId, command);
+    bool walk = false;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        walk = configWalkOnWake.erase(nodeId) > 0;
+    }
+    if (walk) WalkConfigParams(nodeId);
 
     // Let it go back to sleep: a battery lasts years only if it does.
     Transmit(nodeId, ZWaveCC::WakeUpNoMoreInformation());
@@ -1509,6 +1722,7 @@ void ZWaveProtocol::OnControllerFrame(const ZWaveSerial::Frame& frame) {
         case F::ApplicationUpdate: HandleApplicationUpdate(frame.Payload); break;
         case F::AddNodeToNetwork: HandleAddNode(frame.Payload); break;
         case F::RemoveNodeFromNetwork: HandleRemoveNode(frame.Payload); break;
+        case F::ReplaceFailedNode: HandleReplaceFailedNode(frame.Payload); break;
         default: break;   // neighbour updates and the like: nothing to keep
     }
 }
@@ -1820,6 +2034,9 @@ void ZWaveProtocol::ForgetNode(uint8_t nodeId) {
         wakeUpQueue.erase(nodeId);
         missedReplies.erase(nodeId);
         associations.erase(nodeId);
+        configWalkOnWake.erase(nodeId);
+        for (auto c = configSizes.begin(); c != configSizes.end();) c = c->first.first == nodeId ? configSizes.erase(c) : std::next(c);
+        for (auto c = configParams.begin(); c != configParams.end();) c = c->first.first == nodeId ? configParams.erase(c) : std::next(c);
     }
     // Its keys go with it.
     security->ForgetPeer(nodeId);
@@ -1903,6 +2120,12 @@ bool ZWaveProtocol::ApplyReport(ZWaveNode& node, uint8_t commandClass, uint8_t e
                             BinarySensorLabel(type), ""), on);
     };
     auto has = [&](CC cc) { return node.CommandClasses.count(cc) > 0; };
+    // A parameter's name, once the node has said it.
+    auto configLabel = [&](uint16_t parameter) {
+        auto it = configParams.find({node.NodeId, parameter});
+        if (it != configParams.end() && it->second.NameDone && !it->second.Name.empty()) return it->second.Name;
+        return "Parameter " + std::to_string(parameter);
+    };
 
     switch (r.What) {
         case K::Switch:
@@ -1954,6 +2177,39 @@ bool ZWaveProtocol::ApplyReport(ZWaveNode& node, uint8_t commandClass, uint8_t e
             return setList(v, ZWaveCC::ThermostatModeName(static_cast<uint8_t>(r.Mode)));
         }
 
+        case K::ModesSupported: {
+            const bool fan = commandClass == ZWaveCC::ThermostatFanMode;
+            ZWaveValue& v = fan ? Slot(node, CC::ThermostatFanMode, instance, 0, T::List, "Fan Mode", "")
+                                : Slot(node, CC::ThermostatMode, instance, 0, T::List, "Mode", "");
+            std::vector<std::string> items;
+            for (uint8_t mode : r.Modes) {
+                items.push_back(fan ? ZWaveCC::ThermostatFanModeName(mode) : ZWaveCC::ThermostatModeName(mode));
+            }
+            if (items.empty() || items == v.ListItems) return false;
+            // The one it is in now stays selected (and listed, should the
+            // node leave it out).
+            const bool selected = v.ListSelection >= 0 && v.ListSelection < static_cast<int>(v.ListItems.size());
+            const std::string current = selected ? v.ListItems[v.ListSelection] : std::string();
+            v.ListItems = items;
+            v.ListSelection = 0;
+            if (v.IsSet && !current.empty()) {
+                auto at = std::find(v.ListItems.begin(), v.ListItems.end(), current);
+                if (at == v.ListItems.end()) at = v.ListItems.insert(v.ListItems.end(), current);
+                v.ListSelection = static_cast<int>(at - v.ListItems.begin());
+            }
+            return true;
+        }
+
+        case K::FanMode: {
+            ZWaveValue& v = Slot(node, CC::ThermostatFanMode, instance, 0, T::List, "Fan Mode", "");
+            v.IntValue = r.Mode;   // the mode it goes back to when "off" ends
+            return setList(v, r.Off ? std::string("off") : ZWaveCC::ThermostatFanModeName(static_cast<uint8_t>(r.Mode)));
+        }
+
+        case K::FanState:
+            return setList(Slot(node, CC::ThermostatFanState, instance, 0, T::List, "Fan State", ""),
+                           ZWaveCC::ThermostatFanStateName(static_cast<uint8_t>(r.Mode)));
+
         case K::ThermostatRunning: {
             ZWaveValue& v = Slot(node, CC::ThermostatOperatingState, instance, 0, T::List, "Operating State", "");
             if (v.ListItems.empty()) v.ListItems = {"idle", "running"};
@@ -1998,11 +2254,65 @@ bool ZWaveProtocol::ApplyReport(ZWaveNode& node, uint8_t commandClass, uint8_t e
             return setInt(Slot(node, CC::WakeUp, 1, 0, T::Int, "Wake-up Interval", "s", ZWaveValueGenre::Config),
                           static_cast<int32_t>(r.Interval));
 
-        case K::Configuration:
+        case K::Configuration: {
             configSizes[{node.NodeId, r.Parameter}] = r.Size;
-            return setInt(Slot(node, CC::Configuration, 1, r.Parameter, T::Int, "Parameter " + std::to_string(r.Parameter),
-                               "", ZWaveValueGenre::Config),
-                          r.ConfigValue);
+            configEvent.notify_all();
+            // Version 3 says whether the bytes are signed; older ones mean signed.
+            int32_t value = r.ConfigValue;
+            auto described = configParams.find({node.NodeId, r.Parameter});
+            if (described != configParams.end()) {
+                described->second.ValueRead = true;
+                if (described->second.Format != 0 && value < 0 && r.Size < 4) {
+                    value += static_cast<int32_t>(int64_t{1} << (8 * r.Size));
+                }
+            }
+            return setInt(Slot(node, CC::Configuration, 1, r.Parameter, T::Int, configLabel(r.Parameter), "",
+                               ZWaveValueGenre::Config),
+                          value);
+        }
+
+        case K::ConfigProperties: {
+            ConfigParam& p = configParams[{node.NodeId, r.ParameterNumber}];
+            p.Described = true;
+            p.Size = r.Size;
+            p.Format = r.Format;
+            p.Min = r.MinValue;
+            p.Max = r.MaxValue;
+            p.Default = r.DefaultValue;
+            p.ReadOnly = r.ReadOnly;
+            p.Advanced = r.Advanced;
+            p.Next = r.NextParameter;
+            configEvent.notify_all();
+            if (r.ParameterNumber == 0 || r.Size == 0) return false;
+            if (r.ParameterNumber <= 0xFF) configSizes[{node.NodeId, static_cast<uint8_t>(r.ParameterNumber)}] = r.Size;
+            ZWaveValue& v = Slot(node, CC::Configuration, 1, r.ParameterNumber, T::Int, configLabel(r.ParameterNumber), "",
+                                 ZWaveValueGenre::Config);
+            v.ReadOnly = r.ReadOnly;
+            v.HasRange = true;
+            v.MinValue = r.MinValue;
+            v.MaxValue = r.MaxValue;
+            v.DefaultValue = r.DefaultValue;
+            return false;   // what it is set to comes with its own report
+        }
+
+        case K::ConfigName:
+        case K::ConfigInfo: {
+            ConfigParam& p = configParams[{node.NodeId, r.ParameterNumber}];
+            const bool isName = r.What == K::ConfigName;
+            std::string& text = isName ? p.Name : p.Info;
+            bool& done = isName ? p.NameDone : p.InfoDone;
+            if (done) { text.clear(); done = false; }   // a new answer, not more of the last
+            text += r.Text;
+            if (r.ReportsToFollow != 0) return false;
+            done = true;
+            configEvent.notify_all();
+            if (r.ParameterNumber == 0) return false;
+            ZWaveValue& v = Slot(node, CC::Configuration, 1, r.ParameterNumber, T::Int, configLabel(r.ParameterNumber), "",
+                                 ZWaveValueGenre::Config);
+            if (isName && !text.empty()) v.Label = text;
+            if (!isName) v.Help = text;
+            return false;
+        }
 
         case K::CentralScene: {
             ZWaveValue& v = Slot(node, CC::CentralScene, 1, r.SceneNumber, T::Byte,

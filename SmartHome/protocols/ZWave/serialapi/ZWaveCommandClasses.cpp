@@ -1,10 +1,11 @@
 // protocols/ZWave/serialapi/ZWaveCommandClasses.cpp
-// Version: 1.0.0
-// Last Modified: 2026-12-14
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "ZWaveCommandClasses.h"
 
+#include <cctype>
 #include <cmath>
 
 namespace UltraCanvas {
@@ -49,6 +50,13 @@ std::vector<uint8_t> ThermostatSetpointGet(uint8_t type) {
 }
 std::vector<uint8_t> ThermostatModeSet(uint8_t mode) { return {ThermostatMode, 0x01, static_cast<uint8_t>(mode & 0x1F)}; }
 std::vector<uint8_t> ThermostatModeGet() { return {ThermostatMode, 0x02}; }
+std::vector<uint8_t> ThermostatModeSupportedGet() { return {ThermostatMode, 0x04}; }
+std::vector<uint8_t> ThermostatFanModeSet(uint8_t mode, bool off) {
+    return {ThermostatFanMode, 0x01, static_cast<uint8_t>((off ? 0x80 : 0x00) | (mode & 0x0F))};
+}
+std::vector<uint8_t> ThermostatFanModeGet() { return {ThermostatFanMode, 0x02}; }
+std::vector<uint8_t> ThermostatFanModeSupportedGet() { return {ThermostatFanMode, 0x04}; }
+std::vector<uint8_t> ThermostatFanStateGet() { return {ThermostatFanState, 0x02}; }
 
 std::vector<uint8_t> ConfigurationSet(uint8_t parameter, int32_t value, uint8_t size) {
     if (size != 1 && size != 2 && size != 4) size = 4;
@@ -58,6 +66,15 @@ std::vector<uint8_t> ConfigurationSet(uint8_t parameter, int32_t value, uint8_t 
     return cmd;
 }
 std::vector<uint8_t> ConfigurationGet(uint8_t parameter) { return {Configuration, 0x05, parameter}; }
+std::vector<uint8_t> ConfigurationPropertiesGet(uint16_t parameter) {
+    return {Configuration, 0x0E, static_cast<uint8_t>(parameter >> 8), static_cast<uint8_t>(parameter)};
+}
+std::vector<uint8_t> ConfigurationNameGet(uint16_t parameter) {
+    return {Configuration, 0x0A, static_cast<uint8_t>(parameter >> 8), static_cast<uint8_t>(parameter)};
+}
+std::vector<uint8_t> ConfigurationInfoGet(uint16_t parameter) {
+    return {Configuration, 0x0C, static_cast<uint8_t>(parameter >> 8), static_cast<uint8_t>(parameter)};
+}
 std::vector<uint8_t> AssociationSet(uint8_t group, uint8_t nodeId) { return {Association, 0x01, group, nodeId}; }
 std::vector<uint8_t> AssociationRemove(uint8_t group, uint8_t nodeId) { return {Association, 0x04, group, nodeId}; }
 std::vector<uint8_t> AssociationGet(uint8_t group) { return {Association, 0x02, group}; }
@@ -80,6 +97,15 @@ std::vector<uint8_t> SupervisionReport(uint8_t sessionId) {
 // ===== Thermostat modes =====
 
 namespace {
+// Names are matched whatever their case: "autoChangeover", "AutoChangeover".
+bool SameName(const std::string& a, const char* b) {
+    size_t i = 0;
+    for (; i < a.size() && b[i] != '\0'; ++i) {
+        if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i]))) return false;
+    }
+    return i == a.size() && b[i] == '\0';
+}
+
 const char* const kModeNames[] = {
     "off", "heat", "cool", "auto", "auxiliary", "resume", "fan", "furnace",
     "dry", "moist", "autoChangeover", "energyHeat", "energyCool", "away", "", "fullPower",
@@ -89,7 +115,7 @@ const char* const kModeNames[] = {
 int ThermostatModeFromName(const std::string& name) {
     if (name.empty()) return -1;
     for (int i = 0; i < 16; ++i) {
-        if (name == kModeNames[i]) return i;
+        if (kModeNames[i][0] != '\0' && SameName(name, kModeNames[i])) return i;
     }
     return -1;
 }
@@ -97,6 +123,38 @@ int ThermostatModeFromName(const std::string& name) {
 std::string ThermostatModeName(uint8_t mode) {
     if (mode < 16 && kModeNames[mode][0] != '\0') return kModeNames[mode];
     return "mode" + std::to_string(mode);
+}
+
+// ===== Fan modes and states =====
+
+namespace {
+const char* const kFanModeNames[] = {
+    "auto", "low", "autoHigh", "high", "autoMedium", "medium", "circulation",
+    "humidityCirculation", "leftRight", "upDown", "quiet", "externalCirculation",
+};
+const char* const kFanStateNames[] = {
+    "idle", "running", "runningHigh", "runningMedium", "circulation",
+    "humidityCirculation", "rightLeftCirculation", "upDownCirculation", "quietCirculation",
+};
+}  // namespace
+
+int ThermostatFanModeFromName(const std::string& name) {
+    if (SameName(name, "autoLow")) return 0;
+    if (SameName(name, "on")) return 1;
+    for (int i = 0; i < 12; ++i) {
+        if (SameName(name, kFanModeNames[i])) return i;
+    }
+    return -1;
+}
+
+std::string ThermostatFanModeName(uint8_t mode) {
+    if (mode < 12) return kFanModeNames[mode];
+    return "fanMode" + std::to_string(mode);
+}
+
+std::string ThermostatFanStateName(uint8_t state) {
+    if (state < 9) return kFanStateNames[state];
+    return "fanState" + std::to_string(state);
 }
 
 // ===== Unwrapping =====
@@ -155,6 +213,56 @@ void UnwrapInto(const std::vector<uint8_t>& cmd, Unwrapped context, std::vector<
 double CelsiusFrom(double value, int scale) {
     // Scale 1 is Fahrenheit for both temperature sensors and setpoints.
     return scale == 1 ? (value - 32.0) * 5.0 / 9.0 : value;
+}
+
+// A supported-modes bitmask from byte `from` on: bit 0 of the first byte is
+// mode 0. Modes above `highest` are not ones the command class can set.
+std::vector<uint8_t> Bitmask(const std::vector<uint8_t>& c, size_t from, int highest) {
+    std::vector<uint8_t> modes;
+    for (size_t i = from; i < c.size(); ++i) {
+        for (int bit = 0; bit < 8; ++bit) {
+            const int mode = static_cast<int>(i - from) * 8 + bit;
+            if (mode <= highest && (c[i] & (1 << bit))) modes.push_back(static_cast<uint8_t>(mode));
+        }
+    }
+    return modes;
+}
+
+// `size` big-endian bytes, signed (format 0) or not (the other formats).
+int64_t ReadNumber(const uint8_t* bytes, size_t size, bool isSigned) {
+    int64_t raw = 0;
+    for (size_t i = 0; i < size; ++i) raw = (raw << 8) | bytes[i];
+    const int64_t signBit = int64_t{1} << (size * 8 - 1);
+    if (isSigned && (raw & signBit)) raw -= signBit << 1;
+    return raw;
+}
+
+// CONFIGURATION_PROPERTIES_REPORT: the parameter (2 bytes); a byte with the
+// format (bits 5-3) and the size (bits 2-0), version 4 adding read-only
+// (bit 6); min, max and default at that size (none when the size is 0, "no
+// such parameter"); the next parameter (2 bytes); version 4 a byte whose
+// bit 0 marks an advanced parameter.
+bool ParseConfigProperties(const std::vector<uint8_t>& c, Report& r) {
+    const size_t n = c.size();
+    if (n < 5) return false;
+    const uint8_t size = c[4] & 0x07;
+    if (size != 0 && size != 1 && size != 2 && size != 4) return false;
+    if (n < 5u + 3u * size + 2u) return false;
+    r.What = Report::Kind::ConfigProperties;
+    r.ParameterNumber = static_cast<uint16_t>((c[2] << 8) | c[3]);
+    r.Size = size;
+    r.Format = (c[4] >> 3) & 0x07;
+    r.ReadOnly = (c[4] & 0x40) != 0;
+    const bool isSigned = r.Format == 0;
+    if (size > 0) {
+        r.MinValue = ReadNumber(c.data() + 5, size, isSigned);
+        r.MaxValue = ReadNumber(c.data() + 5 + size, size, isSigned);
+        r.DefaultValue = ReadNumber(c.data() + 5 + 2 * size, size, isSigned);
+    }
+    const size_t next = 5u + 3u * size;
+    r.NextParameter = static_cast<uint16_t>((c[next] << 8) | c[next + 1]);
+    if (n > next + 2) r.Advanced = (c[next + 2] & 0x01) != 0;
+    return true;
 }
 
 }  // namespace
@@ -285,6 +393,33 @@ bool ParseReport(const std::vector<uint8_t>& c, Report& r) {
                 r.Mode = c[2] & 0x1F;
                 return true;
             }
+            if (cmd == 0x05) {
+                r.What = Report::Kind::ModesSupported;
+                r.Modes = Bitmask(c, 2, 0x1F);
+                return true;
+            }
+            return false;
+
+        case ThermostatFanMode:
+            if (cmd == 0x03 && n >= 3) {
+                r.What = Report::Kind::FanMode;
+                r.Mode = c[2] & 0x0F;
+                r.Off = (c[2] & 0x80) != 0;   // version 2 and later
+                return true;
+            }
+            if (cmd == 0x05) {
+                r.What = Report::Kind::ModesSupported;
+                r.Modes = Bitmask(c, 2, 0x0F);
+                return true;
+            }
+            return false;
+
+        case ThermostatFanState:
+            if (cmd == 0x03 && n >= 3) {
+                r.What = Report::Kind::FanState;
+                r.Mode = c[2] & 0x0F;
+                return true;
+            }
             return false;
 
         case ThermostatOperatingState:
@@ -338,6 +473,14 @@ bool ParseReport(const std::vector<uint8_t>& c, Report& r) {
             return false;
 
         case Configuration: {
+            if (cmd == 0x0F) return ParseConfigProperties(c, r);
+            if ((cmd == 0x0B || cmd == 0x0D) && n >= 5) {
+                r.What = cmd == 0x0B ? Report::Kind::ConfigName : Report::Kind::ConfigInfo;
+                r.ParameterNumber = static_cast<uint16_t>((c[2] << 8) | c[3]);
+                r.ReportsToFollow = c[4];
+                r.Text.assign(c.begin() + 5, c.end());
+                return true;
+            }
             if (cmd != 0x06 || n < 5) return false;
             const uint8_t size = c[3] & 0x07;
             if ((size != 1 && size != 2 && size != 4) || n < 4u + size) return false;

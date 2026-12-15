@@ -1,6 +1,6 @@
 // ZWaveProtocol.h
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
-// Version: 2.1.0
+// Version: 2.2.0
 // Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
@@ -343,6 +343,13 @@ struct ZWaveValue {
     std::vector<uint8_t> RawValue;
     std::vector<std::string> ListItems;
     int ListSelection = 0;
+
+    // A configuration parameter's range and default, when the node said
+    // (Configuration version 3 and later).
+    bool HasRange = false;
+    int64_t MinValue = 0;
+    int64_t MaxValue = 0;
+    int64_t DefaultValue = 0;
     
     // Unique identifier
     uint64_t GetId() const {
@@ -654,9 +661,12 @@ public:
     bool RemoveFailedNode(uint8_t nodeId);
     
     /**
-     * @brief Replace a failed node
+     * @brief Replace a failed node: the new device takes its node id, so
+     *        the home and other nodes' associations keep pointing at it.
      * @param nodeId Node ID to replace
-     * @return true if replacement started
+     * @return true once the controller waits for the new device's inclusion
+     *         button; the outcome comes through onControllerState (Completed
+     *         "Device replaced", or Failed) and a fresh interview
      */
     bool ReplaceFailedNode(uint8_t nodeId);
     
@@ -675,9 +685,13 @@ public:
     bool RefreshNodeInfo(uint8_t nodeId);
     
     /**
-     * @brief Request all configuration parameters
+     * @brief Request all configuration parameters. A node with Configuration
+     *        version 3 or later lists them itself, with names, help text,
+     *        range and default; each becomes a Config value. Older nodes
+     *        cannot say which they have: ask one at a time with
+     *        RequestConfigParam. A sleeping node is asked at its next wake-up.
      * @param nodeId Node ID
-     * @return true if request sent
+     * @return true if the node has Configuration and the walk started
      */
     bool RequestAllConfigParams(uint8_t nodeId);
     
@@ -863,7 +877,8 @@ public:
     /**
      * @brief Set thermostat fan mode
      * @param nodeId Node ID
-     * @param mode Fan mode string (Auto Low, On Low, etc.)
+     * @param mode "auto", "low", "medium", "high", "circulation", the other
+     *        names ZWaveCC::ThermostatFanModeName gives, "on" (low) or "off"
      * @return true if command sent
      */
     bool SetThermostatFanMode(uint8_t nodeId, const std::string& mode);
@@ -1099,6 +1114,13 @@ private:
     void HandleApplicationUpdate(const std::vector<uint8_t>& payload);
     void HandleAddNode(const std::vector<uint8_t>& payload);
     void HandleRemoveNode(const std::vector<uint8_t>& payload);
+    void HandleReplaceFailedNode(const std::vector<uint8_t>& payload);
+    // The controller gave a failed node's id to a new device: forget what the
+    // old one was and include the new one as if it had just joined.
+    void FinishReplacement(uint8_t nodeId);
+    // Configuration Properties Get from the first parameter to the last;
+    // blocks the worker while the node answers.
+    void WalkConfigParams(uint8_t nodeId);
     // Applies one report to the node's values (nodesMutex held); true when
     // anything the home shows changed.
     bool ApplyReport(ZWaveNode& node, uint8_t commandClass, uint8_t endpoint, const ZWaveCC::Report& report);
@@ -1165,6 +1187,22 @@ private:
     std::map<uint8_t, std::vector<std::vector<uint8_t>>> wakeUpQueue;   // commands for sleeping nodes
     std::map<uint8_t, int> missedReplies;
     std::map<std::pair<uint8_t, uint8_t>, uint8_t> configSizes;   // (node, parameter) -> bytes
+    // What a node said of a parameter (Configuration version 3 and later).
+    struct ConfigParam {
+        bool Described = false;          // a Properties Report came
+        uint8_t Size = 0;                // 0: the node has no such parameter
+        uint8_t Format = 0;              // 0 signed, 1 unsigned, 2 list, 3 bit field
+        int64_t Min = 0, Max = 0, Default = 0;
+        bool ReadOnly = false, Advanced = false;
+        uint16_t Next = 0;
+        std::string Name, Info;          // as far as their reports have come
+        bool NameDone = false, InfoDone = false;
+        bool ValueRead = false;          // its Configuration Report came
+    };
+    std::map<std::pair<uint8_t, uint16_t>, ConfigParam> configParams;   // (node, parameter)
+    std::condition_variable configEvent;
+    std::set<uint8_t> configWalkOnWake;   // asked while asleep
+    std::atomic<uint8_t> replacingNode{0};   // REPLACE_FAILED_NODE under way for this node
     std::map<uint8_t, std::map<uint8_t, ZWaveAssociationGroup>> associations;
     std::set<uint64_t> polledValues;
     int pollIntervalMs = 60000;

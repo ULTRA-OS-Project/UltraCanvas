@@ -168,7 +168,7 @@ struct SmartHomeThermostatState {
     float TargetTemperature = 0.0f;
     float Humidity = 0.0f;
     std::string Mode;           // "heat", "cool", "auto", "off"
-    std::string FanMode;        // "auto", "on", "circulate"
+    std::string FanMode;        // "auto", "low", "medium", "high", "on", "off", or a backend's own
     bool Running = false;
 };
 
@@ -384,6 +384,9 @@ public:
     bool SetLightState(const std::string& deviceId, const SmartHomeLightState& state);
     bool SetThermostatTarget(const std::string& deviceId, float temperature);
     bool SetThermostatMode(const std::string& deviceId, const std::string& mode);
+    // "auto", "low", "medium", "high", "on" or "off"; a backend may know more
+    // (Z-Wave "circulation", Zigbee "smart"). Sent as "setFanMode".
+    bool SetThermostatFanMode(const std::string& deviceId, const std::string& mode);
     bool SetLockState(const std::string& deviceId, bool locked);
     bool SetSwitchState(const std::string& deviceId, bool on);
     bool SetBlindPosition(const std::string& deviceId, uint8_t position);  // 0-100

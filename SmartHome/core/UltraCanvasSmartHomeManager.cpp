@@ -1928,6 +1928,14 @@ bool SmartHomeAPI::SetThermostatMode(const std::string& deviceId, const std::str
     return SendCommand(cmd);
 }
 
+bool SmartHomeAPI::SetThermostatFanMode(const std::string& deviceId, const std::string& mode) {
+    SmartHomeCommand cmd;
+    cmd.DeviceId = deviceId;
+    cmd.Command = "setFanMode";
+    cmd.Parameters["mode"] = mode;
+    return SendCommand(cmd);
+}
+
 bool SmartHomeAPI::SetLockState(const std::string& deviceId, bool locked) {
     SmartHomeCommand cmd;
     cmd.DeviceId = deviceId;

@@ -10,12 +10,12 @@
 // thermostats, door locks, and the housekeeping a node needs (association,
 // wake-up, configuration, manufacturer, supervision).
 //
-// Not here: Security S0 and S2. A node included securely talks only in
-// encrypted frames, and this backend includes nodes without security, so
-// Unwrap() passes an encrypted frame through and ParseReport() ignores it.
+// Not here: Security S0 and S2, which security/ encrypts and decrypts.
+// Unwrap() passes an encrypted frame through and ParseReport() ignores it;
+// the protocol decrypts it first.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -42,6 +42,8 @@ enum : uint8_t {
     ThermostatMode = 0x40,
     ThermostatOperatingState = 0x42,
     ThermostatSetpoint = 0x43,
+    ThermostatFanMode = 0x44,
+    ThermostatFanState = 0x45,
     CRC16Encapsulation = 0x56,
     CentralScene = 0x5B,
     ZWavePlusInfo = 0x5E,
@@ -84,9 +86,23 @@ std::vector<uint8_t> ThermostatSetpointSet(uint8_t type, float celsius);
 std::vector<uint8_t> ThermostatSetpointGet(uint8_t type);
 std::vector<uint8_t> ThermostatModeSet(uint8_t mode);
 std::vector<uint8_t> ThermostatModeGet();
+// Which modes this thermostat has (a bitmask report).
+std::vector<uint8_t> ThermostatModeSupportedGet();
+// Mode 0-11 as ThermostatFanModeName lists them; `off` stops the fan whatever
+// the mode (version 2 and later).
+std::vector<uint8_t> ThermostatFanModeSet(uint8_t mode, bool off);
+std::vector<uint8_t> ThermostatFanModeGet();
+std::vector<uint8_t> ThermostatFanModeSupportedGet();
+std::vector<uint8_t> ThermostatFanStateGet();
 // size is 1, 2 or 4 bytes, as the device documents the parameter.
 std::vector<uint8_t> ConfigurationSet(uint8_t parameter, int32_t value, uint8_t size);
 std::vector<uint8_t> ConfigurationGet(uint8_t parameter);
+// Configuration version 3 and later: what a parameter is (size, range,
+// default) and which parameter comes next; 0 asks which comes first. Its name
+// and its help text, in UTF-8.
+std::vector<uint8_t> ConfigurationPropertiesGet(uint16_t parameter);
+std::vector<uint8_t> ConfigurationNameGet(uint16_t parameter);
+std::vector<uint8_t> ConfigurationInfoGet(uint16_t parameter);
 std::vector<uint8_t> AssociationSet(uint8_t group, uint8_t nodeId);
 std::vector<uint8_t> AssociationRemove(uint8_t group, uint8_t nodeId);
 std::vector<uint8_t> AssociationGet(uint8_t group);
@@ -101,10 +117,20 @@ std::vector<uint8_t> SupervisionReport(uint8_t sessionId);
 
 // ===== Thermostat modes by name =====
 
-// "off", "heat", "cool", "auto" and the rest of the specification's list;
-// -1 for a name it does not have.
+// "off", "heat", "cool", "auto" and the rest of the specification's list,
+// in any case; -1 for a name it does not have.
 int ThermostatModeFromName(const std::string& name);
 std::string ThermostatModeName(uint8_t mode);
+
+// Fan modes: "auto" (auto low), "low", "autoHigh", "high", "autoMedium",
+// "medium", "circulation", "humidityCirculation", "leftRight", "upDown",
+// "quiet", "externalCirculation"; "autoLow" and "on" (low) are read too, in
+// any case.
+// -1 for a name it does not have, "off" included: that is a flag, not a mode.
+int ThermostatFanModeFromName(const std::string& name);
+std::string ThermostatFanModeName(uint8_t mode);
+// "idle", "running", "runningHigh", "runningMedium", "circulation", ...
+std::string ThermostatFanStateName(uint8_t state);
 
 // ===== Reports from a node =====
 
@@ -145,6 +171,13 @@ struct Report {
         CentralScene,      // SceneNumber, KeyAttributes
         Association,       // Group, MaxNodes, Nodes
         Groupings,         // Group = number of groups
+        ModesSupported,    // Modes (thermostat or fan modes, by the command class)
+        FanMode,           // Mode, Off
+        FanState,          // Mode = the fan state
+        ConfigProperties,  // ParameterNumber, Size (0 = no such parameter), Format,
+                           // MinValue, MaxValue, DefaultValue, NextParameter, ReadOnly, Advanced
+        ConfigName,        // ParameterNumber, Text, ReportsToFollow
+        ConfigInfo,        // ParameterNumber, Text, ReportsToFollow
     };
     Kind What = Kind::Nothing;
     bool On = false;
@@ -173,6 +206,18 @@ struct Report {
     uint8_t Group = 0;
     uint8_t MaxNodes = 0;
     std::vector<uint8_t> Nodes;
+    bool Off = false;
+    std::vector<uint8_t> Modes;
+    uint16_t ParameterNumber = 0;
+    uint16_t NextParameter = 0;
+    uint8_t Format = 0;            // 0 signed, 1 unsigned, 2 a list of values, 3 bit field
+    int64_t MinValue = 0;
+    int64_t MaxValue = 0;
+    int64_t DefaultValue = 0;
+    bool ReadOnly = false;
+    bool Advanced = false;
+    std::string Text;
+    uint8_t ReportsToFollow = 0;
 };
 
 // Reads one unwrapped command. False for anything this backend does not use,
