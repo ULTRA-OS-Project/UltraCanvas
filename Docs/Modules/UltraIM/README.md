@@ -886,9 +886,22 @@ process.
   the next thing Telegram tells; after that the next update naming the
   picture asks afresh (TDLib names it only when it changes, so without this
   the initials stayed until the next start). What is asked for while the
-  client is not open stays queued for the next pass. `SendImage` sends a local file as
-  `inputMessagePhoto`, `SendVideo` as `inputMessageVideo` (with the caption),
-  `SendFile` as `inputMessageDocument`; TDLib uploads it, the message goes out
+  client is not open stays queued for the next pass. `SendImage` sends a
+  picture as `inputMessagePhoto` - not the file as it is, which Telegram
+  refuses more often than not for a camera's picture (a photo is at most
+  10 MB, 10000 pixels of width and height together, 20 to 1, a JPEG or PNG;
+  beyond that it answers `PHOTO_INVALID_DIMENSIONS`, "too big for a photo",
+  `PHOTO_EXT_INVALID`, `IMAGE_PROCESS_FAILED`), but, as Telegram's own apps
+  do, a JPEG of at most 2560 pixels a side made by the application's preview
+  maker (`UltraIM_MakePreview`), with its width and height; a JPEG or PNG
+  that is small already (under 2560 pixels and 5 MB) goes as it is. An
+  animation (`.gif`) and a strip of more than 20 to 1 go as documents from
+  the start, and a photo Telegram refuses all the same is sent again as a
+  document under the same client id - the failed message deleted - so the
+  host sees one message that was sent, not one that failed. Without a
+  preview maker the file goes as it is, as before, with the same fallback.
+  `SendVideo` sends `inputMessageVideo` (with the caption),
+  `SendFile` `inputMessageDocument`; TDLib uploads it, the message goes out
   under the client id like a text, and the echo's attachment points at the
   file sent. A still sticker (WebP) arrives as a picture; an animated one
   (TGS, WebM) as its emoji.

@@ -29,6 +29,19 @@
 // state that follows (connecting to the proxy, ready, waiting for the network).
 // fakeFailDownloads (td_execute, count): that many downloadFile requests
 // from now are answered with an error and download nothing.
+// A photo (inputMessagePhoto) is refused as Telegram refuses one. By the
+// numbers handed over: a width and height that sum to more than 10000, or a
+// shape of more than 20 to 1, fail with PHOTO_INVALID_DIMENSIONS once the
+// message was made (updateMessageSendFailed). And when asked to -
+// fakeRefusePhotos (td_execute: how "answer" | "update" | "", count, -1 for
+// every one) or FAKE_TDJSON_REFUSE_PHOTOS=answer|update for an application:
+// "answer" fails sendMessage itself, as TDLib's own check of the file does
+// ("... is too big for a photo"); "update" fails it afterwards, as the
+// server does.
+// Version: 0.1.9 - a photo refused as Telegram refuses one: by its numbers (a width and height that sum
+//                  to more than 10000, or more than 20 to 1), and when asked to - fakeRefusePhotos
+//                  (td_execute: how, count) or FAKE_TDJSON_REFUSE_PHOTOS - at once ("answer": TDLib's
+//                  own check) or after the message was made ("update": updateMessageSendFailed)
 // Version: 0.1.8 - fakeFailDownloads (td_execute, count): the next downloadFile requests fail, as a
 //                  connection that dropped
 // Version: 0.1.7 - the proxy requests and setNetworkType; fakeProxyState
@@ -106,6 +119,8 @@ struct Message {
     int32_t     file = 0;       // the media's file
     int32_t     thumbnail = 0;  // a video's preview picture
     int64_t     duration = 0;   // a voice note's seconds
+    int64_t     width = 0;      // a photo's size as its sender gave it (0: the fake's own 800 x 600)
+    int64_t     height = 0;
 };
 
 struct ChatRec {
@@ -168,6 +183,8 @@ struct Server {
     std::map<int32_t, FileRec> files;
     int32_t nextFile = 1;
     int failDownloads = 0;      // downloadFile requests still to be refused (fakeFailDownloads)
+    std::string refusePhotos;   // "answer" / "update": how photos are refused (fakeRefusePhotos), "" not at all
+    int refusePhotosLeft = 0;   // how many more (-1: every one)
     int nextClient = 1;
     int64_t nextUser = 1000;
     int64_t nextMessage = 1;
@@ -264,6 +281,10 @@ JSONValue Formatted(const std::string& text) {
 }
 
 void Seed(Server& server) {
+    if (const char* refuse = std::getenv("FAKE_TDJSON_REFUSE_PHOTOS")) {
+        server.refusePhotos = refuse;
+        server.refusePhotosLeft = -1;
+    }
     const char* env = std::getenv("FAKE_TDJSON_ACCOUNTS");
     std::string list = env ? env : "";
     size_t at = 0;
@@ -427,8 +448,9 @@ JSONValue MessageObject(const ChatRec& chat, const Message& m, int64_t viewer, b
             JSONValue size = Obj("photoSize");
             size.Set("type", JSONValue(types[i]));
             size.Set("photo", FileObject(m.file, viewer));
-            size.Set("width", JSONValue(i == 0 ? 320 : 800));
-            size.Set("height", JSONValue(i == 0 ? 240 : 600));
+            const bool given = i == 1 && m.width > 0 && m.height > 0;
+            size.Set("width", JSONValue(given ? m.width : static_cast<int64_t>(i == 0 ? 320 : 800)));
+            size.Set("height", JSONValue(given ? m.height : static_cast<int64_t>(i == 0 ? 240 : 600)));
             size.Set("progressive_sizes", JSONValue::MakeArray());
             sizes.Append(size);
         }
@@ -1080,6 +1102,19 @@ void Handle(Client& c, const JSONValue& r) {
         m.sender = c.user;
         m.date = ++S().clock;
         m.replyTo = r["reply_to"]["message_id"].GetInteger(0);
+        // A photo Telegram would not take: refused at once (TDLib's own
+        // check), or after the message was made (the server's answer).
+        std::string photoRefusal;       // the error an updateMessageSendFailed carries
+        if (kind == "inputMessagePhoto") {
+            const int64_t w = content["width"].GetInteger(0), h = content["height"].GetInteger(0);
+            const bool asked = !S().refusePhotos.empty() && S().refusePhotosLeft != 0;
+            if (asked && S().refusePhotosLeft > 0) --S().refusePhotosLeft;
+            if (asked && S().refusePhotos == "answer")
+                return fail(400, "File \"" + content["photo"]["path"].GetString() + "\" is too big for a photo");
+            if (asked) photoRefusal = "PHOTO_INVALID_DIMENSIONS";
+            else if (w > 0 && h > 0 && (w + h > 10000 || w > 20 * h || h > 20 * w))
+                photoRefusal = "PHOTO_INVALID_DIMENSIONS";
+        }
         if (kind == "inputMessageText") {
             m.text = content["text"]["text"].GetString();
         } else if (kind == "inputMessageVoiceNote") {
@@ -1104,6 +1139,10 @@ void Handle(Client& c, const JSONValue& r) {
             m.text = content["caption"]["text"].GetString();
             m.fileName = BaseName(path);
             m.file = NewFile(path, 1000 + static_cast<int64_t>(path.size()), c.user);
+            if (kind == "inputMessagePhoto") {
+                m.width = content["width"].GetInteger(0);
+                m.height = content["height"].GetInteger(0);
+            }
             if (kind == "inputMessageVideo") m.thumbnail = NewFile(path + ".thumb.jpg", 320, 0);
         } else {
             return fail(400, "Unsupported content");
@@ -1115,6 +1154,22 @@ void Handle(Client& c, const JSONValue& r) {
         update.Set("message", MessageObject(*chat, pending, c.user, true));
         Push(c, update);
         Answer(c, extra, MessageObject(*chat, pending, c.user, true));
+        if (!photoRefusal.empty()) {
+            // Not sent: the message stays with its sender alone, failed,
+            // under another id, until it is deleted.
+            Message failed = pending;
+            failed.id = (S().nextTemp++) + 1;
+            JSONValue failure = Obj("updateMessageSendFailed");
+            JSONValue failedMessage = MessageObject(*chat, failed, c.user);
+            JSONValue state = Obj("messageSendingStateFailed");
+            state.Set("error", Error(400, photoRefusal));
+            failedMessage.Set("sending_state", state);
+            failure.Set("message", failedMessage);
+            failure.Set("old_message_id", JSONValue(pending.id));
+            failure.Set("error", Error(400, photoRefusal));
+            Push(c, failure);
+            return;
+        }
         m.id = (S().nextMessage++) << 20;
         chat->messages.push_back(m);
         JSONValue done = Obj("updateMessageSendSucceeded");
@@ -1407,6 +1462,9 @@ FAKE_TD_EXPORT const char* td_execute(const char* request) {
         Deliver(stored, created, -1);
         answer = Obj("chat");
         answer.Set("id", JSONValue(ViewId(stored, group.creator)));
+    } else if (type == "fakeRefusePhotos") {
+        S().refusePhotos = r["how"].GetString();
+        S().refusePhotosLeft = static_cast<int>(r["count"].GetInteger(-1));
     } else if (type == "fakeFailDownloads") {
         S().failDownloads = static_cast<int>(r["count"].GetInteger(0));
     } else if (type == "fakeProxyState") {

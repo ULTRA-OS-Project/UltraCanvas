@@ -11,6 +11,9 @@
 // username or phone number, new groups. TDLib's networking is its own, so
 // the proxy every UltraCanvas application connects through
 // (UltraCanvasProxySettings.h) is handed to it, and again when it changes.
+// Version: 0.2.2 - a picture is sent as Telegram's own apps send one - a JPEG of at most 2560 pixels a
+//                  side, made by the application's preview maker - and, when Telegram still will not
+//                  take it as a photo, as a file instead of failing (PhotoFallback)
 // Version: 0.2.1 - a profile picture whose download failed is asked for again (AvatarRetry): at once, then
 //                  twice more with the next thing Telegram tells; given up, the next update naming it asks
 // Version: 0.2.0 - the shared proxy setting followed: TDLib told the proxy before it connects (addProxy /
@@ -374,6 +377,19 @@ private:
     std::map<int64_t, Chat> chats_;
     std::map<int64_t, User> users_;
     std::map<int64_t, std::string> tempToClient_;    // a message being sent -> its client id
+    // A picture on its way as a photo: what to send as a file, under the
+    // same client id, if Telegram will not take it as one. Gone once the
+    // photo is sent, or once the file was tried.
+    struct PhotoFallback {
+        int64_t     chatId = 0;
+        std::string conversationId;
+        std::string localPath;          // the picture as it was handed over
+        std::string caption;
+        int64_t     replyTo = 0;
+    };
+    std::map<std::string, PhotoFallback> photoFallbacks_;   // client id -> its fallback
+    // The picture as a file after all (never with the mutex held).
+    void SendPictureAsFile(const std::string& clientId, const PhotoFallback& fallback);
     std::map<int32_t, std::vector<FileUse>> fileUses_;                       // files on their way in
     // Our files on their way out (TDLib uploads them): which message, and
     // the last percent reported (TransferProgress).
