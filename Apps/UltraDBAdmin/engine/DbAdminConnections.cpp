@@ -1,4 +1,7 @@
 // Apps/UltraDBAdmin/engine/DbAdminConnections.cpp
+// Version: 0.9.0 - the texts in the person's language (Tr / TrF / TrN)
+// Version: 0.8.0 - SearchName / RegisterSearch; RegisterDatabaseReads
+// Version: 0.7.0 - BrowseName, registered and closed with the others
 // Version: 0.6.0 - SQL Server connections (EngineOf)
 // Version: 0.5.0 - relay connections (UltraDatabaseRelay.h); without a vault, secrets in memory
 // Version: 0.4.0 - SSH tunnels: the bastion in the list, its secrets in the vault
@@ -14,6 +17,7 @@
 #include <UltraVault/UltraVault.h>
 #include <UltraVault/UltraVaultDeviceKeyVault.h>
 #endif
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <map>
@@ -28,6 +32,9 @@ using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace {
 
@@ -151,6 +158,14 @@ std::string ConsoleName(const ConnectionSpec& spec) {
     return RegisteredName(spec) + ".console";
 }
 
+std::string BrowseName(const ConnectionSpec& spec) {
+    return RegisteredName(spec) + ".browse";
+}
+
+std::string SearchName(const ConnectionSpec& spec) {
+    return RegisteredName(spec) + ".search";
+}
+
 std::string DatabaseSessionName(const ConnectionSpec& spec, const std::string& database) {
     return RegisteredName(spec) + ".db." + database;
 }
@@ -159,7 +174,8 @@ std::string ConnectionIdOf(const std::string& registeredName) {
     static const std::string prefix = "ultradbadmin.";
     if (registeredName.rfind(prefix, 0) != 0) return std::string();
     // An id holds no dot ("c" and hex digits): what follows one is the
-    // session's - ".console", ".db.<database>".
+    // session's - ".console", ".browse", ".search", ".db.<database>" (and
+    // its ".browse"; a MongoDB database's name holds no dot either).
     std::string id = registeredName.substr(prefix.size());
     const size_t dot = id.find('.');
     if (dot != std::string::npos) id.resize(dot);
@@ -174,7 +190,7 @@ SqlEngine EngineOf(const ConnectionSpec& spec) {
 }
 
 std::string Describe(const ConnectionSpec& spec) {
-    if (spec.IsRelay()) return spec.database + " on " + spec.host;
+    if (spec.IsRelay()) return TrF("{0} on {1}", spec.database, spec.host);
     if (spec.IsSqlite()) {
         const std::string file = PathToUtf8(PathFromUtf8(spec.database).filename());
         return file.empty() ? spec.database : file;
@@ -185,8 +201,9 @@ std::string Describe(const ConnectionSpec& spec) {
     if (spec.port > 0) text += ":" + std::to_string(spec.port);
     text += "/" + spec.database;
     if (spec.UsesTunnel())
-        text += " via " + (spec.sshUser.empty() ? std::string() : spec.sshUser + "@") + spec.sshHost +
-                (spec.sshPort > 0 && spec.sshPort != 22 ? ":" + std::to_string(spec.sshPort) : std::string());
+        text = TrF("{0} via {1}", text,
+                   (spec.sshUser.empty() ? std::string() : spec.sshUser + "@") + spec.sshHost +
+                       (spec.sshPort > 0 && spec.sshPort != 22 ? ":" + std::to_string(spec.sshPort) : std::string()));
     return text;
 }
 
@@ -202,7 +219,7 @@ bool ConnectionStore::Open(const std::string& directory, std::string& error) {
         UltraCanvas::JSONParseResult parsed;
         const JSONValue root = UltraCanvas::JSON::ParseFile(file_, &parsed);
         if (!parsed.errorMessage.empty()) {
-            error = "cannot read " + file_ + ": " + parsed.errorMessage;
+            error = TrF("cannot read {0}: {1}", file_, parsed.errorMessage);
             return false;
         }
         for (const JSONValue& item : root["connections"].GetElements()) {
@@ -219,8 +236,8 @@ bool ConnectionStore::Open(const std::string& directory, std::string& error) {
         PathToUtf8(PathFromUtf8(directory) / "vault"),
         UltraVault::DeviceKeyVaultProfile{"dbadmin.vault", kKeyPrefix});
     if (!vault_->TryAutoUnlock()) {
-        error = "cannot open the password vault: " +
-                UltraVault::DeviceKeyVault::DescribeUnlockStatus(vault_->GetLastUnlockStatus());
+        error = TrF("cannot open the password vault: {0}",
+                    UltraVault::DeviceKeyVault::DescribeUnlockStatus(vault_->GetLastUnlockStatus()));
         return false;
     }
 #endif
@@ -262,8 +279,8 @@ std::string ConnectionStore::Put(ConnectionSpec spec, const std::string& passwor
 std::string ConnectionStore::Put(ConnectionSpec spec, const SecretChanges& secrets, std::string& error) {
     if (spec.id.empty()) spec.id = NewId();
     // One vault entry: stored, removed or left as it is; `has` follows.
-    auto change = [&](const std::string& id, const std::string& value, bool clear, bool& has,
-                      const char* what) {
+    enum class Secret { Password, SshSecret, SshPassphrase };
+    auto change = [&](const std::string& id, const std::string& value, bool clear, bool& has, Secret what) {
         if (!value.empty()) {
 #if defined(ULTRADBADMIN_NO_VAULT)
             const bool stored = SecretPut(kKeyPrefix + id, value);
@@ -272,7 +289,9 @@ std::string ConnectionStore::Put(ConnectionSpec spec, const SecretChanges& secre
                                        : UltraVault::Put(kKeyPrefix + id, UltraVault::SecretValue::FromString(value)).IsOk();
 #endif
             if (!stored) {
-                error = std::string("the ") + what + " could not be stored in the vault";
+                error = what == Secret::Password    ? Tr("the password could not be stored in the vault")
+                        : what == Secret::SshSecret ? Tr("the SSH password or key could not be stored in the vault")
+                                                    : Tr("the SSH key's passphrase could not be stored in the vault");
                 return false;
             }
             has = true;
@@ -289,12 +308,12 @@ std::string ConnectionStore::Put(ConnectionSpec spec, const SecretChanges& secre
     };
     // No tunnel: no SSH secrets kept for one.
     const bool tunnel = spec.UsesTunnel();
-    if (!change(spec.id, secrets.password, secrets.clearPassword, spec.hasPassword, "password") ||
+    if (!change(spec.id, secrets.password, secrets.clearPassword, spec.hasPassword, Secret::Password) ||
         !change(SshSecretId(spec.id), tunnel ? secrets.sshSecret : std::string(),
-                tunnel ? secrets.clearSshSecret : spec.hasSshSecret, spec.hasSshSecret, "SSH password or key") ||
+                tunnel ? secrets.clearSshSecret : spec.hasSshSecret, spec.hasSshSecret, Secret::SshSecret) ||
         !change(SshPassphraseId(spec.id), tunnel ? secrets.sshPassphrase : std::string(),
                 tunnel ? secrets.clearSshPassphrase : spec.hasSshPassphrase, spec.hasSshPassphrase,
-                "SSH key's passphrase"))
+                Secret::SshPassphrase))
         return std::string();
     auto it = std::find_if(specs_.begin(), specs_.end(),
                            [&](const ConnectionSpec& s) { return s.id == spec.id; });
@@ -329,6 +348,8 @@ bool ConnectionStore::Remove(const std::string& id, std::string& error) {
     }
     UltraDb_CloseConnection(RegisteredName(*it));
     UltraDb_CloseConnection(ConsoleName(*it));
+    UltraDb_CloseConnection(BrowseName(*it));
+    UltraDb_CloseConnection(SearchName(*it));
     CloseDatabaseSessions(*it);
     specs_.erase(it);
     return Save(error);
@@ -383,8 +404,9 @@ UltraDbResult RegisterSession(const ConnectionSpec& spec, const std::string& nam
 UltraDbResult ConnectionStore::Register(const ConnectionSpec& spec) const {
     CloseDatabaseSessions(spec);
     UltraDbResult result = RegisterSession(spec, RegisteredName(spec));
+    if (result) result = RegisterSession(spec, ConsoleName(spec));
     if (!result) return result;
-    return RegisterSession(spec, ConsoleName(spec));
+    return RegisterSession(spec, BrowseName(spec));
 }
 
 UltraDbResult ConnectionStore::RegisterDatabase(const ConnectionSpec& spec, const std::string& database,
@@ -396,6 +418,22 @@ UltraDbResult ConnectionStore::RegisterDatabase(const ConnectionSpec& spec, cons
     name = DatabaseSessionName(spec, database);
     if (UltraDb_HasConnection(name)) return UltraDbResult::Ok();
     return RegisterSession(spec, name, database);
+}
+
+UltraDbResult ConnectionStore::RegisterDatabaseReads(const ConnectionSpec& spec, const std::string& database,
+                                                     std::string& name) const {
+    if (database.empty() || database == spec.database || !spec.IsMongo()) {
+        name = BrowseName(spec);
+        return UltraDbResult::Ok();
+    }
+    name = DatabaseSessionName(spec, database) + ".browse";
+    if (UltraDb_HasConnection(name)) return UltraDbResult::Ok();
+    return RegisterSession(spec, name, database);
+}
+
+UltraDbResult ConnectionStore::RegisterSearch(const ConnectionSpec& spec, std::string& name) const {
+    name = SearchName(spec);
+    return RegisterSession(spec, name);
 }
 
 bool ConnectionStore::Save(std::string& error) const {
@@ -410,13 +448,13 @@ bool ConnectionStore::Save(std::string& error) const {
     // Written beside and renamed over, so a crash mid-write leaves the old list.
     const std::string temp = file_ + ".tmp";
     if (!UltraCanvas::JSON::SerializeToFile(temp, root, options)) {
-        error = "cannot write " + temp;
+        error = TrF("cannot write {0}", temp);
         return false;
     }
     std::error_code ec;
     std::filesystem::rename(PathFromUtf8(temp), PathFromUtf8(file_), ec);
     if (ec) {
-        error = "cannot replace " + file_ + ": " + ec.message();
+        error = TrF("cannot replace {0}: {1}", file_, ec.message());
         return false;
     }
     return true;

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminOperations.cpp
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - SQL Server: sp_rename, SELECT ... INTO, IDENTITY, DBCC and statistics
 // Version: 0.2.0 - MySQL / MariaDB: DDL outside transactions, TRUNCATE / DELETE, RENAME TABLE,
 //                 CREATE TABLE ... LIKE, AUTO_INCREMENT, CHECK / ANALYZE / OPTIMIZE TABLE
@@ -8,10 +9,16 @@
 
 #include "DbAdminExport.h"   // QuotedName
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <algorithm>
 #include <set>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 std::string Lower(std::string text) {
@@ -93,9 +100,11 @@ bool IsMssqlIntegerType(const std::string& type) {
     return integers.count(Lower(type)) > 0;
 }
 
-void NoTransaction(OperationPlan& plan, const char* what) {
+// `note`: that MySQL commits the statement as it runs - a sentence per
+// statement, so a translation says it whole.
+void NoTransaction(OperationPlan& plan, const std::string& note) {
     plan.transaction = false;
-    plan.notes.push_back(std::string("MySQL commits ") + what + " as it runs: there is no undoing it with a rollback.");
+    plan.notes.push_back(note);
 }
 
 } // namespace
@@ -157,12 +166,12 @@ OperationPlan EmptyTablePlan(SqlEngine engine, const std::string& schema, const 
             // TRUNCATE starts IDENTITY again; it runs inside a transaction
             // and is undone with it.
             plan.statements.push_back("TRUNCATE TABLE " + target);
-            plan.notes.push_back("TRUNCATE runs no triggers and starts an IDENTITY column again at its seed. A table "
-                                 "a foreign key refers to is refused.");
+            plan.notes.push_back(Tr("TRUNCATE runs no triggers and starts an IDENTITY column again at its seed. A table "
+                                    "a foreign key refers to is refused."));
         } else {
             plan.statements.push_back("DELETE FROM " + target);
-            plan.notes.push_back("DELETE runs the table's DELETE triggers and foreign key actions for every row; "
-                                 "IDENTITY goes on where it was.");
+            plan.notes.push_back(Tr("DELETE runs the table's DELETE triggers and foreign key actions for every row; "
+                                    "IDENTITY goes on where it was."));
         }
         return plan;
     }
@@ -171,13 +180,13 @@ OperationPlan EmptyTablePlan(SqlEngine engine, const std::string& schema, const 
         // keeps the counter.
         if (restartNumbering) {
             plan.statements.push_back("TRUNCATE TABLE " + target);
-            NoTransaction(plan, "TRUNCATE");
-            plan.notes.push_back("TRUNCATE runs no triggers and starts AUTO_INCREMENT again at 1. A table other "
-                                 "tables refer to is refused.");
+            NoTransaction(plan, Tr("MySQL commits TRUNCATE as it runs: there is no undoing it with a rollback."));
+            plan.notes.push_back(Tr("TRUNCATE runs no triggers and starts AUTO_INCREMENT again at 1. A table other "
+                                    "tables refer to is refused."));
         } else {
             plan.statements.push_back("DELETE FROM " + target);
-            plan.notes.push_back("DELETE runs the table's DELETE triggers and foreign key actions for every row; "
-                                 "AUTO_INCREMENT goes on where it was.");
+            plan.notes.push_back(Tr("DELETE runs the table's DELETE triggers and foreign key actions for every row; "
+                                    "AUTO_INCREMENT goes on where it was."));
         }
         return plan;
     }
@@ -186,13 +195,13 @@ OperationPlan EmptyTablePlan(SqlEngine engine, const std::string& schema, const 
         if (restartNumbering) {
             plan.statements.push_back("DELETE FROM " + QualifiedName(engine, schema, "sqlite_sequence") +
                                       " WHERE name = " + StringLiteral(table));
-            plan.notes.push_back("The AUTOINCREMENT counter starts again at 1.");
+            plan.notes.push_back(Tr("The AUTOINCREMENT counter starts again at 1."));
         }
-        plan.notes.push_back("DELETE runs the table's ON DELETE triggers and foreign key actions for every row.");
+        plan.notes.push_back(Tr("DELETE runs the table's ON DELETE triggers and foreign key actions for every row."));
     } else {
         plan.statements.push_back("TRUNCATE TABLE " + target + (restartNumbering ? " RESTART IDENTITY" : ""));
-        plan.notes.push_back("TRUNCATE runs no row triggers. A table other tables refer to is refused: CASCADE "
-                             "is never written here.");
+        plan.notes.push_back(Tr("TRUNCATE runs no row triggers. A table other tables refer to is refused: CASCADE "
+                                "is never written here."));
     }
     return plan;
 }
@@ -209,21 +218,22 @@ OperationPlan DropObjectPlan(SqlEngine engine, const std::string& schema, const 
         case UltraDbObjectKind::Sequence:         what = "SEQUENCE"; break;
     }
     plan.statements.push_back(std::string("DROP ") + what + " " + QualifiedName(engine, schema, name));
-    if (engine == SqlEngine::MySql) NoTransaction(plan, "a DROP");
+    if (engine == SqlEngine::MySql)
+        NoTransaction(plan, Tr("MySQL commits a DROP as it runs: there is no undoing it with a rollback."));
     if (engine == SqlEngine::SqlServer) plan.beginText = "BEGIN TRANSACTION";
     if (kind == UltraDbObjectKind::Table)
         plan.notes.push_back(engine == SqlEngine::Sqlite
-                                 ? "The table goes with its rows, indexes and triggers."
-                                 : "The table goes with its rows, indexes and triggers. Without CASCADE, a view "
-                                   "or foreign key that depends on it makes the server refuse.");
+                                 ? Tr("The table goes with its rows, indexes and triggers.")
+                                 : Tr("The table goes with its rows, indexes and triggers. Without CASCADE, a view "
+                                      "or foreign key that depends on it makes the server refuse."));
     return plan;
 }
 
 bool RenameObjectPlan(SqlEngine engine, const std::string& schema, const std::string& name, UltraDbObjectKind kind,
                       const std::string& newName, OperationPlan& out, std::string& error) {
     out = OperationPlan();
-    if (newName.empty()) { error = "The new name is empty."; return false; }
-    if (newName == name) { error = "That is its name already."; return false; }
+    if (newName.empty()) { error = Tr("The new name is empty."); return false; }
+    if (newName == name) { error = Tr("That is its name already."); return false; }
     const char* what = "TABLE";
     switch (kind) {
         case UltraDbObjectKind::Table:            what = "TABLE"; break;
@@ -233,7 +243,7 @@ bool RenameObjectPlan(SqlEngine engine, const std::string& schema, const std::st
         case UltraDbObjectKind::Sequence:         what = "SEQUENCE"; break;
     }
     if (engine == SqlEngine::Sqlite && kind != UltraDbObjectKind::Table) {
-        error = "SQLite renames only a table; drop the view and create it again under the new name.";
+        error = Tr("SQLite renames only a table; drop the view and create it again under the new name.");
         return false;
     }
     if (engine == SqlEngine::SqlServer) {
@@ -243,22 +253,22 @@ bool RenameObjectPlan(SqlEngine engine, const std::string& schema, const std::st
         // N'...': a name beyond the server's code page survives.
         out.statements.push_back("EXEC sp_rename " + SqlLiteral(UltraDbValue(QualifiedName(engine, schema, name)), engine) +
                                  ", " + SqlLiteral(UltraDbValue(newName), engine));
-        out.notes.push_back("A view, procedure or trigger that names the object by its old name stops working: "
-                            "SQL Server does not rewrite them.");
+        out.notes.push_back(Tr("A view, procedure or trigger that names the object by its old name stops working: "
+                               "SQL Server does not rewrite them."));
         return true;
     }
     if (engine == SqlEngine::MySql) {
         // RENAME TABLE renames a view too; a sequence (MariaDB) is a table there.
         out.statements.push_back("RENAME TABLE " + QualifiedName(engine, schema, name) + " TO " +
                                  QualifiedName(engine, schema, newName));
-        NoTransaction(out, "a RENAME");
-        out.notes.push_back("A view or trigger that names the table by its old name stops working.");
+        NoTransaction(out, Tr("MySQL commits a RENAME as it runs: there is no undoing it with a rollback."));
+        out.notes.push_back(Tr("A view or trigger that names the table by its old name stops working."));
         return true;
     }
     out.statements.push_back(std::string("ALTER ") + what + " " + QualifiedName(engine, schema, name) + " RENAME TO " +
                              QuotedName(engine, newName));
     if (engine == SqlEngine::Sqlite)
-        out.notes.push_back("SQLite rewrites the views, triggers and foreign keys that name the table.");
+        out.notes.push_back(Tr("SQLite rewrites the views, triggers and foreign keys that name the table."));
     return true;
 }
 
@@ -271,14 +281,14 @@ bool RewriteCreateIndex(const std::string& sql, const std::string& newIndex, con
     for (auto& token : all)
         if (token.kind != SqlToken::Kind::Comment) tokens.push_back(std::move(token));
     size_t i = 0;
-    if (i >= tokens.size() || !IsWord(tokens[i], "CREATE")) { error = "not a CREATE INDEX statement"; return false; }
+    if (i >= tokens.size() || !IsWord(tokens[i], "CREATE")) { error = Tr("not a CREATE INDEX statement"); return false; }
     ++i;
     if (i < tokens.size() && IsWord(tokens[i], "UNIQUE")) ++i;
-    if (i >= tokens.size() || !IsWord(tokens[i], "INDEX")) { error = "not a CREATE INDEX statement"; return false; }
+    if (i >= tokens.size() || !IsWord(tokens[i], "INDEX")) { error = Tr("not a CREATE INDEX statement"); return false; }
     ++i;
     if (i + 2 < tokens.size() && IsWord(tokens[i], "IF") && IsWord(tokens[i + 1], "NOT") && IsWord(tokens[i + 2], "EXISTS"))
         i += 3;
-    if (i >= tokens.size() || !IsNameToken(tokens[i])) { error = "the index has no name"; return false; }
+    if (i >= tokens.size() || !IsNameToken(tokens[i])) { error = Tr("the index has no name"); return false; }
     const size_t nameBegin = tokens[i].begin;
     size_t nameEnd = tokens[i].end;
     ++i;
@@ -286,9 +296,9 @@ bool RewriteCreateIndex(const std::string& sql, const std::string& newIndex, con
         nameEnd = tokens[i + 1].end;
         i += 2;
     }
-    if (i >= tokens.size() || !IsWord(tokens[i], "ON")) { error = "the index names no table"; return false; }
+    if (i >= tokens.size() || !IsWord(tokens[i], "ON")) { error = Tr("the index names no table"); return false; }
     ++i;
-    if (i >= tokens.size() || !IsNameToken(tokens[i])) { error = "the index names no table"; return false; }
+    if (i >= tokens.size() || !IsNameToken(tokens[i])) { error = Tr("the index names no table"); return false; }
     const size_t tableBegin = tokens[i].begin, tableEnd = tokens[i].end;
     out = sql.substr(0, nameBegin) + newIndex + sql.substr(nameEnd, tableBegin - nameEnd) + newTable +
           sql.substr(tableEnd);
@@ -298,9 +308,9 @@ bool RewriteCreateIndex(const std::string& sql, const std::string& newIndex, con
 bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const SqliteTableSource& source,
                    const std::string& newName, bool withData, OperationPlan& out, std::string& error) {
     out = OperationPlan();
-    if (newName.empty()) { error = "The copy needs a name."; return false; }
-    if (Lower(newName) == Lower(table.name)) { error = "The copy needs a name of its own."; return false; }
-    if (table.kind != UltraDbObjectKind::Table) { error = "Only a table is copied here."; return false; }
+    if (newName.empty()) { error = Tr("The copy needs a name."); return false; }
+    if (Lower(newName) == Lower(table.name)) { error = Tr("The copy needs a name of its own."); return false; }
+    if (table.kind != UltraDbObjectKind::Table) { error = Tr("Only a table is copied here."); return false; }
     const std::string original = QualifiedName(engine, table.schema, table.name);
     const std::string copy = QualifiedName(engine, table.schema, newName);
     const std::string columns = WritableColumns(engine, table);
@@ -311,10 +321,10 @@ bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const Sqli
         out.beginText = "BEGIN TRANSACTION";
         const std::string all = columns.empty() ? std::string("*") : columns;   // a computed column is left out
         out.statements.push_back("SELECT " + all + " INTO " + copy + " FROM " + original + (withData ? "" : " WHERE 1 = 0"));
-        out.notes.push_back("SELECT ... INTO copies the columns, their types and IDENTITY, not the primary key, the "
-                            "indexes, the defaults or the constraints: add them to the copy in Structure.");
+        out.notes.push_back(Tr("SELECT ... INTO copies the columns, their types and IDENTITY, not the primary key, the "
+                               "indexes, the defaults or the constraints: add them to the copy in Structure."));
         if (!table.triggers.empty())
-            out.notes.push_back("The table's triggers are not copied: each is bound to the original table.");
+            out.notes.push_back(Tr("The table's triggers are not copied: each is bound to the original table."));
         return true;
     }
     if (engine == SqlEngine::MySql) {
@@ -323,19 +333,19 @@ bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const Sqli
         out.statements.push_back("CREATE TABLE " + copy + " LIKE " + original);
         if (withData && !columns.empty())
             out.statements.push_back("INSERT INTO " + copy + " (" + columns + ") SELECT " + columns + " FROM " + original);
-        NoTransaction(out, "CREATE TABLE");
+        NoTransaction(out, Tr("MySQL commits CREATE TABLE as it runs: there is no undoing it with a rollback."));
         if (!table.foreignKeys.empty())
-            out.notes.push_back("CREATE TABLE ... LIKE carries no foreign keys: the copy refers to no other table.");
+            out.notes.push_back(Tr("CREATE TABLE ... LIKE carries no foreign keys: the copy refers to no other table."));
         if (!table.triggers.empty())
-            out.notes.push_back("The table's triggers are not copied: each is bound to the original table.");
+            out.notes.push_back(Tr("The table's triggers are not copied: each is bound to the original table."));
         return true;
     }
 
     if (engine == SqlEngine::Sqlite) {
-        if (source.createSql.empty()) { error = "The table's definition was not read."; return false; }
+        if (source.createSql.empty()) { error = Tr("The table's definition was not read."); return false; }
         std::string create;
         if (!RewriteCreateTable(source.createSql, copy, {}, create, error)) {
-            error = "The table's definition cannot be copied: " + error + ".";
+            error = TrF("The table's definition cannot be copied: {0}.", error);
             return false;
         }
         out.statements.push_back(create);
@@ -343,7 +353,7 @@ bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const Sqli
             std::string index;
             if (!RewriteCreateIndex(sql, QualifiedName(engine, table.schema, CopiedIndexName(name, table.name, newName)),
                                     QuotedName(engine, newName), index, error)) {
-                error = "The index " + name + " cannot be copied: " + error + ".";
+                error = TrF("The index {0} cannot be copied: {1}.", name, error);
                 return false;
             }
             out.statements.push_back(index);
@@ -351,7 +361,7 @@ bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const Sqli
         if (withData && !columns.empty())
             out.statements.push_back("INSERT INTO " + copy + " (" + columns + ") SELECT " + columns + " FROM " + original);
         if (!source.triggers.empty())
-            out.notes.push_back("The table's triggers are not copied: each names the original table in its body.");
+            out.notes.push_back(Tr("The table's triggers are not copied: each names the original table in its body."));
         return true;
     }
 
@@ -372,12 +382,12 @@ bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const Sqli
     }
     for (const auto& column : table.columns) {
         if (column.autoIncrement && column.hasDefault && column.defaultExpression.rfind("nextval(", 0) == 0) {
-            out.notes.push_back(column.name + " is a serial: the copy's default still draws numbers from the "
-                                "original's sequence.");
+            out.notes.push_back(TrF("{0} is a serial: the copy's default still draws numbers from the "
+                                    "original's sequence.", column.name));
         }
     }
     if (!table.triggers.empty())
-        out.notes.push_back("The table's triggers are not copied: each is bound to the original table.");
+        out.notes.push_back(Tr("The table's triggers are not copied: each is bound to the original table."));
     return true;
 }
 
@@ -386,56 +396,58 @@ bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const Sqli
 bool CreateTablePlan(SqlEngine engine, const std::string& schema, const std::string& name,
                      const std::vector<NewColumn>& columns, OperationPlan& out, std::string& error) {
     out = OperationPlan();
-    if (name.empty()) { error = "The table needs a name."; return false; }
-    if (columns.empty()) { error = "A table needs at least one column."; return false; }
+    if (name.empty()) { error = Tr("The table needs a name."); return false; }
+    if (columns.empty()) { error = Tr("A table needs at least one column."); return false; }
     std::set<std::string> seen;
     std::vector<std::string> key;
     const NewColumn* counted = nullptr;
     for (const auto& column : columns) {
-        if (column.name.empty()) { error = "Every column needs a name."; return false; }
-        if (!seen.insert(Lower(column.name)).second) { error = "Two columns are named " + column.name + "."; return false; }
+        if (column.name.empty()) { error = Tr("Every column needs a name."); return false; }
+        if (!seen.insert(Lower(column.name)).second) { error = TrF("Two columns are named {0}.", column.name); return false; }
         if (column.type.empty() && engine != SqlEngine::Sqlite) {
-            error = column.name + " needs a type.";
+            error = TrF("{0} needs a type.", column.name);
             return false;
         }
-        if (!column.type.empty() && !CheckSqlFragment(column.type, "The type of " + column.name, error)) return false;
+        // The subject of CheckSqlFragment's sentence ("{0} cannot contain a comment.").
+        if (!column.type.empty() && !CheckSqlFragment(column.type, TrF("The type of {0}", column.name), error))
+            return false;
         if (column.hasDefault &&
-            !CheckSqlFragment(column.defaultExpression, "The default of " + column.name, error))
+            !CheckSqlFragment(column.defaultExpression, TrF("The default of {0}", column.name), error))
             return false;
         if (column.hasDefault && column.defaultExpression.empty()) {
-            error = "The default of " + column.name + " is empty.";
+            error = TrF("The default of {0} is empty.", column.name);
             return false;
         }
         if (column.primaryKey) key.push_back(column.name);
         if (column.autoIncrement) {
-            if (counted) { error = "Only one column is numbered by the database."; return false; }
+            if (counted) { error = Tr("Only one column is numbered by the database."); return false; }
             counted = &column;
         }
     }
     if (counted) {
         if (!counted->primaryKey || key.size() != 1) {
-            error = counted->name + " is numbered by the database, so it must be the table's one key column.";
+            error = TrF("{0} is numbered by the database, so it must be the table's one key column.", counted->name);
             return false;
         }
         if (counted->hasDefault) {
-            error = counted->name + " is numbered by the database: it takes no default.";
+            error = TrF("{0} is numbered by the database: it takes no default.", counted->name);
             return false;
         }
         if (engine == SqlEngine::Sqlite && Upper(counted->type) != "INTEGER") {
-            error = "SQLite numbers only an INTEGER PRIMARY KEY: give " + counted->name + " the type INTEGER.";
+            error = TrF("SQLite numbers only an INTEGER PRIMARY KEY: give {0} the type INTEGER.", counted->name);
             return false;
         }
         if (engine == SqlEngine::Postgres && !IsIntegerType(counted->type)) {
-            error = "An identity column is smallint, integer or bigint: " + counted->name + " is " + counted->type + ".";
+            error = TrF("An identity column is smallint, integer or bigint: {0} is {1}.", counted->name, counted->type);
             return false;
         }
         if (engine == SqlEngine::SqlServer && !IsMssqlIntegerType(counted->type)) {
-            error = "IDENTITY numbers a tinyint, smallint, int or bigint column: " + counted->name + " is " +
-                    counted->type + ".";
+            error = TrF("IDENTITY numbers a tinyint, smallint, int or bigint column: {0} is {1}.", counted->name,
+                        counted->type);
             return false;
         }
         if (engine == SqlEngine::MySql && !IsMysqlIntegerType(counted->type)) {
-            error = "AUTO_INCREMENT numbers an integer column: " + counted->name + " is " + counted->type + ".";
+            error = TrF("AUTO_INCREMENT numbers an integer column: {0} is {1}.", counted->name, counted->type);
             return false;
         }
     }
@@ -469,7 +481,8 @@ bool CreateTablePlan(SqlEngine engine, const std::string& schema, const std::str
     if (engine == SqlEngine::MySql) out.transaction = false;   // one statement; MySQL commits it as it runs
     if (engine == SqlEngine::SqlServer) out.beginText = "BEGIN TRANSACTION";
     if (key.empty())
-        out.notes.push_back("No primary key: Browse shows its rows but cannot edit them, as it addresses a row by its key.");
+        out.notes.push_back(
+            Tr("No primary key: Browse shows its rows but cannot edit them, as it addresses a row by its key."));
     return true;
 }
 
@@ -495,52 +508,52 @@ std::vector<Maintenance> MaintenanceTasks(SqlEngine engine, bool table) {
     return {Maintenance::Analyze, Maintenance::Vacuum};
 }
 
-const char* MaintenanceText(Maintenance task) {
+std::string MaintenanceText(Maintenance task) {
     switch (task) {
-        case Maintenance::Vacuum:         return "Vacuum";
-        case Maintenance::Analyze:        return "Analyze";
-        case Maintenance::IntegrityCheck: return "Check integrity";
-        case Maintenance::QuickCheck:     return "Quick check";
-        case Maintenance::Optimize:       return "Optimize";
+        case Maintenance::Vacuum:         return Tr("Vacuum");
+        case Maintenance::Analyze:        return Tr("Analyze");
+        case Maintenance::IntegrityCheck: return Tr("Check integrity");
+        case Maintenance::QuickCheck:     return Tr("Quick check");
+        case Maintenance::Optimize:       return Tr("Optimize");
     }
-    return "";
+    return std::string();
 }
 
-const char* MaintenanceAbout(Maintenance task, SqlEngine engine) {
+std::string MaintenanceAbout(Maintenance task, SqlEngine engine) {
     switch (task) {
         case Maintenance::Vacuum:
             return engine == SqlEngine::Sqlite
-                       ? "Rebuilds the database file, giving back the space deleted rows left; it needs as much "
-                         "free disk again as the file takes, and holds the database meanwhile"
-                       : "Reclaims the space dead rows take and refreshes the planner's statistics (VACUUM (ANALYZE))";
+                       ? Tr("Rebuilds the database file, giving back the space deleted rows left; it needs as much "
+                            "free disk again as the file takes, and holds the database meanwhile")
+                       : Tr("Reclaims the space dead rows take and refreshes the planner's statistics (VACUUM (ANALYZE))");
         case Maintenance::Analyze:
             return engine == SqlEngine::SqlServer
-                       ? "Gathers the statistics the query planner chooses indexes by (UPDATE STATISTICS; on the "
-                         "database, sp_updatestats)"
-                       : "Gathers the statistics the query planner chooses indexes by";
+                       ? Tr("Gathers the statistics the query planner chooses indexes by (UPDATE STATISTICS; on the "
+                            "database, sp_updatestats)")
+                       : Tr("Gathers the statistics the query planner chooses indexes by");
         case Maintenance::IntegrityCheck:
             if (engine == SqlEngine::SqlServer)
-                return "Reads every page, row and index and reports what is damaged (DBCC CHECKTABLE, or CHECKDB "
-                       "on the database)";
+                return Tr("Reads every page, row and index and reports what is damaged (DBCC CHECKTABLE, or CHECKDB "
+                          "on the database)");
             return engine == SqlEngine::MySql
-                       ? "Reads the table and its indexes and reports what is damaged (CHECK TABLE); \"OK\" when nothing is"
-                       : "Reads every page, row and index of the database and reports what is damaged; \"ok\" when nothing is";
+                       ? Tr("Reads the table and its indexes and reports what is damaged (CHECK TABLE); \"OK\" when nothing is")
+                       : Tr("Reads every page, row and index of the database and reports what is damaged; \"ok\" when nothing is");
         case Maintenance::QuickCheck:
             if (engine == SqlEngine::SqlServer)
-                return "The integrity check of the pages alone, not of what the rows hold (WITH PHYSICAL_ONLY): "
-                       "much faster";
+                return Tr("The integrity check of the pages alone, not of what the rows hold (WITH PHYSICAL_ONLY): "
+                          "much faster");
             return engine == SqlEngine::MySql
-                       ? "CHECK TABLE ... QUICK: the rows are not scanned for wrong links"
-                       : "The integrity check without checking that indexes match their tables: much faster";
+                       ? Tr("CHECK TABLE ... QUICK: the rows are not scanned for wrong links")
+                       : Tr("The integrity check without checking that indexes match their tables: much faster");
         case Maintenance::Optimize:
             if (engine == SqlEngine::SqlServer)
-                return "Rebuilds the table's indexes, giving back the space deleted rows left (ALTER INDEX ALL "
-                       "... REBUILD)";
+                return Tr("Rebuilds the table's indexes, giving back the space deleted rows left (ALTER INDEX ALL "
+                          "... REBUILD)");
             return engine == SqlEngine::MySql
-                       ? "Rebuilds the table and its indexes, giving back the space deleted rows left (OPTIMIZE TABLE)"
-                       : "Lets SQLite analyze what it finds worth analyzing (PRAGMA optimize)";
+                       ? Tr("Rebuilds the table and its indexes, giving back the space deleted rows left (OPTIMIZE TABLE)")
+                       : Tr("Lets SQLite analyze what it finds worth analyzing (PRAGMA optimize)");
     }
-    return "";
+    return std::string();
 }
 
 OperationPlan MaintenancePlan(SqlEngine engine, Maintenance task, const std::string& schema,
@@ -621,12 +634,12 @@ bool JournalModePlan(const std::string& schema, const std::string& mode, Operati
     }
     const auto& modes = JournalModes();
     if (std::find(modes.begin(), modes.end(), Upper(mode)) == modes.end()) {
-        error = "SQLite has no journal mode " + mode + ".";
+        error = TrF("SQLite has no journal mode {0}.", mode);
         return false;
     }
     out.statements.push_back("PRAGMA " + qs + ".journal_mode = " + Upper(mode));
     if (Upper(mode) == "OFF" || Upper(mode) == "MEMORY")
-        out.notes.push_back("With the journal " + Lower(mode) + ", a crash during a write can damage the database.");
+        out.notes.push_back(TrF("With the journal {0}, a crash during a write can damage the database.", Lower(mode)));
     return true;
 }
 
