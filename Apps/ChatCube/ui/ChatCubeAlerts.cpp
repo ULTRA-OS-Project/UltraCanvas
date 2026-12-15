@@ -1,13 +1,16 @@
 // Apps/ChatCube/ui/ChatCubeAlerts.cpp
 // The chime and the desktop notification of a new message (ChatCubeAlerts.h).
+// Version: 0.2.0 - the toast activator: a click on a Windows notification after the broker's host
+//                  has quit (or ChatCube itself) still opens the chat, from the notification's launch
 // Version: 0.1.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeAlerts.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasAudioPlayer.h"
+#include "UltraCanvasNotificationActivation.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -70,7 +73,17 @@ std::vector<char> MakeChimeWav() {
 
 } // namespace
 
-MessageAlerts::MessageAlerts(std::string cacheFolder) : cacheFolder_(std::move(cacheFolder)) {}
+MessageAlerts::MessageAlerts(std::string cacheFolder) : cacheFolder_(std::move(cacheFolder)) {
+    // A click on a notification once the program that showed it has quit
+    // (Windows: the toast waits in the Action Center, and Windows starts
+    // ChatCube for it): the chat is in the notification's launch string.
+    // Elsewhere the click comes over the bus (Connect) and this does nothing.
+    RegisterNotificationActivator(kAppId, [this](const NotificationActivation& click) {
+        const auto fields = DecodeNotificationQuery(click.launch);
+        const auto chat = fields.find("chat");
+        if (chat != fields.end() && !chat->second.empty() && onClicked) onClicked(chat->second);
+    });
+}
 
 MessageAlerts::~MessageAlerts() {
     if (chime_) chime_->Stop();
@@ -170,6 +183,7 @@ bool MessageAlerts::Notify(const std::string& key, const std::string& summary, c
     n.body = body;
     n.icon = !icon.empty() ? icon : NormalizePath(GetResourcesDir() + "media/appicon/ChatCube.png");
     n.actions = {{"default", Tr("Open")}};
+    n.launch = EncodeNotificationQuery({{"chat", key}});   // for the toast activator
     JSONValue message = UltraMessage::MakeSystemNotification(n);
     // The desktop entry (ChatCube.desktop) lets the notification server name
     // and badge the notification as ChatCube's.

@@ -19,8 +19,10 @@
 // UI thread. A build without UltraMessage, or a session without a bus,
 // shows none, and the chime and the taskbar still tell.
 //
+// Version: 0.2.0 - the Windows toast activator (RegisterNotificationActivator): a click on a
+//                  notification after its broker's host has quit reaches onClicked too
 // Version: 0.1.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
