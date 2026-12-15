@@ -102,7 +102,11 @@ a back arrow. Building, packaging and what is not there yet:
    network are listed under *On this network* - **Add** takes them over
    without typing anything. The person you add is told: your chat appears in
    their list at once (or at their next sign-in), before you write.
-4. **New group** takes a name and the members' IDs, separated by commas.
+4. **Group** (beside *Add messenger*) opens the new group's form over the
+   chat list - a name and the members' IDs, separated by commas - and
+   **Create group** makes it. **Cancel**, Escape or **Group** again (shown
+   pressed while the form is open) closes it and leaves the chats as they
+   were.
    **Public groups** under it lists the ChatCube groups anyone may join -
    the biggest first, with how many are in each - and **Join** puts you in
    one at once, no invitation needed (what was written before you joined is

@@ -105,6 +105,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.31 - the new group's form closes: Cancel, Escape, or the Group button again (shown pressed
+//                   while the form is open) - ShowGroupForm
 // Version: 0.3.30 - Mute / Unmute in the chat list's menu (SetMuted); a call or a muted chat announces
 //                   nothing
 // Version: 0.3.29 - a new message while ChatCube is not in front, or in another chat: the chime, the
@@ -415,7 +417,10 @@ private:
     std::string ProviderOfAddress(const std::string& address) const;
     // The provider of a conversation (Direct, or Matrix for its rooms).
     std::string ProviderOf(const std::string& conversationId) const;
+    // The new group's form over the chat list, open or closed. Closed, its
+    // fields are emptied; open, the Group button shows pressed.
     void ToggleGroupForm();
+    void ShowGroupForm(bool show);
     void CreateGroup();
     void CopyMyId();
     void OpenConversation(const std::string& conversationId);
@@ -779,6 +784,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasImageElement>    myLogo_;     // beside my ID, without a picture
     std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture>  myPicture_;  // beside my ID, with one
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> contactId_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    newGroup_;       // opens and closes groupForm_
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> groupForm_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupTitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> groupMembers_;

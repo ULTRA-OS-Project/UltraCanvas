@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.24 - the new group's form has Cancel, closes on Escape, and the Group button shows
+//                   pressed while it is open: the form looked like a place there was no way back from
 // Version: 0.3.23 - Mute / Unmute in the chat list's menu: a muted chat announces nothing and is not
 //                   counted on the taskbar; during a call nothing is announced, the count goes on
 // Version: 0.3.22 - a new message from someone else, while ChatCube is not in front or in another
@@ -687,10 +689,10 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     // The doors: a new group, and one button for every other messenger -
     // its menu lists those not connected yet (OpenAddMessengerMenu).
     auto doors = MakeRow("cc-doors", 6);
-    auto newGroup = MakeIconButton("cc-new-group", "group", Tr("Group"), 104, false, false);
-    newGroup->SetTooltip(Tr("New group"));
-    newGroup->SetOnClick([this]() { ToggleGroupForm(); });
-    doors->AddChild(newGroup);
+    newGroup_ = MakeIconButton("cc-new-group", "group", Tr("Group"), 104, false, false);
+    newGroup_->SetTooltip(Tr("New group"));
+    newGroup_->SetOnClick([this]() { ToggleGroupForm(); });
+    doors->AddChild(newGroup_);
     addMessenger_ = MakeIconButton("cc-add-messenger", "plus", Tr("Add messenger"),
                                    kSidebarWidth - 16 - 6 - 104, false, false);
     addMessenger_->SetTooltip(Tr("Connect another messenger"));
@@ -709,9 +711,21 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     groupMembers_ = MakeInput("cc-group-members", Tr("Members' ChatCube IDs, separated by commas"), kSidebarWidth - 16);
     groupMembers_->onEnterPressed = [this](const std::string&) { CreateGroup(); return true; };
     groupForm_->AddChild(groupMembers_);
-    auto create = MakeButton("cc-group-create", Tr("Create group"), kSidebarWidth - 16, true);
+    // Escape in either field, Cancel or the Group button again: back to the
+    // chat list as it was.
+    groupTitle_->onEscapePressed = [this]() { ShowGroupForm(false); return true; };
+    groupMembers_->onEscapePressed = [this]() { ShowGroupForm(false); return true; };
+    auto groupButtons = MakeRow("cc-group-buttons", 6);
+    const int half = (kSidebarWidth - 16 - 6) / 2;
+    auto cancel = MakeButton("cc-group-cancel", Tr("Cancel"), half);
+    cancel->SetOnClick([this]() { ShowGroupForm(false); });
+    cancel->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    groupButtons->AddChild(cancel);
+    auto create = MakeButton("cc-group-create", Tr("Create group"), half, true);
     create->SetOnClick([this]() { CreateGroup(); });
-    groupForm_->AddChild(create);
+    create->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    groupButtons->AddChild(create);
+    groupForm_->AddChild(groupButtons);
     groupForm_->SetVisible(false);
     sidebar->AddChild(groupForm_);
 
@@ -3457,7 +3471,30 @@ void ChatCubeWindow::SetGroupPublic(const std::string& conversationId, bool isPu
 }
 
 void ChatCubeWindow::ToggleGroupForm() {
-    groupForm_->SetVisible(!groupForm_->IsVisible());
+    ShowGroupForm(!groupForm_->IsVisible());
+}
+
+void ChatCubeWindow::ShowGroupForm(bool show) {
+    groupForm_->SetVisible(show);
+    if (show) {
+        groupTitle_->SetFocus(true);
+    } else {
+        groupTitle_->SetText("");
+        groupMembers_->SetText("");
+    }
+    // Pressed while the form is open, with the tint a selected chat has: a
+    // second click is how the form goes.
+    if (newGroup_) {
+        StyleButton(newGroup_, false, false);
+        if (show) {
+            ButtonStyle& style = newGroup_->GetStyle();
+            style.normalColor = L().accentSoft;
+            style.borderColor = L().accent;
+            style.borderWidth = 1.0f;
+        }
+        newGroup_->SetTooltip(show ? Tr("Close the new group, back to the chats") : Tr("New group"));
+        newGroup_->RequestRedraw();
+    }
     if (window_) window_->RequestRedraw();
 }
 
@@ -3485,9 +3522,7 @@ void ChatCubeWindow::CreateGroup() {
             SetStatus(TrF("Could not create the group: {0}", r.message));
             return;
         }
-        groupTitle_->SetText("");
-        groupMembers_->SetText("");
-        groupForm_->SetVisible(false);
+        ShowGroupForm(false);
         conversations_->Upsert(c);
         SetStatus(TrF("Created {0}", c.title));
         OpenConversation(c.conversationId);
