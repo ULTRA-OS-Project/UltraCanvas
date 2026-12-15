@@ -309,6 +309,7 @@
   "Nothing changed.": "Nichts geändert.",
   "Nothing found": "Nichts gefunden",
   "Nothing found. Try another name or an address.": "Nichts gefunden. Versuchen Sie einen anderen Namen oder eine Adresse.",
+  "Nothing is announced during a call, nor for a chat muted with Mute in its menu (a right-click in the list); a muted chat's messages are not counted on the taskbar either.": "Während eines Anrufs wird nichts gemeldet, ebenso wenig für einen Chat, der in seinem Menü (ein Rechtsklick in der Liste) mit „Stummschalten“ stummgeschaltet ist; die Nachrichten eines stummgeschalteten Chats werden auch in der Taskleiste nicht mitgezählt.",
   "Nothing to change.": "Nichts zu ändern.",
   "Off, the other side sees nothing of your typing - only the message once it is sent. Every network passes it on: ChatCube Direct, Matrix and Telegram.": "Ist dies aus, sieht die Gegenseite nichts von Ihrem Tippen - nur die Nachricht, sobald sie gesendet ist. Jedes Netzwerk gibt es weiter: ChatCube Direct, Matrix und Telegram.",
   "offline": "offline",

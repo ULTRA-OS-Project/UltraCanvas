@@ -299,8 +299,10 @@ a back arrow. Building, packaging and what is not there yet:
 
 8. **A right-click on a chat** in the list opens its menu, and leaves the
    open chat as it is. Every chat: *Open*, *Mark as read* / *Mark as
-   unread* (a dot until you open it) and *Pin to top* / *Unpin* (pinned
-   chats stay first, with a pin). A person: *Voice call*, *Video call*,
+   unread* (a dot until you open it), *Pin to top* / *Unpin* (pinned
+   chats stay first, with a pin) and *Mute* / *Unmute* (a muted chat shows
+   a bell crossed out and its count in grey, and announces nothing - see
+   *New messages* below). A person: *Voice call*, *Video call*,
    *Copy ChatCube ID* (*Copy address* on the other networks), *Add to
    group* and *Delete chat* - the chat and its messages go from this
    computer; they keep theirs. A group: *Members*, each with *Send a
@@ -317,7 +319,8 @@ a back arrow. Building, packaging and what is not there yet:
    any member changes the name and description; in a public one, the owner. What the chat's network
    cannot do is not offered, and what it refuses the account (in most
    Telegram groups only administrators rename or take people out) says so
-   on the status line. Pins and unread marks are kept in the settings file.
+   on the status line. Pins, unread marks and muted chats are kept in the
+   settings file.
 
 9. **Settings** - the gear beside the copy button at the top of the sidebar
    - opens a window laid out as UltraFiler's: the sections on the left, the
@@ -342,7 +345,9 @@ a back arrow. Building, packaging and what is not there yet:
    the chat takes it away) and the **taskbar** (the button flashes, or the
    Dock icon bounces once, and the number of unread messages shows on the
    button on Windows, on the Dock icon on macOS and in the title -
-   "(3) ChatCube" - everywhere).
+   "(3) ChatCube" - everywhere). Nothing is announced during a call (one
+   ringing too) - the count goes up quietly - nor for a muted chat, whose
+   messages are not counted on the taskbar or in the title either.
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are

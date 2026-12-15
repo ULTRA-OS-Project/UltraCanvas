@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.15 - muted conversations (SetMarks, IsMuted): a bell crossed out in the row, the count in grey
 // Version: 0.2.14 - the hover action bar: Download on a message that carries a file (actionShown)
 // Version: 0.2.13 - MessageListModel::failureReason: a message that was not sent says why in its tooltip
 // Version: 0.2.12 - a message's date tooltip under its bubble, never over the action bar (ShowDateTip)
@@ -293,10 +294,13 @@ public:
     // The key of a conversation in the marks: "<provider>/<conversation id>".
     static std::string MarkKey(const UltraIMConversation& conversation);
     // Pinned conversations come first (newest first among them); one marked
-    // unread shows so with nothing new in it. Keys as MarkKey makes them.
-    void SetMarks(std::set<std::string> pinned, std::set<std::string> markedUnread);
+    // unread shows so with nothing new in it; a muted one shows its mark and
+    // its count in grey. Keys as MarkKey makes them.
+    void SetMarks(std::set<std::string> pinned, std::set<std::string> markedUnread,
+                  std::set<std::string> muted);
     bool IsPinned(const UltraIMConversation& conversation) const;
     bool IsMarkedUnread(const UltraIMConversation& conversation) const;
+    bool IsMuted(const UltraIMConversation& conversation) const;
 
     // Only the conversations of these providers are rows (none named: all
     // of them). The others are kept: Find, Upsert, Remove and All() reach
@@ -336,13 +340,15 @@ private:
     std::set<std::string> filter_;                  // provider ids (empty: no filter)
     std::set<std::string> pinned_;
     std::set<std::string> markedUnread_;
+    std::set<std::string> muted_;
     std::map<std::string, std::string> typing_;     // conversation id -> who is typing, in words
 };
 
 // One row: the avatar (initials on the person's colour, a presence dot at
 // its corner; a group mark for a group), the title, the last message, its
-// time and the unread count - a dot when it was marked unread - and a pin
-// when pinned, on a rounded tint when selected or hovered.
+// time and the unread count - a dot when it was marked unread, grey when the
+// chat is muted - a bell crossed out when muted and a pin when pinned, on a
+// rounded tint when selected or hovered.
 class ConversationDelegate : public UltraCanvas::IItemDelegate {
 public:
     void RenderItem(UltraCanvas::IRenderContext* ctx, const UltraCanvas::IListModel* model,

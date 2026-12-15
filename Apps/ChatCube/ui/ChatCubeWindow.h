@@ -105,6 +105,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.30 - Mute / Unmute in the chat list's menu (SetMuted); a call or a muted chat announces
+//                   nothing
 // Version: 0.3.29 - a new message while ChatCube is not in front, or in another chat: the chime, the
 //                   desktop notification, the taskbar button (AlertNewMessage, alerts_); the number
 //                   of new messages on the taskbar button and in the title (UpdateUnreadSignals)
@@ -656,6 +658,7 @@ private:
     //   Open                      Members (3)  >  Bob     >  Send a message
     //   Mark as unread                             Carol      Copy ID
     //   Pin to top                                 You        Remove from group
+    //   Mute
     //   ----------------          Add members
     //   Voice call / Video call   Rename group
     //   Copy ChatCube ID          ----------------
@@ -664,8 +667,11 @@ private:
     //   Delete chat
     void ShowConversationMenu(int row, int windowX, int windowY);
     bool ProviderCan(const std::string& providerId, UltraIMCapabilityFlags capability) const;
-    // Pinned and marked unread: kept in the settings file, shown in the list.
+    // Pinned, marked unread and muted: kept in the settings file, shown in
+    // the list. A muted chat announces no new message and is not counted on
+    // the taskbar or in the title.
     void SetPinned(const std::string& conversationId, bool pinned);
+    void SetMuted(const std::string& conversationId, bool muted);
     void SetMarkedUnread(const std::string& conversationId, bool unread);
     void MarkConversationRead(const std::string& conversationId);
     void ApplyMarks();
@@ -961,10 +967,10 @@ private:
     UltraCanvas::UltraCanvasMediaViewerWindow          viewer_;         // a picture or a video, full size
     std::shared_ptr<UltraCanvas::UltraCanvasMenu>      messageMenu_;    // a message's right-click menu
     std::unique_ptr<ChatCubeProfileWindow>             profileWindow_;  // Edit profile
-    std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;
+    std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;    // a group's editor
     std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
     std::set<std::string>                              alerted_;         // messages told of already
-    int                                                unreadShown_ = -1; // the count in the title and on the button    // a group's editor
+    int                                                unreadShown_ = -1; // the count in the title and on the button
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
     std::string actionStatus_;
     std::map<std::string, std::string> providerStatus_;   // provider id -> its state

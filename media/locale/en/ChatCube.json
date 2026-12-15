@@ -360,6 +360,7 @@
   "Nothing changed.": "Nothing changed.",
   "Nothing found": "Nothing found",
   "Nothing found. Try another name or an address.": "Nothing found. Try another name or an address.",
+  "Nothing is announced during a call, nor for a chat muted with Mute in its menu (a right-click in the list); a muted chat's messages are not counted on the taskbar either.": "Nothing is announced during a call, nor for a chat muted with Mute in its menu (a right-click in the list); a muted chat's messages are not counted on the taskbar either.",
   "Nothing to change.": "Nothing to change.",
   "Off, the other side sees nothing of your typing - only the message once it is sent. Every network passes it on: ChatCube Direct, Matrix and Telegram.": "Off, the other side sees nothing of your typing - only the message once it is sent. Every network passes it on: ChatCube Direct, Matrix and Telegram.",
   "offline": "offline",

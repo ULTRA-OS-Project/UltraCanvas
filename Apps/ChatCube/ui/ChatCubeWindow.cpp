@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.23 - Mute / Unmute in the chat list's menu: a muted chat announces nothing and is not
+//                   counted on the taskbar; during a call nothing is announced, the count goes on
 // Version: 0.3.22 - a new message from someone else, while ChatCube is not in front or in another
 //                   chat: a chime, a notification on the desktop (a click opens the chat; opening it
 //                   takes the notification away), the taskbar button flashing; the number of new
@@ -2067,6 +2069,9 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
     const bool pinned = conversations_->IsPinned(c);
     list.push_back(MenuItemData::Action(pinned ? Tr("Unpin") : Tr("Pin to top"),
                                         [this, id, pinned]() { SetPinned(id, !pinned); }));
+    const bool muted = conversations_->IsMuted(c);
+    list.push_back(MenuItemData::Action(muted ? Tr("Unmute") : Tr("Mute"),
+                                        [this, id, muted]() { SetMuted(id, !muted); }));
 
     // ---- the person, or the group
     std::vector<MenuItemData>& who = sections[1];
@@ -2170,10 +2175,11 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
 
 void ChatCubeWindow::ApplyMarks() {
     fillingList_ = true;
-    conversations_->SetMarks(marks_.pinned, marks_.unread);
+    conversations_->SetMarks(marks_.pinned, marks_.unread, marks_.muted);
     SelectActiveRow();
     fillingList_ = false;
     if (conversationList_) conversationList_->RequestRedraw();
+    UpdateUnreadSignals();      // a chat muted or unmuted counts, or not
 }
 
 void ChatCubeWindow::UpsertConversation(const UltraIMConversation& conversation) {
@@ -2192,6 +2198,18 @@ void ChatCubeWindow::SetPinned(const std::string& conversationId, bool pinned) {
     if (pinned) marks_.pinned.insert(key);
     else marks_.pinned.erase(key);
     marks_.Save();
+    ApplyMarks();
+}
+
+void ChatCubeWindow::SetMuted(const std::string& conversationId, bool muted) {
+    const UltraIMConversation* c = conversations_->Find(conversationId);
+    if (!c) return;
+    const std::string key = ConversationListModel::MarkKey(*c);
+    if (muted) marks_.muted.insert(key);
+    else marks_.muted.erase(key);
+    marks_.Save();
+    // Muting takes away what it already announced.
+    if (muted) alerts_->Withdraw(conversationId);
     ApplyMarks();
 }
 
@@ -6079,7 +6097,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             if (e.providerId == providerId_ && e.conversationId.rfind("group:", 0) == 0) RefreshPublicGroups();
             // Its marks go with it.
             const std::string key = e.providerId + "/" + e.conversationId;
-            if (marks_.pinned.erase(key) + marks_.unread.erase(key) > 0) {
+            if (marks_.pinned.erase(key) + marks_.unread.erase(key) + marks_.muted.erase(key) > 0) {
                 marks_.Save();
                 ApplyMarks();
             }
@@ -6251,6 +6269,11 @@ void ChatCubeWindow::AlertNewMessage(const UltraIMEvent& e) {
     const std::string id = e.providerId + "/" + (m.messageId.empty() ? m.clientMessageId : m.messageId);
     if (!alerted_.insert(id).second) return;
     if (alerted_.size() > 500) alerted_.clear();
+    // A muted chat announces nothing; nor does anything during a call (one
+    // ringing too) - no chime in the headset, no notification over the
+    // video. The list and the count still show it.
+    if (marks_.muted.count(e.providerId + "/" + e.conversationId)) return;
+    if (!callId_.empty()) return;
     const bool inFront = window_->IsWindowFocused();
     // In front, in that chat: the person sees it come.
     if (inFront && e.conversationId == activeConversation_) return;
@@ -6294,7 +6317,8 @@ void ChatCubeWindow::UpdateUnreadSignals() {
     if (!window_ || !conversations_) return;
     int unread = 0;
     if (settings_.alertTaskbar)
-        for (const UltraIMConversation& c : conversations_->All()) unread += std::max(0, c.unreadCount);
+        for (const UltraIMConversation& c : conversations_->All())
+            if (!conversations_->IsMuted(c)) unread += std::max(0, c.unreadCount);
     if (unread == unreadShown_) return;
     unreadShown_ = unread;
     window_->SetBadgeCount(unread);

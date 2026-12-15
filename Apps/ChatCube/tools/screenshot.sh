@@ -38,6 +38,7 @@
 # (ChatCubeWindow.cpp: Build*): a change to the sign-in card or the sidebar
 # moves them, and the pictures then show where the clicks landed.
 #
+# Version: 0.1.18 - group-menu.png: Members a row lower (Mute in the chat's menu)
 # Version: 0.1.17 - the chat list four rows higher (one row of buttons: Group and Add messenger);
 #                  add-messenger.png and account-window.png: that button's menu and the sign-in window
 # Version: 0.1.16 - the messages a row higher (the kinds moved into the search row)
@@ -186,7 +187,7 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     # its menu with Members and the items for Bob open by hovering.
     "$XINPUT" click 57 111 sleep 800 click 158 151 type "ULTRA OS questions" \
         click 158 189 type "$BOB" key Return sleep 3000
-    "$XINPUT" rclick 160 227 sleep 1200 move 230 338 sleep 1200 move 420 338 move 470 366 sleep 1200
+    "$XINPUT" rclick 160 227 sleep 1200 move 230 366 sleep 1200 move 420 366 move 470 394 sleep 1200
     import -window root "$OUT/group-menu.png"
     "$XINPUT" key Escape sleep 300 key Escape sleep 300 key Escape sleep 600
     # Add messenger: its menu (the networks not connected yet), then the first

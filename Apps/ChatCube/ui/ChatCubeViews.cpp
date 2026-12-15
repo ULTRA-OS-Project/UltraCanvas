@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.20 - a muted conversation: a bell crossed out left of its count, the count and time in grey
 // Version: 0.2.19 - the hover action bar: Download (an arrow into a tray) on a message with a file
 // Version: 0.2.18 - a message that was not sent: its tooltip says why, when the window knows, and that a
 //                   click shows the report
@@ -1350,9 +1351,11 @@ std::string ConversationListModel::MarkKey(const UltraIMConversation& conversati
     return conversation.providerId + "/" + conversation.conversationId;
 }
 
-void ConversationListModel::SetMarks(std::set<std::string> pinned, std::set<std::string> markedUnread) {
+void ConversationListModel::SetMarks(std::set<std::string> pinned, std::set<std::string> markedUnread,
+                                     std::set<std::string> muted) {
     pinned_ = std::move(pinned);
     markedUnread_ = std::move(markedUnread);
+    muted_ = std::move(muted);
     Sort();
     NotifyDataChanged();
 }
@@ -1363,6 +1366,10 @@ bool ConversationListModel::IsPinned(const UltraIMConversation& conversation) co
 
 bool ConversationListModel::IsMarkedUnread(const UltraIMConversation& conversation) const {
     return markedUnread_.count(MarkKey(conversation)) > 0;
+}
+
+bool ConversationListModel::IsMuted(const UltraIMConversation& conversation) const {
+    return muted_.count(MarkKey(conversation)) > 0;
 }
 
 // Every conversation in the list's order, then the rows: those the filter
@@ -1511,6 +1518,9 @@ void ConversationDelegate::RenderItem(IRenderContext* ctx, const IListModel* mod
     // Marked unread with nothing new in it: a dot where the count would be.
     const bool markedUnread = c.unreadCount <= 0 && list->IsMarkedUnread(c);
     const bool unread = c.unreadCount > 0 || markedUnread;
+    // Muted: what is new there waits, in grey, not in the accent.
+    const bool muted = list->IsMuted(c);
+    const Color newInk = muted ? look.inkMuted : look.accent;
 
     // The time, top right; the unread count under it.
     ctx->SetFontSize(kSnippetFont);
@@ -1521,19 +1531,19 @@ void ConversationDelegate::RenderItem(IRenderContext* ctx, const IListModel* mod
     if (!time.empty()) {
         ctx->SetTextAlignment(TextAlignment::Right);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        ctx->SetTextPaint(unread ? look.accent : look.inkFaint);
+        ctx->SetTextPaint(unread ? newInk : look.inkFaint);
         ctx->DrawTextInRect(time, Rect2Dd(rightEdge - timeWidth - 2, topY, timeWidth + 2, 18));
     }
     int badgeWidth = 0;
     if (markedUnread) {
         badgeWidth = 12;
-        ctx->DrawFilledCircle(Point2Dd(rightEdge - 6, topY + 31), 6.0f, look.accent);
+        ctx->DrawFilledCircle(Point2Dd(rightEdge - 6, topY + 31), 6.0f, newInk);
     } else if (c.unreadCount > 0) {
         const std::string count = c.unreadCount > 99 ? "99+" : std::to_string(c.unreadCount);
         ctx->SetFontWeight(FontWeight::Bold);
         badgeWidth = std::max(20, ctx->GetTextLineWidth(count) + 12);
         const Rect2Dd pill(rightEdge - badgeWidth, topY + 22, badgeWidth, 18);
-        ctx->DrawFilledRectangle(pill, look.accent, 0.0f, Colors::Transparent, 9.0f);
+        ctx->DrawFilledRectangle(pill, newInk, 0.0f, Colors::Transparent, 9.0f);
         ctx->SetTextAlignment(TextAlignment::Center);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
         ctx->SetTextPaint(look.onAccent);
@@ -1545,6 +1555,13 @@ void ConversationDelegate::RenderItem(IRenderContext* ctx, const IListModel* mod
         const double pinX = rightEdge - badgeWidth - (badgeWidth > 0 ? 6 : 0) - pinSide;
         PaintPin(ctx, Rect2Dd(pinX, topY + 24, pinSide, pinSide), look.inkFaint);
         badgeWidth += static_cast<int>(pinSide) + (badgeWidth > 0 ? 6 : 0);
+    }
+    // Muted: the bell crossed out, left of the pin and the count.
+    if (muted) {
+        const double side = 14;
+        const double x = rightEdge - badgeWidth - (badgeWidth > 0 ? 6 : 0) - side;
+        PaintMuted(ctx, Rect2Dd(x, topY + 24, side, side), look.inkFaint);
+        badgeWidth += static_cast<int>(side) + (badgeWidth > 0 ? 6 : 0);
     }
 
     ctx->SetFontSize(kTitleFont);
