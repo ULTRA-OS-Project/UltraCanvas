@@ -37,7 +37,6 @@
   "Anti-aliased edge": "邊緣消除鋸齒",
   "Arrow": "箭頭",
   "Auto Contrast": "自動對比",
-  "Background:": "背景：",
   "Bicubic": "雙立方",
   "Bilinear (soft)": "雙線性（柔和）",
   "Bitmap editor built on the UltraCanvas framework.": "以 UltraCanvas 框架打造的點陣圖編輯器。",
@@ -196,7 +195,6 @@
   "Move Text": "移動文字",
   "Move: {0}, {1}": "移動：{0}, {1}",
   "Multiply": "色彩增值",
-  "Name:": "名稱：",
   "Nearest (hard pixels)": "最近鄰點（硬像素）",
   "New Image": "新增影像",
   "New image (Ctrl+N)": "新增影像 (Ctrl+N)",
@@ -385,7 +383,6 @@
   "{0} could not be applied": "無法套用 {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px，{2}",
-  "{0}: {1}": "{0}：{1}",
   "{n} layer": {
     "other": "{n} 個圖層"
   }

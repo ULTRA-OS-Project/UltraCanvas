@@ -747,7 +747,6 @@
   "{0} — {1}, not yet in your address book.": "{0} – {1}, még nincs a címjegyzékében.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: adjon meg alkalmazásjelszót (Yahoo-fiók > Fiókbiztonság > Alkalmazásjelszó létrehozása).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "{n} letöltés még folyamatban van – mégis kilép?",
     "other": "{n} letöltés még folyamatban van – mégis kilép?"

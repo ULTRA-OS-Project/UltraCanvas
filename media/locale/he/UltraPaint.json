@@ -37,7 +37,6 @@
   "Anti-aliased edge": "קצה מוחלק",
   "Arrow": "חץ",
   "Auto Contrast": "ניגודיות אוטומטית",
-  "Background:": "רקע:",
   "Bicubic": "דו-קובי",
   "Bilinear (soft)": "דו-ליניארי (רך)",
   "Bitmap editor built on the UltraCanvas framework.": "עורך תמונות פיקסלים המבוסס על מסגרת UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "הזזת טקסט",
   "Move: {0}, {1}": "הזזה: {0}, {1}",
   "Multiply": "הכפלה",
-  "Name:": "שם:",
   "Nearest (hard pixels)": "השכן הקרוב (פיקסלים חדים)",
   "New Image": "תמונה חדשה",
   "New image (Ctrl+N)": "תמונה חדשה (Ctrl+N)",
@@ -391,7 +389,6 @@
   "{0} could not be applied": "לא ניתן היה להחיל את {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} שכבה",
     "two": "{n} שכבות",

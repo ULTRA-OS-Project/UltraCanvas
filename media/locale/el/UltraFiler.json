@@ -279,7 +279,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Μετακίνηση αρχείων, με μεταφορά και απόθεση ή με Αποκοπή και Επικόλληση",
   "n/a": "μ/δ",
   "name for the new environment": "όνομα για το νέο περιβάλλον",
-  "Name:": "Όνομα:",
   "Names the file display never lists:": "Ονόματα που το πλαίσιο αρχείων δεν εμφανίζει ποτέ:",
   "New environment:": "Νέο περιβάλλον:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Νέος φάκελος (Ctrl+F) — το βέλος εμφανίζει περισσότερα είδη",
@@ -523,10 +522,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} λήψη περιμένει ακόμη — έξοδος ούτως ή άλλως;",
     "other": "{n} λήψεις περιμένουν ακόμη — έξοδος ούτως ή άλλως;"
-  },
-  "{n} entry": {
-    "one": "{n} καταχώριση",
-    "other": "{n} καταχωρίσεις"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} αρχείο περιέχει «{0}»{1} - {2}",

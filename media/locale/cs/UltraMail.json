@@ -758,7 +758,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}, zatím není ve vašem adresáři.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: zadejte heslo aplikace (účet Yahoo > Zabezpečení účtu > Vytvořit heslo aplikace).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "{n} stahování stále probíhá – přesto ukončit?",
     "few": "{n} stahování stále probíhají – přesto ukončit?",

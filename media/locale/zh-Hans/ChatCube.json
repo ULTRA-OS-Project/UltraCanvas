@@ -557,7 +557,6 @@
   "{0}: enter the server and your nickname.": "{0}：请输入服务器和昵称。",
   "{0}: enter the server, your account and your password.": "{0}：请输入服务器、账号和密码。",
   "{0}: enter your address and your password.": "{0}：请输入你的地址和密码。",
-  "{0}: {1}": "{0}：{1}",
   "{n} chat": {
     "other": "{n} 个聊天"
   },

@@ -275,7 +275,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "移動檔案（以拖放或剪下和貼上）",
   "n/a": "不適用",
   "name for the new environment": "新環境的名稱",
-  "Name:": "名稱：",
   "Names the file display never lists:": "檔案顯示區永不列出的名稱：",
   "New environment:": "新環境：",
   "New folder (Ctrl+F) — the arrow lists more kinds": "新增資料夾 (Ctrl+F) — 箭頭會列出更多種類",
@@ -515,9 +514,6 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} 項下載仍在等待。仍要結束嗎？"
-  },
-  "{n} entry": {
-    "other": "{n} 個項目"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} 個檔案包含「{0}」{1} - {2}"

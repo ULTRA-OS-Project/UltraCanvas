@@ -275,7 +275,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "ファイルの移動 (ドラッグ & ドロップ、または切り取りと貼り付け)",
   "n/a": "該当なし",
   "name for the new environment": "新しい環境の名前",
-  "Name:": "名前:",
   "Names the file display never lists:": "ファイル一覧に表示しない名前:",
   "New environment:": "新しい環境:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "新しいフォルダー (Ctrl+F) — 矢印でその他の種類を表示",
@@ -515,9 +514,6 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} 件のダウンロードがまだ待機中です。それでも終了しますか？"
-  },
-  "{n} entry": {
-    "other": "{n} 件"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} 個のファイルに「{0}」が含まれています{1} - {2}"

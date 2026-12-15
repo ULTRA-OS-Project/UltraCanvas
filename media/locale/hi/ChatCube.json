@@ -560,7 +560,6 @@
   "{0}: enter the server and your nickname.": "{0}: सर्वर और अपना उपनाम दर्ज करें।",
   "{0}: enter the server, your account and your password.": "{0}: सर्वर, अपना खाता और पासवर्ड दर्ज करें।",
   "{0}: enter your address and your password.": "{0}: अपना पता और पासवर्ड दर्ज करें।",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} चैट",
     "other": "{n} चैट"

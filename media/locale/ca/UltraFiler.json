@@ -279,7 +279,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Moure fitxers, arrossegant-los o amb Retalla i Enganxa",
   "n/a": "n/d",
   "name for the new environment": "nom per al nou entorn",
-  "Name:": "Nom:",
   "Names the file display never lists:": "Noms que la vista de fitxers no llista mai:",
   "New environment:": "Entorn nou:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Carpeta nova (Ctrl+F) — la fletxa en llista més tipus",
@@ -523,10 +522,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} baixada encara està en espera — voleu sortir igualment?",
     "other": "{n} baixades encara estan en espera — voleu sortir igualment?"
-  },
-  "{n} entry": {
-    "one": "{n} entrada",
-    "other": "{n} entrades"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fitxer conté «{0}»{1} - {2}",

@@ -611,7 +611,6 @@
   "{0}: enter the server and your nickname.": "{0}: Geben Sie den Server und Ihren Spitznamen ein.",
   "{0}: enter the server, your account and your password.": "{0}: Geben Sie den Server, Ihr Konto und Ihr Passwort ein.",
   "{0}: enter your address and your password.": "{0}: Geben Sie Ihre Adresse und Ihr Passwort ein.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} Chat",
     "other": "{n} Chats"

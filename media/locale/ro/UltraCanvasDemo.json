@@ -4075,7 +4075,6 @@
   "Name of the file on disk — click to sort": "Numele fișierului de pe disc — faceți clic pentru a sorta",
   "Name of the new folder:": "Numele noului dosar:",
   "Name only": "Doar numele",
-  "Name:": "Nume:",
   "Named boxes where two rated axes cross": "Casete denumite unde se încrucișează două axe evaluate",
   "Named level ranges": "Intervale de niveluri denumite",
   "Names": "Nume",
@@ -7543,7 +7542,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: clic pe „{1}” (index {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: medie {1}, mediană {2}, abatere standard {3}\n    tăiat: {4} % la 0, {5} % la 255",
   "{0}: position {1}": "{0}: poziția {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} din {2} locuri ({3})",
   "{n} attribute": {
     "one": "{n} atribut",
@@ -7609,11 +7607,6 @@
     "one": "{n} entitate",
     "few": "{n} entități",
     "other": "{n} de entități"
-  },
-  "{n} entry": {
-    "one": "{n} intrare",
-    "few": "{n} intrări",
-    "other": "{n} de intrări"
   },
   "{n} group shown": {
     "one": "{n} grup afișat",

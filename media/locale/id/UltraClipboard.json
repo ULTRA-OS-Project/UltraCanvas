@@ -114,9 +114,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Apa yang disimpan riwayat clipboard, dan berapa lama. Entri yang disematkan disimpan apa pun batasnya.",
   "{0} file": "{0} file",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "other": "{n} entri"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "other": "{n} file dengan nama yang sama sudah ada di {0}. Ganti?"
   },

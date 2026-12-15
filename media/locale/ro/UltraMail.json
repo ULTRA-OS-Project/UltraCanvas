@@ -758,7 +758,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}, încă nu se află în agenda dvs.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: introduceți o parolă de aplicație (cont Yahoo > Securitatea contului > Generare parolă de aplicație).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "{n} descărcare este încă în curs — ieșiți oricum?",
     "few": "{n} descărcări sunt încă în curs — ieșiți oricum?",

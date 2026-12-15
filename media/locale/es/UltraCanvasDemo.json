@@ -4058,7 +4058,6 @@
   "Name of the file on disk — click to sort": "Nombre del archivo en el disco — haga clic para ordenar",
   "Name of the new folder:": "Nombre de la nueva carpeta:",
   "Name only": "Solo el nombre",
-  "Name:": "Nombre:",
   "Named boxes where two rated axes cross": "Cuadros con nombre donde se cruzan dos ejes puntuados",
   "Named level ranges": "Intervalos de nivel con nombre",
   "Names": "Nombres",
@@ -7502,7 +7501,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: se hizo clic en «{1}» (índice {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: media {1}, mediana {2}, desv. típ. {3}\n    recortado: {4} % en 0, {5} % en 255",
   "{0}: position {1}": "{0}: posición {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} de {2} escaños ({3})",
   "{n} attribute": {
     "one": "{n} atributo",
@@ -7555,10 +7553,6 @@
   "{n} entity": {
     "one": "{n} entidad",
     "other": "{n} entidades"
-  },
-  "{n} entry": {
-    "one": "{n} entrada",
-    "other": "{n} entradas"
   },
   "{n} group shown": {
     "one": "{n} grupo mostrado",

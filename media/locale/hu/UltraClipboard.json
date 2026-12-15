@@ -120,10 +120,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Mit őriz meg a vágólap-előzmény, és mennyi ideig. A kitűzött bejegyzések a korlátoktól függetlenül megmaradnak.",
   "{0} file": "{0} fájl",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} bejegyzés",
-    "other": "{n} bejegyzés"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "Már van {n} azonos nevű fájl itt: {0}. Lecseréli?",
     "other": "Már van {n} azonos nevű fájl itt: {0}. Lecseréli őket?"

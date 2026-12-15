@@ -275,7 +275,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "파일 이동(끌어서 놓기 또는 잘라내기와 붙여넣기)",
   "n/a": "해당 없음",
   "name for the new environment": "새 환경 이름",
-  "Name:": "이름:",
   "Names the file display never lists:": "파일 목록에 절대 표시하지 않는 이름:",
   "New environment:": "새 환경:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "새 폴더(Ctrl+F) — 화살표를 누르면 다른 종류가 표시됩니다",
@@ -515,9 +514,6 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "다운로드 {n}개가 아직 대기 중입니다. 그래도 종료하시겠습니까?"
-  },
-  "{n} entry": {
-    "other": "항목 {n}개"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "파일 {n}개에 \"{0}\" 포함{1} - {2}"

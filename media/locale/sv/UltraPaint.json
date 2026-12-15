@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Utjämnad kant",
   "Arrow": "Pil",
   "Auto Contrast": "Autokontrast",
-  "Background:": "Bakgrund:",
   "Bicubic": "Bikubisk",
   "Bilinear (soft)": "Bilinjär (mjuk)",
   "Bitmap editor built on the UltraCanvas framework.": "Bitmappsredigerare byggd på UltraCanvas-ramverket.",
@@ -196,7 +195,6 @@
   "Move Text": "Flytta text",
   "Move: {0}, {1}": "Flytta: {0}, {1}",
   "Multiply": "Multiplicera",
-  "Name:": "Namn:",
   "Nearest (hard pixels)": "Närmaste granne (skarpa pixlar)",
   "New Image": "Ny bild",
   "New image (Ctrl+N)": "Ny bild (Ctrl+N)",
@@ -387,7 +385,6 @@
   "{0} could not be applied": "{0} kunde inte tillämpas",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} lager",
     "other": "{n} lager"

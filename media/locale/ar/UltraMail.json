@@ -791,7 +791,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}، ليس في دفتر عناوينك بعد.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: أدخل كلمة مرور تطبيق (حساب Yahoo > أمان الحساب > إنشاء كلمة مرور تطبيق).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "zero": "{n} من عمليات التنزيل ما زالت جارية — هل تريد الخروج على أي حال؟",
     "one": "{n} تنزيل ما زال جاريًا — هل تريد الخروج على أي حال؟",

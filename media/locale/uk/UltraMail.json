@@ -759,7 +759,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}, ще немає у вашій адресній книзі.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: введіть пароль програми (обліковий запис Yahoo > Безпека облікового запису > Створити пароль програми).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "{n} завантаження ще триває — усе одно вийти?",
     "few": "{n} завантаження ще тривають — усе одно вийти?",

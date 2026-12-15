@@ -283,7 +283,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Mutarea fișierelor, prin tragere și plasare sau cu Decupare și Lipire",
   "n/a": "indisp.",
   "name for the new environment": "nume pentru noul mediu",
-  "Name:": "Nume:",
   "Names the file display never lists:": "Nume pe care panoul de fișiere nu le listează niciodată:",
   "New environment:": "Mediu nou:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Dosar nou (Ctrl+F) — săgeata listează mai multe tipuri",
@@ -531,11 +530,6 @@
     "one": "{n} descărcare este încă în așteptare — ieșiți oricum?",
     "few": "{n} descărcări sunt încă în așteptare — ieșiți oricum?",
     "other": "{n} de descărcări sunt încă în așteptare — ieșiți oricum?"
-  },
-  "{n} entry": {
-    "one": "{n} intrare",
-    "few": "{n} intrări",
-    "other": "{n} de intrări"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fișier conține „{0}”{1} - {2}",

@@ -51,7 +51,8 @@
     "Version",
     "{0} bytes",
     "{0} KB",
-    "{0} MB"
+    "{0} MB",
+    "{0}: {1}"
   ],
   "\"{0}\" is not one of the store's categories": "\"{0}\" is not one of the store's categories",
   "\"{0}\" is still running. Cancel it and close UltraStore?\nA download continues where it stopped the next time; nothing is left half installed.": "\"{0}\" is still running. Cancel it and close UltraStore?\nA download continues where it stopped the next time; nothing is left half installed.",
@@ -794,7 +795,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: the catalog's signature file is not a signature",
   "{0}: the payment service answered HTTP {1}": "{0}: the payment service answered HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0}: the payment service's answer is not JSON",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "one": "{n} app",
     "other": "{n} apps"

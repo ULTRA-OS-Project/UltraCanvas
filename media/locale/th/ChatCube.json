@@ -557,7 +557,6 @@
   "{0}: enter the server and your nickname.": "{0}: ป้อนเซิร์ฟเวอร์และชื่อเล่นของคุณ",
   "{0}: enter the server, your account and your password.": "{0}: ป้อนเซิร์ฟเวอร์ บัญชี และรหัสผ่านของคุณ",
   "{0}: enter your address and your password.": "{0}: ป้อนที่อยู่และรหัสผ่านของคุณ",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "other": "{n} แชท"
   },

@@ -566,7 +566,6 @@
   "{0}: enter the server and your nickname.": "{0}: הזינו את השרת ואת הכינוי שלכם.",
   "{0}: enter the server, your account and your password.": "{0}: הזינו את השרת, החשבון והסיסמה.",
   "{0}: enter your address and your password.": "{0}: הזינו את הכתובת והסיסמה.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} צ'אט",
     "two": "{n} צ'אטים",

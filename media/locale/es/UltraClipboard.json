@@ -120,10 +120,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Qué conserva el historial del portapapeles y durante cuánto tiempo. Las entradas fijadas se conservan digan lo que digan los límites.",
   "{0} file": "{0} archivo",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} entrada",
-    "other": "{n} entradas"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "Ya hay {n} archivo con el mismo nombre en {0}. ¿Reemplazarlo?",
     "other": "Ya hay {n} archivos con los mismos nombres en {0}. ¿Reemplazarlos?"

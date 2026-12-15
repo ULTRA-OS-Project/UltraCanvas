@@ -1,5 +1,6 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
+// Version: 1.15.2 - the sort warning in whole translated sentences (TrN, Tr)
 // Version: 1.15.1 - a screen reader asking a long sheet's far rows for their boxes no longer walks every row
 // Version: 1.15.0 - the stock selection blue drawn as the theme's accent
 // Version: 1.14.0 - pivot tables: their cells read-only (typing, pasting, cutting, a double-click drills
@@ -19,7 +20,7 @@
 // Version: 1.4.0 - every line of text (cells, headers, formula bar, tabs) is centred
 //                 on its capitals rather than its line box
 // Version: 1.3.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include <stdexcept>
@@ -354,18 +355,22 @@ void UltraCanvasSpreadsheet::RequestSortSelectionByColumn(int column, SortOrder 
         return;
     }
 
+    // Whole sentences, the count in the language's plural form, the block as {0}
     const std::string message =
-        "The selected block " + range.ToString() + " contains " + std::to_string(formulas) +
-        (formulas == 1 ? " formula cell." : " formula cells.") +
-        "\n\nSorting moves formulas with their rows but does not rewrite their cell "
-        "references: a formula such as =D3/C3 keeps pointing at row 3 after its row "
-        "has moved, and may then calculate from the wrong row.\n\n"
-        "Click OK to sort anyway, or Cancel to leave the block as it is.";
+        LocalisationDetail::Substitute(TrN("The selected block {0} contains {n} formula cell.",
+                                           "The selected block {0} contains {n} formula cells.",
+                                           static_cast<long long>(formulas)),
+                                       {range.ToString()}) +
+        "\n\n" +
+        Tr("Sorting moves formulas with their rows but does not rewrite their cell "
+           "references: a formula such as =D3/C3 keeps pointing at row 3 after its row "
+           "has moved, and may then calculate from the wrong row.") +
+        "\n\n" + Tr("Click OK to sort anyway, or Cancel to leave the block as it is.");
 
     // The dialog may outlive this element, so the callback holds it weakly,
     // and it sorts only if the same block is still selected on OK.
     std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
-    UltraCanvasDialogManager::ShowMessage(message, "Sort selection", DialogType::Warning,
+    UltraCanvasDialogManager::ShowMessage(message, Tr("Sort selection"), DialogType::Warning,
         DialogButtons::OKCancel,
         [weakSelf, range, column, order](DialogResult result) {
             if (result != DialogResult::OK) return;

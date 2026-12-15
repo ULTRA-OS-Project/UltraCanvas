@@ -690,7 +690,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: カタログの署名ファイルが署名ではありません",
   "{0}: the payment service answered HTTP {1}": "{0}: 決済サービスが HTTP {1} を返しました",
   "{0}: the payment service's answer is not JSON": "{0}: 決済サービスの応答が JSON ではありません",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "other": "{n} 個のアプリ"
   },

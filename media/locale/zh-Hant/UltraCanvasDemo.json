@@ -4041,7 +4041,6 @@
   "Name of the file on disk — click to sort": "磁碟上的檔案名稱 — 按一下以排序",
   "Name of the new folder:": "新資料夾的名稱：",
   "Name only": "僅名稱",
-  "Name:": "名稱：",
   "Named boxes where two rated axes cross": "兩個評分座標軸交會處的具名方框",
   "Named level ranges": "具名等級範圍",
   "Names": "名稱",
@@ -7461,7 +7460,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}：按一下「{1}」（索引 {2}）",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}：平均值 {1}，中位數 {2}，標準差 {3}\n    截斷：{4} % 在 0，{5} % 在 255",
   "{0}: position {1}": "{0}：位置 {1}",
-  "{0}: {1}": "{0}：{1}",
   "{0}: {1} of {2} seats ({3})": "{0}：{2} 席中的 {1} 席（{3}）",
   "{n} attribute": {
     "other": "{n} 個屬性"
@@ -7501,9 +7499,6 @@
   },
   "{n} entity": {
     "other": "{n} 個實體"
-  },
-  "{n} entry": {
-    "other": "{n} 個項目"
   },
   "{n} group shown": {
     "other": "已顯示 {n} 個群組"

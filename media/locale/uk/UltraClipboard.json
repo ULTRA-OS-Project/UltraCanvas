@@ -126,11 +126,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Що зберігає історія буфера обміну та як довго. Закріплені записи зберігаються незалежно від обмежень.",
   "{0} file": "Файл: {0}",
   "{0} GB": "{0} ГБ",
-  "{n} entry": {
-    "one": "{n} запис",
-    "few": "{n} записи",
-    "many": "{n} записів"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "Файл із такою самою назвою ({n}) уже є в {0}. Замінити його?",
     "few": "Файли з такими самими назвами ({n}) уже є в {0}. Замінити їх?",

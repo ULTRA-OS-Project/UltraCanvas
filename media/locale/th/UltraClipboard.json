@@ -114,9 +114,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "สิ่งที่ประวัติคลิปบอร์ดเก็บไว้ และเก็บนานเท่าใด รายการที่ปักหมุดจะถูกเก็บไว้ไม่ว่าขีดจำกัดจะเป็นอย่างไร",
   "{0} file": "{0} ไฟล์",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "other": "{n} รายการ"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "other": "มีไฟล์ชื่อเดียวกัน {n} ไฟล์อยู่ใน {0} แล้ว แทนที่หรือไม่"
   },

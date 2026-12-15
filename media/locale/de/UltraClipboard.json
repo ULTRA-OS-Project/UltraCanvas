@@ -120,10 +120,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Was der Zwischenablageverlauf aufbewahrt und wie lange. Angeheftete Einträge bleiben unabhängig von den Grenzwerten erhalten.",
   "{0} file": "{0} Datei",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} Eintrag",
-    "other": "{n} Einträge"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} gleichnamige Datei ist bereits in {0} vorhanden. Ersetzen?",
     "other": "{n} gleichnamige Dateien sind bereits in {0} vorhanden. Ersetzen?"

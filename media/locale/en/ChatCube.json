@@ -46,6 +46,7 @@
     "Videos",
     "{0} KB",
     "{0} MB",
+    "{0}: {1}",
     "{n} byte"
   ],
   "\"typing…\" shows under the name in the conversation's header, for a few seconds after the other side's last key.": "\"typing…\" shows under the name in the conversation's header, for a few seconds after the other side's last key.",
@@ -670,7 +671,6 @@
   "{0}: enter the server and your nickname.": "{0}: enter the server and your nickname.",
   "{0}: enter the server, your account and your password.": "{0}: enter the server, your account and your password.",
   "{0}: enter your address and your password.": "{0}: enter your address and your password.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} chat",
     "other": "{n} chats"

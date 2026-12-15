@@ -120,10 +120,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Ce que l'historique du presse-papiers conserve, et pendant combien de temps. Les entrées épinglées sont conservées quelles que soient les limites.",
   "{0} file": "{0} fichier",
   "{0} GB": "{0} Go",
-  "{n} entry": {
-    "one": "{n} entrée",
-    "other": "{n} entrées"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} fichier du même nom est déjà dans {0}. Le remplacer ?",
     "other": "{n} fichiers de mêmes noms sont déjà dans {0}. Les remplacer ?"

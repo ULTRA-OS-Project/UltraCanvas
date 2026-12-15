@@ -279,7 +279,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "फ़ाइलें ले जाना, ड्रैग और ड्रॉप से या काटें और चिपकाएँ से",
   "n/a": "लागू नहीं",
   "name for the new environment": "नए वातावरण का नाम",
-  "Name:": "नाम:",
   "Names the file display never lists:": "वे नाम जिन्हें फ़ाइल डिस्प्ले कभी सूचीबद्ध नहीं करता:",
   "New environment:": "नया वातावरण:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "नया फ़ोल्डर (Ctrl+F) — तीर और प्रकार सूचीबद्ध करता है",
@@ -523,10 +522,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} डाउनलोड अभी भी प्रतीक्षा में है — फिर भी बाहर निकलें?",
     "other": "{n} डाउनलोड अभी भी प्रतीक्षा में हैं — फिर भी बाहर निकलें?"
-  },
-  "{n} entry": {
-    "one": "{n} प्रविष्टि",
-    "other": "{n} प्रविष्टियाँ"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} फ़ाइल में “{0}” है{1} - {2}",

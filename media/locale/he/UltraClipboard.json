@@ -132,12 +132,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "מה שהיסטוריית הלוח שומרת, ולכמה זמן. פריטים מוצמדים נשמרים בלי קשר למגבלות.",
   "{0} file": "קובץ {0}",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} פריט",
-    "two": "{n} פריטים",
-    "many": "{n} פריטים",
-    "other": "{n} פריטים"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} קובץ באותו שם כבר נמצא ב-{0}. להחליף אותו?",
     "two": "{n} קבצים באותם שמות כבר נמצאים ב-{0}. להחליף אותם?",

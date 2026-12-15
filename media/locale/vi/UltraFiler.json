@@ -275,7 +275,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Di chuyển tệp, bằng kéo và thả hoặc bằng Cắt và Dán",
   "n/a": "không có",
   "name for the new environment": "tên cho môi trường mới",
-  "Name:": "Tên:",
   "Names the file display never lists:": "Các tên mà vùng hiển thị tệp không bao giờ liệt kê:",
   "New environment:": "Môi trường mới:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Thư mục mới (Ctrl+F) — mũi tên liệt kê thêm các loại khác",
@@ -515,9 +514,6 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} lượt tải xuống vẫn đang chờ — vẫn thoát?"
-  },
-  "{n} entry": {
-    "other": "{n} mục"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} tệp chứa “{0}”{1} - {2}"

@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Pehmennetty reuna",
   "Arrow": "Nuoli",
   "Auto Contrast": "Automaattinen kontrasti",
-  "Background:": "Tausta:",
   "Bicubic": "Bikuubinen",
   "Bilinear (soft)": "Bilineaarinen (pehmeä)",
   "Bitmap editor built on the UltraCanvas framework.": "UltraCanvas-kehykseen rakennettu bittikarttaeditori.",
@@ -196,7 +195,6 @@
   "Move Text": "Siirrä tekstiä",
   "Move: {0}, {1}": "Siirto: {0}, {1}",
   "Multiply": "Kerro",
-  "Name:": "Nimi:",
   "Nearest (hard pixels)": "Lähin naapuri (terävät pikselit)",
   "New Image": "Uusi kuva",
   "New image (Ctrl+N)": "Uusi kuva (Ctrl+N)",
@@ -387,7 +385,6 @@
   "{0} could not be applied": "Käyttö epäonnistui: {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} taso",
     "other": "{n} tasoa"

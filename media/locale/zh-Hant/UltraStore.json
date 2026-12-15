@@ -690,7 +690,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}：目錄的簽章檔不是有效的簽章",
   "{0}: the payment service answered HTTP {1}": "{0}：付款服務回應 HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0}：付款服務的回應不是 JSON",
-  "{0}: {1}": "{0}：{1}",
   "{n} app": {
     "other": "{n} 個應用程式"
   },

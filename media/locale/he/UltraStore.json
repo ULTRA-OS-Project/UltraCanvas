@@ -711,7 +711,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: קובץ החתימה של הקטלוג אינו חתימה",
   "{0}: the payment service answered HTTP {1}": "{0}: שירות התשלום השיב HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0}: התשובה של שירות התשלום אינה JSON",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "one": "{n} יישום",
     "two": "{n} יישומים",

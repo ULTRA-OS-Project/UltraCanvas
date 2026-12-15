@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Згладжений край",
   "Arrow": "Стрілка",
   "Auto Contrast": "Автоконтраст",
-  "Background:": "Тло:",
   "Bicubic": "Bicubic",
   "Bilinear (soft)": "Bilinear (м'який)",
   "Bitmap editor built on the UltraCanvas framework.": "Растровий редактор на основі фреймворку UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Перемістити текст",
   "Move: {0}, {1}": "Переміщення: {0}, {1}",
   "Multiply": "Множення",
-  "Name:": "Назва:",
   "Nearest (hard pixels)": "Nearest (чіткі пікселі)",
   "New Image": "Нове зображення",
   "New image (Ctrl+N)": "Нове зображення (Ctrl+N)",
@@ -391,7 +389,6 @@
   "{0} could not be applied": "Не вдалося застосувати {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} шар",
     "few": "{n} шари",

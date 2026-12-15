@@ -4075,7 +4075,6 @@
   "Name of the file on disk — click to sort": "Název souboru na disku — kliknutím seřadíte",
   "Name of the new folder:": "Název nové složky:",
   "Name only": "Pouze název",
-  "Name:": "Název:",
   "Named boxes where two rated axes cross": "Pojmenovaná pole v místě křížení dvou hodnocených os",
   "Named level ranges": "Pojmenované rozsahy úrovní",
   "Names": "Názvy",
@@ -7543,7 +7542,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: kliknuto na „{1}“ (index {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: průměr {1}, medián {2}, sm. odch. {3}\n    oříznuto: {4} % na 0, {5} % na 255",
   "{0}: position {1}": "{0}: pozice {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} z {2} křesel ({3})",
   "{n} attribute": {
     "one": "{n} atribut",
@@ -7609,11 +7607,6 @@
     "one": "{n} entita",
     "few": "{n} entity",
     "other": "{n} entit"
-  },
-  "{n} entry": {
-    "one": "{n} položka",
-    "few": "{n} položky",
-    "other": "{n} položek"
   },
   "{n} group shown": {
     "one": "Zobrazena {n} skupina",

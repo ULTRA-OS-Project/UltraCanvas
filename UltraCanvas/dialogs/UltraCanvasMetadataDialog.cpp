@@ -2,14 +2,18 @@
 // The metadata popup. The text area does the work — Markdown mode lays the
 // per-group tables out, and being a real text area it scrolls, selects and
 // copies without any of that being written here.
+// Version: 1.1.0 - follows the theme (the window's ground, the primary button
+//                 by its variant) and its texts go through Tr
 // Version: 1.0.0
-// Last Modified: 2026-09-13
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetadataDialog.h"
 
 #include "UltraCanvasClipboard.h"
 #include "CSSLayout/CSSLayout.h"
+#include "UltraCanvasTheme.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 namespace UltraCanvas {
 
@@ -32,7 +36,7 @@ namespace UltraCanvas {
     UltraCanvasMetadataDialog::UltraCanvasMetadataDialog(const std::string& subject,
                                                           std::string metadataText, bool markdown)
             : UltraCanvasWindow(), text(std::move(metadataText)) {
-        config_.title = subject.empty() ? "Metadata" : "Metadata - " + subject;
+        config_.title = subject.empty() ? Tr("Metadata") : TrF("Metadata - {0}", subject);
         config_.width = 620;
         config_.height = 540;
         config_.minWidth = 360;
@@ -41,7 +45,8 @@ namespace UltraCanvas {
         config_.deleteOnClose = true;
 
         SetPadding(kPadding);
-        SetBackgroundColor(Color(250, 250, 252, 255));
+        // No background of its own: a window on the default one is given
+        // the theme's ground, so the dialog is light or dark with the rest.
         layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
         view = std::make_shared<UltraCanvasTextArea>("MetadataView", 0, 0, 0, 0);
@@ -60,8 +65,8 @@ namespace UltraCanvas {
         footer->AddStretchSpacer(1);
 
         copyButton = std::make_shared<UltraCanvasButton>("MetadataCopy", 0, 0, 96, 30);
-        copyButton->SetText("Copy");
-        copyButton->SetTooltip("Copy the whole listing to the clipboard");
+        copyButton->SetText(Tr("Copy"));
+        copyButton->SetTooltip(Tr("Copy the whole listing to the clipboard"));
         copyButton->onClick = [this]() {
             if (auto* clipboard = GetClipboard()) clipboard->SetText(text);
         };
@@ -69,13 +74,22 @@ namespace UltraCanvas {
         footer->AddChild(copyButton);
 
         closeButton = std::make_shared<UltraCanvasButton>("MetadataClose", 0, 0, 96, 30);
-        closeButton->SetText("Close");
-        closeButton->SetStyle(ButtonStyles::PrimaryStyle());
+        closeButton->SetText(Tr("Close"));
+        // The theme's primary answer; a hand-set PrimaryStyle stayed light blue
+        // in a dark window and stopped the button following the theme.
+        closeButton->SetThemeVariant(ButtonVariant::Primary);
         closeButton->onClick = [this]() { PerformClose(); };
         SizeButtonToLabel(closeButton);
         footer->AddChild(closeButton);
 
         AddChild(footer);
+        ApplyThemeIfFollowing();
+    }
+
+    void UltraCanvasMetadataDialog::ApplyTheme(const UltraCanvasTheme& theme) {
+        UltraCanvasWindow::ApplyTheme(theme);
+        config_.backgroundColor = theme.roles.ground;   // what Create() paints
+        SetBackgroundColor(theme.roles.ground);
     }
 
     std::shared_ptr<UltraCanvasMetadataDialog> ShowMetadataDialog(

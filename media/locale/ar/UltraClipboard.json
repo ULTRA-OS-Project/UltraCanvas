@@ -144,14 +144,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "ما يحتفظ به سجل الحافظة ولأي مدة. تُحفظ العناصر المثبّتة مهما كانت الحدود.",
   "{0} file": "{0} ملف",
   "{0} GB": "{0} غيغابايت",
-  "{n} entry": {
-    "zero": "{n} عنصر",
-    "one": "عنصر واحد ({n})",
-    "two": "عنصران ({n})",
-    "few": "{n} عناصر",
-    "many": "{n} عنصرًا",
-    "other": "{n} عنصر"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "zero": "يوجد {n} ملف بالاسم نفسه في {0}. هل تريد استبداله؟",
     "one": "يوجد ملف ({n}) بالاسم نفسه في {0}. هل تريد استبداله؟",

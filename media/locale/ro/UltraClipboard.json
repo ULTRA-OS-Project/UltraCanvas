@@ -126,11 +126,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Ce păstrează istoricul clipboardului și cât timp. Intrările fixate se păstrează indiferent de limite.",
   "{0} file": "{0} fișier",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} intrare",
-    "few": "{n} intrări",
-    "other": "{n} de intrări"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} fișier cu același nume există deja în {0}. Îl înlocuiți?",
     "few": "{n} fișiere cu aceleași nume există deja în {0}. Le înlocuiți?",

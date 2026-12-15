@@ -114,9 +114,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Lịch sử bảng tạm giữ gì và trong bao lâu. Các mục đã ghim được giữ bất kể giới hạn.",
   "{0} file": "{0} tệp",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "other": "{n} mục"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "other": "Đã có {n} tệp trùng tên trong {0}. Thay thế?"
   },

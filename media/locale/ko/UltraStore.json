@@ -690,7 +690,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: 카탈로그의 서명 파일이 서명이 아닙니다",
   "{0}: the payment service answered HTTP {1}": "{0}: 결제 서비스가 HTTP {1}(으)로 응답했습니다",
   "{0}: the payment service's answer is not JSON": "{0}: 결제 서비스의 응답이 JSON이 아닙니다",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "other": "앱 {n}개"
   },

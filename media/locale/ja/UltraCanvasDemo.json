@@ -4041,7 +4041,6 @@
   "Name of the file on disk — click to sort": "ディスク上のファイル名 — クリックで並べ替え",
   "Name of the new folder:": "新しいフォルダーの名前:",
   "Name only": "名前のみ",
-  "Name:": "名前:",
   "Named boxes where two rated axes cross": "2 つの評価軸が交差する名前付きボックス",
   "Named level ranges": "名前付きのレベル範囲",
   "Names": "名前",
@@ -7461,7 +7460,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: 「{1}」をクリックしました (インデックス {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: 平均 {1}、中央値 {2}、標準偏差 {3}\n    クリップ: 0 で {4} %、255 で {5} %",
   "{0}: position {1}": "{0}: 位置 {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {2} 議席中 {1} 議席 ({3})",
   "{n} attribute": {
     "other": "{n} 個の属性"
@@ -7501,9 +7499,6 @@
   },
   "{n} entity": {
     "other": "{n} 個のエンティティ"
-  },
-  "{n} entry": {
-    "other": "{n} 個の項目"
   },
   "{n} group shown": {
     "other": "{n} 個のグループを表示"

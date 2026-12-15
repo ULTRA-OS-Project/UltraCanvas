@@ -747,7 +747,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}, अभी आपकी पता पुस्तिका में नहीं।",
   "{0}. {1}": "{0}। {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: ऐप पासवर्ड दर्ज करें (Yahoo खाता > खाता सुरक्षा > ऐप पासवर्ड बनाएँ)।",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "{n} डाउनलोड अभी चल रहा है — फिर भी बंद करें?",
     "other": "{n} डाउनलोड अभी चल रहे हैं — फिर भी बंद करें?"

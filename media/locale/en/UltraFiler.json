@@ -42,6 +42,7 @@
     "Move files",
     "Moving or copying within a drive is not supported yet - copy the files to this computer first.",
     "Name",
+    "Name:",
     "Network",
     "Never",
     "None",
@@ -76,6 +77,7 @@
     "Video",
     "View",
     "{0} min",
+    "{n} entry",
     "{n} file",
     "{n} folder",
     "{n} line",
@@ -386,7 +388,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Moving files, by drag & drop or with Cut and Paste",
   "n/a": "n/a",
   "name for the new environment": "name for the new environment",
-  "Name:": "Name:",
   "Names the file display never lists:": "Names the file display never lists:",
   "Needs administrator rights to close": "Needs administrator rights to close",
   "New environment:": "New environment:",
@@ -652,10 +653,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} download is still waiting — quit anyway?",
     "other": "{n} downloads are still waiting — quit anyway?"
-  },
-  "{n} entry": {
-    "one": "{n} entry",
-    "other": "{n} entries"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} file contains \"{0}\"{1} - {2}",

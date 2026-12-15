@@ -4041,7 +4041,6 @@
   "Name of the file on disk — click to sort": "Nama berkas di disk — klik untuk mengurutkan",
   "Name of the new folder:": "Nama folder baru:",
   "Name only": "Nama saja",
-  "Name:": "Nama:",
   "Named boxes where two rated axes cross": "Kotak bernama tempat dua sumbu berperingkat bersilangan",
   "Named level ranges": "Rentang level bernama",
   "Names": "Nama",
@@ -7461,7 +7460,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: '{1}' diklik (indeks {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: rata-rata {1}, median {2}, simpangan baku {3}\n    terpotong: {4} % di 0, {5} % di 255",
   "{0}: position {1}": "{0}: posisi {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} dari {2} kursi ({3})",
   "{n} attribute": {
     "other": "{n} atribut"
@@ -7501,9 +7499,6 @@
   },
   "{n} entity": {
     "other": "{n} entitas"
-  },
-  "{n} entry": {
-    "other": "{n} entri"
   },
   "{n} group shown": {
     "other": "{n} grup ditampilkan"

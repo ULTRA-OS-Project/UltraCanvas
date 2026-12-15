@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Сглаженный край",
   "Arrow": "Стрелка",
   "Auto Contrast": "Автоконтраст",
-  "Background:": "Фон:",
   "Bicubic": "Bicubic",
   "Bilinear (soft)": "Bilinear (мягкий)",
   "Bitmap editor built on the UltraCanvas framework.": "Растровый редактор на основе фреймворка UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Переместить текст",
   "Move: {0}, {1}": "Перемещение: {0}, {1}",
   "Multiply": "Умножение",
-  "Name:": "Имя:",
   "Nearest (hard pixels)": "Nearest (чёткие пиксели)",
   "New Image": "Новое изображение",
   "New image (Ctrl+N)": "Новое изображение (Ctrl+N)",
@@ -391,7 +389,6 @@
   "{0} could not be applied": "Не удалось применить {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} слой",
     "few": "{n} слоя",

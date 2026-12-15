@@ -279,7 +279,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Mover archivos, arrastrando y soltando o con Cortar y Pegar",
   "n/a": "n/d",
   "name for the new environment": "nombre del nuevo entorno",
-  "Name:": "Nombre:",
   "Names the file display never lists:": "Nombres que la vista de archivos nunca muestra:",
   "New environment:": "Nuevo entorno:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Nueva carpeta (Ctrl+F): la flecha muestra más tipos",
@@ -523,10 +522,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} descarga sigue en espera: ¿salir de todos modos?",
     "other": "{n} descargas siguen en espera: ¿salir de todos modos?"
-  },
-  "{n} entry": {
-    "one": "{n} entrada",
-    "other": "{n} entradas"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} archivo contiene «{0}»{1}: {2}",

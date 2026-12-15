@@ -120,10 +120,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Wat de klembordgeschiedenis bewaart, en hoelang. Vastgemaakte vermeldingen worden bewaard, wat de limieten ook zeggen.",
   "{0} file": "{0} bestand",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} vermelding",
-    "other": "{n} vermeldingen"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} bestand met dezelfde naam staat al in {0}. Vervangen?",
     "other": "{n} bestanden met dezelfde namen staan al in {0}. Vervangen?"

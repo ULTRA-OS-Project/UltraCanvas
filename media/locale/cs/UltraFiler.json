@@ -283,7 +283,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Přesouvání souborů přetažením nebo pomocí Vyjmout a Vložit",
   "n/a": "n/a",
   "name for the new environment": "název nového prostředí",
-  "Name:": "Název:",
   "Names the file display never lists:": "Názvy, které zobrazení souborů nikdy nevypisuje:",
   "New environment:": "Nové prostředí:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Nová složka (Ctrl+F) — šipka nabízí další druhy",
@@ -531,11 +530,6 @@
     "one": "{n} stahování stále čeká ve frontě — přesto ukončit?",
     "few": "{n} stahování stále čekají ve frontě — přesto ukončit?",
     "other": "{n} stahování stále čeká ve frontě — přesto ukončit?"
-  },
-  "{n} entry": {
-    "one": "{n} položka",
-    "few": "{n} položky",
-    "other": "{n} položek"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} soubor obsahuje „{0}“{1} – {2}",

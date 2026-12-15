@@ -120,10 +120,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Hva utklippstavlehistorikken beholder, og hvor lenge. Festede oppføringer beholdes uansett grenser.",
   "{0} file": "{0} fil",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} oppføring",
-    "other": "{n} oppføringer"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} fil med samme navn finnes allerede i {0}. Erstatte den?",
     "other": "{n} filer med samme navn finnes allerede i {0}. Erstatte dem?"

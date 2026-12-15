@@ -279,7 +279,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Flytning af filer med træk og slip eller med Klip og Sæt ind",
   "n/a": "n/a",
   "name for the new environment": "navn til det nye miljø",
-  "Name:": "Navn:",
   "Names the file display never lists:": "Navne, filvisningen aldrig viser:",
   "New environment:": "Nyt miljø:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Ny mappe (Ctrl+F) — pilen viser flere typer",
@@ -523,10 +522,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} download venter stadig — afslut alligevel?",
     "other": "{n} downloads venter stadig — afslut alligevel?"
-  },
-  "{n} entry": {
-    "one": "{n} post",
-    "other": "{n} poster"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fil indeholder »{0}«{1} – {2}",

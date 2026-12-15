@@ -736,7 +736,6 @@
   "{0} — {1}, not yet in your address book.": "{0}（{1}），尚未加入您的通讯录。",
   "{0}. {1}": "{0}。{1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}：请输入应用专用密码（Yahoo 账户 > 账户安全 > 生成应用专用密码）。",
-  "{0}: {1}": "{0}：{1}",
   "{n} download is still running — quit anyway?": {
     "other": "{n} 个下载仍在进行：仍要退出吗？"
   },

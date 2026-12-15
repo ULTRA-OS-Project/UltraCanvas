@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Vora amb antialiàsing",
   "Arrow": "Fletxa",
   "Auto Contrast": "Contrast automàtic",
-  "Background:": "Fons:",
   "Bicubic": "Bicúbica",
   "Bilinear (soft)": "Bilineal (suau)",
   "Bitmap editor built on the UltraCanvas framework.": "Editor de mapes de bits construït sobre el marc UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Mou el text",
   "Move: {0}, {1}": "Desplaçament: {0}, {1}",
   "Multiply": "Multiplica",
-  "Name:": "Nom:",
   "Nearest (hard pixels)": "Veí més proper (píxels durs)",
   "New Image": "Imatge nova",
   "New image (Ctrl+N)": "Imatge nova (Ctrl+N)",
@@ -387,7 +385,6 @@
   "{0} could not be applied": "No s'ha pogut aplicar {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} capa",
     "other": "{n} capes"

@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Tepi anti-alias",
   "Arrow": "Panah",
   "Auto Contrast": "Kontras Otomatis",
-  "Background:": "Latar belakang:",
   "Bicubic": "Bikubik",
   "Bilinear (soft)": "Bilinear (lembut)",
   "Bitmap editor built on the UltraCanvas framework.": "Editor bitmap yang dibangun di atas kerangka kerja UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Pindahkan Teks",
   "Move: {0}, {1}": "Pindah: {0}, {1}",
   "Multiply": "Kalikan",
-  "Name:": "Nama:",
   "Nearest (hard pixels)": "Tetangga terdekat (piksel tegas)",
   "New Image": "Gambar Baru",
   "New image (Ctrl+N)": "Gambar baru (Ctrl+N)",
@@ -385,7 +383,6 @@
   "{0} could not be applied": "{0} tidak dapat diterapkan",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "other": "{n} lapisan"
   }

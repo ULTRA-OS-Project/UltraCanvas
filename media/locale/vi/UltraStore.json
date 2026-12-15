@@ -690,7 +690,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: tệp chữ ký của danh sách ứng dụng không phải là chữ ký",
   "{0}: the payment service answered HTTP {1}": "{0}: dịch vụ thanh toán trả lời HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0}: câu trả lời của dịch vụ thanh toán không phải JSON",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "other": "{n} ứng dụng"
   },

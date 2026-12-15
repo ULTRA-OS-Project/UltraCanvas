@@ -4058,7 +4058,6 @@
   "Name of the file on disk — click to sort": "Navnet på filen på disken — klik for at sortere",
   "Name of the new folder:": "Navn på den nye mappe:",
   "Name only": "Kun navn",
-  "Name:": "Navn:",
   "Named boxes where two rated axes cross": "Navngivne bokse, hvor to vurderede akser krydser",
   "Named level ranges": "Navngivne niveauintervaller",
   "Names": "Navne",
@@ -7502,7 +7501,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: klikkede på »{1}« (indeks {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: middelværdi {1}, median {2}, std.afv. {3}\n    afklippet: {4} % ved 0, {5} % ved 255",
   "{0}: position {1}": "{0}: position {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} af {2} sæder ({3})",
   "{n} attribute": {
     "one": "{n} attribut",
@@ -7555,10 +7553,6 @@
   "{n} entity": {
     "one": "{n} entitet",
     "other": "{n} entiteter"
-  },
-  "{n} entry": {
-    "one": "{n} post",
-    "other": "{n} poster"
   },
   "{n} group shown": {
     "one": "{n} gruppe vist",

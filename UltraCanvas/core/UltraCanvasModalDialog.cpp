@@ -1,6 +1,9 @@
 // core/UltraCanvasModalDialog.cpp
 // Implementation of cross-platform modal dialog system - Window-based
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.11.4 - the file dialog in the dark look: Home, Computer, Up, Settings and the view
+//                  glyphs drawn in the text colour (they were black on the dark panel), the path
+//                  breadcrumb in the theme's colours, the view tooltip through Tr
 // Version: 3.11.3 - the width the footer row needs sticks: laid out at it, kept by the height step
 // Version: 3.11.2 - the file dialog's captions, its Home folder, messages and tooltips go through Tr
 // Version: 3.11.1 - the Save dialog's "Drag to Folder" caption wraps onto two lines instead of being cut
@@ -1966,8 +1969,8 @@ namespace UltraCanvas {
         viewSelector = std::make_shared<UltraCanvasSegmentedControl>(
                 "FileDialogView", 0, 0, 6 * 30, fieldHeight);
         viewSelector->layoutItem.SetFlexShrink(0);
-        viewSelector->SetTooltip("Display: details, list, small / medium / large / "
-                                 "extra large icons");
+        viewSelector->SetTooltip(Tr("Display: details, list, small / medium / large / "
+                                    "extra large icons"));
         for (const char* icon : {"view-details.svg", "view-list.svg",
                                  "view-icons-small.svg", "view-icons-medium.svg",
                                  "view-icons-large.svg", "view-icons-xlarge.svg"}) {
@@ -2424,18 +2427,31 @@ namespace UltraCanvas {
         }
         // Home, Computer and Up are bare glyphs until the pointer is on them; Settings stands
         // beside the type as a control of its own.
+        // Their glyphs are line drawings in one colour: drawn as masks in the
+        // button's text colour, so they read on the dark panel as on the light.
         for (const auto& toolButton : {homeButton, computerButton, upButton}) {
             if (!toolButton) continue;
             ButtonStyle look = ButtonStyle::FromTheme(theme, toolButton->GetStyle(), ButtonVariant::Ghost);
             look.cornerRadius = kFileDialogCornerRadius;
+            look.useIconAsMask = true;
             toolButton->SetStyle(look);
         }
         if (saveSettingsButton) {
             ButtonStyle look = ButtonStyle::FromTheme(theme, saveSettingsButton->GetStyle(),
                                                       ButtonVariant::Standard);
             look.cornerRadius = kFileDialogCornerRadius;
+            look.useIconAsMask = true;
             saveSettingsButton->SetStyle(look);
         }
+        if (viewSelector) {
+            SegmentedControlStyle look = SegmentedControlStyle::FromTheme(theme, viewSelector->GetStyle());
+            look.iconAsMask = true;
+            viewSelector->SetStyle(look);
+        }
+        // The path keeps the arrow shape and sizes set when it was made, in the
+        // theme's colours (BreadcrumbStyle::Arrow is a light look of its own).
+        if (pathBreadcrumb)
+            pathBreadcrumb->SetStyle(BreadcrumbStyle::FromTheme(theme, pathBreadcrumb->GetStyle()));
         RequestRedraw();
     }
 

@@ -68,7 +68,8 @@
     "This cannot be undone.",
     "To",
     "Unread",
-    "Unsubscribe"
+    "Unsubscribe",
+    "{0}: {1}"
   ],
   "\"Re:\" or \"Fw:\" from a sender you never wrote to": "\"Re:\" or \"Fw:\" from a sender you never wrote to",
   "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.": "\"{0}\" could not be written to the attachment cache in {1}. Check that the folder exists and is writable.",
@@ -816,7 +817,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}, not yet in your address book.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: enter an app password (Yahoo account > Account security > Generate app password).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "{n} download is still running — quit anyway?",
     "other": "{n} downloads are still running — quit anyway?"

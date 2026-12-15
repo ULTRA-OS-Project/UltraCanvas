@@ -560,7 +560,6 @@
   "{0}: enter the server and your nickname.": "{0}: sunucuyu ve takma adınızı girin.",
   "{0}: enter the server, your account and your password.": "{0}: sunucuyu, hesabınızı ve parolanızı girin.",
   "{0}: enter your address and your password.": "{0}: adresinizi ve parolanızı girin.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} sohbet",
     "other": "{n} sohbet"

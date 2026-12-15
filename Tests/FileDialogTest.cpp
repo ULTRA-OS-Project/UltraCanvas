@@ -9,6 +9,9 @@
 // segment's glyph at the left padding instead of the segment's centre, 3px
 // right of centre in a 30px segment.
 //
+// The glyphs are masks in the text colour, so they read in the dark look: the
+// selected view's is looked for as what stands apart from the accent face.
+//
 // The hover icon menu (Copy / Cut / Rename / Delete on the hovered file) is a
 // file manager's toolbar; a picker turns it off unless the caller asks for it
 // (FileDialogConfig::hoverIconMenu).
@@ -76,6 +79,7 @@
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasTreeView.h"
 #ifdef HAS_LIBVIPS
 #include "../dialogs/UltraCanvasImageExportDialog.h"
@@ -127,10 +131,18 @@ static int failCount = 0;
 
 namespace {
 
-// The glyphs are drawn black; the button faces, the selected segment's blue
-// and the borders are all lighter than this.
+// The glyphs are drawn in the text colour, as masks: black on the light
+// faces, which with the borders are all lighter than this.
 bool IsInk(const Color& px) {
     return px.r < 100 && px.g < 100 && px.b < 100;
+}
+
+// The selected segment's glyph is in its own text colour on the accent - white
+// on blue in the light look, dark on a lighter blue in the dark: ink is what
+// stands well apart from that face.
+bool IsOffAccent(const Color& px) {
+    const Color face = UltraCanvasTheme::Current().roles.accent;
+    return std::abs(px.r - face.r) + std::abs(px.g - face.g) + std::abs(px.b - face.b) > 150;
 }
 
 struct InkBox {
@@ -141,12 +153,13 @@ struct InkBox {
 };
 
 // The dark pixels inside `area` (window coordinates).
-InkBox FindInk(UltraCanvasWindow* window, int x0, int y0, int x1, int y1) {
+InkBox FindInk(UltraCanvasWindow* window, int x0, int y0, int x1, int y1,
+               bool (*isInk)(const Color&) = IsInk) {
     InkBox box;
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
             Color px;
-            if (!window->GetPixelColor(x, y, px) || !IsInk(px)) continue;
+            if (!window->GetPixelColor(x, y, px) || !isInk(px)) continue;
             if (!box.found) {
                 box = {true, x, y, x, y};
             } else {
@@ -663,7 +676,12 @@ int main() {
                 const int left = static_cast<int>(std::lround(r.x)) + first;
                 const int right = static_cast<int>(std::lround(r.x)) + last;
                 // One pixel in from each side: the separators are not ink.
-                const InkBox ink = FindInk(dialog.get(), left + 1, y0, right, y1);
+                // The selected segment's light glyph is looked for inside its
+                // rounded corners, outside which the light panel shows.
+                const bool selected = i == views->GetSelectedIndex();
+                const int inset = selected ? static_cast<int>(std::ceil(st.cornerRadius)) : 0;
+                const InkBox ink = FindInk(dialog.get(), left + 1 + inset, y0, right - inset, y1,
+                                           selected ? IsOffAccent : IsInk);
                 const std::string name = "View " + std::to_string(i + 1);
                 TEST(name + ": its glyph is drawn", ink.found);
                 if (!ink.found) continue;

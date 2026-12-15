@@ -4058,7 +4058,6 @@
   "Name of the file on disk — click to sort": "Nom del fitxer al disc — feu clic per ordenar",
   "Name of the new folder:": "Nom de la carpeta nova:",
   "Name only": "Només el nom",
-  "Name:": "Nom:",
   "Named boxes where two rated axes cross": "Caixes amb nom on es creuen dos eixos avaluats",
   "Named level ranges": "Intervals de nivell amb nom",
   "Names": "Noms",
@@ -7502,7 +7501,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: s'ha fet clic a «{1}» (índex {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: mitjana {1}, mediana {2}, desv. estàndard {3}\n    retallat: {4} % a 0, {5} % a 255",
   "{0}: position {1}": "{0}: posició {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} de {2} escons ({3})",
   "{n} attribute": {
     "one": "{n} atribut",
@@ -7555,10 +7553,6 @@
   "{n} entity": {
     "one": "{n} entitat",
     "other": "{n} entitats"
-  },
-  "{n} entry": {
-    "one": "{n} entrada",
-    "other": "{n} entrades"
   },
   "{n} group shown": {
     "one": "{n} grup mostrat",

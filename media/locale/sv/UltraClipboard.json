@@ -120,10 +120,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Vad urklippshistoriken behåller, och hur länge. Fästa poster behålls oavsett gränserna.",
   "{0} file": "{0} fil",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} post",
-    "other": "{n} poster"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} fil med samma namn finns redan i {0}. Ersätta den?",
     "other": "{n} filer med samma namn finns redan i {0}. Ersätta dem?"

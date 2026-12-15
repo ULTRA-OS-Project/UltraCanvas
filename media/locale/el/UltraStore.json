@@ -697,7 +697,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: το αρχείο υπογραφής του καταλόγου δεν είναι υπογραφή",
   "{0}: the payment service answered HTTP {1}": "{0}: η υπηρεσία πληρωμών απάντησε HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0}: η απάντηση της υπηρεσίας πληρωμών δεν είναι JSON",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "one": "{n} εφαρμογή",
     "other": "{n} εφαρμογές"

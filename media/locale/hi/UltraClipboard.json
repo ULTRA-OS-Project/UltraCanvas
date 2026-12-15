@@ -120,10 +120,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "क्लिपबोर्ड इतिहास क्या रखता है, और कितने समय तक। सीमाएँ जो भी हों, पिन की गई प्रविष्टियाँ रखी जाती हैं।",
   "{0} file": "{0} फ़ाइल",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} प्रविष्टि",
-    "other": "{n} प्रविष्टियाँ"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "उसी नाम की {n} फ़ाइल {0} में पहले से है। बदलें?",
     "other": "उन्हीं नामों की {n} फ़ाइलें {0} में पहले से हैं। बदलें?"

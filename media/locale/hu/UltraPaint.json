@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Élsimított szél",
   "Arrow": "Nyíl",
   "Auto Contrast": "Automatikus kontraszt",
-  "Background:": "Háttér:",
   "Bicubic": "Bikubikus",
   "Bilinear (soft)": "Bilineáris (lágy)",
   "Bitmap editor built on the UltraCanvas framework.": "Az UltraCanvas keretrendszerre épülő bitképszerkesztő.",
@@ -196,7 +195,6 @@
   "Move Text": "Szöveg mozgatása",
   "Move: {0}, {1}": "Mozgatás: {0}, {1}",
   "Multiply": "Szorzás",
-  "Name:": "Név:",
   "Nearest (hard pixels)": "Legközelebbi szomszéd (éles képpontok)",
   "New Image": "Új kép",
   "New image (Ctrl+N)": "Új kép (Ctrl+N)",
@@ -387,7 +385,6 @@
   "{0} could not be applied": "Nem sikerült alkalmazni: {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} réteg",
     "other": "{n} réteg"

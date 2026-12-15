@@ -126,11 +126,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Co historia schowka przechowuje i jak długo. Przypięte wpisy są zachowywane niezależnie od limitów.",
   "{0} file": "{0} plik",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} wpis",
-    "few": "{n} wpisy",
-    "many": "{n} wpisów"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "W {0} jest już {n} plik o tej samej nazwie. Zastąpić go?",
     "few": "W {0} są już {n} pliki o tych samych nazwach. Zastąpić je?",

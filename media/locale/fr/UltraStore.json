@@ -697,7 +697,6 @@
   "{0}: the catalog's signature file is not a signature": "{0} : le fichier de signature du catalogue n'est pas une signature",
   "{0}: the payment service answered HTTP {1}": "{0} : le service de paiement a répondu HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0} : la réponse du service de paiement n'est pas du JSON",
-  "{0}: {1}": "{0} : {1}",
   "{n} app": {
     "one": "{n} application",
     "other": "{n} applications"

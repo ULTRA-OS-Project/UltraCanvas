@@ -279,7 +279,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Tiedostojen siirtäminen vetämällä ja pudottamalla tai Leikkaa- ja Liitä-toiminnoilla",
   "n/a": "ei saatavilla",
   "name for the new environment": "uuden ympäristön nimi",
-  "Name:": "Nimi:",
   "Names the file display never lists:": "Nimet, joita tiedostonäkymä ei koskaan näytä:",
   "New environment:": "Uusi ympäristö:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Uusi kansio (Ctrl+F) — nuoli näyttää lisää vaihtoehtoja",
@@ -523,10 +522,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} lataus odottaa yhä — lopetetaanko silti?",
     "other": "{n} latausta odottaa yhä — lopetetaanko silti?"
-  },
-  "{n} entry": {
-    "one": "{n} merkintä",
-    "other": "{n} merkintää"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} tiedosto sisältää ”{0}”{1} – {2}",
