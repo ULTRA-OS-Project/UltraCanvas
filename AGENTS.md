@@ -829,7 +829,9 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 A framework header carries its own history in its head - `// Version: x.y.z -
 what changed` lines, newest first - so a reader sees what moved without the
 changelog; `scripts/check_version_history.py` lists the headers under
-`UltraCanvas/include` that have none.
+`UltraCanvas/include` that have none. Two branches that each add a line there
+conflict when the second one merges - `scripts/merge_main.py` keeps both and
+renumbers the later one (rule 4 of *Branch and pull-request rules*).
 
 Format: `#### YYYY-MM-DD *x.y.z*`. **You do not write that line at all, for
 the framework or for an application**: drop your bullets in a new file in the
@@ -1067,7 +1069,13 @@ and never introduce a new literal copy of one:
    conflict. (A hand-merge, or the script before it learned this, can drop
    `@bases`, and the application then stops inheriting its base set without
    any check noticing.) The hand-curated base sets under `base/` are not
-   generated: a conflict there is a real one.
+   generated: a conflict there is a real one. The translated catalogues
+   (`media/locale/<language>/`) conflict in the same merge - two branches'
+   keys sort next to each other in all thirty of them - and are not rebuilt
+   from anything: `python3 scripts/merge_main.py` does the whole merge, the
+   extractor for the English catalogue and then each translation key by key
+   in the English catalogue's order (rule 4 of *Branch and pull-request
+   rules*).
 3. Check `Docs/UltraCanvas/<Component>*.md` (or `llms.txt`) before using a
    component; if you add or change public API, update the matching doc in
    the same change. Then run `python3 scripts/check_doc_examples.py <doc>`:
@@ -1334,14 +1342,44 @@ For assistants:
    merged into `main` first, this one on top - and reports what would really
    conflict, a version two branches both put at the top of one application
    changelog (git can merge that with no conflict and ship two releases under
-   one number), generated files to regenerate rather than merge, and the files
-   both touch that merge cleanly. Exit 1 means a real conflict or a version
+   one number), generated files to regenerate rather than merge, conflicts
+   that are resolved *by rule* (below), and the files both touch that merge
+   cleanly. Exit 1 means a real conflict or a version
    collision: agree the merge order with the other branch's author (say so in
    the PR description), or reshape the change - additive edits, a change's own
    text in a file of its own (the `changelog.d/` pattern), no reformatting of
    lines another branch is editing - before pushing. A conflict found here
    costs a minute; found on GitHub it costs a merge, a regenerate and the whole
    CI matrix, and on a busy day it is found again an hour later.
+
+   **When `main` has overtaken the branch, take it in with the script, not by
+   hand:**
+
+   ```
+   python3 scripts/merge_main.py                 # merge origin/main, resolve, leave it staged
+   python3 scripts/merge_main.py -m "Merge main into the <purpose> branch, and take <what>"
+   ```
+
+   Most of what conflicts when a pull request is overtaken is two changes
+   written into the same place, not two changes that disagree: both branches
+   put a `// Version:` line on top of one file's history, both added keys
+   that sort side by side in a translated catalogue. The script starts the
+   merge (or goes on with one in progress) and resolves those by rule -
+   both sides' Version entries are kept, this branch's on top and renumbered
+   where main's history went past them (each renumbering is printed: a doc
+   or a test naming the old number has to follow), the later `Last Modified`
+   date; the English catalogues rebuilt by `extract_ui_strings.py`, each
+   translated one merged key by key in their order; main's copy of a
+   generated file. What is left is listed and exits 1: two changes to the
+   same lines of code, which a person decides - then the script is run again
+   and finishes what waited on them. It commits only with `-m` (rule 6: the
+   subject is yours) and never pushes: build and run the checks first, as
+   after any merge. `check_pr_overlap.py` reports these conflicts as *by
+   rule*, not as conflicts - no merge order needs agreeing for them, only
+   that whichever branch merges second runs the script. (#1519 was overtaken
+   three times in eight hours - a catalogue in 31 languages, three Version
+   lines, a Version line with one real conflict - each resolved by hand
+   and each for another whole CI run.)
 
 5. **CI needs an open PR.** The Build and llms.txt workflows run on pull
    requests and on pushes to `main` — *not* on pushes to feature branches.
