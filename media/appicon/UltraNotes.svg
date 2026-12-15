@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Notes</title>
+  <desc>A white sticky note with a thin black outline, a grey folded bottom-right corner, a strip of blue tape on top and three dark grey lines.</desc>
+  <g transform="rotate(-4 128 132)">
+    <!-- note with the corner cut off -->
+    <path d="M58 40 H202 a16 16 0 0 1 16 16 V168 L166 220 H58 a16 16 0 0 1 -16 -16 V56 a16 16 0 0 1 16 -16 Z" fill="#ffffff" stroke="#111111" stroke-width="7" stroke-linejoin="round"/>
+    <!-- fold -->
+    <path d="M218 168 H182 a16 16 0 0 0 -16 16 V220 Z" fill="#e5e7eb" stroke="#111111" stroke-width="7" stroke-linejoin="round"/>
+    <!-- lines -->
+    <rect x="70" y="86" width="116" height="13" rx="6.5" fill="#1f2937"/>
+    <rect x="70" y="118" width="116" height="13" rx="6.5" fill="#6b7280"/>
+    <rect x="70" y="150" width="72" height="13" rx="6.5" fill="#6b7280"/>
+    <!-- tape -->
+    <rect x="98" y="24" width="64" height="30" rx="4" fill="#7dd3fc" stroke="#111111" stroke-width="5" transform="rotate(3 130 39)"/>
+  </g>
+</svg>

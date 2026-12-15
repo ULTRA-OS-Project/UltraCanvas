@@ -1,28 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 750 750">
   <title>UltraSnip</title>
-  <desc>A dark camera with a blue lens inside a red dashed selection frame, on an off-white tile: the screenshot and screen-recording mark.</desc>
-  <rect x="1" y="1" width="748" height="748" rx="165" ry="165" fill="#f6f6f3" stroke="#e4e4e0" stroke-width="2"/>
+  <desc>A dark camera with a blue lens on an off-white square whose edge is a red dashed selection frame, square corners and two dashes per side: the screenshot and screen-recording mark.</desc>
+  <rect x="47" y="47" width="656" height="656" fill="#f6f6f3"/>
   <g fill="#e2312b">
-    <path d="M62 62 H150 V114 H114 V150 H62 Z"/>
-    <path d="M688 62 H600 V114 H636 V150 H688 Z"/>
-    <path d="M688 688 H600 V636 H636 V600 H688 Z"/>
-    <path d="M62 688 H150 V636 H114 V600 H62 Z"/>
-    <rect x="185" y="62" width="124" height="52"/>
-    <rect x="441" y="62" width="124" height="52"/>
-    <rect x="185" y="636" width="124" height="52"/>
-    <rect x="441" y="636" width="124" height="52"/>
-    <rect x="62" y="185" width="52" height="124"/>
-    <rect x="62" y="441" width="52" height="124"/>
-    <rect x="636" y="185" width="52" height="124"/>
-    <rect x="636" y="441" width="52" height="124"/>
+    <path d="M47 47 H139 V94 H94 V139 H47 Z"/>
+    <path d="M703 47 H611 V94 H656 V139 H703 Z"/>
+    <path d="M703 703 H611 V656 H656 V611 H703 Z"/>
+    <path d="M47 703 H139 V656 H94 V611 H47 Z"/>
+    <rect x="176" y="47" width="130" height="47"/>
+    <rect x="176" y="656" width="130" height="47"/>
+    <rect x="47" y="176" width="47" height="130"/>
+    <rect x="656" y="176" width="47" height="130"/>
+    <rect x="444" y="47" width="131" height="47"/>
+    <rect x="444" y="656" width="131" height="47"/>
+    <rect x="47" y="444" width="47" height="131"/>
+    <rect x="656" y="444" width="47" height="131"/>
   </g>
-  <g fill="#1e2230">
-    <rect x="207" y="257" width="61" height="40" rx="10" ry="10"/>
-    <path d="M302 284 L330 224 Q333 217 341 217 L408 217 Q416 217 419 224 L447 284 Z"/>
-    <rect x="170" y="279" width="410" height="248" rx="48" ry="48"/>
+  <g transform="translate(375 375) scale(1.06) translate(-375 -372)">
+    <g fill="#1e2230">
+      <rect x="207" y="257" width="61" height="40" rx="10" ry="10"/>
+      <path d="M302 284 L330 224 Q333 217 341 217 L408 217 Q416 217 419 224 L447 284 Z"/>
+      <rect x="170" y="279" width="410" height="248" rx="48" ry="48"/>
+    </g>
+    <circle cx="374.5" cy="403.5" r="87.5" fill="none" stroke="#f6f6f3" stroke-width="20"/>
+    <circle cx="374.5" cy="403.5" r="41" fill="#005dff"/>
+    <circle cx="358.5" cy="387" r="12" fill="#f4e3df"/>
   </g>
-  <circle cx="374.5" cy="403.5" r="87.5" fill="none" stroke="#f6f6f3" stroke-width="20"/>
-  <circle cx="374.5" cy="403.5" r="41" fill="#005dff"/>
-  <circle cx="358.5" cy="387" r="12" fill="#f4e3df"/>
 </svg>
