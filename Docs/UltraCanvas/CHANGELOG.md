@@ -1,3 +1,51 @@
+#### 2026-12-15 *0.9.692*
+- **`DrawPartOfImage` crashed on a picture it could not decode.**
+  `IRenderContext::DrawPartOfImage` (`UltraCanvasRenderContext.h` 2.16.1),
+  by image and by path, passed the picture's pixmap on without looking, and
+  `GetPixmap` is null for a file that is gone or one whose header reads but
+  whose pixels do not decode (a PNG cut short, a HEIC without its decoder).
+  The profile picture's cropper and previews check the size, which such a
+  file has, and then crashed the application. It now draws nothing, as
+  `DrawImage` and `DrawMask` already did. `ImageUndecodableTest` draws a
+  truncated PNG and a missing file through both overloads; against the old
+  header it ended in a segmentation fault.
+- **The profile picture cropper showed a black square on a desktop scaled to
+  120%.** `RenderContextCairo::DrawPartOfPixmap` (1.0.21) refused a source
+  rectangle that reached past the pixmap's `GetWidth()` / `GetHeight()`, and
+  at a fractional device scale those read one pixel short: a 4000-pixel
+  picture is decoded at 4800 raw pixels and tagged 1.2, and 4800 / 1.2 is
+  truncated to 3999. The cropper (ChatCube's "Place your picture") draws the
+  whole picture and was always refused; its previews draw a full-height square
+  and stayed empty until the slider zoomed in. It now measures the pixmap
+  unrounded (raw pixels over the device scale) and draws the part of a source
+  rectangle that is on the pixmap, in the matching part of the destination -
+  as a canvas's `drawImage` does - rather than nothing. `ProfilePictureTest`
+  renders the cropper and a preview at 120%.
+- **A phone photo turned by its EXIF tag is reported at its upright size.**
+  `UCImageRaster::GetVImage` (ImageCairo 2.14.0) applies an orientation of 2
+  to 8 and drops the tag, as libvips' thumbnail already did for every pixmap.
+  Before, `GetWidth()` / `GetHeight()` were the size stored in the file while
+  every pixmap was drawn upright. A portrait taken on a phone read as
+  landscape. The profile picture cropper mapped its frame onto the wrong
+  shape and drew only part of the picture, squashed, and the crop stretched
+  the upright picture into the stored shape. `Save` and the media viewer's colour
+  adjustments read the picture sideways, as stored. `ProfilePictureTest` tags
+  a two-colour JPEG with orientation 6 and checks its size, its pixels, a
+  crop and the cropper.
+- **The profile picture dialog turns the picture a quarter clockwise.** A
+  button beside the zoom slider ("Rotate 90° Clockwise", the
+  `rotate-right.svg` icon) and **R** on the cropper turn the picture. The
+  part that was in the middle of the circle stays there, and four turns
+  bring it back as it started. `ProfilePictureFrame` (1.2.0) gains
+  `quarterTurns`, `TurnedSize`, `SourceSquareIn` and `TurnedClockwise`.
+  `SquareIn` and `Clamped` still take the picture's own size and work in the
+  turned picture. The cropper and the previews draw the picture turned, and
+  `CropProfilePicture` turns its pixels before it crops.
+  `UltraCanvasProfilePictureCropper::TurnClockwise` / `GetQuarterTurns`
+  turn the picture from code. `ProfilePictureTest` checks the frame for each
+  turn and the crop both ways (red on top after one turn, blue after three),
+  and that the cropper and a preview draw the picture turned.
+
 #### 2026-12-15 *0.9.691*
 - **A dialog keeps the width its row of buttons needs.** The footer is one
   row that does not wrap, and each button is as wide as its label, so five
