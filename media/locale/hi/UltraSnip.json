@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "वीडियो रिकॉर्ड नहीं किया जा सकता: {0}",
   "After a snip": "स्निप के बाद",
   "All screens together: {0} × {1} px (key A or Enter)": "सभी स्क्रीन एक साथ: {0} × {1} px (कुंजी A या Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Print Screen कुंजी किसी दूसरे प्रोग्राम के पास है, इसलिए वह अब भी वही करती है जो वह प्रोग्राम कहता है - आमतौर पर डेस्कटॉप या विंडो मैनेजर का अपना स्क्रीनशॉट शॉर्टकट। उस प्रोग्राम के कीबोर्ड शॉर्टकट से Print हटाएँ, फिर फिर से प्रयास करें पर क्लिक करें।",
   "Another type:": "अन्य प्रकार:",
   "Behaviour": "व्यवहार",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "व्यवहार - डेस्कटॉप से लिए गए स्निप के बाद विंडो दिखाई देती है या नहीं।",

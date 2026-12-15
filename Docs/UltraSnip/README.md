@@ -35,7 +35,16 @@ see *More than one monitor*). The key is taken from the system for it: on
 Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
 swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
 *Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
-running, Print Screen is the system's again.
+running, Print Screen is the system's again. Where another program already
+holds the key - on many Linux desktops the window manager's or the desktop's
+own screenshot shortcut - UltraSnip cannot take it, and that page says so in
+red under the box: remove Print from that program's keyboard shortcuts, then
+click *Try again* there.
+
+With more than one monitor the selection keeps to one at a time: the hint
+line lies under the bar, on the bar's monitor; the magnification glass in a
+corner of the monitor the pointer is on; and a dragged area stops at the
+edges of the monitor it began on, its size label on that monitor too.
 
 **In the background.** UltraDesktop starts `UltraSnip --background` with
 the desktop (ticked by default in its *Start with the desktop* menu): no

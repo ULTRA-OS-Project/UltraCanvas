@@ -58,6 +58,9 @@
 // near the monitor's bottom, or just inside its bottom edge when it fills
 // the monitor's height. The monitors are ListScreens', read at Open; a
 // lit window in Window mode places its label on the monitor its middle is on.
+// The hint line lies across the top of the monitor the pointer is on (or
+// centred under a point the caller gives, SetHintCentreX: its bar), and the
+// magnification glass in a corner of that monitor.
 //
 // Screen marks: SetScreenMarks puts a large label in the middle of each
 // rectangle it is given - a monitor's, numbered 1, 2, 3 - over the dimmed
@@ -68,6 +71,10 @@
 // Moved here from UltraSnip (Apps/UltraSnip/ui/UltraSnipOverlay.*,
 // UltraSnipCapture.*), which it serves along with ChatCube's screenshot
 // button. Docs: Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md
+// Version: 1.6.0 - the hint and the glass on one monitor: the hint centred on the pointer's
+//                  monitor, or under a point the caller gives (SetHintCentreX - a bar over the
+//                  picker), the glass in a corner of the pointer's monitor; both went by the
+//                  whole desktop, across two monitors' seam or in a corner off any monitor
 // Version: 1.5.0 - a drag stays on the monitor it began on; the size label keeps to that
 //                  monitor, over the rectangle near its bottom (ScreenIndexAt, KeepInRect,
 //                  PlaceSizeLabel); it went by the whole desktop, off a shorter monitor's foot
@@ -216,6 +223,9 @@ public:
     void SetScale(float scale) { scale_ = scale; }
     // Where the hint line starts from the top (logical)
     void SetHintTop(float top) { hintTop_ = top; RequestRedraw(); }
+    // Where the hint line is centred from side to side (logical); below 0,
+    // on the monitor the pointer is on
+    void SetHintCentreX(float x) { hintCentreX_ = x; RequestRedraw(); }
     // What the caller keeps over the marquee - a bar - in the element's
     // (logical) coordinates; empty for nothing. A corner of the glass that
     // would lie under it lies below it (a top corner) or above it.
@@ -245,7 +255,11 @@ public:
 
 private:
     void DrawDim(IRenderContext* ctx, const Rect2Df& hole);
-    void DrawPill(IRenderContext* ctx, const std::string& text, float centreX, float y, bool below);
+    // Kept within `area` (logical); the whole element where it is empty
+    void DrawPill(IRenderContext* ctx, const std::string& text, float centreX, float y, bool below,
+                  const Rect2Df& area = Rect2Df());
+    // The monitor the hint and the glass are on: the drag's, else the pointer's
+    Rect2Di ActiveScreen() const;
     // The size label of `hole`, on the monitor `screen` (logical)
     void DrawSizeLabel(IRenderContext* ctx, const std::string& text, const Rect2Df& hole, const Rect2Df& screen);
     // The monitor `point` is on, or the whole element where none are known
@@ -269,6 +283,7 @@ private:
     Rect2Di dragScreen_;                // the monitor the drag began on
     float scale_ = 1.0f;
     float hintTop_ = 16.0f;
+    float hintCentreX_ = -1.0f;         // below 0: the middle of the pointer's monitor
     bool dragging_ = false;
     bool pointerKnown_ = false;
     Point2Di anchor_;
@@ -303,6 +318,12 @@ public:
     // The shape the marquee takes while it is open
     void SetMode(ScreenAreaMode mode);
     void SetHintTop(float top);
+    // Where the hint line is centred from side to side, in the units of
+    // GetPlacement (what a window is placed in): under a window the caller
+    // keeps over the picker (a bar). Without it, or with an x left of the
+    // picker (GetPlacement's), the middle of the monitor the pointer is
+    // on. While open.
+    void SetHintCentre(int x);
     // The mouse pointer magnification glass (see the top of this file):
     // shown or not, how many times the screen's size (2 to 6, 4 unless
     // set) and the square's size in logical pixels (100 to 400, 180 unless

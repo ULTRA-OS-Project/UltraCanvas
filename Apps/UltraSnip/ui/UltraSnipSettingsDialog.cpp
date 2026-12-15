@@ -2,6 +2,9 @@
 // See the header. The window, the page skeleton and the controls come from
 // the framework's UltraCanvasSettingsPageKit, which UltraFiler's settings
 // window is built on too, so the two read as one family.
+// Version: 0.8.0 - After a snip: a red line under the Print Screen key's box when another program
+//                  holds the key (the desktop's or the window manager's own screenshot shortcut),
+//                  what to do about it, and Try again
 // Version: 0.7.0 - Display > Mouse pointer magnification glass: shown or not, 2x to 6x, its size;
 //                  the tree wide enough for that page's name
 // Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraSnip alone (MakeAppLookPage)
@@ -99,6 +102,8 @@ struct DialogState : public UltraCanvasSettingsWindow {
     std::shared_ptr<UltraCanvasRadio> stayHiddenRadio;
     UltraCanvasRadioGroup afterGroup;
     std::shared_ptr<UltraCanvasCheckbox> printKeyBox;
+    std::shared_ptr<UltraCanvasLabel> printKeyWarning;   // the key is another program's: shown only then
+    std::shared_ptr<UltraCanvasButton> printKeyRetry;
 
     // Display > Mouse pointer magnification glass
     std::shared_ptr<UltraCanvasCheckbox> magnifierBox;
@@ -109,16 +114,37 @@ struct DialogState : public UltraCanvasSettingsWindow {
 
     UltraSnipSettings* settings = nullptr;
     std::function<void()> onChanged;
+    std::function<std::string()> printKeyProblem;
 };
 
 std::shared_ptr<DialogState> g_dialog;
 int g_themeHandler = 0;                      // builds the open window again in the new theme
 UltraCanvasWindowBase* g_parent = nullptr;   // the window it was opened over
 
+// The Print Screen key's box with what keeps the key from UltraSnip, when
+// something does: after every change, which may have taken it or let it go
+void UpdatePrintKeyWarning(DialogState* d) {
+    const std::string problem = d->printKeyProblem ? d->printKeyProblem() : std::string();
+    const bool show = !problem.empty() && d->settings && d->settings->takePrintKey;
+    if (d->printKeyWarning) {
+        if (show) {
+            d->printKeyWarning->SetText(
+                Tr("Another program holds the Print Screen key, so it still does what that program says - "
+                   "usually the desktop's or the window manager's own screenshot shortcut. Remove Print from "
+                   "that program's keyboard shortcuts, then click Try again."));
+            d->printKeyWarning->SetTooltip(problem);
+        }
+        d->printKeyWarning->SetVisible(show);
+    }
+    if (d->printKeyRetry) d->printKeyRetry->SetVisible(show);
+    if (d->window) d->window->RequestRedraw();
+}
+
 void ApplyAndSave(DialogState* d) {
     if (d->syncing) return;
     if (d->onChanged) d->onChanged();
     if (d->settings) d->settings->Save();
+    UpdatePrintKeyWarning(d);
 }
 
 // ===== TEXT =====
@@ -682,6 +708,17 @@ std::shared_ptr<UltraCanvasContainer> BuildAfterSnipPage(DialogState* d) {
         ApplyAndSave(d);
     });
     parts.body->AddChild(d->printKeyBox);
+    d->printKeyWarning = MakeText("snip-set-printkey-warning", "", kTextWidth, TextFontSize(),
+                                  UltraCanvasTheme::Current().roles.danger);
+    parts.body->AddChild(d->printKeyWarning);
+    // Asked again once the other program has let it go (ApplyPrintKey
+    // tries whenever the key is wanted and not held)
+    d->printKeyRetry = MakeButton("snip-set-printkey-retry", Tr("Try again"), 160, [d]() {
+        if (d->onChanged) d->onChanged();
+        UpdatePrintKeyWarning(d);
+    });
+    parts.body->AddChild(d->printKeyRetry);
+    UpdatePrintKeyWarning(d);
     d->resets[kPageAfterSnip] = PageReset{Tr("Restore defaults"), 170, [d]() {
         if (!d->settings) return;
         d->settings->ResetBehaviour();
@@ -851,10 +888,12 @@ void BuildDialog(DialogState* d, UltraCanvasWindowBase* parent) {
 } // namespace
 
 void UltraSnipSettingsDialog::Show(UltraCanvasWindowBase* parent, UltraSnipSettings* settings,
-                                   std::function<void()> onChanged) {
+                                   std::function<void()> onChanged, std::function<std::string()> printKeyProblem) {
     if (g_dialog && g_dialog->window && !g_dialog->closed) {
         g_dialog->settings = settings;
         g_dialog->onChanged = std::move(onChanged);
+        g_dialog->printKeyProblem = std::move(printKeyProblem);
+        UpdatePrintKeyWarning(g_dialog.get());
         g_dialog->window->Show();
         g_dialog->window->RaiseAndFocus();
         return;
@@ -862,6 +901,7 @@ void UltraSnipSettingsDialog::Show(UltraCanvasWindowBase* parent, UltraSnipSetti
     auto d = std::make_shared<DialogState>();
     d->settings = settings;
     d->onChanged = std::move(onChanged);
+    d->printKeyProblem = std::move(printKeyProblem);
     g_dialog = d;
     g_parent = parent;
     BuildDialog(d.get(), parent);
