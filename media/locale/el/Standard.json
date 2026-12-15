@@ -1362,6 +1362,7 @@
   "Pictures": "Εικόνες",
   "Pin": "Καρφίτσωμα",
   "PINNED": "ΚΑΡΦΙΤΣΩΜΕΝΑ",
+  "Pinned": "Καρφιτσωμένο",
   "Place your picture": "Τοποθετήστε την εικόνα σας",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "Το απλό FTP στέλνει τον κωδικό και τα αρχεία χωρίς κρυπτογράφηση· προτιμήστε SFTP ή FTP με TLS όπου τα προσφέρει ο διακομιστής.",
   "plural": "πληθυντικός",

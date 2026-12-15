@@ -1362,6 +1362,7 @@
   "Pictures": "Imatges",
   "Pin": "Fixa",
   "PINNED": "FIXATS",
+  "Pinned": "Fixat",
   "Place your picture": "Col·loqueu la vostra imatge",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "L'FTP sense xifrar envia la contrasenya i els fitxers en clar; preferiu SFTP o FTP amb TLS allà on el servidor els ofereixi.",
   "plural": "plural",

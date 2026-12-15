@@ -1362,6 +1362,7 @@
   "Pictures": "Immagini",
   "Pin": "Fissa",
   "PINNED": "FISSATI",
+  "Pinned": "Fissato",
   "Place your picture": "Posiziona la tua immagine",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "L'FTP in chiaro invia la password e i file senza cifratura; preferisci SFTP o FTP con TLS dove il server li offre.",
   "plural": "plurale",

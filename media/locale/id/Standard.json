@@ -1338,6 +1338,7 @@
   "Pictures": "Gambar",
   "Pin": "Sematkan",
   "PINNED": "DISEMATKAN",
+  "Pinned": "Disematkan",
   "Place your picture": "Atur gambar Anda",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "FTP polos mengirim kata sandi dan berkas tanpa enkripsi; pilih SFTP atau FTP dengan TLS jika server menyediakannya.",
   "plural": "jamak",

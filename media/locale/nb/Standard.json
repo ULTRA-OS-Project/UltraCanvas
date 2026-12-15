@@ -1362,6 +1362,7 @@
   "Pictures": "Bilder",
   "Pin": "Fest",
   "PINNED": "FESTET",
+  "Pinned": "Festet",
   "Place your picture": "Plasser bildet ditt",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "Ukryptert FTP sender passordet og filene i klartekst; foretrekk SFTP eller FTP med TLS der serveren tilbyr det.",
   "plural": "flertall",

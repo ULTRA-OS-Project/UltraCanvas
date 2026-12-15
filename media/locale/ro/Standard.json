@@ -1386,6 +1386,7 @@
   "Pictures": "Imagini",
   "Pin": "Fixare",
   "PINNED": "FIXATE",
+  "Pinned": "Fixat",
   "Place your picture": "Poziționați-vă imaginea",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "FTP-ul simplu trimite parola și fișierele necriptate; preferați SFTP sau FTP cu TLS acolo unde serverul le oferă.",
   "plural": "plural",

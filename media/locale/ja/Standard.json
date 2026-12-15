@@ -1338,6 +1338,7 @@
   "Pictures": "ピクチャ",
   "Pin": "ピン留め",
   "PINNED": "ピン留め",
+  "Pinned": "ピン留め",
   "Place your picture": "画像の位置を合わせる",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "平文の FTP はパスワードとファイルを暗号化せずに送ります。サーバーが対応していれば SFTP か FTP with TLS を選んでください。",
   "plural": "複数形",

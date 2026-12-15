@@ -1362,6 +1362,7 @@
   "Pictures": "Kuvat",
   "Pin": "Kiinnitä",
   "PINNED": "KIINNITETYT",
+  "Pinned": "Kiinnitetty",
   "Place your picture": "Aseta kuvasi",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "Salaamaton FTP lähettää salasanan ja tiedostot selväkielisinä; käytä mieluummin SFTP:tä tai FTP:tä TLS:llä, jos palvelin tarjoaa ne.",
   "plural": "monikko",

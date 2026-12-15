@@ -1386,6 +1386,7 @@
   "Pictures": "Зображення",
   "Pin": "Закріпити",
   "PINNED": "ЗАКРІПЛЕНІ",
+  "Pinned": "Закріплено",
   "Place your picture": "Розташуйте зображення",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "Звичайний FTP передає пароль і файли відкритим текстом; віддавайте перевагу SFTP або FTP з TLS там, де сервер їх пропонує.",
   "plural": "множина",

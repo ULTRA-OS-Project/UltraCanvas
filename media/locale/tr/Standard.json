@@ -1362,6 +1362,7 @@
   "Pictures": "Resimler",
   "Pin": "Sabitle",
   "PINNED": "SABİTLENENLER",
+  "Pinned": "Sabitlendi",
   "Place your picture": "Resminizi yerleştirin",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "Düz FTP parolayı ve dosyaları şifresiz gönderir; sunucu sunuyorsa SFTP'yi veya TLS ile FTP'yi tercih edin.",
   "plural": "çoğul",

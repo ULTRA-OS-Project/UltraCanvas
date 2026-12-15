@@ -1338,6 +1338,7 @@
   "Pictures": "사진",
   "Pin": "고정",
   "PINNED": "고정됨",
+  "Pinned": "고정됨",
   "Place your picture": "사진 위치 맞추기",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "일반 FTP는 비밀번호와 파일을 암호화하지 않고 보냅니다. 서버가 지원하면 SFTP나 FTP with TLS를 사용하세요.",
   "plural": "복수형",

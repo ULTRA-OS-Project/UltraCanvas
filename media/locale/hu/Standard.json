@@ -1362,6 +1362,7 @@
   "Pictures": "Képek",
   "Pin": "Rögzítés",
   "PINNED": "KITŰZÖTT",
+  "Pinned": "Rögzítve",
   "Place your picture": "Helyezze el a képét",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "A sima FTP a jelszót és a fájlokat titkosítás nélkül küldi; részesítse előnyben az SFTP-t vagy a TLS-es FTP-t, ahol a kiszolgáló kínálja.",
   "plural": "többes szám",

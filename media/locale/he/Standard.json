@@ -1410,6 +1410,7 @@
   "Pictures": "תמונות",
   "Pin": "הצמדה",
   "PINNED": "מוצמדים",
+  "Pinned": "מוצמד",
   "Place your picture": "מיקום התמונה שלך",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "FTP רגיל שולח את הסיסמה ואת הקבצים ללא הצפנה; עדיף SFTP או FTP עם TLS היכן שהשרת מציע אותם.",
   "plural": "רבים",

@@ -10,8 +10,9 @@ every platform:
   hover), after a **Home** button (the user's home folder), a **Computer**
   button (a drop-down of every drive and mounted volume) and an **Up**
   button, and with six view buttons (Details, List and four icon sizes);
-- a folder tree (Home, the user's places and every mounted drive, loaded as
-  each node is expanded) beside the listing of the current folder, which is an
+- a folder tree (the folders pinned in UltraFiler's tree - see
+  [Pinned folders](#pinned-folders) - then Home, the user's places and every
+  mounted drive, loaded as each node is expanded) beside the listing of the current folder, which is an
   `UltraCanvasFilerWidget` with its icons, thumbnails, sorting and keyboard -
   but without the Filer's hover icon menu (Copy / Cut / Rename / Delete over
   the file under the pointer): a picker chooses files rather than managing
@@ -530,6 +531,20 @@ UltraCanvasFileLoader::OpenMultipleFilesDialog(opts, onPicked);
 extension the viewer opens into Images (bitmaps, vector drawings, 3D models),
 Audio, Video, Documents and Text with the viewer's own `ClassifyFile`, and
 leaves out a kind the build cannot show.
+
+## Pinned folders
+
+The tree opens with a **Pinned** section (a heart, expanded) holding the
+folders pinned in UltraFiler's own tree - Pin > Treeview, or a folder dropped
+on its Pinned section - in the order they were pinned, so a folder pinned once
+is at hand in every application's Open and Save. Each is a folder row like a
+place: a click opens it, it expands to the folders inside, and a file or the
+Save dialog's icon can be dropped on it. The dialog only reads the pins
+(`ReadFilerTreePins`, `UltraCanvasFilerPins.h`, from `favorites.txt` in
+UltraFiler's folder of the UltraCanvas settings folder); pinning and unpinning
+are UltraFiler's. A pin whose folder is gone is left out, the folders pinned
+to UltraFiler's Favorites view are not shown, and with nothing pinned the
+section is not there.
 
 ## What it remembers
 

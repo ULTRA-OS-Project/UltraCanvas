@@ -1458,6 +1458,7 @@
   "Pictures": "الصور",
   "Pin": "تثبيت",
   "PINNED": "مثبّتة",
+  "Pinned": "مثبّت",
   "Place your picture": "ضع صورتك",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "يرسل FTP العادي كلمة المرور والملفات دون تشفير؛ فضّل SFTP أو FTP مع TLS حيثما يوفّرهما الخادم.",
   "plural": "جمع",

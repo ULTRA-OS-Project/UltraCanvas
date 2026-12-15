@@ -1338,6 +1338,7 @@
   "Pictures": "รูปภาพ",
   "Pin": "ปักหมุด",
   "PINNED": "ปักหมุด",
+  "Pinned": "ปักหมุดแล้ว",
   "Place your picture": "จัดตำแหน่งรูปภาพของคุณ",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "FTP ธรรมดาส่งรหัสผ่านและไฟล์โดยไม่เข้ารหัส ควรใช้ SFTP หรือ FTP พร้อม TLS หากเซิร์ฟเวอร์รองรับ",
   "plural": "พหูพจน์",

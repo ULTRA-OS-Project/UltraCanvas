@@ -1362,6 +1362,7 @@
   "Pictures": "चित्र",
   "Pin": "पिन करें",
   "PINNED": "पिन किए गए",
+  "Pinned": "पिन किया गया",
   "Place your picture": "अपना चित्र सेट करें",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "सादा FTP पासवर्ड और फ़ाइलें बिना एन्क्रिप्शन भेजता है; जहाँ सर्वर दे, वहाँ SFTP या TLS के साथ FTP चुनें।",
   "plural": "बहुवचन",

@@ -12,6 +12,11 @@
 // The glyphs are masks in the text colour, so they read in the dark look: the
 // selected view's is looked for as what stands apart from the accent face.
 //
+// The tree opens with the folders pinned into UltraFiler's tree
+// (UltraCanvasFilerPins.h): a "Pinned" section, open, above the places -
+// the tree's pins only, not UltraFiler's favourite folders, and none whose
+// folder is gone.
+//
 // The hover icon menu (Copy / Cut / Rename / Delete on the hovered file) is a
 // file manager's toolbar; a picker turns it off unless the caller asks for it
 // (FileDialogConfig::hoverIconMenu).
@@ -68,6 +73,7 @@
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileDragIcon.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasFilerPins.h"
 #include "UltraCanvasFilerWidget.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasModalDialog.h"
@@ -612,6 +618,21 @@ int main() {
     std::ofstream(scratch / "listing" / "other.png") << "not really either";
     RedirectSettingsFolder(scratch / "config");
 
+    // UltraFiler's pins, as it writes them (UltraFilerFavorites.h): a folder
+    // pinned into its tree, a folder that is only a favourite, and a tree pin
+    // whose folder is gone.
+    fs::create_directories(scratch / "pinned" / "Projects" / "Inside", ec);
+    const std::string pinnedFolder = PathToUtf8(scratch / "pinned" / "Projects");
+    {
+        const fs::path pins = FilerPinsFile();
+        fs::create_directories(pins.parent_path(), ec);
+        std::ofstream out(pins);
+        out << "# UltraFiler Favorites\n"
+            << "folder\t1700000000\t" << PathToUtf8(scratch / "listing") << "\n"
+            << "tree\t1700000001\t" << pinnedFolder << "\n"
+            << "tree\t1700000002\t" << PathToUtf8(scratch / "pinned" / "Gone") << "\n";
+    }
+
     UltraCanvasApplication app;
     if (!app.Initialize("FileDialogTest")) SKIP_ALL("the application would not initialise");
     UltraCanvasDialogManager::SetUseNativeDialogs(false);
@@ -624,6 +645,35 @@ int main() {
     if (!dialog) SKIP_ALL("the file dialog could not be created");
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, nullptr);
     for (int frame = 0; frame < 4; ++frame) dialog->UpdateAndRender();
+
+    std::cerr << "\n--- Pinned folders ---" << std::endl;
+    {
+        TEST("The pins read are the tree's, of folders that exist",
+             ReadFilerTreePins() == std::vector<std::string>{pinnedFolder});
+        auto* tree = dynamic_cast<UltraCanvasTreeView*>(dialog->FindChildById("FileDialogFolders"));
+        TreeNode* root = tree ? tree->GetRootNode() : nullptr;
+        TreeNode* section = root && !root->children.empty() ? root->children.front().get() : nullptr;
+        TEST("The tree opens with a Pinned section", section && section->data.text == "Pinned");
+        if (section && tree) {
+            TEST("... open", section->IsExpanded());
+            TEST("... holding the one folder pinned into UltraFiler's tree",
+                 section->children.size() == 1 &&
+                 section->children.front()->data.text == "Projects");
+            TreeNode* pin = section->children.size() == 1 ? section->children.front().get() : nullptr;
+            if (pin) {
+                TEST("The pinned folder shows its path on hover", pin->data.tooltip == pinnedFolder);
+                tree->ExpandNode(pin);
+                TEST("... and opens to its own folders",
+                     pin->children.size() == 1 && pin->children.front()->data.text == "Inside");
+                auto* crumb = dynamic_cast<UltraCanvasBreadcrumb*>(dialog->FindChildById("FileDialogPath"));
+                tree->SelectNode(pin);
+                TEST("A click on it opens it in the dialog",
+                     crumb && crumb->GetTooltip() == Canonical(PathFromUtf8(pinnedFolder)));
+                // Back for what follows.
+                dialog->SetCurrentDirectory(config.initialDirectory);   // win32-name-ok: the test includes no <windows.h> and calls the name UltraCanvasModalDialog.h declares
+            }
+        }
+    }
 
     std::cerr << "\n--- Up button ---" << std::endl;
     {

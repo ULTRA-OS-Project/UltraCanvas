@@ -1386,6 +1386,7 @@
   "Pictures": "Obrazy",
   "Pin": "Przypnij",
   "PINNED": "PRZYPIĘTE",
+  "Pinned": "Przypięte",
   "Place your picture": "Ustaw swój obraz",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "Zwykłe FTP wysyła hasło i pliki jawnym tekstem; wybierz SFTP lub FTP z TLS tam, gdzie serwer je oferuje.",
   "plural": "liczba mnoga",

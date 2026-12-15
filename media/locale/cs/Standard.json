@@ -1386,6 +1386,7 @@
   "Pictures": "Obrázky",
   "Pin": "Připnout",
   "PINNED": "PŘIPNUTÉ",
+  "Pinned": "Připnuto",
   "Place your picture": "Umístěte svůj obrázek",
   "Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.": "Nešifrované FTP posílá heslo i soubory v otevřené podobě; dejte přednost SFTP nebo FTP s TLS, pokud je server nabízí.",
   "plural": "množné číslo",
