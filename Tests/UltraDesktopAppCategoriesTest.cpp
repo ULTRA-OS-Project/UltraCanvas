@@ -502,10 +502,24 @@ void TestPinnedAndSuite() {
         Entry("Snip an area", {"Graphics"}, "/usr/bin/UltraSnip"),
         Entry("UltraToDo", {"Office"}),
         Entry("UltraFiler", {"System"}, "/opt/other/UltraFiler"),
+        Entry("Texter", {"Office", "TextEditor"}),
+        Entry("SmartHome Center", {"Utility"}),
+        Entry("UltraFeedback Admin", {"Utility"}),
+        Entry("UltraCanvas Demo", {"Development"}, "C:\\Programs\\UltraCanvasDemo.exe"),
+        Entry("Thunderbird", {"Network", "Email"}),
     };
     apps[5].exec = "/usr/bin/UltraSnip --rectangle";
 
-    Check(UltraOSSuite().size() == 10, "the suite has ten applications");
+    Check(UltraOSSuite().size() == 21, "the suite has twenty-one applications");
+    for (const char* name : {"UltraMail", "ChatCube", "UltraViewer", "UltraAuthenticator", "UltraToDo",
+                             "UltraNotifications", "UltraPassword", "UltraAccount", "UltraFeedback"}) {
+        Check(UltraOSSuiteIndex(Entry(name, {"Utility"})) >= 0, std::string(name) + " is one of the suite");
+    }
+    Check(UltraOSSuiteIndex(apps[8]) >= 0 && UltraOSSuite()[static_cast<size_t>(UltraOSSuiteIndex(apps[8]))] == "UltraTexter",
+          "Texter is UltraTexter");
+    Check(UltraOSSuiteIndex(apps[9]) >= 0, "SmartHome Center is, by its name with a space");
+    Check(UltraOSSuiteIndex(apps[10]) < 0, "UltraFeedback Admin is not UltraFeedback");
+    Check(UltraOSSuiteIndex(apps[11]) == 20, "the UltraCanvas demo is, by its program, last");
     Check(UltraOSSuiteIndex(apps[0]) < 0, "Firefox is not one of the suite");
     Check(UltraOSSuiteIndex(apps[2]) == 0, "UltraFiler is, first");
     Check(UltraOSSuiteIndex(apps[3]) == 8, "a name with a space matches (Ultra Store)");
@@ -533,10 +547,32 @@ void TestPinnedAndSuite() {
         const std::vector<size_t>& pinned = groups[0].sections.at(0).apps;
         Check(pinned == std::vector<size_t>({6, 0}), "the pins in the taskbar's order, an uninstalled one left out");
         const std::vector<size_t>& suite = groups[2].sections.at(0).apps;
-        Check(suite == std::vector<size_t>({2, 6, 1, 3, 4}),
+        Check(suite == std::vector<size_t>({2, 6, 1, 3, 4, 9, 8, 11}),
               "the suite in its own order, each application once, its actions left out");
-        Check(groups[2].count == 5, "the suite's count");
+        Check(groups[2].count == 8, "the suite's count");
     }
+
+    // Recent beside the suite: the suite's applications are in the group
+    // right below, so Recent leaves them out and shows who came before.
+    options.recent = {"/usr/bin/UltraFiler", "/usr/bin/Thunderbird", "/usr/bin/Texter", "/usr/bin/Firefox",
+                      "/usr/bin/UltraFeedback Admin"};
+    options.recentShown = 2;
+    groups = GroupApplications(apps, options);
+    Check(groups.size() >= 2 && groups[1].category == AppCategory::Recent &&
+              groups[1].sections.at(0).apps == std::vector<size_t>({12, 0}),
+          "with the suite shown, Recent holds the last two that are not of the suite");
+    options.suite = false;
+    groups = GroupApplications(apps, options);
+    Check(groups.size() >= 2 && groups[1].category == AppCategory::Recent &&
+              groups[1].sections.at(0).apps == std::vector<size_t>({2, 12}),
+          "without the suite's group, Recent shows the suite's applications as any other");
+    options.suite = true;
+    options.recent = {"/usr/bin/UltraFiler", "/usr/bin/Texter"};
+    groups = GroupApplications(apps, options);
+    Check(groups.size() >= 2 && groups[1].category == AppCategory::Suite,
+          "only suite applications started lately: no Recent group, the suite follows Pinned");
+    options.recent = {"/usr/bin/Firefox"};
+    options.recentShown = 8;
     Check(!IsCategoryGroup(AppCategory::Pinned) && !IsCategoryGroup(AppCategory::Suite) &&
               !IsCategoryGroup(AppCategory::Recent) && IsCategoryGroup(AppCategory::Office),
           "Pinned, Recent and the suite are no category to move an application to");
