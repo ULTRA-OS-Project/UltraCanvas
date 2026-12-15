@@ -7,6 +7,7 @@
 // The Server tab's monitor reads the status every kMonitorIntervalMs while
 // it is shown (DbAdminMonitor) and draws a line chart per measure.
 // DbAdminWindow.h says what the window is.
+// Version: 0.4.0 - Relations and Routines say MongoDB has nothing for them (NoSqlReason) and read nothing
 // Version: 0.3.0 - the Server tab's monitor charts
 // Version: 0.2.0 - a session stopped through UltraDb_StopSession; a layer wraps only well past the view
 // Version: 0.1.0
@@ -123,15 +124,21 @@ std::string Plural(size_t n, const char* one, const char* many) {
 
 void DbAdminWindow::OnPageShown(int tab) {
     std::string connectionId, schema;
+    // MongoDB has no tables to draw and no routines: what another
+    // connection's schema showed goes, and nothing is read.
+    const ConnectionSpec* picked = SelectedConnection();
+    const bool noSql = picked && !NoSqlReason(*picked).empty();
     if (tab == kRelationsTab) {
         const bool scoped = SchemaScope(connectionId, schema);
-        if (scoped && (connectionId != relationsConnectionId_ || schema != relationsSchema_)) ReadRelations();
+        if (noSql) ForgetRelations(picked->id);
+        else if (scoped && (connectionId != relationsConnectionId_ || schema != relationsSchema_)) ReadRelations();
         else UpdateRelationsBar();
     } else if (tab == kRoutinesTab) {
         // Cheap to read, and the SQL tab may have changed them: read each time.
         const bool scoped = SchemaScope(connectionId, schema);
         const bool same = connectionId == routinesConnectionId_ && schema == routinesSchema_;
-        if (scoped && !(same && routinesLoading_)) ReadRoutines();
+        if (noSql) ForgetRoutines(picked->id);
+        else if (scoped && !(same && routinesLoading_)) ReadRoutines();
         else UpdateRoutinesBar();
     } else if (tab == kServerTab) {
         // Sessions come and go: read each time too.
@@ -208,6 +215,7 @@ void DbAdminWindow::ReadRelations() {
     if (!SchemaScope(connectionId, schema)) { UpdateRelationsBar(); return; }
     const ConnectionSpec* spec = store_.Find(connectionId);
     if (!spec) return;
+    if (!NoSqlReason(*spec).empty()) { ForgetRelations(spec->id); return; }   // no catalog call to a document store
     const uint64_t generation = ++relationsGen_;
     relationsConnectionId_ = connectionId;
     relationsSchema_ = schema;
@@ -245,6 +253,21 @@ void DbAdminWindow::ReadRelations() {
             DrawRelations();
         };
     });
+}
+
+void DbAdminWindow::ForgetRelations(const std::string& connectionId) {
+    if (relationsConnectionId_ != connectionId || !relationsSchema_.empty() || relationsLoading_ ||
+        !relationsTables_.empty() || !relationsSummary_.empty()) {
+        ++relationsGen_;                         // a read under way is not wanted any more
+        relationsConnectionId_ = connectionId;   // back on a schema, it is read again
+        relationsSchema_.clear();
+        relationsLoading_ = false;
+        relationsTables_.clear();
+        relationsLinks_.clear();
+        relationsSummary_.clear();
+        DrawRelations();
+    }
+    UpdateRelationsBar();
 }
 
 void DbAdminWindow::DrawRelations() {
@@ -312,10 +335,13 @@ void DbAdminWindow::UpdateRelationsBar() {
     if (!relationsReadButton_) return;
     std::string connectionId, schema;
     const bool scoped = SchemaScope(connectionId, schema);
-    relationsReadButton_->SetDisabled(relationsLoading_ || !scoped);
+    const ConnectionSpec* picked = SelectedConnection();
+    const std::string noSql = picked ? NoSqlReason(*picked) : std::string();
+    relationsReadButton_->SetDisabled(relationsLoading_ || !scoped || !noSql.empty());
     relationsFitButton_->SetDisabled(relationsTables_.empty());
     std::string text;
-    if (relationsLoading_) text = "Reading the tables of " + relationsSchema_ + "…";
+    if (!noSql.empty()) text = noSql;
+    else if (relationsLoading_) text = "Reading the tables of " + relationsSchema_ + "…";
     else if (!relationsSummary_.empty()) text = relationsSummary_ + (relationsTables_.empty() ? "" : " - double-click a table to open it");
     else text = "Pick a schema in the tree, or anything in it.";
     relationsInfo_->SetText(text);
@@ -390,6 +416,7 @@ void DbAdminWindow::ReadRoutines() {
     if (!SchemaScope(connectionId, schema)) { UpdateRoutinesBar(); return; }
     const ConnectionSpec* spec = store_.Find(connectionId);
     if (!spec) return;
+    if (!NoSqlReason(*spec).empty()) { ForgetRoutines(spec->id); return; }   // no catalog call to a document store
     const uint64_t generation = ++routinesGen_;
     routinesConnectionId_ = connectionId;
     routinesSchema_ = schema;
@@ -414,6 +441,18 @@ void DbAdminWindow::ReadRoutines() {
             UpdateRoutinesBar();
         };
     });
+}
+
+void DbAdminWindow::ForgetRoutines(const std::string& connectionId) {
+    ++routinesGen_;                         // a read under way is not wanted any more
+    routinesConnectionId_ = connectionId;
+    routinesSchema_.clear();
+    routinesLoading_ = false;
+    if (routineView_->GetSelection()) routineView_->GetSelection()->Clear();
+    routineModel_->Replace(std::vector<RoutineInfo>());
+    ShowRoutine(-1);
+    routinesSummary_.clear();
+    UpdateRoutinesBar();
 }
 
 void DbAdminWindow::ShowRoutine(int row) {
@@ -493,9 +532,12 @@ void DbAdminWindow::UpdateRoutinesBar() {
     if (!routinesReadButton_) return;
     std::string connectionId, schema;
     const bool scoped = SchemaScope(connectionId, schema);
-    routinesReadButton_->SetDisabled(routinesLoading_ || !scoped);
+    const ConnectionSpec* picked = SelectedConnection();
+    const std::string noSql = picked ? NoSqlReason(*picked) : std::string();
+    routinesReadButton_->SetDisabled(routinesLoading_ || !scoped || !noSql.empty());
     const ConnectionSpec* spec = store_.Find(routinesConnectionId_);
-    const std::string blocked = spec ? WriteBlockReason(*spec) : std::string("Nothing read yet");
+    std::string blocked = spec ? WriteBlockReason(*spec) : std::string("Nothing read yet");
+    if (spec && blocked.empty()) blocked = NoSqlReason(*spec);   // nothing to make on MongoDB
     const RoutineInfo* routine = routineModel_->At(SelectedRoutine());
     routineNewButton_->SetDisabled(!spec || !blocked.empty() || routinesLoading_);
     routineEditButton_->SetDisabled(!routine || !blocked.empty() || routine->definition.empty());
@@ -503,7 +545,8 @@ void DbAdminWindow::UpdateRoutinesBar() {
     for (auto* button : {routineNewButton_.get(), routineEditButton_.get(), routineDropButton_.get()})
         if (!blocked.empty() && spec) button->SetTooltip(blocked);
     std::string text;
-    if (routinesLoading_) text = "Reading the routines of " + routinesSchema_ + "…";
+    if (!noSql.empty()) text = noSql;
+    else if (routinesLoading_) text = "Reading the routines of " + routinesSchema_ + "…";
     else if (!routinesSummary_.empty()) text = routinesSummary_;
     else text = "Pick a schema in the tree, or anything in it.";
     routinesInfo_->SetText(text);

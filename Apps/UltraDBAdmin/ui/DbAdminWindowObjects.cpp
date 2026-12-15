@@ -5,6 +5,7 @@
 // as SQL), the Search tab and the SQL log under the tabs, and the console's
 // saved snippets; DbAdminWindowSchema.cpp has Relations, Routines and Server. DbAdminWindow.cpp has the rest; DbAdminWindow.h says what
 // the window is.
+// Version: 0.4.1 - Search's MongoDB check reads the tree's selection alone (SelectedConnection)
 // Version: 0.4.0 - Search says MongoDB has no tables to search (NoSqlReason) instead of finding nothing
 // Version: 0.3.0 - Search a table at a time on UltraDatabase's workers, on a session of its own;
 //                  Stop cancels the table being searched; the SQL log marks it (Search)
@@ -1012,7 +1013,7 @@ void DbAdminWindow::UpdateSearchBar() {
     const bool scoped = SchemaScope(connectionId, schema);
     const ConnectionSpec* spec = scoped ? store_.Find(connectionId) : nullptr;
     // The connection itself picked is no schema, but MongoDB is said all the same.
-    const ConnectionSpec* picked = spec ? spec : SelectedConnection();
+    const ConnectionSpec* picked = SelectedConnection();
     const std::string noSql = picked ? NoSqlReason(*picked) : std::string();
     searchButton_->SetDisabled(searching_ || !scoped || !noSql.empty());
     searchStopButton_->SetDisabled(!searching_);

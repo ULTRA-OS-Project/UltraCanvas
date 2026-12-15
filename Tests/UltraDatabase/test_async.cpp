@@ -6,8 +6,11 @@
 // - a failed statement, an unknown name - reaches the callback; waiting with
 // a time-out, and a callback that may not wait; any work in a connection's
 // line (UltraDb_RunAsync): a transaction kept in order with the queries
-// around it, work cancelled before its turn never run, work that throws.
-// SQLite in memory: no server.
+// around it, work cancelled before its turn never run, work that throws. A
+// query waiting for another connection's lock on a SQLite file waits, and a
+// cancel ends the wait at once (Cancelled) instead of after the busy timeout.
+// SQLite in memory, and one file in the temporary folder: no server.
+// Version: 0.3.0 - a query cancelled while it waits for another connection's lock
 // Version: 0.2.0 - UltraDb_RunAsync
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -17,6 +20,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <filesystem>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -271,4 +275,50 @@ TEST(async_run_cancelled_before_its_turn_and_throwing) {
     REQUIRE(error.code == UltraDbResultCode::InvalidArgument);
     REQUIRE(UltraDb_RunAsync(c, [] { return UltraDbResult::Ok(); }, nullptr, &error) == UltraDbInvalidHandle);
     UltraDb_CloseConnection(c);
+}
+
+TEST(async_cancel_a_query_waiting_for_a_lock) {
+    // SQLite's locks are a file's: two connections on one file, the first
+    // holding it in an exclusive transaction.
+    namespace fs = std::filesystem;
+    const fs::path file = fs::temp_directory_path() /
+        ("ultradb-async-lock-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".db");
+    const std::string writer = "async-lock-writer", reader = "async-lock-reader";
+    for (const std::string& name : {writer, reader}) {
+        UltraDbConnectionConfig cfg;
+        cfg.name = name;
+        cfg.database = file.string();
+        UltraDb_CloseConnection(name);
+        REQUIRE(UltraDb_RegisterConnection(cfg).success);
+    }
+    REQUIRE(UltraDb_Exec(writer, "CREATE TABLE t(x INTEGER)").success);
+    REQUIRE(UltraDb_Exec(reader, "SELECT count(*) FROM t").success);   // open, before the lock
+    REQUIRE(UltraDb_Exec(writer, "BEGIN EXCLUSIVE").success);
+
+    // The query waits for the lock: not answered after a second ...
+    Answer waiting;
+    const UltraDbHandle h = UltraDb_QueryAsync(reader, "SELECT count(*) AS n FROM t", {}, Into(waiting));
+    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+    {
+        std::lock_guard<std::mutex> lk(waiting.m);
+        REQUIRE(!waiting.called);
+    }
+    // ... and cancelled, it ends at once - not at the busy timeout's five seconds.
+    const auto cancelled = std::chrono::steady_clock::now();
+    REQUIRE(UltraDb_CancelAsync(h).success);
+    REQUIRE(UltraDb_WaitAsync(h).success);
+    REQUIRE(std::chrono::steady_clock::now() - cancelled < std::chrono::milliseconds(1500));
+    REQUIRE(waiting.result.code == UltraDbResultCode::Cancelled);
+
+    // The cancel is forgotten with its query: once the lock is gone, the
+    // next one reads.
+    REQUIRE(UltraDb_Exec(writer, "ROLLBACK").success);
+    Answer after;
+    REQUIRE(UltraDb_WaitAsync(UltraDb_QueryAsync(reader, "SELECT count(*) AS n FROM t", {}, Into(after))).success);
+    REQUIRE(after.result.success && after.rows.Row(0)["n"].AsInt64() == 0);
+    UltraDb_CloseConnection(reader);
+    UltraDb_CloseConnection(writer);
+    std::error_code ignored;
+    fs::remove(file, ignored);
+    fs::remove(fs::path(file.string() + "-journal"), ignored);
 }

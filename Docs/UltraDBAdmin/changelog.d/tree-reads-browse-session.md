@@ -8,11 +8,18 @@
   transaction large enough to lock the whole file - a big import - holds
   reads on other sessions off past their five seconds. A read of the tree,
   of a Browse page or count, or of a table's description answered *busy*
-  then is asked once more behind that write and shows when the write is
-  done, instead of "database is locked".
-- **Search and the SQL tab say MongoDB has nothing for them.** Picking a
-  MongoDB connection, or one of its databases, left Search on, and a search
-  sent SQL-shaped catalog calls to the document driver. Both tabs now say
-  up front that MongoDB keeps documents, not tables, and runs no SQL (the
-  Documents tab's filter finds documents there); *Search*, *Run*,
-  *Explain* and *Import* stay off, and Enter or Ctrl+Enter runs nothing.
+  then waits for the window's job queue to run that write and is asked once
+  more in Browse's line, instead of showing "database is locked". That
+  second try is cancelled like the first - another page, filter or table
+  asked for - and not made at all when something else was asked for
+  meanwhile; a read waiting for the lock stops at once when cancelled, so
+  clicking Next through a locked file never waits out a page no longer
+  wanted.
+- **Search, the SQL tab, Relations and Routines say MongoDB has nothing for
+  them.** Picking a MongoDB connection, or one of its databases, left
+  Search, Relations and Routines on, and they sent SQL-shaped catalog calls
+  to the document driver. All four now say up front that MongoDB keeps
+  documents, not tables, and runs no SQL (the Documents tab's filter finds
+  documents there): *Search*, *Run*, *Explain*, *Import*, *Refresh*, *New*,
+  *Edit in SQL* and *Drop* stay off, Enter or Ctrl+Enter runs nothing, and
+  what Relations or Routines showed of another connection goes.

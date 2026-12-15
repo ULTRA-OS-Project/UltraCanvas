@@ -85,6 +85,9 @@
 // PostToUIThread, guarded by a token that dies with the window. A result for
 // something no longer shown - another table was picked meanwhile - is
 // recognised by its generation number and dropped.
+// Version: 0.11.0 - AskAgain: a read held off by the window's write asked again in its session's line once
+//                  the job queue has run that write, cancellable and only while wanted; Relations and
+//                  Routines say MongoDB has nothing for them
 // Version: 0.10.0 - the tree's reads and a table's description on Browse's session, through
 //                  RunOnSession, a read the window's own write holds off asked again behind it;
 //                  Search and the SQL tab say MongoDB has nothing for them (NoSqlReason)
@@ -150,6 +153,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace UltraCanvas {
@@ -197,17 +201,34 @@ private:
     // thread afterwards, unless the window has gone. `work` must not touch
     // the window: it captures what it needs by value.
     void Background(std::function<std::function<void()>()> work);
+    // How RunOnSession asks again a read answered Busy - a SQLite file held
+    // by a write of the window's, a transaction large enough to spill to the
+    // file. The job queue runs what it holds first, that write among it;
+    // then, on the UI thread, the read is asked once more in its session's
+    // line if `wanted` still says so - cancellable as the first was, and
+    // never asked at all once something else was asked for meanwhile.
+    struct AskAgain {
+        std::function<bool()> wanted;        // empty: a Busy answer is the answer
+        UltraDbHandle* handle = nullptr;     // where the caller keeps the read's handle: the second's replaces it
+    };
     // `work` in `session`'s line on UltraDatabase's workers (UltraDb_RunAsync);
     // `apply` gets its result on the UI thread, while the window lives. `work`
     // must not touch the window: it may outlive it. The handle, to cancel.
-    // With `queueWhenBusy`, work answered Busy - a SQLite file held by a
-    // write of the window's, a transaction large enough to spill to the file
-    // - runs once more on the job queue, behind that write, and `apply` gets
-    // that answer: a quick read waits for the write as it did on the queue,
-    // instead of failing after the busy timeout. `work` runs again from the
-    // start, so it sets everything it writes.
+    // With `again`, a Busy answer is asked again (AskAgain), and `apply` gets
+    // the second answer, whatever it is, or nothing when it is not wanted any
+    // more. `work` runs again from the start, so it sets everything it writes.
     UltraDbHandle RunOnSession(const std::string& session, std::function<UltraDbResult()> work,
-                               std::function<void(const UltraDbResult&)> apply, bool queueWhenBusy = false);
+                               std::function<void(const UltraDbResult&)> apply, AskAgain again);
+    UltraDbHandle RunOnSession(const std::string& session, std::function<UltraDbResult()> work,
+                               std::function<void(const UltraDbResult&)> apply) {
+        return RunOnSession(session, std::move(work), std::move(apply), AskAgain());
+    }
+    // AskAgain for the tree's read of `nodeId`: wanted while the node is still
+    // being read (not collapsed, refreshed or gone meanwhile).
+    AskAgain StillLoading(const std::string& nodeId);
+    // AskAgain for the description of the table opened as `generation`:
+    // wanted while no other table was opened since.
+    AskAgain StillOpen(uint64_t generation);
     // `apply` on the UI thread unless the window is gone by then: what a
     // worker's answer is handed to. Holds nothing of the window but `alive`.
     static void PostIfAlive(const std::weak_ptr<char>& alive, std::function<void()> apply);
@@ -443,8 +464,8 @@ private:
     // "main" - which Search, Relations and Routines work on. False: none
     // (nothing picked, or a server's connection without a schema).
     bool SchemaScope(std::string& connectionId, std::string& schema) const;
-    // Why the SQL tab and Search have nothing to do on `spec`: "" for a SQL
-    // database; MongoDB keeps documents and runs no SQL.
+    // Why the SQL tab, Search, Relations and Routines have nothing to do on
+    // `spec`: "" for a SQL database; MongoDB keeps documents and runs no SQL.
     static std::string NoSqlReason(const ConnectionSpec& spec);
 
     // ===== RELATIONS, ROUTINES, SERVER (DbAdminWindowSchema.cpp) =====
@@ -455,10 +476,15 @@ private:
     // schema its sizes list, when one is (SQLite: "main").
     bool ServerScope(std::string& connectionId, std::string& schema) const;
     void ReadRelations();
+    // A MongoDB connection picked: what Relations drew of another
+    // connection's schema goes, and a read under way is dropped.
+    void ForgetRelations(const std::string& connectionId);
     void DrawRelations();                   // what was read, in the notation chosen
     void OpenRelationTable(const std::string& table);
     void UpdateRelationsBar();
     void ReadRoutines();
+    // The same for Routines' list.
+    void ForgetRoutines(const std::string& connectionId);
     void ShowRoutine(int row);              // its statement, under the list
     void EditRoutine(int row);              // its statement in the SQL tab, to change and run
     void ShowNewRoutineMenu();

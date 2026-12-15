@@ -1,4 +1,6 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
+// Version: 0.8.0 - a read held off by the window's write asked again in its session's line once the job
+//                  queue has run that write (AskAgain): cancellable, and not asked once no longer wanted
 // Version: 0.7.0 - the tree's reads and a table's description on Browse's session (RunOnSession),
 //                  asked again on the job queue when the window's own write holds the file; the
 //                  SQL tab says MongoDB runs no SQL before anything is run
@@ -803,26 +805,44 @@ void DbAdminWindow::PostIfAlive(const std::weak_ptr<char>& alive, std::function<
 }
 
 UltraDbHandle DbAdminWindow::RunOnSession(const std::string& session, std::function<UltraDbResult()> work,
-                                          std::function<void(const UltraDbResult&)> apply, bool queueWhenBusy) {
+                                          std::function<void(const UltraDbResult&)> apply, AskAgain again) {
     std::weak_ptr<char> alive = alive_;
     // `this` is used only on the UI thread, once `alive` says the window is there.
-    auto answer = [this, alive, apply, queueWhenBusy, again = work](UltraDbResult result) {
-        PostIfAlive(alive, [this, apply, queueWhenBusy, again, result = std::move(result)]() {
-            if (queueWhenBusy && result.code == UltraDbResultCode::Busy) {
-                // Held off by a write of the window's: once more, behind it.
-                Background([again, apply]() -> std::function<void()> {
-                    const UltraDbResult second = again();
-                    return [apply, second]() { apply(second); };
-                });
+    auto answer = [this, alive, session, work, apply, again](UltraDbResult result) {
+        PostIfAlive(alive, [this, session, work, apply, again, result = std::move(result)]() {
+            if (!again.wanted || result.code != UltraDbResultCode::Busy) {
+                apply(result);
                 return;
             }
-            apply(result);
+            // Held off by a write of the window's: the job queue runs it
+            // first - nothing more is done there - and then, if the read is
+            // still wanted, it is asked once more in its session's line,
+            // where whatever asks for something else cancels it again.
+            Background([this, session, work, apply, again]() -> std::function<void()> {
+                return [this, session, work, apply, again]() {
+                    if (!again.wanted()) return;
+                    const UltraDbHandle h = RunOnSession(session, work, apply);
+                    if (again.handle) *again.handle = h;
+                };
+            });
         });
     };
     UltraDbResult error;
     const UltraDbHandle h = UltraDb_RunAsync(session, std::move(work), answer, &error);
     if (h == UltraDbInvalidHandle) apply(error);   // nothing started: say so now, on this thread
     return h;
+}
+
+DbAdminWindow::AskAgain DbAdminWindow::StillLoading(const std::string& nodeId) {
+    AskAgain again;
+    again.wanted = [this, nodeId]() { return loading_.count(nodeId) > 0; };
+    return again;
+}
+
+DbAdminWindow::AskAgain DbAdminWindow::StillOpen(uint64_t generation) {
+    AskAgain again;
+    again.wanted = [this, generation]() { return generation == objectGen_; };
+    return again;
 }
 
 void DbAdminWindow::CancelBrowseQueries() {
@@ -931,7 +951,8 @@ void DbAdminWindow::LoadChildren(const std::string& nodeId) {
                 schemas->clear();
                 return UltraDb_ListSchemas(connection, *schemas);
             },
-            [this, nodeId, schemas](const UltraDbResult& result) { ApplySchemas(nodeId, result, *schemas); }, true);
+            [this, nodeId, schemas](const UltraDbResult& result) { ApplySchemas(nodeId, result, *schemas); },
+            StillLoading(nodeId));
     } else if (ref->kind == NodeRef::Kind::Schema) {
         const std::string schema = ref->schema;
         auto objects = std::make_shared<std::vector<UltraDbObjectSummary>>();
@@ -941,7 +962,8 @@ void DbAdminWindow::LoadChildren(const std::string& nodeId) {
                 objects->clear();
                 return UltraDb_ListObjects(connection, schema, *objects);
             },
-            [this, nodeId, objects](const UltraDbResult& result) { ApplyObjects(nodeId, result, *objects); }, true);
+            [this, nodeId, objects](const UltraDbResult& result) { ApplyObjects(nodeId, result, *objects); },
+            StillLoading(nodeId));
     } else {
         loading_.erase(nodeId);
         if (TreeNode* node = tree_->FindNode(nodeId)) node->data.loading = false;
@@ -1399,7 +1421,8 @@ void DbAdminWindow::OpenObject(const NodeRef& ref) {
                 if (result) result = UltraDb_Query(connection, "SELECT * FROM " + target, {}, *rows);
                 return result;
             },
-            [this, generation, rows](const UltraDbResult& result) { ApplySequence(generation, result, *rows); }, true);
+            [this, generation, rows](const UltraDbResult& result) { ApplySequence(generation, result, *rows); },
+            StillOpen(generation));
         return;
     }
     // A SQLite table's own definition comes with it: a rebuild works from it,
@@ -1417,7 +1440,7 @@ void DbAdminWindow::OpenObject(const NodeRef& ref) {
             return result;
         },
         [this, generation, table, source](const UltraDbResult& result) { ApplyTable(generation, result, *table, *source); },
-        true);
+        StillOpen(generation));
 }
 
 void DbAdminWindow::ApplyTable(uint64_t generation, const UltraDbResult& result, const UltraDbTableSchema& table,
@@ -1511,7 +1534,8 @@ void DbAdminWindow::LoadPage(size_t page) {
             pageQuery_ = UltraDbInvalidHandle;
             ApplyPage(generation, page, result, std::move(*rows));
         },
-        true);
+        AskAgain{[this, generation, seq]() { return seq == pageSeq_ && generation == viewGen_ && pager_; },
+                 &pageQuery_});
 }
 
 void DbAdminWindow::ApplyPage(uint64_t generation, size_t page, const UltraDbResult& result, UltraDbResultSet rows) {
@@ -1554,6 +1578,7 @@ void DbAdminWindow::CountRows() {
     const uint64_t generation = ++countGen_;
     std::shared_ptr<const TablePager> pager = pager_;
     if (countQuery_ != UltraDbInvalidHandle) UltraDb_CancelAsync(countQuery_);   // an older filter's
+    const uint64_t view = viewGen_;
     auto rows = std::make_shared<int64_t>(0);
     countQuery_ = RunOnSession(
         pager->Connection(), [pager, rows]() { return pager->CountRows(*rows); },
@@ -1562,7 +1587,8 @@ void DbAdminWindow::CountRows() {
             countQuery_ = UltraDbInvalidHandle;
             ApplyCount(generation, result, *rows);
         },
-        true);
+        AskAgain{[this, generation, view]() { return generation == countGen_ && view == viewGen_ && pager_; },
+                 &countQuery_});
 }
 
 void DbAdminWindow::ApplyCount(uint64_t generation, const UltraDbResult& result, int64_t rows) {

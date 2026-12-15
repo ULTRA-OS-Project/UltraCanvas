@@ -284,6 +284,11 @@ offsets - where each statement begins, ends and its terminator ends - for
 an editor that runs the statement under the caret or counts a file's
 statements before it imports them. **Cancelling** uses `sqlite3_interrupt` and `PQcancel`,
 both safe from another thread while the statement holds the connection.
+On SQLite a statement waiting for another connection's lock - the busy
+timeout's five seconds, after which it answers `Busy` - is no running
+statement `sqlite3_interrupt` can reach: the driver keeps that wait itself
+and a cancel ends it at once, the call answering `Cancelled`. A cancel
+reaches the call under way, never the next one.
 
 **Watching statements.** `UltraDb_AddStatementObserver` reports every
 statement that runs through the calls above, on any connection, once it has
