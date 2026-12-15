@@ -18,6 +18,7 @@
 //
 // Usage: SegmentedIconAboveTest
 // Exit code is the number of failed checks.
+// Version: 1.0.1 - the room above and below may differ either way (a descender's reach is the font's)
 // Version: 1.0.0
 // Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
@@ -30,6 +31,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -150,11 +152,14 @@ int main() {
         const double middle = (x0 + x1) / 2.0;
         Check(std::fabs(d.icon.CentreX() - middle) <= 1.0, which + "the icon is centred across the segment");
         Check(std::fabs(d.text.CentreX() - middle) <= 1.5, which + "the caption is centred across the segment");
-        // The group in the middle of the height: as much room above the
-        // icon as under the caption's line (its ink ends a descender short
-        // of the line's foot, so the room below is the larger by a little).
+        // The group in the middle of the height: about as much room above
+        // the icon as under the caption. The caption's ink is not its line:
+        // a word without a descender ends short of the line's foot (more
+        // room below), one with a descender reaches it - and how far is the
+        // font's, which differs between the platforms. So the two rooms may
+        // differ by a line's slack either way, not by more.
         const int above = d.icon.top, below = h - 1 - d.text.bottom;
-        Check(above > 4 && below >= above && below - above <= 8,
+        Check(above > 4 && below > 4 && std::abs(below - above) <= 8,
               which + "the two are in the middle of the segment's height (" + std::to_string(above) + " px above, " +
               std::to_string(below) + " px below)");
         // The gap is the style's spacing and what the caption's line keeps above its ink
