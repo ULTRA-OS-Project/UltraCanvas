@@ -1,5 +1,8 @@
 // libspecific/Cairo/ImageCairo.cpp
 // Cross-platform image loader implementation using PIMPL idiom
+// Version: 2.14.0 - GetVImage turns a picture upright by its EXIF orientation, as every pixmap is:
+//                   a camera's portrait stored on its side reported its stored size (GetWidth /
+//                   GetHeight swapped against what was drawn) and read whole sideways
 // Version: 2.13.2 - the image library is started by the first image read where nothing started it (a
 //                  test, a tool, a library user): libvips called before its init crashed in its error path
 // Version: 2.13.1 - FinishImageMagickWarmUp: the warm-up thread is waited for before the process
@@ -997,6 +1000,16 @@ namespace UltraCanvas {
         return started;
     }
 
+    // The picture as it is shown: an EXIF orientation of 2 to 8 applied, and
+    // the tag gone with it (the other metadata stays). Orientation 1 or none
+    // is the picture itself, untouched.
+    static vips::VImage Upright(vips::VImage image) {
+        if (!image.get_typeof(VIPS_META_ORIENTATION)) return image;
+        const int orientation = image.get_int(VIPS_META_ORIENTATION);
+        if (orientation < 2 || orientation > 8) return image;
+        return image.autorot();
+    }
+
     vips::VImage UCImageRaster::GetVImage() {
         if (!EnsureImageSubsystemStarted()) throw vips::VError("the image library could not be started");
         if (pixelSource) {
@@ -1034,10 +1047,16 @@ namespace UltraCanvas {
             vips::VImage image(raw);   // takes the reference
             return image.copy(vips::VImage::option()->set("interpretation", VIPS_INTERPRETATION_sRGB));
         }
+        // Turned upright by its EXIF orientation, as libvips' thumbnail turns
+        // every pixmap: a camera's portrait stored on its side was reported
+        // at its stored size while it was drawn upright, so a rectangle of
+        // the picture mapped onto its pixmap fell outside it (the profile
+        // picture cropper stayed black) and its pixels read whole (Save, the
+        // viewer's adjustments) were sideways.
         if (imgDataPtr) { // Create VImage from memory buffer
-            return vips::VImage::new_from_buffer(imgDataPtr, imgDataSize, "");
+            return Upright(vips::VImage::new_from_buffer(imgDataPtr, imgDataSize, ""));
         } else { // Create VImage from file
-            return vips::VImage::new_from_file(fileName.c_str());
+            return Upright(vips::VImage::new_from_file(fileName.c_str()));
         }
     }
 
