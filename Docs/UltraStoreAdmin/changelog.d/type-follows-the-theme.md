@@ -12,3 +12,13 @@
   the desktop's font); the headings stay in Manrope. A change of the
   desktop's font, its size or the text scale re-sets every text of the
   open window.
+- **The window keeps the design's proportions at any text size**, as the
+  store's now does. Its lengths were fixed pixels - 34 px fields, 180 px
+  labels, the table's columns, the dashboard's tiles - whatever the size
+  of the text in them. Every length is now the design's pixels at the same
+  unit as the text (`Theme::Unit`, `Theme::Px`), the window opens at the
+  design's size at that unit (never larger than the screen), and a change
+  of the desktop's font size or text scale builds the open window again at
+  the new one: the page that was open is shown, and an app's form keeps
+  its unsaved edits. A text typed into another page's fields is lost in
+  that rebuild; while a job runs it waits for the job's end.

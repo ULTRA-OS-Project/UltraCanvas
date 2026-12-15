@@ -69,6 +69,15 @@ private:
 
     // ----- shell (AdminWindow.cpp) -----
     void BuildShell();
+    // Every length of the shell is made for the unit it was built at
+    // (AdminTheme.h, Unit): when the theme's fonts change it - the desktop's
+    // font size, its text scale - FollowUnit posts RebuildShell, which builds
+    // the shell and the pages again at the new one and shows the page that
+    // was open. An open form goes through its draft (ReadForm, FillForm), so
+    // its unsaved edits stay; a text typed into another page's fields does
+    // not survive it. While a job runs the rebuild waits for its end.
+    void FollowUnit();
+    void RebuildShell();
     std::shared_ptr<Container> BuildPage(const std::string& id, const std::string& title,
                                          std::shared_ptr<Container>& header, std::shared_ptr<Container>& body);
     void ShowPage(const std::string& id);
@@ -152,6 +161,11 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasSidebarNavigation> sidebar_;
     std::shared_ptr<Container> pageHost_;
     std::shared_ptr<Label> statusLabel_;
+    std::string statusText_;                // the status line's, for a rebuilt shell
+    bool statusIsError_ = false;
+    float shellUnit_ = 0.0f;                // the unit the shell was built at
+    bool shellRebuildPosted_ = false;
+    bool shellRebuildPending_ = false;      // asked for while a job ran
     std::map<std::string, std::shared_ptr<Container>> pages_;
     std::string currentPage_;
     int appsSection_ = -1, componentsSection_ = -1;
@@ -230,8 +244,10 @@ private:
     std::shared_ptr<Dropdown> pOs_, pArch_, pAccess_;
     std::shared_ptr<TextInput> pVariants_, pMinOs_, pEntry_;
 
-    static constexpr int kMinWidth = 900;
+    static constexpr int kMinWidth = 900;    // the design's pixels
     static constexpr int kMinHeight = 560;
+    int minWidth_ = kMinWidth;               // the window's, set when it is made (the window keeps them)
+    int minHeight_ = kMinHeight;
 };
 
 } // namespace UltraStoreAdmin::Ui
