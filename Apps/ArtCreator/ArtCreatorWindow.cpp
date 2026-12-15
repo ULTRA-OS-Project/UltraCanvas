@@ -3,6 +3,8 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas, selection and history
 // each).
+// Version: 1.18.1 - the transform fields' lock, rotation centre button and rotation / shear marks take
+//                  the look: they stayed light-styled, their dark icons unseen on a dark bar
 // Version: 1.18.0 - the line's options as samples of the line (picture lists) with a style of dashes
 //                  among them; a line's width set here keeps its dashes' proportions
 // Version: 1.17.0 - the option bar: the bar under the toolbar shows the options of the tool in use and
@@ -884,6 +886,7 @@ void ArtCreatorWindow::BuildTransformBar() {
         auto image = CreateImageFromFile("ac-tf-icon-" + id, 0, 0, 16, 16, MenuIconPath(file));
         image->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         r->AddChild(image);
+        transformIcons.push_back(image);   // drawn in the ink under a dark look (ApplyLook)
     };
     auto field = [&](const std::shared_ptr<UltraCanvasContainer>& r, const std::string& id, float width,
                      double minimum, double maximum, int decimals, double step, const std::string& tooltip,
@@ -2855,6 +2858,24 @@ void ArtCreatorWindow::ApplyLook() {
     if (transformBar) transformBar->SetBackgroundColor(barGround);
     for (const auto& line : { optionsDivider, lineDivider })
         if (line) line->SetBackgroundColor(ArtLook(Color(196, 198, 204, 255)));
+    // The bar's own buttons and icons are built once, with the bar, and kept
+    // the look they were built in: the aspect lock and the rotation centre's
+    // button stayed light-styled, and their icons and the rotation and shear
+    // marks - dark grey drawings - could not be seen on a dark bar. They
+    // take the look's button colours and, under a dark look, are drawn in
+    // its ink; a pressed lock is the accent, as a pressed toggle of the
+    // option bar is.
+    for (const auto& button : { ratioLockButton, centreModeButton }) {
+        if (!button) continue;
+        ButtonStyle style = ButtonStyle::FromTheme(look, button->GetStyle());
+        style.cornerRadius = 6.0f;
+        if (look.dark) style.pressedColor = look.roles.accent.WithAlpha(110);
+        button->SetStyle(style);
+        if (look.dark) button->SetIconMaskColor(look.roles.ink);
+        button->SetUseIconAsMask(look.dark);
+    }
+    for (const auto& icon : transformIcons)
+        if (icon) icon->SetMaskColor(look.dark ? look.roles.ink : Colors::Transparent);
     if (statusBar) statusBar->SetBackgroundColor(barGround);
     if (textBar) textBar->SetBackgroundColor(barGround);
     if (toolbar) {

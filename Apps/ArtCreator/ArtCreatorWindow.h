@@ -552,6 +552,7 @@ private:
     std::shared_ptr<UltraCanvasSpinner>         posXBox, posYBox, sizeWBox, sizeHBox, scaleWBox, scaleHBox;
     std::shared_ptr<UltraCanvasSpinner>         rotationBox, shearBox;
     std::shared_ptr<UltraCanvasButton>          ratioLockButton;
+    std::vector<std::shared_ptr<UltraCanvasImageElement>> transformIcons;   // the rotation and shear marks
     std::shared_ptr<UltraCanvasContainer>       centreGroup;
     std::shared_ptr<UltraCanvasButton>          centreModeButton;
     std::shared_ptr<UltraCanvasLabel>           centreXCaption, centreYCaption;
