@@ -192,6 +192,15 @@ public:
     // DesktopSettings::toolAppsOnTaskbar, from the desktop's menu: saved,
     // and the running list re-read.
     void SetToolAppsOnTaskbar(bool shown);
+    // The organiser's tools ordered by use (DesktopSettings::toolOrder,
+    // toolUses). NoteToolUsed counts a click on a tool's button; the order
+    // changes once the pointer has been off the tools for kToolsSettleMs,
+    // so a button never moves away from under it (ArrangeTools, from
+    // OnTimer), and at once when the organiser is built.
+    void NoteToolUsed(const std::string& id);
+    void ArrangeTools();
+    void WatchToolHover(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& button);
+    void SetToolOrder(const std::string& order);
     void ShowScreenshotMenu(int windowX, int windowY);
     void StartSnipShortcut();
     // Alt+Tab (+1) and Alt+Shift+Tab (-1): the overview of the open windows
@@ -557,6 +566,11 @@ private:
     // different one means another program wrote it.
     std::filesystem::file_time_type settingsFileTime_{};
     std::chrono::steady_clock::time_point nextSettingsCheck_{};
+    // A tool's use changed the order the organiser should show (ArrangeTools
+    // is due); the pointer is on a tool's button; when it last left one.
+    bool toolsPending_ = false;
+    bool toolHovered_ = false;
+    std::chrono::steady_clock::time_point toolLeft_{};
     bool sessionDesktop_ = false;
     bool shellSession_ = false;
     std::chrono::steady_clock::time_point nextSwitchCheck_{};

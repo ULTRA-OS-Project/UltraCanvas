@@ -95,7 +95,9 @@ groups:
    **Minimize all** and **Close**.
 
 **The right bar** has the clock at the top with the weather under it, then
-the virtual desktops and the tools, and the info panel at the bottom.
+the virtual desktops and the tools, and the info panel at the bottom. The
+tools sort themselves: the ones you use most move to the top (section 5,
+*Tool order*).
 
 Maximised windows stop beside the bars instead of covering them.
 
@@ -438,6 +440,10 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Notes on the wallpaper** shows or hides the notes.
 - **Widget board** shows or hides the widget board, and **Weather beside the
   clock** the weather on the bar (section 4.14).
+- **Tool applications on the taskbar too** lists the windows of
+  UltraClipboard, UltraSnip and UltraToDo on the taskbar as well, and
+  **Tools ordered by use** lets the tools under the desktop numbers sort
+  themselves, the most used first (section 5, *Tool order*).
 - **Display settings...** opens the system's own display settings - the
   resolution, how the monitors are arranged, which one is the main one.
   On Linux it is your desktop's display tool (GNOME's or Plasma's settings,
@@ -555,6 +561,7 @@ settings**.
 | **RAM disc** | The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |
 | **File manager** | The program the folder buttons start (UltraFiler unless you change it). |
 | **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
+| **Tool order** | *Most used first* (the default): the tools under the desktop numbers - Sticker board, notes, widgets, clipboard, Snip, UltraToDo - move up as you use them more often. A tool passes the one above it only once you have used it clearly more often, so two tools you use about as often do not keep swapping, and the buttons change places only after the pointer has left them. *Fixed*: they keep their usual order. Also on the wallpaper's right-click menu, as **Tools ordered by use**. |
 | **Tool applications** | *Only on the tool group* (the default): UltraClipboard, UltraSnip and UltraToDo keep their windows off the taskbar and show only on their buttons under the desktop numbers. *On the taskbar too*: their windows are listed on the taskbar as well. Also on the wallpaper's right-click menu. |
 | **At sign-in** (Windows only) | **The Windows desktop**, **UltraDesktop beside Explorer** or **UltraDesktop instead of Explorer**. See section 6. |
 

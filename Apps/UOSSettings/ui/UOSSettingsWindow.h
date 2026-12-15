@@ -207,6 +207,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filer_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> desktops_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> toolApps_;   // toolAppsOnTaskbar
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> toolOrder_;  // toolOrder: by use / fixed
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> boardDisplay_;  // Sticker board: text / thumbnail / row
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> boardPreview_;  // Sticker board: hover preview size
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> systemDesktop_;   // only where the platform has the switch

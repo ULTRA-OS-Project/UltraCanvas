@@ -177,6 +177,18 @@ the right-hand monitor the primary.
   `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
   the clipboard button turns to the bar's crossed-out glyph while recording
   is paused.
+  The tools are ordered by how often they are used (`toolOrder` `"use"`, the
+  default): a click on one counts as a use (a toggle when it opens its
+  board, not when it closes it), and a tool moves up past the one above it
+  once it has been used clearly more often - more than that one's count and
+  a tenth of it, at least one more - so two tools used about as often do not
+  swap at every click. The new order is applied once the pointer has been
+  off the tools for 1.5 s, so a button never moves from under it, and when
+  the bars are built. The counts, in the order shown, are `toolUses` in the
+  settings; they all halve once they add up past 1,000, so the order follows
+  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop →
+  *Tool order*, or *Tools ordered by use* on the wallpaper's right-click
+  menu); the uses are counted either way.
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
   `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → *Tool applications*,
@@ -797,6 +809,9 @@ earlier versions kept under `~/.config` is moved on the first start):
   "idleSuspendMainsMinutes": 0,
   "trafficMinutes": 15,
   "trafficIconColors": true,
+  "toolOrder": "use",
+  "toolUses": [ { "id": "clipboard", "uses": 41 }, { "id": "screenshot", "uses": 17 }, { "id": "categoryboard", "uses": 3 },
+                { "id": "stickerboard", "uses": 0 }, { "id": "widgets", "uses": 0 }, { "id": "todo", "uses": 0 } ],
   "hiddenInfoItems": [ "vpn" ],
   "desktopIcons": { "report.pdf": { "x": 16, "y": 56 } },
   "stickerboardVisible": false,
