@@ -1,3 +1,11 @@
+#### 2026-12-15 *0.2.50*
+- **A pasted picture is sharp at 100 %**: depending on the window's size a
+  picture - a pasted screenshot most visibly - was drawn half a pixel off and
+  looked soft at 100 %, though every pixel of it was there. It is drawn on
+  whole pixels now (the framework's paint surface, see
+  `Docs/UltraCanvas/CHANGELOG.md`: "A picture in the paint surface was soft
+  at 100 %").
+
 #### 2026-12-15 *0.2.49*
 - UltraPaint builds as a web page: `UltraPaint.html` from an Emscripten build with `-DBUILD_ULTRAPAINT_APP=ON` (README, *In the browser*). One window with a new image, the tool icons through the Vector plugin, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
 - UltraPaint also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `UltraPaint.html` on the runtime's site (README, *In the browser*). There it is single-threaded and without libvips: Filters, Curves, Colour to Alpha and Export say they need libvips, 3D models do not import (the runtime has no Models plugin), and Save writes UltraPaint's own `.ucd` only, since the bitmap writers are libvips's.
