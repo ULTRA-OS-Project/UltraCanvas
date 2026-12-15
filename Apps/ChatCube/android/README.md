@@ -23,11 +23,17 @@ back key).
 | Finding people on the local network | the mDNS plug-in | not yet: it is an UltraNet module, and none is loaded on Android |
 | One copy at a time | `UltraCanvasSingleInstance` | the activity's `singleTask` launch mode |
 | Microphone, camera | the system asks by itself | asked for at the first recording or call (`HaveMediaPermission`) |
-| Layout | side by side, one column on a narrow window | one column (the compact layout, below 640 logical px wide) |
+| Layout | side by side, one column on a narrow window | one column (the compact layout, below 640 logical px wide), with the phone's pages and sheets |
+| Press and hold | - | opens what a right click opens: a message's or a chat's menu |
 
 The compact layout is not Android's: any ChatCube window narrower than
 640 logical pixels uses it, so it can be tried on the desktop by making the
-window narrow.
+window narrow. It is the phone layout the iPhone has too: *Chats*, *Me*,
+*New chat* and *Messengers* are pages with a back arrow, the composer keeps
+the emoji, the text and a microphone that turns into Send, the rest is in the
+**+** sheet, and menus rise from the bottom as sheets
+([`../ios/README.md`](../ios/README.md), *On an iPhone*). The Android back
+key closes a sheet first, then leaves the chat, then goes a page back.
 
 ## Building
 

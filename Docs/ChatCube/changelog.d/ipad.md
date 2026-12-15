@@ -1,6 +1,5 @@
 - **ChatCube for iPad.** ChatCube now also builds as `ChatCube.app` for the
-  iPad, from the same code as the desktop. It is for iPad only: there is no
-  phone layout yet, so no iPhone is offered it. As on Android, the networks
+  iPad, from the same code as the desktop. As on Android, the networks
   are linked into the app rather than loaded as modules (iOS loads no code at
   run time): ChatCube Direct, Matrix (without end-to-end encryption),
   Mastodon, Mattermost, Zulip, XMPP and IRC. Telegram and Signal are left out.

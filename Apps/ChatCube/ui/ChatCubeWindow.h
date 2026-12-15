@@ -119,6 +119,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.34 - signInWidths_: the sign-in page's widths as built, for fitting it to a phone
 // Version: 0.3.33 - the phone layout: the compact list's pages (Chats, Me, New chat, Messengers), the
 //                   banner, a search of the chats, the conversation's search behind a button, the
 //                   composer's microphone turning into Send, the menus as sheets (MenuSheet)
@@ -867,6 +868,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> messengerList_;
     std::vector<std::string>                           messengerListIds_;   // its rows, in order
     std::string myName_;                                // my display name, as the profile has it
+    std::map<UltraCanvas::CSSLayout::Element*, float>  signInWidths_;   // the sign-in page's, as built (FitWidths)
     // Whether these would be shown, the layout aside (ApplySidebarPage).
     bool groupFormShown_ = false;
     bool networkRowsShown_ = false;

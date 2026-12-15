@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.27 - the sign-in page fits a phone's width, and says "this device" on a phone or tablet
 // Version: 0.3.26 - the phone layout: the compact list's pages (Chats with a bar, the banner and a
 //                   search of the chats; Me; New chat; Messengers), the conversation's search behind
 //                   the header's magnifier, the composer's microphone turning into Send and the rest
@@ -91,6 +92,7 @@
 
 #include "ChatCubeWindow.h"
 #include "ChatCubeControls.h"
+#include "ChatCubeFit.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeKeptChats.h"
 #include "ChatCubeProfileWindow.h"
@@ -158,6 +160,13 @@ constexpr int   kSidebarWidth = 320;
 // phone held upright is 360 to 430; the side-by-side window needs the
 // sidebar and a conversation of about as much again.
 constexpr int   kCompactWidth = 640;
+// A phone or a tablet: the sign-in page says "this device", not "this computer".
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+constexpr bool  kMobileDevice = true;
+#else
+constexpr bool  kMobileDevice = false;
+#endif
+constexpr int   kSignInMargin = 12;     // the sign-in card off a phone's edges
 constexpr int   kListRow = 64;          // a chat's row in the list side by side ...
 constexpr int   kPhoneListRow = 72;     // ... and in the compact list, a finger's
 constexpr int   kPhoneButton = 40;      // the compact bars' round buttons
@@ -475,9 +484,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     auto title = MakeLabel("cc-signin-title", "ChatCube", 26.0f);
     title->SetFontWeight(FontWeight::Bold);
     signInPage_->AddChild(title);
-    signInPage_->AddChild(MakeLabel("cc-signin-tagline",
-                                    Tr("Chat directly with the people you know - end-to-end encrypted"),
-                                    11.0f, &Look::inkMuted));
+    auto tagline = MakeLabel("cc-signin-tagline", Tr("Chat directly with the people you know - end-to-end encrypted"),
+                             11.0f, &Look::inkMuted);
+    // Two lines on a phone (UpdateLayoutMode narrows it).
+    tagline->SetWrap(TextWrap::WrapWord);
+    tagline->SetAlignment(TextAlignment::Center);
+    tagline->size.width = CSSLayout::Dimension::Px(kFormWidth + 48);
+    signInPage_->AddChild(tagline);
     signInPage_->AddSpacer(10);
 
     // The form, on a card.
@@ -532,7 +545,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     protectionRow_ = std::make_shared<UltraCanvasContainer>("cc-signin-protection-row");
     protectionRow_->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     protectionRow_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    protectionRow_->AddChild(MakeLabel("cc-signin-protection-caption", Tr("Signing in on this computer"), 9.0f, &Look::inkMuted));
+    const std::string signingInHere = kMobileDevice ? Tr("Signing in on this device") : Tr("Signing in on this computer");
+    protectionRow_->AddChild(MakeLabel("cc-signin-protection-caption", signingInHere, 9.0f, &Look::inkMuted));
     protection_ = std::make_shared<UltraCanvasDropdown>("cc-signin-protection", 0, 0, kFormWidth, kControlHeight);
     protection_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     // The theme's colours (ChatCube's), in the page's size.
@@ -545,12 +559,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
         drop.SetStyle(dropStyle);
     });
     // In UltraIMSignInProtection's order.
-    protection_->AddItem(Tr("No password - this computer signs in by itself"));
+    protection_->AddItem(kMobileDevice ? Tr("No password - this device signs in by itself")
+                                       : Tr("No password - this computer signs in by itself"));
     protection_->AddItem(Tr("A password"));
     protection_->AddItem(Tr("A code from UltraAuthenticator"));
     protection_->AddItem(Tr("A password and a code from UltraAuthenticator"));
     protection_->SetSelectedIndex(0, false);
-    protection_->SetAccessibleName(Tr("Signing in on this computer"));
+    protection_->SetAccessibleName(signingInHere);
     protection_->onSelectionChanged = [this](int, const DropdownItem&) { UpdateSignInForm(); };
     protectionRow_->AddChild(protection_);
     card->AddChild(protectionRow_);
@@ -588,9 +603,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
 
     auto note = MakeLabel(
         "cc-signin-note",
-        Tr("Your ChatCube ID is a key made on this computer. Messages are end-to-end encrypted; "
-           "the relay only connects you and keeps messages for people who are offline. "
-           "Which relay is set in Settings > Networks > Relay."),
+        kMobileDevice
+            ? Tr("Your ChatCube ID is a key made on this device. Messages are end-to-end encrypted; "
+                 "the relay only connects you and keeps messages for people who are offline. "
+                 "Which relay is set in Settings > Networks > Relay.")
+            : Tr("Your ChatCube ID is a key made on this computer. Messages are end-to-end encrypted; "
+                 "the relay only connects you and keeps messages for people who are offline. "
+                 "Which relay is set in Settings > Networks > Relay."),
         9.0f, &Look::inkFaint);
     note->SetWrap(TextWrap::WrapWord);
     note->SetAlignment(TextAlignment::Center);
@@ -1830,6 +1849,16 @@ void ChatCubeWindow::ShowChatView() {
 
 void ChatCubeWindow::UpdateLayoutMode(int windowWidth) {
     if (windowWidth <= 0) return;
+    // The sign-in page's card and texts: as wide as the window has room for.
+    if (signInPage_) {
+        FitRule rule;
+        rule.column = kFormWidth + 48;
+        rule.wideFrom = kFormWidth - 40;                       // a field, the card, a text
+        rule.partFrom = (kFormWidth - 8) / 2 - 20;             // half a row: a password field
+        const float room = static_cast<float>(windowWidth - 2 * kSignInMargin);
+        FitWidths(*signInPage_, std::max(0.0f, rule.column - room), rule, signInWidths_);
+        signInPage_->InvalidateLayout();
+    }
     const bool compact = windowWidth < kCompactWidth;
     if (compact == compact_ && sidebar_) {
         return;
