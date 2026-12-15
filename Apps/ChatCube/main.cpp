@@ -47,6 +47,7 @@
 #include "UltraCanvasDataFolder.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasImage.h"
+#include "UltraCanvasNotificationActivation.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
@@ -218,6 +219,9 @@ int main(int argc, char** argv) {
     bool dark = false;
     bool minimized = false;
     for (int i = 1; i < argc; ++i) {
+        // Windows starts ChatCube with it for a click on one of its toasts
+        // (ChatCubeAlerts: RegisterNotificationActivator) - not an option.
+        if (UltraCanvas::IsNotificationActivationArgument(argv[i])) continue;
         if (std::strcmp(argv[i], "--version") == 0) {
             std::printf("ChatCube %s\n", CHATCUBE_VERSION);
             return EXIT_SUCCESS;

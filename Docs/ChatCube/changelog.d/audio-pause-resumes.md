@@ -1,0 +1,1 @@
+- A voice message or a song that was paused goes on from where it stopped when you press Play again; it started again from the beginning.

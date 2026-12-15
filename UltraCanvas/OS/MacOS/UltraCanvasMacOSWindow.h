@@ -1,5 +1,6 @@
 // OS/MacOS/UltraCanvasMacOSWindow.h
 // macOS window implementation with Cocoa/Cairo support
+// Version: 2.9.0 - RequestAttention (the Dock icon bounces) and SetBadgeCount (the Dock's badge)
 // Version: 2.8.0 - SetAlwaysOnTop: the floating level or the normal one, while the window lives
 // Version: 2.7.0 - a destructor, which releases the native half
 // Version: 2.6.0 - SetTransientParent: a dialog is a child window of its parent's NSWindow
@@ -145,6 +146,8 @@ namespace UltraCanvas {
         NSWindow* GetNSWindowHandle() const;
         void RaiseAndFocus() override;
         void SetAlwaysOnTop(bool onTop) override;
+        void RequestAttention(bool on) override;
+        void SetBadgeCount(int count) override;
         // Records the parent and, for a dialog already on screen, makes it
         // the parent's child window now (Show() does it otherwise).
         void SetTransientParent(UltraCanvasWindowBase* parent) override;
@@ -229,6 +232,8 @@ namespace UltraCanvas {
         // The drag out of this window that is running, and who hears its end.
         bool fileDragSourceActive = false;
         std::function<void(bool accepted, bool moved)> fileDragFinished;
+        // The Dock's bounce RequestAttention asked for (an NSInteger), 0: none.
+        long attentionRequest = 0;
     };
 
 } // namespace UltraCanvas

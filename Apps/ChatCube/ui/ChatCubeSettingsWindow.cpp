@@ -18,6 +18,8 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.6.1 - Messages > New messages says that a call and a muted chat announce nothing
+// Version: 0.6.0 - Messages > New messages: the chime, the notification on the desktop, the taskbar
 // Version: 0.5.2 - Display > Mouse pointer magnification glass: the glass of the screenshot's
 //                  selection - shown or not, 2x to 6x, its size
 //                  (the tree is 280 wide for the page's name, the window 820); the overview
@@ -108,6 +110,7 @@ constexpr const char* kPageMagnifier   = "display/magnifier";
 constexpr const char* kPageMessages    = "messages";
 constexpr const char* kPageSending     = "messages/sending";
 constexpr const char* kPageTyping      = "messages/typing";
+constexpr const char* kPageAlerts      = "messages/alerts";
 constexpr const char* kPageNetworks    = "networks";
 constexpr const char* kPageAccounts    = "networks/accounts";
 constexpr const char* kPageLocal       = "networks/local";
@@ -165,6 +168,7 @@ struct ChatCubeSettingsWindow::State {
     UltraCanvasRadioGroup             sendKeyGroup;
     // Messages > Typing
     std::shared_ptr<UltraCanvasSwitch> sendTypingSwitch, showTypingSwitch;
+    std::shared_ptr<UltraCanvasSwitch> alertSoundSwitch, alertDesktopSwitch, alertTaskbarSwitch;
     // Networks > Accounts: filled again by RefreshAccounts
     std::shared_ptr<UltraCanvasContainer> accountsBox;
     // Networks > Local network
@@ -758,6 +762,52 @@ std::shared_ptr<UltraCanvasContainer> BuildTypingPage(State* d) {
     return parts.page;
 }
 
+// ===== MESSAGES > NEW MESSAGES =====
+
+std::shared_ptr<UltraCanvasContainer> BuildAlertsPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-alerts", Tr("New messages"),
+                               Tr("How ChatCube tells you a message came while you look elsewhere:"));
+    d->alertSoundSwitch = MakeSwitch("cc-set-alert-sound", Tr("Play a sound"), d->settings->alertSound,
+                                     [d](bool on) {
+        d->settings->alertSound = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->alertSoundSwitch);
+    d->alertDesktopSwitch = MakeSwitch("cc-set-alert-desktop", Tr("Show a notification on the desktop"),
+                                       d->settings->alertDesktop, [d](bool on) {
+        d->settings->alertDesktop = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->alertDesktopSwitch);
+    d->alertTaskbarSwitch = MakeSwitch("cc-set-alert-taskbar",
+                                       Tr("Flash the taskbar button, and show the number of new messages on it and in the title"),
+                                       d->settings->alertTaskbar, [d](bool on) {
+        d->settings->alertTaskbar = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->alertTaskbarSwitch);
+    d->resets[kPageAlerts] = [d]() {
+        d->settings->alertSound = true;
+        d->settings->alertDesktop = true;
+        d->settings->alertTaskbar = true;
+        d->alertSoundSwitch->SetChecked(true);
+        d->alertDesktopSwitch->SetChecked(true);
+        d->alertTaskbarSwitch->SetChecked(true);
+    };
+
+    AddNote(parts, "cc-set-alert-note1",
+            Tr("The sound plays for a message in another chat, or while ChatCube is not in front. The "
+            "notification and the taskbar button only while ChatCube is not in front; a click on the "
+            "notification opens the chat."));
+    AddNote(parts, "cc-set-alert-note2",
+            Tr("The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux "
+            "the title says it, \"(3) ChatCube\", and the panel marks the window."));
+    AddNote(parts, "cc-set-alert-note3",
+            Tr("Nothing is announced during a call, nor for a chat muted with Mute in its menu (a right-click "
+            "in the list); a muted chat's messages are not counted on the taskbar either."));
+    return parts.page;
+}
+
 // ===== NETWORKS > ACCOUNTS =====
 
 void FillAccounts(State* d) {
@@ -1101,6 +1151,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, "settings", kPageMessages, Tr("Messages"));
     AddTreeNode(d, kPageMessages, kPageSending, Tr("Sending"));
     AddTreeNode(d, kPageMessages, kPageTyping, Tr("Typing"));
+    AddTreeNode(d, kPageMessages, kPageAlerts, Tr("New messages"));
     AddTreeNode(d, "settings", kPageNetworks, Tr("Networks"));
     AddTreeNode(d, kPageNetworks, kPageAccounts, Tr("Accounts"));
     AddTreeNode(d, kPageNetworks, kPageLocal, Tr("Local network"));
@@ -1126,6 +1177,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageMagnifier, BuildMagnifierPage(d));
     AddPage(d, kPageSending, BuildSendingPage(d));
     AddPage(d, kPageTyping, BuildTypingPage(d));
+    AddPage(d, kPageAlerts, BuildAlertsPage(d));
     AddPage(d, kPageAccounts, BuildAccountsPage(d));
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));
     AddPage(d, kPageProxy, MakeProxySettingsPage("cc-set-proxy", d->window.get()));
