@@ -647,6 +647,7 @@
   "Your picture is saved. Your contacts get it as soon as they are online.": "Your picture is saved. Your contacts get it as soon as they are online.",
   "Your position is not known: {0}": "Your position is not known: {0}",
   "Your profile is saved.": "Your profile is saved.",
+  "Your relay cannot be reached at the moment. Whether it offers recovery, and which of your addresses are confirmed, shows here as soon as it answers again.": "Your relay cannot be reached at the moment. Whether it offers recovery, and which of your addresses are confirmed, shows here as soon as it answers again.",
   "Your relay does not offer recovery - it needs to be able to send e-mail. Without it, a ChatCube ID lost with its computer cannot come back: keep ChatCube's data folder in your backups.": "Your relay does not offer recovery - it needs to be able to send e-mail. Without it, a ChatCube ID lost with its computer cannot come back: keep ChatCube's data folder in your backups.",
   "yourself": "yourself",
   "Zoom in": "Zoom in",

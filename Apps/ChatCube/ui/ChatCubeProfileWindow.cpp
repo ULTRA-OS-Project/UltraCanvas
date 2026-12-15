@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
+// Version: 0.1.7 - ConnectionChanged; UpdateRecovery says the relay cannot be reached while it cannot
 // Version: 0.1.6 - SavePicture: the picture saved and sent as soon as it is chosen or removed
 // Version: 0.1.5 - PictureAfterFailedSave: a picture stored by a save that then failed (the relay out of
 //                  reach, or refusing the rest) is shown as saved and told to the main window, which kept
@@ -455,6 +456,10 @@ void ChatCubeProfileWindow::Refresh() {
     });
 }
 
+void ChatCubeProfileWindow::ConnectionChanged() {
+    if (window_ && !closed_) Refresh();
+}
+
 void ChatCubeProfileWindow::ShowStoredPicture(const UltraIMAccountProfile& stored) {
     if (!stored.pictureSupported || stored.picturePath == picture_->GetPicturePath()) return;
     const std::string staged = picture_->GetPicturePath();
@@ -556,7 +561,18 @@ void ChatCubeProfileWindow::SendAgain(UltraIMContactChannel channel) {
 
 void ChatCubeProfileWindow::UpdateRecovery() {
     const bool confirmed = profile_.emailVerified;
-    if (!profile_.recoveryAvailable) {
+    // Nothing heard from the relay (connecting, or the connection lost): what
+    // it offers is not known - which is not the same as offering nothing.
+    // ConnectionChanged asks again once it is back.
+    UltraIMProviderInfo info;
+    const bool reachable = !UltraIM_GetProviderInfo(providerId_, info) ||
+                           info.connectionState == UltraIMConnectionState::Connected;
+    if (!profile_.recoveryAvailable && !reachable) {
+        recoveryText_->SetText(Tr("Your relay cannot be reached at the moment. Whether it offers recovery, and "
+                               "which of your addresses are confirmed, shows here as soon as it answers again."));
+        recoveryButton_->SetVisible(false);
+        recoveryStatus_->SetText(std::string());
+    } else if (!profile_.recoveryAvailable) {
         recoveryText_->SetText(Tr("Your relay does not offer recovery - it needs to be able to send e-mail. "
                                "Without it, a ChatCube ID lost with its computer cannot come back: keep "
                                "ChatCube's data folder in your backups."));

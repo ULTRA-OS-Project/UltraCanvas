@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.1.4 - RewriteAttachmentPaths
 // Version: 0.1.3 - HasOutbox
 // Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
 // Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
@@ -596,6 +597,30 @@ std::vector<std::string> Store::UnreadIncoming(const std::string& conversationId
     for (const auto& r : rows) out.push_back(r["client_id"].AsString());
     UltraDb_Exec(connection_, "UPDATE messages SET read_reported=1 WHERE conv=? AND own=0", {conversationId});
     return out;
+}
+
+int Store::RewriteAttachmentPaths(const std::function<std::string(const std::string& path)>& moved) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!moved || !UltraDb_Query(connection_, "SELECT seq, attachment FROM messages WHERE attachment <> ''", rows))
+        return 0;
+    int changed = 0;
+    for (const auto& r : rows) {
+        UltraIMAttachment a = AttachmentFromJson(r["attachment"].AsString());
+        bool differs = false;
+        for (std::string* path : {&a.localPath, &a.thumbnailPath}) {
+            if (path->empty()) continue;
+            const std::string now = moved(*path);
+            if (now.empty() || now == *path) continue;
+            *path = now;
+            differs = true;
+        }
+        if (!differs) continue;
+        if (UltraDb_Exec(connection_, "UPDATE messages SET attachment=? WHERE seq=?",
+                         {AttachmentToJson(a), r["seq"].AsInt64()}))
+            ++changed;
+    }
+    return changed;
 }
 
 // ---- outbox ------------------------------------------------------------------

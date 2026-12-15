@@ -2,6 +2,8 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.1.15 - TestProfilePictureDelivery: a file that arrived is kept with the data too, and moved
+//                   there with its message's record from the cache an older version kept it in
 // Version: 0.1.14 - TestProfilePictureDelivery: the pictures kept with the data, moved there from the cache's
 //                   media folder at the first start; a phone number longer than the relay takes refused
 //                   before anything is stored
@@ -1746,8 +1748,9 @@ bool SetPicture(DirectProvider& who, const fs::path& file) {
 //    Erik's is refused as a whole, and Erik gets his all the same;
 //  - Erik's file of the picture is lost: Dora's next message says which
 //    version she has, Erik asks for it, and has it again;
-//  - the pictures are kept with the data ("pictures"), and one left in the
-//    cache's media folder by an older ChatCube is moved there at the start;
+//  - the pictures are kept with the data ("pictures"), and so is a file
+//    that arrived ("media"); what an older ChatCube left in the cache's
+//    media folder is moved there at the start, the message's record too;
 //  - a phone number longer than the relay takes is refused before anything
 //    is stored.
 // (POSIX only, as the end-to-end test that calls it.)
@@ -1836,6 +1839,11 @@ void TestProfilePictureDelivery(const std::string& relayUrl, const fs::path& bas
     }
     CHECK(back);
 
+    // A file from Dora: kept with Erik's data, as her picture is.
+    const std::vector<uint8_t> fileBytes = WritePattern(base / "dora-file.png", 9000, 6);
+    CHECK(PictureArrives(*dora.provider, *erik.provider, erik.events, erik.id,
+                         UltraCanvas::PathToUtf8(base / "dora-file.png"), fileBytes, "for you"));
+
     // A phone number the relay would refuse (more than 24 characters after
     // the +) is refused here, and nothing of it is kept.
     {
@@ -1854,28 +1862,41 @@ void TestProfilePictureDelivery(const std::string& relayUrl, const fs::path& bas
     erik.provider->Shutdown();
     fred.provider->Shutdown();
 
-    // As an older ChatCube left it: Dora's picture at Erik's in the cache's
-    // media folder. The next start moves it to the pictures, record and all.
+    // As an older ChatCube left it: Dora's picture and her file at Erik's in
+    // the cache's media folder. The next start moves the picture to the
+    // pictures and the file to the data's media folder, records and all.
     {
         const fs::path erikDir = base / "erik" / "erik";
-        const fs::path inMedia = erikDir / "media" / UltraCanvas::PathFromUtf8(thirdAtErik).filename();
-        fs::create_directories(inMedia.parent_path(), ec);
-        fs::rename(UltraCanvas::PathFromUtf8(thirdAtErik), inMedia, ec);
+        const fs::path legacy = base / "erik-cache" / "erik" / "media";
+        fs::create_directories(legacy, ec);
+        Store store;
+        std::string error;
+        CHECK(store.Open(UltraCanvas::PathToUtf8(erikDir / "direct.sqlite3"), "erik", error));
+        UltraIMMessage withFile;
+        for (const UltraIMMessage& m : store.Messages(dora.id, "", 50)) {
+            if (m.type == UltraIMMessageType::Image && !m.attachment.localPath.empty()) withFile = m;
+        }
+        const fs::path fileNow = UltraCanvas::PathFromUtf8(withFile.attachment.localPath);
+        CHECK(fileNow.parent_path() == erikDir / "media");
+        const fs::path pictureInCache = legacy / UltraCanvas::PathFromUtf8(thirdAtErik).filename();
+        const fs::path fileInCache = legacy / fileNow.filename();
+        fs::rename(UltraCanvas::PathFromUtf8(thirdAtErik), pictureInCache, ec);
         CHECK(!ec);
-        UltraDbConnectionConfig config;
-        config.name = "erik-raw";
-        config.driver = "sqlite";
-        config.database = UltraCanvas::PathToUtf8(erikDir / "direct.sqlite3");
-        CHECK(UltraDb_RegisterConnection(config));
-        CHECK(UltraDb_Exec("erik-raw", "UPDATE settings SET value=? WHERE key=?",
-                           {UltraCanvas::PathToUtf8(inMedia), "contact_picture/" + dora.id}));
-        CHECK(UltraDb_Exec("erik-raw", "DELETE FROM settings WHERE key='pictures_with_data'"));
-        UltraDb_CloseConnection("erik-raw");
+        fs::rename(fileNow, fileInCache, ec);
+        CHECK(!ec);
+        store.SetSetting("contact_picture/" + dora.id, UltraCanvas::PathToUtf8(pictureInCache));
+        store.SetSetting("pictures_with_data", "0");
+        UltraIMAttachment inCache = withFile.attachment;
+        inCache.localPath = UltraCanvas::PathToUtf8(fileInCache);
+        CHECK(store.UpdateAttachment(dora.id, withFile.clientMessageId, inCache));
+        store.SetSetting("media_with_data", "0");
+        store.Close();
 
         Events events;
         DirectProvider again("erik");
         UltraIMConfig erikConfig;
         erikConfig.dataDirectory = UltraCanvas::PathToUtf8(base / "erik");
+        erikConfig.cacheDirectory = UltraCanvas::PathToUtf8(base / "erik-cache");
         CHECK(again.Initialize(erikConfig, events.Sink()));
         std::vector<UltraIMConversation> chats;
         again.FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& list) { chats = list; });
@@ -1883,13 +1904,22 @@ void TestProfilePictureDelivery(const std::string& relayUrl, const fs::path& bas
         for (const auto& c : chats) {
             if (c.conversationId == dora.id) moved = c.avatarPath;
         }
-        CHECK(UltraCanvas::PathFromUtf8(moved).parent_path().filename() == "pictures");
+        CHECK(UltraCanvas::PathFromUtf8(moved).parent_path() == erikDir / "pictures");
         CHECK(ReadBytes(moved) == third);
-        CHECK(!fs::exists(inMedia));
+        std::vector<UltraIMMessage> history;
+        again.FetchMessages(dora.id, "", 50,
+                            [&](const UltraIMResult&, const std::vector<UltraIMMessage>& list) { history = list; });
+        std::string fileMoved;
+        for (const UltraIMMessage& m : history) {
+            if (m.clientMessageId == withFile.clientMessageId) fileMoved = m.attachment.localPath;
+        }
+        CHECK(UltraCanvas::PathFromUtf8(fileMoved) == erikDir / "media" / fileNow.filename());
+        CHECK(ReadBytes(fileMoved) == fileBytes);
+        CHECK(!fs::exists(legacy));
         again.Shutdown();
     }
     std::printf("  profile picture delivery: replaced, on a chat handed back, past a recipient the relay refuses, "
-                "asked for again when lost, kept with the data\n");
+                "asked for again when lost, kept with the data (a file too)\n");
 }
 #endif
 

@@ -302,8 +302,12 @@ soon as it is chosen, with the profile as it stands).
 
 ChatCube Direct keeps the pictures - the owner's and the contacts' - with its
 data (`<dataDirectory>/<provider>/pictures`), not in `cacheDirectory`, which
-a cleaner may empty: the owner's is the only copy there is. Those an older
-version left in the cache's `media` folder are moved at the first start. A
+a cleaner may empty: the owner's is the only copy there is. The files that
+arrived with messages (and their preview pictures) are kept with the data as
+well (`<dataDirectory>/<provider>/media`): the sender does not keep them for
+the receiver and the relay keeps nothing once delivered. What an older
+version left in `<cacheDirectory>/<provider>/media` is moved at the first
+start, and the messages' attachment paths with it. A
 message's `senderAvatarPath` names the file the sender had when the message
 was handed over; a host that keeps messages shows the sender's current
 picture from their conversation instead (ChatCube does), since the old file
@@ -881,7 +885,8 @@ process.
   again - at once, then twice more after a pause of half a minute, each with
   the next thing Telegram tells; after that the next update naming the
   picture asks afresh (TDLib names it only when it changes, so without this
-  the initials stayed until the next start). `SendImage` sends a local file as
+  the initials stayed until the next start). What is asked for while the
+  client is not open stays queued for the next pass. `SendImage` sends a local file as
   `inputMessagePhoto`, `SendVideo` as `inputMessageVideo` (with the caption),
   `SendFile` as `inputMessageDocument`; TDLib uploads it, the message goes out
   under the client id like a text, and the echo's attachment points at the

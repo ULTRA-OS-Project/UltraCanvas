@@ -41,6 +41,8 @@
 // app - UltraAuthenticator scans the QR code from this screen, any other
 // authenticator from a phone. Changing it asks for what protects it now.
 //
+// Version: 0.1.6 - ConnectionChanged: what the relay says (confirmed, recovery) read again when it is back;
+//                  while it cannot be reached the window says so instead of "offers no recovery"
 // Version: 0.1.5 - the picture is saved as soon as it is chosen or removed (SavePicture), not with Save
 //                  profile: chosen, it looked set while the main window and the contacts had none
 // Version: 0.1.4 - a save the relay refused or could not be reached for: the picture, stored all the same,
@@ -85,6 +87,10 @@ public:
     void Show(UltraCanvas::UltraCanvasWindowBase* host, UltraIMSignInProtection preset,
               const std::string& currentPassword);
     void Close();
+    // The network's connection came or went (the main window tells): an open
+    // window asks again what the relay says - which addresses are confirmed,
+    // whether it offers recovery - without touching what is being typed.
+    void ConnectionChanged();
 
     // After a save: what was saved, for the main window's status line and header.
     std::function<void(const std::string& text)> onSaved;

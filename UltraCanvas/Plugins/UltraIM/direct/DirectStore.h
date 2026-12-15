@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.1.6 - RewriteAttachmentPaths: the files of the messages kept, told where they were moved to
 // Version: 0.1.5 - HasOutbox: whether a copy with such an id still waits for a recipient
 // Version: 0.1.4 - EditText: a message changed by its sender, marked edited (schema 5)
 // Version: 0.1.3 - RemoveMessage, IsReadReported; what was deleted while still on its way (NoteDeleted, IsDeleted)
@@ -14,6 +15,7 @@
 #include "UltraIM/UltraIMTypes.h"
 
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -111,6 +113,11 @@ public:
     // Whether a copy whose id starts with `idPrefix` still waits for `recipient`
     // (the bodies are not read: a picture's is tens of kilobytes).
     bool HasOutbox(const std::string& idPrefix, const std::string& recipient);
+
+    // Every message's file and preview picture passed through `moved`, which
+    // answers where a path is now ("" or the same path: where it was); the
+    // rows that changed are written back. How many were.
+    int RewriteAttachmentPaths(const std::function<std::string(const std::string& path)>& moved);
 
     // ---- parts of a file on its way in -------------------------------------------
     // A file arrives in numbered parts (base64 text), each in its own sealed

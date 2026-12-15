@@ -24,6 +24,9 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.1.19 - the files that arrived (pictures, videos, documents and their previews) kept with the
+//                  data too (MediaPath: <data>/<provider>/media), moved there from the cache's media
+//                  folder at the first start, the messages' records with them (MoveMediaOutOfCache)
 // Version: 0.1.18 - the contacts and groups read again each time the relay's socket opens (RefreshContacts):
 //                  someone who added us while it was closed - at the start, before it was up - is not
 //                  missed; the profile pictures kept with the data, not in the cache (PicturePath,
@@ -74,6 +77,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -356,8 +360,17 @@ private:
     // ---- files ---------------------------------------------------------------------
     UltraIMResult SendMedia(const std::string& conversationId, const std::string& localPath, const std::string& caption,
                             UltraIMMessageType type, const UltraIMSendOptions& options);
-    // Where a file that arrived (or its preview picture) is kept.
+    // Where a file that arrived (or its preview picture) is kept: with the
+    // data (<data>/<provider>/media). The sender does not keep it for us and
+    // the relay keeps nothing once it is delivered, so the copy here is the
+    // only one - no cache, which is where it was until 0.1.19.
     std::string MediaPath(const std::string& fileId, const std::string& suffix) const;
+    // That older place - <cache>/<provider>/media - or an empty path when the
+    // host gave no cache directory (the files were with the data already).
+    std::filesystem::path LegacyMediaDir() const;
+    // Once, at the first start with 0.1.19: the files in the older place
+    // moved to the new one, and the messages that name them told.
+    void MoveMediaOutOfCache();
     // Where a profile picture is kept - the owner's and the contacts': with
     // the data (<data>/<provider>/pictures), not in the cache, which a
     // cleaner may empty and which held them until 0.1.18.
@@ -415,7 +428,8 @@ private:
     bool RemoveLocally(const std::string& conversationId, const std::string& clientId);
     // Whether its sender deleted an arriving message before it got here.
     bool IsDeletedBeforeArrival(const UltraIMMessage& message);
-    // Whether a path is one of the files this provider keeps (MediaPath).
+    // Whether a path is one of the files this provider keeps (MediaPath, or
+    // the older place while a file is still there).
     bool IsMediaFile(const std::string& path) const;
 
     // ---- outgoing ---------------------------------------------------------------

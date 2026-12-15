@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.1.12 - MediaPath with the data, MoveMediaOutOfCache: the files that arrived are no cache
 // Version: 0.1.11 - RefreshContacts: the contacts (and the groups) read again whenever the relay's socket
 //                  opens, so an add pushed while it was closed is not missed; PicturePath,
 //                  MovePicturesOutOfCache: the profile pictures kept with the data; PlausiblePhone as the
@@ -202,7 +203,9 @@ UltraIMResult DirectProvider::Initialize(const UltraIMConfig& config, UltraIMEve
     if (!store_.Open(UltraCanvas::PathToUtf8(dir / "direct.sqlite3"), providerId_, error))
         return UltraIMResult::Error(UltraIMResultCode::PluginError, "Cannot open the message store: " + error);
     storeOpen_ = true;
+    // The pictures first: they leave the media folder for one of their own.
     MovePicturesOutOfCache();
+    MoveMediaOutOfCache();
     vault_ = UltraVault::DeviceKeyVault(UltraCanvas::PathToUtf8(dir),
                                         {"direct.vault", "com.cloverleaf.chatcube." + providerId_ + "."});
 
@@ -2370,8 +2373,8 @@ UltraIMMessageType TypeOfKind(const std::string& kind) {
 
 std::string DirectProvider::MediaPath(const std::string& fileId, const std::string& suffix) const {
     namespace fs = std::filesystem;
-    const std::string base = config_.cacheDirectory.empty() ? config_.dataDirectory : config_.cacheDirectory;
-    const fs::path dir = UltraCanvas::PathFromUtf8(base) / UltraCanvas::PathFromUtf8(providerId_) / "media";
+    const fs::path dir = UltraCanvas::PathFromUtf8(config_.dataDirectory) / UltraCanvas::PathFromUtf8(providerId_) /
+                         "media";
     std::error_code ec;
     fs::create_directories(dir, ec);
     std::string name;
@@ -3097,7 +3100,55 @@ bool DirectProvider::IsMediaFile(const std::string& path) const {
     if (path.empty()) return false;
     namespace fs = std::filesystem;
     const fs::path media = UltraCanvas::PathFromUtf8(MediaPath("x", "")).parent_path();
-    return UltraCanvas::PathFromUtf8(path).parent_path().lexically_normal() == media.lexically_normal();
+    const fs::path parent = UltraCanvas::PathFromUtf8(path).parent_path().lexically_normal();
+    if (parent == media.lexically_normal()) return true;
+    const fs::path legacy = LegacyMediaDir();
+    return !legacy.empty() && parent == legacy.lexically_normal();
+}
+
+std::filesystem::path DirectProvider::LegacyMediaDir() const {
+    namespace fs = std::filesystem;
+    if (config_.cacheDirectory.empty()) return fs::path();
+    const fs::path legacy = UltraCanvas::PathFromUtf8(config_.cacheDirectory) / UltraCanvas::PathFromUtf8(providerId_) /
+                            "media";
+    const fs::path media = UltraCanvas::PathFromUtf8(MediaPath("x", "")).parent_path();
+    return legacy.lexically_normal() == media.lexically_normal() ? fs::path() : legacy;
+}
+
+void DirectProvider::MoveMediaOutOfCache() {
+    namespace fs = std::filesystem;
+    if (store_.GetSetting("media_with_data") == "1") return;
+    const fs::path legacy = LegacyMediaDir();
+    std::error_code ec;
+    if (!legacy.empty() && fs::is_directory(legacy, ec)) {
+        const fs::path media = UltraCanvas::PathFromUtf8(MediaPath("x", "")).parent_path();
+        for (fs::directory_iterator it(legacy, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code step;
+            if (!it->is_regular_file(step)) continue;
+            const fs::path target = media / it->path().filename();
+            fs::rename(it->path(), target, step);
+            if (step) {
+                // Another volume: a copy, then the original goes. One that
+                // cannot be copied stays where it is, and its message with it.
+                step.clear();
+                fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing, step);
+                if (step) continue;
+                fs::remove(it->path(), step);
+            }
+        }
+        // The messages that name a file moved: told where it is now.
+        const fs::path from = legacy.lexically_normal();
+        store_.RewriteAttachmentPaths([&from, &media](const std::string& path) {
+            const fs::path was = UltraCanvas::PathFromUtf8(path);
+            if (was.parent_path().lexically_normal() != from) return std::string();
+            const fs::path now = media / was.filename();
+            std::error_code there;
+            return fs::is_regular_file(now, there) ? UltraCanvas::PathToUtf8(now) : std::string();
+        });
+        ec.clear();
+        fs::remove(legacy, ec);     // when empty
+    }
+    store_.SetSetting("media_with_data", "1");
 }
 
 std::string DirectProvider::PicturePath(const std::string& name, const std::string& suffix) const {

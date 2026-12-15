@@ -78,7 +78,8 @@ a back arrow. Building, packaging and what is not there yet:
    e-mail address or phone number saved with it: the window then says so.
    The pictures - yours and your contacts' - are kept with ChatCube's data
    (`direct/pictures` in the data folder), not in its cache, so emptying the
-   cache does not take them; in a group, someone's messages show the picture
+   cache does not take them, and so are the photos, videos and files your
+   ChatCube contacts sent you (`direct/media`): nobody else keeps a copy; in a group, someone's messages show the picture
    they have now. The phone number is taken as the relay takes it: `+`, the
    country code, 7 to 15 digits, 24 characters after the `+` at most.
    Changing the protection asks for what protects it now (the current

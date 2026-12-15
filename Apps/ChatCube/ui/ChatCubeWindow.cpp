@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.28 - Edit profile is told when ChatCube's own connection comes or goes (ConnectionChanged)
 // Version: 0.3.27 - a sender's picture beside a group message follows the chat list (senderPicture): the
 //                   messages of someone who changed their picture showed their initials until the
 //                   chat was opened again
@@ -6166,7 +6167,11 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
         return;
     // A network connected or gone: its row above the chat list, and what
     // "Add messenger" still offers.
-    if (e.type == UltraIMEventType::ConnectionStateChange) UpdateNetworkRows();
+    if (e.type == UltraIMEventType::ConnectionStateChange) {
+        UpdateNetworkRows();
+        // Edit profile, when open, reads again what the relay says.
+        if (e.providerId == providerId_) profileWindow_->ConnectionChanged();
+    }
     if (OnAccountEvent(e) || OnSignalEvent(e)) return;
     const bool matrix = e.providerId == matrixProviderId_;
     const bool mastodon = e.providerId == mastodonProviderId_;

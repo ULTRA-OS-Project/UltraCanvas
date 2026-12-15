@@ -1,5 +1,7 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.7 - FlushDownloads takes nothing off its queues while the client is not open: what was
+//                  asked for then was dropped; a new session starts with no file of the last one's
 // Version: 0.2.6 - OnDownloadFailed: a profile picture's download that failed is tried again - at once,
 //                  then twice more with the next pass (FlushDownloads) after a pause; after that its
 //                  user or chat forgets the file, so the next update that names it asks again
@@ -797,6 +799,11 @@ void TelegramProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResu
         testDc_ = credentials.server == "test" || (credentials.server.empty() && phone.empty() && storedTest);
         phone_ = phone.empty() ? storedPhone : phone;
         qrSignIn_ = qr;
+        // TDLib numbers its files per session: none of the last one's is
+        // asked of this one.
+        downloadQueue_.clear();
+        fileUses_.clear();
+        avatarRetries_.clear();
         authStep_ = UltraIMAuthStep::Idle;
         authHint_.clear();
         ready_ = false;
@@ -1377,6 +1384,11 @@ void TelegramProvider::FlushDownloads() {
     std::vector<std::pair<int32_t, int32_t>> queue;
     std::vector<int64_t> groups;
     std::vector<int64_t> supergroups;
+    // Not open (yet, or any more): nothing is taken off the queues, so what
+    // was asked for goes with the next pass instead of being lost. (Closing
+    // the client empties them; a new session starts them empty.)
+    std::shared_ptr<TdClient> client = Client();
+    if (!client->IsOpen()) return;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         // The profile pictures whose time to be asked for again has come.
@@ -1392,8 +1404,6 @@ void TelegramProvider::FlushDownloads() {
         supergroups.swap(supergroupQueue_);
     }
     if (queue.empty() && groups.empty() && supergroups.empty()) return;
-    std::shared_ptr<TdClient> client = Client();
-    if (!client->IsOpen()) return;
     std::sort(supergroups.begin(), supergroups.end());
     supergroups.erase(std::unique(supergroups.begin(), supergroups.end()), supergroups.end());
     for (const int64_t supergroupId : supergroups) {
