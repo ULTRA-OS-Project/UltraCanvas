@@ -607,7 +607,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Здесь Windows выключает Wi-Fi только из собственных настроек.",
   "Windows switches Wi-Fi on only from its own settings here.": "Здесь Windows включает Wi-Fi только из собственных настроек.",
   "Windows' settings did not open.": "Настройки Windows не открылись.",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "Собственным настройкам Windows в этой версии Windows нужен Explorer: без него приложение из Microsoft Store не может показать своё окно.",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Приложениям из Microsoft Store, включая собственные «Настройки» Windows, в этой версии Windows нужен Explorer: без него они не могут показать окно.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Слова размером по их весу. Читает слова и столбец чисел.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Работа на каждом этапе во времени, в виде полос. Читает периоды, затем столбец чисел на этап.",
   "Chart properties": "Свойства диаграммы",

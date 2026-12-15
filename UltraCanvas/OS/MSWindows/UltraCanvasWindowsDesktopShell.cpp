@@ -56,6 +56,10 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.14.0 - LaunchPackagedApplication fails with the reason for a
+//                  Store application whose frame nobody would draw (no one
+//                  at the shell window, and its manifest makes it no desktop
+//                  program), instead of reporting a start that shows nothing
 // Version: 1.13.0 - LaunchPackageProgram: from an MSIX package a program of the
 //                  package starts as the application the manifest declares for it
 // Version: 1.13.0 - CanOpenDisplaySettings is false, and OpenDisplaySettings
@@ -1203,8 +1207,8 @@ bool StoreApplicationsCanShow() {
 }
 
 std::string StoreApplicationsUnavailableReason() {
-    return Tr("Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application "
-              "cannot show its window.");
+    return Tr("Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: "
+              "without it they cannot show a window.");
 }
 
 } // namespace Win32
@@ -2010,6 +2014,19 @@ std::string AppUserModelIdIconFile(const std::string& appUserModelId, int size) 
 bool LaunchPackagedApplication(const std::string& appUserModelId, std::string& error) {
     ComScope com;
     const std::wstring id = Widen(appUserModelId);
+    // With no one at the shell window a Store application proper is started
+    // into a frame nobody draws: the activation, or the Applications folder
+    // after it, reports a start and nothing shows. A packaged desktop program
+    // (Windows Terminal) has a window of its own and starts as ever, and so
+    // does a desktop program's id, which names no package. The manifest says
+    // which it is; one it does not say it for is tried.
+    const bool noHost = !Win32::StoreApplicationsCanShow();
+    const WindowsPackage::ApplicationKind kind =
+        noHost ? WindowsPackage::KindOfApplication(id) : WindowsPackage::ApplicationKind::Unknown;
+    if (kind == WindowsPackage::ApplicationKind::Hosted) {
+        error = Win32::StoreApplicationsUnavailableReason();
+        return false;
+    }
     IApplicationActivationManager* manager = nullptr;
     HRESULT hr = CoCreateInstance(kClsidApplicationActivationManager, nullptr, CLSCTX_LOCAL_SERVER,
                                   __uuidof(IApplicationActivationManager), reinterpret_cast<void**>(&manager));
@@ -2018,6 +2035,17 @@ bool LaunchPackagedApplication(const std::string& appUserModelId, std::string& e
         hr = manager->ActivateApplication(id.c_str(), nullptr, AO_NONE, &processId);
         Release(manager);
         if (SUCCEEDED(hr)) return true;
+    }
+    // A package's application of a kind its manifest did not tell, refused
+    // while no one could draw it: the Applications folder below would run
+    // the same activation and call it started.
+    if (noHost && kind == WindowsPackage::ApplicationKind::Unknown && id.find(L'!') != std::wstring::npos) {
+        char code[16] = {};
+        std::snprintf(code, sizeof code, "0x%08lX", static_cast<unsigned long>(hr));
+        debugOutput << "UltraCanvas: " << appUserModelId << " was not activated (" << code
+                    << ") and no one holds the shell window" << std::endl;
+        error = Win32::StoreApplicationsUnavailableReason();
+        return false;
     }
     // The shell's own way in: the Applications folder's item, opened.
     const std::wstring item = L"shell:AppsFolder\\" + id;

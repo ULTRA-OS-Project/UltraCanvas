@@ -612,7 +612,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "כאן Windows מכבה את Wi-Fi רק מההגדרות שלו.",
   "Windows switches Wi-Fi on only from its own settings here.": "כאן Windows מפעיל את Wi-Fi רק מההגדרות שלו.",
   "Windows' settings did not open.": "ההגדרות של Windows לא נפתחו.",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "ההגדרות של Windows עצמה זקוקות ל-Explorer ב-Windows הזו: בלעדיו, יישום מ-Microsoft Store אינו יכול להציג את החלון שלו.",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "יישומי Microsoft Store, ובהם ההגדרות של Windows עצמה, זקוקים ל-Explorer ב-Windows הזו: בלעדיו הם אינם יכולים להציג חלון.",
   "Words sized by their weight. Reads the words and a column of numbers.": "מילים בגודל לפי משקלן. קורא את המילים ועמודת מספרים.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "העבודה בכל שלב לאורך זמן, כרצועות. קורא את התקופות, ואז עמודת מספרים לכל שלב.",
   "Chart properties": "מאפייני תרשים",

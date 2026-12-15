@@ -602,7 +602,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Tässä Windows kytkee Wi-Fin pois päältä vain omista asetuksistaan.",
   "Windows switches Wi-Fi on only from its own settings here.": "Tässä Windows kytkee Wi-Fin päälle vain omista asetuksistaan.",
   "Windows' settings did not open.": "Windowsin asetukset eivät avautuneet.",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "Windowsin omat asetukset tarvitsevat tässä Windowsissa Explorerin: ilman sitä Microsoft Store -sovellus ei voi näyttää ikkunaansa.",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Microsoft Store -sovellukset, niiden joukossa Windowsin omat Asetukset, tarvitsevat tässä Windowsissa Explorerin: ilman sitä ne eivät voi näyttää ikkunaa.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Sanat painonsa kokoisina. Lukee sanat ja lukusarakkeen.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Työ kussakin vaiheessa ajan yli, kaistoina. Lukee jaksot, sitten lukusarakkeen vaihetta kohden.",
   "Chart properties": "Kaavion ominaisuudet",

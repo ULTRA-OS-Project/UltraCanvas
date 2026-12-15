@@ -607,7 +607,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Aici Windows oprește Wi-Fi doar din propriile setări.",
   "Windows switches Wi-Fi on only from its own settings here.": "Aici Windows pornește Wi-Fi doar din propriile setări.",
   "Windows' settings did not open.": "Setările Windows nu s-au deschis.",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "Setările proprii ale Windows au nevoie de Explorer pe acest Windows: fără el, o aplicație din Microsoft Store nu își poate afișa fereastra.",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Aplicațiile din Microsoft Store, printre care și Setările proprii ale Windows, au nevoie de Explorer pe acest Windows: fără el, nu pot afișa nicio fereastră.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Cuvinte dimensionate după greutatea lor. Citește cuvintele și o coloană de numere.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Munca în fiecare etapă în timp, ca benzi. Citește perioadele, apoi o coloană de numere pe etapă.",
   "Chart properties": "Proprietățile diagramei",

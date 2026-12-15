@@ -652,7 +652,10 @@ part of Windows that Explorer normally brings up.
   (Ctrl+Shift+Esc, **Run new task**, `control`), or choose **UltraDesktop
   beside Explorer** if you need Windows Settings. UltraDesktop leaves out
   what would open nothing there: **Display settings...** on the wallpaper's
-  menu, and **System settings** on the Wi-Fi and Bluetooth panels.
+  menu, and **System settings** on the Wi-Fi and Bluetooth panels. If you
+  choose a Store app in **Applications**, the window tells you why it could
+  not start. Programs that only came through the Store but are ordinary
+  desktop programs, such as Windows Terminal, start as usual.
 
 **The safety net.** At sign-in Windows starts *UltraCanvasShellGuard*, which
 then starts UltraDesktop. It makes sure your screen is never left empty:

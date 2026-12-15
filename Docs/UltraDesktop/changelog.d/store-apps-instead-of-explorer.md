@@ -10,3 +10,8 @@
   settings* on the Wi-Fi and Bluetooth panels are left out there (framework
   changelog, *the links into Settings are no longer offered where Settings
   cannot open*).
+- **Instead of Explorer on Windows 10, a Store app chosen in Applications
+  says why it could not start** instead of seeming to start and showing
+  nothing; packaged desktop programs such as Windows Terminal start as ever
+  (framework changelog, *a Store application that nobody would draw is not
+  started*).

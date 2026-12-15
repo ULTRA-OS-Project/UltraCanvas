@@ -602,7 +602,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Windows schakelt Wi-Fi hier alleen uit vanuit zijn eigen instellingen.",
   "Windows switches Wi-Fi on only from its own settings here.": "Windows schakelt Wi-Fi hier alleen in vanuit zijn eigen instellingen.",
   "Windows' settings did not open.": "De instellingen van Windows zijn niet geopend.",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "De eigen instellingen van Windows hebben op deze Windows Explorer nodig: zonder Explorer kan een Microsoft Store-app zijn venster niet tonen.",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Microsoft Store-apps, waaronder de eigen Instellingen van Windows, hebben op deze Windows Explorer nodig: zonder Explorer kunnen ze geen venster tonen.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Woorden op grootte naar hun gewicht. Leest de woorden en een kolom getallen.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Werk in elke fase in de tijd, als banden. Leest de perioden, daarna een kolom getallen per fase.",
   "Chart properties": "Grafiekeigenschappen",

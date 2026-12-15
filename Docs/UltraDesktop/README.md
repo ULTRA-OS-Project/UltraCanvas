@@ -990,7 +990,10 @@ window that never shows (error `0x80040900`, or a splash screen that stays):
   for Settings itself, run UltraDesktop beside Explorer. UltraDesktop does
   not offer what would open nothing: the wallpaper menu has no *Display
   settings...*, and the Wi-Fi and Bluetooth panels no *System settings*
-  button.
+  button. A Store app chosen in the Applications window is not started
+  into nothing either: the window says why it could not start. Packaged
+  desktop programs (Windows Terminal) are no Store apps in this sense and
+  start as ever.
 
 The log says which it was (*started ShellAppRuntime, which holds the shell
 window after … ms* or *this Windows has no ShellAppRuntime.exe*). Two `DWORD`

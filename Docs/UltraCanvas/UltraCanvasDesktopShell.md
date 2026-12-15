@@ -259,8 +259,15 @@ supplies. On Windows 10 nobody holds the shell window while the desktop runs
 instead of Explorer, and the calls that would open Settings say so:
 `CanOpenDisplaySettings()` and `UltraCanvasWireless::HasSystemSettings()` are
 false, and `OpenDisplaySettings` / `OpenSystemSettings` fail with the reason.
-`LaunchApplication` of a Store application still reports success there and
-shows nothing.
+So does `LaunchApplication` (and `OpenApplication`) for a Store application
+proper - one whose installed manifest gives it a class of its own as entry
+point or a start page (Settings, Calculator), which sits in a frame the shell's
+host draws. A packaged desktop program (`EntryPoint="Windows.FullTrustApplication"`,
+or a `uap10:RuntimeBehavior` such as `packagedClassicApp`: Windows Terminal, a
+Windows App SDK application) has a window of its own and starts as ever, and
+so does a desktop program's AppUserModelID. An application whose manifest
+cannot be read is tried, and refused with the same reason when the activation
+fails.
 
 ### The notification area
 

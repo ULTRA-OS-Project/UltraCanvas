@@ -602,7 +602,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Här stänger Windows bara av Wi-Fi från sina egna inställningar.",
   "Windows switches Wi-Fi on only from its own settings here.": "Här slår Windows bara på Wi-Fi från sina egna inställningar.",
   "Windows' settings did not open.": "Windows inställningar öppnades inte.",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "Windows egna inställningar behöver Explorer på den här Windows-versionen: utan den kan en Microsoft Store-app inte visa sitt fönster.",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Microsoft Store-appar, däribland Windows egna Inställningar, behöver Explorer på den här Windows-versionen: utan den kan de inte visa något fönster.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Ord i storlek efter sin vikt. Läser orden och en kolumn med tal.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Arbete i varje steg över tid, som band. Läser perioderna, sedan en kolumn med tal per steg.",
   "Chart properties": "Diagramegenskaper",

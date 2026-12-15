@@ -597,7 +597,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "ここでは、Wi-Fi をオフにできるのは Windows 側の設定からのみです。",
   "Windows switches Wi-Fi on only from its own settings here.": "ここでは、Wi-Fi をオンにできるのは Windows 側の設定からのみです。",
   "Windows' settings did not open.": "Windows の設定を開けませんでした。",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "Windows 自体の設定には、この Windows では Explorer が必要です。Explorer がないと、Microsoft Store アプリはウィンドウを表示できません。",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Microsoft Store アプリ（Windows 自体の「設定」を含む）には、この Windows では Explorer が必要です。Explorer がないと、ウィンドウを表示できません。",
   "Words sized by their weight. Reads the words and a column of numbers.": "重みに応じた大きさの単語。単語と数値の列を読み取ります。",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "各段階の作業量の推移を帯で表示します。期間、続いて段階ごとの数値の列を読み取ります。",
   "Chart properties": "グラフのプロパティ",

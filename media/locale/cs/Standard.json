@@ -607,7 +607,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Systém Windows zde vypíná Wi-Fi jen z vlastního nastavení.",
   "Windows switches Wi-Fi on only from its own settings here.": "Systém Windows zde zapíná Wi-Fi jen z vlastního nastavení.",
   "Windows' settings did not open.": "Nastavení Windows se neotevřelo.",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "Vlastní nastavení Windows potřebuje v tomto systému Windows Explorer: bez něj aplikace z Microsoft Storu nemůže zobrazit své okno.",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Aplikace z Microsoft Storu, mezi nimi i vlastní Nastavení Windows, potřebují v tomto systému Windows Explorer: bez něj nemohou zobrazit okno.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Slova velká podle své váhy. Čte slova a sloupec čísel.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Práce v každé fázi v čase, jako pásy. Čte období, pak sloupec čísel pro každou fázi.",
   "Chart properties": "Vlastnosti grafu",

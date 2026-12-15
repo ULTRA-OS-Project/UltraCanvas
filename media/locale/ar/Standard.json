@@ -622,7 +622,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Windows لا يوقف Wi-Fi هنا إلا من إعداداته الخاصة.",
   "Windows switches Wi-Fi on only from its own settings here.": "Windows لا يشغّل Wi-Fi هنا إلا من إعداداته الخاصة.",
   "Windows' settings did not open.": "لم تُفتح إعدادات Windows.",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "إعدادات Windows نفسها تحتاج إلى Explorer على هذا الإصدار من Windows: بدونه لا يستطيع تطبيق من Microsoft Store إظهار نافذته.",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "تطبيقات Microsoft Store، ومنها إعدادات Windows نفسها، تحتاج إلى Explorer على هذا الإصدار من Windows: بدونه لا تستطيع إظهار نافذة.",
   "Words sized by their weight. Reads the words and a column of numbers.": "كلمات بحجم يتبع وزنها. يقرأ الكلمات وعمودًا من الأرقام.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "العمل في كل مرحلة عبر الزمن، على شكل أشرطة. يقرأ الفترات، ثم عمودًا من الأرقام لكل مرحلة.",
   "Chart properties": "خصائص المخطط",

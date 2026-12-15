@@ -602,7 +602,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Aqui, o Windows só desliga o Wi-Fi a partir das suas próprias definições.",
   "Windows switches Wi-Fi on only from its own settings here.": "Aqui, o Windows só liga o Wi-Fi a partir das suas próprias definições.",
   "Windows' settings did not open.": "As definições do Windows não abriram.",
-  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "As definições do próprio Windows precisam do Explorer neste Windows: sem ele, uma aplicação da Microsoft Store não consegue mostrar a sua janela.",
+  "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "As aplicações da Microsoft Store, entre elas as Definições do próprio Windows, precisam do Explorer neste Windows: sem ele, não conseguem mostrar uma janela.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Palavras dimensionadas pelo seu peso. Lê as palavras e uma coluna de números.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "O trabalho em cada etapa ao longo do tempo, em faixas. Lê os períodos e depois uma coluna de números por etapa.",
   "Chart properties": "Propriedades do gráfico",
