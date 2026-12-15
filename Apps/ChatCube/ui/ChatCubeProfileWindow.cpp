@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
+// Version: 0.1.5 - PictureAfterFailedSave: a picture stored by a save that then failed (the relay out of
+//                  reach, or refusing the rest) is shown as saved and told to the main window, which kept
+//                  the logo beside the ID until the next start
 // Version: 0.1.4 - the profile picture: UltraCanvasProfilePictureEditor at the head of the card, kept under
 //                  32 KiB, sent with Save profile (UltraIMAccountProfile::pictureChanged)
 // Version: 0.1.3 - follows a change of the look while open (OnLook, SetInk); the scroll bar and the
@@ -8,7 +11,7 @@
 //                  by an e-mailed link, on once the address is confirmed
 // Version: 0.1.1 - confirming the e-mail and phone with the relay's codes; account recovery on or off
 // Version: 0.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeProfileWindow.h"
@@ -446,15 +449,36 @@ void ChatCubeProfileWindow::Refresh() {
         if (!window_ || !r) return;
         profile_ = p;
         // After a save the network's own copy is shown; the staged one goes.
-        if (!pictureChanged_ && p.pictureSupported && p.picturePath != picture_->GetPicturePath()) {
-            const std::string staged = picture_->GetPicturePath();
-            picture_->SetPicturePath(p.picturePath);
-            std::error_code ec;
-            if (!staged.empty() && PathFromUtf8(staged).parent_path() == PictureStaging())
-                std::filesystem::remove(PathFromUtf8(staged), ec);
-        }
+        if (!pictureChanged_) ShowStoredPicture(p);
         UpdateVerification();
         UpdateRecovery();
+    });
+}
+
+void ChatCubeProfileWindow::ShowStoredPicture(const UltraIMAccountProfile& stored) {
+    if (!stored.pictureSupported || stored.picturePath == picture_->GetPicturePath()) return;
+    const std::string staged = picture_->GetPicturePath();
+    picture_->SetPicturePath(stored.picturePath);
+    std::error_code ec;
+    if (!staged.empty() && PathFromUtf8(staged).parent_path() == PictureStaging())
+        std::filesystem::remove(PathFromUtf8(staged), ec);
+}
+
+void ChatCubeProfileWindow::PictureAfterFailedSave(const std::string& error) {
+    // What the provider had before this save (Load, Refresh).
+    const std::string before = profile_.picturePath;
+    UltraIM_FetchAccountProfile(providerId_, [this, before, error](const UltraIMResult& r,
+                                                                   const UltraIMAccountProfile& p) {
+        if (!window_ || !r || p.picturePath == before) return;      // not taken: still to save
+        profile_ = p;
+        pictureChanged_ = false;
+        stagedPicture_.clear();
+        ShowStoredPicture(p);
+        SetProfileStatus(p.picturePath.empty()
+                             ? TrF("Your picture is removed, and your contacts are told. The rest could not be saved: {0}", error)
+                             : TrF("Your picture is saved and goes to your contacts. The rest could not be saved: {0}", error),
+                         true);
+        if (onProfileChanged) onProfileChanged(p);
     });
 }
 
@@ -645,6 +669,7 @@ void ChatCubeProfileWindow::SaveProfile() {
         saveProfile_->SetDisabled(false);
         if (!r) {
             SetProfileStatus(r.message, true);
+            if (profile.pictureChanged) PictureAfterFailedSave(r.message);
             return;
         }
         if (profile.pictureChanged) {

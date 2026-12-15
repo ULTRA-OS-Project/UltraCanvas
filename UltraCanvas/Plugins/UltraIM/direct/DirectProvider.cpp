@@ -1,5 +1,9 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.1.10 - the profile picture checked for: a copy counts as sent once it has left (NotePictureLeft),
+//                  "pv" on what is written and "picture-request" for a newer or lost one (CheckContactPicture,
+//                  HandlePictureRequest); a conversation handed back by AddContact has its picture; a request
+//                  the relay refuses is split (Attempt::relaySplit), one bad copy no longer drops the rest
 // Version: 0.1.9 - SignOut sets Disconnected before it answers the pending contact adds, outside the lock
 // Version: 0.1.8 - the profile picture: SetOwnPicture, SharePicture, HandlePictureBody; the contacts' pictures
 //                  filled in on every conversation and message the host is given
@@ -12,7 +16,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -210,7 +214,25 @@ UltraIMResult DirectProvider::Initialize(const UltraIMConfig& config, UltraIMEve
         event.providerId = providerId_;
         Emit(event);
     };
-    links_.onOpen = [this](const std::string&) { Wake(); };
+    links_.onOpen = [this](const std::string& peer) {
+        // Reachable directly: a picture the relay would not take for them
+        // (someone on the local network only) can go now.
+        bool refused = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const std::string theirs = peer + "|";
+            for (auto it = pictureRefused_.begin(); it != pictureRefused_.end();) {
+                if (it->compare(0, theirs.size(), theirs) == 0) {
+                    it = pictureRefused_.erase(it);
+                    refused = true;
+                } else {
+                    ++it;
+                }
+            }
+        }
+        if (refused) SharePictureWith(peer);
+        Wake();
+    };
     links_.onMessage = [this](const std::string& peer, const std::string& text) { OnLinkMessage(peer, text); };
     links_.onClosed = [this](const std::string& peer) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -686,7 +708,9 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
     }
     relay->Request("PUT", "/v1/profile", &body, [onDone](const RelayResponse& r) {
         if (!onDone) return;
-        onDone(r.Ok() ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
+        // Out of reach (no answer at all) is no refusal: the profile is
+        // stored here, and the next sign-in sends it - as with no session.
+        onDone(r.Ok() || r.status == 0 ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
     });
 }
 
@@ -1169,6 +1193,9 @@ void DirectProvider::SignOut() {
         attempts_.clear();
         presence_.clear();
         lanKeys_.clear();
+        pictureRefused_.clear();
+        pictureAsked_.clear();
+        pictureRequestedMs_.clear();
         unanswered.swap(pendingAdds_);
     }
     keyRing_.Clear();
@@ -1366,7 +1393,12 @@ UltraIMConversation DirectProvider::EnsureDirectConversation(const std::string& 
     // someone who only wrote to us does not.
     SharePictureWith(userId);
     UltraIMConversation conversation;
-    if (store_.GetConversation(userId, conversation)) return conversation;
+    if (store_.GetConversation(userId, conversation)) {
+        // Handed back to whoever asked (AddContact), not through Emit: with
+        // the contact's picture, or the host's row for it loses its own.
+        FillPictures(conversation);
+        return conversation;
+    }
     StoredContact contact;
     store_.GetContact(userId, contact);
     conversation.conversationId = userId;
@@ -1383,6 +1415,7 @@ UltraIMConversation DirectProvider::EnsureDirectConversation(const std::string& 
     event.conversationId = userId;
     event.conversation = conversation;
     Emit(event);
+    FillPictures(conversation);
     return conversation;
 }
 
@@ -2078,6 +2111,7 @@ void DirectProvider::OnLinkMessage(const std::string& peerId, const std::string&
             attempts_.erase(AttemptKey(id, peerId));
         }
         NotePartLeft(id);
+        NotePictureLeft(id, peerId);
         MarkDelivered(peerId, id, UltraIMDeliveryStatus::Delivered);
     } else if (t == "typing") {
         UltraIMEvent event;
@@ -2127,6 +2161,8 @@ void DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t re
 
 void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body) {
     const std::string type = body["type"].GetString();
+    // What they write says which picture of theirs is current ("pv").
+    CheckContactPicture(envelope.from, body["pv"].GetString());
     if (type == "receipt") {
         const UltraIMDeliveryStatus status = body["status"].GetString() == "read"
                                                  ? UltraIMDeliveryStatus::Read
@@ -2152,6 +2188,10 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
     }
     if (type == "picture") {
         HandlePictureBody(envelope, body);
+        return;
+    }
+    if (type == "picture-request") {
+        HandlePictureRequest(envelope);
         return;
     }
     if (type != "text") return;
@@ -2318,6 +2358,12 @@ std::string DirectProvider::MediaPath(const std::string& fileId, const std::stri
 // sealed until the contact is back - the relay never has it in the clear and
 // keeps nothing once it is delivered. A contact keeps the newest version it
 // was sent; one that only wrote to us is sent none.
+//
+// A copy counts as sent once it has left - the relay took it, or the
+// contact's link acknowledged it - not when it is queued: one the relay
+// refuses is queued again the next session. And every message says which
+// version its sender has ("pv"), so a contact that missed one, or whose file
+// of it is gone, asks ("picture-request") and is sent it again.
 
 namespace {
 
@@ -2349,6 +2395,24 @@ void RemoveMediaFile(const std::string& path) {
     std::error_code ec;
     std::filesystem::remove(UltraCanvas::PathFromUtf8(path), ec);
 }
+
+// A picture's copy in the outbox: "p-<version>-<unique>", so what happens to
+// it (left, refused) can be told for that version. ("p-<unique>", from
+// before the version was in it, names none.)
+std::string PictureOutboxPrefix(const std::string& version) {
+    return "p-" + version + "-";
+}
+
+std::string PictureVersionOfOutboxId(const std::string& outboxId) {
+    if (outboxId.rfind("p-", 0) != 0) return std::string();
+    const size_t dash = outboxId.find('-', 2);
+    if (dash == std::string::npos || dash == 2) return std::string();
+    const std::string version = outboxId.substr(2, dash - 2);
+    return VersionNumber(version) > 0 ? version : std::string();
+}
+
+// A contact that asks for the picture again is answered this often at most.
+constexpr int64_t kPictureRequestGapMs = 60 * 1000;
 
 } // namespace
 
@@ -2387,14 +2451,20 @@ bool DirectProvider::SetOwnPicture(const std::string& path, UltraIMResult& error
     return true;
 }
 
-void DirectProvider::SharePictureWith(const std::string& userId) {
+void DirectProvider::SharePictureWith(const std::string& userId, bool wake) {
     if (userId.empty() || userId == identity_.userId || !identity_.IsValid()) return;
     const std::string version = store_.GetSetting("picture_version");
     if (version.empty()) return;                        // never set: nothing to tell
+    // Once per version: one that has left, one waiting in the outbox, and
+    // one the relay would not take this session are not queued again.
+    if (store_.GetSetting("picture_sent/" + userId) == version) return;
     StoredContact contact;
     if (!store_.GetContact(userId, contact)) return;    // contacts only
-    const std::string sentKey = "picture_sent/" + userId;
-    if (store_.GetSetting(sentKey) == version) return;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (pictureRefused_.count(userId + "|" + version) > 0) return;
+    }
+    if (store_.HasOutbox(PictureOutboxPrefix(version), userId)) return;
     JSONValue body = JSONValue::MakeObject();
     body.Set("type", JSONValue("picture"));
     body.Set("version", JSONValue(version));
@@ -2405,24 +2475,89 @@ void DirectProvider::SharePictureWith(const std::string& userId) {
         body.Set("data", JSONValue(Base64(bytes)));
     }
     // Into the outbox: delivered like a message, the relay's queue holding
-    // it for someone away.
-    QueueBody(kDirectConversation, {userId}, "p-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(body),
-              NowMs());
-    store_.SetSetting(sentKey, version);
+    // it for someone away. It counts as sent when it has left (NotePictureLeft).
+    QueueBody(kDirectConversation, {userId}, PictureOutboxPrefix(version) + UltraIM_NewClientMessageId(),
+              UltraCanvas::JSON::Serialize(body), NowMs(), wake);
+}
+
+void DirectProvider::NotePictureLeft(const std::string& outboxId, const std::string& recipient) {
+    const std::string version = PictureVersionOfOutboxId(outboxId);
+    if (version.empty() || recipient.empty()) return;
+    // Forward only: an older copy leaving late does not undo a newer one.
+    const std::string sentKey = "picture_sent/" + recipient;
+    if (VersionNumber(version) > VersionNumber(store_.GetSetting(sentKey))) store_.SetSetting(sentKey, version);
+}
+
+void DirectProvider::NotePictureRefused(const std::string& outboxId, const std::string& recipient) {
+    const std::string version = PictureVersionOfOutboxId(outboxId);
+    if (version.empty() || recipient.empty()) return;
+    std::lock_guard<std::mutex> lock(mutex_);
+    pictureRefused_.insert(recipient + "|" + version);
 }
 
 void DirectProvider::SharePicture() {
-    for (const auto& c : store_.ListContacts()) SharePictureWith(c.userId);
+    // All of them queued, then one pass: the copies for those away go to
+    // the relay in one request, not one each.
+    for (const auto& c : store_.ListContacts()) SharePictureWith(c.userId, false);
+    Wake();
+}
+
+bool DirectProvider::ContactPictureMissing(const std::string& userId) {
+    const std::string path = store_.GetSetting("contact_picture/" + userId);
+    if (path.empty()) return false;
+    std::error_code ec;
+    return !std::filesystem::exists(UltraCanvas::PathFromUtf8(path), ec);
+}
+
+void DirectProvider::CheckContactPicture(const std::string& from, const std::string& theirVersion) {
+    const int64_t theirs = VersionNumber(theirVersion);
+    if (theirs <= 0 || from.empty() || from == identity_.userId) return;
+    const int64_t ours = VersionNumber(store_.GetSetting("contact_picture_version/" + from));
+    // Theirs is newer than what we were sent, or it is the one we were sent
+    // and its file is no longer here (a cache emptied, a disk restored).
+    if (theirs < ours || (theirs == ours && !ContactPictureMissing(from))) return;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!pictureAsked_.insert(from + "|" + theirVersion).second) return;    // once a session
+    }
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("type", JSONValue("picture-request"));
+    QueueBody(kDirectConversation, {from}, "q-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(body),
+              NowMs());
+}
+
+void DirectProvider::HandlePictureRequest(const Envelope& envelope) {
+    const std::string& from = envelope.from;
+    StoredContact contact;
+    if (from.empty() || from == identity_.userId || !store_.GetContact(from, contact)) return;
+    const int64_t now = NowMs();
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        int64_t& last = pictureRequestedMs_[from];
+        if (last != 0 && now - last < kPictureRequestGapMs) return;
+        last = now;
+        const std::string theirs = from + "|";
+        for (auto it = pictureRefused_.begin(); it != pictureRefused_.end();) {
+            if (it->compare(0, theirs.size(), theirs) == 0) it = pictureRefused_.erase(it);
+            else ++it;
+        }
+    }
+    // They do not have what was sent: sent again (unless a copy still waits).
+    store_.SetSetting("picture_sent/" + from, std::string());
+    SharePictureWith(from);
 }
 
 void DirectProvider::HandlePictureBody(const Envelope& envelope, const JSONValue& body) {
     const std::string& from = envelope.from;
     StoredContact contact;
     if (from.empty() || from == identity_.userId || !store_.GetContact(from, contact)) return;
-    // Only a newer one: two versions can arrive in either order.
+    // Only a newer one: two versions can arrive in either order. The one we
+    // have is taken again when its file is gone (asked for: CheckContactPicture).
     const int64_t version = VersionNumber(body["version"].GetString());
     const std::string versionKey = "contact_picture_version/" + from;
-    if (version <= 0 || version <= VersionNumber(store_.GetSetting(versionKey))) return;
+    const int64_t known = VersionNumber(store_.GetSetting(versionKey));
+    if (version <= 0 || version < known) return;
+    if (version == known && !ContactPictureMissing(from)) return;
     const std::string pathKey = "contact_picture/" + from;
     const std::string before = store_.GetSetting(pathKey);
     std::string kept;
@@ -2547,6 +2682,8 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
 
     JSONValue body = JSONValue::MakeObject();
     body.Set("type", JSONValue("file"));
+    const std::string pictureVersion = store_.GetSetting("picture_version");
+    if (!pictureVersion.empty()) body.Set("pv", JSONValue(pictureVersion));
     body.Set("kind", JSONValue(KindOf(type)));
     body.Set("file", JSONValue(fileId));
     body.Set("name", JSONValue(name));
@@ -2853,6 +2990,8 @@ UltraIMResult DirectProvider::SendText(const std::string& conversationId, const 
     body.Set("type", JSONValue("text"));
     body.Set("text", JSONValue(text));
     body.Set("sender_name", JSONValue(displayName_));
+    const std::string pictureVersion = store_.GetSetting("picture_version");
+    if (!pictureVersion.empty()) body.Set("pv", JSONValue(pictureVersion));
     if (!options.replyToMessageId.empty()) body.Set("reply_to", JSONValue(options.replyToMessageId));
     if (conversation.isGroup) body.Set("group_title", JSONValue(conversation.title));
 
@@ -3209,7 +3348,8 @@ bool DirectProvider::IsLinkOpen(const std::string& userId) {
 }
 
 void DirectProvider::QueueBody(const std::string& conversation, const std::vector<std::string>& recipients,
-                               const std::string& clientId, const std::string& bodyJson, int64_t timestampMs) {
+                               const std::string& clientId, const std::string& bodyJson, int64_t timestampMs,
+                               bool wake) {
     for (const auto& recipient : recipients) {
         OutboxEntry entry;
         entry.clientId = clientId;
@@ -3219,7 +3359,7 @@ void DirectProvider::QueueBody(const std::string& conversation, const std::vecto
         entry.timestampMs = timestampMs;
         store_.AddOutbox(entry);
     }
-    Wake();
+    if (wake) Wake();
 }
 
 void DirectProvider::SendReceipt(const std::string& to, const std::vector<std::string>& ids, const char* status) {
@@ -3277,18 +3417,49 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
     body.Set("messages", list);
     relay->Request("POST", "/v1/messages", &body, [this, sealed](const RelayResponse& r) {
         const bool retry = r.status == 0 || r.status >= 500 || r.status == 401 || r.status == 429;
+        // The relay refuses a request as a whole - for one recipient it does
+        // not know (someone met on the local network, an ID of another
+        // relay), or one envelope too large - which says nothing about the
+        // other copies in it: they are posted again in smaller requests
+        // (Pump), each recipient's on their own, then each copy alone.
+        // (A group's copies are one message: they stand or fall together.)
+        int splitTo = 0;
+        if (!r.Ok() && !retry && sealed.size() > 1 && !IsGroupId(sealed.front().conversation)) {
+            bool oneRecipient = true;
+            for (const auto& copy : sealed) oneRecipient = oneRecipient && copy.recipient == sealed.front().recipient;
+            if (!oneRecipient) splitTo = 1;
+            else if (r.status == 413) splitTo = 2;
+        }
         {
             std::lock_guard<std::mutex> lock(mutex_);
             for (const auto& copy : sealed) {
-                if (r.Ok() || !retry) attempts_.erase(AttemptKey(copy.clientId, copy.recipient));
-                else attempts_[AttemptKey(copy.clientId, copy.recipient)].relayInFlight = false;
+                const std::string key = AttemptKey(copy.clientId, copy.recipient);
+                if (splitTo != 0) {
+                    Attempt& attempt = attempts_[key];
+                    attempt.relayInFlight = false;
+                    attempt.relaySplit = std::max(attempt.relaySplit, splitTo);
+                } else if (r.Ok() || !retry) {
+                    attempts_.erase(key);
+                } else {
+                    attempts_[key].relayInFlight = false;
+                }
             }
+        }
+        if (splitTo != 0) {
+            Wake();
+            return;
         }
         if (!r.Ok() && retry) return;      // stays in the outbox for the next pass
         for (const auto& copy : sealed) store_.RemoveOutbox(copy.clientId, copy.recipient);
         if (r.Ok()) sentOverRelay_ += static_cast<int>(sealed.size());
-        if (r.Ok())
-            for (const auto& copy : sealed) NotePartLeft(copy.clientId);
+        for (const auto& copy : sealed) {
+            if (r.Ok()) {
+                NotePartLeft(copy.clientId);
+                NotePictureLeft(copy.clientId, copy.recipient);
+            } else {
+                NotePictureRefused(copy.clientId, copy.recipient);
+            }
+        }
         // One mark per message (a group's copies share the client id; a
         // file's parts have ids of their own, which no message carries).
         std::set<std::string> marked;
@@ -3315,6 +3486,9 @@ void DirectProvider::Pump() {
 
     std::map<std::string, std::vector<OutboxEntry>> groupCopies;   // client id -> copies
     std::vector<OutboxEntry> relayCopies;                          // 1:1 copies for the relay, one request
+    // Copies of a request the relay refused (PostToRelay): by recipient,
+    // or one by one.
+    std::map<std::string, std::vector<OutboxEntry>> splitCopies;
     for (const auto& entry : store_.Outbox()) {
         if (KeyOf(entry.recipient).empty()) {
             FetchUser(entry.recipient, [this](bool known) { if (known) Wake(); });
@@ -3355,15 +3529,23 @@ void DirectProvider::Pump() {
         const bool online = EffectivePresence(entry.recipient) == UltraIMPresence::Online;
         if (online) links_.Ensure(entry.recipient);
         // Without a relay a message waits in the outbox until the link is up.
-        if (relay && (!online || now - entry.timestampMs > timings_.relayFallbackMs)) relayCopies.push_back(entry);
+        if (relay && (!online || now - entry.timestampMs > timings_.relayFallbackMs)) {
+            if (attempt.relaySplit == 0) relayCopies.push_back(entry);
+            else if (attempt.relaySplit == 1) splitCopies[entry.recipient].push_back(entry);
+            else splitCopies[AttemptKey(entry.clientId, entry.recipient)].push_back(entry);
+        }
     }
     if (relay) {
         // A file's parts go in a few requests, not one each.
         constexpr size_t kBatch = 64;
-        for (size_t at = 0; at < relayCopies.size(); at += kBatch) {
-            PostToRelay(std::vector<OutboxEntry>(relayCopies.begin() + static_cast<std::ptrdiff_t>(at),
-                                                 relayCopies.begin() + static_cast<std::ptrdiff_t>(std::min(relayCopies.size(), at + kBatch))));
-        }
+        const auto post = [this](const std::vector<OutboxEntry>& copies) {
+            for (size_t at = 0; at < copies.size(); at += kBatch) {
+                PostToRelay(std::vector<OutboxEntry>(copies.begin() + static_cast<std::ptrdiff_t>(at),
+                                                     copies.begin() + static_cast<std::ptrdiff_t>(std::min(copies.size(), at + kBatch))));
+            }
+        };
+        post(relayCopies);
+        for (const auto& part : splitCopies) post(part.second);
         for (const auto& group : groupCopies) PostToRelay(group.second);
     }
 }

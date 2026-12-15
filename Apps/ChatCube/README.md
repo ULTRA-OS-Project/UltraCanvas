@@ -70,7 +70,12 @@ a back arrow. Building, packaging and what is not there yet:
    message - your relay never sees it. A contact you add later gets it too;
    *Remove* takes it away again everywhere. Your contacts' pictures appear
    in your chat list, at the head of the chat and beside their messages in
-   a group.
+   a group. A picture that did not reach someone is checked for: each
+   message says which picture its sender has, and a ChatCube that has an
+   older one - or lost its file - asks for it and is sent it again. The
+   picture is kept as soon as you press *Save profile*, also when your
+   relay is out of reach or refuses the e-mail address or phone number
+   saved with it: the window then says what was not saved.
    Changing the protection asks for what protects it now (the current
    password, the code UltraAuthenticator shows); a new authenticator is a QR
    code - UltraAuthenticator's *Add account* scans it from the screen, a
@@ -134,7 +139,8 @@ a back arrow. Building, packaging and what is not there yet:
    of its chats (*3 new messages · 2 chats*; *No new messages* otherwise),
    and while one of those messages is less than half an hour old the figures
    blink - so a messenger the list leaves out still shows when something
-   came. The arrow at the end of the row opens its menu: *Open the newest
+   came. A click on those figures switches to that messenger as a click on
+   its name does. The arrow at the end of the row opens its menu: *Open the newest
    unread chat*, *Sign out*, and for Matrix the room keys. With every
    messenger connected the button goes. A session that ended elsewhere says
    so in the status line, and the messenger is back in the menu to sign in

@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.26 - a click on a messenger's count of new messages (the pill in its row) switches to
+//                   its chats, as a click on its name does
 // Version: 0.3.25 - the new group's members ticked from the people in the chat list, one network at a
 //                   time; the ID field stays for anyone else
 // Version: 0.3.24 - the new group's form has Cancel, closes on Escape, and the Group button reads
@@ -2786,6 +2788,11 @@ void ChatCubeWindow::UpdateNetworkRows() {
             pill.fontSize = 9.0f;
             pill.borderWidth = 1.0f;
             row.news->SetStyle(pill);
+            // A click on the count goes to this messenger's chats, as one on
+            // its name does.
+            row.news->SetMouseCursor(UCMouseCursor::Hand);
+            row.news->SetTooltip(TrF("Show only the chats of {0} - click again for all", name));
+            row.news->onClick = [this, id]() { ToggleNetworkFilter(id); };
             line->AddChild(row.news);
             // The arrow: the account's menu (ChatCube's own is Edit profile
             // and the settings, at the top), its tooltip how the account stands.

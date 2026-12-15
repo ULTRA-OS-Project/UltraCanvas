@@ -2,6 +2,9 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.1.13 - TestProfilePictureDelivery: a second picture replaces the first, the chat AddContact
+//                   hands back has it, a relay request refused for one recipient still delivers to the
+//                   other, and a picture whose file is lost is asked for and comes again
 // Version: 0.1.12 - TestProfilePicture: the owner's picture set, delivered sealed to a contact, refused when
 //                   too large or no picture, sent to a contact added later, removed
 // Version: 0.1.11 - a group renamed, a member taken out by the owner (and not by anyone else), added back, and
@@ -1676,6 +1679,161 @@ void TestProfilePicture(DirectProvider& alice, Events& aliceEvents, DirectProvid
     CHECK(!fs::exists(UltraCanvas::PathFromUtf8(atBob)));
     std::printf("  profile picture: set, shared, refused when too large or no picture, sent to a later contact, removed\n");
 }
+
+// One person of the delivery test: a provider with its events, signed up.
+struct Person {
+    Events events;
+    std::unique_ptr<DirectProvider> provider;
+    UltraIMCredentials login;       // to sign in again with (no createAccount, the relay remembered)
+    std::string id;
+
+    bool Join(const std::string& name, const std::string& relayUrl, const fs::path& base,
+              const ProviderTimings& timings) {
+        provider = std::make_unique<DirectProvider>(name);
+        provider->SetTimings(timings);
+        UltraIMConfig config;
+        config.dataDirectory = UltraCanvas::PathToUtf8(base / name);
+        if (!provider->Initialize(config, events.Sink())) return false;
+        login.loginType = UltraIMLoginType::KeyPair;
+        login.server = relayUrl;
+        login.displayName = name;
+        login.createAccount = true;
+        UltraIMResult r;
+        if (!WaitResult([&](UltraIMResultCallback cb) { provider->SignIn(login, cb); }, r) || !r) return false;
+        id = provider->GetLocalUserId();
+        login.createAccount = false;
+        login.server.clear();
+        return id.size() == 32;
+    }
+    bool Back() {
+        UltraIMResult r;
+        return WaitResult([&](UltraIMResultCallback cb) { provider->SignIn(login, cb); }, r) && r;
+    }
+};
+
+// A file Direct takes for a picture: a JPEG's first bytes, the rest a pattern.
+std::vector<uint8_t> WriteJpeg(const fs::path& path, size_t size, uint8_t seed) {
+    std::vector<uint8_t> bytes = WritePattern(path, size, seed);
+    bytes[0] = 0xFF;
+    bytes[1] = 0xD8;
+    bytes[2] = 0xFF;
+    std::FILE* f = UltraCanvas::OpenFileUtf8(UltraCanvas::PathToUtf8(path), "wb");
+    if (f) {
+        std::fwrite(bytes.data(), 1, bytes.size(), f);
+        std::fclose(f);
+    }
+    return bytes;
+}
+
+bool SetPicture(DirectProvider& who, const fs::path& file) {
+    UltraIMAccountProfile profile = FetchProfile(who);
+    profile.pictureChanged = true;
+    profile.picturePath = UltraCanvas::PathToUtf8(file);
+    UltraIMResult r;
+    return WaitResult([&](UltraIMResultCallback cb) { who.UpdateAccountProfile(profile, cb); }, r) && r;
+}
+
+// What goes wrong between a picture set and a picture seen. Dora has two
+// contacts, Erik and Fred:
+//  - a second picture replaces the first at Erik's, the first one's file gone;
+//  - the chat AddContact hands back has the picture (a host writes that
+//    chat over the row it shows);
+//  - Fred's ID is not on the relay any more (as someone met on the local
+//    network, or an ID of another relay): the request with his copy and
+//    Erik's is refused as a whole, and Erik gets his all the same;
+//  - Erik's file of the picture is lost: Dora's next message says which
+//    version she has, Erik asks for it, and has it again.
+// (POSIX only, as the end-to-end test that calls it.)
+void TestProfilePictureDelivery(const std::string& relayUrl, const fs::path& base, const ProviderTimings& timings) {
+    Person dora, erik, fred;
+    CHECK(dora.Join("dora", relayUrl, base, timings));
+    CHECK(erik.Join("erik", relayUrl, base, timings));
+    CHECK(fred.Join("fred", relayUrl, base, timings));
+    const auto chatWithDora = [&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == dora.id;
+    };
+    UltraIMConversation chat;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { dora.provider->AddContact(erik.id, cb); }, chat));
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { dora.provider->AddContact(fred.id, cb); }, chat));
+    CHECK(erik.events.WaitFor(chatWithDora));
+    CHECK(fred.events.WaitFor(chatWithDora));
+
+    // A picture, then another: Erik shows the second, the first one's file gone.
+    const std::vector<uint8_t> first = WriteJpeg(base / "dora-1.jpg", 5000, 3);
+    CHECK(SetPicture(*dora.provider, base / "dora-1.jpg"));
+    UltraIMEvent got;
+    CHECK(erik.events.WaitFor([&](const UltraIMEvent& e) { return HasPicture(e, dora.id, true); }, &got, 60));
+    const std::string firstAtErik = got.conversation.avatarPath;
+    CHECK(ReadBytes(firstAtErik) == first);
+    const std::vector<uint8_t> second = WriteJpeg(base / "dora-2.jpg", 7000, 4);
+    CHECK(SetPicture(*dora.provider, base / "dora-2.jpg"));
+    CHECK(erik.events.WaitFor([&](const UltraIMEvent& e) {
+        return HasPicture(e, dora.id, true) && e.conversation.avatarPath != firstAtErik;
+    }, &got, 60));
+    const std::string secondAtErik = got.conversation.avatarPath;
+    CHECK(ReadBytes(secondAtErik) == second);
+    CHECK(!fs::exists(UltraCanvas::PathFromUtf8(firstAtErik)));
+
+    // Dora added once more: the chat handed back has her picture.
+    UltraIMConversation again;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { erik.provider->AddContact(dora.id, cb); }, again));
+    CHECK(again.avatarPath == secondAtErik);
+
+    // Both away, and Fred's ID gone from the relay.
+    dora.events.Clear();
+    erik.provider->SignOut();
+    fred.provider->SignOut();
+    for (const std::string& gone : {erik.id, fred.id}) {
+        CHECK(dora.events.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::PresenceChange && e.contactId == gone &&
+                   e.presence != UltraIMPresence::Online;
+        }));
+    }
+    {
+        UltraDbConnectionConfig config;
+        config.name = "relay-raw";
+        config.driver = "sqlite";
+        config.database = UltraCanvas::PathToUtf8(base / "relay.sqlite3");
+        CHECK(UltraDb_RegisterConnection(config));
+        UltraDb_Exec("relay-raw", "PRAGMA foreign_keys=OFF");
+        CHECK(UltraDb_Exec("relay-raw", "UPDATE users SET user_id='gone-' || user_id WHERE user_id=?", {fred.id}));
+        UltraDb_CloseConnection("relay-raw");
+    }
+    // A third picture: the relay refuses the request that holds Fred's copy;
+    // Erik's is taken on its own, and waits for him.
+    const std::vector<uint8_t> third = WriteJpeg(base / "dora-3.jpg", 6000, 5);
+    CHECK(SetPicture(*dora.provider, base / "dora-3.jpg"));
+    erik.events.Clear();
+    CHECK(erik.Back());
+    CHECK(erik.events.WaitFor([&](const UltraIMEvent& e) {
+        return HasPicture(e, dora.id, true) && e.conversation.avatarPath != secondAtErik;
+    }, &got, 60));
+    const std::string thirdAtErik = got.conversation.avatarPath;
+    CHECK(ReadBytes(thirdAtErik) == third);
+
+    // The file lost at Erik's (a cache emptied): Dora writes, her message
+    // says which picture she has, Erik asks, and the file is there again.
+    std::error_code ec;
+    CHECK(fs::remove(UltraCanvas::PathFromUtf8(thirdAtErik), ec));
+    UltraIMSendOptions say;
+    say.clientMessageId = "msg-after-loss";
+    CHECK(dora.provider->SendText(erik.id, "can you still see me?", say));
+    CHECK(erik.events.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "can you still see me?"); }, 60));
+    bool back = false;
+    for (int i = 0; i < 300 && !back; ++i) {
+        back = ReadBytes(thirdAtErik) == third;
+        if (!back) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    CHECK(back);
+
+    dora.provider->SignOut();
+    erik.provider->SignOut();
+    dora.provider->Shutdown();
+    erik.provider->Shutdown();
+    fred.provider->Shutdown();
+    std::printf("  profile picture delivery: replaced, on a chat handed back, past a recipient the relay refuses, "
+                "asked for again when lost\n");
+}
 #endif
 
 void TestEndToEnd() {
@@ -1915,6 +2073,7 @@ void TestEndToEnd() {
     TestGroupManagement(*alice, aliceEvents, *bob, bobEvents, managed.conversationId, aliceId, bobId);
     TestPublicGroups(*alice, aliceEvents, *bob, bobEvents, aliceId, bobId);
     TestProfilePicture(*alice, aliceEvents, *bob, bobEvents, aliceId, bobId, relay.url, base, fast);
+    TestProfilePictureDelivery(relay.url, base, fast);
 
     if (UltraRtc_GetCapabilities().audio && UltraRtc_GetCapabilities().video) {
         TestVideoCall(*alice, aliceEvents, *bob, bobEvents, bobId);

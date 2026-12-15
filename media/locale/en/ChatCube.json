@@ -638,6 +638,8 @@
   "Your name, as your contacts will see it": "Your name, as your contacts will see it",
   "Your password now": "Your password now",
   "Your phone number is confirmed.": "Your phone number is confirmed.",
+  "Your picture is removed, and your contacts are told. The rest could not be saved: {0}": "Your picture is removed, and your contacts are told. The rest could not be saved: {0}",
+  "Your picture is saved and goes to your contacts. The rest could not be saved: {0}": "Your picture is saved and goes to your contacts. The rest could not be saved: {0}",
   "Your position is not known: {0}": "Your position is not known: {0}",
   "Your profile is saved.": "Your profile is saved.",
   "Your relay does not offer recovery - it needs to be able to send e-mail. Without it, a ChatCube ID lost with its computer cannot come back: keep ChatCube's data folder in your backups.": "Your relay does not offer recovery - it needs to be able to send e-mail. Without it, a ChatCube ID lost with its computer cannot come back: keep ChatCube's data folder in your backups.",

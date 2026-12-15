@@ -281,7 +281,21 @@ Direct takes at most 32 KiB (one sealed message;
 and sends it to every contact end to end, as it sends a message - again
 when it changes, and to a contact added later; the contacts' pictures come
 back as `avatarPath` on their conversations and contacts and
-`senderAvatarPath` on their messages.
+`senderAvatarPath` on their messages - on the conversation `AddContact`
+hands back too, which a host writes over the row it shows.
+
+A copy of the picture counts as sent once it has left (the relay took it, or
+the contact's link acknowledged it), not when it is queued: one the relay
+refuses is queued again the next session. Every text and file says which
+version of the picture its sender has (`pv` in the sealed body); a contact
+that has an older one, or whose file of it is gone, answers with a
+`picture-request` body and is sent it again (once a minute at most). An
+older ChatCube sends no `pv` and ignores the request, so nothing changes
+with it. The update itself keeps the picture before it asks the relay about
+the name, e-mail and phone: a relay out of reach is no failure (the next
+sign-in sends the profile), and one that refuses the rest leaves the picture
+stored and sent - a host re-reads the profile after a failed update that
+carried a picture (ChatCube's Edit profile does).
 
 How signing in on the device is protected is `UltraIMSignInProtection`
 (the `SignInProtection` capability): `DeviceKey` (nothing to type),
