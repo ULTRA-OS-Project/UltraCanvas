@@ -44,6 +44,8 @@
 //
 // Pictures (icons, screenshots) come through AssetCache on a second thread
 // and are set on the cards when they arrive.
+// Version: 0.8.0 - Sign in with the ULTRA OS account (the portal's, UltraAccountCore): the pill always there, the
+//                  browser sign-in on a thread, the account page for it
 // Version: 0.7.0 - the design's unit: RebuildShell when it changes, a fifth header level, the least and first window sizes at the unit
 // Version: 0.6.0 - the account: Sign in, the account page, the licences kept in step with it
 // Version: 0.5.0 - the shop design: the header, the Discover sections, the Categories filters, the app page
@@ -312,6 +314,32 @@ private:
     void SignOutAccount(bool everywhere);
     void ForgetAccount(const std::string& why);   // the session is gone: the file removed, the pill reset
     void UpdateAccountPill();
+    // Who the pill names: the signed-in person of either account, or false.
+    bool PillProfile(AccountProfile& profile) const;
+
+    // ----- the ULTRA OS account (StoreAccountPage.cpp) -----
+    // The account every ULTRA OS application signs in with: the UltraStore
+    // portal's (Server/UltraStorePortal, *One sign-in for every service*),
+    // through UltraAccountCore. Signing in is the browser's - the password
+    // is typed into the account's own page - and the session is the
+    // machine's, shared with UltraAccount, UltraFeedback and the rest
+    // (UltraAccount::Session). It is the store's account unless the
+    // settings or the catalog name an account service of the earlier kind
+    // (AccountUrl), which then keeps the pages above.
+    bool UltraAccountInUse() const;          // built with the client, and no such service named
+    void LoadUltraAccount();                 // the shared session as it is on disk: no network
+    void StartUltraSignIn(bool create);      // the browser sign-in, on a thread
+    void CancelUltraSignIn();
+    void StopUltraSignIn();                  // ends and joins the thread
+    void SignOutUltraAccount();
+    void OpenUltraAccountPage();             // the account's own page, in the browser
+    void BuildUltraSignIn(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& form);
+    void BuildUltraAccount();                // the account page for it
+    // The account's access token for a checkout at `paymentUrl`, renewed if
+    // it has run out - or "" when nobody is signed in, or the payment
+    // service is not the account's own (PaymentServiceIsTheAccounts). Asks
+    // the account: a job thread's call.
+    std::string CheckoutToken(const std::string& paymentUrl) const;
     void SyncAccountLicences();              // the AccountSync job
     // One request on a thread, its value handled on the UI thread; a
     // failure goes to the status line, a "signed_out" answer forgets the session.
@@ -447,6 +475,15 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> apAbout_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> apCurrentPassword_, apNewPassword_, apTotpCode_, apDeletePassword_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> accountUrlInput_;
+    // The ULTRA OS account: the shared session as last read, and a browser
+    // sign-in under way.
+    struct UltraSignInRun { std::atomic<bool> cancelled{false}; };
+    bool ultraSignedIn_ = false;
+    std::string ultraUrl_, ultraEmail_, ultraName_;
+    std::shared_ptr<UltraSignInRun> ultraRun_;
+    std::thread ultraThread_;
+    std::string ultraSignInUrl_;             // the page the browser was sent to, to open again
+    bool ultraCreating_ = false;
     // Settings
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> channelDropdown_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> languageInput_;

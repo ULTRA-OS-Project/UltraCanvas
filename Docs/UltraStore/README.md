@@ -712,8 +712,8 @@ The web store pins the unit at 1 and Inter as the body face
 text size, and its runtime carries Manrope and Inter alone. A header carries
 the wordmark (the way home), the sections as pills - Discover, Categories,
 Installed, Updates with its count - the search pill, Refresh, *Sign in*
-(the person's initials and name once signed in; the pill is there when the
-catalog names an account service, *The account tier*) and Settings. The download
+(the person's initials and name once signed in; always there - it signs in
+with the ULTRA OS account, *The account tier*) and Settings. The download
 queue sits in a collapsible panel along the bottom
 (`UltraCanvasCollapsiblePanel`), a status line under it. Every operation
 goes through the core - the same `StoreEngine`, `CatalogClient`,
@@ -904,6 +904,29 @@ on, the payment service sells without one. The design's `Account*` pages
 (`design/README.md`) draw what follows a person from machine to machine;
 this section settles where it lives, and what of it is built.
 
+> **2026-12-15: *Sign in* is the ULTRA OS account's.** The header's pill is
+> always there and signs in through the browser at the UltraStore portal's
+> account (`Server/UltraStorePortal`, *One sign-in for every service*) with
+> `UltraAccountCore` (`Apps/UltraAccount/core`), the client and the session
+> every ULTRA OS application on the machine shares: signed in with
+> UltraAccount, the store is signed in too, and signing out here signs the
+> others out. The store's pages for it (`ui/StoreAccountPage.cpp`,
+> `BuildUltraSignIn`, `BuildUltraAccount`): *Sign in with the browser* and
+> *Create an account*, the wait with *Open the page again* and *Cancel*,
+> and the account page with the name, the address, *Manage your account*
+> (the account's own page, in the browser) and *Sign out*. A checkout made
+> while signed in carries the account's access token, so the order is the
+> account's (the portal's README, *Buying*) - only to a payment service
+> that is the account's own installation
+> (`PaymentServiceIsTheAccounts`, `core/Purchase.h`: the same host, or
+> `store.<domain>` beside `account.<domain>`), because the token signs in
+> as the person. Not built: a person's purchases listed in the store, and
+> licences that follow the account to another machine - the portal has no
+> service for either yet (its README, *What comes next*, 3). The pages of
+> the earlier account service, described below, are shown instead when the
+> settings or the catalog name such a service (`account_url`); a build
+> without `UltraAccountCore` has no *Sign in* without one.
+>
 > **2026-12-02: the account service this section describes,
 > `Server/UltraStoreAccount`, is removed from the repository.** The
 > accounts are the UltraStore portal's (`Server/UltraStorePortal`, *One

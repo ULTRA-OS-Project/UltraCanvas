@@ -3,6 +3,8 @@
 // and posts progress and the outcome to the UI thread; the Downloads panel
 // shows the queue. The engine and the client are touched by the worker only
 // while a job runs and by the UI thread only while none does.
+// Version: 0.5.3 - a checkout carries the account's access token when the store is signed in and the payment
+//                  service is the account's own (CheckoutToken): the order is then the account's
 // Version: 0.5.2 - a queued job's card and bar in the design's unit (StoreTheme.h 0.5.0, Px)
 // Version: 0.5.1 - a dark look: a queued job's card and its bar take the look in force and follow a change
 // Version: 0.5.0 - the refresh fetches the outcome of the reports sent
@@ -278,7 +280,11 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
                 }
             } else {
                 progress(Tr("Asking the payment service"), -1.0);
-                const auto started = StartCheckout(catalog->paymentUrl, job.appId, settings_.CodeInForce(Today()), http, job.country, job.ref, job.via);
+                // Signed in with the account whose store this is: the order is
+                // then the account's. The token goes with the checkout alone.
+                const std::string buyer = CheckoutToken(catalog->paymentUrl);
+                const auto started = StartCheckout(catalog->paymentUrl, job.appId, settings_.CodeInForce(Today()),
+                                                   buyer.empty() ? http : UltraNetHttpCall(buyer), job.country, job.ref, job.via);
                 if (!started) return fail(started.error);
                 order = started.Value();
                 remember({order.orderId, order.secret, job.appId, order.amount, order.currency, order.checkoutUrl, Today()});

@@ -2,6 +2,7 @@
 // The Settings page: the channel, the texts' language, the servers, the keys
 // the user trusts beside the compiled-in ones, and what the store knows
 // about this machine, its folder and the catalog it has.
+// Version: 0.4.3 - the account section says that Sign in is the UltraAccount's unless a service is named
 // Version: 0.4.2 - the fields' sizes in the design's unit (StoreTheme.h 0.5.0, Px)
 // Version: 0.4.1 - a dark look: the list fields (servers, keys) take the look in force and follow a change
 // Version: 0.4.0 - Display > Theme: System, Light or Dark for UltraStore alone
@@ -158,6 +159,8 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     accountUrlInput_ = Theme::Pin(CreateTextInput("usS.accountUrl", 0, 0, Theme::Px(360), Theme::Px(Theme::kControlHeight)));
     accountUrlInput_->SetPlaceholder(Tr("the catalog's account service"));
     account->AddChild(FieldRow("usS.accountUrlRow", Tr("Account service"), accountUrlInput_));
+    account->AddChild(Theme::Caption("usS.accountUltra",
+        Tr("Sign in uses your UltraAccount, the ULTRA OS account, unless an account service is named here or by the catalog.")));
     account->AddChild(Theme::Caption("usS.accountHint",
         Tr("Empty uses the account service the catalog names (account_url). A service of your own is for a test store; the session kept in the store folder belongs to the service it came from.")));
     scroll->AddChild(account);

@@ -255,6 +255,7 @@ StoreWindow::~StoreWindow() {
     alive_.reset();          // a task posted from a thread finds nobody home and returns
     cancelRunning_ = true;
     if (engine_) engine_->Downloads().Cancel();
+    StopUltraSignIn();
     StopJobThread();
     StopPictureThread();
 }
@@ -301,6 +302,7 @@ bool StoreWindow::Create() {
         window_->SetWindowSize(config.width, config.height);
     }
 
+    LoadUltraAccount();
     BuildShell();
     shellUnit_ = Theme::Unit();
     // After every change of the theme: has the unit moved?
@@ -489,10 +491,7 @@ void StoreWindow::ApplyHeaderLevel(int level) {
         logoButton_->SetText(iconOnly ? std::string() : std::string("UltraStore"));
         logoButton_->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(iconOnly ? 48.0f : 164.0f)), CSSLayout::Dimension::Px(Theme::Px(48.0f)));
     }
-    if (accountButton_ && account_.SignedIn()) {
-        AccountProfile p;
-        p.displayName = me_ ? me_->profile.displayName : account_.displayName;
-        p.email = account_.email;
+    if (AccountProfile p; accountButton_ && PillProfile(p)) {
         accountButton_->SetText(headerLevel_ >= 3 ? p.Initials() : p.Initials() + "  " + p.Name());
         accountButton_->SetElementSize(CSSLayout::Dimension::Px(headerLevel_ >= 3 ? height + Theme::Px(8.0f) : Theme::Px(104.0f)), CSSLayout::Dimension::Px(height));
     }

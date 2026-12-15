@@ -395,3 +395,24 @@ TEST(an_affiliates_link_is_reported_and_its_token_goes_with_the_checkout) {
     REQUIRE(StartCheckout("https://pay.example/", "org.ultraos.ultravideo", "", s.Call()));
     REQUIRE(s.calls.back().find("ref") == std::string::npos);                            // none followed: none sent
 }
+
+TEST(the_account_token_goes_to_the_accounts_own_payment_service_only) {
+    // The portal on two hosts, and with the account under its root.
+    REQUIRE(PaymentServiceIsTheAccounts("https://store.ultraos.eu", "https://account.ultraos.eu"));
+    REQUIRE(PaymentServiceIsTheAccounts("https://Store.UltraOS.eu/", "https://account.ultraos.eu/"));
+    REQUIRE(PaymentServiceIsTheAccounts("https://store.example.org/v1", "https://store.example.org"));
+    REQUIRE(PaymentServiceIsTheAccounts("http://localhost:8000", "http://localhost:8000"));
+    REQUIRE(PaymentServiceIsTheAccounts("http://127.0.0.1:8000", "http://127.0.0.1:8000"));
+    // Another operator's payment service gets no token of this account's.
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.example.org", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://pay.ultraos.eu", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.ultraos.eu.example.org", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://account.ultraos.eu@store.example.org", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.eu", "https://account.eu"));          // no domain of one label
+    // Never in the clear to another machine, nor to another port of one.
+    REQUIRE(!PaymentServiceIsTheAccounts("http://store.ultraos.eu", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("http://store.example.org", "http://store.example.org"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.example.org:8443", "https://store.example.org"));
+    REQUIRE(!PaymentServiceIsTheAccounts("", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.ultraos.eu", ""));
+}
