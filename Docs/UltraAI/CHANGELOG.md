@@ -1,3 +1,21 @@
+#### 2026-12-15 *0.1.38*
+- **Speech on this computer, through Moonshine Voice.** A new opt-in
+  adapter (`ULTRAAI_ADAPTER_MOONSHINE`, provider `moonshine`) serves
+  `ITextToSpeech` in-process: Kokoro and Piper voices on ONNX Runtime with
+  Moonshine's own phonemiser, so nothing GPL is involved. It lists and
+  fetches a voice's files, writes WAV or raw PCM, and speaks only voices
+  whose licence was reviewed - every Kokoro voice, and for German the
+  Thorsten medium voice. German is hard to understand for now (a third of
+  the words wrong in a round trip through Whisper; `Adapters.md` has the
+  measurement). The dashboard app is not built with it yet.
+- **A measurement for any voice.** `scripts/tts_roundtrip.py` speaks ten
+  sentences through an engine, transcribes them with whisper.cpp and
+  counts the wrong words, so a voice or an engine update can be compared
+  with what was there; `ultraai_moonshine_say` (text on standard input to
+  a WAV) is the engine for this adapter. German through Moonshine: 27 to
+  34 % of the words wrong; through Piper's own engine: 7 to 11 %. Spoken
+  German will therefore go through Piper, run as a separate program.
+
 #### 2026-12-14 *0.1.37*
 - **Install colibri.** Settings > Services > Colibri installs colibri on a
   computer that does not have it: *Install colibri* fetches a portable Python

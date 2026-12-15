@@ -1,16 +1,20 @@
 // core/UltraCanvasProfilePicture.cpp
 // The round profile picture, its editor row, the cropper and the crop
 // dialog - see the header.
+// Version: 1.2.0 - the picture turned a quarter clockwise: the frame's quarterTurns, drawn turned by the
+//                  cropper and the previews, the crop turned pixel for pixel; "Rotate 90° Clockwise" in
+//                  the crop dialog, R on the cropper
 // Version: 1.1.1 - no identifier named small (a <windows.h> macro: char, from the RPC headers)
 // Version: 1.1.0 - CropProfilePictureWithin: lower quality, then fewer pixels, until the file fits
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProfilePicture.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasConfig.h"
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasImage.h"
@@ -20,6 +24,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasTheme.h"
+#include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -164,26 +169,90 @@ void PaintBadgeIcon(IRenderContext* ctx, const Point2Dd& c, double side, bool ca
     ctx->ClearPath();
 }
 
+// A frame's quarter turns as 0 .. 3 (-1 is 3, 5 is 1).
+int QuarterTurnsOf(const ProfilePictureFrame& frame) {
+    return ((frame.quarterTurns % 4) + 4) % 4;
+}
+
+// A rectangle of a `width` x `height` picture turned `quarters` clockwise,
+// in the turned picture's pixels, as the rectangle of the picture's own
+// pixels it shows.
+Rect2Dd UnturnedRect(const Rect2Dd& r, int width, int height, int quarters) {
+    switch (quarters) {
+        case 1: return Rect2Dd(r.y, height - r.x - r.width, r.height, r.width);
+        case 2: return Rect2Dd(width - r.x - r.width, height - r.y - r.height, r.width, r.height);
+        case 3: return Rect2Dd(width - r.y - r.height, r.x, r.height, r.width);
+        default: return r;
+    }
+}
+
+// The part `part` of the picture turned by `frame` (in the turned picture's
+// pixels) drawn into `dest`. `width` x `height` is the picture's own size.
+void DrawTurnedPart(IRenderContext* ctx, UCImage& image, int width, int height, const ProfilePictureFrame& frame,
+                    const Rect2Dd& part, const Rect2Dd& dest) {
+    const int q = QuarterTurnsOf(frame);
+    if (q == 0) {
+        ctx->DrawPartOfImage(image, part, dest);
+        return;
+    }
+    if (!(part.width > 0) || !(part.height > 0)) return;
+    ctx->PushState();
+    // From the turned picture's pixels to the destination ...
+    ctx->Translate(dest.x, dest.y);
+    ctx->Scale(dest.width / part.width, dest.height / part.height);
+    ctx->Translate(-part.x, -part.y);
+    // ... and from the picture's own pixels to the turned picture's: a
+    // quarter clockwise takes (x, y) to (height - y, x).
+    if (q == 1) ctx->Translate(height, 0);
+    else if (q == 2) ctx->Translate(width, height);
+    else ctx->Translate(0, width);
+    ctx->Rotate(q * kPi / 2.0);
+    const Rect2Dd own = UnturnedRect(part, width, height, q);
+    ctx->DrawPartOfImage(image, own, own);
+    ctx->PopState();
+}
+
 } // namespace
 
 // ===== THE FRAME =====
+Size2Di ProfilePictureFrame::TurnedSize(int width, int height) const {
+    return QuarterTurnsOf(*this) % 2 ? Size2Di(height, width) : Size2Di(width, height);
+}
+
 Rect2Dd ProfilePictureFrame::SquareIn(int width, int height) const {
     if (width <= 0 || height <= 0) return Rect2Dd(0, 0, 0, 0);
     const ProfilePictureFrame f = Clamped(width, height);
-    const double side = std::min(width, height) / f.zoom;
-    const double x = f.centerX * width - side / 2.0;
-    const double y = f.centerY * height - side / 2.0;
-    return Rect2Dd(std::clamp(x, 0.0, width - side), std::clamp(y, 0.0, height - side), side, side);
+    const Size2Di t = f.TurnedSize(width, height);
+    const double side = std::min(t.width, t.height) / f.zoom;
+    const double x = f.centerX * t.width - side / 2.0;
+    const double y = f.centerY * t.height - side / 2.0;
+    return Rect2Dd(std::clamp(x, 0.0, t.width - side), std::clamp(y, 0.0, t.height - side), side, side);
+}
+
+Rect2Dd ProfilePictureFrame::SourceSquareIn(int width, int height) const {
+    return UnturnedRect(SquareIn(width, height), width, height, QuarterTurnsOf(*this));
 }
 
 ProfilePictureFrame ProfilePictureFrame::Clamped(int width, int height) const {
     ProfilePictureFrame f = *this;
+    f.quarterTurns = QuarterTurnsOf(f);
     if (!(f.zoom >= 1.0)) f.zoom = 1.0;   // NaN too
     if (width <= 0 || height <= 0) return f;
-    const double side = std::min(width, height) / f.zoom;
-    const double hx = side / 2.0 / width, hy = side / 2.0 / height;
+    const Size2Di t = f.TurnedSize(width, height);
+    const double side = std::min(t.width, t.height) / f.zoom;
+    const double hx = side / 2.0 / t.width, hy = side / 2.0 / t.height;
     f.centerX = std::isfinite(f.centerX) ? std::clamp(f.centerX, hx, 1.0 - hx) : 0.5;
     f.centerY = std::isfinite(f.centerY) ? std::clamp(f.centerY, hy, 1.0 - hy) : 0.5;
+    return f;
+}
+
+ProfilePictureFrame ProfilePictureFrame::TurnedClockwise() const {
+    // A point at (u, v) of the turned picture is at (1 - v, u) once turned a
+    // quarter more; the shorter side, and so the zoom, stay as they are.
+    ProfilePictureFrame f = *this;
+    f.centerX = 1.0 - centerY;
+    f.centerY = centerX;
+    f.quarterTurns = (QuarterTurnsOf(*this) + 1) % 4;
     return f;
 }
 
@@ -322,7 +391,27 @@ bool CropAt(const std::string& sourcePath, const ProfilePictureFrame& frame, int
     SourcePixels src;
     if (!ReadSource(sourcePath, kCropReadSide, src, error)) return false;
 
-    const Rect2Dd square = frame.SquareIn(src.width, src.height);
+    // The picture turned as the frame says, pixel for pixel.
+    const int q = QuarterTurnsOf(frame);
+    const uint32_t* data = src.data;
+    const int sw = q % 2 ? src.height : src.width;
+    const int sh = q % 2 ? src.width : src.height;
+    std::vector<uint32_t> turned;
+    if (q != 0) {
+        turned.resize(static_cast<size_t>(sw) * sh);
+        for (int v = 0; v < sh; ++v) {
+            for (int u = 0; u < sw; ++u) {
+                int x, y;
+                if (q == 1) { x = v; y = src.height - 1 - u; }
+                else if (q == 2) { x = src.width - 1 - u; y = src.height - 1 - v; }
+                else { x = src.width - 1 - v; y = u; }
+                turned[static_cast<size_t>(v) * sw + u] = src.data[static_cast<size_t>(y) * src.width + x];
+            }
+        }
+        data = turned.data();
+    }
+
+    const Rect2Dd square = frame.SquareIn(src.width, src.height);   // in the turned picture's pixels
     const std::string ext = LowerExtension(outputPath);
     const bool opaque = ext == ".jpg" || ext == ".jpeg";
 
@@ -336,14 +425,14 @@ bool CropAt(const std::string& sourcePath, const ProfilePictureFrame& frame, int
             const double sx0 = square.x + ox * step, sx1 = sx0 + step;
             double acc[4] = {0, 0, 0, 0};
             double weight = 0;
-            const int y0 = std::clamp(static_cast<int>(std::floor(sy0)), 0, src.height - 1);
-            const int y1 = std::clamp(static_cast<int>(std::ceil(sy1)) - 1, y0, src.height - 1);
-            const int x0 = std::clamp(static_cast<int>(std::floor(sx0)), 0, src.width - 1);
-            const int x1 = std::clamp(static_cast<int>(std::ceil(sx1)) - 1, x0, src.width - 1);
+            const int y0 = std::clamp(static_cast<int>(std::floor(sy0)), 0, sh - 1);
+            const int y1 = std::clamp(static_cast<int>(std::ceil(sy1)) - 1, y0, sh - 1);
+            const int x0 = std::clamp(static_cast<int>(std::floor(sx0)), 0, sw - 1);
+            const int x1 = std::clamp(static_cast<int>(std::ceil(sx1)) - 1, x0, sw - 1);
             for (int y = y0; y <= y1; ++y) {
                 const double wy = std::max(0.0, std::min<double>(y + 1, sy1) - std::max<double>(y, sy0));
                 const double fy = wy > 0 ? wy : 1e-6;
-                const uint32_t* row = src.data + static_cast<size_t>(y) * src.width;
+                const uint32_t* row = data + static_cast<size_t>(y) * sw;
                 for (int x = x0; x <= x1; ++x) {
                     const double wx = std::max(0.0, std::min<double>(x + 1, sx1) - std::max<double>(x, sx0));
                     const double w = fy * (wx > 0 ? wx : 1e-6);
@@ -476,7 +565,8 @@ void UltraCanvasProfilePicture::Render(IRenderContext* ctx, const Rect2Df& /*dir
     if (!frameSource_.empty()) {
         UCImagePtr image = UCImage::Get(frameSource_);
         if (image && image->GetWidth() > 0 && image->GetHeight() > 0) {
-            ctx->DrawPartOfImage(*image, frame_.SquareIn(image->GetWidth(), image->GetHeight()), r);
+            const int w = image->GetWidth(), h = image->GetHeight();
+            DrawTurnedPart(ctx, *image, w, h, frame_, frame_.SquareIn(w, h), r);
             drawn = true;
         }
     } else if (!picturePath_.empty()) {
@@ -664,10 +754,16 @@ void UltraCanvasProfilePictureCropper::MoveBy(double dx, double dy) {
     if (square.width <= 0 || circle.width <= 0) return;
     // The picture follows the pointer: the frame goes the other way.
     const double k = circle.width / square.width;   // element pixels per picture pixel
+    const Size2Di turned = frame_.TurnedSize(sourceWidth_, sourceHeight_);
     ProfilePictureFrame f = frame_;
-    f.centerX -= dx / k / sourceWidth_;
-    f.centerY -= dy / k / sourceHeight_;
+    f.centerX -= dx / k / turned.width;
+    f.centerY -= dy / k / turned.height;
     SetFrame(f, true);
+}
+
+void UltraCanvasProfilePictureCropper::TurnClockwise(bool notify) {
+    frame_ = frame_.TurnedClockwise().Clamped(sourceWidth_, sourceHeight_);
+    Changed(notify);
 }
 
 Rect2Df UltraCanvasProfilePictureCropper::CircleRect() const {
@@ -697,11 +793,13 @@ void UltraCanvasProfilePictureCropper::Render(IRenderContext* ctx, const Rect2Df
     const Rect2Df circle = CircleRect();
     UCImagePtr image = sourcePath_.empty() ? nullptr : UCImage::Get(sourcePath_);
     if (image && sourceWidth_ > 0 && circle.width > 0) {
-        // The whole picture, scaled so the frame's square fills the circle.
+        // The whole picture, turned and scaled so the frame's square fills the circle.
         const Rect2Dd square = frame_.SquareIn(sourceWidth_, sourceHeight_);
+        const Size2Di turned = frame_.TurnedSize(sourceWidth_, sourceHeight_);
         const double k = circle.width / square.width;
-        const Rect2Dd dest(circle.x - square.x * k, circle.y - square.y * k, sourceWidth_ * k, sourceHeight_ * k);
-        ctx->DrawPartOfImage(*image, Rect2Dd(0, 0, sourceWidth_, sourceHeight_), dest);
+        const Rect2Dd dest(circle.x - square.x * k, circle.y - square.y * k, turned.width * k, turned.height * k);
+        DrawTurnedPart(ctx, *image, sourceWidth_, sourceHeight_, frame_, Rect2Dd(0, 0, turned.width, turned.height),
+                       dest);
     }
     // Everything but the circle dimmed.
     const double r = circle.width / 2.0;
@@ -768,6 +866,10 @@ bool UltraCanvasProfilePictureCropper::OnEvent(const UCEvent& event) {
                 SetZoom(frame_.zoom / 1.1, true);
                 return true;
             }
+            if (event.text == "r" || event.text == "R") {
+                TurnClockwise(true);
+                return true;
+            }
             return false;
         }
         default:
@@ -817,13 +919,28 @@ void ShowProfilePictureCropDialog(UltraCanvasWindowBase* parent, const std::stri
     cropper->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     column->AddChild(cropper);
 
-    auto zoom = std::make_shared<UltraCanvasSlider>("ProfilePictureZoom", 0, 0, kCropSide, 24);
+    // The zoom slider, and beside it the button that turns the picture.
+    constexpr float kTurnSide = 28.0f, kTurnGap = 8.0f;
+    auto zoomRow = std::make_shared<UltraCanvasContainer>("ProfilePictureZoomRow");
+    zoomRow->layout.SetFlexRow().SetFlexGap(kTurnGap).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    zoomRow->size.width = CSSLayout::Dimension::Px(kCropSide);
+    auto zoom = std::make_shared<UltraCanvasSlider>("ProfilePictureZoom", 0, 0, kCropSide - kTurnSide - kTurnGap, 24);
     zoom->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     zoom->SetRange(1.0f, static_cast<float>(cropper->GetMaxZoom()));
     zoom->SetStep(0.01f);
     zoom->SetValue(1.0f);
     zoom->SetAccessibleName(Tr("Zoom"));
-    column->AddChild(zoom);
+    zoomRow->AddChild(zoom);
+    auto turn = std::make_shared<UltraCanvasButton>("ProfilePictureRotate", 0, 0, kTurnSide, kTurnSide, "");
+    turn->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    turn->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/rotate-right.svg"));
+    turn->SetIconSize(18, 18);
+    turn->SetIconSpacing(0);
+    turn->SetUseIconAsMask(true);   // in the button's ink, light or dark
+    turn->SetTooltip(Tr("Rotate 90° Clockwise"));
+    turn->SetAccessibleName(Tr("Rotate 90° Clockwise"));
+    zoomRow->AddChild(turn);
+    column->AddChild(zoomRow);
 
     // The picture at the sizes a list and a message show it.
     auto previews = std::make_shared<UltraCanvasContainer>("ProfilePicturePreviews");
@@ -869,6 +986,7 @@ void ShowProfilePictureCropDialog(UltraCanvasWindowBase* parent, const std::stri
     };
     zoom->onValueChanging = fromSlider;
     zoom->onValueChanged = fromSlider;
+    turn->onClick = [crop]() { crop->TurnClockwise(true); };
 
     dialog->AddCustomButton(Tr("Cancel"), DialogResult::Cancel, DialogButtonRole::Cancel);
     dialog->AddCustomButton(Tr("Use this picture"), DialogResult::OK, DialogButtonRole::Default);

@@ -490,3 +490,32 @@ if(TARGET UltraCanvas)
 else()
     message(STATUS "  FilerFolderActivatedTest skipped (UltraCanvas target not present)")
 endif()
+
+# ===== DRIVE HOLDERS TEST =====
+# UltraCanvasRemovableDrives' steps after a refused removal - who holds a
+# drive, which of them can be closed, closing one, the elevated helper that
+# looks as administrator - against a temporary folder standing in for a
+# mount point. Here rather than in Tests/CMakeLists.txt so the Windows row
+# builds and runs it too: the handle-table scan, services seen elevated, a
+# plain user's copy of the test. Needs no display and no drive. advapi32 for
+# the plain user's token (SaferComputeTokenFromLevel).
+if(TARGET UltraCanvas)
+    message(STATUS "  Building DriveHoldersTest...")
+    add_executable(DriveHoldersTest
+        ${_FT_DIR}/DriveHoldersTest.cpp
+    )
+    target_include_directories(DriveHoldersTest PRIVATE ${_FT_INCLUDE_DIR})
+    target_compile_features(DriveHoldersTest PRIVATE cxx_std_20)
+    target_link_libraries(DriveHoldersTest PRIVATE UltraCanvas)
+    if(WIN32)
+        target_link_libraries(DriveHoldersTest PRIVATE advapi32)
+    endif()
+    set_target_properties(DriveHoldersTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME DriveHoldersTest COMMAND DriveHoldersTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: DriveHoldersTest")
+else()
+    message(STATUS "  DriveHoldersTest skipped (UltraCanvas target not present)")
+endif()

@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeTheme.cpp
 // See ChatCubeTheme.h.
+// Version: 0.2.4 - PaintMuted: the mark of a muted conversation
 // Version: 0.2.3 - PaintNote
 // Version: 0.2.2 - readTicks
 // Version: 0.2.1 - PaintPauseMark
@@ -441,6 +442,35 @@ void PaintPin(IRenderContext* ctx, const Rect2Dd& area, const Color& color) {
         {at(9, 2), at(15, 2)},
         {at(10, 2), at(10, 8), at(6, 12), at(6, 14), at(18, 14), at(18, 12), at(14, 8), at(14, 2)},
         {at(12, 14), at(12, 22)},
+    };
+    for (const auto& stroke : strokes) {
+        ctx->ClearPath();
+        ctx->MoveTo(stroke.front().x, stroke.front().y);
+        for (size_t i = 1; i < stroke.size(); ++i) ctx->LineTo(stroke[i].x, stroke[i].y);
+        ctx->StrokePathPreserve();
+        ctx->ClearPath();
+    }
+    ctx->PopState();
+}
+
+void PaintMuted(IRenderContext* ctx, const Rect2Dd& area, const Color& color) {
+    if (!ctx || area.width <= 0 || area.height <= 0) return;
+    // A bell crossed out, in 24 units scaled into the area.
+    const double side = std::min(area.width, area.height);
+    const double k = side / 24.0;
+    const double ox = area.x + (area.width - side) / 2.0;
+    const double oy = area.y + (area.height - side) / 2.0;
+    auto at = [&](double x, double y) { return Point2Dd(ox + x * k, oy + y * k); };
+    ctx->PushState();
+    ctx->SetStrokePaint(color);
+    ctx->SetStrokeWidth(std::max(1.2, 2.0 * k));
+    ctx->SetLineCap(LineCap::Round);
+    ctx->SetLineJoin(LineJoin::Round);
+    const std::vector<std::vector<Point2Dd>> strokes = {
+        {at(4, 17), at(20, 17), at(18, 15), at(18, 10), at(17, 6.5), at(14.5, 4), at(12, 3.5), at(9.5, 4),
+         at(7, 6.5), at(6, 10), at(6, 15), at(4, 17)},
+        {at(10, 20.5), at(14, 20.5)},
+        {at(3, 3), at(21, 21)},
     };
     for (const auto& stroke : strokes) {
         ctx->ClearPath();

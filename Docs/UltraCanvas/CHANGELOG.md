@@ -1,3 +1,208 @@
+#### 2026-12-15 *0.9.697*
+- UltraCanvas runtime for browsers (`OS/WASM/runtime`, 0.3.0): UltraPaint and ArtCreator run on it as side modules, `site/UltraPaint.html` and `site/ArtCreator.html` (`UCR_APPS`, on by default), so a visitor downloads the framework once for both instead of once in each 25-30 MB page. The main module takes the Vector plugin whole, as it does the core. `ultracanvas_wasm_app` gains `USES <library>` (compile as if linked with a library the runtime carries) and `FILES <path>@<destination>` (the app's file package, `<target>.files.json` and `.files.data` from Emscripten's `file_packager`). The loader's `data-files` writes that package into the virtual file system before the app starts. `runtime-test.mjs` opens both pages and checks that each presents a frame with a clean console, and lists what each sent of its own. The WebAssembly workflow's dynamic variant lists their sizes and puts them in `ultracanvas-runtime-dynamic`.
+- WebAssembly: `UltraCanvasFileLoader`'s Open, Open multiple and Save work in the browser, for every application built as a page (`OS/WASM/UltraCanvasWASMFileLoader.{h,cpp}`). Open is the browser's file picker, and its types become the picker's accepted types. It answers a copy of each picked file under `/tmp/picked/<n>/`. Save asks the file name (`window.prompt` with native dialogs, the input dialog without) and answers a path under `/tmp/downloads/<n>/`. Each write the application makes to a path either dialog answered is downloaded under the file's name, once it has held still for half a second, so a Save after Save As, or a Save of an opened file, downloads again. Before this every one of these dialogs reported Cancel in the browser. Select Folder still does.
+- CI: the WebAssembly workflow builds `wasm-filedialogs.html` (`OS/WASM/demo`) in every variant, and `filedialogs.mjs` drives it in Chrome. It saves under a typed name and checks the download. It cancels a save and checks nothing downloads. Then it opens that download through the file chooser and checks the page's write back to it downloads again.
+- CI: the WebAssembly workflow's baseline variant also builds UltraPaint and ArtCreator as pages (`UltraPaint.html`, `ArtCreator.html`), lists their sizes, puts them into the `wasm-demo-baseline` download and opens both in the Chrome smoke test; a change under `Apps/UltraPaint/` or `Apps/ArtCreator/` starts the workflow on main.
+
+#### 2026-12-15 *0.9.696*
+- **Screen-area picker: the hint and the glass on one monitor.** With
+  several monitors the hint line ("Drag an area · Enter · Esc") was centred
+  on the whole desktop, across the seam of two monitors, and the mouse
+  pointer magnification glass sat in a corner of the desktop's bounding
+  rectangle - on another monitor, or where there is none. The hint is now
+  centred on the monitor the pointer is on, or under a window the caller
+  keeps over the picker (`UltraCanvasScreenAreaPicker::SetHintCentre`), and
+  the glass lies in a corner of the monitor the pointer (or the drag) is on.
+- **Screen-area picker: a drag stays on one monitor.** With several
+  monitors, the rectangle dragged in `UltraCanvasScreenAreaPicker` stops at
+  the edges of the monitor the drag began on, however far the pointer goes
+  on; an area could run across onto the next monitor. The monitors are
+  `ListScreens`', read when the picker opens (on macOS the capture is one
+  display already).
+- **The size label keeps to that monitor.** It goes over the rectangle when
+  the rectangle comes near the monitor's bottom, and just inside its foot
+  when it fills the monitor's height. It was placed by the whole desktop's
+  height, so on a monitor shorter than the one beside it the label went
+  below the monitor's edge, out of sight. Pure helpers for both:
+  `ScreenArea::ScreenIndexAt`, `KeepInRect` and `PlaceSizeLabel`, checked in
+  `UltraSnipCaptureTest`.
+
+#### 2026-12-15 *0.9.695*
+- **UltraClaude is out of the standard build.** `BUILD_ULTRACLAUDE` is off
+  by default, so a plain configure and CI leave UltraClaude and its
+  `UltraClaudeProxyEnvironmentTest` out, and the Linux package
+  (`package-linux.sh`) no longer carries it. `-DBUILD_ULTRACLAUDE=ON` builds
+  it again; in CI it is listed in `.github/ci-apps.json` beside UltraFIBU, so
+  a pull request labelled `ci:UltraClaude`, or a Build dispatch naming it in
+  `apps`, builds and tests it.
+
+#### 2026-12-15 *0.9.694*
+- **`UltraCanvasWindowBase::RequestAttention(bool)`**: draws the person's eye
+  to a window without taking the focus - a message came in, say. The taskbar
+  button flashes and stays lit until the window is activated
+  (`FlashWindowEx`) on Windows; the urgency hint and
+  `_NET_WM_STATE_DEMANDS_ATTENTION` on X11; the Dock icon bounces on macOS.
+  `false` ends it; nothing happens while the window is the active one.
+- **`UltraCanvasWindowBase::SetBadgeCount(int)`**: a number on the window's
+  taskbar button - a red disc as its overlay icon, `9+` above nine
+  (`ITaskbarList3::SetOverlayIcon`) - on Windows, and the Dock tile's badge
+  on macOS; `0` takes it away. X11 has no common badge, so an application
+  shows the number in its title there too. Elsewhere both do nothing.
+
+#### 2026-12-15 *0.9.693*
+- **The file loader reads every picture upright.** A photo that a camera or
+  phone stored on its side, with an EXIF orientation of 2 to 8, is turned
+  upright by default and the tag is dropped. This now applies everywhere a
+  picture is read for showing or processing:
+  - `UCImage`: its size, its pixmaps and its pixels;
+  - `UCRasterDocument::LoadFromFile` (UltraPaint);
+  - OCR's `RecognizeFile`, the QR code reader and the vectorizer.
+
+  Before, each reader decided for itself: `UCImage` and UltraPaint turned the
+  picture, while OCR, the QR reader and the vectorizer read it sideways.
+  - `UltraCanvasFileLoader` (1.25.0) holds the setting:
+    `SetReadImagesUpright` / `GetReadImagesUpright`, on by default.
+  - `OrientDecodedImage(image, sequential)` is the one turn every reader
+    applies to what it decoded. A picture opened for sequential access, like
+    OCR's, is decoded into memory first, since a turn alone fails with "out of
+    order read".
+  - With the setting off, pictures read afterwards keep the size and pixels
+    stored in the file. Pixmaps are then made with libvips' `no_rotate`, the
+    in-memory pixmap cache keys on the setting, and only upright pixmaps are
+    kept on disk.
+  - `PixelFX::PFXImage::FromFile` and `ExtractImageInfo` still read the file
+    as stored, for its metadata.
+
+  `ImageUprightTest` checks both settings. Two of its checks fail without the
+  cache key and `no_rotate`.
+
+#### 2026-12-15 *0.9.692*
+- **`DrawPartOfImage` crashed on a picture it could not decode.**
+  `IRenderContext::DrawPartOfImage` (`UltraCanvasRenderContext.h` 2.16.1),
+  by image and by path, passed the picture's pixmap on without looking, and
+  `GetPixmap` is null for a file that is gone or one whose header reads but
+  whose pixels do not decode (a PNG cut short, a HEIC without its decoder).
+  The profile picture's cropper and previews check the size, which such a
+  file has, and then crashed the application. It now draws nothing, as
+  `DrawImage` and `DrawMask` already did. `ImageUndecodableTest` draws a
+  truncated PNG and a missing file through both overloads; against the old
+  header it ended in a segmentation fault.
+- **The profile picture cropper showed a black square on a desktop scaled to
+  120%.** `RenderContextCairo::DrawPartOfPixmap` (1.0.21) refused a source
+  rectangle that reached past the pixmap's `GetWidth()` / `GetHeight()`, and
+  at a fractional device scale those read one pixel short: a 4000-pixel
+  picture is decoded at 4800 raw pixels and tagged 1.2, and 4800 / 1.2 is
+  truncated to 3999. The cropper (ChatCube's "Place your picture") draws the
+  whole picture and was always refused; its previews draw a full-height square
+  and stayed empty until the slider zoomed in. It now measures the pixmap
+  unrounded (raw pixels over the device scale) and draws the part of a source
+  rectangle that is on the pixmap, in the matching part of the destination -
+  as a canvas's `drawImage` does - rather than nothing. `ProfilePictureTest`
+  renders the cropper and a preview at 120%.
+- **A phone photo turned by its EXIF tag is reported at its upright size.**
+  `UCImageRaster::GetVImage` (ImageCairo 2.14.0) applies an orientation of 2
+  to 8 and drops the tag, as libvips' thumbnail already did for every pixmap.
+  Before, `GetWidth()` / `GetHeight()` were the size stored in the file while
+  every pixmap was drawn upright. A portrait taken on a phone read as
+  landscape. The profile picture cropper mapped its frame onto the wrong
+  shape and drew only part of the picture, squashed, and the crop stretched
+  the upright picture into the stored shape. `Save` and the media viewer's colour
+  adjustments read the picture sideways, as stored. `ProfilePictureTest` tags
+  a two-colour JPEG with orientation 6 and checks its size, its pixels, a
+  crop and the cropper.
+- **The profile picture dialog turns the picture a quarter clockwise.** A
+  button beside the zoom slider ("Rotate 90° Clockwise", the
+  `rotate-right.svg` icon) and **R** on the cropper turn the picture. The
+  part that was in the middle of the circle stays there, and four turns
+  bring it back as it started. `ProfilePictureFrame` (1.2.0) gains
+  `quarterTurns`, `TurnedSize`, `SourceSquareIn` and `TurnedClockwise`.
+  `SquareIn` and `Clamped` still take the picture's own size and work in the
+  turned picture. The cropper and the previews draw the picture turned, and
+  `CropProfilePicture` turns its pixels before it crops.
+  `UltraCanvasProfilePictureCropper::TurnClockwise` / `GetQuarterTurns`
+  turn the picture from code. `ProfilePictureTest` checks the frame for each
+  turn and the crop both ways (red on top after one turn, blue after three),
+  and that the cropper and a preview draw the picture turned.
+
+#### 2026-12-15 *0.9.691*
+- **A dialog keeps the width its row of buttons needs.** The footer is one
+  row that does not wrap, and each button is as wide as its label, so five
+  buttons - or four in German or Finnish - need more than the 500 or 600
+  pixels a dialog is usually given. `ShowModal` already widened the dialog
+  to the row, but the widening did not stick: `GetWidth()` follows
+  `SetWindowSize()` only at the next render, so the height step that came
+  after read the old width back and narrowed the dialog again, and the last
+  buttons ran off its right edge. `AutoSizeToContent` now lays the dialog
+  out at the width it chose, wraps the message there, and sets width and
+  height in one resize; `DialogConfig::maxWidth`, when set, caps the
+  widening. A caller gives the width the message reads well at and never
+  estimates its labels. New window test `DialogFooterWidthTest` (Linux,
+  virtual display) shows five German buttons at 520 and four Finnish ones
+  at 460 and checks that every button lies inside the dialog.
+- **A folder watch no longer keeps a USB stick from being removed (Windows).**
+  `UltraCanvasFolderWatcher` holds the folder it watches open, and an open
+  handle vetoes "Safely remove" - Windows' own, Explorer's, UltraFiler's - so
+  any UltraCanvas program showing a folder on a stick kept it from being
+  removed. The watch now registers for the drive's removal events
+  (`CM_Register_Notification`): asked whether the drive may go, it lets go of
+  the folder; if the removal is refused after all it watches again (and
+  reports one change); if the drive goes, `onFailed` runs. macOS and Linux
+  watches never held a drive.
+- **UltraCanvasRemovableDrives: the steps after a refused removal.**
+  `ListDriveHolders(mountPoints)` names the programs holding a drive - with
+  the files they have open there, a current folder on it (a terminal left
+  there), or the program itself started from it - from `/proc` on Linux, the
+  system's handle table on Windows and `libproc` on macOS.
+  `CloseHolder(pid, force)` asks one to quit as its Quit command would, or
+  ends it; `CloseFileManagerWindows(mountPoints)` closes Explorer's windows
+  showing the drive (Explorer itself is never closed: it is the taskbar too);
+  `ForceRemove(id)` writes out what the system holds, dismounts the volumes
+  from under the programs and ejects the drive (Windows, macOS -
+  `CanForceRemove`; Linux has no safe way). **DriveHoldersTest** checks the
+  holders and closing against a temporary folder and a child process.
+- **Holders behind administrator rights (Windows).** Not elevated, a
+  program sees only its user's own programs; `AdministratorWouldSeeMore()`
+  says so, for a caller to tell the person that starting it as administrator
+  finds the rest. Elevated, `ListDriveHolders` switches the debug privilege
+  on for the scan and looks into other users' programs and the system's
+  services as well. `ListDriveHoldersAsAdministrator` gets that list without
+  restarting the program: an elevated copy of it, started after one consent
+  prompt, does the scan and hands the list back (`CanLookAsAdministrator`
+  says when it can be offered).
+- **A holder says whether it can be closed.** `DriveHolder::isService` marks
+  a system service (Windows: session 0; Linux and macOS: a system account),
+  and `DriveHolder::canClose` whether this program may ask it to quit or end
+  it - not a service, not Explorer or Finder, not another user's program nor
+  one running as administrator while this one does not. A caller names such
+  a holder without offering to close it.
+- **Closing as administrator (Windows).** `DriveHolder::canCloseAsAdministrator`
+  marks a holder only an elevated program may close - one started as
+  administrator in the person's own session - and
+  `CloseHoldersAsAdministrator(mountPoints, pids, force)` closes it through
+  the elevated helper, after one consent prompt, and hands back what stayed
+  and who holds the drive now. The elevated copy closes a program only while
+  its own list shows it holding the drive and closable, so a program that
+  went meanwhile, or a reused process number, is left alone.
+- **Never a process Windows cannot run without.** `CloseHolder` and
+  `canClose` leave out the processes Windows marks critical (csrss,
+  lsass...), and on Windows a holder running under a system account
+  (LocalSystem, LocalService, NetworkService, the window manager's) that is
+  not the caller's own counts as a service. `CanCloseHolder` refuses such a
+  program itself, and both checks refuse one whose account is not known:
+  an administrator with the debug privilege on opens winlogon too, which
+  not every Windows reports critical (the CI runner's did not). A program's
+  account is its token's user or, where that is not readable, the session
+  manager's (`WTSEnumerateProcessesW`, what Task Manager shows).
+- **UltraCanvasElevatedFileOperations runs other modules' tasks as
+  administrator.** `RegisterHelperTask(flag, task)` adds a task to the
+  elevated helper that deletes protected files, and `RunElevatedTask(flag,
+  arguments)` runs it in an elevated copy of the program - one consent
+  prompt - and returns its exit code and report. Only a registered flag is
+  ever started elevated. `ProcessIsElevated` now also asks the token's
+  integrity level: a program started with a token restricted from an
+  elevated one (`runas /trustlevel`) is a plain user's, and is offered the
+  administrator's retry like one.
+
 #### 2026-12-14 *0.9.690*
 - **`extract_ui_strings.py`: a text one branch retires stays retired, and
   `--unused` lists the ones to retire.** A conflicted catalogue is rebuilt

@@ -1871,7 +1871,8 @@ endif()
 # ===== PROFILE PICTURE TEST =====
 # The profile picture without a display: initials and their colour, the
 # frame's square, CropProfilePicture as JPEG and PNG, the cropper's drag,
-# wheel and keys, the editor row's buttons, the two registry names.
+# wheel and keys, the cropper and a preview drawn at 120% (the picture in the
+# circle), the editor row's buttons, the two registry names.
 # Uses the widget's typed API: only with it compiled into the core (ULTRACANVAS_WIDGETS).
 get_property(uc_widgets_in GLOBAL PROPERTY ULTRACANVAS_WIDGETS_COMPILED_IN)
 if(TARGET UltraCanvas AND "ProfilePicture" IN_LIST uc_widgets_in)
@@ -7399,6 +7400,28 @@ else()
     message(STATUS "  DialogStackingTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
+# ===== DIALOG FOOTER WIDTH TEST =====
+# A dialog is as wide as its row of buttons needs: five buttons, or four in
+# German or Finnish, widen a dialog configured narrower, and the width sticks
+# through the height step and the next render. Skips without DISPLAY.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
+    message(STATUS "  Building DialogFooterWidthTest...")
+    add_executable(DialogFooterWidthTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DialogFooterWidthTest.cpp
+    )
+    target_include_directories(DialogFooterWidthTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DialogFooterWidthTest PRIVATE cxx_std_20)
+    target_link_libraries(DialogFooterWidthTest PRIVATE UltraCanvas)
+    set_target_properties(DialogFooterWidthTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DialogFooterWidthTest COMMAND DialogFooterWidthTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DialogFooterWidthTest")
+else()
+    message(STATUS "  DialogFooterWidthTest skipped (UltraCanvas target not present, or not X11)")
+endif()
+
 # ===== WINDOW CURRENT DESKTOP TEST =====
 # A window asked to come forward (RaiseAndFocus) asks first to be moved to
 # the virtual desktop in view, with the window it belongs to, and says where
@@ -7468,6 +7491,29 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ImageUndecodableTest")
 else()
     message(STATUS "  ImageUndecodableTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== IMAGE UPRIGHT TEST =====
+# Pictures read upright by their EXIF orientation, the file loader's default
+# (UltraCanvasFileLoader::SetReadImagesUpright / OrientDecodedImage): UCImage,
+# its pixmaps, a raster document, a picture opened for sequential access - and
+# read as stored once that is turned off.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ImageUprightTest...")
+    add_executable(ImageUprightTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImageUprightTest.cpp
+    )
+    target_include_directories(ImageUprightTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ImageUprightTest PRIVATE cxx_std_20)
+    target_link_libraries(ImageUprightTest PRIVATE UltraCanvas)
+    set_target_properties(ImageUprightTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ImageUprightTest COMMAND ImageUprightTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ImageUprightTest")
+else()
+    message(STATUS "  ImageUprightTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== IMAGE CACHE FRESHNESS TEST =====

@@ -705,6 +705,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `DeleteElevated(paths)` — one consent prompt, one helper run; returns
     `ElevatedDeleteResult` (Completed with per-entry failures / Declined /
     Failed / Unavailable).
+  - `RegisterHelperTask(flag, task)` / `RunElevatedTask(flag, arguments)` —
+    another module's task run by the same helper (one consent prompt; the
+    task's exit code and report file handed back); only a registered flag is
+    ever started elevated. UltraCanvasRemovableDrives lists a drive's holders
+    this way, and closes those only an administrator may close.
   `UltraCanvasFilerWidget` offers it from its delete-problem dialog wherever
   the host wired the helper - for `FileRemovalProblem::NotPermitted` only.
   See `Docs/UltraCanvas/UltraCanvasElevatedFileOperations.md`.
@@ -1693,11 +1698,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `RemovableDrive { id, name, bus, sizeBytes, mountPoints, labels }` (the
   system's own drive never listed); `SafelyRemove(id)` unmounts every volume
   and powers the drive off or ejects it, failing with a sentence when a file
-  is still open. Core in `core/UltraCanvasRemovableDrives.cpp` (order,
+  is still open. When it fails: `ListDriveHolders(mountPoints)` →
+  `DriveHolder { pid, name, files, workingFolder, isService, canClose,
+  canCloseAsAdministrator, ... }` (who holds it, whether it is a system
+  service, whether this process may close it or only an elevated copy;
+  `AdministratorWouldSeeMore` - Windows, not elevated - says an elevated
+  program would find more, and `ListDriveHoldersAsAdministrator`, where
+  `CanLookAsAdministrator`, has an elevated copy of the program look through
+  UltraCanvasElevatedFileOperations' helper; `CloseHoldersAsAdministrator`
+  closes that way what only an administrator may), `CloseHolder(pid, force)`
+  (never a critical Windows process, nor a service's or the window manager's program - its
+  account from its token or the session manager), `CloseFileManagerWindows` (Explorer's windows on
+  it) and `ForceRemove(id)` (Windows, macOS). Core in `core/UltraCanvasRemovableDrives.cpp` (order,
   fallback); backends `OS/Linux/UltraCanvasLinuxRemovableDrives.cpp`
   (UDisks2 over GDBus, sharing `OS/Linux/UltraCanvasLinuxSystemBus.h` with
   the wireless backend), `OS/MSWindows/UltraCanvasWindowsRemovableDrives.cpp`
-  (SetupAPI, storage ioctls, `CM_Request_Device_Eject`),
+  (SetupAPI, storage ioctls, `CM_Request_Device_Eject`; the handle table
+  for the holders, `FSCTL_DISMOUNT_VOLUME` to force),
   `OS/MacOS/UltraCanvasMacOSRemovableDrives.mm` (volume resource values
   grouped by DiskArbitration's whole disk, `NSWorkspace
   unmountAndEjectDeviceAtURL`). See
@@ -2273,7 +2290,13 @@ through any text LLM (`UltraAITextLLMTranslator.h`: `CreateTextLLMTranslator`,
 `CreateTextBatch`, `CreateSequentialTextBatch`, `RunBatch`,
 `ValidateBatchItems`, `IsFinished`; `CreateAnthropicTextBatch`,
 `CreateOpenAITextBatch`) send many chat requests as one job at about half
-the price; `Docs/Modules/UltraAI/Batches.md`. The local runtime
+the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
+(`UltraAIMoonshine.h`, opt-in `ULTRAAI_ADAPTER_MOONSHINE`, provider
+`moonshine`: `CreateMoonshineTextToSpeech`, `MoonshineVoiceFiles`,
+`InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
+`IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
+`ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. The local runtime
 (`UltraAILocalRuntime.h`, `UltraAI/runtime/`: `LocalRuntime::Instance()`,
 `ListModels` / `ListEngines` / `Recommend` / `Fit`, `InstallModel` /
 `InstallEngine` / `Cancel` / `RemoveModel`, `AddModelFile` /
@@ -29382,7 +29405,7 @@ that raised the dialog can neither dismiss it nor leak back to the parent window
 once it closes.
 
 **File Location**: `include/UltraCanvasModalDialog.h`
-**Version**: 1.1.0 - keys aimed at a blocked window reach the dialog
+**Version**: 1.2.0 - the dialog widens to its row of buttons
 **Author**: UltraCanvas Framework
 
 ## What the keyboard does
@@ -29432,6 +29455,14 @@ added, each as wide as its label. `AddFooterElement(element)` puts an element �
 an "Apply to all 7 remaining conflicts" checkbox — at the left of the button
 bar and moves the buttons to its right end; give it an explicit size, the bar
 is laid out before the dialog has a render context to measure text with.
+
+The bar is one row and does not wrap. When its buttons and footer element need
+more than `DialogConfig::width`, `ShowModal` widens the dialog to the row - up
+to nine tenths of the screen, and no further than `maxWidth` when that is set -
+and the message wraps at the new width. So give `width` the width the message
+reads well at, and leave the labels to the dialog: they are translated, and
+five buttons, or four in German or Finnish, are wider than an English
+estimate.
 
 ```cpp
 dialog->AddCustomButton("Keep both", DialogResult::Yes, DialogButtonRole::Default);
@@ -32902,9 +32933,11 @@ page, for example, keeps the plain *Try again / Skip* choice.
 |---|---|
 | `RunHelperIfRequested(argc, argv, exitCode)` | Host side, first in `main()`. True: this process was the helper, the work is done, return `exitCode`. False: an ordinary start. Calling it at all installs the retry. |
 | `IsAvailable()` | A backend exists, the helper is installed, this process is not already elevated, and it may start an elevated process at all: on Windows, a copy running from an MSIX package only when the package declares the restricted capability `allowElevation` ([UltraCanvasWindowsMSIX](UltraCanvasWindowsMSIX.md)). |
-| `ProcessIsElevated()` | The process token's elevation state (Windows); false elsewhere. |
+| `ProcessIsElevated()` | Whether the process runs with administrator rights (Windows): its token is elevated and runs at high integrity or above - a token restricted from an elevated one (`runas /trustlevel`, SAFER's "normal user") keeps the elevation flag but is a plain user's at medium integrity, and counts as not elevated. False elsewhere. |
 | `IsPermissionFailure(ec)` | Is this `std::error_code` from a filesystem call the refusal administrator rights may resolve (`ERROR_ACCESS_DENIED` / `EACCES`)? |
 | `DeleteElevated(paths)` | Delete these entries (files, or folders with everything in them) through the helper. **Blocks** until the consent prompt is answered and the helper has exited — run it off the UI thread. One prompt for the whole list. |
+| `RegisterHelperTask(flag, task)` | Another module's work for the helper: `task(reportFile, arguments)` runs in the elevated copy when it is started with `flag`. Register from a static initialiser, so every copy of the program knows the task before `main()` runs. False for a malformed flag (it must start `--uc-elevated-`, without spaces or quotes), one already taken, or the delete helper's own. See [Other work as administrator](#other-work-as-administrator). |
+| `RunElevatedTask(flag, arguments)` | Runs the task registered under `flag` in an elevated copy - one consent prompt - and returns `ElevatedTaskResult { outcome, error, exitCode, report }`: the task's exit code and what it wrote into the report file. **Blocks**, like `DeleteElevated`. `Failed` for a flag nobody registered or arguments too long for one command line; `Unavailable` where `IsAvailable()` is false. |
 
 `DeleteElevated` returns an `ElevatedDeleteResult`:
 
@@ -32950,15 +32983,57 @@ The helper's argv comes from `GetCommandLineW`, not from the C runtime's narrow
 not apply, the narrow one mangles a path with characters outside the system
 code page.
 
+## Other work as administrator
+
+The helper is not only for deletes. A module with something else that needs
+administrator rights registers a task under a flag of its own, and the
+elevated copy runs it instead of the delete:
+
+<!-- doc-check: std::vector<std::string> mountPoints; -->
+
+```cpp
+namespace {
+int ListAsAdministrator(const std::string& reportFile, const std::vector<std::string>& arguments) {
+    // Runs in the elevated copy: do the work, write the answer into reportFile.
+    return arguments.empty() ? 2 : 0;   // the exit code RunElevatedTask hands back
+}
+[[maybe_unused]] const bool registered =
+    ElevatedFileOperations::RegisterHelperTask("--uc-elevated-example", &ListAsAdministrator);
+}
+
+// In the program that asks, on a worker thread:
+auto result = ElevatedFileOperations::RunElevatedTask("--uc-elevated-example", mountPoints);
+if (result.outcome == ElevatedFileOperations::ElevatedOutcome::Completed) { /* read result.report */ }
+```
+
+```
+<exe> <flag> <report file> <argument>...
+```
+
+The contract is the delete's: the command line is the only input (quoted with
+`QuoteCommandLineArgument`), the caller creates the report file in its temp
+folder and deletes it after reading, and the copy exits without a window.
+Only a registered flag is ever started elevated - an unknown one would open
+the whole application as administrator - and `RunHelperIfRequested` must
+still be called first in `main()`, since that is where the copy finds the
+task. `RunHelperIfRequested` answers a registered flag without a report file
+with exit code `2`.
+
+[UltraCanvasRemovableDrives](UltraCanvasRemovableDrives.md#looking-as-administrator)
+uses it to list the programs holding a drive (`--uc-elevated-drive-holders`)
+and to close one only an administrator may close
+(`--uc-elevated-close-holders`): UltraFiler's *Look as administrator* and
+*Close as administrator*.
+
 ## Backends
 
 | Platform | Backend |
 |---|---|
 | Windows | `ShellExecuteEx` with the `"runas"` verb + the process token's `TokenElevation`, in `OS/MSWindows/UltraCanvasWindowsElevatedFileOperations.cpp`. |
-| Linux, macOS, WebAssembly | None: `IsAvailable()` is false and `DeleteElevated` answers `Unavailable`. The platform-free half (the helper's delete, the encodings) lives in `core/UltraCanvasElevatedFileOperations.cpp` and is what `Tests/ElevatedFileOperationsTest.cpp` exercises everywhere. |
+| Linux, macOS, WebAssembly | None: `IsAvailable()` is false, and `DeleteElevated` and `RunElevatedTask` answer `Unavailable`. The platform-free half (the helper's delete, the encodings) lives in `core/UltraCanvasElevatedFileOperations.cpp` and is what `Tests/ElevatedFileOperationsTest.cpp` exercises everywhere. |
 
 A `pkexec` / authorization-services backend for the Unix desktops would slot in
-behind the same four `Native*` functions.
+behind the same `Native*` functions.
 
 The Windows backend turns the loader's hard-error boxes off on its worker
 thread around the launch (`SetThreadErrorMode`, as the file-associations
@@ -34588,6 +34663,14 @@ UltraCleaner, UltraAIApp and UltraAuthenticator leave native dialogs off.
 The platforms' save dialogs have neither the file icon nor the Settings
 button; the save settings still apply to what is written, and an application
 can offer `UltraCanvasFileLoader::ShowSaveSettingsDialog` itself.
+
+In a browser (an Emscripten build) the loader's Open and Save are the
+browser's whichever is chosen, since neither dialog can reach the visitor's
+disk: Open is the browser's file picker and answers a copy of the picked
+file in the virtual filesystem, and Save asks only the name and answers a
+path there whose every write the browser downloads (the *Open / Save
+dialogs* row of [UltraCanvasWebAssembly.md](UltraCanvasWebAssembly.md)).
+The application reads and writes those paths as any others.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasFileLock.md
@@ -40176,12 +40259,28 @@ before it when the filesystem goes away); both arrive whether or not they were
 asked for. `IN_Q_OVERFLOW` is deliberately *not* a failure: events were lost,
 but the watch is alive and a rescan covers it.
 
+## A drive being removed
+
+A watch on Windows is also a handle on the **drive**, and an open handle vetoes
+"Safely remove" - Windows' own, Explorer's, UltraFiler's - so a file display
+left on a USB stick used to keep it from being removed. The Windows backend
+therefore registers its handle for the drive's removal events
+(`CM_Register_Notification`): asked whether the drive may go, it closes the
+handle and lets the removal proceed; if the removal is then refused it opens
+the folder again and reports one change, since what happened meanwhile went
+unseen; if the drive goes, the watch is over and `onFailed` runs, as for a
+stick pulled out. Every UltraCanvas program gets this from the watcher
+without doing anything.
+
+FSEvents (macOS) keeps nothing open in the process and inotify (Linux) does
+not hold a mount, so neither ever stands in the way of a removal.
+
 ## Backends
 
 | Platform | Backend |
 |---|---|
 | Linux, BSD | `inotify` — one watch on the directory, a thread waiting on the queue and a self-pipe so `Stop()` wakes it immediately |
-| Windows | `ReadDirectoryChangesW` — overlapped, on a directory handle opened with `FILE_SHARE_DELETE`, so the watched folder itself can be renamed or deleted; for what the handle still blocks, see [*Letting go of a folder about to change*](#letting-go-of-a-folder-about-to-change) |
+| Windows | `ReadDirectoryChangesW` — overlapped, on a directory handle opened with `FILE_SHARE_DELETE`, so the watched folder itself can be renamed or deleted; for what the handle still blocks, see [*Letting go of a folder about to change*](#letting-go-of-a-folder-about-to-change); the handle lets go of a drive being removed ([*A drive being removed*](#a-drive-being-removed)) |
 | macOS | FSEvents — a stream on the folder, delivered on a private serial dispatch queue; events for subfolders are dropped, so it answers for this folder only like the others |
 | Android, WebAssembly | none yet — `Watch()` returns false and the caller polls |
 
@@ -66995,8 +67094,8 @@ A person's profile picture, the way the messengers show one: a square picture in
 |---|---|
 | `UltraCanvasProfilePicture` | The round picture. Editable, it wears a badge - a camera with a picture, a **+** without - and a click (or Return / Space with the focus) chooses a new picture; Delete removes it. |
 | `UltraCanvasProfilePictureEditor` | The row of a profile page: the picture, a caption, **Choose a picture** (**Change picture** once there is one), **Remove**, and a line of hint. Built from `UltraCanvasButton` and `UltraCanvasLabel`. |
-| `UltraCanvasProfilePictureCropper` | The area a picture is placed in: the whole picture under a round window, dragged to move it, the wheel (or `SetZoom`) to zoom, the arrow keys and **+** / **-** with the focus; what lies outside the circle is dimmed. |
-| `ShowProfilePictureCropDialog` | That cropper in a dialog, with a zoom slider, the picture as it will look at 40 and 28 pixels, **Cancel** and **Use this picture**. |
+| `UltraCanvasProfilePictureCropper` | The area a picture is placed in: the whole picture under a round window, dragged to move it, the wheel (or `SetZoom`) to zoom, `TurnClockwise` to turn it a quarter, the arrow keys, **+** / **-** and **R** with the focus; what lies outside the circle is dimmed. |
+| `ShowProfilePictureCropDialog` | That cropper in a dialog, with a zoom slider, a button that turns the picture a quarter clockwise (**Rotate 90° Clockwise**, beside the slider), the picture as it will look at 40 and 28 pixels, **Cancel** and **Use this picture**. |
 
 Choosing goes through three steps: the FileLoader's Open dialog (every picture type this build reads), the crop dialog, then `CropProfilePicture`, which writes the square that was framed - 256 pixels a side by default, JPEG, or PNG when the picture has transparency - into the output folder. `onPictureChanged` reports the new file; removing reports `""`. The picture shown follows at once. The file is the application's own (a cache or profile folder of its own, `SetOutputDirectory`), so the application keeps the path and hands it back with `SetPicturePath` at the next start.
 
@@ -67058,7 +67157,17 @@ ShowProfilePictureCropDialog(window, "/home/erin/Pictures/beach.jpg", ProfilePic
     });
 ```
 
-A `ProfilePictureFrame` says which square of the picture is shown: `centerX` and `centerY` are its centre as fractions of the picture's width and height (0.5, 0.5 is the middle), and `zoom` 1 is the largest square that fits (the picture's shorter side), 2 a square half as wide. `SquareIn(width, height)` gives that square in pixels and `Clamped(width, height)` brings a frame back inside the picture.
+A `ProfilePictureFrame` says which square of the picture is shown. `quarterTurns` turns the picture first: 1 a quarter clockwise, 2 upside down, 3 a quarter anticlockwise. `centerX` and `centerY` are the square's centre as fractions of the turned picture's width and height (0.5, 0.5 is the middle). `zoom` 1 is the largest square that fits (the picture's shorter side), 2 a square half as wide.
+
+Each function takes the picture's own size, as `UCImage` reports it, and the frame turns it:
+
+- `TurnedSize(width, height)` is the turned picture's size: the sides swap for an odd number of turns.
+- `SquareIn(width, height)` gives the square in the turned picture's pixels.
+- `SourceSquareIn(width, height)` gives the same square in the picture's own pixels, the part of the file it shows.
+- `Clamped(width, height)` brings a frame back inside the picture, with its turns counted 0 to 3.
+- `TurnedClockwise()` is the frame a quarter turn further, with the same part of the picture still at its centre.
+
+A phone photo is already upright: `UCImage` applies its EXIF orientation, so `quarterTurns` only turns what the person asks for.
 
 ## The cropper on its own
 
@@ -67071,11 +67180,12 @@ cropper->onFrameChanged = [preview = preview.get(), cropper = cropper.get()](con
     preview->SetPictureFrame(cropper->GetSourcePath(), f);
 };
 cropper->SetZoom(1.5, true);                               // true: report it as a drag would
+cropper->TurnClockwise(true);                              // a quarter clockwise; GetQuarterTurns() is 1
 card->AddChild(cropper);
 card->AddChild(preview);
 ```
 
-The circle is the cropper's largest centred square less `ProfilePictureStyle::cropInset` on each side (`CircleRect()`). A drag moves the picture with the pointer, and stops at the picture's edge.
+The circle is the cropper's largest centred square less `ProfilePictureStyle::cropInset` on each side (`CircleRect()`). A drag moves the picture with the pointer, and stops at the picture's edge. A turn keeps the part of the picture that was in the middle of the circle there; four turns bring the picture back as it started.
 
 ## Writing the square yourself
 
@@ -67084,10 +67194,14 @@ std::string error;
 const bool written = CropProfilePicture("/home/erin/Pictures/beach.jpg",
                                         ProfilePictureFrame{0.4, 0.5, 1.2},
                                         512, "/tmp/me.png", &error);
+// The same, the picture turned a quarter clockwise first.
+const bool turned = CropProfilePicture("/home/erin/Pictures/beach.jpg",
+                                       ProfilePictureFrame{0.5, 0.4, 1.2, 1},
+                                       512, "/tmp/me-turned.png", &error);
 const bool keepAsPng = ProfilePictureHasTransparency("/home/erin/Pictures/logo.png");
 ```
 
-The format follows the extension of the file written: `.jpg` / `.jpeg` (quality 88, transparency put over white), `.webp`, otherwise PNG with its transparency. Every output pixel averages the source pixels it covers, so a large photo shrinks sharp and a small picture is enlarged smoothly to the size asked for. The source is read at no more than 2048 pixels on its long side.
+The format follows the extension of the file written: `.jpg` / `.jpeg` (quality 88, transparency put over white), `.webp`, otherwise PNG with its transparency. Every output pixel averages the source pixels it covers, so a large photo shrinks sharp and a small picture is enlarged smoothly to the size asked for. The source is read at no more than 2048 pixels on its long side, and turned pixel for pixel when the frame turns it.
 
 To keep the file under a size, `CropProfilePictureWithin` writes it as `CropProfilePicture` does and, when it comes out larger, again as JPEG at quality 75 and 60, then at three quarters and half the size (never under 64 pixels), until it fits. The path written comes back - the one asked for, or the same with `.jpg` when a PNG had to become a JPEG; nothing is left behind when not even the smallest fits.
 
@@ -69825,6 +69939,99 @@ Both calls are synchronous. Listing is a quick system-service query; removing
 takes as long as the system needs to write out the drive's cached data -
 seconds on a slow stick - so call `SafelyRemove` from a worker thread.
 
+## When the system refuses
+
+`SafelyRemove` fails when a program still has a file or folder open on the
+drive. The steps after that are here too, each synchronous and meant for a
+worker thread:
+
+<!-- doc-check: std::vector<std::string> mountPoints; std::string id; -->
+
+```cpp
+// Who holds it, and what.
+for (const DriveHolder& h : UltraCanvasRemovableDrives::ListDriveHolders(mountPoints)) {
+    // h.Title() "Microsoft Word (4312)", h.files {"E:\\Reports\\Q4.docx"}
+    if (h.canClose)   // not this process, Explorer, a service, or an administrator's
+        UltraCanvasRemovableDrives::CloseHolder(h.pid, false);   // as its Quit would
+}
+UltraCanvasRemovableDrives::CloseFileManagerWindows(mountPoints);    // Explorer's windows on it
+if (!UltraCanvasRemovableDrives::SafelyRemove(id) && UltraCanvasRemovableDrives::CanForceRemove())
+    UltraCanvasRemovableDrives::ForceRemove(id);   // after warning the person
+```
+
+| Call | What it does |
+|---|---|
+| `ListDriveHolders(mountPoints, &error)` | The programs holding a file or folder at or below any of the mount points (`RemovableDrive::mountPoints`; a trailing separator is fine), sorted by name with this process last: `DriveHolder { pid, name, program, files, workingFolder, runsFromDrive, isThisProcess, isSystemShell, isService, canClose, canCloseAsAdministrator }`. `files` names up to five of what it holds there; `workingFolder` says its current folder is on the drive (Linux, macOS - a terminal left there), `runsFromDrive` that the program itself was started from it, `isSystemShell` that it is Explorer or Finder, `isService` that it is a system service (see the table below). `canClose` says whether `CloseHolder` may be offered for it: not this process, not Explorer or Finder, not a service, and a program the system lets this one close - not another user's, nor one running as administrator while this one does not. `canCloseAsAdministrator` says that `CloseHoldersAsAdministrator` may close one `canClose` rules out: a program in this desktop session (one started as administrator, as a rule), not a service, not the file manager, not one Windows cannot run without, with the elevated helper wired (Windows). `Title()` is `"Microsoft Word (4312)"`. Only the person's own programs are looked into: an empty list means "no program of yours", and another user's program, one running as administrator, or a system service reading the drive for a moment, is not seen - except by a program started as administrator on Windows (`AdministratorWouldSeeMore`). `error` is set when the platform cannot look. Takes a moment: every program's open files are read. |
+| `AdministratorWouldSeeMore()` | Whether this program, started as administrator, would find holders `ListDriveHolders` cannot see now: true on Windows when the process is not elevated (an elevated one switches the debug privilege on for the scan and looks into other users' programs and the services too - a protected one, some virus scanners, never). False when it is elevated, and on Linux and macOS, where it would mean running a desktop program as root. An empty list with this true is the place to say so - and, where `CanLookAsAdministrator()`, to offer the look. |
+| `CanLookAsAdministrator()` | Whether `ListDriveHoldersAsAdministrator` can be offered: `AdministratorWouldSeeMore()`, and the host has wired the elevated helper - it calls `ElevatedFileOperations::RunHelperIfRequested` first in `main()` and may start an elevated copy ([UltraCanvasElevatedFileOperations](UltraCanvasElevatedFileOperations.md); not an MSIX package without `allowElevation`). |
+| `ListDriveHoldersAsAdministrator(mountPoints, holders, &declined, &error)` | `ListDriveHolders` done by an elevated copy of this program, without restarting it: Windows asks for consent (the UAC prompt) once, the copy looks into every program - other users', administrators', the services - and hands the list back. `isThisProcess` and `canClose` are worked out here, in the program that asked, so a holder it still cannot close (a service, a program running as administrator) says so. False when nothing was listed: `declined` set when the person answered *No*, `error` saying why otherwise. Blocks until the prompt is answered and the scan is done. |
+| `CloseHoldersAsAdministrator(mountPoints, pids, force, &notClosed, &holdersAfter, &declined, &error)` | `CloseHolder` done by an elevated copy, for the holders marked `canCloseAsAdministrator`: one consent prompt, then each pid asked to quit (`force`: ended), then a fresh look. The copy closes a pid only while it still holds a file or folder on the mount points and its own list says it may be closed - so a program that went meanwhile, a pid Windows has since given to another program, a service, Explorer or a critical process is left alone. True when the copy ran: `notClosed` (`DriveHolderNotClosed { pid, reason }`) says what stayed and why, `holdersAfter` who holds the drive now, as the copy sees it. False when nothing was done - `declined`, or `error` saying why. Blocks. |
+| `CloseHolder(pid, force, &error, waitMs)` | Asks the program to quit, as its Quit command or close box would - it may still ask to save - and waits up to `waitMs` (5 s) for it to go; `force` ends it at once, unsaved work and all. True when it is gone. Never this process, never Explorer (closing its windows closes the taskbar too) or Finder, never a process Windows cannot run without (`IsProcessCritical`: winlogon, csrss, lsass...). |
+| `CloseFileManagerWindows(mountPoints)` | Closes Explorer's windows showing a folder on the drive and says how many (Windows). Finder and the Linux file managers close theirs when a drive goes, so 0 there. |
+| `CanForceRemove()` | Whether `ForceRemove` can work: Windows and macOS. |
+| `ForceRemove(id, &error)` | `SafelyRemove` for a drive a program will not let go of: what the system holds is written out, the volumes are dismounted from under the programs (their open files go dead), then the drive is ejected. The drive's file system stays consistent; what those programs had not written yet is lost, so ask the person first. On Windows the volume has to be opened for writing, which some setups allow administrators only - the error says so. |
+
+### Looking as administrator
+
+Not elevated, a Windows program sees only its user's own programs, so the
+holder that keeps a stick is often the one it cannot see: a program started
+as administrator, another user's, a service. Restarting the program as
+administrator would find it, and lose its open windows and tabs.
+`ListDriveHoldersAsAdministrator` asks instead: it runs `ListDriveHolders`
+in an elevated copy of the executable - the same helper
+[UltraCanvasElevatedFileOperations](UltraCanvasElevatedFileOperations.md)
+deletes a protected file with, through a task registered under
+`--uc-elevated-drive-holders` - and reads the list back from the report file
+the copy writes:
+
+```
+<exe> --uc-elevated-drive-holders <report file> <mount point>...
+H<TAB><pid><TAB><marks><TAB><name><TAB><program>    one per holder; marks: w r s v
+F<TAB><path>                                       a file it holds, under its H line
+E<TAB><reason>                                     the scan could not look everywhere
+```
+
+The marks are `workingFolder`, `runsFromDrive`, `isSystemShell` and
+`isService`; the elevated copy leaves itself out. The host has to call
+`ElevatedFileOperations::RunHelperIfRequested` first thing in `main()` for
+the copy to become the helper - `CanLookAsAdministrator()` is false until it
+does - and nothing else about the program runs elevated.
+
+<!-- doc-check: std::vector<std::string> mountPoints; -->
+
+```cpp
+std::vector<DriveHolder> holders;
+bool declined = false;
+std::string reason;
+if (UltraCanvasRemovableDrives::CanLookAsAdministrator() &&
+    UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator(mountPoints, holders, &declined, &reason)) {
+    for (const DriveHolder& h : holders) {
+        // h.isService: name it, badge it "Can't be closed", offer no Close for it
+    }
+}
+```
+
+The list an administrator sees holds programs this one still cannot close:
+`canClose` is false for those, and a caller shows them - the person learns
+what holds the drive - without a Close button that would only fail. Those
+marked `canCloseAsAdministrator` - a program started as administrator, as
+a rule - `CloseHoldersAsAdministrator` closes through a second task of the
+same helper, after another consent prompt:
+
+```
+<exe> --uc-elevated-close-holders <report file> close|end <pid>,<pid>... <mount point>...
+X<TAB><pid><TAB><reason>                           one per program not closed, after the list
+```
+
+The elevated copy lists the drive's holders itself first and closes only a
+pid it finds there with its own `canClose` - the pids on the command line
+are a request, not an order - then lists them again for the report.
+
+UltraCanvas' own folder watches let go of a drive being removed by themselves
+([UltraCanvasFolderWatcher](UltraCanvasFolderWatcher.md#a-drive-being-removed)),
+so another UltraCanvas program showing a folder on the stick no longer vetoes
+the removal.
+
 ## Platforms
 
 | | List | Safely remove |
@@ -69833,6 +70040,19 @@ seconds on a slow stick - so call `SafelyRemove` from a worker thread.
 | Windows | SetupAPI's disks on a USB, SD, MMC or FireWire bus or with removable media, and their drive letters (only removable and fixed letters are opened: no optical drive spins up, no network mapping is waited for); `id` is the disk's device instance id | The volumes flushed, then `CM_Request_Device_Eject` on the disk's parent - Windows' own "Safely Remove Hardware". Windows refuses while a file is open, and the error says so |
 | macOS | The mounted local volumes that are removable, ejectable or external, grouped by their physical disk (DiskArbitration's whole disk; for an APFS container the disk under it, found in the IOKit registry, so two containers on one drive are one entry) into one entry named by the drive's vendor and model, with its size and bus; `id` is one of its volumes' mount path | `NSWorkspace unmountAndEjectDeviceAtURL`, as Finder's Eject: every volume of the device, then the device |
 | Elsewhere | empty, with `error` saying so | fails saying so |
+
+| | Holders | Closing a program | Force remove |
+|---|---|---|---|
+| Linux | `/proc`: each process's open files (`fd/`), current folder (`cwd`), program (`exe`) and mapped files (`maps`) - what `fuser -m` and `lsof` read | `SIGTERM`, forced `SIGKILL` | not offered: UDisks2's forced unmount is a lazy one, and the programs go on writing to a device that is then pulled |
+| Windows | the system's handle table (`NtQuerySystemInformation`, as Sysinternals' `handle.exe` reads it): each file handle of a process this user may open is copied over and asked its path, on helper threads, one left behind if a handle hangs; and the programs started from the drive. Elevated, with the debug privilege on for the scan: every process but a protected one. Named by their version resource's description ("Microsoft Word") | `WM_CLOSE` to its top-level windows, forced `TerminateProcess` | each volume flushed, locked if it can be, dismounted regardless (`FSCTL_DISMOUNT_VOLUME`), then ejected as `SafelyRemove` does |
+| macOS | `libproc`: each process's open files, current folder and program, as `lsof` reads them; named as the Dock names an application | `NSRunningApplication terminate` (an application), else `SIGTERM`; forced `forceTerminate` / `SIGKILL` | DiskArbitration: the drive's disks unmounted by force (`diskutil unmountDisk force`), then the drive ejected |
+| Elsewhere | `error` says so | fails saying so | not offered |
+
+| | A service (`isService`) | May be closed (`canClose`) |
+|---|---|---|
+| Linux | a system account (uid below 1000) that is not this process's own, or that systemd started as a service (`system.slice`, `init.scope`) | `kill(pid, 0)` succeeds: the same user, or this process is root |
+| Windows | in session 0, the services' session, while this process is not; or under a system account (LocalSystem, LocalService, NetworkService, the window manager's) that is not this process's own | in this process's session, it opens with `PROCESS_TERMINATE` - not another user's, not an elevated one while this process is not - it is not critical (`IsProcessCritical`), and its account is known and no system account but this process's own (an administrator with the debug privilege opens winlogon and the services' programs too, and not every Windows marks winlogon critical). `canCloseAsAdministrator`: in this session, not critical, its account known and no system account. The account is the program's token's user, or - where the token is not readable, as another account's is to a plain user - the session manager's (`WTSEnumerateProcessesW`, what Task Manager shows) |
+| macOS | a system account (uid below 500) that is not this process's own | `kill(pid, 0)` succeeds |
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasRenderContext.md
@@ -75345,13 +75565,16 @@ screenshots and recordings with it, and ChatCube's screenshot button puts the
 chosen area into the message being written.
 
 **File Location**: `include/UltraCanvasScreenAreaPicker.h`, `core/UltraCanvasScreenAreaPicker.cpp`
-**Version**: 1.4.0 - `SetScreenMarks`: a monitor's number (or any short label) drawn large in the middle of its part of the dimmed screen, for a choice of monitor made beside the picker; 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
+**Version**: 1.6.0 - the hint line on the pointer's monitor, or centred under the caller's bar (`SetHintCentre`); the magnification glass in a corner of the pointer's monitor; 1.5.0 - with several monitors a drag stays on the one it began on, and the size label keeps to that monitor: over the rectangle near the monitor's bottom (`ScreenArea::ScreenIndexAt`, `KeepInRect`, `PlaceSizeLabel`); 1.4.0 - `SetScreenMarks`: a monitor's number (or any short label) drawn large in the middle of its part of the dimmed screen, for a choice of monitor made beside the picker; 1.3.1 - `SetCoveredArea`: the glass lies in the very corner of the screen and gives way only to a window the caller keeps over the picker; the mouse pointer magnification glass (`SetMagnifier`): the pixels around the pointer enlarged in a corner, as in UltraPaint; at a display scale above 1 (125 %, 150 %, 200 % on X11 and Windows) the picker is the size of the capture and shows it one pixel to one; `GetPlacement`: where the open picker lies, for a window kept above it; on macOS the picker opens on the display the capture shows
 **Author**: UltraCanvas Framework
 
 ## Features
 
 - ✅ The frozen screen, dimmed, with the dragged rectangle in full colour and
   its size in pixels beside it; a crosshair under the pointer
+- ✅ **One monitor at a time**: with several monitors a drag stays on the one
+  it began on, and the size label keeps to that monitor - see *One monitor at
+  a time*
 - ✅ The **mouse pointer magnification glass**: a square in a corner showing
   the capture's pixels around the pointer enlarged (four times unless set,
   two to six), with a crosshair on the pointer's own pixel and the rectangle
@@ -75442,6 +75665,7 @@ private:
 | `Close()` | Take the picker down without calling either callback. |
 | `SetMode(mode)` | The shape while it is open: `ScreenAreaMode::Rectangle` or `ScreenAreaMode::Window` (`FullScreen` is for the caller, which then takes the whole capture without the picker). |
 | `SetHintTop(top)` | Where the hint line starts from the top, in logical pixels - lower while something of the caller's sits over the top of the screen (UltraSnip's bar). |
+| `SetHintCentre(x)` | Where the hint line is centred from side to side, in the units of `GetPlacement`: under a window the caller keeps over the picker (UltraSnip's bar, which is on one monitor). Without it, or with an `x` left of the picker, the hint is centred on the monitor the pointer is on - never across the seam of two. Kept on its monitor from side to side. While open, again whenever that window moves. |
 | `SetCoveredArea(area)` | The rectangle a window of the caller's covers over the open picker (UltraSnip's bar), in the units of `GetPlacement`, with the window's frame; an empty rectangle for none. A corner of the magnification glass that would lie under it lies below it (above it, for a bottom corner); every other corner is the screen's own. While open, and again whenever that window moves. |
 | `SetMagnifier(enabled, factor, size)` | The mouse pointer magnification glass: whether it shows, how many times the screen's size it enlarges (`ScreenArea::kMinMagnifierFactor` 2 to `kMaxMagnifierFactor` 6; `kDefaultMagnifierFactor` 4) and the square's side in logical pixels (`kMinMagnifierSize` 100 to `kMaxMagnifierSize` 400; `kDefaultMagnifierSize` 180). Values out of range are brought into it. Before `Open` or while open; without a call the glass shows at 4 times, 180 pixels across. |
 | `SetScreenMarks(marks)` | Labels drawn large in the middle of rectangles of the screen - `ScreenAreaMark{bounds, text}`, the bounds in screen pixels as the capture counts them - white on a dark rounded square sized from the rectangle, under the dragged rectangle and the hint. For a choice of monitor made in a window of the caller's beside the picker: each monitor's number on the monitor itself, as display settings show them (UltraSnip's *Full screen* with several monitors). Before `Open` or while open; empty for none. |
@@ -75458,6 +75682,9 @@ private:
 | `RectBetween(a, b)` | The rectangle between two drag corners, either way round, both corners inside it (a click is 1 x 1). |
 | `ClipRect(rect, bounds)` | `rect` cut down to `bounds`; width or height 0 when they do not meet. |
 | `CropToRgba(shot, area, out, &taken)` | `area` (screen pixels) out of `shot` as straight, opaque RGBA - what `ClipboardDib::EncodePng`, the clipboard and the image element take. Clipped to the shot; `taken` says what was taken. False when nothing of it is in the shot. |
+| `ScreenIndexAt(screens, point)` | The index of the monitor `point` is on; in a gap between monitors of different sizes (which the picker covers too), the nearest one; -1 for an empty list. |
+| `KeepInRect(point, rect)` | `point` moved the least way into `rect` - onto its last column or row where it lies past it; as it is for an empty `rect`. What keeps a drag on its monitor. |
+| `PlaceSizeLabel(hole, width, height, screen, gap)` | Where the size label of the rectangle `hole` goes on `screen`: centred under it with `gap` between, over it where there is no room under it before the screen's bottom, just inside its foot where there is room neither under nor over it; kept on the screen from side to side. |
 | `TopmostWindowAt(windows, point)` | The index of the topmost window under `point` (the list bottom first); -1 for none. |
 | `ListPickableWindows()` | The windows Window mode offers: `UltraCanvasDesktopShell::ListWindows` without the minimized ones and those kept out of the taskbar, with their bounds, bottom first. Empty where the platform lists no windows (Wayland, macOS). |
 
@@ -75466,7 +75693,34 @@ private:
 The marquee element the picker lays over the frozen screen: the dimming, the
 dragged rectangle and its size, the crosshair, the lit window and the hint.
 The picker builds it; it is public for a caller that shows a capture in a
-window of its own.
+window of its own. `SetScreens(rects)` gives it the monitors in its own
+(logical) coordinates; without them the whole element is one monitor.
+
+## One monitor at a time
+
+With several monitors the picker covers all of them, but an area is chosen
+on one: a drag stays on the monitor it began on. The rectangle stops at that
+monitor's edges however far the pointer goes on - onto the next monitor, or
+into the gap beside a shorter one - so a snip never takes half a window from
+one screen and a strip of the next. The monitors are
+`UltraCanvasDesktopShell::ListScreens`', read when the picker opens and cut to
+the capture; on macOS the capture is one display, which the whole picker is.
+
+The hint line and the magnification glass keep to one monitor too: the hint
+across the top of the monitor the pointer is on (or under the caller's bar,
+`SetHintCentre`), the glass in a corner of the monitor the pointer - or the
+drag - is on. Both went by the whole desktop: the hint lay across the seam
+of two monitors, and the glass sat in a corner of the desktop's bounding
+rectangle, which can be on another monitor or on none.
+
+The size label goes with it. It lies under the rectangle; where the rectangle
+comes so near that monitor's bottom that the label would not fit under it,
+over the rectangle; where the rectangle fills the monitor's height, just
+inside its bottom edge. From side to side it is kept on the monitor too. The
+label of a lit window (Window mode) keeps to the monitor the window's middle
+is on. The label used to be placed by the whole desktop's height, so on a
+monitor shorter than the one beside it the label went below the monitor's
+foot, out of sight.
 
 ## Above every window
 
@@ -98958,7 +99212,7 @@ FILE: Docs/UltraCanvas/UltraCanvasWasmRuntime.md
 # UltraCanvas Runtime for Browsers
 
 **Status:** Prototype, working in Chromium. Firefox not yet tried.
-**Last Modified:** 2026-11-10
+**Last Modified:** 2026-12-14
 **Author:** UltraCanvas Framework / ULTRA OS
 **Reads with:** [`UltraCanvasWebAssembly.md`](UltraCanvasWebAssembly.md)
 (UltraCanvas as an Emscripten page, the platform this builds on),
@@ -98985,6 +99239,7 @@ runtime splits that in two:
 - [What an app looks like](#what-an-app-looks-like)
 - [Building](#building)
 - [Trying it](#trying-it)
+  - [The applications on it](#the-applications-on-it)
 - [How it works](#how-it-works)
   - [The main module](#the-main-module)
   - [The extension](#the-extension)
@@ -99055,7 +99310,24 @@ ultracanvas_wasm_app(my-app main.cpp MyWindow.cpp)   # -> my-app.wasm
 
 It compiles the sources with the library's include directories, definitions
 and options, and links them as a side module (`-sSIDE_MODULE=1`), not with
-the library.
+the library. Two more arguments cover a real application:
+
+```cmake
+ultracanvas_wasm_app(my-app main.cpp MyWindow.cpp
+    USES  UltraCanvasVectorPlugin                     # compiled as if linked with it
+    FILES media/icons@/share/media/icons              # the app's file package
+          media/appicon/MyApp.png@/share/media/appicon/MyApp.png)
+```
+
+- `USES` names libraries the runtime carries besides the core (the Vector
+  plugin): the app is compiled with their headers and definitions
+  (`ULTRACANVAS_HAS_VECTOR_PLUGIN`), as linking them would on the desktop,
+  and their code is the runtime's.
+- `FILES` lists what the app reads from the virtual file system, each as
+  `<path under the repository>@<where it goes>`. Emscripten's
+  `file_packager` packs them into `my-app.files.data` and its list,
+  `my-app.files.json`; the loader's `data-files="my-app.files"` writes them
+  in before the app starts. `GetResourcesDir()` is `/share/` in a browser.
 
 ## Trying it
 
@@ -99064,10 +99336,28 @@ The build directory holds:
 | Path | What it is |
 |---|---|
 | `ultracanvas-extension/` | the extension: in Chrome, *Extensions → Developer mode → Load unpacked*; in Firefox, *about:debugging → Load Temporary Add-on* (pick `manifest.json`) |
-| `site/` | a sample site: `index.html` (runtime from the extension, else from `site/runtime/`), `extension-only.html` (needs the extension), the loader and `hello-app.wasm` |
+| `site/` | a sample site: `index.html` (runtime from the extension, else from `site/runtime/`), `extension-only.html` (needs the extension), the loader and `hello-app.wasm`; and two applications, `UltraPaint.html` and `ArtCreator.html`, each with its `.wasm` and its file package (`UCR_APPS`, below) |
 
 Serve `site/` with any static server (`python3 -m http.server -d build-ucr/site 8080`)
-and open `http://localhost:8080/`.
+and open `http://localhost:8080/`, `http://localhost:8080/UltraPaint.html`
+or `http://localhost:8080/ArtCreator.html`.
+
+### The applications on it
+
+`UCR_APPS` (on by default, and only where the build has the Vector plugin)
+builds UltraPaint and ArtCreator on the runtime: the same sources as their
+pages and their desktop builds, as side modules (`UltraPaint-app`,
+`ArtCreator-app`), each with the icons and its app icon as its file package
+and a page from
+[`site/app.html.in`](../../UltraCanvas/OS/WASM/runtime/site/app.html.in) with
+the window at its top left. On the single-threaded runtime there is no
+libvips, so UltraPaint's filters are not there, nor its import of 3D models
+(the Models plugin is not in the runtime), and of the bitmap types it saves
+only its own layered `.ucd`. Drawing is, and Open and Save through the
+browser's file picker and downloads: UltraPaint saves a `.ucd` and opens it
+again, ArtCreator saves `.xar`, `.svg`, `.dxf`, `.emf` and `.wmf` and opens
+an `.svg` (no browser build reads `.xar`: the XAR plugin is off under
+Emscripten).
 
 ## How it works
 
@@ -99091,7 +99381,9 @@ loader expects.
 
 The link (`-sMAIN_MODULE=1`) takes the UltraCanvas archive whole, since an
 app may use any of it, and exports every symbol, the C and C++ standard
-libraries' included. The C++ exception personality routine is exported by
+libraries' included. The Vector plugin goes in whole too, where the build
+has it: the drawing formats for an app that registers them, and the reader
+of SVG icons in a build without libvips. The C++ exception personality routine is exported by
 name: nothing in the main module refers to it, and without it an app that
 catches an exception fails to load.
 
@@ -99132,7 +99424,9 @@ It takes the extension's runtime when it is there - and, with
 `data-runtime-version`, only when it is the version the app was built
 against - and the site's `data-runtime` copy otherwise. It fetches the app
 while the runtime starts, writes it into the virtual file system and calls
-`uc_runtime_start_app`. `<html>` then carries
+`uc_runtime_start_app`. With `data-files="my-app.files"` it fetches the
+app's file package too, `my-app.files.json` and `my-app.files.data`, and
+writes each file the list names where it says before the app starts. `<html>` then carries
 `data-ultracanvas-runtime-source` (`extension` or `site`) and
 `data-ultracanvas-state` (`running` or `failed`).
 
@@ -99150,6 +99444,22 @@ every bundled font), for the sample app:
 The runtime is about two and a half ordinary pages, so the extension pays
 for itself from the third UltraCanvas app or site a visitor opens; after
 that each app costs its own code only.
+
+For the two applications on it (`gzip -9`; the pages from the WebAssembly
+workflow's baseline variant, the runtime and the side modules from a local
+build of the dynamic one, 2026-12-14):
+
+| | UltraPaint | ArtCreator | Both |
+|---|---|---|---|
+| As pages of their own (`UltraPaint.html`, `ArtCreator.html`) | 11.5 MB | 10.1 MB | 21.6 MB |
+| On the runtime, with the extension | **0.80 MB**: `.wasm` 0.26 MB, file package 0.54 MB | **0.90 MB**: `.wasm` 0.37 MB, file package 0.53 MB | **1.7 MB** |
+| On the runtime, from the site | 10.7 MB, the runtime's 9.9 MB included | 10.8 MB | 11.6 MB |
+
+The runtime with the Vector plugin in it is 9.9 MB (`.wasm` 9.56 MB, 0.38 MB
+more than without the plugin). The comparison is not like for like: a page
+is the threaded build with libvips (UltraPaint's filters and bitmap formats)
+and every bundled font, the runtime single-threaded with two fonts cut to
+Latin, Greek and Cyrillic.
 
 The runtime is larger than one page because it keeps and exports
 everything: the whole UltraCanvas archive, and with `-sMAIN_MODULE=1` every
@@ -99170,15 +99480,19 @@ node UltraCanvas/OS/WASM/runtime/test/runtime-test.mjs build-ucr
   and the app's button, checkbox and own element answer real clicks;
 - the extension-only page without the extension: it asks for it;
 - both pages with the extension: the runtime comes from it, the app answers
-  clicks, and the site sends no runtime.
+  clicks, and the site sends no runtime;
+- `UltraPaint.html` and `ArtCreator.html`, where the site has them: each
+  app and its file package load on the runtime, and its window presents a
+  frame with a clean console. The test lists what each page sent of its
+  own.
 
 Branded Google Chrome no longer loads unpacked extensions from the command
 line (Chrome 137), so the test runs Playwright's Chromium.
 
 The `wasm-build.yml` workflow runs it in its `dynamic` variant, on the
 folder it uploads first as the run's `ultracanvas-runtime-dynamic`
-artifact: `site/` (the loader, the two pages, `hello-app.wasm` and the
-runtime under `runtime/`) and `ultracanvas-extension/`, with a
+artifact: `site/` (the loader, the two pages, `hello-app.wasm`, the two
+applications and the runtime under `runtime/`) and `ultracanvas-extension/`, with a
 `README.txt`. Unzip it, serve `site/` with any static host
 (`python3 -m http.server --bind 127.0.0.1 8080`) and the sample app runs;
 load `ultracanvas-extension/` unpacked for the extension's side. The
@@ -99196,17 +99510,22 @@ test's screenshots and console logs are `ultracanvas-runtime-smoke-dynamic`.
   combine in browsers yet, and a page cannot start Web Workers from an
   extension's address either. The single-threaded build has no libvips
   (UltraCanvasWebAssembly.md).
-- **The core only.** The main module carries the UltraCanvas library whole,
-  but not the optional plugin libraries (Vector, Models): an app that calls
-  into them fails to load with the missing symbol named.
+- **The core and the Vector plugin.** The main module carries the
+  UltraCanvas library and the Vector plugin whole, but not the other
+  plugin libraries (Models, the charts' and widgets' modules): an app that
+  calls into them fails to load with the missing symbol named.
 - **One app per page, in the window it creates.** As on any UltraCanvas
   page.
 - **Resources.** The runtime carries fonts: by default Manrope and Inter
   cut to Latin, Greek and Cyrillic (`UCR_FONTS=subset`, 332 KB, made with
   fonttools' `pyftsubset` at build time), or every file of `media/fonts`
   with `UCR_FONTS=all`. An app's own files (images, data, its translation
-  catalogues) are its own to fetch; the UltraStore web store fetches its
-  catalogues into `media/locale/` and calls `UltraLocalisation::Load`.
+  catalogues) come in its file package (`FILES`, the loader's
+  `data-files`), or are its own to fetch; the UltraStore web store fetches
+  its catalogues into `media/locale/` and calls `UltraLocalisation::Load`.
+  UltraPaint and ArtCreator each carry the whole of `media/icons` in their
+  package, framework icons included; moving the icons the framework's own
+  dialogs use into the runtime would leave each app only its own.
 - **The UI-free modules an app may call** - UltraLocalisation and
   UltraCrypt (with libsodium from the sysroot) - are in the main module
   whole, not only what the library's own code pulls from them.
@@ -99216,10 +99535,10 @@ test's screenshots and console logs are `ultracanvas-runtime-smoke-dynamic`.
 
 1. **A versioned binary interface**: the runtime's version in the app
    module, checked at load, and a promise of which releases keep it.
-2. **The demo application as a side module**, with its resources, as the
-   first large app.
-3. **Plugins**: the chart, vector and model plugins in the main module, or
-   loaded as side modules of their own.
+2. **The demo application as a side module**, with its resources. The
+   first large apps, UltraPaint and ArtCreator, run on it (`UCR_APPS`).
+3. **Plugins**: the chart and model plugins in the main module, as the
+   Vector plugin is, or loaded as side modules of their own.
 4. **One extension** for UltraCanvas apps and UltraWeb apps
    (Docs/UltraWeb/UltraWebInTheBrowser.md), both on this runtime.
 5. **Store packaging**, and a narrower content script.
@@ -99881,7 +100200,7 @@ onto an HTML `<canvas>`.
 |---|---|---|
 | `app.Run()` | Blocks until the last window closes | **Never returns.** The browser owns the event loop; each animation frame runs one framework iteration. The application object must have static or heap storage (see below). |
 | Files | The user's disk | The Emscripten virtual filesystem (MEMFS), lost on reload. `WASMFileSystem` can mount an IndexedDB-backed subtree that persists. |
-| Open / Save dialogs | Native pickers | Synchronous pickers are impossible; `UltraCanvasNativeDialogs::OpenFile` / `SaveFile` / `SelectFolder` return "cancelled". Use `SaveContent()` to save (it becomes a browser download) and `WASMBrowser::PickFilesAsync()` to import. |
+| Open / Save dialogs | Native pickers | `UltraCanvasFileLoader::OpenFileDialog` / `OpenMultipleFilesDialog` / `SaveFileDialog` are the browser's, whichever dialogs the application chose: Open is the browser's file picker (the dialog's types become its accepted types) and answers a copy in the virtual filesystem, `/tmp/picked/<n>/<name>`; Save asks the file name (`window.prompt` with native dialogs, the framework's input dialog without) and answers `/tmp/downloads/<n>/<name>`. Each time the application writes a path either dialog answered - Save after Save As, or Save on an opened file - the browser downloads the file under its name, once its size and time have held still for one look (twice a second). `SelectFolderDialog` and the synchronous `UltraCanvasNativeDialogs::OpenFile` / `SaveFile` / `SelectFolder` still return Cancel. `SaveContent()` downloads too, and `WASMBrowser::PickFilesAsync()` imports without a dialog. |
 | Message boxes | Native message dialogs | `window.alert` / `window.confirm`; two buttons at most, the title becomes the first line. |
 | Text input dialog | Native | `window.prompt`. Password prompts report Cancel (prompt() echoes the text). |
 | Clipboard | System clipboard, all formats | Text only, through the async Clipboard API plus a `paste`-event bridge. Copy (Ctrl+C) writes to the system clipboard; paste works with Ctrl+V / Cmd+V. Menu-driven Paste sees the last text the browser let the page read. |
@@ -104407,6 +104726,7 @@ FILE: Docs/Modules/FileLoader/README.md
 - [Key Functionality](#key-functionality)
   - [Generic File Loading](#generic-file-loading)
   - [Typed Object Loaders](#typed-object-loaders)
+  - [Pictures Read Upright](#pictures-read-upright)
   - [Text From Any File](#text-from-any-file)
   - [Editable Vector Documents](#editable-vector-documents)
   - [Save Settings](#save-settings)
@@ -104532,6 +104852,44 @@ and `SaveTextDocument(document, path, error, password)`,
 `SavePresentation(deck, path, error, password)` or a spreadsheet's
 `SaveToFile(path, password)` writes the file encrypted. See
 [UltraCanvasOfficeEncryption](../../UltraCanvas/UltraCanvasOfficeEncryption.md).
+
+### Pictures Read Upright
+
+A camera or phone stores a photo as its sensor read it, and the EXIF
+orientation in the file (2 to 8) says how to turn it to look right. FileLoader
+reads every picture upright by default, as a viewer shows it:
+
+- a `UCImage`: its size (`GetWidth` / `GetHeight`), its pixmaps and its pixels
+  (`GetVImage`, and so `Save` and the media viewer's adjustments);
+- a picture opened as a raster document (`UCRasterDocument::LoadFromFile`, how
+  UltraPaint opens one);
+- the readers that recognise or trace what a picture shows: OCR, the QR code
+  reader and the vectorizer.
+
+The tag goes with the turn, so a picture saved again is upright and carries no
+turn of its own; the rest of its metadata stays. What a file says about itself
+is read as stored: `PixelFX::PFXImage::FromFile` (the media viewer's metadata,
+Orientation row included) and `PixelFX::ExtractImageInfo`.
+
+A program that shows or applies the tag itself reads pictures as stored. That
+holds for the pictures read after the call; a `UCImage` already read keeps its
+orientation until it is read again.
+
+<!-- doc-check: std::string path; void ShowPicture(std::shared_ptr<UCImage> image); -->
+```cpp
+UltraCanvasFileLoader::SetReadImagesUpright(false);   // as stored, from now on
+UCImage::RemoveFromCache(path);                       // read again, not the cached one
+ShowPicture(UCImage::Get(path));                      // the sensor's size and pixels
+UltraCanvasFileLoader::SetReadImagesUpright(true);    // the default again
+```
+
+A reader that decodes a picture file with libvips itself (`vips::VImage`,
+`PixelFX::PFXImage`) passes what it decoded through
+`UltraCanvasFileLoader::OrientDecodedImage(image)`, which turns it as the
+setting says. The turn is lazy, so a reader that only wants the size decodes
+nothing. A picture opened for sequential access is passed as
+`OrientDecodedImage(image, true)`: a turn reads it out of order, so it is
+decoded into memory first.
 
 ### Text From Any File
 
@@ -108565,6 +108923,7 @@ and friends report what this build actually has.
 | `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
+| `moonshine` | `ITextToSpeech` | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
 
 ---
@@ -108809,6 +109168,112 @@ runtime's recommendation; `providerOptions["allow_download"]` lets the
 first call install under the *Ask* policy. First in the local-first
 routing. Everything else — the gallery, the catalogue, the settings, the
 errors — is in `LocalRuntime.md`.
+
+---
+
+## `moonshine` — speech on this computer
+
+Header: `UltraAIMoonshine.h`. Built only with
+`-DULTRAAI_ADAPTER_MOONSHINE=ON`, which fetches the prebuilt library of
+[Moonshine Voice](https://github.com/moonshine-ai/moonshine) (release
+v0.1.6, pinned by SHA-256; MIT, with ONNX Runtime inside) or takes an
+extracted one from `ULTRAAI_MOONSHINE_LIBRARY_DIR`. It runs Kokoro and
+Piper voices in-process with Moonshine's own grapheme-to-phoneme code, so
+nothing GPL (espeak-ng, the Piper engine) is linked or run.
+
+```cpp
+#include <UltraAIMoonshine.h>
+using namespace UltraAI;
+
+TextToSpeechConfig cfg;
+cfg.providerId = "moonshine";
+cfg.providerOptions["assetRoot"] = "/path/to/voices";   // where the voice files are
+cfg.providerOptions["language"]  = "de-de";
+auto tts = CreateTextToSpeech(cfg);
+
+SpeakRequest say;
+say.text   = "Wo ist der nächste Bahnhof?";
+say.format = TtsAudioFormat::Wav;      // or PcmS16Le, PcmF32Le
+SpeakResponse spoken = tts->Speak(say); // spoken.audio.bytes: mono, 24 kHz
+```
+
+| `providerOptions` key | Meaning |
+|---|---|
+| `assetRoot` | The folder the voice files are in, laid out as Moonshine's download host has them (`de/dict.tsv`, `de/piper-voices/<voice>.*`, `kokoro/...`). Required to speak |
+| `language` | Moonshine's language tag (`de-de`, `en-us`, `fr-fr`, ...), default `en-us`. `SpeakRequest::language` wins |
+| `voice` | The default voice (`piper_de_DE-thorsten-medium`, `kokoro_af_heart`). `SpeakRequest::voiceId` wins; empty is the language's reviewed default |
+| `allowUnreviewedVoices` | `true` to speak a Piper voice outside the reviewed list (below) |
+
+**Installing a voice.** `MoonshineVoiceFiles` (language, voice, asset
+root) lists the files a voice needs, as the library names them, each marked
+present or not. `InstallMoonshineVoice` (the same, and a transport)
+fetches the missing ones over https through an `ITransport`,
+each to a `.part` file renamed when whole; `baseUrl` names a mirror with
+the same layout. Moonshine publishes no checksums for these files, so none
+is verified. The German voice is six files, 47 MB (30 MB of it the
+pronunciation dictionary). `Speak` on a voice that is not installed answers
+`ModelNotFound` with the number of missing files.
+
+**Which voices.** Every Kokoro voice is accepted (Apache-2.0 weights;
+English, Spanish, French, Hindi, Italian, Japanese, Portuguese, Mandarin -
+no German). A Piper voice is accepted only when its training data and the
+model it was fine-tuned from were checked for commercial use
+(`ReviewedMoonshineVoices`); today that is one,
+`piper_de_DE-thorsten-medium` (the CC0 Thorsten-Voice dataset on Piper's
+CC0 "rdh" base), which is also German's default. Any other Piper voice, and
+a language whose own default is one, is refused with `InvalidRequest`
+unless `allowUnreviewedVoices` is set: some are non-commercial
+(`de_DE-pavoque` is CC BY-NC-SA), and for others (`thorsten-high` and
+`-low`, fine-tuned from the lessac and Ryan English voices; the M-AILABS
+voices) the terms were not read. `ListVoices` returns what may be spoken,
+with `"installed"` in `styles` for a voice whose files are there.
+
+**Limits.**
+
+- **German is hard to understand.** Ten everyday German sentences spoken
+  with the Thorsten voice and transcribed back with Whisper Small came
+  back with 27 to 34 % of the words wrong over four runs (28 to 36 of
+  105); the same voice through Piper's own engine, which uses espeak-ng,
+  had 7 to 11 % wrong, part of it Whisper's own spelling. Moonshine's
+  phonemiser drops sounds ("Bitte rufen Sie" comes back as "Bitte ufen
+  Sie"). Its own documentation gives German twice the reference's error
+  rate. Measured with Moonshine 0.1.6 and Piper 1.8.0 on 2026-12-05.
+  English through Kokoro was not measured.
+
+  `scripts/tts_roundtrip.py` is that measurement: it speaks its built-in
+  sentences (German, English, or a file) through any engine that reads
+  text and writes a WAV, transcribes them with whisper.cpp's `whisper-cli`
+  and counts the wrong words; `--max-wer` makes it fail above a rate. For
+  this adapter the engine is `ultraai_moonshine_say`, built beside the
+  test (`--assets <folder> --language de-de --out {out}`). Run it again
+  when the library or a voice changes, and before a voice is added to the
+  reviewed list. A voice's timing varies, so compare ranges, not single
+  runs.
+
+  **Decided for German (2026-12-05): Piper, not this adapter.** Spoken
+  German for the translator goes through Piper's own engine, run as a
+  separate program and never linked, as
+  `Docs/Research/UltraAILocalRuntimeDesignProposal.md` planned (its
+  GPL-3.0 licence labelled in the catalogue, its source offered); that
+  engine is not built yet. This adapter stays for the languages Kokoro
+  covers and as the path with no GPL program at all.
+- WAV (16-bit mono) and raw PCM only; a request for MP3, the default
+  `SpeakRequest::format`, answers `UnsupportedFormat`. No SSML, no pitch,
+  no voice cloning (Moonshine has ZipVoice cloning; the adapter does not
+  expose it).
+- `SpeakStream` synthesizes the whole text, then delivers one chunk and
+  `Done`: a sentence takes a fraction of a second (4 CPU threads: about
+  18 times faster than real time).
+- A Piper voice's timing varies from run to run, so the same text does not
+  give byte-identical audio.
+- Only the Linux x86_64 library has been built and run
+  (`.github/workflows/ultraai-moonshine.yml`). Linux arm64, macOS arm64
+  (a static library) and Windows x86_64 (MSVC static libraries) are wired
+  from their archives' contents and untested; Moonshine publishes nothing
+  for macOS x86_64 or Windows arm64.
+- The local runtime does not know this adapter yet: its catalogue, the
+  *Local models* page and the routing offer no Moonshine voice, and the
+  applications are not built with it.
 
 ---
 
@@ -110577,6 +111042,7 @@ default, nothing leaves the network.
 | `comfyui` | `IImageGen`, `IVideoGen` | local — a ComfyUI server the user runs | `ULTRAAI_ADAPTER_COMFYUI` (ON) |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
+| `moonshine` | `ITextToSpeech` | local, in-process (Moonshine Voice: Kokoro and Piper voices, no GPL phonemiser) | `ULTRAAI_ADAPTER_MOONSHINE` (OFF — fetches its prebuilt library) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
@@ -122918,7 +123384,16 @@ see *More than one monitor*). The key is taken from the system for it: on
 Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
 swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
 *Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
-running, Print Screen is the system's again.
+running, Print Screen is the system's again. Where another program already
+holds the key - on many Linux desktops the window manager's or the desktop's
+own screenshot shortcut - UltraSnip cannot take it, and that page says so in
+red under the box: remove Print from that program's keyboard shortcuts, then
+click *Try again* there.
+
+With more than one monitor the selection keeps to one at a time: the hint
+line lies under the bar, on the bar's monitor; the magnification glass in a
+corner of the monitor the pointer is on; and a dragged area stops at the
+edges of the monitor it began on, its size label on that monitor too.
 
 **In the background.** UltraDesktop starts `UltraSnip --background` with
 the desktop (ticked by default in its *Start with the desktop* menu): no
@@ -123669,6 +124144,20 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/browser-build.md
+==============================================================================
+
+- UltraPaint builds as a web page: `UltraPaint.html` from an Emscripten build with `-DBUILD_ULTRAPAINT_APP=ON` (README, *In the browser*). One window with a new image, the tool icons through the Vector plugin, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
+- UltraPaint also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `UltraPaint.html` on the runtime's site (README, *In the browser*). There it is single-threaded and without libvips: Filters, Curves, Colour to Alpha and Export say they need libvips, 3D models do not import (the runtime has no Models plugin), and Save writes UltraPaint's own `.ucd` only, since the bitmap writers are libvips's.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/browser-build.md
+==============================================================================
+
+- ArtCreator builds as a web page: `ArtCreator.html` from an Emscripten build with `-DBUILD_ARTCREATOR_APP=ON` (README, *In the browser*). One window with a new drawing, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
+- ArtCreator also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `ArtCreator.html` on the runtime's site (README, *In the browser*).
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -124431,6 +124920,22 @@ page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
 stocks cards, each with its own feed or symbols. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
+
+**Moving and sizing the cards.** The cards start in rows, as many to a row as
+the screen is wide. Drag a card by its title - or anywhere on it that is not
+a button, a headline or a field - to put it where you want it; from then on
+every card stays where it is, and a card you add goes to the first free
+spot. Drag the grip in a card's bottom-right corner to make it wider,
+narrower, taller or shorter: what it shows is laid out again for the new
+width, and a card you gave a height scrolls what does not fit - a taller news
+card lists up to 30 headlines, a taller weather card the whole week, a taller
+clock is larger. A double click on the grip gives the card its standard size
+back. A card follows the mouse as you drag it, and when you let go it settles
+on a grid of 16 pixels - the gap between the cards in rows - so cards line up
+with each other and keep even gaps; a card twice as wide as the standard one
+is as wide as two side by side. Hold **Shift** as you let go to leave a card
+exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards back in rows, at the
+sizes you gave them. Places and sizes are kept with the board.
 
 ## 5. Settings
 
@@ -125352,8 +125857,18 @@ UOS-Settings is followed within a second.
   and `std::filesystem::space`, and updated in place) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
-  **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
+  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
+  **Remove** on each card. A card is dragged by its surface (a press no
+  button, headline or field takes bubbles to the board, which moves the
+  card after four pixels) and sized at a grip in its bottom-right corner;
+  the first drag gives every card a place of its own (`position: absolute`
+  in the board's padding box), a card added after that gets the first free
+  spot, and **Arrange** puts them back in the flex rows. A card follows the
+  pointer and settles on a 16 px grid, the board's gap, on the release
+  (Shift held then: where it was let go); the standard card is
+  336 px, 21 steps, so the rows already sit on it. A card given a
+  height scrolls its contents and is built for its width once it is
+  released. All cards share one cache (`UltraDesktopWidgetHub`)
   that the desktop's timer refreshes every `refreshMinutes` on worker
   threads, so the board, the weather panel and the bar item never fetch the
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
@@ -125561,7 +126076,10 @@ search gave it and its coordinates; none until one is chosen), `units`
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
-(air quality at the weather's place). Without `board` the board starts
+(air quality at the weather's place). A card dragged to a place of its own
+has `x` and `y` (pixels from the board's top left; without them it follows
+the others in rows), and one sized at its corner `width` and `height`
+(without them the standard 336 px wide, as tall as what it shows). Without `board` the board starts
 with a clock, the weather, the BBC's world news and five stocks.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with

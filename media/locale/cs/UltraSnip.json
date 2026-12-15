@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Video nelze nahrát: {0}",
   "After a snip": "Po výstřižku",
   "All screens together: {0} × {1} px (key A or Enter)": "Všechny obrazovky dohromady: {0} × {1} px (klávesa A nebo Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Klávesu Print Screen drží jiný program, takže stále dělá to, co určuje on - obvykle vlastní zkratka pro snímek obrazovky prostředí nebo správce oken. Odeberte Print z klávesových zkratek toho programu a pak klikněte na Zkusit znovu.",
   "Another type:": "Jiný typ:",
   "Behaviour": "Chování",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Chování - zda se okno zobrazí po výstřižku pořízeném z plochy.",

@@ -498,9 +498,11 @@ emulator (MobilePC, second display)*, reported **skipped**.
 **Apps outside the standard build.** Every app built makes every row
 longer, so an app whose code few pull requests touch can be taken out of the
 standard build: it is listed in `.github/ci-apps.json` with the CMake options
-that build it and its tests (UltraFIBU, since 2026-12-05). The Build gate
+that build it and its tests (UltraFIBU, since 2026-12-05; UltraClaude, since
+2026-12-15). The Build gate
 passes those options OFF - on pull requests and on main alike - unless a pull
-request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`) or a
+request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
+`ci:UltraClaude`) or a
 Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. Adding the label starts a run. Label a
 pull request `ci:<app>` whenever it changes that app, or code the app
@@ -527,7 +529,13 @@ llama.cpp adapter is built (the engine is fetched from GitHub, or taken from
 `ULTRAAI_LLAMACPP_SOURCE_DIR`) and its test runs on a model the build
 generates (`UltraAI/tests/make_tiny_llama_gguf.py`, needs Python with
 numpy); `ultraai-llamacpp.yml` runs that in CI, since the build rows never
-compile the adapter. Framework tests live under `Tests/`.
+compile the adapter. With `-DULTRAAI_ADAPTER_MOONSHINE=ON` the Moonshine
+text-to-speech adapter is built on Moonshine's prebuilt library (fetched
+from GitHub, or `ULTRAAI_MOONSHINE_LIBRARY_DIR`), and with
+`-DULTRAAI_MOONSHINE_TEST_ASSETS=ON` its test fetches the German voice
+(47 MB) and speaks; `ultraai-moonshine.yml` runs that in CI, on Linux
+x86_64 only. `scripts/tts_roundtrip.py` measures how well a voice is
+understood (speak, transcribe with whisper.cpp, count the wrong words). Framework tests live under `Tests/`.
 
 **Downloads in CI retry.** Apt installs go through `ci-apt.sh`; every other
 download a CI step makes retries too: a file through

@@ -1,6 +1,7 @@
 // core/UltraCanvasModalDialog.cpp
 // Implementation of cross-platform modal dialog system - Window-based
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.11.3 - the width the footer row needs sticks: laid out at it, kept by the height step
 // Version: 3.11.2 - the file dialog's captions, its Home folder, messages and tooltips go through Tr
 // Version: 3.11.1 - the Save dialog's "Drag to Folder" caption wraps onto two lines instead of being cut
 // Version: 3.11.0 - an input dialog's iconAboveInput: a picture centred above its field, in the
@@ -722,37 +723,54 @@ namespace UltraCanvas {
         auto* ctx = GetRenderContext();
         if (!ctx) return;  // headless / creation failed — keep the configured size
 
-        // Run one layout pass at the current size so the message area receives a
+        // The size the dialog is going to get. GetWidth()/GetHeight() read the
+        // root element's bounds, which follow a SetWindowSize() only at the
+        // next render (DoResize), so they cannot carry a width chosen here:
+        // the final resize below once read the old width back from them and
+        // narrowed the dialog again.
+        int width  = static_cast<int>(GetWidth());
+        int height = static_cast<int>(GetHeight());
+
+        // Run a layout pass at a given size so the message area receives a
         // definite content width; its wrapped/Markdown height is meaningless
-        // until then. Nothing is drawn here.
-        auto layoutPass = [this]() {
+        // until then. Nothing is drawn here. The window's own bounds are put
+        // back afterwards: DoResize() resizes the surface only when they
+        // differ from the requested size.
+        const Rect2Df shownBounds = finalBounds;
+        auto layoutPass = [this, &shownBounds](int w, int h) {
             CSSLayout::LayoutContext lctx;
-            lctx.viewportWidth  = GetWidth();
-            lctx.viewportHeight = GetHeight();
+            lctx.viewportWidth  = static_cast<float>(w);
+            lctx.viewportHeight = static_cast<float>(h);
             CSSLayout::MeasureConstraints mc{
-                    { CSSLayout::ConstraintMode::Exact, static_cast<float>(GetWidth())  },
-                    { CSSLayout::ConstraintMode::Exact, static_cast<float>(GetHeight()) }
+                    { CSSLayout::ConstraintMode::Exact, static_cast<float>(w) },
+                    { CSSLayout::ConstraintMode::Exact, static_cast<float>(h) }
             };
             Measure(mc, lctx);
-            Arrange(finalBounds, lctx);
+            Arrange(Rect2Df{shownBounds.x, shownBounds.y,
+                            static_cast<float>(w), static_cast<float>(h)}, lctx);
         };
-        layoutPass();
+        layoutPass(width, height);
 
         // The footer first: its elements do not shrink, so a checkbox and
         // four labelled buttons that together need more than the configured
-        // width run off the right edge, and the last button is simply gone.
-        // Widen the window to what the row needs (up to most of the monitor)
-        // and lay out again, since the message wraps at the new width.
+        // width run off the right edge, and the last button is simply gone -
+        // in German or Finnish already with three or four buttons. Widen the
+        // dialog to what the row needs (up to most of the monitor) and lay
+        // out again, since the message wraps at the new width. A caller
+        // therefore gives the width the message reads well at, never a width
+        // worked out from its button labels.
         int screenW = 0, screenH = 0;
         GetScreenSize(screenW, screenH);
         {
             int desiredWidth = static_cast<int>(std::ceil(FooterContentWidth()));
             if (screenW > 0) desiredWidth = std::min(desiredWidth,
                                                      static_cast<int>(screenW * 0.9f));
-            if (desiredWidth > static_cast<int>(GetWidth())) {
-                SetWindowSize(desiredWidth, static_cast<int>(GetHeight()));
+            if (dialogConfig.maxWidth > 0) desiredWidth = std::min(desiredWidth,
+                                                                   dialogConfig.maxWidth);
+            if (desiredWidth > width) {
+                width = desiredWidth;
                 InvalidateLayout();
-                layoutPass();
+                layoutPass(width, height);
             }
         }
 
@@ -800,14 +818,19 @@ namespace UltraCanvas {
         capH = std::max(capH, minH);
 
         int newHeight = std::clamp(desired, minH, capH);
-        if (newHeight != static_cast<int>(GetHeight())) {
+
+        // The probe passes above arranged the root at the size they tried;
+        // give it back the bounds it is shown at, so DoResize() still sees the
+        // change and resizes the surface.
+        finalBounds = shownBounds;
+        if (width != static_cast<int>(GetWidth()) || newHeight != static_cast<int>(GetHeight())) {
             // Updates config_ + native size + flags a resize; the next render
             // re-arranges everything (and the area scrolls if it was capped).
-            SetWindowSize(static_cast<int>(GetWidth()), newHeight);
-            // The manual Measure/Arrange above validated layout at the old size;
-            // force a fresh pass so the new height propagates to the sections.
-            InvalidateLayout();
+            SetWindowSize(width, newHeight);
         }
+        // The manual Measure/Arrange above validated layout at a trial size;
+        // force a fresh pass so the final size propagates to the sections.
+        InvalidateLayout();
     }
 
     float UltraCanvasModalDialog::FooterContentWidth() const {

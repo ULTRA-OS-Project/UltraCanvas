@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Nem lehet videót rögzíteni: {0}",
   "After a snip": "Kivágás után",
   "All screens together: {0} × {1} px (key A or Enter)": "Az összes képernyő együtt: {0} × {1} px (A vagy Enter billentyű)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Egy másik program tartja a Print Screen billentyűt, így az továbbra is azt teszi, amit az a program mond - általában az asztal vagy az ablakkezelő saját képernyőkép-billentyűparancsa. Vegye ki a Print billentyűt annak a programnak a billentyűparancsai közül, majd kattintson az Újra gombra.",
   "Another type:": "Más típus:",
   "Behaviour": "Viselkedés",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Viselkedés - megjelenjen-e az ablak az asztalról indított kivágás után.",
