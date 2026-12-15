@@ -8,3 +8,7 @@
   chosen again afterwards, it is refused with the reason (framework changelog,
   *a desktop instead of Explorer is offered only where Store applications
   still open*).
+- **Desktop: the note of a copy that cannot switch desktops (the Microsoft
+  Store one) is in the chosen language.** Its reason comes translated from
+  the framework now, and its "At sign-in" heading, which was English text
+  joined on in front, is the translated caption of the row.

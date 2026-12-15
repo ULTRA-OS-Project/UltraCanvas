@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.30.3 - Desktop: the note for a copy that cannot switch desktops (the MSIX one) is
+//                  translated, its "At sign-in" heading with it
 // Version: 0.30.2 - Desktop > At sign-in: "UltraDesktop instead of Explorer" only where Windows
 //                  can make that switch (not Windows 10), with the reason where it cannot; an
 //                  account that already runs instead keeps its choice in the list
@@ -1397,7 +1399,7 @@ void UOSSettingsWindow::BuildDesktopPage() {
     // registry changes sign-in never sees): say why the choice is missing.
     if (const std::string why = UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason();
         !why.empty()) {
-        auto note = MakeText("uos-dt-replace-note", "At sign-in: " + why, kTextWidth, TextFontSize(),
+        auto note = MakeText("uos-dt-replace-note", Tr("At sign-in") + ": " + why, kTextWidth, TextFontSize(),
                              MutedTextColor());
         note->SetMargin(10, 0, 0, 0);
         page->AddChild(note);

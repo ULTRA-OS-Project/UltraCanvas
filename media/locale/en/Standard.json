@@ -1525,6 +1525,7 @@
   "This system has no Trash.": "This system has no Trash.",
   "This UltraCanvas document ({0}) holds no image": "This UltraCanvas document ({0}) holds no image",
   "This UltraCanvas document is password-protected: it opens with its password": "This UltraCanvas document is password-protected: it opens with its password",
+  "This UltraDesktop runs from an MSIX package (the Microsoft Store version), and Windows keeps a packaged program's settings inside the package, where sign-in never sees them - so it cannot become the Windows desktop. To use UltraDesktop as your desktop, install it with the UltraCanvas installer.": "This UltraDesktop runs from an MSIX package (the Microsoft Store version), and Windows keeps a packaged program's settings inside the package, where sign-in never sees them - so it cannot become the Windows desktop. To use UltraDesktop as your desktop, install it with the UltraCanvas installer.",
   "Three-colour scale": "Three-colour scale",
   "Thumbnails": "Thumbnails",
   "Thumbnails, big": "Thumbnails, big",

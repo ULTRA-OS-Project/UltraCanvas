@@ -56,6 +56,7 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.15.1 - the reason an MSIX copy cannot switch desktops goes through Tr
 // Version: 1.15.0 - DesktopReplacement::Instead only where Windows has a host
 //                  for its Store applications without Explorer
 //                  (ShellAppRuntime.exe, Windows 11): refused with the reason
@@ -2160,10 +2161,10 @@ namespace {
 
 std::string SystemDesktopSwitchUnavailableReason(DesktopReplacement how) {
     if (WindowsPackage::IsRunningFromPackage()) {
-        return "This UltraDesktop runs from an MSIX package (the Microsoft Store version), and Windows keeps a "
-               "packaged program's settings inside the package, where sign-in never sees them - so it cannot "
-               "become the Windows desktop. To use UltraDesktop as your desktop, install it with the UltraCanvas "
-               "installer.";
+        return Tr("This UltraDesktop runs from an MSIX package (the Microsoft Store version), and Windows keeps a "
+                  "packaged program's settings inside the package, where sign-in never sees them - so it cannot "
+                  "become the Windows desktop. To use UltraDesktop as your desktop, install it with the UltraCanvas "
+                  "installer.");
     }
     if (how == DesktopReplacement::Instead && !HasStoreApplicationHost()) {
         return Tr("A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft "
