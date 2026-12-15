@@ -830,11 +830,11 @@
   "The first row names the columns": "Die erste Zeile benennt die Spalten",
   "The first rows, as they will be inserted:": "Die ersten Zeilen, wie sie eingefügt werden:",
   "The first {n} differences are kept.": {
-    "one": "{n} Unterschied (der erste) wird behalten.",
+    "one": "Nur {n} Unterschied wird behalten.",
     "other": "Die ersten {n} Unterschiede werden behalten."
   },
   "the first {n} table only": {
-    "one": "nur {n} Tabelle, die erste",
+    "one": "nur {n} Tabelle",
     "other": "nur die ersten {n} Tabellen"
   },
   "The host key could not be kept: {0}": "Der Hostschlüssel konnte nicht gespeichert werden: {0}",
@@ -1006,7 +1006,7 @@
   "{0} - not applied": "{0} – nicht angewendet",
   "{0} - not yet written": "{0} – noch nicht geschrieben",
   "{0} - read every {n} second while shown": {
-    "one": "{0} – wird im Abstand von {n} Sekunde gelesen, solange angezeigt",
+    "one": "{0} – wird alle {n} Sekunde gelesen, solange angezeigt",
     "other": "{0} – wird alle {n} Sekunden gelesen, solange angezeigt"
   },
   "{0} - shown as hex: offset, bytes, characters": "{0} – als Hex angezeigt: Offset, Bytes, Zeichen",

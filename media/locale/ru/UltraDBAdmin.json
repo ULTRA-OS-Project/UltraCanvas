@@ -735,7 +735,7 @@
   "SQL Server keeps a column's default as a named constraint: change the default of {0} with ALTER TABLE ... DROP CONSTRAINT / ADD CONSTRAINT ... DEFAULT in the SQL tab.": "SQL Server хранит значение столбца по умолчанию как именованное ограничение: измените значение по умолчанию для {0} с помощью ALTER TABLE ... DROP CONSTRAINT / ADD CONSTRAINT ... DEFAULT на вкладке SQL.",
   "SQL Server needs a type: nvarchar(80), int, decimal(12,2), datetime2…": "SQL Server требует тип: nvarchar(80), int, decimal(12,2), datetime2…",
   "SQL Server shows a plan only in a session switched to it (SET SHOWPLAN_ALL ON): Explain is not offered on SQL Server.": "SQL Server показывает план только в сеансе, переключённом в этот режим (SET SHOWPLAN_ALL ON): «План» для SQL Server недоступен.",
-  "SQL, as written after DEFAULT: a string needs its quotes.": "SQL в том виде, как он пишется после DEFAULT: строке нужны кавычки.",
+  "SQL, as written after DEFAULT: a string needs its quotes.": "SQL в том виде, как он пишется после DEFAULT: текстовому значению нужны кавычки.",
   "SQLite adds a NOT NULL column only with a default, which the rows it already has receive.": "SQLite добавляет столбец NOT NULL только со значением по умолчанию, которое получают уже существующие строки.",
   "SQLite cannot drop a column an index uses: drop the index {0} first.": "SQLite не может удалить столбец, используемый индексом: сначала удалите индекс {0}.",
   "SQLite cannot drop a column of a foreign key (to {0}).": "SQLite не может удалить столбец внешнего ключа (на {0}).",
