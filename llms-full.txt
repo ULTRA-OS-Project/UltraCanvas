@@ -705,6 +705,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `DeleteElevated(paths)` — one consent prompt, one helper run; returns
     `ElevatedDeleteResult` (Completed with per-entry failures / Declined /
     Failed / Unavailable).
+  - `RegisterHelperTask(flag, task)` / `RunElevatedTask(flag, arguments)` —
+    another module's task run by the same helper (one consent prompt; the
+    task's exit code and report file handed back); only a registered flag is
+    ever started elevated. UltraCanvasRemovableDrives lists a drive's holders
+    this way, and closes those only an administrator may close.
   `UltraCanvasFilerWidget` offers it from its delete-problem dialog wherever
   the host wired the helper - for `FileRemovalProblem::NotPermitted` only.
   See `Docs/UltraCanvas/UltraCanvasElevatedFileOperations.md`.
@@ -1437,7 +1442,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `UltraCanvasFontFace`, so the font need not be installed. Embedded by
   `UltraCanvasMediaViewer` as the display for `MediaKind::Font` (which is what
   gives a file manager's detail pane something to show for a font), and usable
-  standalone by a font manager or a coverage-aware font picker. Public surface:
+  standalone by a font manager or a coverage-aware font picker - UltraCharMap
+  (`Apps/UltraCharMap`) is the character map built on it. Public surface:
   - `LoadFont` / `CloseFont` / `IsFontLoaded` / `GetFontPath` / `GetFace`, and
     `GetFaceCount` / `GetFaceIndex` / `SetFaceIndex` for a `.ttc` collection.
   - `SetCellSize`, `ShowRange`, `ScrollToCodepoint`, `ScrollToEntry`,
@@ -1692,11 +1698,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `RemovableDrive { id, name, bus, sizeBytes, mountPoints, labels }` (the
   system's own drive never listed); `SafelyRemove(id)` unmounts every volume
   and powers the drive off or ejects it, failing with a sentence when a file
-  is still open. Core in `core/UltraCanvasRemovableDrives.cpp` (order,
+  is still open. When it fails: `ListDriveHolders(mountPoints)` →
+  `DriveHolder { pid, name, files, workingFolder, isService, canClose,
+  canCloseAsAdministrator, ... }` (who holds it, whether it is a system
+  service, whether this process may close it or only an elevated copy;
+  `AdministratorWouldSeeMore` - Windows, not elevated - says an elevated
+  program would find more, and `ListDriveHoldersAsAdministrator`, where
+  `CanLookAsAdministrator`, has an elevated copy of the program look through
+  UltraCanvasElevatedFileOperations' helper; `CloseHoldersAsAdministrator`
+  closes that way what only an administrator may), `CloseHolder(pid, force)`
+  (never a critical Windows process, nor a service's or the window manager's program - its
+  account from its token or the session manager), `CloseFileManagerWindows` (Explorer's windows on
+  it) and `ForceRemove(id)` (Windows, macOS). Core in `core/UltraCanvasRemovableDrives.cpp` (order,
   fallback); backends `OS/Linux/UltraCanvasLinuxRemovableDrives.cpp`
   (UDisks2 over GDBus, sharing `OS/Linux/UltraCanvasLinuxSystemBus.h` with
   the wireless backend), `OS/MSWindows/UltraCanvasWindowsRemovableDrives.cpp`
-  (SetupAPI, storage ioctls, `CM_Request_Device_Eject`),
+  (SetupAPI, storage ioctls, `CM_Request_Device_Eject`; the handle table
+  for the holders, `FSCTL_DISMOUNT_VOLUME` to force),
   `OS/MacOS/UltraCanvasMacOSRemovableDrives.mm` (volume resource values
   grouped by DiskArbitration's whole disk, `NSWorkspace
   unmountAndEjectDeviceAtURL`). See
@@ -22820,7 +22838,10 @@ UltraClipboard previews an image whose thumbnail the pointer rests on:
 the viewer's info line, or `Classic`, the picture alone floating over the
 middle of the list), `iconSide` (where a row's action icons stand:
 `ClipboardIconSide::Right`, after the text at the row's right edge, or `Left`,
-between the thumbnail and the text) and `excludedApplications` (`Defaults()`: UltraPassword,
+between the thumbnail and the text), `afterCopy` (what UltraClipboard's window
+does once an entry is copied from its list: `ClipboardAfterCopy::KeepOpen`,
+`Minimize`, or `Close` - hidden, the program staying in the background so the
+copy can still be pasted) and `excludedApplications` (`Defaults()`: UltraPassword,
 UltraAuthenticator, KeePassXC, Bitwarden, 1Password).
 
 `EditClipboardText(text, edit)` is the edit dialog's text tools:
@@ -29378,7 +29399,7 @@ that raised the dialog can neither dismiss it nor leak back to the parent window
 once it closes.
 
 **File Location**: `include/UltraCanvasModalDialog.h`
-**Version**: 1.1.0 - keys aimed at a blocked window reach the dialog
+**Version**: 1.2.0 - the dialog widens to its row of buttons
 **Author**: UltraCanvas Framework
 
 ## What the keyboard does
@@ -29428,6 +29449,14 @@ added, each as wide as its label. `AddFooterElement(element)` puts an element �
 an "Apply to all 7 remaining conflicts" checkbox — at the left of the button
 bar and moves the buttons to its right end; give it an explicit size, the bar
 is laid out before the dialog has a render context to measure text with.
+
+The bar is one row and does not wrap. When its buttons and footer element need
+more than `DialogConfig::width`, `ShowModal` widens the dialog to the row - up
+to nine tenths of the screen, and no further than `maxWidth` when that is set -
+and the message wraps at the new width. So give `width` the width the message
+reads well at, and leave the labels to the dialog: they are translated, and
+five buttons, or four in German or Finnish, are wider than an English
+estimate.
 
 ```cpp
 dialog->AddCustomButton("Keep both", DialogResult::Yes, DialogButtonRole::Default);
@@ -32898,9 +32927,11 @@ page, for example, keeps the plain *Try again / Skip* choice.
 |---|---|
 | `RunHelperIfRequested(argc, argv, exitCode)` | Host side, first in `main()`. True: this process was the helper, the work is done, return `exitCode`. False: an ordinary start. Calling it at all installs the retry. |
 | `IsAvailable()` | A backend exists, the helper is installed, this process is not already elevated, and it may start an elevated process at all: on Windows, a copy running from an MSIX package only when the package declares the restricted capability `allowElevation` ([UltraCanvasWindowsMSIX](UltraCanvasWindowsMSIX.md)). |
-| `ProcessIsElevated()` | The process token's elevation state (Windows); false elsewhere. |
+| `ProcessIsElevated()` | Whether the process runs with administrator rights (Windows): its token is elevated and runs at high integrity or above - a token restricted from an elevated one (`runas /trustlevel`, SAFER's "normal user") keeps the elevation flag but is a plain user's at medium integrity, and counts as not elevated. False elsewhere. |
 | `IsPermissionFailure(ec)` | Is this `std::error_code` from a filesystem call the refusal administrator rights may resolve (`ERROR_ACCESS_DENIED` / `EACCES`)? |
 | `DeleteElevated(paths)` | Delete these entries (files, or folders with everything in them) through the helper. **Blocks** until the consent prompt is answered and the helper has exited — run it off the UI thread. One prompt for the whole list. |
+| `RegisterHelperTask(flag, task)` | Another module's work for the helper: `task(reportFile, arguments)` runs in the elevated copy when it is started with `flag`. Register from a static initialiser, so every copy of the program knows the task before `main()` runs. False for a malformed flag (it must start `--uc-elevated-`, without spaces or quotes), one already taken, or the delete helper's own. See [Other work as administrator](#other-work-as-administrator). |
+| `RunElevatedTask(flag, arguments)` | Runs the task registered under `flag` in an elevated copy - one consent prompt - and returns `ElevatedTaskResult { outcome, error, exitCode, report }`: the task's exit code and what it wrote into the report file. **Blocks**, like `DeleteElevated`. `Failed` for a flag nobody registered or arguments too long for one command line; `Unavailable` where `IsAvailable()` is false. |
 
 `DeleteElevated` returns an `ElevatedDeleteResult`:
 
@@ -32946,15 +32977,57 @@ The helper's argv comes from `GetCommandLineW`, not from the C runtime's narrow
 not apply, the narrow one mangles a path with characters outside the system
 code page.
 
+## Other work as administrator
+
+The helper is not only for deletes. A module with something else that needs
+administrator rights registers a task under a flag of its own, and the
+elevated copy runs it instead of the delete:
+
+<!-- doc-check: std::vector<std::string> mountPoints; -->
+
+```cpp
+namespace {
+int ListAsAdministrator(const std::string& reportFile, const std::vector<std::string>& arguments) {
+    // Runs in the elevated copy: do the work, write the answer into reportFile.
+    return arguments.empty() ? 2 : 0;   // the exit code RunElevatedTask hands back
+}
+[[maybe_unused]] const bool registered =
+    ElevatedFileOperations::RegisterHelperTask("--uc-elevated-example", &ListAsAdministrator);
+}
+
+// In the program that asks, on a worker thread:
+auto result = ElevatedFileOperations::RunElevatedTask("--uc-elevated-example", mountPoints);
+if (result.outcome == ElevatedFileOperations::ElevatedOutcome::Completed) { /* read result.report */ }
+```
+
+```
+<exe> <flag> <report file> <argument>...
+```
+
+The contract is the delete's: the command line is the only input (quoted with
+`QuoteCommandLineArgument`), the caller creates the report file in its temp
+folder and deletes it after reading, and the copy exits without a window.
+Only a registered flag is ever started elevated - an unknown one would open
+the whole application as administrator - and `RunHelperIfRequested` must
+still be called first in `main()`, since that is where the copy finds the
+task. `RunHelperIfRequested` answers a registered flag without a report file
+with exit code `2`.
+
+[UltraCanvasRemovableDrives](UltraCanvasRemovableDrives.md#looking-as-administrator)
+uses it to list the programs holding a drive (`--uc-elevated-drive-holders`)
+and to close one only an administrator may close
+(`--uc-elevated-close-holders`): UltraFiler's *Look as administrator* and
+*Close as administrator*.
+
 ## Backends
 
 | Platform | Backend |
 |---|---|
 | Windows | `ShellExecuteEx` with the `"runas"` verb + the process token's `TokenElevation`, in `OS/MSWindows/UltraCanvasWindowsElevatedFileOperations.cpp`. |
-| Linux, macOS, WebAssembly | None: `IsAvailable()` is false and `DeleteElevated` answers `Unavailable`. The platform-free half (the helper's delete, the encodings) lives in `core/UltraCanvasElevatedFileOperations.cpp` and is what `Tests/ElevatedFileOperationsTest.cpp` exercises everywhere. |
+| Linux, macOS, WebAssembly | None: `IsAvailable()` is false, and `DeleteElevated` and `RunElevatedTask` answer `Unavailable`. The platform-free half (the helper's delete, the encodings) lives in `core/UltraCanvasElevatedFileOperations.cpp` and is what `Tests/ElevatedFileOperationsTest.cpp` exercises everywhere. |
 
 A `pkexec` / authorization-services backend for the Unix desktops would slot in
-behind the same four `Native*` functions.
+behind the same `Native*` functions.
 
 The Windows backend turns the loader's hard-error boxes off on its worker
 thread around the launch (`SetThreadErrorMode`, as the file-associations
@@ -35551,7 +35624,12 @@ Notes:
 - **Compress** is a submenu of archive formats (ZIP, 7-Zip, TAR, TAR+gzip,
   TAR+bzip2, TAR+xz, TAR+Zstd). Picking one opens a modal compress dialog
   showing the archive's file-type icon, an editable file name with the chosen
-  extension fixed beside it, and the destination folder as smaller text. The
+  extension fixed beside it, and the destination folder under it in smaller
+  text, as breadcrumbs like the file questions' places (*Location:* / › tmp ›
+  **Downloads**: the folder itself bold, the middle folders of a long path
+  giving way to an ellipsis). The drag hint above the field wraps onto a
+  second line where a translation needs it, and each button is as wide as its
+  label (*Komprimieren*). The
   name field is a real `UltraCanvasTextInput`, like the inline rename editor,
   so it has a caret, click-to-position, selection, clipboard and undo; it opens
   with the suggested name selected, so typing replaces it. The suggestion is
@@ -36623,6 +36701,16 @@ std::erase_if(retired, [](const auto& f) { return f->BackgroundStopped(); });
   started has returned; the destructor's joins are then instant.
 - A retired widget is not shown or used again.
 
+A widget that goes down with its window instead - the program ends, or its
+window closes, with a copy, move or delete still running - stops that
+operation and waits for it all the same, but reaches neither the window nor
+the host on the way: by then the window's own destructor has run and has had
+its elements forget it (`GetWindow()` is null, and a widget held elsewhere
+finds `UltraCanvasWindowBase::IsAlive` false), and the host - UltraFiler's
+window object - may be gone. What the stopped operation could not do goes to
+the diagnostic output, not to `onError`. A rename box or the compress fields
+open at that moment go down the same way, without reading the window's focus.
+
 ## Hidden entries
 
 `SetShowHiddenFiles(bool)` (default `false`) decides whether hidden entries are
@@ -37217,16 +37305,38 @@ filer->CreateNewDocument({"Text", "txt", ""});
 ### Delete: to the Trash, or permanently
 
 **Del** and **Shift+Del** open the same confirmation, `Delete "X"?` /
-`Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
+`Delete folder "X"?` (one folder alone; a link to a folder is named as an
+entry, since only the link goes) / `Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
 answers are its two buttons: **Move to Trash** (*Recycle Bin* on Windows) and
 **Delete permanently**, the latter drawn red, plus Cancel. Del makes the trash
 the coloured default (Return takes it), Shift+Del the permanent delete — the
 keys Explorer gives the two — and the note under the list says what each
 means: *Move to Trash can be undone from the Trash. Delete permanently cannot
 be undone.* The context menu has both, **Delete** (Del) and **Delete
-Permanently** (Shift+Del). The facts under the question name the folder the
-entries are in (*From*) and, for several, how much is going (*Size:* `3 folders
-and 209 files (1.4 GB in the files)` — the files' own sizes, no tree walk).
+Permanently** (Shift+Del).
+
+The dialog is drawn in the [progress window](UltraCanvasProgressDialog.md)'s
+look, so the question and the work it starts read as one: the entry's own
+icon (48 px, the display's drawing - thumbnail, type glyph or host icon)
+beside the question in bold, and under it the folder the entries are in as
+breadcrumbs (*From:* C: › Users › Anna › **Downloads**). Under those, a
+**strip of figures** on the theme's well, a muted caption over a bold value
+in each cell, the cells parted by hairlines:
+
+| Asked about | The strip |
+|---|---|
+| a file | *Type* · *Size* · *Modified* |
+| a folder | *Size* · *Files* · *Folders* - what goes with it, from the background walk the info bar uses: *counting…* and a dash until the walk lands, then filled in without the question being held back |
+| several entries | *Items* · *Size* · *Files* · *Folders*, the selected entries and what their folders hold |
+| a folder on a remote drive or in an archive | *Type* · *Items* (what it holds) · *Modified* - it cannot be walked |
+
+Several entries on a remote drive or in an archive count the selection alone,
+marked *≥* (`≥ 1.4 GB`): what their folders hold is not known here. The note
+sits in a tinted box with a glyph at its left (`OperationNoteTone`): the
+accent's tint and the information glyph while the trash can take the entries,
+the danger colour's and the warning glyph when only **Delete permanently** is
+offered. The dialog keeps the question and the facts (*From*, *Size*) as its
+message and details all the same, for anything that asks it what it says.
 
 The trash is `UltraCanvasTrash` (`MoveToTrash`): the Recycle Bin through the
 shell, the Finder's Trash through NSFileManager (so *Put Back* works), and the
@@ -37395,10 +37505,11 @@ shape, and launch feedback there belongs to the Dock's bouncing icon.
 ### Delete problems (locked / failing entries)
 
 A delete that runs into trouble pauses on a **problem dialog** — an
-[operation dialog](#the-operation-dialog) with the entry's path and the reason
-as its facts, the answers as buttons, **Stop** as the last of them (it keeps
+[operation dialog](#the-operation-dialog) with the entry's icon and its folder
+(and the file inside it that stopped the delete) as breadcrumbs, the reason in
+the strip, the answers as buttons, **Stop** as the last of them (it keeps
 what was already deleted and drops the rest), and an *Apply to all …* checkbox
-beside them:
+above them:
 
 - A **write-protected (locked) entry** asks *before* the attempt —
   `"X" is write-protected.` — with **Skip** (the default) / **Delete anyway**
@@ -37753,12 +37864,27 @@ is skipped for a cut and duplicated with a unique " (2)" style name for a copy.
 ### The operation dialog
 
 Every question a copy, move or delete asks is the same dialog
-(`ShowOperationDialog`, private): the **question** on top, the **facts** under
-it as Markdown (*From*, *Into*, *Reason*, *Size* — paths in code spans, so a
-Windows backslash survives), an optional **list** of entries with the display's
-own icons (at most 200 rows, ten at a time), a **note** under the list, and a
-footer with an optional **Apply to all …** checkbox at the left and the
-**answers as buttons** at the right. The answer is the button: no switch to set
+(`ShowOperationDialog`, private), and every one opens the way the delete
+question does (`BuildOperationHead`): the entry's **icon** beside the
+**question** in bold, and under the question the places as **breadcrumbs** -
+*From*, *Into*, *Folder*, *Archive*, *Stopped at* - the folders leading up
+quiet, the folder or file each ends in bold, a long path giving up its middle
+folders, never its end. A summary, about several entries, shows the glyph of
+its kind in the icon's place. The figures follow in a **strip**
+(`BuildOperationFigures`): a failure's *Reason* - the operating system's own
+words, wrapped over up to three lines - beside *In use by* for a file a
+program holds; a delete's *Type*, *Size*, *Modified* or *Size*, *Files*,
+*Folders*. Then an optional **list** of entries with the display's own icons
+and dates (at most 200 rows, ten at a time; its label and note columns as
+wide as their texts, within the list), a **note** - in a tinted box with a
+glyph, the accent's for advice (`OperationNoteTone::Info`), the danger
+colour's for what cannot be undone (`Caution`), as tall as the note wraps
+to - an optional **Apply to all …** checkbox on a row of its own, and the
+**answers as buttons**. (The checkbox sat beside the buttons until a German
+window had no room for both: its label was cut short and the last button
+pushed out.) The dialog still holds the question and its facts as Markdown -
+paths in code spans, so a Windows backslash survives - for anything that asks
+it what it says. The answer is the button: no switch to set
 and no *Continue* to press afterwards. Each button is as wide as its label, the
 one with `DialogButtonRole::Default` is drawn in the accent colour and is what
 Return takes, a destructive one (*Delete permanently*, *Replace* a folder) is
@@ -37817,7 +37943,7 @@ With the scope checked the condition holds for the rest of the paste too, the
 files a folder merge brings in included; the panel opens with the last
 choice of the session, folded or open as it was left.
 
-The checkbox beside the buttons, **"Apply to all 7 remaining conflicts"**,
+The checkbox above the buttons, **"Apply to all 7 remaining conflicts"**,
 counts the entries still to come whose name is taken (folders and files are
 counted, and answered, apart: *Apply to all 2 remaining folder conflicts*);
 it is absent when there are none. Copy-pasting a file alongside its original
@@ -40119,12 +40245,28 @@ before it when the filesystem goes away); both arrive whether or not they were
 asked for. `IN_Q_OVERFLOW` is deliberately *not* a failure: events were lost,
 but the watch is alive and a rescan covers it.
 
+## A drive being removed
+
+A watch on Windows is also a handle on the **drive**, and an open handle vetoes
+"Safely remove" - Windows' own, Explorer's, UltraFiler's - so a file display
+left on a USB stick used to keep it from being removed. The Windows backend
+therefore registers its handle for the drive's removal events
+(`CM_Register_Notification`): asked whether the drive may go, it closes the
+handle and lets the removal proceed; if the removal is then refused it opens
+the folder again and reports one change, since what happened meanwhile went
+unseen; if the drive goes, the watch is over and `onFailed` runs, as for a
+stick pulled out. Every UltraCanvas program gets this from the watcher
+without doing anything.
+
+FSEvents (macOS) keeps nothing open in the process and inotify (Linux) does
+not hold a mount, so neither ever stands in the way of a removal.
+
 ## Backends
 
 | Platform | Backend |
 |---|---|
 | Linux, BSD | `inotify` — one watch on the directory, a thread waiting on the queue and a self-pipe so `Stop()` wakes it immediately |
-| Windows | `ReadDirectoryChangesW` — overlapped, on a directory handle opened with `FILE_SHARE_DELETE`, so the watched folder itself can be renamed or deleted; for what the handle still blocks, see [*Letting go of a folder about to change*](#letting-go-of-a-folder-about-to-change) |
+| Windows | `ReadDirectoryChangesW` — overlapped, on a directory handle opened with `FILE_SHARE_DELETE`, so the watched folder itself can be renamed or deleted; for what the handle still blocks, see [*Letting go of a folder about to change*](#letting-go-of-a-folder-about-to-change); the handle lets go of a drive being removed ([*A drive being removed*](#a-drive-being-removed)) |
 | macOS | FSEvents — a stream on the folder, delivered on a private serial dispatch queue; events for subfolders are dropped, so it answers for this folder only like the others |
 | Android, WebAssembly | none yet — `Watch()` returns false and the caller polls |
 
@@ -66938,8 +67080,8 @@ A person's profile picture, the way the messengers show one: a square picture in
 |---|---|
 | `UltraCanvasProfilePicture` | The round picture. Editable, it wears a badge - a camera with a picture, a **+** without - and a click (or Return / Space with the focus) chooses a new picture; Delete removes it. |
 | `UltraCanvasProfilePictureEditor` | The row of a profile page: the picture, a caption, **Choose a picture** (**Change picture** once there is one), **Remove**, and a line of hint. Built from `UltraCanvasButton` and `UltraCanvasLabel`. |
-| `UltraCanvasProfilePictureCropper` | The area a picture is placed in: the whole picture under a round window, dragged to move it, the wheel (or `SetZoom`) to zoom, the arrow keys and **+** / **-** with the focus; what lies outside the circle is dimmed. |
-| `ShowProfilePictureCropDialog` | That cropper in a dialog, with a zoom slider, the picture as it will look at 40 and 28 pixels, **Cancel** and **Use this picture**. |
+| `UltraCanvasProfilePictureCropper` | The area a picture is placed in: the whole picture under a round window, dragged to move it, the wheel (or `SetZoom`) to zoom, `TurnClockwise` to turn it a quarter, the arrow keys, **+** / **-** and **R** with the focus; what lies outside the circle is dimmed. |
+| `ShowProfilePictureCropDialog` | That cropper in a dialog, with a zoom slider, a button that turns the picture a quarter clockwise (**Rotate 90° Clockwise**, beside the slider), the picture as it will look at 40 and 28 pixels, **Cancel** and **Use this picture**. |
 
 Choosing goes through three steps: the FileLoader's Open dialog (every picture type this build reads), the crop dialog, then `CropProfilePicture`, which writes the square that was framed - 256 pixels a side by default, JPEG, or PNG when the picture has transparency - into the output folder. `onPictureChanged` reports the new file; removing reports `""`. The picture shown follows at once. The file is the application's own (a cache or profile folder of its own, `SetOutputDirectory`), so the application keeps the path and hands it back with `SetPicturePath` at the next start.
 
@@ -67001,7 +67143,17 @@ ShowProfilePictureCropDialog(window, "/home/erin/Pictures/beach.jpg", ProfilePic
     });
 ```
 
-A `ProfilePictureFrame` says which square of the picture is shown: `centerX` and `centerY` are its centre as fractions of the picture's width and height (0.5, 0.5 is the middle), and `zoom` 1 is the largest square that fits (the picture's shorter side), 2 a square half as wide. `SquareIn(width, height)` gives that square in pixels and `Clamped(width, height)` brings a frame back inside the picture.
+A `ProfilePictureFrame` says which square of the picture is shown. `quarterTurns` turns the picture first: 1 a quarter clockwise, 2 upside down, 3 a quarter anticlockwise. `centerX` and `centerY` are the square's centre as fractions of the turned picture's width and height (0.5, 0.5 is the middle). `zoom` 1 is the largest square that fits (the picture's shorter side), 2 a square half as wide.
+
+Each function takes the picture's own size, as `UCImage` reports it, and the frame turns it:
+
+- `TurnedSize(width, height)` is the turned picture's size: the sides swap for an odd number of turns.
+- `SquareIn(width, height)` gives the square in the turned picture's pixels.
+- `SourceSquareIn(width, height)` gives the same square in the picture's own pixels, the part of the file it shows.
+- `Clamped(width, height)` brings a frame back inside the picture, with its turns counted 0 to 3.
+- `TurnedClockwise()` is the frame a quarter turn further, with the same part of the picture still at its centre.
+
+A phone photo is already upright: `UCImage` applies its EXIF orientation, so `quarterTurns` only turns what the person asks for.
 
 ## The cropper on its own
 
@@ -67014,11 +67166,12 @@ cropper->onFrameChanged = [preview = preview.get(), cropper = cropper.get()](con
     preview->SetPictureFrame(cropper->GetSourcePath(), f);
 };
 cropper->SetZoom(1.5, true);                               // true: report it as a drag would
+cropper->TurnClockwise(true);                              // a quarter clockwise; GetQuarterTurns() is 1
 card->AddChild(cropper);
 card->AddChild(preview);
 ```
 
-The circle is the cropper's largest centred square less `ProfilePictureStyle::cropInset` on each side (`CircleRect()`). A drag moves the picture with the pointer, and stops at the picture's edge.
+The circle is the cropper's largest centred square less `ProfilePictureStyle::cropInset` on each side (`CircleRect()`). A drag moves the picture with the pointer, and stops at the picture's edge. A turn keeps the part of the picture that was in the middle of the circle there; four turns bring the picture back as it started.
 
 ## Writing the square yourself
 
@@ -67027,10 +67180,14 @@ std::string error;
 const bool written = CropProfilePicture("/home/erin/Pictures/beach.jpg",
                                         ProfilePictureFrame{0.4, 0.5, 1.2},
                                         512, "/tmp/me.png", &error);
+// The same, the picture turned a quarter clockwise first.
+const bool turned = CropProfilePicture("/home/erin/Pictures/beach.jpg",
+                                       ProfilePictureFrame{0.5, 0.4, 1.2, 1},
+                                       512, "/tmp/me-turned.png", &error);
 const bool keepAsPng = ProfilePictureHasTransparency("/home/erin/Pictures/logo.png");
 ```
 
-The format follows the extension of the file written: `.jpg` / `.jpeg` (quality 88, transparency put over white), `.webp`, otherwise PNG with its transparency. Every output pixel averages the source pixels it covers, so a large photo shrinks sharp and a small picture is enlarged smoothly to the size asked for. The source is read at no more than 2048 pixels on its long side.
+The format follows the extension of the file written: `.jpg` / `.jpeg` (quality 88, transparency put over white), `.webp`, otherwise PNG with its transparency. Every output pixel averages the source pixels it covers, so a large photo shrinks sharp and a small picture is enlarged smoothly to the size asked for. The source is read at no more than 2048 pixels on its long side, and turned pixel for pixel when the frame turns it.
 
 To keep the file under a size, `CropProfilePictureWithin` writes it as `CropProfilePicture` does and, when it comes out larger, again as JPEG at quality 75 and 60, then at three quarters and half the size (never under 64 pixels), until it fits. The path written comes back - the one asked for, or the same with `.jpg` when a PNG had to become a JPEG; nothing is left behind when not even the smallest fits.
 
@@ -69768,6 +69925,99 @@ Both calls are synchronous. Listing is a quick system-service query; removing
 takes as long as the system needs to write out the drive's cached data -
 seconds on a slow stick - so call `SafelyRemove` from a worker thread.
 
+## When the system refuses
+
+`SafelyRemove` fails when a program still has a file or folder open on the
+drive. The steps after that are here too, each synchronous and meant for a
+worker thread:
+
+<!-- doc-check: std::vector<std::string> mountPoints; std::string id; -->
+
+```cpp
+// Who holds it, and what.
+for (const DriveHolder& h : UltraCanvasRemovableDrives::ListDriveHolders(mountPoints)) {
+    // h.Title() "Microsoft Word (4312)", h.files {"E:\\Reports\\Q4.docx"}
+    if (h.canClose)   // not this process, Explorer, a service, or an administrator's
+        UltraCanvasRemovableDrives::CloseHolder(h.pid, false);   // as its Quit would
+}
+UltraCanvasRemovableDrives::CloseFileManagerWindows(mountPoints);    // Explorer's windows on it
+if (!UltraCanvasRemovableDrives::SafelyRemove(id) && UltraCanvasRemovableDrives::CanForceRemove())
+    UltraCanvasRemovableDrives::ForceRemove(id);   // after warning the person
+```
+
+| Call | What it does |
+|---|---|
+| `ListDriveHolders(mountPoints, &error)` | The programs holding a file or folder at or below any of the mount points (`RemovableDrive::mountPoints`; a trailing separator is fine), sorted by name with this process last: `DriveHolder { pid, name, program, files, workingFolder, runsFromDrive, isThisProcess, isSystemShell, isService, canClose, canCloseAsAdministrator }`. `files` names up to five of what it holds there; `workingFolder` says its current folder is on the drive (Linux, macOS - a terminal left there), `runsFromDrive` that the program itself was started from it, `isSystemShell` that it is Explorer or Finder, `isService` that it is a system service (see the table below). `canClose` says whether `CloseHolder` may be offered for it: not this process, not Explorer or Finder, not a service, and a program the system lets this one close - not another user's, nor one running as administrator while this one does not. `canCloseAsAdministrator` says that `CloseHoldersAsAdministrator` may close one `canClose` rules out: a program in this desktop session (one started as administrator, as a rule), not a service, not the file manager, not one Windows cannot run without, with the elevated helper wired (Windows). `Title()` is `"Microsoft Word (4312)"`. Only the person's own programs are looked into: an empty list means "no program of yours", and another user's program, one running as administrator, or a system service reading the drive for a moment, is not seen - except by a program started as administrator on Windows (`AdministratorWouldSeeMore`). `error` is set when the platform cannot look. Takes a moment: every program's open files are read. |
+| `AdministratorWouldSeeMore()` | Whether this program, started as administrator, would find holders `ListDriveHolders` cannot see now: true on Windows when the process is not elevated (an elevated one switches the debug privilege on for the scan and looks into other users' programs and the services too - a protected one, some virus scanners, never). False when it is elevated, and on Linux and macOS, where it would mean running a desktop program as root. An empty list with this true is the place to say so - and, where `CanLookAsAdministrator()`, to offer the look. |
+| `CanLookAsAdministrator()` | Whether `ListDriveHoldersAsAdministrator` can be offered: `AdministratorWouldSeeMore()`, and the host has wired the elevated helper - it calls `ElevatedFileOperations::RunHelperIfRequested` first in `main()` and may start an elevated copy ([UltraCanvasElevatedFileOperations](UltraCanvasElevatedFileOperations.md); not an MSIX package without `allowElevation`). |
+| `ListDriveHoldersAsAdministrator(mountPoints, holders, &declined, &error)` | `ListDriveHolders` done by an elevated copy of this program, without restarting it: Windows asks for consent (the UAC prompt) once, the copy looks into every program - other users', administrators', the services - and hands the list back. `isThisProcess` and `canClose` are worked out here, in the program that asked, so a holder it still cannot close (a service, a program running as administrator) says so. False when nothing was listed: `declined` set when the person answered *No*, `error` saying why otherwise. Blocks until the prompt is answered and the scan is done. |
+| `CloseHoldersAsAdministrator(mountPoints, pids, force, &notClosed, &holdersAfter, &declined, &error)` | `CloseHolder` done by an elevated copy, for the holders marked `canCloseAsAdministrator`: one consent prompt, then each pid asked to quit (`force`: ended), then a fresh look. The copy closes a pid only while it still holds a file or folder on the mount points and its own list says it may be closed - so a program that went meanwhile, a pid Windows has since given to another program, a service, Explorer or a critical process is left alone. True when the copy ran: `notClosed` (`DriveHolderNotClosed { pid, reason }`) says what stayed and why, `holdersAfter` who holds the drive now, as the copy sees it. False when nothing was done - `declined`, or `error` saying why. Blocks. |
+| `CloseHolder(pid, force, &error, waitMs)` | Asks the program to quit, as its Quit command or close box would - it may still ask to save - and waits up to `waitMs` (5 s) for it to go; `force` ends it at once, unsaved work and all. True when it is gone. Never this process, never Explorer (closing its windows closes the taskbar too) or Finder, never a process Windows cannot run without (`IsProcessCritical`: winlogon, csrss, lsass...). |
+| `CloseFileManagerWindows(mountPoints)` | Closes Explorer's windows showing a folder on the drive and says how many (Windows). Finder and the Linux file managers close theirs when a drive goes, so 0 there. |
+| `CanForceRemove()` | Whether `ForceRemove` can work: Windows and macOS. |
+| `ForceRemove(id, &error)` | `SafelyRemove` for a drive a program will not let go of: what the system holds is written out, the volumes are dismounted from under the programs (their open files go dead), then the drive is ejected. The drive's file system stays consistent; what those programs had not written yet is lost, so ask the person first. On Windows the volume has to be opened for writing, which some setups allow administrators only - the error says so. |
+
+### Looking as administrator
+
+Not elevated, a Windows program sees only its user's own programs, so the
+holder that keeps a stick is often the one it cannot see: a program started
+as administrator, another user's, a service. Restarting the program as
+administrator would find it, and lose its open windows and tabs.
+`ListDriveHoldersAsAdministrator` asks instead: it runs `ListDriveHolders`
+in an elevated copy of the executable - the same helper
+[UltraCanvasElevatedFileOperations](UltraCanvasElevatedFileOperations.md)
+deletes a protected file with, through a task registered under
+`--uc-elevated-drive-holders` - and reads the list back from the report file
+the copy writes:
+
+```
+<exe> --uc-elevated-drive-holders <report file> <mount point>...
+H<TAB><pid><TAB><marks><TAB><name><TAB><program>    one per holder; marks: w r s v
+F<TAB><path>                                       a file it holds, under its H line
+E<TAB><reason>                                     the scan could not look everywhere
+```
+
+The marks are `workingFolder`, `runsFromDrive`, `isSystemShell` and
+`isService`; the elevated copy leaves itself out. The host has to call
+`ElevatedFileOperations::RunHelperIfRequested` first thing in `main()` for
+the copy to become the helper - `CanLookAsAdministrator()` is false until it
+does - and nothing else about the program runs elevated.
+
+<!-- doc-check: std::vector<std::string> mountPoints; -->
+
+```cpp
+std::vector<DriveHolder> holders;
+bool declined = false;
+std::string reason;
+if (UltraCanvasRemovableDrives::CanLookAsAdministrator() &&
+    UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator(mountPoints, holders, &declined, &reason)) {
+    for (const DriveHolder& h : holders) {
+        // h.isService: name it, badge it "Can't be closed", offer no Close for it
+    }
+}
+```
+
+The list an administrator sees holds programs this one still cannot close:
+`canClose` is false for those, and a caller shows them - the person learns
+what holds the drive - without a Close button that would only fail. Those
+marked `canCloseAsAdministrator` - a program started as administrator, as
+a rule - `CloseHoldersAsAdministrator` closes through a second task of the
+same helper, after another consent prompt:
+
+```
+<exe> --uc-elevated-close-holders <report file> close|end <pid>,<pid>... <mount point>...
+X<TAB><pid><TAB><reason>                           one per program not closed, after the list
+```
+
+The elevated copy lists the drive's holders itself first and closes only a
+pid it finds there with its own `canClose` - the pids on the command line
+are a request, not an order - then lists them again for the report.
+
+UltraCanvas' own folder watches let go of a drive being removed by themselves
+([UltraCanvasFolderWatcher](UltraCanvasFolderWatcher.md#a-drive-being-removed)),
+so another UltraCanvas program showing a folder on the stick no longer vetoes
+the removal.
+
 ## Platforms
 
 | | List | Safely remove |
@@ -69776,6 +70026,19 @@ seconds on a slow stick - so call `SafelyRemove` from a worker thread.
 | Windows | SetupAPI's disks on a USB, SD, MMC or FireWire bus or with removable media, and their drive letters (only removable and fixed letters are opened: no optical drive spins up, no network mapping is waited for); `id` is the disk's device instance id | The volumes flushed, then `CM_Request_Device_Eject` on the disk's parent - Windows' own "Safely Remove Hardware". Windows refuses while a file is open, and the error says so |
 | macOS | The mounted local volumes that are removable, ejectable or external, grouped by their physical disk (DiskArbitration's whole disk; for an APFS container the disk under it, found in the IOKit registry, so two containers on one drive are one entry) into one entry named by the drive's vendor and model, with its size and bus; `id` is one of its volumes' mount path | `NSWorkspace unmountAndEjectDeviceAtURL`, as Finder's Eject: every volume of the device, then the device |
 | Elsewhere | empty, with `error` saying so | fails saying so |
+
+| | Holders | Closing a program | Force remove |
+|---|---|---|---|
+| Linux | `/proc`: each process's open files (`fd/`), current folder (`cwd`), program (`exe`) and mapped files (`maps`) - what `fuser -m` and `lsof` read | `SIGTERM`, forced `SIGKILL` | not offered: UDisks2's forced unmount is a lazy one, and the programs go on writing to a device that is then pulled |
+| Windows | the system's handle table (`NtQuerySystemInformation`, as Sysinternals' `handle.exe` reads it): each file handle of a process this user may open is copied over and asked its path, on helper threads, one left behind if a handle hangs; and the programs started from the drive. Elevated, with the debug privilege on for the scan: every process but a protected one. Named by their version resource's description ("Microsoft Word") | `WM_CLOSE` to its top-level windows, forced `TerminateProcess` | each volume flushed, locked if it can be, dismounted regardless (`FSCTL_DISMOUNT_VOLUME`), then ejected as `SafelyRemove` does |
+| macOS | `libproc`: each process's open files, current folder and program, as `lsof` reads them; named as the Dock names an application | `NSRunningApplication terminate` (an application), else `SIGTERM`; forced `forceTerminate` / `SIGKILL` | DiskArbitration: the drive's disks unmounted by force (`diskutil unmountDisk force`), then the drive ejected |
+| Elsewhere | `error` says so | fails saying so | not offered |
+
+| | A service (`isService`) | May be closed (`canClose`) |
+|---|---|---|
+| Linux | a system account (uid below 1000) that is not this process's own, or that systemd started as a service (`system.slice`, `init.scope`) | `kill(pid, 0)` succeeds: the same user, or this process is root |
+| Windows | in session 0, the services' session, while this process is not; or under a system account (LocalSystem, LocalService, NetworkService, the window manager's) that is not this process's own | in this process's session, it opens with `PROCESS_TERMINATE` - not another user's, not an elevated one while this process is not - it is not critical (`IsProcessCritical`), and its account is known and no system account but this process's own (an administrator with the debug privilege opens winlogon and the services' programs too, and not every Windows marks winlogon critical). `canCloseAsAdministrator`: in this session, not critical, its account known and no system account. The account is the program's token's user, or - where the token is not readable, as another account's is to a plain user - the session manager's (`WTSEnumerateProcessesW`, what Task Manager shows) |
+| macOS | a system account (uid below 500) that is not this process's own | `kill(pid, 0)` succeeds |
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasRenderContext.md
@@ -96049,6 +96312,17 @@ row in the tables above, and a changelog entry. A one-off painted into a single
 dialog helps one screen; an element helps every caller and gets the keyboard,
 focus and theming behaviour right once.
 
+**Its destructor may run after its window's.** A window releases its elements
+last, from the base classes' destructors, once its own has finished. It has
+each of them forget it first (`ForgetDestroyedWindow`), so an element going
+down with its window finds `GetWindow()` null and must take nothing off it: no
+event filter, overlay or popup to unregister, since they all went with the
+window. An element kept alive elsewhere, after its window is destroyed, names
+no window either. An element whose `SetWindow` hands the window to a part that
+is not among its children - a popup list, a calendar, its own scrollbars -
+overrides `ForgetDestroyedWindow` to pass it on to the same parts, as
+`UltraCanvasContainer`, `UltraCanvasDropdown` and `UltraCanvasDatePicker` do.
+
 **The row is not optional.** `scripts/check_element_catalogue.py` fails when an
 element in the tree is not named on this page, because a page with holes in it
 is worse than no page: it is read as a complete answer to "does this already
@@ -108458,8 +108732,8 @@ FILE: Docs/Modules/UltraAI/Adapters.md
 
 # UltraAI Adapters
 
-**Version:** 0.2.0
-**Last Modified:** 2026-12-13
+**Version:** 0.2.1
+**Last Modified:** 2026-12-14
 
 ## Overview
 
@@ -108494,7 +108768,7 @@ and friends report what this build actually has.
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
-| `colibri` | `ITextLLM` | local — a colibri server the user installs |
+| `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
@@ -108803,7 +109077,8 @@ the computer's memory — GLM, Kimi, DeepSeek, Qwen 3.6, MiMo and others — by
 streaming their experts from the disk, and serves them over an
 OpenAI-compatible API. The user installs it with its own setup
 (`start-here.sh`, `START-HERE.bat` or `coli setup`), which picks a model for
-the machine and writes `setup.json`. The wire protocol is the OpenAI
+the machine and writes `setup.json` — or an application installs it with
+the calls under *Installing it* below. The wire protocol is the OpenAI
 adapter's; this adapter adds what colibri needs:
 
 ```cpp
@@ -108872,7 +109147,58 @@ server of its own, which `coli serve` does not start:
 The launcher needs
 the UltraCanvas core in the build (`RunProcessCaptured`;
 `ColibriCanRunLauncher()`); a standalone UltraAI build reports that it
-cannot run it.
+cannot run it. The launcher runs with the Python an install put in the
+setup home (`ColibriManagedPythonPath()`) when it is there, before the
+system's.
+
+**Installing it.** Three blocking calls (for a worker thread), each with
+progress (`ColibriInstallOptions::onProgress`, a `ColibriInstallStage` with
+bytes, speed and time left) and a `cancel` flag it stops on:
+
+```cpp
+ColibriInstallOptions opt;
+opt.cancel     = std::make_shared<std::atomic<bool>>(false);
+opt.onProgress = [](const ColibriInstallProgress& p) { /* post to the UI thread */ };
+
+ColibriRuntime rt = InstallColibriRuntime(opt);          // Python + colibri's release
+ColibriModelList list = ListColibriModels(rt, opt);      // what fits this computer
+ColibriSetupRun run = RunColibriSetup(rt, "bonsai-4b", opt);   // the engine and the model
+if (run.ok) StartColibriServer(run.setup);
+```
+
+- `InstallColibriRuntime` finds a Python 3.10 or newer: the one an earlier
+  install put in `<setupHome>/python`, else the system's (as the launcher
+  looks for one). Where there is none it downloads a portable CPython
+  (python-build-standalone, `ColibriPortablePythonVersion()`; the file's
+  URL and SHA-256 are built in per system) and unpacks it there. It then
+  takes colibri's prebuilt release for the system — the latest, or
+  `releaseTag` — from `github.com/JustVugg/colibri/releases`, checks it
+  against the release's `SHA256SUMS.txt` and unpacks it into
+  `<setupHome>/runtime/colibri-<tag>`, where colibri's own setup puts one.
+  Nothing already there is fetched again, and a setup that already names a
+  launcher is used as it is. A file whose SHA-256 does not match is
+  removed, never unpacked.
+- `ListColibriModels` runs `coli setup --list --json` (a few seconds: it
+  measures the memory, the processor and the disk) and gives colibri's
+  catalogue with what fits, its pick, its download and memory figures (in
+  GB of 10^9 bytes, as colibri gives them) and its speed estimate.
+- `RunColibriSetup` runs colibri's own setup for one model (`coli setup
+  --json --no-start --no-browser --model <id>`, `--dir` with
+  `modelsFolder`): it chooses the engine build, downloads the model from
+  Hugging Face and writes `setup.json`. Its progress is read from
+  colibri's `install-state.json`. A cancel stops colibri's setup through a
+  small Python watcher that holds a lease file (also when the application
+  itself goes away), and a download that was stopped goes on where it
+  stopped the next time. A second setup in the same folder while one runs
+  is refused.
+
+Supported where colibri publishes a prebuilt release: Linux on x86-64 and
+ARM64, macOS on Apple silicon, Windows on x86-64
+(`ColibriInstallPlatformHere().supported`); elsewhere colibri is built
+from its source. The calls need the UltraCanvas core, UltraNet (the
+downloads; `ColibriInstallOptions::fetch` replaces it), UltraCrypt
+(SHA-256) and VirtualFS (unpacking, symlinks and permissions kept) in the
+build — `ColibriCanInstall()`; without them each fails and says so.
 
 **Routing.** `colibri` sits in `KnownLocalProviders` for `textllm` and
 `translator` after `local` and `llama-cpp`, before `qwen`. The default
@@ -110462,7 +110788,9 @@ default, nothing leaves the network.
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
 option keys and limits. ComfyUI, Ollama, vLLM and colibri are separate
 programs the user installs; UltraAI talks to them over HTTP and links none
-of their code (colibri's own launcher is run to start and stop it). The
+of their code (colibri's own launcher is run to start and stop it, and on
+request its release, a portable Python and colibri's setup for a model are
+run to install it). The
 `local` provider needs no such program: the local runtime
 (`Docs/Modules/UltraAI/LocalRuntime.md`) fetches llama.cpp's server (or
 whisper.cpp's, for speech to text) and a
@@ -110527,7 +110855,7 @@ UltraAI/
 │   ├── elevenlabs/                # ElevenLabs speech (direct or via a hosted relay)
 │   ├── local/                     # The `local` provider on the runtime (ITextLLM + IEmbeddings)
 │   ├── qwen/                      # Qwen on a local OpenAI-compatible server
-│   ├── colibri/                   # A local colibri server: its setup, its state, start / stop (ITextLLM)
+│   ├── colibri/                   # A local colibri server: its setup, its state, start / stop, install (ITextLLM)
 │   ├── comfyui/                   # Local ComfyUI image + video generation
 │   └── llamacpp/                  # Local llama.cpp inference (ITextLLM + IEmbeddings; opt-in)
 ├── tests/                         # cassert-based unit tests
@@ -110605,7 +110933,7 @@ cmake -S UltraAI -B build \
 | MiniMax adapter (`IVideoGen`: submit / poll / retrieve with job events; `IImageGen`: image-01 in base64 or url form; `ITextToSpeech`: one-shot and SSE-streamed synthesis, voice listing) | Complete (v0.1 — no text or music capabilities; no voice cloning) |
 | ElevenLabs adapter (`ITextToSpeech`: one-shot and streamed synthesis over newline-delimited JSON, voice listing with language filter, instant voice cloning; `xi-api-key` or bearer auth so a hosted relay can front it) | Complete (v0.1 — no speech-to-text, no WebSocket input streaming) |
 | Qwen local adapter (`ITextLLM` + `IEmbeddings`: endpoint discovery across Ollama / vLLM / llama.cpp server / LM Studio, model selection, keyless) | Complete |
-| colibri adapter (`ITextLLM` on a local colibri server: its address from colibri's setup, the served model, loading / restarting / not colibri, start and stop through colibri's launcher, autostart; keyless) | Complete (v0.1 — chat only; colibri serves one model at a time) |
+| colibri adapter (`ITextLLM` on a local colibri server: its address from colibri's setup, the served model, loading / restarting / not colibri, start and stop through colibri's launcher, autostart; keyless; installing colibri — a portable Python where none is found, colibri's release, its setup for a picked model) | Complete (v0.2 — chat only; colibri serves one model at a time) |
 | Local runtime and `local` provider (`ITextLLM` + `IEmbeddings` on a `llama-server`, `ISpeechToText` on a `whisper-server`, which the runtime downloads from a hash-verified gallery, starts on loopback, shares across applications and stops when idle; curated model catalogue, user GGUFs and whisper models, Hugging Face files; hardware fit) | Complete (v0.1 — chat, embeddings and speech to text) |
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |
 | WebSocket on the transport seam (`ITransport::WebSocketStream`, UltraNet-backed, scriptable, recordable) | Complete |
@@ -122526,10 +122854,20 @@ of that line, and four buttons:
 
 | Button | Key | |
 |---|---|---|
-| Copy | Enter, double-click | puts it back on the clipboard; it moves to the top |
+| Copy | Enter, double-click | puts it back on the clipboard; it keeps its place in the list |
 | Edit | F2, Ctrl+E | the edit dialog; an image opens in UltraPaint |
 | Save as | Ctrl+S | writes the entry to a file, then asks *Delete the item from the clipboard?* |
 | Delete | Delete | with *Undo* in the status bar for 8 seconds (Ctrl+Z) |
+
+**After copying.** Settings, *Display → After copying an entry*, says what the
+window does once you copy an entry from the list (the Copy button, Enter, a
+double-click or *Copy* in the row menu): *Keep the window open* (the default),
+*Minimize the window*, or *Close the window*, so you are back in the program
+you paste into. Closed, UltraClipboard stays in the background - on Linux the
+program that copied hands the copy over when you paste, so it has to stay -
+and the next start shows the window again at once; *Quit* in the *More* menu
+ends it. *Save and copy* in the edit dialog and *Extract text* leave the
+window open.
 
 The buttons stand right of the entry's text, or left of it between the
 thumbnail and the text: Settings, *Display → Icons*. The desktop's quick
@@ -122602,7 +122940,8 @@ nothing copied is kept (the desktop's clipboard button shows it crossed out).
 2,000, pinned ones not counted), for how long (a day to a year, by last use),
 how much in all and the largest single copy, whether images get thumbnails,
 how an image previews, *Display → Icons* (the row's buttons left or right of
-the item text), and the programs whose copies are never recorded. The dialog also says where
+the item text), *Display → After copying an entry* (the window stays open,
+minimizes or closes), and the programs whose copies are never recorded. The dialog also says where
 the key is kept and what the encryption protects.
 
 **More** (`⋯`): *Find*, *Settings* and *Clear history*, which removes every
@@ -123143,6 +123482,122 @@ installer, the filters and the settings. `Tests/FontFinderTests.cpp` (with
 `BUILD_TESTS`) checks them against a small signed mirror built in the test.
 It covers the refused lists, a folder mirror and an HTTP one with its 304,
 and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
+
+==============================================================================
+FILE: Docs/UltraCharMap/README.md
+==============================================================================
+
+# UltraCharMap
+
+UltraCharMap is the character map of ULTRA OS. It shows every character of
+any font - one installed on this computer, or a font file that is not - and
+puts the one you pick into a text you are writing, or on the clipboard. Use
+it for the characters a keyboard does not have: accented letters, currency
+signs, arrows, mathematical signs, the symbols of a dingbat font, emoji.
+
+## Contents
+
+- [Using it](#using-it)
+- [Choosing a font](#choosing-a-font)
+- [Finding a character](#finding-a-character)
+- [What is shown about a character](#what-is-shown-about-a-character)
+- [Keys](#keys)
+- [Where things are kept](#where-things-are-kept)
+- [Command line](#command-line)
+- [Building](#building)
+
+## Using it
+
+| Part | What it does |
+|---|---|
+| Font list (top left) | every installed family, each drawn in itself; a family with several styles (Light, Bold Italic, Condensed ...) opens them beside it |
+| *Open font file* | shows a font file from disk without installing it |
+| *Find* (top right) | jumps to a character: the character itself, or its code |
+| The grid | every glyph of the font, with its code under it; a range list over it jumps to a Unicode block, a slider sets the size |
+| The panel on the right | the selected character drawn large, and its codes |
+| *Insert* | puts the selected character into *Your text*, where the caret is |
+| *Copy* | puts the selected character on the clipboard |
+| *Your text* | a text set in the chosen font: type into it as well as inserting characters |
+| *Copy text* / *Clear* | the whole text to the clipboard, or empty it |
+
+A **double-click** on a glyph inserts it, as *Insert* does, so a word in
+another script or a row of symbols is a series of double-clicks followed by
+*Copy text*.
+
+## Choosing a font
+
+The font list is the framework's font picker (`UltraCanvasFontPicker`): every
+installed family, the ones chosen last on top. Choosing a style of a family
+shows that style's own file - its glyphs can differ from the regular
+style's (a few fonts have alternates only in their italics).
+
+*Open font file* shows a font that is not installed, through the file dialog
+every application opens files with (`UltraCanvasFileLoader`, the font types
+this build reads: TrueType, OpenType, collections, WOFF and WOFF2). For this
+run the font is also handed to the text engine (`RegisterFontFile`), so
+*Your text* is set in it as well; nothing is installed and nothing outlives
+the program. A collection (`.ttc`) gets a face list above the grid.
+
+A glyph some fonts have that no character reaches - a ligature, an
+alternate form reached only through the font's substitutions - is shown in
+the grid with its glyph number, and cannot be inserted or copied: there is
+no character to insert.
+
+## Finding a character
+
+The *Find* box takes any of these and selects the character, when the
+font has it:
+
+| Typed | Finds |
+|---|---|
+| `€` | the character itself (one character - a letter `A` is the letter, not the number) |
+| `U+20AC`, `u+20ac`, `U20AC` | the Unicode code |
+| `0x20AC`, `€`, `\U0001F600` | the code as programming languages write it |
+| `20AC`, `1f600` | bare hex, two digits or more |
+| `&#8364;`, `&#x20AC;` | an HTML character reference |
+
+When the font has no such character the status line says so.
+
+## What is shown about a character
+
+| Line | Example |
+|---|---|
+| Code | `U+20AC` |
+| Glyph name | the font's own name for the glyph, where the font carries names (`Euro`, `uni20AC`) |
+| Block | the Unicode block of its range (`Currency Symbols`) |
+| UTF-8 | its bytes, `E2 82 AC` |
+| UTF-16 | its units, `20AC`, or a surrogate pair for a character beyond U+FFFF (`D83D DE00`) |
+| HTML | `&#x20AC;  &#8364;` |
+
+## Keys
+
+In the grid: the arrow keys, Page Up, Page Down, Home and End move the
+selection; **Return** inserts the selected character into *Your text*;
+**Ctrl+C** copies it. In the *Find* box, Return finds.
+
+## Where things are kept
+
+The font shown last (a family and style, or a font file's path), the recent
+fonts of the font list and the size of *Your text* are kept in
+`settings.json` in UltraCharMap's data folder (`UltraCanvasDataFolder`:
+`~/.local/share/UltraCharMap` on Linux), and come back at the
+next start. *Your text* itself is not kept.
+
+## Command line
+
+```
+UltraCharMap                 the window, on the font shown last
+UltraCharMap <font file>     the window, on that font file
+UltraCharMap --version
+```
+
+## Building
+
+UltraCharMap is built with the framework (`BUILD_ULTRACHARMAP`, on by
+default); it needs nothing beyond the core. Its text half - code points
+written as UTF-8, UTF-16 and HTML, and the *Find* box's forms read back - is
+the `UltraCharMapCore` library, tested headless by
+`Tests/UltraCharMapTests.cpp` (`ctest -R UltraCharMapTests`).
 
 ==============================================================================
 FILE: Docs/UltraToDo/README.md
@@ -124183,6 +124638,22 @@ again, and where share prices come from. You can have several news or
 stocks cards, each with its own feed or symbols. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
+**Moving and sizing the cards.** The cards start in rows, as many to a row as
+the screen is wide. Drag a card by its title - or anywhere on it that is not
+a button, a headline or a field - to put it where you want it; from then on
+every card stays where it is, and a card you add goes to the first free
+spot. Drag the grip in a card's bottom-right corner to make it wider,
+narrower, taller or shorter: what it shows is laid out again for the new
+width, and a card you gave a height scrolls what does not fit - a taller news
+card lists up to 30 headlines, a taller weather card the whole week, a taller
+clock is larger. A double click on the grip gives the card its standard size
+back. A card follows the mouse as you drag it, and when you let go it settles
+on a grid of 16 pixels - the gap between the cards in rows - so cards line up
+with each other and keep even gaps; a card twice as wide as the standard one
+is as wide as two side by side. Hold **Shift** as you let go to leave a card
+exactly where you dropped it, or at exactly the size you dragged. **Arrange** in the board's bar puts the cards back in rows, at the
+sizes you gave them. Places and sizes are kept with the board.
+
 ## 5. Settings
 
 UltraDesktop's settings are the **Desktop** page of **UOS-Settings**. Click
@@ -125103,8 +125574,18 @@ UOS-Settings is followed within a second.
   and `std::filesystem::space`, and updated in place) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
-  **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
+  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
+  **Remove** on each card. A card is dragged by its surface (a press no
+  button, headline or field takes bubbles to the board, which moves the
+  card after four pixels) and sized at a grip in its bottom-right corner;
+  the first drag gives every card a place of its own (`position: absolute`
+  in the board's padding box), a card added after that gets the first free
+  spot, and **Arrange** puts them back in the flex rows. A card follows the
+  pointer and settles on a 16 px grid, the board's gap, on the release
+  (Shift held then: where it was let go); the standard card is
+  336 px, 21 steps, so the rows already sit on it. A card given a
+  height scrolls its contents and is built for its width once it is
+  released. All cards share one cache (`UltraDesktopWidgetHub`)
   that the desktop's timer refreshes every `refreshMinutes` on worker
   threads, so the board, the weather panel and the bar item never fetch the
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
@@ -125312,7 +125793,10 @@ search gave it and its coordinates; none until one is chosen), `units`
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
-(air quality at the weather's place). Without `board` the board starts
+(air quality at the weather's place). A card dragged to a place of its own
+has `x` and `y` (pixels from the board's top left; without them it follows
+the others in rows), and one sized at its corner `width` and `height`
+(without them the standard 336 px wide, as tall as what it shows). Without `board` the board starts
 with a clock, the weather, the BBC's world news and five stocks.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with

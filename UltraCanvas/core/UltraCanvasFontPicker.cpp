@@ -3,11 +3,12 @@
 // (an UltraCanvasListView with a delegate that draws each row), the styles
 // list in a second popup beside it, and the pictures of the names kept and
 // prepared in idle slices.
+// Version: 1.1.0 - ForgetDestroyedWindow reaches its two lists, which SetWindow reaches too
 // Version: 1.0.1 - Escape left to the window (closeByEscapeKey), which now closes one popup per
 //                  press: the list's own Escape, the workaround for the release, is gone;
 //                  SetFamilies makes the names' pictures again
 // Version: 1.0.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontPicker.h"
@@ -532,6 +533,12 @@ void UltraCanvasFontPicker::SetWindow(UltraCanvasWindowBase* win) {
     UltraCanvasUIElement::SetWindow(win);
     if (listView) listView->SetWindow(win);
     if (stylesView) stylesView->SetWindow(win);
+}
+
+void UltraCanvasFontPicker::ForgetDestroyedWindow() {
+    UltraCanvasUIElement::ForgetDestroyedWindow();
+    if (listView) listView->ForgetDestroyedWindow();
+    if (stylesView) stylesView->ForgetDestroyedWindow();
 }
 
 int UltraCanvasFontPicker::VisibleRowCount() const {

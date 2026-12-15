@@ -5,7 +5,9 @@ escapes (a \\xHH or octal escape is a byte of the UTF-8 text, \\uXXXX a code
 point), comments stripped without a "/*" or "//" inside a string literal
 swallowing the code after it, the leading literal arguments of a call
 (continued literals joined, a variable stopping the list), and the sites a
-file yields. Run with
+file yields; the keys a conflicted catalogue's rebuild keeps (a text one
+side retired since the merge base stays retired), and the groups --unused
+sorts the standard texts no Tr() site uses into. Run with
 
     python3 -m unittest discover -s scripts/tests -v
 
@@ -140,6 +142,74 @@ class SitesIn(unittest.TestCase):
     def test_a_bullet_and_a_byte_escape_reach_the_key(self):
         source = 'a = Tr("\\u2022 Dark/Light themes");\nb = Tr("{0} \\xc3\\x97 {1} px");\n'
         self.assertEqual([s[1] for s in self.sites(source)], ["• Dark/Light themes", "{0} × {1} px"])
+
+
+class MergeEntries(unittest.TestCase):
+    BASE = {"@language": "en", "Browse": "Browse", "Open": "Open", "Save": "Save"}
+
+    def test_a_key_one_side_removed_stays_removed(self):
+        ours = {"Open": "Open", "Save": "Save"}                                  # retired "Browse"
+        theirs = {"Browse": "Browse", "Browse the folder": "Browse the folder", "Open": "Open", "Save": "Save"}
+        self.assertEqual(extract.merge_entries(self.BASE, ours, theirs),
+                         {"Browse the folder": "Browse the folder", "Open": "Open", "Save": "Save"})
+        self.assertEqual(extract.merge_entries(self.BASE, theirs, ours),
+                         {"Browse the folder": "Browse the folder", "Open": "Open", "Save": "Save"})
+
+    def test_a_key_either_side_added_is_kept(self):
+        ours = dict(self.BASE, Close="Close")
+        theirs = dict(self.BASE, Quit="Quit")
+        merged = extract.merge_entries(self.BASE, ours, theirs)
+        self.assertIn("Close", merged)
+        self.assertIn("Quit", merged)
+
+    def test_ours_wins_the_wording_of_a_key_both_have(self):
+        ours = dict(self.BASE, Save="Save it")
+        theirs = dict(self.BASE, Save="Store")
+        self.assertEqual(extract.merge_entries(self.BASE, ours, theirs)["Save"], "Save it")
+
+    def test_without_a_base_every_key_of_both(self):
+        merged = extract.merge_entries({}, {"Open": "Open"}, {"Save": "Save"})
+        self.assertEqual(merged, {"Open": "Open", "Save": "Save"})
+
+    def test_metadata_is_not_an_entry(self):
+        merged = extract.merge_entries(self.BASE, {"@language": "en", "Open": "Open"}, dict(self.BASE))
+        self.assertNotIn("@language", merged)
+
+
+class UnusedStandardTexts(unittest.TestCase):
+    PROPOSAL = (
+        "## Appendix A\n\n### A.1 The draft contents\n\n**Actions.** Open 9 `fw`, Browse...,\n"
+        "Find Next, Save a Copy...\n\n**Units.** KB, MB, {n} hour / hours, `month|May`.\n\n"
+        "### A.2 What this means\n\nSkipped elsewhere.\n"
+    )
+
+    def test_the_vocabulary_is_appendix_a1_alone(self):
+        vocabulary = extract.curated_vocabulary(self.PROPOSAL)
+        self.assertIn("Find Next, Save a Copy...", vocabulary)
+        self.assertNotIn("Skipped elsewhere", vocabulary)
+        self.assertEqual(extract.curated_vocabulary("no appendix here"), "")
+
+    def test_a_key_the_vocabulary_names(self):
+        vocabulary = extract.curated_vocabulary(self.PROPOSAL)
+        for key in ("Browse", "Find Next", "Save a Copy", "KB", "{n} hour", "month|May"):
+            self.assertTrue(extract.in_vocabulary(key, vocabulary), key)
+        for key in ("Find", "Save a", "B", "The sign-in was refused."):
+            self.assertFalse(extract.in_vocabulary(key, vocabulary), key)
+
+    def test_the_three_groups(self):
+        standard = {"@language": "en", "Open": "Open", "Browse": "Browse", "Units": "Units",
+                    "Skipped: the name is already taken": "Skipped: the name is already taken"}
+        with tempfile.TemporaryDirectory() as folder:
+            used = Path(folder) / "Used.cpp"
+            used.write_text('a = Tr("Open");\n// Tr("Skipped: the name is already taken")\n', encoding="utf-8")
+            table = Path(folder) / "Table.cpp"
+            table.write_text('const char* kNames[] = {"Units"};\nb = Tr(kNames[0]);\n', encoding="utf-8")
+            left_over, as_literal, kept = extract.unused_standard_texts(
+                standard, [used, table], extract.curated_vocabulary(self.PROPOSAL))
+        self.assertEqual(left_over, ["Skipped: the name is already taken"])   # a comment is no use
+        self.assertEqual([key for key, _ in as_literal], ["Units"])
+        self.assertEqual(as_literal[0][1].name, "Table.cpp")
+        self.assertEqual(kept, ["Browse"])
 
 
 if __name__ == "__main__":

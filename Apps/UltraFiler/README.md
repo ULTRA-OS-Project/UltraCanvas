@@ -43,7 +43,12 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   replaces the folder display, so clicking a tab returns to browsing it.
 - **Navigation:** the row starts with two flat buttons, **Home** (the home
   folder) and **Computer** (the Computer page: the main folders and a card
-  per drive). Then come Back / Forward history (per tab), Up, Refresh, the Split
+  per drive). A right-click on a drive's card opens its menu: Open, Open in
+  new tab, Open prompt, Copy path, Pin, then **Safely remove** for a USB
+  stick, a memory card or an external disk (its volumes unmounted and the
+  drive powered off, so it can be pulled out; the tree's row of such a drive
+  offers it too), Eject RAM disc for a RAM disc, Configure / Remove drive for
+  an FTP server or cloud account, and Refresh drives. Then come Back / Forward history (per tab), Up, Refresh, the Split
   view toggle (see below), clickable breadcrumb path (each segment's dropdown
   lists sibling folders), folder tree with lazy expansion, and the History
   toggle (see below).

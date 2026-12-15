@@ -1,12 +1,14 @@
 // Apps/UltraAIApp/UltraAIDashboard.cpp
+// Version: 0.3.1 - the tiles, their tooltips, the header and Settings go through Tr
 // Version: 0.3.0 - the Agents tile; six tiles a row
 // Version: 0.2.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-14
 
 #include "UltraAIDashboard.h"
 #include "UltraAIDialogs.h"
 #include "UltraAIAgentDialog.h"
 #include "UltraAIChatDialog.h"
+#include "UltraAIEndpoints.h"        // CapabilityTitle
 #include "UltraAILocalModelDialog.h"
 #include "UltraAITranslatorDialog.h"
 #include "UltraAISettingsWindow.h"
@@ -16,6 +18,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <functional>
 #include <string>
@@ -67,19 +70,19 @@ bool UltraAIDashboard::Create() {
     // Header label
     auto title = std::make_shared<UltraCanvasLabel>(
         "dash-title", 20, 18, kWindowWidth - 40, 22,
-        "UltraAI — choose a service");
+        Tr("UltraAI — choose a service"));
     window_->AddChild(title);
 
     auto sub = std::make_shared<UltraCanvasLabel>(
         "dash-sub", 20, 38, kWindowWidth - 240, 18,
-        "Services run locally by default — choose providers, cloud "
-        "fallback and endpoints in Settings.");
+        Tr("Services run locally by default — choose providers, cloud "
+           "fallback and endpoints in Settings."));
     window_->AddChild(sub);
 
     // Settings button (top-right of the header): opens the settings window.
     auto settingsBtn = std::make_shared<UltraCanvasButton>(
         "dash-settings", kWindowWidth - 20 - 140, 14, 140, 34);
-    settingsBtn->SetText("Settings");
+    settingsBtn->SetText(Tr("Settings"));
     settingsBtn->SetIcon(IconPath("settings"));
     settingsBtn->SetIconSize(24, 24);
     settingsBtn->SetIconSpacing(8);
@@ -101,33 +104,46 @@ void UltraAIDashboard::OnWindowClosing() {
 void UltraAIDashboard::CreateButtons() {
     struct Entry {
         const char* icon;      // file stem under media/icons/ultraai/
-        const char* label;
-        const char* tooltip;
+        std::string label;
+        std::string tooltip;
         std::function<void()> open;
     };
 
+    // A tile's name is its capability's (CapabilityTitle), as Settings
+    // lists it.
     std::vector<Entry> entries = {
-        { "chat",             "Chat (LLM)",       "Talk to a language model",
+        { "chat",             CapabilityTitle(AICapability::Chat),
+          Tr("Talk to a language model"),
           [this]() { OpenChatDialog(); } },
-        { "embeddings",       "Embeddings",       "Turn text into vectors for search and similarity",
+        { "embeddings",       CapabilityTitle(AICapability::Embeddings),
+          Tr("Turn text into vectors for search and similarity"),
           [this]() { OpenEmbeddingsDialog(); } },
-        { "speech-to-text",   "Speech → Text",    "Transcribe recorded speech",
+        { "speech-to-text",   CapabilityTitle(AICapability::SpeechToText),
+          Tr("Transcribe recorded speech"),
           [this]() { OpenSpeechToTextDialog(); } },
-        { "text-to-speech",   "Text → Speech",    "Read text aloud",
+        { "text-to-speech",   CapabilityTitle(AICapability::TextToSpeech),
+          Tr("Read text aloud"),
           [this]() { OpenTextToSpeechDialog(); } },
-        { "translation",      "Translation",      "Translate text between languages",
+        { "translation",      CapabilityTitle(AICapability::Translation),
+          Tr("Translate text between languages"),
           [this]() { OpenTranslatorDialog(); } },
-        { "image-generation", "Image Generation", "Create an image from a description",
+        { "image-generation", CapabilityTitle(AICapability::ImageGen),
+          Tr("Create an image from a description"),
           [this]() { OpenImageGenDialog(); } },
-        { "vision",           "Vision Analysis",  "Describe and analyse an image",
+        { "vision",           CapabilityTitle(AICapability::Vision),
+          Tr("Describe and analyse an image"),
           [this]() { OpenVisionDialog(); } },
-        { "video-generation", "Video Generation", "Create a video clip from a description",
+        { "video-generation", CapabilityTitle(AICapability::VideoGen),
+          Tr("Create a video clip from a description"),
           [this]() { OpenVideoGenDialog(); } },
-        { "music-generation", "Music Generation", "Compose music from a description",
+        { "music-generation", CapabilityTitle(AICapability::MusicGen),
+          Tr("Compose music from a description"),
           [this]() { OpenMusicGenDialog(); } },
-        { "code-assist",      "Code Assist",      "Write, explain and fix code",
+        { "code-assist",      CapabilityTitle(AICapability::CodeAssist),
+          Tr("Write, explain and fix code"),
           [this]() { OpenCodeAssistDialog(); } },
-        { "agents",           "Agents",           "Give a model a task and tools, and watch it work",
+        { "agents",           Tr("Agents"),
+          Tr("Give a model a task and tools, and watch it work"),
           [this]() { OpenAgentDialog(); } },
     };
 

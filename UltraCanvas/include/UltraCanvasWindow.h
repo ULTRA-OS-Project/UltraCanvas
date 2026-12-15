@@ -1,8 +1,10 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
-// Version: 2.19.0 - RequestAttention (the taskbar button flashes, the panel marks the window, the
+// Version: 2.20.0 - RequestAttention (the taskbar button flashes, the panel marks the window, the
 //                   Dock icon bounces) and SetBadgeCount (a number on the taskbar button or the Dock
 //                   icon): a window that wants the person without taking the focus
+// Version: 2.19.0 - IsAlive: whether a window's destruction has begun, told by the pointer alone,
+//                   for an element going down with its window
 // Version: 2.18.2 - GetWindowPosition and onWindowMove give the outer frame's corner on X11 as on
 //                   Windows and macOS (the content's corner is GetContentScreenOrigin), and a
 //                   move brings GetConfig()'s x and y along there too
@@ -46,7 +48,7 @@
 //                  beneath it, so one can fade in or out as a whole
 // Version: 2.3.0 - WindowType::Notification (a toast: above everything, never focused)
 // Version: 2.2.0 - window drag overlay (content drawn above all elements)
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -528,6 +530,15 @@ namespace UltraCanvas {
         // is not the window the element names is a bookkeeping bug that would
         // have left a dangling focus pointer; it is reported on debugOutput.
         static void ForgetFocusedElement(UltraCanvasUIElement* element);
+
+        // Whether `win` is a window whose destruction has not begun. A window
+        // leaves the registry this reads as UltraCanvasWindowBase's own
+        // destructor runs - after the platform window's, before the window
+        // releases its elements - so an element going down with its window
+        // can tell, by the pointer alone and without calling it, that what
+        // GetWindow() names is half destroyed and must not be used. False for
+        // null.
+        static bool IsAlive(const UltraCanvasWindowBase* win);
 
         // Clear focus from current element
         virtual void ClearFocus();

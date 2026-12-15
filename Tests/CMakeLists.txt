@@ -1871,7 +1871,8 @@ endif()
 # ===== PROFILE PICTURE TEST =====
 # The profile picture without a display: initials and their colour, the
 # frame's square, CropProfilePicture as JPEG and PNG, the cropper's drag,
-# wheel and keys, the editor row's buttons, the two registry names.
+# wheel and keys, the cropper and a preview drawn at 120% (the picture in the
+# circle), the editor row's buttons, the two registry names.
 # Uses the widget's typed API: only with it compiled into the core (ULTRACANVAS_WIDGETS).
 get_property(uc_widgets_in GLOBAL PROPERTY ULTRACANVAS_WIDGETS_COMPILED_IN)
 if(TARGET UltraCanvas AND "ProfilePicture" IN_LIST uc_widgets_in)
@@ -7397,6 +7398,28 @@ if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN 
     message(STATUS "    Test registered: DialogStackingTest")
 else()
     message(STATUS "  DialogStackingTest skipped (UltraCanvas target not present, or not X11)")
+endif()
+
+# ===== DIALOG FOOTER WIDTH TEST =====
+# A dialog is as wide as its row of buttons needs: five buttons, or four in
+# German or Finnish, widen a dialog configured narrower, and the width sticks
+# through the height step and the next render. Skips without DISPLAY.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
+    message(STATUS "  Building DialogFooterWidthTest...")
+    add_executable(DialogFooterWidthTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DialogFooterWidthTest.cpp
+    )
+    target_include_directories(DialogFooterWidthTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DialogFooterWidthTest PRIVATE cxx_std_20)
+    target_link_libraries(DialogFooterWidthTest PRIVATE UltraCanvas)
+    set_target_properties(DialogFooterWidthTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DialogFooterWidthTest COMMAND DialogFooterWidthTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DialogFooterWidthTest")
+else()
+    message(STATUS "  DialogFooterWidthTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
 # ===== WINDOW CURRENT DESKTOP TEST =====

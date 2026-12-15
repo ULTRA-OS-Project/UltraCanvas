@@ -326,7 +326,11 @@ void TestSettings() {
     settings.widgets.board.clear();
     settings.widgets.AddWidget("news").feed = "https://feeds.example.org/rss";
     settings.widgets.AddWidget("stocks").symbols = {"AAPL", "SAP.DE"};
-    settings.widgets.AddWidget("weather");
+    DesktopWidget& moved = settings.widgets.AddWidget("weather");
+    moved.x = 412.5f;
+    moved.y = 96;
+    moved.width = 480;
+    moved.height = 360;
     settings.widgets.AddWidget("air");
     settings.widgets.AddWidget("system");
     const std::string removed = settings.widgets.AddWidget("clock").id;
@@ -347,10 +351,15 @@ void TestSettings() {
     Check(w.board.size() == 5 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
                   w.board[3].id != w.board[4].id,
           "the ids differ");
+    Check(w.board.size() == 5 && w.board[2].IsPlaced() && Near(w.board[2].x, 412.5) && Near(w.board[2].y, 96) &&
+                  Near(w.board[2].width, 480) && Near(w.board[2].height, 360),
+          "a card's place and size");
+    Check(w.board.size() == 5 && !w.board[0].IsPlaced() && w.board[0].width == 0 && w.board[0].height == 0,
+          "a card in the rows at its standard size");
 
     DesktopSettings odd;
     Check(odd.FromJson(R"({"widgets":{"units":"kelvin","refreshMinutes":1,"latitude":123,"placeName":"X",
-                           "board":[{"kind":"horoscope"},{"kind":"clock","id":"c1"}]}})"),
+                           "board":[{"kind":"horoscope"},{"kind":"clock","id":"c1","x":-5,"y":10,"width":-2}]}})"),
           "odd widget settings read");
     Check(odd.widgets.units == "metric" && odd.widgets.refreshMinutes == 10, "unknown units and a too short refresh");
     DesktopSettings oddSource;
@@ -359,6 +368,8 @@ void TestSettings() {
           "an unknown stocks source: Yahoo");
     Check(!odd.widgets.HasPlace(), "a latitude out of range drops the place");
     Check(odd.widgets.board.size() == 1 && odd.widgets.board[0].id == "c1", "an unknown kind is left out");
+    Check(odd.widgets.board.size() == 1 && !odd.widgets.board[0].IsPlaced() && odd.widgets.board[0].width == 0,
+          "a place or size out of reason is dropped");
     DesktopSettings emptied;
     Check(emptied.FromJson(R"({"widgets":{"board":[]}})") && emptied.widgets.board.empty(), "an empty board stays empty");
 }

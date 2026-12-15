@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 anno",
   "Aa  Case": "Aa  Maiuscole/minuscole",
+  "After copying an entry": "Dopo aver copiato una voce",
   "Classic: the picture floating over the list": "Classica: l'immagine che fluttua sopra l'elenco",
   "Clear clipboard history": "Cancella la cronologia degli appunti",
   "Clear history…": "Cancella cronologia…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Immagine degli appunti",
   "Clipboard image {0}x{1}": "Immagine degli appunti {0}x{1}",
   "Clipboard text": "Testo degli appunti",
+  "Close the window": "Chiudi la finestra",
   "Could not copy {n} file to {0}:": {
     "one": "Impossibile copiare {n} file in {0}:",
     "other": "Impossibile copiare {n} file in {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Conserva al massimo",
   "Keep the original entry as well": "Conserva anche la voce originale",
   "Keep the text without its formatting": "Conserva il testo senza formattazione",
+  "Keep the window open": "Lascia aperta la finestra",
   "kept for a time|For": "Per",
   "kept for {0}": "conservato per {0}",
   "Largest copy kept": "Copia più grande conservata",
@@ -39,6 +42,7 @@
   "Links": "Link",
   "lower case": "minuscolo",
   "Make the text one line": "Riduci il testo a una riga",
+  "Minimize the window": "Riduci a icona la finestra",
   "Modern: a pane on the right, with its info line": "Moderna: un riquadro a destra, con la sua riga di informazioni",
   "More": "Altro",
   "Move the files to": "Sposta i file in",

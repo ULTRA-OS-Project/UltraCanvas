@@ -65,6 +65,16 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.62.0 - a drive card on the Computer page has a context menu: Open, Open in new tab,
+//                  Copy path, Pin, Safely remove (USB sticks, cards, external disks), Eject (RAM
+//                  discs), Configure / Remove (remote drives), Open prompt, Attributes, Refresh
+//                  drives; the tree's row of a removable drive offers Safely remove too. Safely
+//                  remove closes the tabs, split view and preview on the drive and Explorer's
+//                  windows on it first; refused, it names the programs holding the drive and
+//                  offers Close programs, End programs and Force remove; finding none on
+//                  Windows without administrator rights, Look as administrator (an elevated
+//                  copy lists them); a program only an administrator may close, Close / End
+//                  as administrator; a service is named with "Can't be closed"
 // Version: 1.61.0 - the previewed file zooms from the keyboard wherever the focus is: Ctrl++ /
 //                  Ctrl+- step, Ctrl+0 fits (the "ufl-preview-zoom" filter, PreviewZoomKeyOf); a
 //                  preview that was clicked into keeps + / - / 0 / 1 from the type-ahead
@@ -201,7 +211,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -247,6 +257,7 @@
 #endif
 
 #include <algorithm>
+#include <cstring>   // std::strchr: the drive dialog's Markdown
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -1434,6 +1445,9 @@ UltraFilerWindow::~UltraFilerWindow() {
     if (ramDiskFactsWorker.joinable()) ramDiskFactsWorker.join();
     if (driveListWorker.joinable()) driveListWorker.join();
     if (deviceListWorker.joinable()) deviceListWorker.join();
+    // A removal waits for the system to write out the drive; its answer is
+    // neutralised by the flag above, but its thread is ours.
+    if (safeRemoveWorker.joinable()) safeRemoveWorker.join();
     // A network list can be waiting out a computer that does not answer;
     // its answer is neutralised by the flag above, but its thread is ours.
     if (networkWorker.joinable()) networkWorker.join();
@@ -6230,6 +6244,7 @@ void UltraFilerWindow::RefreshDriveNodes() {
         // that answers slowly - a share, a sleeping disk - is paid for here.
         std::vector<UltraFilerRamDisks::RamDisc> discs;
         std::vector<MountedVolume> volumes;
+        std::vector<RemovableDrive> removable;
         try {
             // Waits for the start-up probe's answer if it is not in yet (the
             // answer is kept once given) - off the UI thread, so nothing
@@ -6243,11 +6258,16 @@ void UltraFilerWindow::RefreshDriveNodes() {
                 const std::string name = ReadVolumeName(volume.path);
                 if (!name.empty()) volume.label = name + " (" + volume.label + ")";
             }
+            // Which of them can be removed safely: a question to the system
+            // service (UDisks2, SetupAPI), so asked here and not when a
+            // context menu opens.
+            removable = UltraCanvasRemovableDrives::List();
         } catch (const std::exception&) {
             // An exception leaving a std::thread ends the process; a listing
             // that failed is a listing with nothing new to show.
             discs.clear();
             volumes.clear();
+            removable.clear();
         }
         UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
         if (!app || !alive->load()) {
@@ -6255,20 +6275,23 @@ void UltraFilerWindow::RefreshDriveNodes() {
             return;
         }
         app->PostToUIThread([this, alive, discs = std::move(discs),
-                             volumes = std::move(volumes)]() {
+                             volumes = std::move(volumes),
+                             removable = std::move(removable)]() {
             if (!alive->load()) return;   // window destroyed meanwhile
             driveListBusy.store(false);
             // A failed listing (empty volumes - the system root is always
             // among them) must not strip every drive row.
-            if (!volumes.empty()) ApplyDriveLists(discs, volumes);
+            if (!volumes.empty()) ApplyDriveLists(discs, volumes, removable);
             if (driveListPending.exchange(false)) RefreshDriveNodes();
         });
     });
 }
 
 void UltraFilerWindow::ApplyDriveLists(const std::vector<UltraFilerRamDisks::RamDisc>& discs,
-                                       const std::vector<MountedVolume>& volumes) {
+                                       const std::vector<MountedVolume>& volumes,
+                                       const std::vector<RemovableDrive>& removable) {
     if (!folderTree) return;
+    knownRemovableDrives = removable;
     // RAM discs first, for the same one-row-per-path reason as at start-up -
     // and because this pass is also how a disc another program made or
     // removed reaches the tree.
@@ -7297,6 +7320,51 @@ void UltraFilerWindow::RevealPinnedTreeSection() {
     }
 }
 
+MenuItemData UltraFilerWindow::BuildPinSubmenu(const std::string& target, bool enabled) {
+    // Pin: the flags show where this folder is pinned right now; toggling a
+    // flag pins it there / unpins it from there. An application bundle (the
+    // tree lists those too on macOS) is pinned as the file display pins it:
+    // under Favorites > Apps, and never into the tree's Pinned section.
+    const bool isFolder = enabled;
+    const FilerFavoriteKind favoriteKind =
+            isFolder ? FavoriteKindOfFolderPath(target) : FilerFavoriteKind::Folder;
+    const bool isApp = favoriteKind == FilerFavoriteKind::App;
+    MenuItemData pinToTree = MenuItemData::Checkbox(Tr("To Treeview"),
+            isFolder && favorites.IsPinned(FilerFavoriteKind::Tree, target),
+            [this, target](bool checked) {
+        if (checked) {
+            favorites.Pin(FilerFavoriteKind::Tree, target);
+            RefreshPinnedTreeNodes();
+            RevealPinnedTreeSection();
+        } else {
+            favorites.Unpin(FilerFavoriteKind::Tree, target);
+            RefreshPinnedTreeNodes();
+        }
+    });
+    pinToTree.enabled = isFolder && !isApp;
+
+    MenuItemData pinToFavorites = MenuItemData::Checkbox(Tr("To Favorites"),
+            isFolder && favorites.IsPinned(favoriteKind, target),
+            [this, target, favoriteKind](bool checked) {
+        if (checked) favorites.Pin(favoriteKind, target);
+        else favorites.Unpin(favoriteKind, target);
+        RepaintFavoriteMarks();
+        if (favoritesShown) {
+            RefreshFavoritesTabs();
+            UpdateStatusBar();
+        }
+    });
+    pinToFavorites.enabled = isFolder;
+    // An application bundle can only go to Favorites, so the menu closes
+    // once it is pinned; a folder's list stays open for the other flag.
+    pinToFavorites.closesMenu = isApp;
+
+    MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"),
+            {pinToTree, pinToFavorites});
+    pinSubmenu.enabled = isFolder;
+    return pinSubmenu;
+}
+
 void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event) {
     if (!node || !window) return;
     const std::string target = TreeNodeTargetPath(node);
@@ -7365,46 +7433,7 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     });
     pasteItem.enabled = isFolder && !clipboardFiles.empty();
 
-    // Pin: the flags show where this folder is pinned right now; toggling a
-    // flag pins it there / unpins it from there. An application bundle (the
-    // tree lists those too on macOS) is pinned as the file display pins it:
-    // under Favorites > Apps, and never into the tree's Pinned section.
-    const FilerFavoriteKind favoriteKind =
-            isFolder ? FavoriteKindOfFolderPath(target) : FilerFavoriteKind::Folder;
-    const bool isApp = favoriteKind == FilerFavoriteKind::App;
-    MenuItemData pinToTree = MenuItemData::Checkbox(Tr("To Treeview"),
-            isFolder && favorites.IsPinned(FilerFavoriteKind::Tree, target),
-            [this, target](bool checked) {
-        if (checked) {
-            favorites.Pin(FilerFavoriteKind::Tree, target);
-            RefreshPinnedTreeNodes();
-            RevealPinnedTreeSection();
-        } else {
-            favorites.Unpin(FilerFavoriteKind::Tree, target);
-            RefreshPinnedTreeNodes();
-        }
-    });
-    pinToTree.enabled = isFolder && !isApp;
-
-    MenuItemData pinToFavorites = MenuItemData::Checkbox(Tr("To Favorites"),
-            isFolder && favorites.IsPinned(favoriteKind, target),
-            [this, target, favoriteKind](bool checked) {
-        if (checked) favorites.Pin(favoriteKind, target);
-        else favorites.Unpin(favoriteKind, target);
-        RepaintFavoriteMarks();
-        if (favoritesShown) {
-            RefreshFavoritesTabs();
-            UpdateStatusBar();
-        }
-    });
-    pinToFavorites.enabled = isFolder;
-    // An application bundle can only go to Favorites, so the menu closes
-    // once it is pinned; a folder's list stays open for the other flag.
-    pinToFavorites.closesMenu = isApp;
-
-    MenuItemData pinSubmenu = MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"),
-            {pinToTree, pinToFavorites});
-    pinSubmenu.enabled = isFolder;
+    MenuItemData pinSubmenu = BuildPinSubmenu(target, isFolder);
 
     MenuItemData unpinItem = MenuItemData::Action(Tr("Unpin"), MenuIconPath("unpin.svg"),
             [this, target]() {
@@ -7440,6 +7469,19 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
         ConfirmEjectRamDisk(target);
     });
 
+    // A USB stick's, a memory card's or an external disk's own row: the
+    // drive's volumes unmounted and the drive powered off, so it can be
+    // pulled out.
+    const bool isRemovableRow = isFolder && !isPinnedEntry && !isRamDisc &&
+                                std::find(treeDriveNodeIds.begin(), treeDriveNodeIds.end(),
+                                          id) != treeDriveNodeIds.end() &&
+                                RemovableDriveFor(target) != nullptr;
+    MenuItemData safelyRemove = MenuItemData::Action(Tr("Safely remove"), MenuIconPath("eject.svg"),
+            [this, target]() {
+        SafelyRemoveDrive(target);
+    });
+    safelyRemove.enabled = !safeRemoveBusy.load() && !driveRemoval;
+
     MenuItemData removeFilesApp = MenuItemData::Action(Tr("Remove from the list"),
             MenuIconPath("unpin.svg"), [this, target]() {
         RemoveFilesAppFolder(target);
@@ -7466,6 +7508,7 @@ void UltraFilerWindow::ShowTreeContextMenu(TreeNode* node, const UCEvent& event)
     // Only on a RAM disc's row: on any other row it could only be disabled,
     // and a disabled Eject on every folder suggests folders can be ejected.
     if (isRamDisc) treeContextMenu->AddItem(ejectRamDisk);
+    if (isRemovableRow) treeContextMenu->AddItem(safelyRemove);
     if (isFilesAppRow) treeContextMenu->AddItem(removeFilesApp);
     treeContextMenu->AddItem(refreshDrives);
     treeContextMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
@@ -8893,7 +8936,30 @@ public:
             onPress();
             return true;
         }
+        // A right press is the card's: it goes up to DriveCardBox, which
+        // opens the drive's context menu, instead of to the chart.
+        if ((event.type == UCEventType::MouseDown || event.type == UCEventType::MouseUp) &&
+            event.button == UCMouseButton::Right)
+            return false;
         return UltraCanvasPieChartElement::OnEvent(event);
+    }
+};
+
+// A drive's card on the Computer page: a right press anywhere on it - the
+// ring, the symbol, the name's button, the lines under it - reaches it (none
+// of those keeps a right press it has no menu for) and opens the drive's
+// context menu.
+class DriveCardBox : public UltraCanvasContainer {
+public:
+    using UltraCanvasContainer::UltraCanvasContainer;
+    std::function<void(const UCEvent&)> onContextMenu;
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Right &&
+            IsVisible() && !IsDisabled() && onContextMenu) {
+            onContextMenu(event);
+            return true;
+        }
+        return UltraCanvasContainer::OnEvent(event);
     }
 };
 } // namespace
@@ -8918,6 +8984,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         // The picture shown instead of the ring when no size is known.
         std::string symbol;
         bool neverSized = false;  // an FTP server or a cloud account
+        // What its context menu offers (ShowComputerCardMenu).
+        ComputerCardKind kind = ComputerCardKind::Volume;
     };
     std::vector<CardSource> sources;
     // A RAM disc that is also a mounted volume (ImDisk's drive letter,
@@ -8927,7 +8995,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
     for (const MountedVolume& volume : volumes) {
         if (ramPaths.count(volume.path)) continue;
         sources.push_back({volume.path, DriveNodeLabel(volume), "drive.png", volume.path,
-                           ComputerSection::All, false, "drive.png"});
+                           ComputerSection::All, false, "drive.png", false,
+                           ComputerCardKind::Volume});
     }
     if (remoteDrives) {
         for (const RemoteDrive& d : remoteDrives->Drives()) {
@@ -8937,7 +9006,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
             std::string under = DeviceKindWord(d.deviceKind);
             if (!d.serverUrl.empty()) under += " - " + d.serverUrl;   // the manufacturer
             sources.push_back({d.rootPath, d.displayName, DeviceIconFile(d.deviceKind), under,
-                               ComputerSection::All, false, DeviceIconFile(d.deviceKind)});
+                               ComputerSection::All, false, DeviceIconFile(d.deviceKind), false,
+                               ComputerCardKind::Device});
         }
     }
     // The RAM discs, then the FTP servers and cloud accounts: in the
@@ -8949,7 +9019,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         std::string under = disc.mountPath;
         if (!disc.trueRam) under += " - " + Tr("on disk");
         sources.push_back({disc.mountPath, disc.name, "drive.png", under,
-                           ComputerSection::Ram, !disc.trueRam, "ram-chip.svg"});
+                           ComputerSection::Ram, !disc.trueRam, "ram-chip.svg", false,
+                           ComputerCardKind::RamDisc});
     }
     if (remoteDrives) {
         // The server under the name, or for an account signed into through
@@ -8960,7 +9031,8 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
             const char* symbol = d.providerId == "ftp" ? "ftp.svg" : "cloud.svg";
             sources.push_back({d.rootPath, d.displayName, "cloud.svg",
                                d.serverUrl.empty() ? d.providerId : d.serverUrl,
-                               ComputerSection::Remote, false, symbol, true});
+                               ComputerSection::Remote, false, symbol, true,
+                               ComputerCardKind::Remote});
         }
     }
 
@@ -9007,7 +9079,20 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         const std::string path = source.path;
         const std::string label = source.label;
 
-        auto card = MakeLayoutBox(id, kComputerCardWidth, kComputerCardHeight);
+        // MakeLayoutBox's container, as the card's own class.
+        auto card = std::make_shared<DriveCardBox>(id, -1, -1, kComputerCardWidth,
+                                                   kComputerCardHeight);
+        {
+            ContainerStyle st;
+            st.autoShowScrollbars           = false;
+            st.forceShowVerticalScrollbar   = false;
+            st.forceShowHorizontalScrollbar = false;
+            card->SetContainerStyle(st);
+        }
+        const ComputerCardKind kind = source.kind;
+        card->onContextMenu = [this, kind, path](const UCEvent& event) {
+            ShowComputerCardMenu(kind, path, event);
+        };
         card->layout.SetFlexColumn().SetFlexGap(2)
                     .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         card->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -9105,6 +9190,527 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
 
     computerDriveRow->RequestRedraw();
     if (computerPane) computerPane->InvalidateLayout();
+}
+
+void UltraFilerWindow::ShowComputerCardMenu(ComputerCardKind kind, const std::string& path,
+                                            const UCEvent& event) {
+    if (!window || path.empty()) return;
+    // A volume of this computer - a drive letter, a mount point, a RAM disc -
+    // is a folder the system's own programs can open; a phone's or a remote
+    // drive's path only means something to UltraFiler.
+    const bool local = kind == ComputerCardKind::Volume || kind == ComputerCardKind::RamDisc;
+
+    MenuStyle style = MenuStyle::Default();
+    style.font.fontSize = UiFontSize();
+    computerCardMenu = std::make_shared<UltraCanvasMenu>("ufl-computer-card-menu", 0, 0, 200, 0);
+    computerCardMenu->SetMenuType(MenuType::PopupMenu);
+    computerCardMenu->SetStyle(style);
+
+    computerCardMenu->AddItem(MenuItemData::Action(Tr("Open"), MenuIconPath("folder.svg"),
+            [this, path]() { NavigateTo(path); }));
+    computerCardMenu->AddItem(MenuItemData::Action(Tr("Open in new tab"), MenuIconPath("new.svg"),
+            [this, path]() { AddNewTab(path, true); }));
+    if (local) {
+        // The system's command line, started on the drive.
+        computerCardMenu->AddItem(MenuItemData::Action(Tr("Open prompt"), MenuIconPath("prompt.svg"),
+                [this, path]() {
+            std::string error;
+            if (!UltraFilerPrompt::Launch(settings.promptApplication, path, error))
+                UltraCanvasAlert::Error(error, Tr("Open prompt"), nullptr, window.get());
+        }));
+    }
+    if (kind != ComputerCardKind::Device) {
+        computerCardMenu->AddItem(MenuItemData::Separator());
+        computerCardMenu->AddItem(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"),
+                [path]() {
+            if (UltraCanvasClipboard* cb = GetClipboard()) cb->SetText(path);
+        }));
+        computerCardMenu->AddItem(BuildPinSubmenu(path, true));
+    }
+
+    // What can be done to this kind of drive - each only on the cards it
+    // applies to, as in the tree: a disabled Eject on every card would
+    // suggest the system drive can be ejected.
+    std::vector<MenuItemData> driveItems;
+    if (kind == ComputerCardKind::Volume && RemovableDriveFor(path)) {
+        MenuItemData remove = MenuItemData::Action(Tr("Safely remove"), MenuIconPath("eject.svg"),
+                [this, path]() { SafelyRemoveDrive(path); });
+        remove.enabled = !safeRemoveBusy.load() && !driveRemoval;   // one removal at a time
+        driveItems.push_back(remove);
+    }
+    if (kind == ComputerCardKind::RamDisc) {
+        driveItems.push_back(MenuItemData::Action(Tr("Eject RAM disc"), MenuIconPath("eject.svg"),
+                [this, path]() { ConfirmEjectRamDisk(path); }));
+    }
+    if (kind == ComputerCardKind::Remote) {
+        driveItems.push_back(MenuItemData::Action(Tr("Configure drive"), MenuIconPath("settings.svg"),
+                [this, path]() { ConfigureRemoteDrive(path); }));
+        // Forgets the drive's settings and password; the server keeps every file.
+        driveItems.push_back(MenuItemData::Action(Tr("Remove drive"), MenuIconPath("delete.svg"),
+                [this, path]() { ConfirmRemoveRemoteDrive(path); }));
+    }
+    if (!driveItems.empty()) {
+        computerCardMenu->AddItem(MenuItemData::Separator());
+        for (const MenuItemData& item : driveItems) computerCardMenu->AddItem(item);
+    }
+
+    computerCardMenu->AddItem(MenuItemData::Separator());
+    // The manual way to the pass the volume monitor runs on its own: for a
+    // mount the platform reports through a channel nothing listens on.
+    computerCardMenu->AddItem(MenuItemData::Action(Tr("Refresh drives"), MenuIconPath("refresh-drives.svg"),
+            [this]() {
+        RefreshDriveNodes();
+        RefreshDevices();
+    }));
+    computerCardMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
+}
+
+const RemovableDrive* UltraFilerWindow::RemovableDriveFor(const std::string& mountPath) const {
+    // "E:\" and "E:", "/media/bob/STICK/" and "/media/bob/STICK" are one
+    // volume; a drive letter is one in either case.
+    auto key = [](std::string p) {
+        while (p.size() > 1 && (p.back() == '/' || p.back() == '\\')) p.pop_back();
+#ifdef _WIN32
+        std::transform(p.begin(), p.end(), p.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+#endif
+        return p;
+    };
+    const std::string wanted = key(mountPath);
+    if (wanted.empty()) return nullptr;
+    for (const RemovableDrive& drive : knownRemovableDrives)
+        for (const std::string& point : drive.mountPoints)
+            if (key(point) == wanted) return &drive;
+    return nullptr;
+}
+
+void UltraFilerWindow::SafelyRemoveDrive(const std::string& mountPath) {
+    const RemovableDrive* found = RemovableDriveFor(mountPath);
+    if (!found || driveRemoval || safeRemoveBusy.load()) return;
+
+    driveRemoval = std::make_unique<DriveRemoval>();
+    driveRemoval->drive = *found;   // the list may be replaced meanwhile
+    // The drive by the name a person knows it by: its volume's label where
+    // it has one ("64GB (D:)" is what the card says), else vendor and model.
+    driveRemoval->name = found->name;
+    for (const MountedVolume& volume : knownVolumes)
+        if (volume.path == mountPath) driveRemoval->name = DriveNodeLabel(volume);
+
+    // Nothing of this window may hold the drive: every view of it goes, and
+    // no watch of this process is let onto it until the removal is over (a
+    // folder on display is watched, and the watch is an open handle -
+    // Windows refuses to remove a drive while one is open).
+    CloseDriveViews(driveRemoval->drive.mountPoints);
+    driveRemoval->hold = std::make_shared<UltraCanvasFolderWatchHold>(driveRemoval->drive.mountPoints);
+    RunDriveRemovalStep(DriveRemovalStep::Remove);
+}
+
+void UltraFilerWindow::CloseDriveViews(const std::vector<std::string>& mountPoints) {
+    auto onDrive = [&mountPoints](const std::string& path) {
+        if (path.empty()) return false;
+        for (const std::string& point : mountPoints)
+            if (IsPathInside(path, point)) return true;
+        return false;
+    };
+    // The tabs, from the last: closing one moves the ones after it. The
+    // last tab left stays open (the strip refuses to close it) and goes Home.
+    for (int i = static_cast<int>(tabStates.size()) - 1; i >= 0; --i) {
+        FilerTabState* state = tabStates[static_cast<size_t>(i)].get();
+        if (!state || !state->filer || !onDrive(state->filer->GetPath())) continue;
+        if (tabbedContainer && tabStates.size() > 1) tabbedContainer->RemoveTab(i);
+    }
+    // What is left - the last tab, the split view's other display.
+    const std::string home = UserHomeDir();
+    for (FilerTabState* state : FolderDisplayStates()) {
+        if (!state->filer || !onDrive(state->filer->GetPath())) continue;
+        if (!home.empty()) state->filer->SetPath(home);
+    }
+    // A preview of a file on it holds the file open; one of a folder on it
+    // lists and watches the folder.
+    if (previewShown && (onDrive(previewOpenedPath) ||
+                         (folderPreview && onDrive(folderPreview->GetPath()))))
+        ClosePreviewPane();
+}
+
+void UltraFilerWindow::RunDriveRemovalStep(DriveRemovalStep step, std::vector<DriveHolder> programs) {
+    if (!driveRemoval || safeRemoveBusy.exchange(true)) return;
+    const RemovableDrive drive = driveRemoval->drive;
+    const std::string& name = driveRemoval->name;
+    if (statusLabel) {
+        switch (step) {
+            case DriveRemovalStep::Remove:
+                statusLabel->SetText(TrF("Removing {0} safely...", name));
+                break;
+            case DriveRemovalStep::ClosePrograms:
+                statusLabel->SetText(TrF("Asking the programs using {0} to close...", name));
+                break;
+            case DriveRemovalStep::EndPrograms:
+                statusLabel->SetText(TrF("Ending the programs using {0}...", name));
+                break;
+            case DriveRemovalStep::Force:
+                statusLabel->SetText(TrF("Taking {0} away from the programs using it...", name));
+                break;
+            case DriveRemovalStep::LookAsAdministrator:
+                statusLabel->SetText(TrF("Looking as administrator for the programs using {0}...", name));
+                break;
+            case DriveRemovalStep::CloseAsAdministrator:
+                statusLabel->SetText(TrF("Asking the programs using {0} to close, as administrator...", name));
+                break;
+            case DriveRemovalStep::EndAsAdministrator:
+                statusLabel->SetText(TrF("Ending the programs using {0}, as administrator...", name));
+                break;
+        }
+    }
+    const bool asAdministrator =
+            step == DriveRemovalStep::CloseAsAdministrator || step == DriveRemovalStep::EndAsAdministrator;
+    // Asked once the elevated copy has run: a No at its prompt asks nobody.
+    if (!asAdministrator)
+        for (const DriveHolder& program : programs) driveRemoval->askedToClose.insert(program.pid);
+
+    if (safeRemoveWorker.joinable()) safeRemoveWorker.join();
+    auto alive = probeAlive;
+    safeRemoveWorker = std::thread([this, alive, step, drive, programs = std::move(programs)]() {
+        DriveRemovalAnswer answer;
+        try {
+            if (step == DriveRemovalStep::LookAsAdministrator) {
+                // Nothing is removed: an elevated copy of UltraFiler, after
+                // Windows' consent prompt, says who holds the drive.
+                answer.lookedAsAdministrator = UltraCanvasRemovableDrives::ListDriveHoldersAsAdministrator(
+                        drive.mountPoints, answer.holders, &answer.declined, &answer.holdersError);
+            } else {
+                const bool asAdministrator = step == DriveRemovalStep::CloseAsAdministrator ||
+                                             step == DriveRemovalStep::EndAsAdministrator;
+                // The programs only an elevated copy may close: after Windows'
+                // consent prompt it closes those still on the drive, then says
+                // who holds it now - as an administrator sees it.
+                std::vector<DriveHolder> seenByAdministrator;
+                if (asAdministrator) {
+                    for (const DriveHolder& program : programs) answer.askedAsAdministrator.push_back(program.pid);
+                    std::vector<DriveHolderNotClosed> notClosed;
+                    answer.elevatedRan = UltraCanvasRemovableDrives::CloseHoldersAsAdministrator(
+                            drive.mountPoints, answer.askedAsAdministrator,
+                            step == DriveRemovalStep::EndAsAdministrator, &notClosed, &seenByAdministrator,
+                            &answer.declined, &answer.holdersError);
+                    for (const DriveHolderNotClosed& entry : notClosed) {
+                        auto program = std::find_if(programs.begin(), programs.end(),
+                                                    [&entry](const DriveHolder& p) { return p.pid == entry.pid; });
+                        answer.notClosed.push_back(
+                                (program != programs.end() ? program->Title() : std::to_string(entry.pid)) + ": " +
+                                entry.reason);
+                    }
+                }
+                if (step == DriveRemovalStep::ClosePrograms || step == DriveRemovalStep::EndPrograms) {
+                    const bool force = step == DriveRemovalStep::EndPrograms;
+                    for (const DriveHolder& program : programs) {
+                        std::string why;
+                        if (!UltraCanvasRemovableDrives::CloseHolder(program.pid, force, &why))
+                            answer.notClosed.push_back(program.Title() + ": " + why);
+                    }
+                }
+                if (asAdministrator && !answer.elevatedRan) {
+                    // Nothing was done - No at the prompt, or the copy did not
+                    // start: the dialog comes back as it was.
+                } else if (step == DriveRemovalStep::Force) {
+                    answer.removed = UltraCanvasRemovableDrives::ForceRemove(drive.id, &answer.error);
+                } else {
+                    // Explorer's windows on the drive close as their close boxes
+                    // would; it lets go of the folders as they do.
+                    if (UltraCanvasRemovableDrives::CloseFileManagerWindows(drive.mountPoints) > 0)
+                        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                    // As long as the system needs to write out what the drive
+                    // still holds: seconds on a slow stick.
+                    answer.removed = UltraCanvasRemovableDrives::SafelyRemove(drive.id, &answer.error);
+                    // Refused: who holds it, to say so and to offer what can
+                    // be done - the elevated copy's list when it just looked,
+                    // so what only it sees is not lost again.
+                    if (!answer.removed && asAdministrator) {
+                        answer.holders = std::move(seenByAdministrator);
+                        answer.lookedAsAdministrator = true;
+                    } else if (!answer.removed) {
+                        answer.holders = UltraCanvasRemovableDrives::ListDriveHolders(drive.mountPoints,
+                                                                                       &answer.holdersError);
+                    }
+                }
+                if (step == DriveRemovalStep::Force && !answer.removed)
+                    answer.holders = UltraCanvasRemovableDrives::ListDriveHolders(drive.mountPoints,
+                                                                                   &answer.holdersError);
+            }
+        } catch (const std::exception& e) {
+            // An exception leaving a std::thread ends the process.
+            answer.removed = false;
+            if (answer.error.empty()) answer.error = e.what();
+        }
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app || !alive->load()) {
+            safeRemoveBusy.store(false);
+            return;
+        }
+        app->PostToUIThread([this, alive, step, answer = std::move(answer)]() {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            safeRemoveBusy.store(false);
+            OnDriveRemovalAnswer(step, answer);
+        });
+    });
+}
+
+void UltraFilerWindow::OnDriveRemovalAnswer(DriveRemovalStep step, const DriveRemovalAnswer& answer) {
+    if (!driveRemoval) return;
+    const std::string name = driveRemoval->name;
+    if (answer.removed) {
+        if (statusLabel) statusLabel->SetText(TrF("{0} can be pulled out now", name));
+        FinishDriveRemoval();
+        // The card and the tree row go as soon as the system reports the
+        // unmount; asked now as well, in case it reports it late.
+        RefreshDriveNodes();
+        return;
+    }
+    if (statusLabel) statusLabel->SetText(TrF("{0} is still in use", name));
+    if (answer.elevatedRan)
+        for (int64_t pid : answer.askedAsAdministrator) driveRemoval->askedToClose.insert(pid);
+    const bool elevatedStepNotRun = (step == DriveRemovalStep::CloseAsAdministrator ||
+                                     step == DriveRemovalStep::EndAsAdministrator) &&
+                                    !answer.elevatedRan;
+    if (step == DriveRemovalStep::LookAsAdministrator || elevatedStepNotRun) {
+        // The system's refusal stands; only the list is new - the elevated
+        // copy's, or why there is none. A No at the prompt changes nothing.
+        DriveRemovalAnswer shown = driveRemoval->lastAnswer;
+        if (answer.lookedAsAdministrator) {
+            shown.holders = answer.holders;
+            shown.holdersError.clear();
+            shown.notClosed.clear();
+            shown.lookedAsAdministrator = true;
+        } else if (!answer.declined) {
+            shown.holdersError = answer.holdersError.empty() ? answer.error : answer.holdersError;
+        }
+        driveRemoval->lastAnswer = shown;
+        ShowDriveInUseDialog(shown);
+        return;
+    }
+    driveRemoval->lastAnswer = answer;
+    ShowDriveInUseDialog(answer);
+}
+
+namespace {
+    // Text for the dialog's Markdown: the characters it reads as marks
+    // taken literally. A path goes in a code span instead (CodeSpan).
+    std::string MarkdownText(const std::string& text) {
+        std::string out;
+        out.reserve(text.size() + 8);
+        for (char c : text) {
+            if (std::strchr("\\`*_[]<>#|", c)) out += '\\';
+            out += c;
+        }
+        return out;
+    }
+    // A path as a code span, where a backslash is a backslash.
+    std::string CodeSpan(std::string text) {
+        text.erase(std::remove(text.begin(), text.end(), '`'), text.end());
+        return "`" + text + "`";
+    }
+} // namespace
+
+void UltraFilerWindow::ShowDriveInUseDialog(const DriveRemovalAnswer& answer) {
+    if (!window || !driveRemoval) return;
+    const std::string name = driveRemoval->name;
+
+    // Who can be asked to quit, and who was asked already and is still there:
+    // by UltraFiler itself, or - one running as administrator while UltraFiler
+    // is not - by an elevated copy after Windows' consent prompt. A service,
+    // or another user's program, is listed but never offered.
+    std::vector<DriveHolder> toAsk, toEnd, toAskAsAdministrator, toEndAsAdministrator;
+    for (const DriveHolder& holder : answer.holders) {
+        const bool asked = driveRemoval->askedToClose.count(holder.pid) > 0;
+        if (holder.canClose)
+            (asked ? toEnd : toAsk).push_back(holder);
+        else if (holder.canCloseAsAdministrator)
+            (asked ? toEndAsAdministrator : toAskAsAdministrator).push_back(holder);
+    }
+    const bool nothingToClose =
+            toAsk.empty() && toEnd.empty() && toAskAsAdministrator.empty() && toEndAsAdministrator.empty();
+    // Nothing here to close, and an elevated copy would see more: offered.
+    const bool offerLook = !answer.lookedAsAdministrator && nothingToClose &&
+                           UltraCanvasRemovableDrives::CanLookAsAdministrator();
+
+    std::string details;
+    if (!answer.error.empty()) details += MarkdownText(answer.error) + "\n\n";
+    if (!answer.holdersError.empty()) details += MarkdownText(answer.holdersError) + "\n\n";
+    if (!answer.holders.empty()) {
+        details += Tr("In use by:") + "\n\n";
+        for (const DriveHolder& holder : answer.holders) {
+            std::string line = "- **" + MarkdownText(holder.Title()) + "**";
+            if (holder.isThisProcess)
+                line += " - " + MarkdownText(Tr("this program"));
+            if (holder.isSystemShell)
+                line += " - " + MarkdownText(Tr("its windows on the drive are closed; it may still be reading "
+                                                "the drive for a moment - try again"));
+            if (holder.canCloseAsAdministrator)
+                line += " - **" + MarkdownText(Tr("Needs administrator rights to close")) + "**";
+            else if (!holder.canClose && !holder.isThisProcess && !holder.isSystemShell)
+                line += " - **" + MarkdownText(Tr("Can't be closed")) + "** (" +
+                        MarkdownText(holder.isService ? Tr("a system service")
+                                                      : Tr("runs as administrator or as another user")) + ")";
+            if (holder.runsFromDrive)
+                line += " - " + MarkdownText(Tr("started from the drive"));
+            if (holder.workingFolder)
+                line += " - " + MarkdownText(Tr("its current folder is on the drive"));
+            std::vector<std::string> files;
+            for (const std::string& file : holder.files) files.push_back(CodeSpan(file));
+            if (!files.empty()) {
+                line += ": ";
+                for (size_t i = 0; i < files.size(); ++i) line += (i ? ", " : "") + files[i];
+            }
+            details += line + "\n";
+        }
+        if (offerLook)
+            details += "\n" + MarkdownText(Tr("Programs running as administrator, other users' programs and "
+                                               "the system's services are not listed: look as administrator "
+                                               "to find them.")) + "\n";
+    } else if (!answer.holdersError.empty()) {
+        // Said above: there is no list to speak of.
+    } else if (answer.lookedAsAdministrator) {
+        details += MarkdownText(TrF("Even as administrator, no program was found that locks a file on {0}. "
+                                    "The system itself or a virus scanner may be reading it for a moment - "
+                                    "try again.", name)) + "\n";
+    } else if (offerLook) {
+        details += MarkdownText(TrF("No program could be found that locks a file on {0}. To find the "
+                                    "programs that do, look as administrator - Windows asks for your "
+                                    "permission first.", name)) + "\n";
+    } else if (UltraCanvasRemovableDrives::AdministratorWouldSeeMore()) {
+        // Windows, not elevated, and no elevated copy can be started (an
+        // MSIX package without allowElevation): only an UltraFiler started
+        // as administrator can name the programs left.
+        details += MarkdownText(TrF("No program could be found that locks a file on {0}. To find the "
+                                    "programs that do, UltraFiler must be started with administrator "
+                                    "rights.", name)) + "\n";
+    } else {
+        // Nothing of the person's own: one of the system's, or one they
+        // started as administrator - neither can be looked into.
+        details += MarkdownText(Tr("No program of yours was found using it. A program running as "
+                                   "administrator, or a system service - the search indexer, a virus "
+                                   "scanner - may be reading it; try again in a moment.")) + "\n";
+    }
+    if (!answer.notClosed.empty()) {
+        details += "\n" + Tr("Not closed:") + "\n\n";
+        for (const std::string& line : answer.notClosed) details += "- " + MarkdownText(line) + "\n";
+    }
+    if (!toAskAsAdministrator.empty())
+        details += "\n" + MarkdownText(Tr("Close as administrator asks Windows for your permission first, then "
+                                            "asks those programs to quit.")) + "\n";
+    if (toAsk.empty() && toAskAsAdministrator.empty()) {
+        if (!toEnd.empty())
+            details += "\n" + MarkdownText(Tr("End programs stops them at once: what they have not saved is lost.")) +
+                       "\n";
+        else if (!toEndAsAdministrator.empty())
+            details += "\n" + MarkdownText(Tr("End as administrator stops them at once: what they have not saved is "
+                                                "lost.")) + "\n";
+    }
+
+    // The steps, in their order. The next one is the default: looking as
+    // administrator when nothing here can be closed and an elevated copy
+    // would see more, asking the programs to quit while there are some to
+    // ask - UltraFiler's own first, then those only an administrator may
+    // close - trying again otherwise.
+    struct Step {
+        std::string label;
+        DialogResult result;
+        DialogButtonRole role;
+    };
+    std::vector<Step> steps;
+    if (offerLook) steps.push_back({Tr("Look as administrator"), DialogResult::Ignore, DialogButtonRole::Default});
+    steps.push_back({Tr("Try again"), DialogResult::Retry,
+                     toAsk.empty() && toAskAsAdministrator.empty() && !offerLook ? DialogButtonRole::Default
+                                                                                 : DialogButtonRole::Normal});
+    if (!toAsk.empty())
+        steps.push_back({Tr("Close programs"), DialogResult::Yes, DialogButtonRole::Default});
+    else if (!toEnd.empty())
+        steps.push_back({Tr("End programs"), DialogResult::No, DialogButtonRole::Destructive});
+    if (!toAskAsAdministrator.empty())
+        steps.push_back({Tr("Close as administrator"), DialogResult::Apply,
+                         toAsk.empty() ? DialogButtonRole::Default : DialogButtonRole::Normal});
+    else if (!toEndAsAdministrator.empty())
+        steps.push_back({Tr("End as administrator"), DialogResult::Close, DialogButtonRole::Destructive});
+    if (UltraCanvasRemovableDrives::CanForceRemove())
+        steps.push_back({Tr("Force remove"), DialogResult::Abort, DialogButtonRole::Destructive});
+    steps.push_back({Tr("Cancel"), DialogResult::Cancel, DialogButtonRole::Cancel});
+
+    DialogConfig cfg;
+    cfg.title = Tr("Safely remove");
+    cfg.dialogType = DialogType::Warning;
+    cfg.message = TrF("{0} is still in use and cannot be removed yet.", name);
+    cfg.details = details;
+    cfg.buttons = DialogButtons::NoButtons;   // the steps are added below
+    // The width the message reads well at. The dialog widens itself when its
+    // row of buttons - five of them, or long labels in another language -
+    // needs more.
+    cfg.width = 620;
+    cfg.height = 320;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
+    if (!dialog) {
+        FinishDriveRemoval();
+        return;
+    }
+    for (const Step& step : steps) dialog->AddCustomButton(step.label, step.result, step.role);
+    dialog->onResult = [this, toAsk, toEnd, toAskAsAdministrator, toEndAsAdministrator](DialogResult result) {
+        if (!driveRemoval) return;
+        switch (result) {
+            case DialogResult::Retry:
+                RunDriveRemovalStep(DriveRemovalStep::Remove);
+                break;
+            case DialogResult::Yes:
+                RunDriveRemovalStep(DriveRemovalStep::ClosePrograms, toAsk);
+                break;
+            case DialogResult::No:
+                RunDriveRemovalStep(DriveRemovalStep::EndPrograms, toEnd);
+                break;
+            case DialogResult::Abort:
+                ConfirmForceRemove();
+                break;
+            case DialogResult::Ignore:
+                RunDriveRemovalStep(DriveRemovalStep::LookAsAdministrator);
+                break;
+            case DialogResult::Apply:
+                RunDriveRemovalStep(DriveRemovalStep::CloseAsAdministrator, toAskAsAdministrator);
+                break;
+            case DialogResult::Close:
+                RunDriveRemovalStep(DriveRemovalStep::EndAsAdministrator, toEndAsAdministrator);
+                break;
+            default:
+                if (statusLabel) statusLabel->SetText(TrF("{0} was not removed", driveRemoval->name));
+                FinishDriveRemoval();
+                break;
+        }
+    };
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window.get());
+}
+
+void UltraFilerWindow::ConfirmForceRemove() {
+    if (!window || !driveRemoval) return;
+    DialogConfig cfg;
+    cfg.title = Tr("Force remove");
+    cfg.dialogType = DialogType::Warning;
+    cfg.message = TrF("Take {0} away from the programs still using it?", driveRemoval->name);
+    cfg.details = Tr("What the system still holds for the drive is written to it first, so the files on the "
+                     "drive stay whole. The programs using it lose their open files: anything they have not "
+                     "saved is lost, and one may report an error or close.");
+    cfg.buttons = DialogButtons::NoButtons;
+    cfg.width = 540;
+    cfg.height = 220;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
+    if (!dialog) return;
+    dialog->AddCustomButton(Tr("Force remove"), DialogResult::Yes, DialogButtonRole::DestructiveDefault);
+    dialog->AddCustomButton(Tr("Cancel"), DialogResult::Cancel, DialogButtonRole::Cancel);
+    dialog->onResult = [this](DialogResult result) {
+        if (!driveRemoval) return;
+        if (result == DialogResult::Yes) RunDriveRemovalStep(DriveRemovalStep::Force);
+        else ShowDriveInUseDialog(driveRemoval->lastAnswer);   // back to the steps
+    };
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window.get());
+}
+
+void UltraFilerWindow::FinishDriveRemoval() {
+    // The hold lifts with the last reference: watches may go onto the drive
+    // again (a removed drive has nothing left to watch).
+    driveRemoval.reset();
 }
 
 void UltraFilerWindow::ApplyVolumeSpaceToCard(const VolumeSpace& space) {

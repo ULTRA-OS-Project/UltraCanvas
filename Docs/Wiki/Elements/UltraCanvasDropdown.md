@@ -114,6 +114,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `CloseDropdown` | `void CloseDropdown()` |  |
 | `MeasureOwnContent` | `Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth, const CSSLayout::LayoutContext& ctx) override` | With SetFitWidthToItems on, the width the items need (at least the declared one); off, no own content (the declared size). |
 | `ComputeIntrinsicSizes` | `void ComputeIntrinsicSizes(const CSSLayout::LayoutContext& ctx) override` |  |
+| `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |

@@ -9,11 +9,16 @@
 // The pixmap request must fail cleanly: no pixmap, an error message, and the
 // next request answered from that error without decoding again. An older
 // libvips that recovers the partial picture instead only has to not crash.
+// Drawn in part (DrawPartOfImage, by image and by path), it and a file that
+// is not there draw nothing instead of dereferencing the missing pixmap.
+// Version: 1.1.0 - DrawPartOfImage of a picture with no pixmap
 // Version: 1.0.0
-// Last Modified: 2026-10-03
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"
+#include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasRenderContext.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -87,6 +92,28 @@ int main() {
             std::cerr << "   error: " << image->errorMessage << std::endl;
             TEST("A second request fails the same way",
                  image->GetPixmap(180, 115, ImageFitMode::Contain) == nullptr);
+        }
+    }
+
+    // DrawPartOfImage dereferenced the null pixmap: the profile picture's
+    // cropper and previews checked the size, which reads, and then crashed.
+    std::cerr << "\n--- Drawn in part ---" << std::endl;
+    {
+        auto ctx = CreateRenderContext(Size2Di(80, 60), nullptr);
+        TEST("An offscreen context", ctx != nullptr);
+        if (ctx) {
+            const Rect2Dd src(0, 0, 720, 460), dest(0, 0, 80, 60);
+            if (image) ctx->DrawPartOfImage(*image, src, dest);
+            ctx->DrawPartOfImage(truncated.string(), src, dest);
+            TEST("A picture cut short: DrawPartOfImage returns", true);
+            const std::string missing = PathToUtf8(std::filesystem::temp_directory_path() /
+                                                   "UltraCanvas-ImageUndecodableTest-missing.png");
+            auto gone = UCImage::Get(missing);
+            TEST("A file that is not there has no pixmap", gone && gone->GetPixmap() == nullptr);
+            if (gone) ctx->DrawPartOfImage(*gone, src, dest);
+            ctx->DrawPartOfImage(missing, src, dest);
+            TEST("A file that is not there: DrawPartOfImage returns", true);
+            UCImage::RemoveFromCache(missing);
         }
     }
 

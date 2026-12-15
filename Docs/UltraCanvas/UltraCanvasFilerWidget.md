@@ -597,7 +597,12 @@ Notes:
 - **Compress** is a submenu of archive formats (ZIP, 7-Zip, TAR, TAR+gzip,
   TAR+bzip2, TAR+xz, TAR+Zstd). Picking one opens a modal compress dialog
   showing the archive's file-type icon, an editable file name with the chosen
-  extension fixed beside it, and the destination folder as smaller text. The
+  extension fixed beside it, and the destination folder under it in smaller
+  text, as breadcrumbs like the file questions' places (*Location:* / › tmp ›
+  **Downloads**: the folder itself bold, the middle folders of a long path
+  giving way to an ellipsis). The drag hint above the field wraps onto a
+  second line where a translation needs it, and each button is as wide as its
+  label (*Komprimieren*). The
   name field is a real `UltraCanvasTextInput`, like the inline rename editor,
   so it has a caret, click-to-position, selection, clipboard and undo; it opens
   with the suggested name selected, so typing replaces it. The suggestion is
@@ -1669,6 +1674,16 @@ std::erase_if(retired, [](const auto& f) { return f->BackgroundStopped(); });
   started has returned; the destructor's joins are then instant.
 - A retired widget is not shown or used again.
 
+A widget that goes down with its window instead - the program ends, or its
+window closes, with a copy, move or delete still running - stops that
+operation and waits for it all the same, but reaches neither the window nor
+the host on the way: by then the window's own destructor has run and has had
+its elements forget it (`GetWindow()` is null, and a widget held elsewhere
+finds `UltraCanvasWindowBase::IsAlive` false), and the host - UltraFiler's
+window object - may be gone. What the stopped operation could not do goes to
+the diagnostic output, not to `onError`. A rename box or the compress fields
+open at that moment go down the same way, without reading the window's focus.
+
 ## Hidden entries
 
 `SetShowHiddenFiles(bool)` (default `false`) decides whether hidden entries are
@@ -2263,16 +2278,38 @@ filer->CreateNewDocument({"Text", "txt", ""});
 ### Delete: to the Trash, or permanently
 
 **Del** and **Shift+Del** open the same confirmation, `Delete "X"?` /
-`Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
+`Delete folder "X"?` (one folder alone; a link to a folder is named as an
+entry, since only the link goes) / `Delete 212 items?`, an [operation dialog](#the-operation-dialog) whose two
 answers are its two buttons: **Move to Trash** (*Recycle Bin* on Windows) and
 **Delete permanently**, the latter drawn red, plus Cancel. Del makes the trash
 the coloured default (Return takes it), Shift+Del the permanent delete — the
 keys Explorer gives the two — and the note under the list says what each
 means: *Move to Trash can be undone from the Trash. Delete permanently cannot
 be undone.* The context menu has both, **Delete** (Del) and **Delete
-Permanently** (Shift+Del). The facts under the question name the folder the
-entries are in (*From*) and, for several, how much is going (*Size:* `3 folders
-and 209 files (1.4 GB in the files)` — the files' own sizes, no tree walk).
+Permanently** (Shift+Del).
+
+The dialog is drawn in the [progress window](UltraCanvasProgressDialog.md)'s
+look, so the question and the work it starts read as one: the entry's own
+icon (48 px, the display's drawing - thumbnail, type glyph or host icon)
+beside the question in bold, and under it the folder the entries are in as
+breadcrumbs (*From:* C: › Users › Anna › **Downloads**). Under those, a
+**strip of figures** on the theme's well, a muted caption over a bold value
+in each cell, the cells parted by hairlines:
+
+| Asked about | The strip |
+|---|---|
+| a file | *Type* · *Size* · *Modified* |
+| a folder | *Size* · *Files* · *Folders* - what goes with it, from the background walk the info bar uses: *counting…* and a dash until the walk lands, then filled in without the question being held back |
+| several entries | *Items* · *Size* · *Files* · *Folders*, the selected entries and what their folders hold |
+| a folder on a remote drive or in an archive | *Type* · *Items* (what it holds) · *Modified* - it cannot be walked |
+
+Several entries on a remote drive or in an archive count the selection alone,
+marked *≥* (`≥ 1.4 GB`): what their folders hold is not known here. The note
+sits in a tinted box with a glyph at its left (`OperationNoteTone`): the
+accent's tint and the information glyph while the trash can take the entries,
+the danger colour's and the warning glyph when only **Delete permanently** is
+offered. The dialog keeps the question and the facts (*From*, *Size*) as its
+message and details all the same, for anything that asks it what it says.
 
 The trash is `UltraCanvasTrash` (`MoveToTrash`): the Recycle Bin through the
 shell, the Finder's Trash through NSFileManager (so *Put Back* works), and the
@@ -2441,10 +2478,11 @@ shape, and launch feedback there belongs to the Dock's bouncing icon.
 ### Delete problems (locked / failing entries)
 
 A delete that runs into trouble pauses on a **problem dialog** — an
-[operation dialog](#the-operation-dialog) with the entry's path and the reason
-as its facts, the answers as buttons, **Stop** as the last of them (it keeps
+[operation dialog](#the-operation-dialog) with the entry's icon and its folder
+(and the file inside it that stopped the delete) as breadcrumbs, the reason in
+the strip, the answers as buttons, **Stop** as the last of them (it keeps
 what was already deleted and drops the rest), and an *Apply to all …* checkbox
-beside them:
+above them:
 
 - A **write-protected (locked) entry** asks *before* the attempt —
   `"X" is write-protected.` — with **Skip** (the default) / **Delete anyway**
@@ -2799,12 +2837,27 @@ is skipped for a cut and duplicated with a unique " (2)" style name for a copy.
 ### The operation dialog
 
 Every question a copy, move or delete asks is the same dialog
-(`ShowOperationDialog`, private): the **question** on top, the **facts** under
-it as Markdown (*From*, *Into*, *Reason*, *Size* — paths in code spans, so a
-Windows backslash survives), an optional **list** of entries with the display's
-own icons (at most 200 rows, ten at a time), a **note** under the list, and a
-footer with an optional **Apply to all …** checkbox at the left and the
-**answers as buttons** at the right. The answer is the button: no switch to set
+(`ShowOperationDialog`, private), and every one opens the way the delete
+question does (`BuildOperationHead`): the entry's **icon** beside the
+**question** in bold, and under the question the places as **breadcrumbs** -
+*From*, *Into*, *Folder*, *Archive*, *Stopped at* - the folders leading up
+quiet, the folder or file each ends in bold, a long path giving up its middle
+folders, never its end. A summary, about several entries, shows the glyph of
+its kind in the icon's place. The figures follow in a **strip**
+(`BuildOperationFigures`): a failure's *Reason* - the operating system's own
+words, wrapped over up to three lines - beside *In use by* for a file a
+program holds; a delete's *Type*, *Size*, *Modified* or *Size*, *Files*,
+*Folders*. Then an optional **list** of entries with the display's own icons
+and dates (at most 200 rows, ten at a time; its label and note columns as
+wide as their texts, within the list), a **note** - in a tinted box with a
+glyph, the accent's for advice (`OperationNoteTone::Info`), the danger
+colour's for what cannot be undone (`Caution`), as tall as the note wraps
+to - an optional **Apply to all …** checkbox on a row of its own, and the
+**answers as buttons**. (The checkbox sat beside the buttons until a German
+window had no room for both: its label was cut short and the last button
+pushed out.) The dialog still holds the question and its facts as Markdown -
+paths in code spans, so a Windows backslash survives - for anything that asks
+it what it says. The answer is the button: no switch to set
 and no *Continue* to press afterwards. Each button is as wide as its label, the
 one with `DialogButtonRole::Default` is drawn in the accent colour and is what
 Return takes, a destructive one (*Delete permanently*, *Replace* a folder) is
@@ -2863,7 +2916,7 @@ With the scope checked the condition holds for the rest of the paste too, the
 files a folder merge brings in included; the panel opens with the last
 choice of the session, folded or open as it was left.
 
-The checkbox beside the buttons, **"Apply to all 7 remaining conflicts"**,
+The checkbox above the buttons, **"Apply to all 7 remaining conflicts"**,
 counts the entries still to come whose name is taken (folders and files are
 counted, and answered, apart: *Apply to all 2 remaining folder conflicts*);
 it is absent when there are none. Copy-pasting a file alongside its original

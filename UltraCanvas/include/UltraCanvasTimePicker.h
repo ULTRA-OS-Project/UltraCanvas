@@ -13,10 +13,11 @@
 // circular clock-face dial (UltraCanvasTimeClockView) with a Windows-10-style
 // dual-ring 24-hour face.
 //
+// Version: 1.4.0 - ForgetDestroyedWindow reaches its popup, which SetWindow reaches too
 // Version: 1.3.0 - TimePickerStyle::FromTheme, ApplyTheme on the picker and the clock view: they follow the
 //                  theme; a SetStyle by hand stops the following; SetStyle reaches the field's editor
 // Version: 1.2.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -297,6 +298,7 @@ namespace UltraCanvas {
 
         // ===== OVERRIDES =====
         void SetWindow(UltraCanvasWindowBase* win) override;
+        void ForgetDestroyedWindow() override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }
