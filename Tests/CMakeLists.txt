@@ -5663,6 +5663,24 @@ add_test(NAME VectorPixelSnapTest COMMAND VectorPixelSnapTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: VectorPixelSnapTest")
 
+# A picture in a drawing keeps its own pixels when the drawing is shown
+# larger than a pixel a unit: placed smaller than its pixel size and zoomed
+# in, enlarged by its own transform, turned, drawn smaller (a filtered
+# reduction), and named by a file path (proportions kept in its box).
+message(STATUS "  Building VectorPictureZoomTest...")
+add_executable(VectorPictureZoomTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/VectorPictureZoomTest.cpp
+)
+target_include_directories(VectorPictureZoomTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(VectorPictureZoomTest PRIVATE cxx_std_20)
+target_link_libraries(VectorPictureZoomTest PRIVATE UltraCanvas)
+set_target_properties(VectorPictureZoomTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME VectorPictureZoomTest COMMAND VectorPictureZoomTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: VectorPictureZoomTest")
+
 # ===== RENDER CONTEXT TEST =====
 # The compositing and geometry API of IRenderContext on an offscreen
 # surface: blend modes, groups, masks, hit testing, transform readback,
