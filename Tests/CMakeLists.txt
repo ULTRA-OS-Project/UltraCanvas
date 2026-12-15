@@ -1021,6 +1021,43 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: OneCharacterCentringTest")
 endif()
 
+# ===== SPINNER GLYPH SIZE TEST =====
+# The spinner's step arrows follow the text size (8 px at a 12-size text,
+# 6 px at 9) and stay inside their buttons. Measured from the drawn pixels.
+if(TARGET UltraCanvas)
+    add_executable(SpinnerGlyphSizeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpinnerGlyphSizeTest.cpp
+    )
+    target_include_directories(SpinnerGlyphSizeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpinnerGlyphSizeTest PRIVATE cxx_std_20)
+    target_link_libraries(SpinnerGlyphSizeTest PRIVATE UltraCanvas)
+    set_target_properties(SpinnerGlyphSizeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpinnerGlyphSizeTest COMMAND SpinnerGlyphSizeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SpinnerGlyphSizeTest")
+endif()
+
+# ===== SAVE SETTINGS LANGUAGE TEST =====
+# Every caption, help text and choice of the built-in formats' save settings
+# is in the English standard catalogue, so the settings dialog shows it in
+# the reader's language.
+if(TARGET UltraCanvas)
+    add_executable(SaveSettingsLanguageTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SaveSettingsLanguageTest.cpp
+    )
+    target_include_directories(SaveSettingsLanguageTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SaveSettingsLanguageTest PRIVATE cxx_std_20)
+    target_link_libraries(SaveSettingsLanguageTest PRIVATE UltraCanvas)
+    set_target_properties(SaveSettingsLanguageTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SaveSettingsLanguageTest COMMAND SaveSettingsLanguageTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SaveSettingsLanguageTest")
+endif()
+
 # ===== SEGMENTED ICON ABOVE TEST =====
 # SegmentedControlStyle::iconAbove: a segment's icon over its caption, each
 # centred across the segment, the two in the middle of its height; beside

@@ -317,6 +317,14 @@ the type has nothing to set ("notes.txt", a name of no type, BMP without a
 picture size), and its tooltip names the type. The dialog's **Defaults** button puts every setting back to
 the format's default; Cancel keeps what was there.
 
+Every text of the dialog is in the reader's language. A format describes
+its settings in English - `FileSaveSettingSpec`'s `label` and `help`, a
+choice's `label` - and the dialog shows each through `Tr`; a text the
+catalogue does not have (a proper name such as LZW, a plugin's own format)
+shows as written. The built-in formats' texts are named for the catalogue in
+`UltraCanvasFileSaveSettings.cpp` (`SettingTextsForCatalogue`), and
+`SaveSettingsLanguageTest` fails when a new setting's text is missing there.
+
 The settings belong to the format, not to the dialog: they are kept per
 format for **every application**, between runs, in `SaveSettings.conf` in the
 UltraCanvas settings folder ([What it remembers](#what-it-remembers)), one
@@ -561,6 +569,14 @@ UltraCleaner, UltraAIApp and UltraAuthenticator leave native dialogs off.
 The platforms' save dialogs have neither the file icon nor the Settings
 button; the save settings still apply to what is written, and an application
 can offer `UltraCanvasFileLoader::ShowSaveSettingsDialog` itself.
+
+The platform's Open, Save and Select Folder windows take the application's
+look, light or dark, which may be the application's own choice and not the
+desktop's: on Linux a GTK theme that has the look is chosen (the desktop's,
+its `-dark` sibling, or the built-in Adwaita) and its dark half asked for; on
+Windows the process sets its preferred app mode (Windows 10 1903 and later);
+on macOS each panel is given the appearance. It is done before every dialog,
+so a look changed while the program runs is followed.
 
 In a browser (an Emscripten build) the loader's Open and Save are the
 browser's whichever is chosen, since neither dialog can reach the visitor's

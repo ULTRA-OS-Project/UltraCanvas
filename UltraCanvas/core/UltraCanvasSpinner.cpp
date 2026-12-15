@@ -1,5 +1,7 @@
 // core/UltraCanvasSpinner.cpp
 // Platform-independent spinner / spin-button component implementation.
+// Version: 1.7.1 - the step buttons' glyph follows the text size (glyphSize is its extent at a
+//                  12-size text): at Windows' smaller body text the arrows stood as tall as the digits
 // Version: 1.7.0 - a Decimal value as the person's language writes it ("2,5"): shown, typed (either key
 //                  is the decimal point) and read back (UltraLocalisation::FormatNumber / ParseNumber)
 // Version: 1.6.0 - SpinnerLayout::FieldOnly: the field takes the whole control, no buttons
@@ -8,13 +10,14 @@
 // Version: 1.3.0 - the value list opens anchored to the field: above it when there is
 //                  no room below, never over it
 // Version: 1.2.0
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasMenu.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include <algorithm>
 #include <cstdio>
 #include <cmath>
 #include <sstream>
@@ -494,8 +497,16 @@ namespace UltraCanvas {
                                          const Color& color, IRenderContext* ctx) {
         int cx = rect.x + rect.width / 2;
         int cy = rect.y + rect.height / 2;
-        float g = style.glyphSize;
-        float h = g / 2.0f;
+        // In proportion to the number beside it: glyphSize is the glyph's
+        // extent at the default 12-size text and follows the field's text
+        // size from there. At a fixed 8 px the arrows stood as tall as the
+        // digits where the body text is smaller (Windows, 9) and read as the
+        // heaviest thing in the field. Whole pixels, so the edges stay
+        // crisp, and never past the button.
+        const float textSize = style.fontStyle.fontSize > 0 ? static_cast<float>(style.fontStyle.fontSize) : 12.0f;
+        const float room = static_cast<float>(std::min(rect.width, rect.height)) - 4.0f;
+        float h = std::round(style.glyphSize * textSize / 12.0f / 2.0f);
+        h = std::max(2.0f, std::min(h, std::floor(room / 2.0f)));
 
         // Direction the glyph points: vertical for the stacked layout,
         // horizontal for the side-button layout.
