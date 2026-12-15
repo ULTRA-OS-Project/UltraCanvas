@@ -498,6 +498,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, שם, כתובת, או name\\INSTANCE עבור מופע בעל שם",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "חיפוש הטקסט בכל הטבלאות והתצוגות של הסכימה שנבחרה בעץ (Enter)",
   "Maintenance": "תחזוקה",
+  "maintenance title|{0} of {1}": "{0} עבור {1}",
   "Make it the same": "סנכרון",
   "Make the other the same…": "סנכרון הטבלה האחרת…",
   "Make {0} on {1} the same": "סנכרון {0} ב-{1}",

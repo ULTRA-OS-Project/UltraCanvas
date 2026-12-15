@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
+// Version: 0.9.1 - the strip of open objects stays one line; the button bars wrap (MakeToolbar)
 // Version: 0.9.0 - the dark look: the window's colours follow it (UltraCanvasThemeFollow), the tree's
 //                  red rows too; "No schemas" and "Empty" dimmed rows; the texts in the person's language;
 //                  closing with one staged change says it has not been written (it said "has been")
@@ -173,7 +174,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     MakeCard(cardPane);
     cardPane->SetPadding(1.0f);
     cardPane->layout.SetFlexGap(0);
-    objectStrip_ = MakeToolbar("dbaObjects", static_cast<float>(kObjectStripHeight));
+    objectStrip_ = MakeToolbar("dbaObjects", static_cast<float>(kObjectStripHeight), false);
     objectStrip_->layout.SetFlexGap(4);
     objectStrip_->SetPadding(4.0f, 8.0f, 0.0f, 8.0f);
     cardPane->AddChild(objectStrip_);

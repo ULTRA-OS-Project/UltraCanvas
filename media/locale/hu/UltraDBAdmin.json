@@ -452,6 +452,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, név, cím, vagy elnevezett példányhoz név\\INSTANCE",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "A szöveg keresése a fában kiválasztott séma minden táblájában és nézetében (Enter)",
   "Maintenance": "Karbantartás",
+  "maintenance title|{0} of {1}": "{0} – {1}",
   "Make it the same": "Egyezővé tétel",
   "Make the other the same…": "A másik egyezővé tétele…",
   "Make {0} on {1} the same": "{0} egyezővé tétele itt: {1}",

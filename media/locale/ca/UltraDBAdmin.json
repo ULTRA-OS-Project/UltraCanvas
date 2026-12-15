@@ -452,6 +452,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, un nom, una adreça, o nom\\INSTANCE per a una instància amb nom",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Cerca el text a cada taula i vista de l'esquema triat a l'arbre (Retorn)",
   "Maintenance": "Manteniment",
+  "maintenance title|{0} of {1}": "{0} de {1}",
   "Make it the same": "Iguala-la",
   "Make the other the same…": "Iguala l'altra…",
   "Make {0} on {1} the same": "Iguala {0} a {1}",

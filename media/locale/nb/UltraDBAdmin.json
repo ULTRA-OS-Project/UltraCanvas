@@ -452,6 +452,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, et navn, en adresse, eller name\\INSTANCE for en navngitt forekomst",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Søk etter teksten i alle tabeller og visninger i skjemaet som er valgt i treet (Enter)",
   "Maintenance": "Vedlikehold",
+  "maintenance title|{0} of {1}": "{0} av {1}",
   "Make it the same": "Gjør den lik",
   "Make the other the same…": "Gjør den andre lik…",
   "Make {0} on {1} the same": "Gjør {0} på {1} lik",

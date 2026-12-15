@@ -452,6 +452,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, bir ad, bir adres ya da adlandırılmış bir örnek için name\\INSTANCE",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Metni, ağaçta seçilen şemanın her tablosunda ve görünümünde ara (Enter)",
   "Maintenance": "Bakım",
+  "maintenance title|{0} of {1}": "{0} ({1})",
   "Make it the same": "Aynı yap",
   "Make the other the same…": "Diğerini aynı yap…",
   "Make {0} on {1} the same": "{1} üzerindeki {0} öğesini aynı yap",

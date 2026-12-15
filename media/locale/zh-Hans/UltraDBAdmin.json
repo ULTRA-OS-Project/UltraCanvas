@@ -429,6 +429,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost、主机名、地址，或用 name\\INSTANCE 表示命名实例",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "在树中选中的模式的所有表和视图中查找该文本（Enter）",
   "Maintenance": "维护",
+  "maintenance title|{0} of {1}": "对 {1} 执行 {0}",
   "Make it the same": "使其相同",
   "Make the other the same…": "使另一个相同…",
   "Make {0} on {1} the same": "使 {1} 上的 {0} 与之相同",

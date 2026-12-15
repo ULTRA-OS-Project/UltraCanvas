@@ -5,6 +5,8 @@
 // as SQL), the Search tab and the SQL log under the tabs, and the console's
 // saved snippets; DbAdminWindowSchema.cpp has Relations, Routines and Server. DbAdminWindow.cpp has the rest; DbAdminWindow.h says what
 // the window is.
+// Version: 0.5.1 - the integrity check's dialog title is its own text ("maintenance title|{0} of {1}"), not the
+//                  document count's "{0} of {1}", which wants another word order in some languages
 // Version: 0.5.0 - the dark look (MessageInk, MakeCard) and the texts in the person's language (Tr / TrF / TrN);
 //                  closing a tab with one staged change says it has not been written (it said "has been")
 // Version: 0.4.1 - Search's MongoDB check reads the tree's selection alone (SelectedConnection)
@@ -814,7 +816,7 @@ void DbAdminWindow::RunMaintenance(const NodeRef& ref, const std::string& schema
                 return;
             }
             SetStatus(TrF("{0} of {1} found problems.", MaintenanceText(task), where), true);
-            ShowTextDialog(window_.get(), TrF("{0} of {1}", MaintenanceText(task), where),
+            ShowTextDialog(window_.get(), TrF(TrC("maintenance title", "{0} of {1}"), MaintenanceText(task), where),
                            Tr("SQLite reports what it found damaged, a line each. A backup taken before the damage, "
                               "or sqlite3's .recover, is the way back."),
                            findings);

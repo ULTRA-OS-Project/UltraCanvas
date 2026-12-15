@@ -452,6 +452,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, um nome, um endereço, ou nome\\INSTÂNCIA para uma instância com nome",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Procurar o texto em todas as tabelas e vistas do esquema escolhido na árvore (Enter)",
   "Maintenance": "Manutenção",
+  "maintenance title|{0} of {1}": "{0} ({1})",
   "Make it the same": "Igualar",
   "Make the other the same…": "Igualar a outra…",
   "Make {0} on {1} the same": "Igualar {0} em {1}",

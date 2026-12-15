@@ -475,6 +475,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, имя, адрес или name\\INSTANCE для именованного экземпляра",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Искать текст во всех таблицах и представлениях схемы, выбранной в дереве (Enter)",
   "Maintenance": "Обслуживание",
+  "maintenance title|{0} of {1}": "{0} для {1}",
   "Make it the same": "Синхронизировать",
   "Make the other the same…": "Синхронизировать другую…",
   "Make {0} on {1} the same": "Синхронизировать {0} на {1}",

@@ -429,6 +429,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost、主機名稱、位址，或以 name\\INSTANCE 表示具名執行個體",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "在樹狀目錄中選取的結構描述的所有資料表與檢視表中尋找此文字（Enter）",
   "Maintenance": "維護",
+  "maintenance title|{0} of {1}": "對 {1} 執行 {0}",
   "Make it the same": "使其相同",
   "Make the other the same…": "使另一個相同…",
   "Make {0} on {1} the same": "使 {1} 上的 {0} 與此相同",

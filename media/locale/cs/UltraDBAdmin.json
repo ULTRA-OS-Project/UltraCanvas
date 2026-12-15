@@ -475,6 +475,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, název, adresa nebo název\\INSTANCE pro pojmenovanou instanci",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Hledat text ve všech tabulkách a pohledech schématu vybraného ve stromu (Enter)",
   "Maintenance": "Údržba",
+  "maintenance title|{0} of {1}": "{0} – {1}",
   "Make it the same": "Sjednotit",
   "Make the other the same…": "Sjednotit druhou tabulku…",
   "Make {0} on {1} the same": "Sjednotit {0} na {1}",

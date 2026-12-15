@@ -475,6 +475,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, un nume, o adresă sau nume\\INSTANȚĂ pentru o instanță denumită",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Caută textul în toate tabelele și vizualizările schemei alese în arbore (Enter)",
   "Maintenance": "Întreținere",
+  "maintenance title|{0} of {1}": "{0} ({1})",
   "Make it the same": "Egalizare",
   "Make the other the same…": "Egalizare cu celălalt…",
   "Make {0} on {1} the same": "Egalizare {0} pe {1}",

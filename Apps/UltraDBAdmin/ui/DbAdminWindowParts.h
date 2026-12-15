@@ -4,6 +4,7 @@
 // Search and the SQL log; DbAdminWindowSchema.cpp, Relations, Routines and
 // Server): its sizes, its tab order and the small layout
 // helpers its pages are built with. Internal to the window.
+// Version: 0.5.0 - MakeToolbar wraps the buttons that do not fit on to a further line (wrap, the default)
 // Version: 0.4.0 - the splitters, a bar's status and the lists follow the look (StylePanes, MessageInk);
 //                  KindWord in the person's language
 // Version: 0.3.0 - ProductionNote shared
@@ -92,12 +93,26 @@ inline void MakePlainColumn(const std::shared_ptr<UltraCanvasContainer>& contain
     container->SetContainerStyle(plain);
 }
 
-inline std::shared_ptr<UltraCanvasContainer> MakeToolbar(const std::string& id, float height = kBarHeight) {
+// A bar of buttons, one line of `height` while they fit. With `wrap` the
+// buttons that do not fit go on to a further line - in a language whose words
+// are longer than English (German, French, Russian, Greek...) at the default
+// window width - instead of running past the edge, where the last of them
+// (Commit, Apply) could not be reached.
+inline std::shared_ptr<UltraCanvasContainer> MakeToolbar(const std::string& id, float height = kBarHeight,
+                                                         bool wrap = true) {
     auto bar = CreateContainer(id, 0, 0, 0, height);
     bar->layout.SetFlexRow()
                .SetFlexGap(6)
                .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    bar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
+    if (wrap) {
+        bar->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+        bar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
+        CSSLayout::BoxConstraints limits;
+        limits.minHeight = CSSLayout::Dimension::Px(height);
+        bar->boxConstraints = limits;
+    } else {
+        bar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
+    }
     ContainerStyle plainBar;
     plainBar.autoShowScrollbars = false;
     bar->SetContainerStyle(plainBar);

@@ -15,3 +15,8 @@
   machine drafts in 29 other languages are beside it, marked as not yet
   reviewed. SQL, names from the database, what a server says, and the content
   of the files the app writes (dumps, exports) stay as they are.
+- **Button bars that fit any language.** A bar's buttons that do not fit on
+  its line go on to a second one, where they ran past the edge before: at the
+  default window width German, French, Russian, Hungarian, Greek, Dutch and
+  Ukrainian put Browse's Commit button out of reach. English, which fits, is
+  laid out as it was.

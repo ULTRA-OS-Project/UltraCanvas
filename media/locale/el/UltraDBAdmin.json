@@ -452,6 +452,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, ένα όνομα, μια διεύθυνση ή name\\INSTANCE για επώνυμη παρουσία",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Αναζήτηση του κειμένου σε κάθε πίνακα και προβολή του σχήματος που έχει επιλεγεί στο δέντρο (Enter)",
   "Maintenance": "Συντήρηση",
+  "maintenance title|{0} of {1}": "{0} του {1}",
   "Make it the same": "Συγχρονισμός",
   "Make the other the same…": "Συγχρονισμός του άλλου…",
   "Make {0} on {1} the same": "Συγχρονισμός του {0} στο {1}",

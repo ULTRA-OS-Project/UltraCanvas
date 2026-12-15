@@ -544,6 +544,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost، أو اسم، أو عنوان، أو name\\INSTANCE لمثيل مسمّى",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "البحث عن النص في كل جدول وعرض في المخطط المختار في الشجرة (Enter)",
   "Maintenance": "الصيانة",
+  "maintenance title|{0} of {1}": "{0} لـ {1}",
   "Make it the same": "مطابقة",
   "Make the other the same…": "مطابقة الجدول الآخر…",
   "Make {0} on {1} the same": "مطابقة {0} على {1}",

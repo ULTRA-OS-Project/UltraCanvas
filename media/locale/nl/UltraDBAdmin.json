@@ -452,6 +452,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, een naam, een adres, of name\\INSTANCE voor een benoemd exemplaar",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "De tekst zoeken in elke tabel en view van het in de boom gekozen schema (Enter)",
   "Maintenance": "Onderhoud",
+  "maintenance title|{0} of {1}": "{0} van {1}",
   "Make it the same": "Gelijkmaken",
   "Make the other the same…": "De andere gelijkmaken…",
   "Make {0} on {1} the same": "{0} op {1} gelijkmaken",

@@ -475,6 +475,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, nazwa, adres lub nazwa\\INSTANCE dla instancji nazwanej",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Szukaj tekstu we wszystkich tabelach i widokach schematu wybranego w drzewie (Enter)",
   "Maintenance": "Konserwacja",
+  "maintenance title|{0} of {1}": "{0} – {1}",
   "Make it the same": "Ujednolij",
   "Make the other the same…": "Ujednolij drugą tabelę…",
   "Make {0} on {1} the same": "Ujednolij {0} na {1}",

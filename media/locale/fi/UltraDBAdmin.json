@@ -452,6 +452,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, nimi, osoite tai name\\INSTANCE nimetylle instanssille",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Etsi tekstiä kaikista puusta valitun skeeman tauluista ja näkymistä (Enter)",
   "Maintenance": "Ylläpito",
+  "maintenance title|{0} of {1}": "{0} / {1}",
   "Make it the same": "Tee samanlaiseksi",
   "Make the other the same…": "Tee toisesta samanlainen…",
   "Make {0} on {1} the same": "Tee taulusta {0} yhteydellä {1} samanlainen",

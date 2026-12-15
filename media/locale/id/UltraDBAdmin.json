@@ -429,6 +429,7 @@
   "localhost, a name, an address, or name\\INSTANCE for a named instance": "localhost, nama, alamat, atau name\\INSTANCE untuk instance bernama",
   "Look for the text in every table and view of the schema picked in the tree (Enter)": "Cari teks di setiap tabel dan view skema yang dipilih di pohon (Enter)",
   "Maintenance": "Pemeliharaan",
+  "maintenance title|{0} of {1}": "{0} dari {1}",
   "Make it the same": "Samakan",
   "Make the other the same…": "Samakan tabel lainnya…",
   "Make {0} on {1} the same": "Samakan {0} pada {1}",
