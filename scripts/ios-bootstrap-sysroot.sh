@@ -16,7 +16,7 @@
 #   device               arm64-ios-ultracanvas: the iphoneos SDK
 #   --with-net           also OpenSSL, c-ares and curl (the manifest's net
 #                        feature), for UltraNet
-#   --with-chatcube      what ChatCube for iPhone and iPad needs: --with-net,
+#   --with-chatcube      what ChatCube for iPad needs: --with-net,
 #                        and SQLite, libsodium and Opus (the manifest's
 #                        chatcube feature)
 #   --with-gl            also ANGLE on Metal (the manifest's gl feature, from

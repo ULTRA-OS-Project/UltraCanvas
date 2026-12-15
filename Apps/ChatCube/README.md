@@ -24,11 +24,10 @@ narrower than 640 pixels - the chat list and the open chat take turns, with
 a back arrow. Building, packaging and what is not there yet:
 [`android/README.md`](android/README.md).
 
-ChatCube also builds for iPad and iPhone, as `ChatCube.app`. As on Android,
-the networks are linked into the app and Telegram and Signal are left out. On
-an iPad the chat list and the open chat sit side by side. Building, installing
-it on an iPad and what is not there yet:
-[`ios/README.md`](ios/README.md).
+ChatCube also builds for iPad, as `ChatCube.app`. It installs on iPads only:
+there is no phone layout yet. As on Android, the networks are linked into the
+app, and Telegram and Signal are left out. How to build it, install it on an
+iPad, and what is not there yet: [`ios/README.md`](ios/README.md).
 
 ## Using it
 

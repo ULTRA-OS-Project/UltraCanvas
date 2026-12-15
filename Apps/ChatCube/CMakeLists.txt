@@ -4,7 +4,7 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
-# Version: 0.1.12 - iOS / iPadOS: ChatCube.app with the providers linked in (linked/, as on Android)
+# Version: 0.1.12 - iPadOS: ChatCube.app, iPad only, with the providers linked in (linked/, as on Android)
 # Version: 0.1.11 - rlottie built from UltraCanvas/third_party/rlottie where the system has none (Windows, macOS)
 # Version: 0.1.10 - ChatCubeKeptChats.cpp: the kept chats on disk, encrypted with UltraCrypt
 # Version: 0.1.9 - ChatCubeLottie.cpp: Lottie stickers and animated emoji played through rlottie, when found
@@ -76,8 +76,8 @@ if(ANDROID)
 elseif(IOS)
     # ChatCube.app, as UltraCanvasDemo.app and UltraFiler.app: main() is the
     # framework's (OS/iOS/UltraCanvasiOSMain.mm), which calls main.cpp's body
-    # as ultracanvas_app_main() once UIKit has launched. One bundle for
-    # iPhone and iPad (the shared Info.plist's UIDeviceFamily). The system
+    # as ultracanvas_app_main() once UIKit has launched. iPad only for now
+    # (UIDeviceFamily, below): ChatCube has no phone layout yet. The system
     # keeps one copy of it: no single-instance lock.
     add_executable(ChatCube MACOSX_BUNDLE ${CHATCUBE_SOURCES})
 else()
@@ -220,10 +220,10 @@ if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
             DESTINATION share/icons/hicolor/scalable/apps)
 endif()
 
-# ===== ChatCube.app for iPhone and iPad (Apps/ChatCube/ios/README.md) =====
+# ===== ChatCube.app for iPad (Apps/ChatCube/ios/README.md) =====
 # The bundle the way UltraFiler's is made (the root CMakeLists.txt): the
-# shared Info.plist (iPhone and iPad, the microphone and camera usage
-# strings), the bundle identifier under ULTRACANVAS_IOS_BUNDLE_PREFIX, the
+# shared Info.plist (the microphone and camera usage strings, all four
+# orientations on an iPad), narrowed to the iPad, the bundle identifier under ULTRACANVAS_IOS_BUNDLE_PREFIX, the
 # privacy manifest, the keys App Store Connect checks, the home screen icon,
 # and share/ with what ChatCube opens by path (the list Android's
 # android/assets.txt gives; GetResourcesDir() is the bundle's share/). The
@@ -239,6 +239,13 @@ if(IOS)
     ultracanvas_ios_privacy_manifest(ChatCube)
     ultracanvas_ios_bundle_keys(ChatCube)
     ultracanvas_ios_app_icon(ChatCube "${CMAKE_SOURCE_DIR}/media/appicon/ChatCube.png")
+    # iPad only (device family 2): ChatCube has no phone layout yet, so the
+    # App Store and a device install offer it to no iPhone. The shared
+    # Info.plist says iPhone and iPad (1 and 2) for the demo and UltraFiler.
+    add_custom_command(TARGET ChatCube POST_BUILD
+        COMMAND plutil -replace UIDeviceFamily -json "[2]"
+            "$<TARGET_BUNDLE_DIR:ChatCube>/Info.plist"
+        VERBATIM)
     # ChatCube Direct reaches the other person straight over the local
     # network when both are on it (ICE host candidates): iOS asks first, with
     # this sentence.
@@ -263,7 +270,7 @@ string(REPLACE ";" ", " _cc_linked_text "${_cc_linked_providers}")
 if(ANDROID)
     message(STATUS "  [✓] ChatCube - ENABLED (Android library libChatCube.so; providers linked in: ${_cc_linked_text})")
 elseif(IOS)
-    message(STATUS "  [✓] ChatCube - ENABLED (ChatCube.app for iPhone and iPad; providers linked in: ${_cc_linked_text})")
+    message(STATUS "  [✓] ChatCube - ENABLED (ChatCube.app for iPad; providers linked in: ${_cc_linked_text})")
 elseif(CHATCUBE_LINK_PROVIDERS)
     message(STATUS "  [✓] ChatCube - ENABLED (target: ChatCube; providers linked in: ${_cc_linked_text})")
 else()

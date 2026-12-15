@@ -29,7 +29,8 @@ name: iOS build
 # both configures say -DBUILD_CHATCUBE=ON (UltraDatabase, UltraRTC and UltraIM
 # with it, the providers linked into ChatCube.app), and the simulator job
 # runs it on an iPad simulator: it must still be running, and drawing, a
-# while after launch.
+# while after launch. ChatCube.app is iPad only (no phone layout yet); the
+# demo and UltraFiler are iPhone and iPad.
 #
 # The packages a run leaves (UltraCanvas/OS/iOS/README.md, "The packages a CI
 # run leaves", says how each is run):
@@ -380,6 +381,15 @@ jobs:
             done
             sdk_in_binary="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="sdk" {print $2; b=0}' | sort -u | tr '\n' ' ')"
             echo "The binary was linked with the iOS SDK ${sdk_in_binary}"
+            # ChatCube is iPad only (no phone layout yet): device family 2 alone.
+            if [ "$name" = ChatCube ]; then
+              family="$(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$app/Info.plist" | tr -d '[:space:]')"
+              if [ "$family" != "Array{2}" ]; then
+                echo "::error::ChatCube.app's UIDeviceFamily is $family, want the iPad alone (2)"
+                exit 1
+              fi
+              echo "ChatCube: iPad only (UIDeviceFamily 2)"
+            fi
           done
 
       # The device app as it was built, for whoever signs it themselves
@@ -689,7 +699,7 @@ jobs:
             exit 1
           fi
 
-      # ChatCube on an iPad simulator - the device it is packaged for first:
+      # ChatCube on an iPad simulator - the only device it is packaged for:
       # it makes its identity in its container, starts ChatCube Direct (the
       # providers linked in) and shows the sign-in page, and must still be
       # running, and drawing, after a while. Runs after a failed DemoApp too.

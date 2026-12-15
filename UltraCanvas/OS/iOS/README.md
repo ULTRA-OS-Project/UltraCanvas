@@ -92,7 +92,8 @@ Each holds three apps: DemoApp (`UltraCanvasDemo`), UltraFiler
 other two apps' files are named the same way with their own name in front, and
 their bundle identifiers end in their name (`UltraFiler-simulator-arm64.zip`,
 `UltraFiler-development.ipa`, `org.ultraos.UltraFiler`; `ChatCube-development.ipa`,
-`org.ultraos.ChatCube`). ChatCube on an iPad: `Apps/ChatCube/ios/README.md`.
+`org.ultraos.ChatCube`). ChatCube is for iPad only (it has no phone layout
+yet): `Apps/ChatCube/ios/README.md`.
 
 | Artifact | Holds | For |
 |---|---|---|
@@ -330,7 +331,7 @@ picker); it is listed under the tree's *Files app* section and comes back
 at every start (`UltraCanvasFolderAccess`, a security-scoped bookmark). Open prompt and
 Share by e-mail say that an iOS app cannot start another program, and the
 RAM disc is not offered. With `-DBUILD_CHATCUBE=ON`, ChatCube is
-`ChatCube.app` (`--target ChatCube`), with its networks linked in
+`ChatCube.app` (`--target ChatCube`), iPad only, with its networks linked in
 (`Apps/ChatCube/ios/README.md`).
 
 ## A device

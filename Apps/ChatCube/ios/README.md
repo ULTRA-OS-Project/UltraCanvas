@@ -1,4 +1,4 @@
-# ChatCube for iPad and iPhone
+# ChatCube for iPad
 
 **Status: written, and set up to be built and run by CI (the iOS build,
 `.github/workflows/ios-build.yml`), but not yet built with Xcode or run on an
@@ -7,17 +7,20 @@ Each run builds `ChatCube.app` for devices and for the simulator, then starts
 it on an iPad simulator, where it must still be running and drawing 40
 seconds later. Treat how it behaves on a real iPad as designed, not observed.
 
-ChatCube for iOS and iPadOS is the desktop ChatCube's code, built as
-`ChatCube.app`. One bundle runs on iPad and iPhone (the shared
-`UltraCanvas/OS/iOS/packaging/Info.plist.in` lists both device families). The
-framework's iOS backend (`UltraCanvas/OS/iOS/README.md`) supplies `main()`,
+ChatCube for iPadOS is the desktop ChatCube's code, built as `ChatCube.app`.
+**It is for iPad only.** ChatCube has no phone layout yet, so the bundle
+lists only the iPad device family (`UIDeviceFamily` = 2, set over the shared
+`UltraCanvas/OS/iOS/packaging/Info.plist.in`, which lists iPhone and iPad for
+the demo and UltraFiler). The App Store, TestFlight and a device install
+offer it to no iPhone. The framework's iOS backend
+(`UltraCanvas/OS/iOS/README.md`) supplies `main()`,
 the window, touch, the keyboard, an iPad's trackpad and the audio session.
 Nothing in `ui/` is iOS-only except the operating system's name in the
 diagnostic text.
 
 ## What is different from the desktop
 
-| | Desktop | iPad / iPhone |
+| | Desktop | iPad |
 |---|---|---|
 | Entry point | `main()` | `ultracanvas_app_main()`, called by the framework's `main()` (`OS/iOS/UltraCanvasiOSMain.mm`) once UIKit has launched |
 | Networks | modules in `Plugins/UltraIM`, loaded on demand | linked into the app, registered at start (`linked/ChatCubeLinkedProviders.cpp`, shared with Android): ChatCube Direct, Matrix, Mastodon, Mattermost, Zulip, XMPP, IRC |
@@ -29,7 +32,8 @@ diagnostic text.
 | One copy at a time | `UltraCanvasSingleInstance` | the system keeps one |
 | Microphone, camera | the system asks by itself | the same: iOS asks the first time, with the shared Info.plist's usage strings |
 | Where the identity and chats are | the user's data folder | the app's container (`Library/`, which the framework's `XDG_*` folders point into) |
-| Layout | side by side, one column on a narrow window | an iPad: side by side, in landscape and portrait. An iPhone held upright, or a narrow Split View or Slide Over window: one column (the compact layout, below 640 logical pixels wide) |
+| Layout | side by side, one column on a narrow window | side by side, in landscape and portrait (all four orientations, so it takes part in Split View). A Split View or Slide Over window narrower than 640 logical pixels gets the narrow-window column the desktop has |
+| iPhone | - | not offered: there is no phone layout yet |
 
 ## Getting it on an iPad
 
@@ -63,7 +67,8 @@ the repository variable `IOS_BUNDLE_PREFIX` (`org.ultraos` if unset):
   xcrun devicectl device install app --device <identifier> ChatCube.app
   ```
 
-To try it without an iPad, use the iPad simulator on an Apple-silicon Mac:
+To try it without an iPad, use an iPad simulator on an Apple-silicon Mac (an
+iPhone simulator refuses the app, as an iPhone does):
 `ChatCube-simulator-arm64.zip` from the `UltraCanvas-ios-simulator-arm64`
 artifact. A simulator needs no account and no signature.
 
@@ -115,12 +120,17 @@ its iOS defaults).
 
 - `../linked/ChatCubeLinkedProviders.h/.cpp`: the providers linked in and
   registered with UltraIM (Android uses the same files).
-- `../CMakeLists.txt`, its `IOS` blocks: the bundle (Info.plist, identifier,
-  privacy manifest, icon, the local-network usage string) and `share/` with
+- `../CMakeLists.txt`, its `IOS` blocks: the bundle (Info.plist narrowed to
+  the iPad, identifier, privacy manifest, icon, the local-network usage
+  string) and `share/` with
   the fonts, icons, logo and translations. This is the same list Android's
   `../android/assets.txt` packs.
 
 ## Known gaps
+
+- No iPhone: ChatCube needs a phone layout first. When it has one, the
+  `UIDeviceFamily` override in `../CMakeLists.txt` goes, and the bundle takes
+  the shared Info.plist's iPhone and iPad.
 
 - Messages arrive only while ChatCube is on screen. Once iOS suspends it in
   the background its connections close, and there is no push notification
