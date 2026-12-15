@@ -45,6 +45,8 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.22.1 - CanOpenDisplaySettings is false on Windows while no Microsoft Store
+//                  application can show its window (a desktop instead of Explorer on Windows 10)
 // Version: 1.22.0 - DesktopLaunchOptions: LaunchApplication as administrator and, on Windows,
 //                  in a compatibility mode (CanLaunchAsAdministrator, CompatibilityModes);
 //                  ApplicationEntryFromFile - a program, shortcut or desktop entry a person
@@ -89,7 +91,7 @@
 // Version: 1.4.0 - instead of the system's desktop (DesktopReplacement::Instead),
 //                  the notification area (UltraCanvasTrayHost), EndSession
 // Version: 1.3.0 - in place of the system's desktop (ReplaceSystemDesktop)
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -638,7 +640,10 @@ namespace UltraCanvas {
         // installed (GNOME's or Plasma's settings, xfce4-display-settings,
         // wdisplays on Wayland, arandr on X11, ...). Does not wait for it.
         // False with the reason in `error`; CanOpenDisplaySettings() is
-        // false where there is nothing to open.
+        // false where there is nothing to open - on Windows also while a
+        // desktop runs instead of Explorer and Windows has no host for its
+        // Store applications (Windows 10): Settings is one, and would be
+        // started into a window that never shows.
         static bool CanOpenDisplaySettings();
         static bool OpenDisplaySettings(std::string* error = nullptr);
 

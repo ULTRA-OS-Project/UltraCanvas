@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.30.1 - Desktop: the note under "At sign-in" says that Windows' Settings and the
+//                  other Store apps open instead of Explorer on Windows 11 only
 // Version: 0.30.0 - Launcher > Display: Removed apps, and a button that shows them again
 // Version: 0.29.0 - Launcher > Display: Card style (classic, or the sub-categories in boxes) and
 //                  Card headings (the category names' size)
@@ -51,7 +53,7 @@
 // Version: 0.3.0 - Desktop: the Windows desktop, beside Explorer, or instead of it
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsWindow.h"
@@ -1426,6 +1428,12 @@ void UOSSettingsWindow::BuildDesktopPage() {
                "it go the parts of Windows it hosts (the Start menu, the quick "
                "settings, the notification centre). Should UltraDesktop fail, "
                "Explorer starts in its place for that session."));
+        noteTexts.push_back(
+            Tr("Windows' own Settings and the other Microsoft Store apps need a part "
+               "of Windows that Explorer brings up. Instead of Explorer they open on "
+               "Windows 11, which has a stand-in for it that UltraDesktop starts; on "
+               "Windows 10 they do not open - use the Control Panel there, or "
+               "UltraDesktop beside Explorer."));
         noteTexts.push_back(
             Tr("\"The Windows desktop\", or \"Switch back to the Windows desktop\" on "
                "the desktop's settings button, brings Explorer back at once. If the "

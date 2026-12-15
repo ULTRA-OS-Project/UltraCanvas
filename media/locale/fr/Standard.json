@@ -602,6 +602,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Ici, Windows ne désactive le Wi-Fi que depuis ses propres paramètres.",
   "Windows switches Wi-Fi on only from its own settings here.": "Ici, Windows n'active le Wi-Fi que depuis ses propres paramètres.",
   "Windows' settings did not open.": "Les paramètres de Windows ne se sont pas ouverts.",
+  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "Les paramètres de Windows ont besoin d'Explorer sur ce Windows : sans lui, une application du Microsoft Store ne peut pas afficher sa fenêtre.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Des mots dimensionnés selon leur poids. Lit les mots et une colonne de nombres.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Le travail à chaque étape dans le temps, en bandes. Lit les périodes, puis une colonne de nombres par étape.",
   "Chart properties": "Propriétés du graphique",

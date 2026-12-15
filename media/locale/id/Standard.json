@@ -597,6 +597,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Di sini Windows hanya mematikan Wi-Fi dari pengaturannya sendiri.",
   "Windows switches Wi-Fi on only from its own settings here.": "Di sini Windows hanya mengaktifkan Wi-Fi dari pengaturannya sendiri.",
   "Windows' settings did not open.": "Pengaturan Windows tidak terbuka.",
+  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "Pengaturan milik Windows memerlukan Explorer pada Windows ini: tanpanya, aplikasi Microsoft Store tidak dapat menampilkan jendelanya.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Kata berukuran menurut bobotnya. Membaca kata dan satu kolom angka.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Pekerjaan di setiap tahap dari waktu ke waktu, sebagai pita. Membaca periode, lalu satu kolom angka per tahap.",
   "Chart properties": "Properti diagram",

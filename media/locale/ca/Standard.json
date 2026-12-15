@@ -602,6 +602,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Aquí el Windows només desactiva la Wi-Fi des de la seva pròpia configuració.",
   "Windows switches Wi-Fi on only from its own settings here.": "Aquí el Windows només activa la Wi-Fi des de la seva pròpia configuració.",
   "Windows' settings did not open.": "La configuració del Windows no s'ha obert.",
+  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "La configuració pròpia del Windows necessita l'Explorer en aquest Windows: sense ell, una aplicació de la Microsoft Store no pot mostrar la seva finestra.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Paraules amb la mida segons el pes. Llegeix les paraules i una columna de nombres.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "La feina de cada etapa en el temps, en franges. Llegeix els períodes i després una columna de nombres per etapa.",
   "Chart properties": "Propietats del gràfic",

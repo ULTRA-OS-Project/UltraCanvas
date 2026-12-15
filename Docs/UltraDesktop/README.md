@@ -987,7 +987,10 @@ window that never shows (error `0x80040900`, or a splash screen that stays):
   the shell window.
 - **Windows 10** has no such host: Store apps, Settings among them, do not
   open instead of Explorer there. The Control Panel (`control`) still does;
-  for Settings itself, run UltraDesktop beside Explorer.
+  for Settings itself, run UltraDesktop beside Explorer. UltraDesktop does
+  not offer what would open nothing: the wallpaper menu has no *Display
+  settings...*, and the Wi-Fi and Bluetooth panels no *System settings*
+  button.
 
 The log says which it was (*started ShellAppRuntime, which holds the shell
 window after … ms* or *this Windows has no ShellAppRuntime.exe*). Two `DWORD`

@@ -650,7 +650,9 @@ part of Windows that Explorer normally brings up.
 - **Windows 10:** there is no such stand-in, so Store apps, Windows Settings
   among them, do not open instead of Explorer. Use the Control Panel
   (Ctrl+Shift+Esc, **Run new task**, `control`), or choose **UltraDesktop
-  beside Explorer** if you need Windows Settings.
+  beside Explorer** if you need Windows Settings. UltraDesktop leaves out
+  what would open nothing there: **Display settings...** on the wallpaper's
+  menu, and **System settings** on the Wi-Fi and Bluetooth panels.
 
 **The safety net.** At sign-in Windows starts *UltraCanvasShellGuard*, which
 then starts UltraDesktop. It makes sure your screen is never left empty:

@@ -72,6 +72,8 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.14.1 - Windows: the display settings are offered exactly while someone holds the
+//                  shell window (Settings is a Store application)
 // Version: 1.14.0 - Wayland: UltraCanvasSystemPower's idle time from the compositor counts and
 //                  goes back to 0 with a key press
 // Version: 1.13.2 - every screen of ListScreens has a scale
@@ -96,7 +98,7 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
@@ -2244,6 +2246,17 @@ int main(int argc, char** argv) {
                 if (w.id == IdOf(GetShellWindow()) && GetShellWindow()) shellListed = w.skipTaskbar;
             }
             Check(!GetShellWindow() || shellListed, "the shell's desktop is listed, out of the taskbar");
+
+            // Windows' Settings is a Microsoft Store application, which shows
+            // a window only while someone holds the shell window: with no one
+            // there the display settings are not offered, and say why.
+            Check(UltraCanvasDesktopShell::CanOpenDisplaySettings() == (GetShellWindow() != nullptr),
+                  "the display settings are offered exactly while someone holds the shell window");
+            if (!GetShellWindow()) {
+                std::string why;
+                Check(!UltraCanvasDesktopShell::OpenDisplaySettings(&why) && !why.empty(),
+                      "with no one there, opening them fails with the reason: " + why);
+            }
 
             // A reserved edge: the work area makes room for it, and gets it back.
             const RECT before = WorkArea();

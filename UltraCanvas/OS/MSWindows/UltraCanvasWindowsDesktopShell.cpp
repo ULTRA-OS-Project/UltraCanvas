@@ -58,6 +58,10 @@
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
 // Version: 1.13.0 - LaunchPackageProgram: from an MSIX package a program of the
 //                  package starts as the application the manifest declares for it
+// Version: 1.13.0 - CanOpenDisplaySettings is false, and OpenDisplaySettings
+//                  fails with the reason, while no one holds the session's
+//                  shell window: Settings is a Store application, which
+//                  then never shows (Win32::StoreApplicationsCanShow)
 // Version: 1.12.0 - the battery's time to empty (SYSTEM_POWER_STATUS::BatteryLifeTime)
 // Version: 1.11.1 - the loudspeaker's messages go through Tr
 // Version: 1.11.0 - GetPointerPosition (GetCursorPos)
@@ -81,7 +85,7 @@
 // Version: 1.2.0 - DesktopReplacement::Instead, EndSession, LaunchShortcut;
 //                  our own Shell_TrayWnd is not Explorer's taskbar
 // Version: 1.1.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 // IVirtualDesktopManager, DWMWA_CLOAKED and the cloaking events are declared
@@ -1194,6 +1198,15 @@ bool ForeignTrayWindowRunning() {
     return ExplorerTaskbarRunning();
 }
 
+bool StoreApplicationsCanShow() {
+    return ::GetShellWindow() != nullptr;
+}
+
+std::string StoreApplicationsUnavailableReason() {
+    return Tr("Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application "
+              "cannot show its window.");
+}
+
 } // namespace Win32
 
 // ===== BACKEND =====
@@ -2232,9 +2245,16 @@ bool LockSession(std::string& error) {
 
 // ===== THE DISPLAYS =====
 
-bool CanOpenDisplaySettings() { return true; }
+// Settings is a Microsoft Store application: there is nothing to open while
+// none of them can show a window (a desktop instead of Explorer where
+// Windows has no host for them, Windows 10).
+bool CanOpenDisplaySettings() { return Win32::StoreApplicationsCanShow(); }
 
 bool OpenDisplaySettings(std::string& error) {
+    if (!Win32::StoreApplicationsCanShow()) {
+        error = Win32::StoreApplicationsUnavailableReason();
+        return false;
+    }
     // Settings > System > Display, where the monitors are arranged and the
     // main display is chosen.
     const auto result = reinterpret_cast<INT_PTR>(

@@ -511,6 +511,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "Aqui, o Windows só desativa o Wi-Fi a partir das próprias configurações.",
   "Windows switches Wi-Fi on only from its own settings here.": "Aqui, o Windows só ativa o Wi-Fi a partir das próprias configurações.",
   "Windows' settings did not open.": "As configurações do Windows não abriram.",
+  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "As configurações do próprio Windows precisam do Explorer neste Windows: sem ele, um aplicativo da Microsoft Store não consegue mostrar sua janela.",
   "Working": "Trabalhando",
   "Your browser opens the sign-in page of {0}; come back here when it says you are done.": "O navegador abre a página de login de {0}; volte aqui quando ele indicar que você terminou.",
   "{0} (counting…)": "{0} (contando…)",

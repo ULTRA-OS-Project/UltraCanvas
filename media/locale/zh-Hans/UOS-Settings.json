@@ -155,6 +155,7 @@
   "Virtual desktops": "虚拟桌面",
   "What Windows keeps for each application whose notifications were shown: its name and icon, and the program a click on one of its notifications starts. The uninstaller removes it; a folder unpacked from the ZIP package has no uninstaller, so remove it here before deleting the folder.": "Windows 为每个显示过通知的应用程序保留的内容：其名称和图标，以及单击其通知时启动的程序。卸载程序会将其移除；从 ZIP 包解压的文件夹没有卸载程序，因此请在删除文件夹之前先在此处移除。",
   "Where the file dialog of an application opens when the application does not ask for a folder itself - \"Attach file\" in UltraMail, for one.": "应用程序未自行指定文件夹时，其文件对话框打开的位置 - 例如 UltraMail 中的“附加文件”。",
+  "Windows' own Settings and the other Microsoft Store apps need a part of Windows that Explorer brings up. Instead of Explorer they open on Windows 11, which has a stand-in for it that UltraDesktop starts; on Windows 10 they do not open - use the Control Panel there, or UltraDesktop beside Explorer.": "Windows 自带的“设置”和其他 Microsoft Store 应用需要由 Explorer 启动的一部分 Windows 功能。取代 Explorer 时，它们在 Windows 11 上可以打开，因为 Windows 11 有其替代组件，由 UltraDesktop 启动；在 Windows 10 上则无法打开 - 请在那里使用控制面板，或让 UltraDesktop 与 Explorer 并存。",
   "Written to Appearance.conf in the UltraCanvas settings folder; a running application follows it within a moment, as it follows a change of the desktop.": "已写入 UltraCanvas 设置文件夹中的 Appearance.conf；正在运行的应用程序片刻后即会跟随，就像跟随桌面的更改一样。",
   "Your name, for the catalogues you edit": "您的姓名，用于您编辑的翻译目录"
 }

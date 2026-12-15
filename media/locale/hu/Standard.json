@@ -602,6 +602,7 @@
   "Windows switches Wi-Fi off only from its own settings here.": "A Windows itt csak a saját beállításaiból kapcsolja ki a Wi-Fit.",
   "Windows switches Wi-Fi on only from its own settings here.": "A Windows itt csak a saját beállításaiból kapcsolja be a Wi-Fit.",
   "Windows' settings did not open.": "A Windows beállításai nem nyíltak meg.",
+  "Windows' own settings need Explorer on this Windows: without it, a Microsoft Store application cannot show its window.": "A Windows saját beállításaihoz ezen a Windowson az Explorer szükséges: nélküle egy Microsoft Store-alkalmazás nem tudja megjeleníteni az ablakát.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Súlyuk szerint méretezett szavak. A szavakat és egy számoszlopot olvas.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Munka az egyes szakaszokban időben, sávokként. Az időszakokat olvassa, majd szakaszonként egy számoszlopot.",
   "Chart properties": "Diagram tulajdonságai",
