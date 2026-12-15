@@ -84,9 +84,15 @@ groups:
 1. **ULTRA OS settings** (⚙) opens UOS-Settings on its *Desktop* page, and
    **Applications** (⋮⋮) opens the list of installed programs.
 2. **Your open windows** on the current desktop, one button each.
+   UltraFiler's windows are not here: they are on its pinned button.
 3. **Pinned**: the **RAM disc** (on Linux, `/dev/shm`; on Windows only if you
    set a folder), **UltraFiler**, and the programs you pin yourself (section
-   4.1).
+   4.1). The UltraFiler button stands for its open windows: a click starts
+   UltraFiler when none is open, brings its window up (or minimises it) when
+   one is, and lists them when there are several. It is highlighted while an
+   UltraFiler window has the focus and shows how many are open when there
+   are several. Right-click it for **New window**, the open windows,
+   **Minimize all** and **Close**.
 
 **The right bar** has the clock at the top with the weather under it, then
 the virtual desktops and the tools, and the info panel at the bottom.
@@ -697,6 +703,7 @@ at sign-in.
 | The bars, between the buttons | right-click | taskbar position, theme |
 | Loudspeaker icon | click | the volume panel |
 | Pinned program | click / right-click | start it / open, unpin |
+| UltraFiler button | click / right-click | start it, or bring up or minimise its window (several: the list of them) / new window, its windows, minimise all, close |
 | Applications tile | click / right-click | start it / pin or unpin |
 | Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder / scroll the row |
 | ⚙ button | click / right-click | UOS-Settings / desktop menu (switching, sign out …) |

@@ -98,6 +98,15 @@ organiser.
 3. **Pinned** — the *RAM disc* (UltraFiler shows its RAM disc, or opens the
    *New RAM disc* dialog when there is none - `UltraFiler --ram-disc`; a
    folder set in the settings opens instead), *UltraFiler*, and the applications the
+   user pinned. UltraFiler shows its own icon in its colours, and its
+   windows are on this button, not among the running applications: with
+   none open a click starts UltraFiler, with one it raises or minimises it
+   as a running button does, with several it opens the menu of them; the
+   button is pressed while one has the focus and counts them when there are
+   several, and its right-click menu has *New window*, the open windows,
+   *Minimize all* and *Close*. A file manager other than UltraFiler
+   (`filerProgram`) keeps the folder glyph, and its windows stay on the
+   running bar. The applications the
    user pinned - from a running window's menu or a tile's in the
    Applications window - each with its own icon, one click to start, and
    *Unpin from taskbar* on its right-click menu. The pins are kept in the
@@ -162,7 +171,12 @@ the right-hand monitor the primary.
   it while on it minimises its windows. Then the tool group: the
   *Sticker board* (the pinboard), the *widget board* (four tiles) and the
   *notes* toggles, the *clipboard*,
-  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)).
+  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)),
+  each with the application's own icon in its colours
+  (`media/appicon/UltraStickerboard.svg`, `UltraWidgets.svg`,
+  `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
+  the clipboard button turns to the bar's crossed-out glyph while recording
+  is paused.
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
   `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → *Tool applications*,

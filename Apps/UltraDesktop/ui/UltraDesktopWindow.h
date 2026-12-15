@@ -387,6 +387,9 @@ private:
                          const std::shared_ptr<UltraCanvas::UltraCanvasWaveSeparator>& wave,
                          bool vertical, bool waveAfterGroup, float reach, float pad, float side);
     std::string IconPath(const std::string& name) const;
+    // An application's own icon (media/appicon/<name>), for a button that
+    // shows it in its own colours rather than tinted like the bar's glyphs.
+    std::string AppIconPath(const std::string& name) const;
     // The settings' wallpaper, else DefaultWallpaperPath.
     std::string WallpaperPath() const;
     // ULTRA OS's own picture (media/images/desktop/ULTRA OS A.avif), else
@@ -473,6 +476,16 @@ private:
     // all, close all, pin.
     void ShowGroupMenu(const std::string& key, int windowX, int windowY);
     void ShowPinnedMenu(const UltraCanvas::UCDesktopEntry& entry, int windowX, int windowY);
+    // UltraFiler's pinned button stands for its windows, which the running
+    // bar leaves out: with none open a click starts UltraFiler, with one it
+    // raises or minimizes it, with several the menu of them opens. The menu
+    // (also the right click) has a new window, the open ones and close all.
+    bool FilerIsUltraFiler() const;
+    void OnFilerToggled(bool on);
+    void ShowFilerMenu(int windowX, int windowY);
+    // The pressed look while an UltraFiler window has the focus, and the
+    // count when several are open.
+    void UpdateFilerButton();
     void ShowClipboardMenu(int windowX, int windowY);
     void ShowSettingsButtonMenu(int windowX, int windowY);
     // The shortcuts that reach the desktop from any window: a tap of the
@@ -668,6 +681,10 @@ private:
         bool active = false;     // one of them has the focus
     };
     std::map<std::string, RunningGroup> runningGroups_;
+    // UltraFiler's windows on this desktop, in ListWindows' order: on its
+    // pinned button (OnFilerToggled), not on the running bar.
+    std::vector<RunningWindow> filerWindows_;
+    std::weak_ptr<UltraCanvas::UltraCanvasToolbar> pinnedBar_;
     // How tightly the running applications are packed (FitRunningButtons):
     // 0 as usual, 1 closer together, 2 also in a smaller highlight.
     int runningDensity_ = 0;
