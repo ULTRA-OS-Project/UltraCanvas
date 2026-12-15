@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminModels.cpp
+// Version: 0.7.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.6.0 - RoutineModel
 // Version: 0.5.0 - staged new rows shown after the rows read
 // Version: 0.4.0 - LogModel, SearchHitModel
@@ -10,6 +11,8 @@
 #include "DbAdminModels.h"
 
 #include "DbAdminFormat.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -76,22 +79,22 @@ ListDataValue ResultSetModel::StagedData(size_t insert, int column, ListDataRole
     const auto it = change->values.find(name);
     std::string text;
     if (it == change->values.end()) {
-        text = "(default)";              // left to the column's default, or computed
+        text = Tr("(default)");          // left to the column's default, or computed
     } else {
         switch (it->second.kind) {
             case CellValue::Kind::Null:     text = NullText(); break;
             case CellValue::Kind::Blob:     text = CellText(UltraDbValue::Blob(it->second.bytes)); break;
-            case CellValue::Kind::Default:  text = "(default)"; break;
+            case CellValue::Kind::Default:  text = Tr("(default)"); break;
             case CellValue::Kind::Function: text = it->second.text; break;
             case CellValue::Kind::Text:     text = CellText(UltraDbValue(it->second.text)); break;
         }
     }
     switch (role) {
         case ListDataRole::DisplayRole:
-            return column == 0 ? "NEW " + text : text;
+            return column == 0 ? TrF("NEW {0}", text) : text;
         case ListDataRole::ToolTipRole:
-            return std::string("A new row, not written yet: Commit inserts it, Revert drops it. Double-click to "
-                               "change it.");
+            return Tr("A new row, not written yet: Commit inserts it, Revert drops it. Double-click to "
+                      "change it.");
         default:
             return {};
     }
@@ -114,7 +117,7 @@ ListDataValue ResultSetModel::GetData(const ListIndex& index, ListDataRole role)
     }
     switch (role) {
         case ListDataRole::DisplayRole:
-            if (deleted && index.column == 0) return "DEL " + CellText(value);
+            if (deleted && index.column == 0) return TrF("DEL {0}", CellText(value));
             if (staged) {
                 switch (staged->kind) {
                     case CellValue::Kind::Null: return std::string(NullText()) + " *";
@@ -124,8 +127,8 @@ ListDataValue ResultSetModel::GetData(const ListIndex& index, ListDataRole role)
             }
             return CellText(value);
         case ListDataRole::ToolTipRole:
-            if (deleted) return std::string("Deleted when you commit; Revert keeps it.");
-            if (staged) return "Was: " + TooltipText(value) + "\nStaged: " + PreviewLiteral(*staged);
+            if (deleted) return Tr("Deleted when you commit; Revert keeps it.");
+            if (staged) return TrF("Was: {0}\nStaged: {1}", TooltipText(value), PreviewLiteral(*staged));
             return TooltipText(value);
         case ListDataRole::SortRole:
             // Numbers sort as numbers; everything else by its text. NULL
@@ -173,11 +176,12 @@ ListDataValue ColumnSchemaModel::DraftData(const ListIndex& index, ListDataRole 
     };
     if (role == ListDataRole::ToolTipRole) {
         switch (state) {
-            case StructureEdit::ColumnState::New:     return std::string("Added when you apply; Revert drops it.");
-            case StructureEdit::ColumnState::Dropped: return std::string("Dropped when you apply, with its data; Drop column again restores it.");
+            case StructureEdit::ColumnState::New:     return Tr("Added when you apply; Revert drops it.");
+            case StructureEdit::ColumnState::Dropped:
+                return Tr("Dropped when you apply, with its data; Drop column again restores it.");
             case StructureEdit::ColumnState::Changed:
-                return draft.name != draft.origin ? "Was " + draft.origin + ". Changed when you apply."
-                                                  : std::string("Changed when you apply.");
+                return draft.name != draft.origin ? TrF("Was {0}. Changed when you apply.", draft.origin)
+                                                  : Tr("Changed when you apply.");
             default: break;
         }
         if (index.column == Default && draft.hasDefault) return draft.defaultExpression;
@@ -187,11 +191,11 @@ ListDataValue ColumnSchemaModel::DraftData(const ListIndex& index, ListDataRole 
     if (role != ListDataRole::DisplayRole) return {};
     switch (index.column) {
         case Name:
-            if (state == StructureEdit::ColumnState::New) return "NEW " + draft.name;
-            if (state == StructureEdit::ColumnState::Dropped) return "DROP " + draft.name;
+            if (state == StructureEdit::ColumnState::New) return TrF("NEW {0}", draft.name);
+            if (state == StructureEdit::ColumnState::Dropped) return TrF("DROP {0}", draft.name);
             return mark(draft.name, draft.name != draft.origin);
-        case Type:    return mark(draft.type.empty() ? std::string("(any)") : draft.type, draft.type != was.type);
-        case Null:    return mark(draft.notNull ? "no" : "yes", draft.notNull != was.notNull);
+        case Type:    return mark(draft.type.empty() ? Tr("(any)") : draft.type, draft.type != was.type);
+        case Null:    return mark(draft.notNull ? Tr("no") : Tr("yes"), draft.notNull != was.notNull);
         case Default:
             return mark(draft.hasDefault ? draft.defaultExpression : std::string(),
                         draft.hasDefault != was.hasDefault || draft.defaultExpression != was.defaultExpression);
@@ -205,8 +209,8 @@ ListDataValue ColumnSchemaModel::DraftData(const ListIndex& index, ListDataRole 
         case Extra: {
             if (!original) return std::string();
             std::string extra;
-            if (original->autoIncrement) extra = "identity";
-            if (original->generated) extra += extra.empty() ? "generated" : ", generated";
+            if (original->autoIncrement) extra = Tr("identity");
+            if (original->generated) extra += extra.empty() ? Tr("generated") : ", " + Tr("generated");
             return extra;
         }
         case Collation: return original ? original->collation : std::string();
@@ -227,8 +231,8 @@ ListDataValue ColumnSchemaModel::GetData(const ListIndex& index, ListDataRole ro
     if (role != ListDataRole::DisplayRole) return {};
     switch (index.column) {
         case Name:    return c.name;
-        case Type:    return c.declaredType.empty() ? std::string("(any)") : c.declaredType;
-        case Null:    return std::string(c.nullable ? "yes" : "no");
+        case Type:    return c.declaredType.empty() ? Tr("(any)") : c.declaredType;
+        case Null:    return c.nullable ? Tr("yes") : Tr("no");
         case Default: return c.hasDefault ? c.defaultExpression : std::string();
         case Key: {
             const auto it = std::find(primaryKey_.begin(), primaryKey_.end(), c.name);
@@ -239,8 +243,8 @@ ListDataValue ColumnSchemaModel::GetData(const ListIndex& index, ListDataRole ro
         }
         case Extra: {
             std::string extra;
-            if (c.autoIncrement) extra = "identity";
-            if (c.generated) extra += extra.empty() ? "generated" : ", generated";
+            if (c.autoIncrement) extra = Tr("identity");
+            if (c.generated) extra += extra.empty() ? Tr("generated") : ", " + Tr("generated");
             return extra;
         }
         case Collation: return c.collation;
@@ -251,17 +255,18 @@ ListDataValue ColumnSchemaModel::GetData(const ListIndex& index, ListDataRole ro
 
 ListColumnDef ColumnSchemaModel::GetColumnDef(int column) const {
     switch (column) {
-        case Name:      return ListColumnDef("Column", 180);
-        case Type:      return ListColumnDef("Type", 150, TextAlignment::Left, "As the database spells it");
-        case Null:      return ListColumnDef("Null", 50);
-        case Default:   return ListColumnDef("Default", 150);
-        case Key:       return ListColumnDef("Key", 90, TextAlignment::Left,
-                                             "Part of the primary key, and where in it");
-        case Extra:     return ListColumnDef("Extra", 110, TextAlignment::Left,
-                                             "Identity: numbered by the database; generated: computed, not writable");
-        case Collation: return ListColumnDef("Collation", 110, TextAlignment::Left,
-                                             "Shown only where it differs from the type's default");
-        case Comment:   return ListColumnDef("Comment", 220);
+        case Name:      return ListColumnDef(Tr("Column"), 180);
+        case Type:      return ListColumnDef(Tr("Type"), 150, TextAlignment::Left, Tr("As the database spells it"));
+        case Null:      return ListColumnDef(Tr("Null"), 50);
+        case Default:   return ListColumnDef(Tr("Default"), 150);
+        case Key:       return ListColumnDef(Tr("Key"), 90, TextAlignment::Left,
+                                             Tr("Part of the primary key, and where in it"));
+        case Extra:
+            return ListColumnDef(Tr("Extra"), 110, TextAlignment::Left,
+                                 Tr("Identity: numbered by the database; generated: computed, not writable"));
+        case Collation: return ListColumnDef(Tr("Collation"), 110, TextAlignment::Left,
+                                             Tr("Shown only where it differs from the type's default"));
+        case Comment:   return ListColumnDef(Tr("Comment"), 220);
         default:        return ListColumnDef("", 80);
     }
 }
@@ -292,10 +297,10 @@ ListDataValue ConstraintModel::GetData(const ListIndex& index, ListDataRole role
 
 ListColumnDef ConstraintModel::GetColumnDef(int column) const {
     switch (column) {
-        case Kind:    return ListColumnDef("Kind", 130);
-        case Name:    return ListColumnDef("Name", 200);
-        case Columns: return ListColumnDef("Columns", 200);
-        case Details: return ListColumnDef("Details", 320);
+        case Kind:    return ListColumnDef(Tr("Kind"), 130);
+        case Name:    return ListColumnDef(Tr("Name"), 200);
+        case Columns: return ListColumnDef(Tr("Columns"), 200);
+        case Details: return ListColumnDef(Tr("Details"), 320);
         default:      return ListColumnDef("", 80);
     }
 }
@@ -322,8 +327,8 @@ void ConstraintModel::Refresh() {
         e.columns = Join(index.columns);
         e.index = !index.primary;
         if (pending_ && pending_->IndexDropped(index.name)) {
-            e.kind = "DROP " + e.kind;
-            e.tooltip = "Dropped when you apply; Revert keeps it.";
+            e.kind = TrF("DROP {0}", e.kind);
+            e.tooltip = Tr("Dropped when you apply; Revert keeps it.");
         }
         keyListed = keyListed || index.primary;
         entries_.push_back(std::move(e));
@@ -331,11 +336,11 @@ void ConstraintModel::Refresh() {
     if (pending_) {
         for (const auto& index : pending_->NewIndexes()) {
             Entry e;
-            e.kind = index.unique ? "NEW UNIQUE" : "NEW INDEX";
+            e.kind = TrF("NEW {0}", index.unique ? "UNIQUE" : "INDEX");
             e.name = index.name;
             e.columns = Join(index.columns);
             e.index = true;
-            e.tooltip = "Created when you apply; Drop index removes it again.";
+            e.tooltip = Tr("Created when you apply; Drop index removes it again.");
             entries_.push_back(std::move(e));
         }
     }
@@ -352,9 +357,9 @@ void ConstraintModel::Refresh() {
         e.name = fk.name;
         e.columns = Join(fk.columns);
         const std::string target = (fk.refSchema.empty() ? std::string() : fk.refSchema + ".") + fk.refTable;
-        e.details = "references " + target + " (" + Join(fk.refColumns) + ")";
+        e.details = TrF("references {0} ({1})", target, Join(fk.refColumns));
         e.tooltip = e.details + "\nON UPDATE " + fk.onUpdate + "\nON DELETE " + fk.onDelete;
-        if (fk.onDelete != "NO ACTION") e.details += ", on delete " + fk.onDelete;
+        if (fk.onDelete != "NO ACTION") e.details = TrF("{0}, on delete {1}", e.details, fk.onDelete);
         entries_.push_back(std::move(e));
     }
     for (const auto& trigger : table.triggers) {
@@ -372,16 +377,11 @@ void ConstraintModel::Refresh() {
 
 std::string OutcomeText(const UltraDbStatementResult& statement) {
     const UltraDbResult& r = statement.result;
-    if (r.code == UltraDbResultCode::Cancelled) return "cancelled";
-    if (!r.success) return "error: " + CellText(UltraDbValue(r.message), 160);
-    if (statement.returnsRows) {
-        const size_t n = statement.rows.Size();
-        return std::to_string(n) + (n == 1 ? " row" : " rows");
-    }
-    if (r.affectedRows > 0) {
-        return std::to_string(r.affectedRows) + (r.affectedRows == 1 ? " row affected" : " rows affected");
-    }
-    return "done";
+    if (r.code == UltraDbResultCode::Cancelled) return Tr("cancelled");
+    if (!r.success) return TrF("error: {0}", CellText(UltraDbValue(r.message), 160));
+    if (statement.returnsRows) return TrN("{n} row", "{n} rows", static_cast<long long>(statement.rows.Size()));
+    if (r.affectedRows > 0) return TrN("{n} row affected", "{n} rows affected", static_cast<long long>(r.affectedRows));
+    return Tr("done");
 }
 
 int StatementModel::GetRowCount() const { return static_cast<int>(statements_.size()); }
@@ -417,9 +417,9 @@ ListDataValue StatementModel::GetData(const ListIndex& index, ListDataRole role)
 ListColumnDef StatementModel::GetColumnDef(int column) const {
     switch (column) {
         case Number:    return ListColumnDef("#", 36, TextAlignment::Right);
-        case Statement: return ListColumnDef("Statement", 220);
-        case Outcome:   return ListColumnDef("Result", 200);
-        case Time:      return ListColumnDef("Time", 80, TextAlignment::Right);
+        case Statement: return ListColumnDef(Tr("Statement"), 220);
+        case Outcome:   return ListColumnDef(Tr("Result"), 200);
+        case Time:      return ListColumnDef(Tr("Time"), 80, TextAlignment::Right);
         default:        return ListColumnDef("", 80);
     }
 }
@@ -443,9 +443,9 @@ ListDataValue LogModel::GetData(const ListIndex& index, ListDataRole role) const
         std::string tip = entry->sql;
         if (tip.size() > kTooltipChars) tip = CellText(UltraDbValue(tip), kTooltipChars);
         if (entry->boundValues > 0)
-            tip += "\n\n" + std::to_string(entry->boundValues) +
-                   (entry->boundValues == 1 ? " value bound (not shown)" : " values bound (not shown)");
-        if (entry->inTransaction) tip += "\nIn a transaction.";
+            tip += "\n\n" + TrN("{n} value bound (not shown)", "{n} values bound (not shown)",
+                                 static_cast<long long>(entry->boundValues));
+        if (entry->inTransaction) tip += "\n" + Tr("In a transaction.");
         if (!entry->ok) tip += "\n\n" + entry->message;
         return tip;
     }
@@ -454,7 +454,8 @@ ListDataValue LogModel::GetData(const ListIndex& index, ListDataRole role) const
         case Time:      return LogTime(*entry);
         case Where:     return where_ ? where_(entry->connection) : entry->connection;
         case Took:      return LogDuration(*entry);
-        case Result:    return entry->ok ? LogOutcome(*entry) : "failed: " + CellText(UltraDbValue(entry->message), 80);
+        case Result:
+            return entry->ok ? LogOutcome(*entry) : TrF("failed: {0}", CellText(UltraDbValue(entry->message), 80));
         case Statement: return CellText(UltraDbValue(entry->sql), 300);
         default:        return {};
     }
@@ -462,11 +463,11 @@ ListDataValue LogModel::GetData(const ListIndex& index, ListDataRole role) const
 
 ListColumnDef LogModel::GetColumnDef(int column) const {
     switch (column) {
-        case Time:      return ListColumnDef("Time", 112);
-        case Where:     return ListColumnDef("Connection", 160);
-        case Took:      return ListColumnDef("Took", 64, TextAlignment::Right);
-        case Result:    return ListColumnDef("Result", 140);
-        case Statement: return ListColumnDef("Statement", 560);
+        case Time:      return ListColumnDef(Tr("Time"), 112);
+        case Where:     return ListColumnDef(Tr("Connection"), 160);
+        case Took:      return ListColumnDef(Tr("Took"), 64, TextAlignment::Right);
+        case Result:    return ListColumnDef(Tr("Result"), 140);
+        case Statement: return ListColumnDef(Tr("Statement"), 560);
         default:        return ListColumnDef("", 80);
     }
 }
@@ -498,12 +499,11 @@ const LogEntry* LogModel::At(int row) const {
 ListDataValue SearchHitModel::GetData(const ListIndex& index, ListDataRole role) const {
     const SearchHit* hit = At(index.row);
     if (!hit) return {};
-    if (role == ListDataRole::ToolTipRole) return std::string("Double-click: open ") + hit->table +
-                                                  " showing only these rows";
+    if (role == ListDataRole::ToolTipRole) return TrF("Double-click: open {0} showing only these rows", hit->table);
     if (role == ListDataRole::SortRole && index.column == RowsField) return static_cast<float>(hit->rows);
     if (role != ListDataRole::DisplayRole) return {};
     switch (index.column) {
-        case TableField:  return hit->kind == UltraDbObjectKind::Table ? hit->table : hit->table + " (view)";
+        case TableField:  return hit->kind == UltraDbObjectKind::Table ? hit->table : TrF("{0} (view)", hit->table);
         case ColumnField: return hit->column;
         case RowsField:   return std::to_string(hit->rows);
         default:     return {};
@@ -512,9 +512,9 @@ ListDataValue SearchHitModel::GetData(const ListIndex& index, ListDataRole role)
 
 ListColumnDef SearchHitModel::GetColumnDef(int column) const {
     switch (column) {
-        case TableField:  return ListColumnDef("Table", 220);
-        case ColumnField: return ListColumnDef("Column", 200);
-        case RowsField:   return ListColumnDef("Rows", 80, TextAlignment::Right);
+        case TableField:  return ListColumnDef(Tr("Table"), 220);
+        case ColumnField: return ListColumnDef(Tr("Column"), 200);
+        case RowsField:   return ListColumnDef(Tr("Rows"), 80, TextAlignment::Right);
         default:     return ListColumnDef("", 80);
     }
 }
@@ -542,8 +542,8 @@ ListDataValue RoutineModel::GetData(const ListIndex& index, ListDataRole role) c
     if (!routine) return {};
     const bool trigger = routine->kind == RoutineInfo::Kind::Trigger;
     if (role == ListDataRole::ToolTipRole)
-        return routine->definition.empty() ? std::string("The server shows no statement for an aggregate")
-                                           : std::string("Double-click: edit it in the SQL tab");
+        return routine->definition.empty() ? Tr("The server shows no statement for an aggregate")
+                                           : Tr("Double-click: edit it in the SQL tab");
     if (role != ListDataRole::DisplayRole) return {};
     switch (index.column) {
         case KindField:     return std::string(RoutineKindText(routine->kind));
@@ -557,11 +557,11 @@ ListDataValue RoutineModel::GetData(const ListIndex& index, ListDataRole role) c
 
 ListColumnDef RoutineModel::GetColumnDef(int column) const {
     switch (column) {
-        case KindField:     return ListColumnDef("Kind", 110);
-        case NameField:     return ListColumnDef("Name", 180);
-        case OnField:       return ListColumnDef("Table / arguments", 200);
-        case ReturnsField:  return ListColumnDef("Returns", 110);
-        case LanguageField: return ListColumnDef("Language", 80);
+        case KindField:     return ListColumnDef(Tr("Kind"), 110);
+        case NameField:     return ListColumnDef(Tr("Name"), 180);
+        case OnField:       return ListColumnDef(Tr("Table / arguments"), 200);
+        case ReturnsField:  return ListColumnDef(Tr("Returns"), 110);
+        case LanguageField: return ListColumnDef(Tr("Language"), 80);
         default:            return ListColumnDef("", 80);
     }
 }
@@ -591,7 +591,7 @@ ListDataValue DocumentModel::GetData(const ListIndex& index, ListDataRole role) 
 ListColumnDef DocumentModel::GetColumnDef(int column) const {
     switch (column) {
         case IdField:       return ListColumnDef("_id", 230);
-        case DocumentField: return ListColumnDef("Document", 600);
+        case DocumentField: return ListColumnDef(Tr("Document"), 600);
         default:            return ListColumnDef("", 80);
     }
 }

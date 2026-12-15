@@ -14,6 +14,7 @@
 //                journal mode, encoding, auto-vacuum, user_version,
 //                application_id, foreign_keys, the library's version.
 // Every view is a result set the window shows in a grid.
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - Monitor, the server's status for its charts
 // Version: 0.2.0 - the server engines through UltraDatabase 0.5.0; MySQL / MariaDB
 // Version: 0.1.0
@@ -32,9 +33,10 @@ namespace UltraDBAdmin {
 
 enum class ServerView { Sessions, Monitor, Settings, Sizes, FileInfo };
 
-// The views an engine has, in the order the tab offers them.
+// The views an engine has, in the order the tab offers them, and a view's
+// name as the tab's dropdown shows it, in the person's language.
 std::vector<ServerView> ServerViews(SqlEngine engine);
-const char* ServerViewText(ServerView view);
+std::string ServerViewText(ServerView view);
 
 // One view's rows. `schema` picks the tables Sizes lists; `filter` narrows
 // Settings (any case, name or description). Call it on a worker.
