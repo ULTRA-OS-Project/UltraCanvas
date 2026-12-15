@@ -11,6 +11,7 @@
 // a wrongly shaped addProxy parses and adds nothing: a proxy told before the
 // parameters is the one in use after them, and can be listed, replaced,
 // turned off and removed.
+// Version: 0.1.8 - a photo with its width and height
 // Version: 0.1.7 - addProxy before the parameters, getProxies, disableProxy, removeProxy, setNetworkType
 // Version: 0.1.6 - getSupergroupMembers
 // Version: 0.1.5 - the group requests: setChatTitle, addChatMembers, setChatMemberStatus, leaveChat,
@@ -20,7 +21,7 @@
 // Version: 0.1.2 - requestQrCodeAuthentication
 // Version: 0.1.1 - the fetched libtdjson by default
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -189,6 +190,7 @@ void TestRequests() {
         {"sendMessage", Request::SendText(777000, "hello", 0)},
         {"sendMessage (reply)", Request::SendText(777000, "hello", 1048576)},
         {"sendMessage (photo)", Request::SendPhoto(777000, "/tmp/picture.jpg", "a caption", 0)},
+        {"sendMessage (photo with its size)", Request::SendPhoto(777000, "/tmp/picture.jpg", "a caption", 0, 2560, 1920)},
         {"sendMessage (video)", Request::SendVideo(777000, "/tmp/clip.mp4", "", 1048576)},
         {"sendMessage (video with a preview)", Request::SendVideo(777000, "/tmp/clip.mp4", "", 0, Request::Thumbnail{"/tmp/clip.jpg", 320, 180})},
         {"sendMessage (document with a preview)", Request::SendDocument(777000, "/tmp/notes.pdf", "", 0, Request::Thumbnail{"/tmp/notes.jpg", 200, 260})},

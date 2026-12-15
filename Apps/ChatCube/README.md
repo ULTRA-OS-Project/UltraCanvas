@@ -254,10 +254,16 @@ a back arrow. Building, packaging and what is not there yet:
    else, the open chat does) - each with a × to take it out again;
    Enter or the send button sends them to the open chat (every network but
    IRC; Mastodon takes pictures, videos and sound only), with what you typed as
-   the caption of the first picture or video. To Telegram a picture goes as
-   its own apps send one - a JPEG of at most 2560 pixels a side, so a
-   camera's 14 MB picture is taken - and, should Telegram still not take it
-   as a photo, as a file, which it shows with its picture all the same. A photo shows as its picture,
+   the caption of the first picture or video. A picture goes as an
+   optimized copy - a JPEG of at most 2560 pixels a side, so a camera's 14 MB
+   picture is less than 1 MB and arrives in a moment; your own file is never
+   changed, and a picture the copy would not make smaller goes as it is.
+   *Settings > Handling > Transfer images* has it asked each time instead
+   (with the size of the original and of the copy, and *Send optimized*,
+   *Send original*, *Cancel*), or always sends the original file. To Telegram
+   the original goes as a file, since Telegram compresses every photo again;
+   and should Telegram not take an optimized picture as a photo, it goes as a
+   file by itself, shown with its picture all the same. A photo shows as its picture,
    a video as its preview under a play mark with its length, a file as its
    name and size - an SVG drawing, which goes as a file, with its picture
    over them, as a photo; a click on a picture opens it full size, on a
@@ -370,6 +376,9 @@ a back arrow. Building, packaging and what is not there yet:
    "(3) ChatCube" - everywhere). Nothing is announced during a call (one
    ringing too) - the count goes up quietly - nor for a muted chat, whose
    messages are not counted on the taskbar or in the title either.
+   *Handling > Transfer images*: whether a picture is sent as an optimized
+   copy without asking (the default), after asking with both sizes shown, or
+   always as the original file.
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are

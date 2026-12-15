@@ -1,5 +1,7 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.9 - SendImage follows UltraIMSendOptions::picture: the original as a file (Telegram
+//                  compresses every photo again), a picture the application prepared as the photo it is
 // Version: 0.2.8 - SendImage sends what Telegram takes as a photo: a JPEG of at most 2560 pixels a side
 //                  from the application's preview maker (the picture itself when it is a small JPEG or
 //                  PNG), with its size; an animation, or a shape of more than 20 to 1, as a file; and a
@@ -2636,8 +2638,11 @@ UltraIMResult TelegramProvider::SendImage(const std::string& conversationId, con
     const int64_t replyTo = ToId(options.replyToMessageId);
     const std::string ext = LowerExtensionOf(localPath);
     // An animation is no photo (Telegram would keep its first picture, or
-    // none): as a file, which its apps play.
-    if (ext == ".gif") return SendContent(conversationId, PictureAsDocument(chatId, localPath, caption, replyTo), options);
+    // none): as a file, which its apps play. So is the original the person
+    // asked to be sent as it is: Telegram compresses every photo again, and
+    // a file is what its own apps send "without compression".
+    if (ext == ".gif" || options.picture == UltraIMPictureHandling::Original)
+        return SendContent(conversationId, PictureAsDocument(chatId, localPath, caption, replyTo), options);
 
     // Telegram takes as a photo at most 10 MB, a width and height of 10000
     // together, a shape of 20 to 1, and a JPEG or PNG - and refuses the rest
@@ -2647,7 +2652,11 @@ UltraIMResult TelegramProvider::SendImage(const std::string& conversationId, con
     // as it is but a JPEG of moderate size, and so does this, through the
     // application's preview maker (which reads every format the build does).
     int width = 0, height = 0;
-    std::string photo = UltraIM_MakePreview(localPath, "image/jpeg", kPhotoSendSide, width, height);
+    // (What the application prepared itself goes as it is: a second JPEG
+    // of a JPEG only costs it.)
+    std::string photo;
+    if (options.picture != UltraIMPictureHandling::Prepared)
+        photo = UltraIM_MakePreview(localPath, "image/jpeg", kPhotoSendSide, width, height);
     if (!photo.empty() && width > 0 && height > 0) {
         // A strip Telegram takes as no photo: a file from the start.
         if (width > 20 * height || height > 20 * width)
@@ -2660,7 +2669,8 @@ UltraIMResult TelegramProvider::SendImage(const std::string& conversationId, con
             static_cast<int64_t>(bytes) <= kPhotoKeepBytes)
             photo = localPath;
     } else {
-        // No maker, or a picture it cannot read: as it is, as before.
+        // Prepared by the application; or no maker, or a picture it cannot
+        // read: as it is.
         photo = localPath;
         width = height = 0;
     }

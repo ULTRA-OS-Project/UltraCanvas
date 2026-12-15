@@ -241,7 +241,14 @@ file - and says so with a `MessageUpdate` carrying the same message with
 video, a file or a voice note to disk, answers through the callback with the
 attachment (`localPath`, `isDownloaded`) - at once when it is there already -
 and raises the `MessageUpdate` for everyone else listening. Sending:
-`UltraIM_SendImage(provider, conversation, path, caption)`,
+`UltraIM_SendImage(provider, conversation, path, caption)` - whose
+`UltraIMSendOptions::picture` (`UltraIMPictureHandling`) says what may
+happen to the picture on its way: `Automatic` (the default: the provider
+makes of it what its network takes, where that is needed), `Prepared` (the
+application already made the copy it wants sent - it goes as the picture it
+is, not prepared a second time) or `Original` (the person's own file, byte
+for byte; where a network compresses every photo again, as Telegram does,
+it goes as a file instead) -,
 `UltraIM_SendVideo(..., caption)` and `UltraIM_SendFile(...)` take a local
 file; the provider's `ImageMessages` and `FileTransfer` capabilities say
 which it takes, the optimistic row and the `MessageDelivered` events work as

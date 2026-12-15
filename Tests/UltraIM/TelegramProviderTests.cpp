@@ -14,6 +14,7 @@
 // the ones no longer used taken out of TDLib's database; a kind TDLib has
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
+// Version: 0.1.12 - UltraIMSendOptions::picture: the original goes as a file, a prepared picture as it is
 // Version: 0.1.11 - pictures as Telegram takes them: the JPEG the application makes of a camera's picture
 //                   with its size, a small PNG as it is, a strip and an animation as files, and a photo
 //                   Telegram refuses (at once, or after the message was made) sent as a file instead
@@ -949,8 +950,37 @@ void TestTelegram() {
                        e.message.attachment.fileName == name;
             }));
         }
-        // A file Telegram refuses as well is reported, with its words.
         CHECK(refusePhotos("", 0));
+
+        // What the application says about the picture (UltraIMSendOptions::
+        // picture). The original, byte for byte: a file, since Telegram
+        // compresses every photo again.
+        {
+            const std::string file = WriteFile(base, "camera-original.jpg");
+            UltraIMSendOptions o;
+            o.clientMessageId = "pic-original";
+            o.picture = UltraIMPictureHandling::Original;
+            CHECK(alice->SendImage(toCarol, file, "the original", o));
+            CHECK(echoOf("pic-original", echo));
+            CHECK(echo.message.type == UltraIMMessageType::File && echo.message.attachment.localPath == file);
+            CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageReceive && e.message.type == UltraIMMessageType::File &&
+                       e.message.attachment.fileName == "camera-original.jpg";
+            }));
+        }
+        // One the application prepared itself: the photo it is, not made a
+        // second time (the maker would call this one "camera" and scale it).
+        {
+            const std::string file = WriteFile(base, "camera-prepared.jpg");
+            UltraIMSendOptions o;
+            o.clientMessageId = "pic-prepared";
+            o.picture = UltraIMPictureHandling::Prepared;
+            CHECK(alice->SendImage(toCarol, file, "prepared", o));
+            CHECK(echoOf("pic-prepared", echo));
+            CHECK(echo.message.type == UltraIMMessageType::Image && echo.message.attachment.localPath == file);
+            CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "prepared"); }, &atCarol));
+            CHECK(atCarol.message.type == UltraIMMessageType::Image);
+        }
         UltraIM_SetPreviewMaker(UltraIMPreviewMaker());
     }
 
