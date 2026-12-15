@@ -3,6 +3,10 @@
   "@translated-by": "machine draft 2026-11-05, reviewed by -",
   "\"The Windows desktop\", or \"Switch back to the Windows desktop\" on the desktop's settings button, brings Explorer back at once. If the desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", UltraDesktop --restore-desktop.": "\"A área de trabalho do Windows\", ou \"Voltar para a área de trabalho do Windows\" no botão de configurações da área de trabalho, traz o Explorer de volta imediatamente. Se a área de trabalho deixar de responder: Ctrl+Shift+Esc, \"Executar nova tarefa\", UltraDesktop --restore-desktop.",
   "\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button.": "\"ultrafiler\": o UltraFiler mostra seu disco RAM ou oferece criar um. Uma pasta: essa pasta é aberta. Vazio: sem botão de disco RAM.",
+  "1 application": {
+    "one": "{n} aplicativo",
+    "other": "{n} aplicativos"
+  },
   "A choice": "Uma opção",
   "A device with a certificate a certificate authority vouches for is never listed: it is checked the ordinary way.": "Um dispositivo com um certificado garantido por uma autoridade certificadora nunca é listado: ele é verificado da forma normal.",
   "A field": "Um campo",
@@ -30,12 +34,16 @@
   "Blue and orange while data moves": "Azul e laranja durante o tráfego",
   "Browse...": "Procurar...",
   "Button": "Botão",
+  "Card headings": "Títulos dos cartões",
+  "Card style": "Estilo dos cartões",
+  "Card style and Card headings: how the cards show a split category - its sub-categories side by side under their names, or each in a box of its own - and how large the category's name is on its card. The settings button at the Apps window's top right opens this page.": "Estilo dos cartões e Títulos dos cartões: como os cartões mostram uma categoria dividida - as subcategorias lado a lado sob seus nomes, ou cada uma em uma caixa própria - e o tamanho do nome da categoria em seu cartão. O botão de configurações no canto superior direito da janela de aplicativos abre esta página.",
   "Cards": "Cartões",
   "Celsius, km/h": "Celsius, km/h",
   "Changes are saved at once - a text field when you leave it or press Return - and a running desktop takes them over within a second.": "As alterações são salvas imediatamente - um campo de texto, quando você sai dele ou pressiona Enter - e uma área de trabalho em execução as adota em um segundo.",
   "Changes are saved at once, and a running desktop takes them over within a second - an open Apps window too.": "As alterações são salvas imediatamente, e uma área de trabalho em execução as adota em um segundo - uma janela de aplicativos aberta também.",
   "Choose a wallpaper": "Escolha um papel de parede",
   "Choose for each application whether it shares the common folder (Global) or keeps its own (Individual):": "Escolha, para cada aplicativo, se ele compartilha a pasta comum (Global) ou mantém a sua própria (Individual):",
+  "Classic": "Clássico",
   "Click starts": "Um clique inicia",
   "Colour: Noto Color Emoji, the same pictures on every computer.": "Em cores: Noto Color Emoji, as mesmas imagens em todos os computadores.",
   "Contrast:": "Contraste:",
@@ -127,6 +135,8 @@
   "Registered for this Windows account:": "Registrados para esta conta do Windows:",
   "Registrations": "Registros",
   "Remove all": "Remover todos",
+  "Removed apps": "Aplicativos removidos",
+  "Removed apps: the applications you removed from the Apps window with its right-click menu - they stay installed. Show them again lists them all again. An application you dropped on the Apps window is added to it; removing it lets it go.": "Aplicativos removidos: os aplicativos que você removeu da janela de aplicativos pelo menu de contexto dela - eles continuam instalados. \"Mostrar novamente\" volta a listar todos. Um aplicativo que você soltou na janela de aplicativos é adicionado a ela; se você o remover, ele simplesmente sai da janela.",
   "Removed {n} registration.": {
     "one": "{n} registro removido.",
     "other": "{n} registros removidos."
@@ -147,12 +157,14 @@
   "Settings file: {0}": "Arquivo de configurações: {0}",
   "Share prices": "Cotações",
   "Show the weather beside the clock": "Mostrar o clima ao lado do relógio",
+  "Show them again": "Mostrar novamente",
   "Small": "Pequeno",
   "Source": "Origem",
   "Start with the desktop": "Iniciar com a área de trabalho",
   "Sticker board (Unsorted)": "Quadro de adesivos (Não classificados)",
   "Sticker board cards": "Cartões do quadro de adesivos",
   "Sub-categories": "Subcategorias",
+  "Sub-categories in boxes": "Subcategorias em caixas",
   "Suspend on battery after": "Suspender na bateria após",
   "Suspend on mains power after": "Suspender na tomada após",
   "System follows the computer: Windows' and macOS' light or dark mode and accent, the desktop's theme and fonts on Linux. A choice here is for every UltraCanvas application and comes before the computer's.": "\"Sistema\" segue o computador: o modo claro ou escuro e a cor de destaque do Windows e do macOS, o tema e as fontes da área de trabalho no Linux. Uma escolha feita aqui vale para todos os aplicativos UltraCanvas e tem prioridade sobre a do computador.",
@@ -161,6 +173,7 @@
   "Text scale:": "Escala do texto:",
   "The application itself": "O próprio aplicativo",
   "The Apps window sorts the applications into Office, Internet, Graphics, Video, Audio, CAD, Games, Tools and System, after the ones started last (Recent) and the ULTRA OS app suite. A category with more applications than the Sub-categories choice is split into its kinds - Web browsers, Painting, Board games. Apps window shows them as group boxes, with your taskbar's pins first, as a card per category, or as a tree beside a list; the switch at the window's top left changes it too.": "A janela de aplicativos organiza os aplicativos em Escritório, Internet, Gráficos, Vídeo, Áudio, CAD, Jogos, Ferramentas e Sistema, depois dos iniciados por último (Recentes) e do pacote de aplicativos do ULTRA OS. Uma categoria com mais aplicativos do que o definido em \"Subcategorias\" é dividida em seus tipos - Navegadores, Pintura, Jogos de tabuleiro. \"Janela de aplicativos\" os mostra como caixas de grupo, com os fixados na sua barra de tarefas primeiro, como um cartão por categoria ou como uma árvore ao lado de uma lista; o seletor no canto superior esquerdo da janela também muda isso.",
+  "The cards on the board - the news feeds and the share symbols - are chosen on the board itself: Add widget, then Feed or Symbols on the card.": "Os cartões do painel - os feeds de notícias e os símbolos das ações - são escolhidos no próprio painel: Adicionar widget e, depois, Feed ou Símbolos no cartão.",
   "The icons at the foot of the desktop's right bar. Untick one and it leaves the bar; the desktop takes the change over within a second.": "Os ícones na parte inferior da barra direita da área de trabalho. Desmarque um e ele sai da barra; a área de trabalho adota a alteração em um segundo.",
   "The key is kept encrypted in a vault beside the desktop's settings, never in the settings file, and it is sent only to Finnhub.": "A chave é guardada criptografada em um cofre ao lado das configurações da área de trabalho, nunca no arquivo de configurações, e é enviada somente ao Finnhub.",
   "The key was not saved: {0}": "A chave não foi salva: {0}",
@@ -216,5 +229,6 @@
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "As cotações do Yahoo Finance chegam por um endereço que o Yahoo não documenta, então ele pode mudar ou recusar solicitações. A API de cotações do Finnhub é documentada e gratuita para ações dos EUA com uma chave de finnhub.io (cadastre-se e copie a chave de API). Com uma chave salva, cada origem substitui a outra quando ela falha.",
   "Yellow dot while data moves": "Ponto amarelo durante o tráfego",
   "Your name, for the catalogues you edit": "Seu nome, para os catálogos que você editar",
-  "{0} found: choose one": "{0} encontrados: escolha um"
+  "{0} found: choose one": "{0} encontrados: escolha um",
+  "{0} px": "{0} px"
 }
