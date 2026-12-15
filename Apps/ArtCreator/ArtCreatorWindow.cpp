@@ -4267,29 +4267,33 @@ void ArtCreatorWindow::BuildIconPanel() {
         if (!row->GetChildren().empty())
             iconSizeBox = std::dynamic_pointer_cast<UltraCanvasDropdown>(row->GetChildren().back());
 
-    // grid, snapping, marks: one row
-    auto toggles = std::make_shared<UltraCanvasContainer>("ac-icon-toggles", 0, 0, 0, 24);
-    toggles->layout.SetFlexRow().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    // grid, snapping, marks: one row where the three fit, and onto a second
+    // line where they do not. Each box is as wide as its own text: at widths
+    // fixed for the English words, the German ones were cut off ("Raste",
+    // "Ausric", "Weiche mar").
+    auto toggles = std::make_shared<UltraCanvasContainer>("ac-icon-toggles", 0, 0, 0, 0);
+    toggles->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(4)
+                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     toggles->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto toggle = [&](const std::string& id, const std::string& label, float width, bool on,
+    auto toggle = [&](const std::string& id, const std::string& label, bool on,
                       const std::string& tip, std::function<void(bool)> changed) {
-        auto cb = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, width, 24, label);
+        auto cb = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 0, 24, label);
         cb->SetChecked(on);
         cb->SetTooltip(tip);
         cb->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         cb->onStateChanged = [changed](CheckedState, CheckedState n) { changed(n == CheckedState::Checked); };
         toggles->AddChild(cb);
     };
-    toggle("ac-icon-grid", Tr("Grid"), 62, iconGrid, Tr("Show the icon's pixel grid on the page"), [this](bool on) {
+    toggle("ac-icon-grid", Tr("Grid"), iconGrid, Tr("Show the icon's pixel grid on the page"), [this](bool on) {
         iconGrid = on;
         VectorGridSpec g = canvas->GetGrid();
         g.visible = on;
         canvas->SetGrid(g);
     });
-    toggle("ac-icon-snap", Tr("Snap"), 64, iconSnap,
+    toggle("ac-icon-snap", Tr("Snap"), iconSnap,
            Tr("Snap the pointer to the pixel grid: lines an odd number of pixels wide to pixel centres, "
               "the rest to pixel edges"), [this](bool on) { iconSnap = on; });
-    toggle("ac-icon-soft", Tr("Mark soft"), 110, iconMarkSoft,
+    toggle("ac-icon-soft", Tr("Mark soft"), iconMarkSoft,
            Tr("Mark the pixels the drawing only partly covers, on the page"), [this](bool on) { iconMarkSoft = on; canvas->Refresh(); });
     iconPanel->AddChild(toggles);
     AddButtonRow(*iconPanel, "ac-icon-snapnow", {{Tr("Snap to Pixels"), [this]() { CmdSnapToPixels(); }}});
