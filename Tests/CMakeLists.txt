@@ -7400,6 +7400,28 @@ else()
     message(STATUS "  DialogStackingTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
+# ===== DIALOG FOOTER WIDTH TEST =====
+# A dialog is as wide as its row of buttons needs: five buttons, or four in
+# German or Finnish, widen a dialog configured narrower, and the width sticks
+# through the height step and the next render. Skips without DISPLAY.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
+    message(STATUS "  Building DialogFooterWidthTest...")
+    add_executable(DialogFooterWidthTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DialogFooterWidthTest.cpp
+    )
+    target_include_directories(DialogFooterWidthTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DialogFooterWidthTest PRIVATE cxx_std_20)
+    target_link_libraries(DialogFooterWidthTest PRIVATE UltraCanvas)
+    set_target_properties(DialogFooterWidthTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DialogFooterWidthTest COMMAND DialogFooterWidthTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DialogFooterWidthTest")
+else()
+    message(STATUS "  DialogFooterWidthTest skipped (UltraCanvas target not present, or not X11)")
+endif()
+
 # ===== WINDOW CURRENT DESKTOP TEST =====
 # A window asked to come forward (RaiseAndFocus) asks first to be moved to
 # the virtual desktop in view, with the window it belongs to, and says where
