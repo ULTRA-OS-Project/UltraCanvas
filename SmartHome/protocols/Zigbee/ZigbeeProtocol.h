@@ -123,6 +123,30 @@ struct ZigbeeAttributeValue {
 };
 
 /**
+ * @brief One entry of a neighbour table: a device the table's owner hears
+ */
+struct ZigbeeNeighbor {
+    std::string DeviceId;        ///< "coordinator", or zigbee_<IEEE>
+    uint16_t NwkAddress = 0;
+    uint64_t IeeeAddress = 0;
+    ZigbeeDeviceType Type = ZigbeeDeviceType::Unknown;
+    uint8_t Relationship = 3;    ///< 0 the owner's parent, 1 its child, 2 sibling, 3 none, 4 previous child
+    uint8_t Depth = 0;           ///< hops from the coordinator (0xFF unknown)
+    uint8_t Lqi = 0;             ///< how well the owner hears it, 0-255
+};
+
+/**
+ * @brief One entry of a routing table: where the owner sends a destination's traffic
+ */
+struct ZigbeeRoute {
+    std::string Destination;     ///< device id, or "0x1234" for an address it does not know
+    std::string NextHop;
+    uint16_t DestinationNwk = 0;
+    uint16_t NextHopNwk = 0;
+    uint8_t RouteStatus = 0;     ///< 0 active, 1 discovery underway, 2 discovery failed, 3 inactive
+};
+
+/**
  * @brief Zigbee protocol implementation
  * 
  * Implements the Zigbee 3.0 protocol for smart home device communication.
@@ -298,7 +322,16 @@ public:
     
     // Coordinator functions
     bool IsCoordinator() const;
+    // The code printed on a device (6, 8, 12 or 16 bytes and its CRC): the
+    // trust centre derives the device's link key from it and lets it join
+    // with that key the next time the network opens (or now, if it is open).
+    // False for a code whose length or CRC is wrong.
     bool SetInstallCode(const std::string& ieeeAddress, const std::vector<uint8_t>& installCode);
+    // A device's commissioning text or QR code ("Z:<EUI-64>$I:<code>...",
+    // or the EUI-64 and the code written out): its install code is set and
+    // the network opens for it.
+    bool CommissionWithCode(const std::string& setupCode) override;
+    bool CommissionWithQR(const std::string& qrPayload) override;
     
     // Green Power
     bool EnableGreenPowerProxy(bool enable);
@@ -308,7 +341,17 @@ public:
     // Diagnostics
     uint8_t GetLqi(const std::string& deviceId) const;
     int8_t GetRssi(const std::string& deviceId) const;
+    // The mesh as the routers see it. RefreshTopology reads the
+    // coordinator's neighbour and routing tables from the stick and every
+    // router's with Mgmt_Lqi_req / Mgmt_Rtg_req; it blocks while they answer
+    // and is false when nothing could be read. GetTopology then gives each
+    // node its parent, depth, neighbours and link quality.
+    bool RefreshTopology();
+    std::vector<ZigbeeNeighbor> GetNeighbors(const std::string& deviceId) const;   // "coordinator" too
+    std::vector<ZigbeeRoute> GetRoutes(const std::string& deviceId) const;
+    // Every link read, as (whose table, the neighbour), device ids.
     std::vector<std::pair<std::string, std::string>> GetNeighborTable() const;
+    // The coordinator's routes, as (destination, next hop).
     std::vector<std::pair<std::string, std::string>> GetRoutingTable() const;
 
     // ===== DEVICE STATE =====
@@ -481,6 +524,17 @@ private:
         std::vector<ZigbeeAttributeValue> ExtensionFields;
     };
     std::map<uint32_t, SceneEntry> scenes;  // (groupId << 8 | sceneId) -> scene
+
+    // Install-code link keys for devices that have not joined yet.
+    std::mutex installCodeMutex;
+    std::map<uint64_t, std::array<uint8_t, 16>> installCodeKeys;
+    void InstallPendingLinkKeys();
+
+    // The tables RefreshTopology read, by their owner's device id.
+    mutable std::mutex topologyMutex;
+    std::map<std::string, std::vector<ZigbeeNeighbor>> neighborTables;
+    std::map<std::string, std::vector<ZigbeeRoute>> routeTables;
+    std::string DeviceIdForNwk(uint16_t nwk) const;
     
     // Bindings
     std::map<std::string, std::vector<ZigbeeBinding>> deviceBindings;

@@ -98,9 +98,14 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
         list(APPEND SMARTHOME_SOURCES
              protocols/Zigbee/ZigbeeProtocolState.cpp
              protocols/Zigbee/ZigbeeDevices.cpp
+             protocols/Zigbee/ZigbeeInstallCode.cpp
              protocols/Zigbee/ezsp/AshCodec.cpp
              protocols/Zigbee/ezsp/EzspFrame.cpp
              protocols/Zigbee/ezsp/AshTransport.cpp)
+        # Install codes hash to link keys with AES-128 (Matter's in-tree crypto).
+        if(NOT "protocols/Matter/stack/MatterCrypto.cpp" IN_LIST SMARTHOME_SOURCES)
+            list(APPEND SMARTHOME_SOURCES protocols/Matter/stack/MatterCrypto.cpp)
+        endif()
     endif()
     if(_sh_proto STREQUAL "KNX")
         list(APPEND SMARTHOME_SOURCES
@@ -204,8 +209,13 @@ foreach(_sh_proto ${_sh_backends})
         endif()
     endif()
     if(_sh_proto STREQUAL "Zigbee")
-        # Selects the EZSP half of the backend's #ifdef pairs.
+        # Selects the EZSP half of the backend's #ifdef pairs; MatterCrypto.h
+        # for the install-code hash.
         target_compile_definitions(SmartHome PRIVATE ULTRACANVAS_WITH_EZSP=1)
+        target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack)
+        if(WIN32)
+            target_link_libraries(SmartHome PUBLIC bcrypt)   # MatterCrypto's random numbers
+        endif()
     endif()
     target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/${_sh_proto})
 endforeach()

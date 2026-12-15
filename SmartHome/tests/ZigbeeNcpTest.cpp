@@ -5,18 +5,22 @@
 // colour light and a battery door sensor), their interviews, the bindings,
 // reporting and IAS enrolment the coordinator sets up, state read through
 // the device objects, commands and the reports they cause, a report a
-// device sends on its own, and a restart that brings the devices back from
-// the saved list without an interview. The first part checks how ZCL values
-// are read as numbers. A pseudo terminal is POSIX, so on Windows only that
-// first part runs.
+// device sends on its own, install-code keys, scenes stored on a group, the
+// mesh's neighbour and routing tables, and a restart that brings the devices
+// back from the saved list without an interview. The first part checks how
+// ZCL values are read as numbers, the install-code hash against its published
+// vector, and the table decoders. A pseudo terminal is POSIX, so on Windows
+// only that first part runs.
 //
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"
 #include "ZigbeeProtocol.h"
+#include "ZigbeeInstallCode.h"
 #include "AshCodec.h"
 #include "EzspFrame.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -93,6 +97,55 @@ static void ValueTests() {
     Check(ZigbeeProtocol::ZclNumber(Value(0x39, {0x00, 0x00, 0xC0, 0x3F}), n) && n == 1.5, "single 1.5");
     Check(!ZigbeeProtocol::ZclNumber(Value(0x42, {0x02, 'h', 'i'}), n), "a string is not a number");
     Check(!ZigbeeProtocol::ZclNumber(Value(0x21, {0x01}), n), "a short uint16 is not read");
+
+    // ----- install codes (the vector Silicon Labs publishes in AN1089) -----
+    {
+        namespace IC = ZigbeeInstallCode;
+        const char* check = "123456789";
+        Check(IC::Crc(reinterpret_cast<const uint8_t*>(check), 9) == 0x906E, "CRC-16/X-25 check value 906E");
+        const Bytes code = IC::ParseHex("83FED340-7A939723-A5C639B2-6916D505 C3B5");
+        Check(IC::IsValid(code), "the published 16-byte code and its CRC C3B5 check out");
+        const auto key = IC::LinkKey(code);
+        const Bytes expected = IC::ParseHex("66B6900981E1EE3CA4206B6B861C02BB");
+        Check(Bytes(key.begin(), key.end()) == expected, "its link key is 66B69009 81E1EE3C A4206B6B 861C02BB");
+        Bytes broken = code;
+        broken.back() ^= 0x01;
+        Check(!IC::IsValid(broken) && !IC::IsValid(Bytes(code.begin(), code.end() - 1)),
+              "a wrong CRC or a wrong length is refused");
+        IC::Commissioning parsed;
+        Check(IC::ParseCommissioning("Z:00158D0000000003$I:83FED3407A939723A5C639B26916D505C3B5%G$M:1234", parsed) &&
+                  parsed.Eui64 == 0x00158D0000000003ull && parsed.Code == code,
+              "a Zigbee QR text: Z: the EUI-64, $I: the code");
+        Check(IC::ParseCommissioning("00158D0000000003 83FED3407A939723A5C639B26916D505C3B5", parsed) &&
+                  parsed.Eui64 == 0x00158D0000000003ull,
+              "the EUI-64 and the code written out");
+        Check(!IC::ParseCommissioning("Z:00158D00$I:1234", parsed), "a short QR text is refused");
+    }
+
+    // ----- Mgmt_Lqi_rsp and Mgmt_Rtg_rsp -----
+    {
+        Bytes lqi{0x07, 0x00, 0x05, 0x02, 0x01};
+        Ezsp::AppendU64(lqi, 0x1122334455667788ull);
+        Ezsp::AppendU64(lqi, 0x00158D0000000002ull);
+        lqi.insert(lqi.end(), {0x78, 0x56});
+        lqi.push_back(0x16);   // end device (2), receiver on when idle (1 << 2), its child (1 << 4)
+        lqi.push_back(0x02);
+        lqi.push_back(0x02);   // depth
+        lqi.push_back(0xB4);   // LQI 180
+        const auto r = Ezsp::Zdo::DecodeMgmtLqiRsp(lqi);
+        Check(r && r->Total == 5 && r->Start == 2 && r->Entries.size() == 1 && r->Entries[0].Nwk == 0x5678 &&
+                  r->Entries[0].DeviceType == 2 && r->Entries[0].Relationship == 1 && r->Entries[0].RxOnWhenIdle == 1 &&
+                  r->Entries[0].Depth == 2 && r->Entries[0].Lqi == 180,
+              "Mgmt_Lqi_rsp: entry 3 of 5, a child end device at depth 2, LQI 180");
+        lqi.pop_back();
+        Check(!Ezsp::Zdo::DecodeMgmtLqiRsp(lqi), "Mgmt_Lqi_rsp cut short is refused");
+        const auto rtg = Ezsp::Zdo::DecodeMgmtRtgRsp({0x08, 0x00, 0x01, 0x00, 0x01, 0x78, 0x56, 0x00, 0x34, 0x12});
+        Check(rtg && rtg->Entries.size() == 1 && rtg->Entries[0].Destination == 0x5678 &&
+                  rtg->Entries[0].NextHop == 0x1234 && rtg->Entries[0].RouteStatus == 0,
+              "Mgmt_Rtg_rsp: 0x5678 through 0x1234, active");
+        const auto refused = Ezsp::Zdo::DecodeMgmtLqiRsp({0x09, 0x84});
+        Check(refused && refused->StatusCode == 0x84 && refused->Entries.empty(), "a router that does not support it says so");
+    }
 }
 
 #if ZIGBEE_TEST_HAS_PTY
@@ -215,6 +268,17 @@ public:
     }
 
     int Resets() const { return resets; }
+
+    // What the host asked the stick to do besides talking to devices.
+    struct Multicast { uint16_t Group; uint16_t Cluster; Bytes Contents; };
+    std::vector<Multicast> Multicasts() {
+        std::lock_guard<std::mutex> lock(mutex);
+        return multicasts;
+    }
+    std::vector<std::pair<uint64_t, Bytes>> TransientKeys() {
+        std::lock_guard<std::mutex> lock(mutex);
+        return transientKeys;
+    }
 
 private:
     // ----- ASH -----
@@ -353,10 +417,43 @@ private:
             case Ezsp::kSendUnicast:
                 HandleUnicast(seq, params);
                 return;
-            case Ezsp::kSendBroadcast:
             case Ezsp::kSendMulticast:
+                // aps(11) hops radius tag length contents
+                if (auto aps = Ezsp::ReadApsFrame(params, 0); aps && params.size() >= 15) {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    multicasts.push_back({aps->GroupId, aps->ClusterId, Bytes(params.begin() + 15, params.end())});
+                }
                 Respond(seq, id, {0x00, 0x00});
                 return;
+            case Ezsp::kSendBroadcast:
+                Respond(seq, id, {0x00, 0x00});
+                return;
+            case Ezsp::kAddTransientLinkKey:
+                if (params.size() >= 24) {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    transientKeys.emplace_back(Ezsp::ReadU64(params, 0), Bytes(params.begin() + 8, params.begin() + 24));
+                }
+                Respond(seq, id, {0x00});
+                return;
+            case Ezsp::kNeighborCount:
+                Respond(seq, id, {0x01});
+                return;
+            case Ezsp::kGetNeighbor: {
+                // The light, heard well (LQI 220).
+                Bytes p{0x00};
+                Put16(p, 0x1234);
+                p.insert(p.end(), {220, 1, 1, 3});
+                Ezsp::AppendU64(p, 0x00158D0000000001ull);
+                Respond(seq, id, params.empty() || params[0] != 0 ? Bytes{0x01} : p);
+                return;
+            }
+            case Ezsp::kGetRouteTableEntry: {
+                const uint8_t index = params.empty() ? 0xFF : params[0];
+                if (index == 0) Respond(seq, id, {0x00, 0x78, 0x56, 0x34, 0x12, 0x00, 0x01, 0x00, 0x00});   // the sensor via the light
+                else if (index == 1) Respond(seq, id, {0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x03, 0x00, 0x00, 0x00});   // unused
+                else Respond(seq, id, {0x01});   // past the end
+                return;
+            }
             default:
                 Respond(seq, id, {0x00});   // configuration, policies, endpoint, keys
                 return;
@@ -437,6 +534,27 @@ private:
                     rsp.insert(rsp.end(), desc.begin(), desc.end());
                     break;
                 }
+                case Ezsp::Zdo::kMgmtLqiReq: {
+                    // The light's neighbours, one per page: the coordinator
+                    // (its parent) and the door sensor (its child).
+                    const uint8_t start = req.size() >= 2 ? req[1] : 0;
+                    rsp.insert(rsp.end(), {0x02, start, static_cast<uint8_t>(start < 2 ? 1 : 0)});
+                    if (start == 0) {
+                        Ezsp::AppendU64(rsp, kExtendedPanId);
+                        Ezsp::AppendU64(rsp, kCoordinatorIeee);
+                        Put16(rsp, 0x0000);
+                        rsp.insert(rsp.end(), {0x04, 0x02, 0x00, 230});
+                    } else if (start == 1) {
+                        Ezsp::AppendU64(rsp, kExtendedPanId);
+                        Ezsp::AppendU64(rsp, 0x00158D0000000002ull);
+                        Put16(rsp, 0x5678);
+                        rsp.insert(rsp.end(), {0x12, 0x02, 0x02, 180});
+                    }
+                    break;
+                }
+                case Ezsp::Zdo::kMgmtRtgReq:
+                    rsp.insert(rsp.end(), {0x01, 0x00, 0x01, 0x78, 0x56, 0x00, 0x78, 0x56});
+                    break;
                 case Ezsp::Zdo::kBindReq:
                 case Ezsp::Zdo::kUnbindReq:
                     // tsn srcIeee(8) srcEp cluster(2) mode dstIeee(8) dstEp
@@ -577,6 +695,8 @@ private:
     std::atomic<uint8_t> apsSequence{0};
     std::mutex mutex;
     std::map<uint16_t, FakeDevice> devices;
+    std::vector<Multicast> multicasts;
+    std::vector<std::pair<uint64_t, Bytes>> transientKeys;
 };
 
 // ===== THE DEVICES =====
@@ -746,6 +866,84 @@ static void BackendTests() {
             Check(!errors.empty() && errors.back().find("fly") != std::string::npos, "and the refusal says which");
         }
         Check(zb->GetPairedDevices().size() == 2, "two paired devices");
+
+        // ----- install codes -----
+        {
+            const Bytes code = ZigbeeInstallCode::ParseHex("83FED3407A939723A5C639B26916D505C3B5");
+            const Bytes key = ZigbeeInstallCode::ParseHex("66B6900981E1EE3CA4206B6B861C02BB");
+            Bytes wrong = code;
+            wrong[0] ^= 0xFF;
+            Check(!zb->SetInstallCode("00:15:8D:00:00:00:00:03", wrong), "an install code whose CRC is wrong is refused");
+            Check(zb->SetInstallCode("00:15:8D:00:00:00:00:03", code), "an install code for a device yet to join");
+            auto keyFor = [&](uint64_t ieee) {
+                for (const auto& [who, k] : ncp.TransientKeys())
+                    if (who == ieee && k == key) return true;
+                return false;
+            };
+            Check(!keyFor(0x00158D0000000003ull), "nothing goes to the stick while the network is closed");
+            Check(zb->PermitJoin(60) && keyFor(0x00158D0000000003ull),
+                  "opening the network gives the stick the device's link key, hashed from the code");
+            Check(zb->CommissionWithCode("Z:00158D0000000004$I:83FED3407A939723A5C639B26916D505C3B5") &&
+                      keyFor(0x00158D0000000004ull),
+                  "a QR text sets the key at once while the network is open");
+            Check(!zb->CommissionWithCode("not a code"), "a text that holds no install code is refused");
+            zb->PermitJoin(0);
+        }
+
+        // ----- scenes kept by the devices of a group -----
+        {
+            std::vector<ZigbeeAttributeValue> fields(2);
+            fields[0].ClusterId = 0x0006;
+            fields[0].DataType = 0x10;
+            fields[0].Value = {0x01};
+            fields[1].ClusterId = 0x0008;
+            fields[1].DataType = 0x20;
+            fields[1].Value = {0x80};
+            Check(zb->AddScene(0x0010, 3, "Evening", fields), "Add Scene is sent to group 0x0010");
+            auto last = [&]() { auto all = ncp.Multicasts(); return all.empty() ? FakeNcp::Multicast{} : all.back(); };
+            FakeNcp::Multicast sent = last();
+            const Bytes addScene{0x10, 0x00, 0x03, 0x00, 0x00, 7, 'E', 'v', 'e', 'n', 'i', 'n', 'g',
+                                 0x06, 0x00, 0x01, 0x01, 0x08, 0x00, 0x01, 0x80};
+            Check(sent.Group == 0x0010 && sent.Cluster == 0x0005 && sent.Contents.size() == 3 + addScene.size() &&
+                      sent.Contents[2] == 0x00 && Bytes(sent.Contents.begin() + 3, sent.Contents.end()) == addScene,
+                  "Add Scene carries the group, scene 3, the name and on/off then level as extension fields");
+            Check(zb->RemoveScene(0x0010, 3), "Remove Scene is sent");
+            sent = last();
+            Check(sent.Cluster == 0x0005 && sent.Contents.size() == 6 && sent.Contents[2] == 0x02 &&
+                      Bytes(sent.Contents.begin() + 3, sent.Contents.end()) == Bytes({0x10, 0x00, 0x03}),
+                  "Remove Scene: group 0x0010, scene 3");
+        }
+
+        // ----- the mesh: neighbour and routing tables -----
+        Check(zb->RefreshTopology(), "the coordinator's and the light's tables are read");
+        {
+            const auto own = zb->GetNeighbors("coordinator");
+            Check(own.size() == 1 && own[0].DeviceId == kLightId && own[0].Lqi == 220,
+                  "the coordinator hears the light at LQI 220");
+            const auto lights = zb->GetNeighbors(kLightId);
+            Check(lights.size() == 2 && lights[0].DeviceId == "coordinator" && lights[0].Relationship == 0 &&
+                      lights[1].DeviceId == kSensorId && lights[1].Relationship == 1 && lights[1].Depth == 2,
+                  "the light's table over two pages: the coordinator its parent, the sensor its child");
+            const auto routing = zb->GetRoutingTable();
+            Check(routing.size() == 1 && routing[0].first == kSensorId && routing[0].second == kLightId,
+                  "the coordinator routes to the sensor through the light (the unused slot skipped)");
+            const auto lightRoutes = zb->GetRoutes(kLightId);
+            Check(lightRoutes.size() == 1 && lightRoutes[0].Destination == kSensorId, "the light's own route to the sensor");
+            const NetworkTopology topology = zb->GetTopology();
+            const NetworkNode* sensorNode = nullptr;
+            const NetworkNode* lightNode = nullptr;
+            for (const auto& n : topology.Nodes) {
+                if (n.DeviceId == kSensorId) sensorNode = &n;
+                if (n.DeviceId == kLightId) lightNode = &n;
+            }
+            Check(sensorNode && sensorNode->ParentId == kLightId && sensorNode->Depth == 2 && sensorNode->LinkQuality == 180,
+                  "in the topology the sensor hangs off the light, two hops out");
+            Check(lightNode && lightNode->ParentId == "coordinator" && lightNode->Depth == 1 &&
+                      std::find(lightNode->Neighbors.begin(), lightNode->Neighbors.end(), kSensorId) != lightNode->Neighbors.end(),
+                  "the light is one hop from the coordinator and hears the sensor");
+            Check(topology.RouterCount == 1 && topology.EndDeviceCount == 1 && topology.MaxDepth == 2,
+                  "one router, one end device, two hops deep");
+        }
         zb->Shutdown();
     }
     Check(fs::exists(PathFromUtf8(nodeFile)), "the device list is saved at shutdown");
