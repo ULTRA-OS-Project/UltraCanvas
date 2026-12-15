@@ -196,6 +196,8 @@ public:
 private:
     void SaveLocation();
     void ExportBackup();
+    void UseKnxGateway();
+    void ImportKnxGroupAddresses();
 
     PageHost& host;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> latitude;
@@ -203,6 +205,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> sunText;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> storeText;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> radios;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> knxBlock;   // hidden in the demo home
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> knxGateway;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> knxText;
 };
 
 // ===== FIRST RUN =====

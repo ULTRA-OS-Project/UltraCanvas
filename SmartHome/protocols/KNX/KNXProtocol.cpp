@@ -1901,6 +1901,17 @@ bool KNXProtocol::IsHardwareAvailable() const {
         std::lock_guard<std::mutex> lock(discoveredMutex);
         if (!discoveredGateways.empty()) return true;
     }
+    {
+        // An installation imported before (or a gateway named then, which
+        // is kept with it): the home has KNX, found on the bus or not yet.
+        std::lock_guard<std::mutex> lock(groupObjectsMutex);
+        if (!groupObjects.empty()) return true;
+    }
+    if (!initialized) {
+        std::error_code ec;
+        const std::string table = GetGroupFilePath();
+        if (!table.empty() && std::filesystem::exists(PathFromUtf8(table), ec)) return true;
+    }
     std::lock_guard<std::mutex> lock(gatewayProbeMutex);
     if (gatewayProbe < 0) {
         uint16_t port = KNX_PORT;
@@ -1945,19 +1956,34 @@ std::vector<std::string> KNXProtocol::GetAvailableAdapters() const {
 }
 
 bool KNXProtocol::SelectAdapter(const std::string& adapterId) {
-    // "ip" or "ip:port".
+    // "ip" or "ip:port", an IPv4 address; kept with the imported table.
     const size_t colon = adapterId.rfind(':');
-    if (colon == std::string::npos) {
-        if (adapterId.empty()) return false;
-        SetGateway(adapterId, KNX_PORT);
-        return true;
-    }
-    const std::string host = adapterId.substr(0, colon);
-    int port = 0;
-    if (host.empty() || !SmallNumber(adapterId.substr(colon + 1), 5, port) || port == 0 || port > 65535)
+    const std::string host = colon == std::string::npos ? adapterId : adapterId.substr(0, colon);
+    int port = KNX_PORT;
+    if (colon != std::string::npos &&
+        (!SmallNumber(adapterId.substr(colon + 1), 5, port) || port == 0 || port > 65535))
         return false;
+    struct in_addr parsed;
+    if (host.empty() || inet_pton(AF_INET, host.c_str(), &parsed) != 1) return false;
     SetGateway(host, static_cast<uint16_t>(port));
+    autoConnect = true;
+    SaveGroups();
+    linkCondition.notify_all();
     return true;
+}
+
+std::map<std::string, std::string> KNXProtocol::GetDiagnostics() const {
+    auto diag = SmartHomeProtocolBase::GetDiagnostics();
+    diag["gateway"] = GetGateway();
+    diag["connected"] = connected ? "true" : "false";
+    diag["routing"] = routingEnabled ? "true" : "false";
+    {
+        std::lock_guard<std::mutex> lock(groupObjectsMutex);
+        diag["groupAddresses"] = std::to_string(groupObjects.size());
+    }
+    diag["groupFile"] = GetGroupFilePath();
+    diag["lastError"] = GetLastImportError();
+    return diag;
 }
 
 bool KNXProtocol::FormNetwork(const std::string&) {

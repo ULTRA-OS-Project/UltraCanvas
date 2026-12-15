@@ -19,6 +19,7 @@
 
 #include "KNXImport.h"
 #include "KNXProtocol.h"
+#include "UltraCanvasSmartHome.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasZipPackage.h"
 
@@ -962,12 +963,66 @@ static void GatewayTests(const std::filesystem::path& folder) {
         again.SetUserPath(PathToUtf8(folder));
         Check(again.Initialize(), "a restart");
         Check(again.GetPairedDevices().size() == 8, "eight devices from the kept table");
+        Check(!again.SelectAdapter("gateway.local") && !again.SelectAdapter("127.0.0.1:99999") &&
+                  !again.SelectAdapter(""),
+              "a gateway that is no IPv4 address and port is refused");
+        Check(!again.LoadConfig(PathToUtf8(folder / "missing.csv")) &&
+                  !again.GetDiagnostics()["lastError"].empty(),
+              "a failed import says why in the diagnostics");
+        Check(again.GetDiagnostics()["groupAddresses"] == "23", "23 group addresses kept");
         auto light = Device<ISmartLight>(again, "knx-1/1/1");
         Check(light && light->GetName() == "Kitchen pendant" && light->SupportsColor(),
               "the light is back with its name and colour");
-        Check(!again.IsConnected(), "no gateway known after a restart without one");
+        Check(WaitFor([&] { return again.IsConnected(); }), "the gateway named by hand is kept and used again");
         again.Shutdown();
     }
+    gw.Stop();
+}
+
+// The same through the facade, as SmartHome Center does it: an import that
+// starts KNX, the devices joining the home, a gateway named by hand, and a
+// command from the facade going out on the bus.
+static void FacadeTests(const std::filesystem::path& folder) {
+    FakeGateway gw;
+    if (!gw.Start()) {
+        Check(false, "the fake gateway opens its sockets (facade)");
+        return;
+    }
+    const auto home = folder / "facade";
+    std::error_code ec;
+    std::filesystem::create_directories(home, ec);
+    auto& api = SmartHomeAPI::Instance();
+    Check(api.Initialize(), "the facade starts");
+    auto knx = std::make_shared<KNXProtocol>();
+    knx->SetUserPath(PathToUtf8(home));
+    Check(api.RegisterProtocol(SmartHomeProtocolType::KNX, knx), "a KNX backend registered");
+
+    std::string why;
+    Check(!api.ImportProtocolSetup(SmartHomeProtocolType::KNX, PathToUtf8(home / "missing.csv"), &why) &&
+              why.find("cannot") != std::string::npos,
+          "a failed import says why (" + why + ")");
+    Check(api.ImportProtocolSetup(SmartHomeProtocolType::KNX, PathToUtf8(folder / "installation.csv"), &why),
+          "the import through the facade");
+    Check(api.IsProtocolEnabled(SmartHomeProtocolType::KNX), "and KNX is on");
+    Check(api.GetDevicesByProtocol(SmartHomeProtocolType::KNX).size() == 9, "nine KNX devices in the home");
+    Check(api.GetDevice("knx-2/1/1").Category == SmartHomeDeviceCategory::Blind, "the blind is a blind");
+
+    Check(!api.SelectProtocolAdapter(SmartHomeProtocolType::KNX, "gateway.local"), "a gateway by name is refused");
+    Check(api.SelectProtocolAdapter(SmartHomeProtocolType::KNX, "127.0.0.1:" + std::to_string(gw.controlPort)),
+          "a gateway named by hand");
+    Check(WaitFor([&] { return knx->IsConnected(); }), "and the tunnel opens");
+    Quiet(gw);
+    SmartHomeLightState on;
+    on.On = true;
+    on.Brightness = 51;
+    Check(api.SetLightState("knx-1/1/1", on) && api.WaitForCommands(), "a light state from the facade");
+    LastWriteIs(gw, Ga(1, 1, 3), Request(Ga(1, 1, 3), {0x80, 51}), "brightness 51 of 255 goes out as 51");
+    Check(api.SetBlindPosition("knx-2/1/1", 0) && api.WaitForCommands(), "the blind closed from the facade");
+    LastWriteIs(gw, Ga(2, 1, 3), Request(Ga(2, 1, 3), {0x80, 0xFF}), "closed is 100 % down");
+    Check(api.SetThermostatMode("knx-3/1/1", "off") && api.WaitForCommands(), "heating off from the facade");
+    LastWriteIs(gw, Ga(3, 1, 4), Request(Ga(3, 1, 4), {0x80, 0x04}), "off is building protection, 4");
+    Check(WaitFor([&] { return api.GetBlindPosition("knx-2/1/1") == 0; }, 3000), "the facade reads the blind closed");
+    api.Shutdown();
     gw.Stop();
 }
 
@@ -987,6 +1042,7 @@ int main() {
     XmlTests();
     ProjectTests(folder);
     GatewayTests(folder);
+    FacadeTests(folder);
 
     std::filesystem::remove_all(folder, ec);
     std::printf("%s (%d failures)\n", failures ? "FAILED" : "PASSED", failures);

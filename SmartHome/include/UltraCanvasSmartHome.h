@@ -336,6 +336,19 @@ public:
     bool IsProtocolAvailable(SmartHomeProtocolType protocol) const;
     std::vector<SmartHomeProtocolType> GetEnabledProtocols() const;
     std::vector<SmartHomeProtocolType> GetAvailableProtocols() const;
+    // The adapters a protocol can use (the gateways a KNX search found, and
+    // the one in use) and the one to use: for KNX an IP gateway a search
+    // does not find, as "192.168.1.20" or "192.168.1.20:3671", kept for the
+    // next start. The protocol is started when it was not.
+    std::vector<std::string> GetProtocolAdapters(SmartHomeProtocolType protocol) const;
+    bool SelectProtocolAdapter(SmartHomeProtocolType protocol, const std::string& adapter);
+    // Reads an installation's setup from a file the protocol knows - for
+    // KNX the group addresses ETS exports (.csv, .xml) or a project without
+    // a password (.knxproj) - and starts the protocol when it was not. The
+    // devices it makes join the home. False, with the reason in error (in
+    // English: it comes from the protocol), when nothing could be read.
+    bool ImportProtocolSetup(SmartHomeProtocolType protocol, const std::string& path,
+                             std::string* error = nullptr);
     
     // ===== DEVICE DISCOVERY =====
     bool StartDiscovery(SmartHomeProtocolType protocol = SmartHomeProtocolType::Unknown);

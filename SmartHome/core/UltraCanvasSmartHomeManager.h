@@ -69,6 +69,12 @@ public:
     bool IsProtocolAvailable(SmartHomeProtocolType type) const;
     std::vector<SmartHomeProtocolType> GetEnabledProtocols() const;
     std::vector<SmartHomeProtocolType> GetAvailableProtocols() const;
+    // A protocol's adapters and the one to use; the backend is started when
+    // it was not (SmartHomeAPI::SelectProtocolAdapter).
+    std::vector<std::string> GetProtocolAdapters(SmartHomeProtocolType type) const;
+    bool SelectProtocolAdapter(SmartHomeProtocolType type, const std::string& adapter);
+    // An installation's setup read from a file (SmartHomeAPI::ImportProtocolSetup).
+    bool ImportProtocolSetup(SmartHomeProtocolType type, const std::string& path, std::string* error);
     
     // ===== DEVICE REGISTRATION =====
     bool RegisterDevice(const std::string& deviceId, std::shared_ptr<ISmartHomeDevice> device,
@@ -206,6 +212,7 @@ public:
     int GetOfflineDeviceCount() const;
     
 private:
+    bool StartConfiguredProtocol(SmartHomeProtocolType type);
     SmartHomeManager();
     ~SmartHomeManager();
     SmartHomeManager(const SmartHomeManager&) = delete;

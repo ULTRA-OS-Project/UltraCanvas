@@ -638,6 +638,17 @@ bool KNXProtocol::LoadGroups() {
         deviceNames = std::move(names);
         importFormat = root.Get("format").GetString();
     }
+    if (const std::string gateway = root.Get("gateway").GetString(); !gateway.empty()) {
+        const size_t colon = gateway.rfind(':');
+        long port = KNX_PORT;
+        const std::string host = colon == std::string::npos ? gateway : gateway.substr(0, colon);
+        if (colon != std::string::npos) {
+            char* end = nullptr;
+            port = std::strtol(gateway.c_str() + colon + 1, &end, 10);
+            if (!end || *end != '\0' || port <= 0 || port > 65535) port = KNX_PORT;
+        }
+        if (!host.empty()) SetGateway(host, static_cast<uint16_t>(port));
+    }
     return true;
 }
 
@@ -649,6 +660,11 @@ bool KNXProtocol::SaveGroups() {
 bool KNXProtocol::SaveGroupsTo(const std::string& path) {
     JSONValue root = JSONValue::MakeObject();
     root.Set("version", 1);
+    {
+        // A gateway named by hand (one a search does not find) is kept.
+        std::lock_guard<std::mutex> lock(gatewayMutex);
+        if (gatewaySetByHand && !gatewayIP.empty()) root.Set("gateway", gatewayIP + ":" + std::to_string(gatewayPort));
+    }
     {
         std::lock_guard<std::mutex> lock(modelMutex);
         root.Set("format", importFormat);

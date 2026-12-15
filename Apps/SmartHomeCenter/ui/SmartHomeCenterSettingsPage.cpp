@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterSettingsPage.cpp
+// Version: 0.6.0 - KNX: the installation's group addresses imported from ETS, a gateway named by hand
 // Version: 0.5.0 - type sizes from the theme (Type), its words through Tr; the cards as tall as their content
 // Version: 0.4.0 - a dark look: the texts take the colours of the look in force
 // Version: 0.3.0 - a Theme card: System, Light or Dark for SmartHome Center alone
@@ -17,6 +18,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <system_error>
 
@@ -128,6 +130,36 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
     radios->layoutItem.SetFlexShrink(0);
     radioCard->AddChild(radios);
 
+    // KNX devices are the installation's group addresses, which only its
+    // ETS project knows; and a gateway in another network answers no search.
+    knxBlock = Column("shcSetKnx", 8);
+    Fixed(knxBlock, -1, -1);
+    knxBlock->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    knxBlock->AddChild(Paragraph("shcSetKnxNote",
+        Tr("KNX devices come from the installation's group addresses: export them from ETS (Group Addresses, "
+           "Export, as CSV or XML) or choose the project itself (.knxproj, when it has no password). Name the "
+           "gateway here when the search does not find it."),
+        Type::Body, Palette::Muted));
+    auto knxRow = Row("shcSetKnxRow", 10);
+    Fixed(knxRow, -1, 38);
+    knxRow->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto gatewayLabel = Text("shcSetKnxGatewayLabel", Tr("KNX gateway"), Type::Body, Palette::Muted);
+    gatewayLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+    knxRow->AddChild(gatewayLabel);
+    knxGateway = MakeInput("shcSetKnxGateway", "", "192.168.1.20");
+    Fixed(knxGateway, 170, 36);
+    knxRow->AddChild(knxGateway);
+    auto useGateway = MakeButton("shcSetKnxGatewayUse", Tr("Use this gateway"), ButtonKind::Secondary, 36);
+    useGateway->SetOnClick([this]() { UseKnxGateway(); });
+    knxRow->AddChild(useGateway);
+    auto importButton = MakeButton("shcSetKnxImport", Tr("Import group addresses…"), ButtonKind::Secondary, 36);
+    importButton->SetOnClick([this]() { ImportKnxGroupAddresses(); });
+    knxRow->AddChild(importButton);
+    knxBlock->AddChild(knxRow);
+    knxText = Text("shcSetKnxState", "", Type::Body, Palette::Ink);
+    knxBlock->AddChild(knxText);
+    radioCard->AddChild(knxBlock);
+
     // The application's own look, whatever the desktop shows.
     auto lookCard = card("shcSetTheme", Tr("THEME"));
     lookCard->AddChild(Paragraph("shcSetThemeNote", AppLookNote(), Type::Body, Palette::Muted));
@@ -156,6 +188,12 @@ void SettingsPage::Refresh() {
                            : host.IsDemoHome() ? TrF("Kept in {0}  (the demo home's own file)", path)
                                                : TrF("Kept in {0}", path));
     FillRadioList(radios, "shcSetRadio_");
+
+    // The demo home is simulated devices only.
+    knxBlock->SetVisible(!host.IsDemoHome());
+    const auto knxDevices = static_cast<long long>(api.GetDevicesByProtocol(SmartHomeProtocolType::KNX).size());
+    knxText->SetText(knxDevices > 0 ? TrN("{n} KNX device in the home", "{n} KNX devices in the home", knxDevices)
+                                    : Tr("No KNX group addresses imported yet"));
 }
 
 void SettingsPage::SaveLocation() {
@@ -201,6 +239,42 @@ void SettingsPage::ExportBackup() {
             UltraCanvasDialogManager::ShowWarning(TrF("The backup could not be written: {0}", home.GetStoreError()),
                                                   Tr("Export a backup"), nullptr, host.DialogParent());
         }
+    });
+}
+
+void SettingsPage::UseKnxGateway() {
+    std::string address = knxGateway->GetText();
+    address.erase(std::remove_if(address.begin(), address.end(), [](unsigned char c) { return std::isspace(c); }),
+                  address.end());
+    if (address.empty() || !SmartHomeAPI::Instance().SelectProtocolAdapter(SmartHomeProtocolType::KNX, address)) {
+        UltraCanvasDialogManager::ShowInformation(
+            Tr("A KNX gateway is named by its IPv4 address, with the port after a colon when it is not 3671: "
+               "192.168.1.20 or 192.168.1.20:3672."),
+            Tr("KNX gateway"), nullptr, host.DialogParent());
+        return;
+    }
+    host.Note(TrF("KNX gateway set to {0}", address));
+    Refresh();
+}
+
+void SettingsPage::ImportKnxGroupAddresses() {
+    FileDialogOptions options;
+    options.SetTitle(Tr("Import KNX group addresses"))
+        .SetParentWindow(host.DialogParent())
+        .AddFilter(Tr("ETS group addresses and projects"), std::vector<std::string>{"csv", "xml", "knxproj"})
+        .AddFilter(Tr("All files"), "*");
+    UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result, const std::string& path) {
+        if (result != DialogResult::OK || path.empty()) return;
+        auto& api = SmartHomeAPI::Instance();
+        std::string why;
+        if (!api.ImportProtocolSetup(SmartHomeProtocolType::KNX, path, &why)) {
+            UltraCanvasDialogManager::ShowWarning(TrF("The group addresses could not be imported: {0}", why),
+                                                  Tr("Import KNX group addresses"), nullptr, host.DialogParent());
+            return;
+        }
+        const auto devices = static_cast<long long>(api.GetDevicesByProtocol(SmartHomeProtocolType::KNX).size());
+        host.Note(TrN("Imported KNX group addresses: {n} device", "Imported KNX group addresses: {n} devices", devices));
+        Refresh();
     });
 }
 

@@ -735,6 +735,9 @@ public:
     // gateway rather than being left unimplemented.
     std::vector<std::string> GetAvailableAdapters() const override;
     bool SelectAdapter(const std::string& adapterId) override;
+    // The base's, and the gateway, the tunnel, the imported table and why
+    // the last import failed ("lastError").
+    std::map<std::string, std::string> GetDiagnostics() const override;
     bool FormNetwork(const std::string& networkName = "") override;
     bool JoinNetwork(const std::string& networkId) override;
     bool LeaveNetwork() override;

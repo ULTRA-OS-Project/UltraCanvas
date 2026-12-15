@@ -1455,8 +1455,11 @@ void SmartHomeCenterWindow::ShowPage(Page page) {
             break;
         case Page::Devices:
             pageTitle_->SetText(PageName(Page::Devices));
-            pageSubtitle_->SetText(TrF("{0} devices in {1} rooms  ·  double-click one to open it",
-                                       views_.size(), RoomsOf(views_).size()));
+            // "1 rooms" read wrong: each count is a plural of its own.
+            pageSubtitle_->SetText(
+                TrF("{0} in {1}  ·  double-click one to open it",
+                    TrN("{n} device", "{n} devices", static_cast<long long>(views_.size())),
+                    TrN("{n} room", "{n} rooms", static_cast<long long>(RoomsOf(views_).size()))));
             UpdateDevicesTable();
             break;
         case Page::Energy:

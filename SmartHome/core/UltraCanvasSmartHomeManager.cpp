@@ -260,6 +260,67 @@ bool SmartHomeManager::EnableProtocol(SmartHomeProtocolType type) {
     return true;
 }
 
+namespace {
+
+// The backend for a type, made from its factory when there is none yet.
+std::shared_ptr<ISmartHomeProtocol> BackendFor(SmartHomeManager& manager, SmartHomeProtocolType type) {
+    if (auto backend = manager.GetProtocol(type)) return backend;
+    if (auto backend = CreateSmartHomeProtocol(type)) manager.RegisterProtocol(type, backend);
+    return manager.GetProtocol(type);
+}
+
+}  // namespace
+
+std::vector<std::string> SmartHomeManager::GetProtocolAdapters(SmartHomeProtocolType type) const {
+    auto backend = GetProtocol(type);
+    return backend ? backend->GetAvailableAdapters() : std::vector<std::string>{};
+}
+
+// Something configured for a protocol (an adapter named, a setup imported)
+// is reason enough to run it, whether or not the search at start found it.
+bool SmartHomeManager::StartConfiguredProtocol(SmartHomeProtocolType type) {
+    if (IsProtocolEnabled(type)) return true;
+    {
+        std::lock_guard<std::mutex> lock(protocolMutex);
+        auto it = protocols.find(type);
+        if (it == protocols.end()) return false;
+        it->second.Available = true;
+    }
+    return EnableProtocol(type);
+}
+
+bool SmartHomeManager::SelectProtocolAdapter(SmartHomeProtocolType type, const std::string& adapter) {
+    auto backend = BackendFor(*this, type);
+    if (!backend || !backend->SelectAdapter(adapter)) return false;
+    return StartConfiguredProtocol(type);
+}
+
+bool SmartHomeManager::ImportProtocolSetup(SmartHomeProtocolType type, const std::string& path, std::string* error) {
+    auto backend = BackendFor(*this, type);
+    if (!backend) {
+        if (error) *error = "This build does not carry " + ProtocolTypeToString(type) + ".";
+        return false;
+    }
+    // Started first, so what the import makes joins the home as it appears.
+    if (!StartConfiguredProtocol(type)) {
+        if (error) *error = ProtocolTypeToString(type) + " could not be started.";
+        return false;
+    }
+    if (!backend->LoadConfig(path)) {
+        if (error) {
+            const auto diagnostics = backend->GetDiagnostics();
+            auto it = diagnostics.find("lastError");
+            *error = it != diagnostics.end() && !it->second.empty() ? it->second : "The file could not be read.";
+        }
+        return false;
+    }
+    // The backend says so too, a moment later; adopted now, the devices are
+    // there when this returns.
+    for (const SmartHomeDeviceInfo& info : backend->GetPairedDevices()) AttachDevice(backend.get(), info.DeviceId);
+    RecordEvent({Now(), "device", "", "", ProtocolTypeToString(type) + " setup imported"});
+    return true;
+}
+
 bool SmartHomeManager::DisableProtocol(SmartHomeProtocolType type) {
     std::unique_lock<std::mutex> lock(protocolMutex);
     
@@ -1797,6 +1858,9 @@ bool SmartHomeAPI::EnableProtocol(SmartHomeProtocolType protocol) { return Smart
 bool SmartHomeAPI::DisableProtocol(SmartHomeProtocolType protocol) { return SmartHomeManager::Instance().DisableProtocol(protocol); }
 bool SmartHomeAPI::IsProtocolEnabled(SmartHomeProtocolType protocol) const { return SmartHomeManager::Instance().IsProtocolEnabled(protocol); }
 bool SmartHomeAPI::IsProtocolAvailable(SmartHomeProtocolType protocol) const { return SmartHomeManager::Instance().IsProtocolAvailable(protocol); }
+std::vector<std::string> SmartHomeAPI::GetProtocolAdapters(SmartHomeProtocolType protocol) const { return SmartHomeManager::Instance().GetProtocolAdapters(protocol); }
+bool SmartHomeAPI::SelectProtocolAdapter(SmartHomeProtocolType protocol, const std::string& adapter) { return SmartHomeManager::Instance().SelectProtocolAdapter(protocol, adapter); }
+bool SmartHomeAPI::ImportProtocolSetup(SmartHomeProtocolType protocol, const std::string& path, std::string* error) { return SmartHomeManager::Instance().ImportProtocolSetup(protocol, path, error); }
 std::vector<SmartHomeProtocolType> SmartHomeAPI::GetEnabledProtocols() const { return SmartHomeManager::Instance().GetEnabledProtocols(); }
 std::vector<SmartHomeProtocolType> SmartHomeAPI::GetAvailableProtocols() const { return SmartHomeManager::Instance().GetAvailableProtocols(); }
 
