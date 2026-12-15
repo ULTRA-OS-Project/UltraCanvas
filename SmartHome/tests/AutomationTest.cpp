@@ -9,7 +9,10 @@
 // home was in; forMinutes waits; a time trigger fires once in its minute;
 // conditions gate it; a delay holds the following actions; an automation
 // that keeps triggering itself is switched off; sunrise is where it should
-// be.
+// be. Presence: a first report is not an arrival; arrive, leave,
+// firstArrive and lastLeave fire; a position inside the radius is home, and
+// someone home leaves only 50 m past it; presence conditions; who is home
+// and the radius survive the store, a position does not.
 //
 // The automation thread keeps running, as in an application; the test's
 // clock is the one it reads, so the time-based checks are deterministic.
@@ -28,6 +31,7 @@
 #include <ctime>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -142,6 +146,9 @@ int main() {
     SMARTHOME_API.CreateAutomation(Automation("kept", R"({"type":"time","time":"23:15"})",
                                               {{IdOf("Hall light"), "turnOff", {}}}, {"on Mon,Tue"}));
     SMARTHOME_API.ActivateScene("movie");
+    SMARTHOME_API.SetHomeRadius(150);
+    SMARTHOME_API.SetPersonPresence("Anna", true);
+    SMARTHOME_API.SetPersonLocation("Ben", 52.53, 13.405);   // 1.1 km out: away
     Settle();
 
     // Sensor history: the thermostat warms the office over a few minutes.
@@ -175,6 +182,14 @@ int main() {
     Check(SMARTHOME_API.GetHomeLocation(lat, lon) && std::fabs(lat - 52.52) < 1e-6 && std::fabs(lon - 13.405) < 1e-6,
           "the home's location came back");
     Check(HasEvent("Activated \"Movie night\""), "the event log kept the scene's activation");
+    const auto followed = SMARTHOME_API.GetPresence();
+    Check(followed.size() == 2 && followed[0].Person == "Anna" && followed[0].AtHome &&
+          followed[1].Person == "Ben" && !followed[1].AtHome && !followed[1].HasPosition &&
+          std::fabs(SMARTHOME_API.GetHomeRadius() - 150) < 1e-9,
+          "who is home came back, and the radius; a position did not");
+    SMARTHOME_API.RemovePerson("Anna");
+    SMARTHOME_API.RemovePerson("ben");
+    SMARTHOME_API.SetHomeRadius(100);
     const size_t reopenedHistory = SMARTHOME_API.GetSensorHistory(thermostat, 0, UINT64_MAX).size();
     if (reopenedHistory != history.size())
         std::printf("      (history: %zu before, %zu after)\n", history.size(), reopenedHistory);
@@ -357,6 +372,102 @@ int main() {
     fakeNow = apiSet - 30 * 60 + 5;
     manager.EvaluateAutomations();
     Check(WaitFor([&] { return noted("dusk"); }), "half an hour before sunset it runs");
+
+    // ===== PRESENCE =====
+    // The home is in Berlin (above); the radius is 100 m.
+    std::puts("-- presence");
+    fakeNow = start + 3600;
+    auto step = [&] { fakeNow += 60; };   // the loop guard counts runs in ten seconds
+    SMARTHOME_API.CreateAutomation(Automation("welcome", R"({"type":"location","event":"arrive","person":"Anna"})",
+                                              {{"", "notify", {{"message", "welcome Anna"}}}}));
+    SMARTHOME_API.CreateAutomation(Automation("first", R"({"type":"location","event":"firstArrive"})",
+                                              {{"", "notify", {{"message", "first one home"}}}}));
+    SMARTHOME_API.CreateAutomation(Automation("empty", R"({"type":"location","event":"lastLeave"})",
+                                              {{"", "notify", {{"message", "the house is empty"}}}}));
+    SMARTHOME_API.CreateAutomation(Automation("ben", R"({"type":"location","event":"leave","person":"Ben"})",
+                                              {{"", "notify", {{"message", "Ben left, Anna is home"}}}},
+                                              {"Anna is home"}));
+    SMARTHOME_API.CreateAutomation(Automation("teleport", R"({"type":"location","event":"teleport"})", {}));
+    manager.EvaluateAutomations();
+    Check(HasEvent("\"teleport\" has a trigger the engine cannot read"), "an unknown location event is logged, not run");
+    Check(!SMARTHOME_API.IsAnyoneHome() && SMARTHOME_API.GetPresence().empty(), "nobody is followed yet");
+    Check(!SMARTHOME_API.SetPersonPresence("  ", true), "a person needs a name");
+
+    Check(SMARTHOME_API.SetPersonPresence("Anna", true), "SetPersonPresence(Anna, home)");
+    SMARTHOME_API.SetPersonPresence("Ben", true);
+    Settle();
+    Check(!noted("welcome Anna") && !noted("first one home"), "a first report is not an arrival");
+    step();
+    SMARTHOME_API.SetPersonPresence("anna", false);   // names do not mind case
+    Settle();
+    Check(!noted("the house is empty"), "Anna left, Ben is still home: not the last one out");
+    step();
+    SMARTHOME_API.SetPersonPresence("Ben", false);
+    Check(WaitFor([&] { return noted("the house is empty"); }), "Ben left last: lastLeave runs");
+    Check(!noted("Ben left, Anna is home"), "Anna is away, so \"Anna is home\" stops Ben's automation");
+    Check(HasEvent("Anna left") && HasEvent("Ben left") && HasEvent("Ran \"empty\" (Ben left, the last one out)"),
+          "the event log says who left and what ran");
+
+    double homeLat = 0, homeLon = 0;
+    SMARTHOME_API.GetHomeLocation(homeLat, homeLon);
+    Check(!SMARTHOME_API.SetPersonLocation("Anna", 91, 0), "a latitude past the pole is refused");
+    step();
+    Check(SMARTHOME_API.SetPersonLocation("Anna", homeLat + 0.0005, homeLon), "a position 56 m from the home");
+    Check(WaitFor([&] { return noted("welcome Anna"); }) && noted("first one home"),
+          "inside the radius: Anna arrives, the first one home");
+    step();
+    SMARTHOME_API.SetPersonLocation("Anna", homeLat + 0.00117, homeLon);   // 130 m
+    Check(SMARTHOME_API.IsAnyoneHome(), "130 m out: still home (the radius plus 50 m)");
+    step();
+    SMARTHOME_API.SetPersonPresence("Ben", true);
+    step();
+    SMARTHOME_API.SetPersonPresence("Ben", false);
+    Check(WaitFor([&] { return noted("Ben left, Anna is home"); }), "Ben leaves while Anna is home: it runs");
+    step();
+    SMARTHOME_API.SetPersonLocation("Anna", homeLat + 0.002, homeLon);    // 222 m
+    Check(!SMARTHOME_API.IsAnyoneHome(), "222 m out: Anna has left");
+    const auto anna = SMARTHOME_API.GetPresence().front();
+    Check(anna.Person == "Anna" && anna.HasPosition && std::fabs(anna.DistanceMeters - 222.4) < 2,
+          "GetPresence: her position and how far she is");
+    Check(!SMARTHOME_API.SetHomeRadius(5) && SMARTHOME_API.SetHomeRadius(250), "the radius is 10 m to 100 km");
+    step();
+    SMARTHOME_API.SetPersonLocation("Anna", homeLat + 0.002, homeLon);
+    Check(SMARTHOME_API.IsAnyoneHome(), "with a 250 m radius she is home");
+    Check(SMARTHOME_API.RemovePerson("BEN") && SMARTHOME_API.GetPresence().size() == 1 &&
+          !SMARTHOME_API.RemovePerson("Ben"), "RemovePerson stops following someone");
+
+    // The conditions, on the engine itself.
+    {
+        std::map<std::string, bool> home;
+        SmartHomeAutomationEngine::Host host;
+        host.presence = [&](const std::string& person) -> std::optional<bool> {
+            if (person.empty()) {
+                if (home.empty()) return std::nullopt;
+                for (const auto& [name, at] : home) if (at) return true;
+                return false;
+            }
+            auto it = home.find(person);
+            return it == home.end() ? std::nullopt : std::optional<bool>(it->second);
+        };
+        SmartHomeAutomationEngine engine(host);
+        auto holds = [&](const std::string& condition) {
+            SmartHomeAutomation a = Automation("c", R"({"type":"manual"})", {}, {condition});
+            return engine.ConditionsHold(a, start);
+        };
+        Check(!holds("nobody home") && !holds("someone home"), "while nobody is followed, neither holds");
+        home["Anna Maria"] = false;
+        home["Ben"] = true;
+        Check(holds("someone home") && holds("Anyone home") && !holds("nobody home"), "someone home / nobody home");
+        Check(holds("Anna Maria is away") && !holds("Anna Maria is home") && holds("Ben is home"),
+              "<person> is home / is away, names of two words too");
+        Check(!holds("Carla is home") && !holds("Carla is away"), "someone the home does not know: neither");
+        std::string why;
+        SmartHomeAutomation odd = Automation("c", R"({"type":"manual"})", {}, {"Ben home"});
+        Check(!engine.ConditionsHold(odd, start, &why) && why.find("not a condition") != std::string::npos,
+              "\"Ben home\" is not a form the engine reads");
+    }
+    Check(std::fabs(SmartHomeAutomationEngine::DistanceMeters(52.52, 13.405, 48.8566, 2.3522) - 877.5e3) < 3e3,
+          "Berlin to Paris is about 878 km");
 
     // ===== HELPERS =====
     int minutes = 0;

@@ -189,6 +189,15 @@ public:
     bool SetHomeLocation(double latitude, double longitude);
     bool GetHomeLocation(double& latitude, double& longitude) const;
     bool GetSunTimes(int64_t& sunrise, int64_t& sunset) const;
+    // Who is home (SmartHomeAPI's PRESENCE section).
+    bool SetPersonPresence(const std::string& person, bool atHome);
+    bool SetPersonLocation(const std::string& person, double latitude, double longitude);
+    bool RemovePerson(const std::string& person);
+    std::vector<SmartHomePresence> GetPresence() const;
+    // Whether `person` is home; "" whether anyone is. nullopt when unknown.
+    std::optional<bool> IsHome(const std::string& person) const;
+    bool SetHomeRadius(double meters);
+    double GetHomeRadius() const;
     // A device attribute as the automation engine reads it (see
     // SmartHomeAutomation in UltraCanvasSmartHome.h for the names).
     std::optional<std::string> ReadDeviceAttribute(const std::string& deviceId,
@@ -253,6 +262,11 @@ private:
     void RecordReadings(const std::string& deviceId);
     void EnsureAutomationEngine();
     void WakeAutomations();
+    // A presence report: explicit (`atHome`) or from a position. Logs and
+    // fires the location automations when it is a change.
+    bool ReportPresence(const std::string& person, std::optional<bool> atHome,
+                        bool hasPosition, double latitude, double longitude);
+    void SavePresence();
     
     // State
     std::atomic<bool> initialized{false};
@@ -307,6 +321,16 @@ private:
     mutable std::mutex locationMutex;
     bool hasLocation = false;
     double homeLatitude = 0.0, homeLongitude = 0.0;
+    struct PersonState {
+        std::string name;                // as first reported
+        bool atHome = false;
+        int64_t since = 0;
+        bool hasPosition = false;
+        double latitude = 0.0, longitude = 0.0;
+    };
+    std::map<std::string, PersonState> people;                  // by lower-case name, under presenceMutex
+    double homeRadius = 100.0;                                  // under presenceMutex
+    mutable std::mutex presenceMutex;                           // after locationMutex, never before
     struct RecordedReading { float value = 0; bool triggered = false; uint64_t timeMs = 0; };
     std::map<std::string, RecordedReading> lastRecorded;        // under readingMutex
     std::mutex readingMutex;

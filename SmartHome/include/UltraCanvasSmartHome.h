@@ -1,9 +1,10 @@
 // include/UltraCanvasSmartHome.h
 // Smart Home Integration Module - Main Public API
+// Version: 1.5.0 - presence: SetPersonPresence / SetPersonLocation, location triggers, SetThermostatFanMode
 // Version: 1.4.0 - PairingInput: a backend's question while it adds a device (a Z-Wave S2 PIN)
 // Version: 1.3.0 - HasProtocolFactory: whether this build carries a backend, before one is built
 // Version: 1.2.0 - several listeners per notification (SmartHomeListener, AddListener)
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -214,6 +215,11 @@ struct SmartHomeScene {
 //       ("door open for 10 minutes").
 //   {"type":"time","time":"07:30"}            local time; optional "days":[1,…,5]
 //   {"type":"sunrise","offsetMinutes":-15}    and "sunset"; needs SetHomeLocation
+//   {"type":"location","event":"arrive","person":"Anna"}
+//       fires when someone's presence changes (SetPersonPresence,
+//       SetPersonLocation). "event": "arrive", "leave", "firstArrive" (into
+//       an empty home), "lastLeave" (the home is empty now); without one,
+//       arriving or leaving. "person" is optional: without it, anyone.
 //   {"type":"manual"}                         only RunAutomation runs it
 // Attributes a device trigger or condition can name: on, brightness (percent),
 //   colorTemp, power, energy, temperature, target, humidity, mode, running,
@@ -224,6 +230,10 @@ struct SmartHomeScene {
 //   "time between 22:00 and 06:30"            may wrap past midnight
 //   "on Mon,Tue,Wed,Thu,Fri"                  Sun Mon Tue Wed Thu Fri Sat
 //   "<deviceId> <attribute> <op> <value>"     e.g. "sim-22 locked = true"
+//   "someone home", "nobody home"             presence; "anyone home" too
+//   "<person> is home", "<person> is away"    e.g. "Anna is away"
+//   A presence condition fails while the home knows nobody's presence (or,
+//   for one person, that person's).
 //   A condition the engine cannot read fails, so the automation does not run.
 //
 // Actions are commands, plus three that are not sent to a device:
@@ -242,13 +252,25 @@ struct SmartHomeAutomation {
     std::vector<std::string> Conditions;
 };
 
+// Whether one person is home, as SetPersonPresence or SetPersonLocation
+// last reported it.
+struct SmartHomePresence {
+    std::string Person;
+    bool AtHome = false;
+    int64_t Since = 0;          // seconds since the epoch: when it last changed
+    bool HasPosition = false;   // a position was reported (kept in memory only)
+    double Latitude = 0.0, Longitude = 0.0;
+    double DistanceMeters = -1; // from the home; -1 without a position or a home location
+};
+
 // One line of the home's event log: an automation ran, a scene was
-// activated, a device joined, left, went offline or came back.
+// activated, a device joined, left, went offline or came back, someone
+// arrived or left.
 struct SmartHomeEvent {
     int64_t Time = 0;           // seconds since the epoch
-    std::string Kind;           // "automation", "scene", "device", "error"
+    std::string Kind;           // "automation", "scene", "device", "presence", "error"
     std::string DeviceId;       // empty when it is about the home
-    std::string SubjectId;      // the automation or scene, when there is one
+    std::string SubjectId;      // the automation or scene, or the person
     std::string Text;
 };
 
@@ -472,6 +494,26 @@ public:
     // Today's sunrise and sunset at the home's location, in seconds since
     // the epoch; false without a location, or in a polar day or night.
     bool GetSunTimes(int64_t& sunrise, int64_t& sunset) const;
+
+    // ===== PRESENCE =====
+    // Who is home, for location triggers and presence conditions. A phone
+    // app, a geofence service or a button by the door says that someone
+    // arrived or left, or reports where they are. A person's first report
+    // only says where they are; arriving and leaving are the changes after
+    // it. The store keeps who is home, never a position.
+    bool SetPersonPresence(const std::string& person, bool atHome);
+    // From a position (degrees): home within the home radius of
+    // SetHomeLocation; someone home already is away only past the radius
+    // plus 50 m, so a position wavering at the edge does not flap. False
+    // without a home location.
+    bool SetPersonLocation(const std::string& person, double latitude, double longitude);
+    bool RemovePerson(const std::string& person);   // stops following them; not a departure
+    std::vector<SmartHomePresence> GetPresence() const;   // by name
+    bool IsAnyoneHome() const;
+    // The geofence around the home, in metres (default 100; 10 to 100000).
+    // Kept in the store.
+    bool SetHomeRadius(double meters);
+    double GetHomeRadius() const;
 
     // ===== EVENT LOG =====
     // Newest first; `since` in seconds since the epoch. From the store when

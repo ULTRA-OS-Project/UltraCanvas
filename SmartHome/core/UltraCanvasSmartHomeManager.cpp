@@ -9,14 +9,33 @@
 #include "ISmartHomeDevice.h"
 #include <chrono>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <locale>
 #include <set>
 #include <sstream>
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / FormatFloatClassic
+#include "DataFormats/UltraCanvasJSON.h"   // the people's presence in the store
 
 namespace UltraCanvas {
 namespace SmartHome {
+
+namespace {
+// Presence: people are found by name, not minding case or outer blanks.
+constexpr double kLeaveMarginMeters = 50.0;   // past the radius, before someone home is away
+
+std::string PersonKey(const std::string& name) {
+    std::string key = name;
+    for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return key;
+}
+
+std::string TrimName(const std::string& name) {
+    const size_t a = name.find_first_not_of(" \t");
+    if (a == std::string::npos) return "";
+    return name.substr(a, name.find_last_not_of(" \t") - a + 1);
+}
+} // namespace
 
 // ===== SINGLETON INSTANCE =====
 
@@ -111,6 +130,12 @@ void SmartHomeManager::Shutdown() {
         automations.clear();
     }
     CloseStore();
+    {
+        // The store keeps who is home; positions are not kept anywhere.
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        people.clear();
+        homeRadius = 100.0;
+    }
     // The threads are gone; what the engine remembered goes with them.
     engine.reset();
     {
@@ -1045,6 +1070,7 @@ void SmartHomeManager::EnsureAutomationEngine() {
     host.ran = [this](const std::string& automationId) { DispatchAutomationTrigger(automationId); };
     host.log = [this](const SmartHomeEvent& event) { RecordEvent(event); };
     host.location = [this](double& latitude, double& longitude) { return GetHomeLocation(latitude, longitude); };
+    host.presence = [this](const std::string& person) { return IsHome(person); };
     engine = std::make_unique<SmartHomeAutomationEngine>(std::move(host));
 }
 
@@ -1266,6 +1292,31 @@ bool SmartHomeManager::OpenStore(const std::string& path) {
             homeLongitude = longitude;
         }
     }
+
+    // Who is home: the store's, under the people reported before it opened.
+    bool presenceToSave = false;
+    {
+        double radius = 0;
+        const auto savedRadius = store->GetSetting("presence.radius");
+        const auto savedPeople = store->GetSetting("presence.people");
+        JSONParseResult parsed;
+        const JSONValue list = savedPeople ? JSON::Parse(*savedPeople, &parsed) : JSONValue();
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        if (savedRadius && TryParseFloat(*savedRadius, radius) && radius >= 10 && radius <= 100000) homeRadius = radius;
+        presenceToSave = !people.empty();
+        if (savedPeople && parsed.success) {
+            for (const JSONValue& entry : list.GetElements()) {
+                const std::string name = TrimName(entry.Get("person").GetString());
+                const std::string key = PersonKey(name);
+                if (name.empty() || people.count(key)) continue;
+                PersonState& person = people[key];
+                person.name = name;
+                person.atHome = entry.Get("home").GetBoolean();
+                person.since = entry.Get("since").GetInteger();
+            }
+        }
+    }
+    if (presenceToSave) SavePresence();
 
     // The rooms: the store's, and the ones met before it opened (devices
     // brought them, or the person made them) that it does not have yet. A
@@ -1571,6 +1622,137 @@ bool SmartHomeManager::GetSunTimes(int64_t& sunrise, int64_t& sunset) const {
     double latitude = 0, longitude = 0;
     if (!GetHomeLocation(latitude, longitude)) return false;
     return SmartHomeAutomationEngine::ComputeSunTimes(latitude, longitude, Now(), sunrise, sunset);
+}
+
+// ===== PRESENCE =====
+
+bool SmartHomeManager::SetPersonPresence(const std::string& person, bool atHome) {
+    return ReportPresence(person, atHome, false, 0, 0);
+}
+
+bool SmartHomeManager::SetPersonLocation(const std::string& person, double latitude, double longitude) {
+    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return false;
+    return ReportPresence(person, std::nullopt, true, latitude, longitude);
+}
+
+bool SmartHomeManager::ReportPresence(const std::string& person, std::optional<bool> atHome,
+                                      bool hasPosition, double latitude, double longitude) {
+    std::string name = TrimName(person);
+    if (name.empty()) return false;
+    double homeLat = 0, homeLon = 0;
+    const bool haveHome = GetHomeLocation(homeLat, homeLon);
+    if (!atHome && !haveHome) return false;   // a position means nothing without the home's
+    const int64_t now = Now();
+
+    bool first = false, changed = false, nowHome = false;
+    int before = 0, after = 0;
+    {
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        for (const auto& [key, p] : people) before += p.atHome ? 1 : 0;
+        PersonState& p = people[PersonKey(name)];
+        first = p.name.empty();
+        if (first) p.name = name;
+        name = p.name;   // as first reported, whatever the case this time
+        if (hasPosition) {
+            p.hasPosition = true;
+            p.latitude = latitude;
+            p.longitude = longitude;
+        }
+        nowHome = atHome ? *atHome : [&] {
+            const double distance = SmartHomeAutomationEngine::DistanceMeters(homeLat, homeLon, latitude, longitude);
+            // Someone home stays home until clearly outside: a position
+            // wavering at the edge does not flap.
+            return distance <= homeRadius + (!first && p.atHome ? kLeaveMarginMeters : 0.0);
+        }();
+        changed = first || p.atHome != nowHome;
+        if (changed) {
+            p.atHome = nowHome;
+            p.since = now;
+        }
+        for (const auto& [key, q] : people) after += q.atHome ? 1 : 0;
+    }
+    if (!changed) return true;
+    SavePresence();
+    if (first) {
+        RecordEvent({now, "presence", "", name, "Following " + name + ": " + (nowHome ? "at home" : "away")});
+        return true;   // where someone is when first reported is not an arrival
+    }
+    RecordEvent({now, "presence", "", name, name + (nowHome ? " came home" : " left")});
+    if (engine) engine->PresenceChanged(GetAllAutomations(), name, nowHome, before, after, now);
+    return true;
+}
+
+bool SmartHomeManager::RemovePerson(const std::string& person) {
+    {
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        if (people.erase(PersonKey(TrimName(person))) == 0) return false;
+    }
+    SavePresence();
+    return true;
+}
+
+std::vector<SmartHomePresence> SmartHomeManager::GetPresence() const {
+    double homeLat = 0, homeLon = 0;
+    const bool haveHome = GetHomeLocation(homeLat, homeLon);
+    std::vector<SmartHomePresence> result;
+    std::lock_guard<std::mutex> lock(presenceMutex);
+    for (const auto& [key, p] : people) {
+        SmartHomePresence out;
+        out.Person = p.name;
+        out.AtHome = p.atHome;
+        out.Since = p.since;
+        out.HasPosition = p.hasPosition;
+        out.Latitude = p.latitude;
+        out.Longitude = p.longitude;
+        if (p.hasPosition && haveHome)
+            out.DistanceMeters = SmartHomeAutomationEngine::DistanceMeters(homeLat, homeLon, p.latitude, p.longitude);
+        result.push_back(std::move(out));
+    }
+    return result;
+}
+
+std::optional<bool> SmartHomeManager::IsHome(const std::string& person) const {
+    std::lock_guard<std::mutex> lock(presenceMutex);
+    if (TrimName(person).empty()) {
+        if (people.empty()) return std::nullopt;
+        for (const auto& [key, p] : people)
+            if (p.atHome) return true;
+        return false;
+    }
+    auto it = people.find(PersonKey(TrimName(person)));
+    if (it == people.end()) return std::nullopt;
+    return it->second.atHome;
+}
+
+bool SmartHomeManager::SetHomeRadius(double meters) {
+    if (!(meters >= 10 && meters <= 100000)) return false;
+    {
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        homeRadius = meters;
+    }
+    if (store) store->SetSetting("presence.radius", FormatFloatClassic(meters, 10));
+    return true;
+}
+
+double SmartHomeManager::GetHomeRadius() const {
+    std::lock_guard<std::mutex> lock(presenceMutex);
+    return homeRadius;
+}
+
+void SmartHomeManager::SavePresence() {
+    if (!store || !store->IsOpen()) return;
+    JSONValue list = JSONValue::MakeArray();
+    {
+        std::lock_guard<std::mutex> lock(presenceMutex);
+        for (const auto& [key, p] : people) {
+            JSONValue entry = JSONValue::MakeObject();
+            entry.Set("person", p.name);
+            entry.Set("home", JSONValue(p.atHome));
+            entry.Set("since", JSONValue(p.since));
+            list.Append(std::move(entry));
+        }
+    }
+    store->SetSetting("presence.people", JSON::Serialize(list));
 }
 
 namespace {
@@ -2037,6 +2219,13 @@ void SmartHomeAPI::SetOnHomeChange(OnHomeChange callback) { SmartHomeManager::In
 bool SmartHomeAPI::SetHomeLocation(double latitude, double longitude) { return SmartHomeManager::Instance().SetHomeLocation(latitude, longitude); }
 bool SmartHomeAPI::GetHomeLocation(double& latitude, double& longitude) const { return SmartHomeManager::Instance().GetHomeLocation(latitude, longitude); }
 bool SmartHomeAPI::GetSunTimes(int64_t& sunrise, int64_t& sunset) const { return SmartHomeManager::Instance().GetSunTimes(sunrise, sunset); }
+bool SmartHomeAPI::SetPersonPresence(const std::string& person, bool atHome) { return SmartHomeManager::Instance().SetPersonPresence(person, atHome); }
+bool SmartHomeAPI::SetPersonLocation(const std::string& person, double latitude, double longitude) { return SmartHomeManager::Instance().SetPersonLocation(person, latitude, longitude); }
+bool SmartHomeAPI::RemovePerson(const std::string& person) { return SmartHomeManager::Instance().RemovePerson(person); }
+std::vector<SmartHomePresence> SmartHomeAPI::GetPresence() const { return SmartHomeManager::Instance().GetPresence(); }
+bool SmartHomeAPI::IsAnyoneHome() const { return SmartHomeManager::Instance().IsHome("").value_or(false); }
+bool SmartHomeAPI::SetHomeRadius(double meters) { return SmartHomeManager::Instance().SetHomeRadius(meters); }
+double SmartHomeAPI::GetHomeRadius() const { return SmartHomeManager::Instance().GetHomeRadius(); }
 std::vector<SmartHomeEvent> SmartHomeAPI::GetEventLog(int64_t since, size_t limit) const { return SmartHomeManager::Instance().GetEventLog(since, limit); }
 void SmartHomeAPI::SetOnAutomationNotify(OnAutomationNotify callback) { SmartHomeManager::Instance().SetOnAutomationNotify(std::move(callback)); }
 void SmartHomeAPI::SetOnEvent(OnSmartHomeEvent callback) { SmartHomeManager::Instance().SetOnEvent(std::move(callback)); }

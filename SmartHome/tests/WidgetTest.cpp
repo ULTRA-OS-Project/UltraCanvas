@@ -363,6 +363,63 @@ int ControlsThroughWindow() {
         if (reopened->GetAutomation().Enabled == before) return Fail("enable toggle");
         if (SmartHomeAPI::Instance().GetAutomation(id).Enabled == before) return Fail("enable toggle not stored");
         std::puts("ok  automation editor: the switch enables and disables it");
+
+        // A location trigger and conditions of every form survive editing:
+        // reopening reads the conditions back, saving writes them again.
+        {
+            auto located = Place(std::make_shared<SmartHomeAutomationEditor>("autoEd3", 10, 10, 300, 380));
+            located->NewAutomation();
+            located->SetName("Welcome home");
+            AutomationTrigger arrive;
+            arrive.Type = AutomationTriggerType::Location;
+            arrive.LocationEvent = "arrive";
+            arrive.Person = "Anna Maria";
+            located->AddTrigger(arrive);
+            AutomationCondition presence;
+            presence.Type = AutomationConditionType::Presence;
+            presence.Person = "Ben";
+            presence.Value = "away";
+            located->AddCondition(presence);
+            AutomationCondition range;
+            range.Type = AutomationConditionType::TimeRange;
+            range.StartTime = "18:00";
+            range.EndTime = "23:00";
+            located->AddCondition(range);
+            AutomationCondition days;
+            days.Type = AutomationConditionType::DayOfWeek;
+            days.Days = {1, 5};
+            located->AddCondition(days);
+            AutomationCondition device;
+            device.Type = AutomationConditionType::DeviceState;
+            device.DeviceId = "lock-1";
+            device.Attribute = "locked";
+            device.Operator = "=";
+            device.Value = "true";
+            located->AddCondition(device);
+            AutomationCondition nobody;
+            nobody.Type = AutomationConditionType::Presence;
+            nobody.Value = "away";
+            located->AddCondition(nobody);
+            Frame();
+            Click(located->GetSaveButton());
+            const SmartHomeAutomation stored = SmartHomeAPI::Instance().GetAutomation(located->GetAutomation().AutomationId);
+            const std::vector<std::string> expected = {"Ben is away", "time between 18:00 and 23:00", "on Mon,Fri",
+                                                       "lock-1 locked = true", "nobody home"};
+            if (stored.TriggerType != "location" || stored.TriggerConfig.find("\"event\":\"arrive\"") == std::string::npos ||
+                stored.TriggerConfig.find("\"person\":\"Anna Maria\"") == std::string::npos)
+                return Fail("the location trigger was not written");
+            if (stored.Conditions != expected) return Fail("the conditions were not written as the engine reads them");
+            auto again = Place(std::make_shared<SmartHomeAutomationEditor>("autoEd4", 10, 10, 300, 380));
+            again->EditAutomation(stored.AutomationId);
+            Frame();
+            Click(again->GetSaveButton());
+            const SmartHomeAutomation resaved = SmartHomeAPI::Instance().GetAutomation(stored.AutomationId);
+            if (resaved.Conditions != expected || resaved.TriggerConfig != stored.TriggerConfig) {
+                for (const auto& c : resaved.Conditions) std::printf("  now: %s\n", c.c_str());
+                return Fail("editing an automation lost its trigger or conditions");
+            }
+            std::puts("ok  automation editor: a location trigger and its conditions survive editing");
+        }
     }
 
     // ----- topology, energy, scheduler and group control -----

@@ -1208,7 +1208,10 @@ void SmartHomeCenterWindow::OnTimer() {
     for (const auto& [note, alert] : notes) Log("SmartHome Center", "", note, alert);
     for (const SmartHomePairingInput& request : inputs) AskPairingInput(request);
     for (const SmartHomeEvent& event : events) {
-        const std::string who = event.Kind == "scene" ? Tr("Scene") : event.Kind == "error" ? std::string("SmartHome") : Tr("Automation");
+        const std::string who = event.Kind == "scene"      ? Tr("Scene")
+                              : event.Kind == "presence" ? Tr("Presence")
+                              : event.Kind == "error"    ? std::string("SmartHome")
+                                                         : Tr("Automation");
         Log(who, "", event.Text, event.Kind == "error" || event.Text.rfind("Notice:", 0) == 0);
     }
     if (all) {

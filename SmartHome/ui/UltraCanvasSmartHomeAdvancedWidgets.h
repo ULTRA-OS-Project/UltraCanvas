@@ -144,7 +144,8 @@ enum class AutomationConditionType {
     TimeRange,      ///< Within time range
     DayOfWeek,      ///< Specific days
     SensorValue,    ///< Sensor threshold
-    WeatherCondition ///< Weather-based
+    WeatherCondition, ///< Weather-based
+    Presence        ///< Someone (Person) or anyone is home or away (Value "home" / "away")
 };
 
 /**
@@ -157,6 +158,8 @@ struct AutomationTrigger {
     std::string Value;              ///< Trigger value
     std::string Time;               ///< For Time trigger (HH:MM)
     int SunOffset = 0;              ///< Minutes offset from sun event
+    std::string LocationEvent;      ///< For Location: arrive, leave, firstArrive, lastLeave; "" either
+    std::string Person;             ///< For Location: whose; "" anyone's
 };
 
 /**
@@ -171,6 +174,7 @@ struct AutomationCondition {
     std::string StartTime;          ///< For TimeRange
     std::string EndTime;
     std::vector<int> Days;          ///< For DayOfWeek (0-6)
+    std::string Person;             ///< For Presence; "" anyone
 };
 
 /**
