@@ -19,9 +19,14 @@
 // ultracanvas_app_main(), which the framework's android_main() calls once
 // the sandbox, the unpacked assets and the first surface exist; the
 // providers are linked in and registered here rather than loaded as modules
-// (android/ChatCubeAndroidProviders.h), and there is no second copy to hand
+// (linked/ChatCubeLinkedProviders.h), and there is no second copy to hand
 // off to - the activity is one. Packaging: Apps/ChatCube/android/README.md.
+// On iOS and iPadOS likewise: ChatCube.app, whose main() is the framework's
+// (OS/iOS/UltraCanvasiOSMain.mm) and calls ultracanvas_app_main() once UIKit
+// has launched; the providers linked in, one copy kept by the system.
+// Packaging: Apps/ChatCube/ios/README.md.
 //
+// Version: 0.2.4 - iOS / iPadOS: ultracanvas_app_main, the providers linked in, no single-instance lock
 // Version: 0.2.3 - Android: ultracanvas_app_main, the providers linked in, no single-instance lock
 // Version: 0.2.2 - provider modules on demand: ChatCube Direct and the networks in use at start
 // Version: 0.2.1 - the look decided again at every change (the desktop's, the Settings window's): the
@@ -36,7 +41,7 @@
 // Version: 0.1.2 - --dark
 // Version: 0.1.1 - --debug and --log
 // Version: 0.1.0
-// Last Modified: 2026-11-21
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ui/ChatCubeSettings.h"
@@ -70,8 +75,17 @@
 #include "VideoFX/VideoFX.h"
 #endif
 
-#if defined(__ANDROID__)
-#include "ChatCubeAndroidProviders.h"
+// Android and iOS keep one copy of an app themselves, and start it through
+// the framework's own entry point (ultracanvas_app_main below).
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+#define CHATCUBE_MOBILE 1
+#endif
+
+// The providers linked into the app instead of loaded as modules: CMake
+// defines CHATCUBE_LINKED_PROVIDERS where it links them (always on Android
+// and iOS, -DCHATCUBE_LINK_PROVIDERS=ON elsewhere).
+#if defined(CHATCUBE_LINKED_PROVIDERS)
+#include "ChatCubeLinkedProviders.h"
 #endif
 
 // CHATCUBE_VERSION comes from the build alone: CMake reads the first line of
@@ -84,7 +98,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_LINKED_PROVIDERS)
 bool HasModule(const fs::path& dir) {
     std::error_code ec;
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
@@ -209,8 +223,9 @@ void PrintUsage(const char* program) {
 
 } // namespace
 
-#if defined(__ANDROID__)
-// A shared library loaded by the activity, not a program (as the demo's).
+#if defined(CHATCUBE_MOBILE)
+// Android: a shared library loaded by the activity, not a program (as the
+// demo's). iOS: the framework's main() calls this once UIKit has launched.
 extern "C" int ultracanvas_app_main(int argc, char** argv) {
 #else
 int main(int argc, char** argv) {
@@ -251,9 +266,10 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_MOBILE)
     // One ChatCube per user: two would share, and fight over, one identity.
-    // (On Android the activity is the one copy; a second launch raises it.)
+    // (On Android the activity is the one copy, and on iOS the app is; a
+    // second launch raises it.)
     using UltraCanvas::UltraCanvasSingleInstance;
     UltraCanvasSingleInstance instance("org.ultraos.chatcube", "ChatCube");
     const UltraCanvasSingleInstance::Start start = instance.Claim();
@@ -265,7 +281,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "ChatCube: the UltraCanvas application could not be initialised (no display?)\n");
         return EXIT_FAILURE;
     }
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_MOBILE)
     if (start == UltraCanvasSingleInstance::Start::AlreadyRunning)
         return UltraCanvasSingleInstance::RunAlreadyRunningAlert(app, "ChatCube");
 #endif
@@ -297,20 +313,21 @@ int main(int argc, char** argv) {
 
     UltraIMConfig config;
     config.appId = "org.ultraos.chatcube";
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_LINKED_PROVIDERS)
     config.pluginDirectory = ResolvePluginDirectory();
     // UltraNet's plug-ins (mDNS for the local network) sit next to UltraIM's.
     const fs::path netPlugins = UltraCanvas::PathFromUtf8(config.pluginDirectory).parent_path() / "UltraNet";
     std::error_code netError;
     if (fs::is_directory(netPlugins, netError)) UltraNet_SetPluginDirectory(UltraCanvas::PathToUtf8(netPlugins));
 #endif
-    // (On Android: no module folder - the providers are registered below.)
+    // (Linked in, on Android and iOS: no module folder - the providers are
+    // registered below.)
     const fs::path data = UltraCanvas::UltraCanvasDataFolder("ChatCube");
     config.dataDirectory = UltraCanvas::PathToUtf8(data);
     config.cacheDirectory = UltraCanvas::PathToUtf8(data / "cache");
     UltraIM_Initialize(config);
-#if defined(__ANDROID__)
-    // The providers linked into libChatCube.so, before anything asks for one:
+#if defined(CHATCUBE_LINKED_PROVIDERS)
+    // The providers linked into the app, before anything asks for one:
     // UltraIM_LoadProvider below then finds them registered.
     ChatCube::RegisterLinkedProviders();
 #endif
@@ -338,11 +355,11 @@ int main(int argc, char** argv) {
                 // cannot be iconified.
                 app.StartTimer(400, false, [&window](UltraCanvas::TimerId) { window.Minimize(); });
             }
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_MOBILE)
             instance.ListenRaise();
 #endif
             app.Run();
-#if !defined(__ANDROID__)
+#if !defined(CHATCUBE_MOBILE)
             instance.Close();
 #endif
         }

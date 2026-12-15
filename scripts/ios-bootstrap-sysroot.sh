@@ -7,7 +7,7 @@
 # .github/workflows/ios-build.yml runs this on GitHub's macOS runner and
 # checks that every archive was built for the platform it names.
 #
-# Usage: scripts/ios-bootstrap-sysroot.sh [--with-net] [--with-gl] [simulator|simulator-x86_64|device]
+# Usage: scripts/ios-bootstrap-sysroot.sh [--with-net] [--with-chatcube] [--with-gl] [simulator|simulator-x86_64|device]
 #   simulator (default)  arm64-ios-simulator-ultracanvas: the iphonesimulator
 #                        SDK, for the simulator of an Apple-silicon Mac
 #   simulator-x86_64     x64-ios-simulator-ultracanvas: the same SDK, for the
@@ -16,6 +16,9 @@
 #   device               arm64-ios-ultracanvas: the iphoneos SDK
 #   --with-net           also OpenSSL, c-ares and curl (the manifest's net
 #                        feature), for UltraNet
+#   --with-chatcube      what ChatCube for iPhone and iPad needs: --with-net,
+#                        and SQLite, libsodium and Opus (the manifest's
+#                        chatcube feature)
 #   --with-gl            also ANGLE on Metal (the manifest's gl feature, from
 #                        packaging/ports/angle), for GL surfaces
 #   Prints the install prefix (<sysroot>/<triplet>) as its last line.
@@ -42,14 +45,16 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 manifest_dir="$repo/UltraCanvas/OS/iOS/packaging"
 
 with_net=0
+with_chatcube=0
 with_gl=0
 kind="simulator"
 for arg in "$@"; do
     case "$arg" in
         --with-net) with_net=1 ;;
+        --with-chatcube) with_net=1; with_chatcube=1 ;;
         --with-gl) with_gl=1 ;;
         simulator|simulator-x86_64|device) kind="$arg" ;;
-        -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,39p' "$0"; exit 0 ;;
         *) echo "ios-bootstrap-sysroot: unknown argument: $arg" >&2; exit 2 ;;
     esac
 done
@@ -116,6 +121,7 @@ install_args=(
     --clean-after-build
 )
 [ "$with_net" -eq 1 ] && install_args+=(--x-feature=net)
+[ "$with_chatcube" -eq 1 ] && install_args+=(--x-feature=chatcube)
 [ "$with_gl" -eq 1 ] && install_args+=(--x-feature=gl)
 [ "${UC_VCPKG_KEEP_GOING:-}" = "1" ] && install_args+=(--keep-going)
 

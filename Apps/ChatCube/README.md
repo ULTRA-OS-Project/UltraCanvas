@@ -24,6 +24,12 @@ narrower than 640 pixels - the chat list and the open chat take turns, with
 a back arrow. Building, packaging and what is not there yet:
 [`android/README.md`](android/README.md).
 
+ChatCube also builds for iPad and iPhone, as `ChatCube.app`. As on Android,
+the networks are linked into the app and Telegram and Signal are left out. On
+an iPad the chat list and the open chat sit side by side. Building, installing
+it on an iPad and what is not there yet:
+[`ios/README.md`](ios/README.md).
+
 ## Using it
 
 1. Start ChatCube, type your name, your e-mail address and your phone number
@@ -458,6 +464,8 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeEmoji.*` | the smiley button's sets and picker: the emoji grids, the sticker grid, the list of sets by example |
 | `ui/ChatCubeLocationWindow.*` | Insert a location: Nominatim search, the map with its pin (UltraCanvasMapView), My position (UltraCanvasGeolocation); the location text and its parsing for the map cards |
 | `ui/ChatCubeTheme.*` | the look: the light and the dark theme, avatars, icons, the colours the views paint with |
+| `linked/ChatCubeLinkedProviders.*` | Android and iOS: the providers linked into the app, registered with UltraIM at start |
+| `android/`, `ios/` | the Android library's packaging, and the iOS app's notes |
 | `peer/main.cpp` | `chatcube-peer` |
 | `tools/screenshot.sh`, `tools/xinput.c` | screenshots of the app under Xvfb, driven through XTest |
 

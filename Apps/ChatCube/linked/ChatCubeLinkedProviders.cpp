@@ -1,14 +1,15 @@
-// Apps/ChatCube/android/ChatCubeAndroidProviders.cpp
-// ChatCube for Android: the providers linked in, registered with UltraIM.
-// Which ones are linked is the build's choice: CMake defines
+// Apps/ChatCube/linked/ChatCubeLinkedProviders.cpp
+// ChatCube for Android and iOS: the providers linked in, registered with
+// UltraIM. Which ones are linked is the build's choice: CMake defines
 // CHATCUBE_LINKED_<NAME> for each provider archive it found
 // (Apps/ChatCube/CMakeLists.txt). Telegram and Signal are never among them
-// on Android - TDLib and signal-cli do not run there.
+// - TDLib and signal-cli run on neither system.
+// Version: 0.2.0 - shared by Android and iOS (was android/ChatCubeAndroidProviders.cpp)
 // Version: 0.1.0
-// Last Modified: 2026-11-21
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
-#include "ChatCubeAndroidProviders.h"
+#include "ChatCubeLinkedProviders.h"
 
 #include "UltraIM/UltraIMCore.h"
 
