@@ -105,9 +105,9 @@ CertBytes Time(uint32_t matterSeconds, bool notAfter) {
         return Der(0x18, CertBytes(never.begin(), never.end()));
     }
     // Days to a civil date (Howard Hinnant's algorithm).
-    const int64_t unix = static_cast<int64_t>(matterSeconds) + kEpochOffset;
-    int64_t days = unix / 86400;
-    const int64_t secondsOfDay = unix % 86400;
+    const int64_t unixSeconds = static_cast<int64_t>(matterSeconds) + kEpochOffset;
+    int64_t days = unixSeconds / 86400;
+    const int64_t secondsOfDay = unixSeconds % 86400;
     days += 719468;
     const int64_t era = days / 146097;
     const int64_t doe = days - era * 146097;
@@ -393,8 +393,8 @@ CertBytes KeyId(const CertBytes& publicKey) {
 
 uint32_t MatterEpochNow() {
     const auto now = std::chrono::system_clock::now().time_since_epoch();
-    const int64_t unix = std::chrono::duration_cast<std::chrono::seconds>(now).count();
-    return unix > kEpochOffset ? static_cast<uint32_t>(unix - kEpochOffset) : 0;
+    const int64_t unixSeconds = std::chrono::duration_cast<std::chrono::seconds>(now).count();
+    return unixSeconds > kEpochOffset ? static_cast<uint32_t>(unixSeconds - kEpochOffset) : 0;
 }
 
 bool ParseX509(const CertBytes& der, CertBytes& tbs, CertBytes& publicKey, CertBytes& signature) {

@@ -655,8 +655,8 @@ namespace UltraCanvas {
 
         header(Tr("Smart Home module"));
         dep(Tr("Engine, public API,\ndashboard widgets"), "(core only)", "(core only)", "(core only)");
-        dep(Tr("Matter backend\n(default OFF)"), "connectedhomeip (Apache 2)\nmbedTLS (Apache 2)", "connectedhomeip (Apache 2)\nmbedTLS (Apache 2)", "connectedhomeip (Apache 2)\nmbedTLS (Apache 2)");
-        dep(Tr("Thread backend\n(default OFF)"), "OpenThread (BSD 3-Clause)\nmbedTLS (Apache 2)", "OpenThread (BSD 3-Clause)\nmbedTLS (Apache 2)", "OpenThread (BSD 3-Clause)\nmbedTLS (Apache 2)");
+        dep(Tr("Matter backend\n(default ON)"), "(core only)\nstack and crypto in-tree", "(core only)\nstack and crypto in-tree", "bcrypt (system)\nstack and crypto in-tree");
+        dep(Tr("Thread backend\n(default ON)"), "(core only)\nmDNS in-tree", "(core only)\nmDNS in-tree", "(core only)\nmDNS in-tree");
         dep(Tr("Zigbee backend\n(default ON)"), "(core only)\nASH/EZSP in-tree", "(core only)\nASH/EZSP in-tree", "(core only)\nASH/EZSP in-tree");
         dep(Tr("Z-Wave backend\n(default ON)"), "(core only)\nSerial API in-tree", "(core only)\nSerial API in-tree", "(core only)\nSerial API in-tree");
         dep(Tr("KNX backend\n(default ON)"), "(core only)\nKNXnet/IP over sockets", "(core only)\nKNXnet/IP over sockets", "(core only)\nKNXnet/IP over sockets");

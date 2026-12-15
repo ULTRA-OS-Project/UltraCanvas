@@ -28,16 +28,17 @@ namespace SmartHomeCenter {
 void FillRadioList(const std::shared_ptr<UltraCanvasContainer>& list, const std::string& idPrefix) {
     auto& api = SmartHomeAPI::Instance();
     list->ClearChildren();
-    // What a radio left out of this build would need: Matter and Thread come
-    // from a vendor SDK that is not bundled, so the row names it instead of
-    // only saying it is missing. The others are in every standard build.
-    const struct { SmartHomeProtocolType type; std::string what; std::string missing; } radios[] = {
-        {SmartHomeProtocolType::Matter, Tr("Matter - devices on the home network"), Tr("Needs the Matter SDK")},
-        {SmartHomeProtocolType::Thread, Tr("Thread - low-power mesh, through a border router"), Tr("Needs OpenThread")},
-        {SmartHomeProtocolType::Zigbee, Tr("Zigbee - through a USB stick"), Tr("Not in this build")},
-        {SmartHomeProtocolType::ZWave, Tr("Z-Wave - through a USB stick"), Tr("Not in this build")},
-        {SmartHomeProtocolType::KNX, Tr("KNX - through an IP gateway"), Tr("Not in this build")},
-        {SmartHomeProtocolType::Simulated, Tr("Demo home - simulated devices"), Tr("Not in this build")},
+    // Every radio is in the standard build. What one that is not on lacks:
+    // a stick or a gateway, a Thread border router on the network, or - for
+    // Matter, which needs only the network - a device added with its code.
+    const std::string noAdapter = Tr("No adapter found");
+    const struct { SmartHomeProtocolType type; std::string what; std::string idle; } radios[] = {
+        {SmartHomeProtocolType::Matter, Tr("Matter - devices on the home network"), Tr("No devices yet")},
+        {SmartHomeProtocolType::Thread, Tr("Thread - low-power mesh, through a border router"), Tr("No border router found")},
+        {SmartHomeProtocolType::Zigbee, Tr("Zigbee - through a USB stick"), noAdapter},
+        {SmartHomeProtocolType::ZWave, Tr("Z-Wave - through a USB stick"), noAdapter},
+        {SmartHomeProtocolType::KNX, Tr("KNX - through an IP gateway"), noAdapter},
+        {SmartHomeProtocolType::Simulated, Tr("Demo home - simulated devices"), noAdapter},
     };
     int index = 0;
     for (const auto& radio : radios) {
@@ -52,7 +53,7 @@ void FillRadioList(const std::shared_ptr<UltraCanvasContainer>& list, const std:
         Grow(name);
         row->AddChild(name);
         auto state = CreateBadge(key + "State", 0, 0,
-                                 on ? TrC("radio", "On") : built ? Tr("No adapter found") : radio.missing,
+                                 on ? TrC("radio", "On") : built ? radio.idle : Tr("Not in this build"),
                                  on ? BadgeVariant::Successful : built ? BadgeVariant::Warning : BadgeVariant::Neutral);
         Fixed(state, -1, 22);
         row->AddChild(state);

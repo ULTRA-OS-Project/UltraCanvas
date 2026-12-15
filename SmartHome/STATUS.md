@@ -8,8 +8,10 @@ working document: delete it once the module builds.
 **The module is in the build.** `BUILD_SMARTHOME` is ON by default and builds
 two targets: `SmartHome` (engine and facade) and `SmartHomeUI` (the widgets
 that have implementations). Every protocol backend is behind its own option.
-Zigbee, Z-Wave and KNX are ON (2026-12-14): they need no third party. Matter
-and Thread are OFF until their vendor SDKs are vendored.
+All five are ON (2026-12-14): none needs a third party. Matter's controller
+stack and crypto (`protocols/Matter/stack/`) and Thread's border-router
+discovery over mDNS (`protocols/Shared/`) are written in-tree, as Zigbee's
+ASH/EZSP and the Z-Wave Serial API are.
 `ULTRACANVAS_BUILD_SMARTHOME_TESTS=ON` adds the two test executables to ctest.
 
 ## Layout
@@ -315,15 +317,14 @@ Xvfb (CI's Linux row has a step for it) and skips without a display.
 
 ### 2. Third-party dependencies — decided, not yet installed
 
-Matter and Thread are OFF by default and each needs its vendor SDK
-(Zigbee, Z-Wave and KNX need none and are ON). CMake checks
-for them and fails at configure time naming what is missing, rather than letting
-the compiler emit a wall of missing-header errors:
+No backend needs a vendor SDK any more, and all five are ON. CMake keeps
+the check that names a missing one at configure time, for a backend that
+one day does:
 
 | Backend | Needs | Licence |
 |---|---|---|
-| Matter | connectedhomeip + mbedTLS | Apache 2 |
-| Thread | OpenThread + mbedTLS | BSD 3-Clause / Apache 2 |
+| Matter | nothing — controller, PASE/CASE, Interaction Model and crypto in `protocols/Matter/stack/` | — |
+| Thread | nothing — border routers found over mDNS (`protocols/Shared/SmartHomeMdns.cpp`) | — |
 | Zigbee | Silicon Labs EZSP (libezsp) | vendor |
 | Z-Wave | nothing — the Serial API in `protocols/ZWave/serialapi/` | — |
 | KNX | nothing — KNXnet/IP over sockets | — |
@@ -360,9 +361,31 @@ compile and link while calling nothing at all):
 |---|---|---|---|
 | Z-Wave | 2765 + 1220 | Serial API written in-tree | **builds and links**; tested against a fake controller |
 | KNX | 1994 | none needed — implements KNXnet/IP itself | **builds and links** |
-| Thread | 1816 | 80 × `ot*` | **builds and links** against a built OpenThread |
-| Matter | 1324 | the SDK's controller, IM and platform layers | **builds and links** against a built connectedhomeip |
+| Thread | 941 + 790 | mDNS / DNS-SD written in-tree | **builds and links**; lists border routers, their networks and state |
+| Matter | 2377 + 5755 | the whole controller written in-tree | **builds and links**; tested end to end against matter.js |
 | Zigbee | 2036 + 550 | ASH/EZSP written in-tree | **builds and links** |
+
+**Matter is written in-tree (2026-12-14).** The connectedhomeip build below
+is gone, and with it `scripts/package-chip.sh`, `tests/MatterLinkTest.cpp`
+and mbedTLS. `protocols/Matter/stack/` is a controller written from the
+specification: TLV, manual and QR setup codes, SPAKE2+ and PASE, Matter
+certificates and the controller's own fabric, CASE (Sigma1-3), message
+framing with MRP, the Interaction Model (read, subscribe, invoke, timed
+invoke, write) and on-network commissioning with device attestation (DAC
+and PAI checked, the attestation and CSR signatures verified; no PAA trust
+store). Its crypto (`MatterCrypto.cpp`: SHA-256, HMAC, HKDF, PBKDF2,
+AES-CCM, P-256 ECDSA and ECDH) is checked against published vectors
+(`SmartHomeMatterCrypto`), the codecs and SPAKE2+ against values from
+matter.js (`SmartHomeMatterStack`). Against a matter.js light it
+commissions in about 2.5 s and then switches, subscribes, writes, reads,
+opens and closes a multi-admin pairing window, removes the device, and
+resumes from its saved fabric after a restart. `MatterProtocol` keeps one
+device per node (one per bridged endpoint behind a bridge), the device
+objects in `MatterDevices.cpp` read the subscription's cache, and the
+fabric is saved in `matter-fabric.bin`, owner-only. Not reached: devices
+that still need Wi-Fi or Thread credentials over Bluetooth (no BLE here),
+and no real device has been tried yet - matter.js is all it has met. The
+paragraphs below about connectedhomeip, OpenThread and mbedTLS are history.
 
 **Zigbee: the transport is now written, in-tree.** The backend's `EZSP_*` and
 `ZStack_*` functions were all `return false; // Not implemented`, including
@@ -627,8 +650,13 @@ only copyleft component; the Z-Wave backend no longer uses it.)
 
 ### 3. Two framework gaps the design assumes
 
-- **No BLE transport.** Matter commissioning needs Bluetooth LE; the only
-  Bluetooth here is adapter *detection* in `UltraCanvasHardwareInfo`.
+- **No BLE transport.** Commissioning a Matter device that is not yet on the
+  network needs Bluetooth LE; the only Bluetooth here is adapter *detection*
+  in `UltraCanvasHardwareInfo`. Devices already on the network, or shared
+  from another Matter app, are commissioned over IP.
+- **Public-key crypto — solved in-tree (2026-12-14).** `MatterCrypto.cpp`
+  has the P-256, X.509 parsing and AES-CCM that Matter needs; what follows
+  is the earlier reasoning, kept for the record.
 - **Public-key crypto — probably NOT UltraCrypt's problem.** Matter device
   attestation needs X.509 and ECDSA on P-256, which
   `Docs/Modules/UltraCrypt/README.md` §2 puts out of scope. But
@@ -648,7 +676,8 @@ only copyleft component; the Z-Wave backend no longer uses it.)
 
 mDNS/DNS-SD, by contrast, already exists
 (`UltraCanvas/Plugins/UltraNet/mdns/MdnsPlugin.cpp`, Avahi / Bonjour / Win32),
-but resolves IPv4 only — Matter and Thread need AAAA.
+but resolves IPv4 only — Matter and Thread need AAAA, so the backends use
+their own querier (`protocols/Shared/SmartHomeMdns.cpp`, IPv6 and IPv4).
 
 ### 4. Examples
 

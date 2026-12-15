@@ -424,13 +424,14 @@ bool MatterController::Write(uint64_t nodeId, uint16_t endpoint, uint32_t cluste
 
 bool MatterController::SubscribeNode(uint64_t nodeId, std::string& error) {
     // Every attribute of every endpoint, as one path: the device then sends
-    // whatever changes, and a bridge's new endpoints come with it.
+    // whatever changes, and a bridge's new endpoints come with it. No
+    // minimum interval: a switch flipped in the app shows at once.
     const std::vector<MatterPath> paths = {MatterPath()};
     return WithSession(nodeId, error, [&](const std::shared_ptr<MatterSession>& s, std::string& e) {
         uint32_t id = 0;
         uint16_t maxInterval = 0;
         std::vector<MatterAttributeReport> priming;
-        if (!MatterInteraction::Subscribe(transport, s, paths, 1, 60, id, maxInterval, priming, e)) return false;
+        if (!MatterInteraction::Subscribe(transport, s, paths, 0, 60, id, maxInterval, priming, e)) return false;
         {
             std::lock_guard<std::mutex> lock(mutex);
             auto it = nodes.find(nodeId);

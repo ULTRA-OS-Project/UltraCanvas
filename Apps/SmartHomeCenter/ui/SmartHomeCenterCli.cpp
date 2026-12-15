@@ -94,12 +94,19 @@ bool StartHome(bool forceDemo) {
     api.Initialize();
     bool anyRadio = false;
     if (!forceDemo) {
-        for (SmartHomeProtocolType type : {SmartHomeProtocolType::Matter, SmartHomeProtocolType::Thread,
-                                           SmartHomeProtocolType::Zigbee, SmartHomeProtocolType::ZWave,
-                                           SmartHomeProtocolType::KNX}) {
+        for (SmartHomeProtocolType type : {SmartHomeProtocolType::Thread, SmartHomeProtocolType::Zigbee,
+                                           SmartHomeProtocolType::ZWave, SmartHomeProtocolType::KNX}) {
             // Only backends this build carries have a factory; EnableProtocol
             // refuses the rest, and a carried one with no hardware fails too.
             if (api.EnableProtocol(type)) anyRadio = true;
+        }
+        // Matter needs no adapter, only the network, so it always starts. It
+        // makes this a real home once a device has been added to it; until
+        // then a home with no other radio is the demo one, and Add device
+        // there takes a Matter code (SmartHomeCenterWindow::CommissionMatter).
+        if (api.EnableProtocol(SmartHomeProtocolType::Matter)) {
+            if (!api.GetDevicesByProtocol(SmartHomeProtocolType::Matter).empty()) anyRadio = true;
+            else if (!anyRadio) api.DisableProtocol(SmartHomeProtocolType::Matter);
         }
     }
     if (anyRadio) return false;

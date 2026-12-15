@@ -9,6 +9,7 @@
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterWindow.h"
+#include "ISmartHomeProtocol.h"   // IMatterProtocol, CreateSmartHomeProtocol: adding a Matter device
 // The module's widgets before anything that pulls in X11 (its `None` macro).
 #include "UltraCanvasSmartHomeAdvancedWidgets.h"
 #include "SmartHomeCenterDemo.h"   // the demo scenes' ids
@@ -199,6 +200,9 @@ SmartHomeCenterWindow::~SmartHomeCenterWindow() {
     if (uiTimer_ != 0) {
         if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->StopTimer(uiTimer_);
     }
+    // A Matter device being added notes its outcome here; it gives up within
+    // its own time limit.
+    if (commissionThread_.joinable()) commissionThread_.join();
 }
 
 bool SmartHomeCenterWindow::Initialize(bool demoHome, bool firstRun) {
@@ -1207,9 +1211,10 @@ void SmartHomeCenterWindow::OnTimer() {
     // the subtitle, the pairing button.
     if (++ticks_ % 4 == 0) {
         if (addButton_) {
-            const bool pairing = SmartHomeAPI::Instance().IsPairing();
-            addButton_->SetText(pairing ? Tr("Searching…") : Tr("Add device"));
-            addButton_->SetDisabled(pairing);
+            const bool adding = commissioning_;
+            const bool pairing = !adding && SmartHomeAPI::Instance().IsPairing();
+            addButton_->SetText(adding ? Tr("Adding…") : pairing ? Tr("Searching…") : Tr("Add device"));
+            addButton_->SetDisabled(adding || pairing);
         }
         if (page_ == Page::Devices) UpdateDevicesTable();
         if (page_ == Page::Home) {
@@ -1509,12 +1514,38 @@ void SmartHomeCenterWindow::ToggleDevice(const std::string& id, bool on) {
 }
 
 void SmartHomeCenterWindow::AddDevice() {
+    if (commissioning_) return;
+    // Matter devices are not searched for: each is added with its own setup
+    // code, which is also what lets a device shared from another Matter app
+    // in. So the code comes first, and an empty one means a radio search.
+    if (!HasProtocolFactory(SmartHomeProtocolType::Matter)) {
+        SearchWithRadios();
+        return;
+    }
+    UltraCanvasDialogManager::ShowInputDialog(
+        Tr("For a Matter device, its setup code: the 11 or 21 digits on the device or its box, or the text "
+           "under its QR code. Leave it empty to search with the radios instead."),
+        Tr("Add device"), "", InputType::Text,
+        [this](DialogResult result, const std::string& text) {
+            if (result != DialogResult::OK) return;
+            std::string code = text;
+            code.erase(0, code.find_first_not_of(" \t\r\n"));
+            code.erase(code.find_last_not_of(" \t\r\n") + 1);
+            if (code.empty()) SearchWithRadios();
+            else CommissionMatter(code);
+        },
+        window_.get());
+}
+
+void SmartHomeCenterWindow::SearchWithRadios() {
     auto& api = SmartHomeAPI::Instance();
-    const auto protocols = api.GetEnabledProtocols();
+    std::vector<SmartHomeProtocolType> protocols;
+    for (SmartHomeProtocolType type : api.GetEnabledProtocols())
+        if (type != SmartHomeProtocolType::Matter) protocols.push_back(type);
     if (protocols.empty()) {
-        UltraCanvasDialogManager::ShowMessage(Tr("No radio is enabled, so there is nothing to search with."),
-                                              Tr("Add device"), DialogType::Information, DialogButtons::OK, nullptr,
-                                              window_.get());
+        UltraCanvasDialogManager::ShowMessage(
+            Tr("No radio is enabled, so there is nothing to search with. A Matter device is added with its setup code."),
+            Tr("Add device"), DialogType::Information, DialogButtons::OK, nullptr, window_.get());
         return;
     }
     if (api.StartPairing(protocols.front(), 60)) {
@@ -1522,6 +1553,52 @@ void SmartHomeCenterWindow::AddDevice() {
         addButton_->SetText(Tr("Searching…"));
         addButton_->SetDisabled(true);
     }
+}
+
+void SmartHomeCenterWindow::CommissionMatter(const std::string& code) {
+    if (commissioning_) return;
+    if (commissionThread_.joinable()) commissionThread_.join();   // the last one, long finished
+    commissioning_ = true;
+    addButton_->SetText(Tr("Adding…"));
+    addButton_->SetDisabled(true);
+    Log("SmartHome Center", "", Tr("Adding the Matter device - this can take a minute"), false);
+    const bool demo = demoHome_;
+    commissionThread_ = std::thread([this, code, demo]() {
+        std::string note;
+        bool alert = false;
+        if (demo) {
+            // The demo home stays simulated: the device goes into this
+            // computer's own Matter fabric, which makes the next start open
+            // the real home with it.
+            auto matter = std::dynamic_pointer_cast<IMatterProtocol>(CreateSmartHomeProtocol(SmartHomeProtocolType::Matter));
+            std::string error;
+            if (matter) matter->SetOnError([&error](int, const std::string& message) { error = message; });
+            const bool ok = matter && matter->Initialize() && matter->CommissionWithCode(code);
+            if (matter) matter->Shutdown();
+            if (ok) {
+                note = Tr("Matter device added. SmartHome Center opens your own home, with it, the next time it starts.");
+            } else {
+                note = TrF("The Matter device was not added: {0}", error);
+                alert = true;
+            }
+        } else {
+            // Through the home, which then adopts the device; the listener
+            // notes "Added", and a refusal arrives as an error.
+            auto& api = SmartHomeAPI::Instance();
+            const bool ok = api.StartPairing(SmartHomeProtocolType::Matter, 180) && api.CommissionDevice(code);
+            api.StopPairing();
+            if (!ok) {
+                note = Tr("The Matter device was not added");   // its error is logged with it
+                alert = true;
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lock(pendingMutex_);
+            if (!note.empty()) pendingNotes_.emplace_back(note, alert);
+            pendingAll_ = true;
+        }
+        commissioning_ = false;
+    });
 }
 
 void SmartHomeCenterWindow::ActivateScene(const std::string& sceneId, const std::string& name) {

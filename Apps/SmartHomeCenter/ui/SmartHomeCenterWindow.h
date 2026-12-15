@@ -42,6 +42,7 @@
 #include "UltraCanvasSwitch.h"
 #include "UltraCanvasWindow.h"
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -49,6 +50,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace UltraCanvas {
@@ -158,6 +160,9 @@ private:
     // ===== ACTIONS =====
     void ToggleDevice(const std::string& id, bool on);
     void ActivateScene(const std::string& sceneId, const std::string& name);
+    // Add device: a radio search, or a Matter device from its setup code.
+    void SearchWithRadios();
+    void CommissionMatter(const std::string& code);
     void ShowAbout();
 
     // ===== SHELL =====
@@ -241,6 +246,10 @@ private:
     bool pendingHome_ = false;           // guarded: the rooms changed
     std::vector<std::pair<std::string, bool>> pendingNotes_;   // guarded: pairing and errors (alert), for the log
     std::vector<UltraCanvas::SmartHome::SmartHomeEvent> pendingEvents_;   // guarded: the engine's log
+
+    // ===== ADDING A MATTER DEVICE (its own thread: it takes seconds) =====
+    std::thread commissionThread_;
+    std::atomic<bool> commissioning_{false};
 };
 
 } // namespace SmartHomeCenter
