@@ -359,7 +359,10 @@ int main() {
     Check(std::llabs(set - 1782070380) < 6 * 60, "sunset about 19:33 UTC (21:33 CEST)");
     Check(!SmartHomeAutomationEngine::ComputeSunTimes(78.22, 15.65, start, rise, set),
           "Svalbard in June: no sunset, so no times");
-    SMARTHOME_API.SetHomeLocation(52.52, 13.405);
+    Check(!SMARTHOME_API.SetHomeLocation(std::nan(""), 13.405) && !SMARTHOME_API.SetHomeLocation(52.52, std::nan("")) &&
+              !SMARTHOME_API.SetHomeLocation(91, 13.405) && !SMARTHOME_API.SetHomeLocation(52.52, -181),
+          "a location that is no place (NaN, out of range) is refused");
+    Check(SMARTHOME_API.SetHomeLocation(52.52, 13.405), "Berlin is a place");
     int64_t apiRise = 0, apiSet = 0;
     fakeNow = start;
     SMARTHOME_API.GetSunTimes(apiRise, apiSet);

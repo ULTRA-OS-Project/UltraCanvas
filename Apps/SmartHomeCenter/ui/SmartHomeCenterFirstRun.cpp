@@ -1,4 +1,7 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterFirstRun.cpp
+// Version: 0.5.0 - a stepper across the top of the card names the steps and marks the one shown, in place of
+//                  "STEP 1 OF 4"; a step done is clicked to go back to it, and a room added is locked like
+//                  one the home had; a latitude or longitude with something after the number is refused
 // Version: 0.4.1 - the demo home skips the rooms step (its rooms are the demo's); a room the home has
 //                  says why it cannot be unticked
 // Version: 0.4.0 - type sizes from the theme (Type), its words through Tr - the suggested rooms are named in
@@ -11,7 +14,7 @@
 #include "SmartHomeCenterStyle.h"
 
 #include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextUtils.h"   // TryParseFloat / FormatFloatClassic
+#include "UltraCanvasTextUtils.h"   // ParseFloatClassic / FormatFloatClassic
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -26,6 +29,37 @@ namespace {
 constexpr int kSteps = 4;
 constexpr int kRoomsStep = 2;   // welcome, where, rooms, radios
 
+// The stepper's name for each step, short enough for four across the card.
+std::string StepName(int step) {
+    switch (step) {
+        case 0:  return TrC("first-run step", "Welcome");
+        case 1:  return TrC("first-run step", "Location");
+        case kRoomsStep: return TrC("first-run step", "Rooms");
+        default: return TrC("first-run step", "Radios");
+    }
+}
+
+// The window's own accent, ink and type over the theme's stepper, as the
+// switches and inputs are: done and current steps in the accent, the ones to
+// come quiet, the current one's name in the accent.
+void StyleStepper(const std::shared_ptr<UltraCanvasStepper>& stepper) {
+    UltraCanvasThemeFollow::Style(stepper, "style", [](UltraCanvasStepper& s, const UltraCanvasTheme& theme) {
+        StepperStyle style = StepperStyle::FromTheme(theme, s.GetStyle());
+        style.completedColor = style.activeColor = Palette::Accent();
+        style.completedGlyphColor = style.activeGlyphColor = Palette::OnAccent();
+        style.connectorCompletedColor = Palette::Accent();
+        style.upcomingColor = Palette::ControlEdge();
+        style.markerBackground = Palette::Surface();
+        style.upcomingGlyphColor = Palette::Muted();
+        style.connectorColor = Palette::ControlEdge();
+        style.titleColor = Palette::Muted();
+        style.activeTitleColor = Palette::Accent();
+        style.markerSize = 28.0f;
+        style.titleFontSize = TypeSize(Type::Caption, theme);
+        s.SetStyle(style);
+    });
+}
+
 // Rooms most homes have, offered to tick on the first run: English first
 // (the name a home made in English, or the demo home, already uses), then
 // in the reader's language, which is the name a ticked one is given.
@@ -39,6 +73,22 @@ std::vector<SuggestedRoom> SuggestedRooms() {
         {"Office", TrC("room", "Office")},           {"Utility room", TrC("room", "Utility room")},
         {"Garage", TrC("room", "Garage")},           {"Garden", TrC("room", "Garden")},
     };
+}
+
+// Degrees as typed: the whole field a number ("52.52", "+13,4" with a
+// comma for the dot), not one with something after it ("52.52x").
+bool ReadDegrees(std::string text, double& out) {
+    std::replace(text.begin(), text.end(), ',', '.');
+    const size_t first = text.find_first_not_of(" \t");
+    const size_t last = text.find_last_not_of(" \t");
+    if (first == std::string::npos) return false;
+    const char* begin = text.data() + first;
+    const char* end = text.data() + last + 1;
+    if (*begin == '+') ++begin;
+    double value = 0;
+    if (begin == end || ParseFloatClassic(begin, end, value) != end) return false;
+    out = value;
+    return true;
 }
 
 bool HasRoomNamed(const std::vector<SmartHomeRoom>& rooms, const std::string& name) {
@@ -70,8 +120,24 @@ std::shared_ptr<UltraCanvasContainer> FirstRunPage::Build() {
     card->boxConstraints = cardLimits;
     page->AddChild(card);
 
-    stepText = Text("shcFirstRunStep", "", Type::Caption, Palette::Accent, true);
-    card->AddChild(stepText);
+    // Where the reader is: the steps by name, this one marked, those done
+    // ticked. A step done is clicked (or reached with the arrow keys) to go
+    // back to it; forward goes through Next, which checks what was typed.
+    stepper = std::make_shared<UltraCanvasStepper>("shcFirstRunStepper");
+    stepper->SetNavigation(StepperNavigation::Linear);
+    StyleStepper(stepper);
+    Fixed(stepper, -1, 66);   // the names below the markers, and room under them
+    stepper->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    stepper->layoutItem.SetFlexShrink(0);
+    stepper->onStepChanged = [this](int index) {
+        if (index < position) {
+            ShowStep(index);
+        } else if (index > position) {
+            stepper->SetCurrentStep(position);   // not past a step's check
+            Next();
+        }
+    };
+    card->AddChild(stepper);
     auto stepsHolder = Column("shcFirstRunSteps", 0);
     Grow(stepsHolder);
     // Grows into the room the card has, from the height of its content: a
@@ -201,8 +267,13 @@ void FirstRunPage::Start() {
     // The steps shown: all four, or without the rooms in the demo home,
     // whose rooms are the demo's and come back as they were each start.
     order.clear();
-    for (int i = 0; i < kSteps; ++i)
-        if (!(i == kRoomsStep && host.IsDemoHome())) order.push_back(i);
+    std::vector<StepItem> names;
+    for (int i = 0; i < kSteps; ++i) {
+        if (i == kRoomsStep && host.IsDemoHome()) continue;
+        order.push_back(i);
+        names.emplace_back(StepName(i));
+    }
+    stepper->SetSteps(names);
     ShowStep(0);
 }
 
@@ -211,7 +282,7 @@ void FirstRunPage::ShowStep(int index) {
     step = order[static_cast<size_t>(position)];
     const bool last = position == static_cast<int>(order.size()) - 1;
     for (int i = 0; i < static_cast<int>(steps.size()); ++i) steps[static_cast<size_t>(i)]->SetVisible(i == step);
-    stepText->SetText(TrF("STEP {0} OF {1}", position + 1, order.size()));
+    stepper->SetCurrentStep(position);
     backButton->SetDisabled(position == 0);
     nextButton->SetText(last ? Tr("Finish") : Tr("Next"));
     if (auto* parent = steps.front()->GetParentContainer()) parent->InvalidateLayout();
@@ -220,12 +291,10 @@ void FirstRunPage::ShowStep(int index) {
 void FirstRunPage::Next() {
     if (step == 1) {
         // A location is optional; one typed must make sense.
-        std::string lat = latitude->GetText(), lon = longitude->GetText();
+        const std::string lat = latitude->GetText(), lon = longitude->GetText();
         if (!lat.empty() || !lon.empty()) {
-            std::replace(lat.begin(), lat.end(), ',', '.');
-            std::replace(lon.begin(), lon.end(), ',', '.');
             double a = 0, b = 0;
-            if (!TryParseFloat(lat, a) || !TryParseFloat(lon, b) || !SmartHomeAPI::Instance().SetHomeLocation(a, b)) {
+            if (!ReadDegrees(lat, a) || !ReadDegrees(lon, b) || !SmartHomeAPI::Instance().SetHomeLocation(a, b)) {
                 UltraCanvasDialogManager::ShowInformation(
                     Tr("Latitude goes from -90 to 90 and longitude from -180 to 180: 52.52 and 13.405, say. "
                        "Leave both empty to skip this."), Tr("Where is the home?"), nullptr, host.DialogParent());
@@ -236,7 +305,12 @@ void FirstRunPage::Next() {
     if (step == kRoomsStep) {
         int added = 0;
         for (const auto& [name, box] : roomBoxes) {
-            if (box->IsChecked() && !box->IsDisabled() && SmartHomeAPI::Instance().CreateRoom({"", name, "", "", 0})) ++added;
+            if (box->IsChecked() && !box->IsDisabled() && SmartHomeAPI::Instance().CreateRoom({"", name, "", "", 0})) {
+                ++added;
+                // In the home now: back on this step, it reads as the others the home has.
+                box->SetDisabled(true);
+                box->SetTooltip(Tr("Already in the home: remove it on the Rooms page."));
+            }
         }
         if (added > 0) host.Note(TrN("Added {n} room", "Added {n} rooms", added));
     }

@@ -27,6 +27,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasListView.h"
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasStepper.h"
 #include "UltraCanvasSwitch.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
@@ -362,7 +363,7 @@ private:
     int position = 0;             // its place among those shown
     std::vector<int> order;       // the steps shown, in order
     std::vector<std::shared_ptr<UltraCanvas::UltraCanvasContainer>> steps;
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> stepText;
+    std::shared_ptr<UltraCanvas::UltraCanvasStepper> stepper;   // the steps shown, this one marked
     std::shared_ptr<UltraCanvas::UltraCanvasButton> backButton;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> nextButton;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> latitude;

@@ -40,7 +40,9 @@ Changelog and version: [`Docs/SmartHomeCenter/CHANGELOG.md`](../../Docs/SmartHom
 | **Settings** | Where the home is (for sunrise and sunset); *Who is home*: a home / away switch per person, adding and removing people, and *Let phones say who is home* - a shortcut address or OwnTracks on each phone reports arrivals and departures over the home network, with a token; the data file and a backup of it, the radios this build carries. |
 
 The first start of a home opens *Getting started*: welcome, location, rooms
-to tick, radios.
+to tick, radios (the demo home has no rooms step). A stepper across the top
+of the card names the steps and marks the one shown; click a step already
+done to go back to it.
 
 Tiles take the colour of what the device is doing: amber for light and
 power, coral for heating, green for an open lock or blind, blue for a sensor

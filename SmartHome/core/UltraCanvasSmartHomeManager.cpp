@@ -1601,7 +1601,8 @@ void SmartHomeManager::SetOnHomeChange(OnHomeChange callback) {
 }
 
 bool SmartHomeManager::SetHomeLocation(double latitude, double longitude) {
-    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return false;
+    // Written so that NaN, which compares false with everything, is refused too.
+    if (!(latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180)) return false;
     {
         std::lock_guard<std::mutex> lock(locationMutex);
         hasLocation = true;
