@@ -1,5 +1,8 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.6 - OnDownloadFailed: a profile picture's download that failed is tried again - at once,
+//                  then twice more with the next pass (FlushDownloads) after a pause; after that its
+//                  user or chat forgets the file, so the next update that names it asks again
 // Version: 0.2.5 - a message that was not sent says why: TDLib's error (code and words) rides on the
 //                  MessageDelivered event's errorText, from a refused send and from updateMessageSendFailed
 // Version: 0.2.4 - FetchMessages reads TDLib's database first (only_local) and asks the network only
@@ -26,7 +29,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "TelegramProvider.h"
@@ -68,6 +71,10 @@ constexpr size_t kRecentCap = 300;      // messages kept per chat in memory
 constexpr int32_t kPriorityAsked = 32;
 constexpr int32_t kPriorityMedia = 8;
 constexpr int32_t kPriorityAvatar = 4;
+// A profile picture that could not be fetched is tried this often again:
+// the first time at once, the others no sooner than this after the last.
+constexpr int kAvatarRetries = 3;
+constexpr std::chrono::seconds kAvatarRetryPause{30};
 constexpr int32_t kSupergroupMembersPage = 200;   // a supergroup's members asked for: TDLib's most per call
 // A photo's size to fetch: the smallest whose longer side is at least this
 // (TDLib's "x", 800), else the largest there is.
@@ -840,6 +847,7 @@ void TelegramProvider::SignOut() {
         fileUses_.clear();
         fileWaiters_.clear();      // their downloads end with the client; nobody is told
         downloadQueue_.clear();
+        avatarRetries_.clear();
         authStep_ = UltraIMAuthStep::Idle;
         authHint_.clear();
         ready_ = false;
@@ -1371,6 +1379,14 @@ void TelegramProvider::FlushDownloads() {
     std::vector<int64_t> supergroups;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        // The profile pictures whose time to be asked for again has come.
+        const auto now = std::chrono::steady_clock::now();
+        for (auto& entry : avatarRetries_) {
+            AvatarRetry& retry = entry.second;
+            if (!retry.waiting || now < retry.due) continue;
+            retry.waiting = false;
+            for (const FileUse& use : retry.uses) WantFile(entry.first, use, kPriorityAvatar);
+        }
         queue.swap(downloadQueue_);
         groups.swap(groupInfoQueue_);
         supergroups.swap(supergroupQueue_);
@@ -1418,9 +1434,47 @@ void TelegramProvider::FlushDownloads() {
 void TelegramProvider::OnDownloadFailed(int32_t fileId, const std::string& why) {
     debugOutput << "[Telegram] file " << fileId << " could not be downloaded: " << why << std::endl;
     std::vector<UltraIMAttachmentCallback> waiters;
+    bool again = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        fileUses_.erase(fileId);
+        // A profile picture is tried again: nobody waits on it who could ask
+        // a second time, and TDLib names it only when it changes.
+        std::vector<FileUse> avatars;
+        auto uses = fileUses_.find(fileId);
+        if (uses != fileUses_.end()) {
+            for (const FileUse& use : uses->second) {
+                if (use.kind == FileUse::Kind::UserAvatar || use.kind == FileUse::Kind::ChatAvatar) avatars.push_back(use);
+            }
+            fileUses_.erase(uses);
+        }
+        if (!avatars.empty()) {
+            AvatarRetry& retry = avatarRetries_[fileId];
+            retry.uses = avatars;
+            if (retry.tries < kAvatarRetries) {
+                ++retry.tries;
+                if (retry.tries == 1) {
+                    // At once: most failures are a connection that just dropped.
+                    for (const FileUse& use : avatars) WantFile(fileId, use, kPriorityAvatar);
+                    again = true;
+                } else {
+                    retry.waiting = true;
+                    retry.due = std::chrono::steady_clock::now() + kAvatarRetryPause;
+                }
+            } else {
+                // Given up for now: the file forgotten, so the next update
+                // that names this picture asks for it afresh.
+                for (const FileUse& use : avatars) {
+                    if (use.kind == FileUse::Kind::UserAvatar) {
+                        auto user = users_.find(use.id);
+                        if (user != users_.end() && user->second.avatarFileId == fileId) user->second.avatarFileId = 0;
+                    } else {
+                        auto chat = chats_.find(use.id);
+                        if (chat != chats_.end() && chat->second.avatarFileId == fileId) chat->second.avatarFileId = 0;
+                    }
+                }
+                avatarRetries_.erase(fileId);
+            }
+        }
         auto it = fileWaiters_.find(fileId);
         if (it != fileWaiters_.end()) {
             waiters = std::move(it->second);
@@ -1430,6 +1484,7 @@ void TelegramProvider::OnDownloadFailed(int32_t fileId, const std::string& why) 
     for (const auto& waiter : waiters)
         waiter(UltraIMResult::Error(UltraIMResultCode::NetworkError, "Telegram could not fetch the file: " + why),
                UltraIMAttachment());
+    if (again) FlushDownloads();
 }
 
 // The file a message being sent uploads: its video, document, voice note or
@@ -1550,6 +1605,7 @@ void TelegramProvider::OnFile(const TdObject& file) {
             }
             fileUses_.erase(uses);
         }
+        avatarRetries_.erase(f.id);
         auto it = fileWaiters_.find(f.id);
         if (it != fileWaiters_.end()) {
             waiters = std::move(it->second);

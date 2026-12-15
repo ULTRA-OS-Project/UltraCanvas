@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.27 - a sender's picture beside a group message follows the chat list (senderPicture): the
+//                   messages of someone who changed their picture showed their initials until the
+//                   chat was opened again
 // Version: 0.3.26 - a click on a messenger's count of new messages (the pill in its row) switches to
 //                   its chats, as a click on its name does
 // Version: 0.3.25 - the new group's members ticked from the people in the chat list, one network at a
@@ -84,7 +87,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -1123,6 +1126,16 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
 
     messages_ = std::make_shared<MessageListModel>();
     messages_->failureReason = [this](const std::string& clientId) { return SendFailureReason(clientId); };
+    // A sender's picture as the chat list has it now.
+    messages_->senderPicture = [this](const UltraIMMessage& m) {
+        if (!conversations_ || m.isOwn || m.senderId.empty()) return std::string();
+        std::string provider = m.providerId;
+        if (provider.empty()) {
+            const UltraIMConversation* open = conversations_->Find(activeConversation_);
+            if (open) provider = open->providerId;
+        }
+        return conversations_->PictureOfContact(provider, m.senderId);
+    };
     bubbles_ = std::make_shared<MessageBubbleDelegate>();
     // A bubble measured while painting came out another height than laid
     // out: lay the list out again once this frame is done.
@@ -6207,6 +6220,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             SelectActiveRow();
             fillingList_ = false;
             if (c.conversationId == activeConversation_) UpdateHeader();
+            // Someone's picture may have changed: the group open shows it
+            // beside their messages (senderPicture).
+            if (!c.isGroup && messageList_ && messages_->IsGroup()) messageList_->RequestRedraw();
             if (c.isGroup) {
                 UltraIMConversation shown = c;
                 if (shown.providerId.empty()) shown.providerId = e.providerId;

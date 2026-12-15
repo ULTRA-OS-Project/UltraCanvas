@@ -266,7 +266,9 @@ for the owner alone, to recover the account with:
 `UltraIM_FetchAccountProfile(provider, cb)` and
 `UltraIM_UpdateAccountProfile(provider, profile, cb)` (the
 `AccountProfile` capability; `InvalidArgument` for an address or a number
-that is plainly not one - the phone with `+` and the country code). A new
+that is plainly not one - the phone with `+` and the country code; ChatCube
+Direct takes what its relay takes, 24 characters after the `+` at most, and
+does not judge again a value the account already has). A new
 account's are `credentials.email` and `credentials.phoneNumber` with
 `createAccount`.
 
@@ -295,7 +297,22 @@ with it. The update itself keeps the picture before it asks the relay about
 the name, e-mail and phone: a relay out of reach is no failure (the next
 sign-in sends the profile), and one that refuses the rest leaves the picture
 stored and sent - a host re-reads the profile after a failed update that
-carried a picture (ChatCube's Edit profile does).
+carried a picture (ChatCube's Edit profile does, and saves the picture as
+soon as it is chosen, with the profile as it stands).
+
+ChatCube Direct keeps the pictures - the owner's and the contacts' - with its
+data (`<dataDirectory>/<provider>/pictures`), not in `cacheDirectory`, which
+a cleaner may empty: the owner's is the only copy there is. Those an older
+version left in the cache's `media` folder are moved at the first start. A
+message's `senderAvatarPath` names the file the sender had when the message
+was handed over; a host that keeps messages shows the sender's current
+picture from their conversation instead (ChatCube does), since the old file
+goes when they change it.
+
+Its contacts and groups are read from the relay at sign-in and again each
+time the relay's socket opens: what the relay pushes (`contact.added`, a
+group joined) is not kept for a socket that is closed, and at the start the
+lists are fetched before it is open.
 
 How signing in on the device is protected is `UltraIMSignInProtection`
 (the `SignInProtection` capability): `DeviceKey` (nothing to type),
@@ -860,7 +877,11 @@ process.
   by `DownloadAttachment` (priority over the rest), which answers from disk
   when TDLib has it. Profile photos and chat photos (the small size) are
   fetched as the user or chat is seen: `avatarPath` on conversations,
-  contacts and a message's sender. `SendImage` sends a local file as
+  contacts and a message's sender. One whose download fails is asked for
+  again - at once, then twice more after a pause of half a minute, each with
+  the next thing Telegram tells; after that the next update naming the
+  picture asks afresh (TDLib names it only when it changes, so without this
+  the initials stayed until the next start). `SendImage` sends a local file as
   `inputMessagePhoto`, `SendVideo` as `inputMessageVideo` (with the caption),
   `SendFile` as `inputMessageDocument`; TDLib uploads it, the message goes out
   under the client id like a text, and the echo's attachment points at the

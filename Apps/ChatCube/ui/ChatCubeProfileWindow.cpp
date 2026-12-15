@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
+// Version: 0.1.6 - SavePicture: the picture saved and sent as soon as it is chosen or removed
 // Version: 0.1.5 - PictureAfterFailedSave: a picture stored by a save that then failed (the relay out of
 //                  reach, or refusing the rest) is shown as saved and told to the main window, which kept
 //                  the logo beside the ID until the next start
@@ -248,8 +249,7 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
     picture_->onPictureChanged = [this](const std::string& path) {
         stagedPicture_ = path;
         pictureChanged_ = true;
-        SetProfileStatus(path.empty() ? Tr("Picture removed - Save profile tells your contacts.")
-                                      : Tr("New picture - Save profile sends it to your contacts."));
+        SavePicture();
     };
     picture_->onPictureError = [this](const std::string& error) {
         SetProfileStatus(TrF("The picture could not be used: {0}", error), true);
@@ -464,20 +464,27 @@ void ChatCubeProfileWindow::ShowStoredPicture(const UltraIMAccountProfile& store
         std::filesystem::remove(PathFromUtf8(staged), ec);
 }
 
-void ChatCubeProfileWindow::PictureAfterFailedSave(const std::string& error) {
+void ChatCubeProfileWindow::PictureAfterFailedSave(const std::string& error, bool pictureAlone) {
     // What the provider had before this save (Load, Refresh).
     const std::string before = profile_.picturePath;
-    UltraIM_FetchAccountProfile(providerId_, [this, before, error](const UltraIMResult& r,
-                                                                   const UltraIMAccountProfile& p) {
+    UltraIM_FetchAccountProfile(providerId_, [this, before, error, pictureAlone](const UltraIMResult& r,
+                                                                                 const UltraIMAccountProfile& p) {
         if (!window_ || !r || p.picturePath == before) return;      // not taken: still to save
         profile_ = p;
         pictureChanged_ = false;
         stagedPicture_.clear();
         ShowStoredPicture(p);
-        SetProfileStatus(p.picturePath.empty()
-                             ? TrF("Your picture is removed, and your contacts are told. The rest could not be saved: {0}", error)
-                             : TrF("Your picture is saved and goes to your contacts. The rest could not be saved: {0}", error),
-                         true);
+        // The picture alone (SavePicture): nothing of the person's is lost,
+        // the relay's words are a note. With Save profile, the fields were.
+        if (pictureAlone)
+            SetProfileStatus(p.picturePath.empty()
+                                 ? TrF("Your picture is removed, and your contacts are told. (Your relay said: {0})", error)
+                                 : TrF("Your picture is saved and goes to your contacts. (Your relay said: {0})", error));
+        else
+            SetProfileStatus(p.picturePath.empty()
+                                 ? TrF("Your picture is removed, and your contacts are told. The rest could not be saved: {0}", error)
+                                 : TrF("Your picture is saved and goes to your contacts. The rest could not be saved: {0}", error),
+                             true);
         if (onProfileChanged) onProfileChanged(p);
     });
 }
@@ -647,6 +654,39 @@ void ChatCubeProfileWindow::StartAuthenticator() {
     authenticatorBox_->SetVisible(UltraIM_ProtectionHasCode(Chosen()));
     newAuthenticator_->SetVisible(false);
     if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeProfileWindow::SavePicture() {
+    // With what the account has now (Load, Refresh), so that choosing a
+    // picture does not save a name half typed. Not loaded yet (no name):
+    // the picture waits for Save profile, and says so.
+    UltraIMAccountProfile profile = profile_;
+    if (profile.displayName.empty()) {
+        SetProfileStatus(stagedPicture_.empty() ? Tr("Picture removed - Save profile tells your contacts.")
+                                                : Tr("New picture - Save profile sends it to your contacts."));
+        return;
+    }
+    profile.pictureChanged = true;
+    profile.picturePath = stagedPicture_;
+    SetProfileStatus(Tr("Saving your picture\xE2\x80\xA6"));
+    UltraIM_UpdateAccountProfile(providerId_, profile, [this, profile](const UltraIMResult& r) {
+        if (!window_) return;
+        if (!r) {
+            SetProfileStatus(r.message, true);
+            PictureAfterFailedSave(r.message, true);
+            return;
+        }
+        // (Another one chosen meanwhile is on its own way.)
+        if (stagedPicture_ == profile.picturePath) {
+            pictureChanged_ = false;
+            stagedPicture_.clear();
+        }
+        SetProfileStatus(profile.picturePath.empty()
+                             ? Tr("Your picture is removed. Your contacts see your initials again once they are online.")
+                             : Tr("Your picture is saved. Your contacts get it as soon as they are online."));
+        Refresh();
+        if (onProfileChanged) onProfileChanged(profile);
+    });
 }
 
 void ChatCubeProfileWindow::SaveProfile() {

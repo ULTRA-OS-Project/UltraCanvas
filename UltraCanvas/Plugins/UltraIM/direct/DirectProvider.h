@@ -24,6 +24,10 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.1.18 - the contacts and groups read again each time the relay's socket opens (RefreshContacts):
+//                  someone who added us while it was closed - at the start, before it was up - is not
+//                  missed; the profile pictures kept with the data, not in the cache (PicturePath,
+//                  MovePicturesOutOfCache); the phone number as the relay takes it (25 characters)
 // Version: 0.1.17 - the profile picture checked for: sent only once it has left, asked for again by a
 //                  contact whose copy is older or gone ("pv", "picture-request"); a request the relay
 //                  refuses is split, so one copy it will not take does not drop the others in it
@@ -305,6 +309,10 @@ private:
     std::vector<uint8_t> KeyOf(const std::string& userId);
     UltraIMConversation EnsureDirectConversation(const std::string& userId);
     void RefreshGroups();
+    // The contacts as the relay has them: at sign-in, and again each time
+    // its socket opens - what it pushes (contact.added) while the socket is
+    // closed, or not open yet, is not sent a second time.
+    void RefreshContacts();
     // Stores the relay's record of a group, tells the listeners, and returns
     // the conversation as that record has it (empty when it says removed) -
     // what a request's callback reports, rather than a re-read of the store,
@@ -350,6 +358,14 @@ private:
                             UltraIMMessageType type, const UltraIMSendOptions& options);
     // Where a file that arrived (or its preview picture) is kept.
     std::string MediaPath(const std::string& fileId, const std::string& suffix) const;
+    // Where a profile picture is kept - the owner's and the contacts': with
+    // the data (<data>/<provider>/pictures), not in the cache, which a
+    // cleaner may empty and which held them until 0.1.18.
+    std::string PicturePath(const std::string& name, const std::string& suffix) const;
+    bool IsPictureFile(const std::string& path) const;
+    // Once, at the first start with 0.1.18: the pictures still in the
+    // cache's media folder moved there, and their records with them.
+    void MovePicturesOutOfCache();
     // All parts here and the message known: the file is put together, the
     // message updated, and whoever waits for it told.
     void TryAssemble(const std::string& fileId);
@@ -361,7 +377,7 @@ private:
     void HandleEditBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     // ---- the profile picture: the owner's, sent to every contact as a
     // sealed "picture" body (the version, the bytes base64, none when it
-    // was removed); the contacts' kept in the media folder
+    // was removed); the contacts' kept in the pictures folder (PicturePath)
     // A copy of `path` becomes the owner's picture ("" removes it), with a
     // new version; false with `error` when it is no picture or too large.
     bool SetOwnPicture(const std::string& path, UltraIMResult& error);

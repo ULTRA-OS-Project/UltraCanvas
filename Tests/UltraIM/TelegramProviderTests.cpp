@@ -14,6 +14,7 @@
 // the ones no longer used taken out of TDLib's database; a kind TDLib has
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
+// Version: 0.1.10 - a profile picture whose first download fails is fetched all the same
 // Version: 0.1.9 - the proxy setting
 // Version: 0.1.8 - a supergroup: its members (a page of 200 out of more) and creator, and the count after one leaves
 // Version: 0.1.7 - a group after it is made: its members and creator, renamed, a member taken out (by its
@@ -25,7 +26,7 @@
 // Version: 0.1.2 - the code asked for another way
 // Version: 0.1.1 - the step timeout
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -438,6 +439,15 @@ void TestTelegram() {
     UltraIMResult found;
     CHECK(!WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("@nobody", cb); }, none, &found));
     CHECK(found.code == UltraIMResultCode::NotFound);
+    // Bob's profile picture is asked for as soon as Alice finds him - and
+    // that first download fails, as when a connection drops: it is tried
+    // again, and the picture is there further down all the same.
+    {
+        TdObject failNext = TdObject::MakeObject();
+        failNext.Set("@type", TdObject("fakeFailDownloads"));
+        failNext.Set("count", TdObject(static_cast<int64_t>(1)));
+        CHECK(TdType(TdJsonLibrary::Instance().Execute(failNext)) == "ok");
+    }
     CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("@bob", cb); }, dm));
     CHECK(!dm.isGroup && dm.directContactId == std::to_string(bobId) && dm.title == "Bob");
     CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("+1 (555) 000-2", cb); }, again));

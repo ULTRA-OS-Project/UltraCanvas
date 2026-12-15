@@ -1,5 +1,9 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.1.11 - RefreshContacts: the contacts (and the groups) read again whenever the relay's socket
+//                  opens, so an add pushed while it was closed is not missed; PicturePath,
+//                  MovePicturesOutOfCache: the profile pictures kept with the data; PlausiblePhone as the
+//                  relay's rule (at most 25 characters)
 // Version: 0.1.10 - the profile picture checked for: a copy counts as sent once it has left (NotePictureLeft),
 //                  "pv" on what is written and "picture-request" for a newer or lost one (CheckContactPicture,
 //                  HandlePictureRequest); a conversation handed back by AddContact has its picture; a request
@@ -116,9 +120,13 @@ bool PlausibleEmail(const std::string& email) {
 }
 
 // International form: "+" and 7 to 15 digits, spaces, dashes and brackets
-// as people write them.
+// as people write them - 24 characters after the "+" at most, which is the
+// relay's rule (chatcube_relay/app.py, PHONE_PATTERN): a longer one passed
+// here and was refused there, after the rest of the profile was stored.
+constexpr size_t kMaxPhoneCharacters = 25;
+
 bool PlausiblePhone(const std::string& phone) {
-    if (phone.empty() || phone[0] != '+' || phone.size() > 32) return false;
+    if (phone.empty() || phone[0] != '+' || phone.size() > kMaxPhoneCharacters) return false;
     int digits = 0;
     for (size_t i = 1; i < phone.size(); ++i) {
         const char c = phone[i];
@@ -194,6 +202,7 @@ UltraIMResult DirectProvider::Initialize(const UltraIMConfig& config, UltraIMEve
     if (!store_.Open(UltraCanvas::PathToUtf8(dir / "direct.sqlite3"), providerId_, error))
         return UltraIMResult::Error(UltraIMResultCode::PluginError, "Cannot open the message store: " + error);
     storeOpen_ = true;
+    MovePicturesOutOfCache();
     vault_ = UltraVault::DeviceKeyVault(UltraCanvas::PathToUtf8(dir),
                                         {"direct.vault", "com.cloverleaf.chatcube." + providerId_ + "."});
 
@@ -493,7 +502,8 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
                 }
                 if (!phone.empty() && !PlausiblePhone(phone)) {
                     finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
-                                                "Type the phone number with + and the country code (+49 151 ...)"));
+                                                "Type the phone number with + and the country code (+49 151 ...), "
+                                                "24 characters at most"));
                     return;
                 }
                 if (!CreateIdentity(identity_, error) || !SaveIdentity()) {
@@ -588,6 +598,11 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         // (calls, presence) is available from now, and a UI re-checks.
         SetState(UltraIMConnectionState::Connected, std::string(), true);
         FetchQueue();
+        // What the relay pushes is not kept for a socket that is closed: who
+        // added us, a group we were put in. Read again now that it is open -
+        // at the start too, where the lists were fetched before it was.
+        RefreshContacts();
+        RefreshGroups();
         Wake();
     };
     relay->onSocketClose = [this]() {
@@ -632,7 +647,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     });
 }
 
-void DirectProvider::AfterLogin() {
+void DirectProvider::RefreshContacts() {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return;
     relay->Request("GET", "/v1/contacts", nullptr, [this](const RelayResponse& r) {
@@ -655,6 +670,12 @@ void DirectProvider::AfterLogin() {
         SharePicture();
         Wake();
     });
+}
+
+void DirectProvider::AfterLogin() {
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay) return;
+    RefreshContacts();
     RefreshGroups();
     relay->Request("GET", "/v1/turn-credentials", nullptr, [this](const RelayResponse& r) {
         if (!r.Ok()) return;
@@ -953,13 +974,23 @@ void DirectProvider::UpdateAccountProfile(const UltraIMAccountProfile& profile, 
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "The name must be 1 to 64 characters"));
         return;
     }
-    if (!email.empty() && !PlausibleEmail(email)) {
+    // What the account already has is not judged again: a save that only
+    // changes the picture or the name must not fail on a number stored
+    // under an older rule.
+    std::string emailNow, phoneNow;
+    {
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        emailNow = email_;
+        phoneNow = phone_;
+    }
+    if (!email.empty() && email != emailNow && !PlausibleEmail(email)) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "That does not look like an e-mail address"));
         return;
     }
-    if (!phone.empty() && !PlausiblePhone(phone)) {
+    if (!phone.empty() && phone != phoneNow && !PlausiblePhone(phone)) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
-                                    "Type the phone number with + and the country code (+49 151 ...)"));
+                                    "Type the phone number with + and the country code (+49 151 ...), "
+                                    "24 characters at most"));
         return;
     }
     // The picture first: one that cannot be taken changes nothing else.
@@ -2438,7 +2469,7 @@ bool DirectProvider::SetOwnPicture(const std::string& path, UltraIMResult& error
                                          "The picture must be a JPEG, PNG or WebP file");
             return false;
         }
-        kept = MediaPath("own-picture-" + version, suffix);
+        kept = PicturePath("own-picture-" + version, suffix);
         if (!WriteWholeFile(kept, bytes)) {
             error = UltraIMResult::Error(UltraIMResultCode::PluginError, "The picture could not be stored");
             return false;
@@ -2447,7 +2478,7 @@ bool DirectProvider::SetOwnPicture(const std::string& path, UltraIMResult& error
     const std::string before = store_.GetSetting("picture_path");
     store_.SetSetting("picture_path", kept);
     store_.SetSetting("picture_version", version);
-    if (before != kept && IsMediaFile(before)) RemoveMediaFile(before);
+    if (before != kept && (IsPictureFile(before) || IsMediaFile(before))) RemoveMediaFile(before);
     return true;
 }
 
@@ -2568,12 +2599,12 @@ void DirectProvider::HandlePictureBody(const Envelope& envelope, const JSONValue
         if (bytes.empty() || bytes.size() > kMaxPictureBytes || suffix.empty()) return;
         // A new name for each version: a picture cached under the old name is
         // never shown in its place.
-        kept = MediaPath("picture-" + from + "-" + std::to_string(version), suffix);
+        kept = PicturePath("picture-" + from + "-" + std::to_string(version), suffix);
         if (!WriteWholeFile(kept, bytes)) return;
     }
     store_.SetSetting(pathKey, kept);
     store_.SetSetting(versionKey, std::to_string(version));
-    if (before != kept && IsMediaFile(before)) RemoveMediaFile(before);
+    if (before != kept && (IsPictureFile(before) || IsMediaFile(before))) RemoveMediaFile(before);
     // Their chat with the new picture (Emit fills it in).
     UltraIMConversation conversation;
     if (store_.GetConversation(from, conversation)) {
@@ -3067,6 +3098,54 @@ bool DirectProvider::IsMediaFile(const std::string& path) const {
     namespace fs = std::filesystem;
     const fs::path media = UltraCanvas::PathFromUtf8(MediaPath("x", "")).parent_path();
     return UltraCanvas::PathFromUtf8(path).parent_path().lexically_normal() == media.lexically_normal();
+}
+
+std::string DirectProvider::PicturePath(const std::string& name, const std::string& suffix) const {
+    namespace fs = std::filesystem;
+    const fs::path dir = UltraCanvas::PathFromUtf8(config_.dataDirectory) / UltraCanvas::PathFromUtf8(providerId_) /
+                         "pictures";
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    std::string safe;
+    for (char c : name) {
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == '-') safe += c;
+    }
+    return UltraCanvas::PathToUtf8(dir / UltraCanvas::PathFromUtf8(safe + suffix));
+}
+
+bool DirectProvider::IsPictureFile(const std::string& path) const {
+    if (path.empty()) return false;
+    namespace fs = std::filesystem;
+    const fs::path pictures = UltraCanvas::PathFromUtf8(PicturePath("x", "")).parent_path();
+    return UltraCanvas::PathFromUtf8(path).parent_path().lexically_normal() == pictures.lexically_normal();
+}
+
+void DirectProvider::MovePicturesOutOfCache() {
+    namespace fs = std::filesystem;
+    if (store_.GetSetting("pictures_with_data") == "1") return;
+    const auto move = [this](const std::string& key) {
+        const std::string path = store_.GetSetting(key);
+        if (!IsMediaFile(path)) return;
+        const fs::path from = UltraCanvas::PathFromUtf8(path);
+        std::error_code ec;
+        // Gone with a cache that was emptied: a contact's is asked for again
+        // with their next message; the record stays so that it is.
+        if (!fs::is_regular_file(from, ec)) return;
+        const std::string to = PicturePath(UltraCanvas::PathToUtf8(from.stem()), UltraCanvas::PathToUtf8(from.extension()));
+        const fs::path target = UltraCanvas::PathFromUtf8(to);
+        fs::rename(from, target, ec);
+        if (ec) {
+            // Another volume: a copy, then the original goes.
+            ec.clear();
+            fs::copy_file(from, target, fs::copy_options::overwrite_existing, ec);
+            if (ec) return;
+            fs::remove(from, ec);
+        }
+        store_.SetSetting(key, to);
+    };
+    move("picture_path");
+    for (const auto& c : store_.ListContacts()) move("contact_picture/" + c.userId);
+    store_.SetSetting("pictures_with_data", "1");
 }
 
 bool DirectProvider::RemoveLocally(const std::string& conversationId, const std::string& clientId) {

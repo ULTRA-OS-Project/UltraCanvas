@@ -65,17 +65,22 @@ a back arrow. Building, packaging and what is not there yet:
    its left (the ChatCube logo until you set one) - changes your
    picture, name, e-mail address and phone number, and how signing in is
    protected. *Choose a picture* opens a picture, the crop window places it
-   in the circle (drag it, zoom with the slider or the wheel), and *Save
-   profile* sends it to all your contacts, end to end encrypted like a
-   message - your relay never sees it. A contact you add later gets it too;
+   in the circle (drag it, zoom with the slider or the wheel), and *Use this
+   picture* saves it at once - no *Save profile* needed, that button is for
+   the fields under the picture - and sends it to all your contacts, end to
+   end encrypted like a message: your relay never sees it. A contact you add later gets it too;
    *Remove* takes it away again everywhere. Your contacts' pictures appear
    in your chat list, at the head of the chat and beside their messages in
    a group. A picture that did not reach someone is checked for: each
    message says which picture its sender has, and a ChatCube that has an
    older one - or lost its file - asks for it and is sent it again. The
-   picture is kept as soon as you press *Save profile*, also when your
-   relay is out of reach or refuses the e-mail address or phone number
-   saved with it: the window then says what was not saved.
+   picture is kept also when your relay is out of reach or refuses the
+   e-mail address or phone number saved with it: the window then says so.
+   The pictures - yours and your contacts' - are kept with ChatCube's data
+   (`direct/pictures` in the data folder), not in its cache, so emptying the
+   cache does not take them; in a group, someone's messages show the picture
+   they have now. The phone number is taken as the relay takes it: `+`, the
+   country code, 7 to 15 digits, 24 characters after the `+` at most.
    Changing the protection asks for what protects it now (the current
    password, the code UltraAuthenticator shows); a new authenticator is a QR
    code - UltraAuthenticator's *Add account* scans it from the screen, a

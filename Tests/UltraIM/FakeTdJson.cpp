@@ -27,6 +27,10 @@
 // (a TDLib that does not take one). fakeProxyState (td_execute, a database
 // directory) says what is kept; a signed-in client is told the connection
 // state that follows (connecting to the proxy, ready, waiting for the network).
+// fakeFailDownloads (td_execute, count): that many downloadFile requests
+// from now are answered with an error and download nothing.
+// Version: 0.1.8 - fakeFailDownloads (td_execute, count): the next downloadFile requests fail, as a
+//                  connection that dropped
 // Version: 0.1.7 - the proxy requests and setNetworkType; fakeProxyState
 // Version: 0.1.6 - supergroups: fakeCreateSupergroup (td_execute), chatTypeSupergroup with TDLib's -100... ids,
 //                  getSupergroupMembers a page at a time, updateSupergroupFullInfo with the member count
@@ -38,7 +42,7 @@
 // Version: 0.1.2 - the code to the app first, by SMS on resendAuthenticationCode (as Telegram does)
 // Version: 0.1.1 - a phone number whose code never comes
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasJSON.h"
@@ -163,6 +167,7 @@ struct Server {
     std::map<int, Client> clients;
     std::map<int32_t, FileRec> files;
     int32_t nextFile = 1;
+    int failDownloads = 0;      // downloadFile requests still to be refused (fakeFailDownloads)
     int nextClient = 1;
     int64_t nextUser = 1000;
     int64_t nextMessage = 1;
@@ -1223,6 +1228,10 @@ void Handle(Client& c, const JSONValue& r) {
     if (type == "downloadFile") {
         auto file = S().files.find(static_cast<int32_t>(r["file_id"].GetInteger(0)));
         if (file == S().files.end()) return fail(400, "File not found");
+        if (S().failDownloads > 0) {
+            --S().failDownloads;
+            return fail(500, "Request timed out");
+        }
         const bool had = file->second.downloadedBy.count(c.user) != 0;
         file->second.downloadedBy.insert(c.user);
         Answer(c, extra, FileObject(file->first, c.user));
@@ -1398,6 +1407,8 @@ FAKE_TD_EXPORT const char* td_execute(const char* request) {
         Deliver(stored, created, -1);
         answer = Obj("chat");
         answer.Set("id", JSONValue(ViewId(stored, group.creator)));
+    } else if (type == "fakeFailDownloads") {
+        S().failDownloads = static_cast<int>(r["count"].GetInteger(0));
     } else if (type == "fakeProxyState") {
         // What a database directory keeps of the network: the proxy in use
         // (enabled false: none), how many are kept, whether the last telling

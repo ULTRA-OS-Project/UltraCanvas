@@ -11,6 +11,8 @@
 // username or phone number, new groups. TDLib's networking is its own, so
 // the proxy every UltraCanvas application connects through
 // (UltraCanvasProxySettings.h) is handed to it, and again when it changes.
+// Version: 0.2.1 - a profile picture whose download failed is asked for again (AvatarRetry): at once, then
+//                  twice more with the next thing Telegram tells; given up, the next update naming it asks
 // Version: 0.2.0 - the shared proxy setting followed: TDLib told the proxy before it connects (addProxy /
 //                  disableProxy) and when the setting changes; off the network while the setting names
 //                  a proxy TDLib cannot use
@@ -28,7 +30,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -383,6 +385,17 @@ private:
     std::map<int32_t, Upload> uploads_;
     std::map<int32_t, int>    downloadPercent_;        // a message's file coming in: the last percent
     std::map<int32_t, std::vector<UltraIMAttachmentCallback>> fileWaiters_;  // DownloadAttachment's callbacks
+    // A profile picture whose download failed: whose it is, how often it was
+    // asked for again, and when the next try is due (0: one is on its way).
+    // TDLib names a user's or a chat's picture only when it changes, so
+    // without this the initials stayed until the next start.
+    struct AvatarRetry {
+        std::vector<FileUse> uses;
+        int tries = 0;
+        std::chrono::steady_clock::time_point due{};
+        bool waiting = false;
+    };
+    std::map<int32_t, AvatarRetry> avatarRetries_;                           // file id -> its retry
     std::vector<std::pair<int32_t, int32_t>> downloadQueue_;                 // file id, priority - for FlushDownloads
     std::vector<int64_t> supergroupQueue_;                                   // supergroups whose members to ask for, by FlushDownloads
     std::vector<int64_t> groupInfoQueue_;                                    // basic groups whose full info to ask for, also by FlushDownloads
