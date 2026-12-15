@@ -1,3 +1,46 @@
+#### 2026-12-15 *0.9.698*
+- **A picture in the paint surface was soft at 100 %.** `UltraCanvasPaintSurface`
+  centred the image at (view - image) / 2 and kept the middle through a
+  resize, both of which leave the image's corner on half a pixel whenever the
+  difference is odd. Below 200 % the picture is drawn smoothed, so half a
+  pixel off every pixel came out the mean of two: a pasted screenshot's text
+  was blurred although the picture held every pixel. The image's corner is
+  now put on a whole device pixel (`SnapOrigin`, at the screen's device
+  scale) after every change of the view and before each paint, so a pixel of
+  the picture is a pixel of the screen wherever the zoom makes them the same
+  size. `RasterEditingTest` draws one-pixel stripes at 100 % in a view with
+  an odd number of pixels to spare and finds each column its own black or
+  white.
+
+#### 2026-12-15 *0.9.697*
+- UltraCanvas runtime for browsers (`OS/WASM/runtime`, 0.3.0): UltraPaint and ArtCreator run on it as side modules, `site/UltraPaint.html` and `site/ArtCreator.html` (`UCR_APPS`, on by default), so a visitor downloads the framework once for both instead of once in each 25-30 MB page. The main module takes the Vector plugin whole, as it does the core. `ultracanvas_wasm_app` gains `USES <library>` (compile as if linked with a library the runtime carries) and `FILES <path>@<destination>` (the app's file package, `<target>.files.json` and `.files.data` from Emscripten's `file_packager`). The loader's `data-files` writes that package into the virtual file system before the app starts. `runtime-test.mjs` opens both pages and checks that each presents a frame with a clean console, and lists what each sent of its own. The WebAssembly workflow's dynamic variant lists their sizes and puts them in `ultracanvas-runtime-dynamic`.
+- WebAssembly: `UltraCanvasFileLoader`'s Open, Open multiple and Save work in the browser, for every application built as a page (`OS/WASM/UltraCanvasWASMFileLoader.{h,cpp}`). Open is the browser's file picker, and its types become the picker's accepted types. It answers a copy of each picked file under `/tmp/picked/<n>/`. Save asks the file name (`window.prompt` with native dialogs, the input dialog without) and answers a path under `/tmp/downloads/<n>/`. Each write the application makes to a path either dialog answered is downloaded under the file's name, once it has held still for half a second, so a Save after Save As, or a Save of an opened file, downloads again. Before this every one of these dialogs reported Cancel in the browser. Select Folder still does.
+- CI: the WebAssembly workflow builds `wasm-filedialogs.html` (`OS/WASM/demo`) in every variant, and `filedialogs.mjs` drives it in Chrome. It saves under a typed name and checks the download. It cancels a save and checks nothing downloads. Then it opens that download through the file chooser and checks the page's write back to it downloads again.
+- CI: the WebAssembly workflow's baseline variant also builds UltraPaint and ArtCreator as pages (`UltraPaint.html`, `ArtCreator.html`), lists their sizes, puts them into the `wasm-demo-baseline` download and opens both in the Chrome smoke test; a change under `Apps/UltraPaint/` or `Apps/ArtCreator/` starts the workflow on main.
+
+#### 2026-12-15 *0.9.696*
+- **Screen-area picker: the hint and the glass on one monitor.** With
+  several monitors the hint line ("Drag an area · Enter · Esc") was centred
+  on the whole desktop, across the seam of two monitors, and the mouse
+  pointer magnification glass sat in a corner of the desktop's bounding
+  rectangle - on another monitor, or where there is none. The hint is now
+  centred on the monitor the pointer is on, or under a window the caller
+  keeps over the picker (`UltraCanvasScreenAreaPicker::SetHintCentre`), and
+  the glass lies in a corner of the monitor the pointer (or the drag) is on.
+- **Screen-area picker: a drag stays on one monitor.** With several
+  monitors, the rectangle dragged in `UltraCanvasScreenAreaPicker` stops at
+  the edges of the monitor the drag began on, however far the pointer goes
+  on; an area could run across onto the next monitor. The monitors are
+  `ListScreens`', read when the picker opens (on macOS the capture is one
+  display already).
+- **The size label keeps to that monitor.** It goes over the rectangle when
+  the rectangle comes near the monitor's bottom, and just inside its foot
+  when it fills the monitor's height. It was placed by the whole desktop's
+  height, so on a monitor shorter than the one beside it the label went
+  below the monitor's edge, out of sight. Pure helpers for both:
+  `ScreenArea::ScreenIndexAt`, `KeepInRect` and `PlaceSizeLabel`, checked in
+  `UltraSnipCaptureTest`.
+
 #### 2026-12-15 *0.9.695*
 - **UltraClaude is out of the standard build.** `BUILD_ULTRACLAUDE` is off
   by default, so a plain configure and CI leave UltraClaude and its

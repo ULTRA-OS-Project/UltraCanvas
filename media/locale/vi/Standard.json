@@ -1498,6 +1498,7 @@
   "The editor's grid": "Lưới của trình soạn thảo",
   "The feed is empty.": "Bảng tin trống.",
   "The file could not be read.": "Không thể đọc tệp.",
+  "The file goes to your browser's downloads.": "Tệp sẽ được lưu vào thư mục tải xuống của trình duyệt.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Tệp có thể đang bị khóa hoặc đang được một chương trình khác sử dụng. Hãy đóng tệp ở đó, rồi thử lại.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Tên tệp không có phần mở rộng nên không có định dạng để lưu. Hãy thêm phần mở rộng, chẳng hạn .png, hoặc chọn loại tệp.",
   "The file or folder was not found on the server.": "Không tìm thấy tệp hoặc thư mục trên máy chủ.",

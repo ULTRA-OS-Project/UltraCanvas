@@ -1552,6 +1552,7 @@
   "The editor's grid": "רשת העורך",
   "The feed is empty.": "הפיד ריק.",
   "The file could not be read.": "לא ניתן לקרוא את הקובץ.",
+  "The file goes to your browser's downloads.": "הקובץ נשמר בהורדות של הדפדפן.",
   "The file may be locked or in use by another program. Close it there, then try again.": "ייתכן שהקובץ נעול או בשימוש על ידי תוכנית אחרת. יש לסגור אותו שם ולנסות שוב.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "לשם הקובץ אין סיומת, ולכן אין תבנית לשמור אותו בה. הוסיפו סיומת, כמו .png, או בחרו את סוג הקובץ.",
   "The file or folder was not found on the server.": "הקובץ או התיקייה לא נמצאו בשרת.",

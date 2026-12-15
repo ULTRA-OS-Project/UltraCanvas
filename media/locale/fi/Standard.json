@@ -1516,6 +1516,7 @@
   "The editor's grid": "Editorin ruudukko",
   "The feed is empty.": "Syöte on tyhjä.",
   "The file could not be read.": "Tiedostoa ei voitu lukea.",
+  "The file goes to your browser's downloads.": "Tiedosto tallentuu selaimen latauksiin.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Tiedosto voi olla lukittu tai toisen ohjelman käytössä. Sulje se siellä ja yritä uudelleen.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Tiedostonimessä ei ole tunnistetta, joten tallennusmuotoa ei ole. Lisää tunniste, esimerkiksi .png, tai valitse tiedostotyyppi.",
   "The file or folder was not found on the server.": "Tiedostoa tai kansiota ei löytynyt palvelimelta.",

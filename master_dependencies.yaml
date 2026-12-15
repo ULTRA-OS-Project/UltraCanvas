@@ -577,6 +577,16 @@ ai:
       # Not a system package: fetched via CMake FetchContent (or an existing
       # checkout via ULTRAAI_LLAMACPP_SOURCE_DIR) and built as static libs
       # when ULTRAAI_ADAPTER_LLAMACPP=ON. Off by default.
+    moonshine_voice:
+      min_version: "release v0.1.6 (UltraAI/adapters/moonshine/CMakeLists.txt pins the archives by SHA-256)"
+      purpose: "Local text to speech for the UltraAI moonshine adapter (Moonshine Voice, MIT, with ONNX Runtime, MIT)"
+      required: false
+      priority: "low"
+      platforms: ["linux"]
+      # Not a system package: the prebuilt library is fetched via CMake
+      # FetchContent (or taken from ULTRAAI_MOONSHINE_LIBRARY_DIR) when
+      # ULTRAAI_ADAPTER_MOONSHINE=ON. Off by default. Archives exist for
+      # macOS arm64 and Windows x86_64 too; only Linux x86_64 is tested.
     llama_server:
       min_version: "release b11669 (UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp pins the archives by SHA-256)"
       purpose: "The inference engine the UltraAI local runtime downloads on demand and runs as a child process for the `local` provider (llama.cpp, MIT)"

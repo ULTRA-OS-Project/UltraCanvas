@@ -1534,6 +1534,7 @@
   "The editor's grid": "Siatka edytora",
   "The feed is empty.": "Kanał jest pusty.",
   "The file could not be read.": "Nie można odczytać pliku.",
+  "The file goes to your browser's downloads.": "Plik trafi do pobranych plików przeglądarki.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Plik może być zablokowany lub używany przez inny program. Zamknij go tam i spróbuj ponownie.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Nazwa pliku nie ma rozszerzenia, więc nie ma formatu, w którym można go zapisać. Dodaj je, np. .png, lub wybierz typ pliku.",
   "The file or folder was not found on the server.": "Nie znaleziono pliku ani folderu na serwerze.",

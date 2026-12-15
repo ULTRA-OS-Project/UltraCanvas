@@ -1516,6 +1516,7 @@
   "The editor's grid": "La cuadrícula del editor",
   "The feed is empty.": "El canal está vacío.",
   "The file could not be read.": "No se pudo leer el archivo.",
+  "The file goes to your browser's downloads.": "El archivo se guarda en las descargas del navegador.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Puede que el archivo esté bloqueado o en uso por otro programa. Ciérrelo allí y vuelva a intentarlo.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "El nombre del archivo no tiene extensión, así que no hay formato en el que guardarlo. Añada una, como .png, o elija el tipo de archivo.",
   "The file or folder was not found on the server.": "No se ha encontrado el archivo o la carpeta en el servidor.",

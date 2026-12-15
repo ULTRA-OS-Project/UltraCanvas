@@ -561,3 +561,11 @@ UltraCleaner, UltraAIApp and UltraAuthenticator leave native dialogs off.
 The platforms' save dialogs have neither the file icon nor the Settings
 button; the save settings still apply to what is written, and an application
 can offer `UltraCanvasFileLoader::ShowSaveSettingsDialog` itself.
+
+In a browser (an Emscripten build) the loader's Open and Save are the
+browser's whichever is chosen, since neither dialog can reach the visitor's
+disk: Open is the browser's file picker and answers a copy of the picked
+file in the virtual filesystem, and Save asks only the name and answers a
+path there whose every write the browser downloads (the *Open / Save
+dialogs* row of [UltraCanvasWebAssembly.md](UltraCanvasWebAssembly.md)).
+The application reads and writes those paths as any others.

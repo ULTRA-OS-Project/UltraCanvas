@@ -1498,6 +1498,7 @@
   "The editor's grid": "编辑器网格",
   "The feed is empty.": "动态为空。",
   "The file could not be read.": "无法读取文件。",
+  "The file goes to your browser's downloads.": "文件会保存到浏览器的下载内容中。",
   "The file may be locked or in use by another program. Close it there, then try again.": "该文件可能已被锁定或正被另一个程序使用。请在该程序中关闭它，然后重试。",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "文件名没有扩展名，因此没有可用于保存的格式。请添加扩展名（例如 .png），或选择文件类型。",
   "The file or folder was not found on the server.": "在服务器上找不到该文件或文件夹。",

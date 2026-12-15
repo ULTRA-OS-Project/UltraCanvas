@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "無法錄製影片：{0}",
   "After a snip": "擷取後",
   "All screens together: {0} × {1} px (key A or Enter)": "所有螢幕合在一起：{0} × {1} px（按鍵 A 或 Enter）",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "另一個程式佔用了 Print Screen 鍵，因此它仍依該程式的設定運作——通常是桌面或視窗管理員內建的截圖快速鍵。請從該程式的鍵盤快速鍵中移除 Print，然後按一下「重試」。",
   "Another type:": "其他格式：",
   "Behaviour": "行為",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "行為 - 從桌面擷取後是否顯示視窗。",

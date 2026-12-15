@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>Widgets</title>
+  <desc>Four widget tiles: a blue weather tile with a sun and cloud, a white news tile with lines, a dark share-price tile with a rising green line and a violet clock tile.</desc>
+  <!-- weather (tall, top left) -->
+  <rect x="16" y="16" width="108" height="132" rx="22" fill="#0ea5e9"/>
+  <circle cx="58" cy="66" r="24" fill="#fde047"/>
+  <path d="M52 116 a18 18 0 0 1 8 -34 a24 24 0 0 1 44 6 a14 14 0 0 1 -2 28 Z" fill="#ffffff"/>
+  <!-- clock (short, top right) -->
+  <rect x="132" y="16" width="108" height="76" rx="22" fill="#8b5cf6"/>
+  <circle cx="186" cy="54" r="24" fill="none" stroke="#ffffff" stroke-width="9"/>
+  <path d="M186 40 V54 H198" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- shares (tall, bottom right) -->
+  <rect x="132" y="100" width="108" height="140" rx="22" fill="#1e293b"/>
+  <path d="M148 206 L170 182 L188 194 L222 140" fill="none" stroke="#22c55e" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M206 138 H224 V156" fill="none" stroke="#22c55e" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- news (short, bottom left) -->
+  <rect x="16" y="156" width="108" height="84" rx="22" fill="#ffffff" stroke="#e2e8f0" stroke-width="3"/>
+  <rect x="32" y="174" width="76" height="12" rx="6" fill="#ef4444"/>
+  <rect x="32" y="196" width="76" height="9" rx="4.5" fill="#94a3b8"/>
+  <rect x="32" y="214" width="50" height="9" rx="4.5" fill="#94a3b8"/>
+</svg>

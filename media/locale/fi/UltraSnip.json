@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Videota ei voi tallentaa: {0}",
   "After a snip": "Kaappauksen jälkeen",
   "All screens together: {0} × {1} px (key A or Enter)": "Kaikki näytöt yhdessä: {0} × {1} px (näppäin A tai Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Toinen ohjelma pitää Print Screen -näppäintä, joten se tekee yhä mitä se ohjelma sanoo - yleensä työpöydän tai ikkunointiohjelman oma kuvakaappauksen pikanäppäin. Poista Print kyseisen ohjelman pikanäppäimistä ja napsauta sitten Yritä uudelleen.",
   "Another type:": "Muu tyyppi:",
   "Behaviour": "Toiminta",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Toiminta - näytetäänkö ikkuna työpöydältä otetun kaappauksen jälkeen.",

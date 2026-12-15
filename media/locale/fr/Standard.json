@@ -1516,6 +1516,7 @@
   "The editor's grid": "La grille de l'éditeur",
   "The feed is empty.": "Le fil est vide.",
   "The file could not be read.": "Le fichier n’a pas pu être lu.",
+  "The file goes to your browser's downloads.": "Le fichier est placé dans les téléchargements de votre navigateur.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Le fichier est peut-être verrouillé ou utilisé par un autre programme. Fermez-le dans ce programme, puis réessayez.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Le nom du fichier n'a pas d'extension, il n'y a donc aucun format d'enregistrement. Ajoutez-en une, par exemple .png, ou choisissez le type de fichier.",
   "The file or folder was not found on the server.": "Le fichier ou le dossier est introuvable sur le serveur.",

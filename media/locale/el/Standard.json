@@ -1516,6 +1516,7 @@
   "The editor's grid": "Το πλέγμα του επεξεργαστή",
   "The feed is empty.": "Η ροή είναι κενή.",
   "The file could not be read.": "Δεν ήταν δυνατή η ανάγνωση του αρχείου.",
+  "The file goes to your browser's downloads.": "Το αρχείο αποθηκεύεται στις λήψεις του προγράμματος περιήγησης.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Το αρχείο μπορεί να είναι κλειδωμένο ή να χρησιμοποιείται από άλλο πρόγραμμα. Κλείστε το εκεί και δοκιμάστε ξανά.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Το όνομα αρχείου δεν έχει επέκταση, οπότε δεν υπάρχει μορφή για την αποθήκευσή του. Προσθέστε μία, π.χ. .png, ή επιλέξτε τον τύπο αρχείου.",
   "The file or folder was not found on the server.": "Το αρχείο ή ο φάκελος δεν βρέθηκε στον διακομιστή.",

@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Video tidak dapat direkam: {0}",
   "After a snip": "Setelah tangkapan",
   "All screens together: {0} × {1} px (key A or Enter)": "Semua layar sekaligus: {0} × {1} px (tombol A atau Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Program lain memegang tombol Print Screen, jadi tombol itu masih menjalankan perintah program tersebut - biasanya pintasan tangkapan layar milik desktop atau pengelola jendela. Hapus Print dari pintasan keyboard program itu, lalu klik Coba lagi.",
   "Another type:": "Jenis lain:",
   "Behaviour": "Perilaku",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Perilaku - apakah jendela muncul setelah tangkapan yang diambil dari desktop.",

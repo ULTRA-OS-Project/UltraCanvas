@@ -353,6 +353,45 @@ to the front (a drawing already open is never replaced), and a start without dra
 brings ArtCreator forward (`UltraCanvasSingleInstance`). `--help` and
 `--version` answer on their own.
 
+## Building
+
+Configured by the root CMakeLists (`BUILD_ARTCREATOR_APP`, default ON); the file
+formats need the Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`, default ON).
+
+### In the browser
+
+ArtCreator builds as a web page too, `ArtCreator.html` with its `.js`, `.wasm` and
+`.data`, from an Emscripten build of the repository root (the wasm sysroot
+and the commands are in [`UltraCanvas/OS/WASM/README.md`](../../UltraCanvas/OS/WASM/README.md)):
+
+```bash
+emcmake cmake -B build-wasm -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_ARTCREATOR_APP=ON
+cmake --build build-wasm --target ArtCreator
+cd build-wasm && python3 ../UltraCanvas/OS/WASM/demo/serve.py 8080   # open http://127.0.0.1:8080/ArtCreator.html
+```
+
+The WebAssembly workflow's baseline variant builds it into the
+`wasm-demo-baseline` download and opens it in Chrome. The page is threaded,
+so it needs the cross-origin isolation headers `serve.py` sends. It opens
+one window with a new drawing; there is no command line and no
+single-instance lock. Open and Save are the browser's, through the file
+loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md, *Open / Save dialogs*):
+*Open* is the browser's file picker, and *Save As* asks the file name, after
+which the browser downloads the drawing. A later *Save*, of a drawing saved
+or opened this way, downloads it again. A browser build has no XAR reader
+(the XAR plugin is off under Emscripten), so a drawing saved as `.xar`, the
+first type offered, does not open there again: save it as `.svg` to go on
+with it in the browser.
+
+It also runs on the UltraCanvas runtime for browsers
+([`Docs/UltraCanvas/UltraCanvasWasmRuntime.md`](../../Docs/UltraCanvas/UltraCanvasWasmRuntime.md)),
+which a visitor downloads once for every app on it: `ArtCreator.html` on the
+runtime's site is ArtCreator's own code as a side module, `ArtCreator.wasm`, with
+the icons and its app icon as its file package. An Emscripten build of the
+root with `-DULTRACANVAS_WASM_THREADS=OFF -DULTRACANVAS_WASM_DYNAMIC=ON`
+builds it (`UCR_APPS`), and the WebAssembly workflow's dynamic variant puts
+it in the `ultracanvas-runtime-dynamic` download.
+
 ## Source map
 
 | File | Contents |

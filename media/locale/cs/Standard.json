@@ -1534,6 +1534,7 @@
   "The editor's grid": "Mřížka editoru",
   "The feed is empty.": "Přehled je prázdný.",
   "The file could not be read.": "Soubor nelze přečíst.",
+  "The file goes to your browser's downloads.": "Soubor se uloží do stažených souborů prohlížeče.",
   "The file may be locked or in use by another program. Close it there, then try again.": "Soubor může být zamčený nebo používaný jiným programem. Zavřete ho tam a zkuste to znovu.",
   "The file name has no extension, so there is no format to save it in. Add one, such as .png, or choose the file type.": "Název souboru nemá příponu, takže není formát, do kterého ho uložit. Přidejte ji, např. .png, nebo zvolte typ souboru.",
   "The file or folder was not found on the server.": "Soubor nebo složka nebyly na serveru nalezeny.",
