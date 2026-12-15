@@ -148,7 +148,7 @@
   "Could not read {0} on the clipboard": "Tidak dapat membaca {0} di papan klip",
   "Crop picture": "Pangkas gambar",
   "Crop Picture to Shape": "Pangkas Gambar ke Bentuk",
-  "Crop {0} x {1}": "Pangkas {0} x {1}",
+  "Crop {0} x {1}": "Area pangkas {0} x {1}",
   "Cropped to a {0} x {1} pixel picture": "Dipangkas menjadi gambar {0} x {1} piksel",
   "Curved": "Melengkung",
   "Customise Menus and Toolbars": "Sesuaikan menu dan bilah alat",

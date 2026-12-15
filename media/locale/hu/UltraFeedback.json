@@ -129,8 +129,8 @@
     "other": "Szavazás · {n} szavazat"
   },
   "Voted · {n} vote": {
-    "one": "Megszavazva · {n} szavazat",
-    "other": "Megszavazva · {n} szavazat"
+    "one": "Szavazott · {n} szavazat",
+    "other": "Szavazott · {n} szavazat"
   },
   "What exists today": "Mi létezik ma",
   "What goes wrong": "Mi a hiba",

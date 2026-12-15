@@ -148,7 +148,7 @@
   "Could not read {0} on the clipboard": "클립보드의 {0}을(를) 읽을 수 없습니다",
   "Crop picture": "그림 자르기",
   "Crop Picture to Shape": "도형에 맞춰 그림 자르기",
-  "Crop {0} x {1}": "자르기 {0} x {1}",
+  "Crop {0} x {1}": "자르기 영역 {0} x {1}",
   "Cropped to a {0} x {1} pixel picture": "{0} x {1} 픽셀 그림으로 잘랐습니다",
   "Curved": "곡선",
   "Customise Menus and Toolbars": "메뉴 및 도구 모음 사용자 지정",

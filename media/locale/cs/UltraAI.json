@@ -69,7 +69,7 @@
   "colibri could not be started: {0}": "colibri se nepodařilo spustit: {0}",
   "colibri could not be stopped: {0}": "colibri se nepodařilo zastavit: {0}",
   "colibri could not list its models: {0}": "colibri nedokázal vypsat své modely: {0}",
-  "colibri expects about {0} tokens a second here.": "colibri zde očekává asi {0} tokenů za sekundu.",
+  "colibri expects about {0} tokens a second here.": "colibri zde odhaduje asi {0} tokenů za sekundu.",
   "colibri is installed with {0}. Another model can take its place: colibri lists the ones that fit this computer.": "colibri je nainstalován s modelem {0}. Může jej nahradit jiný model: colibri vypíše ty, které se do tohoto počítače vejdou.",
   "colibri is loading its model - {0} so far; the largest take minutes.": "colibri načítá svůj model – zatím {0}; největší modely se načítají i několik minut.",
   "colibri is measuring this computer for the models that fit…": "colibri měří tento počítač, aby našel modely, které se vejdou…",

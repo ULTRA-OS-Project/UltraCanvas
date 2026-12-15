@@ -148,7 +148,7 @@
   "Could not read {0} on the clipboard": "無法讀取剪貼簿上的 {0}",
   "Crop picture": "裁切圖片",
   "Crop Picture to Shape": "將圖片裁切為形狀",
-  "Crop {0} x {1}": "裁切 {0} x {1}",
+  "Crop {0} x {1}": "裁切範圍 {0} x {1}",
   "Cropped to a {0} x {1} pixel picture": "已裁切為 {0} x {1} 像素的圖片",
   "Curved": "彎曲",
   "Customise Menus and Toolbars": "自訂選單和工具列",

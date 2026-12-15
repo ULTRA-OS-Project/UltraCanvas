@@ -251,7 +251,7 @@
   "{0} leads out of this folder; it was opened outside UltraPress.": "{0} ebből a mappából kifelé mutat; az UltraPressen kívül nyílt meg.",
   "{0} names a page the site does not have: '{1}'": "{0} olyan oldalra hivatkozik, amely nincs a webhelyen: „{1}”",
   "{0} needs '{1}'": "{0}: „{1}” szükséges",
-  "{0} not removed": "{0} eltávolítása sikertelen",
+  "{0} not removed": "{0} nincs eltávolítva",
   "{0} not tried": "{0} kihagyva",
   "{0} removed": "{0} eltávolítva",
   "{0} takes no children": "{0} nem fogad gyermekelemeket",

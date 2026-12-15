@@ -148,7 +148,7 @@
   "Could not read {0} on the clipboard": "无法读取剪贴板上的 {0}",
   "Crop picture": "裁剪图片",
   "Crop Picture to Shape": "将图片裁剪为形状",
-  "Crop {0} x {1}": "裁剪 {0} x {1}",
+  "Crop {0} x {1}": "裁剪区域 {0} x {1}",
   "Cropped to a {0} x {1} pixel picture": "已裁剪为 {0} x {1} 像素的图片",
   "Curved": "弯曲",
   "Customise Menus and Toolbars": "自定义菜单和工具栏",

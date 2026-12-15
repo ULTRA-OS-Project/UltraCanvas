@@ -169,7 +169,7 @@
   "Could not read {0} on the clipboard": "לא ניתן לקרוא את {0} בלוח הגזירים",
   "Crop picture": "חיתוך תמונה",
   "Crop Picture to Shape": "חיתוך תמונה לפי צורה",
-  "Crop {0} x {1}": "חיתוך {0} x {1}",
+  "Crop {0} x {1}": "אזור חיתוך {0} x {1}",
   "Cropped to a {0} x {1} pixel picture": "נחתך לתמונה בגודל {0} x {1} פיקסלים",
   "Curved": "מעוקל",
   "Customise Menus and Toolbars": "התאמה אישית של תפריטים וסרגלי כלים",

@@ -148,7 +148,7 @@
   "Could not read {0} on the clipboard": "クリップボードの {0} を読み込めませんでした",
   "Crop picture": "画像の切り抜き",
   "Crop Picture to Shape": "画像を図形で切り抜き",
-  "Crop {0} x {1}": "切り抜き {0} x {1}",
+  "Crop {0} x {1}": "切り抜き範囲 {0} x {1}",
   "Cropped to a {0} x {1} pixel picture": "{0} x {1} ピクセルの画像に切り抜きました",
   "Curved": "曲線",
   "Customise Menus and Toolbars": "メニューとツールバーのカスタマイズ",

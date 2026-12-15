@@ -183,7 +183,7 @@
   "Could not read {0} on the clipboard": "تعذرت قراءة {0} من الحافظة",
   "Crop picture": "اقتصاص الصورة",
   "Crop Picture to Shape": "اقتصاص الصورة حسب الشكل",
-  "Crop {0} x {1}": "اقتصاص {0} × {1}",
+  "Crop {0} x {1}": "منطقة الاقتصاص {0} × {1}",
   "Cropped to a {0} x {1} pixel picture": "تم الاقتصاص إلى صورة بحجم {0} × {1} بكسل",
   "Curved": "منحنٍ",
   "Customise Menus and Toolbars": "تخصيص القوائم وأشرطة الأدوات",

@@ -155,7 +155,7 @@
   "Could not read {0} on the clipboard": "Kunne ikke læse {0} på udklipsholderen",
   "Crop picture": "Beskær billede",
   "Crop Picture to Shape": "Beskær billede til figur",
-  "Crop {0} x {1}": "Beskær {0} x {1}",
+  "Crop {0} x {1}": "Beskæring {0} x {1}",
   "Cropped to a {0} x {1} pixel picture": "Beskåret til et billede på {0} x {1} pixel",
   "Curved": "Buet",
   "Customise Menus and Toolbars": "Tilpas menuer og værktøjslinjer",

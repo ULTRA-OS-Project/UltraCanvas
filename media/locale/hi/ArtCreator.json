@@ -155,7 +155,7 @@
   "Could not read {0} on the clipboard": "क्लिपबोर्ड पर {0} पढ़ा नहीं जा सका",
   "Crop picture": "चित्र क्रॉप करें",
   "Crop Picture to Shape": "चित्र को आकृति में क्रॉप करें",
-  "Crop {0} x {1}": "क्रॉप {0} x {1}",
+  "Crop {0} x {1}": "क्रॉप क्षेत्र {0} x {1}",
   "Cropped to a {0} x {1} pixel picture": "{0} x {1} पिक्सेल के चित्र में क्रॉप किया गया",
   "Curved": "मुड़ी हुई",
   "Customise Menus and Toolbars": "मेनू और टूलबार अनुकूलित करें",

@@ -155,7 +155,7 @@
   "Could not read {0} on the clipboard": "Det gick inte att läsa {0} i Urklipp",
   "Crop picture": "Beskär bild",
   "Crop Picture to Shape": "Beskär bild till form",
-  "Crop {0} x {1}": "Beskär {0} x {1}",
+  "Crop {0} x {1}": "Beskärning {0} x {1}",
   "Cropped to a {0} x {1} pixel picture": "Beskuren till en bild på {0} x {1} pixlar",
   "Curved": "Böjd",
   "Customise Menus and Toolbars": "Anpassa menyer och verktygsfält",
