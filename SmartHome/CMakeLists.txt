@@ -109,6 +109,8 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
              protocols/Matter/stack/MatterMessage.cpp
              protocols/Matter/stack/MatterExchange.cpp
              protocols/Matter/stack/MatterCertificate.cpp
+             protocols/Matter/stack/MatterAttestation.cpp
+             protocols/Matter/stack/MatterTrustStoreData.cpp
              protocols/Matter/stack/MatterFabric.cpp
              protocols/Matter/stack/MatterSecureChannel.cpp
              protocols/Matter/stack/MatterInteraction.cpp
@@ -338,6 +340,21 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
         target_link_libraries(SmartHomeMatterStackTest PRIVATE bcrypt)
     endif()
     add_test(NAME SmartHomeMatterStack COMMAND SmartHomeMatterStackTest)
+
+    # The whole Matter handshake against a simulated device on the loopback:
+    # commissioning (PASE, device attestation against the built-in trust
+    # store, CASE), subscriptions, commands, a second admin and removal. No
+    # matter.js, no mDNS.
+    if("Matter" IN_LIST _sh_backends)
+        add_executable(SmartHomeMatterHandshakeTest tests/MatterHandshakeTest.cpp
+                       tests/MatterDeviceSimulator.cpp)
+        target_link_libraries(SmartHomeMatterHandshakeTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeMatterHandshakeTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Shared)
+        add_test(NAME SmartHomeMatterHandshake COMMAND SmartHomeMatterHandshakeTest)
+        set_tests_properties(SmartHomeMatterHandshake PROPERTIES TIMEOUT 300)
+    endif()
 
 
     add_test(NAME SmartHomeFacade COMMAND SmartHomeFacadeTest)

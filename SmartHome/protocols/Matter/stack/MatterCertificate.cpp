@@ -1,6 +1,6 @@
 // MatterCertificate.cpp
-// Version: 1.0.0
-// Last Modified: 2026-12-14
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "MatterCertificate.h"
@@ -8,6 +8,7 @@
 #include "MatterCrypto.h"
 #include "MatterTlv.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 
@@ -397,24 +398,288 @@ uint32_t MatterEpochNow() {
     return unixSeconds > kEpochOffset ? static_cast<uint32_t>(unixSeconds - kEpochOffset) : 0;
 }
 
-bool ParseX509(const CertBytes& der, CertBytes& tbs, CertBytes& publicKey, CertBytes& signature) {
+namespace {
+
+bool SameOid(const DerItem& item, std::initializer_list<uint8_t> oid) {
+    return item.Tag == 0x06 && item.Length == oid.size() && std::equal(oid.begin(), oid.end(), item.Content);
+}
+
+// UTCTime or GeneralizedTime, in Unix seconds.
+bool ReadTime(const DerItem& item, int64_t& out) {
+    const std::string text(reinterpret_cast<const char*>(item.Content), item.Length);
+    int year = 0, at = 0;
+    auto digits = [&](int count, int& value) {
+        value = 0;
+        for (int i = 0; i < count; ++i) {
+            if (at >= static_cast<int>(text.size()) || text[at] < '0' || text[at] > '9') return false;
+            value = value * 10 + (text[at++] - '0');
+        }
+        return true;
+    };
+    if (item.Tag == 0x17) {
+        if (!digits(2, year)) return false;
+        year += year < 50 ? 2000 : 1900;
+    } else if (item.Tag == 0x18) {
+        if (!digits(4, year)) return false;
+    } else {
+        return false;
+    }
+    int month = 0, day = 0, hour = 0, minute = 0, second = 0;
+    if (!digits(2, month) || !digits(2, day) || !digits(2, hour) || !digits(2, minute) || !digits(2, second) ||
+        at >= static_cast<int>(text.size()) || text[at] != 'Z' || month < 1 || month > 12 || day < 1 || day > 31)
+        return false;
+    // Days from a civil date (Howard Hinnant's algorithm).
+    const int y = year - (month <= 2 ? 1 : 0);
+    const int era = (y >= 0 ? y : y - 399) / 400;
+    const int yoe = y - era * 400;
+    const int doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+    const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    const int64_t days = static_cast<int64_t>(era) * 146097 + doe - 719468;
+    out = days * 86400 + hour * 3600 + minute * 60 + second;
+    return true;
+}
+
+int HexValue(const std::string& text) {
+    if (text.size() != 4) return -1;
+    int value = 0;
+    for (char c : text) {
+        int d = -1;
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+        if (d < 0) return -1;
+        value = value * 16 + d;
+    }
+    return value;
+}
+
+void ReadName(const DerItem& name, MatterX509Info& info, bool subject) {
+    DerReader rdns{name.Content, name.Length};
+    DerItem set;
+    while (rdns.Next(set)) {
+        if (set.Tag != 0x31) continue;
+        DerReader attributes{set.Content, set.Length};
+        DerItem attribute;
+        while (attributes.Next(attribute)) {
+            DerReader parts{attribute.Content, attribute.Length};
+            DerItem oid, value;
+            if (attribute.Tag != 0x30 || !parts.Next(oid) || !parts.Next(value) || !subject) continue;
+            const std::string text(reinterpret_cast<const char*>(value.Content), value.Length);
+            if (SameOid(oid, {0x55, 0x04, 0x03})) info.CommonName = text;
+            else if (SameOid(oid, {0x55, 0x04, 0x0a})) info.Organization = text;
+            else if (SameOid(oid, {0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0xa2, 0x7c, 0x02, 0x01})) info.VendorId = HexValue(text);
+            else if (SameOid(oid, {0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0xa2, 0x7c, 0x02, 0x02})) info.ProductId = HexValue(text);
+        }
+    }
+    if (!subject) return;
+    // Early certificates carry the ids in the common name: "... Mvid:FFF1 Mpid:8000".
+    auto fromCommonName = [&](const char* key, int& out) {
+        const size_t at = info.CommonName.find(key);
+        if (out < 0 && at != std::string::npos) out = HexValue(info.CommonName.substr(at + 5, 4));
+    };
+    fromCommonName("Mvid:", info.VendorId);
+    fromCommonName("Mpid:", info.ProductId);
+}
+
+void ReadExtensions(const DerItem& wrapper, MatterX509Info& info) {
+    DerReader outer{wrapper.Content, wrapper.Length};
+    DerItem list;
+    if (!outer.Next(list) || list.Tag != 0x30) return;
+    DerReader extensions{list.Content, list.Length};
+    DerItem extension;
+    while (extensions.Next(extension)) {
+        DerReader parts{extension.Content, extension.Length};
+        DerItem oid, value;
+        if (!parts.Next(oid) || !parts.Next(value)) continue;
+        if (value.Tag == 0x01 && !parts.Next(value)) continue;   // critical
+        if (value.Tag != 0x04) continue;
+        DerReader inner{value.Content, value.Length};
+        DerItem content;
+        if (!inner.Next(content)) continue;
+        if (SameOid(oid, {0x55, 0x1d, 0x0e}) && content.Tag == 0x04) {
+            info.SubjectKeyId.assign(content.Content, content.Content + content.Length);
+        } else if (SameOid(oid, {0x55, 0x1d, 0x23}) && content.Tag == 0x30) {
+            DerReader fields{content.Content, content.Length};
+            DerItem field;
+            while (fields.Next(field)) {
+                if (field.Tag == 0x80) info.AuthorityKeyId.assign(field.Content, field.Content + field.Length);
+            }
+        } else if (SameOid(oid, {0x55, 0x1d, 0x13}) && content.Tag == 0x30) {
+            info.HasBasicConstraints = true;
+            DerReader fields{content.Content, content.Length};
+            DerItem field;
+            while (fields.Next(field)) {
+                if (field.Tag == 0x01 && field.Length == 1) info.IsCa = field.Content[0] != 0;
+                if (field.Tag == 0x02 && field.Length >= 1 && field.Length <= 2) {
+                    info.PathLength = 0;
+                    for (size_t i = 0; i < field.Length; ++i) info.PathLength = (info.PathLength << 8) | field.Content[i];
+                }
+            }
+        }
+    }
+}
+
+}  // namespace
+
+bool ParseX509Info(const CertBytes& der, MatterX509Info& info) {
+    info = MatterX509Info();
     DerReader outer{der.data(), der.size()};
     DerItem certificate;
     if (!outer.Next(certificate) || certificate.Tag != 0x30) return false;
     DerReader parts{certificate.Content, certificate.Length};
     DerItem tbsItem, algorithm, bits;
-    if (!parts.Next(tbsItem) || tbsItem.Tag != 0x30 || !parts.Next(algorithm) || !parts.Next(bits)) return false;
-    tbs.assign(tbsItem.Start, tbsItem.Start + tbsItem.Total);
-    if (!ReadSignature(bits, signature)) return false;
-    DerReader fields{tbsItem.Content, tbsItem.Length};
-    DerItem item;
-    if (!fields.Next(item)) return false;
-    if (item.Tag == 0xA0 && !fields.Next(item)) return false;   // version
-    // serial (in item), then algorithm, issuer, validity, subject, key
-    for (int i = 0; i < 5; ++i) {
-        if (!fields.Next(item)) return false;
+    if (!parts.Next(tbsItem) || tbsItem.Tag != 0x30 || !parts.Next(algorithm) || algorithm.Tag != 0x30 ||
+        !parts.Next(bits))
+        return false;
+    {
+        DerReader a{algorithm.Content, algorithm.Length};
+        DerItem oid;
+        if (!a.Next(oid) || !SameOid(oid, {0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02})) return false;
     }
-    return item.Tag == 0x30 && ReadSpki(item, publicKey);
+    info.Tbs.assign(tbsItem.Start, tbsItem.Start + tbsItem.Total);
+    if (!ReadSignature(bits, info.Signature)) return false;
+    DerReader fields{tbsItem.Content, tbsItem.Length};
+    DerItem item, serial, signatureAlgorithm, issuer, validity, subject, spki;
+    if (!fields.Next(item)) return false;
+    if (item.Tag == 0xA0) {
+        if (!fields.Next(serial)) return false;
+    } else {
+        serial = item;
+    }
+    if (serial.Tag != 0x02 || !fields.Next(signatureAlgorithm) || !fields.Next(issuer) || issuer.Tag != 0x30 ||
+        !fields.Next(validity) || validity.Tag != 0x30 || !fields.Next(subject) || subject.Tag != 0x30 ||
+        !fields.Next(spki) || spki.Tag != 0x30)
+        return false;
+    info.Issuer.assign(issuer.Start, issuer.Start + issuer.Total);
+    info.Subject.assign(subject.Start, subject.Start + subject.Total);
+    {
+        DerReader times{validity.Content, validity.Length};
+        DerItem from, to;
+        if (!times.Next(from) || !times.Next(to) || !ReadTime(from, info.NotBefore) || !ReadTime(to, info.NotAfter))
+            return false;
+    }
+    ReadName(subject, info, true);
+    ReadSpki(spki, info.PublicKey);   // stays empty for a key that is not P-256
+    while (fields.Next(item)) {
+        if (item.Tag == 0xA3) ReadExtensions(item, info);
+    }
+    return true;
+}
+
+bool ParseX509(const CertBytes& der, CertBytes& tbs, CertBytes& publicKey, CertBytes& signature) {
+    MatterX509Info info;
+    if (!ParseX509Info(der, info) || info.PublicKey.empty()) return false;
+    tbs = std::move(info.Tbs);
+    publicKey = std::move(info.PublicKey);
+    signature = std::move(info.Signature);
+    return true;
+}
+
+std::vector<CertBytes> FromPem(const std::string& pem) {
+    std::vector<CertBytes> out;
+    const std::string begin = "-----BEGIN CERTIFICATE-----", end = "-----END CERTIFICATE-----";
+    size_t at = 0;
+    while ((at = pem.find(begin, at)) != std::string::npos) {
+        const size_t from = at + begin.size();
+        const size_t to = pem.find(end, from);
+        if (to == std::string::npos) break;
+        CertBytes der;
+        uint32_t buffer = 0;
+        int bits = 0;
+        bool bad = false;
+        for (size_t i = from; i < to; ++i) {
+            const char c = pem[i];
+            int value;
+            if (c >= 'A' && c <= 'Z') value = c - 'A';
+            else if (c >= 'a' && c <= 'z') value = c - 'a' + 26;
+            else if (c >= '0' && c <= '9') value = c - '0' + 52;
+            else if (c == '+') value = 62;
+            else if (c == '/') value = 63;
+            else if (c == '=' || c == '\r' || c == '\n' || c == ' ' || c == '\t') continue;
+            else { bad = true; break; }
+            buffer = (buffer << 6) | static_cast<uint32_t>(value);
+            bits += 6;
+            if (bits >= 8) {
+                bits -= 8;
+                der.push_back(static_cast<uint8_t>(buffer >> bits));
+            }
+        }
+        if (!bad) out.push_back(std::move(der));
+        at = to + end.size();
+    }
+    return out;
+}
+
+namespace {
+const std::initializer_list<uint8_t> kOidSignedData = {0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02};
+const std::initializer_list<uint8_t> kOidData = {0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x01};
+const std::initializer_list<uint8_t> kOidSha256 = {0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01};
+}  // namespace
+
+bool ParseCmsSignedData(const CertBytes& der, CertBytes& content, CertBytes& signerKeyId, CertBytes& signature) {
+    DerReader outer{der.data(), der.size()};
+    DerItem contentInfo;
+    if (!outer.Next(contentInfo) || contentInfo.Tag != 0x30) return false;
+    DerReader ci{contentInfo.Content, contentInfo.Length};
+    DerItem type, explicitContent, signedData;
+    if (!ci.Next(type) || !SameOid(type, kOidSignedData) || !ci.Next(explicitContent) || explicitContent.Tag != 0xA0)
+        return false;
+    DerReader wrapper{explicitContent.Content, explicitContent.Length};
+    if (!wrapper.Next(signedData) || signedData.Tag != 0x30) return false;
+    DerReader sd{signedData.Content, signedData.Length};
+    DerItem version, digestAlgorithms, encapsulated, item;
+    if (!sd.Next(version) || version.Tag != 0x02 || !sd.Next(digestAlgorithms) || digestAlgorithms.Tag != 0x31 ||
+        !sd.Next(encapsulated) || encapsulated.Tag != 0x30)
+        return false;
+    {
+        DerReader e{encapsulated.Content, encapsulated.Length};
+        DerItem eType, eExplicit, eOctets;
+        if (!e.Next(eType) || !SameOid(eType, kOidData) || !e.Next(eExplicit) || eExplicit.Tag != 0xA0) return false;
+        DerReader inner{eExplicit.Content, eExplicit.Length};
+        if (!inner.Next(eOctets) || eOctets.Tag != 0x04) return false;
+        content.assign(eOctets.Content, eOctets.Content + eOctets.Length);
+    }
+    // Certificates [0] and CRLs [1] may come before the signer infos.
+    do {
+        if (!sd.Next(item)) return false;
+    } while (item.Tag != 0x31);
+    DerReader signers{item.Content, item.Length};
+    DerItem signer;
+    if (!signers.Next(signer) || signer.Tag != 0x30) return false;
+    DerReader si{signer.Content, signer.Length};
+    DerItem siVersion, sid, digest, next;
+    if (!si.Next(siVersion) || !si.Next(sid) || sid.Tag != 0x80 || !si.Next(digest) || digest.Tag != 0x30 ||
+        !si.Next(next))
+        return false;
+    {
+        DerReader d{digest.Content, digest.Length};
+        DerItem oid;
+        if (!d.Next(oid) || !SameOid(oid, kOidSha256)) return false;
+    }
+    if (next.Tag == 0xA0) return false;   // signed attributes: not the form Matter uses
+    DerItem signatureItem;
+    if (next.Tag != 0x30 || !si.Next(signatureItem) || signatureItem.Tag != 0x04) return false;
+    {
+        DerReader a{next.Content, next.Length};
+        DerItem oid;
+        if (!a.Next(oid) || !SameOid(oid, {0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02})) return false;
+    }
+    signerKeyId.assign(sid.Content, sid.Content + sid.Length);
+    return MatterCrypto::P256::SignatureFromDer(
+        CertBytes(signatureItem.Content, signatureItem.Content + signatureItem.Length), signature);
+}
+
+CertBytes MakeCmsSignedData(const CertBytes& content, const CertBytes& signerKeyId, const CertBytes& privateKey) {
+    CertBytes raw;
+    if (!MatterCrypto::P256::Sign(privateKey, content, raw)) return {};
+    const CertBytes derSignature = MatterCrypto::P256::SignatureToDer(raw);
+    const CertBytes sha256 = Seq({Der(0x06, CertBytes(kOidSha256))});
+    const CertBytes signerInfo =
+        Seq({Der(0x02, {0x03}), Der(0x80, signerKeyId), sha256, Seq({OidEcdsaSha256()}), Der(0x04, derSignature)});
+    const CertBytes signedData = Seq({Der(0x02, {0x03}), Der(0x31, sha256),
+                                      Seq({Der(0x06, CertBytes(kOidData)), Der(0xA0, Der(0x04, content))}),
+                                      Der(0x31, signerInfo)});
+    return Seq({Der(0x06, CertBytes(kOidSignedData)), Der(0xA0, signedData)});
 }
 
 bool ParseCsr(const CertBytes& der, CertBytes& publicKey) {

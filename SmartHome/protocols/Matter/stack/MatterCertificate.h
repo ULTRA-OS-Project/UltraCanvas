@@ -5,12 +5,13 @@
 // issues itself and every device it commissions a node certificate (NOC),
 // and checks the NOC a device presents in CASE against that root.
 //
-// Also here: just enough X.509 and PKCS#10 reading for commissioning - the
-// public key and signature of a device attestation certificate, and the key
-// a device's certificate signing request asks to have certified.
+// Also here: the X.509 and PKCS#10 reading commissioning needs - what a
+// device attestation certificate and its issuers say (keys, key ids, vendor
+// and product, validity), and the key a device's certificate signing request
+// asks to have certified.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -67,6 +68,26 @@ struct MatterCertificate {
     uint64_t IssuerNumber(uint8_t tag) const;
 };
 
+// What an X.509 certificate in DER says, as far as device attestation needs.
+struct MatterX509Info {
+    CertBytes Tbs;                // the signed TBSCertificate, whole
+    CertBytes PublicKey;          // 65 bytes, uncompressed P-256 (empty for other key types)
+    CertBytes Signature;          // 64 bytes, r || s
+    CertBytes Issuer;             // the issuer and subject Names, as DER
+    CertBytes Subject;
+    CertBytes SubjectKeyId;
+    CertBytes AuthorityKeyId;
+    std::string CommonName;       // the subject's
+    std::string Organization;
+    int VendorId = -1;            // Matter's vendor and product id attributes, or -1
+    int ProductId = -1;
+    int64_t NotBefore = 0;        // Unix seconds
+    int64_t NotAfter = 0;
+    bool HasBasicConstraints = false;
+    bool IsCa = false;
+    int PathLength = -1;
+};
+
 namespace MatterCert {
 
 constexpr uint16_t KeyUsageDigitalSignature = 0x0001;
@@ -95,6 +116,18 @@ uint32_t MatterEpochNow();
 // From an X.509 certificate in DER: what was signed, the subject's key and
 // the signature (converted to r || s).
 bool ParseX509(const CertBytes& der, CertBytes& tbs, CertBytes& publicKey, CertBytes& signature);
+// Everything MatterX509Info holds. False when the DER is not a certificate
+// signed with ECDSA and SHA-256.
+bool ParseX509Info(const CertBytes& der, MatterX509Info& out);
+// The DER of each certificate in PEM text, in order.
+std::vector<CertBytes> FromPem(const std::string& pem);
+
+// A CMS SignedData of the kind a Matter Certification Declaration is (RFC
+// 5652, no signed attributes): the content, the signer's subject key id and
+// the ECDSA signature over the content (as r || s).
+bool ParseCmsSignedData(const CertBytes& der, CertBytes& content, CertBytes& signerKeyId, CertBytes& signature);
+// Makes one, signed with `privateKey`. For test devices.
+CertBytes MakeCmsSignedData(const CertBytes& content, const CertBytes& signerKeyId, const CertBytes& privateKey);
 // From a PKCS#10 request: the key it asks to have certified. False unless
 // the request's own signature checks out with that key.
 bool ParseCsr(const CertBytes& der, CertBytes& publicKey);

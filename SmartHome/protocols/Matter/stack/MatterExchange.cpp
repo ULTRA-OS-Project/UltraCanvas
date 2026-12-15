@@ -1,6 +1,6 @@
 // MatterExchange.cpp
-// Version: 1.0.0
-// Last Modified: 2026-12-14
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "MatterExchange.h"
@@ -361,6 +361,12 @@ bool MatterTransport::Transmit(const std::shared_ptr<MatterSession>& session, co
     if (session->Secure) {
         counter = ++session->sendCounter;
         header.SessionId = session->PeerSessionId;
+    } else if (session->PeerEphemeralNodeId != 0) {
+        // The answering side of an unsecured session: to the name the
+        // initiator gave itself.
+        counter = ++unsecuredCounter;
+        header.DestinationKind = 1;
+        header.DestinationNodeId = session->PeerEphemeralNodeId;
     } else {
         counter = ++unsecuredCounter;
         header.HasSource = true;
@@ -461,14 +467,31 @@ void MatterTransport::HandleDatagram(const uint8_t* data, size_t size, const Mat
     if (header.SessionId == 0) {
         for (const auto& s : sessions) {
             if (s->Secure) continue;
-            if (header.DestinationKind == 1 ? s->EphemeralNodeId == header.DestinationNodeId
-                                            : (s->Peer.Host == from.Host && s->Peer.Port == from.Port)) {
+            bool match;
+            if (header.DestinationKind == 1) match = s->EphemeralNodeId == header.DestinationNodeId;
+            else if (s->PeerEphemeralNodeId != 0) match = header.HasSource && header.SourceNodeId == s->PeerEphemeralNodeId;
+            else match = s->Peer.Host == from.Host && s->Peer.Port == from.Port;
+            if (match) {
                 session = s;
                 break;
             }
         }
-        if (!session) return;
         body.assign(data + headerLength, data + size);
+        if (!session) {
+            // A device's side: another node starts a handshake (it names
+            // itself, and the answers go to that name).
+            PayloadHeader first;
+            size_t firstLength = 0;
+            if (!acceptsSessions || !header.HasSource || header.SourceNodeId == 0 || header.DestinationKind != 0 ||
+                !DecodePayloadHeader(body.data(), body.size(), first, firstLength) || !first.IsInitiator() ||
+                first.ProtocolId != Protocol::SecureChannel ||
+                (first.Opcode != SecureChannel::PbkdfParamRequest && first.Opcode != SecureChannel::Sigma1))
+                return;
+            session = std::make_shared<MatterSession>();
+            session->Peer = from;
+            session->PeerEphemeralNodeId = header.SourceNodeId;
+            sessions.push_back(session);
+        }
     } else {
         for (const auto& s : sessions) {
             if (s->Secure && s->LocalSessionId == header.SessionId) {
@@ -540,8 +563,8 @@ void MatterTransport::HandleDatagram(const uint8_t* data, size_t size, const Mat
     if (found != exchanges.end()) exchange = found->second.lock();
     hold.push_back(exchange);
 
-    if (!exchange && payloadHeader.IsInitiator() && session->Secure) {
-        if (payloadHeader.ProtocolId == Protocol::SecureChannel &&
+    if (!exchange && payloadHeader.IsInitiator() && (session->Secure || acceptsSessions)) {
+        if (session->Secure && payloadHeader.ProtocolId == Protocol::SecureChannel &&
             payloadHeader.Opcode == SecureChannel::StatusReport) {
             // CloseSession (section 4.11.1.4): the device is done with it.
             StatusReport report;

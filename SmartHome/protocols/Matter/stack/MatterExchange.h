@@ -11,8 +11,13 @@
 // itself - a subscription report - reaches the unsolicited handler, which runs
 // on a thread of its own. The transport must outlive its exchanges.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
+// A transport can also stand on a device's side (SetAcceptsSessions): then a
+// PASE or CASE handshake another node starts reaches the unsolicited handler
+// too, on an unsecured session made for it. The tests' simulated device works
+// that way.
+//
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -64,6 +69,7 @@ public:
     MatterBytes DecryptKey;
     MatterBytes AttestationChallenge;
     uint64_t EphemeralNodeId = 0; // unsecured sessions: the node id this side names itself by
+    uint64_t PeerEphemeralNodeId = 0;   // an unsecured session another node started: the id it named itself by
     MatterAddress Peer;
     uint32_t ActiveIntervalMs = 300;   // the peer's MRP retry interval
     std::atomic<bool> Closed{false};
@@ -137,6 +143,9 @@ public:
 
     using UnsolicitedHandler = std::function<void(std::shared_ptr<MatterExchange>, MatterReceived)>;
     void SetUnsolicitedHandler(UnsolicitedHandler handler);
+    // A device's side: exchanges other nodes start on new unsecured sessions
+    // (PASE, CASE) reach the unsolicited handler as well. Off by default.
+    void SetAcceptsSessions(bool accept) { acceptsSessions = accept; }
 
 private:
     friend class MatterExchange;
@@ -170,6 +179,7 @@ private:
     std::thread unsolicitedThread;
     intptr_t socketHandle = -1;
     bool socketIsV6 = false;
+    std::atomic<bool> acceptsSessions{false};
     uint16_t localPort = 0;
     uint32_t unsecuredCounter = 0;
     uint16_t nextExchangeId = 0;

@@ -10,12 +10,13 @@
 // It knows nothing of the home or of files: the backend gives it the saved
 // state as bytes and stores the bytes it hands back.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once
 
+#include "MatterAttestation.h"
 #include "MatterExchange.h"
 #include "MatterFabric.h"
 #include "MatterInteraction.h"
@@ -71,7 +72,10 @@ struct MatterNodeRecord {
     std::string SoftwareVersion;
     std::vector<MatterEndpointInfo> Endpoints;
     uint8_t FabricIndex = 0;          // this fabric's index on the device
-    bool AttestationVerified = false; // its attestation certificate chain and signature checked out
+    // How far its maker was confirmed when it was commissioned, and the root
+    // its attestation certificate chains to.
+    MatterAttestationLevel Attestation = MatterAttestationLevel::NotChecked;
+    std::string AttestationAuthority;
     bool Online = false;
 };
 
@@ -95,6 +99,13 @@ public:
     void SetAttributeCallback(AttributeCallback callback);
     void SetNodeCallback(NodeCallback callback);
     void SetFabricLabel(const std::string& label) { fabricLabel = label; }
+    // The roots and declaration signers devices are checked against
+    // (MatterTrustStore::Official() unless set; it must outlive the
+    // controller), and the least a device must reach to be commissioned:
+    // UnknownMaker, the default, takes every device whose certificates are
+    // consistent and whose signatures check out.
+    void SetTrustStore(const MatterTrustStore* store) { trustStore = store; }
+    void SetMinimumAttestation(MatterAttestationLevel level) { minimumAttestation = level; }
 
     // Finds the device by its discriminator on the network (or uses
     // `knownAddress`), commissions it and subscribes to it.
@@ -162,6 +173,8 @@ private:
     MatterFabricKeys fabric;
     uint64_t nextNodeId = 0;
     std::string fabricLabel = "UltraCanvas";
+    const MatterTrustStore* trustStore = nullptr;
+    MatterAttestationLevel minimumAttestation = MatterAttestationLevel::UnknownMaker;
 
     mutable std::mutex mutex;
     std::map<uint64_t, NodeState> nodes;

@@ -1,6 +1,6 @@
 // MatterController.cpp
-// Version: 1.0.0
-// Last Modified: 2026-12-14
+// Version: 1.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "MatterController.h"
@@ -85,7 +85,7 @@ T::Element EncodeNode(const MatterNodeRecord& n) {
                      {T::UInt(1, n.NodeId), T::Str(2, n.Address.Host), T::UInt(3, n.Address.Port), T::UInt(4, n.VendorId),
                       T::UInt(5, n.ProductId), T::Str(6, n.VendorName), T::Str(7, n.ProductName), T::Str(8, n.NodeLabel),
                       T::Str(9, n.SerialNumber), T::Str(10, n.SoftwareVersion), endpoints, T::UInt(12, n.FabricIndex),
-                      T::Bool(13, n.AttestationVerified)});
+                      T::UInt(14, static_cast<uint8_t>(n.Attestation)), T::Str(15, n.AttestationAuthority)});
 }
 
 bool DecodeNode(const T::Element& e, MatterNodeRecord& n) {
@@ -112,7 +112,11 @@ bool DecodeNode(const T::Element& e, MatterNodeRecord& n) {
         }
     }
     if (e.GetUInt(12, v)) n.FabricIndex = static_cast<uint8_t>(v);
-    e.GetBool(13, n.AttestationVerified);
+    // Tag 13, a yes/no of the first version, said less than tag 14 does: such
+    // a device counts as not checked.
+    if (e.GetUInt(14, v) && v <= static_cast<uint64_t>(MatterAttestationLevel::Certified))
+        n.Attestation = static_cast<MatterAttestationLevel>(v);
+    e.GetString(15, n.AttestationAuthority);
     return true;
 }
 
@@ -684,40 +688,41 @@ bool MatterController::Commission(const MatterSetupPayload& payload, const Matte
             return fail();
     }
 
-    // 4. Device attestation: the device proves it holds the key of an
-    // attestation certificate issued by its product's authority.
+    // 4. Device attestation: who made the device. It proves it holds the
+    // key of an attestation certificate its product's authority issued, and
+    // presents the declaration the CSA signed when the product was certified.
     step("Checking the device is genuine");
-    MatterBytes dac, pai, dacKey;
+    MatterBytes dacKey;
     {
+        MatterAttestationInput attestation;
+        attestation.Challenge = pase->AttestationChallenge;
+        attestation.Nonce = MatterCrypto::RandomBytes(32);
+        attestation.VendorId = record.VendorId;
+        attestation.ProductId = record.ProductId;
         T::Element r;
         if (!invoke(MatterCluster::OperationalCredentials, OpCreds::CertificateChainRequest,
-                    T::Struct(T::Anonymous, {T::UInt(0, 1)}), &r) || !r.GetOctets(0, dac))
+                    T::Struct(T::Anonymous, {T::UInt(0, 1)}), &r) || !r.GetOctets(0, attestation.Dac))
             return fail();
         if (!invoke(MatterCluster::OperationalCredentials, OpCreds::CertificateChainRequest,
-                    T::Struct(T::Anonymous, {T::UInt(0, 2)}), &r) || !r.GetOctets(0, pai))
+                    T::Struct(T::Anonymous, {T::UInt(0, 2)}), &r) || !r.GetOctets(0, attestation.Pai))
             return fail();
-        MatterBytes dacTbs, dacSignature, paiTbs, paiKey, paiSignature;
-        if (!MatterCert::ParseX509(dac, dacTbs, dacKey, dacSignature) ||
-            !MatterCert::ParseX509(pai, paiTbs, paiKey, paiSignature) ||
-            !MatterCrypto::P256::Verify(paiKey, dacTbs, dacSignature)) {
-            error = "the device's attestation certificate is not signed by its product authority";
-            return fail();
-        }
-        const MatterBytes nonce = MatterCrypto::RandomBytes(32);
-        MatterBytes elements, signature, echoedNonce;
         if (!invoke(MatterCluster::OperationalCredentials, OpCreds::AttestationRequest,
-                    T::Struct(T::Anonymous, {T::Octets(0, nonce)}), &r) ||
-            !r.GetOctets(0, elements) || !r.GetOctets(1, signature))
+                    T::Struct(T::Anonymous, {T::Octets(0, attestation.Nonce)}), &r) ||
+            !r.GetOctets(0, attestation.Elements) || !r.GetOctets(1, attestation.Signature))
             return fail();
-        MatterBytes signedData = elements;
-        signedData.insert(signedData.end(), pase->AttestationChallenge.begin(), pase->AttestationChallenge.end());
-        T::Element parsed;
-        if (!T::Decode(elements, parsed) || !parsed.GetOctets(2, echoedNonce) || echoedNonce != nonce ||
-            !MatterCrypto::P256::Verify(dacKey, signedData, signature)) {
-            error = "the device could not prove it is genuine";
+        MatterAttestationResult result;
+        if (!MatterAttestation::Verify(attestation, trustStore ? *trustStore : MatterTrustStore::Official(), result,
+                                       error))
+            return fail();
+        if (result.Level < minimumAttestation) {
+            error = std::string("the device's maker could not be confirmed (") + result.Note + ")";
             return fail();
         }
-        record.AttestationVerified = true;
+        dacKey = result.DacPublicKey;
+        record.Attestation = result.Level;
+        record.AttestationAuthority = result.Authority;
+        if (result.Level != MatterAttestationLevel::Certified)
+            step(std::string("Not a certified product: ") + result.Note);
     }
 
     // 5. The device's operational key, and its certificate from this fabric.

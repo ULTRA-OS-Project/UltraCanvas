@@ -513,7 +513,10 @@ SmartHomeDeviceInfo MatterProtocol::UnitInfo(const Unit& unit, const MatterNodeR
         auto it = lastSeen.find(unit.NodeId);
         info.LastSeen = it != lastSeen.end() ? it->second : 0;
     }
-    info.Security = node.AttestationVerified ? SmartHomeSecurityLevel::Certified : SmartHomeSecurityLevel::Encrypted;
+    // Certified only for a product the CSA certified; a test device or one
+    // whose maker is not on the CSA's lists is encrypted all the same.
+    info.Security = node.Attestation == MatterAttestationLevel::Certified ? SmartHomeSecurityLevel::Certified
+                                                                          : SmartHomeSecurityLevel::Encrypted;
 
     auto tag = [&](const char* name) { info.Capabilities.push_back(name); };
     if (Contains(unit.Clusters, MatterCluster::OnOff)) tag("switch");
@@ -795,6 +798,9 @@ bool MatterProtocol::Commission(const MatterSetupPayload& payload, const MatterA
         ReportError(-304, "Matter commissioning failed: " + error);
         return false;
     }
+    if (record.Attestation != MatterAttestationLevel::Certified)
+        Log(1, std::string("Matter: device ") + Hex(record.NodeId) + " added, but it is not a certified product (" +
+                   MatterAttestation::LevelName(record.Attestation) + ")");
     {
         std::lock_guard<std::mutex> lock(matterMutex);
         lastSeen[record.NodeId] = NowMillis();
