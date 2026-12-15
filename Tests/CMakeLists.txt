@@ -1021,6 +1021,25 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: OneCharacterCentringTest")
 endif()
 
+# ===== SEGMENTED ICON ABOVE TEST =====
+# SegmentedControlStyle::iconAbove: a segment's icon over its caption, each
+# centred across the segment, the two in the middle of its height; beside
+# the caption without it. Measured from the drawn pixels.
+if(TARGET UltraCanvas)
+    add_executable(SegmentedIconAboveTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SegmentedIconAboveTest.cpp
+    )
+    target_include_directories(SegmentedIconAboveTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SegmentedIconAboveTest PRIVATE cxx_std_20)
+    target_link_libraries(SegmentedIconAboveTest PRIVATE UltraCanvas)
+    set_target_properties(SegmentedIconAboveTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SegmentedIconAboveTest COMMAND SegmentedIconAboveTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SegmentedIconAboveTest")
+endif()
+
 # ===== TIMELINE DIAGRAM WAVE TEST =====
 # The timeline diagram's Wave design: rings that chain into one wave, text
 # clear of the rings and of each other at every axis angle, colours, clicks.
