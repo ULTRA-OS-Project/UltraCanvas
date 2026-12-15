@@ -22,8 +22,6 @@
 // (android/ChatCubeAndroidProviders.h), and there is no second copy to hand
 // off to - the activity is one. Packaging: Apps/ChatCube/android/README.md.
 //
-// Version: 0.2.4 - a picture made for a network at full size (Telegram's photo, 2560 a side) is written at
-//                  quality 88; the small previews stay at 72
 // Version: 0.2.3 - Android: ultracanvas_app_main, the providers linked in, no single-instance lock
 // Version: 0.2.2 - provider modules on demand: ChatCube Direct and the networks in use at start
 // Version: 0.2.1 - the look decided again at every change (the desktop's, the Settings window's): the
