@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.15.3 - the settings button's menu: where Windows cannot run a desktop instead of
+//                  Explorer (Windows 10), "Use instead of Explorer..." says why
 // Version: 0.15.2 - the Apps window: applications dropped on it, removed from it, and how each
 //                  starts (hiddenApps, addedApps, appStartOptions); removed ones shown again
 //                  from UOS-Settings
@@ -4410,6 +4412,15 @@ void UltraDesktopWindow::ShowSettingsButtonMenu(int windowX, int windowY) {
             UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead)) {
             popupMenu_->AddItem(MenuItemData::Action(Tr("Use instead of Explorer (from the next sign-in)"),
                                                      [this]() { UseAsSystemDesktop(DesktopReplacement::Instead); }));
+        } else if (const std::string why = UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason(
+                           DesktopReplacement::Instead);
+                   mode != DesktopReplacement::Instead && !why.empty()) {
+            // A Windows on which only "beside Explorer" is offered (Windows
+            // 10, where Settings and the other Store apps need Explorer):
+            // said where the switch would be, not left out without a word.
+            popupMenu_->AddItem(MenuItemData::Action(Tr("Use instead of Explorer..."), [this, why]() {
+                UltraCanvasDialogManager::ShowInformation(why, "UltraDesktop", nullptr, window_.get());
+            }));
         }
         if (mode == DesktopReplacement::Instead) {
             popupMenu_->AddItem(MenuItemData::Action(Tr("Keep Explorer running beside UltraDesktop"),

@@ -72,6 +72,9 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.14.3 - Windows: a desktop instead of Explorer only where Windows has
+//                  ShellAppRuntime.exe; elsewhere refused with the reason, nothing written, and
+//                  an account that already runs instead still goes beside and back
 // Version: 1.14.2 - Windows: the kind of a package's application by its manifest (Settings is
 //                  drawn by the shell's host, a packaged desktop program by itself), and no
 //                  Settings started where nobody would draw it
@@ -2437,18 +2440,35 @@ int main(int argc, char** argv) {
         const std::wstring guard = FolderOf(self) + L"\\UltraCanvasShellGuard.exe";
         const bool haveGuard = GetFileAttributesW(guard.c_str()) != INVALID_FILE_ATTRIBUTES;
         Check(haveGuard, "UltraCanvasShellGuard.exe is built beside the test");
-        Check(UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead),
-              "Windows can run a desktop instead of Explorer");
+        // Instead of Explorer only where Windows has a host for its Store
+        // applications without it - ShellAppRuntime.exe, which Windows 11
+        // ships and the guard starts. Elsewhere (Windows 10, this runner
+        // perhaps) Settings would not open, and the switch is not offered.
+        wchar_t systemFolder[MAX_PATH] = {};
+        const UINT systemLength = GetSystemDirectoryW(systemFolder, MAX_PATH);
+        const std::wstring appHost = std::wstring(systemFolder, systemLength < MAX_PATH ? systemLength : 0) +
+                                     L"\\ShellAppRuntime.exe";
+        const bool haveAppHost = GetFileAttributesW(appHost.c_str()) != INVALID_FILE_ATTRIBUTES;
+        const std::string whyNotInstead =
+            UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason(DesktopReplacement::Instead);
+        std::printf("  (this Windows %s ShellAppRuntime.exe)\n", haveAppHost ? "has" : "has no");
+        Check(UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) == haveAppHost,
+              "Windows runs a desktop instead of Explorer exactly where it has a host for its Store applications");
+        Check(whyNotInstead.empty() == haveAppHost, "and says why where it has none: " + whyNotInstead);
+        Check(UltraCanvasDesktopShell::CanReplaceSystemDesktop() &&
+                  UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason().empty(),
+              "beside Explorer it can everywhere, with nothing to explain");
         Check(UltraCanvasDesktopShell::CanEndSession(), "and end the session from it");
         {
             // A program with no guard beside it is never made the shell: the
-            // switch is refused before anything is written.
+            // switch is refused before anything is written. On a Windows
+            // without the host it is refused for that, whatever is beside it.
             const fs::path lonely = scratch / "lonely" / "Desktop.exe";
             WriteFile(lonely, "MZ");
             std::string why;
             Check(!UltraCanvasDesktopShell::ReplaceSystemDesktop(PathToUtf8(lonely), {}, &why,
                                                                  DesktopReplacement::Instead) &&
-                      why.find("UltraCanvasShellGuard") != std::string::npos,
+                      (haveAppHost ? why.find("UltraCanvasShellGuard") != std::string::npos : why == whyNotInstead),
                   "without the guard beside it, no desktop replaces Explorer: " + why);
         }
         if (haveGuard) {
@@ -2556,7 +2576,42 @@ int main(int argc, char** argv) {
             const std::wstring shellBefore = readShell();
             Check(shellBefore.empty(), "the runner's account has no shell of its own: " +
                                            PathUtf8Detail::Utf16ToUtf8(shellBefore));
-            if (shellBefore.empty() && haveGuard) {
+            if (shellBefore.empty() && haveGuard && !haveAppHost) {
+                // No host for the Store applications here: the switch is
+                // refused with the reason, and nothing is written.
+                Check(!UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--shell"}, &why,
+                                                                    DesktopReplacement::Instead) &&
+                          why == whyNotInstead && readShell().empty() &&
+                          UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Off,
+                      "no desktop replaces Explorer on this Windows, and nothing is written: " + why);
+                // An account an earlier version switched keeps running so:
+                // it reads back as instead of Explorer, and has both ways out.
+                const std::wstring switched = Quoted(guard) + L" " + Quoted(self) + L" --shell";
+                const DWORD switchedBytes = static_cast<DWORD>((switched.size() + 1) * sizeof(wchar_t));
+                Check(RegSetKeyValueW(HKEY_CURRENT_USER, winlogon, L"Shell", REG_SZ, switched.c_str(),
+                                      switchedBytes) == ERROR_SUCCESS,
+                      "an account switched before (the shell setting written by hand)");
+                Check(UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead,
+                      "reads back as instead of Explorer");
+                Check(UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--session"}, &why,
+                                                                   DesktopReplacement::Beside) &&
+                          UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Beside &&
+                          readShell().empty(),
+                      "goes beside Explorer: the shell setting is gone " + why);
+                Check(RegSetKeyValueW(HKEY_CURRENT_USER, winlogon, L"Shell", REG_SZ, switched.c_str(),
+                                      switchedBytes) == ERROR_SUCCESS &&
+                          UltraCanvasDesktopShell::RestoreSystemDesktop(&why) &&
+                          UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Off &&
+                          readShell().empty(),
+                      "or back to Explorer, the shell setting and the start beside it gone " + why);
+                if (explorer) {
+                    Check(PumpUntil([&]() {
+                              return static_cast<UINT>(SHAppBarMessage(ABM_GETSTATE, &bar)) == taskbarBefore;
+                          }, 3000),
+                          "and its taskbar is as it was");
+                }
+            }
+            if (shellBefore.empty() && haveGuard && haveAppHost) {
                 Check(UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--shell"}, &why,
                                                                    DesktopReplacement::Instead),
                       "the desktop replaces Explorer " + why);

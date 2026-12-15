@@ -45,6 +45,9 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.23.0 - CanReplaceSystemDesktop(Instead) is false on a Windows without a host for
+//                  its Store applications (Windows 10), and
+//                  GetSystemDesktopSwitchUnavailableReason(how) says so
 // Version: 1.22.1 - CanOpenDisplaySettings is false on Windows while no Microsoft Store
 //                  application can show its window (a desktop instead of Explorer on Windows 10)
 // Version: 1.22.0 - DesktopLaunchOptions: LaunchApplication as administrator and, on Windows,
@@ -596,12 +599,19 @@ namespace UltraCanvas {
         // Restoring removes either, and gives the taskbar back the state it
         // had before the first switch - that state, not a default.
         static bool CanReplaceSystemDesktop(DesktopReplacement how = DesktopReplacement::Beside);
-        // Why CanReplaceSystemDesktop() is false on a platform that has the
-        // switch, in a sentence to show the user: on Windows, a copy running
-        // from its MSIX package (the Microsoft Store), whose registry changes
-        // sign-in never sees. "" when the switch can be used, and where the
-        // platform has none - there is nothing to explain there.
-        static std::string GetSystemDesktopSwitchUnavailableReason();
+        // Why CanReplaceSystemDesktop(how) is false on a platform that has
+        // the switch, in a sentence to show the user. On Windows: a copy
+        // running from its MSIX package (the Microsoft Store), whose registry
+        // changes sign-in never sees - either way; and, for Instead, a
+        // Windows without a host for its Store applications when Explorer
+        // does not run (Windows 10: Settings and the other Store applications
+        // would not open, so only Beside is offered there). "" when the
+        // switch can be made, and where the platform has none - there is
+        // nothing to explain there. An account that already runs Instead on
+        // such a Windows keeps doing so: GetSystemDesktopReplacement() says
+        // Instead, and Beside and RestoreSystemDesktop are its ways out.
+        static std::string GetSystemDesktopSwitchUnavailableReason(
+                DesktopReplacement how = DesktopReplacement::Beside);
         static DesktopReplacement GetSystemDesktopReplacement();
         // Any replacement, Beside or Instead (not Off).
         static bool IsSystemDesktopReplaced();

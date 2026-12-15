@@ -25,7 +25,7 @@ shows what your devices and connections are doing.
 |---|---|
 | ULTRA OS | The desktop of the session: it starts when you sign in. |
 | Linux and the BSDs (X11) | Everything. Run `UltraDesktop` from a terminal or your session's autostart; it needs a window manager, which keeps the window list and the virtual desktops. |
-| Windows 10 and 11 | Everything, plus the choice to use it as your Windows desktop — beside Explorer or instead of it (section 6). |
+| Windows 10 and 11 | Everything, plus the choice to use it as your Windows desktop — beside Explorer, or on Windows 11 instead of it (section 6). |
 | macOS | The Applications window, the notes, the Sticker board and the settings. The taskbar's list of open windows stays empty, and the Task Manager says so. |
 
 ## 2. Getting started
@@ -550,7 +550,7 @@ settings**.
 | **File manager** | The program the folder buttons start (UltraFiler unless you change it). |
 | **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
 | **Tool applications** | *Only on the tool group* (the default): UltraClipboard, UltraSnip and UltraToDo keep their windows off the taskbar and show only on their buttons under the desktop numbers. *On the taskbar too*: their windows are listed on the taskbar as well. Also on the wallpaper's right-click menu. |
-| **At sign-in** (Windows only) | **The Windows desktop**, **UltraDesktop beside Explorer** or **UltraDesktop instead of Explorer**. See section 6. |
+| **At sign-in** (Windows only) | **The Windows desktop**, **UltraDesktop beside Explorer** or - on Windows 11 - **UltraDesktop instead of Explorer**. See section 6. |
 
 Changes are saved at once: a choice when you make it, a text field when you
 leave it or press Return. A running UltraDesktop takes them over within a
@@ -566,7 +566,9 @@ it is not there, the menu leaves them out.
 ## 6. UltraDesktop as your Windows desktop
 
 On Windows there are three ways to start a session. The switch is for your
-account only and needs no administrator rights.
+account only and needs no administrator rights. **Instead of Explorer needs
+Windows 11**; on Windows 10 the choice is between the Windows desktop and
+UltraDesktop beside Explorer (section 6.3 says why).
 
 | | **The Windows desktop** | **UltraDesktop beside Explorer** | **UltraDesktop instead of Explorer** |
 |---|---|---|---|
@@ -593,6 +595,10 @@ You can switch in any of three places, and each can undo the others:
 - a command at a prompt: `UltraDesktop --use-as-desktop`,
   `UltraDesktop --use-instead-of-explorer` or `UltraDesktop --restore-desktop`.
 
+On Windows 10 each of them offers beside Explorer only: UOS-Settings says why
+under the list, the ⚙ menu's **Use instead of Explorer...** says it when
+chosen, and the command prints it.
+
 ### 6.2 Beside Explorer
 
 Choose **UltraDesktop beside Explorer** in UOS-Settings, or **Use as the
@@ -609,9 +615,17 @@ last page does the same.
 
 ### 6.3 Instead of Explorer
 
-Choose **UltraDesktop instead of Explorer** in UOS-Settings, or **Use instead
-of Explorer (from the next sign-in)** on the ⚙ menu. Then **sign out and sign
-in again**.
+**Windows 11 only.** Windows' own Settings, Windows Security, the Microsoft
+Store, Calculator and Photos are Microsoft Store apps, and those need a part
+of Windows that Explorer normally brings up. Windows 11 has a stand-in for it
+that runs without Explorer; Windows 10 has none, so without Explorer these
+apps would not open there at all. UltraDesktop therefore does not offer this
+choice on Windows 10. Use **UltraDesktop beside Explorer** there: everything
+in Windows keeps working.
+
+On Windows 11, choose **UltraDesktop instead of Explorer** in UOS-Settings, or
+**Use instead of Explorer (from the next sign-in)** on the ⚙ menu. Then **sign
+out and sign in again**.
 
 From then on, UltraDesktop is the whole desktop:
 
@@ -634,28 +648,25 @@ Explorer shortcuts such as Win+E, Win+R and Win+X. In their place:
 | You want | Do this |
 |---|---|
 | a program from the Start menu | Win key, or Applications on the taskbar |
-| Windows Settings (Wi-Fi, sound, display) | Windows 11: Applications → **Settings**. Windows 10: see below |
+| Windows Settings (Wi-Fi, sound, display) | Applications → **Settings** |
 | a File Explorer window | Applications → **File Explorer** (it opens *This PC*), or UltraFiler |
 | Task Manager or Run | Ctrl+Shift+Esc; **Run new task** there replaces Win+R |
 | to lock the screen | Win+L, or Ctrl+Alt+Del |
 
-**Microsoft Store apps: Settings, Calculator, Photos.** These apps need a
-part of Windows that Explorer normally brings up.
+**Microsoft Store apps: Settings, Calculator, Photos.** The guard starts
+Windows' own stand-in for Explorer's part in them (*ShellAppRuntime*) before
+UltraDesktop, so these apps open, Windows Settings among them. They look
+plainer than usual: the translucent background is a flat colour, and the
+wallpaper previews in Settings can stay empty.
 
-- **Windows 11:** the guard starts Windows' own stand-in for it
-  (*ShellAppRuntime*) before UltraDesktop, so these apps open, Windows
-  Settings among them. They look plainer than usual: the translucent
-  background is a flat colour, and the wallpaper previews in Settings can
-  stay empty.
-- **Windows 10:** there is no such stand-in, so Store apps, Windows Settings
-  among them, do not open instead of Explorer. Use the Control Panel
-  (Ctrl+Shift+Esc, **Run new task**, `control`), or choose **UltraDesktop
-  beside Explorer** if you need Windows Settings. UltraDesktop leaves out
-  what would open nothing there: **Display settings...** on the wallpaper's
-  menu, and **System settings** on the Wi-Fi and Bluetooth panels. If you
-  choose a Store app in **Applications**, the window tells you why it could
-  not start. Programs that only came through the Store but are ordinary
-  desktop programs, such as Windows Terminal, start as usual.
+**If you switched on Windows 10 with an earlier version,** UltraDesktop keeps
+running instead of Explorer until you change it, and UOS-Settings still shows
+that choice. Store apps do not open in that state: UltraDesktop leaves out
+**Display settings...** on the wallpaper's menu and **System settings** on the
+Wi-Fi and Bluetooth panels, and a Store app chosen in **Applications** tells
+you why it could not start. Choose **UltraDesktop beside Explorer** (or **Keep
+Explorer running beside UltraDesktop** on the ⚙ menu) to get them back; once
+you have switched away, instead of Explorer is no longer offered.
 
 **The safety net.** At sign-in Windows starts *UltraCanvasShellGuard*, which
 then starts UltraDesktop. It makes sure your screen is never left empty:
@@ -664,9 +675,9 @@ then starts UltraDesktop. It makes sure your screen is never left empty:
 - After the third crash within a minute, or if UltraDesktop cannot start at
   all, the guard starts the Windows desktop for that session and tells you
   why. UltraDesktop is tried again at the next sign-in.
-- The programs that start with Windows start as usual: on Windows 11
-  ShellAppRuntime starts them, a little after sign-in, and on Windows 10 the
-  guard does. The ones you switched off in Task Manager stay off.
+- The programs that start with Windows start as usual, a little after
+  sign-in (ShellAppRuntime starts them, as Explorer would). The ones you
+  switched off in Task Manager stay off.
 - It writes what it did to `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`.
 
 To keep Explorer after all, choose **Keep Explorer running beside
@@ -743,8 +754,9 @@ Manager's **Details** page and run `explorer.exe` again. Then look at
 `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`.
 
 **Windows Settings, or another Microsoft Store app, does not open (Windows,
-instead of Explorer).** On Windows 10 that is expected: see section 6.3. On
-Windows 11, look for *ShellAppRuntime* in
+instead of Explorer).** On Windows 10 that is expected, and the reason the
+choice is no longer offered there: switch to **UltraDesktop beside Explorer**
+(section 6.3). On Windows 11, look for *ShellAppRuntime* in
 `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`: it says whether the guard
 started it at sign-in and whether it came up. Sign out and in again; if it
 stays that way, choose **UltraDesktop beside Explorer**.
@@ -755,7 +767,9 @@ message and `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log` say which. The next
 sign-in tries UltraDesktop again. Reinstalling UltraCanvas usually helps; to
 stop trying, switch back to the Windows desktop (section 6.4).
 
-**"UltraDesktop instead of Explorer" is refused.** The switch is made only
+**"UltraDesktop instead of Explorer" is missing, or refused.** On Windows 10
+it is not offered: Windows' Settings and the other Store apps would not open
+without Explorer there (section 6.3). On Windows 11 the switch is made only
 when `UltraCanvasShellGuard.exe` is installed beside `UltraDesktop.exe`,
 because it is what brings Explorer back if UltraDesktop fails. Reinstall
 UltraCanvas.
@@ -829,7 +843,7 @@ UltraDesktop --devices             print what the info panel sees and exit
 UltraDesktop --screenshot [file]   capture the screen (default: Pictures/Screenshots)
 UltraDesktop --use-as-desktop      Windows: beside Explorer from now on, and open it
 UltraDesktop --use-instead-of-explorer
-                                   Windows: instead of Explorer from the next sign-in
+                                   Windows 11: instead of Explorer from the next sign-in
 UltraDesktop --restore-desktop     Windows: back to the Windows desktop
 UltraDesktop --version | --help
 ```

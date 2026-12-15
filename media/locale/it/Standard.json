@@ -603,6 +603,7 @@
   "Windows switches Wi-Fi on only from its own settings here.": "Qui Windows attiva il Wi-Fi solo dalle proprie impostazioni.",
   "Windows' settings did not open.": "Le impostazioni di Windows non si sono aperte.",
   "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Le applicazioni del Microsoft Store, tra cui le Impostazioni di Windows, richiedono Explorer su questo Windows: senza di esso non possono mostrare alcuna finestra.",
+  "A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.": "Un desktop al posto di Explorer richiede Windows 11: su questo Windows solo Explorer può mostrare le applicazioni del Microsoft Store, tra cui le Impostazioni di Windows. Accanto a Explorer tutto continua a funzionare.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Parole dimensionate in base al peso. Legge le parole e una colonna di numeri.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Il lavoro in ogni fase nel tempo, come fasce. Legge i periodi, poi una colonna di numeri per fase.",
   "Chart properties": "Proprietà del grafico",

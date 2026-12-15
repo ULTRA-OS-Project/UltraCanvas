@@ -598,6 +598,7 @@
   "Windows switches Wi-Fi on only from its own settings here.": "ที่นี่ Windows เปิด Wi-Fi ได้จากการตั้งค่าของ Windows เองเท่านั้น",
   "Windows' settings did not open.": "การตั้งค่าของ Windows ไม่เปิดขึ้น",
   "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "แอปจาก Microsoft Store รวมถึงการตั้งค่าของ Windows เอง ต้องใช้ Explorer บน Windows นี้: หากไม่มี แอปเหล่านี้จะแสดงหน้าต่างไม่ได้",
+  "A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.": "เดสก์ท็อปที่ใช้แทน Explorer ต้องใช้ Windows 11: บน Windows นี้มีเพียง Explorer เท่านั้นที่แสดงแอปจาก Microsoft Store ได้ รวมถึงการตั้งค่าของ Windows เอง เมื่อใช้ควบคู่กับ Explorer ทุกอย่างยังทำงานได้ตามปกติ",
   "Words sized by their weight. Reads the words and a column of numbers.": "คำที่มีขนาดตามน้ำหนัก อ่านคำและคอลัมน์ตัวเลข",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "งานในแต่ละขั้นตามเวลาเป็นแถบ อ่านช่วงเวลา แล้วอ่านตัวเลขหนึ่งคอลัมน์ต่อขั้น",
   "Chart properties": "คุณสมบัติแผนภูมิ",

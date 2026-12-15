@@ -901,8 +901,8 @@ second display gets no wallpaper window of UltraDesktop's.
 
 UltraDesktop runs on Windows too, from the same suite folder as the other
 applications, and can take the place of the Windows desktop for one account
-— beside Explorer, or instead of it — with the way back always one click
-away.
+— beside Explorer, or on Windows 11 instead of it — with the way back always
+one click away.
 
 ### Trying it
 
@@ -929,6 +929,16 @@ notification area, its notifications, its Start menu and the programs that
 rely on it work as before. This is the gentle way, and takes effect at once.
 
 ### Instead of Explorer
+
+Offered on Windows 11 only. Windows' own Settings, Windows Security, the
+Store and the other Microsoft Store apps are drawn by a part of Windows that
+Explorer brings up; without Explorer Windows has a stand-in for it only where
+it ships `ShellAppRuntime.exe` - Windows 11. On Windows 10 a desktop instead
+of Explorer would leave the user without those apps, so
+`CanReplaceSystemDesktop(DesktopReplacement::Instead)` is false there and each
+of the three ways below says why instead of switching (the note under the
+list in UOS-Settings, *Use instead of Explorer...* on the menu, the command's
+output). Beside Explorer is the Windows 10 mode.
 
 - **UOS-Settings → Desktop → At sign-in**: *UltraDesktop instead of
   Explorer*;
@@ -985,10 +995,12 @@ window that never shows (error `0x80040900`, or a splash screen that stays):
   starts Explorer (the way back, or after three crashes) it ends
   ShellAppRuntime, because Explorer takes the desktop only while nobody holds
   the shell window.
-- **Windows 10** has no such host: Store apps, Settings among them, do not
-  open instead of Explorer there. The Control Panel (`control`) still does;
-  for Settings itself, run UltraDesktop beside Explorer. UltraDesktop does
-  not offer what would open nothing: the wallpaper menu has no *Display
+- **Windows 10** has no such host, which is why the switch is not offered
+  there. An account that an earlier version switched keeps running instead of
+  Explorer until it is changed - UOS-Settings keeps that choice in its list,
+  with beside Explorer and the Windows desktop as the ways out - and in that
+  state Store apps, Settings among them, do not open. UltraDesktop does not
+  offer what would open nothing: the wallpaper menu has no *Display
   settings...*, and the Wi-Fi and Bluetooth panels no *System settings*
   button. A Store app chosen in the Applications window is not started
   into nothing either: the window says why it could not start. Packaged
@@ -1024,7 +1036,7 @@ same.
 | | On Windows |
 |---|---|
 | Running applications | every window Explorer's taskbar would show, with its program's icon; Microsoft Store apps by the program inside their frame |
-| Applications window | the Start menu's programs, named as the Start menu names them, and the Microsoft Store apps (Calculator, Photos, Settings …) with their tile icons; instead of Explorer the Win key opens it, and the Store apps open on Windows 11 only (ShellAppRuntime, see *Instead of Explorer*) |
+| Applications window | the Start menu's programs, named as the Start menu names them, and the Microsoft Store apps (Calculator, Photos, Settings …) with their tile icons; instead of Explorer (Windows 11) the Win key opens it |
 | Virtual desktops | the organiser shows at least the settings' count of Windows' desktops and switches between them while Explorer runs; a button for a desktop Task View lacks adds it (Explorer's Ctrl+Win+D), removing one is done in Task View, and *Move to* moves only UltraDesktop's own windows |
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
 | Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper (the bars stay on the main monitor) |

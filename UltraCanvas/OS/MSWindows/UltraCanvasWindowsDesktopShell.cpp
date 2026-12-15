@@ -56,6 +56,11 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.15.0 - DesktopReplacement::Instead only where Windows has a host
+//                  for its Store applications without Explorer
+//                  (ShellAppRuntime.exe, Windows 11): refused with the reason
+//                  elsewhere, which SystemDesktopSwitchUnavailableReason(how)
+//                  gives; an account that already runs instead keeps doing so
 // Version: 1.14.0 - LaunchPackagedApplication fails with the reason for a
 //                  Store application whose frame nobody would draw (no one
 //                  at the shell window, and its manifest makes it no desktop
@@ -2133,17 +2138,44 @@ bool LaunchShortcut(const std::string& shortcutPath, std::string& error) {
 // program's writes there land in the package's own registry, which sign-in
 // never reads: from an MSIX package the switch would report success and change
 // nothing (UltraCanvasWindowsPackage.h).
-std::string SystemDesktopSwitchUnavailableReason() {
-    if (!WindowsPackage::IsRunningFromPackage()) return {};
-    return "This UltraDesktop runs from an MSIX package (the Microsoft Store version), and Windows keeps a "
-           "packaged program's settings inside the package, where sign-in never sees them - so it cannot "
-           "become the Windows desktop. To use UltraDesktop as your desktop, install it with the UltraCanvas "
-           "installer.";
+//
+// Instead of Explorer there is one more condition. The Microsoft Store
+// applications - Windows' own Settings, Windows Security, the Store - sit in
+// frames the session's shell host draws, and without Explorer Windows has
+// such a host only where it ships ShellAppRuntime.exe (Windows 11), which
+// UltraCanvasShellGuard starts. Where it does not (Windows 10) a desktop
+// instead of Explorer would leave the user without them, so that switch is
+// not made there: beside Explorer is the way. An account that already runs
+// instead is not touched - it reads back as Instead, and goes beside or back.
+namespace {
+    bool HasStoreApplicationHost() {
+        wchar_t system[MAX_PATH] = {};
+        const UINT n = GetSystemDirectoryW(system, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH) return false;
+        const std::wstring host = std::wstring(system, n) + L"\\ShellAppRuntime.exe";
+        const DWORD attributes = GetFileAttributesW(host.c_str());
+        return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+    }
+} // namespace
+
+std::string SystemDesktopSwitchUnavailableReason(DesktopReplacement how) {
+    if (WindowsPackage::IsRunningFromPackage()) {
+        return "This UltraDesktop runs from an MSIX package (the Microsoft Store version), and Windows keeps a "
+               "packaged program's settings inside the package, where sign-in never sees them - so it cannot "
+               "become the Windows desktop. To use UltraDesktop as your desktop, install it with the UltraCanvas "
+               "installer.";
+    }
+    if (how == DesktopReplacement::Instead && !HasStoreApplicationHost()) {
+        return Tr("A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft "
+                  "Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.");
+    }
+    return {};
 }
 
 bool CanReplaceSystemDesktop(DesktopReplacement how) {
     if (WindowsPackage::IsRunningFromPackage()) return false;
-    return how == DesktopReplacement::Beside || how == DesktopReplacement::Instead;
+    if (how == DesktopReplacement::Instead) return HasStoreApplicationHost();
+    return how == DesktopReplacement::Beside;
 }
 
 DesktopReplacement GetSystemDesktopReplacement() {
@@ -2156,8 +2188,8 @@ DesktopReplacement GetSystemDesktopReplacement() {
 
 bool ReplaceSystemDesktop(const std::string& program, const std::vector<std::string>& arguments,
                           DesktopReplacement how, std::string& error) {
-    if (WindowsPackage::IsRunningFromPackage()) {
-        error = SystemDesktopSwitchUnavailableReason();
+    if (const std::string why = SystemDesktopSwitchUnavailableReason(how); !why.empty()) {
+        error = why;
         return false;
     }
     const std::wstring wideProgram = Widen(program);

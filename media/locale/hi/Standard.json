@@ -603,6 +603,7 @@
   "Windows switches Wi-Fi on only from its own settings here.": "यहाँ Windows Wi-Fi को केवल अपनी सेटिंग्स से चालू करता है।",
   "Windows' settings did not open.": "Windows की सेटिंग्स नहीं खुलीं।",
   "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Microsoft Store के ऐप्लिकेशन, जिनमें Windows की अपनी सेटिंग्स भी शामिल हैं, को इस Windows पर Explorer की ज़रूरत है: इसके बिना वे कोई विंडो नहीं दिखा सकते।",
+  "A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.": "Explorer की जगह डेस्कटॉप के लिए Windows 11 ज़रूरी है: इस Windows पर केवल Explorer ही Microsoft Store के ऐप्लिकेशन दिखा सकता है, जिनमें Windows की अपनी सेटिंग्स भी शामिल हैं। Explorer के साथ सब कुछ काम करता रहता है।",
   "Words sized by their weight. Reads the words and a column of numbers.": "अपने भार के अनुसार आकार वाले शब्द. शब्द और संख्याओं का एक कॉलम पढ़ता है.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "समय के साथ हर चरण का काम, पट्टियों के रूप में. अवधियाँ, फिर हर चरण के लिए संख्याओं का एक कॉलम पढ़ता है.",
   "Chart properties": "चार्ट गुण",

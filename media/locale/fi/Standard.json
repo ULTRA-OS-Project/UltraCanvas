@@ -603,6 +603,7 @@
   "Windows switches Wi-Fi on only from its own settings here.": "Tässä Windows kytkee Wi-Fin päälle vain omista asetuksistaan.",
   "Windows' settings did not open.": "Windowsin asetukset eivät avautuneet.",
   "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Microsoft Store -sovellukset, niiden joukossa Windowsin omat Asetukset, tarvitsevat tässä Windowsissa Explorerin: ilman sitä ne eivät voi näyttää ikkunaa.",
+  "A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.": "Työpöytä Explorerin sijasta vaatii Windows 11:n: tässä Windowsissa vain Explorer voi näyttää Microsoft Store -sovellukset, niiden joukossa Windowsin omat Asetukset. Explorerin rinnalla kaikki toimii edelleen.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Sanat painonsa kokoisina. Lukee sanat ja lukusarakkeen.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Työ kussakin vaiheessa ajan yli, kaistoina. Lukee jaksot, sitten lukusarakkeen vaihetta kohden.",
   "Chart properties": "Kaavion ominaisuudet",

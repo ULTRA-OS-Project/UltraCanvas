@@ -598,6 +598,7 @@
   "Windows switches Wi-Fi on only from its own settings here.": "在此只能通过 Windows 自身的设置打开 Wi-Fi。",
   "Windows' settings did not open.": "未能打开 Windows 设置。",
   "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "在此版本的 Windows 上，Microsoft Store 应用（包括 Windows 自带的“设置”）需要 Explorer：没有它，这些应用无法显示窗口。",
+  "A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.": "取代 Explorer 的桌面需要 Windows 11：在此版本的 Windows 上，只有 Explorer 能显示 Microsoft Store 应用（包括 Windows 自带的“设置”）。与 Explorer 并存时，一切照常工作。",
   "Words sized by their weight. Reads the words and a column of numbers.": "按权重确定大小的词语。读取词语和一列数字。",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "各阶段随时间的工作量,显示为色带。读取各时段,然后为每个阶段读取一列数字。",
   "Chart properties": "图表属性",

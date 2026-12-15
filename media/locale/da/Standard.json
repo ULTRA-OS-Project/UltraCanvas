@@ -603,6 +603,7 @@
   "Windows switches Wi-Fi on only from its own settings here.": "Her slår Windows kun Wi-Fi til via sine egne indstillinger.",
   "Windows' settings did not open.": "Windows-indstillingerne blev ikke åbnet.",
   "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Microsoft Store-apps, herunder Windows' egne Indstillinger, kræver Explorer på denne Windows: uden den kan de ikke vise et vindue.",
+  "A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.": "Et skrivebord i stedet for Explorer kræver Windows 11: på denne Windows kan kun Explorer vise Microsoft Store-apps, herunder Windows' egne Indstillinger. Ved siden af Explorer virker alt fortsat.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Ord i størrelse efter deres vægt. Læser ordene og en kolonne med tal.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Arbejde i hvert trin over tid, som bånd. Læser perioderne og derefter en kolonne med tal pr. trin.",
   "Chart properties": "Diagramegenskaber",

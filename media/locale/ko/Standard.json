@@ -598,6 +598,7 @@
   "Windows switches Wi-Fi on only from its own settings here.": "여기서는 Windows 자체 설정에서만 Wi-Fi를 켤 수 있습니다.",
   "Windows' settings did not open.": "Windows 설정이 열리지 않았습니다.",
   "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Microsoft Store 앱(Windows 자체 설정 포함)은 이 Windows에서 Explorer가 필요합니다. Explorer가 없으면 창을 표시할 수 없습니다.",
+  "A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.": "Explorer 대신 데스크톱을 사용하려면 Windows 11이 필요합니다. 이 Windows에서는 Explorer만 Microsoft Store 앱(Windows 자체 설정 포함)을 표시할 수 있습니다. Explorer와 함께 사용하면 모든 것이 계속 작동합니다.",
   "Words sized by their weight. Reads the words and a column of numbers.": "가중치에 따라 크기가 정해진 단어. 단어와 숫자 열 하나를 읽습니다.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "시간에 따른 단계별 작업량을 띠로 보여 줍니다. 기간을 읽고, 단계마다 숫자 열 하나를 읽습니다.",
   "Chart properties": "차트 속성",

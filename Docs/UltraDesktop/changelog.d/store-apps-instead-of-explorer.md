@@ -15,3 +15,12 @@
   nothing; packaged desktop programs such as Windows Terminal start as ever
   (framework changelog, *a Store application that nobody would draw is not
   started*).
+- **Instead of Explorer is offered on Windows 11 only.** On Windows 10
+  Windows' own Settings, Windows Security and the other Microsoft Store apps
+  would not open without Explorer, so the settings button's menu has *Use
+  instead of Explorer...* there, which says why, in place of the switch, and
+  `UltraDesktop --use-instead-of-explorer` prints the reason and changes
+  nothing. *Use as the Windows desktop (beside Explorer)* is the Windows 10
+  way. A Windows 10 account an earlier version switched keeps running instead
+  of Explorer until it is changed (framework changelog, *a desktop instead of
+  Explorer is offered only where Store applications still open*).

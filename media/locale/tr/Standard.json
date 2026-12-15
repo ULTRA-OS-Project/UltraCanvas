@@ -603,6 +603,7 @@
   "Windows switches Wi-Fi on only from its own settings here.": "Windows burada Wi-Fi'yi yalnızca kendi ayarlarından açar.",
   "Windows' settings did not open.": "Windows ayarları açılmadı.",
   "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Windows'un kendi Ayarlar'ı da dahil olmak üzere Microsoft Store uygulamaları bu Windows'ta Explorer'a ihtiyaç duyar: o olmadan pencere gösteremezler.",
+  "A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.": "Explorer'ın yerine bir masaüstü için Windows 11 gerekir: bu Windows'ta, Windows'un kendi Ayarlar'ı da dahil olmak üzere Microsoft Store uygulamalarını yalnızca Explorer gösterebilir. Explorer'ın yanında her şey çalışmaya devam eder.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Ağırlıklarına göre boyutlandırılmış kelimeler. Kelimeleri ve bir sayı sütununu okur.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Zaman içinde her aşamadaki iş, bantlar hâlinde. Dönemleri, ardından her aşama için bir sayı sütununu okur.",
   "Chart properties": "Grafik özellikleri",

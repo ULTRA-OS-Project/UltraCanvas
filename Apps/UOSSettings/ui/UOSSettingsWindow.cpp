@@ -1,6 +1,9 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.30.2 - Desktop > At sign-in: "UltraDesktop instead of Explorer" only where Windows
+//                  can make that switch (not Windows 10), with the reason where it cannot; an
+//                  account that already runs instead keeps its choice in the list
 // Version: 0.30.1 - Desktop: the note under "At sign-in" says that Windows' Settings and the
 //                  other Store apps open instead of Explorer on Windows 11 only
 // Version: 0.30.0 - Launcher > Display: Removed apps, and a button that shows them again
@@ -1352,7 +1355,12 @@ void UOSSettingsWindow::BuildDesktopPage() {
         systemDesktop_ = std::make_shared<UltraCanvasDropdown>("uos-dt-replace", 0, 0, 300, 28);
         systemDesktop_->AddItem(Tr("The Windows desktop"), "none");
         systemDesktop_->AddItem(Tr("UltraDesktop beside Explorer"), "beside");
-        if (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead)) {
+        // Instead of Explorer where Windows can make that switch - and for
+        // an account that already runs so on a Windows that cannot (Windows
+        // 10, switched by an earlier version): the list shows what is true,
+        // and the other two are its ways out.
+        if (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) ||
+            UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead) {
             systemDesktop_->AddItem(Tr("UltraDesktop instead of Explorer"), "instead");
         }
         systemDesktop_->onSelectionChanged = [this](int index, const DropdownItem&) {
@@ -1393,6 +1401,15 @@ void UOSSettingsWindow::BuildDesktopPage() {
                              MutedTextColor());
         note->SetMargin(10, 0, 0, 0);
         page->AddChild(note);
+    } else if (const std::string whyNotInstead = UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason(
+                       DesktopReplacement::Instead);
+               !whyNotInstead.empty()) {
+        // A Windows on which only "beside Explorer" is offered (Windows 10):
+        // say why the third choice is missing - or, for an account that
+        // still runs instead of Explorer, why it cannot be chosen again.
+        auto note = MakeText("uos-dt-instead-note", whyNotInstead, kTextWidth, TextFontSize(), MutedTextColor());
+        note->SetMargin(10, 0, 0, 0);
+        page->AddChild(note);
     }
 
     desktopStatus_ = MakeLabel("uos-dt-status", "", TextFontSize(), MutedTextColor());
@@ -1417,7 +1434,18 @@ void UOSSettingsWindow::BuildDesktopPage() {
                "background: ChatCube receives messages, UltraMail fetches mail and "
                "shows the unread count on the desktop's mail icon. The desktop's "
                "settings button offers the same choice on its right-click menu.")};
-    if (systemDesktop_) {
+    // What "instead of Explorer" means - where that choice is in the list.
+    const bool insteadListed =
+        systemDesktop_ && (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) ||
+                           UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead);
+    if (systemDesktop_ && !insteadListed) {
+        noteTexts.push_back(
+            Tr("At sign-in, for this account: beside Explorer, UltraDesktop starts "
+               "with the session and Explorer's taskbar hides itself, while "
+               "Explorer's tray, notifications and Start menu keep working - from "
+               "now on."));
+    }
+    if (insteadListed) {
         noteTexts.push_back(
             Tr("At sign-in, for this account: beside Explorer, UltraDesktop starts "
                "with the session and Explorer's taskbar hides itself, while "
@@ -1434,6 +1462,8 @@ void UOSSettingsWindow::BuildDesktopPage() {
                "Windows 11, which has a stand-in for it that UltraDesktop starts; on "
                "Windows 10 they do not open - use the Control Panel there, or "
                "UltraDesktop beside Explorer."));
+    }
+    if (systemDesktop_) {
         noteTexts.push_back(
             Tr("\"The Windows desktop\", or \"Switch back to the Windows desktop\" on "
                "the desktop's settings button, brings Explorer back at once. If the "

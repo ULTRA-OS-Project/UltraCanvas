@@ -17,6 +17,7 @@
   "Applications use:": "애플리케이션 사용:",
   "As the system": "시스템과 같게",
   "At sign-in": "로그인할 때",
+  "At sign-in, for this account: beside Explorer, UltraDesktop starts with the session and Explorer's taskbar hides itself, while Explorer's tray, notifications and Start menu keep working - from now on.": "이 계정으로 로그인할 때: Explorer와 함께 사용하면 UltraDesktop이 세션과 함께 시작되고 Explorer의 작업 표시줄은 숨겨지지만, Explorer의 트레이, 알림, 시작 메뉴는 계속 작동합니다. 지금부터 적용됩니다.",
   "At sign-in, for this account: beside Explorer, UltraDesktop starts with the session and Explorer's taskbar hides itself, while Explorer's tray, notifications and Start menu keep working - from now on. Instead of Explorer, UltraDesktop is the whole desktop from the next sign-in: it shows the programs' tray icons and offers sign out, restart and shut down; Explorer does not start, and with it go the parts of Windows it hosts (the Start menu, the quick settings, the notification centre). Should UltraDesktop fail, Explorer starts in its place for that session.": "이 계정으로 로그인할 때: Explorer와 함께 사용하면 UltraDesktop이 세션과 함께 시작되고 Explorer의 작업 표시줄은 숨겨지지만, Explorer의 트레이, 알림, 시작 메뉴는 계속 작동합니다. 지금부터 적용됩니다. Explorer 대신 사용하면 다음 로그인부터 UltraDesktop이 바탕 화면 전체를 맡습니다. 프로그램의 트레이 아이콘을 표시하고 로그아웃, 다시 시작, 시스템 종료를 제공합니다. Explorer는 시작되지 않으며, Explorer가 제공하는 Windows 구성 요소(시작 메뉴, 빠른 설정, 알림 센터)도 함께 사라집니다. UltraDesktop이 실패하면 해당 세션에서는 Explorer가 대신 시작됩니다.",
   "At {0}%": "{0}%에서",
   "Black and white": "흑백",

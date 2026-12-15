@@ -598,6 +598,7 @@
   "Windows switches Wi-Fi on only from its own settings here.": "Ở đây Windows chỉ bật Wi-Fi từ cài đặt riêng của nó.",
   "Windows' settings did not open.": "Không mở được cài đặt của Windows.",
   "Microsoft Store applications, Windows' own Settings among them, need Explorer on this Windows: without it they cannot show a window.": "Các ứng dụng Microsoft Store, trong đó có phần Cài đặt của chính Windows, cần Explorer trên bản Windows này: không có nó, chúng không thể hiển thị cửa sổ.",
+  "A desktop instead of Explorer needs Windows 11: on this Windows only Explorer can show Microsoft Store applications, Windows' own Settings among them. Beside Explorer, everything keeps working.": "Màn hình nền thay cho Explorer cần Windows 11: trên bản Windows này chỉ Explorer mới hiển thị được các ứng dụng Microsoft Store, trong đó có phần Cài đặt của chính Windows. Bên cạnh Explorer, mọi thứ vẫn hoạt động.",
   "Words sized by their weight. Reads the words and a column of numbers.": "Các từ có kích thước theo trọng số. Đọc các từ và một cột số.",
   "Work in each stage over time, as bands. Reads the periods, then a column of numbers per stage.": "Công việc ở mỗi giai đoạn theo thời gian, dạng dải. Đọc các kỳ, rồi mỗi giai đoạn một cột số.",
   "Chart properties": "Thuộc tính biểu đồ",

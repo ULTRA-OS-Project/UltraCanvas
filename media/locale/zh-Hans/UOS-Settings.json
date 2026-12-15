@@ -17,6 +17,7 @@
   "Applications use:": "应用程序使用：",
   "As the system": "跟随系统",
   "At sign-in": "登录时",
+  "At sign-in, for this account: beside Explorer, UltraDesktop starts with the session and Explorer's taskbar hides itself, while Explorer's tray, notifications and Start menu keep working - from now on.": "登录时，针对此帐户：与 Explorer 并存时，UltraDesktop 随会话启动，Explorer 的任务栏自动隐藏，而 Explorer 的托盘、通知和“开始”菜单继续工作 - 即刻生效。",
   "At sign-in, for this account: beside Explorer, UltraDesktop starts with the session and Explorer's taskbar hides itself, while Explorer's tray, notifications and Start menu keep working - from now on. Instead of Explorer, UltraDesktop is the whole desktop from the next sign-in: it shows the programs' tray icons and offers sign out, restart and shut down; Explorer does not start, and with it go the parts of Windows it hosts (the Start menu, the quick settings, the notification centre). Should UltraDesktop fail, Explorer starts in its place for that session.": "登录时，针对此帐户：与 Explorer 并存时，UltraDesktop 随会话启动，Explorer 的任务栏自动隐藏，而 Explorer 的托盘、通知和“开始”菜单继续工作 - 即刻生效。取代 Explorer 时，UltraDesktop 从下次登录起成为整个桌面：它显示各程序的托盘图标，并提供注销、重启和关机；Explorer 不会启动，它所承载的 Windows 部件（“开始”菜单、快速设置、通知中心）也随之消失。如果 UltraDesktop 出现故障，该次会话将改为启动 Explorer。",
   "At {0}%": "在 {0}% 时",
   "Black and white": "黑白",
