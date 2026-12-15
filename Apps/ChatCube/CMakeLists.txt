@@ -35,6 +35,7 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeAlerts.cpp
     ui/ChatCubeSettings.cpp
     ui/ChatCubeSettingsWindow.cpp
+    ui/ChatCubeSheet.cpp
     ui/ChatCubeFeatures.cpp
     ui/ChatCubeEmoji.cpp
     ui/ChatCubeLocationWindow.cpp

@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.21 - the chats whose name or last message has the words typed (SetTextFilter); a bubble up to
+//                  four fifths of a narrow list (kNarrowList, a phone)
 // Version: 0.2.20 - a muted conversation: a bell crossed out left of its count, the count and time in grey
 // Version: 0.2.19 - the hover action bar: Download (an arrow into a tray) on a message with a file
 // Version: 0.2.18 - a message that was not sent: its tooltip says why, when the window knows, and that a
@@ -38,7 +40,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -50,6 +52,7 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMapView.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraCanvasTextUtils.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -72,6 +75,7 @@ constexpr int   kRowPadH = 16;
 constexpr int   kBubblePadH = 12;
 constexpr int   kBubblePadV = 8;
 constexpr int   kBubbleMaxWidth = 480;
+constexpr int   kNarrowList = 520;        // narrower: a phone's chat, the bubbles wider
 constexpr int   kBubbleMinWidth = 90;
 constexpr float kBubbleRadius = 14.0f;
 constexpr float kBodyFont = 11.0f;
@@ -576,7 +580,9 @@ void MessageBubbleDelegate::SetViewWidth(int width) {
 }
 
 int MessageBubbleDelegate::BubbleMaxWidth() const {
-    return std::max(kBubbleMinWidth, std::min(kBubbleMaxWidth, viewWidth_ * 7 / 10));
+    // A phone's narrow list: four fifths of it, so a line holds a few words more.
+    const int share = viewWidth_ < kNarrowList ? viewWidth_ * 8 / 10 : viewWidth_ * 7 / 10;
+    return std::max(kBubbleMinWidth, std::min(kBubbleMaxWidth, share));
 }
 
 Size2Di MessageBubbleDelegate::PictureSize(const UltraIMMessage& message, bool showSender) const {
@@ -1381,14 +1387,26 @@ void ConversationListModel::Sort() {
         if (a.lastMessageTimeMs != b.lastMessageTimeMs) return a.lastMessageTimeMs > b.lastMessageTimeMs;
         return a.title < b.title;
     });
-    if (filter_.empty()) {
+    if (filter_.empty() && textFilter_.empty()) {
         list_ = all_;
         return;
     }
     list_.clear();
     for (const UltraIMConversation& c : all_) {
-        if (filter_.count(c.providerId) > 0) list_.push_back(c);
+        if (!filter_.empty() && filter_.count(c.providerId) == 0) continue;
+        if (!textFilter_.empty() && ToLowerCase(c.title).find(textFilter_) == std::string::npos &&
+            ToLowerCase(c.lastMessageSnippet).find(textFilter_) == std::string::npos)
+            continue;
+        list_.push_back(c);
     }
+}
+
+void ConversationListModel::SetTextFilter(const std::string& text) {
+    const std::string lower = ToLowerCase(text);
+    if (lower == textFilter_) return;
+    textFilter_ = lower;
+    Sort();
+    NotifyDataChanged();
 }
 
 void ConversationListModel::SetProviderFilter(std::set<std::string> providers) {

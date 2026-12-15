@@ -85,10 +85,24 @@
 // place with a back arrow before the name, and the arrow (or Android's back
 // key) returns to the list:
 //
-//   | [My ID 3f2a 9c01] [Copy][Gear]  |        | [<] Bob   online  [Call][Video] |
-//   | [ Add: a ChatCube ID ...  ][+]  |  -->   |  ( hello )                      |
-//   | ● Bob              14:05        |  <--   |            ( hi, how are you )  |
-//   | # Team             13:40        |        | [+] [ Message...       ] [Send] |
+//   | (AM) Chats          [S] [New]   |        | [<] (B) Bob  online [S][C][V]   |
+//   | Not connected. Trying again…    |  -->   |  ( hello )                      |
+//   | (B) Bob              14:05      |  <--   |            ( hi, how are you )  |
+//   | (T) Team             13:40      |        | [+] [ Message      ] [:)] [Mic] |
+//
+// The list's column has pages there (SidebarPage): the chats, under a bar
+// with my picture, "Chats", a search of the chats' names and New chat;
+// Me - my picture opens it: my ID in two lines and Copy, Edit profile, the
+// messengers (their switches and menus, and those to sign in to) and
+// Settings; New chat - the ID to add, a new group, a messenger to sign in
+// to, people nearby and public groups. The banner under the bar says when
+// ChatCube is not connected (the status line is gone there). In the
+// conversation the search opens from the header's magnifier, the composer
+// keeps the +, the field, the smileys and the microphone - the send button
+// in its place once there is something to send - and puts the rest behind
+// the +. A menu (a message's, a chat's, the +'s) is a sheet from the
+// bottom edge (MenuSheet), and press and hold opens what a right click
+// opens.
 //
 // A call shows a bar across the top of the chat view:
 //
@@ -105,6 +119,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.33 - the phone layout: the compact list's pages (Chats, Me, New chat, Messengers), the
+//                   banner, a search of the chats, the conversation's search behind a button, the
+//                   composer's microphone turning into Send, the menus as sheets (MenuSheet)
 // Version: 0.3.32 - the new group's members ticked from the chat list's people (FillGroupContacts),
 //                   those of one network at a time; the ID field for anyone else
 // Version: 0.3.31 - the new group's form closes: Cancel, Escape, or the Group button again (it reads
@@ -197,7 +214,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -206,6 +223,7 @@
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
+#include "ChatCubeSheet.h"
 #include "ChatCubeEmoji.h"
 #include "ChatCubeLocationWindow.h"
 #include "ChatCubeViews.h"
@@ -281,6 +299,43 @@ private:
     // Which column a compact window shows: the list, or the open conversation.
     void ApplyCompactPanes();
     void ShowConversationList();
+    // The compact list's column, one page at a time (side by side the
+    // column is the desktop's, every part of it where it always was).
+    enum class SidebarPage { Chats, Me, NewChat, Messengers };
+    void ShowSidebarPage(SidebarPage page);
+    // Each part of the column shown or hidden for the layout and the page:
+    // the parts that come and go by themselves (the group form, the network
+    // rows, nearby, public groups) say whether they would be shown in their
+    // *Shown_ flags, and this has the last word.
+    void ApplySidebarPage();
+    // Me: my name, my picture, how many messengers are signed in.
+    void UpdateMePage();
+    // The messengers this build reaches and is not signed in to, a row each
+    // (New chat, Messengers): a tap opens its sign-in.
+    void UpdateMessengerList();
+    // The banner over the compact chats: ChatCube's connection while it is
+    // not up; the status line's last word below the conversation otherwise.
+    void UpdateBanner();
+    // The search over the open conversation: always there side by side; in
+    // the compact layout only once the header's magnifier opened it.
+    void ApplySearchRow();
+    void ToggleSearchRow();
+    // The compact chats' search: the field under the bar, the list showing
+    // the chats whose name has the words.
+    void ToggleChatSearch();
+    // A menu built as on the desktop, opened as a sheet in the compact
+    // layout: true when it was (the caller opens it as a menu otherwise).
+    bool OpenAsSheet(UltraCanvas::UltraCanvasMenu& menu, const std::string& title = std::string(),
+                     MenuSheet::Style style = MenuSheet::Style::Rows);
+    // Compact: the microphone while there is nothing to send, the send
+    // button in its place once there is.
+    void UpdateSendButton();
+    // Where a feature's button goes: the settings' place side by side; in
+    // the compact layout the smileys and the voice message in the field,
+    // the rest behind the +.
+    FeaturePlace PlaceOf(Feature feature) const;
+    // The composer's hint: the send key side by side, "Message" on a phone.
+    void UpdateComposerPlaceholder();
     // Whether the microphone (and with `camera` the camera) may be used now.
     // Always on the desktop, which asks by itself. On Android, false the
     // first time: the system's prompt is shown, and `retry` runs once it is
@@ -787,6 +842,40 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    back_;            // compact: back to the list
     bool compact_ = false;              // the list and the conversation take turns
     bool compactShowsChat_ = false;     // compact: the conversation is the one shown
+    SidebarPage sidebarPage_ = SidebarPage::Chats;   // compact: the list's page
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> idRow_;      // side by side: my ID, Copy, Settings
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> addRow_;     // the ID to add (New chat)
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> doors_;      // Group, Add messenger
+    // Compact, over the chats: my picture (Me), "Chats", the search, New chat.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> phoneBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture> barPicture_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> chatSearch_;
+    bool chatSearchOpen_ = false;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     banner_;
+    // Compact, over Me, New chat and Messengers: the way back and the page's name.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHeader_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    pageBack_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     pageTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> mePage_;
+    std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture> mePicture_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     meName_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     meId_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    meMessengers_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     newChatCaption_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     newChatHint_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     messengerCaption_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> messengerList_;
+    std::vector<std::string>                           messengerListIds_;   // its rows, in order
+    std::string myName_;                                // my display name, as the profile has it
+    // Whether these would be shown, the layout aside (ApplySidebarPage).
+    bool groupFormShown_ = false;
+    bool networkRowsShown_ = false;
+    bool nearbyShown_ = false;
+    bool publicShown_ = false;
+    bool addMessengerShown_ = true;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    searchToggle_;   // compact: the conversation's search
+    bool searchOpen_ = false;
+    MenuSheet sheet_;                   // compact: the menu open as a sheet
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     myId_;
     std::shared_ptr<UltraCanvas::UltraCanvasImageElement>    myLogo_;     // beside my ID, without a picture
     std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture>  myPicture_;  // beside my ID, with one

@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.16 - SetTextFilter: the rows whose name (or last message) has the words typed
 // Version: 0.2.15 - muted conversations (SetMarks, IsMuted): a bell crossed out in the row, the count in grey
 // Version: 0.2.14 - the hover action bar: Download on a message that carries a file (actionShown)
 // Version: 0.2.13 - MessageListModel::failureReason: a message that was not sent says why in its tooltip
@@ -28,7 +29,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -307,6 +308,9 @@ public:
     // them, and they are rows again when the filter lets them through.
     void SetProviderFilter(std::set<std::string> providers);
     const std::set<std::string>& ProviderFilter() const { return filter_; }
+    // Only the conversations whose name, or last message, has `text` in it,
+    // case ignored ("" all) - with the provider filter, both must let one through.
+    void SetTextFilter(const std::string& text);
 
     void SetConversations(std::vector<UltraIMConversation> conversations);
     // Inserts or replaces one, keeping newest first. Returns its row (-1:
@@ -338,6 +342,7 @@ private:
     std::vector<UltraIMConversation> all_;          // every conversation, sorted
     std::vector<UltraIMConversation> list_;         // the rows: those of all_ the filter lets through
     std::set<std::string> filter_;                  // provider ids (empty: no filter)
+    std::string textFilter_;                        // lower case ("" no filter)
     std::set<std::string> pinned_;
     std::set<std::string> markedUnread_;
     std::set<std::string> muted_;
