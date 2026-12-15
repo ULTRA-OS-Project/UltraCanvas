@@ -14,6 +14,7 @@
 // row count is of the filtered rows. A value is bound as text and the
 // database converts it to the column's type, as an edit's value is
 // (DbAdminEditBuffer.h): "100" compares as a number with a number column.
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.1 - Connection(): the session its queries run on
 // Version: 0.3.0 - SQL Server: OFFSET ... FETCH, an ORDER BY always
 // Version: 0.2.0 - filters per column
@@ -47,11 +48,12 @@ struct ColumnFilter {
 };
 
 // Every operator, in the order a list offers them, and how each reads
-// ("contains", "=", "is NULL").
+// ("contains", "=", "is NULL"), the words in the person's language.
 const std::vector<FilterOp>& FilterOps();
-const char* FilterOpText(FilterOp op);
+std::string FilterOpText(FilterOp op);
 bool FilterTakesValue(FilterOp op);
 // One filter as it reads to the user: name contains 'pen', total > 100.
+// A sentence of the person's language where the operator is words.
 std::string FilterText(const ColumnFilter& filter);
 
 class TablePager {

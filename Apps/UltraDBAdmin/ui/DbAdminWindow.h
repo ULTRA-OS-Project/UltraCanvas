@@ -85,6 +85,9 @@
 // PostToUIThread, guarded by a token that dies with the window. A result for
 // something no longer shown - another table was picked meanwhile - is
 // recognised by its generation number and dropped.
+// Version: 0.12.0 - the dark look and the person's language: ConfirmRevert takes the whole question;
+//                  relationsFailed_, documentsFailed_, routinesFailed_,
+//                  serverFailed_ in place of reading "Not read" off a summary
 // Version: 0.11.0 - AskAgain: a read held off by the window's write asked again in its session's line once
 //                  the job queue has run that write, cancellable and only while wanted; Relations and
 //                  Routines say MongoDB has nothing for them
@@ -394,9 +397,9 @@ private:
                               const std::string& finalName, size_t count);
     void RevertStructure();
     void UpdateStructureBar();
-    // Asks before `drop` throws away `count` staged changes of one kind
-    // ("row change", "structure change").
-    void ConfirmRevert(size_t count, const std::string& kind, std::function<void()> drop);
+    // Asks `question` - whole, in the person's language, naming what is
+    // staged - before `drop` throws the staged changes away.
+    void ConfirmRevert(const std::string& question, std::function<void()> drop);
 
     // ===== IMPORT =====
     // Why rows cannot be imported into what Browse shows, or "".
@@ -734,6 +737,7 @@ private:
     std::vector<RelationLink> relationsLinks_;
     std::string relationsConnectionId_, relationsSchema_;   // asked for last; "": nothing
     std::string relationsSummary_;
+    bool relationsFailed_ = false;   // the summary says why a read failed: shown in the danger colour
     bool relationsLoading_ = false;
     uint64_t relationsGen_ = 0;
 
@@ -770,6 +774,7 @@ private:
     bool documentsTransfer_ = false;            // an export or an import is running
     std::shared_ptr<std::atomic<bool>> documentsStop_ = std::make_shared<std::atomic<bool>>(false);
     std::string documentsSummary_;
+    bool documentsFailed_ = false;   // the summary says why a read failed: shown in the danger colour
     uint64_t documentsGen_ = 0;
 
     // Routines
@@ -783,6 +788,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> routinesInfo_;
     std::string routinesConnectionId_, routinesSchema_;     // asked for last; "": nothing
     std::string routinesSummary_;
+    bool routinesFailed_ = false;   // the summary says why a read failed: shown in the danger colour
     bool routinesLoading_ = false;
     uint64_t routinesGen_ = 0;
 
@@ -800,6 +806,7 @@ private:
     std::string serverConnectionId_, serverSchema_;         // asked for last; "": nothing
     ServerView serverShown_ = ServerView::FileInfo;
     std::string serverSummary_;
+    bool serverFailed_ = false;   // the summary says why a read failed: shown in the danger colour
     bool serverLoading_ = false;
     uint64_t serverGen_ = 0;
     // The monitor: a card per chart, made when the first reading names them.

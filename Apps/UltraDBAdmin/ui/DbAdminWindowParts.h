@@ -4,6 +4,8 @@
 // Search and the SQL log; DbAdminWindowSchema.cpp, Relations, Routines and
 // Server): its sizes, its tab order and the small layout
 // helpers its pages are built with. Internal to the window.
+// Version: 0.4.0 - the splitters, a bar's status and the lists follow the look (StylePanes, MessageInk);
+//                  KindWord in the person's language
 // Version: 0.3.0 - ProductionNote shared
 // Version: 0.2.0 - the Relations, Routines and Server tabs
 // Version: 0.1.0
@@ -21,6 +23,7 @@
 #include "UltraCanvasTextArea.h"
 
 #include <UltraDatabase/UltraDatabase.h>
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -113,7 +116,7 @@ inline std::shared_ptr<UltraCanvasLabel> MakeBarStatus(const std::string& id, co
     label->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0));
     label->layoutItem.SetFlexGrow(1);
     label->layoutItem.SetFlexShrink(1);
-    label->SetTextColor(StatusColor());
+    MessageInk(label);
     label->SetAlignment(TextAlignment::Left);
     return label;
 }
@@ -127,15 +130,18 @@ inline std::shared_ptr<UltraCanvasContainer> MakeTabPage(const std::string& id) 
     return page;
 }
 
-// The splitters are the gaps between the cards: the ground, a grip on it.
-inline SplitPaneStyle PaneStyle() {
-    SplitPaneStyle style;
-    style.splitterThickness = 8;
-    style.splitterHitMargin = 3;
-    style.handle.shape      = SplitterHandleShape::RoundedSquare;
-    style.handle.crossSize  = 8;
-    style.handle.axisLength = 40;
-    return SplitPaneStyle::FromTheme(UltraCanvasTheme::Current(), style);
+// The splitters are the gaps between the cards: the ground, a grip on it;
+// styled again when the look changes.
+inline void StylePanes(const std::shared_ptr<UltraCanvasSplitPane>& split) {
+    UltraCanvasThemeFollow::Style(split, "style", [](UltraCanvasSplitPane& pane, const UltraCanvasTheme& theme) {
+        SplitPaneStyle style;
+        style.splitterThickness = 8;
+        style.splitterHitMargin = 3;
+        style.handle.shape      = SplitterHandleShape::RoundedSquare;
+        style.handle.crossSize  = 8;
+        style.handle.axisLength = 40;
+        pane.SetSplitPaneStyle(SplitPaneStyle::FromTheme(theme, style));
+    });
 }
 
 // The tree's icon for a node of the given kind.
@@ -155,19 +161,20 @@ inline std::shared_ptr<UltraCanvasListView> MakeList(const std::string& id, cons
     view->SetModel(model);
     view->SetShowHeader(true);
     view->SetShowItemTooltips(true);
-    StyleList(*view);
+    StyleList(view);
     return view;
 }
 
-inline const char* KindWord(UltraDbObjectKind kind) {
+// The kind's word in the person's language, for a sentence's {0}.
+inline std::string KindWord(UltraDbObjectKind kind) {
     switch (kind) {
-        case UltraDbObjectKind::Table:            return "table";
-        case UltraDbObjectKind::View:             return "view";
-        case UltraDbObjectKind::MaterializedView: return "materialized view";
-        case UltraDbObjectKind::ForeignTable:     return "foreign table";
-        case UltraDbObjectKind::Sequence:         return "sequence";
+        case UltraDbObjectKind::Table:            return Tr("table");
+        case UltraDbObjectKind::View:             return Tr("view");
+        case UltraDbObjectKind::MaterializedView: return Tr("materialized view");
+        case UltraDbObjectKind::ForeignTable:     return Tr("foreign table");
+        case UltraDbObjectKind::Sequence:         return Tr("sequence");
     }
-    return "object";
+    return Tr("object");
 }
 
 // "4 512" rather than "4512": a row count is read at a glance.

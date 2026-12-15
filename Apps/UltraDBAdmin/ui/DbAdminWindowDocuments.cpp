@@ -14,6 +14,8 @@
 // it holds. Export and Import move the documents to and from a file, on the
 // job queue too, with a Stop.
 // DbAdminWindow.h says what the window is.
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN); documentsFailed_ in place of reading
+//                  "Not read" off the summary
 // Version: 0.3.0 - pages and the count through UltraDb_DocFindAsync / UltraDb_DocCountAsync on a read
 //                  session, the ones no longer wanted cancelled; Prev / Next / Find while a page is read;
 //                  the collection's sessions registered again after a refresh closed them
@@ -30,6 +32,7 @@
 #include "UltraCanvasListSelection.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <utility>
 
@@ -46,8 +49,8 @@ const char* const kNewDocument = "{\n  \"name\": \"\"\n}\n";
 // The file types a collection is written to and read from: no media format,
 // so FileLoader's inventory has none - the dialogs name them.
 void AddDocumentFileTypes(FileDialogOptions& options) {
-    options.AddFilter("JSON Lines (a document per line)", std::vector<std::string>{"jsonl", "ndjson"});
-    options.AddFilter("JSON (an array of documents)", std::vector<std::string>{"json"});
+    options.AddFilter(Tr("JSON Lines (a document per line)"), std::vector<std::string>{"jsonl", "ndjson"});
+    options.AddFilter(Tr("JSON (an array of documents)"), std::vector<std::string>{"json"});
 }
 
 std::string FileName(const std::string& path) { return PathToUtf8(PathFromUtf8(path).filename()); }
@@ -61,49 +64,52 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildDocumentsPage() {
     documentFilter_->layoutItem.SetFlexShrink(1);
     documentFilter_->SetFollowTheme(true);
     documentFilter_->SetShowValidationState(false);
-    documentFilter_->SetPlaceholder("filter: {\"status\": \"open\"}");
-    documentFilter_->SetTooltip("A JSON object, as MongoDB's find takes it; empty for every document");
+    documentFilter_->SetPlaceholder(Tr("filter: {\"status\": \"open\"}"));
+    documentFilter_->SetTooltip(Tr("A JSON object, as MongoDB's find takes it; empty for every document"));
     documentFilter_->onEnterPressed = [this](const std::string&) { FindDocuments(0); return true; };
     bar->AddChild(documentFilter_);
     documentSort_ = CreateTextInput("dbaDocumentSort", 0, 0, 120, kControlHeight);
     documentSort_->layoutItem.SetFlexShrink(1);
     documentSort_->SetFollowTheme(true);
     documentSort_->SetShowValidationState(false);
-    documentSort_->SetPlaceholder("sort: {\"_id\": -1}");
-    documentSort_->SetTooltip("A JSON object: 1 ascending, -1 descending; empty for the store's order");
+    documentSort_->SetPlaceholder(Tr("sort: {\"_id\": -1}"));
+    documentSort_->SetTooltip(Tr("A JSON object: 1 ascending, -1 descending; empty for the store's order"));
     documentSort_->onEnterPressed = [this](const std::string&) { FindDocuments(0); return true; };
     bar->AddChild(documentSort_);
-    documentFindButton_ = MakeActionButton("dbaDocumentFind", "Find", "filter", "Read the documents the filter finds");
+    documentFindButton_ = MakeActionButton("dbaDocumentFind", Tr("Find"), "filter",
+                                           Tr("Read the documents the filter finds"));
     documentFindButton_->SetOnClick([this]() { FindDocuments(0); });
     bar->AddChild(documentFindButton_);
-    documentPrevButton_ = MakeActionButton("dbaDocumentPrev", "", "previous", "The page before");
+    documentPrevButton_ = MakeActionButton("dbaDocumentPrev", "", "previous", Tr("The page before"));
     documentPrevButton_->SetOnClick([this]() { if (documentsPage_ > 0) FindDocuments(documentsPage_ - 1); });
     bar->AddChild(documentPrevButton_);
-    documentNextButton_ = MakeActionButton("dbaDocumentNext", "", "next", "The page after");
+    documentNextButton_ = MakeActionButton("dbaDocumentNext", "", "next", Tr("The page after"));
     documentNextButton_->SetOnClick([this]() { FindDocuments(documentsPage_ + 1); });
     bar->AddChild(documentNextButton_);
     bar->AddChild(MakeBarDivider("dbaDocumentsDivider"));
-    documentNewButton_ = MakeActionButton("dbaDocumentNew", "New", "add", "Write a new document below and Save it");
+    documentNewButton_ = MakeActionButton("dbaDocumentNew", Tr("New"), "add",
+                                          Tr("Write a new document below and Save it"));
     documentNewButton_->SetOnClick([this]() { NewDocument(); });
     bar->AddChild(documentNewButton_);
-    documentSaveButton_ = MakeActionButton("dbaDocumentSave", "Save", "apply",
-                                           "Insert the new document, or replace the one selected with the text below");
+    documentSaveButton_ = MakeActionButton(
+        "dbaDocumentSave", Tr("Save"), "apply",
+        Tr("Insert the new document, or replace the one selected with the text below"));
     documentSaveButton_->SetOnClick([this]() { SaveDocument(); });
     bar->AddChild(documentSaveButton_);
-    documentDeleteButton_ = MakeActionButton("dbaDocumentDelete", "Delete", "delete", "Delete the selected document",
-                                             ButtonRole::Danger);
+    documentDeleteButton_ = MakeActionButton("dbaDocumentDelete", Tr("Delete"), "delete",
+                                             Tr("Delete the selected document"), ButtonRole::Danger);
     documentDeleteButton_->SetOnClick([this]() { DeleteDocument(); });
     bar->AddChild(documentDeleteButton_);
     bar->AddChild(MakeBarDivider("dbaDocumentsTransferDivider"));
-    documentExportButton_ = MakeActionButton("dbaDocumentExport", "Export", "export",
-                                             "Write the documents the filter finds, in its sort, to a file");
+    documentExportButton_ = MakeActionButton("dbaDocumentExport", Tr("Export"), "export",
+                                             Tr("Write the documents the filter finds, in its sort, to a file"));
     documentExportButton_->SetOnClick([this]() { ExportDocuments(); });
     bar->AddChild(documentExportButton_);
-    documentImportButton_ = MakeActionButton("dbaDocumentImport", "Import", "import",
-                                             "Insert the documents of a JSON Lines or JSON file");
+    documentImportButton_ = MakeActionButton("dbaDocumentImport", Tr("Import"), "import",
+                                             Tr("Insert the documents of a JSON Lines or JSON file"));
     documentImportButton_->SetOnClick([this]() { ImportDocuments(); });
     bar->AddChild(documentImportButton_);
-    documentStopButton_ = MakeActionButton("dbaDocumentStop", "", "stop", "Stop the export or import");
+    documentStopButton_ = MakeActionButton("dbaDocumentStop", "", "stop", Tr("Stop the export or import"));
     documentStopButton_->SetOnClick([this]() { *documentsStop_ = true; });
     bar->AddChild(documentStopButton_);
     documentsInfo_ = MakeBarStatus("dbaDocumentsInfo");
@@ -113,7 +119,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildDocumentsPage() {
 
     auto split = CreateVerticalSplitPane("dbaDocumentsSplit", 0, 0, 0, 0);
     split->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
-    split->SetSplitPaneStyle(PaneStyle());
+    StylePanes(split);
     auto listPane = split->AddPane(2.0);
     auto textPane = split->AddPane(3.0);
     split->SetPaneMinSize(0, 80);
@@ -130,7 +136,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildDocumentsPage() {
 
     documentText_ = std::make_shared<UltraCanvasTextArea>("dbaDocumentText");
     documentText_->ApplyCodeStyle("JSON");
-    documentText_->SetBorders(1.0f, UltraCanvasTheme::Current().roles.line, 6.0f);
+    FrameLine(documentText_);
     documentText_->SetWordWrap(true);
     documentText_->SetReadOnly(true);
     FillWith(textPane, documentText_);
@@ -199,10 +205,11 @@ void DbAdminWindow::FindDocuments(size_t page) {
     query.filter = documentFilter_->GetText();
     query.sort = documentSort_->GetText();
     query.pageSize = kDocumentPageSize;
-    std::string problem = CheckJsonObject(query.filter, "The filter");
-    if (problem.empty()) problem = CheckJsonObject(query.sort, "The sort");
+    std::string problem = CheckJsonObject(query.filter, Tr("The filter"));
+    if (problem.empty()) problem = CheckJsonObject(query.sort, Tr("The sort"));
     if (!problem.empty()) {
-        documentsSummary_ = "Not read: " + problem;
+        documentsSummary_ = TrF("Not read: {0}", problem);
+        documentsFailed_ = true;
         UpdateDocumentsBar();
         return;
     }
@@ -214,6 +221,7 @@ void DbAdminWindow::FindDocuments(size_t page) {
     documentsPage_ = page;         // the page asked for: Prev and Next go on from it
     documentsReading_ = true;
     documentsSummary_.clear();
+    documentsFailed_ = false;
     UpdateDocumentsBar();
     // The page asked for before is not wanted any more: still waiting, it
     // never runs; running, it is stopped on the server.
@@ -239,7 +247,8 @@ void DbAdminWindow::ApplyDocuments(uint64_t generation, size_t page, const Ultra
     documentsPageQuery_ = UltraDbInvalidHandle;
     documentsReading_ = false;
     if (!result) {
-        documentsSummary_ = "Not read: " + OneLine(result.message);
+        documentsSummary_ = TrF("Not read: {0}", OneLine(result.message));
+        documentsFailed_ = true;
         UpdateDocumentsBar();
         return;
     }
@@ -255,8 +264,9 @@ void DbAdminWindow::ApplyDocuments(uint64_t generation, size_t page, const Ultra
     if (again >= 0 && documentView_->GetSelection()) documentView_->GetSelection()->Select(again);
     ShowDocument(again);
     const size_t first = page * static_cast<size_t>(kDocumentPageSize);
-    documentsSummary_ = shown == 0 ? (page == 0 ? std::string("No documents") : std::string("No more documents"))
+    documentsSummary_ = shown == 0 ? (page == 0 ? Tr("No documents") : Tr("No more documents"))
                                    : std::to_string(first + 1) + "-" + std::to_string(first + shown);
+    documentsFailed_ = false;
     UpdateDocumentsBar();
 }
 
@@ -309,7 +319,7 @@ void DbAdminWindow::SaveDocument() {
     if (!blocked.empty()) { SetStatus(blocked, true); return; }
     if (!documentNew_ && documentEditing_.empty()) return;
     const std::string edited = documentText_->GetText();
-    const std::string problem = CheckJsonObject(edited, "The document");
+    const std::string problem = CheckJsonObject(edited, Tr("The document"));
     if (!problem.empty()) { SetStatus(problem, true); return; }
     if (!DocumentSessions()) return;
     const std::string original = documentNew_ ? std::string() : documentEditing_;
@@ -335,10 +345,11 @@ void DbAdminWindow::SaveDocument() {
     };
     // A production database's documents are not changed without a word.
     if (spec->production) {
+        const std::string label = documentsRef_.schema + "." + collection;
         UltraCanvasDialogManager::ShowConfirmation(
-            std::string(original.empty() ? "Insert this document into " : "Replace this document of ") +
-                documentsRef_.schema + "." + collection + " on the production connection " + spec->name + "?",
-            original.empty() ? "Insert a document" : "Replace a document",
+            original.empty() ? TrF("Insert this document into {0} on the production connection {1}?", label, spec->name)
+                             : TrF("Replace this document of {0} on the production connection {1}?", label, spec->name),
+            original.empty() ? Tr("Insert a document") : Tr("Replace a document"),
             [write](bool confirmed) { if (confirmed) write(); }, window_.get());
         return;
     }
@@ -357,9 +368,9 @@ void DbAdminWindow::DeleteDocument() {
     const std::string collection = documentsRef_.name;
     const size_t page = documentsPage_;
     UltraCanvasDialogManager::ShowConfirmation(
-        "Delete the document " + DocumentId(doomed) + " from " + documentsRef_.schema + "." + collection + "?" +
-            (spec->production ? " This is the production connection " + spec->name + "." : std::string()),
-        "Delete a document",
+        TrF("Delete the document {0} from {1}?", DocumentId(doomed), documentsRef_.schema + "." + collection) +
+            (spec->production ? " " + TrF("This is the production connection {0}.", spec->name) : std::string()),
+        Tr("Delete a document"),
         [this, doomed, session, collection, page](bool confirmed) {
             if (!confirmed) return;
             documentsBusy_ = true;
@@ -370,8 +381,8 @@ void DbAdminWindow::DeleteDocument() {
                 return [this, result, deleted, page]() {
                     documentsBusy_ = false;
                     if (!result) { SetStatus(result.message, true); UpdateDocumentsBar(); return; }
-                    SetStatus(deleted == 1 ? "Deleted the document."
-                                           : "No document had that _id any more: it was deleted meanwhile.");
+                    SetStatus(deleted == 1 ? Tr("Deleted the document.")
+                                           : Tr("No document had that _id any more: it was deleted meanwhile."));
                     FindDocuments(page);
                 };
             });
@@ -385,13 +396,13 @@ void DbAdminWindow::ExportDocuments() {
     DocumentQuery query;
     query.filter = documentFilter_->GetText();
     query.sort = documentSort_->GetText();
-    std::string problem = CheckJsonObject(query.filter, "The filter");
-    if (problem.empty()) problem = CheckJsonObject(query.sort, "The sort");
-    if (!problem.empty()) { SetStatus("Not exported: " + problem, true); return; }
+    std::string problem = CheckJsonObject(query.filter, Tr("The filter"));
+    if (problem.empty()) problem = CheckJsonObject(query.sort, Tr("The sort"));
+    if (!problem.empty()) { SetStatus(TrF("Not exported: {0}", problem), true); return; }
     if (!DocumentSessions()) return;
     const std::string label = documentsRef_.schema + "." + documentsRef_.name;
     FileDialogOptions options;
-    options.SetTitle("Export " + label)
+    options.SetTitle(TrF("Export {0}", label))
         .SetDefaultFileName(documentsRef_.name + ".jsonl")
         .SetParentWindow(window_.get());
     AddDocumentFileTypes(options);
@@ -401,7 +412,7 @@ void DbAdminWindow::ExportDocuments() {
                                                                                       const std::string& path) {
         if (result != DialogResult::OK || path.empty() || documentsTransfer_) return;
         const std::string name = FileName(path);
-        RunDocumentsTransfer("Exporting to " + name, false,
+        RunDocumentsTransfer(TrF("Exporting to {0}", name), false,
                              [session, collection, query, path, name](const std::atomic<bool>* stop,
                                                                       const std::function<void(size_t)>& progress,
                                                                       std::string& message) {
@@ -410,8 +421,10 @@ void DbAdminWindow::ExportDocuments() {
                                      UltraDBAdmin::ExportDocuments(session, collection, query, path,
                                                                    DocumentFileFormatOf(path), written, stop, progress);
                                  if (r)
-                                     message = "Exported " + Grouped(static_cast<int64_t>(written)) +
-                                               (written == 1 ? " document" : " documents") + " to " + name + ".";
+                                     message = TrF(TrN("Exported {0} document to {1}.",
+                                                       "Exported {0} documents to {1}.",
+                                                       static_cast<long long>(written)),
+                                                   Grouped(static_cast<int64_t>(written)), name);
                                  return r;
                              });
     });
@@ -425,9 +438,9 @@ void DbAdminWindow::ImportDocuments() {
     if (!DocumentSessions()) return;
     const std::string label = documentsRef_.schema + "." + documentsRef_.name;
     FileDialogOptions options;
-    options.SetTitle("Import documents into " + label).SetParentWindow(window_.get());
+    options.SetTitle(TrF("Import documents into {0}", label)).SetParentWindow(window_.get());
     AddDocumentFileTypes(options);
-    options.AddFilter("All files", std::vector<std::string>{"*"});
+    options.AddFilter(Tr("All files"), std::vector<std::string>{"*"});
     const std::string id = spec->id;
     const std::string session = documentsSession_;
     const std::string collection = documentsRef_.name;
@@ -435,7 +448,7 @@ void DbAdminWindow::ImportDocuments() {
                                                                                           const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
         const std::string name = FileName(path);
-        SetStatus("Reading " + name + "…");
+        SetStatus(TrF("Reading {0}…", name));
         // FileLoader reads it, and unpacks a .gz.
         Background([this, id, session, collection, label, path, name]() -> std::function<void()> {
             const FileBytesResult file = UltraCanvasFileLoader::LoadFile(path);
@@ -446,13 +459,13 @@ void DbAdminWindow::ImportDocuments() {
             return [this, id, session, collection, label, name, documents, error]() {
                 const ConnectionSpec* spec = store_.Find(id);
                 if (!spec) return;
-                if (!error.empty()) { SetStatus(name + " cannot be imported: " + error, true); return; }
-                if (documents.empty()) { SetStatus(name + " holds no documents.", true); return; }
+                if (!error.empty()) { SetStatus(TrF("{0} cannot be imported: {1}", name, error), true); return; }
+                if (documents.empty()) { SetStatus(TrF("{0} holds no documents.", name), true); return; }
                 const size_t count = documents.size();
                 auto run = [this, session, collection, name, documents]() {
                     if (documentsTransfer_) return;
                     RunDocumentsTransfer(
-                        "Importing " + name, true,
+                        TrF("Importing {0}", name), true,
                         [session, collection, documents](const std::atomic<bool>* stop,
                                                          const std::function<void(size_t)>& progress,
                                                          std::string& message) {
@@ -460,28 +473,38 @@ void DbAdminWindow::ImportDocuments() {
                             UltraDbResult r =
                                 UltraDBAdmin::ImportDocuments(session, collection, documents, done, stop, progress);
                             const std::string inserted = Grouped(static_cast<int64_t>(done.inserted));
+                            const long long count = static_cast<long long>(done.inserted);
+                            const std::string duplicates = Grouped(static_cast<int64_t>(done.duplicates));
                             if (r) {
-                                message = "Imported " + inserted + (done.inserted == 1 ? " document" : " documents");
-                                if (done.duplicates > 0)
-                                    message += "; left out " + Grouped(static_cast<int64_t>(done.duplicates)) +
-                                               " whose _id (or another unique key) the collection already had";
-                                message += ".";
+                                message = done.duplicates > 0
+                                              ? TrF(TrN("Imported {0} document; left out {1} whose _id (or another "
+                                                        "unique key) the collection already had.",
+                                                        "Imported {0} documents; left out {1} whose _id (or another "
+                                                        "unique key) the collection already had.",
+                                                        count),
+                                                    inserted, duplicates)
+                                              : TrF(TrN("Imported {0} document.", "Imported {0} documents.", count),
+                                                    inserted);
                             } else {
                                 // What went in stays in.
-                                r.message += r.code == UltraDbResultCode::Cancelled ? ": " : " - ";
-                                r.message += inserted + " inserted, " +
-                                             Grouped(static_cast<int64_t>(done.duplicates)) + " left out as already there";
+                                r.message = r.code == UltraDbResultCode::Cancelled
+                                                ? TrF("{0}: {1} inserted, {2} left out as already there", r.message,
+                                                      inserted, duplicates)
+                                                : TrF("{0} - {1} inserted, {2} left out as already there", r.message,
+                                                      inserted, duplicates);
                             }
                             return r;
                         });
                 };
                 UltraCanvasDialogManager::ShowConfirmation(
-                    "Insert the " + Grouped(static_cast<int64_t>(count)) +
-                        (count == 1 ? " document of " : " documents of ") + name + " into " + label +
-                        "? A document whose _id the collection already has is left out; one it refuses for another reason "
-                        "ends the import." +
-                        (spec->production ? " This is the production connection " + spec->name + "." : std::string()),
-                    "Import documents", [run](bool confirmed) { if (confirmed) run(); }, window_.get());
+                    TrF(TrN("Insert the {0} document of {1} into {2}?", "Insert the {0} documents of {1} into {2}?",
+                            static_cast<long long>(count)),
+                        Grouped(static_cast<int64_t>(count)), name, label) +
+                        " " + Tr("A document whose _id the collection already has is left out; one it refuses for "
+                                 "another reason ends the import.") +
+                        (spec->production ? " " + TrF("This is the production connection {0}.", spec->name)
+                                          : std::string()),
+                    Tr("Import documents"), [run](bool confirmed) { if (confirmed) run(); }, window_.get());
             };
         });
     });
@@ -526,17 +549,17 @@ void DbAdminWindow::DropCollection(const NodeRef& ref) {
     if (!registered) { SetStatus(registered.message, true); return; }
     const std::string label = ref.schema + "." + ref.name;
     UltraCanvasDialogManager::ShowConfirmation(
-        "Drop the collection " + label + " with every document and index it holds? It cannot be undone." +
-            (spec->production ? " This is the production connection " + spec->name + "." : std::string()),
-        "Drop a collection",
+        TrF("Drop the collection {0} with every document and index it holds? It cannot be undone.", label) +
+            (spec->production ? " " + TrF("This is the production connection {0}.", spec->name) : std::string()),
+        Tr("Drop a collection"),
         [this, ref, session, label](bool confirmed) {
             if (!confirmed) return;
-            SetStatus("Dropping " + label + "…");
+            SetStatus(TrF("Dropping {0}…", label));
             Background([this, ref, session, label]() -> std::function<void()> {
                 const UltraDbResult result = UltraDb_DocDropCollection(session, ref.name);
                 return [this, ref, result, label]() {
                     if (!result) { SetStatus(result.message, true); return; }
-                    SetStatus("Dropped " + label + ".");
+                    SetStatus(TrF("Dropped {0}.", label));
                     if (documentsRef_.connectionId == ref.connectionId && documentsRef_.schema == ref.schema &&
                         documentsRef_.name == ref.name) {
                         CancelDocumentReads();
@@ -545,6 +568,7 @@ void DbAdminWindow::DropCollection(const NodeRef& ref) {
                         documentsReadSession_.clear();
                         documentModel_->Clear();
                         documentsSummary_.clear();
+                        documentsFailed_ = false;
                         documentsCount_ = -1;
                         ShowDocument(-1);
                     }
@@ -586,18 +610,18 @@ void DbAdminWindow::UpdateDocumentsBar() {
     // The bar says the page and the count; the tooltip names the collection.
     std::string text, tip;
     if (!open) {
-        text = tip = "Pick a collection of a MongoDB connection in the tree.";
+        text = tip = Tr("Pick a collection of a MongoDB connection in the tree.");
     } else {
-        if (documentsReading_) text = "page " + std::to_string(documentsPage_ + 1) + ", reading…";
-        else if (documentsBusy_) text = "writing…";
+        if (documentsReading_) text = TrF("page {0}, reading…", documentsPage_ + 1);
+        else if (documentsBusy_) text = Tr("writing…");
         else text = documentsSummary_.empty() ? std::string("-") : documentsSummary_;
-        if (documentsCount_ >= 0) text += " of " + Grouped(documentsCount_);
-        if (documentNew_) text += " - new, not saved";
+        if (documentsCount_ >= 0) text = TrF("{0} of {1}", text, Grouped(documentsCount_));
+        if (documentNew_) text = TrF("{0} - new, not saved", text);
         tip = documentsRef_.schema + "." + documentsRef_.name + ": " + text;
     }
     documentsInfo_->SetText(text);
     documentsInfo_->SetTooltip(tip);
-    documentsInfo_->SetTextColor(documentsSummary_.rfind("Not read", 0) == 0 ? ErrorColor() : StatusColor());
+    MessageInk(documentsInfo_, documentsFailed_);
 }
 
 void DbAdminWindow::ShowDocumentTreeMenu(const NodeRef& ref, const std::function<void()>& select) {
@@ -605,39 +629,41 @@ void DbAdminWindow::ShowDocumentTreeMenu(const NodeRef& ref, const std::function
     if (!spec) return;
     const std::string blocked = WriteBlockReason(*spec);
     if (ref.kind == NodeRef::Kind::Object) {
-        menu_->AddItem(MenuItemData::Action("Documents", IconPath("tab-documents"),
+        menu_->AddItem(MenuItemData::Action(Tr("Documents"), IconPath("tab-documents"),
                                             [this, ref]() { OpenDocuments(ref); }));
-        menu_->AddItem(MenuItemData::Action("Export documents", IconPath("export"), [this, ref]() {
+        menu_->AddItem(MenuItemData::Action(Tr("Export documents"), IconPath("export"), [this, ref]() {
             OpenDocuments(ref);
             ExportDocuments();
         }));
-        MenuItemData import = MenuItemData::Action("Import documents", IconPath("import"), [this, ref]() {
+        MenuItemData import = MenuItemData::Action(Tr("Import documents"), IconPath("import"), [this, ref]() {
             OpenDocuments(ref);
             ImportDocuments();
         });
         if (!blocked.empty()) { import.enabled = false; import.tooltip = blocked; }
         menu_->AddItem(import);
-        menu_->AddItem(MenuItemData::Action("Copy name", IconPath("copy"), [this, ref]() { CopyName(ref); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Copy name"), IconPath("copy"), [this, ref]() { CopyName(ref); }));
         menu_->AddItem(MenuItemData::Separator());
-        MenuItemData drop = MenuItemData::Action("Drop collection", IconPath("delete"),
+        MenuItemData drop = MenuItemData::Action(Tr("Drop collection"), IconPath("delete"),
                                                  [this, ref]() { DropCollection(ref); });
         if (!blocked.empty()) { drop.enabled = false; drop.tooltip = blocked; }
         menu_->AddItem(drop);
         return;
     }
     if (ref.kind == NodeRef::Kind::Connection)
-        menu_->AddItem(MenuItemData::Action("Server", IconPath("tab-server"), [this, select]() {
+        menu_->AddItem(MenuItemData::Action(Tr("Server"), IconPath("tab-server"), [this, select]() {
             select();
             tabs_->SetActiveTab(kServerTab);
             OnPageShown(kServerTab);
         }));
-    menu_->AddItem(MenuItemData::Action("Refresh", IconPath("refresh"), [this, select]() { select(); RefreshSelected(); }));
+    menu_->AddItem(MenuItemData::Action(Tr("Refresh"), IconPath("refresh"),
+                                        [this, select]() { select(); RefreshSelected(); }));
     if (ref.kind == NodeRef::Kind::Connection) {
-        menu_->AddItem(MenuItemData::Action("Edit connection", IconPath("edit"), [this, select]() { select(); EditConnection(); }));
-        menu_->AddItem(MenuItemData::Action("Remove connection", IconPath("delete"),
+        menu_->AddItem(MenuItemData::Action(Tr("Edit connection"), IconPath("edit"),
+                                            [this, select]() { select(); EditConnection(); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Remove connection"), IconPath("delete"),
                                             [this, select]() { select(); RemoveConnection(); }));
     }
-    menu_->AddItem(MenuItemData::Action("Copy name", IconPath("copy"), [this, ref]() { CopyName(ref); }));
+    menu_->AddItem(MenuItemData::Action(Tr("Copy name"), IconPath("copy"), [this, ref]() { CopyName(ref); }));
 }
 
 } // namespace UltraDBAdmin

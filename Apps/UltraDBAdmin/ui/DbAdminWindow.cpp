@@ -1,4 +1,7 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
+// Version: 0.9.0 - the dark look: the window's colours follow it (UltraCanvasThemeFollow), the tree's
+//                  red rows too; "No schemas" and "Empty" dimmed rows; the texts in the person's language;
+//                  closing with one staged change says it has not been written (it said "has been")
 // Version: 0.8.0 - a read held off by the window's write asked again in its session's line once the job
 //                  queue has run that write (AskAgain): cancellable, and not asked once no longer wanted
 // Version: 0.7.0 - the tree's reads and a table's description on Browse's session (RunOnSession),
@@ -45,6 +48,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasModalDialog.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -63,6 +67,19 @@ using namespace UltraCanvas;
 
 namespace UltraDBAdmin {
 using namespace window;
+
+namespace {
+
+// A row's own text colour is the danger red (a production connection, a
+// read that failed) - the only colour the window gives a row: the look's red
+// on each again when the look changes.
+void RecolourRows(TreeNode* node, const Color& danger) {
+    if (!node) return;
+    if (node->data.textColor != Colors::Black) node->data.textColor = danger;
+    for (auto& child : node->children) RecolourRows(child.get(), danger);
+}
+
+} // namespace
 
 DbAdminWindow::~DbAdminWindow() {
     // Nothing posted from now on reaches the window; then the threads end.
@@ -96,15 +113,15 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
         store_.OpenInMemory();
 #if !defined(ULTRADBADMIN_WEB)
         // A page keeps nothing by design: the relay is its list.
-        storeNote_ = "No data folder: connections are kept until the app closes.";
+        storeNote_ = Tr("No data folder: connections are kept until the app closes.");
 #endif
     } else if (!store_.Open(dataDirectory, error)) {
         store_.OpenInMemory();
-        storeNote_ = "Connections cannot be saved (" + error + "); they are kept until the app closes.";
+        storeNote_ = TrF("Connections cannot be saved ({0}); they are kept until the app closes.", error);
     }
     if (!snippets_.Open(dataDirectory, error)) {
         snippets_.Open(std::string(), error);
-        storeNote_ = "Snippets cannot be kept: " + error;
+        storeNote_ = TrF("Snippets cannot be kept: {0}", error);
     }
     // The SQL log: every statement on the app's own sessions, whichever
     // thread ran it; the list shows what is new every few hundred ms.
@@ -123,7 +140,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     page_ = CreateContainer("dbaPage", 0, 0, 0, 0);
     MakePlainColumn(page_);
     page_->SetPadding(kPagePadding);
-    page_->SetBackgroundColor(UltraCanvasTheme::Current().roles.ground);
+    UltraCanvasThemeFollow::Fill(page_, &ThemeRoles::ground);
 
     auto toolbar = BuildToolbar();
     page_->AddChild(toolbar);
@@ -131,7 +148,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
 
     split_ = CreateHorizontalSplitPane("dbaSplit", 0, 0, 0, 0);
     split_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
-    split_->SetSplitPaneStyle(PaneStyle());
+    StylePanes(split_);
     auto treePane = split_->AddPane(1.0);
     auto tabPane  = split_->AddPane(3.0);
     split_->SetPaneFixedSize(0, kTreeWidth);
@@ -144,7 +161,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     // On the right: the tabs' card above, the SQL log's below.
     rightSplit_ = CreateVerticalSplitPane("dbaRightSplit", 0, 0, 0, 0);
     rightSplit_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
-    rightSplit_->SetSplitPaneStyle(PaneStyle());
+    StylePanes(rightSplit_);
     auto cardPane = rightSplit_->AddPane(4.0);
     auto logPane  = rightSplit_->AddPane(1.0);
     rightSplit_->SetPaneFixedSize(1, kLogHeight);
@@ -153,7 +170,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     MakePlainColumn(cardPane);
     MakePlainColumn(logPane);
     // The tabs' card: the pane draws it, a pixel round the tabs.
-    MakeCard(*cardPane);
+    MakeCard(cardPane);
     cardPane->SetPadding(1.0f);
     cardPane->layout.SetFlexGap(0);
     objectStrip_ = MakeToolbar("dbaObjects", static_cast<float>(kObjectStripHeight));
@@ -170,14 +187,14 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     tabs_->SetTabMinWidth(110);
     tabs_->SetFollowTheme(true);
     tabs_->SetActiveTabIndicatorThickness(3);
-    tabs_->AddTab("Browse", BuildBrowsePage());
-    tabs_->AddTab("Structure", BuildStructurePage());
+    tabs_->AddTab(Tr("Browse"), BuildBrowsePage());
+    tabs_->AddTab(Tr("Structure"), BuildStructurePage());
     tabs_->AddTab("SQL", BuildSqlPage());
-    tabs_->AddTab("Search", BuildSearchPage());
-    tabs_->AddTab("Relations", BuildRelationsPage());
-    tabs_->AddTab("Routines", BuildRoutinesPage());
-    tabs_->AddTab("Server", BuildServerPage());
-    tabs_->AddTab("Documents", BuildDocumentsPage());
+    tabs_->AddTab(Tr("Search"), BuildSearchPage());
+    tabs_->AddTab(Tr("Relations"), BuildRelationsPage());
+    tabs_->AddTab(Tr("Routines"), BuildRoutinesPage());
+    tabs_->AddTab(Tr("Server"), BuildServerPage());
+    tabs_->AddTab(Tr("Documents"), BuildDocumentsPage());
     tabs_->SetTabIcon(kBrowseTab, IconPath("tab-browse"));
     tabs_->SetTabIcon(kStructureTab, IconPath("tab-structure"));
     tabs_->SetTabIcon(kSqlTab, IconPath("tab-sql"));
@@ -200,15 +217,16 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
     // Staged changes are not lost to a closed window without a word.
     window_->onWindowClosing = [this]() -> bool {
         if (committing_ || applying_ || importing_ || exporting_) {
-            SetStatus("Changes are being written: close the window once that has finished.");
+            SetStatus(Tr("Changes are being written: close the window once that has finished."));
             return false;
         }
         const size_t staged = StagedEverywhere();
         if (staged == 0) return true;
         UltraCanvasDialogManager::ShowConfirmation(
-            "Drop " + std::to_string(staged) + (staged == 1 ? " staged change" : " staged changes") +
-                " and close UltraDBAdmin? " + (staged == 1 ? "It has" : "None of them has") + " been written.",
-            "Uncommitted changes",
+            TrN("Drop {n} staged change and close UltraDBAdmin? It has not been written.",
+                "Drop {n} staged changes and close UltraDBAdmin? None of them has been written.",
+                static_cast<long long>(staged)),
+            Tr("Uncommitted changes"),
             [this](bool confirmed) {
                 if (!confirmed) return;
                 for (auto& tab : openTabs_) { tab.edits.Revert(); tab.structure.Revert(); }
@@ -226,7 +244,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
         if (!registered) storeNote_ = spec.name + ": " + registered.message;
     }
     RebuildTree();
-    ClearObject("Pick a table or view in the tree.");
+    ClearObject(Tr("Pick a table or view in the tree."));
     RebuildObjectStrip();
     UpdateSqlBar();
     UpdateSearchBar();
@@ -241,8 +259,9 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
         });
     }
     if (!storeNote_.empty()) SetStatus(storeNote_, true);
-    else if (store_.All().empty()) SetStatus("No connections yet - Add connection names a SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server.");
-    else SetStatus(std::to_string(store_.All().size()) + " connections. Expand one to see its tables.");
+    else if (store_.All().empty()) SetStatus(Tr("No connections yet - Add connection names a SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server."));
+    else SetStatus(TrN("{n} connection. Expand it to see its tables.", "{n} connections. Expand one to see its tables.",
+                       static_cast<long long>(store_.All().size())));
     return true;
 }
 
@@ -258,7 +277,7 @@ void DbAdminWindow::Show() {
     const std::string ticket = TakeRelayTicket();
     if (!ticket.empty()) {
         const std::string url = DefaultRelayUrl();
-        SetStatus("Signed in - asking the relay at " + url + "…");
+        SetStatus(TrF("Signed in - asking the relay at {0}…", url));
         ConnectWithToken(url, ticket, [this](const std::string& failed) {
             if (failed.empty()) return;
             SetStatus(failed, true);
@@ -285,36 +304,37 @@ void DbAdminWindow::LayoutForSize(float width, float height) {
 
 std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildToolbar() {
     auto bar = MakeToolbar("dbaToolbar", kHeaderHeight);
-    MakeCard(*bar);
+    MakeCard(bar);
     bar->SetPadding(0.0f, 10.0f);
 
     auto title = CreateLabel("dbaTitle", 0, 0, 0, 24, "UltraDBAdmin");
     title->SetFontSize(15.0f);
     title->SetFontWeight(FontWeight::Bold);
-    title->SetTextColor(UltraCanvasTheme::Current().roles.accentHover);
+    AccentInk(title);
     title->layoutItem.SetFlexShrink(0);
     title->SetMargin(0.0f, 6.0f);
     bar->AddChild(title);
     bar->AddChild(MakeBarDivider("dbaTitleDivider"));
 
-    auto add = MakeActionButton("dbaAdd", "Add connection", "add", "A SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server",
+    auto add = MakeActionButton("dbaAdd", Tr("Add connection"), "add",
+                                Tr("A SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server"),
                                 ButtonRole::Primary);
     add->SetOnClick([this]() { AddConnection(); });
     bar->AddChild(add);
 
-    editButton_ = MakeActionButton("dbaEdit", "Edit", "edit", "Change the selected connection");
+    editButton_ = MakeActionButton("dbaEdit", Tr("Edit"), "edit", Tr("Change the selected connection"));
     editButton_->SetOnClick([this]() { EditConnection(); });
     bar->AddChild(editButton_);
 
-    removeButton_ = MakeActionButton("dbaRemove", "Remove", "delete",
-                                     "Take the selected connection off the list; the database is not touched",
+    removeButton_ = MakeActionButton("dbaRemove", Tr("Remove"), "delete",
+                                     Tr("Take the selected connection off the list; the database is not touched"),
                                      ButtonRole::Danger);
     removeButton_->SetOnClick([this]() { RemoveConnection(); });
     bar->AddChild(removeButton_);
 
-    auto relay = MakeActionButton("dbaRelay", "Relay", "relay",
-                                  "The connections an UltraDBAdmin relay offers you - the databases behind it, "
-                                  "with passwords that stay there");
+    auto relay = MakeActionButton("dbaRelay", Tr("Relay"), "relay",
+                                  Tr("The connections an UltraDBAdmin relay offers you - the databases behind it, "
+                                     "with passwords that stay there"));
     relay->SetOnClick([this]() { ConnectRelay(); });
     bar->AddChild(relay);
 #if defined(ULTRADBADMIN_WEB)
@@ -324,8 +344,8 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildToolbar() {
     editButton_->SetVisible(false);
 #endif
 
-    auto refresh = MakeActionButton("dbaRefresh", "Refresh", "refresh",
-                                    "Read the selected connection's schemas and tables again");
+    auto refresh = MakeActionButton("dbaRefresh", Tr("Refresh"), "refresh",
+                                    Tr("Read the selected connection's schemas and tables again"));
     refresh->SetOnClick([this]() { RefreshSelected(); });
     bar->AddChild(refresh);
     bar->AddChild(MakeBarDivider("dbaStatusDivider"));
@@ -338,17 +358,21 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildToolbar() {
 std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildTreePane() {
     auto pane = CreateContainer("dbaTreePane", 0, 0, 0, 0);
     MakePlainColumn(pane);
-    MakeCard(*pane);
+    MakeCard(pane);
     pane->SetPadding(6.0f);
-    auto heading = CreateLabel("dbaTreeHeading", 0, 0, 0, 22, "CONNECTIONS");
+    auto heading = CreateLabel("dbaTreeHeading", 0, 0, 0, 22, Tr("CONNECTIONS"));
     heading->SetFontSize(10.5f);
     heading->SetFontWeight(FontWeight::Bold);
-    heading->SetTextColor(StatusColor());
+    MessageInk(heading);
     heading->SetMargin(2.0f, 6.0f, 0.0f, 6.0f);
     heading->layoutItem.SetFlexShrink(0);
     pane->AddChild(heading);
     tree_ = std::make_shared<UltraCanvasTreeView>("dbaTree");
-    StyleTree(*tree_);
+    StyleTree(tree_);
+    UltraCanvasThemeFollow::Style(tree_, "rows", [](UltraCanvasTreeView& tree, const UltraCanvasTheme& theme) {
+        RecolourRows(tree.GetRootNode(), theme.roles.danger);
+        tree.RequestRedraw();
+    });
     tree_->SetSelectionMode(TreeSelectionMode::Single);
     // A connection is opened only when it is expanded: the children are read
     // then, from the placeholder each unread node carries.
@@ -368,11 +392,11 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildBrowsePage() {
     auto bar = MakeToolbar("dbaBrowseBar");
 
     // Icons alone: the pair reads as a pager beside the row range.
-    prevButton_ = MakeActionButton("dbaPrev", "", "previous", "The page before");
+    prevButton_ = MakeActionButton("dbaPrev", "", "previous", Tr("The page before"));
     prevButton_->SetOnClick([this]() { if (pageIndex_ > 0) LoadPage(pageIndex_ - 1); });
     bar->AddChild(prevButton_);
 
-    nextButton_ = MakeActionButton("dbaNext", "", "next", "The page after");
+    nextButton_ = MakeActionButton("dbaNext", "", "next", Tr("The page after"));
     nextButton_->SetOnClick([this]() { LoadPage(pageIndex_ + 1); });
     bar->AddChild(nextButton_);
 
@@ -383,18 +407,18 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildBrowsePage() {
     browseNote_ = MakeBarStatus("dbaBrowseNote");
     bar->AddChild(browseNote_);
 
-    importButton_ = MakeActionButton("dbaImport", "Import", "import",
-                                     "Put the rows of a CSV file or a workbook into this table, all or none");
+    importButton_ = MakeActionButton("dbaImport", Tr("Import"), "import",
+                                     Tr("Put the rows of a CSV file or a workbook into this table, all or none"));
     importButton_->SetOnClick([this]() { ImportIntoTable(); });
     bar->AddChild(importButton_);
 
-    exportButton_ = MakeActionButton("dbaExport", "Export", "export",
-                                     "Write every row of this table or view to a file: CSV, TSV, JSON, SQL or a workbook");
+    exportButton_ = MakeActionButton("dbaExport", Tr("Export"), "export",
+                                     Tr("Write every row of this table or view to a file: CSV, TSV, JSON, SQL or a workbook"));
     exportButton_->SetOnClick([this]() { ExportRows(ExportSource::Table); });
     bar->AddChild(exportButton_);
     bar->AddChild(MakeBarDivider("dbaBrowseDivider"));
 
-    reloadButton_ = MakeActionButton("dbaReload", "Reload", "refresh", "Read this page and the row count again");
+    reloadButton_ = MakeActionButton("dbaReload", Tr("Reload"), "refresh", Tr("Read this page and the row count again"));
     reloadButton_->SetOnClick([this]() {
         if (!pager_) return;
         LoadPage(pageIndex_);
@@ -430,13 +454,15 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildBrowsePage() {
     // The cell editor: a text field laid over the cell being edited, out of
     // the page's flow, hidden until a double-click places it.
     cellEditor_ = CreateTextInput("dbaCellEditor", 0, 0, 100, 24);
-    TextInputStyle editorStyle = TextInputStyle::FromTheme(UltraCanvasTheme::Current(), cellEditor_->GetStyle());
-    editorStyle.borderColor = editorStyle.focusBorderColor = UltraCanvasTheme::Current().roles.accent;
-    editorStyle.borderWidth = 2;
-    editorStyle.borderRadius = 2;
-    editorStyle.paddingLeft = editorStyle.paddingRight = 4;
-    editorStyle.paddingTop = editorStyle.paddingBottom = 1;
-    cellEditor_->SetStyle(editorStyle);
+    UltraCanvasThemeFollow::Style(cellEditor_, "style", [](UltraCanvasTextInput& editor, const UltraCanvasTheme& theme) {
+        TextInputStyle editorStyle = TextInputStyle::FromTheme(theme, editor.GetStyle());
+        editorStyle.borderColor = editorStyle.focusBorderColor = theme.roles.accent;
+        editorStyle.borderWidth = 2;
+        editorStyle.borderRadius = 2;
+        editorStyle.paddingLeft = editorStyle.paddingRight = 4;
+        editorStyle.paddingTop = editorStyle.paddingBottom = 1;
+        editor.SetStyle(editorStyle);
+    });
     cellEditor_->SetShowValidationState(false);
     cellEditor_->onEnterPressed = [this](const std::string&) { FinishCellEdit(true); return true; };
     cellEditor_->onEscapePressed = [this]() { FinishCellEdit(false); return true; };
@@ -451,15 +477,15 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildBrowsePage() {
 
 std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildFilterBar() {
     auto bar = MakeToolbar("dbaFilterBar");
-    auto label = CreateLabel("dbaFilterLabel", 0, 0, 0, 24, "Filter");
-    label->SetTextColor(StatusColor());
+    auto label = CreateLabel("dbaFilterLabel", 0, 0, 0, 24, Tr("Filter"));
+    MessageInk(label);
     label->layoutItem.SetFlexShrink(0);
     bar->AddChild(label);
 
     filterColumn_ = CreateDropdown("dbaFilterColumn", 0, 0, 150, kControlHeight);
     filterColumn_->layoutItem.SetFlexShrink(0);
     filterColumn_->SetFollowTheme(true);
-    filterColumn_->SetTooltip("The column to filter on: one filter per column, all of them must hold");
+    filterColumn_->SetTooltip(Tr("The column to filter on: one filter per column, all of them must hold"));
     filterColumn_->onSelectionChanged = [this](int index, const DropdownItem&) { ShowFilterOf(index); };
     bar->AddChild(filterColumn_);
 
@@ -475,21 +501,21 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildFilterBar() {
     filterValue_->layoutItem.SetFlexShrink(0);
     filterValue_->SetFollowTheme(true);
     filterValue_->SetShowValidationState(false);
-    filterValue_->SetPlaceholder("value");
-    filterValue_->SetTooltip("Compared as the column's type: 100 with a number, 2026-01-31 with a date");
+    filterValue_->SetPlaceholder(Tr("value"));
+    filterValue_->SetTooltip(Tr("Compared as the column's type: 100 with a number, 2026-01-31 with a date"));
     filterValue_->onEnterPressed = [this](const std::string&) { ApplyFilter(); return true; };
     bar->AddChild(filterValue_);
 
-    filterApplyButton_ = MakeActionButton("dbaFilterApply", "Filter", "filter",
-                                          "Show only the rows this comparison holds for (Enter)");
+    filterApplyButton_ = MakeActionButton("dbaFilterApply", TrC("button", "Filter"), "filter",
+                                          Tr("Show only the rows this comparison holds for (Enter)"));
     filterApplyButton_->SetOnClick([this]() { ApplyFilter(); });
     bar->AddChild(filterApplyButton_);
 
-    filterRemoveButton_ = MakeActionButton("dbaFilterRemove", "", "clear", "Drop the chosen column's filter");
+    filterRemoveButton_ = MakeActionButton("dbaFilterRemove", "", "clear", Tr("Drop the chosen column's filter"));
     filterRemoveButton_->SetOnClick([this]() { RemoveFilter(); });
     bar->AddChild(filterRemoveButton_);
 
-    filterClearButton_ = MakeActionButton("dbaFilterClear", "Clear", "", "Drop every filter: all rows again");
+    filterClearButton_ = MakeActionButton("dbaFilterClear", Tr("Clear"), "", Tr("Drop every filter: all rows again"));
     filterClearButton_->SetOnClick([this]() { ClearFilters(); });
     bar->AddChild(filterClearButton_);
 
@@ -501,32 +527,32 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildFilterBar() {
 std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildEditBar() {
     auto bar = MakeToolbar("dbaEditBar");
 
-    addRowButton_ = MakeActionButton("dbaAddRow", "Add row", "add", "Stage a new row");
+    addRowButton_ = MakeActionButton("dbaAddRow", Tr("Add row"), "add", Tr("Stage a new row"));
     addRowButton_->SetOnClick([this]() { AddRow(); });
     bar->AddChild(addRowButton_);
 
-    editRowButton_ = MakeActionButton("dbaEditRow", "Edit row", "edit",
-                                      "Stage changes to the selected row (or double-click it)");
+    editRowButton_ = MakeActionButton("dbaEditRow", Tr("Edit row"), "edit",
+                                      Tr("Stage changes to the selected row (or double-click it)"));
     editRowButton_->SetOnClick([this]() { EditRow(SelectedBrowseRow()); });
     bar->AddChild(editRowButton_);
 
-    deleteRowButton_ = MakeActionButton("dbaDeleteRow", "Delete row", "delete",
-                                        "Stage the deletion of the selected row", ButtonRole::Danger);
+    deleteRowButton_ = MakeActionButton("dbaDeleteRow", Tr("Delete row"), "delete",
+                                        Tr("Stage the deletion of the selected row"), ButtonRole::Danger);
     deleteRowButton_->SetOnClick([this]() { DeleteSelectedRow(); });
     bar->AddChild(deleteRowButton_);
 
     pendingLabel_ = MakeBarStatus("dbaPending");
     bar->AddChild(pendingLabel_);
 
-    previewButton_ = MakeActionButton("dbaPreview", "Preview SQL", "preview", "The statements Commit will run");
+    previewButton_ = MakeActionButton("dbaPreview", Tr("Preview SQL"), "preview", Tr("The statements Commit will run"));
     previewButton_->SetOnClick([this]() { PreviewChanges(); });
     bar->AddChild(previewButton_);
 
-    revertButton_ = MakeActionButton("dbaRevert", "Revert", "revert", "Drop every staged change");
+    revertButton_ = MakeActionButton("dbaRevert", Tr("Revert"), "revert", Tr("Drop every staged change"));
     revertButton_->SetOnClick([this]() { RevertChanges(); });
     bar->AddChild(revertButton_);
 
-    commitButton_ = MakeActionButton("dbaCommit", "Commit", "apply", "Write every staged change, in one transaction",
+    commitButton_ = MakeActionButton("dbaCommit", Tr("Commit"), "apply", Tr("Write every staged change, in one transaction"),
                                      ButtonRole::Primary);
     commitButton_->SetOnClick([this]() { CommitChanges(); });
     bar->AddChild(commitButton_);
@@ -539,23 +565,23 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildStructurePage() {
     structureInfo_ = MakeBarStatus("dbaStructureInfo");
     infoBar->AddChild(structureInfo_);
 
-    renameTableButton_ = MakeActionButton("dbaRenameTable", "Rename table", "rename", "Stage a new name for the table");
+    renameTableButton_ = MakeActionButton("dbaRenameTable", Tr("Rename table"), "rename", Tr("Stage a new name for the table"));
     renameTableButton_->SetOnClick([this]() { RenameTable(); });
     infoBar->AddChild(renameTableButton_);
     infoBar->AddChild(MakeBarDivider("dbaStructureDivider"));
 
-    structurePreviewButton_ = MakeActionButton("dbaStructurePreview", "Preview SQL", "preview",
-                                               "The statements Apply will run");
+    structurePreviewButton_ = MakeActionButton("dbaStructurePreview", Tr("Preview SQL"), "preview",
+                                               Tr("The statements Apply will run"));
     structurePreviewButton_->SetOnClick([this]() { PreviewStructure(); });
     infoBar->AddChild(structurePreviewButton_);
 
-    structureRevertButton_ = MakeActionButton("dbaStructureRevert", "Revert", "revert",
-                                              "Drop every staged structure change");
+    structureRevertButton_ = MakeActionButton("dbaStructureRevert", Tr("Revert"), "revert",
+                                              Tr("Drop every staged structure change"));
     structureRevertButton_->SetOnClick([this]() { RevertStructure(); });
     infoBar->AddChild(structureRevertButton_);
 
-    structureApplyButton_ = MakeActionButton("dbaStructureApply", "Apply", "apply",
-                                             "Change the table: every staged change, in one transaction",
+    structureApplyButton_ = MakeActionButton("dbaStructureApply", Tr("Apply"), "apply",
+                                             Tr("Change the table: every staged change, in one transaction"),
                                              ButtonRole::Primary);
     structureApplyButton_->SetOnClick([this]() { ApplyStructure(); });
     infoBar->AddChild(structureApplyButton_);
@@ -568,7 +594,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildStructurePage() {
 
     auto split = CreateVerticalSplitPane("dbaStructureSplit", 0, 0, 0, 0);
     split->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
-    split->SetSplitPaneStyle(PaneStyle());
+    StylePanes(split);
     auto columnsPane     = split->AddPane(3.0);
     auto constraintsPane = split->AddPane(2.0);
     auto definitionPane  = split->AddPane(1.5);
@@ -591,7 +617,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildStructurePage() {
 
     definitionArea_ = std::make_shared<UltraCanvasTextArea>("dbaDefinition");
     definitionArea_->ApplyCodeStyle("SQL");
-    definitionArea_->SetBorders(1.0f, UltraCanvasTheme::Current().roles.line, 6.0f);
+    FrameLine(definitionArea_);
     definitionArea_->SetReadOnly(true);
     definitionArea_->SetWordWrap(true);
     FillWith(definitionPane, definitionArea_);
@@ -603,31 +629,31 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildStructurePage() {
 std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildStructureBar() {
     auto bar = MakeToolbar("dbaStructureBar");
 
-    addColumnButton_ = MakeActionButton("dbaAddColumn", "Add column", "add", "Stage a new column");
+    addColumnButton_ = MakeActionButton("dbaAddColumn", Tr("Add column"), "add", Tr("Stage a new column"));
     addColumnButton_->SetOnClick([this]() { AddColumn(); });
     bar->AddChild(addColumnButton_);
 
-    editColumnButton_ = MakeActionButton("dbaEditColumn", "Edit column", "edit",
-                                         "Stage a new name, type, NOT NULL or default for the selected column "
-                                         "(or double-click it)");
+    editColumnButton_ = MakeActionButton("dbaEditColumn", Tr("Edit column"), "edit",
+                                         Tr("Stage a new name, type, NOT NULL or default for the selected column "
+                                            "(or double-click it)"));
     editColumnButton_->SetOnClick([this]() { EditColumn(SelectedColumn()); });
     bar->AddChild(editColumnButton_);
 
-    dropColumnButton_ = MakeActionButton("dbaDropColumn", "Drop column", "delete",
-                                         "Stage dropping the selected column, with its data; on a column "
-                                         "already to be dropped, keep it after all",
+    dropColumnButton_ = MakeActionButton("dbaDropColumn", Tr("Drop column"), "delete",
+                                         Tr("Stage dropping the selected column, with its data; on a column "
+                                            "already to be dropped, keep it after all"),
                                          ButtonRole::Danger);
     dropColumnButton_->SetOnClick([this]() { DropSelectedColumn(); });
     bar->AddChild(dropColumnButton_);
     bar->AddChild(MakeBarDivider("dbaIndexDivider"));
 
-    addIndexButton_ = MakeActionButton("dbaAddIndex", "Add index", "key",
-                                       "Stage a new index, on the selected column to begin with");
+    addIndexButton_ = MakeActionButton("dbaAddIndex", Tr("Add index"), "key",
+                                       Tr("Stage a new index, on the selected column to begin with"));
     addIndexButton_->SetOnClick([this]() { AddIndex(); });
     bar->AddChild(addIndexButton_);
 
-    dropIndexButton_ = MakeActionButton("dbaDropIndex", "Drop index", "delete",
-                                        "Stage dropping the index selected in the list of keys and indexes",
+    dropIndexButton_ = MakeActionButton("dbaDropIndex", Tr("Drop index"), "delete",
+                                        Tr("Stage dropping the index selected in the list of keys and indexes"),
                                         ButtonRole::Danger);
     dropIndexButton_->SetOnClick([this]() { DropSelectedIndex(); });
     bar->AddChild(dropIndexButton_);
@@ -641,47 +667,47 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildSqlPage() {
     auto page = MakeTabPage("dbaSqlPage");
     auto bar = MakeToolbar("dbaSqlBar");
 
-    runButton_ = MakeActionButton("dbaRun", "Run", "run",
-                                  "Run the selected text, or the whole script (Ctrl+Enter)", ButtonRole::Primary);
+    runButton_ = MakeActionButton("dbaRun", Tr("Run"), "run",
+                                  Tr("Run the selected text, or the whole script (Ctrl+Enter)"), ButtonRole::Primary);
     runButton_->SetOnClick([this]() { RunSql(); });
     bar->AddChild(runButton_);
 
     runStatementButton_ = MakeActionButton("dbaRunStatement", "", "run-statement",
-                                           "Run the statement under the caret, alone (Ctrl+Shift+Enter)");
+                                           Tr("Run the statement under the caret, alone (Ctrl+Shift+Enter)"));
     runStatementButton_->SetOnClick([this]() { RunSql(RunScope::Statement); });
     bar->AddChild(runStatementButton_);
 
-    explainButton_ = MakeActionButton("dbaExplain", "Explain", "explain",
-                                      "How the database would run the selection, or the statement under the caret: "
-                                      "its plan, not its rows (EXPLAIN; never ANALYZE, which would run it)");
+    explainButton_ = MakeActionButton("dbaExplain", Tr("Explain"), "explain",
+                                      Tr("How the database would run the selection, or the statement under the caret: "
+                                         "its plan, not its rows (EXPLAIN; never ANALYZE, which would run it)"));
     explainButton_->SetOnClick([this]() { RunSql(RunScope::Explain); });
     bar->AddChild(explainButton_);
 
-    stopButton_ = MakeActionButton("dbaStop", "Stop", "stop", "Cancel the running statement", ButtonRole::Danger);
+    stopButton_ = MakeActionButton("dbaStop", Tr("Stop"), "stop", Tr("Cancel the running statement"), ButtonRole::Danger);
     stopButton_->SetOnClick([this]() { StopSql(); });
     bar->AddChild(stopButton_);
     bar->AddChild(MakeBarDivider("dbaSqlFileDivider"));
 
     importSqlButton_ = MakeActionButton("dbaImportSql", "", "import",
-                                        "Import SQL: run a SQL file (.sql, or .sql.gz) on the connection picked in the tree");
+                                        Tr("Import SQL: run a SQL file (.sql, or .sql.gz) on the connection picked in the tree"));
     importSqlButton_->SetOnClick([this]() { ImportSql(); });
     bar->AddChild(importSqlButton_);
 
     exportRowsButton_ = MakeActionButton("dbaExportRows", "", "export",
-                                         "Export rows: write the rows shown below to a file - CSV, TSV, JSON, SQL or a workbook");
+                                         Tr("Export rows: write the rows shown below to a file - CSV, TSV, JSON, SQL or a workbook"));
     exportRowsButton_->SetOnClick([this]() { ExportRows(ExportSource::Result); });
     bar->AddChild(exportRowsButton_);
     bar->AddChild(MakeBarDivider("dbaSqlHistoryDivider"));
 
-    snippetsButton_ = MakeActionButton("dbaSnippets", "Snippets", "snippet",
-                                       "Saved SQL: put one in the editor, or keep the editor's under a name");
+    snippetsButton_ = MakeActionButton("dbaSnippets", Tr("Snippets"), "snippet",
+                                       Tr("Saved SQL: put one in the editor, or keep the editor's under a name"));
     snippetsButton_->SetOnClick([this]() { ShowSnippetsMenu(); });
     bar->AddChild(snippetsButton_);
 
     historyDropdown_ = CreateDropdown("dbaHistory", 0, 0, 180, kControlHeight);
     historyDropdown_->layoutItem.SetFlexShrink(0);
     historyDropdown_->SetFollowTheme(true);
-    historyDropdown_->SetTooltip("Scripts run on this connection, newest first: pick one to put it back in the editor");
+    historyDropdown_->SetTooltip(Tr("Scripts run on this connection, newest first: pick one to put it back in the editor"));
     historyDropdown_->onSelectionChanged = [this](int index, const DropdownItem&) {
         if (index >= 0 && static_cast<size_t>(index) < historyShown_.size())
             sqlEditor_->SetText(historyShown_[static_cast<size_t>(index)]);
@@ -696,7 +722,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildSqlPage() {
 
     auto split = CreateVerticalSplitPane("dbaSqlSplit", 0, 0, 0, 0);
     split->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
-    split->SetSplitPaneStyle(PaneStyle());
+    StylePanes(split);
     auto editorPane  = split->AddPane(2.0);
     auto resultsPane = split->AddPane(3.0);
     split->SetPaneMinSize(0, 80);
@@ -706,7 +732,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildSqlPage() {
 
     sqlEditor_ = std::make_shared<UltraCanvasTextArea>("dbaSqlEditor");
     sqlEditor_->ApplyCodeStyle("SQL");
-    sqlEditor_->SetBorders(1.0f, UltraCanvasTheme::Current().roles.line, 6.0f);
+    FrameLine(sqlEditor_);
     sqlEditor_->onBeforeKeyDown = [this](const UCEvent& event) {
         const bool enter = event.virtualKey == UCKeys::Return || event.virtualKey == UCKeys::NumPadEnter;
         if (enter && (event.ctrl || event.meta)) {
@@ -733,7 +759,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildSqlPage() {
 
     auto results = CreateHorizontalSplitPane("dbaResultsSplit", 0, 0, 0, 0);
     results->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
-    results->SetSplitPaneStyle(PaneStyle());
+    StylePanes(results);
     auto statementPane = results->AddPane(1.0);
     auto rowsPane      = results->AddPane(2.0);
     results->SetPaneFixedSize(0, kStatementWidth);
@@ -855,7 +881,7 @@ void DbAdminWindow::CancelBrowseQueries() {
 void DbAdminWindow::SetStatus(const std::string& text, bool error) {
     if (!statusLabel_) return;
     statusLabel_->SetText(OneLine(text));
-    statusLabel_->SetTextColor(error ? ErrorColor() : StatusColor());
+    MessageInk(statusLabel_, error);
     statusLabel_->SetTooltip(text);
 }
 
@@ -888,8 +914,8 @@ void DbAdminWindow::RebuildTree() {
 void DbAdminWindow::AddConnectionNode(const ConnectionSpec& spec) {
     const std::string id = "c/" + spec.id;
     TreeNodeData data(id, spec.name);
-    data.tooltip = Describe(spec) + (spec.readOnly ? "\nread only" : "") +
-                   (spec.production ? "\nPRODUCTION" : "");
+    data.tooltip = Describe(spec) + (spec.readOnly ? "\n" + Tr("read only") : std::string()) +
+                   (spec.production ? "\n" + Tr("PRODUCTION") : std::string());
     if (spec.production) data.textColor = ErrorColor();
     data.leftIcon = TreeNodeIcon(IconPath(spec.production ? "node-connection-production" : "node-connection"));
     tree_->AddNode("root", data);
@@ -943,7 +969,7 @@ void DbAdminWindow::LoadChildren(const std::string& nodeId) {
     // connection's own does not hold up the tree.
     const std::string connection = BrowseName(*spec);
     if (ref->kind == NodeRef::Kind::Connection) {
-        SetStatus("Connecting to " + spec->name + "…");
+        SetStatus(TrF("Connecting to {0}…", spec->name));
         auto schemas = std::make_shared<std::vector<std::string>>();
         RunOnSession(
             connection,
@@ -974,7 +1000,7 @@ void DbAdminWindow::ShowLoadError(const std::string& nodeId, const UltraDbResult
     // The placeholder stays, saying what went wrong; collapsing and expanding
     // the node tries again.
     if (TreeNode* placeholder = tree_->FindNode(nodeId + "/" + kPlaceholderText)) {
-        placeholder->data.text = "Could not read: " + CellText(UltraDbValue(result.message), 80);
+        placeholder->data.text = TrF("Could not read: {0}", CellText(UltraDbValue(result.message), 80));
         placeholder->data.tooltip = result.message;
         placeholder->data.textColor = ErrorColor();
         placeholder->data.visible = true;
@@ -993,11 +1019,11 @@ void DbAdminWindow::TrustHostKey(const std::string& nodeId, const std::string& f
     // As ssh asks on a first connection: the user compares the key with the
     // one the bastion's administrator gave them, and only then trusts it.
     UltraCanvasDialogManager::ShowConfirmation(
-        spec->name + " reaches its database through " + spec->sshHost +
-            ", whose host key is not known yet:\n\n" + fingerprint +
+        TrF("{0} reaches its database through {1}, whose host key is not known yet:\n\n{2}"
             "\n\nTrust it only if it is the key the bastion's administrator gave you (ssh-keygen -l on the "
             "bastion shows it). Once trusted, a bastion that presents another key is refused.",
-        "Trust the SSH host key",
+            spec->name, spec->sshHost, fingerprint),
+        Tr("Trust the SSH host key"),
         [this, id, fingerprint, nodeId](bool confirmed) {
             if (!confirmed) return;
             const ConnectionSpec* current = store_.Find(id);
@@ -1006,11 +1032,11 @@ void DbAdminWindow::TrustHostKey(const std::string& nodeId, const std::string& f
             trusted.sshHostKey = fingerprint;
             std::string error;
             if (store_.Put(trusted, ConnectionStore::SecretChanges(), error).empty()) {
-                SetStatus("The host key could not be kept: " + error, true);
+                SetStatus(TrF("The host key could not be kept: {0}", error), true);
                 return;
             }
             store_.Register(trusted);
-            SetStatus("Trusted " + trusted.sshHost + "'s host key; connecting again…");
+            SetStatus(TrF("Trusted {0}'s host key; connecting again…", trusted.sshHost));
             if (tree_->FindNode(nodeId)) LoadChildren(nodeId);
         });
 }
@@ -1042,14 +1068,15 @@ void DbAdminWindow::ApplySchemas(const std::string& nodeId, const UltraDbResult&
     }
     if (schemas.empty()) {
         const std::string id = nodeId + "/" + std::to_string(++nextNodeId_);
-        TreeNodeData none(id, "No schemas");
-        none.textColor = StatusColor();
+        TreeNodeData none(id, Tr("No schemas"));
+        none.dimmed = true;
         tree_->AddNode(nodeId, none);
     }
     const ConnectionSpec* spec = store_.Find(parent.connectionId);
-    SetStatus((spec ? spec->name : std::string("Connection")) + ": " + std::to_string(schemas.size()) +
-              (spec && spec->IsMongo() ? (schemas.size() == 1 ? " database." : " databases.")
-                                       : (schemas.size() == 1 ? " schema." : " schemas.")));
+    const std::string where = spec ? spec->name : Tr("Connection");
+    const auto count = static_cast<long long>(schemas.size());
+    SetStatus(spec && spec->IsMongo() ? TrF(TrN("{0}: {n} database.", "{0}: {n} databases.", count), where)
+                                      : TrF(TrN("{0}: {n} schema.", "{0}: {n} schemas.", count), where));
     // A SQLite file is one schema, "main": open it straight away.
     if (schemas.size() == 1) {
         if (TreeNode* node = tree_->FindNode(only)) tree_->ExpandNode(node);
@@ -1085,8 +1112,8 @@ void DbAdminWindow::ApplyObjects(const std::string& nodeId, const UltraDbResult&
     }
     if (objects.empty()) {
         const std::string id = nodeId + "/" + std::to_string(++nextNodeId_);
-        TreeNodeData none(id, "Empty");
-        none.textColor = StatusColor();
+        TreeNodeData none(id, Tr("Empty"));
+        none.dimmed = true;
         tree_->AddNode(nodeId, none);
     }
     tree_->RequestRedraw();
@@ -1145,12 +1172,12 @@ void DbAdminWindow::ConnectWithToken(const std::string& url, const std::string& 
         return [this, result, offered, url, token, done]() {
             if (!result) {
                 done(result.code == UltraDbResultCode::CredentialsUnavailable
-                         ? std::string("The relay does not know this token, or the sign-in has run out.")
-                         : "Not connected: " + OneLine(result.message));
+                         ? Tr("The relay does not know this token, or the sign-in has run out.")
+                         : TrF("Not connected: {0}", OneLine(result.message)));
                 return;
             }
             if (offered.empty()) {
-                done("The relay offers you no connection.");
+                done(Tr("The relay offers you no connection."));
                 return;
             }
             relayUrl_ = url;
@@ -1166,19 +1193,19 @@ void DbAdminWindow::SignInToRelay(const std::string& url, std::function<void(con
         const UltraDbResult asked = UltraDb_RelaySignInOffer(url, label);
         return [this, url, done, asked, label]() {
             if (!asked) {
-                done("Not connected: " + OneLine(asked.message));
+                done(TrF("Not connected: {0}", OneLine(asked.message)));
                 return;
             }
             if (label.empty()) {
-                done("This relay takes tokens only: ask its administrator for one.");
+                done(Tr("This relay takes tokens only: ask its administrator for one."));
                 return;
             }
 #if defined(ULTRADBADMIN_WEB)
             // The page leaves for the relay's sign-in and comes back with a ticket (Show).
-            SetStatus("Signing in with " + label + "…");
+            SetStatus(TrF("Signing in with {0}…", label));
             StartRelaySignIn(url);
 #else
-            SetStatus("Signing in with " + label + " in your web browser…");
+            SetStatus(TrF("Signing in with {0} in your web browser…", label));
             // Not on the window's worker: the wait for the browser can take
             // minutes, and the tree's and Browse's queries go on meanwhile.
             std::weak_ptr<char> alive = alive_;
@@ -1193,7 +1220,7 @@ void DbAdminWindow::SignInToRelay(const std::string& url, std::function<void(con
                 if (probe != UltraNetInvalidHandle) UltraNet_SocketClose(probe);
                 std::string failed, ticket;
                 if (!bound) {
-                    failed = "No free port on this computer for the sign-in's return.";
+                    failed = Tr("No free port on this computer for the sign-in's return.");
                 } else {
                     const std::string back = "http://127.0.0.1:" + std::to_string(local.port) + "/relay-signin";
                     const std::string state = UltraNet_OAuth2GenerateState();
@@ -1208,11 +1235,12 @@ void DbAdminWindow::SignInToRelay(const std::string& url, std::function<void(con
                     const UltraNetResult waited = UltraNet_OAuth2WaitForCallback(
                         back, result, 300000,
                         "<!doctype html><meta charset=\"utf-8\"><body style=\"font-family:sans-serif;margin:3em\">"
-                        "<h1>Signed in</h1><p>UltraDBAdmin has your sign-in. You can close this tab.</p></body>",
+                        "<h1>" + Tr("Signed in") + "</h1><p>" + Tr("UltraDBAdmin has your sign-in. You can close this tab.") +
+                        "</p></body>",
                         [alive]() { return alive.expired(); });
-                    if (!waited) failed = "Not signed in: " + OneLine(waited.message);
-                    else if (!result.error.empty()) failed = "Not signed in: " + result.error;
-                    else if (result.state != state || result.code.empty()) failed = "The sign-in came back for someone else.";
+                    if (!waited) failed = TrF("Not signed in: {0}", OneLine(waited.message));
+                    else if (!result.error.empty()) failed = TrF("Not signed in: {0}", result.error);
+                    else if (result.state != state || result.code.empty()) failed = Tr("The sign-in came back for someone else.");
                     else ticket = result.code;
                 }
                 auto* app = UltraCanvasApplicationBase::GetCurrent();
@@ -1246,20 +1274,22 @@ void DbAdminWindow::AddRelayConnections(const std::string& url, const std::strin
         const std::string id = store_.Put(spec, token, false, error);
         const ConnectionSpec* stored = id.empty() ? nullptr : store_.Find(id);
         if (!stored) {
-            SetStatus("Not added: " + error, true);
+            SetStatus(TrF("Not added: {0}", error), true);
             continue;
         }
         store_.Register(*stored);
         ++added;
     }
     RebuildTree();
-    SetStatus(std::to_string(added) + (added == 1 ? " connection" : " connections") + " from the relay at " + url +
-              ". Expand one to see its tables.");
+    SetStatus(TrF(TrN("{n} connection from the relay at {0}. Expand one to see its tables.",
+                      "{n} connections from the relay at {0}. Expand one to see its tables.",
+                      static_cast<long long>(added)),
+                  url));
 }
 
 void DbAdminWindow::EditConnection() {
     const ConnectionSpec* spec = SelectedConnection();
-    if (!spec) { SetStatus("Select a connection in the tree to edit it."); return; }
+    if (!spec) { SetStatus(Tr("Select a connection in the tree to edit it.")); return; }
     // A relay's connections are the relay's: signing in again brings them up to date.
     if (spec->IsRelay()) { ConnectRelay(); return; }
     ShowConnectionDialog(window_.get(), spec,
@@ -1288,18 +1318,21 @@ std::string DbAdminWindow::SaveConnection(const ConnectionSpec& spec, const Conn
         for (const auto& tab : openTabs_)
             if (tab.ref.connectionId == spec.id) staged += StagedChanges(tab);
         if (staged > 0)
-            return "Commit or revert the " + std::to_string(staged) + (staged == 1 ? " change" : " changes") +
-                   " staged to its tables first: they were read through the connection as it is now.";
+            return TrN("Commit or revert the {n} change staged to its tables first: they were read through the "
+                       "connection as it is now.",
+                       "Commit or revert the {n} changes staged to its tables first: they were read through the "
+                       "connection as it is now.",
+                       static_cast<long long>(staged));
     }
     std::string error;
     const std::string id = store_.Put(spec, secrets, error);
-    if (id.empty()) return "Not saved: " + error;
+    if (id.empty()) return TrF("Not saved: {0}", error);
     const ConnectionSpec saved = *store_.Find(id);
     if (sessionChanges) CloseTabsOf(id);
     // New settings take effect with the next query; a script or page still
     // running finishes on the old ones.
     const UltraDbResult registered = store_.Register(saved);
-    if (!registered) return "Saved, but it cannot be opened: " + registered.message;
+    if (!registered) return TrF("Saved, but it cannot be opened: {0}", registered.message);
     RebuildTree();
     if (TreeNode* node = tree_->FindNode("c/" + id)) {
         tree_->SelectNode(node);
@@ -1307,37 +1340,38 @@ std::string DbAdminWindow::SaveConnection(const ConnectionSpec& spec, const Conn
     }
     UpdateSqlBar();
     UpdateEditBar();               // auto-commit, read only: the bar says what holds now
-    SetStatus(saved.name + (edited ? " saved."
-                                    : saved.IsMongo() ? " added. Expand it to see its databases and collections."
-                                                      : " added. Expand it to see its tables."));
+    SetStatus(edited             ? TrF("{0} saved.", saved.name)
+              : saved.IsMongo() ? TrF("{0} added. Expand it to see its databases and collections.", saved.name)
+                                : TrF("{0} added. Expand it to see its tables.", saved.name));
     return std::string();
 }
 
 void DbAdminWindow::RemoveConnection() {
     const ConnectionSpec* spec = SelectedConnection();
-    if (!spec) { SetStatus("Select a connection in the tree to remove it."); return; }
+    if (!spec) { SetStatus(Tr("Select a connection in the tree to remove it.")); return; }
     const std::string id = spec->id;
     const std::string name = spec->name;
     UltraCanvasDialogManager::ShowConfirmation(
-        "Remove \"" + name + "\" from the list?\n\nThe database itself is not touched. A password "
-        "stored for it is deleted from the vault.",
-        "Remove connection",
+        TrF("Remove \"{0}\" from the list?\n\nThe database itself is not touched. A password "
+            "stored for it is deleted from the vault.",
+            name),
+        Tr("Remove connection"),
         [this, id, name](bool confirmed) {
             if (!confirmed) return;
             auto runner = runners_.find(id);
             if (runner != runners_.end()) {
                 if (runner->second->IsRunning()) {
-                    SetStatus("A script is still running on " + name + ": stop it first.", true);
+                    SetStatus(TrF("A script is still running on {0}: stop it first.", name), true);
                     return;
                 }
                 runners_.erase(runner);
             }
             CloseTabsOf(id);
             std::string error;
-            if (!store_.Remove(id, error)) { SetStatus("Not removed: " + error, true); return; }
+            if (!store_.Remove(id, error)) { SetStatus(TrF("Not removed: {0}", error), true); return; }
             RebuildTree();
             UpdateSqlBar();
-            SetStatus(name + " removed.");
+            SetStatus(TrF("{0} removed.", name));
         },
         window_.get());
 }
@@ -1345,7 +1379,7 @@ void DbAdminWindow::RemoveConnection() {
 void DbAdminWindow::RefreshSelected() {
     completionCatalogs_.clear();          // tables may have come or gone
     const NodeRef* ref = RefOf(selectedNode_);
-    if (!ref) { SetStatus("Select a connection or schema to read it again."); return; }
+    if (!ref) { SetStatus(Tr("Select a connection or schema to read it again.")); return; }
     // An object row refreshes its schema; the schema row is its parent.
     std::string nodeId = selectedNode_;
     if (ref->kind == NodeRef::Kind::Object) nodeId = nodeId.substr(0, nodeId.rfind('/'));
@@ -1388,7 +1422,7 @@ void DbAdminWindow::ClearObject(const std::string& message) {
     structureInfoText_.clear();
     structureInfo_->SetText(message);
     browseNote_->SetText(message);
-    browseNote_->SetTextColor(StatusColor());
+    MessageInk(browseNote_);
     edits_ = EditBuffer();
     FillFilterColumns();
     UpdateBrowseBar();
@@ -1399,7 +1433,7 @@ void DbAdminWindow::ClearObject(const std::string& message) {
 void DbAdminWindow::OpenObject(const NodeRef& ref) {
     const ConnectionSpec* spec = store_.Find(ref.connectionId);
     if (!spec) return;
-    ClearObject("Reading " + ref.schema + "." + ref.name + "…");
+    ClearObject(TrF("Reading {0}…", ref.schema + "." + ref.name));
     objectConnectionId_ = spec->id;
     objectRef_ = ref;
     objectLabel_ = ref.schema + "." + ref.name;
@@ -1449,7 +1483,7 @@ void DbAdminWindow::ApplyTable(uint64_t generation, const UltraDbResult& result,
     if (!result) {
         const std::string label = objectLabel_;
         ClearObject(label + ": " + OneLine(result.message));
-        browseNote_->SetTextColor(ErrorColor());
+        MessageInk(browseNote_, true);
         SetStatus(result.message, true);
         return;
     }
@@ -1467,9 +1501,12 @@ void DbAdminWindow::ApplyTable(uint64_t generation, const UltraDbResult& result,
     definitionArea_->SetText(definition, false);
     definitionText_ = definition;
 
-    std::string info = objectLabel_ + " - " + KindWord(table.kind) + ", " +
-                       std::to_string(table.columns.size()) + (table.columns.size() == 1 ? " column" : " columns");
-    if (table.approxRows >= 0) info += ", about " + Grouped(table.approxRows) + " rows";
+    // The optional parts are items of the comma-separated list, each whole.
+    std::string info = TrF(TrN("{0} - {1}, {n} column", "{0} - {1}, {n} columns",
+                               static_cast<long long>(table.columns.size())),
+                           objectLabel_, KindWord(table.kind));
+    if (table.approxRows >= 0)
+        info += ", " + TrF(TrN("about {0} row", "about {0} rows", table.approxRows), Grouped(table.approxRows));
     if (table.sizeBytes >= 0) info += ", " + HumanSize(table.sizeBytes);
     if (!table.comment.empty()) info += " - " + table.comment;
     structureInfo_->SetText(info);
@@ -1504,13 +1541,13 @@ void DbAdminWindow::ApplySequence(uint64_t generation, const UltraDbResult& resu
     if (!result) {
         const std::string label = objectLabel_;
         ClearObject(label + ": " + OneLine(result.message));
-        browseNote_->SetTextColor(ErrorColor());
+        MessageInk(browseNote_, true);
         SetStatus(result.message, true);
         return;
     }
     browseModel_->Replace(rows);
-    browseNote_->SetText("A sequence: its current state.");
-    structureInfo_->SetText(objectLabel_ + " - sequence");
+    browseNote_->SetText(Tr("A sequence: its current state."));
+    structureInfo_->SetText(objectLabel_ + " - " + KindWord(UltraDbObjectKind::Sequence));
     UpdateBrowseBar();
 }
 
@@ -1545,7 +1582,7 @@ void DbAdminWindow::ApplyPage(uint64_t generation, size_t page, const UltraDbRes
         browseModel_->Clear();
         pageRows_ = 0;
         browseNote_->SetText(OneLine(result.message));
-        browseNote_->SetTextColor(ErrorColor());
+        MessageInk(browseNote_, true);
         SetStatus(result.message, true);
         UpdateBrowseBar();
         return;
@@ -1565,9 +1602,9 @@ void DbAdminWindow::ApplyPage(uint64_t generation, size_t page, const UltraDbRes
     if (pager_->HasStableOrder()) {
         browseNote_->SetText("");
     } else {
-        browseNote_->SetText("No primary key: while the table changes, a row can move between pages.");
+        browseNote_->SetText(Tr("No primary key: while the table changes, a row can move between pages."));
     }
-    browseNote_->SetTextColor(StatusColor());
+    MessageInk(browseNote_);
     UpdateBrowseBar();
 }
 
@@ -1594,7 +1631,7 @@ void DbAdminWindow::CountRows() {
 void DbAdminWindow::ApplyCount(uint64_t generation, const UltraDbResult& result, int64_t rows) {
     if (generation != countGen_ || !pager_) return;
     rowCount_ = result ? rows : -1;
-    if (!result) SetStatus("Rows not counted: " + result.message, true);
+    if (!result) SetStatus(TrF("Rows not counted: {0}", result.message), true);
     UpdateBrowseBar();
 }
 
@@ -1619,15 +1656,15 @@ void DbAdminWindow::UpdateBrowseBar() {
     if (!open) {
         info = "";
     } else if (pageLoading_) {
-        info = "Page " + std::to_string(pageIndex_ + 1) + ", reading…";
+        info = TrF("Page {0}, reading…", pageIndex_ + 1);
     } else if (pageRows_ == 0) {
-        info = pageIndex_ == 0 ? "No rows" : "No rows on page " + std::to_string(pageIndex_ + 1);
+        info = pageIndex_ == 0 ? Tr("No rows") : TrF("No rows on page {0}", pageIndex_ + 1);
     } else {
         const int64_t first = static_cast<int64_t>(pageIndex_ * kPageSize) + 1;
         const int64_t last = first + static_cast<int64_t>(pageRows_) - 1;
-        info = "Rows " + Grouped(first) + "–" + Grouped(last) + " of " +
-               (rowCount_ >= 0 ? Grouped(rowCount_) : std::string("…"));
-        if (!pager_->Filters().empty()) info += " matching";
+        const std::string total = rowCount_ >= 0 ? Grouped(rowCount_) : std::string("…");
+        info = pager_->Filters().empty() ? TrF("Rows {0}–{1} of {2}", Grouped(first), Grouped(last), total)
+                                         : TrF("Rows {0}–{1} of {2} matching", Grouped(first), Grouped(last), total);
     }
     browseInfo_->SetText(info);
     // Usable while a page is read: the next one asked for takes its place.
@@ -1639,7 +1676,7 @@ void DbAdminWindow::UpdateBrowseBar() {
     importButton_->SetDisabled(!ImportBlockReason().empty());
     UpdateExportButtons();
     importButton_->SetTooltip(ImportBlockReason().empty()
-                                  ? std::string("Put the rows of a CSV file or a workbook into this table, all or none")
+                                  ? Tr("Put the rows of a CSV file or a workbook into this table, all or none")
                                   : ImportBlockReason());
     UpdateFilterBar();
 }
@@ -1698,7 +1735,7 @@ void DbAdminWindow::ApplyFilter() {
     std::string error;
     if (!filtered->SetFilter(filter, error)) { SetStatus(error, true); return; }
     ReplacePager(filtered);
-    SetStatus("Filtered: " + FilterText(filter) + ".");
+    SetStatus(TrF("Filtered: {0}.", FilterText(filter)));
 }
 
 void DbAdminWindow::RemoveFilter() {
@@ -1717,7 +1754,7 @@ void DbAdminWindow::ClearFilters() {
     all->ClearFilters();
     filterValue_->SetText("");
     ReplacePager(all);
-    SetStatus("Every row again: no filter.");
+    SetStatus(Tr("Every row again: no filter."));
 }
 
 void DbAdminWindow::ReplacePager(std::shared_ptr<TablePager> pager) {
@@ -1743,7 +1780,7 @@ void DbAdminWindow::UpdateFilterBar() {
                                      : std::string();
         for (const auto& filter : pager_->Filters()) {
             if (filter.column == name) columnFiltered = true;
-            summary += (summary.empty() ? "" : "  and  ") + FilterText(filter);
+            summary = summary.empty() ? FilterText(filter) : TrF("{0}  and  {1}", summary, FilterText(filter));
         }
     }
     filterColumn_->SetDisabled(!table);
@@ -1752,9 +1789,10 @@ void DbAdminWindow::UpdateFilterBar() {
     filterApplyButton_->SetDisabled(!table);
     filterRemoveButton_->SetDisabled(!columnFiltered);
     filterClearButton_->SetDisabled(!table || pager_->Filters().empty());
-    filterSummary_->SetText(summary.empty() ? (table ? "All rows" : "") : summary);
+    filterSummary_->SetText(summary.empty() ? (table ? Tr("All rows") : std::string()) : summary);
     filterSummary_->SetTooltip(summary);
-    filterSummary_->SetTextColor(summary.empty() ? StatusColor() : UltraCanvasTheme::Current().roles.accentHover);
+    if (summary.empty()) MessageInk(filterSummary_);
+    else AccentInk(filterSummary_);
 }
 
 // ===== IN THE CELL =====
@@ -1795,9 +1833,9 @@ void DbAdminWindow::BeginCellEdit(int row, int column) {
     if (IsBlobColumn(column)) { ViewBlob(row, column, false); return; }   // bytes are not typed
     const std::string blocked = EditBlockReason();
     if (!blocked.empty()) { SetStatus(blocked); return; }
-    if (schema->generated) { SetStatus(schema->name + " is computed by the database and cannot be set."); return; }
+    if (schema->generated) { SetStatus(TrF("{0} is computed by the database and cannot be set.", schema->name)); return; }
     const UltraDbRow& original = rows.Row(static_cast<size_t>(row));
-    if (edits_.PendingDelete(original)) { SetStatus("This row is to be deleted; Revert to keep it."); return; }
+    if (edits_.PendingDelete(original)) { SetStatus(Tr("This row is to be deleted; Revert to keep it.")); return; }
 
     // What the cell holds now: a staged value first, else the value as read.
     std::string text;
@@ -1832,7 +1870,7 @@ void DbAdminWindow::BeginCellEdit(int row, int column) {
     browsePage_->InvalidateLayout();
     cellEditor_->SetFocus(true);
     cellEditor_->SelectAll();
-    SetStatus("Editing " + schema->name + ": Enter stages the value, Escape leaves the cell as it was.");
+    SetStatus(TrF("Editing {0}: Enter stages the value, Escape leaves the cell as it was.", schema->name));
 }
 
 void DbAdminWindow::PlaceCellEditor() {
@@ -1869,7 +1907,7 @@ void DbAdminWindow::FinishCellEdit(bool keep) {
     if (cellEditor_->IsFocused() && browseView_) browseView_->SetFocus(true);
     cellEditor_->SetVisible(false);
     browsePage_->InvalidateLayout();
-    if (!keep) SetStatus(cellColumn_ + " left as it was.");
+    if (!keep) SetStatus(TrF("{0} left as it was.", cellColumn_));
     if (!keep || cellGen_ != objectGen_) return;
     // An empty field over a NULL that nothing staged leaves it NULL: "Set to
     // NULL" is the way to empty a cell, and an empty text is typed only where
@@ -1880,7 +1918,8 @@ void DbAdminWindow::FinishCellEdit(bool keep) {
         SetStatus(error, true);
         return;
     }
-    SetStatus(cellColumn_ + (AutoCommit() ? " changed." : " staged. Commit writes it, Revert drops it."));
+    SetStatus(AutoCommit() ? TrF("{0} changed.", cellColumn_)
+                           : TrF("{0} staged. Commit writes it, Revert drops it.", cellColumn_));
     AfterStage();
 }
 
@@ -1889,7 +1928,7 @@ void DbAdminWindow::SetCellNull(int row, int column) {
     if (!blocked.empty()) { SetStatus(blocked); return; }
     const UltraDbColumnSchema* schema = BrowseColumn(column);
     if (!schema || row < 0 || static_cast<size_t>(row) >= browseModel_->Rows().Size()) return;
-    if (!schema->nullable) { SetStatus(schema->name + " is NOT NULL: it must hold a value.", true); return; }
+    if (!schema->nullable) { SetStatus(TrF("{0} is NOT NULL: it must hold a value.", schema->name), true); return; }
     std::string error;
     if (!edits_.UpdateRow(browseModel_->Rows().Row(static_cast<size_t>(row)), {{schema->name, CellValue::NullValue()}},
                           error)) {
@@ -1911,7 +1950,7 @@ void DbAdminWindow::ViewBlob(int row, int column, bool console) {
         const UltraDbValue& value = rows.Row(static_cast<size_t>(source))[static_cast<size_t>(column)];
         if (value.Type() != UltraDbType::Blob) return;
         bytes = value.AsBlob();
-        title = rows.Columns()[static_cast<size_t>(column)] + " of result row " + std::to_string(row + 1);
+        title = TrF("{0} of result row {1}", rows.Columns()[static_cast<size_t>(column)], row + 1);
         ShowBlobDialog(window_.get(), title, bytes, [this, bytes, title]() { SaveBlob(bytes, title); }, nullptr);
         return;
     }
@@ -1930,10 +1969,10 @@ void DbAdminWindow::ViewBlob(int row, int column, bool console) {
     if (bytes.empty() && (staged ? staged->kind == CellValue::Kind::Null : original[schema->name].IsNull())) {
         // Nothing to look at: straight to choosing a file, where one may go.
         if (load) load();
-        else SetStatus(schema->name + " is NULL here.");
+        else SetStatus(TrF("{0} is NULL here.", schema->name));
         return;
     }
-    title = schema->name + " of row " + std::to_string(pageIndex_ * kPageSize + static_cast<size_t>(row) + 1);
+    title = TrF("{0} of row {1}", schema->name, pageIndex_ * kPageSize + static_cast<size_t>(row) + 1);
     const std::string name = schema->name;
     ShowBlobDialog(window_.get(), title, bytes, [this, bytes, name]() { SaveBlob(bytes, name); }, load);
 }
@@ -1944,18 +1983,18 @@ void DbAdminWindow::SaveBlob(const std::vector<uint8_t>& bytes, const std::strin
     std::string base;
     for (const char c : name) base += (c == '/' || c == '\\' || c == ':' || c == ' ') ? '_' : c;
     FileDialogOptions options;
-    options.SetTitle("Save " + name).SetDefaultFileName(base + "." + kind.extension).SetParentWindow(window_.get());
+    options.SetTitle(TrF("Save {0}", name)).SetDefaultFileName(base + "." + kind.extension).SetParentWindow(window_.get());
     options.AddFilter(kind.name + " (." + kind.extension + ")", std::vector<std::string>{kind.extension});
-    options.AddFilter("All files", std::vector<std::string>{"*"});
+    options.AddFilter(Tr("All files"), std::vector<std::string>{"*"});
     UltraCanvasFileLoader::SaveFileDialog(options, [this, bytes](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
         std::string error;
         if (!UltraCanvasFileLoader::SaveFile(path, bytes, error)) {
-            SetStatus("Not saved: " + error, true);
+            SetStatus(TrF("Not saved: {0}", error), true);
             return;
         }
-        SetStatus(PathToUtf8(PathFromUtf8(path).filename()) + " saved, " +
-                  HumanSize(static_cast<int64_t>(bytes.size())) + ".");
+        SetStatus(TrF("{0} saved, {1}.", PathToUtf8(PathFromUtf8(path).filename()),
+                      HumanSize(static_cast<int64_t>(bytes.size()))));
     });
 }
 
@@ -1966,23 +2005,23 @@ void DbAdminWindow::LoadBlob(int row, int column) {
     const std::string name = schema->name;
     const uint64_t generation = objectGen_;
     FileDialogOptions options;
-    options.SetTitle("Load a file into " + name).SetParentWindow(window_.get());
-    options.AddFilter("All files", std::vector<std::string>{"*"});
+    options.SetTitle(TrF("Load a file into {0}", name)).SetParentWindow(window_.get());
+    options.AddFilter(Tr("All files"), std::vector<std::string>{"*"});
     UltraCanvasFileLoader::OpenFileDialog(options, [this, original, name, generation](DialogResult result,
                                                                                       const std::string& path) {
         if (result != DialogResult::OK || path.empty() || generation != objectGen_) return;
         // The file as it is on disk: a .gz is a blob's content too, not a
         // wrapper to unpack.
         const FileBytesResult file = UltraCanvasFileLoader::LoadFile(path, false);
-        if (!file.success) { SetStatus("Not loaded: " + file.error, true); return; }
+        if (!file.success) { SetStatus(TrF("Not loaded: {0}", file.error), true); return; }
         std::string error;
         if (!edits_.UpdateRow(original, {{name, CellValue::BlobValue(file.bytes)}}, error)) {
             SetStatus(error, true);
             return;
         }
         AfterStage();
-        SetStatus(PathToUtf8(PathFromUtf8(path).filename()) + " (" + HumanSize(static_cast<int64_t>(file.bytes.size())) +
-                  ") staged for " + name + ". Commit writes it.");
+        SetStatus(TrF("{0} ({1}) staged for {2}. Commit writes it.", PathToUtf8(PathFromUtf8(path).filename()),
+                      HumanSize(static_cast<int64_t>(file.bytes.size())), name));
     });
 }
 
@@ -2003,42 +2042,47 @@ void DbAdminWindow::ShowBrowseMenu(int row, const UCEvent& event) {
     menu_->SetMenuType(MenuType::PopupMenu);
     if (onRow && schema) {
         if (IsBlobColumn(column)) {
-            menu_->AddItem(MenuItemData::Action("View " + schema->name, [this, row, column]() { ViewBlob(row, column, false); }));
+            menu_->AddItem(MenuItemData::Action(TrF("View {0}", schema->name), [this, row, column]() { ViewBlob(row, column, false); }));
             const UltraDbValue& value = browseModel_->Rows().Row(static_cast<size_t>(row))[schema->name];
             if (value.Type() == UltraDbType::Blob) {
                 const std::vector<uint8_t> bytes = value.AsBlob();
                 const std::string name = schema->name;
-                menu_->AddItem(MenuItemData::Action("Save " + name + " to a file", [this, bytes, name]() { SaveBlob(bytes, name); }));
+                menu_->AddItem(MenuItemData::Action(TrF("Save {0} to a file", name), [this, bytes, name]() { SaveBlob(bytes, name); }));
             }
             if (editable && !schema->generated)
-                menu_->AddItem(MenuItemData::Action("Load a file into " + schema->name,
+                menu_->AddItem(MenuItemData::Action(TrF("Load a file into {0}", schema->name),
                                                     [this, row, column]() { LoadBlob(row, column); }));
         } else if (editable && !schema->generated) {
-            menu_->AddItem(MenuItemData::ActionWithShortcut("Edit " + schema->name, "Double-click",
+            menu_->AddItem(MenuItemData::ActionWithShortcut(TrF("Edit {0}", schema->name), Tr("Double-click"),
                                                             [this, row, column]() { BeginCellEdit(row, column); }));
         }
         if (editable && !schema->generated && schema->nullable)
-            menu_->AddItem(MenuItemData::Action("Set " + schema->name + " to NULL",
+            menu_->AddItem(MenuItemData::Action(TrF("Set {0} to NULL", schema->name),
                                                 [this, row, column]() { SetCellNull(row, column); }));
         menu_->AddItem(MenuItemData::Separator());
     }
-    const std::string rows = selected == 1 ? std::string("the row") : std::to_string(selected) + " rows";
+    // "the row" alone; a count's own plural forms otherwise.
+    const long long count = static_cast<long long>(selected);
     if (selected > 0) {
-        menu_->AddItem(MenuItemData::ActionWithShortcut("Copy " + rows + " as CSV", "Ctrl+C",
-                                                        [this]() { CopyRows(RowsSource::Browse, ExportFormat::Csv); }));
-        menu_->AddItem(MenuItemData::Action("Copy " + rows + " as JSON",
-                                            [this]() { CopyRows(RowsSource::Browse, ExportFormat::Json); }));
-        menu_->AddItem(MenuItemData::Action("Copy " + rows + " as SQL INSERT",
-                                            [this]() { CopyRows(RowsSource::Browse, ExportFormat::Sql); }));
+        menu_->AddItem(MenuItemData::ActionWithShortcut(
+            selected == 1 ? Tr("Copy the row as CSV") : TrN("Copy {n} row as CSV", "Copy {n} rows as CSV", count),
+            "Ctrl+C", [this]() { CopyRows(RowsSource::Browse, ExportFormat::Csv); }));
+        menu_->AddItem(MenuItemData::Action(
+            selected == 1 ? Tr("Copy the row as JSON") : TrN("Copy {n} row as JSON", "Copy {n} rows as JSON", count),
+            [this]() { CopyRows(RowsSource::Browse, ExportFormat::Json); }));
+        menu_->AddItem(MenuItemData::Action(
+            selected == 1 ? Tr("Copy the row as SQL INSERT")
+                          : TrN("Copy {n} row as SQL INSERT", "Copy {n} rows as SQL INSERT", count),
+            [this]() { CopyRows(RowsSource::Browse, ExportFormat::Sql); }));
     }
     if (onRow && editable) {
         menu_->AddItem(MenuItemData::Separator());
-        menu_->AddItem(MenuItemData::Action("Edit row", [this, row]() { EditRow(row); }));
-        menu_->AddItem(MenuItemData::Action("Delete row", [this]() { DeleteSelectedRow(); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Edit row"), [this, row]() { EditRow(row); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Delete row"), [this]() { DeleteSelectedRow(); }));
     }
     if (browseModel_->StagedIndex(row) >= 0 && editable) {
-        menu_->AddItem(MenuItemData::Action("Edit the new row", [this, row]() { EditRow(row); }));
-        menu_->AddItem(MenuItemData::Action("Remove the new row", [this, row]() {
+        menu_->AddItem(MenuItemData::Action(Tr("Edit the new row"), [this, row]() { EditRow(row); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Remove the new row"), [this, row]() {
             if (IListSelection* selection = browseView_->GetSelection()) selection->Select(row, false);
             DeleteSelectedRow();
         }));
@@ -2059,18 +2103,22 @@ void DbAdminWindow::ShowResultMenu(int row, const UCEvent& event) {
         rows.Row(static_cast<size_t>(source))[static_cast<size_t>(column)].Type() == UltraDbType::Blob) {
         const std::string name = rows.Columns()[static_cast<size_t>(column)];
         const std::vector<uint8_t> bytes = rows.Row(static_cast<size_t>(source))[static_cast<size_t>(column)].AsBlob();
-        menu_->AddItem(MenuItemData::Action("View " + name, [this, row, column]() { ViewBlob(row, column, true); }));
-        menu_->AddItem(MenuItemData::Action("Save " + name + " to a file", [this, bytes, name]() { SaveBlob(bytes, name); }));
+        menu_->AddItem(MenuItemData::Action(TrF("View {0}", name), [this, row, column]() { ViewBlob(row, column, true); }));
+        menu_->AddItem(MenuItemData::Action(TrF("Save {0} to a file", name), [this, bytes, name]() { SaveBlob(bytes, name); }));
         menu_->AddItem(MenuItemData::Separator());
     }
     if (selected == 0) return;
-    const std::string what = selected == 1 ? std::string("the row") : std::to_string(selected) + " rows";
-    menu_->AddItem(MenuItemData::ActionWithShortcut("Copy " + what + " as CSV", "Ctrl+C",
-                                                    [this]() { CopyRows(RowsSource::Console, ExportFormat::Csv); }));
-    menu_->AddItem(MenuItemData::Action("Copy " + what + " as JSON",
-                                        [this]() { CopyRows(RowsSource::Console, ExportFormat::Json); }));
-    menu_->AddItem(MenuItemData::Action("Copy " + what + " as SQL INSERT",
-                                        [this]() { CopyRows(RowsSource::Console, ExportFormat::Sql); }));
+    const long long count = static_cast<long long>(selected);
+    menu_->AddItem(MenuItemData::ActionWithShortcut(
+        selected == 1 ? Tr("Copy the row as CSV") : TrN("Copy {n} row as CSV", "Copy {n} rows as CSV", count),
+        "Ctrl+C", [this]() { CopyRows(RowsSource::Console, ExportFormat::Csv); }));
+    menu_->AddItem(MenuItemData::Action(
+        selected == 1 ? Tr("Copy the row as JSON") : TrN("Copy {n} row as JSON", "Copy {n} rows as JSON", count),
+        [this]() { CopyRows(RowsSource::Console, ExportFormat::Json); }));
+    menu_->AddItem(MenuItemData::Action(
+        selected == 1 ? Tr("Copy the row as SQL INSERT")
+                      : TrN("Copy {n} row as SQL INSERT", "Copy {n} rows as SQL INSERT", count),
+        [this]() { CopyRows(RowsSource::Console, ExportFormat::Sql); }));
     PopupElementSettings settings;
     menu_->OpenMenu(event.pointerWindow, *window_, settings);
 }
@@ -2088,7 +2136,7 @@ void DbAdminWindow::CopyRows(RowsSource source, ExportFormat format) {
         const int index = console ? sqlResultProxy_->MapToSource(row) : row;
         if (index >= 0 && static_cast<size_t>(index) < all.Size()) rows.push_back(all.Row(static_cast<size_t>(index)));
     }
-    if (rows.empty()) { SetStatus("Select the rows to copy (Ctrl+click, Shift+click for more)."); return; }
+    if (rows.empty()) { SetStatus(Tr("Select the rows to copy (Ctrl+click, Shift+click for more).")); return; }
 
     // The INSERTs go back where the rows came from: Browse's table, or the
     // table the console's SELECT read; a result of no one table is named
@@ -2104,12 +2152,16 @@ void DbAdminWindow::CopyRows(RowsSource source, ExportFormat format) {
         if (table.empty()) table = QuotedName(engine, "result");
     }
     const std::string text = RowsText(all.Columns(), rows, format, engine, table);
-    if (!SetClipboardText(text)) { SetStatus("The clipboard cannot be reached.", true); return; }
-    const char* as = format == ExportFormat::Csv ? "CSV" : format == ExportFormat::Json ? "JSON" : "SQL INSERT statements";
-    const std::string message = std::to_string(rows.size()) + (rows.size() == 1 ? " row" : " rows") + " copied as " + as + ".";
+    if (!SetClipboardText(text)) { SetStatus(Tr("The clipboard cannot be reached."), true); return; }
+    const long long count = static_cast<long long>(rows.size());
+    const std::string message =
+        format == ExportFormat::Csv    ? TrN("{n} row copied as CSV.", "{n} rows copied as CSV.", count)
+        : format == ExportFormat::Json ? TrN("{n} row copied as JSON.", "{n} rows copied as JSON.", count)
+                                       : TrN("{n} row copied as SQL INSERT statements.",
+                                             "{n} rows copied as SQL INSERT statements.", count);
     if (console) {
         sqlInfo_->SetText(message);
-        sqlInfo_->SetTextColor(StatusColor());
+        MessageInk(sqlInfo_);
     } else {
         SetStatus(message);
     }
@@ -2118,13 +2170,13 @@ void DbAdminWindow::CopyRows(RowsSource source, ExportFormat format) {
 // ===== EDITING =====
 
 std::string DbAdminWindow::EditBlockReason() const {
-    if (!pager_) return "Open a table to edit its rows.";
+    if (!pager_) return Tr("Open a table to edit its rows.");
     const std::string reason = edits_.ReadOnlyReason();
     if (!reason.empty()) return reason;
     const ConnectionSpec* spec = store_.Find(objectConnectionId_);
-    if (spec && spec->readOnly) return "The connection is read only.";
-    if (committing_) return "Committing…";
-    if (applying_) return "Changing the table's structure…";
+    if (spec && spec->readOnly) return Tr("The connection is read only.");
+    if (committing_) return Tr("Committing…");
+    if (applying_) return Tr("Changing the table's structure…");
     return std::string();
 }
 
@@ -2161,7 +2213,7 @@ void DbAdminWindow::AddRow() {
     const SqlEngine engine = spec ? EngineOf(*spec) : SqlEngine::Sqlite;
     ShowRowDialog(window_.get(), edits_.Table(), engine, nullptr, nullptr,
                   [this, generation](const std::map<std::string, CellValue>& values) -> std::string {
-                      if (generation != objectGen_) return "Another table was opened meanwhile; nothing was staged.";
+                      if (generation != objectGen_) return Tr("Another table was opened meanwhile; nothing was staged.");
                       std::string error;
                       if (!edits_.InsertRow(values, error)) return error;
                       AfterStage();
@@ -2186,7 +2238,7 @@ void DbAdminWindow::EditRow(int row) {
         const SqlEngine engine = spec ? EngineOf(*spec) : SqlEngine::Sqlite;
         ShowRowDialog(window_.get(), edits_.Table(), engine, nullptr, nullptr,
                       [this, generation, at](const std::map<std::string, CellValue>& values) -> std::string {
-                          if (generation != objectGen_) return "Another table was opened meanwhile; nothing was staged.";
+                          if (generation != objectGen_) return Tr("Another table was opened meanwhile; nothing was staged.");
                           std::string error;
                           if (!edits_.UpdateInsert(at, values, error)) return error;
                           AfterStage();
@@ -2196,12 +2248,12 @@ void DbAdminWindow::EditRow(int row) {
         return;
     }
     if (row < 0 || static_cast<size_t>(row) >= browseModel_->Rows().Size()) {
-        SetStatus("Select a row to edit (or double-click it).");
+        SetStatus(Tr("Select a row to edit (or double-click it)."));
         return;
     }
     const UltraDbRow original = browseModel_->Rows().Row(static_cast<size_t>(row));
     if (edits_.PendingDelete(original)) {
-        SetStatus("This row is to be deleted; Revert to keep it.");
+        SetStatus(Tr("This row is to be deleted; Revert to keep it."));
         return;
     }
     const uint64_t generation = objectGen_;
@@ -2209,7 +2261,7 @@ void DbAdminWindow::EditRow(int row) {
     const SqlEngine engine = spec ? EngineOf(*spec) : SqlEngine::Sqlite;
     ShowRowDialog(window_.get(), edits_.Table(), engine, &original, &edits_,
                   [this, generation, original](const std::map<std::string, CellValue>& values) -> std::string {
-                      if (generation != objectGen_) return "Another table was opened meanwhile; nothing was staged.";
+                      if (generation != objectGen_) return Tr("Another table was opened meanwhile; nothing was staged.");
                       std::string error;
                       if (!edits_.UpdateRow(original, values, error)) return error;
                       AfterStage();
@@ -2226,11 +2278,11 @@ void DbAdminWindow::DeleteSelectedRow() {
         // A new row not written yet is simply no longer staged.
         edits_.RemoveInsert(static_cast<size_t>(stagedIndex));
         AfterEdit();
-        SetStatus("The new row is no longer staged.");
+        SetStatus(Tr("The new row is no longer staged."));
         return;
     }
     if (row < 0 || static_cast<size_t>(row) >= browseModel_->Rows().Size()) {
-        SetStatus("Select the row to delete.");
+        SetStatus(Tr("Select the row to delete."));
         return;
     }
     std::string error;
@@ -2256,9 +2308,9 @@ void DbAdminWindow::PreviewChanges() {
             if (!result) { SetStatus(result.message, true); return; }
             std::string sql;
             for (const auto& statement : statements) sql += statement.preview + ";\n";
-            ShowSqlPreview(window_.get(), "Staged changes to " + label,
-                           "Commit runs these in one transaction. Values are bound as parameters, and a value "
-                           "you typed is sent as text for the database to convert to the column's type.",
+            ShowSqlPreview(window_.get(), TrF("Staged changes to {0}", label),
+                           Tr("Commit runs these in one transaction. Values are bound as parameters, and a value "
+                              "you typed is sent as text for the database to convert to the column's type."),
                            sql);
         };
     });
@@ -2274,12 +2326,12 @@ void DbAdminWindow::CommitChanges() {
     if (deletes == 0 && !production) { RunCommit(); return; }
     // A deletion, or anything on a production database, is said out loud first.
     std::string message;
-    if (production) message += "**" + spec->name + " is a production connection.**\n\n";
-    message += "Commit " + std::to_string(edits_.Count()) + (edits_.Count() == 1 ? " change" : " changes") +
-               " to " + objectLabel_ + "?";
+    if (production) message += "**" + TrF("{0} is a production connection.", spec->name) + "**\n\n";
+    message += TrF(TrN("Commit {n} change to {0}?", "Commit {n} changes to {0}?", static_cast<long long>(edits_.Count())),
+                   objectLabel_);
     if (deletes > 0)
-        message += " This deletes " + std::to_string(deletes) + (deletes == 1 ? " row." : " rows.");
-    UltraCanvasDialogManager::ShowConfirmation(message, "Commit changes",
+        message += " " + TrN("This deletes {n} row.", "This deletes {n} rows.", static_cast<long long>(deletes));
+    UltraCanvasDialogManager::ShowConfirmation(message, Tr("Commit changes"),
                                                [this](bool confirmed) { if (confirmed) RunCommit(); },
                                                window_.get());
 }
@@ -2289,7 +2341,9 @@ void DbAdminWindow::RunCommit() {
     if (!spec || edits_.Empty() || committing_) return;
     committing_ = true;
     UpdateEditBar();
-    SetStatus("Committing " + std::to_string(edits_.Count()) + " changes to " + objectLabel_ + "…");
+    SetStatus(TrF(TrN("Committing {n} change to {0}…", "Committing {n} changes to {0}…",
+                      static_cast<long long>(edits_.Count())),
+                  objectLabel_));
     const std::string connection = RegisteredName(*spec);
     const EditBuffer snapshot = edits_;
     const uint64_t generation = objectGen_;
@@ -2313,21 +2367,21 @@ void DbAdminWindow::ApplyCommit(uint64_t generation, const UltraDbResult& result
     committing_ = false;
     if (generation != objectGen_) {
         // Only reachable if the table was closed some other way meanwhile.
-        SetStatus(result ? std::string("The changes were committed.") : "Commit failed: " + OneLine(result.message),
+        SetStatus(result ? Tr("The changes were committed.") : TrF("Commit failed: {0}", OneLine(result.message)),
                   !result);
         UpdateEditBar();
         return;
     }
     if (!result) {
-        SetStatus("Nothing was changed: statement " + std::to_string(failed + 1) + " failed - " +
-                  OneLine(result.message), true);
+        SetStatus(TrF("Nothing was changed: statement {0} failed - {1}", failed + 1, OneLine(result.message)), true);
         if (!failedSql.empty()) statusLabel_->SetTooltip(failedSql + "\n\n" + result.message);
         UpdateEditBar();
         return;
     }
     const size_t count = edits_.Count();
     edits_.Revert();
-    SetStatus(std::to_string(count) + (count == 1 ? " change" : " changes") + " committed to " + objectLabel_ + ".");
+    SetStatus(TrF(TrN("{n} change committed to {0}.", "{n} changes committed to {0}.", static_cast<long long>(count)),
+                  objectLabel_));
     AfterEdit();
     LoadPage(pageIndex_);
     CountRows();
@@ -2335,18 +2389,23 @@ void DbAdminWindow::ApplyCommit(uint64_t generation, const UltraDbResult& result
 
 void DbAdminWindow::RevertChanges() {
     if (edits_.Empty() || committing_) return;
-    ConfirmRevert(edits_.Count(), "row change", [this]() {
-        edits_.Revert();
-        AfterEdit();
-        SetStatus("Staged row changes dropped.");
-    });
+    const long long count = static_cast<long long>(edits_.Count());
+    ConfirmRevert(TrF(TrN("Drop {n} staged row change to {0}? It has not been written.",
+                          "Drop {n} staged row changes to {0}? None of them has been written.", count),
+                      objectLabel_),
+                  [this]() {
+                      edits_.Revert();
+                      AfterEdit();
+                      SetStatus(Tr("Staged row changes dropped."));
+                  });
 }
 
-void DbAdminWindow::ConfirmRevert(size_t count, const std::string& kind, std::function<void()> drop) {
+// The question comes whole from the caller, in the person's language: a
+// kind glued into one sentence here would not translate.
+void DbAdminWindow::ConfirmRevert(const std::string& question, std::function<void()> drop) {
     UltraCanvasDialogManager::ShowConfirmation(
-        "Drop " + std::to_string(count) + " staged " + kind + (count == 1 ? "" : "s") + " to " + objectLabel_ +
-            (count == 1 ? "? It has not been written." : "? None of them has been written."),
-        "Revert",
+        question,
+        Tr("Revert"),
         [drop = std::move(drop)](bool confirmed) { if (confirmed) drop(); },
         window_.get());
 }
@@ -2365,23 +2424,23 @@ void DbAdminWindow::UpdateEditBar() {
     std::string text;
     if (any) {
         std::vector<std::string> parts;
-        auto part = [&](RowChange::Kind kind, const char* one, const char* many) {
-            const size_t n = edits_.Count(kind);
-            if (n > 0) parts.push_back(std::to_string(n) + " " + (n == 1 ? one : many));
-        };
-        part(RowChange::Kind::Update, "row edited", "rows edited");
-        part(RowChange::Kind::Insert, "new row", "new rows");
-        part(RowChange::Kind::Delete, "row to delete", "rows to delete");
-        for (size_t i = 0; i < parts.size(); ++i) text += (i == 0 ? "" : ", ") + parts[i];
-        text += committing_ ? " - committing…" : " - not yet written";
+        const long long updates = static_cast<long long>(edits_.Count(RowChange::Kind::Update));
+        const long long inserts = static_cast<long long>(edits_.Count(RowChange::Kind::Insert));
+        const long long deletes = static_cast<long long>(edits_.Count(RowChange::Kind::Delete));
+        if (updates > 0) parts.push_back(TrN("{n} row edited", "{n} rows edited", updates));
+        if (inserts > 0) parts.push_back(TrN("{n} new row", "{n} new rows", inserts));
+        if (deletes > 0) parts.push_back(TrN("{n} row to delete", "{n} rows to delete", deletes));
+        std::string list;
+        for (size_t i = 0; i < parts.size(); ++i) list += (i == 0 ? "" : ", ") + parts[i];
+        text = committing_ ? TrF("{0} - committing…", list) : TrF("{0} - not yet written", list);
     } else {
         text = !editable ? blocked
-               : AutoCommit() ? std::string("Auto-commit: a change is written as soon as it is made. Double-click a cell to edit it.")
-                              : std::string("Double-click a cell to edit it; right-click for more.");
+               : AutoCommit() ? Tr("Auto-commit: a change is written as soon as it is made. Double-click a cell to edit it.")
+                              : Tr("Double-click a cell to edit it; right-click for more.");
     }
     pendingLabel_->SetText(text);
     pendingLabel_->SetTooltip(text);
-    pendingLabel_->SetTextColor(any ? ErrorColor() : StatusColor());
+    MessageInk(pendingLabel_, any);
     UpdateStructureBar();          // a commit holds structure edits too
     UpdateBrowseBar();             // and an import
 }
@@ -2389,13 +2448,13 @@ void DbAdminWindow::UpdateEditBar() {
 // ===== STRUCTURE EDITING =====
 
 std::string DbAdminWindow::StructureBlockReason() const {
-    if (structure_.Table().name.empty()) return "Open a table to change its structure.";
+    if (structure_.Table().name.empty()) return Tr("Open a table to change its structure.");
     const std::string reason = structure_.ReadOnlyReason();
     if (!reason.empty()) return reason;
     const ConnectionSpec* spec = store_.Find(objectConnectionId_);
-    if (spec && spec->readOnly) return "The connection is read only.";
-    if (applying_) return "Applying…";
-    if (committing_) return "Rows are being committed…";
+    if (spec && spec->readOnly) return Tr("The connection is read only.");
+    if (applying_) return Tr("Applying…");
+    if (committing_) return Tr("Rows are being committed…");
     return std::string();
 }
 
@@ -2417,7 +2476,7 @@ void DbAdminWindow::AddColumn() {
     if (!blocked.empty()) { SetStatus(blocked); return; }
     const uint64_t generation = objectGen_;
     ShowColumnDialog(window_.get(), structure_, -1, [this, generation](const ColumnDraft& draft) -> std::string {
-        if (generation != objectGen_) return "Another table was opened meanwhile; nothing was staged.";
+        if (generation != objectGen_) return Tr("Another table was opened meanwhile; nothing was staged.");
         std::string error;
         if (!structure_.AddColumn(draft, error)) return error;
         AfterStructureEdit();
@@ -2429,17 +2488,17 @@ void DbAdminWindow::EditColumn(int row) {
     const std::string blocked = StructureBlockReason();
     if (!blocked.empty()) { SetStatus(blocked); return; }
     if (row < 0 || static_cast<size_t>(row) >= structure_.Columns().size()) {
-        SetStatus("Select a column to change (or double-click it).");
+        SetStatus(Tr("Select a column to change (or double-click it)."));
         return;
     }
     if (structure_.Columns()[static_cast<size_t>(row)].dropped) {
-        SetStatus("This column is to be dropped; Drop column again keeps it.");
+        SetStatus(Tr("This column is to be dropped; Drop column again keeps it."));
         return;
     }
     const uint64_t generation = objectGen_;
     const size_t at = static_cast<size_t>(row);
     ShowColumnDialog(window_.get(), structure_, row, [this, generation, at](const ColumnDraft& draft) -> std::string {
-        if (generation != objectGen_) return "Another table was opened meanwhile; nothing was staged.";
+        if (generation != objectGen_) return Tr("Another table was opened meanwhile; nothing was staged.");
         std::string error;
         if (!structure_.UpdateColumn(at, draft, error)) return error;
         AfterStructureEdit();
@@ -2452,7 +2511,7 @@ void DbAdminWindow::DropSelectedColumn() {
     if (!blocked.empty()) { SetStatus(blocked); return; }
     const int row = SelectedColumn();
     if (row < 0 || static_cast<size_t>(row) >= structure_.Columns().size()) {
-        SetStatus("Select the column to drop.");
+        SetStatus(Tr("Select the column to drop."));
         return;
     }
     const size_t at = static_cast<size_t>(row);
@@ -2461,9 +2520,9 @@ void DbAdminWindow::DropSelectedColumn() {
     const bool restoring = draft.dropped;
     const bool done = restoring ? structure_.RestoreColumn(at, error) : structure_.DropColumn(at, error);
     if (!done) { SetStatus(error, true); return; }
-    SetStatus(restoring ? draft.name + " is kept."
-              : draft.origin.empty() ? "The new column " + draft.name + " is no longer staged."
-                                     : draft.name + " is to be dropped, with its data, when you apply.");
+    SetStatus(restoring ? TrF("{0} is kept.", draft.name)
+              : draft.origin.empty() ? TrF("The new column {0} is no longer staged.", draft.name)
+                                     : TrF("{0} is to be dropped, with its data, when you apply.", draft.name));
     AfterStructureEdit();
 }
 
@@ -2477,7 +2536,7 @@ void DbAdminWindow::AddIndex() {
         first = structure_.Columns()[static_cast<size_t>(row)].name;
     const uint64_t generation = objectGen_;
     ShowIndexDialog(window_.get(), structure_, first, [this, generation](const IndexDraft& draft) -> std::string {
-        if (generation != objectGen_) return "Another table was opened meanwhile; nothing was staged.";
+        if (generation != objectGen_) return Tr("Another table was opened meanwhile; nothing was staged.");
         std::string error;
         if (!structure_.AddIndex(draft, error)) return error;
         AfterStructureEdit();
@@ -2492,7 +2551,7 @@ void DbAdminWindow::DropSelectedIndex() {
     const std::vector<int> rows = selection ? selection->GetSelectedRows() : std::vector<int>();
     const std::string name = rows.empty() ? std::string() : constraintModel_->IndexAt(rows.front());
     if (name.empty()) {
-        SetStatus("Select an index in the list of keys and indexes.");
+        SetStatus(Tr("Select an index in the list of keys and indexes."));
         return;
     }
     std::string error;
@@ -2506,7 +2565,7 @@ void DbAdminWindow::RenameTable() {
     const uint64_t generation = objectGen_;
     const std::string current = structure_.NewName().empty() ? structure_.Table().name : structure_.NewName();
     UltraCanvasDialogManager::ShowInputDialog(
-        "New name for " + structure_.Table().name + ":", "Rename table", current, InputType::Text,
+        TrF("New name for {0}:", structure_.Table().name), Tr("Rename table"), current, InputType::Text,
         [this, generation](DialogResult result, const std::string& name) {
             if (result != DialogResult::OK || generation != objectGen_) return;
             std::string error;
@@ -2534,17 +2593,17 @@ void DbAdminWindow::PreviewStructure() {
         const SqlEngine engine = snapshot.Engine();
         return [this, result, sql, label, engine]() {
             if (!result) { SetStatus(result.message, true); return; }
-            ShowSqlPreview(window_.get(), "Structure changes to " + label,
+            ShowSqlPreview(window_.get(), TrF("Structure changes to {0}", label),
                            engine == SqlEngine::Sqlite
-                               ? "Apply runs these in one transaction. SQLite reads foreign_keys only outside "
-                                 "one, so a rebuild switches it off before and on after."
+                               ? Tr("Apply runs these in one transaction. SQLite reads foreign_keys only outside "
+                                    "one, so a rebuild switches it off before and on after.")
                            : engine == SqlEngine::MySql
-                               ? "Apply runs these one by one: MySQL commits each ALTER TABLE, so if one fails, "
-                                 "those before it stay done."
+                               ? Tr("Apply runs these one by one: MySQL commits each ALTER TABLE, so if one fails, "
+                                    "those before it stay done.")
                            : engine == SqlEngine::SqlServer
-                               ? "Apply runs these in one transaction (BEGIN TRANSACTION ... COMMIT): if one fails, "
-                                 "the table stays as it was."
-                               : "Apply runs these in one transaction: if one fails, the table stays as it was.",
+                               ? Tr("Apply runs these in one transaction (BEGIN TRANSACTION ... COMMIT): if one fails, "
+                                    "the table stays as it was.")
+                               : Tr("Apply runs these in one transaction: if one fails, the table stays as it was."),
                            sql);
         };
     });
@@ -2555,7 +2614,7 @@ void DbAdminWindow::ApplyStructure() {
     const std::string blocked = StructureBlockReason();
     if (!blocked.empty()) { SetStatus(blocked); return; }
     if (!edits_.Empty()) {
-        SetStatus("Commit or revert the staged rows in Browse first: they were read with the structure as it is.");
+        SetStatus(Tr("Commit or revert the staged rows in Browse first: they were read with the structure as it is."));
         return;
     }
     const ConnectionSpec* spec = store_.Find(objectConnectionId_);
@@ -2564,15 +2623,16 @@ void DbAdminWindow::ApplyStructure() {
     const bool rebuild = structure_.NeedsRebuild();
     if (!production && !destructive && !rebuild) { RunApplyStructure(); return; }
     std::string message;
-    if (production) message += "**" + spec->name + " is a production connection.**\n\n";
-    message += "Apply " + std::to_string(structure_.Count()) +
-               (structure_.Count() == 1 ? " structure change" : " structure changes") + " to " + objectLabel_ + "?";
-    if (destructive) message += " What is dropped is gone, data and all.";
+    if (production) message += "**" + TrF("{0} is a production connection.", spec->name) + "**\n\n";
+    message += TrF(TrN("Apply {n} structure change to {0}?", "Apply {n} structure changes to {0}?",
+                       static_cast<long long>(structure_.Count())),
+                   objectLabel_);
+    if (destructive) message += " " + Tr("What is dropped is gone, data and all.");
     if (rebuild) {
-        message += " SQLite rebuilds the table: every row is copied into a new one, which takes a while on a "
-                   "large table and holds the database meanwhile.";
+        message += " " + Tr("SQLite rebuilds the table: every row is copied into a new one, which takes a while on a "
+                            "large table and holds the database meanwhile.");
     }
-    UltraCanvasDialogManager::ShowConfirmation(message, "Apply structure changes",
+    UltraCanvasDialogManager::ShowConfirmation(message, Tr("Apply structure changes"),
                                                [this](bool confirmed) { if (confirmed) RunApplyStructure(); },
                                                window_.get());
 }
@@ -2583,7 +2643,7 @@ void DbAdminWindow::RunApplyStructure() {
     applying_ = true;
     UpdateStructureBar();
     UpdateEditBar();
-    SetStatus("Changing " + objectLabel_ + "…");
+    SetStatus(TrF("Changing {0}…", objectLabel_));
     const std::string connection = RegisteredName(*spec);
     const StructureEdit snapshot = structure_;
     const SqliteTableSource loaded = source_;
@@ -2598,8 +2658,8 @@ void DbAdminWindow::RunApplyStructure() {
             result = ReadSqliteTableSource(connection, snapshot.Table().schema, snapshot.Table().name, source);
             if (result && !loaded.createSql.empty() && !source.SameDefinition(loaded)) {
                 result = UltraDbResult::Error(UltraDbResultCode::Misuse,
-                                              "the table was changed since it was read (by another program, or in "
-                                              "the SQL tab). Open it again to see it as it is.");
+                                              Tr("the table was changed since it was read (by another program, or in "
+                                                 "the SQL tab). Open it again to see it as it is."));
             }
         }
         std::vector<DdlStep> steps;
@@ -2620,14 +2680,18 @@ void DbAdminWindow::FinishApplyStructure(uint64_t generation, const UltraDbResul
                                          const std::string& finalName, size_t count) {
     applying_ = false;
     if (!result) {
-        SetStatus("Nothing was changed: " + OneLine(result.message), true);
+        SetStatus(TrF("Nothing was changed: {0}", OneLine(result.message)), true);
         if (!failedSql.empty()) statusLabel_->SetTooltip(failedSql + "\n\n" + result.message);
         UpdateStructureBar();
         UpdateEditBar();
         return;
     }
-    const std::string message = std::to_string(count) + (count == 1 ? " change" : " changes") + " applied to " +
-                                objectLabel_ + (finalName != objectRef_.name ? ", now " + finalName : "") + ".";
+    const long long changes = static_cast<long long>(count);
+    const std::string message =
+        finalName != objectRef_.name
+            ? TrF(TrN("{n} change applied to {0}, now {1}.", "{n} changes applied to {0}, now {1}.", changes),
+                  objectLabel_, finalName)
+            : TrF(TrN("{n} change applied to {0}.", "{n} changes applied to {0}.", changes), objectLabel_);
     if (generation != objectGen_) { SetStatus(message); UpdateStructureBar(); UpdateEditBar(); return; }
     NodeRef ref = objectRef_;
     if (finalName != ref.name) {
@@ -2660,11 +2724,15 @@ void DbAdminWindow::FinishApplyStructure(uint64_t generation, const UltraDbResul
 
 void DbAdminWindow::RevertStructure() {
     if (structure_.Empty() || applying_) return;
-    ConfirmRevert(structure_.Count(), "structure change", [this]() {
-        structure_.Revert();
-        AfterStructureEdit();
-        SetStatus("Staged structure changes dropped.");
-    });
+    const long long count = static_cast<long long>(structure_.Count());
+    ConfirmRevert(TrF(TrN("Drop {n} staged structure change to {0}? It has not been written.",
+                          "Drop {n} staged structure changes to {0}? None of them has been written.", count),
+                      objectLabel_),
+                  [this]() {
+                      structure_.Revert();
+                      AfterStructureEdit();
+                      SetStatus(Tr("Staged structure changes dropped."));
+                  });
 }
 
 void DbAdminWindow::UpdateStructureBar() {
@@ -2681,39 +2749,43 @@ void DbAdminWindow::UpdateStructureBar() {
     std::string text;
     if (any) {
         std::vector<std::string> parts;
-        auto part = [&](size_t n, const char* one, const char* many) {
-            if (n > 0) parts.push_back(std::to_string(n) + " " + (n == 1 ? one : many));
-        };
-        part(structure_.Count(StructureEdit::ColumnState::Changed), "column changed", "columns changed");
-        part(structure_.Count(StructureEdit::ColumnState::New), "new column", "new columns");
-        part(structure_.Count(StructureEdit::ColumnState::Dropped), "column to drop", "columns to drop");
-        part(structure_.NewIndexes().size(), "new index", "new indexes");
-        part(structure_.DroppedIndexes().size(), "index to drop", "indexes to drop");
-        if (!structure_.NewName().empty()) parts.push_back("renamed to " + structure_.NewName());
-        for (size_t i = 0; i < parts.size(); ++i) text += (i == 0 ? "" : ", ") + parts[i];
-        text += applying_ ? " - applying…" : " - not applied";
+        const long long changed = static_cast<long long>(structure_.Count(StructureEdit::ColumnState::Changed));
+        const long long added = static_cast<long long>(structure_.Count(StructureEdit::ColumnState::New));
+        const long long dropped = static_cast<long long>(structure_.Count(StructureEdit::ColumnState::Dropped));
+        const long long newIndexes = static_cast<long long>(structure_.NewIndexes().size());
+        const long long droppedIndexes = static_cast<long long>(structure_.DroppedIndexes().size());
+        if (changed > 0) parts.push_back(TrN("{n} column changed", "{n} columns changed", changed));
+        if (added > 0) parts.push_back(TrN("{n} new column", "{n} new columns", added));
+        if (dropped > 0) parts.push_back(TrN("{n} column to drop", "{n} columns to drop", dropped));
+        if (newIndexes > 0) parts.push_back(TrN("{n} new index", "{n} new indexes", newIndexes));
+        if (droppedIndexes > 0) parts.push_back(TrN("{n} index to drop", "{n} indexes to drop", droppedIndexes));
+        if (!structure_.NewName().empty()) parts.push_back(TrF("renamed to {0}", structure_.NewName()));
+        std::string list;
+        for (size_t i = 0; i < parts.size(); ++i) list += (i == 0 ? "" : ", ") + parts[i];
+        text = applying_ ? TrF("{0} - applying…", list) : TrF("{0} - not applied", list);
     } else {
-        text = editable ? std::string("Double-click a column to change it.") : blocked;
+        text = editable ? Tr("Double-click a column to change it.") : blocked;
     }
     structurePending_->SetText(text);
     structurePending_->SetTooltip(structure_.NeedsRebuild()
-                                      ? text + "\n\nSQLite changes a column's type, NOT NULL or default only by "
-                                               "rebuilding the table; Preview SQL shows every step."
+                                      ? text + "\n\n" +
+                                            Tr("SQLite changes a column's type, NOT NULL or default only by "
+                                               "rebuilding the table; Preview SQL shows every step.")
                                       : text);
-    structurePending_->SetTextColor(any ? ErrorColor() : StatusColor());
+    MessageInk(structurePending_, any);
 }
 
 // ===== IMPORT =====
 
 std::string DbAdminWindow::ImportBlockReason() const {
-    if (!pager_) return "Open a table to import rows into it.";
+    if (!pager_) return Tr("Open a table to import rows into it.");
     if (pager_->Table().kind != UltraDbObjectKind::Table)
-        return std::string("Rows are imported into a table, not a ") + KindWord(pager_->Table().kind) + ".";
+        return TrF("Rows are imported into a table, not a {0}.", KindWord(pager_->Table().kind));
     const ConnectionSpec* spec = store_.Find(objectConnectionId_);
-    if (spec && spec->readOnly) return "The connection is read only.";
-    if (importing_) return "Importing…";
-    if (committing_) return "Committing…";
-    if (applying_) return "Changing the table's structure…";
+    if (spec && spec->readOnly) return Tr("The connection is read only.");
+    if (importing_) return Tr("Importing…");
+    if (committing_) return Tr("Committing…");
+    if (applying_) return Tr("Changing the table's structure…");
     return std::string();
 }
 
@@ -2722,9 +2794,9 @@ void DbAdminWindow::ImportIntoTable() {
     if (!blocked.empty()) { SetStatus(blocked); return; }
     // The types are the framework's: every spreadsheet format this build reads.
     FileDialogOptions options;
-    options.SetTitle("Import rows into " + objectLabel_).SetParentWindow(window_.get());
-    UltraCanvasFileLoader::AddLoadTypes(options, "Spreadsheets and CSV", {MediaFormatCategory::Spreadsheet});
-    options.AddFilter("All files", std::vector<std::string>{"*"});
+    options.SetTitle(TrF("Import rows into {0}", objectLabel_)).SetParentWindow(window_.get());
+    UltraCanvasFileLoader::AddLoadTypes(options, Tr("Spreadsheets and CSV"), {MediaFormatCategory::Spreadsheet});
+    options.AddFilter(Tr("All files"), std::vector<std::string>{"*"});
     const uint64_t generation = objectGen_;
     UltraCanvasFileLoader::OpenFileDialog(options, [this, generation](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty() || generation != objectGen_) return;
@@ -2742,7 +2814,7 @@ void DbAdminWindow::ReadImportFile(const std::string& path) {
         // A workbook: the framework's spreadsheet reader, on this thread.
         std::vector<ImportGrid> grids;
         std::string error;
-        if (!GridsFromWorkbook(path, grids, error)) { SetStatus(name + " cannot be imported: " + error, true); return; }
+        if (!GridsFromWorkbook(path, grids, error)) { SetStatus(TrF("{0} cannot be imported: {1}", name, error), true); return; }
         ShowImportMapping(generation, std::move(grids));
         return;
     }
@@ -2750,7 +2822,7 @@ void DbAdminWindow::ReadImportFile(const std::string& path) {
     ShowCSVImportDialog(
         path,
         [this, generation, path, name](const CSVImportOptions& options) {
-            SetStatus("Reading " + name + "…");
+            SetStatus(TrF("Reading {0}…", name));
             Background([this, generation, path, name, options]() -> std::function<void()> {
                 const FileBytesResult file = UltraCanvasFileLoader::LoadFile(path);
                 std::vector<ImportGrid> grids;
@@ -2761,7 +2833,7 @@ void DbAdminWindow::ReadImportFile(const std::string& path) {
                     grids.push_back(GridFromCsv(text, options, name));
                 }
                 return [this, generation, grids, error, name]() mutable {
-                    if (!error.empty()) { SetStatus(name + " cannot be read: " + error, true); return; }
+                    if (!error.empty()) { SetStatus(TrF("{0} cannot be read: {1}", name, error), true); return; }
                     SetStatus(std::string());
                     ShowImportMapping(generation, std::move(grids));
                 };
@@ -2772,11 +2844,11 @@ void DbAdminWindow::ReadImportFile(const std::string& path) {
 
 void DbAdminWindow::ShowImportMapping(uint64_t generation, std::vector<ImportGrid> grids) {
     if (generation != objectGen_ || !pager_) return;
-    if (grids.empty() || grids.front().rows.empty()) { SetStatus("The file holds no rows."); return; }
+    if (grids.empty() || grids.front().rows.empty()) { SetStatus(Tr("The file holds no rows.")); return; }
     const ConnectionSpec* spec = store_.Find(objectConnectionId_);
     ShowRowImportDialog(window_.get(), pager_->Table(), std::move(grids), spec && spec->production,
                         [this, generation](const ImportGrid& grid, const ImportMapping& mapping) -> std::string {
-                            if (generation != objectGen_) return "Another table was opened meanwhile.";
+                            if (generation != objectGen_) return Tr("Another table was opened meanwhile.");
                             const std::string blocked = ImportBlockReason();
                             if (!blocked.empty()) return blocked;
                             RunImport(grid, mapping);
@@ -2794,7 +2866,8 @@ void DbAdminWindow::RunImport(const ImportGrid& grid, const ImportMapping& mappi
         UpdateBrowseBar();
         UpdateEditBar();
         const size_t rows = DataRows(grid, mapping);
-        SetStatus("Importing " + Grouped(static_cast<int64_t>(rows)) + " rows into " + objectLabel_ + "…");
+        SetStatus(TrF(TrN("Importing {0} row into {1}…", "Importing {0} rows into {1}…", static_cast<long long>(rows)),
+                      Grouped(static_cast<int64_t>(rows)), objectLabel_));
         const std::string connection = RegisteredName(*spec);
         const UltraDbTableSchema table = pager_->Table();
         const uint64_t generation = objectGen_;
@@ -2810,22 +2883,24 @@ void DbAdminWindow::RunImport(const ImportGrid& grid, const ImportMapping& mappi
     };
     if (!spec->production) { run(); return; }
     UltraCanvasDialogManager::ShowConfirmation(
-        "**" + spec->name + " is a production connection.**\n\nImport " +
-            Grouped(static_cast<int64_t>(DataRows(grid, mapping))) + " rows into " + objectLabel_ + "?",
-        "Import rows", [run](bool confirmed) { if (confirmed) run(); }, window_.get());
+        "**" + TrF("{0} is a production connection.", spec->name) + "**\n\n" +
+            TrF(TrN("Import {0} row into {1}?", "Import {0} rows into {1}?",
+                    static_cast<long long>(DataRows(grid, mapping))),
+                Grouped(static_cast<int64_t>(DataRows(grid, mapping))), objectLabel_),
+        Tr("Import rows"), [run](bool confirmed) { if (confirmed) run(); }, window_.get());
 }
 
 void DbAdminWindow::FinishImport(uint64_t generation, const UltraDbResult& result, size_t imported,
                                  size_t failedRow, const std::string& file) {
     importing_ = false;
     if (!result) {
-        SetStatus("Nothing was imported: " + (failedRow > 0 ? "row " + std::to_string(failedRow) + " of " + file + " - "
-                                                            : std::string()) +
-                      OneLine(result.message),
+        SetStatus(failedRow > 0 ? TrF("Nothing was imported: row {0} of {1} - {2}", failedRow, file, OneLine(result.message))
+                                : TrF("Nothing was imported: {0}", OneLine(result.message)),
                   true);
     } else {
-        SetStatus(Grouped(static_cast<int64_t>(imported)) + (imported == 1 ? " row" : " rows") + " imported into " +
-                  objectLabel_ + " from " + file + ".");
+        SetStatus(TrF(TrN("{0} row imported into {1} from {2}.", "{0} rows imported into {1} from {2}.",
+                          static_cast<long long>(imported)),
+                      Grouped(static_cast<int64_t>(imported)), objectLabel_, file));
     }
     UpdateEditBar();
     if (result && generation == objectGen_) {
@@ -2837,29 +2912,29 @@ void DbAdminWindow::FinishImport(uint64_t generation, const UltraDbResult& resul
 void DbAdminWindow::ImportSql() {
     const ConnectionSpec* spec = SelectedConnection();
     if (!spec) {
-        sqlInfo_->SetText("Pick a connection (or anything in it) in the tree first.");
-        sqlInfo_->SetTextColor(ErrorColor());
+        sqlInfo_->SetText(Tr("Pick a connection (or anything in it) in the tree first."));
+        MessageInk(sqlInfo_, true);
         return;
     }
     if (!NoSqlReason(*spec).empty()) { UpdateSqlBar(); return; }
     if (RunnerFor(*spec)->IsRunning()) {
-        sqlInfo_->SetText("A script is still running on this connection: Stop it, or wait.");
-        sqlInfo_->SetTextColor(ErrorColor());
+        sqlInfo_->SetText(Tr("A script is still running on this connection: Stop it, or wait."));
+        MessageInk(sqlInfo_, true);
         return;
     }
     // A SQL script is no media format, so FileLoader's inventory has no type
     // for it: the dialog names it; FileLoader reads it (and unpacks a .gz).
     FileDialogOptions options;
-    options.SetTitle("Import SQL into " + spec->name).SetParentWindow(window_.get());
-    options.AddFilter("SQL scripts (.sql, .sql.gz)", std::vector<std::string>{"sql", "gz"});
-    options.AddFilter("All files", std::vector<std::string>{"*"});
+    options.SetTitle(TrF("Import SQL into {0}", spec->name)).SetParentWindow(window_.get());
+    options.AddFilter(Tr("SQL scripts (.sql, .sql.gz)"), std::vector<std::string>{"sql", "gz"});
+    options.AddFilter(Tr("All files"), std::vector<std::string>{"*"});
     const std::string id = spec->id;
     const SqlEngine engine = EngineOf(*spec);
     UltraCanvasFileLoader::OpenFileDialog(options, [this, id, engine](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
         const std::string name = PathToUtf8(PathFromUtf8(path).filename());
-        sqlInfo_->SetText("Reading " + name + "…");
-        sqlInfo_->SetTextColor(StatusColor());
+        sqlInfo_->SetText(TrF("Reading {0}…", name));
+        MessageInk(sqlInfo_);
         Background([this, id, engine, path, name]() -> std::function<void()> {
             const FileBytesResult file = UltraCanvasFileLoader::LoadFile(path);
             std::string script, error = file.success ? std::string() : file.error;
@@ -2867,13 +2942,13 @@ void DbAdminWindow::ImportSql() {
             ScriptSummary summary;
             if (error.empty()) summary = SummarizeScript(engine, script);
             std::string size = HumanSize(static_cast<int64_t>(file.bytes.size()));
-            if (!file.decompressedFrom.empty()) size += ", unpacked from " + file.decompressedFrom;
+            if (!file.decompressedFrom.empty()) size = TrF("{0}, unpacked from {1}", size, file.decompressedFrom);
             return [this, id, name, script, error, summary, size]() {
                 const ConnectionSpec* spec = store_.Find(id);
                 if (!spec) return;
                 if (!error.empty()) {
-                    sqlInfo_->SetText(name + " cannot be imported: " + error);
-                    sqlInfo_->SetTextColor(ErrorColor());
+                    sqlInfo_->SetText(TrF("{0} cannot be imported: {1}", name, error));
+                    MessageInk(sqlInfo_, true);
                     return;
                 }
                 UpdateSqlBar();
@@ -2897,14 +2972,14 @@ void DbAdminWindow::ImportSql() {
                         },
                         options);
                     if (!started) {
-                        sqlInfo_->SetText("A script is still running on this connection: Stop it, or wait.");
-                        sqlInfo_->SetTextColor(ErrorColor());
+                        sqlInfo_->SetText(Tr("A script is still running on this connection: Stop it, or wait."));
+                        MessageInk(sqlInfo_, true);
                         return;
                     }
                     sqlConnectionId_ = id;
                     tabs_->SetActiveTab(kSqlTab);
                     UpdateSqlBar();
-                    sqlInfo_->SetText("Importing " + name + " into " + spec->name + "…");
+                    sqlInfo_->SetText(TrF("Importing {0} into {1}…", name, spec->name));
                 });
             };
         });
@@ -2923,21 +2998,21 @@ void DbAdminWindow::ExportRows(ExportSource source) {
     if (exporting_) return;
     std::string name;
     if (source == ExportSource::Table) {
-        if (!pager_) { SetStatus("Open a table or view to export it."); return; }
+        if (!pager_) { SetStatus(Tr("Open a table or view to export it.")); return; }
         name = pager_->Table().name;
     } else {
-        if (sqlResultModel_->Rows().Columns().empty()) { SetStatus("Run a query, and pick a statement that returned rows."); return; }
-        name = "query result";
+        if (sqlResultModel_->Rows().Columns().empty()) { SetStatus(Tr("Run a query, and pick a statement that returned rows.")); return; }
+        name = Tr("query result");   // the file name offered, in the dialog
     }
     // The types are the framework's spreadsheet writers - workbooks, CSV,
     // TSV - and the two this app writes itself: JSON and SQL.
     FileDialogOptions options;
-    options.SetTitle(source == ExportSource::Table ? "Export " + objectLabel_ : std::string("Export the rows shown"))
+    options.SetTitle(source == ExportSource::Table ? TrF("Export {0}", objectLabel_) : Tr("Export the rows shown"))
         .SetDefaultFileName(name + ".csv")
         .SetParentWindow(window_.get());
     UltraCanvasFileLoader::AddSaveTypes(options, MediaFormatCategory::Spreadsheet);
-    options.AddFilter("JSON (an object per row)", std::vector<std::string>{"json"});
-    options.AddFilter("SQL INSERT statements", std::vector<std::string>{"sql"});
+    options.AddFilter(Tr("JSON (an object per row)"), std::vector<std::string>{"json"});
+    options.AddFilter(Tr("SQL INSERT statements"), std::vector<std::string>{"sql"});
     const uint64_t generation = objectGen_;
     UltraCanvasFileLoader::SaveFileDialog(options, [this, source, generation](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
@@ -3003,7 +3078,7 @@ void DbAdminWindow::RunExport(ExportSource source, const std::string& path, Expo
     const std::string name = PathToUtf8(PathFromUtf8(path).filename());
     exporting_ = true;
     UpdateExportButtons();
-    SetStatus("Exporting to " + name + "…");
+    SetStatus(TrF("Exporting to {0}…", name));
 
     std::weak_ptr<char> alive = alive_;
     auto progress = [alive, this, name](size_t rows) {
@@ -3011,7 +3086,8 @@ void DbAdminWindow::RunExport(ExportSource source, const std::string& path, Expo
         if (!app || alive.expired()) return;
         app->PostToUIThread([alive, this, name, rows]() {
             if (!alive.expired() && exporting_)
-                SetStatus("Exporting to " + name + "… " + Grouped(static_cast<int64_t>(rows)) + " rows");
+                SetStatus(TrF(TrN("Exporting to {0}… {1} row", "Exporting to {0}… {1} rows", static_cast<long long>(rows)),
+                              name, Grouped(static_cast<int64_t>(rows))));
         });
     };
     if (source == ExportSource::Result) {
@@ -3095,14 +3171,20 @@ void DbAdminWindow::FinishExport(const UltraDbResult& result, size_t rows, const
     UpdateExportButtons();
     const std::string name = PathToUtf8(PathFromUtf8(path).filename());
     if (!result) {
-        SetStatus("Not exported: " + OneLine(result.message), true);
+        SetStatus(TrF("Not exported: {0}", OneLine(result.message)), true);
         return;
     }
     std::error_code ec;
     const auto size = std::filesystem::file_size(PathFromUtf8(path), ec);
-    SetStatus(Grouped(static_cast<int64_t>(rows)) + (rows == 1 ? " row" : " rows") + " exported to " + name +
-                  (ec ? std::string() : " (" + HumanSize(static_cast<int64_t>(size)) + ")") +
-                  (truncated ? " - a workbook holds no more rows; export CSV for all of them." : "."),
+    // The file with its size: "name (12 KB)", one argument.
+    const std::string file = ec ? name : name + " (" + HumanSize(static_cast<int64_t>(size)) + ")";
+    const long long count = static_cast<long long>(rows);
+    SetStatus(truncated ? TrF(TrN("{0} row exported to {1} - a workbook holds no more rows; export CSV for all of them.",
+                                  "{0} rows exported to {1} - a workbook holds no more rows; export CSV for all of them.",
+                                  count),
+                              Grouped(static_cast<int64_t>(rows)), file)
+                        : TrF(TrN("{0} row exported to {1}.", "{0} rows exported to {1}.", count),
+                              Grouped(static_cast<int64_t>(rows)), file),
               truncated);
 }
 
@@ -3131,8 +3213,8 @@ SqlRunner* DbAdminWindow::RunnerFor(const ConnectionSpec& spec) {
 void DbAdminWindow::RunSql(RunScope scope) {
     const ConnectionSpec* spec = SelectedConnection();
     if (!spec) {
-        sqlInfo_->SetText("Pick a connection (or anything in it) in the tree first.");
-        sqlInfo_->SetTextColor(ErrorColor());
+        sqlInfo_->SetText(Tr("Pick a connection (or anything in it) in the tree first."));
+        MessageInk(sqlInfo_, true);
         return;
     }
     if (!NoSqlReason(*spec).empty()) { UpdateSqlBar(); return; }   // Ctrl+Enter with nothing to run it on
@@ -3147,8 +3229,8 @@ void DbAdminWindow::RunSql(RunScope scope) {
         const std::string text = sqlEditor_->GetText();
         StatementSpan span;
         if (!StatementAt(EngineOf(*spec), text, CaretOffset(), span)) {
-            sqlInfo_->SetText("No statement here: put the caret in one.");
-            sqlInfo_->SetTextColor(StatusColor());
+            sqlInfo_->SetText(Tr("No statement here: put the caret in one."));
+            MessageInk(sqlInfo_);
             return;
         }
         script = text.substr(span.begin, span.end - span.begin);
@@ -3159,17 +3241,17 @@ void DbAdminWindow::RunSql(RunScope scope) {
     if (scope == RunScope::Explain) {
         const std::vector<StatementSpan> spans = StatementSpans(EngineOf(*spec), script);
         if (spans.size() != 1) {
-            sqlInfo_->SetText(spans.empty() ? std::string("Nothing to explain.")
-                                            : "Explain takes one statement: select it, or put the caret in it.");
-            sqlInfo_->SetTextColor(StatusColor());
+            sqlInfo_->SetText(spans.empty() ? Tr("Nothing to explain.")
+                                            : Tr("Explain takes one statement: select it, or put the caret in it."));
+            MessageInk(sqlInfo_);
             return;
         }
         script = ExplainSql(EngineOf(*spec),
                             script.substr(spans[0].begin, spans[0].end - spans[0].begin));
         if (script.empty()) {
-            sqlInfo_->SetText("SQL Server shows a plan only in a session switched to it (SET SHOWPLAN_ALL ON): "
-                              "Explain is not offered on SQL Server.");
-            sqlInfo_->SetTextColor(StatusColor());
+            sqlInfo_->SetText(Tr("SQL Server shows a plan only in a session switched to it (SET SHOWPLAN_ALL ON): "
+                                 "Explain is not offered on SQL Server."));
+            MessageInk(sqlInfo_);
             return;
         }
     }
@@ -3185,8 +3267,8 @@ void DbAdminWindow::RunSql(RunScope scope) {
         });
     });
     if (!started) {
-        sqlInfo_->SetText("A script is still running on this connection: Stop it, or wait.");
-        sqlInfo_->SetTextColor(ErrorColor());
+        sqlInfo_->SetText(Tr("A script is still running on this connection: Stop it, or wait."));
+        MessageInk(sqlInfo_, true);
         return;
     }
     sqlConnectionId_ = id;
@@ -3250,7 +3332,7 @@ void DbAdminWindow::StopSql() {
     auto runner = runners_.find(sqlConnectionId_);
     if (runner == runners_.end() || !runner->second->IsRunning()) return;
     runner->second->Cancel();
-    sqlInfo_->SetText("Stopping…");
+    sqlInfo_->SetText(Tr("Stopping…"));
 }
 
 void DbAdminWindow::ApplyOutcome(const std::string& connectionId, const RunOutcome& outcome) {
@@ -3258,7 +3340,7 @@ void DbAdminWindow::ApplyOutcome(const std::string& connectionId, const RunOutco
     for (auto it = completionCatalogs_.begin(); it != completionCatalogs_.end();)
         it = it->first.rfind(connectionId + "/", 0) == 0 ? completionCatalogs_.erase(it) : std::next(it);
     const ConnectionSpec* spec = store_.Find(connectionId);
-    const std::string where = spec ? spec->name : std::string("the connection");
+    const std::string where = spec ? spec->name : Tr("the connection");   // in place of a name
     statementModel_->Replace(outcome.statements);
     // Show the rows of the last statement that returned any; the failure,
     // if there was one, is on the info line and in the list.
@@ -3274,34 +3356,42 @@ void DbAdminWindow::ApplyOutcome(const std::string& connectionId, const RunOutco
     const size_t n = outcome.statements.size();
     if (!outcome.label.empty()) {
         // An imported file: say what of it stayed.
-        const std::string stayed = outcome.rolledBack ? "nothing of it stayed" : "what ran before stays";
+        const std::string& label = outcome.label;
+        const std::string message = OneLine(outcome.result.message);
         if (outcome.cancelled) {
-            info = outcome.label + ": stopped - " + stayed + ".";
+            info = outcome.rolledBack ? TrF("{0}: stopped - nothing of it stayed.", label)
+                                      : TrF("{0}: stopped - what ran before stays.", label);
             bad = true;
         } else if (!outcome.result.success) {
-            info = outcome.label + ": statement " + std::to_string(n) + " failed - " + stayed + ": " +
-                   OneLine(outcome.result.message);
+            info = outcome.rolledBack ? TrF("{0}: statement {1} failed - nothing of it stayed: {2}", label, n, message)
+                                      : TrF("{0}: statement {1} failed - what ran before stays: {2}", label, n, message);
             bad = true;
         } else {
-            info = outcome.label + ": " + std::to_string(n) + (n == 1 ? " statement" : " statements") + " on " +
-                   where + (outcome.transaction ? ", as one transaction," : "") + " in " + Seconds(outcome.seconds) +
-                   ". Refresh shows new tables.";
+            const long long count = static_cast<long long>(n);
+            info = outcome.transaction
+                       ? TrF(TrN("{0}: {n} statement on {1}, as one transaction, in {2}. Refresh shows new tables.",
+                                 "{0}: {n} statements on {1}, as one transaction, in {2}. Refresh shows new tables.",
+                                 count),
+                             label, where, Seconds(outcome.seconds))
+                       : TrF(TrN("{0}: {n} statement on {1} in {2}. Refresh shows new tables.",
+                                 "{0}: {n} statements on {1} in {2}. Refresh shows new tables.", count),
+                             label, where, Seconds(outcome.seconds));
         }
     } else if (outcome.cancelled) {
-        info = "Stopped after " + Seconds(outcome.seconds) + ".";
+        info = TrF("Stopped after {0}.", Seconds(outcome.seconds));
         bad = true;
     } else if (!outcome.result.success) {
-        info = (n > 0 ? "Statement " + std::to_string(n) + " failed: " : std::string("Failed: ")) +
-               OneLine(outcome.result.message);
+        info = n > 0 ? TrF("Statement {0} failed: {1}", n, OneLine(outcome.result.message))
+                     : TrF("Failed: {0}", OneLine(outcome.result.message));
         bad = true;
     } else {
-        info = std::to_string(n) + (n == 1 ? " statement" : " statements") + " on " + where +
-               " in " + Seconds(outcome.seconds) + ".";
+        info = TrF(TrN("{n} statement on {0} in {1}.", "{n} statements on {0} in {1}.", static_cast<long long>(n)), where,
+                   Seconds(outcome.seconds));
     }
     UpdateSqlBar();
     sqlInfo_->SetText(info);
     sqlInfo_->SetTooltip(outcome.result.message);
-    sqlInfo_->SetTextColor(bad ? ErrorColor() : StatusColor());
+    MessageInk(sqlInfo_, bad);
 }
 
 void DbAdminWindow::ShowStatementRows(int row) {
@@ -3332,19 +3422,19 @@ void DbAdminWindow::UpdateSqlBar() {
     sqlInfo_->SetTooltip(std::string());   // a run's outcome sets its own, after this
     if (busy) {
         const ConnectionSpec* on = store_.Find(sqlConnectionId_);
-        sqlInfo_->SetText("Running on " + (on ? on->name : std::string("the connection")) + "…");
-        sqlInfo_->SetTextColor(StatusColor());
+        sqlInfo_->SetText(on ? TrF("Running on {0}…", on->name) : Tr("Running on the connection…"));
+        MessageInk(sqlInfo_);
     } else if (spec && !noSql.empty()) {
         sqlInfo_->SetText(noSql);
         sqlInfo_->SetTooltip(noSql);   // longer than the bar has room for
-        sqlInfo_->SetTextColor(StatusColor());
+        MessageInk(sqlInfo_);
     } else if (spec) {
-        sqlInfo_->SetText(std::string("Runs on ") + spec->name + (spec->production ? " - PRODUCTION" : "") +
-                          (spec->readOnly ? " (read only)" : ""));
-        sqlInfo_->SetTextColor(spec->production ? ErrorColor() : StatusColor());
+        sqlInfo_->SetText(TrF("Runs on {0}", spec->name) + (spec->production ? " - " + Tr("PRODUCTION") : std::string()) +
+                          (spec->readOnly ? " (" + Tr("read only") + ")" : std::string()));
+        MessageInk(sqlInfo_, spec->production);
     } else {
-        sqlInfo_->SetText("Pick a connection in the tree; the script runs there.");
-        sqlInfo_->SetTextColor(StatusColor());
+        sqlInfo_->SetText(Tr("Pick a connection in the tree; the script runs there."));
+        MessageInk(sqlInfo_);
     }
     FillHistory();
 }

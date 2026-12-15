@@ -7,6 +7,8 @@
 // The Server tab's monitor reads the status every kMonitorIntervalMs while
 // it is shown (DbAdminMonitor) and draws a line chart per measure.
 // DbAdminWindow.h says what the window is.
+// Version: 0.5.0 - the dark look (the diagram's and the charts' own themes follow it) and the texts in the
+//                  person's language (Tr / TrF / TrN); relationsFailed_, routinesFailed_, serverFailed_
 // Version: 0.4.0 - Relations and Routines say MongoDB has nothing for them (NoSqlReason) and read nothing
 // Version: 0.3.0 - the Server tab's monitor charts
 // Version: 0.2.0 - a session stopped through UltraDb_StopSession; a layer wraps only well past the view
@@ -20,6 +22,8 @@
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineLineChart.h"
 #include "Plugins/Diagrams/UltraCanvasERDiagram.h"
 #include "UltraCanvasListSelection.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <chrono>
@@ -114,10 +118,6 @@ void PlaceInLayers(UltraCanvasERDiagram& diagram, const std::vector<std::vector<
     }
 }
 
-std::string Plural(size_t n, const char* one, const char* many) {
-    return std::to_string(n) + " " + (n == 1 ? one : many);
-}
-
 } // namespace
 
 // ===== SHOWN =====
@@ -166,11 +166,11 @@ bool DbAdminWindow::ServerScope(std::string& connectionId, std::string& schema) 
 std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildRelationsPage() {
     auto page = MakeTabPage("dbaRelationsPage");
     auto bar = MakeToolbar("dbaRelationsBar");
-    relationsReadButton_ = MakeActionButton("dbaRelationsRead", "Refresh", "refresh",
-                                            "Read the tables of the schema picked in the tree again");
+    relationsReadButton_ = MakeActionButton("dbaRelationsRead", Tr("Refresh"), "refresh",
+                                            Tr("Read the tables of the schema picked in the tree again"));
     relationsReadButton_->SetOnClick([this]() { ReadRelations(); });
     bar->AddChild(relationsReadButton_);
-    relationsFitButton_ = MakeActionButton("dbaRelationsFit", "Fit", "fit", "The whole diagram in view");
+    relationsFitButton_ = MakeActionButton("dbaRelationsFit", Tr("Fit"), "fit", Tr("The whole diagram in view"));
     relationsFitButton_->SetOnClick([this]() {
         relationsDiagram_->FitView(kRelationsFitPadding);
         relationsDiagram_->RequestRedraw();
@@ -180,17 +180,17 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildRelationsPage() {
     relationsNotation_ = CreateDropdown("dbaRelationsNotation", 0, 0, 150, kControlHeight);
     relationsNotation_->layoutItem.SetFlexShrink(0);
     relationsNotation_->SetFollowTheme(true);
-    relationsNotation_->AddItem("Crow's foot");
+    relationsNotation_->AddItem(Tr("Crow's foot"));
     relationsNotation_->AddItem("Chen");
     relationsNotation_->SetSelectedIndex(0, false);
-    relationsNotation_->SetTooltip("Crow's foot: each table a box of its columns. Chen: tables, their links as "
-                                   "diamonds, columns as ovals.");
+    relationsNotation_->SetTooltip(Tr("Crow's foot: each table a box of its columns. Chen: tables, their links as "
+                                      "diamonds, columns as ovals."));
     relationsNotation_->onSelectionChanged = [this](int, const DropdownItem&) { DrawRelations(); };
     bar->AddChild(relationsNotation_);
 
-    relationsTypes_ = UltraCanvasCheckbox::CreateCheckbox("dbaRelationsTypes", 0, 0, 132, 24, "Column types", true);
+    relationsTypes_ = UltraCanvasCheckbox::CreateCheckbox("dbaRelationsTypes", 0, 0, 132, 24, Tr("Column types"), true);
     relationsTypes_->layoutItem.SetFlexShrink(0);
-    relationsTypes_->SetTooltip("Each column's type beside its name");
+    relationsTypes_->SetTooltip(Tr("Each column's type beside its name"));
     relationsTypes_->onChecked = [this]() { DrawRelations(); };
     relationsTypes_->onUnchecked = [this]() { DrawRelations(); };
     bar->AddChild(relationsTypes_);
@@ -201,7 +201,10 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildRelationsPage() {
     PinToolbar(bar);
 
     relationsDiagram_ = std::make_shared<RelationsDiagram>("dbaRelations", 0, 0, 600, 400);
-    relationsDiagram_->SetTheme(ERDiagramTheme::Professional);
+    // The diagram's own looks: its dark one under the dark look.
+    UltraCanvasThemeFollow::Style(relationsDiagram_, "look", [](UltraCanvasERDiagram& diagram, const UltraCanvasTheme& theme) {
+        diagram.SetTheme(theme.dark ? ERDiagramTheme::Dark : ERDiagramTheme::Professional);
+    });
     relationsDiagram_->SetConnectorStyle(ERConnectorStyle::Orthogonal);
     relationsDiagram_->SetLegendVisible(false);
     relationsDiagram_->SetHighlightRelatedOnHover(true);
@@ -221,6 +224,7 @@ void DbAdminWindow::ReadRelations() {
     relationsSchema_ = schema;
     relationsLoading_ = true;
     relationsSummary_.clear();
+    relationsFailed_ = false;
     UpdateRelationsBar();
     const std::string connection = RegisteredName(*spec);
     const std::string where = schema + " (" + spec->name + ")";
@@ -237,19 +241,29 @@ void DbAdminWindow::ReadRelations() {
             if (!result) {
                 relationsTables_.clear();
                 relationsLinks_.clear();
-                relationsSummary_ = "Not read: " + OneLine(result.message);
+                relationsSummary_ = TrF("Not read: {0}", OneLine(result.message));
+                relationsFailed_ = true;
                 DrawRelations();
                 return;
             }
             relationsTables_ = tables;
             relationsLinks_ = links;
-            std::string text = Plural(tables.size(), "table", "tables") + ", " +
-                               Plural(links.size(), "link", "links") + " in " + where;
-            if (truncated) text += " - the first " + std::to_string(kRelationsLimit) + " tables only";
-            if (outside > 0) text += " - " + Plural(outside, "key", "keys") + " to tables not drawn";
-            if (!failed.empty()) text += " - " + Plural(failed.size(), "table", "tables") + " not read (" + failed.front() + ")";
-            if (tables.empty()) text = "No tables in " + where;
+            // What was drawn, then each thing left out as a clause of its own.
+            std::string text = TrF(TrN("{0}, {n} link in {1}", "{0}, {n} links in {1}", static_cast<long long>(links.size())),
+                                   TrN("{n} table", "{n} tables", static_cast<long long>(tables.size())), where);
+            if (truncated)
+                text += " - " + TrN("the first {n} table only", "the first {n} tables only",
+                                    static_cast<long long>(kRelationsLimit));
+            if (outside > 0)
+                text += " - " + TrN("{n} key to tables not drawn", "{n} keys to tables not drawn",
+                                    static_cast<long long>(outside));
+            if (!failed.empty())
+                text += " - " + TrF(TrN("{n} table not read ({0})", "{n} tables not read ({0})",
+                                        static_cast<long long>(failed.size())),
+                                    failed.front());
+            if (tables.empty()) text = TrF("No tables in {0}", where);
             relationsSummary_ = text;
+            relationsFailed_ = false;
             DrawRelations();
         };
     });
@@ -265,6 +279,7 @@ void DbAdminWindow::ForgetRelations(const std::string& connectionId) {
         relationsTables_.clear();
         relationsLinks_.clear();
         relationsSummary_.clear();
+        relationsFailed_ = false;
         DrawRelations();
     }
     UpdateRelationsBar();
@@ -300,7 +315,7 @@ void DbAdminWindow::DrawRelations() {
         const ERCardinality child = link.oneToOne ? ERCardinality::ZeroOrOne : ERCardinality::ZeroOrMany;
         const std::string label = Joined(link.columns);
         if (link.selfReference)
-            diagram->AddRecursiveRelationship(link.id, label, link.child, "parent", "child", parent, child);
+            diagram->AddRecursiveRelationship(link.id, label, link.child, Tr("parent"), Tr("child"), parent, child);
         else
             diagram->AddRelationship(link.id, label, link.parent, link.child, parent, child);
     }
@@ -341,12 +356,13 @@ void DbAdminWindow::UpdateRelationsBar() {
     relationsFitButton_->SetDisabled(relationsTables_.empty());
     std::string text;
     if (!noSql.empty()) text = noSql;
-    else if (relationsLoading_) text = "Reading the tables of " + relationsSchema_ + "…";
-    else if (!relationsSummary_.empty()) text = relationsSummary_ + (relationsTables_.empty() ? "" : " - double-click a table to open it");
-    else text = "Pick a schema in the tree, or anything in it.";
+    else if (relationsLoading_) text = TrF("Reading the tables of {0}…", relationsSchema_);
+    else if (!relationsSummary_.empty())
+        text = relationsSummary_ + (relationsTables_.empty() ? std::string() : " - " + Tr("double-click a table to open it"));
+    else text = Tr("Pick a schema in the tree, or anything in it.");
     relationsInfo_->SetText(text);
     relationsInfo_->SetTooltip(text);
-    relationsInfo_->SetTextColor(relationsSummary_.rfind("Not read", 0) == 0 ? ErrorColor() : StatusColor());
+    MessageInk(relationsInfo_, relationsFailed_);
 }
 
 // ===== ROUTINES =====
@@ -354,20 +370,20 @@ void DbAdminWindow::UpdateRelationsBar() {
 std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildRoutinesPage() {
     auto page = MakeTabPage("dbaRoutinesPage");
     auto bar = MakeToolbar("dbaRoutinesBar");
-    routinesReadButton_ = MakeActionButton("dbaRoutinesRead", "Refresh", "refresh",
-                                           "Read the routines of the schema picked in the tree again");
+    routinesReadButton_ = MakeActionButton("dbaRoutinesRead", Tr("Refresh"), "refresh",
+                                           Tr("Read the routines of the schema picked in the tree again"));
     routinesReadButton_->SetOnClick([this]() { ReadRoutines(); });
     bar->AddChild(routinesReadButton_);
     bar->AddChild(MakeBarDivider("dbaRoutinesDivider"));
-    routineNewButton_ = MakeActionButton("dbaRoutineNew", "New", "add",
-                                         "Start a trigger, a function or a procedure in the SQL tab");
+    routineNewButton_ = MakeActionButton("dbaRoutineNew", Tr("New"), "add",
+                                         Tr("Start a trigger, a function or a procedure in the SQL tab"));
     routineNewButton_->SetOnClick([this]() { ShowNewRoutineMenu(); });
     bar->AddChild(routineNewButton_);
-    routineEditButton_ = MakeActionButton("dbaRoutineEdit", "Edit in SQL", "edit",
-                                          "Its statement in the SQL tab, to change and run (or double-click it)");
+    routineEditButton_ = MakeActionButton("dbaRoutineEdit", Tr("Edit in SQL"), "edit",
+                                          Tr("Its statement in the SQL tab, to change and run (or double-click it)"));
     routineEditButton_->SetOnClick([this]() { EditRoutine(SelectedRoutine()); });
     bar->AddChild(routineEditButton_);
-    routineDropButton_ = MakeActionButton("dbaRoutineDrop", "Drop", "delete", "Drop the selected routine",
+    routineDropButton_ = MakeActionButton("dbaRoutineDrop", Tr("Drop"), "delete", Tr("Drop the selected routine"),
                                           ButtonRole::Danger);
     routineDropButton_->SetOnClick([this]() { DropRoutine(); });
     bar->AddChild(routineDropButton_);
@@ -378,7 +394,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildRoutinesPage() {
 
     auto split = CreateVerticalSplitPane("dbaRoutinesSplit", 0, 0, 0, 0);
     split->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
-    split->SetSplitPaneStyle(PaneStyle());
+    StylePanes(split);
     auto listPane = split->AddPane(2.0);
     auto textPane = split->AddPane(3.0);
     split->SetPaneMinSize(0, 80);
@@ -396,7 +412,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildRoutinesPage() {
 
     routineText_ = std::make_shared<UltraCanvasTextArea>("dbaRoutineText");
     routineText_->ApplyCodeStyle("SQL");
-    routineText_->SetBorders(1.0f, UltraCanvasTheme::Current().roles.line, 6.0f);
+    FrameLine(routineText_);
     routineText_->SetReadOnly(true);
     routineText_->SetWordWrap(true);
     FillWith(textPane, routineText_);
@@ -422,6 +438,7 @@ void DbAdminWindow::ReadRoutines() {
     routinesSchema_ = schema;
     routinesLoading_ = true;
     routinesSummary_.clear();
+    routinesFailed_ = false;
     UpdateRoutinesBar();
     const std::string connection = RegisteredName(*spec);
     const SqlEngine engine = EngineOf(*spec);
@@ -435,9 +452,13 @@ void DbAdminWindow::ReadRoutines() {
             if (routineView_->GetSelection()) routineView_->GetSelection()->Clear();
             routineModel_->Replace(result ? routines : std::vector<RoutineInfo>());
             ShowRoutine(-1);
-            if (!result) routinesSummary_ = "Not read: " + OneLine(result.message);
-            else if (routines.empty()) routinesSummary_ = "No triggers or routines in " + where;
-            else routinesSummary_ = Plural(routines.size(), "routine", "routines") + " in " + where;
+            if (!result) routinesSummary_ = TrF("Not read: {0}", OneLine(result.message));
+            else if (routines.empty()) routinesSummary_ = TrF("No triggers or routines in {0}", where);
+            else
+                routinesSummary_ = TrF(TrN("{n} routine in {0}", "{n} routines in {0}",
+                                           static_cast<long long>(routines.size())),
+                                       where);
+            routinesFailed_ = !result;
             UpdateRoutinesBar();
         };
     });
@@ -452,6 +473,7 @@ void DbAdminWindow::ForgetRoutines(const std::string& connectionId) {
     routineModel_->Replace(std::vector<RoutineInfo>());
     ShowRoutine(-1);
     routinesSummary_.clear();
+    routinesFailed_ = false;
     UpdateRoutinesBar();
 }
 
@@ -459,8 +481,9 @@ void DbAdminWindow::ShowRoutine(int row) {
     const RoutineInfo* routine = routineModel_->At(row);
     if (!routine) routineText_->SetText("");
     else if (routine->definition.empty())
-        routineText_->SetText("-- " + std::string(RoutineKindText(routine->kind)) + " " + routine->name + "(" +
-                              routine->arguments + ")\n-- The server gives no statement that makes an aggregate.");
+        routineText_->SetText("-- " + RoutineKindText(routine->kind) + " " + routine->name + "(" +
+                              routine->arguments + ")\n-- " +
+                              Tr("The server gives no statement that makes an aggregate."));
     else routineText_->SetText(routine->definition);
     UpdateRoutinesBar();
 }
@@ -470,12 +493,12 @@ void DbAdminWindow::EditRoutine(int row) {
     const ConnectionSpec* spec = store_.Find(routinesConnectionId_);
     if (!routine || !spec) return;
     const std::string sql = EditableDefinition(EngineOf(*spec), *routine);
-    if (sql.empty()) { routinesInfo_->SetText("An aggregate has no statement to edit here."); return; }
+    if (sql.empty()) { routinesInfo_->SetText(Tr("An aggregate has no statement to edit here.")); return; }
     sqlEditor_->SetText(sql);
     tabs_->SetActiveTab(kSqlTab);
     sqlEditor_->SetFocus(true);
-    SetStatus(std::string("The ") + RoutineKindText(routine->kind) + " " + routine->name +
-              " is in the SQL tab: change it and Run, then Refresh Routines.");
+    SetStatus(TrF("The {0} {1} is in the SQL tab: change it and Run, then Refresh Routines.",
+                  RoutineKindText(routine->kind), routine->name));
 }
 
 void DbAdminWindow::ShowNewRoutineMenu() {
@@ -483,10 +506,10 @@ void DbAdminWindow::ShowNewRoutineMenu() {
     if (!spec || !window_) return;
     menu_ = std::make_shared<UltraCanvasMenu>("dbaNewRoutineMenu", 0, 0, 200, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
-    menu_->AddItem(MenuItemData::Action("Trigger", IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Trigger); }));
+    menu_->AddItem(MenuItemData::Action(Tr("Trigger"), IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Trigger); }));
     if (!spec->IsSqlite()) {
-        menu_->AddItem(MenuItemData::Action("Function", IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Function); }));
-        menu_->AddItem(MenuItemData::Action("Procedure", IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Procedure); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Function"), IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Function); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Procedure"), IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Procedure); }));
     }
     const Rect2Df bounds = routineNewButton_->GetBoundsInWindow();
     PopupElementSettings settings;
@@ -507,7 +530,7 @@ void DbAdminWindow::NewRoutine(RoutineInfo::Kind kind) {
     sqlEditor_->SetText(RoutineTemplate(EngineOf(*spec), kind, routinesSchema_, table));
     tabs_->SetActiveTab(kSqlTab);
     sqlEditor_->SetFocus(true);
-    SetStatus(std::string("A new ") + RoutineKindText(kind) + " in the SQL tab: name it, write it, Run.");
+    SetStatus(TrF("A new {0} in the SQL tab: name it, write it, Run.", RoutineKindText(kind)));
 }
 
 void DbAdminWindow::DropRoutine() {
@@ -515,15 +538,18 @@ void DbAdminWindow::DropRoutine() {
     const ConnectionSpec* spec = store_.Find(routinesConnectionId_);
     if (!routine || !spec) return;
     const std::string kind = RoutineKindText(routine->kind);
-    const std::string what = routine->kind == RoutineInfo::Kind::Trigger
-                                 ? kind + " " + routine->name + " on " + routine->table
-                                 : kind + " " + routine->name + "(" + routine->arguments + ")";
+    const bool trigger = routine->kind == RoutineInfo::Kind::Trigger;
+    const std::string question =
+        trigger ? TrF("Drop the trigger {0} on {1}? It cannot be undone.", routine->name, routine->table)
+                : TrF("Drop the {0} {1}({2})? It cannot be undone.", kind, routine->name, routine->arguments);
+    const std::string dropped = trigger ? TrF("Dropped the trigger {0} on {1}.", routine->name, routine->table)
+                                        : TrF("Dropped the {0} {1}({2}).", kind, routine->name, routine->arguments);
     const uint64_t generation = routinesGen_;
-    ConfirmOperation(spec->id, "Drop " + kind, "Drop the " + what + "? It cannot be undone.",
-                     DropRoutinePlan(EngineOf(*spec), *routine), "Drop", ButtonRole::Danger,
-                     [this, what, generation](const UltraDbResult& result, const UltraDbResultSet&) {
+    ConfirmOperation(spec->id, TrF("Drop {0}", kind), question,
+                     DropRoutinePlan(EngineOf(*spec), *routine), Tr("Drop"), ButtonRole::Danger,
+                     [this, dropped, generation](const UltraDbResult& result, const UltraDbResultSet&) {
                          if (!result) return;
-                         SetStatus("Dropped the " + what + ".");
+                         SetStatus(dropped);
                          if (generation == routinesGen_) ReadRoutines();
                      });
 }
@@ -536,7 +562,7 @@ void DbAdminWindow::UpdateRoutinesBar() {
     const std::string noSql = picked ? NoSqlReason(*picked) : std::string();
     routinesReadButton_->SetDisabled(routinesLoading_ || !scoped || !noSql.empty());
     const ConnectionSpec* spec = store_.Find(routinesConnectionId_);
-    std::string blocked = spec ? WriteBlockReason(*spec) : std::string("Nothing read yet");
+    std::string blocked = spec ? WriteBlockReason(*spec) : Tr("Nothing read yet");
     if (spec && blocked.empty()) blocked = NoSqlReason(*spec);   // nothing to make on MongoDB
     const RoutineInfo* routine = routineModel_->At(SelectedRoutine());
     routineNewButton_->SetDisabled(!spec || !blocked.empty() || routinesLoading_);
@@ -546,12 +572,12 @@ void DbAdminWindow::UpdateRoutinesBar() {
         if (!blocked.empty() && spec) button->SetTooltip(blocked);
     std::string text;
     if (!noSql.empty()) text = noSql;
-    else if (routinesLoading_) text = "Reading the routines of " + routinesSchema_ + "…";
+    else if (routinesLoading_) text = TrF("Reading the routines of {0}…", routinesSchema_);
     else if (!routinesSummary_.empty()) text = routinesSummary_;
-    else text = "Pick a schema in the tree, or anything in it.";
+    else text = Tr("Pick a schema in the tree, or anything in it.");
     routinesInfo_->SetText(text);
     routinesInfo_->SetTooltip(text);
-    routinesInfo_->SetTextColor(routinesSummary_.rfind("Not read", 0) == 0 ? ErrorColor() : StatusColor());
+    MessageInk(routinesInfo_, routinesFailed_);
 }
 
 // ===== SERVER =====
@@ -562,13 +588,13 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildServerPage() {
     serverViewPick_ = CreateDropdown("dbaServerView", 0, 0, 130, kControlHeight);
     serverViewPick_->layoutItem.SetFlexShrink(0);
     serverViewPick_->SetFollowTheme(true);
-    serverViewPick_->SetTooltip("What to show of the connection picked in the tree");
+    serverViewPick_->SetTooltip(Tr("What to show of the connection picked in the tree"));
     serverViewPick_->onSelectionChanged = [this](int, const DropdownItem&) {
         UpdateServerBar();
         ReadServer();
     };
     bar->AddChild(serverViewPick_);
-    serverReadButton_ = MakeActionButton("dbaServerRead", "Refresh", "refresh", "Read it again");
+    serverReadButton_ = MakeActionButton("dbaServerRead", Tr("Refresh"), "refresh", Tr("Read it again"));
     serverReadButton_->SetOnClick([this]() {
         // On the monitor: the charts start again.
         if (ChosenServerView() == ServerView::Monitor) monitorConnectionId_.clear();
@@ -579,17 +605,17 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildServerPage() {
     serverFilter_->layoutItem.SetFlexShrink(0);
     serverFilter_->SetFollowTheme(true);
     serverFilter_->SetShowValidationState(false);
-    serverFilter_->SetPlaceholder("settings with…");
-    serverFilter_->SetTooltip("Only the settings whose name or description holds this, in any case (Enter)");
+    serverFilter_->SetPlaceholder(Tr("settings with…"));
+    serverFilter_->SetTooltip(Tr("Only the settings whose name or description holds this, in any case (Enter)"));
     serverFilter_->onEnterPressed = [this](const std::string&) { ReadServer(); return true; };
     bar->AddChild(serverFilter_);
     bar->AddChild(MakeBarDivider("dbaServerDivider"));
-    serverCancelButton_ = MakeActionButton("dbaServerCancel", "Stop query", "stop",
-                                           "Stop the query the selected session runs; the session stays");
+    serverCancelButton_ = MakeActionButton("dbaServerCancel", Tr("Stop query"), "stop",
+                                           Tr("Stop the query the selected session runs; the session stays"));
     serverCancelButton_->SetOnClick([this]() { StopServerSession(false); });
     bar->AddChild(serverCancelButton_);
-    serverEndButton_ = MakeActionButton("dbaServerEnd", "End session", "end-session",
-                                        "Disconnect the selected session: what it has not committed is rolled back",
+    serverEndButton_ = MakeActionButton("dbaServerEnd", Tr("End session"), "end-session",
+                                        Tr("Disconnect the selected session: what it has not committed is rolled back"),
                                         ButtonRole::Danger);
     serverEndButton_->SetOnClick([this]() { StopServerSession(true); });
     bar->AddChild(serverEndButton_);
@@ -648,6 +674,7 @@ void DbAdminWindow::ReadServer() {
     }
     serverLoading_ = true;
     serverSummary_.clear();
+    serverFailed_ = false;
     UpdateServerBar();
     const std::string connection = RegisteredName(*spec);
     const SqlEngine engine = EngineOf(*spec);
@@ -663,11 +690,14 @@ void DbAdminWindow::ReadServer() {
             const size_t count = rows.Size();
             serverModel_->Replace(result ? std::move(rows) : UltraDbResultSet());
             serverGrid_->SetSortIndicator(-1, true);
-            if (!result) serverSummary_ = "Not read: " + OneLine(result.message);
-            else if (view == ServerView::Sessions) serverSummary_ = Plural(count, "session", "sessions") + " on " + name;
-            else if (view == ServerView::Settings) serverSummary_ = Plural(count, "setting", "settings") + " of " + name;
-            else if (view == ServerView::Sizes) serverSummary_ = "Sizes on " + name;
-            else serverSummary_ = "The file of " + name;
+            if (!result) serverSummary_ = TrF("Not read: {0}", OneLine(result.message));
+            else if (view == ServerView::Sessions)
+                serverSummary_ = TrF(TrN("{n} session on {0}", "{n} sessions on {0}", static_cast<long long>(count)), name);
+            else if (view == ServerView::Settings)
+                serverSummary_ = TrF(TrN("{n} setting of {0}", "{n} settings of {0}", static_cast<long long>(count)), name);
+            else if (view == ServerView::Sizes) serverSummary_ = TrF("Sizes on {0}", name);
+            else serverSummary_ = TrF("The file of {0}", name);
+            serverFailed_ = !result;
             UpdateServerBar();
         };
     });
@@ -684,16 +714,17 @@ void DbAdminWindow::StopServerSession(bool terminate) {
     const UltraDbRow& row = rows.Row(static_cast<size_t>(source));
     const int64_t id = row[SessionIdColumn()].AsInt64();
     if (row["this_session"].AsBool()) {
-        serverInfo_->SetText("That is the session this tab reads with: it is not stopped from here.");
-        serverInfo_->SetTextColor(ErrorColor());
+        serverInfo_->SetText(Tr("That is the session this tab reads with: it is not stopped from here."));
+        MessageInk(serverInfo_, true);
         return;
     }
     const std::string blocked = WriteBlockReason(*spec);
     if (!blocked.empty()) { SetStatus(blocked); return; }
-    const std::string who = "session " + std::to_string(id) + " (" + row["user"].AsString() +
-                            (row["application"].AsString().empty() ? std::string() : ", " + row["application"].AsString()) + ")";
-    const std::string title = terminate ? "End session" : "Stop query";
-    const std::string intro = terminate ? "Disconnect " + who + "?" : "Stop the query that " + who + " is running?";
+    const std::string user = row["user"].AsString(), application = row["application"].AsString();
+    const std::string who = application.empty() ? TrF("session {0} ({1})", id, user)
+                                                : TrF("session {0} ({1}, {2})", id, user, application);
+    const std::string title = terminate ? Tr("End session") : Tr("Stop query");
+    const std::string intro = terminate ? TrF("Disconnect {0}?", who) : TrF("Stop the query that {0} is running?", who);
     const std::string connection = RegisteredName(*spec);
     const std::string note = ProductionNote(*spec);
     // The statement is the driver's (UltraDb_StopSessionSql), shown first;
@@ -702,7 +733,7 @@ void DbAdminWindow::StopServerSession(bool terminate) {
         std::string sql;
         const UltraDbResult result = UltraDb_StopSessionSql(connection, id, terminate, sql);
         return [this, connection, id, terminate, who, title, intro, note, result, sql]() {
-            if (!result) { SetStatus("Not done: " + OneLine(result.message), true); return; }
+            if (!result) { SetStatus(TrF("Not done: {0}", OneLine(result.message)), true); return; }
             ShowPlanDialog(window_.get(), title, note + intro, sql + ";\n", title,
                            terminate ? ButtonRole::Danger : ButtonRole::Primary,
                            [this, connection, id, terminate, who, title]() {
@@ -711,10 +742,13 @@ void DbAdminWindow::StopServerSession(bool terminate) {
                                    bool stopped = false;
                                    const UltraDbResult result = UltraDb_StopSession(connection, id, terminate, stopped);
                                    return [this, result, stopped, terminate, who]() {
-                                       if (!result) SetStatus("Not done: " + OneLine(result.message), true);
+                                       if (!result) SetStatus(TrF("Not done: {0}", OneLine(result.message)), true);
                                        else
-                                           SetStatus(stopped ? std::string(terminate ? "Ended " : "Stopped the query of ") + who + "."
-                                                             : who + " was not stopped: it has ended, or it is not yours to stop.",
+                                           SetStatus(!stopped  ? TrF("{0} was not stopped: it has ended, or it is not "
+                                                                     "yours to stop.",
+                                                                     who)
+                                                     : terminate ? TrF("Ended {0}.", who)
+                                                                 : TrF("Stopped the query of {0}.", who),
                                                      !stopped);
                                        ReadServer();
                                    };
@@ -732,7 +766,8 @@ void DbAdminWindow::ReadMonitor(bool restart) {
         monitorConnectionId_ = serverConnectionId_;
         monitorReading_ = false;
         ++monitorGen_;
-        serverSummary_ = "Reading the status of " + spec->name + "…";
+        serverSummary_ = TrF("Reading the status of {0}…", spec->name);
+        serverFailed_ = false;
         ShowMonitor();
         UpdateServerBar();
     }
@@ -752,12 +787,14 @@ void DbAdminWindow::ReadMonitor(bool restart) {
             if (generation != monitorGen_) return;
             monitorReading_ = false;
             if (!result) {
-                serverSummary_ = "Not read: " + OneLine(result.message);
+                serverSummary_ = TrF("Not read: {0}", OneLine(result.message));
             } else {
                 monitor_.Add(seconds, rows, at);
-                serverSummary_ = name + " - read every " + std::to_string(kMonitorIntervalMs / 1000) +
-                                 " seconds while shown";
+                serverSummary_ = TrF(TrN("{0} - read every {n} second while shown", "{0} - read every {n} seconds while shown",
+                                         kMonitorIntervalMs / 1000),
+                                     name);
             }
+            serverFailed_ = !result;
             ShowMonitor();
             UpdateServerBar();
         };
@@ -772,7 +809,6 @@ void DbAdminWindow::ShowMonitor() {
         // A card per chart, three to a row.
         serverMonitorBox_->ClearChildren();
         monitorCards_.clear();
-        const ThemeRoles& roles = UltraCanvasTheme::Current().roles;
         std::shared_ptr<UltraCanvasContainer> row;
         for (size_t i = 0; i < charts.size(); ++i) {
             const MonitorChart& chart = charts[i];
@@ -783,7 +819,7 @@ void DbAdminWindow::ShowMonitor() {
             }
             auto card = CreateContainer("dbaMonitorCard_" + chart.key, 0, 0, 0, 0);
             MakePlainColumn(card);
-            MakeCard(*card);
+            MakeCard(card);
             card->layout.SetFlexGap(6);
             card->SetPadding(8.0f);
             FillWith(row, card);
@@ -797,7 +833,9 @@ void DbAdminWindow::ShowMonitor() {
             head->AddChild(title);
             auto value = CreateLabel("dbaMonitorValue_" + chart.key, 0, 0, 110, 20, "");
             value->SetAlignment(TextAlignment::Right);
-            value->SetTextColor(roles.accent);
+            UltraCanvasThemeFollow::Style(value, "ink", [](UltraCanvasLabel& label, const UltraCanvasTheme& theme) {
+                label.SetTextColor(theme.dark ? AccentTextColor() : theme.roles.accent);
+            });
             value->SetFontWeight(FontWeight::Bold);
             value->layoutItem.SetFlexShrink(0);
             head->AddChild(value);
@@ -816,10 +854,15 @@ void DbAdminWindow::ShowMonitor() {
             // axis that reads at rest - counts to 4, rates to 5, all of 100 %.
             line->SetAnimateOnDataChange(false);
             line->SetValueAtLeast(chart.unit == "%" ? 100.0 : chart.unit.empty() ? 4.0 : 5.0);
-            line->SetBackgroundColor(roles.panel);
-            line->SetPlotAreaColor(roles.panel);
-            line->SetEmptyMessage("Waiting for the next reading", "A rate needs two");
-            line->SetEmptyMessageColor(roles.inkMuted);
+            line->SetEmptyMessage(Tr("Waiting for the next reading"), Tr("A rate needs two"));
+            // The chart's furniture (axes, grid, tooltips) from its own light
+            // or dark theme, on the card's panel.
+            UltraCanvasThemeFollow::Style(line, "look", [](UltraCanvasEngineLineChart& chart, const UltraCanvasTheme& theme) {
+                chart.SetTheme(theme.dark ? "Dark" : "Light");
+                chart.SetBackgroundColor(theme.roles.panel);
+                chart.SetPlotAreaColor(theme.roles.panel);
+                chart.SetEmptyMessageColor(theme.roles.inkMuted);
+            });
             line->SetEnableTooltips(true);
             FillWith(card, line);
             monitorCards_.push_back(MonitorCard{ chart.key, value, line });
@@ -831,7 +874,7 @@ void DbAdminWindow::ShowMonitor() {
         std::vector<std::string> times;
         EngineLineSeries series;
         series.name = chart.title;
-        series.color = UltraCanvasTheme::Current().roles.accent;
+        series.color = UltraCanvasTheme::Current().dark ? AccentTextColor() : UltraCanvasTheme::Current().roles.accent;
         for (const MonitorPoint& point : chart.points) {
             times.push_back(MonitorClockText(point.at));
             series.values.push_back(point.value);
@@ -865,7 +908,7 @@ void DbAdminWindow::UpdateServerBar() {
     serverViewPick_->SetDisabled(views.size() < 2);
     serverReadButton_->SetDisabled(!spec || serverLoading_);
     serverFilter_->SetDisabled(view != ServerView::Settings);
-    serverReadButton_->SetTooltip(view == ServerView::Monitor ? "Start the charts again" : "Read it again");
+    serverReadButton_->SetTooltip(view == ServerView::Monitor ? Tr("Start the charts again") : Tr("Read it again"));
     const bool sessions = serverShown_ == ServerView::Sessions && !serverLoading_;
     IListSelection* selection = serverGrid_->GetSelection();
     const bool picked = sessions && selection && !selection->GetSelectedRows().empty();
@@ -874,13 +917,13 @@ void DbAdminWindow::UpdateServerBar() {
     serverCancelButton_->SetDisabled(!picked || !blocked.empty());
     serverEndButton_->SetDisabled(!picked || !blocked.empty());
     std::string text;
-    if (serverLoading_) text = std::string("Reading ") + ServerViewText(view) + "…";
+    if (serverLoading_) text = TrF("Reading {0}…", ServerViewText(view));
     else if (!serverSummary_.empty()) text = serverSummary_;
-    else text = "Pick a connection in the tree.";
-    if (!blocked.empty() && sessions) text += " - read only: no session is stopped";
+    else text = Tr("Pick a connection in the tree.");
+    if (!blocked.empty() && sessions) text += " - " + Tr("read only: no session is stopped");
     serverInfo_->SetText(text);
     serverInfo_->SetTooltip(text);
-    serverInfo_->SetTextColor(serverSummary_.rfind("Not read", 0) == 0 ? ErrorColor() : StatusColor());
+    MessageInk(serverInfo_, serverFailed_);
 }
 
 } // namespace UltraDBAdmin

@@ -21,6 +21,7 @@
 // JSON Lines (a document a line, mongoexport's own) or a JSON array
 // (mongoexport --jsonArray), so a file either tool wrote reads here, and the
 // other way round.
+// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.4.0 - FindDocumentsAsync, CountDocumentsAsync: the tab's pages on UltraDatabase's workers
 // Version: 0.3.0 - the import sent in batches of 1,000
 // Version: 0.2.0 - export to and import from JSON Lines and JSON arrays
@@ -46,8 +47,8 @@ struct DocumentQuery {
 };
 
 // "" when `text` is empty or a JSON object; else what is wrong with it,
-// `what` ("The filter") starting the sentence.
-std::string CheckJsonObject(const std::string& text, const char* what);
+// `what` ("The filter", in the person's language) starting the sentence.
+std::string CheckJsonObject(const std::string& text, const std::string& what);
 
 // Page `page` (from 0) of `collection` through `session`. Call it on a worker.
 UltraDbResult FindDocuments(const std::string& session, const std::string& collection, const DocumentQuery& query,
