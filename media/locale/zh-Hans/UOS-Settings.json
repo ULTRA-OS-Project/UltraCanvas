@@ -3,6 +3,9 @@
   "@translated-by": "machine draft 2026-11-05, reviewed by -",
   "\"The Windows desktop\", or \"Switch back to the Windows desktop\" on the desktop's settings button, brings Explorer back at once. If the desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", UltraDesktop --restore-desktop.": "“Windows 桌面”，或桌面设置按钮上的“切换回 Windows 桌面”，可立即恢复 Explorer。如果桌面没有响应：Ctrl+Shift+Esc，“运行新任务”，UltraDesktop --restore-desktop。",
   "\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button.": "“ultrafiler”：UltraFiler 显示其 RAM 盘，或提示创建一个。文件夹：打开该文件夹。留空：不显示 RAM 盘按钮。",
+  "1 application": {
+    "other": "{n} 个应用程序"
+  },
   "A choice": "选项",
   "A device with a certificate a certificate authority vouches for is never listed: it is checked the ordinary way.": "证书由证书颁发机构担保的设备从不列在此处：它会按常规方式验证。",
   "A field": "输入框",
@@ -30,12 +33,16 @@
   "Blue and orange while data moves": "传输数据时显示蓝色和橙色",
   "Browse...": "浏览…",
   "Button": "按钮",
+  "Card headings": "卡片标题",
+  "Card style": "卡片样式",
+  "Card style and Card headings: how the cards show a split category - its sub-categories side by side under their names, or each in a box of its own - and how large the category's name is on its card. The settings button at the Apps window's top right opens this page.": "“卡片样式”和“卡片标题”：卡片如何显示已拆分的类别（子类别在各自名称下并排显示，或各自放在单独的框中），以及类别名称在卡片上显示的大小。应用程序窗口右上角的设置按钮也会打开此页面。",
   "Cards": "卡片",
   "Celsius, km/h": "摄氏度，km/h",
   "Changes are saved at once - a text field when you leave it or press Return - and a running desktop takes them over within a second.": "更改会立即保存（文本框在您离开或按下 Enter 时保存），正在运行的桌面会在一秒内采用。",
   "Changes are saved at once, and a running desktop takes them over within a second - an open Apps window too.": "更改会立即保存，正在运行的桌面会在一秒内采用 - 已打开的应用程序窗口也是如此。",
   "Choose a wallpaper": "选择壁纸",
   "Choose for each application whether it shares the common folder (Global) or keeps its own (Individual):": "为每个应用程序选择是共用公共文件夹（全局）还是使用自己的文件夹（独立）：",
+  "Classic": "经典",
   "Click starts": "单击启动",
   "Colour: Noto Color Emoji, the same pictures on every computer.": "彩色：Noto Color Emoji，在每台计算机上都是相同的图案。",
   "Contrast:": "对比度：",
@@ -127,6 +134,8 @@
   "Registered for this Windows account:": "已为此 Windows 帐户注册：",
   "Registrations": "注册",
   "Remove all": "全部移除",
+  "Removed apps": "已移除的应用",
+  "Removed apps: the applications you removed from the Apps window with its right-click menu - they stay installed. Show them again lists them all again. An application you dropped on the Apps window is added to it; removing it lets it go.": "“已移除的应用”：您通过应用程序窗口的右键菜单从中移除的应用程序，它们仍保持安装。“重新显示”会再次列出所有这些应用程序。拖放到应用程序窗口上的应用程序会添加到窗口中；移除后，它只是从窗口中去掉。",
   "Removed {n} registration.": {
     "other": "已移除 {n} 项注册。"
   },
@@ -146,12 +155,14 @@
   "Settings file: {0}": "设置文件：{0}",
   "Share prices": "股价",
   "Show the weather beside the clock": "在时钟旁显示天气",
+  "Show them again": "重新显示",
   "Small": "小",
   "Source": "来源",
   "Start with the desktop": "随桌面启动",
   "Sticker board (Unsorted)": "贴纸板（未分类）",
   "Sticker board cards": "贴纸板卡片",
   "Sub-categories": "子类别",
+  "Sub-categories in boxes": "子类别分框显示",
   "Suspend on battery after": "使用电池时进入睡眠前的等待时间",
   "Suspend on mains power after": "接通电源时进入睡眠前的等待时间",
   "System follows the computer: Windows' and macOS' light or dark mode and accent, the desktop's theme and fonts on Linux. A choice here is for every UltraCanvas application and comes before the computer's.": "“系统”跟随计算机：Windows 和 macOS 的浅色或深色模式及强调色，Linux 上桌面的主题和字体。此处的选择适用于所有 UltraCanvas 应用程序，并优先于计算机的设置。",
@@ -160,6 +171,7 @@
   "Text scale:": "文字缩放：",
   "The application itself": "应用程序本身",
   "The Apps window sorts the applications into Office, Internet, Graphics, Video, Audio, CAD, Games, Tools and System, after the ones started last (Recent) and the ULTRA OS app suite. A category with more applications than the Sub-categories choice is split into its kinds - Web browsers, Painting, Board games. Apps window shows them as group boxes, with your taskbar's pins first, as a card per category, or as a tree beside a list; the switch at the window's top left changes it too.": "应用程序窗口将应用程序分为办公、互联网、图形、视频、音频、CAD、游戏、工具和系统几类，排在最近启动的应用程序（最近使用）和 ULTRA OS 应用套件之后。某个类别中的应用程序多于“子类别”所选数量时，会按种类拆分 - 网页浏览器、绘画、棋盘游戏。“应用程序窗口”决定其显示方式：分组框（任务栏上固定的应用程序排在最前）、每个类别一张卡片，或列表旁的树形视图；窗口左上角的开关也可以切换。",
+  "The cards on the board - the news feeds and the share symbols - are chosen on the board itself: Add widget, then Feed or Symbols on the card.": "面板上的卡片（新闻订阅源和股票代码）在面板上直接选择：点击“添加小组件”，然后在卡片上点击“订阅源”或“股票代码”。",
   "The icons at the foot of the desktop's right bar. Untick one and it leaves the bar; the desktop takes the change over within a second.": "桌面右侧栏底部的图标。取消勾选某个图标，它就会从栏中消失；桌面会在一秒内采用此更改。",
   "The key is kept encrypted in a vault beside the desktop's settings, never in the settings file, and it is sent only to Finnhub.": "密钥以加密方式保存在桌面设置旁的密钥保险库中，绝不会存入设置文件，并且只会发送给 Finnhub。",
   "The key was not saved: {0}": "未能保存密钥：{0}",
@@ -215,5 +227,6 @@
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Yahoo Finance 的股价通过一个 Yahoo 未公开说明的地址获取，因此该地址可能会变化或拒绝请求。Finnhub 的报价 API 有公开文档，使用从 finnhub.io 获取的密钥即可免费查询美股（注册后复制 API 密钥）。存储密钥后，任一来源失败时都会由另一来源接替。",
   "Yellow dot while data moves": "传输数据时显示黄点",
   "Your name, for the catalogues you edit": "您的姓名，用于您编辑的翻译目录",
-  "{0} found: choose one": "找到 {0} 个：请选择一个"
+  "{0} found: choose one": "找到 {0} 个：请选择一个",
+  "{0} px": "{0} 像素"
 }

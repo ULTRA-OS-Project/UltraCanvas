@@ -3,6 +3,9 @@
   "@translated-by": "machine draft 2026-11-05, reviewed by -",
   "\"The Windows desktop\", or \"Switch back to the Windows desktop\" on the desktop's settings button, brings Explorer back at once. If the desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", UltraDesktop --restore-desktop.": "“เดสก์ท็อป Windows” หรือ “สลับกลับไปยังเดสก์ท็อป Windows” บนปุ่มการตั้งค่าของเดสก์ท็อป จะนำ Explorer กลับมาทันที หากเดสก์ท็อปไม่ตอบสนอง: Ctrl+Shift+Esc, “เรียกใช้งานใหม่”, UltraDesktop --restore-desktop",
   "\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button.": "“ultrafiler”: UltraFiler จะแสดงดิสก์ RAM ของตัวเอง หรือเสนอให้สร้างขึ้น โฟลเดอร์: เปิดโฟลเดอร์นั้น ว่าง: ไม่มีปุ่มดิสก์ RAM",
+  "1 application": {
+    "other": "{n} แอปพลิเคชัน"
+  },
   "A choice": "ตัวเลือก",
   "A device with a certificate a certificate authority vouches for is never listed: it is checked the ordinary way.": "อุปกรณ์ที่มีใบรับรองซึ่งผู้ออกใบรับรองรับรองไว้จะไม่แสดงในรายการนี้ แต่จะตรวจสอบตามวิธีปกติ",
   "A field": "ช่องป้อนข้อมูล",
@@ -30,12 +33,16 @@
   "Blue and orange while data moves": "สีน้ำเงินและสีส้มขณะรับส่งข้อมูล",
   "Browse...": "เรียกดู...",
   "Button": "ปุ่ม",
+  "Card headings": "หัวเรื่องการ์ด",
+  "Card style": "รูปแบบการ์ด",
+  "Card style and Card headings: how the cards show a split category - its sub-categories side by side under their names, or each in a box of its own - and how large the category's name is on its card. The settings button at the Apps window's top right opens this page.": "รูปแบบการ์ดและหัวเรื่องการ์ด: การ์ดแสดงหมวดหมู่ที่แบ่งย่อยอย่างไร - หมวดหมู่ย่อยวางเคียงกันใต้ชื่อของตน หรือแต่ละหมวดอยู่ในกล่องของตัวเอง - และชื่อหมวดหมู่บนการ์ดมีขนาดเท่าใด ปุ่มการตั้งค่าที่มุมขวาบนของหน้าต่างแอปจะเปิดหน้านี้",
   "Cards": "การ์ด",
   "Celsius, km/h": "เซลเซียส, km/h",
   "Changes are saved at once - a text field when you leave it or press Return - and a running desktop takes them over within a second.": "การเปลี่ยนแปลงจะถูกบันทึกทันที - ช่องข้อความจะบันทึกเมื่อคุณออกจากช่องหรือกด Enter - และเดสก์ท็อปที่กำลังทำงานจะนำไปใช้ภายในหนึ่งวินาที",
   "Changes are saved at once, and a running desktop takes them over within a second - an open Apps window too.": "การเปลี่ยนแปลงจะถูกบันทึกทันที และเดสก์ท็อปที่กำลังทำงานจะนำไปใช้ภายในหนึ่งวินาที - รวมถึงหน้าต่างแอปที่เปิดอยู่ด้วย",
   "Choose a wallpaper": "เลือกภาพพื้นหลัง",
   "Choose for each application whether it shares the common folder (Global) or keeps its own (Individual):": "เลือกสำหรับแต่ละแอปพลิเคชันว่าจะใช้โฟลเดอร์ร่วม (ส่วนกลาง) หรือใช้โฟลเดอร์ของตัวเอง (แยกเฉพาะ):",
+  "Classic": "คลาสสิก",
   "Click starts": "คลิกแล้วเริ่ม",
   "Colour: Noto Color Emoji, the same pictures on every computer.": "สี: Noto Color Emoji รูปภาพเดียวกันบนคอมพิวเตอร์ทุกเครื่อง",
   "Contrast:": "คอนทราสต์:",
@@ -127,6 +134,8 @@
   "Registered for this Windows account:": "ลงทะเบียนไว้สำหรับบัญชี Windows นี้:",
   "Registrations": "การลงทะเบียน",
   "Remove all": "เอาออกทั้งหมด",
+  "Removed apps": "แอปที่เอาออก",
+  "Removed apps: the applications you removed from the Apps window with its right-click menu - they stay installed. Show them again lists them all again. An application you dropped on the Apps window is added to it; removing it lets it go.": "แอปที่เอาออก: แอปพลิเคชันที่คุณเอาออกจากหน้าต่างแอปด้วยเมนูคลิกขวา - แอปเหล่านั้นยังคงติดตั้งอยู่ “แสดงอีกครั้ง” จะแสดงแอปทั้งหมดในรายการอีกครั้ง แอปพลิเคชันที่คุณลากมาวางบนหน้าต่างแอปจะถูกเพิ่มเข้าไป และเมื่อเอาออกก็จะหายไปจากหน้าต่างแอปเลย",
   "Removed {n} registration.": {
     "other": "เอาการลงทะเบียนออกแล้ว {n} รายการ"
   },
@@ -146,12 +155,14 @@
   "Settings file: {0}": "ไฟล์การตั้งค่า: {0}",
   "Share prices": "ราคาหุ้น",
   "Show the weather beside the clock": "แสดงสภาพอากาศข้างนาฬิกา",
+  "Show them again": "แสดงอีกครั้ง",
   "Small": "เล็ก",
   "Source": "แหล่งที่มา",
   "Start with the desktop": "เริ่มทำงานพร้อมเดสก์ท็อป",
   "Sticker board (Unsorted)": "บอร์ดสติกเกอร์ (ยังไม่จัดเรียง)",
   "Sticker board cards": "การ์ดบนบอร์ดสติกเกอร์",
   "Sub-categories": "หมวดหมู่ย่อย",
+  "Sub-categories in boxes": "หมวดหมู่ย่อยในกล่อง",
   "Suspend on battery after": "เข้าสู่โหมดสลีปเมื่อใช้แบตเตอรี่หลังจาก",
   "Suspend on mains power after": "เข้าสู่โหมดสลีปเมื่อเสียบปลั๊กหลังจาก",
   "System follows the computer: Windows' and macOS' light or dark mode and accent, the desktop's theme and fonts on Linux. A choice here is for every UltraCanvas application and comes before the computer's.": "ระบบจะใช้ตามคอมพิวเตอร์: โหมดสว่างหรือมืดและสีเน้นของ Windows และ macOS ธีมและแบบอักษรของเดสก์ท็อปบน Linux ตัวเลือกที่นี่มีผลกับทุกแอปพลิเคชัน UltraCanvas และมีลำดับความสำคัญเหนือการตั้งค่าของคอมพิวเตอร์",
@@ -160,6 +171,7 @@
   "Text scale:": "มาตราส่วนข้อความ:",
   "The application itself": "แอปพลิเคชันเอง",
   "The Apps window sorts the applications into Office, Internet, Graphics, Video, Audio, CAD, Games, Tools and System, after the ones started last (Recent) and the ULTRA OS app suite. A category with more applications than the Sub-categories choice is split into its kinds - Web browsers, Painting, Board games. Apps window shows them as group boxes, with your taskbar's pins first, as a card per category, or as a tree beside a list; the switch at the window's top left changes it too.": "หน้าต่างแอปจัดแอปพลิเคชันเป็นหมวด สำนักงาน อินเทอร์เน็ต กราฟิก วิดีโอ เสียง CAD เกม เครื่องมือ และระบบ ต่อจากแอปที่เริ่มล่าสุด (ล่าสุด) และชุดแอป ULTRA OS หมวดหมู่ที่มีแอปพลิเคชันมากกว่าค่าที่เลือกใน “หมวดหมู่ย่อย” จะแยกตามประเภท - เว็บเบราว์เซอร์ วาดภาพ เกมกระดาน “หน้าต่างแอป” กำหนดว่าจะแสดงเป็นกล่องกลุ่ม โดยมีแอปที่ปักหมุดบนแถบงานอยู่ก่อน เป็นการ์ดหนึ่งใบต่อหมวดหมู่ หรือเป็นทรีข้างรายการ สวิตช์ที่มุมซ้ายบนของหน้าต่างก็เปลี่ยนได้เช่นกัน",
+  "The cards on the board - the news feeds and the share symbols - are chosen on the board itself: Add widget, then Feed or Symbols on the card.": "การ์ดบนบอร์ด - ฟีดข่าวและสัญลักษณ์หุ้น - เลือกได้บนบอร์ดเอง: “เพิ่มวิดเจ็ต” แล้วกด “ฟีด” หรือ “สัญลักษณ์” บนการ์ด",
   "The icons at the foot of the desktop's right bar. Untick one and it leaves the bar; the desktop takes the change over within a second.": "ไอคอนที่ส่วนล่างของแถบด้านขวาของเดสก์ท็อป ยกเลิกการเลือกไอคอนใด ไอคอนนั้นจะหายไปจากแถบ เดสก์ท็อปจะนำการเปลี่ยนแปลงไปใช้ภายในหนึ่งวินาที",
   "The key is kept encrypted in a vault beside the desktop's settings, never in the settings file, and it is sent only to Finnhub.": "คีย์จะถูกเข้ารหัสเก็บไว้ในที่เก็บคีย์ข้างการตั้งค่าของเดสก์ท็อป ไม่เคยอยู่ในไฟล์การตั้งค่า และจะส่งไปยัง Finnhub เท่านั้น",
   "The key was not saved: {0}": "ไม่ได้บันทึกคีย์: {0}",
@@ -215,5 +227,6 @@
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "ราคาจาก Yahoo Finance มาทางที่อยู่ที่ Yahoo ไม่ได้เผยแพร่เอกสารไว้ จึงอาจเปลี่ยนแปลงหรือปฏิเสธคำขอได้ API ราคาของ Finnhub มีเอกสารประกอบและใช้ได้ฟรีสำหรับหุ้นสหรัฐฯ ด้วยคีย์จาก finnhub.io (สมัครใช้งาน แล้วคัดลอกคีย์ API) เมื่อจัดเก็บคีย์ไว้ แหล่งหนึ่งจะทำงานแทนเมื่ออีกแหล่งล้มเหลว",
   "Yellow dot while data moves": "จุดสีเหลืองขณะรับส่งข้อมูล",
   "Your name, for the catalogues you edit": "ชื่อของคุณ สำหรับแคตตาล็อกที่คุณแก้ไข",
-  "{0} found: choose one": "พบ {0} แห่ง: เลือกหนึ่งแห่ง"
+  "{0} found: choose one": "พบ {0} แห่ง: เลือกหนึ่งแห่ง",
+  "{0} px": "{0} พิกเซล"
 }
