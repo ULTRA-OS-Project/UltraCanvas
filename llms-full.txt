@@ -67080,8 +67080,8 @@ A person's profile picture, the way the messengers show one: a square picture in
 |---|---|
 | `UltraCanvasProfilePicture` | The round picture. Editable, it wears a badge - a camera with a picture, a **+** without - and a click (or Return / Space with the focus) chooses a new picture; Delete removes it. |
 | `UltraCanvasProfilePictureEditor` | The row of a profile page: the picture, a caption, **Choose a picture** (**Change picture** once there is one), **Remove**, and a line of hint. Built from `UltraCanvasButton` and `UltraCanvasLabel`. |
-| `UltraCanvasProfilePictureCropper` | The area a picture is placed in: the whole picture under a round window, dragged to move it, the wheel (or `SetZoom`) to zoom, the arrow keys and **+** / **-** with the focus; what lies outside the circle is dimmed. |
-| `ShowProfilePictureCropDialog` | That cropper in a dialog, with a zoom slider, the picture as it will look at 40 and 28 pixels, **Cancel** and **Use this picture**. |
+| `UltraCanvasProfilePictureCropper` | The area a picture is placed in: the whole picture under a round window, dragged to move it, the wheel (or `SetZoom`) to zoom, `TurnClockwise` to turn it a quarter, the arrow keys, **+** / **-** and **R** with the focus; what lies outside the circle is dimmed. |
+| `ShowProfilePictureCropDialog` | That cropper in a dialog, with a zoom slider, a button that turns the picture a quarter clockwise (**Rotate 90° Clockwise**, beside the slider), the picture as it will look at 40 and 28 pixels, **Cancel** and **Use this picture**. |
 
 Choosing goes through three steps: the FileLoader's Open dialog (every picture type this build reads), the crop dialog, then `CropProfilePicture`, which writes the square that was framed - 256 pixels a side by default, JPEG, or PNG when the picture has transparency - into the output folder. `onPictureChanged` reports the new file; removing reports `""`. The picture shown follows at once. The file is the application's own (a cache or profile folder of its own, `SetOutputDirectory`), so the application keeps the path and hands it back with `SetPicturePath` at the next start.
 
@@ -67143,7 +67143,17 @@ ShowProfilePictureCropDialog(window, "/home/erin/Pictures/beach.jpg", ProfilePic
     });
 ```
 
-A `ProfilePictureFrame` says which square of the picture is shown: `centerX` and `centerY` are its centre as fractions of the picture's width and height (0.5, 0.5 is the middle), and `zoom` 1 is the largest square that fits (the picture's shorter side), 2 a square half as wide. `SquareIn(width, height)` gives that square in pixels and `Clamped(width, height)` brings a frame back inside the picture.
+A `ProfilePictureFrame` says which square of the picture is shown. `quarterTurns` turns the picture first: 1 a quarter clockwise, 2 upside down, 3 a quarter anticlockwise. `centerX` and `centerY` are the square's centre as fractions of the turned picture's width and height (0.5, 0.5 is the middle). `zoom` 1 is the largest square that fits (the picture's shorter side), 2 a square half as wide.
+
+Each function takes the picture's own size, as `UCImage` reports it, and the frame turns it:
+
+- `TurnedSize(width, height)` is the turned picture's size: the sides swap for an odd number of turns.
+- `SquareIn(width, height)` gives the square in the turned picture's pixels.
+- `SourceSquareIn(width, height)` gives the same square in the picture's own pixels, the part of the file it shows.
+- `Clamped(width, height)` brings a frame back inside the picture, with its turns counted 0 to 3.
+- `TurnedClockwise()` is the frame a quarter turn further, with the same part of the picture still at its centre.
+
+A phone photo is already upright: `UCImage` applies its EXIF orientation, so `quarterTurns` only turns what the person asks for.
 
 ## The cropper on its own
 
@@ -67156,11 +67166,12 @@ cropper->onFrameChanged = [preview = preview.get(), cropper = cropper.get()](con
     preview->SetPictureFrame(cropper->GetSourcePath(), f);
 };
 cropper->SetZoom(1.5, true);                               // true: report it as a drag would
+cropper->TurnClockwise(true);                              // a quarter clockwise; GetQuarterTurns() is 1
 card->AddChild(cropper);
 card->AddChild(preview);
 ```
 
-The circle is the cropper's largest centred square less `ProfilePictureStyle::cropInset` on each side (`CircleRect()`). A drag moves the picture with the pointer, and stops at the picture's edge.
+The circle is the cropper's largest centred square less `ProfilePictureStyle::cropInset` on each side (`CircleRect()`). A drag moves the picture with the pointer, and stops at the picture's edge. A turn keeps the part of the picture that was in the middle of the circle there; four turns bring the picture back as it started.
 
 ## Writing the square yourself
 
@@ -67169,10 +67180,14 @@ std::string error;
 const bool written = CropProfilePicture("/home/erin/Pictures/beach.jpg",
                                         ProfilePictureFrame{0.4, 0.5, 1.2},
                                         512, "/tmp/me.png", &error);
+// The same, the picture turned a quarter clockwise first.
+const bool turned = CropProfilePicture("/home/erin/Pictures/beach.jpg",
+                                       ProfilePictureFrame{0.5, 0.4, 1.2, 1},
+                                       512, "/tmp/me-turned.png", &error);
 const bool keepAsPng = ProfilePictureHasTransparency("/home/erin/Pictures/logo.png");
 ```
 
-The format follows the extension of the file written: `.jpg` / `.jpeg` (quality 88, transparency put over white), `.webp`, otherwise PNG with its transparency. Every output pixel averages the source pixels it covers, so a large photo shrinks sharp and a small picture is enlarged smoothly to the size asked for. The source is read at no more than 2048 pixels on its long side.
+The format follows the extension of the file written: `.jpg` / `.jpeg` (quality 88, transparency put over white), `.webp`, otherwise PNG with its transparency. Every output pixel averages the source pixels it covers, so a large photo shrinks sharp and a small picture is enlarged smoothly to the size asked for. The source is read at no more than 2048 pixels on its long side, and turned pixel for pixel when the frame turns it.
 
 To keep the file under a size, `CropProfilePictureWithin` writes it as `CropProfilePicture` does and, when it comes out larger, again as JPEG at quality 75 and 60, then at three quarters and half the size (never under 64 pixels), until it fits. The path written comes back - the one asked for, or the same with `.jpg` when a PNG had to become a JPEG; nothing is left behind when not even the smallest fits.
 

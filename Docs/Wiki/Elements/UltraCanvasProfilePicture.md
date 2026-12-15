@@ -98,15 +98,16 @@ Everything that configures the element: appearance, behaviour and content.
 
 ### struct `ProfilePictureFrame`
 
-Which square of a picture is shown: its centre as a fraction of the picture's width and height (0.5, 0.5 is the middle), and the zoom - 1 is the largest square that fits the picture (its shorter side), 2 a square half as wide. Clamped so the square never leaves the picture.
+`width` x `height` below is always the picture's own size, as UCImage reports it; the frame turns it.
 
 | Field | Declaration | Notes |
 |---|---|---|
 | `centerX` | `double centerX = 0.5` |  |
 | `centerY` | `double centerY = 0.5` |  |
 | `zoom` | `double zoom = 1.0` |  |
+| `quarterTurns` | `int quarterTurns = 0` | 1: a quarter turn clockwise, 2: upside down, 3: a quarter anticlockwise |
 
-Methods: `SquareIn`, `Clamped`
+Methods: `TurnedSize`, `SquareIn`, `SourceSquareIn`, `Clamped`, `TurnedClockwise`
 
 ### struct `ProfilePictureStyle`
 
