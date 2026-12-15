@@ -200,7 +200,11 @@ arrowhead for each end (triangle, open arrow, circle, square, diamond,
 bar, and Xara's eight stock arrowheads drawn with Xara's own shapes and
 sizes) and their size, a width profile (taper to either end, both, bulge)
 and a brush (dots, dashes, hearts stamped along the path). It applies to
-the selection and to every line drawn afterwards.
+the selection and to every line drawn afterwards. What a
+style is made of, how it is put into a line and how it is read back from one
+is `ArtCreatorLineGallery.h` (header-only; `Tests/ArtCreatorLineGalleryTest.cpp`
+covers it), so a line shows its style in the lists again after it was saved
+and opened.
 
 ## Customising the menus and toolbars
 

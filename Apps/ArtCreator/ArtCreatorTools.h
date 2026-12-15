@@ -9,6 +9,7 @@
 // user-editable state (line width, shape sides, text font, ...) that
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
+// Version: 1.11.1 - the line gallery's logic is ArtCreatorLineGallery.h; ArtLineGallery::StyleOf
 // Version: 1.11.0 - options shown as what they do: ArtOptionPreviews (a line with its arrowhead, profile,
 //                  brush or dashes, a bevel, a colour run - rendered, not named), AddPictureDropdown,
 //                  AddIconSwitch and AddIconToggles; ArtToolOptions::lineDash and the line gallery's
@@ -32,6 +33,7 @@
 // Author: UltraCanvas Framework
 #pragma once
 
+#include "ArtCreatorLineGallery.h"
 #include "UltraCanvasVectorCanvas.h"
 #include "UltraCanvasBezierPath.h"
 #include "DataFormats/UltraCanvasVectorEdit.h"
@@ -149,7 +151,7 @@ struct ArtToolOptions {
     int   lineProfile = 0;             // 0 none, 1 taper end, 2 taper start, 3 taper both, 4 bulge
     int   lineBrush = 0;               // 0 none, 1 dots, 2 dashes, 3 hearts
     int   lineDash = 0;                // 0 solid, 1 dotted, 2 dashed, 3 dash-dot, 4 long dashes;
-                                       // -1 a pattern of the line's own (an imported one): left as it is
+                                       // ArtLineGallery::kOwnDashes: a pattern of the line's own, left as it is
     // The text bar: what a new text is set in, and what the bar shows.
     std::string textFont = "Sans";
     float textSize = 24.0f;            // points (the drawing's units)
@@ -165,21 +167,17 @@ struct ArtToolOptions {
 // The line gallery's named choices, shared by the Line panel and the
 // tools that draw new lines.
 namespace ArtLineGallery {
+    // The names the lists show. What they choose between - the profiles, the
+    // brushes, the dash patterns, Apply and Read - is ArtCreatorLineGallery.h.
     const std::vector<std::string>& ArrowheadNames();   // indexed by VectorStorage::ArrowheadKind
     const std::vector<std::string>& ProfileNames();     // indexed by ArtToolOptions::lineProfile
     const std::vector<std::string>& BrushNames();       // indexed by ArtToolOptions::lineBrush
     const std::vector<std::string>& DashNames();        // indexed by ArtToolOptions::lineDash
-    // The dash pattern of a style for a line `width` wide, in document
-    // units (none for solid), and whether its dashes are round dots (drawn
-    // with round caps from dashes of no length).
-    std::vector<double> Dashes(int index, float width);
-    // Sets a stroke's width; its dash pattern keeps its proportions.
-    void SetWidth(VectorStorage::StrokeData& stroke, float width);
-    std::vector<VectorStorage::WidthSample> Profile(int index);
-    std::optional<VectorStorage::BrushData> Brush(int index);
+    // The tool options' line style.
+    LineStyle StyleOf(const ArtToolOptions& o);
     // Applies the options' arrowheads, profile, brush and dashes to a stroke.
     void ApplyToStroke(VectorStorage::StrokeData& stroke, const ArtToolOptions& o);
-    // Reads them back from a stroke into the options (for the panel).
+    // Reads them back from a stroke into the options (for the option bar).
     void ReadFromStroke(const VectorStorage::StrokeData& stroke, ArtToolOptions& o);
 }
 

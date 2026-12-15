@@ -2063,6 +2063,34 @@ else()
     message(STATUS "  ArtCreatorCornersTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ARTCREATOR LINE GALLERY TEST =====
+# ArtCreator's line gallery (Apps/ArtCreator/ArtCreatorLineGallery.h): a
+# line's style - arrowheads, a width profile, a brush, a style of dashes -
+# put into a stroke reads back from the stroke alone as the same style; the
+# dashes are in line widths and keep their proportions when the width
+# changes; a dash pattern that is none of the gallery's is the line's own and
+# is left alone. Header-only. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ArtCreatorLineGalleryTest...")
+    add_executable(ArtCreatorLineGalleryTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorLineGalleryTest.cpp
+    )
+    target_include_directories(ArtCreatorLineGalleryTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorLineGalleryTest PRIVATE cxx_std_20)
+    target_link_libraries(ArtCreatorLineGalleryTest PRIVATE UltraCanvas)
+    set_target_properties(ArtCreatorLineGalleryTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorLineGalleryTest COMMAND ArtCreatorLineGalleryTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorLineGalleryTest")
+else()
+    message(STATUS "  ArtCreatorLineGalleryTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ARTCREATOR SHAPES TEST =====
 # ArtCreator's spiral and wave (Apps/ArtCreator/ArtCreatorShapes.h): a spiral
 # runs from its centre out to its outer end through its turns; a wave starts

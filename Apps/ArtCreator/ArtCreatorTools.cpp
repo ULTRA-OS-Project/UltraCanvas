@@ -3,6 +3,7 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.12.1 - the line gallery's own logic moved to ArtCreatorLineGallery.h (header-only, tested)
 // Version: 1.12.0 - options shown as what they do: the line's arrowheads, profile, brush and dashes (a new
 //                  option) as rendered samples in their lists, a bevel's profile and a colour run
 //                  likewise; a choice of a few as a switch of icons, a yes-or-no as an icon that
@@ -856,146 +857,34 @@ const std::vector<std::string>& DashNames() {
     return names;
 }
 
-namespace {
-    // The patterns in line widths: a dash's length, then the gap to the
-    // next. Dotted is round dots - dashes of no length under round caps, a
-    // dot's width between two - and the dot of dash-dot is one too; the
-    // dashes of the others are the lengths they say, with round caps as
-    // well, which every line here has (the cap's half width either end is
-    // taken off the dash and put on the gap).
-    const std::vector<std::vector<double>>& DashPatterns() {
-        static const std::vector<std::vector<double>> patterns = {
-            {},
-            {0.0, 2.0},
-            {3.0, 3.0},
-            {3.0, 3.0, 0.0, 3.0},
-            {7.0, 3.0},
-        };
-        return patterns;
-    }
-}
-
-std::vector<double> Dashes(int index, float width) {
-    const auto& patterns = DashPatterns();
-    if (index <= 0 || index >= static_cast<int>(patterns.size())) return {};
-    std::vector<double> dashes = patterns[static_cast<size_t>(index)];
-    for (double& d : dashes) d *= std::max(0.05f, width);
-    return dashes;
-}
-
-void SetWidth(StrokeData& stroke, float width) {
-    if (!stroke.DashArray.empty() && stroke.Width > 1e-6f) {
-        const double k = width / stroke.Width;
-        for (double& d : stroke.DashArray) d *= k;
-        stroke.DashOffset *= k;
-    }
-    stroke.Width = width;
-}
-
-std::vector<WidthSample> Profile(int index) {
-    switch (index) {
-        case 1: return {{0.0f, 1.0f}, {1.0f, 0.0f}};
-        case 2: return {{0.0f, 0.0f}, {1.0f, 1.0f}};
-        case 3: return {{0.0f, 0.0f}, {0.5f, 1.0f}, {1.0f, 0.0f}};
-        case 4: return {{0.0f, 0.35f}, {0.5f, 1.0f}, {1.0f, 0.35f}};
-        default: return {};
-    }
-}
-
-std::optional<BrushData> Brush(int index) {
-    if (index <= 0) return std::nullopt;
-    BrushData b;
-    b.Stamp = std::make_shared<VectorGroup>();
-    b.Stamp->Id = "brush-stamp";
-    switch (index) {
-        case 1: {   // dots
-            auto dot = std::make_shared<VectorCircle>();
-            dot->Center = Point2Dd(0, 0);
-            dot->Radius = 5;
-            dot->Style.Fill = Color(0, 0, 0, 255);
-            b.Stamp->AddChild(dot);
-            b.Spacing = 1.6f;
-            break;
-        }
-        case 2: {   // dashes
-            auto dash = std::make_shared<VectorRect>();
-            dash->Bounds = Rect2Dd(0, 0, 14, 5);
-            dash->RadiusX = dash->RadiusY = 2.5f;
-            dash->Style.Fill = Color(0, 0, 0, 255);
-            b.Stamp->AddChild(dash);
-            b.Spacing = 1.5f;
-            break;
-        }
-        default: {  // hearts
-            auto heart = std::make_shared<VectorPath>();
-            heart->MoveTo(0, 6);
-            heart->CurveTo(-8, -2, -8, -10, -3, -10);
-            heart->CurveTo(-1, -10, 0, -8, 0, -7);
-            heart->CurveTo(0, -8, 1, -10, 3, -10);
-            heart->CurveTo(8, -10, 8, -2, 0, 6);
-            heart->ClosePath();
-            heart->Style.Fill = Color(0, 0, 0, 255);
-            b.Stamp->AddChild(heart);
-            b.Spacing = 1.3f;
-            break;
-        }
-    }
-    return b;
+// The gallery itself - the profiles, the brushes, the dash patterns, and a
+// style into a stroke and back - is ArtCreatorLineGallery.h, where the test
+// reaches it. Here are the names its lists show and the tool options' side
+// of it.
+LineStyle StyleOf(const ArtToolOptions& o) {
+    LineStyle style;
+    style.startArrow = o.lineStartArrow;
+    style.endArrow = o.lineEndArrow;
+    style.arrowScale = o.lineArrowScale;
+    style.profile = o.lineProfile;
+    style.brush = o.lineBrush;
+    style.dash = o.lineDash;
+    return style;
 }
 
 void ApplyToStroke(StrokeData& stroke, const ArtToolOptions& o) {
-    stroke.StartArrow.Kind = static_cast<ArrowheadKind>(std::clamp(o.lineStartArrow, 0, ArrowheadKindCount - 1));
-    stroke.StartArrow.Scale = o.lineArrowScale;
-    stroke.EndArrow.Kind = static_cast<ArrowheadKind>(std::clamp(o.lineEndArrow, 0, ArrowheadKindCount - 1));
-    stroke.EndArrow.Scale = o.lineArrowScale;
-    stroke.WidthProfile = Profile(o.lineProfile);
-    // A pattern of the line's own (-1: one this gallery does not have, as
-    // an imported drawing's) stays; a choice here replaces it. Round caps
-    // make the dots, and the dashes' ends.
-    if (o.lineDash >= 0) {
-        stroke.DashArray = Dashes(o.lineDash, stroke.Width);
-        stroke.DashOffset = 0.0;
-        if (!stroke.DashArray.empty()) stroke.LineCap = StrokeLineCap::Round;
-    }
-    stroke.Brush = Brush(o.lineBrush);
-    // The brush stamps take the line's colour.
-    if (stroke.Brush && stroke.Brush->Stamp) {
-        if (auto* c = std::get_if<Color>(&stroke.Fill))
-            for (auto& child : stroke.Brush->Stamp->Children) if (child) child->Style.Fill = *c;
-    }
+    Apply(stroke, StyleOf(o));
 }
 
 void ReadFromStroke(const StrokeData& stroke, ArtToolOptions& o) {
-    o.lineStartArrow = static_cast<int>(stroke.StartArrow.Kind);
-    o.lineEndArrow = static_cast<int>(stroke.EndArrow.Kind);
-    o.lineArrowScale = stroke.StartArrow.IsSet() ? stroke.StartArrow.Scale : stroke.EndArrow.IsSet() ? stroke.EndArrow.Scale : o.lineArrowScale;
-    o.lineProfile = 0;
-    for (int i = 1; i <= 4; ++i) {
-        const auto p = Profile(i);
-        if (p.size() != stroke.WidthProfile.size()) continue;
-        bool same = true;
-        for (size_t k = 0; k < p.size(); ++k)
-            if (std::fabs(p[k].T - stroke.WidthProfile[k].T) > 1e-4f || std::fabs(p[k].Factor - stroke.WidthProfile[k].Factor) > 1e-4f) same = false;
-        if (same) { o.lineProfile = i; break; }
-    }
-    // The dashes, measured in line widths against the gallery's patterns.
-    o.lineDash = stroke.DashArray.empty() ? 0 : -1;
-    if (!stroke.DashArray.empty() && stroke.Width > 1e-6f) {
-        const auto& patterns = DashPatterns();
-        for (size_t i = 1; i < patterns.size(); ++i) {
-            if (patterns[i].size() != stroke.DashArray.size()) continue;
-            bool same = true;
-            for (size_t k = 0; k < patterns[i].size(); ++k)
-                if (std::fabs(patterns[i][k] - stroke.DashArray[k] / stroke.Width) > 0.05) same = false;
-            if (same) { o.lineDash = static_cast<int>(i); break; }
-        }
-    }
-    o.lineBrush = 0;
-    if (stroke.HasBrush() && stroke.Brush->Stamp && !stroke.Brush->Stamp->Children.empty()) {
-        const auto& first = stroke.Brush->Stamp->Children.front();
-        o.lineBrush = first->Type == VectorElementType::Circle ? 1
-                    : first->Type == VectorElementType::Rectangle || first->Type == VectorElementType::RoundedRectangle ? 2 : 3;
-    }
+    LineStyle style = StyleOf(o);   // the arrow scale stays where the stroke has no arrowhead
+    Read(stroke, style);
+    o.lineStartArrow = style.startArrow;
+    o.lineEndArrow = style.endArrow;
+    o.lineArrowScale = style.arrowScale;
+    o.lineProfile = style.profile;
+    o.lineBrush = style.brush;
+    o.lineDash = style.dash;
 }
 
 } // namespace ArtLineGallery
