@@ -1065,6 +1065,51 @@ static void RenderSurfaceAt(UltraCanvasPaintSurface& surface, float width, float
     if (ctx) surface.Render(ctx.get(), Rect2Df(0, 0, width, height));
 }
 
+// A picture shown at 100 % is its own pixels. One-pixel stripes, black and
+// white, in a view with an odd number of pixels to spare either side: centred
+// there the picture used to lie half a pixel off, and - smoothed, as it is
+// below 200 % - every column came out the grey between its two neighbours. A
+// pasted screenshot's text was soft for it.
+static void TestSurfaceDrawsOnWholePixels() {
+    auto doc = std::make_shared<UCRasterDocument>(64, 64, RasterPixel(255, 255, 255, 255));
+    auto layer = doc->GetActiveLayer();
+    CHECK(layer != nullptr);
+    if (!layer) return;
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; x += 2) layer->SetPixel(x, y, RasterPixel(0, 0, 0, 255));
+    doc->NotifyChanged(Rect2Di(0, 0, 64, 64));
+
+    auto surface = CreatePaintSurface("sharp-test");
+    surface->SetDocument(doc);
+    // 201 - 64 = 137: an odd difference both ways
+    auto draw = [&surface](UCPixmap& shot) {
+        surface->SetBounds(Rect2Df(0, 0, 201, 201));
+        std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(201, 201), nullptr);
+        CHECK(ctx != nullptr);
+        if (!ctx) return false;
+        surface->Render(ctx.get(), Rect2Df(0, 0, 201, 201));
+        if (!shot.Init(201, 201)) return false;
+        ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
+        shot.MarkDirty();
+        return true;
+    };
+    UCPixmap shot;
+    CHECK(draw(shot));              // the first frame fits the picture
+    surface->ZoomToActual();
+    CHECK(draw(shot));
+    CHECK(surface->GetZoom() == 1.0);
+    const double ox = surface->GetTransform().originX, oy = surface->GetTransform().originY;
+    CHECK(ox == std::floor(ox) && oy == std::floor(oy));   // on a whole pixel
+    CHECK_NEAR(ox, (201 - 64) / 2.0, 1);                    // and still centred, to a pixel
+    int own = 0;
+    for (int x = 0; x < 64; ++x) {
+        const uint32_t p = shot.GetPixel(static_cast<int>(ox) + x, static_cast<int>(oy) + 30);
+        const int red = static_cast<int>((p >> 16) & 0xFF);
+        if ((x % 2 == 0) ? red < 30 : red > 225) ++own;
+    }
+    CHECK(own == 64);   // every column the picture's own black or white, none the grey between
+}
+
 // A resized view shows what it showed: the image point at its centre stays
 // there, and an image smaller than the view is centred in it again - in the
 // next frame, not at the next edit of the document.
@@ -1652,6 +1697,7 @@ int main() {
     TestScaleMethods();
     TestInstalledFontFamilies();
     TestTextLayers();
+    TestSurfaceDrawsOnWholePixels();
     TestSurfaceFollowsResize();
     TestLayeredUCD();
     TestTextLetterSpacing();
