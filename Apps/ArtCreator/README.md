@@ -252,7 +252,8 @@ tab's dot marks unsaved changes; its tooltip is the file's path.
 ## Menus and shortcuts
 
 - **File**: New (Ctrl+N; page presets - opening on the one the page
-  matches - width x height, mm / cm / in / pt / px, orientation),
+  matches - width x height, mm / cm / in / pt / px, and the orientation as
+  a page upright or on its side above its name),
   New Window (Ctrl+Alt+N), New Icon (16 to 256 px, see *Icon mode*), Open (Ctrl+O),
   Close Tab (Ctrl+W), Import (Ctrl+Shift+I: a picture or a drawing into
   the drawing open now, in the middle of the page), Save (Ctrl+S), Save As
@@ -382,10 +383,14 @@ text - no effects), DXF, EMF, WMF; exports PDF, AI, EPS and CDR too
 clips a crop to the rectangle around it), and the
 page as a bitmap at any size - PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI
 or a Windows icon, each one this build can write (AVIF and HEIC need
-libheif's encoders): the Export dialog's Settings for those types open on
+libheif's encoders): the Settings for those types - asked for in a window
+of their own once the system's save window has the name - open on
 the page at 96 DPI and take any other size, and the page is drawn at that
 size - as sharp at 8000 pixels as at 800 - with the format's save settings
-(JPEG quality, PNG compression ...). A PNG keeps what the page leaves
+(JPEG quality, PNG compression ...). An export is a copy: the drawing
+stays the file it was, whatever type was exported. Open, Save As and Export
+offer exactly the types FileLoader reads and writes in this build - the
+program keeps no list of its own. A PNG keeps what the page leaves
 transparent; a JPEG is laid on white; an icon holds the page fitted into
 16, 32, 48 and 256 pixel squares. What a reader or writer had to
 drop is reported in the status bar. Without

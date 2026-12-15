@@ -11,6 +11,7 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.20.0 - SaveToPath(asCopy): an export writes the file and leaves the drawing its own
 // Version: 1.19.0 - the option bar's groups (transformGroup, optionsPanel, linePanel) in a strip with
 //                  arrows at its ends (ShowOptionArrows, RelayoutOptionBar)
 // Version: 1.18.0 - ObjectCountOf: how many objects the drawing open from a file has
@@ -245,7 +246,8 @@ private:
     // Saves through UltraCanvasFileLoader::SaveVectorDocument: a vector type
     // through its writer, a bitmap one with the page drawn at `size`
     // (IsOriginal: the page at 96 DPI). False, after saying why, on failure.
-    bool SaveToPath(const std::string& path, const FileSaveImageSize& size = FileSaveImageSize());
+    // `asCopy`: an export - the file is written, the drawing stays the file it was.
+    bool SaveToPath(const std::string& path, const FileSaveImageSize& size = FileSaveImageSize(), bool asCopy = false);
     void ShowDialog(const std::shared_ptr<UltraCanvasWindow>& dialog);
     void ConfirmDiscard(const std::string& question, const std::function<void()>& proceed);
     void OnDocumentChanged();

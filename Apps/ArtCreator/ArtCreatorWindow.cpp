@@ -3,6 +3,9 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas, selection and history
 // each).
+// Version: 1.19.0 - Open and Save As take their file types from FileLoader alone (no list kept here);
+//                  Export asks a bitmap type's size and settings after the system's save window, puts
+//                  the proposed name's type first, and writes a copy: the drawing stays its own file
 // Version: 1.18.1 - the transform fields' lock, rotation centre button and rotation / shear marks take
 //                  the look: they stayed light-styled, their dark icons unseen on a dark bar
 // Version: 1.18.0 - the line's options as samples of the line (picture lists) with a style of dashes
@@ -1643,7 +1646,7 @@ bool ArtCreatorWindow::OpenFile(const std::string& path) {
     return true;
 }
 
-bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSize& size) {
+bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSize& size, bool asCopy) {
     if (!document) return false;
     std::string error;
     std::vector<std::string> warnings;
@@ -1653,8 +1656,11 @@ bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSi
         UltraCanvasDialogManager::ShowError(error + "\n" + path, Tr("Save"), nullptr, window.get());
         return false;
     }
-    // Only a format that keeps the drawing editable becomes the document's file.
-    if (UltraCanvasFileLoader::CanLoadVectorDocument(path)) {
+    // Only a format that keeps the drawing editable becomes the document's
+    // file - and never an export, which is a copy: the drawing stays the
+    // file it was (an exported PDF had become it, and the next Save wrote
+    // the PDF again instead of the drawing).
+    if (!asCopy && UltraCanvasFileLoader::CanLoadVectorDocument(path)) {
         documentPath = path;
         modified = false;
         if (activeDrawing >= 0) drawings[activeDrawing]->untitledNumber = 0;
@@ -1665,7 +1671,7 @@ bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSi
                                                  : Size2Di(size.width, size.height);
         statusHint->SetText(TrF("Exported {0} at {1} x {2} px", FileNameOf(path), pixels.width, pixels.height));
     } else if (statusHint) {
-        std::string s = TrF("Saved {0}", FileNameOf(path));
+        std::string s = asCopy ? TrF("Exported {0}", FileNameOf(path)) : TrF("Saved {0}", FileNameOf(path));
         if (!warnings.empty())
             s += "  (" + TrN("1 writer note", "{n} writer notes", static_cast<long long>(warnings.size())) + ": " + warnings.front() + ")";
         statusHint->SetText(s);
@@ -1796,10 +1802,10 @@ void ArtCreatorWindow::CmdOpen() {
     const auto exts = OpenableExtensions();
     if (exts.empty()) { OpenFile(""); return; }
     FileDialogOptions opts;
+    // One filter with every type FileLoader reads as a drawing: no list of
+    // this program's own beside it.
     opts.SetTitle(Tr("Open drawing"))
         .AddFilter(Tr("Drawings"), exts)
-        .AddFilter("SVG", std::vector<std::string>{ "svg" })
-        .AddFilter("Xara", std::vector<std::string>{ "xar" })
         .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::OpenFileDialog(opts, [this](DialogResult r, const std::string& path) {
@@ -1818,14 +1824,12 @@ void ArtCreatorWindow::CmdSaveAs() {
     if (!document) return;
     FileDialogOptions opts;
     std::string def = documentPath.empty() ? "untitled.xar" : FileNameOf(documentPath);
-    opts.SetTitle(Tr("Save drawing as"))
-        .AddFilter(Tr("Xara XAR (keeps effects)"), std::vector<std::string>{ "xar" })
-        .AddFilter(Tr("SVG (shapes, fills, text)"), std::vector<std::string>{ "svg" })
-        .AddFilter("DXF", std::vector<std::string>{ "dxf" })
-        .AddFilter("EMF", std::vector<std::string>{ "emf" })
-        .AddFilter("WMF", std::vector<std::string>{ "wmf" })
-        .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
-        .SetDefaultFileName(def)
+    // FileLoader's types: every vector writer this build has, each under
+    // its name, the proposed name's first - no list kept here, so a writer
+    // a plugin adds is offered at once. (Bitmap types are Export's.)
+    opts.SetTitle(Tr("Save drawing as")).SetDefaultFileName(def);
+    UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *document, false);
+    opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path) {
         // The dialog hands back the name with the chosen type's extension.
@@ -1840,22 +1844,44 @@ void ArtCreatorWindow::CmdExport() {
     // An icon is exported as a picture at its size; a drawing as a PDF.
     const std::string ext = iconSize > 0 ? ".png" : ".pdf";
     std::string def = documentPath.empty() ? "untitled" + ext : PathToUtf8(PathFromUtf8(documentPath).stem()) + ext;
-    opts.SetTitle(Tr("Export drawing"));
     // FileLoader's types: every vector writer and every bitmap type this
-    // build writes, and the page's size, so a bitmap type's Settings offer
-    // any size - a drawing has no pixel size and is drawn sharp at any.
+    // build writes, the proposed name's first, and the page's size, so a
+    // bitmap type's Settings offer any size - a drawing has no pixel size
+    // and is drawn sharp at any.
+    opts.SetTitle(Tr("Export drawing")).SetDefaultFileName(def);
     UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *document);
     if (iconSize > 0) opts.SetDrawingSize(iconSize, IconRasterHeight());
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
-        .SetDefaultFileName(def)
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
-                                                       const FileSaveImageSize& size) {
+    // The framework's save window has those Settings; the system's (which
+    // this program uses) has none, so they are asked for after it.
+    const bool settingsAfter = UltraCanvasDialogManager::GetUseNativeDialogs();
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, settingsAfter](DialogResult r, const std::string& path,
+                                                                      const FileSaveImageSize& size) {
         // The dialog hands back the name with the chosen type's extension.
-        if (r != DialogResult::OK || path.empty()) return;
+        if (r != DialogResult::OK || path.empty() || !document) return;
         FileSaveImageSize at = size;
         if (iconSize > 0 && at.IsOriginal()) { at.width = iconSize; at.height = IconRasterHeight(); }
-        SaveToPath(path, at);
+        if (!settingsAfter || !UltraCanvasFileLoader::CanSaveImage(path)) { SaveToPath(path, at, true); return; }
+        // A bitmap type: its size - the page's to begin with, an icon's its
+        // own - and the format's settings (quality, compression), in
+        // FileLoader's window; Cancel there writes nothing.
+        FileSavePicture picture;
+        const Size2Di page = iconSize > 0 ? Size2Di(iconSize, IconRasterHeight())
+                                          : UltraCanvasFileLoader::GetVectorDocumentPixelSize(*document);
+        picture.width = page.width;
+        picture.height = page.height;
+        picture.drawing = true;
+        UltraCanvasFileLoader::ShowSaveSettingsDialog(path, picture, at, window.get(),
+            [this, path, picture](DialogResult closed, const FileSaveImageSize& chosen) {
+                if (closed != DialogResult::OK) {
+                    if (statusHint) statusHint->SetText(TrF("{0} was not exported", FileNameOf(path)));
+                    return;
+                }
+                FileSaveImageSize exportAt = chosen;
+                if (exportAt.IsOriginal()) { exportAt.width = picture.width; exportAt.height = picture.height; }
+                SaveToPath(path, exportAt, true);
+            });
     });
 }
 
