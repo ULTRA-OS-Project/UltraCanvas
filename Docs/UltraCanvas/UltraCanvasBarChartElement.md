@@ -79,7 +79,7 @@ fits the axis to the data again.
 | plotAreaColor | Color | Color(250, 250, 250, 255) | Background color of plot area |
 | showGrid | bool | true | Whether to display grid lines |
 | gridColor | Color | Color(220, 220, 220, 255) | Color of grid lines |
-| emptyMessage, emptyDetail | std::string | "No data to display", "" | What the chart says, centred, while it has no data (`SetEmptyMessage(text, detail)`); an empty text draws the background alone |
+| emptyMessage, emptyDetail | std::string | "No data to display", "" | What the chart says, centred, while it has no data (`SetEmptyMessage(text, detail)`), in the theme's interface font - the text at its `Body` size, the detail at its `Caption` size; an empty text draws the background alone |
 | emptyMessageColor | Color | Color(128, 128, 128, 255) | Colour of that message (`SetEmptyMessageColor`) |
 | emptyIconPath, emptyIconColor, emptyIconBadgeColor | std::string, Color, Color | "", transparent, transparent | An optional icon over the message, in one colour and on a rounded badge when those are set (`SetEmptyIcon(path, iconColor, badgeColor)`) |
 | enableTooltips | bool | true | Enable interactive tooltips |

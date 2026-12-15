@@ -1,5 +1,9 @@
 // Plugins/Charts/UltraCanvasChartElementBase.cpp
 // Base class for all chart elements with common functionality
+// Version: 1.3.1 - the empty-state message in the theme's interface font at its Body size, the detail at its
+//                  Caption size, each on a line of that text's height: they were a fixed 14 pt and 12 pt in
+//                  whatever font the context had, larger than every text around a chart under a 9 pt desktop
+//                  font and blind to the text scale
 // Version: 1.3.0 - the axes, their labels, the title and the plot's outline in axisColor / plotBorderColor
 // Version: 1.2.2 - a left press or release is taken only when it starts or ends a
 //                  pan; any other goes on to the parent
@@ -13,6 +17,7 @@
 
 #include "Plugins/Charts/UltraCanvasChartElementBase.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasTheme.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -583,7 +588,17 @@ namespace UltraCanvas {
 
         ctx->PushState();
         // The icon, the message and the detail under it, centred as one block.
-        constexpr double kMessageHeight = 20.0, kDetailHeight = 18.0, kGap = 2.0, kIconGap = 10.0;
+        // The message is the window's body text and the detail its caption -
+        // the theme's fonts, so both are the size of the text around the
+        // chart under any desktop font and text scale - each on a line of
+        // its own height (points at the text engine's 96 per inch).
+        const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+        const FontStyle messageFont = theme.Font(ThemeTextRole::Body);
+        const FontStyle detailFont = theme.Font(ThemeTextRole::Caption);
+        constexpr double kPixelsPerPoint = 96.0 / 72.0, kLine = 1.3;
+        const double kMessageHeight = std::ceil(messageFont.fontSize * kPixelsPerPoint * kLine);
+        const double kDetailHeight = std::ceil(detailFont.fontSize * kPixelsPerPoint * kLine);
+        constexpr double kGap = 2.0, kIconGap = 10.0;
         constexpr double kBadge = 54.0, kBadgeIcon = 28.0, kBareIcon = 32.0;
         const bool badge = hasIcon && emptyIconBadgeColor.a > 0;
         const double iconBox = !hasIcon ? 0.0 : (badge ? kBadge : kBareIcon);
@@ -614,12 +629,12 @@ namespace UltraCanvas {
         ctx->SetTextPaint(emptyMessageColor);
         const double x = local.x + 8.0, width = std::max(0.0, local.width - 16.0);
         if (!emptyMessage.empty()) {
-            ctx->SetFontSize(14.0f);
+            ctx->SetFontStyle(messageFont);
             ctx->DrawTextInRect(emptyMessage, Rect2Dd(x, y, width, kMessageHeight));
             y += kMessageHeight + kGap;
         }
         if (!emptyDetail.empty()) {
-            ctx->SetFontSize(12.0f);
+            ctx->SetFontStyle(detailFont);
             ctx->DrawTextInRect(emptyDetail, Rect2Dd(x, y, width, kDetailHeight));
         }
         ctx->PopState();
