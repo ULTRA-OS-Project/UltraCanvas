@@ -1,7 +1,6 @@
 {
   "@language": "en",
   "@inherited": [
-    "About",
     "Add",
     "Cancel",
     "Code",
@@ -55,6 +54,7 @@
   "Everything, by status": "Everything, by status",
   "feedback items|Open": "Open",
   "Feedback service": "Feedback service",
+  "feedback|About": "About",
   "Forward by email": "Forward by email",
   "Framework and libraries": "Framework and libraries",
   "Framework or library": "Framework or library",

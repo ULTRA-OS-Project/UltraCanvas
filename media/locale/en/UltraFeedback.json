@@ -1,11 +1,9 @@
 {
   "@language": "en",
   "@inherited": [
-    "About",
     "Cancel",
     "Close",
     "Files",
-    "New",
     "Open",
     "Save",
     "Saved {0}",
@@ -43,6 +41,7 @@
   "Feature wish": "Feature wish",
   "Feature wishes": "Feature wishes",
   "feedback items|Open": "Open",
+  "feedback|About": "About",
   "Follow": "Follow",
   "Following": "Following",
   "Forwarded to email": "Forwarded to email",
@@ -108,6 +107,7 @@
   "Signed in as {0}. Your account is managed in UltraAccount.": "Signed in as {0}. Your account is managed in UltraAccount.",
   "Smallest code that shows it": "Smallest code that shows it",
   "status|Duplicate": "Duplicate",
+  "status|New": "New",
   "Steps to reproduce": "Steps to reproduce",
   "System (only the team reads this)": "System (only the team reads this)",
   "Take your vote back": "Take your vote back",
