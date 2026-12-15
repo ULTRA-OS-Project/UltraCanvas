@@ -13,6 +13,8 @@
 // it in its undo entry (RasterUndoEntry::textBefore), the same way it keeps
 // the pixels; structural operations carry the text with the layer objects
 // they share or replace.
+// Version: 1.6.1 - LoadFromFile turns a picture upright as the file loader reads pictures
+//                  (UltraCanvasFileLoader::OrientDecodedImage), not always
 // Version: 1.6.0 - a text layer's letter spacing: "letterSpacingPx" in a project, a version 2
 //                  UCTF frame in a *.ucd (version 1 when it has none)
 // Version: 1.5.0 - password-protected *.ucd: the document keeps its password (secure buffer)
@@ -23,7 +25,7 @@
 //                 the text kept in .ucraster projects)
 // Version: 1.2.0 - SaveToFile without options writes with the user's save
 //                 settings for the format (UltraCanvasFileLoader), once set
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterDocument.h"
@@ -1004,7 +1006,9 @@ bool UCRasterDocument::LoadFromFile(const std::string& path, std::string& error)
         bool decoded = false;
         {
             PixelFX::PFXImage img = PixelFX::FileIO::Load(path);
-            try { img = PixelFX::Resample::Autorot(img); } catch (...) {}
+            // Upright by its EXIF orientation, as the file loader reads
+            // every picture (unless it is told to read them as stored).
+            try { img = PixelFX::PFXImage(UltraCanvasFileLoader::OrientDecodedImage(img)); } catch (...) {}
             decoded = layer->FromPixelFX(img);
         }
         // Every pixel is now the document's own, so the file has nothing left

@@ -1,5 +1,7 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
+// Version: 1.14.0 - RequestAttention: the ICCCM urgency hint, and _NET_WM_STATE_DEMANDS_ATTENTION
+//                   asked of the window manager while the window is mapped
 // Version: 1.13.0 - GetWindowPosition is the corner of the window manager's frame (_NET_FRAME_EXTENTS
 //                   taken off the content's corner), as on Windows and macOS and as SetWindowPosition
 //                   takes it - a position read and set again no longer moves the window down by its
@@ -1353,6 +1355,40 @@ namespace UltraCanvas {
 
         XFlush(display);
 //        XSetInputFocus(display, xWindow, RevertToParent, CurrentTime);
+    }
+
+    void UltraCanvasLinuxWindow::RequestAttention(bool on) {
+        auto application = UltraCanvasApplication::GetInstance();
+        Display* display = application ? application->GetDisplay() : nullptr;
+        if (xWindow == 0 || !display) return;
+        if (on && IsWindowFocused()) return;
+        // The urgency hint (ICCCM): what most panels and docks light up for.
+        XWMHints* hints = XGetWMHints(display, xWindow);
+        XWMHints fresh;
+        std::memset(&fresh, 0, sizeof(fresh));
+        XWMHints* h = hints ? hints : &fresh;
+        if (on) h->flags |= XUrgencyHint;
+        else h->flags &= ~XUrgencyHint;
+        XSetWMHints(display, xWindow, h);
+        if (hints) XFree(hints);
+        // And the EWMH state the rest read, asked of the window manager while
+        // the window is mapped (1 adds, 0 removes).
+        if (_windowVisible) {
+            XEvent event;
+            std::memset(&event, 0, sizeof(event));
+            event.xclient.type = ClientMessage;
+            event.xclient.message_type = XInternAtom(display, "_NET_WM_STATE", False);
+            event.xclient.display = display;
+            event.xclient.window = xWindow;
+            event.xclient.format = 32;
+            event.xclient.data.l[0] = on ? 1 : 0;
+            event.xclient.data.l[1] = static_cast<long>(XInternAtom(display, "_NET_WM_STATE_DEMANDS_ATTENTION", False));
+            event.xclient.data.l[2] = 0;
+            event.xclient.data.l[3] = 1; // source indication: application
+            XSendEvent(display, DefaultRootWindow(display), False,
+                       SubstructureRedirectMask | SubstructureNotifyMask, &event);
+        }
+        XFlush(display);
     }
 
     void UltraCanvasLinuxWindow::SetAlwaysOnTop(bool onTop) {

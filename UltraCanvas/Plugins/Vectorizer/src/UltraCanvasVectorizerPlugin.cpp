@@ -1,7 +1,9 @@
 // UltraCanvasVectorizerPlugin.cpp
 // Facade implementation for the VTracer-backed Vectorizer plugin.
+// Version: 0.1.1 - VectorizeFile / VectorizeBuffer read the picture upright by its EXIF orientation,
+//                  as the file loader reads pictures (UltraCanvasFileLoader::OrientDecodedImage)
 // Version: 0.1.0
-// Last Modified: 2026-05-21
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorizerPlugin.h"
@@ -9,6 +11,7 @@
 #ifdef ULTRACANVAS_VECTORIZER_SUPPORT
 
 #include "PixelFX/PixelFX.h"
+#include "UltraCanvasFileLoader.h"   // OrientDecodedImage: pictures read upright
 #include "ultracanvas_vtracer.h"
 
 #include <chrono>
@@ -127,7 +130,8 @@ VectorizerResult UltraCanvasVectorizer::VectorizeImage(const PixelFX::PFXImage& 
 
 VectorizerResult UltraCanvasVectorizer::VectorizeFile(const std::string& path) {
     try {
-        PixelFX::PFXImage img = PixelFX::PFXImage::FromFile(path);
+        // Upright by its EXIF orientation, as the file loader reads pictures.
+        PixelFX::PFXImage img(UltraCanvasFileLoader::OrientDecodedImage(PixelFX::PFXImage::FromFile(path)));
         return VectorizeImage(img);
     } catch (const std::exception& e) {
         VectorizerResult r;
@@ -139,8 +143,8 @@ VectorizerResult UltraCanvasVectorizer::VectorizeFile(const std::string& path) {
 VectorizerResult UltraCanvasVectorizer::VectorizeBuffer(const void* data, size_t bytes,
                                                         const std::string& formatHint) {
     try {
-        PixelFX::PFXImage img = PixelFX::PFXImage::FromBuffer(
-            const_cast<void*>(data), bytes, formatHint);
+        PixelFX::PFXImage img(UltraCanvasFileLoader::OrientDecodedImage(
+            PixelFX::PFXImage::FromBuffer(const_cast<void*>(data), bytes, formatHint)));
         return VectorizeImage(img);
     } catch (const std::exception& e) {
         VectorizerResult r;

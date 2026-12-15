@@ -1,3 +1,15 @@
+#### 2026-12-15 *0.1.47*
+- A voice message or a song that was paused goes on from where it stopped when you press Play again; it started again from the beginning.
+- The icons over a message have a Download button when the message carries a picture, a video, a song or a file: it saves the file where you choose, fetching it first when it is not on this computer yet.
+- The new group's form (the *Group* button) can be left without making a group: *Cancel* beside *Create group*, Escape in its fields, or the *Group* button, which reads *Chats* (with an arrow back) while the form is open. Closing it empties the form and gives the chat list its place back.
+- The new group's members are ticked from the people you chat with, under *Members* in the form (five show, more scroll); the ID field under them takes anyone else. A group is on one network, so ticking someone greys out the people of the other networks.
+- *Mute* / *Unmute* in a chat's menu (a right-click in the list): a muted chat plays no sound, shows no notification and does not flash the taskbar; its row shows a bell crossed out and its count in grey, and its messages are not counted on the taskbar or in the title.
+- Nothing is announced during a call, a ringing one too: the count goes up quietly.
+- Your profile picture shows beside your ChatCube ID at the top left, in place of the ChatCube logo; the logo stays while you have no picture.
+- A click on that picture (or the logo) opens Edit profile.
+- A new message that comes while you look elsewhere is announced: a short chime, a notification on the desktop (a click on it opens the chat), and the taskbar button flashes with the number of unread messages on it (Windows), on the Dock icon (macOS) and in the window title, "(3) ChatCube". Each can be switched off in *Settings > Messages > New messages*.
+- On Windows a click on ChatCube's notification opens the chat even after the program that showed it has quit, or ChatCube itself: ChatCube registers as the notification's activator, and Windows starts it for the click when needed.
+
 #### 2026-12-15 *0.1.46*
 - **The relay starts again without an SMS or public-URL setting.** The
   unified settings read `CHATCUBE_RELAY_SMS` and `CHATCUBE_RELAY_PUBLIC_URL`

@@ -1,5 +1,9 @@
 // libspecific/Cairo/ImageCairo.cpp
 // Cross-platform image loader implementation using PIMPL idiom
+// Version: 2.15.0 - the turn by the EXIF orientation is UltraCanvasFileLoader's (OrientDecodedImage,
+//                   SetReadImagesUpright): GetVImage and the alpha-inverted pixmap ask it, every
+//                   pixmap is made with no_rotate when pictures are read as stored, and only an
+//                   upright pixmap is kept on disk
 // Version: 2.14.0 - GetVImage turns a picture upright by its EXIF orientation, as every pixmap is:
 //                   a camera's portrait stored on its side reported its stored size (GetWidth /
 //                   GetHeight swapped against what was drawn) and read whole sideways
@@ -40,6 +44,7 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasFileError.h"
+#include "UltraCanvasFileLoader.h"                // OrientDecodedImage: pictures read upright
 #include "ImageCairo.h"
 #include "StbRasterDecode.h"
 #include "UltraCanvasCoderModuleRepair.h"
@@ -1000,16 +1005,6 @@ namespace UltraCanvas {
         return started;
     }
 
-    // The picture as it is shown: an EXIF orientation of 2 to 8 applied, and
-    // the tag gone with it (the other metadata stays). Orientation 1 or none
-    // is the picture itself, untouched.
-    static vips::VImage Upright(vips::VImage image) {
-        if (!image.get_typeof(VIPS_META_ORIENTATION)) return image;
-        const int orientation = image.get_int(VIPS_META_ORIENTATION);
-        if (orientation < 2 || orientation > 8) return image;
-        return image.autorot();
-    }
-
     vips::VImage UCImageRaster::GetVImage() {
         if (!EnsureImageSubsystemStarted()) throw vips::VError("the image library could not be started");
         if (pixelSource) {
@@ -1047,16 +1042,17 @@ namespace UltraCanvas {
             vips::VImage image(raw);   // takes the reference
             return image.copy(vips::VImage::option()->set("interpretation", VIPS_INTERPRETATION_sRGB));
         }
-        // Turned upright by its EXIF orientation, as libvips' thumbnail turns
-        // every pixmap: a camera's portrait stored on its side was reported
-        // at its stored size while it was drawn upright, so a rectangle of
-        // the picture mapped onto its pixmap fell outside it (the profile
-        // picture cropper stayed black) and its pixels read whole (Save, the
-        // viewer's adjustments) were sideways.
+        // Turned upright by its EXIF orientation as the file loader reads
+        // pictures (UltraCanvasFileLoader::OrientDecodedImage), as every
+        // pixmap is: a camera's portrait stored on its side was reported at
+        // its stored size while it was drawn upright, so a rectangle of the
+        // picture mapped onto its pixmap fell outside it and its pixels read
+        // whole (Save, the viewer's adjustments) were sideways.
         if (imgDataPtr) { // Create VImage from memory buffer
-            return Upright(vips::VImage::new_from_buffer(imgDataPtr, imgDataSize, ""));
+            return UltraCanvasFileLoader::OrientDecodedImage(
+                    vips::VImage::new_from_buffer(imgDataPtr, imgDataSize, ""));
         } else { // Create VImage from file
-            return Upright(vips::VImage::new_from_file(fileName.c_str()));
+            return UltraCanvasFileLoader::OrientDecodedImage(vips::VImage::new_from_file(fileName.c_str()));
         }
     }
 
@@ -1276,11 +1272,14 @@ namespace UltraCanvas {
         // as it is now must not find it. The path is joined on rather than
         // printed into a fixed buffer, which cut long paths short and let two
         // files deep in one folder share a key.
-        char tail[160];
-        snprintf(tail, sizeof(tail), "?w:%dh:%dc:%dr:%gs:%llut:%lld",
+        // `o` is how pictures are read (upright or as stored): the same file
+        // at the same size is another pixmap when that changes.
+        char tail[168];
+        snprintf(tail, sizeof(tail), "?w:%dh:%dc:%dr:%gs:%llut:%lldo:%d",
                  w, h, static_cast<int>(fitMode), static_cast<double>(scale),
                  static_cast<unsigned long long>(source.size),
-                 static_cast<long long>(source.time));
+                 static_cast<long long>(source.time),
+                 UltraCanvasFileLoader::GetReadImagesUpright() ? 1 : 0);
         return fileName + tail;
     }
 
@@ -1303,7 +1302,10 @@ namespace UltraCanvas {
             // in a fraction of the decode: no file decode, no resize. Only
             // for a raster file on disk; small boxes (icons, thumbnails of
             // the Filer, which has its own entries) are not worth a file.
+            // Only an upright pixmap - the file loader's default - is kept:
+            // the disk cache's key does not say how pictures were read.
             const bool persist = ThumbnailDiskCache::IsEnabled() && !vectorDocument &&
+                                 UltraCanvasFileLoader::GetReadImagesUpright() &&
                                  fileName.compare(0, 5, ":mem:") != 0 &&
                                  static_cast<double>(w) * h * scale * scale >= kPersistedPixmapMinPixels;
             ThumbnailDiskCache::Request request;
@@ -1364,6 +1366,9 @@ namespace UltraCanvas {
             const int rawW = static_cast<int>(w * scale);
             const int rawH = static_cast<int>(h * scale);
             auto options = vips::VImage::option();
+            // thumbnail turns a picture upright by its EXIF orientation on
+            // its own; pictures read as stored are made without the turn.
+            if (!UltraCanvasFileLoader::GetReadImagesUpright()) options = options->set("no_rotate", true);
             switch (fitMode) {
                 case ImageFitMode::Fill:
                     options = options->set("height", rawH)->set("size", VipsSize::VIPS_SIZE_FORCE);
@@ -1524,7 +1529,8 @@ namespace UltraCanvas {
     std::shared_ptr<UCPixmapCairo> UCImageRaster::CreatePixmapAlphaInverted() {
         if (!imgDataPtr && !LoadFileToMemory(fileName)) return nullptr;
         try {
-            vips::VImage vimg = vips::VImage::new_from_buffer(imgDataPtr, imgDataSize, "");
+            vips::VImage vimg = UltraCanvasFileLoader::OrientDecodedImage(
+                    vips::VImage::new_from_buffer(imgDataPtr, imgDataSize, ""));
             const int nb = vimg.bands();
             if (nb == 2 || nb >= 4) {
                 // Invert the alpha band BEFORE premultiplication — a normal

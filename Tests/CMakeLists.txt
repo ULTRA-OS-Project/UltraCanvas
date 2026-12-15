@@ -7493,6 +7493,29 @@ else()
     message(STATUS "  ImageUndecodableTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== IMAGE UPRIGHT TEST =====
+# Pictures read upright by their EXIF orientation, the file loader's default
+# (UltraCanvasFileLoader::SetReadImagesUpright / OrientDecodedImage): UCImage,
+# its pixmaps, a raster document, a picture opened for sequential access - and
+# read as stored once that is turned off.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ImageUprightTest...")
+    add_executable(ImageUprightTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImageUprightTest.cpp
+    )
+    target_include_directories(ImageUprightTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ImageUprightTest PRIVATE cxx_std_20)
+    target_link_libraries(ImageUprightTest PRIVATE UltraCanvas)
+    set_target_properties(ImageUprightTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ImageUprightTest COMMAND ImageUprightTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ImageUprightTest")
+else()
+    message(STATUS "  ImageUprightTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== IMAGE CACHE FRESHNESS TEST =====
 # A picture saved over is read again by UCImage::GetFresh - its new size and
 # its new pixels - instead of being served from the path-keyed image cache or
