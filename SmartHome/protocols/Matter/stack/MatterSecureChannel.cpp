@@ -87,7 +87,7 @@ bool EstablishPase(MatterTransport& transport, const MatterAddress& peer, uint32
     const uint16_t localSessionId = transport.AllocateSessionId();
     const Bytes initiatorRandom = MatterCrypto::RandomBytes(32);
     const Bytes request = T::Encode(T::Struct(T::Anonymous, {T::Octets(1, initiatorRandom), T::UInt(2, localSessionId),
-                                                             T::UInt(3, 0), T::Bool(4, false)}));
+                                                             T::UInt(3, 0), T::Boolean(4, false)}));
     if (!exchange->Send(Protocol::SecureChannel, SecureChannel::PbkdfParamRequest, request)) {
         error = "the device's address cannot be reached";
         return false;

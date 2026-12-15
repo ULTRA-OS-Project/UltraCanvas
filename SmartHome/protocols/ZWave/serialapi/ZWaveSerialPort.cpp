@@ -154,7 +154,7 @@ std::vector<std::string> SerialPort::ListCandidates() {
         const size_t chars = std::min<size_t>(dataBytes / sizeof(wchar_t), 63);
         std::wstring port(data, chars);
         while (!port.empty() && port.back() == L'\0') port.pop_back();
-        if (!port.empty()) ports.push_back(UltraCanvas::PathToUtf8(std::filesystem::path(port)));
+        if (!port.empty()) ports.push_back(UltraCanvas::PathToUtf8(std::filesystem::path(port)));   // path-string-ok: wide
     }
     RegCloseKey(key);
     std::sort(ports.begin(), ports.end());

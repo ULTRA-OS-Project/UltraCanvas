@@ -34,7 +34,7 @@ struct MatterAttributeReport {
     MatterPath Path;
     MatterTlv::Element Data;
     uint32_t DataVersion = 0;
-    uint8_t Status = 0;          // an Interaction Model status; 0 is success
+    uint8_t StatusCode = 0;      // an Interaction Model status; 0 is success
 };
 
 namespace MatterInteraction {

@@ -1,9 +1,12 @@
 // ZWaveProtocol.cpp
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
-// Version: 2.0.0
-// Last Modified: 2026-12-14
+// Version: 2.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
+// 2.1.0: S0 and S2 security; the security half is ZWaveProtocolSecurity.cpp.
+// Every command to a node goes through Transmit, which encrypts it when the
+// node holds keys and the class is one of its secure ones.
 // 2.0.0: the Serial API in-tree (serialapi/) replaces OpenZWave. The stick
 // keeps the network (home id, which nodes exist, their routes); this backend
 // keeps what the nodes said last, the device objects the home reads, and the
@@ -20,6 +23,7 @@
 #include "ZWaveProtocol.h"
 #include "ZWaveDevices.h"
 #include "serialapi/ZWaveCommandClasses.h"
+#include "security/ZWaveSecurity.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8
 #include "UltraCanvasTextUtils.h"  // TryParseFloat - dot-decimal, non-throwing
 
@@ -177,7 +181,8 @@ ZWaveValue& Slot(ZWaveNode& node, CC cc, uint8_t instance, uint16_t index, ZWave
 // ============================================================================
 
 ZWaveProtocol::ZWaveProtocol()
-    : SmartHomeProtocolBase(SmartHomeProtocolType::ZWave, "Z-Wave") {
+    : SmartHomeProtocolBase(SmartHomeProtocolType::ZWave, "Z-Wave"),
+      security(std::make_unique<ZWaveSecurity::SecurityManager>()) {
 }
 
 ZWaveProtocol::~ZWaveProtocol() {
@@ -219,6 +224,7 @@ bool ZWaveProtocol::OpenController() {
     controllerInfo = info;
     homeId = info.HomeId;
     controllerNodeId = info.NodeId;
+    security->SetIdentity(info.NodeId, info.HomeId);
 
     // The nodes the stick holds, with what the stick knows of each.
     std::map<uint8_t, ZWaveNode> found;
@@ -260,6 +266,12 @@ bool ZWaveProtocol::OpenController() {
         }
         nodes = found;
     }
+    // The network's keys, and which of them each node holds.
+    if (securityHome != info.HomeId) {
+        LoadSecurityState();
+        securityHome = info.HomeId;
+    }
+    ApplySecurityState();
     for (const auto& [id, node] : found) {
         if (id != info.NodeId) EnsureDeviceObject(node);
     }
@@ -308,6 +320,7 @@ bool ZWaveProtocol::Initialize() {
 
     stopWorker = false;
     lastPoll = Clock::now();
+    responder = std::thread(&ZWaveProtocol::ResponderLoop, this);
     worker = std::thread(&ZWaveProtocol::WorkerLoop, this);
     initialized = true;
     networkReady = true;
@@ -335,7 +348,16 @@ void ZWaveProtocol::Shutdown() {
     excluding = false;
 
     stopWorker = true;
+    {
+        std::lock_guard<std::mutex> lock(securityMutex);
+        pinAnswered = true;   // a PIN still asked for is not coming
+        pinValue.clear();
+    }
+    securityEvent.notify_all();
+    responderReady.notify_all();
     workReady.notify_all();
+    if (bootstrapThread.joinable()) bootstrapThread.join();
+    if (responder.joinable()) responder.join();
     if (worker.joinable()) worker.join();
     {
         std::lock_guard<std::mutex> lock(workMutex);
@@ -343,6 +365,28 @@ void ZWaveProtocol::Shutdown() {
     }
     if (controller) controller->Close();
     controller.reset();
+    {
+        std::lock_guard<std::mutex> lock(responderMutex);
+        responderWork.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(securityMutex);
+        securityInbox.clear();
+        s0PeerNonces.clear();
+        s0NonceWaiting.clear();
+        s2NonceArrived.clear();
+        s2NonceWaiting.clear();
+        lastSecureSend.clear();
+        storedSecurity.clear();
+        bootstrapNode = 0;
+        bootstrapClasses.clear();
+        pinWaiting = false;
+        pinAnswered = false;
+        presetPin.clear();
+    }
+    security = std::make_unique<ZWaveSecurity::SecurityManager>();
+    securityHome = 0;
+    bootstrapping = false;
 
     {
         std::lock_guard<std::mutex> lock(devicesMutex);
@@ -366,8 +410,8 @@ void ZWaveProtocol::Shutdown() {
 }
 
 std::string ZWaveProtocol::GetVersion() const {
-    if (!controllerInfo.Library.empty()) return "2.0.0 (" + controllerInfo.Library + ")";
-    return "2.0.0";
+    if (!controllerInfo.Library.empty()) return "2.1.0 (" + controllerInfo.Library + ")";
+    return "2.1.0";
 }
 
 // ============================================================================
@@ -403,7 +447,23 @@ bool ZWaveProtocol::PairDevice(const std::string&, const std::map<std::string, s
     ZWaveInclusionMode mode = ZWaveInclusionMode::Normal;
     auto it = params.find("mode");
     if (it != params.end() && it->second == "nwi") mode = ZWaveInclusionMode::NetworkWide;
-    return StartInclusion(mode, false);
+    // The S2 PIN of the device about to join, when the person has it at hand:
+    // "pin" (five digits) or "dsk" (the whole key; its first group is the PIN).
+    std::string pin;
+    for (const char* key : {"pin", "dsk"}) {
+        auto p = params.find(key);
+        if (p == params.end()) continue;
+        for (char ch : p->second) {
+            if (ch >= '0' && ch <= '9') pin += ch;
+            else if (ch == '-') break;
+        }
+        if (!pin.empty()) break;
+    }
+    if (pin.size() == 5) {
+        std::lock_guard<std::mutex> lock(securityMutex);
+        presetPin = pin;
+    }
+    return StartInclusion(mode, true);
 }
 
 bool ZWaveProtocol::UnpairDevice(const std::string& deviceId) {
@@ -424,6 +484,15 @@ bool ZWaveProtocol::StartPairing(int timeoutSeconds) {
 void ZWaveProtocol::StopPairing() {
     if (including) StopInclusion();
     if (excluding) StopExclusion();
+    // A PIN still being asked for: the person gave up.
+    {
+        std::lock_guard<std::mutex> lock(securityMutex);
+        if (pinWaiting) {
+            pinValue.clear();
+            pinAnswered = true;
+        }
+    }
+    securityEvent.notify_all();
 }
 
 // ============================================================================
@@ -661,7 +730,9 @@ void ZWaveProtocol::SetConfigPath(const std::string& path) {
 }
 
 void ZWaveProtocol::SetUserPath(const std::string& path) {
-    if (!initialized) userPath = path;
+    if (initialized) return;
+    userPath = path;
+    SetSecurityStoragePath(path);
 }
 
 std::string ZWaveProtocol::GetOpenPort() const {
@@ -712,14 +783,18 @@ bool ZWaveProtocol::HardResetController() {
 
 bool ZWaveProtocol::StartInclusion(ZWaveInclusionMode mode, bool) {
     if (!initialized || !controller) return false;
+    // One device at a time: the last one may still be getting its keys (or
+    // waiting for its PIN).
+    if (bootstrapping) return false;
     if (excluding) StopExclusion();
     // Any node, at high power; network-wide inclusion reaches nodes that are
-    // out of the stick's direct range. `secure` is not honoured: this
-    // backend does not speak S0 or S2, so every node joins without security.
+    // out of the stick's direct range. A node that asks for S0 or S2 is
+    // handed its keys once it has joined.
     uint8_t modeByte = 0x01 | 0x80;
     if (mode == ZWaveInclusionMode::NetworkWide) modeByte |= 0x40;
-    if (controller->Send(F::AddNodeToNetwork, {modeByte}, true) == 0) return false;
+    // Cleared before the request: the stick's answers may come at once.
     pairingNode = 0;
+    if (controller->Send(F::AddNodeToNetwork, {modeByte}, true) == 0) return false;
     including = true;
     pairingDeadline = Clock::now() + std::chrono::seconds(kDefaultPairingSeconds);
     controllerState = ZWaveControllerState::Starting;
@@ -737,8 +812,8 @@ bool ZWaveProtocol::StopInclusion() {
 bool ZWaveProtocol::StartExclusion() {
     if (!initialized || !controller) return false;
     if (including) StopInclusion();
-    if (controller->Send(F::RemoveNodeFromNetwork, {0x01 | 0x80 | 0x40}, true) == 0) return false;
     pairingNode = 0;
+    if (controller->Send(F::RemoveNodeFromNetwork, {0x01 | 0x80 | 0x40}, true) == 0) return false;
     excluding = true;
     pairingDeadline = Clock::now() + std::chrono::seconds(kDefaultPairingSeconds);
     controllerState = ZWaveControllerState::Starting;
@@ -942,7 +1017,7 @@ bool ZWaveProtocol::SetValueOnNode(uint8_t nodeId, ZWaveCommandClass cc, uint8_t
     if (!SendToNode(nodeId, command, instance > 1 ? instance : 0)) return false;
 
     // Show it at once; the Get below (or the node's own report) corrects it.
-    if (expected.What != K::None) {
+    if (expected.What != K::Nothing) {
         bool changed = false;
         {
             std::lock_guard<std::mutex> lock(nodesMutex);
@@ -1277,7 +1352,7 @@ bool ZWaveProtocol::SendToNode(uint8_t nodeId, const std::vector<uint8_t>& comma
         if (queue.size() < 32) queue.push_back(std::move(frame));
         return true;
     }
-    return Deliver(nodeId, frame);
+    return Transmit(nodeId, frame);
 }
 
 bool ZWaveProtocol::Deliver(uint8_t nodeId, const std::vector<uint8_t>& command) {
@@ -1334,6 +1409,12 @@ void ZWaveProtocol::InterviewNode(uint8_t nodeId, bool configure) {
 
     ZWaveNode node;
     if (!CopyNode(nodeId, node)) return;
+    // A secure node whose secure classes are not known yet (its entry was
+    // saved before it answered): ask, or a lock looks like it has no lock.
+    if (node.GrantedKeys != 0 && node.SecureCommandClasses.empty()) {
+        QuerySecureClasses(nodeId);
+        if (!CopyNode(nodeId, node)) return;
+    }
     auto has = [&](CC cc) { return node.CommandClasses.count(cc) > 0; };
 
     if (has(CC::ManufacturerSpecific)) SendToNode(nodeId, ZWaveCC::ManufacturerSpecificGet());
@@ -1405,10 +1486,10 @@ void ZWaveProtocol::NodeWokeUp(uint8_t nodeId) {
             wakeUpQueue.erase(it);
         }
     }
-    for (const auto& command : waiting) Deliver(nodeId, command);
+    for (const auto& command : waiting) Transmit(nodeId, command);
 
     // Let it go back to sleep: a battery lasts years only if it does.
-    Deliver(nodeId, ZWaveCC::WakeUpNoMoreInformation());
+    Transmit(nodeId, ZWaveCC::WakeUpNoMoreInformation());
     {
         std::lock_guard<std::mutex> lock(nodesMutex);
         auto it = nodes.find(nodeId);
@@ -1455,7 +1536,20 @@ void ZWaveProtocol::HandleApplicationCommand(const std::vector<uint8_t>& payload
     size_t length = payload[2];
     if (3 + length > payload.size()) length = payload.size() - 3;
     const std::vector<uint8_t> command(payload.begin() + 3, payload.begin() + 3 + static_cast<std::ptrdiff_t>(length));
+    if (command.empty()) return;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        if (nodes.find(nodeId) == nodes.end()) return;   // not a node of this network
+    }
+    if (command[0] == ZWaveCC::Security || command[0] == ZWaveCC::Security2) {
+        HandleSecurityFrame(nodeId, command);
+        return;
+    }
+    HandleNodeCommand(nodeId, command, ZWaveSecurity::SecurityClass::NoClass);
+}
 
+void ZWaveProtocol::HandleNodeCommand(uint8_t nodeId, const std::vector<uint8_t>& command, SecClass receivedWith) {
+    const bool encrypted = receivedWith != ZWaveSecurity::SecurityClass::NoClass;
     struct Supervised { uint8_t endpoint; uint8_t session; };
     std::vector<Supervised> replies;
     std::vector<ZWaveValue> changedValues;
@@ -1466,6 +1560,12 @@ void ZWaveProtocol::HandleApplicationCommand(const std::vector<uint8_t>& payload
         auto it = nodes.find(nodeId);
         if (it == nodes.end()) return;   // not a node of this network
         ZWaveNode& node = it->second;
+        // A class the node only uses encrypted, arriving in the clear, did
+        // not come from the node: anyone in radio range can send that.
+        if (!encrypted && node.GrantedKeys != 0 &&
+            node.SecureCommandClasses.count(static_cast<CC>(command[0])) > 0) {
+            return;
+        }
         node.LastSeen = std::chrono::system_clock::now();
         missedReplies[nodeId] = 0;
         if (node.IsFailed) { node.IsFailed = false; changed = true; }
@@ -1492,7 +1592,7 @@ void ZWaveProtocol::HandleApplicationCommand(const std::vector<uint8_t>& payload
             if (reply.endpoint > 0) frame = {static_cast<uint8_t>(CC::MultiChannel), 0x0D, 0x00, reply.endpoint};
             const auto report = ZWaveCC::SupervisionReport(reply.session);
             frame.insert(frame.end(), report.begin(), report.end());
-            Deliver(nodeId, frame);
+            Transmit(nodeId, frame);
         }
         for (const ZWaveValue& value : changedValues) NotifyValueChanged(value);
         if (changed) NotifyUpdate(nodeId);
@@ -1537,7 +1637,7 @@ void ZWaveProtocol::HandleApplicationUpdate(const std::vector<uint8_t>& payload)
             nodeInfoArrived.notify_all();
             break;
         }
-        case 0x40:   // another controller included a node into this network
+        case 0x40:   // another controller included a node into this network (and gave it its keys)
             Post([this, nodeId] { FinishInclusion(nodeId); });
             break;
         case 0x20:   // another controller removed one
@@ -1581,13 +1681,13 @@ void ZWaveProtocol::HandleAddNode(const std::vector<uint8_t>& payload) {
             Post([this] { if (controller) controller->Send(F::AddNodeToNetwork, {0x05}, true); });
             break;
         case 0x06: {  // done
-            const uint8_t added = nodeId != 0 ? nodeId : pairingNode;
+            const uint8_t added = nodeId != 0 ? nodeId : pairingNode.load();
             Post([this, added] {
                 if (controller) controller->Send(F::AddNodeToNetwork, {0x05, 0x00}, false);
                 including = false;
                 controllerState = ZWaveControllerState::Completed;
                 if (onControllerState) onControllerState(ZWaveControllerState::Completed, "Device added");
-                if (added != 0 && added != controllerNodeId) FinishInclusion(added);
+                if (added != 0 && added != controllerNodeId) FinishInclusion(added, true);
             });
             break;
         }
@@ -1621,7 +1721,7 @@ void ZWaveProtocol::HandleRemoveNode(const std::vector<uint8_t>& payload) {
             if (nodeId != 0) pairingNode = nodeId;
             break;
         case 0x06: {  // done
-            const uint8_t removed = nodeId != 0 ? nodeId : pairingNode;
+            const uint8_t removed = nodeId != 0 ? nodeId : pairingNode.load();
             Post([this, removed] {
                 if (controller) controller->Send(F::RemoveNodeFromNetwork, {0x05, 0x00}, false);
                 excluding = false;
@@ -1644,7 +1744,7 @@ void ZWaveProtocol::HandleRemoveNode(const std::vector<uint8_t>& payload) {
     }
 }
 
-void ZWaveProtocol::FinishInclusion(uint8_t nodeId) {
+void ZWaveProtocol::FinishInclusion(uint8_t nodeId, bool includedHere) {
     ZWaveNode node;
     if (!CopyNode(nodeId, node)) {
         node.HomeId = homeId;
@@ -1662,6 +1762,25 @@ void ZWaveProtocol::FinishInclusion(uint8_t nodeId) {
         stored.IsAwake = !stored.IsListening && !stored.IsFrequentListening;
         node = stored;
     }
+    // A node that asks for security gets its keys first, on a thread of its
+    // own (the person may be typing its PIN); then it joins the home.
+    const bool wantsKeys = node.CommandClasses.count(CC::Security2) > 0 || node.CommandClasses.count(CC::Security) > 0;
+    if (includedHere && wantsKeys && !bootstrapping.exchange(true)) {
+        if (bootstrapThread.joinable()) bootstrapThread.join();   // the last one, finished
+        if (onControllerState) onControllerState(ZWaveControllerState::InProgress, "Exchanging security keys");
+        bootstrapThread = std::thread([this, nodeId] {
+            RunSecureBootstrap(nodeId);
+            Post([this, nodeId] { CompleteInclusion(nodeId); });
+            bootstrapping = false;
+        });
+        return;
+    }
+    CompleteInclusion(nodeId);
+}
+
+void ZWaveProtocol::CompleteInclusion(uint8_t nodeId) {
+    ZWaveNode node;
+    if (!CopyNode(nodeId, node)) return;
     EnsureDeviceObject(node);
     const SmartHomeDeviceInfo info = ConvertToDeviceInfo(node);
     {
@@ -1683,7 +1802,7 @@ void ZWaveProtocol::FinishInclusion(uint8_t nodeId) {
                 if (sleeper) it->second.IsAwake = false;
             }
         }
-        if (sleeper) Deliver(nodeId, ZWaveCC::WakeUpNoMoreInformation());
+        if (sleeper) Transmit(nodeId, ZWaveCC::WakeUpNoMoreInformation());
     }
 }
 
@@ -1702,6 +1821,15 @@ void ZWaveProtocol::ForgetNode(uint8_t nodeId) {
         missedReplies.erase(nodeId);
         associations.erase(nodeId);
     }
+    // Its keys go with it.
+    security->ForgetPeer(nodeId);
+    bool hadKeys = false;
+    {
+        std::lock_guard<std::mutex> lock(securityMutex);
+        hadKeys = storedSecurity.erase(nodeId) > 0;
+        lastSecureSend.erase(nodeId);
+    }
+    if (hadKeys) SaveSecurityState();
     {
         std::lock_guard<std::mutex> lock(devicesMutex);
         deviceObjects.erase(nodeId);
@@ -1725,6 +1853,8 @@ void ZWaveProtocol::ApplyNodeInformation(ZWaveNode& node, uint8_t basic, uint8_t
         if (cc == ZWaveCC::Security || cc == ZWaveCC::Security2) node.IsSecurityDevice = true;
         if (cc == ZWaveCC::ZWavePlusInfo) node.IsZWavePlus = true;
     }
+    // What it supports only encrypted is not in this list; keep it.
+    supported.insert(node.SecureCommandClasses.begin(), node.SecureCommandClasses.end());
     node.CommandClasses = supported;
 }
 
@@ -2023,8 +2153,11 @@ SmartHomeDeviceInfo ZWaveProtocol::ConvertToDeviceInfo(const ZWaveNode& node) co
     info.Reachable = reachable;
     info.State = reachable ? SmartHomeDeviceState::Online : SmartHomeDeviceState::Offline;
     info.LastSeen = MillisSinceEpoch(node.LastSeen);
-    // Included without S0/S2: its frames travel unencrypted.
-    info.Security = SmartHomeSecurityLevel::NoSecurity;
+    // S2 encrypts and authenticates; S0 encrypts with a key that crossed the
+    // air under a known one, so it counts for less.
+    if (node.GrantedKeys & 0x07) info.Security = SmartHomeSecurityLevel::Encrypted;
+    else if (node.GrantedKeys & 0x80) info.Security = SmartHomeSecurityLevel::Basic;
+    else info.Security = SmartHomeSecurityLevel::NoSecurity;
 
     auto tag = [&](const char* t) {
         if (std::find(info.Capabilities.begin(), info.Capabilities.end(), t) == info.Capabilities.end())
@@ -2158,13 +2291,16 @@ bool ZWaveProtocol::InterviewDevice(const std::string& deviceId) {
 }
 
 SmartHomeSecurityLevel ZWaveProtocol::GetSecurityLevel() const {
-    // Every node joins without S0/S2 here, so once there is one, the network
+    // As strong as its weakest node: one without keys means the network
     // carries unencrypted frames.
     std::lock_guard<std::mutex> lock(nodesMutex);
+    SmartHomeSecurityLevel level = SmartHomeSecurityLevel::Encrypted;
     for (const auto& [id, node] : nodes) {
-        if (id != controllerNodeId) return SmartHomeSecurityLevel::NoSecurity;
+        if (id == controllerNodeId) continue;
+        if (node.GrantedKeys == 0) return SmartHomeSecurityLevel::NoSecurity;
+        if (!(node.GrantedKeys & 0x07)) level = SmartHomeSecurityLevel::Basic;
     }
-    return SmartHomeSecurityLevel::Basic;
+    return level;
 }
 
 bool ZWaveProtocol::LoadConfig(const std::string& path) {

@@ -131,7 +131,7 @@ bool DecodeOne(const uint8_t* data, size_t size, size_t& pos, Element& out, int 
         return true;
     }
     if (type == 0x08 || type == 0x09) {
-        out.ElementType = Type::Bool;
+        out.ElementType = Type::Boolean;
         out.Boolean = type == 0x09;
         return true;
     }
@@ -227,7 +227,7 @@ bool Element::GetInt(uint32_t contextTag, int64_t& out) const {
 
 bool Element::GetBool(uint32_t contextTag, bool& out) const {
     const Element* e = Find(contextTag);
-    if (!e || e->ElementType != Type::Bool) return false;
+    if (!e || e->ElementType != Type::Boolean) return false;
     out = e->Boolean;
     return true;
 }
@@ -251,7 +251,7 @@ std::string Element::ToString() const {
     switch (ElementType) {
         case Type::Signed: return std::to_string(Int);
         case Type::Unsigned: return std::to_string(UInt);
-        case Type::Bool: return Boolean ? "true" : "false";
+        case Type::Boolean: return Boolean ? "true" : "false";
         case Type::Float:
         case Type::Double: {
             char buf[40];
@@ -284,7 +284,7 @@ std::string Element::ToString() const {
 
 Element UInt(uint32_t tag, uint64_t value) { Element e = Make(tag, Type::Unsigned); e.UInt = value; return e; }
 Element Int(uint32_t tag, int64_t value) { Element e = Make(tag, Type::Signed); e.Int = value; return e; }
-Element Bool(uint32_t tag, bool value) { Element e = Make(tag, Type::Bool); e.Boolean = value; return e; }
+Element Boolean(uint32_t tag, bool value) { Element e = Make(tag, Type::Boolean); e.Boolean = value; return e; }
 Element Float(uint32_t tag, float value) { Element e = Make(tag, Type::Float); e.Real = value; return e; }
 Element Double(uint32_t tag, double value) { Element e = Make(tag, Type::Double); e.Real = value; return e; }
 Element Str(uint32_t tag, const std::string& value) {
@@ -336,7 +336,7 @@ void EncodeTo(const Element& e, Bytes& out) {
             PutLE(out, e.UInt, 1 << w);
             return;
         }
-        case Type::Bool:
+        case Type::Boolean:
             WriteControlAndTag(e, e.Boolean ? 0x09 : 0x08, out);
             return;
         case Type::Float: {

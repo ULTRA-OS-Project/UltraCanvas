@@ -125,7 +125,7 @@ bool DecodeNode(const T::Element& e, MatterNodeRecord& n) {
 std::vector<MatterEndpointInfo> EndpointsFrom(const std::vector<MatterAttributeReport>& reports) {
     std::map<uint16_t, MatterEndpointInfo> byEndpoint;
     for (const auto& r : reports) {
-        if (r.Status != 0 || r.Path.Cluster != MatterCluster::Descriptor) continue;
+        if (r.StatusCode != 0 || r.Path.Cluster != MatterCluster::Descriptor) continue;
         MatterEndpointInfo& ep = byEndpoint[r.Path.Endpoint];
         ep.Endpoint = r.Path.Endpoint;
         if (r.Path.Attribute == 0) {
@@ -146,7 +146,7 @@ std::vector<MatterEndpointInfo> EndpointsFrom(const std::vector<MatterAttributeR
 
 void ApplyBasicInformation(const std::vector<MatterAttributeReport>& reports, MatterNodeRecord& n) {
     for (const auto& r : reports) {
-        if (r.Status != 0 || r.Path.Cluster != MatterCluster::BasicInformation) continue;
+        if (r.StatusCode != 0 || r.Path.Cluster != MatterCluster::BasicInformation) continue;
         switch (r.Path.Attribute) {
             case 0x01: n.VendorName = Text(r.Data); break;
             case 0x02: n.VendorId = static_cast<uint16_t>(r.Data.UInt); break;
@@ -459,13 +459,13 @@ void MatterController::Store(uint64_t nodeId, const std::vector<MatterAttributeR
         auto it = nodes.find(nodeId);
         if (it == nodes.end()) return;
         for (const auto& r : reports) {
-            if (r.Status != 0 || r.Path.Endpoint == MatterPath::AnyEndpoint) continue;
+            if (r.StatusCode != 0 || r.Path.Endpoint == MatterPath::AnyEndpoint) continue;
             it->second.Attributes[{r.Path.Endpoint, r.Path.Cluster, r.Path.Attribute}] = r.Data;
         }
         // A bridge that gained or lost a device reports a new parts list.
         std::vector<MatterAttributeReport> descriptor;
         for (const auto& r : reports)
-            if (r.Status == 0 && r.Path.Cluster == MatterCluster::Descriptor && r.Path.Attribute <= 1) descriptor.push_back(r);
+            if (r.StatusCode == 0 && r.Path.Cluster == MatterCluster::Descriptor && r.Path.Attribute <= 1) descriptor.push_back(r);
         if (!descriptor.empty()) {
             std::vector<MatterAttributeReport> all;
             for (const auto& [key, value] : it->second.Attributes) {
@@ -495,7 +495,7 @@ void MatterController::Store(uint64_t nodeId, const std::vector<MatterAttributeR
     if (endpointsChanged) SaveState();
     if (callback) {
         for (const auto& r : reports) {
-            if (r.Status == 0) callback(nodeId, r);
+            if (r.StatusCode == 0) callback(nodeId, r);
         }
     }
 }
@@ -680,7 +680,7 @@ bool MatterController::Commission(const MatterSetupPayload& payload, const Matte
         std::vector<MatterAttributeReport> r;
         uint64_t capability = 2;   // indoor and outdoor
         std::string ignored;
-        if (MatterInteraction::Read(transport, pase, {location}, r, ignored) && !r.empty() && r[0].Status == 0)
+        if (MatterInteraction::Read(transport, pase, {location}, r, ignored) && !r.empty() && r[0].StatusCode == 0)
             capability = r[0].Data.UInt;
         if (!invoke(MatterCluster::GeneralCommissioning, GenComm::SetRegulatoryConfig,
                     T::Struct(T::Anonymous, {T::UInt(0, capability), T::Str(1, "XX"), T::UInt(2, 2)}), &response) ||

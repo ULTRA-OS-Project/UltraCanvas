@@ -52,7 +52,7 @@ bool Number(const T::Element& e, double& out) {
         case T::Type::Unsigned: out = static_cast<double>(e.UInt); return true;
         case T::Type::Float:
         case T::Type::Double: out = e.Real; return true;
-        case T::Type::Bool: out = e.Boolean ? 1 : 0; return true;
+        case T::Type::Boolean: out = e.Boolean ? 1 : 0; return true;
         default: return false;
     }
 }

@@ -343,11 +343,35 @@ and multi command unwrapped). That removed the only LGPL component.
 specifications and runs the whole backend against a fake controller on a
 pseudo terminal (POSIX only).
 
-**Z-Wave does not do security.** Nodes are included without S0 or S2, so a
-device that only works securely (most door locks, some garage-door
-controllers) joins but cannot be controlled. S2 needs ECDH key exchange and
-AES-CCM; it is the next step for this backend. Nothing has been tried against
-a real stick yet: the fake controller is all it has met.
+**Z-Wave does S0 and S2 security (2026-12-15).** A device that asks for keys
+when it joins gets them before it joins the home, on a thread of its own
+(`ZWaveProtocolSecurity.cpp`): S2 for one that lists Security 2 - KEX
+Get/Report/Set, an X25519 key exchange, the PIN for Authenticated and Access
+Control keys (asked through `SmartHomeAPI`'s pairing input, or given with
+`PairDevice(..., {{"pin", ...}})`), each granted key sent and proved, Transfer
+End - and S0 otherwise (the network key under the all-zero key, then
+verified). Then it is asked which classes it takes only encrypted; those
+commands go encrypted from then on, in S2 on a SPAN of the highest class it
+holds or in S0 with a fresh nonce each time, and a report of such a class
+that arrives in the clear is ignored. `security/` holds the layer: AES-CMAC,
+AES-OFB, the S0 MAC, X25519, the S2 key derivations and CTR_DRBG
+(`ZWaveSecurityCrypto`, on top of Matter's AES-CCM and random numbers), and
+`SecurityManager` - nonces, SPANs, the duplicate check, S0's two-frame
+messages. The network keys, and which node holds which and its DSK, are kept
+per network in `zwave-<home id>.keys` next to the home's data (owner-only;
+`SetSecurityStoragePath` / `SetUserPath` move it), written only once a device
+holds a key. `tests/ZWaveSecurityTest.cpp` checks the crypto against RFC 4493,
+RFC 7748 and values zwave-js makes from the same inputs (key derivations,
+nonces, whole S2 and S0 frames), the layer between two ends of its own, and
+the whole backend against a fake stick with locks that join as real ones do:
+S2 with the PIN asked for, S0, a wrong PIN; lock and unlock encrypted, a
+report in the clear refused, the keys read back after a restart. It runs clean
+under ThreadSanitizer, AddressSanitizer and UBSan, and SmartHome Center has
+added a fake S2 lock through its own PIN dialog and locked it. Not done:
+S2 multicast (MPAN), SmartStart (adding from a QR code before the device is
+powered), the controller joining another controller's network securely.
+Nothing has been tried against a real stick yet: the fake controller is all
+it has met.
 
 One macro gates the real code inside a backend and is easy to miss:
 `ULTRACANVAS_WITH_EZSP`. Selecting the backend's source file is not enough -
@@ -359,10 +383,10 @@ compile and link while calling nothing at all):
 
 | Backend | Lines | Real SDK calls | State |
 |---|---|---|---|
-| Z-Wave | 2765 + 1220 | Serial API written in-tree | **builds and links**; tested against a fake controller |
+| Z-Wave | 3897 + 1220 + 868 | Serial API and S0/S2 written in-tree | **builds and links**; tested against a fake controller and fake locks |
 | KNX | 1994 | none needed — implements KNXnet/IP itself | **builds and links** |
 | Thread | 941 + 790 | mDNS / DNS-SD written in-tree | **builds and links**; lists border routers, their networks and state |
-| Matter | 2377 + 5755 | the whole controller written in-tree | **builds and links**; tested end to end against matter.js |
+| Matter | 2383 + 6511 | the whole controller written in-tree (+ 1337 lines of generated root certificates) | **builds and links**; tested end to end against matter.js and an in-process simulated device |
 | Zigbee | 2036 + 550 | ASH/EZSP written in-tree | **builds and links** |
 
 **Matter is written in-tree (2026-12-14).** The connectedhomeip build below
@@ -371,15 +395,23 @@ and mbedTLS. `protocols/Matter/stack/` is a controller written from the
 specification: TLV, manual and QR setup codes, SPAKE2+ and PASE, Matter
 certificates and the controller's own fabric, CASE (Sigma1-3), message
 framing with MRP, the Interaction Model (read, subscribe, invoke, timed
-invoke, write) and on-network commissioning with device attestation (DAC
-and PAI checked, the attestation and CSR signatures verified; no PAA trust
-store). Its crypto (`MatterCrypto.cpp`: SHA-256, HMAC, HKDF, PBKDF2,
+invoke, write) and on-network commissioning with device attestation: the
+DAC -> PAI -> PAA chain and the Certification Declaration are checked against
+the official trust store (`MatterTrustStoreData.cpp`, generated from
+connectedhomeip's `credentials/` by `scripts/generate_matter_trust_store.py`:
+the production PAAs and CD signers, and the CSA test roots, which make a
+device "Development" rather than "Certified"); a node keeps its level, and the
+controller can be told the lowest it accepts. Its crypto (`MatterCrypto.cpp`: SHA-256, HMAC, HKDF, PBKDF2,
 AES-CCM, P-256 ECDSA and ECDH) is checked against published vectors
 (`SmartHomeMatterCrypto`), the codecs and SPAKE2+ against values from
 matter.js (`SmartHomeMatterStack`). Against a matter.js light it
 commissions in about 2.5 s and then switches, subscribes, writes, reads,
 opens and closes a multi-admin pairing window, removes the device, and
-resumes from its saved fabric after a restart. `MatterProtocol` keeps one
+resumes from its saved fabric after a restart. The same handshake runs in
+CI with no matter.js: `SmartHomeMatterHandshake` commissions an in-process
+simulated light (`tests/MatterDeviceSimulator.cpp`, the stack in responder
+mode) and switches, subscribes, writes, shares it with a second controller,
+resumes and removes it. `MatterProtocol` keeps one
 device per node (one per bridged endpoint behind a bridge), the device
 objects in `MatterDevices.cpp` read the subscription's cache, and the
 fabric is saved in `matter-fabric.bin`, owner-only. Not reached: devices

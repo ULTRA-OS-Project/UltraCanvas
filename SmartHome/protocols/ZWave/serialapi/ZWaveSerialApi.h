@@ -125,8 +125,8 @@ private:
     // What the exchange in progress is waiting for, and what arrived.
     std::mutex stateMutex;
     std::condition_variable stateChanged;
-    enum class LineReply { None, Ack, Nak, Can };
-    LineReply lineReply = LineReply::None;
+    enum class LineReply { Pending, Ack, Nak, Can };
+    LineReply lineReply = LineReply::Pending;
     bool waiting = false;
     uint8_t waitFunction = 0;
     FrameType waitType = FrameType::Response;

@@ -18,6 +18,8 @@ using CC = ZWaveCommandClass;
 using Params = std::map<std::string, std::string>;
 
 // The first set value of a command class at an index, on any endpoint.
+// A value of `node`: it must outlive the pointer, so not a temporary.
+const ZWaveValue* Find(const ZWaveNode&& node, CC cc, int index = -1) = delete;
 const ZWaveValue* Find(const ZWaveNode& node, CC cc, int index = -1) {
     for (const auto& [id, value] : node.Values) {
         if (value.CommandClass == cc && value.IsSet && (index < 0 || value.Index == index)) return &value;
@@ -248,15 +250,18 @@ public:
         return 0.0f;
     }
     float GetVoltage() const override {
-        const ZWaveValue* v = Find(Node(), CC::Meter, 4);
+        const ZWaveNode node = Node();
+        const ZWaveValue* v = Find(node, CC::Meter, 4);
         return v ? v->DecimalValue : 0.0f;
     }
     float GetCurrent() const override {
-        const ZWaveValue* v = Find(Node(), CC::Meter, 5);
+        const ZWaveNode node = Node();
+        const ZWaveValue* v = Find(node, CC::Meter, 5);
         return v ? v->DecimalValue : 0.0f;
     }
     float GetEnergyUsage() const override {
-        const ZWaveValue* v = Find(Node(), CC::Meter, 0);
+        const ZWaveNode node = Node();
+        const ZWaveValue* v = Find(node, CC::Meter, 0);
         return v ? v->DecimalValue : 0.0f;
     }
 
@@ -293,7 +298,8 @@ public:
     using ZWaveDevice::ZWaveDevice;
 
     float GetCurrentTemperature() const override {
-        const ZWaveValue* v = Find(Node(), CC::SensorMultilevel, 0x01);
+        const ZWaveNode node = Node();
+        const ZWaveValue* v = Find(node, CC::SensorMultilevel, 0x01);
         return v ? v->DecimalValue : 0.0f;
     }
     float GetTargetTemperature() const override {
@@ -310,7 +316,8 @@ public:
         return Send("setTargetTemp", {{"temperature", value}});
     }
     float GetHumidity() const override {
-        const ZWaveValue* v = Find(Node(), CC::SensorMultilevel, 0x05);
+        const ZWaveNode node = Node();
+        const ZWaveValue* v = Find(node, CC::SensorMultilevel, 0x05);
         return v ? v->DecimalValue : 0.0f;
     }
     std::string GetMode() const override { return Mode(Node()); }
@@ -322,7 +329,8 @@ public:
     std::string GetFanMode() const override { return "auto"; }
     bool SetFanMode(const std::string&) override { return false; }
     bool IsRunning() const override {
-        const ZWaveValue* v = Find(Node(), CC::ThermostatOperatingState, 0);
+        const ZWaveNode node = Node();
+        const ZWaveValue* v = Find(node, CC::ThermostatOperatingState, 0);
         return v && v->ListSelection >= 0 && v->ListSelection < static_cast<int>(v->ListItems.size()) &&
                v->ListItems[v->ListSelection] == "running";
     }
@@ -359,11 +367,13 @@ public:
     bool Lock() override { return Send("lock"); }
     bool Unlock() override { return Send("unlock"); }
     bool IsLocked() const override {
-        const ZWaveValue* v = Find(Node(), CC::DoorLock, 0);
+        const ZWaveNode node = Node();
+        const ZWaveValue* v = Find(node, CC::DoorLock, 0);
         return v && v->BoolValue;
     }
     bool IsJammed() const override {
-        const ZWaveValue* v = Find(Node(), CC::Alarm, (0x06 << 8) | 0x0B);
+        const ZWaveNode node = Node();
+        const ZWaveValue* v = Find(node, CC::Alarm, (0x06 << 8) | 0x0B);
         return v && v->BoolValue;
     }
     SmartHomeLockState GetLockState() const override {

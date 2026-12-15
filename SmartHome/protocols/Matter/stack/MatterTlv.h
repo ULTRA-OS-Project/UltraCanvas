@@ -23,7 +23,7 @@ namespace MatterTlv {
 using Bytes = std::vector<uint8_t>;
 
 enum class Type : uint8_t {
-    Signed, Unsigned, Bool, Float, Double, Utf8, Octets, Null, Structure, Array, List
+    Signed, Unsigned, Boolean, Float, Double, Utf8, Octets, Null, Structure, Array, List
 };
 
 enum class TagKind : uint8_t {
@@ -77,7 +77,7 @@ struct Element {
 // Builders. `tag` is a context tag, or Anonymous.
 Element UInt(uint32_t tag, uint64_t value);
 Element Int(uint32_t tag, int64_t value);
-Element Bool(uint32_t tag, bool value);
+Element Boolean(uint32_t tag, bool value);
 Element Float(uint32_t tag, float value);
 Element Double(uint32_t tag, double value);
 Element Str(uint32_t tag, const std::string& value);

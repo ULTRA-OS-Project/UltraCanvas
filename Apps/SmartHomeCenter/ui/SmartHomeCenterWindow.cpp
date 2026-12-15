@@ -1157,6 +1157,10 @@ void SmartHomeCenterWindow::ConnectApi() {
         std::lock_guard<std::mutex> lock(pendingMutex_);
         pendingNotes_.emplace_back(TrF("Error: {0}", message), true);
     };
+    l.PairingInput = [this](const SmartHomePairingInput& request) {
+        std::lock_guard<std::mutex> lock(pendingMutex_);
+        pendingInputs_.push_back(request);
+    };
     l.HomeChange = [this]() {
         std::lock_guard<std::mutex> lock(pendingMutex_);
         pendingHome_ = true;
@@ -1177,18 +1181,21 @@ void SmartHomeCenterWindow::OnTimer() {
     std::set<std::string> ids;
     std::vector<std::pair<std::string, bool>> notes;
     std::vector<SmartHomeEvent> events;
+    std::vector<SmartHomePairingInput> inputs;
     bool all = false, home = false;
     {
         std::lock_guard<std::mutex> lock(pendingMutex_);
         ids.swap(pendingIds_);
         notes.swap(pendingNotes_);
         events.swap(pendingEvents_);
+        inputs.swap(pendingInputs_);
         all = pendingAll_;
         pendingAll_ = false;
         home = pendingHome_;
         pendingHome_ = false;
     }
     for (const auto& [note, alert] : notes) Log("SmartHome Center", "", note, alert);
+    for (const SmartHomePairingInput& request : inputs) AskPairingInput(request);
     for (const SmartHomeEvent& event : events) {
         const std::string who = event.Kind == "scene" ? Tr("Scene") : event.Kind == "error" ? std::string("SmartHome") : Tr("Automation");
         Log(who, "", event.Text, event.Kind == "error" || event.Text.rfind("Notice:", 0) == 0);
@@ -1553,6 +1560,33 @@ void SmartHomeCenterWindow::SearchWithRadios() {
         addButton_->SetText(Tr("Searching…"));
         addButton_->SetDisabled(true);
     }
+}
+
+void SmartHomeCenterWindow::AskPairingInput(const SmartHomePairingInput& request) {
+    if (request.Kind != "zwave-s2-pin") {
+        // Nothing this window knows how to ask: the backend stops waiting.
+        SmartHomeAPI::Instance().ProvidePairingInput("");
+        return;
+    }
+    Log("SmartHome Center", "", Tr("A device asks for its PIN before it gets its keys"), false);
+    // The backend gives the rest of the device's key (its DSK) so the person
+    // can see it is the device on the label in their hand, not another one
+    // that joined at the same moment.
+    const std::string prompt =
+        TrF("A Z-Wave device - a door lock, most likely - wants the network's secure keys. Type its 5-digit PIN: "
+            "the first five digits of the key printed on the device or its box, usually underlined.\n\n"
+            "The rest of that key should read:\n{0}\n\nIf it does not, cancel: another device is trying to join.",
+            request.Detail);
+    UltraCanvasDialogManager::ShowInputDialog(
+        prompt, Tr("Device PIN"), "", InputType::Text,   // Text: a PIN may start with 0
+        [this](DialogResult result, const std::string& text) {
+            const bool taken = SmartHomeAPI::Instance().ProvidePairingInput(result == DialogResult::OK ? text : "");
+            if (result != DialogResult::OK)
+                Log("SmartHome Center", "", Tr("The device was added without its keys: its secure functions will not work"), true);
+            else if (!taken)
+                Log("SmartHome Center", "", Tr("The device stopped waiting for its PIN - add it again"), true);
+        },
+        window_.get());
 }
 
 void SmartHomeCenterWindow::CommissionMatter(const std::string& code) {

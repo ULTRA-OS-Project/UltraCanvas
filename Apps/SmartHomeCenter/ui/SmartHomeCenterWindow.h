@@ -163,6 +163,9 @@ private:
     // Add device: a radio search, or a Matter device from its setup code.
     void SearchWithRadios();
     void CommissionMatter(const std::string& code);
+    // A device joining asks for something only the person has: a Z-Wave S2
+    // lock's PIN.
+    void AskPairingInput(const UltraCanvas::SmartHome::SmartHomePairingInput& request);
     void ShowAbout();
 
     // ===== SHELL =====
@@ -246,6 +249,7 @@ private:
     bool pendingHome_ = false;           // guarded: the rooms changed
     std::vector<std::pair<std::string, bool>> pendingNotes_;   // guarded: pairing and errors (alert), for the log
     std::vector<UltraCanvas::SmartHome::SmartHomeEvent> pendingEvents_;   // guarded: the engine's log
+    std::vector<UltraCanvas::SmartHome::SmartHomePairingInput> pendingInputs_;   // guarded: a backend waits for an answer
 
     // ===== ADDING A MATTER DEVICE (its own thread: it takes seconds) =====
     std::thread commissionThread_;

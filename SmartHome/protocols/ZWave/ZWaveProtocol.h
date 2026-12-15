@@ -1,13 +1,18 @@
 // ZWaveProtocol.h
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
-// Version: 2.0.0
-// Last Modified: 2026-12-14
+// Version: 2.1.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
+// 2.1.0: S0 and S2 security (security/). A node that asks for it is handed
+// its keys as it joins - S2 Access Control and Authenticated ask the person
+// for the device's PIN through SetOnPairingInput / ProvidePairingInput - and
+// its secure command classes travel encrypted from then on, so door locks
+// can be controlled. The network keys, and which a node holds, are kept in
+// an owner-only file per network (SetSecurityStoragePath).
 // 2.0.0: talks the Z-Wave Serial API itself (serialapi/) instead of going
 // through OpenZWave, so the backend needs no third-party library and builds
-// on Linux, macOS and Windows. Nodes are included without security (S0/S2);
-// devices that insist on it (most door locks) cannot be controlled yet.
+// on Linux, macOS and Windows.
 
 #pragma once
 
@@ -31,6 +36,11 @@
 
 namespace UltraCanvas {
 namespace SmartHome {
+
+namespace ZWaveSecurity {
+class SecurityManager;
+enum class SecurityClass : uint8_t;
+}  // namespace ZWaveSecurity
 
 // ============================================================================
 // Z-WAVE TYPES AND ENUMERATIONS
@@ -383,6 +393,14 @@ struct ZWaveNode {
     
     std::set<ZWaveCommandClass> CommandClasses;
     std::map<uint64_t, ZWaveValue> Values;
+
+    // Security: the keys the node holds, as bits of a KEX message (0 S2
+    // Unauthenticated, 1 S2 Authenticated, 2 S2 Access Control, 7 S0); the
+    // command classes it takes only encrypted; its S2 device-specific key as
+    // printed on it.
+    uint8_t GrantedKeys = 0;
+    std::set<ZWaveCommandClass> SecureCommandClasses;
+    std::string Dsk;
     
     // Neighbors
     std::vector<uint8_t> Neighbors;
@@ -535,11 +553,26 @@ public:
     void SetConfigPath(const std::string& path);
     
     /**
-     * @brief Kept for callers written against the OpenZWave backend; the
-     * network lives in the controller stick itself, and names and rooms in
-     * the home's store, so there is nothing to keep here.
+     * @brief The directory the network's security keys are kept in (the
+     * same as SetSecurityStoragePath with that directory). The network itself
+     * lives in the controller stick, and names and rooms in the home's store.
      */
     void SetUserPath(const std::string& path);
+
+    /**
+     * @brief Where the S0/S2 network keys, and the keys each node holds, are
+     * kept: a directory (one file per network inside it) or empty for the
+     * default (ULTRA/SmartHome in the user's data directory). Set it before
+     * Initialize(). Anyone with the file can read and control the secure
+     * devices of that network, so it is written readable by its owner only.
+     */
+    void SetSecurityStoragePath(const std::string& directory);
+    std::string GetSecurityFilePath() const;
+
+    // An S2 device that wants Authenticated or Access Control keys is added
+    // only with its PIN: asked for through this callback while it joins.
+    void SetOnPairingInput(OnProtocolPairingInput callback) override;
+    bool ProvidePairingInput(const std::string& value) override;
     
     /**
      * @brief Get home ID of the Z-Wave network
@@ -1147,12 +1180,81 @@ private:
     std::atomic<bool> including{false};
     std::atomic<bool> excluding{false};
     std::chrono::steady_clock::time_point pairingDeadline;
-    uint8_t pairingNode = 0;   // the node being included or excluded
-    void FinishInclusion(uint8_t nodeId);
+    std::atomic<uint8_t> pairingNode{0};   // the node being included or excluded (receive thread)
+    void FinishInclusion(uint8_t nodeId, bool includedHere = false);
+    void CompleteInclusion(uint8_t nodeId);
     void ForgetNode(uint8_t nodeId);
+
+    // ===== Security (ZWaveProtocolSecurity.cpp) =====
+
+    using SecClass = ZWaveSecurity::SecurityClass;
+    // The command, as the node must get it: encrypted when it holds keys and
+    // the command class is one of its secure ones.
+    bool Transmit(uint8_t nodeId, const std::vector<uint8_t>& command);
+    bool SendS0(uint8_t nodeId, const std::vector<uint8_t>& command, const std::vector<uint8_t>* key = nullptr);
+    bool SendS2(uint8_t nodeId, const std::vector<uint8_t>& command, SecClass securityClass);
+    bool RequestS0Nonce(uint8_t nodeId, std::vector<uint8_t>& nonce);
+    bool RequestS2Nonce(uint8_t nodeId);
+    SecClass SendClassFor(uint8_t nodeId, const std::vector<uint8_t>& command) const;
+    // Receive thread: a 0x98 / 0x9F frame from a node.
+    void HandleSecurityFrame(uint8_t nodeId, const std::vector<uint8_t>& command);
+    // Receive thread: a command from a node, decrypted or plain.
+    void HandleNodeCommand(uint8_t nodeId, const std::vector<uint8_t>& command, SecClass receivedWith);
+    void ToSecurityInbox(uint8_t nodeId, const std::vector<uint8_t>& command, SecClass receivedWith);
+    // Nonce replies, on a thread of their own: they cannot wait behind the
+    // worker, which may itself be waiting for that node.
+    void Respond(std::function<void()> task);
+    void ResponderLoop();
+    // The bootstrap: keys for a node that just joined, then its secure classes.
+    void RunSecureBootstrap(uint8_t nodeId);
+    bool BootstrapS2(uint8_t nodeId, uint8_t& granted, std::string& error);
+    bool BootstrapS0(uint8_t nodeId, std::string& error);
+    void QuerySecureClasses(uint8_t nodeId);
+    // The next security message from the node that `match` accepts, within
+    // `ms`; false on time-out or shutdown.
+    bool WaitSecurityMessage(uint8_t nodeId, const std::function<bool(const std::vector<uint8_t>&, SecClass)>& match,
+                             int ms, std::vector<uint8_t>& command, SecClass* receivedWith = nullptr,
+                             const std::function<bool()>& giveUp = nullptr);
+    std::string AskForPin(uint8_t nodeId, const std::string& dskRest, int seconds);
+    void LoadSecurityState();
+    void SaveSecurityState();
+    void ApplySecurityState();   // the loaded node entries onto `nodes`
 
     // Controller state
     std::atomic<ZWaveControllerState> controllerState{ZWaveControllerState::Normal};
+
+    // Security. Lock order: nodesMutex before securityMutex, never the
+    // other way round; secureSendMutex is taken before either.
+    std::unique_ptr<ZWaveSecurity::SecurityManager> security;
+    std::string securityDirectory;
+    uint32_t securityHome = 0;                           // the network whose keys are loaded
+    struct StoredSecurity { uint8_t Granted = 0; std::vector<uint8_t> Secure; std::string Dsk; };
+    std::map<uint8_t, StoredSecurity> storedSecurity;   // from the file, under securityMutex
+    std::mutex secureSendMutex;                          // one encrypted exchange at a time
+    mutable std::mutex securityMutex;
+    std::condition_variable securityEvent;
+    std::map<uint8_t, std::vector<uint8_t>> s0PeerNonces;
+    std::set<uint8_t> s0NonceWaiting;
+    std::set<uint8_t> s2NonceArrived;
+    std::set<uint8_t> s2NonceWaiting;
+    struct InboxEntry { uint8_t Node; std::vector<uint8_t> Command; SecClass ReceivedWith; };
+    std::deque<InboxEntry> securityInbox;
+    struct LastSecure { std::vector<uint8_t> Command; SecClass Class; std::chrono::steady_clock::time_point When; bool Retried; };
+    std::map<uint8_t, LastSecure> lastSecureSend;
+    uint8_t bootstrapNode = 0;                           // under securityMutex
+    std::vector<SecClass> bootstrapClasses;              // keys the bootstrapping node may use
+    int bootstrapDecryptFailures = 0;
+    bool pinWaiting = false;
+    bool pinAnswered = false;
+    std::string pinValue;
+    std::string presetPin;                               // PairDevice's "pin", for the next S2 inclusion
+    OnProtocolPairingInput onPairingInput;
+    std::thread responder;
+    std::mutex responderMutex;
+    std::deque<std::function<void()>> responderWork;
+    std::condition_variable responderReady;
+    std::thread bootstrapThread;
+    std::atomic<bool> bootstrapping{false};
 
     // Callbacks
     ZWaveNodeCallback onNodeAdded;

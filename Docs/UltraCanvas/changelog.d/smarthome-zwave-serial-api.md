@@ -12,9 +12,6 @@
   Z-Wave backend returns an `ISmartLight`, `ISmartSwitch`, `ISmartBlind`,
   `ISmartThermostat`, `ISmartLock` or `ISmartSensor`, so the home shows a
   Z-Wave device's state as it does a simulated one's.
-- **SmartHome: Z-Wave has no S0/S2 security yet.** Devices are included
-  without security, so a device that only works securely (most door locks)
-  joins but cannot be controlled.
 - **SmartHome: a Zigbee stick is held exclusively.** The Zigbee transport now
   sets `TIOCEXCL` on its port, as Z-Wave does, so neither backend can probe a
   stick the other is using.

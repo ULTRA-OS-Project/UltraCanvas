@@ -67,7 +67,7 @@ bool ReadReports(const T::Element& message, std::vector<MatterAttributeReport>& 
         bool append = false;
         if (const T::Element* status = report.Find(0)) {
             ReadPath(status->Find(0), r.Path, append);
-            r.Status = ReadStatus(status->Find(1));
+            r.StatusCode = ReadStatus(status->Find(1));
             out.push_back(std::move(r));
             continue;
         }
@@ -200,7 +200,7 @@ bool Read(MatterTransport& transport, const std::shared_ptr<MatterSession>& sess
     T::Element list = T::Array(0);
     for (const auto& p : paths) list.Add(AttributePath(T::Anonymous, p));
     request.Add(list);
-    request.Add(T::Bool(3, true));   // fabric-filtered
+    request.Add(T::Boolean(3, true));   // fabric-filtered
     request.Add(Revision());
     if (!exchange->Send(Protocol::InteractionModel, InteractionModel::ReadRequest, T::Encode(request))) {
         error = "the device cannot be reached";
@@ -219,7 +219,7 @@ bool Invoke(MatterTransport& transport, const std::shared_ptr<MatterSession>& se
     T::Element commandFields = T::Tagged(1, fields);
     if (commandFields.ElementType != T::Type::Structure) commandFields = T::Struct(1);
     data.Add(commandFields);
-    const T::Element request = T::Struct(T::Anonymous, {T::Bool(0, false), T::Bool(1, timedMs > 0),
+    const T::Element request = T::Struct(T::Anonymous, {T::Boolean(0, false), T::Boolean(1, timedMs > 0),
                                                         T::Array(2, {data}), Revision()});
     if (!exchange->Send(Protocol::InteractionModel, InteractionModel::InvokeRequest, T::Encode(request))) {
         error = "the device cannot be reached";
@@ -266,7 +266,7 @@ bool Write(MatterTransport& transport, const std::shared_ptr<MatterSession>& ses
     path.Cluster = cluster;
     path.Attribute = attribute;
     const T::Element data = T::Struct(T::Anonymous, {AttributePath(1, path), T::Tagged(2, value)});
-    const T::Element request = T::Struct(T::Anonymous, {T::Bool(0, false), T::Bool(1, timedMs > 0),
+    const T::Element request = T::Struct(T::Anonymous, {T::Boolean(0, false), T::Boolean(1, timedMs > 0),
                                                         T::Array(2, {data}), Revision()});
     if (!exchange->Send(Protocol::InteractionModel, InteractionModel::WriteRequest, T::Encode(request))) {
         error = "the device cannot be reached";
@@ -294,8 +294,8 @@ bool Subscribe(MatterTransport& transport, const std::shared_ptr<MatterSession>&
     T::Element list = T::Array(3);
     for (const auto& p : paths) list.Add(AttributePath(T::Anonymous, p));
     // KeepSubscriptions false: this one replaces any this controller held.
-    const T::Element request = T::Struct(T::Anonymous, {T::Bool(0, false), T::UInt(1, minIntervalSeconds),
-                                                        T::UInt(2, maxIntervalSeconds), list, T::Bool(7, true),
+    const T::Element request = T::Struct(T::Anonymous, {T::Boolean(0, false), T::UInt(1, minIntervalSeconds),
+                                                        T::UInt(2, maxIntervalSeconds), list, T::Boolean(7, true),
                                                         Revision()});
     if (!exchange->Send(Protocol::InteractionModel, InteractionModel::SubscribeRequest, T::Encode(request))) {
         error = "the device cannot be reached";

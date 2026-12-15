@@ -92,6 +92,7 @@ using OnProtocolDeviceLeave = std::function<void(const std::string& deviceId)>;
 using OnProtocolDeviceUpdate = std::function<void(const std::string& deviceId)>;
 using OnProtocolNetworkForm = std::function<void(const SmartHomeNetworkInfo& network)>;
 using OnProtocolError = std::function<void(int code, const std::string& message)>;
+using OnProtocolPairingInput = std::function<void(const SmartHomePairingInput& request)>;
 
 // ===== SMART HOME PROTOCOL INTERFACE =====
 
@@ -231,6 +232,10 @@ public:
     virtual void SetOnDeviceUpdate(OnProtocolDeviceUpdate callback) = 0;
     virtual void SetOnNetworkForm(OnProtocolNetworkForm callback) = 0;
     virtual void SetOnError(OnProtocolError callback) = 0;
+    // A question while a device is added (see SmartHomePairingInput), and its
+    // answer; a backend that never asks keeps these defaults.
+    virtual void SetOnPairingInput(OnProtocolPairingInput callback) { (void)callback; }
+    virtual bool ProvidePairingInput(const std::string& value) { (void)value; return false; }
     
     // ===== CONFIGURATION =====
     virtual bool LoadConfig(const std::string& path) = 0;

@@ -126,7 +126,7 @@ uint16_t Crc16(const uint8_t* bytes, size_t count);
 
 struct Report {
     enum class Kind {
-        None,
+        Nothing,
         Switch,            // On (binary switch, or Basic)
         Level,             // Level 0-99 (multilevel switch, or Basic)
         SensorBinary,      // Triggered, SensorType (binary sensor type, 0 = unspecified)
@@ -146,7 +146,7 @@ struct Report {
         Association,       // Group, MaxNodes, Nodes
         Groupings,         // Group = number of groups
     };
-    Kind What = Kind::None;
+    Kind What = Kind::Nothing;
     bool On = false;
     int Level = 0;
     bool Triggered = false;

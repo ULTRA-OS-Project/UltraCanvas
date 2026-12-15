@@ -237,6 +237,15 @@ bool SmartHomeManager::EnableProtocol(SmartHomeProtocolType type) {
         DispatchError(code, message);
     });
 
+    // A program that does not listen for these cannot answer one: the
+    // backend is told no at once rather than wait out the question.
+    proto->SetOnPairingInput([this, proto, type](const SmartHomePairingInput& request) {
+        SmartHomePairingInput copy = request;
+        copy.Protocol = type;
+        inputProtocol = type;
+        if (!DispatchPairingInput(copy)) proto->ProvidePairingInput(std::string());
+    });
+
     lock.unlock();
 
     // A backend may come up with devices already paired - one that resumes
@@ -678,6 +687,13 @@ bool SmartHomeManager::CommissionDevice(const std::string& setupCode) {
     return matterProto->CommissionWithCode(setupCode);
 }
 
+bool SmartHomeManager::ProvidePairingInput(const std::string& value) {
+    const SmartHomeProtocolType type = inputProtocol.load();
+    if (type == SmartHomeProtocolType::Unknown) return false;
+    auto proto = GetProtocol(type);
+    return proto && proto->ProvidePairingInput(value);
+}
+
 // ===== COMMAND PROCESSING =====
 
 bool SmartHomeManager::QueueCommand(const SmartHomeCommand& command, 
@@ -1014,6 +1030,20 @@ void SmartHomeManager::DispatchPairingProgress(int progress, const std::string& 
 void SmartHomeManager::DispatchPairingComplete(bool success, const SmartHomeDeviceInfo& device) {
     pairing = false;
     Notify(&SmartHomeListener::PairingComplete, success, device);
+}
+
+bool SmartHomeManager::DispatchPairingInput(const SmartHomePairingInput& request) {
+    bool anyone = false;
+    {
+        std::lock_guard<std::mutex> lock(callbackMutex);
+        anyone = static_cast<bool>(primary.PairingInput);
+        for (const auto& [id, entry] : listeners) {
+            if (entry->fns.PairingInput && !entry->removed) anyone = true;
+        }
+    }
+    if (!anyone) return false;
+    Notify(&SmartHomeListener::PairingInput, request);
+    return true;
 }
 
 void SmartHomeManager::DispatchSensorRead(const std::string& deviceId, const SmartHomeSensorReading& reading) {
@@ -1764,6 +1794,7 @@ bool SmartHomeAPI::StartPairing(SmartHomeProtocolType protocol, int timeoutSecon
 void SmartHomeAPI::StopPairing() { SmartHomeManager::Instance().StopPairing(); }
 bool SmartHomeAPI::IsPairing() const { return SmartHomeManager::Instance().IsPairing(); }
 bool SmartHomeAPI::CommissionDevice(const std::string& setupCode) { return SmartHomeManager::Instance().CommissionDevice(setupCode); }
+bool SmartHomeAPI::ProvidePairingInput(const std::string& value) { return SmartHomeManager::Instance().ProvidePairingInput(value); }
 
 bool SmartHomeAPI::SendCommand(const SmartHomeCommand& command) { return SmartHomeManager::Instance().QueueCommand(command); }
 bool SmartHomeAPI::WaitForCommands(int timeoutMs) { return SmartHomeManager::Instance().WaitForCommands(timeoutMs); }
@@ -1934,6 +1965,7 @@ void SmartHomeAPI::SetOnDeviceUpdate(OnDeviceUpdate callback) { SmartHomeManager
 void SmartHomeAPI::SetOnNetworkChange(OnNetworkChange callback) { SmartHomeManager::Instance().SetOnNetworkChange(callback); }
 void SmartHomeAPI::SetOnPairingProgress(OnPairingProgress callback) { SmartHomeManager::Instance().SetOnPairingProgress(callback); }
 void SmartHomeAPI::SetOnPairingComplete(OnPairingComplete callback) { SmartHomeManager::Instance().SetOnPairingComplete(callback); }
+void SmartHomeAPI::SetOnPairingInput(OnPairingInput callback) { SmartHomeManager::Instance().SetOnPairingInput(callback); }
 void SmartHomeAPI::SetOnSensorRead(OnSensorRead callback) { SmartHomeManager::Instance().SetOnSensorRead(callback); }
 void SmartHomeAPI::SetOnAutomationTrigger(OnAutomationTrigger callback) { SmartHomeManager::Instance().SetOnAutomationTrigger(callback); }
 void SmartHomeAPI::SetOnSmartHomeError(OnSmartHomeError callback) { SmartHomeManager::Instance().SetOnSmartHomeError(callback); }

@@ -328,7 +328,7 @@ CertBytes Encode(const MatterCertificate& c) {
     for (uint8_t which : Order(c)) {
         switch (which) {
             case 1: {
-                T::Element bc = T::Struct(1, {T::Bool(1, c.IsCa)});
+                T::Element bc = T::Struct(1, {T::Boolean(1, c.IsCa)});
                 if (c.PathLength >= 0) bc.Add(T::UInt(2, static_cast<uint64_t>(c.PathLength)));
                 extensions.Add(bc);
                 break;

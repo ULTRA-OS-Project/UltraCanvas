@@ -56,6 +56,31 @@ public:
     SmartHomeSecurityLevel GetSecurityLevel() const override {
         return SmartHomeSecurityLevel::Encrypted;
     }
+
+    // A question while a device is added (a Z-Wave PIN): Ask puts one, and
+    // the answer the module passes back is kept.
+    void SetOnPairingInput(OnProtocolPairingInput callback) override { onInput = std::move(callback); }
+    bool ProvidePairingInput(const std::string& value) override {
+        if (!waiting) return false;
+        waiting = false;
+        answered = true;
+        answer = value;
+        return true;
+    }
+    void Ask() {
+        waiting = true;
+        answered = false;
+        answer = "unset";
+        SmartHomePairingInput request;
+        request.Kind = "zwave-s2-pin";
+        request.DeviceId = "fake-1";
+        request.Detail = "12345-67890";
+        if (onInput) onInput(request);
+    }
+    OnProtocolPairingInput onInput;
+    bool waiting = false;
+    bool answered = false;
+    std::string answer;
 };
 
 int main() {
@@ -77,8 +102,8 @@ int main() {
 
     // 4. Supply our own backend through the public API. This is the call that
     //    was impossible before, and commented out in DevicePairing.cpp.
-    if (!SMARTHOME_API.RegisterProtocol(SmartHomeProtocolType::Zigbee,
-                                        std::make_shared<FakeProtocol>())) {
+    auto fake = std::make_shared<FakeProtocol>();
+    if (!SMARTHOME_API.RegisterProtocol(SmartHomeProtocolType::Zigbee, fake)) {
         std::puts("FAIL: RegisterProtocol"); return 1;
     }
     std::puts("ok  RegisterProtocol()");
@@ -93,6 +118,34 @@ int main() {
         std::puts("FAIL: EnableProtocol"); return 1;
     }
     std::puts("ok  EnableProtocol()");
+
+    // 5a. A backend's question while it adds a device. With nobody listening
+    //     for one it is answered no at once, not left to wait.
+    fake->Ask();
+    if (!fake->answered || !fake->answer.empty()) {
+        std::puts("FAIL: a question nobody listens for was not refused at once"); return 1;
+    }
+    std::puts("ok  PairingInput with no listener is refused at once");
+
+    //     With a listener, the question reaches it (marked with its radio),
+    //     and ProvidePairingInput carries the answer back - once.
+    SmartHomePairingInput seen;
+    SmartHomeListener listener;
+    listener.PairingInput = [&seen](const SmartHomePairingInput& request) { seen = request; };
+    const SmartHomeListenerId listenerId = SMARTHOME_API.AddListener(listener);
+    fake->Ask();
+    if (fake->answered || seen.Kind != "zwave-s2-pin" || seen.Detail != "12345-67890" ||
+        seen.Protocol != SmartHomeProtocolType::Zigbee) {
+        std::puts("FAIL: the question did not reach the listener"); return 1;
+    }
+    if (!SMARTHOME_API.ProvidePairingInput("54321") || !fake->answered || fake->answer != "54321") {
+        std::puts("FAIL: the answer did not reach the backend"); return 1;
+    }
+    if (SMARTHOME_API.ProvidePairingInput("11111")) {
+        std::puts("FAIL: a second answer was taken"); return 1;
+    }
+    SMARTHOME_API.RemoveListener(listenerId);
+    std::puts("ok  PairingInput reaches a listener and its answer the backend");
 
     // 6. The factory path: enable a type with no backend, via a factory.
     RegisterProtocolFactory(SmartHomeProtocolType::Thread,

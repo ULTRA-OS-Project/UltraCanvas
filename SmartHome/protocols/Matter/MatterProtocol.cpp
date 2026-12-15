@@ -955,7 +955,7 @@ bool MatterProtocol::GetDeviceState(const std::string& deviceId, std::map<std::s
     const SmartHomeDeviceInfo info = GetUnitInfo(deviceId);
     out["online"] = info.Reachable ? "true" : "false";
     T::Element v;
-    if (GetValue(deviceId, MatterCluster::OnOff, 0, v) && v.ElementType == T::Type::Bool)
+    if (GetValue(deviceId, MatterCluster::OnOff, 0, v) && v.ElementType == T::Type::Boolean)
         out["on"] = v.Boolean ? "true" : "false";
     if (GetValue(deviceId, MatterCluster::LevelControl, 0, v) && v.ElementType == T::Type::Unsigned) {
         out["level"] = std::to_string(v.UInt);
@@ -996,7 +996,7 @@ bool MatterProtocol::GetDeviceState(const std::string& deviceId, std::map<std::s
     }
     if (GetValue(deviceId, MatterCluster::OccupancySensing, 0, v) && v.ElementType == T::Type::Unsigned)
         out["motion"] = (v.UInt & 1) ? "true" : "false";
-    if (GetValue(deviceId, MatterCluster::BooleanState, 0, v) && v.ElementType == T::Type::Bool)
+    if (GetValue(deviceId, MatterCluster::BooleanState, 0, v) && v.ElementType == T::Type::Boolean)
         out["state"] = v.Boolean ? "true" : "false";
     if (GetValue(deviceId, MatterCluster::IlluminanceMeasurement, 0, v) && v.ElementType == T::Type::Unsigned)
         out["illuminance"] = std::to_string(v.UInt == 0 ? 0 : std::lround(std::pow(10.0, (v.UInt - 1) / 10000.0)));
@@ -1354,7 +1354,7 @@ std::string MatterProtocol::GenerateQRCode(const std::string& deviceId) const {
 }
 
 T::Element MatterProtocol::ValueFromText(const std::string& text) const {
-    if (text == "true" || text == "false") return T::Bool(T::Anonymous, text == "true");
+    if (text == "true" || text == "false") return T::Boolean(T::Anonymous, text == "true");
     if (text == "null") return T::Null(T::Anonymous);
     if (text.size() >= 2 && text.front() == '"' && text.back() == '"')
         return T::Str(T::Anonymous, text.substr(1, text.size() - 2));
@@ -1391,8 +1391,8 @@ bool MatterProtocol::ReadAttribute(const std::string& deviceId, uint16_t endpoin
     }
     for (const auto& r : reports) {
         if (r.Path.Endpoint != endpoint || r.Path.Cluster != clusterId || r.Path.Attribute != attributeId) continue;
-        if (r.Status != 0) {
-            lastError = MatterInteraction::DescribeStatus(r.Status);
+        if (r.StatusCode != 0) {
+            lastError = MatterInteraction::DescribeStatus(r.StatusCode);
             return false;
         }
         outValue = r.Data.ElementType == T::Type::Utf8 ? r.Data.Text() : r.Data.ToString();

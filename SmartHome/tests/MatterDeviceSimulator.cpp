@@ -38,8 +38,8 @@ constexpr uint32_t AdministratorCommissioning = 0x003C;
 constexpr uint32_t OperationalCredentials = 0x003E;
 }  // namespace Cluster
 
-namespace Status {
-constexpr uint8_t Success = 0x00;
+namespace ImStatus {
+constexpr uint8_t Ok = 0x00;
 constexpr uint8_t Failure = 0x01;
 constexpr uint8_t InvalidAction = 0x80;
 constexpr uint8_t UnsupportedCommand = 0x81;
@@ -51,7 +51,7 @@ constexpr uint8_t UnsupportedEndpoint = 0x7F;
 constexpr uint8_t UnsupportedCluster = 0xC3;
 constexpr uint8_t NeedsTimedInteraction = 0xC6;
 constexpr uint8_t FailsafeRequired = 0xCA;
-}  // namespace Status
+}  // namespace ImStatus
 
 T::Element Revision() { return T::UInt(kRevisionTag, 11); }
 
@@ -194,7 +194,7 @@ bool MatterDeviceSimulator::Start(std::string& error) {
     set(kRoot, Cluster::GeneralCommissioning, 1, T::Struct(T::Anonymous, {T::UInt(0, 60), T::UInt(1, 900)}));
     set(kRoot, Cluster::GeneralCommissioning, 2, T::UInt(0, 0));
     set(kRoot, Cluster::GeneralCommissioning, 3, T::UInt(0, 2));
-    set(kRoot, Cluster::GeneralCommissioning, 4, T::Bool(0, true));
+    set(kRoot, Cluster::GeneralCommissioning, 4, T::Boolean(0, true));
     set(kRoot, Cluster::AdministratorCommissioning, 0, T::UInt(0, 0));
     set(kRoot, Cluster::OperationalCredentials, 2, T::UInt(0, 5));
     RefreshFabricAttributes();
@@ -205,7 +205,7 @@ bool MatterDeviceSimulator::Start(std::string& error) {
     set(kLight, Cluster::Descriptor, 3, list({}));
     set(kLight, Cluster::Identify, 0, T::UInt(0, 0));
     set(kLight, Cluster::Identify, 1, T::UInt(0, 0));
-    set(kLight, Cluster::OnOff, 0, T::Bool(0, false));
+    set(kLight, Cluster::OnOff, 0, T::Boolean(0, false));
     // Every cluster's revision.
     std::vector<std::pair<uint16_t, uint32_t>> clusters;
     for (const auto& [key, value] : dataVersions) clusters.push_back(key);
@@ -239,7 +239,7 @@ bool MatterDeviceSimulator::IsOn() const {
 void MatterDeviceSimulator::SetOn(bool on) {
     {
         std::lock_guard<std::mutex> lock(mutex);
-        SetAttribute(kLight, Cluster::OnOff, 0, T::Bool(0, on));
+        SetAttribute(kLight, Cluster::OnOff, 0, T::Boolean(0, on));
     }
     ReportChange(kLight, Cluster::OnOff, 0);
 }
@@ -483,7 +483,7 @@ void MatterDeviceSimulator::AnswerInteraction(MatterExchange& exchange, const Ma
         std::to_string(exchange.Session()->LocalSessionId));
     T::Element request;
     if (!T::Decode(first.Payload, request)) {
-        SendImStatus(exchange, Status::InvalidAction);
+        SendImStatus(exchange, ImStatus::InvalidAction);
         return;
     }
     switch (first.Header.Opcode) {
@@ -493,14 +493,14 @@ void MatterDeviceSimulator::AnswerInteraction(MatterExchange& exchange, const Ma
         case InteractionModel::WriteRequest: Write(exchange, request, false); break;
         case InteractionModel::TimedRequest: {
             // Granted; the action it announces follows on this exchange.
-            if (!SendImStatus(exchange, Status::Success)) return;
+            if (!SendImStatus(exchange, ImStatus::Ok)) return;
             MatterReceived next;
             std::string error;
             T::Element action;
             if (!exchange.Receive(next, kStepMs, error) || !T::Decode(next.Payload, action)) return;
             if (next.Header.Opcode == InteractionModel::InvokeRequest) Invoke(exchange, action, true);
             else if (next.Header.Opcode == InteractionModel::WriteRequest) Write(exchange, action, true);
-            else SendImStatus(exchange, Status::InvalidAction);
+            else SendImStatus(exchange, ImStatus::InvalidAction);
             break;
         }
         default: break;
@@ -548,9 +548,9 @@ std::vector<T::Element> MatterDeviceSimulator::Reports(const std::vector<Key>& p
                 endpointExists = endpointExists || std::get<0>(key) == endpoint;
                 clusterExists = clusterExists || (std::get<0>(key) == endpoint && std::get<1>(key) == cluster);
             }
-            const uint8_t status = !endpointExists  ? Status::UnsupportedEndpoint
-                                   : !clusterExists ? Status::UnsupportedCluster
-                                                    : Status::UnsupportedAttribute;
+            const uint8_t status = !endpointExists  ? ImStatus::UnsupportedEndpoint
+                                   : !clusterExists ? ImStatus::UnsupportedCluster
+                                                    : ImStatus::UnsupportedAttribute;
             reports.push_back(T::Struct(T::Anonymous, {T::Struct(0, {Path(0, endpoint, cluster, attribute),
                                                                      T::Struct(1, {T::UInt(0, status)})})}));
         }
@@ -576,8 +576,8 @@ bool MatterDeviceSimulator::SendReports(MatterExchange& exchange, const uint32_t
         }
         message.Add(list);
         const bool more = next < reports.size();
-        if (more) message.Add(T::Bool(3, true));
-        if (!more && suppressResponse) message.Add(T::Bool(4, true));
+        if (more) message.Add(T::Boolean(3, true));
+        if (!more && suppressResponse) message.Add(T::Boolean(4, true));
         message.Add(Revision());
         if (!exchange.Send(Protocol::InteractionModel, InteractionModel::ReportData, T::Encode(message))) return false;
         if ((more || !suppressResponse) && !ExpectImStatus(exchange)) return false;
@@ -628,7 +628,7 @@ void MatterDeviceSimulator::Invoke(MatterExchange& exchange, const T::Element& r
     std::vector<Key> changed;
     const T::Element* list = request.Find(2);
     if (!list) {
-        SendImStatus(exchange, Status::InvalidAction);
+        SendImStatus(exchange, ImStatus::InvalidAction);
         return;
     }
     bool onOffBefore = IsOn();
@@ -640,7 +640,7 @@ void MatterDeviceSimulator::Invoke(MatterExchange& exchange, const T::Element& r
         const T::Element empty = T::Struct(T::Anonymous);
         uint32_t responseId = 0;
         T::Element response;
-        uint8_t status = Status::Success;
+        uint8_t status = ImStatus::Ok;
         const bool hasResponse =
             Execute(exchange.Session(), static_cast<uint16_t>(endpoint), static_cast<uint32_t>(cluster),
                     static_cast<uint32_t>(id), fields ? *fields : empty, timed, responseId, response, status);
@@ -664,7 +664,7 @@ void MatterDeviceSimulator::Invoke(MatterExchange& exchange, const T::Element& r
         }
     }
     exchange.Send(Protocol::InteractionModel, InteractionModel::InvokeResponse,
-                  T::Encode(T::Struct(T::Anonymous, {T::Bool(0, false), responses, Revision()})));
+                  T::Encode(T::Struct(T::Anonymous, {T::Boolean(0, false), responses, Revision()})));
     // Reports go out once the command is answered, as a device does.
     if (IsOn() != onOffBefore) ReportChange(kLight, Cluster::OnOff, 0);
 }
@@ -679,19 +679,19 @@ void MatterDeviceSimulator::Write(MatterExchange& exchange, const T::Element& re
             const T::Element* data = item.Find(2);
             if (!path || !data) continue;
             const auto [e, c, a] = ReadPath(*path);
-            uint8_t status = Status::Success;
+            uint8_t status = ImStatus::Ok;
             {
                 std::lock_guard<std::mutex> lock(mutex);
                 if (!attributes.count({e, c, a})) {
-                    status = Status::UnsupportedAttribute;
+                    status = ImStatus::UnsupportedAttribute;
                 } else if (e == kRoot && c == Cluster::BasicInformation && (a == 5 || a == 6)) {
-                    if (data->ElementType != T::Type::Utf8 || data->Data.size() > 32) status = Status::ConstraintError;
+                    if (data->ElementType != T::Type::Utf8 || data->Data.size() > 32) status = ImStatus::ConstraintError;
                     else SetAttribute(e, c, a, T::Str(0, data->Text()));
                 } else {
-                    status = Status::UnsupportedWrite;
+                    status = ImStatus::UnsupportedWrite;
                 }
             }
-            if (status == Status::Success) written.push_back({e, c, a});
+            if (status == ImStatus::Ok) written.push_back({e, c, a});
             statuses.Add(T::Struct(T::Anonymous, {Path(0, e, c, a), T::Struct(1, {T::UInt(0, status)})}));
         }
     }
@@ -704,7 +704,7 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
                                     uint32_t cluster, uint32_t command, const T::Element& fields, bool timed,
                                     uint32_t& responseId, T::Element& response, uint8_t& status) {
     std::lock_guard<std::mutex> lock(mutex);
-    status = Status::Success;
+    status = ImStatus::Ok;
     const bool pase = FabricOf(session) == nullptr;
     auto errorResponse = [&](uint32_t id, uint64_t code) {
         responseId = id;
@@ -743,7 +743,7 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
                 windowOpen = false;
                 return errorResponse(0x05, 0);
             }
-            default: status = Status::UnsupportedCommand; return false;
+            default: status = ImStatus::UnsupportedCommand; return false;
         }
     }
     if (endpoint == kRoot && cluster == Cluster::OperationalCredentials) {
@@ -751,7 +751,7 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
             case 0x00: {   // AttestationRequest
                 MatterBytes nonce;
                 if (!fields.GetOctets(0, nonce) || nonce.size() != 32) {
-                    status = Status::InvalidCommand;
+                    status = ImStatus::InvalidCommand;
                     return false;
                 }
                 const MatterBytes content = MatterAttestation::EncodeCertificationDeclaration(
@@ -771,7 +771,7 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
                 uint64_t type = 0;
                 fields.GetUInt(0, type);
                 if (type != 1 && type != 2) {
-                    status = Status::InvalidCommand;
+                    status = ImStatus::InvalidCommand;
                     return false;
                 }
                 responseId = 0x03;
@@ -780,8 +780,8 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
             }
             case 0x04: {   // CSRRequest
                 MatterBytes nonce;
-                if (!failSafeArmed) { status = Status::FailsafeRequired; return false; }
-                if (!fields.GetOctets(0, nonce) || nonce.size() != 32) { status = Status::InvalidCommand; return false; }
+                if (!failSafeArmed) { status = ImStatus::FailsafeRequired; return false; }
+                if (!fields.GetOctets(0, nonce) || nonce.size() != 32) { status = ImStatus::InvalidCommand; return false; }
                 MatterCrypto::P256::GenerateKey(operationalPrivateKey, operationalPublicKey);
                 const MatterBytes csr = MakeCsr(operationalPrivateKey, operationalPublicKey);
                 const MatterBytes elements = T::Encode(T::Struct(T::Anonymous, {T::Octets(1, csr), T::Octets(2, nonce)}));
@@ -794,12 +794,12 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
                 return true;
             }
             case 0x06: {   // AddNOC
-                if (!failSafeArmed) { status = Status::FailsafeRequired; return false; }
+                if (!failSafeArmed) { status = ImStatus::FailsafeRequired; return false; }
                 MatterBytes nocTlv, ipk;
                 uint64_t admin = 0, vendor = 0;
                 if (!fields.GetOctets(0, nocTlv) || !fields.GetOctets(2, ipk) || ipk.size() != 16 ||
                     !fields.GetUInt(3, admin) || !fields.GetUInt(4, vendor)) {
-                    status = Status::InvalidCommand;
+                    status = ImStatus::InvalidCommand;
                     return false;
                 }
                 MatterCertificate noc, root;
@@ -825,7 +825,7 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
             case 0x09: {   // UpdateFabricLabel
                 Fabric* fabric = FabricOf(session);
                 std::string label;
-                if (!fabric) { status = Status::FailsafeRequired; return false; }
+                if (!fabric) { status = ImStatus::FailsafeRequired; return false; }
                 fields.GetString(0, label);
                 fabric->Label = label;
                 RefreshFabricAttributes();
@@ -844,24 +844,24 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
                 return nocResponse(0, static_cast<uint8_t>(index));
             }
             case 0x0B: {   // AddTrustedRootCertificate
-                if (!failSafeArmed) { status = Status::FailsafeRequired; return false; }
+                if (!failSafeArmed) { status = ImStatus::FailsafeRequired; return false; }
                 MatterBytes root;
-                if (!fields.GetOctets(0, root)) { status = Status::InvalidCommand; return false; }
+                if (!fields.GetOctets(0, root)) { status = ImStatus::InvalidCommand; return false; }
                 pendingRoot = root;
                 return false;
             }
-            default: status = Status::UnsupportedCommand; return false;
+            default: status = ImStatus::UnsupportedCommand; return false;
         }
     }
     if (endpoint == kRoot && cluster == Cluster::AdministratorCommissioning) {
-        if (!timed) { status = Status::NeedsTimedInteraction; return false; }
-        if (pase) { status = Status::Failure; return false; }
+        if (!timed) { status = ImStatus::NeedsTimedInteraction; return false; }
+        if (pase) { status = ImStatus::Failure; return false; }
         if (command == 0x00) {   // OpenCommissioningWindow
             MatterBytes verifier, newSalt;
             uint64_t newIterations = 0;
             if (!fields.GetOctets(1, verifier) || verifier.size() != 97 || !fields.GetUInt(3, newIterations) ||
                 !fields.GetOctets(4, newSalt)) {
-                status = Status::InvalidCommand;
+                status = ImStatus::InvalidCommand;
                 return false;
             }
             w0.assign(verifier.begin(), verifier.begin() + 32);
@@ -877,19 +877,19 @@ bool MatterDeviceSimulator::Execute(const std::shared_ptr<MatterSession>& sessio
             SetAttribute(kRoot, Cluster::AdministratorCommissioning, 0, T::UInt(0, 0));
             return false;
         }
-        status = Status::UnsupportedCommand;
+        status = ImStatus::UnsupportedCommand;
         return false;
     }
     if (endpoint == kLight && cluster == Cluster::OnOff && !pase) {
         auto it = attributes.find({kLight, Cluster::OnOff, 0});
         const bool on = it->second.Boolean;
-        if (command > 2) { status = Status::UnsupportedCommand; return false; }
-        SetAttribute(kLight, Cluster::OnOff, 0, T::Bool(0, command == 2 ? !on : command == 1));
+        if (command > 2) { status = ImStatus::UnsupportedCommand; return false; }
+        SetAttribute(kLight, Cluster::OnOff, 0, T::Boolean(0, command == 2 ? !on : command == 1));
         return false;
     }
     if (endpoint == kLight && cluster == Cluster::Identify && command == 0x00 && !pase) return false;
-    status = attributes.count({endpoint, Cluster::Descriptor, 0}) ? Status::UnsupportedCluster : Status::UnsupportedEndpoint;
-    if (status == Status::UnsupportedCluster && pase) status = Status::Failure;
+    status = attributes.count({endpoint, Cluster::Descriptor, 0}) ? ImStatus::UnsupportedCluster : ImStatus::UnsupportedEndpoint;
+    if (status == ImStatus::UnsupportedCluster && pase) status = ImStatus::Failure;
     return false;
 }
 

@@ -11,6 +11,7 @@
 //
 // Author: UltraCanvas Framework
 
+#include "UltraCanvasPathUtf8.h"
 #include "ZWaveCommandClasses.h"
 #include "ZWaveProtocol.h"
 #include "ZWaveSerialFrame.h"
@@ -19,6 +20,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -39,6 +41,8 @@
 #endif
 
 using namespace UltraCanvas::SmartHome;
+using UltraCanvas::PathFromUtf8;
+using UltraCanvas::PathToUtf8;
 using Bytes = std::vector<uint8_t>;
 
 static int failures = 0;
@@ -361,8 +365,12 @@ static void EndToEndTests() {
         Check(false, "a pseudo terminal for the fake controller");
         return;
     }
+    // Security keys, should any be made, go to a directory of the test's own.
+    namespace fs = std::filesystem;
+    const fs::path keys = fs::temp_directory_path() / ("ultracanvas-zwave-serial-test-" + std::to_string(::getpid()));
     {
         ZWaveProtocol zwave;
+        zwave.SetUserPath(PathToUtf8(keys));
         zwave.SetControllerPath(port);
         Check(zwave.IsHardwareAvailable(), "the chosen port counts as hardware");
         Check(zwave.Initialize(), "Initialize talks to the controller");
@@ -411,6 +419,8 @@ static void EndToEndTests() {
         zwave.Shutdown();
     }
     stick.Stop();
+    std::error_code ec;
+    fs::remove_all(keys, ec);
 }
 
 #endif

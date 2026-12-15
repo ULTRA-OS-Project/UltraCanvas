@@ -80,7 +80,8 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
     # Z-Wave speaks the controller's Serial API, which is in serialapi/ in this
     # repository: like Zigbee it needs no vendor library, only a stick at run
     # time (any 500- or 700-series controller: Aeotec Z-Stick, Zooz ZST10,
-    # UZB, Silicon Labs UZB-7).
+    # UZB, Silicon Labs UZB-7). Its S0 / S2 security (security/) uses the AES,
+    # AES-CCM and random numbers of Matter's in-tree crypto, built with it.
     endif()
     # KNX speaks KNXnet/IP straight over sockets and needs nothing.
 
@@ -122,7 +123,13 @@ foreach(_sh_proto Matter Thread Zigbee ZWave KNX)
              protocols/ZWave/serialapi/ZWaveSerialFrame.cpp
              protocols/ZWave/serialapi/ZWaveCommandClasses.cpp
              protocols/ZWave/serialapi/ZWaveSerialPort.cpp
-             protocols/ZWave/serialapi/ZWaveSerialApi.cpp)
+             protocols/ZWave/serialapi/ZWaveSerialApi.cpp
+             protocols/ZWave/ZWaveProtocolSecurity.cpp
+             protocols/ZWave/security/ZWaveSecurity.cpp
+             protocols/ZWave/security/ZWaveSecurityCrypto.cpp)
+        if(NOT "protocols/Matter/stack/MatterCrypto.cpp" IN_LIST SMARTHOME_SOURCES)
+            list(APPEND SMARTHOME_SOURCES protocols/Matter/stack/MatterCrypto.cpp)
+        endif()
     endif()
     list(APPEND _sh_backends ${_sh_proto})
 endforeach()
@@ -178,9 +185,14 @@ foreach(_sh_proto ${_sh_backends})
             target_link_libraries(SmartHome PUBLIC bcrypt)
         endif()
     endif()
-    if(_sh_proto STREQUAL "ZWave" AND WIN32)
-        # The serial port list comes from HARDWARE\\DEVICEMAP\\SERIALCOMM.
-        target_link_libraries(SmartHome PUBLIC advapi32)
+    if(_sh_proto STREQUAL "ZWave")
+        # MatterCrypto.h for the security layer's AES and random numbers.
+        target_include_directories(SmartHome PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/Matter/stack)
+        if(WIN32)
+            # The serial port list comes from HARDWARE\\DEVICEMAP\\SERIALCOMM;
+            # keys and nonces from BCryptGenRandom.
+            target_link_libraries(SmartHome PUBLIC advapi32 bcrypt)
+        endif()
     endif()
     if(_sh_proto STREQUAL "Zigbee")
         # Selects the EZSP half of the backend's #ifdef pairs.
@@ -296,6 +308,21 @@ if(ULTRACANVAS_BUILD_SMARTHOME_TESTS)
             target_link_libraries(SmartHomeZWaveSerialTest PRIVATE util)
         endif()
         add_test(NAME SmartHomeZWaveSerial COMMAND SmartHomeZWaveSerialTest)
+
+        # S0 and S2: the cryptography against RFC and zwave-js values, the
+        # security layer between two ends, and locks that join a fake
+        # controller - one with its PIN, one with S0, one with a wrong PIN.
+        add_executable(SmartHomeZWaveSecurityTest tests/ZWaveSecurityTest.cpp)
+        target_link_libraries(SmartHomeZWaveSecurityTest PRIVATE SmartHome)
+        target_include_directories(SmartHomeZWaveSecurityTest PRIVATE
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave/serialapi
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/protocols/ZWave/security)
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(SmartHomeZWaveSecurityTest PRIVATE util)
+        endif()
+        add_test(NAME SmartHomeZWaveSecurity COMMAND SmartHomeZWaveSecurityTest)
+        set_tests_properties(SmartHomeZWaveSecurity PROPERTIES TIMEOUT 300)
     endif()
 
     # The mDNS querier: the codec, and a live browse where multicast works.

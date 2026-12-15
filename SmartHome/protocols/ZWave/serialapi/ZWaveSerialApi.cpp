@@ -89,7 +89,7 @@ bool Controller::Transmit(const std::vector<uint8_t>& frame) {
     for (int attempt = 0; attempt < attempts; ++attempt) {
         {
             std::lock_guard<std::mutex> lock(stateMutex);
-            lineReply = LineReply::None;
+            lineReply = LineReply::Pending;
         }
         bool written = false;
         {
@@ -105,11 +105,11 @@ bool Controller::Transmit(const std::vector<uint8_t>& frame) {
             ++stats.FramesSent;
             if (attempt > 0) ++stats.Retransmissions;
         }
-        LineReply reply = LineReply::None;
+        LineReply reply = LineReply::Pending;
         {
             std::unique_lock<std::mutex> lock(stateMutex);
             stateChanged.wait_for(lock, std::chrono::milliseconds(ackTimeoutMs),
-                                  [this] { return lineReply != LineReply::None || !open; });
+                                  [this] { return lineReply != LineReply::Pending || !open; });
             reply = lineReply;
         }
         if (!open) return false;

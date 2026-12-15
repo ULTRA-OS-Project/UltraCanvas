@@ -73,6 +73,30 @@ plugged in.
 
 Ready for integration with: **Matter**, **Thread**, **Zigbee**, **Z-Wave**, **WiFi**, **Bluetooth**
 
+**Asked while a device is added.** A Z-Wave lock or alarm keypad joining
+with S2 security needs the 5-digit PIN printed on it (the first group of its
+key). The backend asks through the `PairingInput` notification
+(`SmartHomeListener::PairingInput` or `SmartHomeAPI::SetOnPairingInput`): the
+request carries the rest of the key in `Detail`, for the person to check
+against the label, and how long the backend waits. Answer with
+`SmartHomeAPI::ProvidePairingInput` - the PIN, or an empty string to refuse,
+which adds the device without that security. While no listener takes
+`PairingInput` the backend is answered no at once.
+
+```cpp
+SmartHomeListener listener;
+listener.PairingInput = [](const SmartHomePairingInput& request) {
+    if (request.Kind != "zwave-s2-pin") { SMARTHOME_API.ProvidePairingInput(""); return; }
+    // Show request.Detail, ask for the PIN on the UI thread, then:
+    SMARTHOME_API.ProvidePairingInput("12345");
+};
+SMARTHOME_API.AddListener(listener);
+```
+
+S0 devices (locks from before 2017) need no PIN. The network keys are kept in
+`zwave-<home id>.keys` in the SmartHome data directory, readable by its owner
+only.
+
 The **simulated demo home** (`SmartHome/protocols/Simulated`) needs no
 radio: 30 devices in 8 rooms answering commands and changing over time, for
 development, tests and demos. Enabling the `Simulated` protocol type

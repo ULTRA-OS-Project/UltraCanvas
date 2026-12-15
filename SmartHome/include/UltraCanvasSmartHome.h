@@ -1,5 +1,6 @@
 // include/UltraCanvasSmartHome.h
 // Smart Home Integration Module - Main Public API
+// Version: 1.4.0 - PairingInput: a backend's question while it adds a device (a Z-Wave S2 PIN)
 // Version: 1.3.0 - HasProtocolFactory: whether this build carries a backend, before one is built
 // Version: 1.2.0 - several listeners per notification (SmartHomeListener, AddListener)
 // Last Modified: 2026-10-21
@@ -266,6 +267,22 @@ using OnAutomationNotify = std::function<void(const std::string& automationId, c
 using OnSmartHomeEvent = std::function<void(const SmartHomeEvent& event)>;
 using OnHomeChange = std::function<void()>;   // the rooms changed
 
+// A question a backend asks while it adds a device, answered with
+// SmartHomeAPI::ProvidePairingInput. One kind so far: "zwave-s2-pin", the
+// five-digit PIN of a Z-Wave device joining with S2 Authenticated or Access
+// Control security (a lock, an alarm keypad) - the first group of the key
+// printed on the device or its box. Detail is the rest of that key, for the
+// person to check against the label. While no listener takes PairingInput the
+// backend is answered no at once: the device joins without that security.
+struct SmartHomePairingInput {
+    SmartHomeProtocolType Protocol = SmartHomeProtocolType::Unknown;
+    std::string Kind;
+    std::string DeviceId;
+    std::string Detail;
+    int TimeoutSeconds = 0;   // how long the backend waits for the answer
+};
+using OnPairingInput = std::function<void(const SmartHomePairingInput& request)>;
+
 // Several parts of a program can listen to the module at once - the
 // application's window, a dashboard widget, a pairing wizard - each with a
 // listener of its own: fill in the notifications it wants, leave the rest
@@ -284,6 +301,7 @@ struct SmartHomeListener {
     OnAutomationNotify AutomationNotify;
     OnSmartHomeEvent Event;
     OnHomeChange HomeChange;
+    OnPairingInput PairingInput;
 };
 using SmartHomeListenerId = uint64_t;
 
@@ -338,6 +356,9 @@ public:
     void StopPairing();
     bool IsPairing() const;
     bool CommissionDevice(const std::string& setupCode);  // Matter QR/numeric code
+    // The answer to the last PairingInput request; empty refuses it, which
+    // adds the device without the security that needed it, or not at all.
+    bool ProvidePairingInput(const std::string& value);
     
     // ===== DEVICE CONTROL =====
     // Commands are queued and sent in order on the module's worker thread;
@@ -455,6 +476,7 @@ public:
     void SetOnSensorRead(OnSensorRead callback);
     void SetOnAutomationTrigger(OnAutomationTrigger callback);
     void SetOnSmartHomeError(OnSmartHomeError callback);
+    void SetOnPairingInput(OnPairingInput callback);
     void SetOnAutomationNotify(OnAutomationNotify callback);
     void SetOnEvent(OnSmartHomeEvent callback);
     // The rooms changed: one added, renamed, reordered or removed. Called on

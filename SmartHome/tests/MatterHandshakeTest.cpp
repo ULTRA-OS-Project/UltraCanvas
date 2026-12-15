@@ -298,7 +298,7 @@ static void TestHandshake() {
     // The subscription's priming report.
     T::Element value;
     CHECK(WaitFor([&] { return controller.GetAttribute(node.NodeId, 1, MatterCluster::OnOff, 0, value); }, 5000) &&
-              value.ElementType == T::Type::Bool && !value.Boolean,
+              value.ElementType == T::Type::Boolean && !value.Boolean,
           "subscribed: the light's state is known (off)");
     CHECK(WaitFor([&] { std::lock_guard<std::mutex> l(watch.mutex); return watch.online[node.NodeId]; }, 5000),
           "the node is online");
@@ -332,9 +332,9 @@ static void TestHandshake() {
     MatterPath missing = label;
     missing.Attribute = 0x77;
     CHECK(controller.Read(node.NodeId, {label, missing}, read, error) && read.size() == 2 &&
-              read[0].Data.Text() == "Desk lamp" && read[1].Status == 0x86,
+              read[0].Data.Text() == "Desk lamp" && read[1].StatusCode == 0x86,
           "read back, with a status for an attribute it does not have");
-    CHECK(!controller.Write(node.NodeId, 1, MatterCluster::OnOff, 0, T::Bool(T::Anonymous, true), error),
+    CHECK(!controller.Write(node.NodeId, 1, MatterCluster::OnOff, 0, T::Boolean(T::Anonymous, true), error),
           "a read-only attribute is not written (" + error + ")");
 
     // Multi-admin: a second controller joins through an enhanced window.

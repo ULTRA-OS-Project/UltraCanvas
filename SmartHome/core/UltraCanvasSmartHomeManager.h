@@ -96,6 +96,7 @@ public:
     void StopPairing();
     bool IsPairing() const { return pairing; }
     bool CommissionDevice(const std::string& setupCode);
+    bool ProvidePairingInput(const std::string& value);
     
     // ===== COMMAND PROCESSING =====
     bool QueueCommand(const SmartHomeCommand& command, 
@@ -137,6 +138,7 @@ public:
     void SetOnSensorRead(OnSensorRead callback) { SetPrimary(&SmartHomeListener::SensorRead, std::move(callback)); }
     void SetOnAutomationTrigger(OnAutomationTrigger callback) { SetPrimary(&SmartHomeListener::AutomationTrigger, std::move(callback)); }
     void SetOnSmartHomeError(OnSmartHomeError callback) { SetPrimary(&SmartHomeListener::Error, std::move(callback)); }
+    void SetOnPairingInput(OnPairingInput callback) { SetPrimary(&SmartHomeListener::PairingInput, std::move(callback)); }
 
     SmartHomeListenerId AddListener(SmartHomeListener listener);
     void RemoveListener(SmartHomeListenerId id);
@@ -148,6 +150,7 @@ public:
     void DispatchNetworkChange(const SmartHomeNetworkInfo& info);
     void DispatchPairingProgress(int progress, const std::string& status);
     void DispatchPairingComplete(bool success, const SmartHomeDeviceInfo& device);
+    bool DispatchPairingInput(const SmartHomePairingInput& request);   // false: nobody listens for one
     void DispatchSensorRead(const std::string& deviceId, const SmartHomeSensorReading& reading);
     void DispatchAutomationTrigger(const std::string& automationId);
     void DispatchError(int code, const std::string& message);
@@ -275,6 +278,7 @@ private:
     
     // Pairing state
     std::atomic<SmartHomeProtocolType> pairingProtocol;  // read on backend threads
+    std::atomic<SmartHomeProtocolType> inputProtocol{SmartHomeProtocolType::Unknown};   // who asked last
     int pairingTimeout;
 
     // The store, and what of it lives in memory

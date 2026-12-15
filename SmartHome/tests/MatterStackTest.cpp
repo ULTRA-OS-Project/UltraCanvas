@@ -61,8 +61,8 @@ static T::Element ProfileTagged(T::TagKind kind, uint32_t tag, uint16_t vendor, 
 
 int main() {
     // ---- TLV: the examples of appendix A.12 ----
-    Round(T::Bool(T::Anonymous, false), "08", "false");
-    Round(T::Bool(T::Anonymous, true), "09", "true");
+    Round(T::Boolean(T::Anonymous, false), "08", "false");
+    Round(T::Boolean(T::Anonymous, true), "09", "true");
     Round(T::Int(T::Anonymous, 42), "002a", "signed 42");
     Round(T::Int(T::Anonymous, -17), "00ef", "signed -17");
     Round(T::UInt(T::Anonymous, 42), "042a", "unsigned 42");
