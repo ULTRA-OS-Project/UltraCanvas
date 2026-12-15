@@ -71,7 +71,27 @@ plugged in.
 
 ### Protocol Support
 
-Ready for integration with: **Matter**, **Thread**, **Zigbee**, **Z-Wave**, **WiFi**, **Bluetooth**
+Backends, none with a third-party SDK: **Matter** (and Thread devices through
+the home's border router), **Zigbee** (EZSP sticks), **Z-Wave** (Serial API
+sticks) and **KNX** (KNXnet/IP gateways; an ETS export imports through
+`SmartHomeAPI::ImportProtocolSetup`).
+
+**Bindings and shared devices.** `BindDevices(switch, light)` lets one device
+control another with no hub between them, on Matter and Zigbee; on Matter the
+light's access list first lets the switch operate it, then the switch's
+binding list names the light. `GetDeviceControllers` lists the apps and hubs
+a device is shared with (a Matter device's fabrics) and
+`RemoveDeviceController` takes one away. Both talk to the devices, so call
+them off the UI thread:
+
+```cpp
+if (!SMARTHOME_API.BindDevices(switchId, lightId)) {
+    // not on one backend, or the switch cannot control the light
+}
+for (const SmartHomeDeviceController& app : SMARTHOME_API.GetDeviceControllers(lightId)) {
+    if (!app.IsThisApp && app.Name == "Old hub") SMARTHOME_API.RemoveDeviceController(lightId, app.Index);
+}
+```
 
 **Asked while a device is added.** A Z-Wave lock or alarm keypad joining
 with S2 security needs the 5-digit PIN printed on it (the first group of its
@@ -108,10 +128,26 @@ The home's own database, **smarthome.db** (UltraDatabase / SQLite): the
 home's rooms (`SmartHomeRoom`, `GetRooms` and friends), scenes, automations,
 the names and rooms given to devices, the home's location, the event log and
 sensor history. **Automations run** in the module: device,
-time, sunrise and sunset triggers, time, weekday and device conditions, and
-device commands, notifications, delays and scenes as actions. The trigger and
-condition forms are documented on `SmartHomeAutomation` in
-`SmartHome/include/UltraCanvasSmartHome.h`.
+time, sunrise, sunset and location triggers, time, weekday, device and
+presence conditions, and device commands, notifications, delays and scenes as
+actions. The trigger and condition forms are documented on
+`SmartHomeAutomation` in `SmartHome/include/UltraCanvasSmartHome.h`.
+
+**Who is home.** A phone app, a geofence service or a button by the door
+reports people: `SetPersonPresence(person, atHome)`, or
+`SetPersonLocation(person, latitude, longitude)`, which is home within
+`SetHomeRadius` metres (100 by default) of `SetHomeLocation`. A location
+trigger fires on a change - `arrive`, `leave`, `firstArrive` into an empty
+home, `lastLeave` - for one person or anyone; a person's first report is not
+an arrival. The store keeps who is home, never a position.
+
+```cpp
+SMARTHOME_API.CreateAutomation({"welcome", "Welcome home", true, "location",
+                                R"({"type":"location","event":"firstArrive"})",
+                                {{"hall-light", "turnOn", {}}},
+                                {"time between 17:00 and 23:30"}});
+SMARTHOME_API.SetPersonLocation("Anna", 52.5201, 13.4049);
+```
 
 ### Application
 

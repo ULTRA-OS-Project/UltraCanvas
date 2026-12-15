@@ -6,6 +6,7 @@
 #include "KNXImport.h"
 #include "../../../UltraCanvas/include/UltraCanvasPathUtf8.h"
 #include "../../../UltraCanvas/include/UltraCanvasZipPackage.h"
+#include "../../../UltraCanvas/include/HTMLReader/HTMLDocument.h"
 
 #include <algorithm>
 #include <cctype>
@@ -254,49 +255,6 @@ std::string LocalName(const std::string& name) {
     return colon == std::string::npos ? name : name.substr(colon + 1);
 }
 
-std::string DecodeEntities(const std::string& text) {
-    if (text.find('&') == std::string::npos) return text;
-    std::string out;
-    for (size_t i = 0; i < text.size(); ++i) {
-        if (text[i] != '&') {
-            out += text[i];
-            continue;
-        }
-        const size_t semi = text.find(';', i);
-        if (semi == std::string::npos || semi - i > 10) {
-            out += '&';
-            continue;
-        }
-        const std::string entity = text.substr(i + 1, semi - i - 1);
-        if (entity == "amp") out += '&';
-        else if (entity == "lt") out += '<';
-        else if (entity == "gt") out += '>';
-        else if (entity == "quot") out += '"';
-        else if (entity == "apos") out += '\'';
-        else if (!entity.empty() && entity[0] == '#') {
-            uint32_t cp = 0;
-            const bool hex = entity.size() > 1 && (entity[1] == 'x' || entity[1] == 'X');
-            for (size_t k = hex ? 2 : 1; k < entity.size(); ++k) {
-                const char c = entity[k];
-                int digit = -1;
-                if (c >= '0' && c <= '9') digit = c - '0';
-                else if (hex && c >= 'a' && c <= 'f') digit = c - 'a' + 10;
-                else if (hex && c >= 'A' && c <= 'F') digit = c - 'A' + 10;
-                if (digit < 0 || cp > 0x10FFFF) {
-                    cp = 0xFFFD;
-                    break;
-                }
-                cp = cp * (hex ? 16 : 10) + static_cast<uint32_t>(digit);
-            }
-            AppendUtf8(out, cp > 0x10FFFF ? 0xFFFD : cp);
-        } else {
-            out += text.substr(i, semi - i + 1);
-        }
-        i = semi;
-    }
-    return out;
-}
-
 // Tags one after another; text between them, comments, declarations and
 // CDATA are passed over - only names and attributes matter here.
 class XmlScanner {
@@ -364,7 +322,7 @@ public:
             const char quote = s[pos++];
             const size_t valueEnd = s.find(quote, pos);
             if (valueEnd == std::string::npos) return false;
-            tag.attributes.emplace_back(std::move(key), DecodeEntities(s.substr(pos, valueEnd - pos)));
+            tag.attributes.emplace_back(std::move(key), UltraCanvas::HTML::DecodeEntities(s.substr(pos, valueEnd - pos)));
             pos = valueEnd + 1;
         }
         return false;

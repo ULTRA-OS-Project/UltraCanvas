@@ -207,9 +207,9 @@ scene activation goes to the event log (`GetEventLog`, `SetOnEvent`).
 `tests/AutomationTest.cpp` covers both on the simulated home with a clock of
 its own, and passed 40 runs in a row and under ThreadSanitizer.
 
-Still open: `location` triggers, the safety opt-in for automations that
-unlock, and the hub service that keeps automations running with no window
-open.
+Location triggers run since 2026-12-15 (presence, below). Still open: the
+safety opt-in for automations that unlock, and the hub service that keeps
+automations running with no window open.
 
 ### The home's rooms (2026-10-21)
 
@@ -250,13 +250,64 @@ this way and leave the slots to whoever else hosts them.
 `tests/ListenerTest.cpp` covers it, with removal raced against a
 notifying thread.
 
-### Known latent bug
+### The backends grown up (2026-12-15)
 
-`MatterProtocol::SubscribeAttribute` stores its callback in
-`attributeSubscriptions` but nothing ever invokes it — the map is only written
-and cleared. Attribute subscriptions will never fire until
-`OnAttributeChanged` dispatches to it. Left as-is: fixing it is behaviour, not
-integration.
+What each backend does beyond pairing and switching, and the module APIs
+that came with it:
+
+- **KNX** - group addresses become device objects (lights with dimming and
+  colour, blinds with slats, thermostats, sockets, fans, sensors), grouped
+  by ETS function or by name in English or German. ETS exports import
+  (group-address CSV and XML, `.knxproj` without a password) through
+  `SmartHomeAPI::ImportProtocolSetup`; a gateway the search does not find is
+  named with `SelectProtocolAdapter`. The tunnel was rebuilt to the
+  specification (sequence numbers, resend, L_Data.con, keep-alive and
+  reconnect). `tests/KNXGatewayTest.cpp` runs it against a simulated
+  gateway.
+- **Zigbee** - a ZCL attribute cache with reporting configured at
+  interview, device objects for lights, switches, blinds, thermostats,
+  locks and sensors, the node table saved per network; install codes
+  (CRC-16/X-25, the MMO hash) and `CommissionWithCode` / `CommissionWithQR`;
+  scenes stored on the devices; the neighbour and routing tables of the
+  coordinator and every router (`RefreshTopology`, `GetTopology` with real
+  parents, depths and link quality). `tests/ZigbeeNcpTest.cpp` runs it all
+  against a fake EZSP stick.
+- **Z-Wave** - thermostat fan mode and fan state
+  (`SmartHomeAPI::SetThermostatFanMode`), the thermostat's own list of
+  modes, `ReplaceFailedNode`, and every configuration parameter with its
+  name, help text, range and default (Configuration v3/v4 properties).
+- **Matter** - bindings: `BindDevices` writes the target's access list
+  (never without this controller's administrator entry) and then the
+  source's Binding list, and takes the first back when the second is
+  refused; `GetDeviceControllers` lists the apps a device is shared with
+  (its fabrics, read unfiltered) and `RemoveDeviceController` takes one
+  away. The test simulator enforces its access list, so the handshake test
+  shows the administrator entry being kept.
+- **Presence** - `SetPersonPresence`, `SetPersonLocation` (a geofence around
+  `SetHomeLocation`, `SetHomeRadius`), `GetPresence`, `IsAnyoneHome`;
+  `location` triggers (arrive, leave, firstArrive, lastLeave, for one person
+  or anyone) and the conditions "someone home", "nobody home", "<person> is
+  home / away". The store keeps who is home, not where anyone is.
+- **Bindings and shared devices on the facade** - `BindDevices`,
+  `UnbindDevices`, `GetBindings`, `GetDeviceControllers`,
+  `RemoveDeviceController`, routed to the device's backend.
+
+The `MatterProtocol::SubscribeAttribute` callbacks that were never called
+(noted here before) have been dispatched from `OnAttribute` since the Matter
+backend moved to the in-tree stack.
+
+Not built yet, each for a reason:
+
+| What | Why not yet |
+|---|---|
+| Zigbee OTA server (`StartOTAUpdate`) | needs image files from each maker and the OTA cluster's block server; nothing to test it against here |
+| Zigbee Touchlink, Green Power | Touchlink needs inter-PAN frames the EZSP layer does not send yet; Green Power needs a proxy table and a GP sink |
+| TI Z-Stack sticks | a second serial protocol (MT/ZNP) beside EZSP |
+| Z-Wave SmartStart, S2 multicast | SmartStart needs the provisioning list and the QR's DSK flow; multicast needs the MPAN state |
+| Z-Wave parameters above 255 by Bulk Get | Properties Get covers them one by one; Bulk Get is an optimisation |
+| KNX Secure, password-protected `.knxproj` | the AES-CCM secure sessions and the project's encrypted ZIP |
+| Thread commissioner, dataset, SRP | Thread devices are reached as Matter over the home's border router; a commissioner of our own is a separate stack |
+| Matter OTA provider, Bluetooth commissioning | an OTA provider serves images over BDX; BLE needs a platform Bluetooth layer the framework does not have |
 
 ## What is left
 
@@ -325,7 +376,7 @@ one day does:
 |---|---|---|
 | Matter | nothing — controller, PASE/CASE, Interaction Model and crypto in `protocols/Matter/stack/` | — |
 | Thread | nothing — border routers found over mDNS (`protocols/Shared/SmartHomeMdns.cpp`) | — |
-| Zigbee | Silicon Labs EZSP (libezsp) | vendor |
+| Zigbee | nothing - ASH and EZSP in `protocols/Zigbee/ezsp/` | - |
 | Z-Wave | nothing — the Serial API in `protocols/ZWave/serialapi/` | — |
 | KNX | nothing — KNXnet/IP over sockets | — |
 
