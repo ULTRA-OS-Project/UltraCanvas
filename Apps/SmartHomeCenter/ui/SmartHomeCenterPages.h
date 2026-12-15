@@ -9,6 +9,8 @@
 //
 // Built from framework elements only: containers, labels, buttons, text
 // inputs, dropdowns, checkboxes, list views, a line chart.
+// Version: 0.4.0 - DevicePage: tabs beside the history for linked devices, the other apps a device is shared
+//                  with and its own settings; a failed device's replacement
 // Version: 0.3.0 - FirstRunPage keeps the order of the steps it shows (the demo home skips the rooms)
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -24,13 +26,19 @@
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasListView.h"
+#include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
 
+#include <condition_variable>
 #include <cstdint>
+#include <deque>
+#include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace UltraCanvas {
@@ -41,6 +49,7 @@ class ChartDataVector;
 namespace SmartHomeCenter {
 
 class DeviceControls;
+class DeviceSettingsModel;
 class RoomDevicesModel;
 class SceneActionsModel;
 
@@ -102,8 +111,13 @@ private:
 };
 
 // ===== ONE DEVICE =====
-// Everything about one device: its controls, its recorded history as a
-// chart, every detail the backend gives, and its name, room and removal.
+// Everything about one device: its controls, every detail the backend gives,
+// its name, room and removal, and beside them tabs: its recorded history as
+// a chart, and where the device can, the devices it switches directly (or
+// that switch it), the other apps and hubs it is shared with, and the
+// settings it keeps itself. A device that stopped answering offers a new one
+// in its place. What talks to a device runs on a thread of the page's own,
+// one thing after another; its outcome comes back through Poll().
 class DevicePage {
 public:
     explicit DevicePage(PageHost& host);
@@ -112,15 +126,48 @@ public:
     void Show(const std::string& deviceId);
     void UpdateStates();   // the device's state changed
     void Tick();           // once a second while shown
+    void Poll();           // four times a second while shown: work the devices finished
     void RoomsChanged();
     const std::string& DeviceId() const { return deviceId; }
 
 private:
     const DeviceView* View() const;
+    const DeviceView* ViewOf(const std::string& id) const;
     void LoadHistory();
     void FillRooms();
     void SaveName();
     void Remove();
+
+    // ===== THE TABS (SmartHomeCenterDevicePanels.cpp) =====
+    enum class Panel { History, Links, Shared, Settings };
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildReplaceBanner();
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildLinksPanel();
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildSharedPanel();
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildSettingsPanel();
+    void ShowPanels();                    // the tabs this device has
+    void SelectPanel(Panel which);
+    // Linked devices: from what the backend keeps, so on this thread.
+    std::vector<std::string> ControlledBy() const;   // the devices that switch this one
+    void RefreshLinks(bool force);
+    void Link();
+    void Unlink(const std::string& source, const std::string& target);
+    // Shared with: read from the device.
+    void LoadControllers();
+    void FillControllers();
+    void RemoveController(const UltraCanvas::SmartHome::SmartHomeDeviceController& controller);
+    // Device settings.
+    void FillSettings(bool force);
+    void UpdateSettingsStatus();
+    void SelectSetting(int row);
+    void ReadSettings(int number);
+    void SaveSetting();
+    // A failed device.
+    void UpdateReplaceBanner();
+    void Replace();
+    // Runs `job` on the page's thread; what it returns runs on the UI
+    // thread at the next Poll().
+    void Run(std::function<std::function<void()>()> job);
+    std::string Shown(const std::string& text) const;   // a simulated device's words in the reader's language
 
     PageHost& host;
     std::string deviceId;
@@ -139,6 +186,57 @@ private:
     std::vector<std::string> roomChoiceIds;   // by dropdown index; "" = no room
     bool fillingRooms = false;
     int ticks = 0;
+
+    // ===== THE TABS =====
+    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> tabs;
+    std::vector<Panel> tabOrder;              // the tabs shown, by index
+    Panel panel = Panel::History;
+    std::map<Panel, std::shared_ptr<UltraCanvas::UltraCanvasContainer>> panels;
+    // Linked devices
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> linksIntro;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> linksList;   // a row per link, rebuilt
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> linkRow;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> linkChoice;
+    std::vector<std::string> linkChoiceIds;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> linkButton;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> linksStatus;
+    std::string linksSignature;
+    // Shared with
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> sharedStatus;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> sharedList;   // a row per app, rebuilt
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> sharedReload;
+    std::vector<UltraCanvas::SmartHome::SmartHomeDeviceController> controllers;
+    bool controllersRead = false;            // for this device, since it was shown
+    // Device settings
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> settingsStatus;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> settingsRead;
+    std::shared_ptr<DeviceSettingsModel> settingsModel;
+    std::shared_ptr<UltraCanvas::UltraCanvasListView> settingsList;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> settingEditor;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> settingTitle;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> settingInfo;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> settingValue;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> settingSave;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> settingError;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> byNumber;   // shown when the device lists none
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> settingNumber;
+    int selectedSetting = 0;                  // its number; 0 none
+    std::string settingsSignature;
+    bool settingsAsked = false;               // a read was asked for this device
+    // A failed device
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> replaceBanner;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> replaceText;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> replaceButton;
+    std::string replacing;                    // the device a new one is awaited for
+    int64_t replaceSince = 0;                 // since when, in seconds
+    // The page's thread
+    std::thread worker;
+    std::mutex workMutex;
+    std::condition_variable workWake;
+    std::deque<std::function<std::function<void()>()>> jobs;   // guarded by workMutex
+    std::vector<std::function<void()>> finished;               // guarded by workMutex
+    bool stopping = false;                                     // guarded by workMutex
+    int pending = 0;                          // jobs asked for and not yet back (UI thread)
 };
 
 // ===== SCENES =====

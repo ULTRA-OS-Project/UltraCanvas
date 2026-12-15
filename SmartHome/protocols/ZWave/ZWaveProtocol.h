@@ -1,5 +1,7 @@
 // ZWaveProtocol.h
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
+// Version: 2.3.0 - GetDeviceParameters / SetDeviceParameter / RefreshDeviceParameters,
+//                 IsDeviceFailed / ReplaceFailedDevice for the facade; "settings" capability tag
 // Version: 2.2.0
 // Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
@@ -580,6 +582,16 @@ public:
     // only with its PIN: asked for through this callback while it joins.
     void SetOnPairingInput(OnProtocolPairingInput callback) override;
     bool ProvidePairingInput(const std::string& value) override;
+
+    // The facade's device settings (configuration parameters) and failed
+    // devices: RequestAllConfigParams / RequestConfigParam / SetConfigParam
+    // and IsNodeFailed / ReplaceFailedNode by device id.
+    std::vector<SmartHomeDeviceParameter> GetDeviceParameters(const std::string& deviceId) const override;
+    bool RefreshDeviceParameters(const std::string& deviceId, int number) override;
+    bool SetDeviceParameter(const std::string& deviceId, int number, int64_t value) override;
+    bool IsReadingDeviceParameters(const std::string& deviceId) const override;
+    bool IsDeviceFailed(const std::string& deviceId) const override;
+    bool ReplaceFailedDevice(const std::string& deviceId) override;
     
     /**
      * @brief Get home ID of the Z-Wave network
@@ -1202,6 +1214,7 @@ private:
     std::map<std::pair<uint8_t, uint16_t>, ConfigParam> configParams;   // (node, parameter)
     std::condition_variable configEvent;
     std::set<uint8_t> configWalkOnWake;   // asked while asleep
+    std::set<uint8_t> configWalking;      // a walk asked for or under way
     std::atomic<uint8_t> replacingNode{0};   // REPLACE_FAILED_NODE under way for this node
     std::map<uint8_t, std::map<uint8_t, ZWaveAssociationGroup>> associations;
     std::set<uint64_t> polledValues;

@@ -102,6 +102,45 @@ public:
     virtual void FillState(Params& state) const = 0;
     virtual std::vector<std::string> Commands() const = 0;
     virtual bool IsMotionSensor() const { return false; }
+    // A sensor that detects something a binding passes on (motion, a door
+    // opening): 1 detecting, 0 not; -1 for any other device.
+    virtual int Detecting() const { return -1; }
+
+    // Its own settings (a Z-Wave device's configuration parameters, as the
+    // simulated home has them): none known until read, as a real device's.
+    bool HasSettings() const { std::lock_guard<std::mutex> l(m); return !settings.empty(); }
+    bool HasSetting(int number) const {
+        std::lock_guard<std::mutex> l(m);
+        for (const auto& s : settings) if (s.Number == number) return true;
+        return false;
+    }
+    std::vector<SmartHomeDeviceParameter> Settings() const {
+        std::lock_guard<std::mutex> l(m);
+        return settingsKnown ? settings : std::vector<SmartHomeDeviceParameter>{};
+    }
+    void RevealSettings() { std::lock_guard<std::mutex> l(m); settingsKnown = true; }
+    bool SetSetting(int number, int64_t value) {
+        std::lock_guard<std::mutex> l(m);
+        if (!reachable) return false;
+        for (auto& s : settings) {
+            if (s.Number != number) continue;
+            if (s.ReadOnly || value < s.Min || value > s.Max) return false;
+            s.Value = value;
+            settingsKnown = true;   // it answers with what it is set to
+            return true;
+        }
+        return false;
+    }
+    // A new device in a failed one's place: back, with its settings at the
+    // factory's and not read yet.
+    void Replaced() {
+        std::lock_guard<std::mutex> l(m);
+        reachable = true;
+        lastSeen = NowMs();
+        for (auto& s : settings) s.Value = s.Default;
+        settingsKnown = false;
+        if (battery >= 0) battery = 100.0;
+    }
 
     std::string Id() const { std::lock_guard<std::mutex> l(m); return id; }
     SmartHomeDeviceInfo Info() const {
@@ -158,10 +197,30 @@ public:
     int linkQuality = 200;
 
 protected:
+    // One setting, as the device describes it.
+    void AddSetting(int number, const char* name, const char* info, int64_t min, int64_t max, int64_t value,
+                    bool readOnly = false) {
+        SmartHomeDeviceParameter s;
+        s.Number = number;
+        s.Name = name;
+        s.Info = info;
+        s.HasValue = true;
+        s.Value = value;
+        s.HasRange = true;
+        s.Min = min;
+        s.Max = max;
+        s.Default = value;
+        s.ReadOnly = readOnly;
+        settings.push_back(s);
+        if (std::find(tags.begin(), tags.end(), "settings") == tags.end()) tags.push_back("settings");
+    }
+
     mutable std::mutex m;
     bool reachable = true;
     uint64_t lastSeen = NowMs();
     double battery = -1.0;              // -1: mains powered
+    std::vector<SmartHomeDeviceParameter> settings;
+    bool settingsKnown = false;
 };
 
 // Everything ISmartHomeDevice asks of every device, answered from the
@@ -399,6 +458,11 @@ public:
             tags.push_back("power");
             tags.push_back("energy");
         }
+        AddSetting(1, "LED indicator", "0 off, 1 lit while the plug is on, 2 lit while it is off.", 0, 2, 1);
+        AddSetting(2, "After a power cut", "0 stays off, 1 turns on, 2 as it was before.", 0, 2, 2);
+        if (kind != SimulatedLoad::Unmetered)
+            AddSetting(3, "Power report threshold", "Watts the power must change by before the plug reports it.", 1, 100, 5);
+        AddSetting(4, "Overload limit", "Watts; the plug turns itself off above this.", 0, 3680, 3680, true);
     }
 
     void Preset(bool isOn, double kWh = 0.0) { on = isOn; energy = kWh; if (on) watts = Draw(0); }
@@ -480,6 +544,9 @@ public:
         category = SmartHomeDeviceCategory::Thermostat;
         caps = DeviceCapability::Temperature | DeviceCapability::Humidity | DeviceCapability::Mode;
         tags = {"thermostat", "temperature", "humidity"};
+        AddSetting(1, "Open-window detection", "Closes the valve for 15 minutes when the room cools suddenly: 0 off, 1 on.", 0, 1, 1);
+        AddSetting(2, "Temperature offset", "Added to what the valve measures, in tenths of a degree.", -50, 50, 0);
+        AddSetting(3, "Display brightness", "Percent; 0 turns the display off.", 0, 100, 70);
     }
 
     void Preset(double current, double target, const std::string& startMode = "heat") {
@@ -701,8 +768,9 @@ public:
         switch (type) {
             case SmartHomeSensorType::Temperature: caps = DeviceCapability::Temperature; tags = {"temperature"}; unit = "°C"; break;
             case SmartHomeSensorType::Humidity:    caps = DeviceCapability::Humidity; tags = {"humidity"}; unit = "%"; break;
-            case SmartHomeSensorType::Motion:      caps = DeviceCapability::Motion; tags = {"binarySensor", "motion"}; break;
-            case SmartHomeSensorType::Contact:     caps = DeviceCapability::Contact; tags = {"binarySensor", "contact"}; break;
+            // Both send On/Off as they detect: a binding switches a light.
+            case SmartHomeSensorType::Motion:      caps = DeviceCapability::Motion; tags = {"binarySensor", "motion", "binding"}; break;
+            case SmartHomeSensorType::Contact:     caps = DeviceCapability::Contact; tags = {"binarySensor", "contact", "binding"}; break;
             default:                               tags = {"binarySensor"}; break;
         }
         caps = caps | DeviceCapability::Battery;
@@ -715,6 +783,11 @@ public:
                type != SmartHomeSensorType::AirQuality;
     }
     bool IsMotionSensor() const override { return type == SmartHomeSensorType::Motion; }
+    int Detecting() const override {
+        if (type != SmartHomeSensorType::Motion && type != SmartHomeSensorType::Contact) return -1;
+        std::lock_guard<std::mutex> l(m);
+        return triggered ? 1 : 0;
+    }
 
     SmartHomeSensorType GetSensorType() const override { return type; }
     SmartHomeSensorReading GetReading() const override {
@@ -792,6 +865,7 @@ SimulatedProtocol::SimulatedProtocol(SimulatedHomeOptions opts)
     SetCapability(ProtocolCapability::Pairing);
     SetCapability(ProtocolCapability::LocalControl);
     SetCapability(ProtocolCapability::Encryption);
+    SetCapability(ProtocolCapability::Binding);
     if (options.sampleHome) FurnishSampleHome();
     nextMotionEvent = 20.0;
 }
@@ -943,6 +1017,9 @@ void SimulatedProtocol::StopPairing() {
 // ===== DEVICES =====
 
 void SimulatedProtocol::AddDevice(const std::shared_ptr<SimulatedDevice>& device) {
+    // Every device can be shared with another app or hub, as a Matter one can.
+    if (std::find(device->tags.begin(), device->tags.end(), "controllers") == device->tags.end())
+        device->tags.push_back("controllers");
     if (device->serial.empty()) device->serial = "SIM" + std::to_string(100000 + nextSerial);
     if (device->id.empty()) {
         std::ostringstream id;
@@ -1043,7 +1120,9 @@ bool SimulatedProtocol::SendCommand(const std::string& deviceId, const std::stri
                                     const Params& params) {
     auto device = FindDevice(deviceId);
     if (!device || !device->Handle(command, params)) return false;
-    NotifyUpdate(deviceId);
+    std::vector<std::string> changed = {deviceId};
+    DriveBindings(changed);   // a bound sensor passes it on
+    for (const std::string& id : changed) NotifyUpdate(id);
     return true;
 }
 
@@ -1121,11 +1200,30 @@ void SimulatedProtocol::Advance(double seconds) {
     if (seconds <= 0) return;
     std::vector<std::shared_ptr<SimulatedDevice>> snapshot;
     std::shared_ptr<SimulatedDevice> joined;
+    std::shared_ptr<SimulatedDevice> replaced;
+    std::vector<std::shared_ptr<SimulatedDevice>> settingsRead;
     std::string motionId;
     {
         std::lock_guard<std::mutex> lock(simMutex);
         simulatedTime += seconds;
         snapshot = devices;
+
+        // A settings read takes a moment, as the questions over a radio do.
+        for (auto it = readingSettingsUntil.begin(); it != readingSettingsUntil.end();) {
+            if (simulatedTime < it->second) { ++it; continue; }
+            if (auto d = FindDeviceLocked(it->first)) settingsRead.push_back(d);
+            it = readingSettingsUntil.erase(it);
+        }
+        // The new device in a failed one's place joins once its button is
+        // pressed - here, after as long as pairing takes.
+        if (!replacing.empty() && simulatedTime >= replaceAt) {
+            replaced = FindDeviceLocked(replacing);
+            // A new device: no bindings of its own, on no other app.
+            bindings.erase(replacing);
+            lastDetecting.erase(replacing);
+            sharedWith.erase(replacing);
+            replacing.clear();
+        }
 
         if (pairing && simulatedTime >= pairingFindsAt) {
             // One device per pairing window, as a real permit-join usually
@@ -1166,12 +1264,168 @@ void SimulatedProtocol::Advance(double seconds) {
             changed.push_back(motionId);
         }
     }
+    for (const auto& device : settingsRead) {
+        device->RevealSettings();
+        changed.push_back(device->id);
+    }
+    DriveBindings(changed);
 
     if (joined) {
         UpdateNetworkInfo();
         NotifyJoin(joined->Info());
     }
+    if (replaced) {
+        replaced->Replaced();
+        UpdateNetworkInfo();
+        NotifyJoin(replaced->Info());
+    }
     for (const std::string& id : changed) NotifyUpdate(id);
+}
+
+// ===== BINDINGS, SHARING, SETTINGS, REPLACEMENT =====
+
+std::shared_ptr<SimulatedDevice> SimulatedProtocol::FindDeviceLocked(const std::string& deviceId) const {
+    for (const auto& device : devices)
+        if (device->id == deviceId) return device;
+    return nullptr;
+}
+
+void SimulatedProtocol::ShareWith(const std::string& deviceId, int index, const std::string& name, uint16_t vendor) {
+    SmartHomeDeviceController other;
+    other.Index = index;
+    other.Name = name;
+    other.VendorId = vendor;
+    other.FabricId = static_cast<uint64_t>(index);
+    sharedWith[deviceId].push_back(other);
+}
+
+void SimulatedProtocol::DriveBindings(std::vector<std::string>& changed) {
+    // What a bound sensor sends as it starts and stops detecting: On, Off.
+    std::vector<std::pair<std::shared_ptr<SimulatedDevice>, bool>> sends;
+    {
+        std::lock_guard<std::mutex> lock(simMutex);
+        for (const auto& [source, targets] : bindings) {
+            auto device = FindDeviceLocked(source);
+            if (!device) continue;
+            const int now = device->Detecting();
+            int& last = lastDetecting[source];
+            if (now < 0 || now == last) continue;
+            last = now;
+            if (!device->IsReachableNow()) continue;
+            for (const auto& target : targets)
+                if (auto t = FindDeviceLocked(target)) sends.emplace_back(t, now == 1);
+        }
+    }
+    for (const auto& [target, on] : sends)
+        if (target->Handle(on ? "turnOn" : "turnOff", {})) changed.push_back(target->id);
+}
+
+bool SimulatedProtocol::BindDevices(const std::string& sourceId, const std::string& targetId) {
+    std::lock_guard<std::mutex> lock(simMutex);
+    auto source = FindDeviceLocked(sourceId);
+    auto target = FindDeviceLocked(targetId);
+    if (!source || !target || source == target) return false;
+    if (std::find(source->tags.begin(), source->tags.end(), "binding") == source->tags.end()) return false;
+    // What a sensor's On/Off can switch.
+    const auto kind = target->category;
+    if (kind != SmartHomeDeviceCategory::Light && kind != SmartHomeDeviceCategory::Plug &&
+        kind != SmartHomeDeviceCategory::Switch) {
+        return false;
+    }
+    // The device itself takes the binding: one that does not answer cannot.
+    if (!source->IsReachableNow()) return false;
+    auto& targets = bindings[sourceId];
+    if (std::find(targets.begin(), targets.end(), targetId) == targets.end()) targets.push_back(targetId);
+    lastDetecting[sourceId] = source->Detecting();
+    return true;
+}
+
+bool SimulatedProtocol::UnbindDevices(const std::string& sourceId, const std::string& targetId) {
+    std::lock_guard<std::mutex> lock(simMutex);
+    auto it = bindings.find(sourceId);
+    if (it == bindings.end()) return false;
+    auto found = std::find(it->second.begin(), it->second.end(), targetId);
+    if (found == it->second.end()) return false;
+    it->second.erase(found);
+    if (it->second.empty()) {
+        bindings.erase(it);
+        lastDetecting.erase(sourceId);
+    }
+    return true;
+}
+
+std::vector<std::string> SimulatedProtocol::GetBindings(const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(simMutex);
+    auto it = bindings.find(deviceId);
+    return it == bindings.end() ? std::vector<std::string>{} : it->second;
+}
+
+std::vector<SmartHomeDeviceController> SimulatedProtocol::GetDeviceControllers(const std::string& deviceId) {
+    std::lock_guard<std::mutex> lock(simMutex);
+    auto device = FindDeviceLocked(deviceId);
+    if (!device || !device->IsReachableNow()) return {};   // read from the device
+    SmartHomeDeviceController mine;
+    mine.Index = 1;
+    mine.FabricId = 1;
+    mine.IsThisApp = true;
+    std::vector<SmartHomeDeviceController> result = {mine};
+    auto it = sharedWith.find(deviceId);
+    if (it != sharedWith.end()) result.insert(result.end(), it->second.begin(), it->second.end());
+    return result;
+}
+
+bool SimulatedProtocol::RemoveDeviceController(const std::string& deviceId, int index) {
+    std::lock_guard<std::mutex> lock(simMutex);
+    auto device = FindDeviceLocked(deviceId);
+    auto it = sharedWith.find(deviceId);
+    if (!device || !device->IsReachableNow() || it == sharedWith.end()) return false;
+    for (auto c = it->second.begin(); c != it->second.end(); ++c) {
+        if (c->Index != index) continue;
+        it->second.erase(c);
+        return true;
+    }
+    return false;   // this app's own (1) is RemoveDevice
+}
+
+std::vector<SmartHomeDeviceParameter> SimulatedProtocol::GetDeviceParameters(const std::string& deviceId) const {
+    auto device = FindDevice(deviceId);
+    return device ? device->Settings() : std::vector<SmartHomeDeviceParameter>{};
+}
+
+bool SimulatedProtocol::RefreshDeviceParameters(const std::string& deviceId, int number) {
+    std::lock_guard<std::mutex> lock(simMutex);
+    auto device = FindDeviceLocked(deviceId);
+    if (!device || !device->HasSettings() || !device->IsReachableNow()) return false;
+    if (number > 0 && !device->HasSetting(number)) return false;
+    readingSettingsUntil[deviceId] = simulatedTime + 1.5;
+    return true;
+}
+
+bool SimulatedProtocol::SetDeviceParameter(const std::string& deviceId, int number, int64_t value) {
+    auto device = FindDevice(deviceId);
+    if (!device || !device->SetSetting(number, value)) return false;
+    NotifyUpdate(deviceId);
+    return true;
+}
+
+bool SimulatedProtocol::IsReadingDeviceParameters(const std::string& deviceId) const {
+    std::lock_guard<std::mutex> lock(simMutex);
+    return readingSettingsUntil.count(deviceId) > 0;
+}
+
+bool SimulatedProtocol::IsDeviceFailed(const std::string& deviceId) const {
+    // A device that dropped off (simulateOffline) stands for one that broke.
+    auto device = FindDevice(deviceId);
+    return device && !device->IsReachableNow();
+}
+
+bool SimulatedProtocol::ReplaceFailedDevice(const std::string& deviceId) {
+    std::lock_guard<std::mutex> lock(simMutex);
+    auto device = FindDeviceLocked(deviceId);
+    if (!device || device->IsReachableNow() || !replacing.empty()) return false;
+    replacing = deviceId;
+    replaceAt = simulatedTime + options.pairingSeconds;
+    return true;
 }
 
 double SimulatedProtocol::GetSimulatedTime() const {
@@ -1229,6 +1483,7 @@ void SimulatedProtocol::FurnishSampleHome() {
     auto floorLamp = Make<SimulatedLight>("Floor lamp", "Living room", "SIM-L300 colour", true, true, true);
     floorLamp->Preset(true, 120, 2400);
     AddDevice(floorLamp);
+    ShareWith(floorLamp->id, 2, "Voice assistant", 0);
     auto tv = Make<SimulatedPlug>("TV", "Living room", "SIM-P100 metered plug", SimulatedLoad::Steady, 88.0);
     tv->Preset(true, 41.6);
     AddDevice(tv);
@@ -1285,6 +1540,8 @@ void SimulatedProtocol::FurnishSampleHome() {
     auto frontDoor = Make<SimulatedLock>("Front door", "Hallway", "SIM-K100 lock");
     frontDoor->Preset(true, 84.0);
     AddDevice(frontDoor);
+    // Shared with a phone's home app as well, as a Matter lock often is.
+    ShareWith(frontDoor->id, 2, "Phone home app", 0);
     auto hallLight = Make<SimulatedLight>("Hall light", "Hallway", "SIM-L050 on/off", false, false, false);
     hallLight->Preset(false, 255);
     AddDevice(hallLight);

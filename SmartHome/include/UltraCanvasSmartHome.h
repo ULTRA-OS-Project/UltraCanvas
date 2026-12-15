@@ -1,5 +1,7 @@
 // include/UltraCanvasSmartHome.h
 // Smart Home Integration Module - Main Public API
+// Version: 1.6.0 - device parameters (GetDeviceParameters / SetDeviceParameter), IsDeviceFailed /
+//                 ReplaceFailedDevice
 // Version: 1.5.0 - presence (SetPersonPresence / SetPersonLocation, location triggers), bindings,
 //                 GetDeviceControllers / RemoveDeviceController, SetThermostatFanMode
 // Version: 1.4.0 - PairingInput: a backend's question while it adds a device (a Z-Wave S2 PIN)
@@ -262,6 +264,22 @@ struct SmartHomeDeviceController {
     uint16_t VendorId = 0;      // that app's maker (Matter vendor id)
     uint64_t FabricId = 0;
     bool IsThisApp = false;     // this home's own
+};
+
+// A setting a device keeps itself: on Z-Wave a configuration parameter
+// (an LED's colour, a sensor's sensitivity, what a switch does after a power
+// cut). Devices of Configuration version 3 and later name and describe
+// theirs; older ones give only numbers and values, which the device's manual
+// explains.
+struct SmartHomeDeviceParameter {
+    int Number = 0;
+    std::string Name;           // the device's own name for it; may be empty
+    std::string Info;           // its help text; may be empty
+    bool HasValue = false;      // the device said what it is set to
+    int64_t Value = 0;
+    bool HasRange = false;      // the device said its range and default
+    int64_t Min = 0, Max = 0, Default = 0;
+    bool ReadOnly = false;
 };
 
 // Whether one person is home, as SetPersonPresence or SetPersonLocation
@@ -548,6 +566,33 @@ public:
     // Takes a device away from another app: that app loses it. This app's
     // own is refused - that is RemoveDevice.
     bool RemoveDeviceController(const std::string& deviceId, int index);
+
+    // ===== DEVICE SETTINGS =====
+    // A device's own settings, for one whose SmartHomeDeviceInfo::Capabilities
+    // has "settings" (Z-Wave configuration parameters). Get answers with what
+    // is known so far, by number. Refresh asks the device - for every
+    // setting it lists itself, or with `number` for that one (an older
+    // device lists none: its manual does) - and the answers arrive as
+    // device updates; a sleeping device is asked at its next wake-up. Set
+    // writes one and reads it back. Values are whole numbers in the
+    // device's own units.
+    std::vector<SmartHomeDeviceParameter> GetDeviceParameters(const std::string& deviceId) const;
+    bool RefreshDeviceParameters(const std::string& deviceId, int number = 0);
+    bool SetDeviceParameter(const std::string& deviceId, int number, int64_t value);
+    // A Refresh of every setting is under way, or waits for the device to
+    // wake up.
+    bool IsReadingDeviceParameters(const std::string& deviceId) const;
+
+    // ===== FAILED DEVICES =====
+    // A device its network has given up on (Z-Wave: a failed node - it
+    // stopped answering, its battery died, it broke).
+    bool IsDeviceFailed(const std::string& deviceId) const;
+    // Puts a new device in a failed one's place: it takes the failed one's
+    // id, so its name, room, scenes and automations carry over. True once
+    // the backend waits for the new device (press its inclusion button);
+    // it then joins as a paired device does (OnPairingComplete). Talks to
+    // the controller: off the UI thread.
+    bool ReplaceFailedDevice(const std::string& deviceId);
 
     // ===== EVENT LOG =====
     // Newest first; `since` in seconds since the epoch. From the store when

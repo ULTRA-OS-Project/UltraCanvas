@@ -40,6 +40,7 @@ add_executable(SmartHomeCenter
     main.cpp
     ui/SmartHomeCenterControls.cpp
     ui/SmartHomeCenterDevicePage.cpp
+    ui/SmartHomeCenterDevicePanels.cpp
     ui/SmartHomeCenterFirstRun.cpp
     ui/SmartHomeCenterRoomsPage.cpp
     ui/SmartHomeCenterScenesPage.cpp

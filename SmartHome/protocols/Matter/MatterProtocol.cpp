@@ -535,6 +535,10 @@ SmartHomeDeviceInfo MatterProtocol::UnitInfo(const Unit& unit, const MatterNodeR
     if (Contains(unit.Clusters, kPowerMeasurementCluster)) tag("power");
     if (Contains(unit.Clusters, kEnergyMeasurementCluster)) tag("energy");
     if (BatteryPercent(unit.DeviceId) >= 0) tag("battery");
+    // It has a Binding list: it can switch another device directly.
+    if (Contains(unit.Clusters, MatterCluster::Binding)) tag("binding");
+    // On other apps' fabrics too (Apple Home, Google Home, Alexa...).
+    tag("controllers");
     return info;
 }
 

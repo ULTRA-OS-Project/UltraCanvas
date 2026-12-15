@@ -291,6 +291,15 @@ that came with it:
 - **Bindings and shared devices on the facade** - `BindDevices`,
   `UnbindDevices`, `GetBindings`, `GetDeviceControllers`,
   `RemoveDeviceController`, routed to the device's backend.
+- **Device settings and failed devices on the facade** -
+  `GetDeviceParameters`, `RefreshDeviceParameters`, `SetDeviceParameter`,
+  `IsReadingDeviceParameters` (Z-Wave configuration parameters, 8-, 16- and
+  32-bit, unsigned ones above 2^31 too), `IsDeviceFailed` and
+  `ReplaceFailedDevice`. The capability tags `binding`, `controllers` and
+  `settings` say which device can do what. The simulated home does all of
+  it, and SmartHome Center's device page shows it (Linked devices, Shared
+  with, Device settings, and a banner to replace a device that stopped
+  answering).
 
 The `MatterProtocol::SubscribeAttribute` callbacks that were never called
 (noted here before) have been dispatched from `OnAttribute` since the Matter

@@ -195,6 +195,13 @@ public:
     std::vector<std::string> GetBindings(const std::string& deviceId) const;
     std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string& deviceId);
     bool RemoveDeviceController(const std::string& deviceId, int index);
+    // A device's own settings, and a failed device's replacement, likewise.
+    std::vector<SmartHomeDeviceParameter> GetDeviceParameters(const std::string& deviceId) const;
+    bool RefreshDeviceParameters(const std::string& deviceId, int number);
+    bool SetDeviceParameter(const std::string& deviceId, int number, int64_t value);
+    bool IsReadingDeviceParameters(const std::string& deviceId) const;
+    bool IsDeviceFailed(const std::string& deviceId) const;
+    bool ReplaceFailedDevice(const std::string& deviceId);
     // The backend a device belongs to, or null.
     std::shared_ptr<ISmartHomeProtocol> BackendOf(const std::string& deviceId) const;
     // Who is home (SmartHomeAPI's PRESENCE section).

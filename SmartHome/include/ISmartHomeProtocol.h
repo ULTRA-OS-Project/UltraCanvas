@@ -1,5 +1,6 @@
 // driver/smarthome/protocols/ISmartHomeProtocol.h
 // Smart Home Protocol Interface - Abstract Base for All Protocol Implementations
+// Version: 1.1.0 - device parameters, failed devices and their replacement
 // Version: 1.0.0
 // Last Modified: 2025-12-08
 // Author: UltraCanvas Framework
@@ -214,6 +215,21 @@ public:
     // --- Other apps that control a device (Matter: its fabrics) ---
     virtual std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string& deviceId) { return {}; }
     virtual bool RemoveDeviceController(const std::string& deviceId, int index) { return false; }
+
+    // --- A device's own settings (Z-Wave: configuration parameters) ---
+    // What is known, by number; Refresh asks the device (`number` 0: every
+    // one it lists; else that one), the answers arriving as device updates.
+    virtual std::vector<SmartHomeDeviceParameter> GetDeviceParameters(const std::string& deviceId) const { return {}; }
+    virtual bool RefreshDeviceParameters(const std::string& deviceId, int number) { return false; }
+    virtual bool SetDeviceParameter(const std::string& deviceId, int number, int64_t value) { return false; }
+    // A Refresh of every setting asked for and not finished yet.
+    virtual bool IsReadingDeviceParameters(const std::string& deviceId) const { return false; }
+
+    // --- A device that stopped answering (Z-Wave: a failed node) ---
+    virtual bool IsDeviceFailed(const std::string& deviceId) const { return false; }
+    // A new device in its place, under its id: true once the backend waits
+    // for the new device; it then joins as a paired device does.
+    virtual bool ReplaceFailedDevice(const std::string& deviceId) { return false; }
 
     // --- OTA firmware update (SupportsOTA) ---
     virtual bool StartOTAUpdate(const std::string& deviceId, const std::string& imagePath) { return false; }

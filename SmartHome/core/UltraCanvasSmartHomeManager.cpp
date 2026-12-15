@@ -1668,6 +1668,38 @@ bool SmartHomeManager::RemoveDeviceController(const std::string& deviceId, int i
     return backend && backend->RemoveDeviceController(deviceId, index);
 }
 
+// ===== DEVICE SETTINGS AND FAILED DEVICES =====
+
+std::vector<SmartHomeDeviceParameter> SmartHomeManager::GetDeviceParameters(const std::string& deviceId) const {
+    auto backend = BackendOf(deviceId);
+    return backend ? backend->GetDeviceParameters(deviceId) : std::vector<SmartHomeDeviceParameter>{};
+}
+
+bool SmartHomeManager::RefreshDeviceParameters(const std::string& deviceId, int number) {
+    auto backend = BackendOf(deviceId);
+    return number >= 0 && backend && backend->RefreshDeviceParameters(deviceId, number);
+}
+
+bool SmartHomeManager::SetDeviceParameter(const std::string& deviceId, int number, int64_t value) {
+    auto backend = BackendOf(deviceId);
+    return number > 0 && backend && backend->SetDeviceParameter(deviceId, number, value);
+}
+
+bool SmartHomeManager::IsReadingDeviceParameters(const std::string& deviceId) const {
+    auto backend = BackendOf(deviceId);
+    return backend && backend->IsReadingDeviceParameters(deviceId);
+}
+
+bool SmartHomeManager::IsDeviceFailed(const std::string& deviceId) const {
+    auto backend = BackendOf(deviceId);
+    return backend && backend->IsDeviceFailed(deviceId);
+}
+
+bool SmartHomeManager::ReplaceFailedDevice(const std::string& deviceId) {
+    auto backend = BackendOf(deviceId);
+    return backend && backend->ReplaceFailedDevice(deviceId);
+}
+
 // ===== PRESENCE =====
 
 bool SmartHomeManager::SetPersonPresence(const std::string& person, bool atHome) {
@@ -2268,6 +2300,12 @@ bool SmartHomeAPI::UnbindDevices(const std::string& sourceId, const std::string&
 std::vector<std::string> SmartHomeAPI::GetBindings(const std::string& deviceId) const { return SmartHomeManager::Instance().GetBindings(deviceId); }
 std::vector<SmartHomeDeviceController> SmartHomeAPI::GetDeviceControllers(const std::string& deviceId) { return SmartHomeManager::Instance().GetDeviceControllers(deviceId); }
 bool SmartHomeAPI::RemoveDeviceController(const std::string& deviceId, int index) { return SmartHomeManager::Instance().RemoveDeviceController(deviceId, index); }
+std::vector<SmartHomeDeviceParameter> SmartHomeAPI::GetDeviceParameters(const std::string& deviceId) const { return SmartHomeManager::Instance().GetDeviceParameters(deviceId); }
+bool SmartHomeAPI::RefreshDeviceParameters(const std::string& deviceId, int number) { return SmartHomeManager::Instance().RefreshDeviceParameters(deviceId, number); }
+bool SmartHomeAPI::SetDeviceParameter(const std::string& deviceId, int number, int64_t value) { return SmartHomeManager::Instance().SetDeviceParameter(deviceId, number, value); }
+bool SmartHomeAPI::IsReadingDeviceParameters(const std::string& deviceId) const { return SmartHomeManager::Instance().IsReadingDeviceParameters(deviceId); }
+bool SmartHomeAPI::IsDeviceFailed(const std::string& deviceId) const { return SmartHomeManager::Instance().IsDeviceFailed(deviceId); }
+bool SmartHomeAPI::ReplaceFailedDevice(const std::string& deviceId) { return SmartHomeManager::Instance().ReplaceFailedDevice(deviceId); }
 bool SmartHomeAPI::SetPersonPresence(const std::string& person, bool atHome) { return SmartHomeManager::Instance().SetPersonPresence(person, atHome); }
 bool SmartHomeAPI::SetPersonLocation(const std::string& person, double latitude, double longitude) { return SmartHomeManager::Instance().SetPersonLocation(person, latitude, longitude); }
 bool SmartHomeAPI::RemovePerson(const std::string& person) { return SmartHomeManager::Instance().RemovePerson(person); }

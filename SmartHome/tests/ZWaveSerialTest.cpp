@@ -340,8 +340,9 @@ private:
             if (parameter == 7) text(0x0D, 0, "Seconds");
             if (parameter == 12) text(0x0D, 0, "Set at the factory");
         }
+        if (c[1] == 0x04 && c.size() >= 5 && c[2] == 3) ledBrightness = c[4];   // Set, one byte
         if (c[1] == 0x05 && c.size() >= 3) {   // values; 60000 needs the unsigned reading
-            if (c[2] == 3) FromNode(4, {0x70, 0x06, 0x03, 0x01, 0x32});
+            if (c[2] == 3) FromNode(4, {0x70, 0x06, 0x03, 0x01, ledBrightness});
             if (c[2] == 7) FromNode(4, {0x70, 0x06, 0x07, 0x02, 0xEA, 0x60});
             if (c[2] == 12) FromNode(4, {0x70, 0x06, 0x0C, 0x01, 0x02});
         }
@@ -508,6 +509,7 @@ private:
     // The thermostat's state; only the stick's own thread touches these.
     uint8_t thermostatMode = 0x01;
     uint8_t fanMode = 0x00;
+    uint8_t ledBrightness = 0x32;   // node 4's parameter 3
     bool fanOff = false;
     std::vector<std::pair<std::chrono::steady_clock::time_point, std::function<void()>>> later;
 };
@@ -653,6 +655,39 @@ static void EndToEndTests() {
             Check(!stick.Received(4, {0x70, 0x0E, 0x00, 0x0D}), "the walk stops where the node said it ends");
         }
 
+        // ---- the same through the facade's names ----
+        {
+            const std::string id = "zwave-c0ffee01-4";
+            Check(WaitFor([&] { return !zwave.IsReadingDeviceParameters(id); }), "the walk is over");
+            auto params = zwave.GetDeviceParameters(id);
+            Check(params.size() == 3 && params[0].Number == 3 && params[1].Number == 7 && params[2].Number == 12,
+                  "GetDeviceParameters: 3, 7 and 12, in order");
+            if (params.size() == 3) {
+                Check(params[0].Name == "LED brightness" && params[0].Info == "0 is off, 99 is full" &&
+                          params[0].HasValue && params[0].Value == 50 && params[0].HasRange && params[0].Min == 0 &&
+                          params[0].Max == 99 && params[0].Default == 50 && !params[0].ReadOnly,
+                      "parameter 3 as the facade gives it");
+                Check(params[1].Value == 60000 && params[2].ReadOnly, "60000, unsigned; 12 read-only");
+            }
+            {
+                auto device = zwave.GetDevice(id);
+                const auto caps = device ? device->GetDeviceInfo().Capabilities : std::vector<std::string>{};
+                Check(std::find(caps.begin(), caps.end(), "settings") != caps.end(), "the thermostat is tagged \"settings\"");
+            }
+            Check(!zwave.SetDeviceParameter(id, 3, 100), "a value past the parameter's range is refused");
+            Check(!zwave.SetDeviceParameter(id, 12, 1), "a read-only parameter is refused");
+            Check(!zwave.SetDeviceParameter("zwave-c0ffee01-2", 3, 1), "a node without Configuration is refused");
+            Check(zwave.SetDeviceParameter(id, 3, 20), "LED brightness 20");
+            Check(WaitFor([&] { return stick.Received(4, {0x70, 0x04, 0x03, 0x01, 0x14}); }),
+                  "Configuration Set 3, one byte, 20");
+            Check(WaitFor([&] { auto p = zwave.GetDeviceParameters(id); return !p.empty() && p[0].Value == 20; }),
+                  "read back: 20");
+            Check(zwave.RefreshDeviceParameters(id, 7) && WaitFor([&] { return stick.Received(4, {0x70, 0x05, 0x07}); }),
+                  "one parameter read by its number");
+            Check(!zwave.RefreshDeviceParameters(id, 256), "a number past 255 is refused");
+            Check(!zwave.IsDeviceFailed(id) && zwave.IsDeviceFailed("zwave-c0ffee01-5"), "node 5 failed, node 4 not");
+        }
+
         // ---- a failed node replaced by a new device ----
         {
             ZWaveNode old;
@@ -662,7 +697,7 @@ static void EndToEndTests() {
                 states.push_back(message);
             });
             Check(!zwave.ReplaceFailedNode(2), "a node the controller will not replace is refused");
-            Check(zwave.ReplaceFailedNode(5), "the controller waits for the new device");
+            Check(zwave.ReplaceFailedDevice("zwave-c0ffee01-5"), "the controller waits for the new device");
             Check(WaitFor([&] {
                       ZWaveNode node;
                       return zwave.CopyNode(5, node) && node.IsReady && !node.IsFailed && node.GenericType == 0x11 &&

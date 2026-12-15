@@ -32,7 +32,7 @@ Changelog and version: [`Docs/SmartHomeCenter/CHANGELOG.md`](../../Docs/SmartHom
 | **Home** | Inside temperature, lights on, locks, power now; the home's scenes; every room with a tile per device (a switch on the tile for whatever switches, the reading for whatever measures); the selected device's controls on the right. A leak or smoke alarm puts a red banner on top. |
 | **Rooms** | The rooms with their device counts, the chosen room's devices. Add, rename and delete rooms; move a device to another room. |
 | **Devices** | The whole home as a table: room, type, state, battery, power, protocol, last seen. Double-click a row to open the device. |
-| **Device** | One device: its controls, every detail, its last 24 hours of readings as a chart, its name, room and removal. Opens from the inspector, Devices and Rooms. |
+| **Device** | One device: its controls, every detail, its name, room and removal, and tabs: its last 24 hours of readings as a chart, and - where the device can - the devices it switches directly (*Linked devices*), the other apps it is shared with (*Shared with*) and the settings it keeps itself (*Device settings*). A device that stopped answering gets a banner to replace it with a new one. Opens from the inspector, Devices and Rooms. |
 | **Scenes** | A card per scene (run, edit, delete), an editor for the actions, and *Capture current state*. |
 | **Energy** | The metered plugs, live: a bar per plug drawing power, biggest first (idle plugs are left out and counted), and what each has metered so far. |
 | **Network** | The map of the radios (the module's `SmartHomeNetworkTopology`): a card per device - its icon, name and room - linked to a router of its radio, in its own room where there is one. Force, radial or tree layout and a filter by radio; zoomed far out, icons only, named on hover. Double-click a device to open it. |
@@ -57,6 +57,7 @@ reporting, red for an alarm or a device that stopped answering.
 | `ui/SmartHomeCenterStyle.*` | The palette, the tones per state, and the building blocks every page is made of |
 | `ui/SmartHomeCenterControls.*` | A device's controls (switch, sliders, target and mode, lock, position), shared by the inspector and the Device page |
 | `ui/SmartHomeCenterPages.h`, `ui/SmartHomeCenter*Page.cpp`, `ui/SmartHomeCenterFirstRun.cpp` | Rooms, Device, Scenes, Settings and Getting started, each a class over the `PageHost` the window implements |
+| `ui/SmartHomeCenterDevicePanels.cpp` | The Device page's tabs past History (Linked devices, Shared with, Device settings) and its replace banner; what talks to a device runs on the page's own worker thread |
 | `ui/SmartHomeCenterWindow.*` | The window: navigation, header, Home, Devices, Energy, Network and Activity, the tiles, the inspector, the demo panel |
 | `main.cpp` | Bootstrap, starting the radios (or the demo home), the command line |
 | `tests/SmartHomeCenterCliTest.cpp` | The command line on the demo home, headless (`BUILD_TESTS`) |

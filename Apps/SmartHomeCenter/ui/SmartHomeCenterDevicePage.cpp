@@ -1,4 +1,6 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterDevicePage.cpp
+// Version: 0.5.0 - tabs beside the history (SmartHomeCenterDevicePanels.cpp): linked devices, shared with,
+//                  device settings; a banner offering a failed device's replacement
 // Version: 0.4.0 - type sizes from the theme (Type), its words through Tr
 // Version: 0.3.0 - a dark look: the history chart, the badge and the facts take the colours of the look in force
 // Version: 0.2.0
@@ -64,7 +66,17 @@ DevicePage::DevicePage(PageHost& h) : host(h) {
     controls = std::make_unique<DeviceControls>("shcDev", host.IconsDir(), host.IsDemoHome());
 }
 
-DevicePage::~DevicePage() = default;
+DevicePage::~DevicePage() {
+    // Work still queued is dropped; what is talking to a device now finishes
+    // first (a binding half written would be worse than a wait).
+    {
+        std::lock_guard<std::mutex> lock(workMutex);
+        stopping = true;
+        jobs.clear();
+    }
+    workWake.notify_all();
+    if (worker.joinable()) worker.join();
+}
 
 std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     auto page = Column("shcDevicePage", 16);
@@ -138,9 +150,23 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     left->AddChild(details);
     body->AddChild(left);
 
-    // Right: history, then name, room and removal.
-    auto right = Column("shcDevRight", 16);
+    // Right: a banner when the device stopped answering, the tabs (history,
+    // and what else the device can do), then name, room and removal.
+    // It scrolls, as the left one does: with the banner up, the open panel
+    // keeps room for its chart or list rather than being squeezed flat.
+    auto right = ScrollColumn("shcDevRight", 16);
     Grow(right);
+    replaceBanner = BuildReplaceBanner();
+    right->AddChild(replaceBanner);
+    tabs = CreateSegmentedControl("shcDevTabs", 0, 0, 420, 34);
+    tabs->SetWidthMode(SegmentWidthMode::FitContent);
+    Fixed(tabs, -1, 34);
+    tabs->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
+    tabs->layoutItem.SetFlexShrink(0);
+    tabs->onSegmentSelected = [this](int index) {
+        if (index >= 0 && index < static_cast<int>(tabOrder.size())) SelectPanel(tabOrder[static_cast<size_t>(index)]);
+    };
+    right->AddChild(tabs);
     auto historyCard = Column("shcDevHistory", 8);
     Card(historyCard, 16);
     Grow(historyCard);
@@ -164,6 +190,20 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     Grow(chart);
     historyCard->AddChild(chart);
     right->AddChild(historyCard);
+    panels[Panel::History] = historyCard;
+    panels[Panel::Links] = BuildLinksPanel();
+    panels[Panel::Shared] = BuildSharedPanel();
+    panels[Panel::Settings] = BuildSettingsPanel();
+    for (Panel p : {Panel::Links, Panel::Shared, Panel::Settings}) {
+        panels[p]->SetVisible(false);
+        right->AddChild(panels[p]);
+    }
+    // Each panel fills the room there is, and never gets less than this.
+    for (auto& [p, panel] : panels) {
+        (void)p;
+        panel->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(260));
+        panel->layoutItem.SetFlexShrink(0);
+    }
 
     auto settings = Column("shcDevSettings", 10);
     Card(settings, 16);
@@ -217,13 +257,16 @@ std::shared_ptr<UltraCanvasContainer> DevicePage::Build() {
     return page;
 }
 
-const DeviceView* DevicePage::View() const {
+const DeviceView* DevicePage::View() const { return ViewOf(deviceId); }
+
+const DeviceView* DevicePage::ViewOf(const std::string& id) const {
     for (const DeviceView& v : host.Devices())
-        if (v.info.DeviceId == deviceId) return &v;
+        if (v.info.DeviceId == id) return &v;
     return nullptr;
 }
 
 void DevicePage::Show(const std::string& id) {
+    const bool another = id != deviceId;
     deviceId = id;
     const DeviceView* v = View();
     if (!v) return;
@@ -231,6 +274,15 @@ void DevicePage::Show(const std::string& id) {
     controls->Build(*v);
     FillRooms();
     LoadHistory();
+    if (another) {
+        controllers.clear();
+        controllersRead = false;
+        settingsAsked = false;
+        selectedSetting = 0;
+        settingsSignature.clear();
+        linksSignature.clear();
+    }
+    ShowPanels();
     UpdateStates();
 }
 
@@ -284,6 +336,9 @@ void DevicePage::UpdateStates() {
         label->SetText(text.empty() ? "-" : text);
         Ink(label, fact == "Battery" && v->battery >= 0 && v->battery < 15 ? Palette::Alarm : Palette::Ink);
     }
+    RefreshLinks(false);
+    FillSettings(false);
+    UpdateReplaceBanner();
     // The room may have changed elsewhere.
     if (!fillingRooms) {
         for (size_t i = 0; i < roomChoiceIds.size(); ++i) {
@@ -301,6 +356,7 @@ void DevicePage::Tick() {
     // chart current without redrawing it all the time.
     if (++ticks % 30 == 0) LoadHistory();
     UpdateStates();
+    UpdateSettingsStatus();
 }
 
 void DevicePage::LoadHistory() {

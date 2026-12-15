@@ -253,6 +253,36 @@ void SeedAutomations(SmartHomeAPI& api, const std::vector<SmartHomeDeviceInfo>& 
                           {{"", "activateScene", {{"sceneId", kSceneEvening}}}}, {}});
 }
 
+// What the simulated home's devices say of themselves - their settings and
+// the other app two of them are shared with - in English, as the backend
+// gives it; shown in the reader's language.
+std::vector<DemoName> DeviceTexts() {
+    return {
+        {"LED indicator", TrC("demo device setting", "LED indicator")},
+        {"0 off, 1 lit while the plug is on, 2 lit while it is off.",
+         TrC("demo device setting", "0 off, 1 lit while the plug is on, 2 lit while it is off.")},
+        {"After a power cut", TrC("demo device setting", "After a power cut")},
+        {"0 stays off, 1 turns on, 2 as it was before.",
+         TrC("demo device setting", "0 stays off, 1 turns on, 2 as it was before.")},
+        {"Power report threshold", TrC("demo device setting", "Power report threshold")},
+        {"Watts the power must change by before the plug reports it.",
+         TrC("demo device setting", "Watts the power must change by before the plug reports it.")},
+        {"Overload limit", TrC("demo device setting", "Overload limit")},
+        {"Watts; the plug turns itself off above this.",
+         TrC("demo device setting", "Watts; the plug turns itself off above this.")},
+        {"Open-window detection", TrC("demo device setting", "Open-window detection")},
+        {"Closes the valve for 15 minutes when the room cools suddenly: 0 off, 1 on.",
+         TrC("demo device setting", "Closes the valve for 15 minutes when the room cools suddenly: 0 off, 1 on.")},
+        {"Temperature offset", TrC("demo device setting", "Temperature offset")},
+        {"Added to what the valve measures, in tenths of a degree.",
+         TrC("demo device setting", "Added to what the valve measures, in tenths of a degree.")},
+        {"Display brightness", TrC("demo device setting", "Display brightness")},
+        {"Percent; 0 turns the display off.", TrC("demo device setting", "Percent; 0 turns the display off.")},
+        {"Phone home app", TrC("demo app", "Phone home app")},
+        {"Voice assistant", TrC("demo app", "Voice assistant")},
+    };
+}
+
 // The demo's name for `name` in the reader's language when it is one of the
 // demo's names in some language; empty when it is the person's own.
 std::string LocalName(const std::vector<DemoName>& table, const char* context, const std::string& name) {
@@ -324,6 +354,12 @@ std::string FindDemoScene(const std::string& typed) {
             if (IsDemoName(kSceneContext, n.english, scene.Name)) return scene.SceneId;
     }
     return std::string();
+}
+
+std::string DemoDeviceText(const std::string& text) {
+    for (const DemoName& n : DeviceTexts())
+        if (text == n.english) return n.local;
+    return text;
 }
 
 void SeedDemoHome() {

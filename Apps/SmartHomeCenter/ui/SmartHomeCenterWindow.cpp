@@ -1223,6 +1223,8 @@ void SmartHomeCenterWindow::OnTimer() {
         if (page_ == Page::Rooms) roomsPage_->Refresh();
         devicePage_->RoomsChanged();
     }
+    // What the device page asked of a device, finished.
+    if (page_ == Page::Device) devicePage_->Poll();
     if (all || !ids.empty()) {
         // The page in view follows the home at once.
         if (page_ == Page::Rooms) roomsPage_->UpdateStates();

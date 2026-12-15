@@ -104,6 +104,27 @@ public:
         return {mine, other};
     }
     bool RemoveDeviceController(const std::string&, int index) override { removedController = index; return index == 2; }
+    std::vector<SmartHomeDeviceParameter> GetDeviceParameters(const std::string& deviceId) const override {
+        if (deviceId != "fake-light") return {};
+        SmartHomeDeviceParameter p;
+        p.Number = 3;
+        p.Name = "LED brightness";
+        p.HasValue = true;
+        p.Value = parameterValue;
+        return {p};
+    }
+    bool RefreshDeviceParameters(const std::string&, int number) override { refreshedParameter = number; return true; }
+    bool SetDeviceParameter(const std::string&, int number, int64_t value) override {
+        if (number != 3) return false;
+        parameterValue = value;
+        return true;
+    }
+    bool IsReadingDeviceParameters(const std::string&) const override { return refreshedParameter == 0; }
+    bool IsDeviceFailed(const std::string& deviceId) const override { return deviceId == "fake-switch"; }
+    bool ReplaceFailedDevice(const std::string& deviceId) override { replaced = deviceId; return IsDeviceFailed(deviceId); }
+    int64_t parameterValue = 50;
+    int refreshedParameter = -1;
+    std::string replaced;
     void Announce(const std::string& id) {
         SmartHomeDeviceInfo info;
         info.DeviceId = id;
@@ -205,6 +226,32 @@ int main() {
         std::puts("FAIL: GetDeviceControllers / RemoveDeviceController"); return 1;
     }
     std::puts("ok  bindings and a device's other apps reach its backend");
+
+    // Device settings and a failed device, likewise.
+    {
+        auto params = SMARTHOME_API.GetDeviceParameters("fake-light");
+        const bool listed = params.size() == 1 && params[0].Number == 3 && params[0].Value == 50;
+        const bool set = SMARTHOME_API.SetDeviceParameter("fake-light", 3, 20) &&
+                         SMARTHOME_API.GetDeviceParameters("fake-light")[0].Value == 20;
+        const bool refused = !SMARTHOME_API.SetDeviceParameter("fake-light", 0, 1) &&
+                             !SMARTHOME_API.SetDeviceParameter("no-such-device", 3, 1) &&
+                             !SMARTHOME_API.RefreshDeviceParameters("fake-light", -1);
+        const bool refreshed = SMARTHOME_API.RefreshDeviceParameters("fake-light") && fake->refreshedParameter == 0 &&
+                               SMARTHOME_API.IsReadingDeviceParameters("fake-light") &&
+                               SMARTHOME_API.RefreshDeviceParameters("fake-light", 7) && fake->refreshedParameter == 7 &&
+                               !SMARTHOME_API.IsReadingDeviceParameters("fake-light");
+        const bool failed = SMARTHOME_API.IsDeviceFailed("fake-switch") && !SMARTHOME_API.IsDeviceFailed("fake-light") &&
+                            !SMARTHOME_API.IsDeviceFailed("no-such-device");
+        const bool replaced = !SMARTHOME_API.ReplaceFailedDevice("fake-light") &&
+                              SMARTHOME_API.ReplaceFailedDevice("fake-switch") && fake->replaced == "fake-switch" &&
+                              !SMARTHOME_API.ReplaceFailedDevice("no-such-device");
+        if (!listed || !set || !refused || !refreshed || !failed || !replaced) {
+            std::printf("FAIL: device settings / failed devices (listed %d set %d refused %d refreshed %d failed %d replaced %d)\n",
+                        listed, set, refused, refreshed, failed, replaced);
+            return 1;
+        }
+    }
+    std::puts("ok  device settings and failed devices reach their backend");
 
     // 6. The factory path: enable a type with no backend, via a factory.
     RegisterProtocolFactory(SmartHomeProtocolType::Thread,

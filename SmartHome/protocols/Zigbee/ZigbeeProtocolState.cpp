@@ -524,6 +524,13 @@ SmartHomeDeviceInfo ZigbeeProtocol::NodeToDeviceInfoLocked(const ZigbeeNode& nod
     if (has(Clusters::Metering)) tag("energy");
     double battery = 0;
     if (NumberLocked(node.DeviceId, Clusters::PowerConfiguration, 0x0021, battery)) tag("battery");
+    // It sends On/Off itself (a wall switch, a remote, a motion sensor): it
+    // can be bound to a light or a plug and switch it directly.
+    for (const auto& ep : node.Endpoints) {
+        bool sends = false;
+        for (const auto& c : ep.OutputClusters) sends = sends || c.ClusterId == Clusters::OnOff;
+        if (sends) { tag("binding"); break; }
+    }
     return info;
 }
 

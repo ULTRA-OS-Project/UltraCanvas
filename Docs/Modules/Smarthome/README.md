@@ -93,6 +93,38 @@ for (const SmartHomeDeviceController& app : SMARTHOME_API.GetDeviceControllers(l
 }
 ```
 
+Which of these a device can do is in its `SmartHomeDeviceInfo::Capabilities`:
+`"binding"` for a device that can switch others (a Zigbee device with an
+On/Off output, a Matter device with the Binding cluster) and `"controllers"`
+for one that can be shared with other apps (every Matter device).
+
+**Device settings.** Some devices keep settings of their own, numbered by
+their maker - a Z-Wave device's configuration parameters. A device with them
+has the `"settings"` capability. `RefreshDeviceParameters(id)` asks the
+device for every setting it lists (with a number, for that one alone; a
+device that lists none is read by the numbers its manual gives), and
+`GetDeviceParameters` returns what has arrived: each one's number, name and
+help text where the device gives them, its value, range, default and whether
+it is read-only. `IsReadingDeviceParameters` is true while answers are still
+due - a battery device answers when it next wakes up. `SetDeviceParameter`
+sends a new value, refusing one that is out of range or read-only.
+
+```cpp
+SMARTHOME_API.RefreshDeviceParameters(id);   // answers arrive over the radio
+// ... later, once IsReadingDeviceParameters(id) is false:
+for (const SmartHomeDeviceParameter& p : SMARTHOME_API.GetDeviceParameters(id)) {
+    if (p.Name == "LED brightness" && !p.ReadOnly) SMARTHOME_API.SetDeviceParameter(id, p.Number, 20);
+}
+```
+
+**Replacing a failed device.** `IsDeviceFailed` is true for a device its
+backend has given up on (a Z-Wave node on the controller's failed list).
+`ReplaceFailedDevice` puts a new device in its place: once it returns true
+the backend waits for the new one to be put in pairing mode, and the device
+that joins keeps the old one's id - so its name, room, scenes and automations
+stay. A `DeviceJoined` notification says it is done. It talks to the radio,
+so call it off the UI thread.
+
 **Asked while a device is added.** A Z-Wave lock or alarm keypad joining
 with S2 security needs the 5-digit PIN printed on it (the first group of its
 key). The backend asks through the `PairingInput` notification
@@ -119,7 +151,10 @@ only.
 
 The **simulated demo home** (`SmartHome/protocols/Simulated`) needs no
 radio: 30 devices in 8 rooms answering commands and changing over time, for
-development, tests and demos. Enabling the `Simulated` protocol type
+development, tests and demos. Its motion and contact sensors can be bound to
+its lights, plugs and switches; two devices are shared with a made-up second
+app; its plugs and radiator valves have settings; and a device taken offline
+(`simulateOffline`) counts as failed and can be replaced. Enabling the `Simulated` protocol type
 through `SmartHomeAPI` brings it up.
 
 ### Store and automations

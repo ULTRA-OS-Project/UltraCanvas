@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <sstream>
@@ -932,6 +933,7 @@ void ZWaveProtocol::FinishReplacement(uint8_t nodeId) {
         associations.erase(nodeId);
         nodeInfoAnswer.erase(nodeId);
         configWalkOnWake.erase(nodeId);
+        configWalking.erase(nodeId);
         for (auto c = configSizes.begin(); c != configSizes.end();) c = c->first.first == nodeId ? configSizes.erase(c) : std::next(c);
         for (auto c = configParams.begin(); c != configParams.end();) c = c->first.first == nodeId ? configParams.erase(c) : std::next(c);
     }
@@ -998,6 +1000,10 @@ bool ZWaveProtocol::RequestAllConfigParams(uint8_t nodeId) {
         configWalkOnWake.insert(nodeId);
         return true;
     }
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        configWalking.insert(nodeId);
+    }
     Post([this, nodeId] { WalkConfigParams(nodeId); });
     return true;
 }
@@ -1051,7 +1057,89 @@ void ZWaveProtocol::WalkConfigParams(uint8_t nodeId) {
         if (described.Next == 0 || asked.count(described.Next)) break;
         parameter = described.Next;
     }
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        configWalking.erase(nodeId);
+    }
     NotifyUpdate(nodeId);
+}
+
+// ===== DEVICE SETTINGS AND FAILED DEVICES (the facade's names) =====
+
+std::vector<SmartHomeDeviceParameter> ZWaveProtocol::GetDeviceParameters(const std::string& deviceId) const {
+    std::vector<SmartHomeDeviceParameter> out;
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    if (nodeId == 0) return out;
+    std::lock_guard<std::mutex> lock(nodesMutex);
+    auto node = nodes.find(nodeId);
+    if (node == nodes.end()) return out;
+    for (const auto& [id, v] : node->second.Values) {
+        if (v.CommandClass != CC::Configuration || v.Index == 0) continue;
+        SmartHomeDeviceParameter p;
+        p.Number = v.Index;
+        auto described = configParams.find({nodeId, v.Index});
+        if (described != configParams.end()) {
+            if (described->second.NameDone) p.Name = described->second.Name;
+            if (described->second.InfoDone) p.Info = described->second.Info;
+            if (described->second.Described && described->second.Size == 0) continue;   // it has no such parameter
+        }
+        p.HasValue = v.IsSet;
+        p.Value = v.IntValue;
+        p.HasRange = v.HasRange;
+        p.Min = v.MinValue;
+        p.Max = v.MaxValue;
+        p.Default = v.DefaultValue;
+        p.ReadOnly = v.ReadOnly;
+        out.push_back(std::move(p));
+    }
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.Number < b.Number; });
+    return out;
+}
+
+bool ZWaveProtocol::RefreshDeviceParameters(const std::string& deviceId, int number) {
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    if (nodeId == 0 || number < 0 || number > 0xFF) return false;
+    if (number == 0) return RequestAllConfigParams(nodeId);
+    ZWaveNode node;
+    if (!CopyNode(nodeId, node) || !node.CommandClasses.count(CC::Configuration)) return false;
+    // A sleeping node's question waits for its wake-up in the queue.
+    return RequestConfigParam(nodeId, static_cast<uint8_t>(number));
+}
+
+bool ZWaveProtocol::SetDeviceParameter(const std::string& deviceId, int number, int64_t value) {
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    if (nodeId == 0 || number < 1 || number > 0xFF) return false;
+    uint8_t size = 0;
+    {
+        std::lock_guard<std::mutex> lock(nodesMutex);
+        auto node = nodes.find(nodeId);
+        if (node == nodes.end() || !node->second.CommandClasses.count(CC::Configuration)) return false;
+        auto described = configParams.find({nodeId, static_cast<uint16_t>(number)});
+        if (described != configParams.end() && described->second.Described) {
+            const ConfigParam& p = described->second;
+            if (p.Size == 0 || p.ReadOnly || value < p.Min || value > p.Max) return false;
+            size = p.Size;
+        }
+    }
+    // Four bytes at most; an unsigned one above 2^31 travels as the same bytes.
+    if (value < INT32_MIN || value > UINT32_MAX) return false;
+    return SetConfigParam(nodeId, static_cast<uint8_t>(number), static_cast<int32_t>(static_cast<uint32_t>(value)), size);
+}
+
+bool ZWaveProtocol::IsReadingDeviceParameters(const std::string& deviceId) const {
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    std::lock_guard<std::mutex> lock(nodesMutex);
+    return nodeId != 0 && (configWalking.count(nodeId) > 0 || configWalkOnWake.count(nodeId) > 0);
+}
+
+bool ZWaveProtocol::IsDeviceFailed(const std::string& deviceId) const {
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    return nodeId != 0 && IsNodeFailed(nodeId);
+}
+
+bool ZWaveProtocol::ReplaceFailedDevice(const std::string& deviceId) {
+    const uint8_t nodeId = ParseNodeId(deviceId);
+    return nodeId != 0 && ReplaceFailedNode(nodeId);
 }
 
 const ZWaveNode* ZWaveProtocol::GetNode(uint8_t nodeId) const {
@@ -1698,6 +1786,7 @@ void ZWaveProtocol::NodeWokeUp(uint8_t nodeId) {
     {
         std::lock_guard<std::mutex> lock(nodesMutex);
         walk = configWalkOnWake.erase(nodeId) > 0;
+        if (walk) configWalking.insert(nodeId);
     }
     if (walk) WalkConfigParams(nodeId);
 
@@ -2035,6 +2124,7 @@ void ZWaveProtocol::ForgetNode(uint8_t nodeId) {
         missedReplies.erase(nodeId);
         associations.erase(nodeId);
         configWalkOnWake.erase(nodeId);
+        configWalking.erase(nodeId);
         for (auto c = configSizes.begin(); c != configSizes.end();) c = c->first.first == nodeId ? configSizes.erase(c) : std::next(c);
         for (auto c = configParams.begin(); c != configParams.end();) c = c->first.first == nodeId ? configParams.erase(c) : std::next(c);
     }
@@ -2485,6 +2575,7 @@ SmartHomeDeviceInfo ZWaveProtocol::ConvertToDeviceInfo(const ZWaveNode& node) co
     if (has(CC::DoorLock)) tag("lock");
     if (has(CC::Battery)) tag("battery");
     if (has(CC::SensorBinary) || has(CC::Alarm)) tag("binarySensor");
+    if (has(CC::Configuration)) tag("settings");   // parameters of its own
     for (const auto& [id, value] : node.Values) {
         if (value.CommandClass == CC::SensorBinary && value.Label == "Motion") tag("motion");
         if (value.CommandClass == CC::SensorBinary && value.Label == "Door/Window") tag("contact");

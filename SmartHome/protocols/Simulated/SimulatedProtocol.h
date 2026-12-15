@@ -31,6 +31,7 @@
 // Its protocol type is SmartHomeProtocolType::Simulated, never a real one, so
 // a fake device can never be mistaken for a paired Zigbee bulb.
 //
+// Version: 0.2.0 - bindings, devices shared with other apps, settings, a failed device's replacement
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -39,6 +40,7 @@
 
 #include <condition_variable>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <random>
@@ -104,6 +106,25 @@ public:
 
     SmartHomeSecurityLevel GetSecurityLevel() const override { return SmartHomeSecurityLevel::Encrypted; }
 
+    // ===== BINDINGS, SHARING, SETTINGS, REPLACEMENT =====
+    // A motion or contact sensor ("binding") binds to a light or a plug and
+    // switches it as it detects and stops. Every device is shared with this
+    // app ("controllers"); the front door and the floor lamp with one more.
+    // Plugs and radiator valves have settings ("settings"), read in a
+    // moment and unknown until then. A device taken offline is "failed",
+    // and a replacement joins in its place after pairingSeconds.
+    bool BindDevices(const std::string& sourceId, const std::string& targetId) override;
+    bool UnbindDevices(const std::string& sourceId, const std::string& targetId) override;
+    std::vector<std::string> GetBindings(const std::string& deviceId) const override;
+    std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string& deviceId) override;
+    bool RemoveDeviceController(const std::string& deviceId, int index) override;
+    std::vector<SmartHomeDeviceParameter> GetDeviceParameters(const std::string& deviceId) const override;
+    bool RefreshDeviceParameters(const std::string& deviceId, int number) override;
+    bool SetDeviceParameter(const std::string& deviceId, int number, int64_t value) override;
+    bool IsReadingDeviceParameters(const std::string& deviceId) const override;
+    bool IsDeviceFailed(const std::string& deviceId) const override;
+    bool ReplaceFailedDevice(const std::string& deviceId) override;
+
     // ===== CALLBACKS =====
     // Guarded: the clock thread reports changes while the manager is still
     // wiring these up, and std::function is not safe to read while written.
@@ -133,6 +154,11 @@ private:
     void FurnishSampleHome();
     void AddDevice(const std::shared_ptr<SimulatedDevice>& device);
     std::shared_ptr<SimulatedDevice> FindDevice(const std::string& deviceId) const;
+    std::shared_ptr<SimulatedDevice> FindDeviceLocked(const std::string& deviceId) const;   // simMutex held
+    void ShareWith(const std::string& deviceId, int index, const std::string& name, uint16_t vendor);
+    // Bound sensors that started or stopped detecting switch their targets;
+    // the targets that changed are added to `changed`.
+    void DriveBindings(std::vector<std::string>& changed);
     std::shared_ptr<SimulatedDevice> MakeCatalogueDevice(int index);
     void ClockThread();
     void UpdateNetworkInfo();
@@ -158,6 +184,12 @@ private:
     double nextMotionEvent = 0.0;
     int catalogueNext = 0;              // which catalogue device pairing finds next
     int nextSerial = 1;
+    std::map<std::string, std::vector<std::string>> bindings;   // source -> targets
+    std::map<std::string, int> lastDetecting;                   // a bound source's last Detecting()
+    std::map<std::string, std::vector<SmartHomeDeviceController>> sharedWith;   // the other apps
+    std::map<std::string, double> readingSettingsUntil;         // settings reads under way
+    std::string replacing;              // the failed device a new one replaces
+    double replaceAt = 0.0;
 
     mutable std::mutex callbackMutex;
 
