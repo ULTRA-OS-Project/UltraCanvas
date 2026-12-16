@@ -181,6 +181,22 @@ jobs:
       # A pull request builds three rows: Linux x86_64, Windows x86_64 and
       # macOS on Apple silicon - one per operating system, and the only
       # macOS one, so the macOS platform layer is checked before a merge.
+      #
+      # A pull request that changes nothing but locale catalogues
+      # (media/locale/) and changelog fragments (Docs/**/changelog.d/*.md)
+      # builds two: Linux x86_64 and Windows x86_64, without macOS (since
+      # 2026-12-16). A catalogue is the same JSON file on every platform,
+      # copied into every package as it is; Source checks validate every
+      # language, and those two rows build, test and package it. The macOS
+      # runners are the scarcest of the three: on 2026-12-15 #1547, which
+      # took nine texts out of the catalogues, waited about two hours for
+      # its macOS row - GitHub dropped the queued job twice ("not acquired
+      # by Runner") - with everything else green. What a pull request
+      # changes is what merging it changes in its base: the test merge
+      # commit the gate checks out against its first parent (a checkout
+      # that is no merge commit builds the row). `ci:distro` builds the
+      # macOS row too.
+      #
       # Linux arm64 builds on main (a push, or a dispatch), where the
       # release is made, and on a pull request labelled `ci:distro`, the
       # distribution build.
@@ -247,7 +263,28 @@ jobs:
           INTEL_ONLY: ${{ github.event_name == 'schedule' }}
         run: |
           python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" "$INTEL_ONLY" >> "$GITHUB_OUTPUT" <<'PY'
-          import json, sys
+          import json, re, subprocess, sys
+
+          def locale_only():
+              """True when the pull request checked out changes locale
+              catalogues and nothing but them and changelog fragments (see
+              above). The checkout is its test merge commit: HEAD^1 is the
+              base, so HEAD^1..HEAD is what merging it changes there."""
+              git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True)
+              if git("rev-parse", "-q", "--verify", "HEAD^2").returncode != 0:
+                  return False
+              diff = git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD")
+              if diff.returncode != 0:
+                  return False
+              files = [f for f in diff.stdout.split("\0") if f]
+              locale = [f for f in files if f.startswith("media/locale/")]
+              fragment = re.compile(r"Docs/(?:.+/)?changelog\.d/[^/]+\.md")
+              rest = [f for f in files if f not in locale and not fragment.fullmatch(f)]
+              print("changed: %d file(s), %d of them locale catalogues, %d other than "
+                    "catalogues and changelog fragments" % (len(files), len(locale), len(rest)),
+                    file=sys.stderr)
+              return bool(locale) and not rest
+
           rows = [
               {"os": "macos-15",         "arch_label": "arm64"},
               {"os": "macos-15-intel",   "arch_label": "x86_64",
@@ -270,6 +307,12 @@ jobs:
           keep = set(standard)
           if sys.argv[1] == "true":
               keep.add("ubuntu-22.04-arm")
+          elif locale_only():
+              # A pull request without ci:distro that changes only locale
+              # catalogues: no macOS row (see above).
+              keep.discard("macos-15")
+              print("::notice::Only locale catalogues and changelog fragments change - "
+                    "macos-15 is left out (label ci:distro to build it)", file=sys.stderr)
           if sys.argv[3] == "true":
               keep.add("windows-11-arm")
           if sys.argv[2] == "true":
@@ -349,6 +392,8 @@ jobs:
         run: |
           if [ "${{ matrix.os }}" = macos-15-intel ]; then
             echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:intel (or dispatch with intel set) to build it."
+          elif [ "${{ matrix.os }}" = macos-15 ]; then
+            echo "::notice::${{ matrix.os }} is left out of a pull request that changes only locale catalogues and changelog fragments - add the label ci:distro to build it here."
           elif [ "${{ matrix.os }}" = windows-11-arm ]; then
             echo "::notice::${{ matrix.os }} is built on release dispatches and on a pull request labelled ci:distro (or a dispatch with windows_arm set) - add the label to build it here."
           else
