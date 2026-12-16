@@ -1460,7 +1460,16 @@ For assistants:
    for"*). Say which rows built and which were left out, and treat
    "Build result" (the commit status `build-result.yml` keeps) as the
    verdict of the Build run - it is green only when that run succeeded with
-   jobs. Before re-running a cancelled Build run, look for a newer run of the
+   jobs. "Build result" *pending* after the Build run has ended is late, not
+   red: its job needs a runner of its own and waits behind every build leg
+   of the account (`actions/workflows/build-result.yml/runs` shows it
+   queued; on 2026-12-15 nineteen of them waited, the oldest for 35 minutes,
+   and #1558's was still pending 20 minutes after its run had ended green).
+   Do not re-run the Build or push to move it. Read the verdict it will
+   write from the run itself - the newest Build run of the head commit that
+   was not cancelled concluded `success`, and the rows the pull request
+   builds ran for minutes - and say in the report that the status was still
+   pending. Before re-running a cancelled Build run, look for a newer run of the
    same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
    and the pull request's checks): a re-run joins the branch's concurrency
    group and cancels it. (#1243 changed Windows and macOS file naming without the label: its
