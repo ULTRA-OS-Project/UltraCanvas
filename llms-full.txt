@@ -14895,12 +14895,12 @@ fits the axis to the data again.
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| chartTitle | std::string | "" | Chart title displayed above the plot area |
+| chartTitle | std::string | "" | Chart title displayed above the plot area, centred. The title, the axis labels, the value labels and the margins round the plot are sized for the bundled 12 pt interface font and follow the theme's text size from there (`ThemeTextScale()`: the theme's `Body` over 12), so a chart's text keeps its proportion to the window's under any desktop font size or text scale |
 | backgroundColor | Color | Color(255, 255, 255, 255) | Background color of entire chart - the element's own (`SetBackgroundColor` / `GetBackgroundColor` of `UltraCanvasUIElement`) |
 | plotAreaColor | Color | Color(250, 250, 250, 255) | Background color of plot area |
 | showGrid | bool | true | Whether to display grid lines |
 | gridColor | Color | Color(220, 220, 220, 255) | Color of grid lines |
-| emptyMessage, emptyDetail | std::string | "No data to display", "" | What the chart says, centred, while it has no data (`SetEmptyMessage(text, detail)`); an empty text draws the background alone |
+| emptyMessage, emptyDetail | std::string | "No data to display", "" | What the chart says, centred, while it has no data (`SetEmptyMessage(text, detail)`), in the theme's interface font - the text at its `Body` size, the detail at its `Caption` size; an empty text draws the background alone |
 | emptyMessageColor | Color | Color(128, 128, 128, 255) | Colour of that message (`SetEmptyMessageColor`) |
 | emptyIconPath, emptyIconColor, emptyIconBadgeColor | std::string, Color, Color | "", transparent, transparent | An optional icon over the message, in one colour and on a rounded badge when those are set (`SetEmptyIcon(path, iconColor, badgeColor)`) |
 | enableTooltips | bool | true | Enable interactive tooltips |
@@ -15672,7 +15672,7 @@ window->AddChild(chartRow);
 | `SetShowAxes(bool)` | the axes and their labels (on by default) |
 | `SetAxisColor(color)`, `SetPlotBorderColor(color)`, `SetValueLabelColor(color)` | the axes, their labels and the title (black by default), the plot rectangle's outline (a mid grey) and the numbers at the points or over the bars (black) — the ink and the line of the surface a chart sits on, for a chart on a dark one |
 | `SetBackgroundColor(color)`, `SetPlotAreaColor(color)` | the whole element (white by default; the element's own background, so `UltraCanvasUIElement::SetBackgroundColor` sets the same colour), and the plot rectangle |
-| `SetEmptyMessage(text, detail)`, `SetEmptyMessageColor(color)` | what the chart says, centred on its background, while it has no points — "No data to display" unless set; `detail` is an optional smaller line under it, and an empty `text` and `detail` leave the background alone |
+| `SetEmptyMessage(text, detail)`, `SetEmptyMessageColor(color)` | what the chart says, centred on its background, while it has no points — "No data to display" unless set; `detail` is an optional smaller line under it (the theme's interface font at its `Body` and `Caption` sizes, so both are the size of the text around the chart), and an empty `text` and `detail` leave the background alone |
 | `SetEmptyIcon(path, iconColor, badgeColor)` | an icon over that message: 32 px, or 28 px on a 54 px rounded badge when `badgeColor` is not transparent; `iconColor` paints a single-colour icon in that colour, transparent draws it as it is; an empty `path` takes it away |
 | `SetMinimumValueSpan(span)` | the value axis covers at least `span`, centred on the data — a steady reading stays a flat line instead of a sawtooth filling the plot (line, area and scatter; 0, the default, fits the data) |
 | `SetShowValueLabels(bool)` | the y value printed at each point — on by default; drawn by the line and area charts |
@@ -21172,6 +21172,13 @@ ink, faint ink for the hint, its chips from the chip reader; the interface
 font at the body size. Under the theme policy a new chip or tag input
 follows the theme by itself (`ApplyTheme`); a `SetStyle` by hand stops
 that, `SetFollowTheme(true)` after it keeps both.
+
+A chip is as tall as its text needs: `ChipStyle::height` is the least, and
+`ChipStyle::RowHeight()` - a line of the chip's font and 3 px over and under
+it - is what a chip and a row of a tag input are drawn at. At the default
+font that is `height`; under a larger desktop font or text scale, which the
+theme puts into the font, the chip grows with its label, and a pill stays a
+pill (`CornerRadiusFor`).
 
 ```cpp
 auto tags = std::make_shared<UltraCanvasTagInput>("tags", 300, 32);
@@ -77877,6 +77884,13 @@ icon size, the corner radius, the expanded and compact widths and the item /
 section / badge fonts; `SidebarStyle::Default()` is a light grey column with a
 blue indicator bar at the selected item.
 
+The row heights are the least a row gets: a row is as tall as its text needs
+(`SidebarStyle::ItemHeight()`, `SectionHeight()`, `BadgeHeight()` - a line of
+the row's font and a few pixels round it). At the default fonts that is the
+style's `itemHeight`, `sectionHeight` and `badgeHeight`; under a larger
+desktop font or text scale, which the theme puts into the fonts, the list
+grows with its labels instead of clipping them.
+
 ## Following the theme
 
 `SidebarStyle::FromTheme` puts the framework theme's roles
@@ -124474,6 +124488,16 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/ArtCreator/changelog.d/option-bar-texts-translated.md
+==============================================================================
+
+- **The option bar's new texts are translated** in the 28 languages that
+  lacked them: the Crop, Rotate and Scale tooltips, the rotation handle's
+  two looks, *Line Style* with *Dash-dot* and *Long dashes*, the scroll
+  buttons of a long option bar, and the export status lines. Each read a
+  second time by an independent reader.
+
+==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -126693,6 +126717,18 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/pinned-caption-own-entry.md
+==============================================================================
+
+- **The panel's *Pinned* caption keeps its own translation.** The word moved
+  into the shared set for the file dialog's pinned places, where it names
+  the state of one item; over the taskbar's pinned applications it then read
+  in the singular (Spanish *Fijado*, French *Épinglé*) and every language's
+  own entry for it had become a stale key that failed the catalogue check on
+  `main`. The caption has an entry of its own now (`applications|Pinned`),
+  with the plural each language had: *Fijadas*, *Épinglées*, *Angeheftet*.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

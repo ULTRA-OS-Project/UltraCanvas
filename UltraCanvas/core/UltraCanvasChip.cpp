@@ -1,5 +1,6 @@
 // core/UltraCanvasChip.cpp
 // Platform-independent chip and tag-input implementation.
+// Version: 1.1.0 - a chip, and a row of a tag input, as tall as its text needs (ChipStyle::RowHeight)
 // Version: 1.0.3 - TagInput made without a height starts at OneRowHeight(), in the
 //                  layout's size.height too
 // Version: 1.0.2 - TagInput grows inside a layout: its height in the layout too
@@ -10,9 +11,28 @@
 #include "UltraCanvasChip.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasUtils.h"
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 
 namespace UltraCanvas {
+
+// ===================================================================
+// ChipStyle
+// ===================================================================
+
+    float ChipStyle::RowHeight() const {
+        // A line of the text (points at the text engine's 96 per inch) and
+        // 3 px over and under: 27 at the default 12 pt, under the default 28.
+        const double points = fontStyle.fontSize > 0 ? fontStyle.fontSize : 12.0;
+        const float needed = static_cast<float>(std::ceil(points * 96.0 / 72.0 * 1.3)) + 6.0f;
+        return std::max(height, needed);
+    }
+
+    float ChipStyle::CornerRadiusFor(float drawnHeight) const {
+        const bool pill = cornerRadius >= height / 2.0f;
+        return pill ? drawnHeight / 2.0f : std::min(cornerRadius, drawnHeight / 2.0f);
+    }
 
 // ===================================================================
 // UltraCanvasChip
@@ -22,7 +42,7 @@ namespace UltraCanvas {
                                      float x, float y, float w, float h)
             : UltraCanvasUIElement(identifier, x, y, w, h) {
         mouseCursor = UCMouseCursor::Default;
-        if (h <= 0) SetHeight(style.height);
+        if (h <= 0) SetHeight(style.RowHeight());
         ApplyThemeIfFollowing();
     }
 
@@ -68,7 +88,7 @@ namespace UltraCanvas {
                                                const CSSLayout::LayoutContext& /*ctx*/) {
         float w = definiteContentWidth.has_value() ? std::max(0.0f, *definiteContentWidth)
                                                    : ContentWidthForLayout();
-        return Size2Df(w, style.height);
+        return Size2Df(w, style.RowHeight());
     }
 
     void UltraCanvasChip::ComputeIntrinsicSizes(const CSSLayout::LayoutContext& /*ctx*/) {
@@ -78,7 +98,7 @@ namespace UltraCanvas {
         // Border-box units, matching the protocol (see UltraCanvasLabel).
         intrinsic.valid = true;
         intrinsic.minContentWidth  = intrinsic.maxContentWidth  = w + padH;
-        intrinsic.minContentHeight = intrinsic.maxContentHeight = style.height + padV;
+        intrinsic.minContentHeight = intrinsic.maxContentHeight = style.RowHeight() + padV;
     }
 
     Rect2Df UltraCanvasChip::CloseRect() const {
@@ -104,7 +124,7 @@ namespace UltraCanvas {
         else if (IsHovered())  { fill = style.hoverFillColor; }
         else                   { fill = style.fillColor; }
 
-        float radius = std::min(style.cornerRadius, b.height / 2.0f);
+        float radius = style.CornerRadiusFor(b.height);
 
         if (variant == ChipVariant::Filled) {
             ctx->DrawFilledRectangle(b, fill, sel ? 0.0f : style.borderWidth,
@@ -296,7 +316,7 @@ namespace UltraCanvas {
         float pad = style.padding;
         float innerL = b.x + pad;
         float innerR = b.x + b.width - pad;
-        float rowH = cs.height;
+        float rowH = cs.RowHeight();
         float x = innerL;
         float y = b.y + pad;
 
@@ -335,7 +355,7 @@ namespace UltraCanvas {
 
         const ChipStyle& cs = style.chipStyle;
         for (const auto& box : chipBoxes) {
-            float radius = std::min(cs.cornerRadius, box.rect.height / 2.0f);
+            float radius = cs.CornerRadiusFor(box.rect.height);
             ctx->DrawFilledRectangle(box.rect, cs.fillColor, cs.borderWidth, cs.borderColor, radius);
 
             ctx->SetFontStyle(cs.fontStyle);

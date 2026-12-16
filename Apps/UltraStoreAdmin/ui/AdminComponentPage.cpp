@@ -3,6 +3,8 @@
 // the texts per language, the pictures, the releases with their packages.
 // The form edits a draft; Save writes it whole (AdminDatabase::PutComponent,
 // which reads it back the way the store does before storing it).
+// Version: 0.1.4 - the form's lengths in the design's unit (AdminTheme.h 0.5.0, Px)
+// Version: 0.1.3 - the description's text area at the theme's body size (AdminTheme.h 0.4.0)
 // Version: 0.1.2 - the editors inside the form take the look in force (a dark look)
 // Version: 0.1.1 - categories from the store's fixed list only (UltraStore::StoreCategories)
 // Version: 0.1.0
@@ -73,7 +75,7 @@ const std::vector<std::string> kArchs = {"x86_64", "arm64", "armv7", "riscv64", 
 
 std::shared_ptr<UltraCanvasDropdown> Choice(const std::string& id, const std::vector<std::string>& values,
                                             const std::vector<std::string>& labels, float width = 200) {
-    auto d = Theme::Pin(CreateDropdown(id, 0, 0, width, Theme::kControlHeight));
+    auto d = Theme::Pin(CreateDropdown(id, 0, 0, Theme::Px(width), Theme::Px(Theme::kControlHeight)));   // the design's pixels
     for (size_t i = 0; i < values.size(); ++i) d->AddItem(labels.empty() ? values[i] : labels[i], values[i]);
     d->SetSelectedIndex(0, false);
     return d;
@@ -91,7 +93,7 @@ std::string LanguageLabel(const std::string& code) {
 // ===========================================================================
 void AdminWindow::BuildComponentPage() {
     auto page = Theme::Column(kComponent, Theme::kGap);
-    page->SetPadding(Theme::kPagePadding);
+    page->SetPadding(Theme::Px(Theme::kPagePadding));
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     auto header = Theme::Row("uaC.header", Theme::kGap);
     formTitle_ = Theme::Heading("uaC.title", Tr("App"));
@@ -114,12 +116,12 @@ void AdminWindow::BuildComponentPage() {
     style.autoShowScrollbars = true;
     style.autoShowHorizontalScrollbar = false;
     body->SetContainerStyle(style);
-    body->layout.SetFlexColumn().SetFlexGap(Theme::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    body->layout.SetFlexColumn().SetFlexGap(Theme::Px(Theme::kGap)).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     body->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     body->SetPadding(2, 16, 2, 2);
     formBody_ = body;
 
-    auto input = [](const std::string& id, float w = 420) { return Theme::Pin(CreateTextInput(id, 0, 0, w, Theme::kControlHeight)); };
+    auto input = [](const std::string& id, float w = 420) { return Theme::Pin(CreateTextInput(id, 0, 0, Theme::Px(w), Theme::Px(Theme::kControlHeight))); };
 
     // ----- identity -----
     auto identity = Theme::Surface("uaC.identity", Theme::kInnerGap);
@@ -140,14 +142,14 @@ void AdminWindow::BuildComponentPage() {
     identity->AddChild(Theme::Field("uaC.supportRow", Tr("Support URL"), fSupport_));
     fPrivacy_ = input("uaC.privacy");
     identity->AddChild(Theme::Field("uaC.privacyRow", Tr("Privacy URL"), fPrivacy_));
-    fOpenSource_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaC.oss", 0, 0, 300, Theme::kControlHeight, Tr("Open source"), false));
+    fOpenSource_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaC.oss", 0, 0, Theme::Px(300), Theme::Px(Theme::kControlHeight), Tr("Open source"), false));
     identity->AddChild(fOpenSource_);
     fSource_ = input("uaC.source");
     identity->AddChild(Theme::Field("uaC.sourceRow", Tr("Source URL"), fSource_));
     // The store's list, not free words: it names each in the buyer's language.
     fCategories_ = Theme::Pin(CreateChipGroup("uaC.categories", 0, 0, 0, 0));
     fCategories_->SetSelectionMode(ChipGroupSelectionMode::Multiple);
-    fCategories_->SetSpacing(6.0f);
+    fCategories_->SetSpacing(Theme::Px(6.0f));
     for (const std::string& id : UltraStore::StoreCategories()) fCategories_->AddChip(UltraStore::CategoryName(id));
     fCategories_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     fCategories_->onSelectedIndicesChanged = [this](const std::vector<int>&) { draftDirty_ = true; };
@@ -169,9 +171,9 @@ void AdminWindow::BuildComponentPage() {
     settings->AddChild(Theme::Field("uaC.successorRow", Tr("Successor"), fSuccessor_));
     fAgeRating_ = Choice("uaC.age", kAges, {Tr("Everyone"), "3+", "7+", "12+", "16+", "18+"}, 160);
     settings->AddChild(Theme::Field("uaC.ageRow", Tr("Age rating"), fAgeRating_));
-    fRequiresAccount_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaC.account", 0, 0, 420, Theme::kControlHeight, Tr("Needs an account of its own to be useful"), false));
+    fRequiresAccount_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaC.account", 0, 0, Theme::Px(420), Theme::Px(Theme::kControlHeight), Tr("Needs an account of its own to be useful"), false));
     settings->AddChild(fRequiresAccount_);
-    fFeatured_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaC.featured", 0, 0, 420, Theme::kControlHeight, Tr("Featured: the store's hero and its Editor's picks"), false));
+    fFeatured_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("uaC.featured", 0, 0, Theme::Px(420), Theme::Px(Theme::kControlHeight), Tr("Featured: the store's hero and its Editor's picks"), false));
     settings->AddChild(fFeatured_);
     fPricingModel_ = Choice("uaC.pricing", kPricing, {Tr("Free"), Tr("One-time purchase"), Tr("Monthly fee"), Tr("Yearly fee")}, 200);
     settings->AddChild(Theme::Field("uaC.pricingRow", Tr("Monetary"), fPricingModel_));
@@ -201,7 +203,7 @@ void AdminWindow::BuildComponentPage() {
     fSourceLanguage_->SetPlaceholder("en");
     texts->AddChild(Theme::Field("uaC.sourceLanguageRow", Tr("Written in (source language)"), fSourceLanguage_));
     auto langRow = Theme::Row("uaC.langRow", Theme::kInnerGap, true);
-    fLanguage_ = Theme::Pin(CreateDropdown("uaC.language", 0, 0, 240, Theme::kControlHeight));
+    fLanguage_ = Theme::Pin(CreateDropdown("uaC.language", 0, 0, Theme::Px(240), Theme::Px(Theme::kControlHeight)));
     fLanguage_->onSelectionChanged = [this](int, const DropdownItem& item) {
         ReadForm(*std::make_unique<std::string>());   // keep the texts of the language shown
         formLanguage_ = item.value;
@@ -231,12 +233,12 @@ void AdminWindow::BuildComponentPage() {
     texts->AddChild(fMachineNote_);
     fSummary_ = input("uaC.summary", 600);
     texts->AddChild(Theme::Field("uaC.summaryRow", Tr("Summary (one line)"), fSummary_));
-    fDescription_ = Theme::Pin(std::make_shared<UltraCanvasTextArea>("uaC.description", 0.0f, 140.0f));
-    fDescription_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(140));
+    fDescription_ = Theme::Pin(std::make_shared<UltraCanvasTextArea>("uaC.description", 0.0f, Theme::Px(140.0f)));
+    fDescription_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::Px(140)));
     fDescription_->SetWordWrap(true);
     fDescription_->SetShowLineNumbers(false);
     fDescription_->SetHighlightSyntax(false);
-    fDescription_->SetFontSize(12.0f);
+    Theme::TypeSize(fDescription_);
     Theme::Fill(fDescription_, Theme::PageBackground);
     Theme::Frame(fDescription_, 1.0f, Theme::Border, 4.0f);
     texts->AddChild(Theme::Text("uaC.descriptionLabel", Tr("Description"), 12.0f));
@@ -276,7 +278,7 @@ void AdminWindow::BuildComponentPage() {
     releaseEditor_ = Theme::Column("uaC.releaseEditor", Theme::kInnerGap);
     Theme::Fill(releaseEditor_, Theme::PageBackground);
     Theme::Frame(releaseEditor_, 1.0f, Theme::Border, 6.0f);
-    releaseEditor_->SetPadding(8.0f);
+    releaseEditor_->SetPadding(Theme::Px(8.0f));
     rVersion_ = input("uaC.rVersion", 140);
     rVersion_->SetPlaceholder("1.2.0");
     releaseEditor_->AddChild(Theme::Field("uaC.rVersionRow", Tr("Version"), rVersion_));
@@ -305,7 +307,7 @@ void AdminWindow::BuildComponentPage() {
     packageEditor_ = Theme::Column("uaC.packageEditor", Theme::kInnerGap);
     Theme::Fill(packageEditor_, Theme::PageBackground);
     Theme::Frame(packageEditor_, 1.0f, Theme::Border, 6.0f);
-    packageEditor_->SetPadding(8.0f);
+    packageEditor_->SetPadding(Theme::Px(8.0f));
     pFile_ = Theme::Text("uaC.pFile", "", 12.0f);
     packageEditor_->AddChild(pFile_);
     pOs_ = Choice("uaC.pOs", kOses, {}, 160);
@@ -672,7 +674,7 @@ void AdminWindow::RebuildReleasesSection() {
         auto surface = Theme::Column(id, 4.0f);
         Theme::Fill(surface, Theme::PageBackground);
         Theme::Frame(surface, 1.0f, Theme::Border, 6.0f);
-        surface->SetPadding(8.0f);
+        surface->SetPadding(Theme::Px(8.0f));
         std::string title = r.version + " · " + (r.channel.empty() ? "stable" : r.channel);
         if (!r.date.empty()) title += " · " + r.date;
         auto head = Theme::Row(id + ".head", Theme::kInnerGap);
