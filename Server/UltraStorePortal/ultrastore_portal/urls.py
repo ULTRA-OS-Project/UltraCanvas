@@ -207,6 +207,7 @@ operator_patterns = ([
     path("news/", news.operator_news, name="news"),
     path("news/new/", news.operator_news_edit, name="news_new"),
     path("news/<int:pk>/", news.operator_news_edit, name="news_edit"),
+    path("news/<int:pk>/picture/<slug:action>/", news.operator_news_picture, name="news_picture"),
     path("news/<int:pk>/<slug:action>/", news.operator_news_action, name="news_action"),
 ], "operator")
 
@@ -328,6 +329,9 @@ news_patterns = ([
     path("v1/admin/posts/<int:post_id>", news_api.route(GET=news_api.admin_get, PUT=news_api.admin_put, DELETE=news_api.admin_delete), name="admin_post"),
     path("v1/admin/posts/<int:post_id>/publish", news_api.route(POST=news_api.admin_publish), name="admin_publish"),
     path("v1/admin/posts/<int:post_id>/unpublish", news_api.route(POST=news_api.admin_unpublish), name="admin_unpublish"),
+    path("v1/admin/posts/<int:post_id>/pictures", news_api.route(POST=news_api.admin_picture_add), name="admin_pictures"),
+    path("v1/admin/pictures/<int:picture_id>", news_api.route(PUT=news_api.admin_picture_put, DELETE=news_api.admin_picture_delete),
+         name="admin_picture"),
     path("<slug:slug>/", news.news_post, name="post"),
 ], "news")
 

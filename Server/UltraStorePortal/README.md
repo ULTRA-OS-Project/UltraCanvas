@@ -1412,11 +1412,27 @@ Writing is the role's `news.post` - an admin's and a reviewer's; support
 and an auditor read the list. A draft or a scheduled post can be read
 ahead at its address by the staff only.
 
+**Pictures.** Once a post is saved, its page in the operator's pages takes
+pictures (PNG, JPEG or WebP, at most `MAX_IMAGE_MB`), converted like the
+store's (`store/pictures.py`: a WebP master and WebP / AVIF variants under
+`media/news/`, the upload itself never published). One of them is the
+post's **cover**: on top of its page, beside it in the list, in the JSON
+service (`image`), in the Atom feed (an `enclosure` link) and beside a
+pinned post in the desktop's widget. Any of them stands in the text on a
+line of its own, the line its row shows:
+
+    ![The new desktop](picture:12)
+
+The page draws it there, wide, with the caption under it; a line naming a
+picture of another post draws nothing. Removing the cover leaves the post
+without one (`news.picture.add`, `news.picture.remove`, `news.cover` in the
+audit log).
+
 **Reading.**
 
 | | |
 |---|---|
-| `GET /news/v1/posts` | the live posts, pinned first, then the newest: `?category=` (`announcement`, `release`, `update`, `security`, `event`, `community`), `limit=` (20, at most 50) → `{title, link, updated, posts: [{id, slug, title, summary, category, category_name, pinned, published, expires, updated, url, link}]}`; times in UTC (`2026-12-16T10:00:00Z`), `link` where *Read more* leads (the post's `url` when it names none). 400 for an unknown category |
+| `GET /news/v1/posts` | the live posts, pinned first, then the newest: `?category=` (`announcement`, `release`, `update`, `security`, `event`, `community`), `limit=` (20, at most 50) → `{title, link, updated, posts: [{id, slug, title, summary, category, category_name, pinned, published, expires, updated, url, link, image}]}`; times in UTC (`2026-12-16T10:00:00Z`), `link` where *Read more* leads (the post's `url` when it names none); `image` the cover, `{id, caption, width, height, url, thumb, small, markup}` (`url` the largest WebP, `thumb` 320 px wide, `small` 144 px), or null. 400 for an unknown category |
 | `GET /news/v1/categories` | `[{id, name}]` |
 | `GET /news/feed.atom` | the same posts as Atom, each with its `<category>` |
 
@@ -1439,6 +1455,11 @@ same `news.post` permission and writes the same audit log:
 | `POST /news/v1/admin/posts` | a new post (`publish: true` publishes it at once) → 201 |
 | `GET`, `PUT`, `DELETE /news/v1/admin/posts/<id>` | one post: read, change, delete |
 | `POST /news/v1/admin/posts/<id>/publish`, `.../unpublish` | publish (now, or `{at}`), withdraw |
+| `POST /news/v1/admin/posts/<id>/pictures` | a picture: `multipart/form-data`, `image` and `caption` → 201, the picture |
+| `PUT`, `DELETE /news/v1/admin/pictures/<id>` | a picture's `{caption}`; removed |
+
+A post comes with its `pictures` and its `cover` (an id, or null); `cover`
+in a `PUT` makes one of its pictures the cover, null none.
 
 A field the form refuses answers 400 `invalid` with the reason; a
 signed-out bearer 401, a role without `news.post` 403.

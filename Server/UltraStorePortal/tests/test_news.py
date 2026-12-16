@@ -5,16 +5,21 @@ reads; a draft, a scheduled post and an ended one stay off the lists."""
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
+import shutil
+import tempfile
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from ultrastore_portal.accounts.roles import allowed
 from ultrastore_portal.news import services
-from ultrastore_portal.news.models import Post
+from ultrastore_portal.news.models import Post, PostImage
 from ultrastore_portal.store.models import AuditEntry
 
 User = get_user_model()
@@ -213,3 +218,98 @@ class NewsAdminServiceCase(TestCase):
         self.assertEqual(self.call("get", "/news/v1/admin/posts", ada).json()["total"], 1)
         self.assertEqual(self.call("post", "/news/v1/admin/posts", ada, {"title": "T", "summary": "S"}).status_code, 403)
         self.assertEqual(self.call("delete", f"/news/v1/admin/posts/{made['id']}", ada).status_code, 403)
+
+
+def png(width: int = 640, height: int = 360, colour=(40, 120, 200)) -> bytes:
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new("RGB", (width, height), colour).save(out, format="PNG")
+    return out.getvalue()
+
+
+class NewsPictureCase(NewsAdminServiceCase):
+    """A post's pictures: uploaded by the team, converted like the store's,
+    the cover in the feeds and on the pages, the others in the text."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="ultrastore-news-test-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        media = override_settings(MEDIA_ROOT=self.folder / "media")
+        media.enable()
+        self.addCleanup(media.disable)
+        super().setUp()
+
+    def upload(self, who, post_id: int, data: bytes, caption: str = "", name: str = "shot.png"):
+        return self.client.post(f"/news/v1/admin/posts/{post_id}/pictures",
+                                {"image": SimpleUploadedFile(name, data, content_type="image/png"), "caption": caption}, **who)
+
+    def test_cover_and_pictures_in_the_text(self):
+        rita = self.bearer("rita@example.org")
+        post = self.call("post", "/news/v1/admin/posts", rita, {"title": "With pictures", "summary": "Look.", "publish": True}).json()
+        added = self.upload(rita, post["id"], png(), "The new desktop")
+        self.assertEqual(added.status_code, 201, added.content)
+        cover = added.json()
+        self.assertEqual((cover["caption"], cover["width"], cover["height"]), ("The new desktop", 640, 360))
+        self.assertTrue(cover["url"].startswith(STORE + "/media/news/") and cover["url"].endswith(".webp"), cover["url"])
+        self.assertEqual(cover["markup"], f"![The new desktop](picture:{cover['id']})")
+        image = PostImage.objects.get(pk=cover["id"])
+        self.assertTrue(image.image.name.endswith(".webp"))   # the upload itself is never published
+        second = self.upload(rita, post["id"], png(800, 600, (200, 60, 60)), "A chart").json()
+
+        # The cover, and a picture in the text; one of another post's is left out.
+        other = Post.objects.create(slug="other", title="Other", summary="x")
+        stranger = PostImage.objects.create(post=other, image=SimpleUploadedFile("a.png", png(), content_type="image/png"))
+        body = f"First paragraph.\n\n{second['markup']}\n\n![x](picture:{stranger.pk})\nLast paragraph."
+        saved = self.call("put", f"/news/v1/admin/posts/{post['id']}", rita, {"cover": cover["id"], "body": body}).json()
+        self.assertEqual(saved["cover"], cover["id"])
+        self.assertEqual(saved["image"]["id"], cover["id"])
+        self.assertEqual([p["id"] for p in saved["pictures"]], [cover["id"], second["id"]])
+        kinds = [(b["kind"], b.get("caption") or b.get("text")) for b in services.blocks(Post.objects.get(pk=post["id"]))]
+        self.assertEqual(kinds, [("text", "First paragraph."), ("picture", "A chart"), ("text", "Last paragraph.")])
+
+        # The desktops and the feed readers get the cover.
+        feed = self.client.get("/news/v1/posts").json()["posts"]
+        self.assertEqual(feed[0]["image"]["id"], cover["id"])
+        self.assertTrue(feed[0]["image"]["small"].endswith(".webp"))
+        self.assertIn('rel="enclosure" type="image/webp"', self.client.get("/news/feed.atom").content.decode())
+        page = self.client.get(f"/news/{saved['slug']}/").content.decode()
+        self.assertIn("news-cover", page)
+        self.assertIn("<figcaption>A chart</figcaption>", page)
+        self.assertNotIn("picture:", page)
+        self.assertIn("news-thumb", self.client.get("/news/").content.decode())
+
+        # Another post's picture is no cover; the auditor uploads nothing.
+        refused = self.call("put", f"/news/v1/admin/posts/{post['id']}", rita, {"cover": stranger.pk})
+        self.assertEqual(refused.status_code, 400)
+        self.assertEqual(self.upload(self.bearer("ada@example.org"), post["id"], png()).status_code, 403)
+
+        # A caption changed; the cover removed leaves the post without one.
+        self.assertEqual(self.call("put", f"/news/v1/admin/pictures/{second['id']}", rita, {"caption": "The chart"}).json()["caption"], "The chart")
+        self.assertEqual(self.call("delete", f"/news/v1/admin/pictures/{cover['id']}", rita).status_code, 200)
+        self.assertIsNone(Post.objects.get(pk=post["id"]).cover)
+        self.assertIsNone(self.client.get("/news/v1/posts").json()["posts"][0]["image"])
+        actions = list(AuditEntry.objects.filter(target_kind="news", action__startswith="news.picture").values_list("action", flat=True))
+        self.assertEqual(sorted(actions), ["news.picture.add", "news.picture.add", "news.picture.remove"])
+
+    def test_what_is_no_picture(self):
+        rita = self.bearer("rita@example.org")
+        post = self.call("post", "/news/v1/admin/posts", rita, {"title": "T", "summary": "S"}).json()
+        refused = self.upload(rita, post["id"], b"not a picture at all")
+        self.assertEqual((refused.status_code, refused.json()["error"]), (400, "invalid"))
+        self.assertEqual(self.client.post(f"/news/v1/admin/posts/{post['id']}/pictures", {}, **rita).status_code, 400)
+        self.assertEqual(self.upload(rita, 99999, png()).status_code, 404)
+
+    def test_the_operator_page(self):
+        self.client.force_login(User.objects.get(email="rita@example.org"))
+        post = Post.objects.create(slug="op", title="Operator", summary="s")
+        answer = self.client.post(f"/operator/news/{post.pk}/picture/add/",
+                                  {"image": SimpleUploadedFile("a.png", png(), content_type="image/png"), "caption": "Hi", "cover": "on"})
+        self.assertEqual(answer.status_code, 302)
+        post.refresh_from_db()
+        self.assertIsNotNone(post.cover)
+        page = self.client.get(f"/operator/news/{post.pk}/").content.decode()
+        self.assertIn(f"![Hi](picture:{post.cover.pk})", page)
+        self.client.post(f"/operator/news/{post.pk}/picture/remove/", {"picture": post.cover.pk})
+        post.refresh_from_db()
+        self.assertIsNone(post.cover)
+        self.assertFalse(post.images.exists())

@@ -7,15 +7,29 @@ maintenance window or an event is taken off the lists once it is over, and
 stays readable at its own address. A pinned post comes first in every list
 while it is live.
 
-Version: 0.1.0
+A post has pictures (`PostImage`), uploaded by the staff and converted like
+the store's (store/pictures.py: a WebP master and WebP / AVIF variants, the
+upload itself never published). One of them can be its **cover** - on top
+of its page, in the feeds and beside a pinned post in the desktop's widget;
+any of them can stand in the text on a line of its own:
+
+    ![A caption](picture:12)
+
+Version: 0.2.0
 """
 
 from __future__ import annotations
 
+import secrets
+
 from django.conf import settings
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
+
+from ..store import pictures
 
 
 class PostQuerySet(models.QuerySet):
@@ -60,6 +74,8 @@ class Post(models.Model):
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True, db_index=True)
 
+    cover = models.ForeignKey("PostImage", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                              help_text="The picture on top of the post's page, in the feeds and beside a pinned post in the widget.")
     objects = PostQuerySet.as_manager()
 
     class Meta:
@@ -89,3 +105,44 @@ class Post(models.Model):
 
     def read_more_url(self) -> str:
         return self.link or settings.BASE_URL + self.get_absolute_url()
+
+
+def image_path(image: "PostImage", file_name: str) -> str:
+    return f"news/{secrets.token_hex(6)}.{file_name.rsplit('.', 1)[-1].lower()}"
+
+
+class PostImage(models.Model):
+    """A picture of a post: its cover, or one shown in its text."""
+
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="images")
+    image = models.ImageField(upload_to=image_path)
+    variants = models.JSONField(default=dict, blank=True, editable=False)   # store/pictures.py
+    caption = models.CharField(max_length=200, blank=True, help_text="Read out in place of the picture, and shown under it in the text.")
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return self.caption or f"picture {self.pk}"
+
+    def save(self, *args, **kwargs) -> None:
+        super().save(*args, **kwargs)
+        pictures.prepare(self, "image", "variants", pictures.PICTURE)
+
+    @property
+    def picture(self) -> pictures.Picture:
+        return pictures.Picture(self.image, self.variants)
+
+    @property
+    def markup(self) -> str:
+        """The line that puts it in the text."""
+        return f"![{self.caption}](picture:{self.pk})"
+
+
+@receiver(post_delete, sender=PostImage)
+def picture_files_removed(sender, instance: PostImage, **kwargs) -> None:
+    """A picture removed takes its file and its variants along."""
+    pictures.remove_files(instance.variants)
+    if instance.image:
+        instance.image.delete(save=False)

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load portal_pictures %}
 {% block title %}ULTRA OS News{% endblock %}
 {% block meta %}<link rel="alternate" type="application/atom+xml" title="ULTRA OS News" href="{% url 'news:atom' %}">{% endblock %}
 {% block content %}
@@ -12,7 +13,8 @@
     {% for key, name in categories %}<a class="badge {% if category == key %}bg-primary{% else %}bg-light text-dark{% endif %}" href="?category={{ key }}">{{ name }}</a>{% endfor %}
   </nav>
   {% for post in page %}
-  <article class="card mb-3" data-news="{{ post.slug }}"><div class="card-body">
+  <article class="card mb-3" data-news="{{ post.slug }}"><div class="card-body{% if post.cover %} news-with-cover{% endif %}">
+    {% if post.cover %}<a class="news-thumb" href="{{ post.get_absolute_url }}" tabindex="-1" aria-hidden="true">{% picture post.cover.picture "160px" alt="" %}</a>{% endif %}
     <div class="small text-secondary">{% if post.pinned %}<b>Pinned</b> · {% endif %}<span class="badge news-{{ post.category }}">{{ post.get_category_display }}</span> · {{ post.published_at|date:"j F Y" }}</div>
     <h2 class="h5 mt-2"><a href="{{ post.get_absolute_url }}">{{ post.title }}</a></h2>
     <p class="mb-0">{{ post.summary }}</p>

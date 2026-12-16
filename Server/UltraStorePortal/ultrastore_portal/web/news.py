@@ -1,23 +1,27 @@
 """ULTRA OS News on the web: the public list and a post's page, and the
 operator's pages where the staff write, publish and withdraw the posts
 (news/). Writing is the role's `news.post` (accounts/roles.py); every
-operator reads the list.
+operator reads the list. A post's pictures are added, made its cover and
+removed on its page (`operator_news_picture`).
 
+Version: 0.2.0 - a post's pictures: the cover on its page and in the list, the pictures in its text
 Version: 0.1.0
 """
 
 from __future__ import annotations
 
+from django import forms
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from ..news import services
-from ..news.models import Post
+from ..news.models import Post, PostImage
 from ..store.models import AuditEntry
-from .forms import NewsPostForm
+from .forms import NewsPostForm, check_image
 from .utils import may, operator_required, refuse_role
 
 
@@ -25,7 +29,7 @@ from .utils import may, operator_required, refuse_role
 
 def news_list(request):
     category = request.GET.get("category", "")
-    posts = Post.objects.live()
+    posts = Post.objects.live().select_related("cover")
     if category in dict(Post.CATEGORIES):
         posts = posts.filter(category=category)
     else:
@@ -38,7 +42,9 @@ def news_post(request, slug: str):
     post = get_object_or_404(Post, slug=slug)
     if not post.is_readable and not request.user.is_staff:
         raise Http404   # a draft or a scheduled post: only the staff see it ahead
-    return render(request, "news/post.html", {"post": post})
+    return render(request, "news/post.html", {
+        "post": post, "blocks": services.blocks(post),
+        "cover_url": services.picture_card(post.cover)["url"] if post.cover else ""})
 
 
 # ------------------------------------------------------------------ the operator's
@@ -63,7 +69,39 @@ def operator_news_edit(request, pk: int | None = None):
         else:
             messages.success(request, f"“{post.title}” is saved ({post.state}).")
         return redirect("operator:news")
-    return render(request, "operator/news_edit.html", {"form": form, "post": post if post.pk else None})
+    return render(request, "operator/news_edit.html", {
+        "form": form, "post": post if post.pk else None, "pictures": post.images.all() if post.pk else []})
+
+
+@require_POST
+@operator_required(to="news.post")
+def operator_news_picture(request, pk: int, action: str):
+    """A post's pictures: `add` (image, caption), `cover` and `remove`
+    (picture), `uncover`."""
+    post = get_object_or_404(Post, pk=pk)
+    if action == "add":
+        try:
+            upload = forms.ImageField().clean(request.FILES.get("image"))
+            check_image(upload)
+        except ValidationError as refused:
+            messages.error(request, " ".join(refused.messages))
+        else:
+            image = services.add_picture(post, upload, request.POST.get("caption", ""), request.user)
+            if "cover" in request.POST:
+                services.set_cover(post, image, request.user)
+            messages.success(request, f"The picture is added. In the text: {image.markup}")
+    elif action == "uncover":
+        services.set_cover(post, None, request.user)
+    elif action in ("cover", "remove"):
+        image = get_object_or_404(PostImage, pk=request.POST.get("picture") or 0, post=post)
+        if action == "cover":
+            services.set_cover(post, image, request.user)
+        else:
+            services.remove_picture(image, request.user)
+            messages.success(request, "The picture is removed.")
+    else:
+        raise Http404
+    return redirect("operator:news_edit", post.pk)
 
 
 @require_POST
