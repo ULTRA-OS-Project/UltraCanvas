@@ -123062,22 +123062,6 @@ running (the email covers that). The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
 
 ==============================================================================
-FILE: Docs/UltraFeedback/changelog.d/translated-in-every-language.md
-==============================================================================
-
-- **UltraFeedback speaks all 30 languages.** Its 151 texts had no
-  translation in any language. All are translated now, each language drafted
-  against its catalogues' own terms and read a second time by an
-  independent reader.
-- **The form's *About* row and the status *New* mean what they say.** Both
-  took the shared translation of those words, which means something else:
-  the row that asks which application a report concerns read *About this
-  program* (German *Über*, Hungarian *Névjegy*, Russian *О программе*), and
-  a report that has just come in carried the File menu's *New* (Russian
-  *Создать*). Each has an entry of its own now (German *Betrifft* and
-  *Neu*).
-
-==============================================================================
 FILE: Docs/UltraFeedbackAdmin/README.md
 ==============================================================================
 
@@ -123257,18 +123241,6 @@ here appears in UltraFeedback's form at its next start, without a new build.
 The quote and the stages of an inquiry
 beyond its status, new-item notifications on the desktop, saved filters,
 and a link from an item to a GitHub issue.
-
-==============================================================================
-FILE: Docs/UltraFeedbackAdmin/changelog.d/translated-in-every-language.md
-==============================================================================
-
-- **UltraFeedback Admin speaks all 30 languages.** Its 153 texts had no
-  translation in any language. All are translated now, each language drafted
-  against its catalogues' own terms and read a second time by an
-  independent reader.
-- **The product row is captioned for what it is.** *About* took the shared
-  translation *About this program*; it has the form's own entry now, and
-  the text that explains the form's list names it the same way.
 
 ==============================================================================
 FILE: Docs/UltraPassword/README.md
@@ -123610,12 +123582,6 @@ without the key. Image thumbnails are not
 encrypted. A program running as you can read the clipboard itself, so the
 encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
-
-==============================================================================
-FILE: Docs/UltraClipboard/changelog.d/translated-in-every-language.md
-==============================================================================
-
-- **The two texts that were English in every language are translated.**
 
 ==============================================================================
 FILE: Docs/UltraNotifications/README.md
@@ -124115,13 +124081,6 @@ It covers the refused lists, a folder mirror and an HTTP one with its 304,
 and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
 
 ==============================================================================
-FILE: Docs/FontFinder/changelog.d/translated-in-every-language.md
-==============================================================================
-
-- **19 texts that were English in 28 languages are translated** (German
-  had them): the file-information rows and the card settings.
-
-==============================================================================
 FILE: Docs/UltraCharMap/README.md
 ==============================================================================
 
@@ -124236,14 +124195,6 @@ default); it needs nothing beyond the core. Its text half - code points
 written as UTF-8, UTF-16 and HTML, and the *Find* box's forms read back - is
 the `UltraCharMapCore` library, tested headless by
 `Tests/UltraCharMapTests.cpp` (`ctest -R UltraCharMapTests`).
-
-==============================================================================
-FILE: Docs/UltraCharMap/changelog.d/translated-in-every-language.md
-==============================================================================
-
-- **UltraCharMap speaks all 30 languages.** Its 27 texts had no
-  translation in any language; all are translated now and read a second
-  time by an independent reader.
 
 ==============================================================================
 FILE: Docs/UltraToDo/README.md
@@ -124521,22 +124472,6 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
-
-==============================================================================
-FILE: Docs/UltraPaint/changelog.d/translated-in-every-language.md
-==============================================================================
-
-- **The two texts that were English in every language are translated.**
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/translated-in-every-language.md
-==============================================================================
-
-- **The speech bubble, spiral and wave options and 50 other texts are
-  translated** in all 30 languages; they were English in every one. Drafted
-  per language and read a second time by an independent reader, who looked
-  the tail kinds up in the source (*Swept*: curved along one edge to a
-  sharp point; *Flush*: one edge running straight on from the body).
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -126758,41 +126693,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/badges-suite-recent-translations.md
-==============================================================================
-
-- **A number on a bar's icon is no longer cut off.** The unread counts on
-  the mail and notification icons ran past the bar's edge once they were
-  wider than a round badge - "99+" showed as "99" and half a plus - while
-  the battery's "100" and the keyboard's "DEU" stayed inside, because only
-  those two had been told to. Every badge of every bar now widens towards
-  its icon's middle (`UltraCanvasToolbar::SetItemBadgeGrowInward`): the
-  mail, notification and USB counts and the taskbar's window counts too.
-- **The ULTRA OS app suite group lists eleven more applications.** UltraMail,
-  ChatCube, UltraViewer, UltraAuthenticator, UltraNotifications,
-  UltraPassword, SmartHome Center, UltraTexter (also where its program is
-  `Texter`), UltraAccount, UltraFeedback and the UltraCanvas demo join
-  UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
-  UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI, after them
-  and in that order. UltraFeedback Admin is not taken for UltraFeedback.
-- **Recent no longer repeats the suite's applications.** While the ULTRA OS
-  app suite group stands below *Recently used apps*, an application of the
-  suite started lately is left out of Recent - it stood twice, one row
-  apart - and its place goes to the application started before it, so
-  Recent still shows as many as *Recent shows* says. Where the suite's
-  group is not shown, Recent lists them as before.
-- **The desktop's own texts are translated in all 30 languages.** About 215
-  texts were English in every language but German (which lacked about 120):
-  the widget board and its cards - weather conditions, air quality, pollen,
-  share prices, the system monitor - the weather and network traffic panels,
-  the desktop layouts' names, and the Apps window's properties window, start
-  options and messages. Drafted per language against the catalogue's terms
-  and read a second time by an independent reader.
-- **German: the Apps window is *Apps-Fenster* everywhere.** Four of its
-  menu and message texts called it *Anwendungsfenster*, the word the desktop
-  also uses for any application's window.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
@@ -129842,18 +129742,6 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
-
-==============================================================================
-FILE: Docs/UltraPress/changelog.d/translated-in-every-language.md
-==============================================================================
-
-- **UltraPress speaks all 30 languages.** Its 255 texts had no translation
-  in any language, so the whole program was English everywhere. All are
-  translated now, each language drafted against its catalogues' own terms
-  and read a second time by an independent reader. The words the site
-  itself writes when a field is empty - *Send*, *Read more*, *default* -
-  stay English in the hints that name them, because that is what appears
-  on the page.
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/README.md
