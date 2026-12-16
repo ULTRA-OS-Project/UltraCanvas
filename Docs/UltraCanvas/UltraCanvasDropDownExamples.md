@@ -22,6 +22,7 @@
   - [Event Callbacks](#event-callbacks)
 - [Styles](#styles)
 - [Icons drawn in the text colour](#icons-drawn-in-the-text-colour)
+- [A list of pictures: each choice shown as itself](#a-list-of-pictures-each-choice-shown-as-itself)
 - [A font list: each font shown in itself](#a-font-list-each-font-shown-in-itself)
 - [Factory Functions](#factory-functions)
   - [CreateDropdown](#createdropdown)
@@ -96,6 +97,7 @@ struct DropdownItem {
     std::string text;          // Display text
     std::string value;         // Associated value
     std::string iconPath;      // Optional icon path
+    std::shared_ptr<UCImage> picture;   // Or a picture made in memory, drawn where the icon is
     std::string tooltip;       // Shown over the item in the open list (optional)
     std::string fontFamily;    // The row drawn in this font in the open list (optional)
     bool iconAsMask = false;   // The icon's shape in the item's text colour (a black line icon in the ink)
@@ -150,6 +152,8 @@ struct DropdownStyle {
     // Icon dimensions
     float iconSize = 16.0f;
     float iconPadding = 4.0f;
+    // The icon box's width; 0 for a square of iconSize
+    float iconWidth = 0.0f;
     // Every item's icon drawn as a mask in the item's text colour
     // (SetIconsAsMask sets it without a SetStyle)
     bool iconsAsMask = false;
@@ -157,6 +161,8 @@ struct DropdownStyle {
     // false: the button shows the selected item's icon alone (the list
     // still shows icon and text) - a compact, icon-only selector
     bool buttonShowsText = true;
+    // false: a row of the open list is its icon (or picture) alone
+    bool listShowsText = true;
 
     // Checkbox dimensions (for multi-select)
     float checkboxSize = 14.0f;
@@ -327,6 +333,35 @@ DropdownItem colourful("Treemap", "Treemap", "media/icons/view-treemap.svg");
 colourful.iconAsMask = true;                         // or per item
 view->AddItem(colourful);
 bool masked = view->GetIconsAsMask();
+```
+
+## A list of pictures: each choice shown as itself
+
+A choice that is better seen than named - a line with its arrowhead, a dash
+pattern, a colour run - can be an item's **picture**: an image made in
+memory (`UCImage::FromRgba` of a rendered sample) drawn where the icon is.
+`DropdownStyle::iconWidth` makes the icon box as wide as the sample needs
+(its height stays `iconSize`), `buttonShowsText = false` shows the picture
+alone on the button and `listShowsText = false` in the rows. The item's text
+still names it to a screen reader and to type-ahead, and its `tooltip` can
+say it to the pointer. A black-on-nothing picture drawn as a mask
+(`iconsAsMask`) follows the theme's ink.
+
+<!-- doc-check: std::vector<uint8_t> rgba; -->
+```cpp
+auto styles = CreateDropdown("line-style", 0, 0, 90, 24);
+DropdownStyle look = styles->GetStyle();
+look.iconWidth = 56;            // a 56 x 16 sample
+look.iconsAsMask = true;        // black samples, in the ink
+look.buttonShowsText = false;
+look.listShowsText = false;
+styles->SetStyle(look);
+styles->SetFollowTheme(true);   // the shape set by hand, the colours the theme's
+
+DropdownItem dashed("Dashed");
+dashed.picture = UCImage::FromRgba(rgba.data(), 112, 32);   // rendered at twice the box: sharp on a HiDPI screen
+dashed.tooltip = "Dashed";
+styles->AddItem(dashed);
 ```
 
 ## A font list: each font shown in itself

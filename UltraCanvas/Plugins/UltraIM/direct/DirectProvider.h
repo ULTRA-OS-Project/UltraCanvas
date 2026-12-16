@@ -11,6 +11,10 @@
 // The owner's profile picture goes the same way, to each contact: a sealed
 // "picture" body with a version and the bytes (at most 32 KiB), sent again
 // when it changes and to a contact added later; the relay never holds it.
+// A copy counts as sent once it has left (the relay took it, or the link
+// acknowledged it), and each message says which version its sender has
+// ("pv"): a contact that has an older one, or lost the file, asks for it
+// with a "picture-request" body and is sent it again.
 //
 // The identity's key vault opens by itself with the device key, or - as its
 // owner chooses (SetSignInProtection) - only with a password (the vault
@@ -20,6 +24,16 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.1.19 - the files that arrived (pictures, videos, documents and their previews) kept with the
+//                  data too (MediaPath: <data>/<provider>/media), moved there from the cache's media
+//                  folder at the first start, the messages' records with them (MoveMediaOutOfCache)
+// Version: 0.1.18 - the contacts and groups read again each time the relay's socket opens (RefreshContacts):
+//                  someone who added us while it was closed - at the start, before it was up - is not
+//                  missed; the profile pictures kept with the data, not in the cache (PicturePath,
+//                  MovePicturesOutOfCache); the phone number as the relay takes it (25 characters)
+// Version: 0.1.17 - the profile picture checked for: sent only once it has left, asked for again by a
+//                  contact whose copy is older or gone ("pv", "picture-request"); a request the relay
+//                  refuses is split, so one copy it will not take does not drop the others in it
 // Version: 0.1.16 - the profile picture: the owner's sent to every contact end to end (a "picture" body),
 //                  the contacts' kept and shown beside their names
 // Version: 0.1.15 - group revisions (relay 1.6): a record older than the newest applied is dropped,
@@ -46,7 +60,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-10-29
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -63,6 +77,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -252,6 +267,9 @@ private:
     struct Attempt {
         int64_t linkSentMs = 0;     // when the copy went on the data channel (0: not yet)
         bool    relayInFlight = false;
+        // After the relay refused a request this copy was in: 1 - posted with
+        // its recipient's copies only, 2 - posted alone.
+        int     relaySplit = 0;
     };
 
     // ---- helpers --------------------------------------------------------------
@@ -295,6 +313,10 @@ private:
     std::vector<uint8_t> KeyOf(const std::string& userId);
     UltraIMConversation EnsureDirectConversation(const std::string& userId);
     void RefreshGroups();
+    // The contacts as the relay has them: at sign-in, and again each time
+    // its socket opens - what it pushes (contact.added) while the socket is
+    // closed, or not open yet, is not sent a second time.
+    void RefreshContacts();
     // Stores the relay's record of a group, tells the listeners, and returns
     // the conversation as that record has it (empty when it says removed) -
     // what a request's callback reports, rather than a re-read of the store,
@@ -338,8 +360,25 @@ private:
     // ---- files ---------------------------------------------------------------------
     UltraIMResult SendMedia(const std::string& conversationId, const std::string& localPath, const std::string& caption,
                             UltraIMMessageType type, const UltraIMSendOptions& options);
-    // Where a file that arrived (or its preview picture) is kept.
+    // Where a file that arrived (or its preview picture) is kept: with the
+    // data (<data>/<provider>/media). The sender does not keep it for us and
+    // the relay keeps nothing once it is delivered, so the copy here is the
+    // only one - no cache, which is where it was until 0.1.19.
     std::string MediaPath(const std::string& fileId, const std::string& suffix) const;
+    // That older place - <cache>/<provider>/media - or an empty path when the
+    // host gave no cache directory (the files were with the data already).
+    std::filesystem::path LegacyMediaDir() const;
+    // Once, at the first start with 0.1.19: the files in the older place
+    // moved to the new one, and the messages that name them told.
+    void MoveMediaOutOfCache();
+    // Where a profile picture is kept - the owner's and the contacts': with
+    // the data (<data>/<provider>/pictures), not in the cache, which a
+    // cleaner may empty and which held them until 0.1.18.
+    std::string PicturePath(const std::string& name, const std::string& suffix) const;
+    bool IsPictureFile(const std::string& path) const;
+    // Once, at the first start with 0.1.18: the pictures still in the
+    // cache's media folder moved there, and their records with them.
+    void MovePicturesOutOfCache();
     // All parts here and the message known: the file is put together, the
     // message updated, and whoever waits for it told.
     void TryAssemble(const std::string& fileId);
@@ -351,15 +390,27 @@ private:
     void HandleEditBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     // ---- the profile picture: the owner's, sent to every contact as a
     // sealed "picture" body (the version, the bytes base64, none when it
-    // was removed); the contacts' kept in the media folder
+    // was removed); the contacts' kept in the pictures folder (PicturePath)
     // A copy of `path` becomes the owner's picture ("" removes it), with a
     // new version; false with `error` when it is no picture or too large.
     bool SetOwnPicture(const std::string& path, UltraIMResult& error);
     // The owner's picture to a contact that does not have this version yet
-    // (each contact's last version sent is remembered); to every contact.
-    void SharePictureWith(const std::string& userId);
+    // (each contact's last version that left is remembered, and one waiting
+    // in the outbox is not queued twice); to every contact.
+    void SharePictureWith(const std::string& userId, bool wake = true);
     void SharePicture();
     void HandlePictureBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // A copy of the picture has left for `recipient` (its outbox id names the
+    // version), or the relay would not take it (asked again next session).
+    void NotePictureLeft(const std::string& outboxId, const std::string& recipient);
+    void NotePictureRefused(const std::string& outboxId, const std::string& recipient);
+    // The version a contact says it has ("pv" on what it writes): one newer
+    // than ours, or ours with its file gone, is asked for - once a session.
+    void CheckContactPicture(const std::string& from, const std::string& theirVersion);
+    // A contact asks for the picture: sent again, at most once a minute.
+    void HandlePictureRequest(const Envelope& envelope);
+    // Whether a contact's picture is recorded but its file is not there.
+    bool ContactPictureMissing(const std::string& userId);
     // A contact's picture here ("" for none), and the paths filled in on
     // what goes to the host: a 1:1 conversation's, a message's sender's.
     std::string PictureOf(const std::string& userId);
@@ -377,12 +428,13 @@ private:
     bool RemoveLocally(const std::string& conversationId, const std::string& clientId);
     // Whether its sender deleted an arriving message before it got here.
     bool IsDeletedBeforeArrival(const UltraIMMessage& message);
-    // Whether a path is one of the files this provider keeps (MediaPath).
+    // Whether a path is one of the files this provider keeps (MediaPath, or
+    // the older place while a file is still there).
     bool IsMediaFile(const std::string& path) const;
 
     // ---- outgoing ---------------------------------------------------------------
     void QueueBody(const std::string& conversation, const std::vector<std::string>& recipients,
-                   const std::string& clientId, const std::string& bodyJson, int64_t timestampMs);
+                   const std::string& clientId, const std::string& bodyJson, int64_t timestampMs, bool wake = true);
     void SendReceipt(const std::string& to, const std::vector<std::string>& ids, const char* status);
     void Pump();                     // one pass over the outbox
     void PostToRelay(const std::vector<OutboxEntry>& copies);
@@ -461,6 +513,12 @@ private:
     };
     std::map<std::string, Upload> uploads_;                // file id -> its upload
     std::map<std::string, int>    downloadPercent_;        // file id -> the last percent reported
+    // The profile picture, this session (mutex_): the copies the relay would
+    // not take and the versions asked of contacts ("user|version"), and when
+    // each contact last asked for ours.
+    std::set<std::string>          pictureRefused_;
+    std::set<std::string>          pictureAsked_;
+    std::map<std::string, int64_t> pictureRequestedMs_;
 
     std::thread     worker_;
     std::condition_variable wake_;

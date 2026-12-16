@@ -2,6 +2,7 @@
 // Telegram provider - the TDLib requests it sends, built in one place (td_api
 // names and fields), so the tests can hand every one of them to a real TDLib
 // and have it say whether it parses.
+// Version: 0.1.10 - SendPhoto takes the picture's size (inputMessagePhoto's width and height)
 // Version: 0.1.9 - GetChatHistory: onlyLocal, what the database holds without the network
 // Version: 0.1.8 - the proxy TDLib connects through: AddProxy, DisableProxy, GetProxies, RemoveProxy;
 //                  SetNetworkAvailable
@@ -86,7 +87,9 @@ TdObject SendText(int64_t chatId, const std::string& text, int64_t replyToMessag
 // A file of ours (inputFileLocal) as a photo, a video or a document, with a
 // caption ("" for none). TDLib uploads it and reports the message as it
 // goes out and once it is sent, as for a text.
-TdObject SendPhoto(int64_t chatId, const std::string& localPath, const std::string& caption, int64_t replyToMessageId);
+// A photo's width and height in pixels, when known (0: left to Telegram).
+TdObject SendPhoto(int64_t chatId, const std::string& localPath, const std::string& caption, int64_t replyToMessageId,
+                   int width = 0, int height = 0);
 // A preview picture to send with a video or a document: a JPEG under 320
 // pixels a side; "" for none.
 struct Thumbnail {

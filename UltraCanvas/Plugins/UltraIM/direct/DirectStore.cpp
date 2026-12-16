@@ -1,9 +1,11 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.1.4 - RewriteAttachmentPaths
+// Version: 0.1.3 - HasOutbox
 // Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
 // Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
 // Version: 0.1.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "DirectStore.h"
@@ -597,6 +599,30 @@ std::vector<std::string> Store::UnreadIncoming(const std::string& conversationId
     return out;
 }
 
+int Store::RewriteAttachmentPaths(const std::function<std::string(const std::string& path)>& moved) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!moved || !UltraDb_Query(connection_, "SELECT seq, attachment FROM messages WHERE attachment <> ''", rows))
+        return 0;
+    int changed = 0;
+    for (const auto& r : rows) {
+        UltraIMAttachment a = AttachmentFromJson(r["attachment"].AsString());
+        bool differs = false;
+        for (std::string* path : {&a.localPath, &a.thumbnailPath}) {
+            if (path->empty()) continue;
+            const std::string now = moved(*path);
+            if (now.empty() || now == *path) continue;
+            *path = now;
+            differs = true;
+        }
+        if (!differs) continue;
+        if (UltraDb_Exec(connection_, "UPDATE messages SET attachment=? WHERE seq=?",
+                         {AttachmentToJson(a), r["seq"].AsInt64()}))
+            ++changed;
+    }
+    return changed;
+}
+
 // ---- outbox ------------------------------------------------------------------
 
 void Store::AddOutbox(const OutboxEntry& e) {
@@ -609,6 +635,15 @@ void Store::AddOutbox(const OutboxEntry& e) {
 void Store::RemoveOutbox(const std::string& clientId, const std::string& recipient) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDb_Exec(connection_, "DELETE FROM outbox WHERE client_id=? AND recipient=?", {clientId, recipient});
+}
+
+bool Store::HasOutbox(const std::string& idPrefix, const std::string& recipient) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    return UltraDb_Query(connection_,
+                         "SELECT 1 FROM outbox WHERE recipient=? AND substr(client_id, 1, ?)=? LIMIT 1",
+                         {recipient, static_cast<int64_t>(idPrefix.size()), idPrefix}, rows) &&
+           !rows.Empty();
 }
 
 std::vector<OutboxEntry> Store::Outbox(const std::string& recipient) {

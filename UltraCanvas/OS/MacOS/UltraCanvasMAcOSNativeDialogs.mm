@@ -1,11 +1,13 @@
 // OS/MacOS/UltraCanvasNativeDialogsMacOS.mm
 // macOS implementation of native OS dialogs using Cocoa/AppKit
 // Uses unified DialogType, DialogButtons, DialogResult from UltraCanvasModalDialog.h
+// Version: 2.1.0 - the Open, Save and folder panels take the application's look, light or dark
 // Version: 2.0.1 - bridge-cast void* NativeWindowHandle back to NSWindow*
-// Last Modified: 2026-07-20
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"
+#include "UltraCanvasTheme.h"
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
 
 #if defined(__APPLE__) && defined(__MACH__)
@@ -31,6 +33,18 @@ NSString* ToNSString(const std::string& str) {
 std::string FromNSString(NSString* nsStr) {
     if (!nsStr) return "";
     return std::string([nsStr UTF8String]);
+}
+
+// The system's panels in the application's look: AppKit draws Open and Save
+// light or dark by the system's setting, so a program that chose its own look
+// - a dark ArtCreator on a light desktop - opened a white Save panel. Each
+// panel is given the appearance the application has now.
+void MatchPanelToLook(NSWindow* panel) {
+    if (!panel) return;
+    if (@available(macOS 10.14, *)) {
+        NSAppearanceName name = UltraCanvasTheme::Current().dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua;
+        [panel setAppearance:[NSAppearance appearanceNamed:name]];
+    }
 }
 
 // Convert DialogType to NSAlertStyle
@@ -236,6 +250,7 @@ std::string UltraCanvasNativeDialogs::OpenFile(
 std::string UltraCanvasNativeDialogs::OpenFile(const FileDialogOptions& options) {
     @autoreleasepool {
         NSOpenPanel* panel = [NSOpenPanel openPanel];
+        MatchPanelToLook(panel);
 
         // Configure panel
         [panel setTitle:ToNSString(options.title.empty() ? "Open File" : options.title)];
@@ -305,6 +320,7 @@ std::vector<std::string> UltraCanvasNativeDialogs::OpenMultipleFiles(
 std::vector<std::string> UltraCanvasNativeDialogs::OpenMultipleFiles(const FileDialogOptions& options) {
     @autoreleasepool {
         NSOpenPanel* panel = [NSOpenPanel openPanel];
+        MatchPanelToLook(panel);
 
         // Configure panel
         [panel setTitle:ToNSString(options.title.empty() ? "Open Files" : options.title)];
@@ -371,6 +387,7 @@ std::string UltraCanvasNativeDialogs::SaveFile(
 std::string UltraCanvasNativeDialogs::SaveFile(const FileDialogOptions& options) {
     @autoreleasepool {
         NSSavePanel* panel = [NSSavePanel savePanel];
+        MatchPanelToLook(panel);
 
         // Configure panel
         [panel setTitle:ToNSString(options.title.empty() ? "Save File" : options.title)];
@@ -433,6 +450,7 @@ std::string UltraCanvasNativeDialogs::SelectFolder(
 
     @autoreleasepool {
         NSOpenPanel* panel = [NSOpenPanel openPanel];
+        MatchPanelToLook(panel);
 
         // Configure for folder selection
         [panel setTitle:ToNSString(title.empty() ? "Select Folder" : title)];

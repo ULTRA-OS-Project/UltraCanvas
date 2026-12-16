@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.18 - ABI 14: UltraIMSendOptions::picture (UltraIMPictureHandling)
 // Version: 0.1.17 - ABI 13: the owner's profile picture on UltraIMAccountProfile
 // Version: 0.1.16 - ABI 12: a group's description; blocking members
 // Version: 0.1.15 - ABI 11: public groups (FetchPublicGroups, JoinGroup, SetGroupPublic)
@@ -22,7 +23,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-11-16
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -487,9 +488,11 @@ protected:
 // blocking members (BlockGroupMember, UnblockGroupMember, FetchBlockedMembers).
 // Version 13 (2026-11): the owner's profile picture (UltraIMAccountProfile::
 // picturePath, pictureSupported, pictureChanged).
+// Version 14 (2026-12): how a picture may be treated on its way
+// (UltraIMSendOptions::picture, UltraIMPictureHandling).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 13;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 14;
 
 struct UltraIMPluginHost {
     int abiVersion;

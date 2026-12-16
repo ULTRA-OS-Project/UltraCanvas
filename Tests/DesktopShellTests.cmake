@@ -39,6 +39,11 @@ if(TARGET UltraCanvas)
         ${_DST_DIR}/DesktopShellTest.cpp
     )
     target_include_directories(DesktopShellTest PRIVATE ${_DST_INCLUDE_DIR})
+    if(WIN32)
+        # UltraCanvasWindowsPackage.h, internal and header-only: what kind of
+        # window a package's application shows (KindOfApplication).
+        target_include_directories(DesktopShellTest PRIVATE ${_DST_DIR}/../UltraCanvas/OS/MSWindows)
+    endif()
     target_compile_features(DesktopShellTest PRIVATE cxx_std_20)
     target_link_libraries(DesktopShellTest PRIVATE UltraCanvas)
     set_target_properties(DesktopShellTest PROPERTIES

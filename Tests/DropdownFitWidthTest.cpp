@@ -8,8 +8,9 @@
 //
 // Usage: DropdownFitWidthTest
 // Exit code is the number of failed checks.
+// Version: 1.1.0 - an item's picture from memory in a wide box (DropdownItem::picture, iconWidth)
 // Version: 1.0.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDropdown.h"
@@ -20,6 +21,7 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <vector>
 
 using namespace UltraCanvas;
 using namespace UltraCanvas::CSSLayout;
@@ -151,6 +153,67 @@ int main() {
         r.LayOut();
         std::printf("  (%.1f px at the first font, %.1f px at twice its size)\n", small, r.dropdown->GetWidth());
         Check(r.dropdown->GetWidth() > small + 10.f, "twice the font size widens the button");
+    }
+
+    std::printf("\n-- a picture from memory, in a wide box --\n");
+    {
+        // 112 x 32 pixels of red: a sample twice as fine as the 56 x 16 box
+        // it is shown in.
+        std::vector<uint8_t> red(112 * 32 * 4);
+        for (size_t k = 0; k < red.size(); k += 4) { red[k] = 220; red[k + 1] = 30; red[k + 2] = 30; red[k + 3] = 255; }
+        auto picture = UCImage::FromRgba(red.data(), 112, 32);
+        Check(picture != nullptr, "a picture made from pixels");
+
+        Row r(40);
+        DropdownStyle s = r.dropdown->GetStyle();
+        s.iconWidth = 56;
+        s.buttonShowsText = false;
+        s.listShowsText = false;
+        r.dropdown->SetStyle(s);
+        DropdownItem plain("Solid");
+        DropdownItem pictured("Dashed");
+        pictured.picture = picture;
+        Check(!plain.HasIcon() && pictured.HasIcon(), "an item with a picture has an icon, one without neither has");
+        r.dropdown->AddItem(pictured);
+        r.dropdown->AddItem(plain);
+        r.dropdown->SetSelectedIndex(0, false);
+        r.dropdown->SetFitWidthToItems(true);
+        r.LayOut();
+        const DropdownStyle& st = r.dropdown->GetStyle();
+        const float need = 56 + st.paddingLeft + st.arrowSize * 2 + 2;
+        Check(r.dropdown->GetWidth() >= need - 0.5f && r.dropdown->GetWidth() <= need + 4.f,
+              "the button is as wide as the picture's box, its text left out");
+
+        // Drawn: the picture's red in its box on the button, not a 16 px square of it.
+        std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(120, 30), nullptr);
+        ctx->Clear(Color(255, 255, 255, 255));
+        r.dropdown->Render(ctx.get(), Rect2Df(0, 0, 120, 30));
+        UCPixmap shot;
+        if (shot.Init(120, 30)) {
+            ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
+            shot.MarkDirty();
+            auto isRed = [&shot](int x, int y) {
+                const uint32_t p = shot.GetPixel(x, y);
+                return ((p >> 16) & 0xFF) > 180 && ((p >> 8) & 0xFF) < 90 && (p & 0xFF) < 90;
+            };
+            const int left = static_cast<int>((r.dropdown->GetWidth() - (st.arrowSize * 2 + 2) - 56) / 2);
+            Check(isRed(left + 4, 13) && isRed(left + 51, 13), "the picture fills its 56 px box on the button");
+            Check(!isRed(left + 28, 2), "and is 16 px high in it");
+        }
+
+        // As a mask it is the text colour's, not its own.
+        r.dropdown->SetIconsAsMask(true);
+        ctx->Clear(Color(255, 255, 255, 255));
+        r.dropdown->Render(ctx.get(), Rect2Df(0, 0, 120, 30));
+        if (shot.Init(120, 30)) {
+            ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
+            shot.MarkDirty();
+            const int left = static_cast<int>((r.dropdown->GetWidth() - (st.arrowSize * 2 + 2) - 56) / 2);
+            const uint32_t p = shot.GetPixel(left + 28, 13);
+            const Color ink = st.normalTextColor;
+            Check(static_cast<int>((p >> 16) & 0xFF) == ink.r && static_cast<int>((p >> 8) & 0xFF) == ink.g &&
+                  static_cast<int>(p & 0xFF) == ink.b, "as a mask the picture is drawn in the text colour");
+        }
     }
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);

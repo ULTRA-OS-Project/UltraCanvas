@@ -65,12 +65,23 @@ a back arrow. Building, packaging and what is not there yet:
    its left (the ChatCube logo until you set one) - changes your
    picture, name, e-mail address and phone number, and how signing in is
    protected. *Choose a picture* opens a picture, the crop window places it
-   in the circle (drag it, zoom with the slider or the wheel), and *Save
-   profile* sends it to all your contacts, end to end encrypted like a
-   message - your relay never sees it. A contact you add later gets it too;
+   in the circle (drag it, zoom with the slider or the wheel), and *Use this
+   picture* saves it at once - no *Save profile* needed, that button is for
+   the fields under the picture - and sends it to all your contacts, end to
+   end encrypted like a message: your relay never sees it. A contact you add later gets it too;
    *Remove* takes it away again everywhere. Your contacts' pictures appear
    in your chat list, at the head of the chat and beside their messages in
-   a group.
+   a group. A picture that did not reach someone is checked for: each
+   message says which picture its sender has, and a ChatCube that has an
+   older one - or lost its file - asks for it and is sent it again. The
+   picture is kept also when your relay is out of reach or refuses the
+   e-mail address or phone number saved with it: the window then says so.
+   The pictures - yours and your contacts' - are kept with ChatCube's data
+   (`direct/pictures` in the data folder), not in its cache, so emptying the
+   cache does not take them, and so are the photos, videos and files your
+   ChatCube contacts sent you (`direct/media`): nobody else keeps a copy; in a group, someone's messages show the picture
+   they have now. The phone number is taken as the relay takes it: `+`, the
+   country code, 7 to 15 digits, 24 characters after the `+` at most.
    Changing the protection asks for what protects it now (the current
    password, the code UltraAuthenticator shows); a new authenticator is a QR
    code - UltraAuthenticator's *Add account* scans it from the screen, a
@@ -134,7 +145,8 @@ a back arrow. Building, packaging and what is not there yet:
    of its chats (*3 new messages · 2 chats*; *No new messages* otherwise),
    and while one of those messages is less than half an hour old the figures
    blink - so a messenger the list leaves out still shows when something
-   came. The arrow at the end of the row opens its menu: *Open the newest
+   came. A click on those figures switches to that messenger as a click on
+   its name does. The arrow at the end of the row opens its menu: *Open the newest
    unread chat*, *Sign out*, and for Matrix the room keys. With every
    messenger connected the button goes. A session that ended elsewhere says
    so in the status line, and the messenger is back in the menu to sign in
@@ -242,7 +254,16 @@ a back arrow. Building, packaging and what is not there yet:
    else, the open chat does) - each with a × to take it out again;
    Enter or the send button sends them to the open chat (every network but
    IRC; Mastodon takes pictures, videos and sound only), with what you typed as
-   the caption of the first picture or video. A photo shows as its picture,
+   the caption of the first picture or video. A picture goes as an
+   optimized copy - a JPEG of at most 2560 pixels a side, so a camera's 14 MB
+   picture is less than 1 MB and arrives in a moment; your own file is never
+   changed, and a picture the copy would not make smaller goes as it is.
+   *Settings > Handling > Transfer images* has it asked each time instead
+   (with the size of the original and of the copy, and *Send optimized*,
+   *Send original*, *Cancel*), or always sends the original file. To Telegram
+   the original goes as a file, since Telegram compresses every photo again;
+   and should Telegram not take an optimized picture as a photo, it goes as a
+   file by itself, shown with its picture all the same. A photo shows as its picture,
    a video as its preview under a play mark with its length, a file as its
    name and size - an SVG drawing, which goes as a file, with its picture
    over them, as a photo; a click on a picture opens it full size, on a
@@ -355,6 +376,9 @@ a back arrow. Building, packaging and what is not there yet:
    "(3) ChatCube" - everywhere). Nothing is announced during a call (one
    ringing too) - the count goes up quietly - nor for a muted chat, whose
    messages are not counted on the taskbar or in the title either.
+   *Handling > Transfer images*: whether a picture is sent as an optimized
+   copy without asking (the default), after asking with both sizes shown, or
+   always as the original file.
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
