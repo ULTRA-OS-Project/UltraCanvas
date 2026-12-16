@@ -635,6 +635,7 @@
   "device kind|Watch": "Watch",
   "Devices": "Devices",
   "Dimensions (bitmaps)": "Dimensions (bitmaps)",
+  "Dimensions {0} × {1} pixels": "Dimensions {0} × {1} pixels",
   "Discard": "Discard",
   "Dismiss": "Dismiss",
   "Dismiss all from {0} ({1})": "Dismiss all from {0} ({1})",

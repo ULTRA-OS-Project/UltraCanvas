@@ -879,6 +879,7 @@
   "Device": "Aygıt",
   "Devices": "Aygıtlar",
   "Dimensions (bitmaps)": "Boyutlar (bit eşlemler)",
+  "Dimensions {0} × {1} pixels": "Boyutlar {0} × {1} piksel",
   "Discard": "Vazgeç",
   "Dismiss": "Kapat",
   "Dismiss all from {0} ({1})": "{0} kaynağından tümünü kapat ({1})",

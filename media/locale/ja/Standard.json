@@ -866,6 +866,7 @@
   "Device": "デバイス",
   "Devices": "デバイス",
   "Dimensions (bitmaps)": "大きさ (ビットマップ)",
+  "Dimensions {0} × {1} pixels": "大きさ {0} × {1} ピクセル",
   "Discard": "破棄",
   "Dismiss": "閉じる",
   "Dismiss all from {0} ({1})": "{0} からのすべてを閉じる ({1})",

@@ -879,6 +879,7 @@
   "Device": "Apparaat",
   "Devices": "Apparaten",
   "Dimensions (bitmaps)": "Afmetingen (bitmaps)",
+  "Dimensions {0} × {1} pixels": "Afmetingen {0} × {1} pixels",
   "Discard": "Verwerpen",
   "Dismiss": "Negeren",
   "Dismiss all from {0} ({1})": "Alles van {0} negeren ({1})",

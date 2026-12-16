@@ -879,6 +879,7 @@
   "Device": "Laite",
   "Devices": "Laitteet",
   "Dimensions (bitmaps)": "Mitat (bittikartat)",
+  "Dimensions {0} × {1} pixels": "Mitat {0} × {1} pikseliä",
   "Discard": "Hylkää",
   "Dismiss": "Hylkää",
   "Dismiss all from {0} ({1})": "Hylkää kaikki lähettäjältä {0} ({1})",

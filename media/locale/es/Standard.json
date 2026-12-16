@@ -879,6 +879,7 @@
   "Device": "Dispositivo",
   "Devices": "Dispositivos",
   "Dimensions (bitmaps)": "Dimensiones (mapas de bits)",
+  "Dimensions {0} × {1} pixels": "Dimensiones {0} × {1} píxeles",
   "Discard": "Descartar",
   "Dismiss": "Descartar",
   "Dismiss all from {0} ({1})": "Descartar todo de {0} ({1})",

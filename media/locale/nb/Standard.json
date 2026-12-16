@@ -879,6 +879,7 @@
   "Device": "Enhet",
   "Devices": "Enheter",
   "Dimensions (bitmaps)": "Dimensjoner (punktgrafikk)",
+  "Dimensions {0} × {1} pixels": "Dimensjoner {0} × {1} piksler",
   "Discard": "Forkast",
   "Dismiss": "Avvis",
   "Dismiss all from {0} ({1})": "Avvis alle fra {0} ({1})",

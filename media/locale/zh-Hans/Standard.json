@@ -866,6 +866,7 @@
   "Device": "设备",
   "Devices": "设备",
   "Dimensions (bitmaps)": "尺寸（位图）",
+  "Dimensions {0} × {1} pixels": "尺寸 {0} × {1} 像素",
   "Discard": "放弃",
   "Dismiss": "忽略",
   "Dismiss all from {0} ({1})": "忽略来自 {0} 的全部 ({1})",

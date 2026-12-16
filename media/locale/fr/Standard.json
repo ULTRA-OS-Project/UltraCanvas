@@ -879,6 +879,7 @@
   "Device": "Périphérique",
   "Devices": "Périphériques",
   "Dimensions (bitmaps)": "Dimensions (images matricielles)",
+  "Dimensions {0} × {1} pixels": "Dimensions {0} × {1} pixels",
   "Discard": "Abandonner",
   "Dismiss": "Ignorer",
   "Dismiss all from {0} ({1})": "Ignorer tout de {0} ({1})",

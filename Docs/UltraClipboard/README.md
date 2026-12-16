@@ -30,8 +30,9 @@ listed in the settings are left out.
 **The list.** Pinned entries come first, then Today, Yesterday and Earlier.
 Every row has a thumbnail by kind (the picture itself for an image, the
 colour for a colour, a sheet with a `+n` badge for several files), the title,
-a line on what it is and which program it came from, when at the right end
-of that line, and four buttons:
+a line on what it is (for an image its dimensions in pixels and its size,
+*Dimensions 1200 × 730 pixels · 147 KB*), when at the right end of that line,
+and four buttons:
 
 | Button | Key | |
 |---|---|---|

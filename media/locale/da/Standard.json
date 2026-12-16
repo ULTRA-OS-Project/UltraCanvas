@@ -879,6 +879,7 @@
   "Device": "Enhed",
   "Devices": "Enheder",
   "Dimensions (bitmaps)": "Dimensioner (bitmaps)",
+  "Dimensions {0} × {1} pixels": "Dimensioner {0} × {1} pixels",
   "Discard": "Kassér",
   "Dismiss": "Afvis",
   "Dismiss all from {0} ({1})": "Afvis alle fra {0} ({1})",

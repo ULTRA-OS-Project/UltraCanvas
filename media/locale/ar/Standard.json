@@ -931,6 +931,7 @@
   "Device": "الجهاز",
   "Devices": "الأجهزة",
   "Dimensions (bitmaps)": "الأبعاد (الصور النقطية)",
+  "Dimensions {0} × {1} pixels": "الأبعاد {0} × {1} بكسل",
   "Discard": "تجاهل التغييرات",
   "Dismiss": "تجاهل",
   "Dismiss all from {0} ({1})": "تجاهل الكل من {0} ({1})",

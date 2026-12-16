@@ -866,6 +866,7 @@
   "Device": "장치",
   "Devices": "장치",
   "Dimensions (bitmaps)": "크기(비트맵)",
+  "Dimensions {0} × {1} pixels": "크기 {0} × {1} 픽셀",
   "Discard": "버리기",
   "Dismiss": "닫기",
   "Dismiss all from {0} ({1})": "{0}의 모든 항목 닫기 ({1})",

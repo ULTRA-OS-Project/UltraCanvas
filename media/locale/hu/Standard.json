@@ -879,6 +879,7 @@
   "Device": "Eszköz",
   "Devices": "Eszközök",
   "Dimensions (bitmaps)": "Méretek (bitképek)",
+  "Dimensions {0} × {1} pixels": "Méret: {0} × {1} képpont",
   "Discard": "Elvetés",
   "Dismiss": "Elvetés",
   "Dismiss all from {0} ({1})": "Összes elvetése tőle: {0} ({1})",

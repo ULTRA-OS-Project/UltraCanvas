@@ -866,6 +866,7 @@
   "Device": "อุปกรณ์",
   "Devices": "อุปกรณ์",
   "Dimensions (bitmaps)": "ขนาดภาพ (บิตแมป)",
+  "Dimensions {0} × {1} pixels": "ขนาด {0} × {1} พิกเซล",
   "Discard": "ละทิ้ง",
   "Dismiss": "ปิด",
   "Dismiss all from {0} ({1})": "ปิดทั้งหมดจาก {0} ({1})",

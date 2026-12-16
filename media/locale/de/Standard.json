@@ -879,6 +879,7 @@
   "Device": "Gerät",
   "Devices": "Geräte",
   "Dimensions (bitmaps)": "Abmessungen (Rasterbilder)",
+  "Dimensions {0} × {1} pixels": "Abmessungen {0} × {1} Pixel",
   "Discard": "Verwerfen",
   "Dismiss": "Verwerfen",
   "Dismiss all from {0} ({1})": "Alle von {0} verwerfen ({1})",

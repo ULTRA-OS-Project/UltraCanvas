@@ -892,6 +892,7 @@
   "Device": "Zařízení",
   "Devices": "Zařízení",
   "Dimensions (bitmaps)": "Rozměry (bitmapy)",
+  "Dimensions {0} × {1} pixels": "Rozměry {0} × {1} pixelů",
   "Discard": "Zahodit",
   "Dismiss": "Zavřít",
   "Dismiss all from {0} ({1})": "Zavřít vše od {0} ({1})",
