@@ -63,7 +63,10 @@ mkdir -p "$DIST_DIR"
 # output to the build root (CMAKE_RUNTIME_OUTPUT_DIRECTORY), not build/bin.
 #
 # Test and diagnostic binaries (UltraNetTests, UltraNetApiStatus, *Test(s),
-# ultraai_test_*, ConsoleCompanionTest's probe and its .com) must NOT ship: they are unsigned dev tools that open sockets
+# ultraai_test_*, ConsoleCompanionTest's probe and its .com, and the test
+# programs not named *Test - UltraRtcApiStatus, SystemPowerProbe,
+# UltraDatabaseExitClose, VectorExportFixtures, ultraai_fake_engine, all
+# in the 0.9.711 package) must NOT ship: they are unsigned dev tools that open sockets
 # and load plug-in DLLs, which behaviour-based AV heuristics flag — AVG's
 # Verhaltensschutz quarantined UltraNetApiStatus.exe from the 0.3.50 package
 # as IDP.Generic. End users have no use for them anyway.
@@ -78,7 +81,9 @@ for exe in ./build/*.exe ./build/bin/*.exe ./build/*.com ./build/bin/*.com; do
     [ -e "$exe" ] || continue
     case "$(basename "$exe")" in
         *Test.exe|*Tests.exe|*Test.com|*Tests.com|ultraai_test_*.exe|UltraNetApiStatus.exe|\
-        ConsoleCompanionProbe.exe|ConsoleCompanionProbe.com)
+        ConsoleCompanionProbe.exe|ConsoleCompanionProbe.com|\
+        UltraRtcApiStatus.exe|SystemPowerProbe.exe|UltraDatabaseExitClose.exe|\
+        VectorExportFixtures.exe|ultraai_fake_engine.exe)
             echo "  Skipping test/diagnostic binary: $(basename "$exe")"
             continue ;;
         # UltraFIBU is out of the package for the moment (BUILD_ULTRAFIBU is
@@ -94,6 +99,19 @@ for exe in ./build/*.exe ./build/bin/*.exe ./build/*.com ./build/bin/*.com; do
         ultrastoreadmin.exe|ultrastoreadmin.com|UltraFeedbackAdmin.exe|UltraFeedbackAdmin.com|\
         ultraai-serveradmin.exe|ultraai-serveradmin.com)
             echo "  Skipping (admin tool, never distributed): $(basename "$exe")"
+            continue ;;
+        # The team's working tools, built with the standard build (CI
+        # compiles them) but of no use to a user:
+        #   ultrastore-web           the web store's pages over a publish
+        #                            folder, to look at a publish before it
+        #                            goes out - the store team's
+        #   ultralocalisation-draft  drafts a translation catalogue with
+        #                            UltraAI (scripts/translate_catalogue.py)
+        #   chatcube-peer            a second ChatCube Direct identity, for
+        #                            trying the app without a second person
+        ultrastore-web.exe|ultrastore-web.com|ultralocalisation-draft.exe|\
+        ultralocalisation-draft.com|chatcube-peer.exe|chatcube-peer.com)
+            echo "  Skipping (team tool, never distributed): $(basename "$exe")"
             continue ;;
     esac
     cp "$exe" "$DIST_DIR/"

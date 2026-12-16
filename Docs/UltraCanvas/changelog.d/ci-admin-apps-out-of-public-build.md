@@ -7,3 +7,11 @@
   `admin`; the gate refuses a release dispatch that names it, and
   `package-win.sh` skips their programs by name whatever the build tree
   holds. UltraDBAdmin, a product for users, stays in the standard build.
+- **The Windows package no longer carries test programs and team tools.**
+  The 0.9.711 package held, besides the admin tools, five test programs the
+  `*Test` filter did not catch (UltraRtcApiStatus, SystemPowerProbe,
+  UltraDatabaseExitClose, VectorExportFixtures, ultraai_fake_engine) and
+  three of the team's working tools (ultrastore-web, the publish preview;
+  ultralocalisation-draft, the translation drafter; chatcube-peer, a second
+  ChatCube identity for testing). `package-win.sh` skips them by name; CI
+  still builds the team tools on every row.
