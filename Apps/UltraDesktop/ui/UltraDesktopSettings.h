@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.30.0 - widget kind "ultranews": ULTRA OS News, on the first board
 // Version: 0.29.0 - toolOrder, toolUses: the organiser's tools ordered by how often they are used
 // Version: 0.28.0 - DesktopWidget::x, y, width, height: a widget card moved and sized by hand
 // Version: 0.27.0 - the Apps window: hiddenApps, addedApps, appStartOptions
@@ -77,12 +78,15 @@ struct Sticker {
 };
 
 // One card on the widget board. `kind` is "weather", "news", "stocks",
-// "clock", "system" (the system monitor) or "air" (air quality at the
-// weather's place); a news card reads `feed`, a stocks card shows `symbols`.
+// "clock", "system" (the system monitor), "air" (air quality at the
+// weather's place) or "ultranews" (ULTRA OS News, the project's own posts
+// from the store's server); a news card reads `feed`, a stocks card shows
+// `symbols`, an ULTRA OS News card reads `feed` when it names one and
+// kUltraNewsUrl when it does not.
 struct DesktopWidget {
     std::string id;                    // stable across sessions; the card's element id derives from it
     std::string kind;
-    std::string feed;                  // news: the RSS or Atom address
+    std::string feed;                  // news: the RSS or Atom address; ultranews: another server's, or ""
     std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"
     // Where the card was dragged to on the board, from the board's top-left;
     // negative = not placed by hand: the card follows the others in rows.

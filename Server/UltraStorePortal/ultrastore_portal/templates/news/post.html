@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load portal_pictures %}
+{% block title %}{{ post.title }} - ULTRA OS News{% endblock %}
+{% block meta %}{% if post.cover %}<meta property="og:image" content="{{ cover_url }}">{% endif %}{% endblock %}
+{% block content %}
+<article class="prose mx-auto">
+  <p class="small text-secondary mb-1"><a href="{% url 'news:list' %}">ULTRA OS News</a> · <span class="badge news-{{ post.category }}">{{ post.get_category_display }}</span>
+    {% if post.published_at %} · {{ post.published_at|date:"j F Y" }}{% endif %}</p>
+  {% if post.state != "live" and post.state != "ended" %}<div class="alert alert-warning">Not public yet: {{ post.state }}. Only the operator's staff see this page.</div>{% endif %}
+  <h1>{{ post.title }}</h1>
+  {% if post.cover %}<figure class="news-cover">{% picture post.cover.picture "(min-width: 820px) 760px, 100vw" alt=post.cover.caption lazy=False %}</figure>{% endif %}
+  <p class="lead">{{ post.summary }}</p>
+  {% for block in blocks %}
+    {% if block.kind == "picture" %}
+    <figure class="news-picture">
+      <a {% zoom block.image.picture %}>{% picture block.image.picture "(min-width: 820px) 760px, 100vw" alt=block.caption %}</a>
+      {% if block.caption %}<figcaption>{{ block.caption }}</figcaption>{% endif %}
+    </figure>
+    {% else %}{{ block.text|linebreaks }}{% endif %}
+  {% endfor %}
+  {% if post.link %}<p><a class="btn btn-primary" href="{{ post.link }}" rel="noopener">Read more</a></p>{% endif %}
+</article>
+{% endblock %}
