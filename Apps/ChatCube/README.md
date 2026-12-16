@@ -151,7 +151,10 @@ pages, and a page replaces the list.
    Escape or its close button puts it away before. A connected messenger
    leaves the menu and has a row above the chat list instead - and ChatCube's
    own chats have one too from then on. The chats of all your messengers
-   are in the one list; a row's logo and name are a switch that narrows it:
+   are in the one list, each with its messenger's logo on a small disc at
+   the lower left of its picture (the person's presence has the right), and
+   the open chat has it before its name at the top; a messenger row's logo
+   and name are a switch that narrows the list:
    switch *Telegram* on and the list shows the Telegram chats only, switch
    *Matrix* on as well and it shows both, switch them off again for every
    chat. Beside the name the row says how many messages are new in how many
@@ -230,7 +233,14 @@ pages, and a page replaces the list.
    Add `#channel` to join a channel or a nickname for a private chat; the
    network's own conversation shows its notices and takes IRC commands.
    IRC has no files - share a link.
-5. The icons beside the message field are its features: the paperclip,
+5. What you write stays with its chat: open another chat and the field
+   empties, the chat you left says **Draft:** and the first words in the
+   list, and opening it again gives back the words, the reply you were
+   writing and the files waiting in the strip. An edit you leave unfinished
+   is given up, and the words it took the field from are the draft. Drafts
+   last until ChatCube is closed.
+
+   The icons beside the message field are its features: the paperclip,
    smileys & stickers, a screenshot, a location, a voice and a video
    message. Some are in the field's row, the rest behind the **+** at its
    left, which opens a menu of them (the + is not shown while nothing is

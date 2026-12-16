@@ -50,7 +50,8 @@
     "{0} KB",
     "{0} MB",
     "{0}: {1}",
-    "{n} byte"
+    "{n} byte",
+    "{n} file"
   ],
   "\"typing…\" shows under the name in the conversation's header, for a few seconds after the other side's last key.": "\"typing…\" shows under the name in the conversation's header, for a few seconds after the other side's last key.",
   "(muted)": "(muted)",
@@ -67,6 +68,7 @@
   "`{0}`\n\nOriginal: {1}\n\nOptimized: {2} - a JPEG of {3} x {4} pixels": "`{0}`\n\nOriginal: {1}\n\nOptimized: {2} - a JPEG of {3} x {4} pixels",
   "A change here shows at once, in every ChatCube window. Under System, ChatCube turns light or dark with the computer: its own light or dark mode, and the Look page of UOS-Settings over it.": "A change here shows at once, in every ChatCube window. Under System, ChatCube turns light or dark with the computer: its own light or dark mode, and the Look page of UOS-Settings over it.",
   "A change is used from the next sign-in - the next start of ChatCube. Empty: the relay this computer used last, or, when there was none, the local network only.": "A change is used from the next sign-in - the next start of ChatCube. Empty: the relay this computer used last, or, when there was none, the local network only.",
+  "A chat on {0}": "A chat on {0}",
   "A code from UltraAuthenticator": "A code from UltraAuthenticator",
   "A file: {0}": "A file: {0}",
   "A folder cannot be sent - drop the files in it.": "A folder cannot be sent - drop the files in it.",
@@ -223,6 +225,7 @@
   "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.": "Display - which feature icons are beside the message field and which behind its + button, and the magnification glass for a screenshot's area.",
   "do not disturb": "do not disturb",
   "Download the file": "Download the file",
+  "Draft:": "Draft:",
   "Drop the files on a chat, or open one first.": "Drop the files on a chat, or open one first.",
   "E-mail address": "E-mail address",
   "E-mail address, to recover your account": "E-mail address, to recover your account",

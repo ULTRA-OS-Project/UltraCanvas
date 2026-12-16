@@ -119,6 +119,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.35 - drafts_: what a chat had in its composer (words, a reply, files waiting) kept while
+//                   another is open, and back when it is opened again; textBeforeEdit_; the chat's
+//                   network beside its name (headerNetwork_)
 // Version: 0.3.34 - signInWidths_: the sign-in page's widths as built, for fitting it to a phone
 // Version: 0.3.33 - the phone layout: the compact list's pages (Chats, Me, New chat, Messengers), the
 //                   banner, a search of the chats, the conversation's search behind a button, the
@@ -569,6 +572,21 @@ private:
     void ClearComposerMode();
     void UpdateComposerBar();
 
+    // ---- drafts ------------------------------------------------------------------
+    // What the open chat has in its composer - the words, a reply under way,
+    // the files waiting - goes with it when another chat is opened
+    // (StashDraft), and comes back when it is opened again (RestoreDraft);
+    // its row says "Draft:" meanwhile. A chat that goes takes its draft
+    // with it (DropDraft). An edit under way is given up; the words it took
+    // the field from are the draft.
+    void StashDraft();
+    void RestoreDraft(const std::string& conversationId);
+    void DropDraft(const std::string& conversationId);
+    // The field's words set by ChatCube, not typed: no "typing" told for them.
+    void SetComposerText(const std::string& text);
+    // The networks' icons and names for the chat list's marks, and the header's.
+    void UpdateNetworkMarks();
+
     // ---- search ------------------------------------------------------------------
     // The field over the chat: what is typed searches the conversation's
     // history (the provider's search, else the history fetched and
@@ -981,6 +999,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasImageElement> headerPhoto_; // or their picture, when there is one
     std::string headerPhotoPath_;                                       // what headerPhoto_ shows
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     title_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    headerNetwork_;  // the chat's network, left of its name
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     subtitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    voiceCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    videoCall_;
@@ -1088,6 +1107,15 @@ private:
     std::string pausedVoice_;           // the one paused in voicePlayer_, to go on with
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> attachmentStrip_;
     std::vector<StagedAttachment>                      staged_;
+    // A chat's composer while another is open (StashDraft).
+    struct Draft {
+        std::string text;
+        UltraIMMessage replyTo;
+        std::vector<StagedAttachment> staged;   // their tiles out of the strip
+    };
+    std::map<std::string, Draft>                       drafts_;         // by conversation id
+    std::string textBeforeEdit_;        // the field's words an edit took the place of
+    bool settingComposerText_ = false;  // SetComposerText at work
     int                                                stagedCount_ = 0;   // ids for the tiles
     UltraCanvas::UltraCanvasMediaViewerWindow          viewer_;         // a picture or a video, full size
     std::shared_ptr<UltraCanvas::UltraCanvasMenu>      messageMenu_;    // a message's right-click menu

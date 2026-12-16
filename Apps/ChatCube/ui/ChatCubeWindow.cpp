@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.32 - a chat keeps what its composer held (the words, a reply, the files waiting) while
+//                   another is open, its row saying "Draft:"; an edit gives the words back when it
+//                   ends; the chat's network beside its name, and on each row of a mixed list
 // Version: 0.3.31 - the sign-in page fits a phone's width, and says "this device" on a phone or tablet
 // Version: 0.3.30 - the phone layout: the compact list's pages (Chats with a bar, the banner and a
 //                   search of the chats; Me; New chat; Messengers), the conversation's search behind
@@ -96,7 +99,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -176,6 +179,7 @@ constexpr bool  kMobileDevice = true;
 constexpr bool  kMobileDevice = false;
 #endif
 constexpr int   kSignInMargin = 12;     // the sign-in card off a phone's edges
+constexpr int   kHeaderNetwork = 18;    // the chat's network's icon, before its name
 constexpr int   kListRow = 64;          // a chat's row in the list side by side ...
 constexpr int   kPhoneListRow = 72;     // ... and in the compact list, a finger's
 constexpr int   kPhoneButton = 40;      // the compact bars' round buttons
@@ -1052,6 +1056,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     sidebar->AddChild(publicBox_);
 
     conversations_ = std::make_shared<ConversationListModel>();
+    UpdateNetworkMarks();
     conversationList_ = std::make_shared<UltraCanvasListView>("cc-conversations", 0, 0, kSidebarWidth - 16, 300);
     conversationList_->SetModel(conversations_);
     conversationList_->SetDelegate(std::make_shared<ConversationDelegate>());
@@ -1290,9 +1295,27 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     auto titles = std::make_shared<UltraCanvasContainer>("cc-header-titles");
     titles->layout.SetFlexColumn().SetFlexGap(1);
     titles->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    // The name, after the icon of the network the chat is on (UpdateHeader).
+    auto titleLine = MakeRow("cc-title-line", 6);
+    titleLine->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    headerNetwork_ = MakeIconButton("cc-header-network", "group", "", kHeaderNetwork, false, true);
+    headerNetwork_->size.height = CSSLayout::Dimension::Px(kHeaderNetwork);
+    headerNetwork_->SetIconSize(kHeaderNetwork - 4, kHeaderNetwork - 4);
+    // A mark, not a button: the same under the pointer.
+    OnLook(headerNetwork_, [](UltraCanvasButton& b) {
+        ButtonStyle st = b.GetStyle();
+        st.cornerRadius = 0.0f;
+        st.normalColor = st.hoverColor = st.pressedColor = Colors::Transparent;
+        st.normalTextColor = st.hoverTextColor = st.pressedTextColor = L().inkMuted;
+        b.SetStyle(st);
+    });
+    headerNetwork_->SetVisible(false);
+    titleLine->AddChild(headerNetwork_);
     title_ = MakeLabel("cc-title", "", 12.5f);
     title_->SetFontWeight(FontWeight::Bold);
-    titles->AddChild(title_);
+    title_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    titleLine->AddChild(title_);
+    titles->AddChild(titleLine);
     subtitle_ = MakeLabel("cc-subtitle", "", 9.0f, &Look::inkMuted);
     titles->AddChild(subtitle_);
     header->AddChild(titles);
@@ -1773,7 +1796,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     input_->SetOnTextChanged([this, fitText](const std::string& text) {
         if (auto area = fitText.lock()) area->FitToText();
         if (compact_) UpdateSendButton();
-        if (activeConversation_.empty() || text.empty() || !settings_.sendTyping) return;
+        if (settingComposerText_ || activeConversation_.empty() || text.empty() || !settings_.sendTyping) return;
         const int64_t now = NowMs();
         if (now - lastTypingSentMs_ < kTypingResendMs) return;
         lastTypingSentMs_ = now;
@@ -3088,6 +3111,10 @@ void ChatCubeWindow::CloseConversationView() {
     CloseVideoRecorder(false);
     StopVoicePlayback();
     CloseVideoPlayer();
+    // The chat is gone (left, deleted, signed out of): what its composer
+    // held goes with it.
+    StashDraft();
+    DropDraft(activeConversation_);
     ClearComposerMode();
     ClearSearch(false);
     searchOpen_ = false;
@@ -4251,7 +4278,9 @@ std::string ChatCubeWindow::ProviderOf(const std::string& conversationId) const 
 void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     // What belonged to the chat before stays with it: a reply or an edit
     // under way, a recording, a voice message playing, a search.
-    if (conversationId != activeConversation_) {
+    const bool switching = conversationId != activeConversation_;
+    if (switching) {
+        StashDraft();
         KeepShownMessages();
         FinishVoiceRecording(false);
         CloseVideoRecorder(false);
@@ -4263,6 +4292,7 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     activeConversation_ = conversationId;
     alerts_->Withdraw(conversationId);
     activeProvider_ = ProviderOf(conversationId);
+    if (switching) RestoreDraft(conversationId);
     // Compact: the conversation takes the window; back from it, the chats.
     if (compact_ && sidebarPage_ != SidebarPage::Chats) {
         sidebarPage_ = SidebarPage::Chats;
@@ -4555,10 +4585,20 @@ void ChatCubeWindow::UpdateHeader() {
         subtitle_->SetText("");
         headerAvatar_->SetVisible(false);
         headerPhoto_->SetVisible(false);
+        headerNetwork_->SetVisible(false);
         ApplyFeatureIcons();
         return;
     }
     title_->SetText(c->title);
+    // The network it is on, before the name.
+    if (const ConversationListModel::NetworkMark* mark = conversations_->MarkOf(c->providerId)) {
+        headerNetwork_->SetIcon(mark->icon);
+        headerNetwork_->SetUseIconAsMask(mark->mask);
+        headerNetwork_->SetTooltip(TrF("A chat on {0}", mark->name));
+        headerNetwork_->SetVisible(true);
+    } else {
+        headerNetwork_->SetVisible(false);
+    }
     // What a group is about, when its name is hovered.
     title_->SetTooltip(c->isGroup ? c->description : std::string());
     // Their picture when there is one and it reads; else the initials.
@@ -5303,7 +5343,8 @@ void ChatCubeWindow::AskPictureTransfer() {
     pictureAsking_ = true;
     SetStatus(pictures.size() == 1 ? Tr("Measuring the picture\xE2\x80\xA6") : Tr("Measuring the pictures\xE2\x80\xA6"));
     const std::string folder = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "sent-pictures");
-    sendQueue_->Post([this, pictures, folder]() {
+    const std::string conversation = activeConversation_;
+    sendQueue_->Post([this, pictures, folder, conversation]() {
         int64_t originals = 0, optimized = 0;
         int smaller = 0;
         OptimizedPicture one;
@@ -5313,10 +5354,11 @@ void ChatCubeWindow::AskPictureTransfer() {
             optimized += copy.path.empty() ? copy.originalBytes : copy.bytes;
             if (!copy.path.empty() && smaller++ == 0) one = copy;
         }
-        OnUI([this, pictures, originals, optimized, smaller, one]() {
+        OnUI([this, pictures, originals, optimized, smaller, one, conversation]() {
             pictureAsking_ = false;
             SetStatus(std::string());
-            if (!window_ || staged_.empty()) return;        // taken out of the strip meanwhile
+            // Taken out of the strip meanwhile, or another chat opened (they wait in its draft).
+            if (!window_ || staged_.empty() || conversation != activeConversation_) return;
             // No copy would be smaller: the pictures go as they are.
             if (smaller == 0) {
                 pictureAnswered_ = true;
@@ -5746,9 +5788,11 @@ bool ChatCubeWindow::CanEdit(const UltraIMMessage& message) const {
 }
 
 void ChatCubeWindow::StartReply(const UltraIMMessage& message) {
+    // An edit under way is given up: the words it took the field from come back.
     if (!editing_.clientMessageId.empty()) {
         editing_ = UltraIMMessage();
-        input_->SetText("");
+        SetComposerText(textBeforeEdit_);
+        textBeforeEdit_.clear();
     }
     replyTo_ = message;
     UpdateComposerBar();
@@ -5758,8 +5802,10 @@ void ChatCubeWindow::StartReply(const UltraIMMessage& message) {
 void ChatCubeWindow::StartEdit(const UltraIMMessage& message) {
     if (voiceRecorder_) return;
     replyTo_ = UltraIMMessage();
+    // What was being written waits for the edit to end (ClearComposerMode).
+    if (editing_.clientMessageId.empty()) textBeforeEdit_ = input_->GetText();
     editing_ = message;
-    input_->SetText(message.text);
+    SetComposerText(message.text);
     input_->MoveCursorToEnd();          // typing goes on where the words end
     UpdateComposerBar();
     input_->SetFocus(true);
@@ -5791,8 +5837,98 @@ void ChatCubeWindow::ClearComposerMode() {
     const bool wasEditing = !editing_.clientMessageId.empty();
     replyTo_ = UltraIMMessage();
     editing_ = UltraIMMessage();
-    if (wasEditing && input_) input_->SetText("");
+    // The edit over: the words it took the field from, back.
+    if (wasEditing && input_) {
+        SetComposerText(textBeforeEdit_);
+        input_->MoveCursorToEnd();
+    }
+    textBeforeEdit_.clear();
     UpdateComposerBar();
+}
+
+void ChatCubeWindow::SetComposerText(const std::string& text) {
+    if (!input_) return;
+    settingComposerText_ = true;
+    input_->SetText(text);
+    settingComposerText_ = false;
+}
+
+void ChatCubeWindow::StashDraft() {
+    if (activeConversation_.empty() || !input_) return;
+    Draft draft;
+    draft.text = editing_.clientMessageId.empty() ? input_->GetText() : textBeforeEdit_;
+    draft.replyTo = replyTo_;
+    draft.staged.swap(staged_);
+    for (const StagedAttachment& item : draft.staged) {
+        if (item.tile) attachmentStrip_->RemoveChild(item.tile);
+    }
+    // They were typing there: no longer.
+    if (lastTypingSentMs_ != 0) {
+        UltraIM_SetTyping(activeProvider_, activeConversation_, false);
+        lastTypingSentMs_ = 0;
+    }
+    // Kept when there are words or files; its row says so.
+    std::string line = Trim(draft.text);
+    if (line.empty() && !draft.staged.empty())
+        line = TrN("{n} file", "{n} files", static_cast<int>(draft.staged.size()));
+    conversations_->SetDraft(activeConversation_, line);
+    if (line.empty()) drafts_.erase(activeConversation_);
+    else drafts_[activeConversation_] = std::move(draft);
+    // The composer empty for the next chat.
+    replyTo_ = UltraIMMessage();
+    editing_ = UltraIMMessage();
+    textBeforeEdit_.clear();
+    SetComposerText("");
+    UpdateComposerBar();
+    UpdateAttachmentStrip();
+}
+
+void ChatCubeWindow::RestoreDraft(const std::string& conversationId) {
+    auto it = drafts_.find(conversationId);
+    if (it == drafts_.end() || !input_) return;
+    Draft draft = std::move(it->second);
+    drafts_.erase(it);
+    conversations_->SetDraft(conversationId, "");
+    replyTo_ = draft.replyTo;
+    for (StagedAttachment& item : draft.staged) {
+        if (item.tile) attachmentStrip_->AddChild(item.tile);
+        staged_.push_back(std::move(item));
+    }
+    SetComposerText(draft.text);
+    input_->MoveCursorToEnd();
+    UpdateComposerBar();
+    UpdateAttachmentStrip();
+}
+
+void ChatCubeWindow::DropDraft(const std::string& conversationId) {
+    auto it = drafts_.find(conversationId);
+    if (it != drafts_.end()) {
+        // Files made for it (a screenshot, a recording) are not needed any more.
+        for (const StagedAttachment& item : it->second.staged) {
+            if (!item.ownFile) continue;
+            std::error_code ec;
+            std::filesystem::remove(PathFromUtf8(item.path), ec);
+        }
+        drafts_.erase(it);
+    }
+    conversations_->SetDraft(conversationId, "");
+}
+
+void ChatCubeWindow::UpdateNetworkMarks() {
+    if (!conversations_) return;
+    std::map<std::string, ConversationListModel::NetworkMark> marks;
+    for (const auto& [id, name] : Networks()) {
+        ConversationListModel::NetworkMark mark;
+        mark.name = name;
+        if (id == providerId_) {
+            mark.icon = NormalizePath(GetResourcesDir() + "media/appicon/ChatCube.png");
+            mark.mask = false;
+        } else {
+            mark.icon = IconPath(id);
+        }
+        marks[id] = std::move(mark);
+    }
+    conversations_->SetNetworkMarks(std::move(marks));
 }
 
 void ChatCubeWindow::UpdateComposerBar() {
@@ -6854,6 +6990,7 @@ void ChatCubeWindow::SignOutOf(const std::string& providerId) {
     }
     for (const std::string& id : gone) conversations_->Remove(id);
     if (activeProvider_ == providerId && !activeConversation_.empty()) CloseConversationView();
+    for (const std::string& id : gone) DropDraft(id);
     // Its sign-in, if that was open, and its row go too; "Add messenger"
     // has it again.
     HideAccountForm(providerId);
@@ -6942,6 +7079,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
         case UltraIMEventType::ConversationRemove: {
             conversations_->Remove(e.conversationId);
             groupWindow_->Removed(e.conversationId);
+            if (e.conversationId != activeConversation_) DropDraft(e.conversationId);    // the open one's: CloseConversationView
             // A public group left is one to join again.
             if (e.providerId == providerId_ && e.conversationId.rfind("group:", 0) == 0) RefreshPublicGroups();
             // Its marks go with it.

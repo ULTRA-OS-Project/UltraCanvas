@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.18 - SetNetworkMarks, MixesNetworks: a row's network at its avatar's lower left while the
+//                   list holds chats of more than one; SetDraft: a chat's unsent words in its row
 // Version: 0.2.17 - SetTextFilter: the rows whose name (or last message) has the words typed
 // Version: 0.2.16 - MessageListModel::senderPicture, ConversationListModel::PictureOfContact: a sender's
 //                   picture beside a group message is the one they have now, not the file the message
@@ -32,7 +34,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -329,6 +331,22 @@ public:
     // typing…"), shown in its row in place of the last message; "" clears it.
     void SetTyping(const std::string& conversationId, const std::string& text);
     std::string TypingText(const std::string& conversationId) const;
+    // A chat's unsent words - its draft, kept while another chat is open -
+    // shown in its row after "Draft:" in place of the last message; "" clears it.
+    void SetDraft(const std::string& conversationId, const std::string& text);
+    std::string DraftText(const std::string& conversationId) const;
+
+    // Each network's mark: its icon, drawn on a disc at the lower left of
+    // the avatar of each of its chats while the list holds chats of more
+    // than one network (MixesNetworks), and its name, in the row's tooltip.
+    struct NetworkMark {
+        std::string icon;       // the icon's file
+        bool mask = true;       // drawn in the ink (an outline icon); false: as it is (a logo)
+        std::string name;
+    };
+    void SetNetworkMarks(std::map<std::string, NetworkMark> marks);     // by provider id
+    const NetworkMark* MarkOf(const std::string& providerId) const;
+    bool MixesNetworks() const { return mixesNetworks_; }
     // The row of a conversation (-1: none, or not shown) and the
     // conversation itself, shown or not.
     int  FindRow(const std::string& conversationId) const;
@@ -357,10 +375,15 @@ private:
     std::set<std::string> markedUnread_;
     std::set<std::string> muted_;
     std::map<std::string, std::string> typing_;     // conversation id -> who is typing, in words
+    std::map<std::string, std::string> drafts_;     // conversation id -> its unsent words
+    std::map<std::string, NetworkMark> marks_;      // provider id -> its mark
+    bool mixesNetworks_ = false;                    // all_ has chats of more than one provider
 };
 
 // One row: the avatar (initials on the person's colour, a presence dot at
-// its corner; a group mark for a group), the title, the last message, its
+// its corner; a group mark for a group; its network's mark at the other
+// corner when the list mixes networks), the title, the last message or the
+// draft, its
 // time and the unread count - a dot when it was marked unread, grey when the
 // chat is muted - a bell crossed out when muted and a pin when pinned, on a
 // rounded tint when selected or hovered.
