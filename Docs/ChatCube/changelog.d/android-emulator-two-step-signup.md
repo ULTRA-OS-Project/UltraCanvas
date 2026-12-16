@@ -13,7 +13,10 @@
   both steps, opens *Chats*, *Me* and *New chat*, makes a group and types in
   its composer with the soft keyboard up, a screenshot of each
   (`scripts/android-emulator-chatcube.sh`, on `main` and on a pull request
-  labelled `ci:emulator`).
+  labelled `ci:emulator`). Its first run showed two flaws, both fixed in the
+  framework: after **Next** the keyboard closed though the e-mail field had
+  the focus, and each tap left the tapped button's tooltip up. The test now
+  fails on either.
 - **The message field stays above the keyboard on Android.** The keyboard
   used to cover the bottom of the window, composer included, so what was
   typed could not be seen; the window now makes room for it (the

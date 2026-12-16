@@ -6,10 +6,13 @@
 #   1. the first frame has content, fills the window to the pixel, at the
 #      scale the display's density gives (as android-emulator-smoke.sh);
 #   2. sign-up, step 1: the name field; a tap on it brings up the soft
-#      keyboard, and the name is typed; Next;
+#      keyboard, and the name is typed; Next - and the keyboard stays up for
+#      the e-mail field, which has the focus then;
 #   3. sign-up, step 2: the e-mail and phone are typed; Create my ChatCube ID;
 #   4. the Chats page (the ID made, signed in on the relay); its picture
-#      opens the Me page, whose back arrow closes it again;
+#      opens the Me page, whose back arrow closes it again - and no tap has
+#      left a tooltip up (ChatCube logs "ChatCube: tooltip shown" when one
+#      is), here or later;
 #   5. the pencil opens New chat; New group, a group's name typed, Create;
 #   6. the group's chat: a tap on the composer brings up the keyboard, and the
 #      composer must then be above it - the window is laid out in the part of
@@ -205,9 +208,15 @@ type_text "Android Emulator"
 shot signup-name-typed
 tap cc-signin-go
 wait_shown cc-signin-email 20 "Next did not open step 2 (the e-mail, phone and how this device signs in)"
+# The e-mail field has the focus now: the keyboard must not go, nor come
+# back after going (the button took the focus at the press and gave it to
+# the field at the release; a hide in between left the keyboard closed).
+shot signup-safety
+kb="$(keyboard_px)"
+[ "$kb" -gt 0 ] || fail "after Next the keyboard went away, though the e-mail field has the focus"
+say "the keyboard stayed up for the e-mail field ($kb px)"
 
 # 3. Step 2: the e-mail and phone, then Create.
-shot signup-safety
 tap cc-signin-email
 type_text "android@example.org"
 tap cc-signin-phone
@@ -224,6 +233,12 @@ wait_shown cc-me 20 "the picture at the top left did not open the Me page"
 shot me
 tap cc-page-back
 wait_hidden cc-me 20 "the Me page's back arrow did not close it"
+no_tooltip() {
+    if applog | grep -q 'ChatCube: tooltip shown'; then
+        fail "a tap left a tooltip up ($1; see the screenshots): a finger's press must start no hover tooltip"
+    fi
+}
+no_tooltip "the Chats page's picture, or the Me page's back arrow"
 
 # 5. New chat, New group.
 tap cc-phone-new
@@ -277,4 +292,6 @@ fi
 say "the keyboard went; the composer is back down at y $dy (logical px)"
 shot composer-no-keyboard
 alive || died "after the keyboard went"
+no_tooltip "one of the taps after the Me page"
+say "no tap left a tooltip up"
 say "PASS"

@@ -1,5 +1,7 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.28.1 - a finger's press starts no hover tooltip: a tap left the element's tooltip up on a
+//                  phone, with no mouse to move away
 // Version: 1.28.0 - press and hold: a finger resting on one spot for half a second sends the element
 //                  under it a right press (its context menu); when one takes it, the finger's press
 //                  is ended unclicked and the rest of its gesture goes nowhere (TouchHoldFired)
@@ -68,7 +70,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -2472,20 +2474,26 @@ namespace UltraCanvas {
 
                         hoveredElement = elementUnderPointer;
                         // Show tooltip if element has one; a structured
-                        // TooltipContent wins over the plain-text tooltip
+                        // TooltipContent wins over the plain-text tooltip.
+                        // Not for a finger: a tap is a press where it lands,
+                        // and the element under it then counted as hovered,
+                        // so its tooltip came up after the delay and stayed -
+                        // there is no mouse to move away. On a phone a hold
+                        // is what asks about an element, and it opens the
+                        // element's menu.
                         auto& tooltipContent = elementUnderPointer->GetTooltipContent();
-                        if (tooltipContent && !tooltipContent->Empty()) {
+                        if (!event.fromTouch && tooltipContent && !tooltipContent->Empty()) {
                             UltraCanvasTooltipManager::UpdateAndShowTooltip(
                                     targetWindow, *tooltipContent,
                                     event.pointerWindow);
-                        } else if (!elementUnderPointer->GetTooltip().empty()) {
+                        } else if (!event.fromTouch && !elementUnderPointer->GetTooltip().empty()) {
                             UltraCanvasTooltipManager::UpdateAndShowTooltip(
                                     targetWindow, elementUnderPointer->GetTooltip(),
                                     event.pointerWindow);
                         }
                     }
                     // Update tooltip position as mouse moves
-                    if (elementUnderPointer->HasTooltip() &&
+                    if (!event.fromTouch && elementUnderPointer->HasTooltip() &&
                         (UltraCanvasTooltipManager::IsVisible() || UltraCanvasTooltipManager::IsPending())) {
                         UltraCanvasTooltipManager::UpdateTooltipPosition(
                             event.pointerWindow);

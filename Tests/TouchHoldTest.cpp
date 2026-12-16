@@ -15,17 +15,21 @@
 //   - a hold on an element with no menu is a slow press: its release clicks;
 //   - a tap opens no menu;
 //   - a finger that moves off the spot before the moment is up opens none;
-//   - a mouse's long press is a press, and opens none.
+//   - a mouse's long press is a press, and opens none;
+//   - a tap brings up no tooltip, then or later (a mouse resting on the same
+//     element still does).
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.1.0 - a tap brings up no tooltip
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasWindow.h"
 
 #include <chrono>
@@ -148,9 +152,13 @@ int main() {
     plain->SetOnClick([&plainClicks] { ++plainClicks; });
     auto other = std::make_shared<UltraCanvasButton>("other", 300, 20, 200, 60, "Another");
     other->SetOnClick([&otherClicks] { ++otherClicks; });
+    // And one with a tooltip.
+    auto tipped = std::make_shared<UltraCanvasButton>("tipped", 300, 120, 200, 60, "With a tooltip");
+    tipped->SetTooltip("What this button does");
     window->AddChild(withMenu);
     window->AddChild(plain);
     window->AddChild(other);
+    window->AddChild(tipped);
     h.Frame();
 
     const Point2Di menuCentre = Centre(*withMenu);
@@ -204,6 +212,24 @@ int main() {
     h.Send(UCEventType::MouseDown, menuCentre);
     h.Send(UCEventType::MouseUp, menuCentre);
     TEST("the tap after a hold clicks", menuClicks == 1);
+
+    // ===== No tooltip from a tap =====
+    // The finger's press is where it lands, and the element there counted as
+    // hovered: its tooltip came up after the delay and stayed, on a phone
+    // with no mouse to move away.
+    const Point2Di tippedCentre = Centre(*tipped);
+    h.Send(UCEventType::MouseDown, tippedCentre);
+    h.Send(UCEventType::MouseUp, tippedCentre);
+    TEST("a tap on an element with a tooltip asks for none",
+         !UltraCanvasTooltipManager::IsPending() && !UltraCanvasTooltipManager::IsVisible());
+    h.RunTimers(1500);
+    TEST("... and none comes up later", !UltraCanvasTooltipManager::IsVisible());
+    // A mouse: onto another element, then onto this one.
+    h.Send(UCEventType::MouseMove, plainCentre, false);
+    h.Send(UCEventType::MouseMove, tippedCentre, false);
+    TEST("a mouse onto the same element still asks for its tooltip",
+         UltraCanvasTooltipManager::IsPending() || UltraCanvasTooltipManager::IsVisible());
+    h.Send(UCEventType::MouseMove, plainCentre, false);
 
     std::cerr << "========================================" << std::endl;
     std::cerr << "   " << (testCount - failCount) << "/" << testCount << " passed" << std::endl;

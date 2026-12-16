@@ -72,10 +72,12 @@ APK on the emulator (or phone) `adb` has, starts ChatCube with
 step:
 
 1. sign-up's first step - a tap on the name field must bring up the soft
-   keyboard - the name, **Next**;
+   keyboard - the name, **Next**, after which the keyboard must still be up
+   for the e-mail field;
 2. the second step: the e-mail address and phone number, **Create my
    ChatCube ID**;
-3. the *Chats* page (the ID made on the relay), the *Me* page and back;
+3. the *Chats* page (the ID made on the relay), the *Me* page and back -
+   and no tap may leave a tooltip up, then or later;
 4. *New chat*, *New group*, a group's name, **Create**;
 5. the group's chat: with the keyboard up the composer must end above it,
    and the frame must still fill the window; a message is typed;
@@ -84,7 +86,8 @@ step:
 It taps where ChatCube says its controls are: with the debug log on
 (`adb shell setprop debug.ultracanvas.log 1`, which the script sets)
 ChatCube writes `ChatCube: <id> at x,y wxh` to logcat whenever one of them
-moves (`ChatCubeWindow::LogTestPlaces`). On the emulator the computer's own
+moves, and `ChatCube: tooltip shown` when a tooltip comes up
+(`ChatCubeWindow::LogTestPlaces`). On the emulator the computer's own
 `127.0.0.1` is `10.0.2.2`, so with a relay on your computer:
 
 ```sh

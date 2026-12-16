@@ -3,6 +3,7 @@
 // Runs inside android_native_app_glue's android_main thread: the framework's
 // blocking Run() loop is hosted there and CollectAndProcessNativeEvents pumps
 // the glue's ALooper (activity commands + input queue).
+// Version: 1.2.1 - fingerDown: a pending keyboard hide waits until the finger lifts
 // Version: 1.2.0 - the soft keyboard's height (SetKeyboardHeightFromJava): the phone's windows are
 //                 laid out above it
 // Version: 1.1.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one has the
@@ -231,9 +232,13 @@ namespace UltraCanvas {
                                     int32_t metaState);
 
         // Caret-driven soft keyboard: hides are deferred one event-loop turn
-        // so focus moving between two text widgets doesn't flicker the IME.
+        // so focus moving between two text widgets doesn't flicker the IME,
+        // and for as long as a finger is down: a tap on a button that puts
+        // the focus in another field (Next) takes the focus at the press and
+        // gives it to the field at the release, a turn or more later.
         void OnTextEditingChanged(bool active);
         bool pendingImeHide = false;
+        bool fingerDown = false;
 
         // ===== IME QUEUE (filled on the Java UI thread) =====
         struct ImeOp {

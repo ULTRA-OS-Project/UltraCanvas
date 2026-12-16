@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.35 - LogTestPlaces says whether a tooltip is up (the emulator test: a tap leaves none)
 // Version: 0.3.34 - a new ID in two steps: the name and Next first, then the e-mail and phone, the
 //                   network box and how this device signs in, with Create my ChatCube ID and Back
 // Version: 0.3.33 - the drafts kept on disk with the chats (encrypted, not with a password or a code) and
@@ -164,6 +165,7 @@
 
 #if defined(__ANDROID__)
 #include "UltraCanvasAndroidPermissions.h"   // OS/Android, on the Android include path (CMakeLists.txt)
+#include "UltraCanvasTooltipManager.h"       // LogTestPlaces: whether a tooltip is up
 #endif
 
 using namespace UltraCanvas;
@@ -541,7 +543,8 @@ void ChatCubeWindow::LogTestPlaces() {
     // sign-in page's fields and button, the Chats bar's picture (Me) and
     // pencil (New chat), the Me page, a page's back arrow, the New group row,
     // the group's name and Create, and the composer. "ChatCube: <id> at x,y
-    // wxh" in logical px of the window, or "ChatCube: <id> hidden".
+    // wxh" in logical px of the window, or "ChatCube: <id> hidden". Then
+    // whether a tooltip is up.
     static const char* const kIds[] = {"cc-signin-name",  "cc-signin-email", "cc-signin-phone",
                                        "cc-signin-go",    "cc-signin-back",  "cc-phone-me",
                                        "cc-phone-new",    "cc-me",           "cc-page-back",
@@ -562,6 +565,13 @@ void ChatCubeWindow::LogTestPlaces() {
         if (last == place) continue;
         last = place;
         debugOutput << "ChatCube: " << id << " " << place << std::endl;
+    }
+    // And a tooltip: a tap must leave none up ("ChatCube: tooltip shown").
+    const std::string tooltip = UltraCanvasTooltipManager::IsVisible() ? "shown" : "hidden";
+    std::string& lastTooltip = testPlaces_["tooltip"];
+    if (lastTooltip != tooltip) {
+        lastTooltip = tooltip;
+        debugOutput << "ChatCube: tooltip " << tooltip << std::endl;
     }
 }
 #endif

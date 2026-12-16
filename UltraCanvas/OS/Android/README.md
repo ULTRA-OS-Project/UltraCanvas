@@ -390,7 +390,12 @@ The framework-wide "text editing started/stopped" signal is the caret:
 desktop) fires when a widget claims the caret with no previous owner or the
 last owner releases it. The Android application maps that to
 `ShowSoftKeyboard()` / `HideSoftKeyboard()`, with hides deferred one event-loop
-turn so focus moving between two text widgets does not flicker the keyboard.
+turn so focus moving between two text widgets does not flicker the keyboard,
+and for as long as a finger is down. A button takes the focus when the finger
+lands on it and may hand it to another field when the finger lifts (a form's
+**Next**). Hidden in between and asked for again a moment later, the keyboard
+went and stayed gone; now the tap's release decides, so the keyboard stays up
+for the field the button focused, and goes when it focused none.
 
 **With `UltraCanvasActivity`** the keyboard is raised against an invisible,
 focusable input view that supplies a real `InputConnection`. That binding is
