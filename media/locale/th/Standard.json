@@ -37,6 +37,7 @@
   "(blank)": "(ว่าง)",
   "(Multiple items)": "(หลายรายการ)",
   "(no applications)": "(ไม่มีแอปพลิเคชัน)",
+  "(no character map: listed by glyph index)": "(ไม่มีแผนผังอักขระ: เรียงตามดัชนีกลิฟ)",
   "(no suggestions)": "(ไม่มีคำแนะนำ)",
   "(no text)": "(ไม่มีข้อความ)",
   "(none)": "(ไม่มี)",
@@ -865,6 +866,7 @@
   "Device": "อุปกรณ์",
   "Devices": "อุปกรณ์",
   "Dimensions (bitmaps)": "ขนาดภาพ (บิตแมป)",
+  "Dimensions {0} × {1} pixels": "ขนาด {0} × {1} พิกเซล",
   "Discard": "ละทิ้ง",
   "Dismiss": "ปิด",
   "Dismiss all from {0} ({1})": "ปิดทั้งหมดจาก {0} ({1})",
@@ -944,6 +946,8 @@
   "Extracting {0} failed: {1}": "การแตกไฟล์ {0} ล้มเหลว: {1}",
   "Extraction incomplete": "แตกไฟล์ไม่สมบูรณ์",
   "Extras": "ส่วนเสริม",
+  "Face {0}": "สไตล์ {0}",
+  "face {0} / {1}": "สไตล์ {0} / {1}",
   "Failed": "ล้มเหลว",
   "Failed to open document: {0} ({1})": "ไม่สามารถเปิดเอกสาร: {0} ({1})",
   "Failed to open presentation: {0} ({1})": "ไม่สามารถเปิดงานนำเสนอ: {0} ({1})",
@@ -1026,6 +1030,7 @@
   "GB": "GB",
   "Generate": "สร้างอัตโนมัติ",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "กลิฟ {0}",
   "Go to": "ไปที่",
   "greater than": "มากกว่า",
   "greater than or equal to": "มากกว่าหรือเท่ากับ",
@@ -1089,7 +1094,7 @@
   "Insert": "แทรก",
   "Insert link": "แทรกลิงก์",
   "Install": "ติดตั้ง",
-  "Interlaced": "แบบสลับบรรทัด",
+  "Interlaced": "อินเทอร์เลซ",
   "Interlacing (progressive display)": "การสลับบรรทัด (แสดงผลแบบค่อยเป็นค่อยไป)",
   "into the settings folder": "ลงในโฟลเดอร์การตั้งค่า",
   "into the source tree": "ลงในซอร์สทรี",
@@ -1299,6 +1304,7 @@
   "No cloud account yet — add one to attach links.": "ยังไม่มีบัญชีคลาวด์ — เพิ่มบัญชีเพื่อแนบลิงก์",
   "No drafting provider: configure UltraAI in the host application.": "ไม่มีผู้ให้บริการร่าง: กำหนดค่า UltraAI ในแอปพลิเคชันโฮสต์",
   "No file chosen": "ไม่ได้เลือกไฟล์",
+  "No font loaded": "ไม่ได้โหลดฟอนต์",
   "No lines": "ไม่มีเส้น",
   "No loudspeaker is set as the default output.": "ไม่มีลำโพงที่ตั้งเป็นเอาต์พุตเริ่มต้น",
   "No media": "ไม่มีสื่อ",
@@ -1714,6 +1720,7 @@
   "This computer cannot start programs when you sign in.": "คอมพิวเตอร์เครื่องนี้ไม่สามารถเริ่มโปรแกรมเมื่อคุณลงชื่อเข้าใช้",
   "This document has no comments.": "เอกสารนี้ไม่มีความคิดเห็น",
   "This document has no named styles.": "เอกสารนี้ไม่มีสไตล์ที่มีชื่อ",
+  "This font contains no glyphs": "ฟอนต์นี้ไม่มีกลิฟ",
   "This image carries no metadata to copy": "รูปภาพนี้ไม่มีข้อมูลเมตาให้คัดลอก",
   "This system cannot run a proxy configuration script.": "ระบบนี้ไม่สามารถเรียกใช้สคริปต์การกำหนดค่าพร็อกซีได้",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "ระบบนี้ไม่สามารถดึงไดรฟ์ออกจากโปรแกรมที่ยังใช้งานอยู่ได้โดยไม่สูญเสียข้อมูล โปรดปิดโปรแกรมเหล่านั้น แล้วจึงถอดไดรฟ์",
@@ -1953,6 +1960,9 @@
   "{n} folder moved to \"{0}\"": {
     "other": "ย้าย {n} โฟลเดอร์ไปที่ “{0}” แล้ว"
   },
+  "{n} glyph": {
+    "other": "{n} กลิฟ"
+  },
   "{n} hour": {
     "other": "{n} ชั่วโมง"
   },
@@ -2030,7 +2040,6 @@
   "Higher keeps more detail and makes a bigger file.": "ค่าที่สูงขึ้นเก็บรายละเอียดได้มากขึ้นและทำให้ไฟล์ใหญ่ขึ้น",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "ค่าที่สูงขึ้นเก็บรายละเอียดได้มากขึ้นและทำให้ไฟล์ใหญ่ขึ้น ไม่ใช้เมื่อไม่สูญเสียข้อมูล",
   "How hard the encoder works: higher is slower and smaller.": "ตัวเข้ารหัสทำงานหนักเพียงใด: ยิ่งสูงยิ่งช้าและเล็กลง",
-  "Interlaced": "อินเทอร์เลซ",
   "Keep every pixel exactly.": "เก็บทุกพิกเซลไว้อย่างแม่นยำ",
   "Keep transparency": "คงความโปร่งใส",
   "LZW and Deflate are lossless and read everywhere.": "LZW และ Deflate ไม่สูญเสียข้อมูลและอ่านได้ทุกที่",
@@ -2045,7 +2054,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "คืนค่าการตั้งค่าทั้งหมดเป็นค่าเริ่มต้นของ {0} และขนาดเป็นขนาดของรูปภาพ",
   "Quality": "คุณภาพ",
   "Quality of the alpha channel; 100 keeps it exact.": "คุณภาพของช่องอัลฟา 100 จะเก็บไว้อย่างแม่นยำ",
-  "RLE compression": "การบีบอัด RLE",
   "Run-length encoding, lossless.": "การเข้ารหัสแบบรันเลงท์ ไม่สูญเสียข้อมูล",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "เก็บสีที่ความละเอียดครึ่งหนึ่งแม้ที่คุณภาพสูง: เล็กลง ขอบนุ่มขึ้น",
   "Transparency quality": "คุณภาพความโปร่งใส",

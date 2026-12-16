@@ -39,7 +39,11 @@ name: Android build
 # (Apps/ChatCube/android/) into the ChatCube-<abi> artifact. It restores the
 # demo job's vcpkg cache when it has none of its own: a package's archive is
 # keyed by what it was built from, so only the libraries the demo lacks are
-# built again.
+# built again. Main builds both ABIs; a pull request labelled `ci:emulator`
+# builds x86_64, and the emulator-chatcube job runs it on a phone-sized
+# emulator against a relay started on the runner: sign-up in its two steps,
+# the Chats, Me and New chat pages, a group, and its composer above the soft
+# keyboard (scripts/android-emulator-chatcube.sh), a screenshot of each.
 #
 # Also once a week on main, to keep that cache warm for everyone. A cache a
 # pull request saves can be read by that pull request alone; only main's are
@@ -66,6 +70,7 @@ on:
       - 'scripts/strip_method_parameters.py'
       - 'scripts/android-emulator-smoke.sh'
       - 'scripts/android-mobilepc-smoke.sh'
+      - 'scripts/android-emulator-chatcube.sh'
       - 'UltraCanvas/OS/Android/**'
       - 'UltraCanvas/core/UltraCanvasEmbedded*'
       - 'UltraCanvas/core/UltraCanvasHostedApps.cpp'
@@ -98,6 +103,7 @@ on:
       - 'scripts/strip_method_parameters.py'
       - 'scripts/android-emulator-smoke.sh'
       - 'scripts/android-mobilepc-smoke.sh'
+      - 'scripts/android-emulator-chatcube.sh'
       - 'UltraCanvas/OS/Android/**'
       - 'UltraCanvas/core/UltraCanvasEmbedded*'
       - 'UltraCanvas/core/UltraCanvasHostedApps.cpp'
@@ -466,19 +472,18 @@ jobs:
   # feature and ChatCube's library, manifest and assets.
   chatcube:
     name: android chatcube (${{ matrix.abi }})
-    # Main only (a push, the weekly run, a dispatch), not on a pull request:
-    # see the android job's matrix.
-    if: github.event_name != 'pull_request'
+    # Main (a push, the weekly run, a dispatch) builds both ABIs. A pull
+    # request labelled ci:emulator builds x86_64 alone, the APK the
+    # emulator-chatcube job runs; any other pull request none (see the
+    # android job's matrix). A label other than ci:emulator added later
+    # leaves the earlier results as they are, as the android job does.
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci:emulator') && (github.event.action != 'labeled' || github.event.label.name == 'ci:emulator'))
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - abi: arm64-v8a
-            triplet: arm64-android
-          - abi: x86_64
-            triplet: x64-android
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"abi":"x86_64","triplet":"x64-android"}]' || '[{"abi":"arm64-v8a","triplet":"arm64-android"},{"abi":"x86_64","triplet":"x64-android"}]') }}
     env:
       ABI: ${{ matrix.abi }}
       TRIPLET: ${{ matrix.triplet }}
@@ -740,8 +745,8 @@ jobs:
           retention-days: 14
 
   # MobilePC on the emulator with a second display: the desktop must be drawn
-  # there; UltraPaint, UltraFiler and ArtCreator must start on it with a JPEG, a folder and an SVG
-  # the APK carries and report having read each (size, entries, shapes); and the desktop must come back to the
+  # there; every application MobilePC carries must start on it with something the APK carries (a
+  # JPEG, a folder, an SVG, a PNG, a JSON file) and report having read it; and the desktop must come back to the
   # phone's screen when the display goes (scripts/android-mobilepc-smoke.sh).
   # It needs only the x86_64 APK: an arm64 leg that failed (a vcpkg mirror
   # timing out on a source download) must not keep it from running, and the
@@ -787,5 +792,74 @@ jobs:
         with:
           name: android-mobilepc-smoke
           path: mobilepc-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ChatCube, run: the x86_64 APK on a phone-sized emulator (the pixel_6
+  # profile: 1080x2400 at 420 dpi, as the demo's second leg), against a
+  # ChatCube relay (Server/ChatCubeRelay) started on the runner - the
+  # emulator reaches the runner's loopback at 10.0.2.2. The script makes a
+  # ChatCube ID through sign-up's two steps, opens the Chats, Me and New chat
+  # pages, makes a group and types in its composer with the soft keyboard up,
+  # which must leave the composer above the keyboard
+  # (scripts/android-emulator-chatcube.sh). The screenshots of each page, the
+  # logcat and the relay's log are kept whatever the outcome.
+  emulator-chatcube:
+    name: android emulator (ChatCube, 420 dpi)
+    needs: chatcube
+    if: ${{ !cancelled() && needs.chatcube.result != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download the x86_64 ChatCube APK
+        uses: actions/download-artifact@v6
+        with:
+          name: ChatCube-x86_64
+          path: apk
+
+      # In the background for the steps after this one; its log goes with
+      # the screenshots.
+      - name: Start a ChatCube relay on the runner
+        run: |
+          mkdir -p chatcube-emulator
+          python3 -m venv "$RUNNER_TEMP/relay"
+          "$RUNNER_TEMP/relay/bin/pip" install --quiet ./Server/ChatCubeRelay
+          CHATCUBE_RELAY_HOST=127.0.0.1 CHATCUBE_RELAY_PORT=18790 \
+            CHATCUBE_RELAY_DB="$RUNNER_TEMP/relay.sqlite3" \
+            nohup "$RUNNER_TEMP/relay/bin/chatcube-relay" > chatcube-emulator/relay.log 2>&1 &
+          for _ in $(seq 30); do
+            curl -fsS http://127.0.0.1:18790/healthz && exit 0
+            sleep 1
+          done
+          echo "::error::the relay did not answer on 127.0.0.1:18790 within 30s"
+          cat chatcube-emulator/relay.log
+          exit 1
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run ChatCube on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: scripts/android-emulator-chatcube.sh apk/ChatCube-x86_64.apk chatcube-emulator http://10.0.2.2:18790
+
+      - name: Upload the screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-emulator-chatcube
+          path: chatcube-emulator/
           if-no-files-found: ignore
           retention-days: 14

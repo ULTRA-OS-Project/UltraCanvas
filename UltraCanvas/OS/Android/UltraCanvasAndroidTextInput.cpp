@@ -15,8 +15,9 @@
 // (UltraCanvasAndroidApplication::DrainImeQueue), in the order the IME made
 // them.
 //
+// Version: 1.2.0 - nativeOnKeyboardHeight: how much of the screen the soft keyboard covers
 // Version: 1.1.0
-// Last Modified: 2026-10-14
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -51,6 +52,18 @@ Java_org_ultraos_ultracanvas_UltraCanvasActivity_nativeOnComposingText(
     if (!app) return;
     app->QueueImeComposition(AndroidJni::ToStdString(env, text),
                              static_cast<int>(caretBytes));
+}
+
+// The soft keyboard covers this many physical pixels of the screen's bottom
+// now (0: it went down). The activity measures it on every layout pass and
+// reports a change; the windows are laid out above it on the glue thread.
+JNIEXPORT void JNICALL
+Java_org_ultraos_ultracanvas_UltraCanvasActivity_nativeOnKeyboardHeight(
+        JNIEnv*, jclass, jint heightPx) {
+    using namespace UltraCanvas;
+    auto* app = UltraCanvasAndroidApplication::GetInstance();
+    if (!app) return;
+    app->SetKeyboardHeightFromJava(static_cast<int>(heightPx));
 }
 
 // finishComposingText: the composing text stays, as typed.

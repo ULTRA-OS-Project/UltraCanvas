@@ -512,6 +512,8 @@
   "Wall": "壁",
   "Wave": "波線",
   "Wave length {0}": "波長 {0}",
+  "wave|Square": "矩形波",
+  "wave|Triangle": "三角波",
   "Widening": "外側ほど広く",
   "Width of the selection": "選択範囲の幅",
   "Width Profile": "幅のプロファイル",

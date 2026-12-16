@@ -1,7 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.h
 // The widgets' data, kept once for the whole desktop: the weather the bar's
 // item, the weather panel and the widget board's weather cards all show, the
-// headlines of each news feed on the board and the price of each share, the
+// headlines of each news feed on the board, ULTRA OS News, the price of each share, the
 // air quality at the weather's place and the system monitor's readings.
 //
 // What is wanted follows the settings (the place, the units, the board's
@@ -12,6 +12,7 @@
 // minutes. Nothing here draws. The system monitor is read more often - every
 // few seconds while a system card is on the board - and keeps a short
 // history of the processor's load for the card's graph.
+// Version: 0.4.0 - ULTRA OS News (UltraNews), read from the store's server
 // Version: 0.3.0 - air quality (AirQuality) and the system monitor (System, CpuHistory)
 // Version: 0.2.0 - share prices from the settings' source, the Finnhub key read
 //                  from its vault on a worker thread; read again when either changes
@@ -55,6 +56,8 @@ public:
     // A feed's headlines; nullptr before the first answer.
     const NewsFeed* News(const std::string& url) const;
     bool NewsLoading(const std::string& url) const;
+    // ULTRA OS News from `url` ("" : kUltraNewsUrl); nullptr before the first answer.
+    const NewsFeed* UltraNews(const std::string& url) const;
     // A share's price; nullptr before the first answer.
     const StockQuote* Quote(const std::string& symbol) const;
     bool QuoteLoading(const std::string& symbol) const;
@@ -92,6 +95,7 @@ private:
     UltraDesktopPanelWork work_;
     std::map<std::string, Slot<WeatherReport>> weather_;   // by "lat,lon,units"
     std::map<std::string, Slot<NewsFeed>> news_;          // by address
+    std::map<std::string, Slot<NewsFeed>> ultraNews_;     // by address ("" : kUltraNewsUrl)
     std::map<std::string, Slot<StockQuote>> quotes_;      // by symbol
     std::map<std::string, Slot<AirQualityReport>> air_;   // by "lat,lon"
     // The system monitor: one sampler (it keeps the snapshot between

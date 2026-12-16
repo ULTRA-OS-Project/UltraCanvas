@@ -1,3 +1,9 @@
+#### 2026-12-16 *0.1.46*
+- **The texts of signing in with the ULTRA OS account are translated.** The
+  30 texts that came with the browser sign-in (the sign-in and sign-up
+  notes, "Manage your account", what the account does in the store) showed
+  in English in every other language; they are translated in all 30.
+
 #### 2026-12-16 *0.1.45*
 - **Sign in is back, with the ULTRA OS account.** The header had no *Sign
   in*: the pill showed only when the catalog named an account service, and

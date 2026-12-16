@@ -12,6 +12,9 @@
 //   dioxide, the UV index, and pollen where it is forecast (Europe);
 // - news: any RSS 2.0 or Atom feed, read through the HTMLReader module's
 //   tolerant parser (CDATA, entities, the HTML inside a description);
+// - ULTRA OS News: the project's own posts, as JSON from the store's server
+//   (Server/UltraStorePortal, news/v1/posts) - with each post's category
+//   and whether it is pinned;
 // - share prices: Yahoo Finance's chart API - the last price, the day's
 //   change against the previous close and a month of daily closes. It is
 //   not an official API: Yahoo may change it or refuse a request, so a
@@ -22,6 +25,9 @@
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.5.0 - ULTRA OS News: a post's cover (NewsItem::image), fetched for the pinned ones
+// Version: 0.4.0 - ULTRA OS News (kUltraNewsUrl, ParseUltraNews, FetchUltraNews);
+//                  NewsItem::category, categoryName, pinned
 // Version: 0.3.0 - air quality (AirQualityUrl, ParseAirQuality, FetchAirQuality) and its bands
 // Version: 0.2.0 - share prices from Finnhub too (FinnhubQuoteUrl, ParseFinnhubQuote,
 //                  StockSourceOptions), each source the other's fallback; StockQuote::source
@@ -146,6 +152,12 @@ struct NewsItem {
     std::string link;
     std::string summary;       // plain text, at most a few hundred characters
     std::string published;     // as the feed writes it
+    // ULTRA OS News only (empty / false for an RSS or Atom feed):
+    std::string category;      // "announcement", "release", "update", "security", "event", "community"
+    std::string categoryName;  // "Security", as the server names it
+    bool pinned = false;       // the team keeps it at the top
+    std::string image;         // the post's cover, its small file (144 px wide); "" none
+    std::string imageBytes;    // that file, fetched for a pinned post (FetchUltraNews)
 };
 
 struct NewsFeed {
@@ -159,6 +171,20 @@ struct NewsFeed {
 // Reads an RSS 2.0 (<rss><channel><item>), RSS 1.0 (<rdf:RDF><item>) or Atom
 // (<feed><entry>) document; at most `maxItems` items, in the feed's order.
 NewsFeed ParseNewsFeed(const std::string& xml, size_t maxItems = 20);
+
+// ===== ULTRA OS NEWS =====
+
+// Where the ULTRA OS News card reads the posts when its card names no
+// address of its own: the store's server.
+inline constexpr const char* kUltraNewsUrl = "https://store.ultraos.eu/news/v1/posts";
+
+// Reads the server's answer: {"title", "link", "posts": [{"title",
+// "summary", "category", "category_name", "pinned", "published", "link"}]};
+// at most `maxItems` posts, in the server's order (pinned ones first).
+NewsFeed ParseUltraNews(const std::string& json, size_t maxItems = 20);
+
+// "2026-12-16T10:00:00Z" -> "2026-12-16": a post's day, as the card shows it.
+std::string NewsDay(const std::string& published);
 
 // ===== SHARE PRICES =====
 
@@ -206,6 +232,8 @@ WeatherReport FetchWeather(double latitude, double longitude, const std::string&
 std::vector<WeatherPlace> SearchWeatherPlaces(const std::string& name, const std::string& language,
                                               std::string* error = nullptr);
 NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems = 20);
+// ULTRA OS News from `url` (kUltraNewsUrl when empty).
+NewsFeed FetchUltraNews(const std::string& url, size_t maxItems = 20);
 AirQualityReport FetchAirQuality(double latitude, double longitude);
 // Asks the sources in StockSourceOrder until one answers; when none does,
 // the first one's error (with the second's when there was one).

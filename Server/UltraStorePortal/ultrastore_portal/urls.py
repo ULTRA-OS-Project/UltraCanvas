@@ -2,6 +2,8 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.9.0 - ULTRA OS News: news/ (the pages, feed.atom, v1/posts, v1/categories, the team's v1/admin/),
+                 operator news/
 Version: 0.8.0 - the team's applications sign in: v1/operators/; the second factor: account signin/code/,
                  two-factor/; admin/login/ is the account's sign-in
 Version: 0.7.0 - the feedback board's JSON service: feedback/
@@ -26,13 +28,14 @@ from django.views.static import serve
 from .api import affiliates as referrals
 from .api import billing as buying
 from .api import feedback, operators
+from .api import news as news_api
 from .api import promote as ads
 from .api import recovery as recovery_keys
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page
-from .web import account, affiliates, console, operator, pay, promote, shops, shops_console, storefront
+from .web import account, affiliates, console, news, operator, pay, promote, shops, shops_console, storefront
 
 
 class AppId:
@@ -201,6 +204,11 @@ operator_patterns = ([
     path("publish/", operator.publish, name="publish"),
     path("promote/", promote.operator_home, name="promote"),
     path("audit/", operator.audit, name="audit"),
+    path("news/", news.operator_news, name="news"),
+    path("news/new/", news.operator_news_edit, name="news_new"),
+    path("news/<int:pk>/", news.operator_news_edit, name="news_edit"),
+    path("news/<int:pk>/picture/<slug:action>/", news.operator_news_picture, name="news_picture"),
+    path("news/<int:pk>/<slug:action>/", news.operator_news_action, name="news_action"),
 ], "operator")
 
 api_patterns = ([
@@ -309,6 +317,24 @@ affiliate_patterns = ([
     re_path(r"^join/(?P<handle>[^/]+)/qr\.(?P<kind>svg|png)$", affiliates.join_qr, name="join_qr"),
 ], "affiliate")
 
+# ULTRA OS News (news/): the public pages, the Atom feed, and the JSON
+# service the desktop's ULTRA OS News widget reads.
+news_patterns = ([
+    path("", news.news_list, name="list"),
+    path("feed.atom", news_api.atom, name="atom"),
+    path("v1/posts", news_api.posts, name="posts"),
+    path("v1/categories", news_api.categories, name="categories"),
+    path("v1/admin/me", news_api.route(GET=news_api.admin_me), name="admin_me"),
+    path("v1/admin/posts", news_api.route(GET=news_api.admin_posts, POST=news_api.admin_add), name="admin_posts"),
+    path("v1/admin/posts/<int:post_id>", news_api.route(GET=news_api.admin_get, PUT=news_api.admin_put, DELETE=news_api.admin_delete), name="admin_post"),
+    path("v1/admin/posts/<int:post_id>/publish", news_api.route(POST=news_api.admin_publish), name="admin_publish"),
+    path("v1/admin/posts/<int:post_id>/unpublish", news_api.route(POST=news_api.admin_unpublish), name="admin_unpublish"),
+    path("v1/admin/posts/<int:post_id>/pictures", news_api.route(POST=news_api.admin_picture_add), name="admin_pictures"),
+    path("v1/admin/pictures/<int:picture_id>", news_api.route(PUT=news_api.admin_picture_put, DELETE=news_api.admin_picture_delete),
+         name="admin_picture"),
+    path("<slug:slug>/", news.news_post, name="post"),
+], "news")
+
 # The team's applications signing an operator in (api/operators.py).
 operators_patterns = ([
     path("signin", operators.route(POST=operators.signin), name="signin"),
@@ -345,6 +371,7 @@ urlpatterns = [
     path("v1/", include(api_patterns)),
     path("v1/operators/", include(operators_patterns)),
     path("feedback/", include(feedback_patterns)),
+    path("news/", include(news_patterns)),
     path("healthz", api.healthz, name="healthz"),
     # The admin site has no sign-in of its own: the account's, with its
     # second factor and its record of the sign-in.

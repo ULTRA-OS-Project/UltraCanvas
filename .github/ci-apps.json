@@ -1,5 +1,5 @@
 {
-  "about": "Apps the Build workflow builds only when asked for. Each is left out of the standard build (every pull request, every push to main) and built on a pull request labelled ci:<name> (any letter case) or a dispatch whose `apps` input names it. `cmake` lists the options that build the app and its tests: the gate passes them ON when the app is built and OFF when not. To take another app out of the standard build, add it here. See AGENTS.md, Building and testing.",
+  "about": "Apps the Build workflow builds only when asked for. Each is left out of the standard build (every pull request, every push to main) and built on a pull request labelled ci:<name> (any letter case) or a dispatch whose `apps` input names it. `cmake` lists the options that build the app and its tests: the gate passes them ON when the app is built and OFF when not. To take another app out of the standard build, add it here. See AGENTS.md, Building and testing. An entry can be a group: `admin` is the team's own back-office tools, label ci:admin. An entry with `\"packaged\": false` never ships: main leaves it off like every entry here, the gate refuses a release dispatch that asks for it, and package-win.sh (which packages every .exe of the build tree) skips its programs by name.",
   "apps": [
     {
       "name": "UltraFIBU",
@@ -8,6 +8,13 @@
     {
       "name": "UltraClaude",
       "cmake": ["BUILD_ULTRACLAUDE"]
+    },
+    {
+      "name": "admin",
+      "about": "The team's back-office tools, never in a public package: UltraStoreAdmin, UltraFeedback Admin, UltraAI ServerAdmin. UltraDBAdmin is a product for users and stays in the standard build. A new admin app adds its options here and its program's name to package-win.sh's skip list.",
+      "packaged": false,
+      "cmake": ["BUILD_ULTRASTOREADMIN", "ULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS",
+                "BUILD_ULTRAFEEDBACKADMIN", "BUILD_ULTRAAISERVERADMIN"]
     }
   ]
 }

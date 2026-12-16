@@ -512,6 +512,8 @@
   "Wall": "ผนัง",
   "Wave": "คลื่น",
   "Wave length {0}": "ความยาวคลื่น {0}",
+  "wave|Square": "สี่เหลี่ยม",
+  "wave|Triangle": "สามเหลี่ยม",
   "Widening": "ห่างขึ้นเรื่อยๆ",
   "Width of the selection": "ความกว้างของส่วนที่เลือก",
   "Width Profile": "โปรไฟล์ความกว้าง",

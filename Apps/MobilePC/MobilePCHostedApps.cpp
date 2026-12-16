@@ -7,6 +7,8 @@
 // (HostedAppInfo::programs), so UltraDesktop's taskbar button that starts
 // "UltraFiler", and UltraFiler's double-click that starts "UltraViewer" with a
 // picture, start the hosted one.
+// Version: 0.5.0 - Texter and UltraViewer log what they were handed too (LineCountOf;
+//                  ShownImageSize, polled while the viewer loads)
 // Version: 0.4.0 - UltraPaint and UltraFiler log what they were handed, read or not
 //                  (ImageSizeOf, EntryCountOf), as ArtCreator does
 // Version: 0.3.0 - ArtCreator logs each file it was handed, read or not (ObjectCountOf)
@@ -109,6 +111,30 @@ namespace MobilePC {
                         ? "MobilePC: artcreator opened " + file + " (" + std::to_string(objects) + " objects)"
                         : "MobilePC: artcreator did not open " + file, objects >= 0);
             }
+        }
+#endif
+
+#ifdef MOBILEPC_WITH_ULTRAVIEWER
+        // The picture UltraViewer was handed, once it is on show: the viewer
+        // opens it when its window is drawn and decodes it after that, so it
+        // is asked every half second, for up to 30 seconds, and the answer -
+        // its size, or that it did not show - logged once (LogHandedOver).
+        // The viewers live for the session (Viewers), so the pointer holds.
+        void LogViewerPicture(const UltraViewerWindow* viewer, const std::string& file, int tries = 0) {
+            auto* app = UltraCanvasApplication::GetInstance();
+            if (!app) return;
+            // A one-shot timer, armed again while the picture is not on show.
+            app->StartTimer(500, false, [viewer, file, tries](TimerId) {
+                int width = 0, height = 0;
+                const bool shown = viewer->ShownImageSize(file, width, height);
+                if (!shown && tries + 1 < 60) {
+                    LogViewerPicture(viewer, file, tries + 1);
+                    return;
+                }
+                LogHandedOver(shown ? "MobilePC: ultraviewer opened " + file + " (" + std::to_string(width) + "x" +
+                                              std::to_string(height) + " px)"
+                                    : "MobilePC: ultraviewer did not open " + file, shown);
+            });
         }
 #endif
 
@@ -219,11 +245,17 @@ namespace MobilePC {
                     window->RestoreSessionDocuments();
                     window->PromptCrashRecovery();
                     for (const std::string& file : files) window->OpenFile(file);
-                    return true;
+                } else {
+                    // Running already: as a second start of the program - its
+                    // files open in the window worked in last, which comes forward.
+                    texter->OpenHandedOverFiles(files);
                 }
-                // Running already: as a second start of the program - its
-                // files open in the window worked in last, which comes forward.
-                texter->OpenHandedOverFiles(files);
+                // Each file as it was read: its lines, or that it is not open.
+                for (const std::string& file : files) {
+                    const int lines = texter->LineCountOf(file);
+                    LogHandedOver(lines >= 0 ? "MobilePC: texter opened " + file + " (" + std::to_string(lines) + " lines)"
+                                             : "MobilePC: texter did not open " + file, lines >= 0);
+                }
                 return true;
             },
             {"UltraTexter", "Texter"}});
@@ -236,6 +268,7 @@ namespace MobilePC {
                 auto viewer = std::make_unique<UltraViewerWindow>();
                 if (!viewer->Initialize(files)) return false;
                 viewer->Show();
+                if (!files.empty()) LogViewerPicture(viewer.get(), files.front());
                 Viewers().push_back(std::move(viewer));
                 return true;
             },

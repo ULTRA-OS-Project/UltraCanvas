@@ -39,6 +39,7 @@
   "(blank)": "(blank)",
   "(Multiple items)": "(Multiple items)",
   "(no applications)": "(no applications)",
+  "(no character map: listed by glyph index)": "(no character map: listed by glyph index)",
   "(no suggestions)": "(no suggestions)",
   "(no text)": "(no text)",
   "(none)": "(none)",
@@ -634,6 +635,7 @@
   "device kind|Watch": "Watch",
   "Devices": "Devices",
   "Dimensions (bitmaps)": "Dimensions (bitmaps)",
+  "Dimensions {0} × {1} pixels": "Dimensions {0} × {1} pixels",
   "Discard": "Discard",
   "Dismiss": "Dismiss",
   "Dismiss all from {0} ({1})": "Dismiss all from {0} ({1})",
@@ -725,6 +727,8 @@
   "Extracting {0} failed: {1}": "Extracting {0} failed: {1}",
   "Extraction incomplete": "Extraction incomplete",
   "Extras": "Extras",
+  "Face {0}": "Face {0}",
+  "face {0} / {1}": "face {0} / {1}",
   "Factors placed by importance and performance on Slack's nine-point scales (1 is best). Reads names, then two columns.": "Factors placed by importance and performance on Slack's nine-point scales (1 is best). Reads names, then two columns.",
   "Failed": "Failed",
   "Failed to open document: {0} ({1})": "Failed to open document: {0} ({1})",
@@ -826,6 +830,7 @@
   "GB": "GB",
   "Generate": "Generate",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "glyph {0}",
   "Go": "Go",
   "Go to": "Go to",
   "Go to Line": "Go to Line",
@@ -1168,6 +1173,7 @@
   "No drafting provider: configure UltraAI in the host application.": "No drafting provider: configure UltraAI in the host application.",
   "No event for the shortcut's thread.": "No event for the shortcut's thread.",
   "No file chosen": "No file chosen",
+  "No font loaded": "No font loaded",
   "No grouping": "No grouping",
   "No lines": "No lines",
   "No loudspeaker is set as the default output.": "No loudspeaker is set as the default output.",
@@ -1733,6 +1739,7 @@
   "This computer cannot start programs when you sign in.": "This computer cannot start programs when you sign in.",
   "This document has no comments.": "This document has no comments.",
   "This document has no named styles.": "This document has no named styles.",
+  "This font contains no glyphs": "This font contains no glyphs",
   "This image carries no metadata to copy": "This image carries no metadata to copy",
   "This macOS removes a device only in System Settings > Bluetooth.": "This macOS removes a device only in System Settings > Bluetooth.",
   "This macOS switches Bluetooth only in System Settings.": "This macOS switches Bluetooth only in System Settings.",
@@ -2048,6 +2055,10 @@
   "{n} folder moved to \"{0}\"": {
     "one": "{n} folder moved to \"{0}\"",
     "other": "{n} folders moved to \"{0}\""
+  },
+  "{n} glyph": {
+    "one": "{n} glyph",
+    "other": "{n} glyphs"
   },
   "{n} hour": {
     "one": "{n} hour",

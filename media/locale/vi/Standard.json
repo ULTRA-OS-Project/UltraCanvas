@@ -37,6 +37,7 @@
   "(blank)": "(trống)",
   "(Multiple items)": "(Nhiều mục)",
   "(no applications)": "(không có ứng dụng)",
+  "(no character map: listed by glyph index)": "(không có bảng mã ký tự: liệt kê theo chỉ số glyph)",
   "(no suggestions)": "(không có gợi ý)",
   "(no text)": "(không có văn bản)",
   "(none)": "(không có)",
@@ -865,6 +866,7 @@
   "Device": "Thiết bị",
   "Devices": "Thiết bị",
   "Dimensions (bitmaps)": "Kích thước (ảnh bitmap)",
+  "Dimensions {0} × {1} pixels": "Kích thước {0} × {1} điểm ảnh",
   "Discard": "Loại bỏ",
   "Dismiss": "Bỏ qua",
   "Dismiss all from {0} ({1})": "Bỏ qua tất cả từ {0} ({1})",
@@ -944,6 +946,8 @@
   "Extracting {0} failed: {1}": "Giải nén {0} thất bại: {1}",
   "Extraction incomplete": "Giải nén chưa hoàn tất",
   "Extras": "Bổ sung",
+  "Face {0}": "Kiểu {0}",
+  "face {0} / {1}": "kiểu {0} / {1}",
   "Failed": "Thất bại",
   "Failed to open document: {0} ({1})": "Không thể mở tài liệu: {0} ({1})",
   "Failed to open presentation: {0} ({1})": "Không thể mở bản trình bày: {0} ({1})",
@@ -1026,6 +1030,7 @@
   "GB": "GB",
   "Generate": "Tạo tự động",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "glyph {0}",
   "Go to": "Đi tới",
   "greater than": "lớn hơn",
   "greater than or equal to": "lớn hơn hoặc bằng",
@@ -1089,7 +1094,7 @@
   "Insert": "Chèn",
   "Insert link": "Chèn liên kết",
   "Install": "Cài",
-  "Interlaced": "Xen kẽ dòng",
+  "Interlaced": "Xen kẽ",
   "Interlacing (progressive display)": "Xen kẽ dòng (hiển thị lũy tiến)",
   "into the settings folder": "vào thư mục cài đặt",
   "into the source tree": "vào cây mã nguồn",
@@ -1299,6 +1304,7 @@
   "No cloud account yet — add one to attach links.": "Chưa có tài khoản đám mây — hãy thêm một tài khoản để đính kèm liên kết.",
   "No drafting provider: configure UltraAI in the host application.": "Không có nhà cung cấp soạn nháp: hãy cấu hình UltraAI trong ứng dụng chủ.",
   "No file chosen": "Chưa chọn tệp nào",
+  "No font loaded": "Chưa tải phông chữ nào",
   "No lines": "Không có đường",
   "No loudspeaker is set as the default output.": "Chưa có loa nào được đặt làm đầu ra mặc định.",
   "No media": "Không có phương tiện",
@@ -1714,6 +1720,7 @@
   "This computer cannot start programs when you sign in.": "Máy tính này không thể khởi động chương trình khi bạn đăng nhập.",
   "This document has no comments.": "Tài liệu này không có nhận xét.",
   "This document has no named styles.": "Tài liệu này không có kiểu được đặt tên.",
+  "This font contains no glyphs": "Phông chữ này không chứa glyph nào",
   "This image carries no metadata to copy": "Ảnh này không có siêu dữ liệu để sao chép",
   "This system cannot run a proxy configuration script.": "Hệ thống này không thể chạy tập lệnh cấu hình proxy.",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "Hệ thống này không thể lấy ổ đĩa khỏi các chương trình vẫn đang dùng nó mà không mất dữ liệu. Hãy đóng chúng, rồi tháo ổ đĩa.",
@@ -1953,6 +1960,9 @@
   "{n} folder moved to \"{0}\"": {
     "other": "Đã di chuyển {n} thư mục vào “{0}”"
   },
+  "{n} glyph": {
+    "other": "{n} glyph"
+  },
   "{n} hour": {
     "other": "{n} giờ"
   },
@@ -2030,7 +2040,6 @@
   "Higher keeps more detail and makes a bigger file.": "Giá trị cao hơn giữ nhiều chi tiết hơn và cho tệp lớn hơn.",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "Giá trị cao hơn giữ nhiều chi tiết hơn và cho tệp lớn hơn. Không dùng khi không mất dữ liệu.",
   "How hard the encoder works: higher is slower and smaller.": "Bộ mã hóa làm việc kỹ đến đâu: cao hơn thì chậm hơn và nhỏ hơn.",
-  "Interlaced": "Xen kẽ",
   "Keep every pixel exactly.": "Giữ chính xác từng pixel.",
   "Keep transparency": "Giữ độ trong suốt",
   "LZW and Deflate are lossless and read everywhere.": "LZW và Deflate không mất dữ liệu và đọc được ở mọi nơi.",
@@ -2045,7 +2054,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "Đưa mọi thiết lập về mặc định của {0} và kích thước về kích thước của hình ảnh",
   "Quality": "Chất lượng",
   "Quality of the alpha channel; 100 keeps it exact.": "Chất lượng kênh alpha; 100 giữ nguyên chính xác.",
-  "RLE compression": "Nén RLE",
   "Run-length encoding, lossless.": "Mã hóa loạt dài, không mất dữ liệu.",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "Lưu màu ở nửa độ phân giải ngay cả ở chất lượng cao: nhỏ hơn, cạnh mềm hơn.",
   "Transparency quality": "Chất lượng độ trong suốt",

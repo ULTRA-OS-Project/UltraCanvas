@@ -4,6 +4,8 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.14 - ChatCubeSheet.cpp (menus as sheets on a phone); iOS: iPhone and iPad (the iPad-only
+#                   UIDeviceFamily override is gone)
 # Version: 0.1.13 - iPadOS: ChatCube.app, iPad only, with the providers linked in (linked/, as on Android)
 # Version: 0.1.12 - ChatCubeAlerts.cpp: the chime and the desktop notification of a new message; UltraMessage
 #                   (the bus the notification goes on) where there is one
@@ -35,6 +37,7 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeAlerts.cpp
     ui/ChatCubeSettings.cpp
     ui/ChatCubeSettingsWindow.cpp
+    ui/ChatCubeSheet.cpp
     ui/ChatCubeFeatures.cpp
     ui/ChatCubeEmoji.cpp
     ui/ChatCubeLocationWindow.cpp
@@ -79,9 +82,9 @@ if(ANDROID)
 elseif(IOS)
     # ChatCube.app, as UltraCanvasDemo.app and UltraFiler.app: main() is the
     # framework's (OS/iOS/UltraCanvasiOSMain.mm), which calls main.cpp's body
-    # as ultracanvas_app_main() once UIKit has launched. iPad only for now
-    # (UIDeviceFamily, below): ChatCube has no phone layout yet. The system
-    # keeps one copy of it: no single-instance lock.
+    # as ultracanvas_app_main() once UIKit has launched; iPhone and iPad (the
+    # shared Info.plist's device families) - a phone gets the compact layout.
+    # The system keeps one copy of it: no single-instance lock.
     add_executable(ChatCube MACOSX_BUNDLE ${CHATCUBE_SOURCES})
 else()
     add_executable(ChatCube ${CHATCUBE_SOURCES})
@@ -249,13 +252,6 @@ if(IOS)
     ultracanvas_ios_privacy_manifest(ChatCube)
     ultracanvas_ios_bundle_keys(ChatCube)
     ultracanvas_ios_app_icon(ChatCube "${CMAKE_SOURCE_DIR}/media/appicon/ChatCube.png")
-    # iPad only (device family 2): ChatCube has no phone layout yet, so the
-    # App Store and a device install offer it to no iPhone. The shared
-    # Info.plist says iPhone and iPad (1 and 2) for the demo and UltraFiler.
-    add_custom_command(TARGET ChatCube POST_BUILD
-        COMMAND plutil -replace UIDeviceFamily -json "[2]"
-            "$<TARGET_BUNDLE_DIR:ChatCube>/Info.plist"
-        VERBATIM)
     # ChatCube Direct reaches the other person straight over the local
     # network when both are on it (ICE host candidates): iOS asks first, with
     # this sentence.

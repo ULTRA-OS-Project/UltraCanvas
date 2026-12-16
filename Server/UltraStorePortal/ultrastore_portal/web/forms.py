@@ -1,6 +1,7 @@
 """The portal's forms: what a person types, checked before it reaches the
 models.
 
+Version: 0.5.0 - a post of ULTRA OS News (NewsPostForm)
 Version: 0.4.0 - the second factor's code (CodeForm); the password given again (PasswordForm)
 Version: 0.3.0 - fields that show only while another field calls for them
                  (DependentFieldsMixin); the icon is a form of its own,
@@ -19,6 +20,7 @@ from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.core.exceptions import ValidationError
 
+from ..news.models import Post as NewsPost
 from ..store import constants
 from ..store.models import App, Package, Publisher, Release, Screenshot, TermsVersion
 
@@ -495,3 +497,42 @@ class ReportDecisionForm(forms.Form):
     action = forms.ChoiceField(choices=[("resolve", "Resolve"), ("dismiss", "Dismiss")])
     findings = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 4}), max_length=4000)
     outcome = forms.CharField(max_length=300)
+
+
+class NewsPostForm(forms.ModelForm):
+    """A post of ULTRA OS News as the operator writes it (news/). The
+    address is made from the title when it is left empty, and is kept once
+    the post has been published: the desktops and the feed readers link to it."""
+
+    class Meta:
+        model = NewsPost
+        fields = ["title", "slug", "category", "summary", "body", "link", "pinned", "published_at", "expires_at"]
+        widgets = {
+            "summary": forms.Textarea(attrs={"rows": 2}),
+            "body": forms.Textarea(attrs={"rows": 12}),
+            "published_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "expires_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+        }
+        labels = {"published_at": "Published from", "expires_at": "Off the lists from", "link": "Read more at"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["slug"].required = False
+        for name in ("published_at", "expires_at"):
+            self.fields[name].input_formats = ["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"]
+        if self.instance.pk and self.instance.is_readable:
+            self.fields["slug"].disabled = True
+            self.fields["slug"].help_text = "Published: the address stays as it is."
+
+    def clean_slug(self):
+        slug = self.cleaned_data.get("slug") or ""
+        if slug and NewsPost.objects.filter(slug=slug).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("Another post has this address.")
+        return slug
+
+    def clean(self):
+        cleaned = super().clean()
+        published, expires = cleaned.get("published_at"), cleaned.get("expires_at")
+        if published and expires and expires <= published:
+            self.add_error("expires_at", "After the publication.")
+        return cleaned

@@ -37,6 +37,7 @@
   "(blank)": "(비어 있음)",
   "(Multiple items)": "(여러 항목)",
   "(no applications)": "(애플리케이션 없음)",
+  "(no character map: listed by glyph index)": "(문자 매핑 없음: 글리프 번호순으로 표시)",
   "(no suggestions)": "(제안 없음)",
   "(no text)": "(텍스트 없음)",
   "(none)": "(없음)",
@@ -865,6 +866,7 @@
   "Device": "장치",
   "Devices": "장치",
   "Dimensions (bitmaps)": "크기(비트맵)",
+  "Dimensions {0} × {1} pixels": "크기 {0} × {1} 픽셀",
   "Discard": "버리기",
   "Dismiss": "닫기",
   "Dismiss all from {0} ({1})": "{0}의 모든 항목 닫기 ({1})",
@@ -944,6 +946,8 @@
   "Extracting {0} failed: {1}": "{0} 압축 풀기 실패: {1}",
   "Extraction incomplete": "압축 풀기 미완료",
   "Extras": "기타",
+  "Face {0}": "서체 {0}",
+  "face {0} / {1}": "서체 {0} / {1}",
   "Failed": "실패",
   "Failed to open document: {0} ({1})": "문서를 열지 못했습니다: {0} ({1})",
   "Failed to open presentation: {0} ({1})": "프레젠테이션을 열지 못했습니다: {0} ({1})",
@@ -1026,6 +1030,7 @@
   "GB": "GB",
   "Generate": "생성",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "글리프 {0}",
   "Go to": "이동",
   "greater than": "보다 큼",
   "greater than or equal to": "크거나 같음",
@@ -1299,6 +1304,7 @@
   "No cloud account yet — add one to attach links.": "아직 클라우드 계정이 없습니다 — 링크를 첨부하려면 계정을 추가하십시오.",
   "No drafting provider: configure UltraAI in the host application.": "초안 작성 공급자가 없습니다: 호스트 애플리케이션에서 UltraAI를 구성하십시오.",
   "No file chosen": "선택한 파일 없음",
+  "No font loaded": "불러온 글꼴 없음",
   "No lines": "선 없음",
   "No loudspeaker is set as the default output.": "기본 출력으로 설정된 스피커가 없습니다.",
   "No media": "미디어 없음",
@@ -1714,6 +1720,7 @@
   "This computer cannot start programs when you sign in.": "이 컴퓨터는 로그인할 때 프로그램을 시작할 수 없습니다.",
   "This document has no comments.": "이 문서에는 메모가 없습니다.",
   "This document has no named styles.": "이 문서에는 이름 있는 스타일이 없습니다.",
+  "This font contains no glyphs": "이 글꼴에는 글리프가 없습니다",
   "This image carries no metadata to copy": "이 이미지에는 복사할 메타데이터가 없습니다",
   "This system cannot run a proxy configuration script.": "이 시스템에서는 프록시 구성 스크립트를 실행할 수 없습니다.",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "이 시스템은 데이터 손실 없이 아직 드라이브를 사용 중인 프로그램에서 드라이브를 빼앗을 수 없습니다. 프로그램을 닫은 다음 드라이브를 제거하세요.",
@@ -1953,6 +1960,9 @@
   "{n} folder moved to \"{0}\"": {
     "other": "폴더 {n}개를 \"{0}\"(으)로 이동했습니다"
   },
+  "{n} glyph": {
+    "other": "글리프 {n}개"
+  },
   "{n} hour": {
     "other": "{n}시간"
   },
@@ -2030,7 +2040,6 @@
   "Higher keeps more detail and makes a bigger file.": "높을수록 세부가 더 많이 유지되고 파일이 커집니다.",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "높을수록 세부가 더 많이 유지되고 파일이 커집니다. 무손실일 때는 사용되지 않습니다.",
   "How hard the encoder works: higher is slower and smaller.": "인코더가 얼마나 공들여 작업하는지: 높을수록 느리고 작아집니다.",
-  "Interlaced": "인터레이스",
   "Keep every pixel exactly.": "모든 픽셀을 정확히 유지합니다.",
   "Keep transparency": "투명도 유지",
   "LZW and Deflate are lossless and read everywhere.": "LZW와 Deflate는 무손실이며 어디서나 읽을 수 있습니다.",
@@ -2045,7 +2054,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "모든 설정을 {0} 기본값으로, 크기를 그림의 크기로 되돌리기",
   "Quality": "품질",
   "Quality of the alpha channel; 100 keeps it exact.": "알파 채널의 품질. 100이면 정확히 유지합니다.",
-  "RLE compression": "RLE 압축",
   "Run-length encoding, lossless.": "런 길이 인코딩, 무손실.",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "고품질에서도 색을 절반 해상도로 저장합니다: 더 작고 가장자리가 부드러워집니다.",
   "Transparency quality": "투명도 품질",

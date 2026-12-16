@@ -72,6 +72,7 @@
 <footer>
   <div class="container d-flex flex-wrap gap-3">
     <span>UltraStore - ULTRA OS Project</span>
+    <a href="{% url 'news:list' %}">ULTRA OS News</a>
     <a href="{% url 'store:terms' %}">Publisher terms</a>
     <a href="{% url 'console:home' %}">Developer console</a>
     {% if affiliates_on %}<a href="{% url 'affiliate:home' %}">Affiliates</a>{% endif %}

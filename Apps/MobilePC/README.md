@@ -44,7 +44,7 @@ one copy per user does on a desktop.
 - CI (`.github/workflows/android-build.yml`) links `libMobilePC.so` against the
   sysroot, checks its entry points, packages `MobilePC-<abi>.apk`, and runs
   `scripts/android-mobilepc-smoke.sh` on an emulator with a simulated second
-  display: the desktop must appear there; UltraPaint, UltraFiler and ArtCreator must start on it, each
-  with something the APK carries - a JPEG, a folder, an SVG - and report having read it (its size, its
-  entries, its shapes); and the
+  display: the desktop must appear there; every application must start on it with something the APK
+  carries - UltraPaint a JPEG, UltraFiler a folder, ArtCreator an SVG, UltraViewer a PNG, Texter a
+  JSON file - and report having read it (size, entries, shapes, size, lines); and the
   desktop must come back to the phone when the display goes.
