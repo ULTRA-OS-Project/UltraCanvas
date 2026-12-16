@@ -1,3 +1,10 @@
+#### 2026-12-16 *0.8.33*
+- **The option bar's new texts are translated** in the 28 languages that
+  lacked them: the Crop, Rotate and Scale tooltips, the rotation handle's
+  two looks, *Line Style* with *Dash-dot* and *Long dashes*, the scroll
+  buttons of a long option bar, and the export status lines. Each read a
+  second time by an independent reader.
+
 #### 2026-12-16 *0.8.32*
 - **The speech bubble, spiral and wave options and 50 other texts are
   translated** in all 30 languages; they were English in every one. Drafted
