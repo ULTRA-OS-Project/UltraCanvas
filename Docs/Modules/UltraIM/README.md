@@ -419,6 +419,11 @@ without loading anything. Modules are loaded **on demand**:
 
 - `UltraIM_ListProviderModules()` - the ids of the modules in
   `pluginDirectory`, loaded or not (to offer them);
+- `UltraIM_HasProvider(id)` - whether that provider is registered (compiled
+  in or loaded), asking it nothing; `UltraIM_GetProviderInfo` asks the
+  provider everything, its kept sign-in (`hasStoredSession`, read from its
+  vault) too, so a list of networks built at a click uses this and
+  `UltraIM_GetConnectionState` instead;
 - `UltraIM_LoadProvider(id)` - that one module, when its network is asked
   for (a button, a sign-in); `ProviderNotFound` when there is none;
 - `UltraIM_LoadUsedProviders()` - at start, the networks in use: those

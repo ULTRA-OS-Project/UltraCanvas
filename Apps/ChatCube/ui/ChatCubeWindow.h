@@ -5,14 +5,24 @@
 // password or code):
 //                        ChatCube
 //      Chat directly with the people you know - end-to-end encrypted
+//   A new ID, in two steps - the name first, the rest on its own page:
+//                 Step 1 of 2: your name
 //                 [ Your name               ]
+//                 [ Next                    ]
+//                 [ Recover my ChatCube ID  ]
+//                       status line
+//
+//                 Step 2 of 2: keeping your ID safe
 //                 [ E-mail address          ]   to recover the account
 //                 [ Phone number (+...)     ]   with, kept for you alone
 //                 [x] Also find people on this network
 //                 Signing in on this computer: [ No password v ]
 //                 [ Password ] [ Repeat ]        (when one is chosen)
-//                 [ Create my ChatCube ID   ]   (or: Sign in)
+//                 [ Create my ChatCube ID   ]
+//                 [ Back                    ]
 //                       status line
+//
+//   An ID already here, behind a password or a code: [ Sign in ] / [ Unlock ].
 //
 // The relay is not asked for here: it is a setting (Settings > Networks >
 // Relay), https://relay-chatcube.ultraos.eu unless changed.
@@ -63,15 +73,15 @@
 //   |          | > Matrix      |    |        |  Telegram account                  |
 //   |          | > Telegram    |    |  -->   |  [ Phone number, e.g. +44 ...    ] |
 //   |          | # IRC         |    |        |  [ Send me the code              ] |
-//   | > Mastodon (3 new messages · 2 chats) v|  [ Sign in with a QR code instead] |
+//   | > Mastodon     (3 new messages)      v|  [ Sign in with a QR code instead] |
 //   | ● Bob              14:05      |        |  status                            |
 //
 // A messenger that is connected has a row above the chat list instead, and
 // ChatCube's own chats one too from then on. A row's logo and name are a
 // switch: every chat is in the one list while no switch is on, and with
 // some on the list shows the chats of those messengers only. Beside the
-// name a pill says how many messages are new in how many of its chats ("No
-// new messages" in quiet words otherwise), blinking while one of those
+// name a pill says how many messages are new in its chats ("No new
+// messages" in quiet words otherwise), blinking while one of those
 // messages is less than half an hour old - so a messenger the list leaves
 // out still says when something came. The arrow at the end of the row
 // opens its menu: the newest unread chat, a Matrix account's room keys,
@@ -85,10 +95,24 @@
 // place with a back arrow before the name, and the arrow (or Android's back
 // key) returns to the list:
 //
-//   | [My ID 3f2a 9c01] [Copy][Gear]  |        | [<] Bob   online  [Call][Video] |
-//   | [ Add: a ChatCube ID ...  ][+]  |  -->   |  ( hello )                      |
-//   | ● Bob              14:05        |  <--   |            ( hi, how are you )  |
-//   | # Team             13:40        |        | [+] [ Message...       ] [Send] |
+//   | (AM) Chats          [S] [New]   |        | [<] (B) Bob  online [S][C][V]   |
+//   | Not connected. Trying again…    |  -->   |  ( hello )                      |
+//   | (B) Bob              14:05      |  <--   |            ( hi, how are you )  |
+//   | (T) Team             13:40      |        | [+] [ Message      ] [:)] [Mic] |
+//
+// The list's column has pages there (SidebarPage): the chats, under a bar
+// with my picture, "Chats", a search of the chats' names and New chat;
+// Me - my picture opens it: my ID in two lines and Copy, Edit profile, the
+// messengers (their switches and menus, and those to sign in to) and
+// Settings; New chat - the ID to add, a new group, a messenger to sign in
+// to, people nearby and public groups. The banner under the bar says when
+// ChatCube is not connected (the status line is gone there). In the
+// conversation the search opens from the header's magnifier, the composer
+// keeps the +, the field, the smileys and the microphone - the send button
+// in its place once there is something to send - and puts the rest behind
+// the +. A menu (a message's, a chat's, the +'s) is a sheet from the
+// bottom edge (MenuSheet), and press and hold opens what a right click
+// opens.
 //
 // A call shows a bar across the top of the chat view:
 //
@@ -105,6 +129,19 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.39 - the Chats page's empty-state hint (chatsEmpty_, UpdateChatsEmpty)
+// Version: 0.3.38 - a new ID in two steps (signUpStep_): the name and Next, then the e-mail, phone and
+//                   how this device signs in, with Back; signUpStepLabel_ and signUpBack_
+// Version: 0.3.37 - Android: LogTestPlaces, where the controls the emulator test taps are (debug log on)
+// Version: 0.3.36 - NetworkRow without the count of chats: the pill says the new messages alone;
+//                   the drafts on disk with the kept chats (encrypted), back after a restart; DraftLine
+// Version: 0.3.35 - drafts_: what a chat had in its composer (words, a reply, files waiting) kept while
+//                   another is open, and back when it is opened again; textBeforeEdit_; the chat's
+//                   network beside its name (headerNetwork_)
+// Version: 0.3.34 - signInWidths_: the sign-in page's widths as built, for fitting it to a phone
+// Version: 0.3.33 - the phone layout: the compact list's pages (Chats, Me, New chat, Messengers), the
+//                   banner, a search of the chats, the conversation's search behind a button, the
+//                   composer's microphone turning into Send, the menus as sheets (MenuSheet)
 // Version: 0.3.32 - the new group's members ticked from the chat list's people (FillGroupContacts),
 //                   those of one network at a time; the ID field for anyone else
 // Version: 0.3.31 - the new group's form closes: Cancel, Escape, or the Group button again (it reads
@@ -199,7 +236,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -208,6 +245,7 @@
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
+#include "ChatCubeSheet.h"
 #include "ChatCubeEmoji.h"
 #include "ChatCubeLocationWindow.h"
 #include "ChatCubeViews.h"
@@ -283,6 +321,48 @@ private:
     // Which column a compact window shows: the list, or the open conversation.
     void ApplyCompactPanes();
     void ShowConversationList();
+    // The compact list's column, one page at a time (side by side the
+    // column is the desktop's, every part of it where it always was).
+    enum class SidebarPage { Chats, Me, NewChat, Messengers };
+    void ShowSidebarPage(SidebarPage page);
+    // Each part of the column shown or hidden for the layout and the page:
+    // the parts that come and go by themselves (the group form, the network
+    // rows, nearby, public groups) say whether they would be shown in their
+    // *Shown_ flags, and this has the last word.
+    void ApplySidebarPage();
+    // The Chats page with no row to show: in the list's place, "No chats
+    // yet" and what to do (on a phone, Start a chat), or "No chats match"
+    // when the search or the messengers chosen hide them all. Not before the
+    // first list came (chatsFetched_): an empty list then is no news.
+    void UpdateChatsEmpty();
+    // Me: my name, my picture, how many messengers are signed in.
+    void UpdateMePage();
+    // The messengers this build reaches and is not signed in to, a row each
+    // (New chat, Messengers): a tap opens its sign-in.
+    void UpdateMessengerList();
+    // The banner over the compact chats: ChatCube's connection while it is
+    // not up; the status line's last word below the conversation otherwise.
+    void UpdateBanner();
+    // The search over the open conversation: always there side by side; in
+    // the compact layout only once the header's magnifier opened it.
+    void ApplySearchRow();
+    void ToggleSearchRow();
+    // The compact chats' search: the field under the bar, the list showing
+    // the chats whose name has the words.
+    void ToggleChatSearch();
+    // A menu built as on the desktop, opened as a sheet in the compact
+    // layout: true when it was (the caller opens it as a menu otherwise).
+    bool OpenAsSheet(UltraCanvas::UltraCanvasMenu& menu, const std::string& title = std::string(),
+                     MenuSheet::Style style = MenuSheet::Style::Rows);
+    // Compact: the microphone while there is nothing to send, the send
+    // button in its place once there is.
+    void UpdateSendButton();
+    // Where a feature's button goes: the settings' place side by side; in
+    // the compact layout the smileys and the voice message in the field,
+    // the rest behind the +.
+    FeaturePlace PlaceOf(Feature feature) const;
+    // The composer's hint: the send key side by side, "Message" on a phone.
+    void UpdateComposerPlaceholder();
     // Whether the microphone (and with `camera` the camera) may be used now.
     // Always on the desktop, which asks by itself. On Android, false the
     // first time: the system's prompt is shown, and `retry` runs once it is
@@ -309,6 +389,7 @@ private:
     // to it was opened and approved - signed in. While it waits, the relay is
     // asked every few seconds (PollRecovery).
     void ToggleRecoveryForm();
+    void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
     void Recover();
     void PollRecovery();
     void StopRecoveryPolling();
@@ -513,6 +594,24 @@ private:
     void ClearComposerMode();
     void UpdateComposerBar();
 
+    // ---- drafts ------------------------------------------------------------------
+    // What the open chat has in its composer - the words, a reply under way,
+    // the files waiting - goes with it when another chat is opened
+    // (StashDraft), and comes back when it is opened again (RestoreDraft);
+    // its row says "Draft:" meanwhile. A chat that goes takes its draft
+    // with it (DropDraft). An edit under way is given up; the words it took
+    // the field from are the draft. They go to disk with the kept chats
+    // (SaveKept), the open chat's composer too, and come back at the next start.
+    void StashDraft();
+    void RestoreDraft(const std::string& conversationId);
+    void DropDraft(const std::string& conversationId);
+    // What a draft's row says after "Draft:" ("" when there is nothing to keep).
+    std::string DraftLine(const std::string& text, size_t files) const;
+    // The field's words set by ChatCube, not typed: no "typing" told for them.
+    void SetComposerText(const std::string& text);
+    // The networks' icons and names for the chat list's marks, and the header's.
+    void UpdateNetworkMarks();
+
     // ---- search ------------------------------------------------------------------
     // The field over the chat: what is typed searches the conversation's
     // history (the provider's search, else the history fetched and
@@ -555,6 +654,14 @@ private:
     std::string keptFolder_;
     bool keptLoaded_ = false;
     UltraCanvas::TimerId keptSaveTimer_ = 0;
+#if defined(__ANDROID__)
+    // The emulator test (scripts/android-emulator-chatcube.sh) taps the
+    // controls it needs: with the debug log on, where each is - or that it
+    // is hidden - goes to the log whenever that changes.
+    void LogTestPlaces();
+    UltraCanvas::TimerId testPlacesTimer_ = 0;
+    std::map<std::string, std::string> testPlaces_;
+#endif
     std::map<std::string, KeptChat> keptChats_;
     uint64_t keptClock_ = 0;
     std::deque<std::string> prefetchQueue_;
@@ -777,6 +884,11 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> recoverAddress_;
     bool        recovering_ = false;
+    // Making an ID: 0 - the name (Next); 1 - recovery, network and protection
+    // (Create my ChatCube ID, Back).
+    int signUpStep_ = 0;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     signUpStepLabel_;   // "Step 1 of 2: your name"
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    signUpBack_;        // step 2 back to step 1
     std::string recoveryId_;           // "" until the link is on its way
     uint64_t    recoveryTimer_ = 0;    // asks the relay whether it was opened (0: none)
     bool        recoveryAsking_ = false;
@@ -797,6 +909,47 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    back_;            // compact: back to the list
     bool compact_ = false;              // the list and the conversation take turns
     bool compactShowsChat_ = false;     // compact: the conversation is the one shown
+    SidebarPage sidebarPage_ = SidebarPage::Chats;   // compact: the list's page
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> idRow_;      // side by side: my ID, Copy, Settings
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> addRow_;     // the ID to add (New chat)
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> doors_;      // Group, Add messenger
+    // Compact, over the chats: my picture (Me), "Chats", the search, New chat.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> phoneBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture> barPicture_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> chatSearch_;
+    bool chatSearchOpen_ = false;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     banner_;
+    // Compact, over Me, New chat and Messengers: the way back and the page's name.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHeader_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    pageBack_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     pageTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> mePage_;
+    std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture> mePicture_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     meName_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     meId_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    meMessengers_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     newChatCaption_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     newChatHint_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatsEmpty_;       // UpdateChatsEmpty
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement> chatsEmptyLogo_; // a phone's only (side by side, the chat pane has one)
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     chatsEmptyTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     chatsEmptyText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    chatsEmptyNew_;    // a phone's Start a chat
+    bool chatsFetched_ = false;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     messengerCaption_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> messengerList_;
+    std::vector<std::string>                           messengerListIds_;   // its rows, in order
+    std::string myName_;                                // my display name, as the profile has it
+    std::map<UltraCanvas::CSSLayout::Element*, float>  signInWidths_;   // the sign-in page's, as built (FitWidths)
+    // Whether these would be shown, the layout aside (ApplySidebarPage).
+    bool groupFormShown_ = false;
+    bool networkRowsShown_ = false;
+    bool nearbyShown_ = false;
+    bool publicShown_ = false;
+    bool addMessengerShown_ = true;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    searchToggle_;   // compact: the conversation's search
+    bool searchOpen_ = false;
+    MenuSheet sheet_;                   // compact: the menu open as a sheet
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     myId_;
     std::shared_ptr<UltraCanvas::UltraCanvasImageElement>    myLogo_;     // beside my ID, without a picture
     std::shared_ptr<UltraCanvas::UltraCanvasProfilePicture>  myPicture_;  // beside my ID, with one
@@ -863,14 +1016,13 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     accountHeading_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     accountStatus_;
     // The connected messengers, one row each above the chat list:
-    //   > Telegram                       (3 new messages · 2 chats)
+    //   > Telegram                       (3 new messages)
     struct NetworkRow {
         std::string providerId;
         std::shared_ptr<UltraCanvas::UltraCanvasButton> name;    // the logo and the name: the list's switch for it
         std::shared_ptr<UltraCanvas::UltraCanvasButton> more;    // the arrow: the row's menu (none: ChatCube's own row)
         std::shared_ptr<UltraCanvas::UltraCanvasBadge>  news;    // the new messages, or that there are none
         int  unread = -1;       // new messages, in all its chats (-1: not counted yet)
-        int  chats = 0;         // the chats they are in
         bool fresh = false;     // one of them came in the last half hour: the pill blinks
     };
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> networkRows_;
@@ -890,6 +1042,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasImageElement> headerPhoto_; // or their picture, when there is one
     std::string headerPhotoPath_;                                       // what headerPhoto_ shows
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     title_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    headerNetwork_;  // the chat's network, left of its name
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     subtitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    voiceCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    videoCall_;
@@ -997,6 +1150,15 @@ private:
     std::string pausedVoice_;           // the one paused in voicePlayer_, to go on with
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> attachmentStrip_;
     std::vector<StagedAttachment>                      staged_;
+    // A chat's composer while another is open (StashDraft).
+    struct Draft {
+        std::string text;
+        UltraIMMessage replyTo;
+        std::vector<StagedAttachment> staged;   // their tiles out of the strip (none yet: read from disk)
+    };
+    std::map<std::string, Draft>                       drafts_;         // by conversation id
+    std::string textBeforeEdit_;        // the field's words an edit took the place of
+    bool settingComposerText_ = false;  // SetComposerText at work
     int                                                stagedCount_ = 0;   // ids for the tiles
     UltraCanvas::UltraCanvasMediaViewerWindow          viewer_;         // a picture or a video, full size
     std::shared_ptr<UltraCanvas::UltraCanvasMenu>      messageMenu_;    // a message's right-click menu

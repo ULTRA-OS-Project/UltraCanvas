@@ -37,6 +37,7 @@
   "(blank)": "(tom)",
   "(Multiple items)": "(Flere elementer)",
   "(no applications)": "(ingen programmer)",
+  "(no character map: listed by glyph index)": "(ingen tegntabel: vist efter glyfindeks)",
   "(no suggestions)": "(ingen forslag)",
   "(no text)": "(ingen tekst)",
   "(none)": "(ingen)",
@@ -957,6 +958,8 @@
   "Extracting {0} failed: {1}": "Udpakning af {0} mislykkedes: {1}",
   "Extraction incomplete": "Udpakningen er ufuldstændig",
   "Extras": "Ekstra",
+  "Face {0}": "Snit {0}",
+  "face {0} / {1}": "snit {0} / {1}",
   "Failed": "Mislykkedes",
   "Failed to open document: {0} ({1})": "Dokumentet kunne ikke åbnes: {0} ({1})",
   "Failed to open presentation: {0} ({1})": "Præsentationen kunne ikke åbnes: {0} ({1})",
@@ -1040,6 +1043,7 @@
   "GB": "GB",
   "Generate": "Generér",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "glyf {0}",
   "Go to": "Gå til",
   "greater than": "større end",
   "greater than or equal to": "større end eller lig med",
@@ -1322,6 +1326,7 @@
   "No cloud account yet — add one to attach links.": "Ingen skykonto endnu – tilføj en for at vedhæfte links.",
   "No drafting provider: configure UltraAI in the host application.": "Ingen udkastudbyder: Konfigurér UltraAI i værtsapplikationen.",
   "No file chosen": "Ingen fil valgt",
+  "No font loaded": "Ingen skrifttype indlæst",
   "No lines": "Ingen linjer",
   "No loudspeaker is set as the default output.": "Ingen højttaler er valgt som standardoutput.",
   "No media": "Ingen medier",
@@ -1739,6 +1744,7 @@
   "This computer cannot start programs when you sign in.": "Denne computer kan ikke starte programmer, når du logger på.",
   "This document has no comments.": "Dette dokument har ingen kommentarer.",
   "This document has no named styles.": "Dette dokument har ingen navngivne typografier.",
+  "This font contains no glyphs": "Denne skrifttype indeholder ingen glyffer",
   "This image carries no metadata to copy": "Dette billede indeholder ingen metadata, der kan kopieres",
   "This system cannot run a proxy configuration script.": "Dette system kan ikke køre et proxykonfigurationsscript.",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "Dette system kan ikke tage et drev fra de programmer, der stadig bruger det, uden at miste data. Luk dem, og fjern derefter drevet.",
@@ -1991,6 +1997,10 @@
     "one": "{n} mappe flyttet til »{0}«",
     "other": "{n} mapper flyttet til »{0}«"
   },
+  "{n} glyph": {
+    "one": "{n} glyf",
+    "other": "{n} glyffer"
+  },
   "{n} hour": {
     "one": "{n} time",
     "other": "{n} timer"
@@ -2080,7 +2090,6 @@
   "Higher keeps more detail and makes a bigger file.": "Højere bevarer flere detaljer og giver en større fil.",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "Højere bevarer flere detaljer og giver en større fil. Bruges ikke ved tabsfri.",
   "How hard the encoder works: higher is slower and smaller.": "Hvor hårdt koderen arbejder: højere er langsommere og mindre.",
-  "Interlaced": "Interlaced",
   "Keep every pixel exactly.": "Bevar hver pixel nøjagtigt.",
   "Keep transparency": "Bevar gennemsigtighed",
   "LZW and Deflate are lossless and read everywhere.": "LZW og Deflate er tabsfri og læses overalt.",
@@ -2095,7 +2104,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "Sæt alle indstillinger tilbage til standard for {0} og størrelsen tilbage til billedets",
   "Quality": "Kvalitet",
   "Quality of the alpha channel; 100 keeps it exact.": "Alfakanalens kvalitet; 100 bevarer den nøjagtigt.",
-  "RLE compression": "RLE-komprimering",
   "Run-length encoding, lossless.": "Run-length-kodning, tabsfri.",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "Gem farve i halv opløsning selv ved høj kvalitet: mindre, blødere kanter.",
   "Transparency quality": "Gennemsigtighedskvalitet",

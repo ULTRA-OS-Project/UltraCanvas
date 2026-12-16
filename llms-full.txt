@@ -6778,6 +6778,7 @@ first lines as of 2026-10-18.
 | **Developer** | | | |
 | [UltraCanvasStart](#ultracanvasstart) | Sets a computer up for UltraCanvas development | 0.4.3 | core |
 | [DemoApp](#demoapp) | Showcase of every element, chart and format | 0.9.337 (framework) | everything |
+| [CoderBox](#coderbox) | Programming environment: C, C++ and Pascal, build, run and debug (own repository) | 0.0.2 | core, GDB |
 | [CSSLayoutTests](#csslayouttests) | Tests for the CSS layout engine | no changelog | CSSLayout |
 
 ---
@@ -7557,6 +7558,27 @@ chart, diagram, module and file format, one page at a time.
 **Built on:** the whole framework and every plugin.
 **Version:** the framework version, 0.9.337 (2026-10-18).
 
+### CoderBox
+
+**Purpose:** the programming environment of ULTRA OS. It lives in its own
+repository, [ULTRA-OS-Project/CoderBox](https://github.com/ULTRA-OS-Project/CoderBox),
+not under `Apps/`.
+
+**Capabilities:**
+- A tabbed code editor with syntax highlighting, find and replace, and a
+  project tree; opens a folder and builds a CMake project in it.
+- Build, rebuild, clean, Build & Run, with Build / Errors / Warnings /
+  Application output tabs.
+- C, C++ and Pascal (the GCC and FreePascal plugins). Plugins for seven more
+  languages are in the source but not built.
+- GDB debugging: breakpoints in the gutter, stepping, the call stack and the
+  variables of each frame.
+
+**Built on:** UltraCanvas (a submodule), GDB, CMake.
+**Version:** 0.0.2 (2026-07-15).
+**Docs:** [CoderBox/README.md](CoderBox/README.md), which also lists what is
+not there yet.
+
 ### CSSLayoutTests
 
 **Purpose:** a test program without UI for the CSS layout engine, for
@@ -8077,6 +8099,82 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UltraWinManager / UltraWinSetup | Windows-application management | UltraWin |
 | UltraCanvasStart | Sets a computer up for writing UltraCanvas apps | core |
 | UltraMessageCli | Command-line client for UltraMessage | UltraMessage |
+
+==============================================================================
+FILE: Docs/UltraOSNotJustALinuxDistro.md
+==============================================================================
+
+# ULTRA OS is not just a Linux distro – it has unique features no other Linux has
+
+Most Linux distributions are assembled the same way. You take the kernel, add a desktop such as GNOME or KDE, and then fill the menus with applications from a dozen different projects. Each of those applications brings its own toolkit, its own file dialogs, its own idea of where passwords go and its own way of talking to the network. The result works, but it never quite feels like one system.
+
+ULTRA OS starts from the other end. It still runs on the Linux kernel, but everything a person sees and uses is built on one foundation: **UltraCanvas**, a C++20 GUI and rendering framework, and a set of shared modules underneath it. The desktop, the file manager, the mail client, the office suite and the settings all speak the same language because they are built from the same parts.
+
+## One GUI, from the desktop to the smallest dialog
+
+UltraCanvas isn't a theme laid over GTK or Qt. It is the toolkit itself:
+
+- about 60 UI elements;
+- around 70 chart, diagram and gauge elements;
+- a CSS-style layout engine (Flex, Grid, Block);
+- Cairo, Pango and HarfBuzz rendering with full Unicode and HiDPI support;
+- light and dark themes built on colour roles;
+- accessibility bridges.
+
+Every ULTRA OS application uses it, so a button, a file dialog or a context menu looks and behaves the same everywhere. When the theme, the language or the number format changes, it changes for the whole system at once.
+
+The same framework also runs on Windows, macOS and in the browser through WebAssembly. An application written for ULTRA OS isn't locked in.
+
+## Every Linux application, and most Windows applications too
+
+Being built on its own foundation doesn't cost ULTRA OS any compatibility. **ULTRA OS runs all Linux applications.** Anything packaged for Linux, from LibreOffice and Firefox to GIMP, Blender and developer tools, runs on it just as on any other distribution.
+
+On top of that, **UltraWin uses Wine to run most Windows applications** as well. Each Windows program gets its own isolated Wine environment, with your home folder mapped as `U:`. It appears as an ordinary single window on your desktop, not as a Windows desktop inside a window. A virtual-machine tier for the programs Wine can't run is planned. So moving to ULTRA OS doesn't mean leaving your existing software behind.
+
+## Built on modules, not on a pile of libraries
+
+Below the interface sit more than twenty modules that every application shares. None of them reinvents what another one already does:
+
+- **FileLoader**: the single way any application opens, saves or converts a user file. Every Open and Save dialog gets its list of formats from it, save settings such as JPEG quality are kept once for the whole system, and a format plugin installed once is offered in every application.
+- **UltraNet**: all networking behind one API: HTTP(S), WebSocket, FTP/SFTP, TCP/UDP, DNS and OAuth2 sign-in. TLS verification is on by default.
+- **UltraCrypt**: the one place where cryptography lives: XChaCha20-Poly1305, Argon2id, HKDF and SHA-2 on libsodium. It deliberately has no menu of algorithms to get wrong.
+- **UltraVault**: a system-wide encrypted store for API keys, tokens and passwords, so no application keeps its own secrets in a config file.
+- **UltraAI**: AI by capability rather than by vendor. An application asks for "speech to text" or "translate this", and the person decides whether that runs on a local model (llama.cpp, Ollama, vLLM) or a cloud service (Anthropic, OpenAI and others).
+- **VirtualFS**: archives, even archives inside archives, open like ordinary folders, alongside native RAM discs.
+- **UltraLocalisation**: every application in the person's language from shared translation layers, with numbers, dates and sizes in their regional format.
+- **UltraDatabase, UltraCloud, VideoFX, PixelFX, HTMLReader, UltraIM, UltraRTC, NetworkMonitor, WasmHost** and more cover data, cloud storage, video, images, the web, messaging, calls, network monitoring and sandboxed WebAssembly.
+
+Because every application uses the same modules, a fix or a new feature reaches all of them at once. Add support for a new image format, and UltraPaint, UltraViewer, UltraFiler's previews and UltraOffice can all open it the same day.
+
+## Features you won't find elsewhere
+
+**An application message system.** UltraMessage is modelled on the RISC OS Wimp. Applications send each other structured messages: broadcast or targeted, with recorded delivery that bounces back when nobody answers, and replies by return. Applications also expose commands that scripts and AI agents can call. The desktop's message centre and notifications already run on it.
+
+**Windows programs as native windows.** Through UltraWin, a Windows application sits on the ULTRA OS desktop like any other program: its own window, your own files, no second desktop. UltraAndroid, which would do the same for Android apps, is still at the specification stage.
+
+**One file manager that understands everything.** UltraFiler browses archives, cloud accounts and RAM discs as folders. It previews pictures, documents, spreadsheets, 3D models, e-books, fonts, video and audio without starting another program, and its drive cards show at a glance what fills a disk.
+
+**Every network in one messenger.** ChatCube has its own end-to-end encrypted chats and calls, and through UltraIM it also brings Matrix, Telegram, Mastodon, Mattermost, Zulip, Signal, XMPP and IRC into one window.
+
+**A complete set of its own applications.** There are more than thirty, all on the same foundation:
+
+- UltraOffice for documents, spreadsheets and presentations;
+- UltraPaint and ArtCreator for bitmap and vector art;
+- UltraVideo, a video editor;
+- UltraMail with EmailCleaner, which analyses a mailbox and cleans it up;
+- UltraPress for websites and shops;
+- UltraPassword and UltraAuthenticator for passwords and two-factor codes;
+- UltraFIBU for bookkeeping;
+- UltraStore, an app store with a signed catalogue;
+- UOS-Settings for the system and UOS-Localisation for translations.
+
+**Quality enforced by the build.** The project's own checks run on every change. They refuse a file path that would break on a Thai or emoji folder name, a number written to a file in the reader's locale, a hand-drawn control that should be a framework element, and interface text that bypasses translation. Mistakes that other systems fix one application at a time are blocked here for all of them.
+
+## Why it matters
+
+A traditional distribution is a well-curated collection. ULTRA OS is closer to what classic personal computer systems were: one design, one toolkit, one set of services, with applications that work together because they share the same parts. It keeps everything Linux does well (the kernel, the drivers and every Linux application) and through UltraWin it adds most Windows software as well. On top of that it brings the coherence Linux desktops have usually lacked.
+
+That is why ULTRA OS is more than another Linux distro. It is a complete operating environment built on UltraCanvas and its modules, and it is designed to grow as one system.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/AndroidOnLinuxInvestigation.md
@@ -41154,7 +41252,10 @@ bounded: when it fills it is dropped whole, because tracking which cells
 scrolled away costs more than re-rasterizing a screenful.
 
 Keyboard: arrows move the selection by one cell, Page Up / Page Down by a
-screen, Home / End to the ends of the font.
+screen, Home / End to the ends of the font. A press anywhere in the grid takes
+the keyboard focus (as a list view's does), so these keys, and any a host
+handles in its own `OnEvent` such as Return or Ctrl+C, work straight after a
+click. A press on the control bar or the info bar leaves the focus alone.
 
 ## Geometry, and why it is public
 
@@ -67023,7 +67124,10 @@ to front, each turned and mirrored as it says:
 - charts drawn by the chart engine (`DrawRichDocumentChart`), laid out at
   their size on the slide and scaled; a build without the engine draws a box
   with the chart's title;
-- text in its box's insets at its sizes, colours and typefaces, aligned,
+- text in its box's insets - a preset shape's in the preset's text rectangle
+  (DrawingML's `a:rect`: inside an ellipse, a diamond, a triangle, a hexagon
+  or an octagon, a rounded rectangle's corners, a block arrow's shaft) - at
+  its sizes, colours and typefaces, aligned,
   spaced and indented as its paragraphs say, the bullet in its character
   (a Wingdings or Symbol code drawn as the Unicode character it shows), colour
   and size hanging in the indent, numbers in their scheme; strike, super- and
@@ -97490,7 +97594,7 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 | EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. Pictures are the exception: an opaque one is `STRETCHDIBITS`, one with transparency or opacity `ALPHABLEND` (32-bit premultiplied, as GDI takes it; LibreOffice reads the pixels as straight colour, so a half-clear one shows darker there), a turned or sheared one resampled into the upright box around it with clear corners (LibreOffice stretches a bitmap upright whatever the world transform says). A crop selects its keyholes' outlines as the clip path (`SELECTCLIPPATH`, non-zero) inside `SAVEDC` / `RESTOREDC`. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
 | WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. Pictures are `STRETCHDIB` (24-bit). One with clear pixels is the classic pair GDI drew transparent bitmaps with: a mask ANDed onto the page (`SRCAND`), then the picture, black where clear, ORed over it (`SRCPAINT`), so the page shows through; LibreOffice joins the pair back into one masked picture. A pixel at least half opaque shows, its colour flattened toward white (reported). WMF has no world transform, so a turned picture is resampled into the upright box around it with clear corners. A crop clips to the rectangle around its keyholes (`INTERSECTCLIPRECT`, exact for an upright rectangle; any other keyhole is reported). The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
 | AI | `AIConverter` | ✓ | ✓ | Writing: modern `.ai` is PDF-based, so the output is the PDF writer's under the `.ai` extension — valid for Illustrator and every PDF consumer. Reading (`UltraCanvasAIReader.cpp`): a `.ai` saved *without* "Create PDF Compatible File" has an empty PDF page and keeps all of its artwork in the private `/AIPrivateData` streams, so a PDF engine renders it blank. The reader decodes those streams (ASCIIHex / ASCII85 / Flate) and interprets Illustrator's art language — path construction, painting with closepath on the lowercase operators, clipping (`W`), compound paths (`*u`/`*U`), groups, named layers, the graphics state, the grey/CMYK/RGB/spot colour operators and the AI9 transparency operator `Xy`. Legacy (v8 and earlier) EPS-based `.ai` files carry the same language in the open and read through the same parser; Illustrator's y-down ruler space and PostScript's y-up space both map onto the document page. Gradients and text are reported, not imported. A PDF-compatible `.ai` has no private data and is declined, so the caller falls back to the PDF plugin. **Render trap:** Ghostscript, poppler, ImageMagick and every PDF viewer show such a file as a blank page, correctly — never use them as the reference for a private-data `.ai`; see [UltraCanvasAIExamples](UltraCanvasAIExamples.md#render-trap-do-not-check-an-ai-against-a-pdf-renderer). |
-| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. A damaged drawing is read as far as it makes sense and no further: a spline whose degree its control points cannot carry is drawn as its control polygon, an INSERT or a DIMENSION of the block it sits in is refused as recursive, and block references draw at most 250,000 records in all, after which the drawing is reported as too large - each through the warning callback. The readers of this row, DWG and AI are fuzzed (`Tests/Fuzz`). |
+| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. A damaged drawing is read as far as it makes sense and no further: a spline whose degree its control points cannot carry is drawn as its control polygon, an INSERT or a DIMENSION of the block it sits in is refused as recursive, and block references draw at most `ConversionOptions::MaxBlockReferenceElements` elements in all (500,000 unless set, about 700 MB; 64 polyline points count as one element), after which the drawing is reported as too large - each through the warning callback. The readers of this row, DWG and AI are fuzzed (`Tests/Fuzz`). |
 | DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` (`ULTRACANVAS_DWG2DXF` or PATH) is only a fallback for drawings older than the native decoder reads (pre-R13); a drawing of a version the decoder does read and refuses is damaged, and goes to `dwg2dxf` only when `ULTRACANVAS_DWG2DXF` names the program. Both tools are started directly, without a shell, on files in a private temporary directory that is removed afterwards. The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
 | ODG | `ODGConverter` | ✓ | ✓ | OpenDocument Drawing, LibreOffice Draw's format: the `.odg` package, the `.otg` template and the flat-XML `.fodg`. Reading takes the first page (others are reported): `draw:rect` / `ellipse` / `circle` (sections, cuts, arcs) / `line` / `polyline` / `polygon` / `path` / `regular-polygon` / `connector` / `measure` / `caption` / `frame` (pictures from `Pictures/` or inline, text boxes) / `g`, and `draw:custom-shape` by evaluating its `draw:enhanced-geometry` - every enhanced-path command (`M L C Q Z N F S T U A B W V X Y G`, the shading commands), the equations with their functions, the modifiers, stretch points and mirroring - so LibreOffice's basic shapes, stars, arrows, flowchart and callout shapes arrive as editable paths; the shading LibreOffice gives some stock shapes from its preset tables (a can's lid, a cube's faces, a bevel's sides) is applied by type. `draw:transform` in ODF's left-to-right order with LibreOffice's counter-clockwise rotation. Styles resolve through the default style, the parent chain and the automatic styles: solid fills, gradients (linear, axial and radial exactly, with LibreOffice's multi-colour stops; ellipsoid with its outline and angle - a radial gradient its `Transform` stretches and turns, written back as an ellipsoid - though LibreOffice narrows its middle to a line where a radial gradient's contours keep their shape; rectangular and square as the ellipse and the circle of their reach), hatches as lines clipped to the shape (a `VectorClipView`), bitmap fills (stretched, tiled or placed), fill opacity and opacity gradients (as `TransparencyData`), stroke colour / width / opacity / dashes / joins / caps, arrowheads mapped onto the model's gallery, shadows; shapes are filled even-odd (`VectorStyle::ShapeFillRule`), as LibreOffice fills them. Text in shapes and text boxes keeps its paragraphs, spans (font, size, weight, slant, colour, underline, strike-through), padding, alignment and LibreOffice's automatic font colour, wrapped to the frame on an estimate of the glyph widths. Layers keep their names, visibility and lock (one layer when their shapes interleave, to keep the stacking order); master-page objects are drawn beneath; page size, background and `meta.xml`'s title, description and author are read. Writing: one `draw:layer` per model layer, transforms folded into page coordinates (a turned rectangle or ellipse becomes a `draw:path`; a turned text or picture keeps a `draw:transform`), paths placed by their curve bounds and filled ones closed - LibreOffice fills a path only when every subpath is closed - text as auto-growing text boxes, pictures embedded under `Pictures/` (inline in `.fodg`), the page drawn 256 pixels on its long side as `Thumbnails/thumbnail.png` (what file managers and the Filer show without a reader), gradients with their stops moved onto ODF's axis, dashes, arrowheads (LibreOffice's marker names), flat and gradient transparency and shadows as named styles; straight lines in a clip view (a hatch read back) are clipped to the outline. Conical and mesh gradients, patterns, clip paths, masks, blends, moulds, width profiles and brushes are written as their nearest plain form and reported. |
 
@@ -99407,7 +99511,7 @@ FILE: Docs/UltraCanvas/UltraCanvasWasmRuntime.md
 # UltraCanvas Runtime for Browsers
 
 **Status:** Prototype, working in Chromium. Firefox not yet tried.
-**Last Modified:** 2026-12-14
+**Last Modified:** 2026-12-16
 **Author:** UltraCanvas Framework / ULTRA OS
 **Reads with:** [`UltraCanvasWebAssembly.md`](UltraCanvasWebAssembly.md)
 (UltraCanvas as an Emscripten page, the platform this builds on),
@@ -99478,9 +99582,16 @@ from the app into the runtime and back.
 
 ## Building
 
-The runtime needs a single-threaded, position-independent wasm sysroot:
-Emscripten's dynamic linking requires every object in the main module to be
-compiled with `-fPIC`, cairo and pango included.
+The runtime comes in two builds, and needs a position-independent wasm
+sysroot for either: Emscripten's dynamic linking requires every object in
+the main module to be compiled with `-fPIC`, cairo and pango included.
+
+| | Sysroot | What it has | Where it runs |
+|---|---|---|---|
+| **Single-threaded** (`ULTRACANVAS_WASM_THREADS=OFF`) | `WASM_THREADS=0 WASM_PIC=1` | no libvips: UltraPaint without its filters, Curves, Colour to Alpha and bitmap types | any host |
+| **Threaded** (`ULTRACANVAS_WASM_THREADS=ON`) | `WASM_THREADS=1 WASM_PIC=1` | libvips: UltraPaint whole, but for 3D models | a cross-origin-isolated page (below) |
+
+The single-threaded one:
 
 ```bash
 source /path/to/emsdk/emsdk_env.sh
@@ -99494,6 +99605,18 @@ cmake --build build-ucr
 From the repository root it is the same with `-DULTRACANVAS_WASM_THREADS=OFF
 -DULTRACANVAS_WASM_DYNAMIC=ON`, which compiles the whole build `-fPIC` and
 adds `UltraCanvas/OS/WASM/runtime`.
+
+The threaded one is the same with `WASM_THREADS=1` for the sysroot and
+`-DULTRACANVAS_WASM_THREADS=ON` (the root's default) for the build. Its
+apps are linked `-pthread` too (`ultracanvas_wasm_app` does that), and it
+runs only in a page that is cross-origin isolated: the site sends
+`Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp` with every page, as for any
+threaded Emscripten page. `python3 -m http.server` does not;
+[`UltraCanvas/OS/WASM/demo/serve.py`](../../UltraCanvas/OS/WASM/demo/serve.py)
+does. The UltraStore web store is built on the
+single-threaded runtime alone: its pages go to hosts that send no such
+headers.
 
 An app of your own is one CMake call, from
 [`cmake/UltraCanvasWasmApp.cmake`](../../cmake/UltraCanvasWasmApp.cmake):
@@ -99533,8 +99656,9 @@ The build directory holds:
 | `ultracanvas-extension/` | the extension: in Chrome, *Extensions → Developer mode → Load unpacked*; in Firefox, *about:debugging → Load Temporary Add-on* (pick `manifest.json`) |
 | `site/` | a sample site: `index.html` (runtime from the extension, else from `site/runtime/`), `extension-only.html` (needs the extension), the loader and `hello-app.wasm`; and two applications, `UltraPaint.html` and `ArtCreator.html`, each with its `.wasm` and its file package (`UCR_APPS`, below) |
 
-Serve `site/` with any static server (`python3 -m http.server -d build-ucr/site 8080`)
-and open `http://localhost:8080/`, `http://localhost:8080/UltraPaint.html`
+Serve `site/` with any static server (`python3 -m http.server -d build-ucr/site 8080`;
+for the threaded runtime `python3 UltraCanvas/OS/WASM/demo/serve.py`, run
+in `site/`) and open `http://localhost:8080/`, `http://localhost:8080/UltraPaint.html`
 or `http://localhost:8080/ArtCreator.html`.
 
 ### The applications on it
@@ -99545,14 +99669,17 @@ pages and their desktop builds, as side modules (`UltraPaint-app`,
 `ArtCreator-app`), each with the icons and its app icon as its file package
 and a page from
 [`site/app.html.in`](../../UltraCanvas/OS/WASM/runtime/site/app.html.in) with
-the window at its top left. On the single-threaded runtime there is no
-libvips, so UltraPaint's filters are not there, nor its import of 3D models
-(the Models plugin is not in the runtime), and of the bitmap types it saves
-only its own layered `.ucd`. Drawing is, and Open and Save through the
-browser's file picker and downloads: UltraPaint saves a `.ucd` and opens it
-again, ArtCreator saves `.xar`, `.svg`, `.dxf`, `.emf` and `.wmf` and opens
-an `.svg` (no browser build reads `.xar`: the XAR plugin is off under
-Emscripten).
+the window at its top left. On the threaded runtime UltraPaint has
+libvips: its filters, Curves, Colour to Alpha, Export with Options and the
+bitmap types (Save as proposes `untitled.png`). It has not the import of 3D
+models: the Models plugin is not in the runtime. On the single-threaded
+runtime there is no libvips, so those say they need it, and of the bitmap
+types UltraPaint saves only its own layered `.ucd` (Save as proposes
+`untitled.ucd`). Drawing works on both, and Open and Save through the
+browser's file picker and downloads: UltraPaint saves and opens again what
+it saves, ArtCreator saves `.xar`, `.svg`, `.dxf`, `.emf` and `.wmf` and
+opens `.xar` and `.svg` (the XAR plugin, zlib alone, is in every browser
+build).
 
 ## How it works
 
@@ -99593,14 +99720,23 @@ One link detail: glib defines `g_strcmp0`, which pango uses, in its test
 utilities, and they refer to `g_io_channel_unix_new`, which glib's browser
 build lacks. An ordinary link never notices; a main module exports what it
 links, so the runtime defines that one function as a stub that stops with a
-message if it is ever called.
+message if it is ever called. libvips, in the threaded runtime, brings gio
+objects that refer to more of the same (`g_app_info_*_impl`,
+`g_unix_fd_message_*`, `g_unix_input_stream_new`), stubbed the same way.
+
+The threaded runtime is linked with `-sCROSS_ORIGIN=1`: its workers start
+from a blob that imports the runtime's script, since a page may not start a
+worker from the extension's address. Emscripten's link calls dynamic linking
+with threads experimental; the end-to-end test runs both, from the site and
+from the extension.
 
 ### The extension
 
 [`UltraCanvas/OS/WASM/runtime/extension/`](../../UltraCanvas/OS/WASM/runtime/extension/):
 a Manifest V3 extension that carries the runtime as web-accessible files and
-one content script, which puts the runtime's address and version on
-`<html data-ultracanvas-runtime data-ultracanvas-runtime-version>` before
+one content script, which puts the runtime's address, version and kind on
+`<html data-ultracanvas-runtime data-ultracanvas-runtime-version
+data-ultracanvas-runtime-threads>` (`1` for the threaded runtime) before
 the page's scripts run. The extension never fetches or runs a site's code:
 the page loads the runtime from the extension's address and starts its app
 itself, which keeps the extension within the stores' rule against remotely
@@ -99617,7 +99753,11 @@ hosted code.
 
 It takes the extension's runtime when it is there - and, with
 `data-runtime-version`, only when it is the version the app was built
-against - and the site's `data-runtime` copy otherwise. It fetches the app
+against - and the site's `data-runtime` copy otherwise. An app built for
+the threaded runtime carries `data-runtime-threads="1"` (the build writes
+it into the pages): the loader takes an extension's runtime only when it is
+of the same kind, and on a page that is not cross-origin isolated it stops
+with a line naming the two headers the site must send. It fetches the app
 while the runtime starts, writes it into the virtual file system and calls
 `uc_runtime_start_app`. With `data-files="my-app.files"` it fetches the
 app's file package too, `my-app.files.json` and `my-app.files.data`, and
@@ -99656,6 +99796,12 @@ is the threaded build with libvips (UltraPaint's filters and bitmap formats)
 and every bundled font, the runtime single-threaded with two fonts cut to
 Latin, Greek and Cyrillic.
 
+The threaded runtime (`gzip -9`, a local build of 2026-12-16, fonts
+`subset`) is 12.0 MB: `.wasm` 11.7 MB, `.js` 0.14 MB, `.data` 0.19 MB. The
+single-threaded one built alongside is 10.5 MB (`.wasm` 10.1 MB, the XAR
+plugin now in it). On the threaded runtime UltraPaint's `.wasm` is 0.30 MB
+and ArtCreator's 0.41 MB, their file packages as above.
+
 The runtime is larger than one page because it keeps and exports
 everything: the whole UltraCanvas archive, and with `-sMAIN_MODULE=1` every
 symbol of cairo, pango, glib, harfbuzz and the C and C++ libraries too.
@@ -99679,19 +99825,29 @@ node UltraCanvas/OS/WASM/runtime/test/runtime-test.mjs build-ucr
 - `UltraPaint.html` and `ArtCreator.html`, where the site has them: each
   app and its file package load on the runtime, and its window presents a
   frame with a clean console. The test lists what each page sent of its
-  own.
+  own. In UltraPaint it draws a stroke and saves: Save as proposes
+  `untitled.png` on the threaded runtime and the download is a PNG libvips
+  wrote, `untitled.ucd` on the single-threaded one;
+- on the threaded runtime, the sample page served without the isolation
+  headers: the loader names the headers the site must send.
+
+The test serves the threaded build's pages with
+`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`, as a site
+must, and finds which build it has from `site/index.html`.
 
 Branded Google Chrome no longer loads unpacked extensions from the command
 line (Chrome 137), so the test runs Playwright's Chromium.
 
-The `wasm-build.yml` workflow runs it in its `dynamic` variant, on the
-folder it uploads first as the run's `ultracanvas-runtime-dynamic`
-artifact: `site/` (the loader, the two pages, `hello-app.wasm`, the two
+The `wasm-build.yml` workflow runs it in its `dynamic` variant (the
+single-threaded runtime) and its `dynamic-threads` variant (the threaded
+one), each on the folder it uploads first as the run's
+`ultracanvas-runtime-<variant>` artifact: `site/` (the loader, the two pages, `hello-app.wasm`, the two
 applications and the runtime under `runtime/`) and `ultracanvas-extension/`, with a
 `README.txt`. Unzip it, serve `site/` with any static host
-(`python3 -m http.server --bind 127.0.0.1 8080`) and the sample app runs;
+(`python3 -m http.server --bind 127.0.0.1 8080`; the threaded artifact
+carries `serve.py`, which sends the two headers) and the sample app runs;
 load `ultracanvas-extension/` unpacked for the extension's side. The
-test's screenshots and console logs are `ultracanvas-runtime-smoke-dynamic`.
+test's screenshots and console logs are `ultracanvas-runtime-smoke-<variant>`.
 
 ## Limits of the prototype
 
@@ -99701,10 +99857,12 @@ test's screenshots and console logs are `ultracanvas-runtime-smoke-dynamic`.
   built with. `data-runtime-version` makes the loader fall back to the
   site's copy when the extension's differs; a stable binary interface
   across releases does not exist yet.
-- **Single-threaded.** Dynamic linking and Emscripten's threads do not
-  combine in browsers yet, and a page cannot start Web Workers from an
-  extension's address either. The single-threaded build has no libvips
-  (UltraCanvasWebAssembly.md).
+- **Two runtimes, not one.** The threaded runtime, the one with libvips,
+  runs in a cross-origin-isolated page alone, so a site that cannot send
+  the two headers serves the single-threaded one, without libvips
+  (UltraCanvasWebAssembly.md). An app is built for one of them, and an
+  extension carries one: an app for the other kind takes the site's copy.
+  Emscripten calls dynamic linking with threads experimental.
 - **The core and the Vector plugin.** The main module carries the
   UltraCanvas library and the Vector plugin whole, but not the other
   plugin libraries (Models, the charts' and widgets' modules): an app that
@@ -100566,7 +100724,7 @@ what the browser has no backend for:
 | Audio Player, Level Meter, Audio FX, and the Waveform, Spectrogram and Audio Analysis charts | `ULTRACANVAS_ENABLE_AUDIO` is off in the browser: no playback, and the sample tracks the charts analyse are decoded by the audio module |
 | Video Player | `ULTRACANVAS_ENABLE_VIDEO` is off: the null backend plays nothing (the Video Timeline, a pure element, stays) |
 | STL 3D Models | its one sample is a 25 MB file; the model formats page shows the other readers from the smaller samples |
-| OpenGL, CDR, XAR, EPS, PDF, OCR, Vectorizer, LaTeX, Ultra Net | compiled out by `UltraCanvas/CMakeLists.txt` for every WebAssembly build, so their pages are absent or say so, as on a desktop build without them |
+| OpenGL, CDR, EPS, PDF, OCR, Vectorizer, LaTeX, Ultra Net | compiled out by `UltraCanvas/CMakeLists.txt` for every WebAssembly build, so their pages are absent or say so, as on a desktop build without them. The XAR plugin is not: a static library on zlib alone, it is the Vector plugin's `.xar` / `.web` reader, so ArtCreator opens a Xara drawing in the browser as on the desktop |
 
 **SVG** takes a different road in the browser: the wasm sysroot's libvips has
 no SVG loader, so `UCImage` reads an .svg through the vector preview seam
@@ -100596,7 +100754,9 @@ runtime (prototype) splits it off: UltraCanvas is linked once into a main
 module that a browser extension installs, or the site serves, and an app is
 a side module of its own code - the same `main()` and the same C++ API,
 built with `ultracanvas_wasm_app()`. The sample app is 8.5 KB compressed on
-top of the runtime. See [`UltraCanvasWasmRuntime.md`](UltraCanvasWasmRuntime.md).
+top of the runtime. The runtime is built single-threaded, without libvips,
+for any host, or threaded with libvips, for a cross-origin-isolated site.
+See [`UltraCanvasWasmRuntime.md`](UltraCanvasWasmRuntime.md).
 
 ## Known limitations
 
@@ -114761,6 +114921,11 @@ without loading anything. Modules are loaded **on demand**:
 
 - `UltraIM_ListProviderModules()` - the ids of the modules in
   `pluginDirectory`, loaded or not (to offer them);
+- `UltraIM_HasProvider(id)` - whether that provider is registered (compiled
+  in or loaded), asking it nothing; `UltraIM_GetProviderInfo` asks the
+  provider everything, its kept sign-in (`hasStoredSession`, read from its
+  vault) too, so a list of networks built at a click uses this and
+  `UltraIM_GetConnectionState` instead;
 - `UltraIM_LoadProvider(id)` - that one module, when its network is asked
   for (a button, a sign-in); `ProviderNotFound` when there is none;
 - `UltraIM_LoadUsedProviders()` - at start, the networks in use: those
@@ -124488,16 +124653,6 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
-FILE: Docs/ArtCreator/changelog.d/option-bar-texts-translated.md
-==============================================================================
-
-- **The option bar's new texts are translated** in the 28 languages that
-  lacked them: the Crop, Rotate and Scale tooltips, the rotation handle's
-  two looks, *Line Style* with *Dash-dot* and *Long dashes*, the scroll
-  buttons of a long option bar, and the export status lines. Each read a
-  second time by an independent reader.
-
-==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -126719,18 +126874,6 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/pinned-caption-own-entry.md
-==============================================================================
-
-- **The panel's *Pinned* caption keeps its own translation.** The word moved
-  into the shared set for the file dialog's pinned places, where it names
-  the state of one item; over the taskbar's pinned applications it then read
-  in the singular (Spanish *Fijado*, French *Épinglé*) and every language's
-  own entry for it had become a stale key that failed the catalogue check on
-  `main`. The caption has an entry of its own now (`applications|Pinned`),
-  with the plural each language had: *Fijadas*, *Épinglées*, *Angeheftet*.
-
-==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
@@ -128939,6 +129082,33 @@ folder.
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
 
 ==============================================================================
+FILE: Docs/UltraMail/changelog.d/privacy-declaration-1-2.md
+==============================================================================
+
+- **The privacy declaration says what UltraMail does today** (version 1.2,
+  `Docs/Legal/Privacy/UltraMail.md` and `UltraMail.de.md`). Version 1.1 was
+  written before several features and no longer matched the program:
+  - the stored mail is encrypted (the databases, each message file), the
+    vault opens with the device key or a Primary Password, and an opened
+    attachment's copy is removed at every start - it still described plain
+    `.eml` files, a master password and a week's attachment cache;
+  - new sections: unsubscribing from a mailing list (the one-click request
+    to the sender's address), signed and encrypted mail (S/MIME, OpenPGP:
+    on the device, no online certificate or key lookup), the proxy, and the
+    app stores;
+  - account setup asks for JMAP first (`_jmap._tcp`, `/.well-known/jmap`);
+    the MX lookup it named is not made;
+  - the contacts UltraMail adds by itself, the notifications on every
+    system, FTP and SFTP among the cloud accounts, the crash dump Windows
+    writes, the `last-connected` file;
+  - the sign-in service is named as the one place where data passes through
+    ULTRA OS Development GmbH's servers, also in the summary and in "What we
+    do not do", which said no data reaches us at all;
+  - a statement on Google user data and the Limited Use requirements, which
+    Google asks for when the Gmail sign-in is verified.
+  Still a draft for legal review, with the bracketed items open.
+
+==============================================================================
 FILE: Docs/UltraVideo/README.md
 ==============================================================================
 
@@ -129813,8 +129983,8 @@ every statement in it is true of both.
 
 | File | Product | Status |
 |---|---|---|
-| `UltraMail.md` | UltraMail, English | draft 1.1, needs the bracketed items and legal review |
-| `UltraMail.de.md` | UltraMail, German (the version a German consumer can rely on) | draft 1.1, same |
+| `UltraMail.md` | UltraMail, English | draft 1.2, needs the bracketed items and legal review |
+| `UltraMail.de.md` | UltraMail, German (the version a German consumer can rely on) | draft 1.2, same |
 | `UltraPress.md` | UltraPress, English - the program of 0.8, which contacts the web host the user configures and nothing else | draft 0.5, needs the bracketed items and legal review; the German version and the server-tier sections follow with the features |
 | `Template.md` | The section skeleton for the next product | — |
 
@@ -129932,7 +130102,7 @@ FILE: Docs/Legal/Privacy/UltraMail.de.md
 
 # Datenschutzerklärung — UltraMail
 
-**Version 1.1 (Entwurf zur rechtlichen Prüfung) · 15. Oktober 2026**
+**Version 1.2 (Entwurf zur rechtlichen Prüfung) · 29. November 2026**
 
 Diese Erklärung beschreibt, welche personenbezogenen Daten die Anwendung
 **UltraMail** verarbeitet, wo diese Verarbeitung stattfindet, welche Dritten
@@ -129966,20 +130136,22 @@ Bestellung besteht [in der rechtlichen Prüfung bestätigen].
 
 - UltraMail ist ein E-Mail-Programm, das **auf Ihrem eigenen Rechner** läuft.
   Ihre Konten, Passwörter, Nachrichten, Anhänge und Kontakte werden auf Ihrem
-  Gerät gespeichert und nirgendwo sonst.
+  Gerät gespeichert, verschlüsselt, und nirgendwo sonst.
 - UltraMail verbindet sich mit den **Servern Ihres E-Mail-Anbieters**, um
   Ihre Post abzurufen und zu versenden. Dafür ist ein E-Mail-Programm da.
 - UltraMail hat **kein Benutzerkonto bei uns**, sendet uns **keine
   Nutzungsstatistiken, Absturzberichte oder Telemetrie**, enthält **keine
   Werbung** und führt **keine Update-Prüfung** durch, die unsere Server
   kontaktieren würde. Die ULTRA OS Development GmbH erhält, speichert oder
-  sieht über UltraMail keine Ihrer Daten.
+  sieht über UltraMail keine Ihrer Daten - mit einer Ausnahme: Die Anmeldung
+  im Browser bei Gmail, Outlook oder Yahoo läuft über unseren Anmeldedienst,
+  der nichts aufbewahrt (Abschnitt 5.2).
 - UltraMail kontaktiert für bestimmte Funktionen eine kleine Zahl **anderer
   Server** (Ermittlung der Servereinstellungen Ihres Anbieters, Anmeldung bei
   Gmail, Outlook oder Yahoo, Herunterladen von Absender-Symbolen, Laden von
-  Bildern in HTML-Mails, Anhängen eines Cloud-Links). Jeder ist in Abschnitt 5
-  aufgeführt, zusammen mit der Einstellung, die ihn abschaltet, wo es eine
-  gibt.
+  Bildern in HTML-Mails, Anhängen eines Cloud-Links, Abbestellen einer
+  Mailingliste). Jeder ist in Abschnitt 5 aufgeführt, zusammen mit der
+  Einstellung, die ihn abschaltet, wo es eine gibt.
 - UltraMail ist quelloffene Software. Jeder kann diese Aussagen am Quellcode
   nachprüfen.
 
@@ -129996,33 +130168,56 @@ neuen Ort.
 
 | Daten | Was es ist | Wo |
 |---|---|---|
-| Kontoeinstellungen | Ihr Name, Ihre E-Mail-Adresse, Servernamen, Ports und Verschlüsselungseinstellungen Ihres Anbieters, Ihre Signatur, das Abrufintervall | `mail.db` |
-| Zugangsdaten | Ihr Kontopasswort, App-Passwort oder die OAuth2-Token aus der Anmeldung im Browser | `vault/ultramail.vault`, verschlüsselt (siehe 3.1) |
-| Nachrichten | Die Kopfzeilen der Nachrichten in Ihren Ordnern (der Index) und der vollständige Inhalt (Text, HTML, Anhänge) der von UltraMail abgerufenen Nachrichten als `.eml`-Dateien | `mail.db`, `mail/<Konto>/` |
-| Anhänge | Anhänge, die Sie öffnen, werden in einen Ordner ausgepackt; bei jedem Start werden die seit einer Woche nicht geöffneten entfernt, dann die ältesten, bis der Ordner unter 256 MB liegt | `attachments/` |
-| Postausgang | Von Ihnen geschriebene und gesendete Nachrichten, bis der Server sie angenommen hat; Entwürfe | `outbox.db` |
-| Kontakte | Ihr Adressbuch: Namen, E-Mail-Adressen, Telefonnummern, Organisationen und Notizen, die Sie eingeben, sowie die aus Ihrer eigenen Post abgeleiteten Angaben „wartet auf Antwort“ und „angeschrieben“ | `contacts.db` |
+| Kontoeinstellungen | Ihr Name, Ihre E-Mail-Adresse, Servernamen, Ports und Verschlüsselungseinstellungen Ihres Anbieters, Ihre Signatur, das Abrufintervall | `mail.db`, verschlüsselt (siehe 3.1) |
+| Zugangsdaten | Ihr Kontopasswort, App-Passwort oder die OAuth2-Token aus der Anmeldung im Browser; das S/MIME-Zertifikat mit privatem Schlüssel, falls Sie eines für signierte und verschlüsselte Post importieren (siehe 5.11) | `vault/ultramail.vault`, verschlüsselt (siehe 3.1) |
+| Nachrichten | Die Kopfzeilen der Nachrichten in Ihren Ordnern (der Index) und der vollständige Inhalt (Text, HTML, Anhänge) der von UltraMail abgerufenen Nachrichten, eine Datei je Nachricht | `mail.db`, `mail/<Konto>/`, verschlüsselt (siehe 3.1) |
+| Anhänge | Ein Anhang, den Sie öffnen, wird als unverschlüsselte Kopie für die Anzeige ausgepackt; diese Kopien werden bei jedem Start entfernt | `attachments/` |
+| Postausgang | Von Ihnen geschriebene und gesendete Nachrichten, bis der Server sie angenommen hat; Entwürfe | `outbox.db`, verschlüsselt (siehe 3.1) |
+| Kontakte | Ihr Adressbuch: Namen, E-Mail-Adressen, Telefonnummern, Organisationen und Notizen, die Sie eingeben, sowie die aus Ihrer eigenen Post abgeleiteten Angaben „wartet auf Antwort“ und „angeschrieben“. Zwei Arten von Kontakten legt UltraMail selbst an: die Personen, denen Sie schreiben, und bekannte Dienste (ein Shop, ein Paketdienst), deren Post Ihr Mailserver als echt bestätigt hat. Andere Absender werden nicht aufgenommen | `contacts.db`, verschlüsselt (siehe 3.1) |
 | Absender-Symbole | Symbole der Dienste und Websites, die Ihnen schreiben (siehe 5.4) | `cache/sender-icons/` |
 | Einstellungen | Ihre Einstellungen, darunter welche Absender Bilder aus dem Netz laden dürfen und welchen Websites Sie vertrauen | `preferences.ini` |
-| Cloud-Speicherkonten | Die Cloud-Speicherkonten, die Sie für „Cloud-Link anhängen“ hinzufügen (siehe 5.6) | `cloud.db` |
+| Cloud-Speicherkonten | Die Cloud-Speicherkonten, die Sie für „Cloud-Link anhängen“ hinzufügen (siehe 5.6) | `cloud.db`, verschlüsselt (siehe 3.1) |
 | OAuth-Client-Registrierung | Falls Sie einen eigenen OAuth-Client bei Google, Microsoft oder Yahoo registrieren oder einen anderen Anmeldedienst benennen: dessen Client-ID und Secret, die Adresse des Dienstes | `oauth.ini` |
 | Zeitprotokoll | Ein Protokoll, was UltraMail gerade tut und wie lange jeder Schritt dauert, zur Leistungsdiagnose. Es nennt Konten, Ordner und Zeiten, keine Nachrichteninhalte. Es wird bei jedem Start geleert und verlässt Ihr Gerät nie. `ULTRAMAIL_TRACE=0` schaltet es ab | `trace.log` |
+| Letzte Verbindung | Der Zeitpunkt, zu dem UltraMail zuletzt einen Mailserver erreicht hat | `last-connected` |
+| Absturzabbild (nur Windows) | Stürzt UltraMail ab: das Speicherabbild des Programms in diesem Moment, das Windows zur Diagnose schreibt. Es kann Teile der gerade geöffneten Nachrichten enthalten. Es bleibt auf Ihrem Gerät, solange Sie es nicht selbst weitergeben | `%LOCALAPPDATA%\UltraCanvas\CrashDumps\` |
 
-### 3.1 Wie Zugangsdaten geschützt sind
+Eigene OpenPGP-Schlüssel bewahrt UltraMail nicht auf: Für OpenPGP verwendet
+es die Schlüssel im GnuPG-Schlüsselbund auf Ihrem Rechner (siehe 5.11).
+
+### 3.1 Wie Zugangsdaten und gespeicherte Post geschützt sind
 
 Passwörter und Anmelde-Token werden nie in die Kontoeinstellungen
 geschrieben. Sie liegen in einer verschlüsselten Tresordatei (Schlüssel
 abgeleitet mit Argon2id, Inhalt verschlüsselt mit XChaCha20-Poly1305). Der
-Tresor wird entweder mit einem von Ihnen gewählten Master-Passwort entsperrt,
-das nie gespeichert wird, oder mit einer Geräteschlüsseldatei, die nur Ihr
-Benutzerkonto auf dem Rechner lesen kann. Wenn Sie das Master-Passwort
-vergessen, kann niemand, auch wir nicht, die gespeicherten Passwörter
-wiederherstellen; Sie geben sie erneut ein.
+Tresor wird auf eine von zwei Arten entsperrt:
+
+- mit einer **Geräteschlüsseldatei** daneben, die nur Ihr Benutzerkonto auf
+  dem Rechner lesen kann (die Voreinstellung; UltraMail startet dann ohne
+  Nachfrage); oder
+- mit einem **Hauptpasswort** (Primary Password), das Sie unter
+  *Einstellungen → Datenschutz → Hauptpasswort* festlegen. Es wird nie
+  gespeichert, der Geräteschlüssel wird entfernt, und UltraMail fragt bei
+  jedem Start danach, bevor es etwas liest. Wenn Sie es vergessen, kann
+  niemand, auch wir nicht, den Inhalt des Tresors wiederherstellen; Sie
+  richten die Konten neu ein.
+
+Auch die gespeicherte Post ist verschlüsselt. Der Postfach-Index, das
+Adressbuch, der Postausgang und die Cloud-Konten sind verschlüsselte
+Datenbankdateien, und jede heruntergeladene Nachricht ist eine als Ganzes
+verschlüsselte Datei (XChaCha20-Poly1305), unter einem zufälligen
+Speicherschlüssel, der im Tresor liegt. Diese Dateien zeigen nichts, wenn man
+sie mit einem anderen Programm öffnet oder einzeln kopiert. Mit dem
+Geräteschlüssel kann die Post lesen, wer Ihren gesamten Datenordner lesen
+kann (die Dateien und den Schlüssel); mit einem Hauptpasswort öffnet sie
+nichts auf dem Rechner ohne dieses. Ein Datenordner aus einer Version vor
+0.10.78 wird beim ersten Start einer späteren umgestellt.
 
 ### 3.2 Wer diese Daten lesen kann
 
 Nur Sie und jeder, der Zugriff auf Ihr Benutzerkonto auf dem Rechner oder auf
-dessen Sicherungen hat. UltraMail lädt den Datenordner nirgendwohin hoch,
+eine Sicherung des gesamten Datenordners hat; mit einem Hauptpasswort nur,
+wer auch dieses kennt. UltraMail lädt den Datenordner nirgendwohin hoch,
 synchronisiert oder kopiert ihn nicht. Das Entfernen eines Kontos in UltraMail
 löscht dessen Nachrichten und Zugangsdaten; das Löschen des Datenordners
 entfernt alles, was UltraMail kennt.
@@ -130047,6 +130242,10 @@ Ihnen eingerichteten E-Mail-Anbieters und übermittelt:
   Markierungen (gelesen, beantwortet, gelöscht) sowie die Änderungen, die Sie
   daran vornehmen.
 
+Der Posteingangsserver ist ein IMAP- oder ein JMAP-Server, der
+Postausgangsserver ein SMTP-Server (ein JMAP-Konto ohne einen solchen sendet
+über JMAP).
+
 **Empfänger:** Ihr E-Mail-Anbieter als eigener Verantwortlicher. Für den
 Umgang mit Ihrer Post gilt dessen Datenschutzerklärung. **Verschlüsselung:**
 UltraMail verwendet standardmäßig für jede Verbindung TLS und prüft das
@@ -130064,20 +130263,24 @@ GMX, web.de, mailbox.org, Posteo und andere) nutzt es eine eingebaute Tabelle
 und kontaktiert niemanden. Für jede andere Domain fragt es in dieser
 Reihenfolge:
 
-1. `https://autoconfig.<Ihre Domain>/mail/config-v1.1.xml` und
+1. Ob Ihr Anbieter JMAP anbietet: eine DNS-Abfrage des SRV-Eintrags
+   `_jmap._tcp` Ihrer Domain über den Resolver Ihres Systems und
+   `https://<Ihre Domain>/.well-known/jmap` (oder der Rechner, den der
+   SRV-Eintrag nennt) — die Server Ihres eigenen Anbieters.
+2. `https://autoconfig.<Ihre Domain>/mail/config-v1.1.xml` und
    `https://<Ihre Domain>/.well-known/autoconfig/mail/config-v1.1.xml` — die
    Server Ihres eigenen Anbieters.
-2. `https://autoconfig.thunderbird.net/v1.1/<Ihre Domain>` — die
+3. `https://autoconfig.thunderbird.net/v1.1/<Ihre Domain>` — die
    Thunderbird-Anbieterdatenbank, betrieben von der MZLA Technologies
    Corporation (Mozilla). Für die Anfrage gilt die Datenschutzerklärung von
    Mozilla.
 
-   **Alle diese Anfragen enthalten nur die Domain Ihrer Adresse**
-   (`example.com`), nie die Adresse selbst. Das Autoconfig-Format erlaubt
-   einem Programm, die vollständige Adresse mitzusenden; UltraMail tut das
-   nicht.
-3. DNS-Abfragen (SRV- und MX-Einträge Ihrer Domain) über den Resolver Ihres
-   Systems sowie Verbindungsversuche zu den üblichen Servernamen und Ports.
+**Alle diese Anfragen enthalten nur die Domain Ihrer Adresse**
+(`example.com`), nie die Adresse selbst. Das Autoconfig-Format erlaubt einem
+Programm, die vollständige Adresse mitzusenden; UltraMail tut das nicht.
+Antwortet keine davon, zeigt UltraMail eine Seite für die
+Servereinstellungen und verbindet sich mit den Servern, die Sie dort
+eintragen.
 
 **Übermittelte Daten:** die Domain Ihrer E-Mail-Adresse und Ihre
 IP-Adresse. **Zweck:** das Konto einzurichten, ohne
@@ -130124,6 +130327,17 @@ dieses Verfahren, und der Dienst ist der Weg, auf dem UltraMail es
 durchführt. **Einstellung:** Wo der Anbieter ein App-Passwort anbietet,
 können Sie stattdessen dieses verwenden; dann sind weder die Anmeldung im
 Browser noch der Dienst beteiligt.
+
+**Google-Nutzerdaten.** Bei einem so angemeldeten Gmail-Konto erhält
+UltraMail Ihre Gmail-Nachrichten und sendet in Ihrem Namen Post über die
+Server von Google. Es verwendet diese Daten nur, um Ihre Post auf Ihrem Gerät
+anzuzeigen, zu durchsuchen, zu ordnen und zu senden, wie in dieser Erklärung
+beschrieben: Sie werden nur auf Ihrem Gerät gespeichert, nicht an uns oder
+andere übertragen, nicht für Werbung verwendet und von niemandem bei der
+ULTRA OS Development GmbH gelesen. Die Verwendung der von Google-APIs
+erhaltenen Informationen durch UltraMail entspricht der
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).
 
 ### 5.3 Bilder in HTML-Mails („externe Bilder“)
 
@@ -130195,8 +130409,9 @@ Adresse und kein Link wird an uns oder an einen Reputationsdienst gesendet.
 ### 5.6 Einen Cloud-Link anhängen
 
 „Cloud-Link anhängen…“ im Editor lädt eine Datei in ein Cloud-Speicherkonto
-von Ihnen hoch (Nextcloud / ownCloud, ein WebDAV-Server, Dropbox, OneDrive
-oder Google Drive) und fügt den Freigabelink in die Nachricht ein. Das
+von Ihnen hoch (Nextcloud / ownCloud, ein WebDAV-, FTP- oder SFTP-Server,
+Dropbox, OneDrive oder Google Drive) und fügt den Freigabelink in die
+Nachricht ein. Das
 geschieht nur, wenn Sie die Funktion verwenden. Die Datei und Ihre
 Zugangsdaten für diesen Dienst gehen an den von Ihnen gewählten Dienst nach
 dessen eigener Datenschutzerklärung. Dropbox, OneDrive und Google Drive melden
@@ -130207,19 +130422,75 @@ an; dessen Empfänger und Rechtsgrundlage gelten.
 
 Ein Link in einer Nachricht öffnet sich in Ihrem Webbrowser. Ab dann gelten
 die Datenschutzerklärungen des Browsers und der verlinkten Website. UltraMail
-prüft Links nicht gegen einen Online-Dienst.
+prüft Links nicht gegen einen Online-Dienst; ein Link in einer Nachricht, die
+seine eigene Prüfung als verdächtig eingestuft hat, fragt vor dem Öffnen
+nach.
 
 ### 5.8 Benachrichtigungen und der Desktop-Feed
 
-Unter ULTRA OS meldet UltraMail neue Post über eine lokale Schnittstelle
-(UltraMessage) an den Benachrichtigungsdienst und die Nachrichtenzentrale des
-Desktops. Das bleibt auf Ihrem Gerät.
+UltraMail meldet neue Post über die Benachrichtigungen Ihres Betriebssystems
+(eine Benachrichtigung auf dem Bildschirm, die die neuen Nachrichten nennt)
+und unter ULTRA OS über eine lokale Schnittstelle (UltraMessage) an die
+Nachrichtenzentrale des Desktops. Das bleibt auf Ihrem Gerät.
+*Einstellungen → Anzeige → Benachrichtigungen* schaltet die Benachrichtigung
+ab.
 
 ### 5.9 Rechtschreibprüfung
 
 Die Rechtschreibprüfung im Editor verwendet auf Ihrem Rechner installierte
 Wörterbücher (Hunspell oder die Rechtschreibprüfung des Systems). Nichts, was
 Sie tippen, wird irgendwohin gesendet.
+
+### 5.10 Abbestellen einer Mailingliste
+
+Ein Newsletter nennt in einer Kopfzeile seiner Nachrichten meist, wie man die
+Liste verlässt. Wenn Sie bei einer solchen Nachricht *Abbestellen* wählen und
+die Rückfrage bestätigen, tut UltraMail, was diese Kopfzeile vorsieht: Es
+sendet eine Anfrage an die Webadresse, die der Absender genannt hat (das
+„Ein-Klick“-Verfahren), oder öffnet die Abmeldeseite des Absenders in Ihrem
+Browser, oder bereitet eine Nachricht an die Abmeldeadresse des Absenders
+vor, die Sie selbst senden. Vor Ihrer Bestätigung wird nichts gesendet, und
+nie von selbst.
+
+**Übermittelte Daten:** Ihre IP-Adresse und die Adresse, die der Absender in
+die Nachricht gesetzt hat und die in der Regel Ihr Abonnement kennzeichnet.
+**Empfänger:** der Absender der Mailingliste oder sein Versanddienst. Das
+Abbestellen zeigt dem Absender, dass Ihre Adresse gelesen wird; bei einer
+Nachricht im Spam-Ordner weist UltraMail vor der Bestätigung darauf hin.
+**Rechtsgrundlage:** Ihr Auftrag (Art. 6 Abs. 1 lit. a DSGVO).
+**Einstellung:** keine nötig; es geschieht nur auf Ihre Aufforderung.
+
+### 5.11 Signierte und verschlüsselte Post (S/MIME und OpenPGP)
+
+UltraMail kann die Post, die Sie senden, signieren und verschlüsseln und die
+Post, die Sie erhalten, prüfen und entschlüsseln. All das geschieht auf Ihrem
+Gerät. Ein S/MIME-Zertifikat wird gegen die Zertifizierungsstellen geprüft,
+denen Ihr Rechner bereits vertraut; UltraMail fragt keinen Online-Dienst, ob
+ein Zertifikat noch gültig ist, und sucht keinen Schlüssel auf einem
+Schlüsselserver. Für OpenPGP verwendet es die GnuPG-Installation und den
+Schlüsselbund auf Ihrem Rechner. Eine Nachricht, die Sie signieren, enthält
+Ihr Zertifikat oder nennt Ihren Schlüssel, wie das Signieren es verlangt; sie
+geht an die Empfänger der Nachricht und an niemanden sonst.
+
+### 5.12 Ein Proxy
+
+Ist ein Proxy eingestellt - unter *Einstellungen → Mail → Proxy* (der Proxy,
+den alle ULTRA-OS-Anwendungen teilen) oder ein SOCKS-Proxy in den
+Einstellungen Ihres Systems -, laufen die Verbindungen von UltraMail zu Ihren
+Mailservern und zur Anmeldung über ihn. Der Betreiber des Proxys sieht, mit
+welchen Servern Sie sich wann verbinden; der Inhalt bleibt zwischen UltraMail
+und dem Server mit TLS verschlüsselt.
+
+### 5.13 App-Stores (Installation und Updates)
+
+Wenn Sie UltraMail aus einem App-Store installieren (etwa dem Microsoft
+Store), wickelt der Betreiber des Stores den Download, die Updates und eine
+etwaige Zahlung nach seiner eigenen Datenschutzerklärung ab. Der Betreiber
+kann außerdem Diagnosedaten zu den von ihm ausgelieferten Anwendungen
+erheben, etwa Absturzberichte, entsprechend den Diagnoseeinstellungen Ihres
+Betriebssystems. Vom Store erhalten wir die Statistiken, die er jedem
+Herausgeber bereitstellt (zum Beispiel Zahlen der Downloads und der Fehler);
+identifizieren können wir Sie daraus nicht.
 
 ## 6. Was wir nicht tun
 
@@ -130237,9 +130508,10 @@ UltraMail
 - gibt Ihre Daten nicht weiter, verkauft sie nicht und legt sie nicht
   anderweitig offen.
 
-Da keine Daten bei uns ankommen, speichern wir keine personenbezogenen Daten
-über Nutzer von UltraMail und können Sie anhand Ihrer Nutzung der Anwendung
-nicht identifizieren.
+Abgesehen vom Verbindungsprotokoll des Anmeldedienstes, das nach 14 Tagen
+gelöscht wird (Abschnitt 5.2), kommen keine Daten bei uns an: Wir speichern
+keine personenbezogenen Daten über Nutzer von UltraMail und können Sie anhand
+Ihrer Nutzung der Anwendung nicht identifizieren.
 
 ## 7. Ihre Rechte
 
@@ -130252,8 +130524,9 @@ Nordrhein-Westfalen, Kavalleriestraße 2–4, 40213 Düsseldorf.
 
 Da UltraMail Ihre Daten nur auf Ihrem eigenen Gerät speichert, üben Sie diese
 Rechte unmittelbar in der Anwendung aus: Sie können alles selbst lesen,
-berichtigen, exportieren (Ihre Nachrichten sind gewöhnliche `.eml`-Dateien)
-und löschen. Für Daten, die Ihr E-Mail-Anbieter, Google, Microsoft, Yahoo,
+berichtigen und löschen, und die Post eines IMAP- oder JMAP-Kontos bleibt auf
+dem Server Ihres Anbieters, wo jedes andere E-Mail-Programm sie abrufen kann.
+Für Daten, die Ihr E-Mail-Anbieter, Google, Microsoft, Yahoo,
 Mozilla oder die Betreiber der in Abschnitt 5 genannten Websites halten,
 wenden Sie sich bitte an diese; sie sind für diese Verarbeitung die
 Verantwortlichen.
@@ -130278,7 +130551,7 @@ FILE: Docs/Legal/Privacy/UltraMail.md
 
 # Privacy declaration — UltraMail
 
-**Version 1.1 (draft for legal review) · 15 October 2026**
+**Version 1.2 (draft for legal review) · 29 November 2026**
 
 This declaration explains what personal data the **UltraMail** application
 processes, where that processing happens, which third parties it contacts and
@@ -130310,18 +130583,20 @@ required to [confirm with legal review].
 
 - UltraMail is a mail program that runs **on your own computer**. Your
   accounts, passwords, messages, attachments and contacts are stored on your
-  device and nowhere else.
+  device, encrypted, and nowhere else.
 - UltraMail talks to **your e-mail provider's servers** to fetch and send your
   mail. That is what a mail program is for.
 - UltraMail has **no account with us**, sends us **no usage statistics, crash
   reports or telemetry**, contains **no advertising** and performs **no update
   check** that would contact our servers. ULTRA OS Development GmbH does not
-  receive, store or see any of your data through UltraMail.
+  receive, store or see any of your data through UltraMail - with one
+  exception: the browser sign-in to Gmail, Outlook or Yahoo passes through
+  our sign-in service, which keeps nothing (section 5.2).
 - UltraMail contacts a small number of **other servers** for specific features
   (finding your provider's server settings, signing in to Gmail, Outlook or
   Yahoo, downloading sender icons, loading pictures in HTML mail, attaching a
-  cloud link). Each is listed in section 5, together with the setting that
-  turns it off where one exists.
+  cloud link, unsubscribing from a mailing list). Each is listed in section 5,
+  together with the setting that turns it off where one exists.
 - UltraMail is open-source software. Anyone can verify these statements
   against the source code.
 
@@ -130336,31 +130611,52 @@ the first start of a later version moves it, whole, to the new place.
 
 | Data | What it is | Where |
 |---|---|---|
-| Account settings | Your name, e-mail address, the server names, ports and encryption settings of your provider, your signature, the sync interval | `mail.db` |
-| Credentials | Your account password, app password or the OAuth2 tokens obtained when you sign in through the browser | `vault/ultramail.vault`, encrypted (see 3.1) |
-| Messages | The headers of the messages in your folders (the index), and the full content (text, HTML, attachments) of those UltraMail has fetched, as `.eml` files | `mail.db`, `mail/<account>/` |
-| Attachments | Attachments you open are extracted into a folder; at every start those not opened for a week are removed, then the oldest until the folder is under 256 MB | `attachments/` |
-| Outbox | Messages you have written and sent, until the server has accepted them; drafts | `outbox.db` |
-| Contacts | Your address book: names, e-mail addresses, phone numbers, organisations and notes you enter, plus the "needs an answer" and "written to" information derived from your own mail | `contacts.db` |
+| Account settings | Your name, e-mail address, the server names, ports and encryption settings of your provider, your signature, the sync interval | `mail.db`, encrypted (see 3.1) |
+| Credentials | Your account password, app password or the OAuth2 tokens obtained when you sign in through the browser; the S/MIME certificate and private key, if you import one for signed and encrypted mail (see 5.11) | `vault/ultramail.vault`, encrypted (see 3.1) |
+| Messages | The headers of the messages in your folders (the index), and the full content (text, HTML, attachments) of those UltraMail has fetched, one file per message | `mail.db`, `mail/<account>/`, encrypted (see 3.1) |
+| Attachments | An attachment you open is extracted as a plain copy for the viewer; these copies are removed at every start | `attachments/` |
+| Outbox | Messages you have written and sent, until the server has accepted them; drafts | `outbox.db`, encrypted (see 3.1) |
+| Contacts | Your address book: names, e-mail addresses, phone numbers, organisations and notes you enter, plus the "needs an answer" and "written to" information derived from your own mail. UltraMail adds two kinds of contact by itself: the people you write to, and well-known services (a shop, a parcel carrier) whose mail your mail server verified. Other senders are not added | `contacts.db`, encrypted (see 3.1) |
 | Sender icons | Icons of the services and websites that write to you (see 5.4) | `cache/sender-icons/` |
 | Preferences | Your settings, including which senders may load remote pictures and which websites you trust | `preferences.ini` |
-| Cloud storage accounts | The cloud storage accounts you add for "Attach cloud link" (see 5.6) | `cloud.db` |
+| Cloud storage accounts | The cloud storage accounts you add for "Attach cloud link" (see 5.6) | `cloud.db`, encrypted (see 3.1) |
 | OAuth client registration | If you register your own OAuth client with Google, Microsoft or Yahoo, or name another sign-in service: its client id and secret, the service's address | `oauth.ini` |
 | Timing trace | A log of what UltraMail is doing and how long each step takes, for performance diagnosis. It names accounts and folders and timings, not message contents. It is emptied at every start and never leaves your device. `ULTRAMAIL_TRACE=0` turns it off | `trace.log` |
+| Last connection | The time UltraMail last reached a mail server | `last-connected` |
+| Crash dump (Windows only) | If UltraMail crashes, Windows' memory image of the program at that moment, for diagnosis. It can contain parts of the messages that were open. It stays on your device unless you send it to someone yourself | `%LOCALAPPDATA%\UltraCanvas\CrashDumps\` |
 
-### 3.1 How credentials are protected
+UltraMail keeps no OpenPGP keys of its own: for OpenPGP it uses the keys in
+the GnuPG keyring on your computer (see 5.11).
+
+### 3.1 How credentials and stored mail are protected
 
 Passwords and sign-in tokens are never written into the account settings.
 They are kept in an encrypted vault file (key derived with Argon2id, content
-encrypted with XChaCha20-Poly1305). The vault is unlocked either by a master
-password you choose, which is never stored, or by a device key file that only
-your user account on the computer can read. If you forget the master password,
-no one, including us, can recover the stored passwords; you enter them again.
+encrypted with XChaCha20-Poly1305). The vault is unlocked in one of two ways:
+
+- by a **device key** file next to it, which only your user account on the
+  computer can read (the default; UltraMail then starts without asking); or
+- by a **Primary Password** you choose in *Settings → Privacy → Primary
+  Password*. It is never stored, the device key is removed, and UltraMail
+  asks for the password at every start before it reads anything. If you
+  forget it, no one, including us, can recover what the vault holds; you set
+  the accounts up again.
+
+The stored mail is encrypted too. The mailbox index, the address book, the
+outbox and the cloud accounts are encrypted database files, and every
+downloaded message is a file encrypted as a whole (XChaCha20-Poly1305), under
+a random storage key that is kept in the vault. These files show nothing when
+they are opened with another program or copied on their own. With the device
+key, whoever can read your whole data folder (the files and the key) can read
+the mail; with a Primary Password, nothing on the computer opens them without
+it. A data folder written by a version before 0.10.78 is converted at the
+first start of a later one.
 
 ### 3.2 Who can read this data
 
 Only you, and anyone who has access to your user account on the computer or to
-its backups. UltraMail does not upload, synchronise or copy the data folder
+a backup of the whole data folder; with a Primary Password, only someone who
+also knows it. UltraMail does not upload, synchronise or copy the data folder
 anywhere. Deleting an account in UltraMail deletes its messages and
 credentials; deleting the data folder removes everything UltraMail knows.
 
@@ -130382,6 +130678,9 @@ configure and transmits:
 - requests for your folders, message headers, message bodies and flags
   (read, answered, deleted), and the changes you make to them.
 
+The incoming server is an IMAP or a JMAP server, the outgoing one an SMTP
+server (a JMAP account without one sends through JMAP).
+
 **Recipient:** your e-mail provider, as its own controller. Its privacy policy
 applies to what it does with your mail. **Encryption:** UltraMail uses TLS for
 every connection by default and verifies the server's certificate.
@@ -130397,18 +130696,22 @@ address. For the most common providers (Gmail, Outlook, Yahoo, iCloud, GMX,
 web.de, mailbox.org, Posteo and others) it uses a built-in table and contacts
 nobody. For any other domain it asks, in this order:
 
-1. `https://autoconfig.<your domain>/mail/config-v1.1.xml` and
+1. Whether your provider offers JMAP: a DNS lookup of the `_jmap._tcp` SRV
+   record of your domain through your system's resolver, and
+   `https://<your domain>/.well-known/jmap` (or the host the SRV record
+   names) — your own provider's servers.
+2. `https://autoconfig.<your domain>/mail/config-v1.1.xml` and
    `https://<your domain>/.well-known/autoconfig/mail/config-v1.1.xml` —
    your own provider's servers.
-2. `https://autoconfig.thunderbird.net/v1.1/<your domain>` — the Thunderbird
+3. `https://autoconfig.thunderbird.net/v1.1/<your domain>` — the Thunderbird
    provider database operated by MZLA Technologies Corporation (Mozilla).
    Mozilla's privacy policy applies to the request.
 
-   **All of these requests carry the domain of your address only**
-   (`example.com`), never the address itself. The autoconfig format allows a
-   client to send the full address; UltraMail does not.
-3. DNS lookups (SRV and MX records of your domain) through your system's
-   resolver, and connection attempts to the usual server names and ports.
+**All of these requests carry the domain of your address only**
+(`example.com`), never the address itself. The autoconfig format allows a
+client to send the full address; UltraMail does not. When none of them
+answers, UltraMail shows a page for the server settings, and connects to the
+servers you enter there.
 
 **Data transmitted:** the domain of your e-mail address and your IP
 address. **Purpose:** to configure the account without asking you
@@ -130449,6 +130752,16 @@ of the sign-in service (section 1). **Legal basis:** Art. 6(1)(b) GDPR; the prov
 method, and the service is how UltraMail performs it. **Setting:** you can
 use an app password instead where the provider offers one; then neither the
 browser sign-in nor the service is involved.
+
+**Google user data.** With a Gmail account signed in this way, UltraMail
+receives your Gmail messages and sends mail in your name through Google's
+servers. It uses this data only to show, search, organise and send your mail
+on your device, as described in this declaration: it is stored on your device
+only, and it is not transferred to us or to anyone else, not used for
+advertising, and not read by any person at ULTRA OS Development GmbH.
+UltraMail's use of information received from Google APIs adheres to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+including the Limited Use requirements.
 
 ### 5.3 Pictures in HTML mail ("remote images")
 
@@ -130510,8 +130823,8 @@ link is sent to us or to any reputation service.
 ### 5.6 Attaching a cloud link
 
 The composer's "Attach cloud link…" uploads a file to a cloud storage account
-of yours (Nextcloud / ownCloud, a WebDAV server, Dropbox, OneDrive or Google
-Drive) and inserts the share link into the message. This happens only when you
+of yours (Nextcloud / ownCloud, a WebDAV, FTP or SFTP server, Dropbox,
+OneDrive or Google Drive) and inserts the share link into the message. This happens only when you
 use the feature. The file and your credentials for that service go to the
 service you chose, under its own privacy policy. Dropbox, OneDrive and Google
 Drive sign in through the browser and the ULTRA OS sign-in service as
@@ -130521,18 +130834,67 @@ described in 5.2; the service's recipients and legal basis apply.
 
 A link in a message opens in your web browser. From then on the browser's and
 the linked site's privacy policies apply. UltraMail does not check links
-against any online service.
+against any online service; a link in a message its own scan found suspicious
+asks before it opens.
 
 ### 5.8 Notifications and the desktop feed
 
-On ULTRA OS, UltraMail reports new mail to the desktop's notification server
-and message centre over a local interface (UltraMessage). This stays on your
-device.
+UltraMail reports new mail through the notifications of your operating
+system (a notification on screen that names the new messages), and on
+ULTRA OS to the desktop's message centre over a local interface
+(UltraMessage). This stays on your device. *Settings → Display →
+Notifications* turns the notification off.
 
 ### 5.9 Spell checking
 
 Spell checking in the composer uses dictionaries installed on your computer
 (Hunspell or the system spell checker). Nothing you type is sent anywhere.
+
+### 5.10 Unsubscribing from a mailing list
+
+A newsletter usually names, in a header of its messages, how to leave the
+list. When you choose *Unsubscribe* on such a message and confirm the
+question, UltraMail does what that header asks for: it sends one request to
+the web address the sender named (the "one-click" method), or opens the
+sender's unsubscribe page in your browser, or prepares a message to the
+sender's unsubscribe address for you to send. Nothing is sent before you
+confirm, and never by itself.
+
+**Data transmitted:** your IP address and the address the sender put in the
+message, which normally identifies your subscription. **Recipient:** the
+sender of the mailing list or its mailing service. Unsubscribing tells the
+sender that your address is read; UltraMail says so before you confirm for a
+message in the spam folder. **Legal basis:** your request (Art. 6(1)(a)
+GDPR). **Setting:** none needed; it happens only when you ask.
+
+### 5.11 Signed and encrypted mail (S/MIME and OpenPGP)
+
+UltraMail can sign and encrypt the mail you send and check and decrypt the
+mail you receive. All of it happens on your device. An S/MIME certificate is
+checked against the certificate authorities your computer already trusts;
+UltraMail asks no online service whether a certificate is still valid, and
+looks no key up on a key server. For OpenPGP it uses the GnuPG installation
+and keyring on your computer. A message you sign carries your certificate or
+names your key, as signing requires; it goes to the recipients of the
+message and nobody else.
+
+### 5.12 A proxy
+
+If a proxy is set - in *Settings → Mail → Proxy* (the proxy all ULTRA OS
+applications share), or a SOCKS proxy in your system's settings - UltraMail's
+connections to your mail servers and to the sign-in go through it. The
+proxy's operator sees which servers you connect to and when; the content
+stays encrypted with TLS between UltraMail and the server.
+
+### 5.13 App stores (installation and updates)
+
+If you install UltraMail from an app store (the Microsoft Store, for
+example), the download, the updates and any payment are handled by the
+store's operator under its own privacy policy. The operator may also collect
+diagnostic data about the applications it delivers, such as crash reports,
+according to your operating system's diagnostic settings. From the store we
+receive the statistics it gives every publisher (numbers of downloads and of
+failures, for example); we cannot identify you from them.
 
 ## 6. What we do not do
 
@@ -130548,8 +130910,9 @@ UltraMail does not:
   answer" feature;
 - share, sell or otherwise disclose any of your data.
 
-Because no data reaches us, we hold no personal data about UltraMail users and
-cannot identify you from your use of the application.
+Apart from the sign-in service's connection log, which is deleted after 14
+days (section 5.2), no data reaches us: we hold no personal data about
+UltraMail users and cannot identify you from your use of the application.
 
 ## 7. Your rights
 
@@ -130561,8 +130924,9 @@ for us is the Landesbeauftragte für Datenschutz und Informationsfreiheit
 Nordrhein-Westfalen, Kavalleriestraße 2–4, 40213 Düsseldorf, Germany.
 
 Because UltraMail stores your data only on your own device, you exercise these
-rights directly in the application: you can read, correct, export (your
-messages are standard `.eml` files) and delete everything yourself. For data
+rights directly in the application: you can read, correct and delete
+everything yourself, and the mail of an IMAP or JMAP account stays on your
+provider's server, where any other mail program can fetch it. For data
 held by your e-mail provider, Google, Microsoft, Yahoo, Mozilla or the
 operators of the websites named in section 5, please contact them; they are
 the controllers for that processing.

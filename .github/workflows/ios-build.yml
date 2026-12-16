@@ -28,9 +28,9 @@ name: iOS build
 # sysroots carry the manifest's chatcube feature (SQLite, libsodium, Opus),
 # both configures say -DBUILD_CHATCUBE=ON (UltraDatabase, UltraRTC and UltraIM
 # with it, the providers linked into ChatCube.app), and the simulator job
-# runs it on an iPad simulator: it must still be running, and drawing, a
-# while after launch. ChatCube.app is iPad only (no phone layout yet); the
-# demo and UltraFiler are iPhone and iPad.
+# runs it on an iPad simulator and then on an iPhone simulator (its phone
+# layout): it must still be running, and drawing, a while after launch. All
+# three apps are iPhone and iPad.
 #
 # The packages a run leaves (UltraCanvas/OS/iOS/README.md, "The packages a CI
 # run leaves", says how each is run):
@@ -381,15 +381,13 @@ jobs:
             done
             sdk_in_binary="$(otool -l "$exe" | awk '/cmd LC_BUILD_VERSION/ {b=1; next} b && $1=="sdk" {print $2; b=0}' | sort -u | tr '\n' ' ')"
             echo "The binary was linked with the iOS SDK ${sdk_in_binary}"
-            # ChatCube is iPad only (no phone layout yet): device family 2 alone.
-            if [ "$name" = ChatCube ]; then
-              family="$(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$app/Info.plist" | tr -d '[:space:]')"
-              if [ "$family" != "Array{2}" ]; then
-                echo "::error::ChatCube.app's UIDeviceFamily is $family, want the iPad alone (2)"
-                exit 1
-              fi
-              echo "ChatCube: iPad only (UIDeviceFamily 2)"
+            # Every app is offered to the iPhone and the iPad: device families 1 and 2.
+            family="$(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$app/Info.plist" | tr -d '[:space:]')"
+            if [ "$family" != "Array{12}" ]; then
+              echo "::error::$name.app's UIDeviceFamily is $family, want the iPhone and the iPad (1 and 2)"
+              exit 1
             fi
+            echo "$name: iPhone and iPad (UIDeviceFamily 1 2)"
           done
 
       # The device app as it was built, for whoever signs it themselves
@@ -699,10 +697,10 @@ jobs:
             exit 1
           fi
 
-      # ChatCube on an iPad simulator - the only device it is packaged for:
-      # it makes its identity in its container, starts ChatCube Direct (the
-      # providers linked in) and shows the sign-in page, and must still be
-      # running, and drawing, after a while. Runs after a failed DemoApp too.
+      # ChatCube on an iPad simulator: it makes its identity in its container,
+      # starts ChatCube Direct (the providers linked in) and shows the sign-in
+      # page, and must still be running, and drawing, after a while. Runs
+      # after a failed DemoApp too.
       - name: Run ChatCube on an iPad simulator
         if: (success() || failure()) && matrix.kind == 'simulator' && env.CHATCUBE_APP != ''
         timeout-minutes: 15
@@ -743,6 +741,40 @@ jobs:
           echo "ChatCube is running on the iPad simulator"
           if ! python3 scripts/ios-check-screenshot.py ios-run/chatcube-ipad-screenshot.png; then
             echo "::error::ChatCube runs but its screen is empty (screenshot in the artifact)"
+            exit 1
+          fi
+
+      # The same on the iPhone simulator DemoApp ran on: the phone layout (the
+      # window narrower than ChatCube's compact width), the sign-in page of a
+      # phone. ChatCube is stopped after, for the checks that follow there.
+      - name: Run ChatCube on an iPhone simulator
+        if: (success() || failure()) && matrix.kind == 'simulator' && env.CHATCUBE_APP != '' && env.UDID != ''
+        timeout-minutes: 10
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p ios-run
+          xcrun simctl install "$UDID" "$CHATCUBE_APP"
+          xcrun simctl launch --terminate-running-process \
+            --stdout="$PWD/ios-run/chatcube-iphone-stdout.txt" --stderr="$PWD/ios-run/chatcube-iphone-stderr.txt" \
+            "$UDID" org.ultraos.ChatCube
+          sleep 40
+          xcrun simctl io "$UDID" screenshot ios-run/chatcube-iphone-screenshot.png || true
+          services="$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null || true)"
+          running=0
+          if grep -q 'org.ultraos.ChatCube' <<<"$services"; then running=1; fi
+          xcrun simctl spawn "$UDID" log show --last 2m --style compact \
+            --predicate 'process == "ChatCube"' > ios-run/chatcube-iphone-system-log.txt 2>&1 || true
+          echo "--- stderr"; tail -n 40 ios-run/chatcube-iphone-stderr.txt || true
+          echo "--- system log (last 80 lines)"; tail -n 80 ios-run/chatcube-iphone-system-log.txt || true
+          xcrun simctl terminate "$UDID" org.ultraos.ChatCube || true
+          if [ "$running" != 1 ]; then
+            echo "::error::ChatCube is not running on the iPhone simulator 40 s after launch (see the artifact's logs)"
+            cp ~/Library/Logs/DiagnosticReports/ChatCube* ios-run/ 2>/dev/null || true
+            exit 1
+          fi
+          echo "ChatCube is running on the iPhone simulator"
+          if ! python3 scripts/ios-check-screenshot.py ios-run/chatcube-iphone-screenshot.png; then
+            echo "::error::ChatCube runs on the iPhone but its screen is empty (screenshot in the artifact)"
             exit 1
           fi
 

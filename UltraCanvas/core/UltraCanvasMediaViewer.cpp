@@ -1,6 +1,8 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.39.1 - a font's information line counts its glyphs and names its face in the person's
+//                   language (TrN / TrF), as the font viewer's own line does
 // Version: 1.39.0 - the info bar, the adjustment captions and the palette caption keep the dark look
 //                   in either theme (KeepDarkChrome): following a light theme, the info text was
 //                   dark on the dark bar; the zoom is a label of its own (MV_InfoZoom) that does
@@ -5500,10 +5502,9 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         if (face.IsOpen()) {
             const FontFaceInfo& info = face.Info();
             if (!info.family.empty()) os << "   \xC2\xB7   " << info.family;
-            os << "   \xC2\xB7   " << face.Glyphs().size() << " glyphs";
+            os << "   \xC2\xB7   " << TrN("{n} glyph", "{n} glyphs", static_cast<long long>(face.Glyphs().size()));
             if (fv->GetFaceCount() > 1)
-                os << "   \xC2\xB7   face " << (fv->GetFaceIndex() + 1)
-                   << " / " << fv->GetFaceCount();
+                os << "   \xC2\xB7   " << TrF("face {0} / {1}", fv->GetFaceIndex() + 1, fv->GetFaceCount());
         }
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);

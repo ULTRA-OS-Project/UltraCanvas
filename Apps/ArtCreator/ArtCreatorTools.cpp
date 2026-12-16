@@ -3,6 +3,8 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.12.2 - the wave forms Triangle and Square have their own catalogue entries, apart from
+//                   the arrowhead shapes of the same English names (a square wave is no "Quadrat")
 // Version: 1.12.1 - the line gallery's own logic moved to ArtCreatorLineGallery.h (header-only, tested)
 // Version: 1.12.0 - options shown as what they do: the line's arrowheads, profile, brush and dashes (a new
 //                  option) as rendered samples in their lists, a bevel's profile and a colour run
@@ -2825,7 +2827,7 @@ public:
         ArtToolOptions& o = *ctx.options;
         AddLineWidthRow(panel, "ac-wave-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
                         ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
-        AddIconSwitch(panel, "ac-wave-form", Tr("Form"), OptionIcons(ctx, {"wave-sine", "wave-triangle", "wave-square", "wave-saw"}), {Tr("Sine"), Tr("Triangle"), Tr("Square"), Tr("Sawtooth")},
+        AddIconSwitch(panel, "ac-wave-form", Tr("Form"), OptionIcons(ctx, {"wave-sine", "wave-triangle", "wave-square", "wave-saw"}), {Tr("Sine"), TrC("wave", "Triangle"), TrC("wave", "Square"), Tr("Sawtooth")},
                     std::clamp(o.waveForm, 0, ArtShapes::WaveFormCount - 1),
                     [this, &ctx, &o](int i) {
                         o.waveForm = i;

@@ -1,3 +1,181 @@
+#### 2026-12-16 *0.9.710*
+- **Android: the soft keyboard no longer covers the bottom of the window.**
+  The activity is full screen, so the system never resized it for the
+  keyboard, and whatever was at the bottom - a chat's message field, a form's
+  last fields - was hidden behind it while typing. `UltraCanvasActivity`
+  now measures the keyboard (the IME insets from API 30, the visible frame
+  before) and passes its height to the native side
+  (`nativeOnKeyboardHeight`), and a phone's window is laid out again in the
+  part of the screen above it, and again at full height when it goes. The
+  buffer stays the window's size, so nothing is stretched: the strip under
+  the keyboard repeats the frame's last row while the keyboard slides. The
+  presented-frame line in logcat gives the keyboard's height and the height
+  laid out in (`keyboard 790 px, laid out in 1080x1610`), and `keyboard: N
+  px` is logged at each change. The desktop on a phone keeps its own layout.
+  Documented in `UltraCanvas/OS/Android/README.md`, *Room for the keyboard*;
+  checked on the emulator by ChatCube's new test.
+- **Android: a tap on a button that focuses the next field keeps the
+  keyboard.** The button took the focus when the finger landed and gave it
+  to the field when it lifted; the keyboard was put away in between and,
+  asked for again a moment later, stayed away - after sign-up's **Next**,
+  the e-mail field had the focus and no keyboard. A pending hide now waits
+  until the finger lifts, and the tap's release decides.
+- **A tap no longer leaves a tooltip up on a phone or tablet.** A finger's
+  press counted as the pointer resting on the element, so its tooltip came
+  up after the delay and stayed, with no mouse to move away. A press from a
+  finger (`fromTouch`) now starts no hover tooltip, on Android and iOS; a
+  hold is what asks about an element there, and it opens its menu.
+  `Tests/TouchHoldTest.cpp` checks both: a tap asks for no tooltip, and a
+  mouse resting on the same element still gets one.
+- **The font viewer's information line stayed English in every language.**
+  `UltraCanvasFontViewer` put its texts together from bare literals -
+  "1194 glyphs", "(no character map: listed by glyph index)", "glyph 37",
+  "No font loaded", "This font contains no glyphs", "Face 2" for an unnamed
+  face of a collection - and the media viewer did the same for a font's
+  status line ("1194 glyphs", "face 2 / 4"). They now go through `Tr`, `TrN`
+  and `TrF`, with the seven texts translated in all 30 languages of the
+  standard set; the glyph count takes the language's plural forms. UltraCharMap,
+  FontFinder and every program that opens a font in the media viewer show it.
+- **A click on `UltraCanvasFontViewer`'s glyph grid left the keyboard focus
+  where it was.** The press selected the glyph, but the arrows, Page Up /
+  Page Down, Home / End and a host's own keys still went to whatever had the
+  focus before, so the grid could not be driven from the keyboard until it
+  was tabbed to. A press anywhere in the grid (on a cell, between two, or past
+  the last glyph) now takes the focus, as a list view's does. A press on the
+  control bar or the info bar is unchanged. New window test
+  `FontViewerFocusTest`.
+- **`check_locale_catalogues.py` names a text that moved into a shared set.**
+  When a second program comes to use a text one application had alone, the
+  extractor moves it to the standard set (or a base set) and lists it under
+  the application's `@inherited`; the application's translated entries are
+  then keys nobody reads. The check reported them as `not in the English
+  source catalogue`, the same words as for a text the source dropped - and
+  that is how `main` went red on 2026-12-16 with 30 findings for "Pinned"
+  after two pull requests that were each green. The finding now reads `is
+  now a text of the standard set, shared with other programs` and names the
+  two repairs: remove the entry, or give the application's text its own
+  `TrC` entry and rename the key in every language. `AGENTS.md` and the
+  localisation proposal describe the case.
+- **`locale_gaps.py merge` keeps a catalogue's order.** The translated
+  standard catalogues are not in the extractor's order (other tools append
+  to them), and the merge sorted a file whole: about 1,000 moved lines per
+  language to add seven texts, for every other branch to merge around. A
+  file that is out of order now keeps its order, and each new key goes in
+  after the key it sorts behind; a file in order is written in order, as
+  before. Writing a file also drops a key it holds twice - 29 standard
+  catalogues had "Interlaced" and "RLE compression" twice after two
+  branches each added them - keeping the later entry, the one the program
+  already read.
+
+#### 2026-12-16 *0.9.709*
+- **VirtualFS: an archive entry that cannot be passed over ends the walk.**
+  The libarchive provider skipped the entries it was not after without
+  looking at the answer, and asked a truncated or damaged archive for the
+  next entry all the same. Every such place now stops there: the listing
+  keeps what it has, the archive still opens, and `GetLastError` says that
+  the listing ends early; `ReadFile`, `ExtractFile`, `ExtractAll` and the
+  rewrite that deletes entries answer `ReadError`. `VirtualFSTruncatedArchiveTest`
+  holds it on a ZIP cut inside an entry.
+- **A build without charts passes its tests.** `SpreadsheetChartDrawTest` is
+  left out of a build with `-DULTRACANVAS_ENABLE_CHARTS=OFF`, and
+  `PresentationPptxTest` and `OfficeClipboardTest` skip the one check each
+  that needs the chart engine to have drawn a chart
+  (`IsRichChartEngineKind` says whether there is one).
+- **DXF: the budget of block references counts what they draw.** It counted
+  records, weighted by their length in the file, so a long polyline or hatch
+  inside a block used the budget up several times faster than what it adds
+  to the drawing. It now counts elements, points and path commands (64
+  points as one element). Past it the import reports
+  `INSERT(drawing too large)` as before.
+- **The eBook reader and the spreadsheet reader open a zip in memory through
+  the framework's read callback** (`UltraCanvasZipMemoryRead.h`,
+  `UCZipReadMemory`), as `UCZipPackageReader` does: miniz's own adds an
+  offset taken from a damaged directory to the buffer before checking it.
+  This is an EPUB opened from memory and a password-protected `.ods`.
+- The *Fuzz* workflow's `readers` job runs libvips with one worker
+  (`VIPS_CONCURRENCY=1`) for all five reader fuzzers, not the icon one only.
+- **DXF / DWG import: the limit on block references is the caller's.**
+  `ConversionOptions::MaxBlockReferenceElements` says how much the block
+  references of a drawing may draw - 500,000 elements unless set, where a
+  fixed 250,000 had been chosen by the fuzzer's memory and time limits rather
+  than by what a drawing needs. The fuzz targets set 20,000.
+- **DXF import: a drawing past half the limit no longer loses content.** The
+  reader builds the drawing twice, once to measure it, and the second pass
+  did not start the budget again: a drawing that used more than half of it
+  came out incomplete, and one that used all of it came out without any
+  block content.
+- **DXF import: the measuring pass's drawing is released before the real one
+  is built**, which halves the memory a large drawing needs while it is read.
+- `Tests/Fuzz/corpus/dxf/array-of-blocks.dxf` is a small drawing that reaches
+  the fuzzer's budget in a quarter of a second instead of two.
+- **The MobilePC emulator test covers all five applications.** UltraViewer
+  shows a PNG and Texter opens a JSON file from the APK's own media besides
+  UltraPaint's JPEG, UltraFiler's folder and ArtCreator's SVG, and
+  `scripts/android-mobilepc-smoke.sh` fails unless each reports what it read.
+- **Slides: a preset shape's text in the preset's text rectangle.**
+  `RenderPptxSlide` / `DrawPptxSlide` lay a shape's words out in its preset's
+  text rectangle (ECMA-376 `a:rect`, with the default adjust values the
+  outline is drawn with) - inside an ellipse, a diamond, a triangle, a right
+  triangle, a hexagon or an octagon, inside a rounded rectangle's corners,
+  along a block arrow's shaft - as PowerPoint and LibreOffice do, instead of
+  across the whole box: a left-aligned label in a hexagon started outside its
+  slanted side. For .pptx, .odp and .ppt alike.
+
+#### 2026-12-16 *0.9.708*
+- **WebAssembly builds read Xara drawings.** The XAR plugin is no longer
+  compiled out under Emscripten: it is a static library on zlib alone, and
+  the Vector plugin's `.xar` / `.web` reader. ArtCreator in a browser saved
+  a drawing as `.xar`, the first type it offers, and could not open it
+  again ("No reader for this file type"); it opens there now, as on the
+  desktop.
+- **A plugin's save-only type is of the plugin's family.** The format
+  inventory filed a type a graphics plugin writes but nothing reads under
+  what the format detector made of its extension, and the detector knows
+  neither EPS's `.epsf` nor Xara's `.web` - so where no EPS or XAR reader
+  had listed them first (the browser, Android), the Vector plugin's
+  `.epsf` and `.web` were Bitmap types. `AddImageSaveTypes` offered them,
+  and UltraPaint in a browser proposed `untitled.png.epsf`. An extension
+  the detector does not know now takes the family of the plugin's other
+  types (Vector here). `FileLoaderTypeListsTest` holds a drawing plugin's
+  unknown save-only type out of the image types.
+- **The UltraCanvas runtime for browsers comes threaded, with libvips.**
+  `ULTRACANVAS_WASM_DYNAMIC=ON` no longer requires
+  `ULTRACANVAS_WASM_THREADS=OFF`: against a sysroot built
+  `WASM_THREADS=1 WASM_PIC=1` the runtime is linked `-pthread` with libvips,
+  and its apps with it (`ultracanvas_wasm_app`). It runs in a
+  cross-origin-isolated page alone, so the single-threaded runtime stays
+  for hosts that send no isolation headers (and for the UltraStore web
+  store).
+  - The runtime is linked `-sCROSS_ORIGIN=1`, so its workers start from the
+    extension's address too, and stubs the gio functions libvips brings in
+    that glib's browser build lacks (`g_app_info_*_impl`,
+    `g_unix_fd_message_*`, `g_unix_input_stream_new`).
+  - The loader reads `data-runtime-threads`, which the build writes into
+    the pages: an app for the threaded runtime takes an extension's runtime
+    only when it is the threaded one too, and on a page that is not
+    cross-origin isolated it names the two headers the site must send. The
+    extension says which runtime it carries
+    (`data-ultracanvas-runtime-threads`).
+  - The WebAssembly workflow builds it as the `dynamic-threads` variant
+    (`ultracanvas-runtime-dynamic-threads`, with `serve.py`). Its runtime
+    test serves the pages with the isolation headers, checks that a page
+    without them says what it needs, and saves a PNG from UltraPaint.
+- **Press and hold opens a context menu on a phone or tablet.** A finger that
+  rests on one spot for half a second now gets what a right click gets there,
+  on iOS and Android alike: the element under it is sent a right press, so a
+  list's row menu, a button's menu or a text field's menu opens. Lifting the
+  finger then clicks nothing, neither what was held nor the menu item under
+  the finger. Where nothing has a menu, the press goes on and its release
+  clicks as before. A tap, a finger that moves off the spot and a mouse's long
+  press open no menu. Until now no context menu could be reached by touch at
+  all. `Tests/TouchHoldTest.cpp` checks it.
+- **`UltraIM_HasProvider(id)`: whether a provider is registered, asking it
+  nothing.** `UltraIM_GetProviderInfo` describes a provider in full, and its
+  `hasStoredSession` has the provider read its vault - about 70 ms a
+  network, which a menu of networks built at a click paid for each one.
+  Together with `UltraIM_GetConnectionState` it answers "there, and
+  connected?" at once.
+
 #### 2026-12-16 *0.9.707*
 - **Charts: the title, the axis labels and the value labels follow the
   theme's text size.** `UltraCanvasChartElementBase` drew its title at a

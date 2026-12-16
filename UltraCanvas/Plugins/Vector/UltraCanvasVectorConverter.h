@@ -1,8 +1,9 @@
 // UltraCanvasVectorConverter.h  
 // Vector Graphics Format Converter Interface for UltraCanvas
+// Version: 1.2.0 - ConversionOptions::MaxBlockReferenceElements
 // Version: 1.1.0 - VectorFormat::ODG
 // Version: 1.0.0
-// Last Modified: 2025-01-20
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -112,7 +113,20 @@ struct ConversionOptions {
         Warning,        // Log warnings, continue
         Silent          // Ignore errors
     } ErrorHandling = ErrorMode::Warning;
-    
+
+    // Import limits
+    // How much the block references of a CAD drawing (DXF, and DWG through
+    // it) may draw, in elements: a block is written once and drawn wherever
+    // it is inserted, so a small file can ask for more than memory holds.
+    // Past the limit the remaining references draw nothing and the import
+    // warns "INSERT(drawing too large)". Everything a reference adds counts:
+    // the group it becomes, each element in it, and points too - 64 of a
+    // polyline (8 path commands) as one element. A drawing at the default
+    // limit takes about 700 MB and a second or two to read; a program that
+    // opens larger drawings raises it, one that reads files nobody vouches
+    // for on a small machine lowers it. 0 lets block references draw nothing.
+    size_t MaxBlockReferenceElements = 500000;
+
     // Callbacks
     std::function<void(const std::string&)> WarningCallback;
     std::function<void(float)> ProgressCallback;  // 0.0 to 1.0

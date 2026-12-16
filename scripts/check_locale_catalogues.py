@@ -7,7 +7,12 @@ folder but en, every <Set>.json and base/<Base>.json:
 - it parses, and is a JSON object;
 - every key is in the matching English source catalogue (a key the
   source no longer has is stale: a changed English string wants a new
-  translation, not an old one under a key nobody looks up);
+  translation, not an old one under a key nobody looks up). Where the
+  text has not gone but moved - the standard set or one of the
+  application's base sets has it now, because another program came to use
+  it too, so the application's English catalogue lists it under
+  "@inherited" - the finding says so and names the two ways out: remove
+  the entry, or give the application's text an entry of its own (TrC);
 - a placeholder ({0}, {1}, {n}) in the source is in the translation;
 - a plural entry has every category the language's plural rule needs
   (the table mirrors UltraLocalisation::PluralCategory);
@@ -110,14 +115,30 @@ def base_language(tag: str) -> str:
     return tag.split("-")[0].lower()
 
 
-def check_file(path: Path, lang: str, source: dict, below: list, findings, notes):
+def stale_message(key: str, shared: dict) -> str:
+    """The finding for a key the set's English catalogue does not have.
+    `shared` is {key: name of the English set below that has it}: a key
+    found there has not gone, it moved - another program came to use the
+    same text, so it now lives in the shared set and this catalogue's entry
+    is no longer looked up. That is a different repair from a text the
+    source dropped, and the message names it."""
+    if key in shared:
+        return ("stale key: %r is now a text of the %s set, shared with other programs, so this entry "
+                "is no longer read: remove it (the shared translation shows) - or, where this program "
+                "means something else by it, give the text its own entry: TrC(\"<context>\", ...) in "
+                "the source, and rename this key to \"<context>|%s\" in every language"
+                % (key, shared[key], key))
+    return "stale key: %r is not in the English source catalogue" % key
+
+
+def check_file(path: Path, lang: str, source: dict, below: list, findings, notes, shared: dict = None):
     data = read(path, findings)
     if data is None:
         return
     entries = entries_of(data)
     for key, value in entries.items():
         if key not in source:
-            findings.append(Finding(path, "stale key: %r is not in the English source catalogue" % key))
+            findings.append(Finding(path, stale_message(key, shared or {})))
             continue
         src = source[key]
         src_text = src if isinstance(src, str) else " ".join(src.values())
@@ -228,7 +249,8 @@ def main():
         bases = {}
         if (folder / "base").exists():
             for path in sorted((folder / "base").glob("*.json")):
-                data = check_file(path, lang, base_sources.get(path.stem, {}), [("standard", standard_entries)], findings, notes)
+                data = check_file(path, lang, base_sources.get(path.stem, {}), [("standard", standard_entries)], findings, notes,
+                                  shared={key: "standard" for key in sources.get("Standard", {})})
                 if data is not None:
                     bases[path.stem] = entries_of(data)
         for path in sorted(folder.glob("*.json")):
@@ -239,7 +261,12 @@ def main():
             en_data = read(en / (name + ".json"), []) if (en / (name + ".json")).exists() else {}
             app_bases = (en_data or {}).get("@bases", [])
             below = [("base " + b, bases.get(b, {})) for b in app_bases] + [("standard", standard_entries)]
-            check_file(path, lang, sources.get(name, {}), below, findings, notes)
+            # where the English sets below have a key: the first of the lookup order
+            shared = {}
+            for set_name, keys in [("base " + b, base_sources.get(b, {})) for b in app_bases] + [("standard", sources.get("Standard", {}))]:
+                for key in keys:
+                    shared.setdefault(key, set_name)
+            check_file(path, lang, sources.get(name, {}), below, findings, notes, shared=shared)
             # collisions between the application's bases
             seen = {}
             for b in app_bases:

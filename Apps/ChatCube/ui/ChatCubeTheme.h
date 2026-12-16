@@ -8,6 +8,7 @@
 // presence colours, the avatar palette) and a fallback for each, so a theme
 // that does not name them still looks right.
 //
+// Version: 0.2.5 - PaintNetworkMark: a chat's network at its avatar's lower left
 // Version: 0.2.4 - PaintMuted: a muted conversation's mark, a bell crossed out
 // Version: 0.2.3 - PaintNote: a sound file's mark
 // Version: 0.2.2 - Look::readTicks: a message read in a colour of its own (blue), not the bubble's green
@@ -19,7 +20,7 @@
 // Version: 0.1.2 - PaintTicks: a bubble's ticks drawn as strokes, not as a glyph a font may lack
 // Version: 0.1.1 - an avatar from the person's picture; a picture in a rounded box; a play mark
 // Version: 0.1.0
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -136,6 +137,12 @@ void PaintMuted(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Dd& ar
 // A presence dot at the avatar's lower right, ringed in the surface it sits on.
 void PaintPresence(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Point2Dd& avatarCentre, double avatarRadius,
                    const UltraCanvas::Color& presence, const UltraCanvas::Color& ring);
+// A network's mark at the avatar's lower left (the presence has the right):
+// its icon on a small disc, ringed in the surface it sits on - in the ink
+// when `mask` (an outline icon), else as it is (a logo).
+void PaintNetworkMark(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Point2Dd& avatarCentre,
+                      double avatarRadius, const std::string& icon, bool mask, const Look& look,
+                      const UltraCanvas::Color& ring);
 
 // An element coloured by the theme for its part, now and on every change.
 void FollowTheme(const std::shared_ptr<UltraCanvas::UltraCanvasLabel>& label, UltraCanvas::LabelVariant variant);

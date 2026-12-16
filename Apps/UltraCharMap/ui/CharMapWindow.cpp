@@ -130,11 +130,7 @@ public:
     std::function<void()> onCopyKey;
 
     bool OnEvent(const UCEvent& event) override {
-        // A click takes the keyboard, so the arrows, Return and Ctrl+C reach
-        // the grid: the viewer itself leaves the focus where it was.
-        if (event.type == UCEventType::MouseDown || event.type == UCEventType::MouseDoubleClick) {
-            if (!IsFocused()) SetFocus(true);
-        }
+        // The viewer takes the keyboard on a click, so Return and Ctrl+C land here.
         if (event.type == UCEventType::KeyDown) {
             const bool enter = event.virtualKey == UCKeys::Return || event.virtualKey == UCKeys::NumPadEnter;
             if (enter && !event.ctrl && !event.alt && onInsertKey) {

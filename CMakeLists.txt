@@ -483,7 +483,7 @@ if(IOS)
                 "${ULTRACANVAS_IOS_BUILD_NUMBER}"
             VERBATIM)
     endfunction()
-    # ChatCube for iPad (ChatCube.app, iPad only; Apps/ChatCube/ios/README.md)
+    # ChatCube for iPhone and iPad (ChatCube.app; Apps/ChatCube/ios/README.md)
     # when asked for: -DBUILD_CHATCUBE=ON against the sysroot's chatcube
     # feature (scripts/ios-bootstrap-sysroot.sh --with-chatcube: SQLite,
     # libsodium, Opus, and UltraNet's libraries). It switches on what it is

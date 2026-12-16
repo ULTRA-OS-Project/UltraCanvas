@@ -195,6 +195,30 @@ def check_work(locale: Path, folder: Path, lang: str, replace: bool) -> tuple:
     return problems, ready
 
 
+def catalogue_order(path: Path, texts: dict) -> list:
+    """The keys of `texts` in the order to write them to `path`: sorted
+    without regard to case, as the extractor writes the English catalogues -
+    unless the file is there and is not in that order (a standard catalogue
+    that other tools appended to). Then its keys keep their places and each
+    new one goes in after the key it sorts behind: sorting such a file whole
+    would move a thousand lines to add seven, and every other branch that
+    touches the file would have to merge around that."""
+    try:
+        old = [key for key in json.loads(path.read_text(encoding="utf-8")) if not key.startswith("@")]
+    except (OSError, ValueError, AttributeError):
+        old = []
+    kept = [key for key in old if key in texts]
+    if kept == sorted(kept, key=str.lower):
+        return sorted(texts, key=str.lower)
+    order = list(kept)
+    for key in sorted(set(texts) - set(kept), key=str.lower):
+        behind = [i for i, there in enumerate(order) if there.lower() <= key.lower()]
+        # after the greatest key that sorts before it; the first place when none does
+        at = max(behind, key=lambda i: (order[i].lower(), i)) + 1 if behind else 0
+        order.insert(at, key)
+    return order
+
+
 def write_catalogue(path: Path, lang: str, data: dict):
     meta = {k: v for k, v in data.items() if k.startswith("@")}
     if "@language" not in meta:
@@ -202,7 +226,7 @@ def write_catalogue(path: Path, lang: str, data: dict):
                 "@translated-by": "machine draft %s, reviewed by -" % datetime.date.today().isoformat(), **meta}
     texts = entries_of(data)
     ordered = dict(meta)
-    for key in sorted(texts, key=str.lower):
+    for key in catalogue_order(path, texts):
         ordered[key] = texts[key]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

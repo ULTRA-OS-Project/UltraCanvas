@@ -520,6 +520,8 @@
   "Wall": "Seinä",
   "Wave": "Aalto",
   "Wave length {0}": "Aallonpituus {0}",
+  "wave|Square": "Kanttiaalto",
+  "wave|Triangle": "Kolmioaalto",
   "Widening": "Levenevä",
   "Width of the selection": "Valinnan leveys",
   "Width Profile": "Leveysprofiili",

@@ -1,5 +1,6 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
+// Version: 2.16.0 - LineCountOf (a host asks whether a file it handed over was read)
 // Version: 2.15.1 - a tab dragged out and let go over its own window stays in that window instead
 //                  of opening a new one; ScreenPointFromEvent, ContentContainsScreenPoint
 // Version: 2.15.0 - the theme is this program's own choice: View > Theme (System, Light, Dark) and Toggle Theme set the
@@ -44,7 +45,7 @@
 // Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
 //                  and shortcut colours
 // Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -1979,6 +1980,13 @@ namespace {
 
     bool UltraCanvasTextEditor::HasOpenFile(const std::string& filePath) const {
         return FindDocumentIndexByPath(filePath) >= 0;
+    }
+
+    int UltraCanvasTextEditor::LineCountOf(const std::string& filePath) const {
+        const int index = FindDocumentIndexByPath(filePath);
+        if (index < 0 || index >= static_cast<int>(documents.size())) return -1;
+        const auto& doc = documents[index];
+        return doc && doc->textArea ? doc->textArea->GetLineCount() : -1;
     }
 
     void UltraCanvasTextEditor::CloseDocument(int index) {

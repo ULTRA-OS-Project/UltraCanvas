@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
+// Version: 0.1.8 - a narrow window (a phone): the cards, the fields and the texts as wide as it has room
+//                   for (FitWidths)
 // Version: 0.1.7 - ConnectionChanged; UpdateRecovery says the relay cannot be reached while it cannot
 // Version: 0.1.6 - SavePicture: the picture saved and sent as soon as it is chosen or removed
 // Version: 0.1.5 - PictureAfterFailedSave: a picture stored by a save that then failed (the relay out of
@@ -17,6 +19,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeProfileWindow.h"
+#include "ChatCubeFit.h"
 #include "ChatCubeControls.h"
 
 #include "UltraCanvasButton.h"
@@ -193,6 +196,8 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
         w.RequestRedraw();
     });
     window_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    // A phone, a window made narrow: everything as wide as there is room for.
+    window_->onWindowResize = [this](int width, int) { FitToWidth(width); };
     window_->onWindowClosed = [this]() {
         closed_ = true;
         if (qr_) qr_->SetContent(std::string());
@@ -211,6 +216,7 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     page->SetPadding(18, 20, 18, 20);
     window_->AddChild(page);
+    page_ = page;
 
     auto card = [](const std::string& id) {
         auto c = std::make_shared<UltraCanvasContainer>(id);
@@ -415,7 +421,30 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
         }
         return false;
     };
+    FitToWidth(static_cast<int>(window_->GetWidth()));
     window_->Show();
+}
+
+void ChatCubeProfileWindow::FitToWidth(int width) {
+    if (!page_ || width <= 0) return;
+    // The cards are the field's width and their padding; the page's own padding around them.
+    constexpr int cardWidth = kFieldWidth + 40;
+    const int room = width - 40;
+    FitRule rule;
+    rule.column = static_cast<float>(kFieldWidth);
+    rule.wideFrom = static_cast<float>(kFieldWidth - 40);     // a field, a text across the card
+    rule.partFrom = static_cast<float>(kHalfField - 20);      // half a row: one of two fields
+    const int lack = std::max(0, cardWidth - room);
+    FitWidths(*page_, static_cast<float>(lack), rule, builtWidths_);
+    // A confirmation's words over its field and buttons when the row is too narrow for both.
+    for (VerifyRow& v : verify_) {
+        if (!v.row || !v.state) continue;
+        v.row->layout.SetFlexWrap(lack > 0 ? CSSLayout::FlexWrap::Wrap : CSSLayout::FlexWrap::NoWrap);
+        v.state->layoutItem.SetFlexBasis(lack > 0 ? CSSLayout::Dimension::Pct(100) : CSSLayout::Dimension::Auto());
+        v.row->InvalidateLayout();
+    }
+    page_->InvalidateLayout();
+    if (window_) window_->RequestRedraw();
 }
 
 void ChatCubeProfileWindow::Load() {
