@@ -1,3 +1,57 @@
+#### 2026-12-16 *0.9.709*
+- **VirtualFS: an archive entry that cannot be passed over ends the walk.**
+  The libarchive provider skipped the entries it was not after without
+  looking at the answer, and asked a truncated or damaged archive for the
+  next entry all the same. Every such place now stops there: the listing
+  keeps what it has, the archive still opens, and `GetLastError` says that
+  the listing ends early; `ReadFile`, `ExtractFile`, `ExtractAll` and the
+  rewrite that deletes entries answer `ReadError`. `VirtualFSTruncatedArchiveTest`
+  holds it on a ZIP cut inside an entry.
+- **A build without charts passes its tests.** `SpreadsheetChartDrawTest` is
+  left out of a build with `-DULTRACANVAS_ENABLE_CHARTS=OFF`, and
+  `PresentationPptxTest` and `OfficeClipboardTest` skip the one check each
+  that needs the chart engine to have drawn a chart
+  (`IsRichChartEngineKind` says whether there is one).
+- **DXF: the budget of block references counts what they draw.** It counted
+  records, weighted by their length in the file, so a long polyline or hatch
+  inside a block used the budget up several times faster than what it adds
+  to the drawing. It now counts elements, points and path commands (64
+  points as one element). Past it the import reports
+  `INSERT(drawing too large)` as before.
+- **The eBook reader and the spreadsheet reader open a zip in memory through
+  the framework's read callback** (`UltraCanvasZipMemoryRead.h`,
+  `UCZipReadMemory`), as `UCZipPackageReader` does: miniz's own adds an
+  offset taken from a damaged directory to the buffer before checking it.
+  This is an EPUB opened from memory and a password-protected `.ods`.
+- The *Fuzz* workflow's `readers` job runs libvips with one worker
+  (`VIPS_CONCURRENCY=1`) for all five reader fuzzers, not the icon one only.
+- **DXF / DWG import: the limit on block references is the caller's.**
+  `ConversionOptions::MaxBlockReferenceElements` says how much the block
+  references of a drawing may draw - 500,000 elements unless set, where a
+  fixed 250,000 had been chosen by the fuzzer's memory and time limits rather
+  than by what a drawing needs. The fuzz targets set 20,000.
+- **DXF import: a drawing past half the limit no longer loses content.** The
+  reader builds the drawing twice, once to measure it, and the second pass
+  did not start the budget again: a drawing that used more than half of it
+  came out incomplete, and one that used all of it came out without any
+  block content.
+- **DXF import: the measuring pass's drawing is released before the real one
+  is built**, which halves the memory a large drawing needs while it is read.
+- `Tests/Fuzz/corpus/dxf/array-of-blocks.dxf` is a small drawing that reaches
+  the fuzzer's budget in a quarter of a second instead of two.
+- **The MobilePC emulator test covers all five applications.** UltraViewer
+  shows a PNG and Texter opens a JSON file from the APK's own media besides
+  UltraPaint's JPEG, UltraFiler's folder and ArtCreator's SVG, and
+  `scripts/android-mobilepc-smoke.sh` fails unless each reports what it read.
+- **Slides: a preset shape's text in the preset's text rectangle.**
+  `RenderPptxSlide` / `DrawPptxSlide` lay a shape's words out in its preset's
+  text rectangle (ECMA-376 `a:rect`, with the default adjust values the
+  outline is drawn with) - inside an ellipse, a diamond, a triangle, a right
+  triangle, a hexagon or an octagon, inside a rounded rectangle's corners,
+  along a block arrow's shaft - as PowerPoint and LibreOffice do, instead of
+  across the whole box: a left-aligned label in a hexagon started outside its
+  slanted side. For .pptx, .odp and .ppt alike.
+
 #### 2026-12-16 *0.9.708*
 - **WebAssembly builds read Xara drawings.** The XAR plugin is no longer
   compiled out under Emscripten: it is a static library on zlib alone, and
