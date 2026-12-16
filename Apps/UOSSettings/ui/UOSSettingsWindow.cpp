@@ -1,6 +1,15 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.31.3 - Desktop: the note for a copy that cannot switch desktops (the MSIX one) is
+//                  translated, its "At sign-in" heading with it
+// Version: 0.31.2 - Desktop > At sign-in: "UltraDesktop instead of Explorer" only where Windows
+//                  can make that switch (not Windows 10), with the reason where it cannot; an
+//                  account that already runs instead keeps its choice in the list
+// Version: 0.31.1 - Desktop: the note under "At sign-in" says that Windows' Settings and the
+//                  other Store apps open instead of Explorer on Windows 11 only
+// Version: 0.31.0 - Desktop: "Tool order" - the right bar's tools most used first, or in a fixed
+//                  order (toolOrder_)
 // Version: 0.30.0 - Launcher > Display: Removed apps, and a button that shows them again
 // Version: 0.29.0 - Launcher > Display: Card style (classic, or the sub-categories in boxes) and
 //                  Card headings (the category names' size)
@@ -51,7 +60,7 @@
 // Version: 0.3.0 - Desktop: the Windows desktop, beside Explorer, or instead of it
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsWindow.h"
@@ -1325,6 +1334,16 @@ void UOSSettingsWindow::BuildDesktopPage() {
     };
     addRow("uos-dt-toolapps-row", Tr("Tool applications"), toolApps_);
 
+    // The order of those tools: the ones used most first, or always the same.
+    toolOrder_ = std::make_shared<UltraCanvasDropdown>("uos-dt-toolorder", 0, 0, 220, 28);
+    toolOrder_->AddItem(Tr("Most used first"), "use");
+    toolOrder_->AddItem(Tr("Fixed"), "fixed");
+    toolOrder_->SetTooltip(Tr("The right bar's tools move up as they are used more often, or keep their usual order."));
+    toolOrder_->onSelectionChanged = [this](int, const DropdownItem&) {
+        if (!refreshing_) SaveDesktopPage();
+    };
+    addRow("uos-dt-toolorder-row", Tr("Tool order"), toolOrder_);
+
     // The Sticker board: how a card shows its file, and the size of the
     // preview that opens when the pointer rests on one.
     boardDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-boarddisplay", 0, 0, 220, 28);
@@ -1350,7 +1369,12 @@ void UOSSettingsWindow::BuildDesktopPage() {
         systemDesktop_ = std::make_shared<UltraCanvasDropdown>("uos-dt-replace", 0, 0, 300, 28);
         systemDesktop_->AddItem(Tr("The Windows desktop"), "none");
         systemDesktop_->AddItem(Tr("UltraDesktop beside Explorer"), "beside");
-        if (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead)) {
+        // Instead of Explorer where Windows can make that switch - and for
+        // an account that already runs so on a Windows that cannot (Windows
+        // 10, switched by an earlier version): the list shows what is true,
+        // and the other two are its ways out.
+        if (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) ||
+            UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead) {
             systemDesktop_->AddItem(Tr("UltraDesktop instead of Explorer"), "instead");
         }
         systemDesktop_->onSelectionChanged = [this](int index, const DropdownItem&) {
@@ -1387,8 +1411,17 @@ void UOSSettingsWindow::BuildDesktopPage() {
     // registry changes sign-in never sees): say why the choice is missing.
     if (const std::string why = UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason();
         !why.empty()) {
-        auto note = MakeText("uos-dt-replace-note", "At sign-in: " + why, kTextWidth, TextFontSize(),
+        auto note = MakeText("uos-dt-replace-note", Tr("At sign-in") + ": " + why, kTextWidth, TextFontSize(),
                              MutedTextColor());
+        note->SetMargin(10, 0, 0, 0);
+        page->AddChild(note);
+    } else if (const std::string whyNotInstead = UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason(
+                       DesktopReplacement::Instead);
+               !whyNotInstead.empty()) {
+        // A Windows on which only "beside Explorer" is offered (Windows 10):
+        // say why the third choice is missing - or, for an account that
+        // still runs instead of Explorer, why it cannot be chosen again.
+        auto note = MakeText("uos-dt-instead-note", whyNotInstead, kTextWidth, TextFontSize(), MutedTextColor());
         note->SetMargin(10, 0, 0, 0);
         page->AddChild(note);
     }
@@ -1415,7 +1448,18 @@ void UOSSettingsWindow::BuildDesktopPage() {
                "background: ChatCube receives messages, UltraMail fetches mail and "
                "shows the unread count on the desktop's mail icon. The desktop's "
                "settings button offers the same choice on its right-click menu.")};
-    if (systemDesktop_) {
+    // What "instead of Explorer" means - where that choice is in the list.
+    const bool insteadListed =
+        systemDesktop_ && (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) ||
+                           UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead);
+    if (systemDesktop_ && !insteadListed) {
+        noteTexts.push_back(
+            Tr("At sign-in, for this account: beside Explorer, UltraDesktop starts "
+               "with the session and Explorer's taskbar hides itself, while "
+               "Explorer's tray, notifications and Start menu keep working - from "
+               "now on."));
+    }
+    if (insteadListed) {
         noteTexts.push_back(
             Tr("At sign-in, for this account: beside Explorer, UltraDesktop starts "
                "with the session and Explorer's taskbar hides itself, while "
@@ -1426,6 +1470,14 @@ void UOSSettingsWindow::BuildDesktopPage() {
                "it go the parts of Windows it hosts (the Start menu, the quick "
                "settings, the notification centre). Should UltraDesktop fail, "
                "Explorer starts in its place for that session."));
+        noteTexts.push_back(
+            Tr("Windows' own Settings and the other Microsoft Store apps need a part "
+               "of Windows that Explorer brings up. Instead of Explorer they open on "
+               "Windows 11, which has a stand-in for it that UltraDesktop starts; on "
+               "Windows 10 they do not open - use the Control Panel there, or "
+               "UltraDesktop beside Explorer."));
+    }
+    if (systemDesktop_) {
         noteTexts.push_back(
             Tr("\"The Windows desktop\", or \"Switch back to the Windows desktop\" on "
                "the desktop's settings button, brings Explorer back at once. If the "
@@ -1532,6 +1584,7 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     if (filer_) filer_->SetText(settings.filerProgram);
     if (desktops_) desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
     if (toolApps_) toolApps_->SetSelectedIndex(settings.toolAppsOnTaskbar ? 1 : 0, false);
+    if (toolOrder_) toolOrder_->SetSelectedIndex(settings.toolOrder == "fixed" ? 1 : 0, false);
     if (boardDisplay_) {
         const std::string& display = settings.categoryBoard.display;
         boardDisplay_->SetSelectedIndex(display == "text" ? 0 : display == "row" ? 2 : 1, false);
@@ -1613,6 +1666,7 @@ void UOSSettingsWindow::SaveDesktopPage() {
     if (filer_ && !filer_->GetText().empty()) settings.filerProgram = filer_->GetText();
     if (desktops_) settings.virtualDesktops = std::clamp(desktops_->GetSelectedIndex() + 1, 1, 9);
     if (toolApps_) settings.toolAppsOnTaskbar = toolApps_->GetSelectedIndex() == 1;
+    if (toolOrder_) settings.toolOrder = toolOrder_->GetSelectedIndex() == 1 ? "fixed" : "use";
     if (boardDisplay_) {
         const int index = boardDisplay_->GetSelectedIndex();
         settings.categoryBoard.display = index == 0 ? "text" : index == 2 ? "row" : "thumbnail";

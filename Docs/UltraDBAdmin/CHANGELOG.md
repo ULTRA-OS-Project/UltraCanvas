@@ -1,3 +1,100 @@
+#### 2026-12-15 *0.17*
+- **Browse reads its pages on a session of its own, and drops the ones no
+  longer wanted.** A page and the row count run on UltraDatabase's workers
+  (`UltraDb_RunAsync`) instead of the window's job queue, one after another
+  in the order asked, on a third session per connection (the SQL log names
+  it *Browse*). A page asked for while another waits or runs takes its
+  place - the older one never starts, or is stopped on the database - so
+  clicking quickly through a slow table runs only the page last asked for,
+  and a new filter does the same to the count. A page no longer queues behind
+  a search, an export or a commit, and is never read inside the window's
+  transactions; picking another table or closing the tab stops both. *Prev*
+  and *Next* work while a page is read. A relay connection the page uses
+  now opens up to four of a user's relay sessions - the window's, Browse's,
+  the console's and, while a search runs, Search's (`sessions_per_user`, 16
+  unless set).
+- **A dark look.** UltraDBAdmin follows the desktop's light or dark look -
+  or the one chosen in `Appearance.conf`, or for UltraDBAdmin alone in
+  `Appearance.UltraDBAdmin.conf` - and changes with it while open, without a
+  restart. The dark look is the framework's dark greys with the app's blue
+  for the accent; the cards, the tree, the lists, the splitters, the SQL
+  editor, the Relations diagram (its dark theme), the Server tab's charts,
+  a production connection's red and every status and error line change
+  with it. The light look is as it was, except that the tree's selected row
+  now has dark text on its pale blue, where it had white that could hardly
+  be read.
+- **In the person's language.** Every text the window, its dialogs and the
+  engine's messages show goes through UltraLocalisation (`Tr`), in the
+  language the desktop is set to (or `Language.conf`'s), with plurals by the
+  language's rules. The English catalogue is `media/locale/en/UltraDBAdmin.json`;
+  machine drafts in 29 other languages are beside it, marked as not yet
+  reviewed. SQL, names from the database, what a server says, and the content
+  of the files the app writes (dumps, exports) stay as they are.
+- **Button bars that fit any language.** A bar's buttons that do not fit on
+  its line go on to a second one, where they ran past the edge before: at the
+  default window width German, French, Russian, Hungarian, Greek, Dutch and
+  Ukrainian put Browse's Commit button out of reach. English, which fits, is
+  laid out as it was.
+- **MongoDB: export and import in the Documents tab.** *Export* writes the
+  documents the filter finds, in the sort's order, to JSON Lines (`.jsonl`,
+  a document a line, as `mongoexport` writes) or a JSON array (`.json`),
+  read a page at a time and put in place only when complete. *Import* reads
+  either back (a `.gz` unpacked), asks first, and inserts the documents
+  1,000 to a round trip (`UltraDb_DocInsertBatch`): those whose `_id` - or
+  another unique key - the collection already has are left out and counted,
+  as `mongoimport` does; a document refused for another reason (a
+  validation rule) ends the import after its batch, named by its number.
+  Types travel as Extended
+  JSON (`$oid`, `$date`, `$numberLong`, `$numberDecimal`); *Stop* ends either
+  part-way. Both are on the tree's menu of a collection too.
+- **The empty window and a new connection name every engine.** The hint and
+  the *Add connection* tooltip list SQL Server and MongoDB, and a new MongoDB
+  connection says to expand it for its databases and collections.
+- **Search's Stop stops the table being searched.** A search runs its
+  tables one query each on UltraDatabase's workers (`UltraDb_RunAsync`), on
+  a session of its own that is opened when the search starts and closed when
+  it ends (the SQL log names it *Search*). *Stop* cancels the query running
+  now instead of waiting for it to finish - a large table or a slow view is
+  stopped at once, and the hits of the tables already searched stay. A
+  Browse page or the tree no longer waits for a search.
+- **MongoDB: the Documents tab reads its pages through
+  `UltraDb_DocFindAsync` and `UltraDb_DocCountAsync`.** Pages and counts
+  are answered in the order asked, on a session apart from the tab's writes
+  (Browse's, or the other database's own). A page or a count no longer
+  wanted - another page, filter or collection asked for meanwhile - is
+  stopped on the server, never a save or an import running beside it.
+  *Prev*, *Next* and *Find* work while a page is read.
+- **The Documents tab keeps working after its connection is refreshed.**
+  Refreshing or editing a MongoDB connection closed the sessions of its
+  other databases, and a collection of one of them then answered
+  "connection not found"; the tab registers them again before it reads or
+  writes.
+- **The tree and opening a table no longer wait for imports.** The tree's
+  schemas and tables, and a table's description when it opens, are read on
+  Browse's session through UltraDatabase's workers (`UltraDb_RunAsync`)
+  instead of the window's job queue, so a long import, an export or a
+  commit on the connection no longer holds up expanding the tree. The SQL
+  log names them *Browse*.
+- **A SQLite file locked by the window's own write is waited for.** A
+  transaction large enough to lock the whole file - a big import - holds
+  reads on other sessions off past their five seconds. A read of the tree,
+  of a Browse page or count, or of a table's description answered *busy*
+  then waits for the window's job queue to run that write and is asked once
+  more in Browse's line, instead of showing "database is locked". That
+  second try is cancelled like the first - another page, filter or table
+  asked for - and not made at all when something else was asked for
+  meanwhile; a read waiting for the lock stops at once when cancelled, so
+  clicking Next through a locked file never waits out a page no longer
+  wanted.
+- **Search, the SQL tab, Relations and Routines say MongoDB has nothing for
+  them.** Picking a MongoDB connection, or one of its databases, left
+  Search, Relations and Routines on, and they sent SQL-shaped catalog calls
+  to the document driver. All four now say up front that MongoDB keeps
+  documents, not tables, and runs no SQL (the Documents tab's filter finds
+  documents there): *Search*, *Run*, *Explain*, *Import*, *Refresh*, *New*,
+  *Edit in SQL* and *Drop* stay off, Enter or Ctrl+Enter runs nothing, and
+  what Relations or Routines showed of another connection goes.
+
 #### 2026-12-13 *0.16*
 - **Microsoft SQL Server and MongoDB connections.** The connection dialog
   offers *Microsoft SQL Server* (port 1433 when empty, `name\INSTANCE` for a

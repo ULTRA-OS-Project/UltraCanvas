@@ -14,6 +14,11 @@
 // the ones no longer used taken out of TDLib's database; a kind TDLib has
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
+// Version: 0.1.12 - UltraIMSendOptions::picture: the original goes as a file, a prepared picture as it is
+// Version: 0.1.11 - pictures as Telegram takes them: the JPEG the application makes of a camera's picture
+//                   with its size, a small PNG as it is, a strip and an animation as files, and a photo
+//                   Telegram refuses (at once, or after the message was made) sent as a file instead
+// Version: 0.1.10 - a profile picture whose first download fails is fetched all the same
 // Version: 0.1.9 - the proxy setting
 // Version: 0.1.8 - a supergroup: its members (a page of 200 out of more) and creator, and the count after one leaves
 // Version: 0.1.7 - a group after it is made: its members and creator, renamed, a member taken out (by its
@@ -25,7 +30,7 @@
 // Version: 0.1.2 - the code asked for another way
 // Version: 0.1.1 - the step timeout
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -438,6 +443,15 @@ void TestTelegram() {
     UltraIMResult found;
     CHECK(!WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("@nobody", cb); }, none, &found));
     CHECK(found.code == UltraIMResultCode::NotFound);
+    // Bob's profile picture is asked for as soon as Alice finds him - and
+    // that first download fails, as when a connection drops: it is tried
+    // again, and the picture is there further down all the same.
+    {
+        TdObject failNext = TdObject::MakeObject();
+        failNext.Set("@type", TdObject("fakeFailDownloads"));
+        failNext.Set("count", TdObject(static_cast<int64_t>(1)));
+        CHECK(TdType(TdJsonLibrary::Instance().Execute(failNext)) == "ok");
+    }
     CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("@bob", cb); }, dm));
     CHECK(!dm.isGroup && dm.directContactId == std::to_string(bobId) && dm.title == "Bob");
     CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("+1 (555) 000-2", cb); }, again));
@@ -818,6 +832,156 @@ void TestTelegram() {
                    std::find(e.conversation.memberIds.begin(), e.conversation.memberIds.end(), b) ==
                        e.conversation.memberIds.end();
         }));
+    }
+
+    // Pictures as Telegram takes them. The application's preview maker is
+    // what turns a picture into a JPEG of the size asked for; here it writes
+    // a few bytes and makes up the size from the file's name. Sent to Carol,
+    // in a chat of their own.
+    {
+        UltraIM_SetPreviewMaker([](const std::string& path, const std::string&, int maxSide, const std::string& out,
+                                   int& w, int& h) {
+            const std::string name = UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(path).filename());
+            if (name.find("unreadable") != std::string::npos) return false;
+            if (name.find("strip") != std::string::npos) {          // 40 to 1
+                w = maxSide;
+                h = std::max(1, maxSide / 40);
+            } else if (name.find("camera") != std::string::npos) {  // larger than asked for: scaled down
+                w = maxSide;
+                h = maxSide * 3 / 4;
+            } else {                                                // small: never enlarged
+                w = std::min(maxSide, 640);
+                h = w * 3 / 4;
+            }
+            std::FILE* f = UltraCanvas::OpenFileUtf8(out, "wb");
+            if (!f) return false;
+            std::fputs("a jpeg", f);
+            std::fclose(f);
+            return true;
+        });
+        auto refusePhotos = [](const char* how, int64_t count) {
+            TdObject r = TdObject::MakeObject();
+            r.Set("@type", TdObject("fakeRefusePhotos"));
+            r.Set("how", TdObject(std::string(how)));
+            r.Set("count", TdObject(count));
+            return TdType(TdJsonLibrary::Instance().Execute(r)) == "ok";
+        };
+        UltraIMConversation withCarol;
+        CHECK(WaitConversation([&](UltraIMConversationCallback cb) { alice->AddContact("+15550003", cb); }, withCarol));
+        const std::string toCarol = withCarol.conversationId;
+        auto send = [&](const std::string& file, const std::string& clientId, const std::string& caption) {
+            UltraIMSendOptions o;
+            o.clientMessageId = clientId;
+            return static_cast<bool>(alice->SendImage(toCarol, file, caption, o));
+        };
+        auto echoOf = [&](const std::string& clientId, UltraIMEvent& echo) {
+            return aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageReceive && e.message.clientMessageId == clientId;
+            }, &echo);
+        };
+        auto failed = [&](const std::string& clientId) {
+            std::lock_guard<std::mutex> lock(aliceEvents.mutex);
+            for (const auto& e : aliceEvents.list) {
+                if (e.type == UltraIMEventType::MessageDelivered && e.message.clientMessageId == clientId &&
+                    e.deliveryStatus == UltraIMDeliveryStatus::Failed)
+                    return true;
+            }
+            return false;
+        };
+        UltraIMEvent echo, atCarol;
+
+        // A camera's picture: the JPEG made of it goes, with its size.
+        const std::string camera = WriteFile(base, "camera.jpg");
+        CHECK(send(camera, "pic-camera", "from the camera"));
+        CHECK(echoOf("pic-camera", echo));
+        CHECK(echo.message.type == UltraIMMessageType::Image && echo.message.attachment.localPath != camera);
+        CHECK(UltraCanvas::PathFromUtf8(echo.message.attachment.localPath).extension() == ".jpg");
+        CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "from the camera"); }, &atCarol));
+        CHECK(atCarol.message.type == UltraIMMessageType::Image);
+        CHECK(atCarol.message.attachment.width == 2560 && atCarol.message.attachment.height == 1920);
+
+        // A small PNG: the picture itself, not a second compression of it.
+        const std::string smallPng = WriteFile(base, "small.png");
+        CHECK(send(smallPng, "pic-small", "small"));
+        CHECK(echoOf("pic-small", echo));
+        CHECK(echo.message.type == UltraIMMessageType::Image && echo.message.attachment.localPath == smallPng);
+        CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "small"); }, &atCarol));
+        CHECK(atCarol.message.attachment.width == 640 && atCarol.message.attachment.height == 480);
+
+        // One the maker cannot read: as it is, as without a maker.
+        const std::string unreadable = WriteFile(base, "unreadable.jpg");
+        CHECK(send(unreadable, "pic-unreadable", "as it is"));
+        CHECK(echoOf("pic-unreadable", echo));
+        CHECK(echo.message.type == UltraIMMessageType::Image && echo.message.attachment.localPath == unreadable);
+
+        // A strip (40 to 1) and an animation: files from the start.
+        for (const char* name : {"strip.png", "moving.gif"}) {
+            const std::string file = WriteFile(base, name);
+            const std::string id = std::string("pic-") + name;
+            CHECK(send(file, id, ""));
+            CHECK(echoOf(id, echo));
+            CHECK(echo.message.type == UltraIMMessageType::File && echo.message.attachment.localPath == file);
+            CHECK(carolEvents.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageReceive && e.message.type == UltraIMMessageType::File &&
+                       e.message.attachment.fileName == name;
+            }));
+        }
+
+        // Telegram refuses the photo - after the message was made (its
+        // server), or at once (TDLib's own check): the picture goes as a
+        // file under the same client id, and nothing is reported as failed.
+        int n = 0;
+        for (const char* how : {"update", "answer"}) {
+            const std::string name = "camera-" + std::to_string(++n) + ".jpg";
+            const std::string file = WriteFile(base, name);
+            const std::string id = "pic-refused-" + std::to_string(n);
+            CHECK(refusePhotos(how, 1));
+            CHECK(send(file, id, "refused as a photo"));
+            CHECK(echoOf(id, echo));
+            CHECK(echo.message.type == UltraIMMessageType::File && echo.message.attachment.localPath == file);
+            CHECK(echo.message.text == "refused as a photo");
+            CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageDelivered && e.message.clientMessageId == id &&
+                       e.deliveryStatus == UltraIMDeliveryStatus::Sent;
+            }));
+            CHECK(!failed(id));
+            CHECK(carolEvents.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageReceive && e.message.type == UltraIMMessageType::File &&
+                       e.message.attachment.fileName == name;
+            }));
+        }
+        CHECK(refusePhotos("", 0));
+
+        // What the application says about the picture (UltraIMSendOptions::
+        // picture). The original, byte for byte: a file, since Telegram
+        // compresses every photo again.
+        {
+            const std::string file = WriteFile(base, "camera-original.jpg");
+            UltraIMSendOptions o;
+            o.clientMessageId = "pic-original";
+            o.picture = UltraIMPictureHandling::Original;
+            CHECK(alice->SendImage(toCarol, file, "the original", o));
+            CHECK(echoOf("pic-original", echo));
+            CHECK(echo.message.type == UltraIMMessageType::File && echo.message.attachment.localPath == file);
+            CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageReceive && e.message.type == UltraIMMessageType::File &&
+                       e.message.attachment.fileName == "camera-original.jpg";
+            }));
+        }
+        // One the application prepared itself: the photo it is, not made a
+        // second time (the maker would call this one "camera" and scale it).
+        {
+            const std::string file = WriteFile(base, "camera-prepared.jpg");
+            UltraIMSendOptions o;
+            o.clientMessageId = "pic-prepared";
+            o.picture = UltraIMPictureHandling::Prepared;
+            CHECK(alice->SendImage(toCarol, file, "prepared", o));
+            CHECK(echoOf("pic-prepared", echo));
+            CHECK(echo.message.type == UltraIMMessageType::Image && echo.message.attachment.localPath == file);
+            CHECK(carolEvents.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "prepared"); }, &atCarol));
+            CHECK(atCarol.message.type == UltraIMMessageType::Image);
+        }
+        UltraIM_SetPreviewMaker(UltraIMPreviewMaker());
     }
 
     // Bob goes: Alice sees him offline.

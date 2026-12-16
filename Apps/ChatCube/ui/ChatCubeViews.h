@@ -4,6 +4,9 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.16 - MessageListModel::senderPicture, ConversationListModel::PictureOfContact: a sender's
+//                   picture beside a group message is the one they have now, not the file the message
+//                   was kept with (gone once they changed it)
 // Version: 0.2.15 - muted conversations (SetMarks, IsMuted): a bell crossed out in the row, the count in grey
 // Version: 0.2.14 - the hover action bar: Download on a message that carries a file (actionShown)
 // Version: 0.2.13 - MessageListModel::failureReason: a message that was not sent says why in its tooltip
@@ -28,7 +31,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -122,6 +125,10 @@ public:
     // Why our message with this client id was not sent, for its tooltip
     // (empty: not known); the window keeps the reasons.
     std::function<std::string(const std::string& clientId)> failureReason;
+    // The picture the sender of a message has now (empty: the one the
+    // message came with). A message kept from before they changed it names
+    // a file that is gone; the window knows its contacts' current ones.
+    std::function<std::string(const UltraIMMessage& message)> senderPicture;
 
     const std::vector<MessageRow>& Rows() const { return rows_; }
 
@@ -325,6 +332,9 @@ public:
     // The rows, in the list's order; and every conversation, shown or not.
     const std::vector<UltraIMConversation>& Conversations() const { return list_; }
     const std::vector<UltraIMConversation>& All() const { return all_; }
+    // The picture of the person a 1:1 chat on that network is with ("" when
+    // there is no such chat, or they have none).
+    std::string PictureOfContact(const std::string& providerId, const std::string& contactId) const;
 
     int GetRowCount() const override { return static_cast<int>(list_.size()); }
     int GetColumnCount() const override { return 1; }

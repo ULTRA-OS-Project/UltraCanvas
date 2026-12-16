@@ -7,8 +7,15 @@
 // installs the tool callbacks, draws its rubber bands through
 // onDrawOverlay, and edits through VectorEdit with a VectorHistory.
 //
+// Zoomed in until the page no longer fits, the canvas shows a scrollbar
+// along the bottom and one down the right (UltraCanvasScrollbar); see
+// SCROLLBARS below.
+//
 // The raster twin is UltraCanvasPaintSurface; the read-only viewer is
 // UltraCanvasVectorElement. This one edits.
+// Version: 1.7.0 - scrollbars: one along the bottom and one down the right, each while the page is
+//                  not all in view on its axis (SetShowScrollbars, GetHorizontalScrollbar,
+//                  GetVerticalScrollbar); CanvasArea leaves them out
 // Version: 1.6.0 - a finger's drag on the canvas is the canvas's; it never scrolls the view around it
 // Version: 1.5.0 - follows the theme: the pasteboard and the rulers take the look (the page keeps its colour)
 // Version: 1.4.0 - onFilesDroppedAt: dropped files with the document point they were dropped on
@@ -23,7 +30,7 @@
 //                  onRotationCenterChanged; a moved centre stays while the same objects stay
 //                  selected
 // Version: 1.0.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -40,6 +47,8 @@
 #include <vector>
 
 namespace UltraCanvas {
+
+class UltraCanvasScrollbar;
 
 // ===== VIEW TRANSFORM =====
 // Document <-> view mapping: view = origin + doc * zoom (view coordinates
@@ -166,8 +175,26 @@ public:
     double PixelsToDoc(double pixels) const { return view.ViewToDocLength(pixels); }
     // The document rectangle the canvas area currently shows.
     Rect2Dd VisibleDocRect() const;
-    // The canvas area (the element minus the rulers), element-local.
+    // The canvas area (the element minus the rulers and the scrollbars
+    // that are showing), element-local.
     Rect2Dd CanvasArea() const;
+
+    // ===== SCROLLBARS =====
+    // A scrollbar along the bottom and one down the right, each shown while
+    // the page (the drawing, for a document without a page size) is not all
+    // in view on its axis - zoomed in past the canvas area, or moved partly
+    // off it - and gone again once it is. A bar scrolls the page with a
+    // margin of pasteboard round it from end to end; a view moved further
+    // out than that by hand (the Push tool, the wheel) is part of the bar's
+    // range while it lasts. A bar that shows takes its track off the canvas
+    // area; a fit (ZoomToPage, ZoomToRect) works with the area without them,
+    // since a page that fits needs none. On by default.
+    void SetShowScrollbars(bool show);
+    bool GetShowScrollbars() const { return showScrollbars; }
+    // The bars themselves: IsVisible() says whether one shows, GetBounds()
+    // where (element-local), and its scroll position is in view pixels.
+    std::shared_ptr<UltraCanvasScrollbar> GetHorizontalScrollbar() const { return horizontalScrollbar; }
+    std::shared_ptr<UltraCanvasScrollbar> GetVerticalScrollbar() const { return verticalScrollbar; }
 
     // ===== WORKSPACE =====
     void SetShowRulers(bool show);
@@ -297,6 +324,22 @@ public:
 private:
     VectorPointerEvent MakePointerEvent(const UCEvent& e) const;
     void ClampView();
+    // ClampView, then the scrollbars; again when one came or went, since
+    // that changed the area the view is clamped to.
+    void SettleView();
+    // The element minus the rulers: the canvas area when no scrollbar shows.
+    Rect2Dd AreaWithoutScrollbars() const;
+    // What the view is kept on and the scrollbars scroll: the page, or the
+    // drawing's bounds for a document without a page size.
+    Rect2Dd ViewContent() const;
+    // Shows, places and sets the scrollbars for the view as it is; true
+    // when one came or went (the canvas area changed).
+    bool SyncScrollbars();
+    void ScrollbarMoved(bool horizontal, int position);
+    // A pointer event on a scrollbar, or during a drag of one: true when it
+    // was the bars' and is not the canvas's.
+    bool ScrollbarEvent(const UCEvent& event);
+    void DrawScrollbars(IRenderContext* ctx, const Rect2Df& dirtyRect);
     void HookSelection();
     void UnhookSelection();
     void DrawPage(IRenderContext* ctx);
@@ -343,6 +386,19 @@ private:
     VectorEdit::VectorHitTester hitTester;
     VectorViewTransform view;
     bool fitPending = true;
+
+    // scrollbars
+    std::shared_ptr<UltraCanvasScrollbar> horizontalScrollbar, verticalScrollbar;
+    bool showScrollbars = true;
+    // Where position 0 of each bar is, in view pixels from the document's
+    // origin (view coordinate minus view.origin).
+    double scrollStartX = 0.0, scrollStartY = 0.0;
+    bool syncingScrollbars = false;                 // a position set by SyncScrollbars, not by the user
+    UltraCanvasScrollbar* draggedScrollbar = nullptr;   // its thumb is being dragged
+    bool pointerOnScrollbar = false;
+    // What the bars were last set for; Render sets them again when it moved.
+    std::array<double, 9> scrollbarsSetFor{};
+    std::array<double, 9> ScrollbarInputs() const;
 
     // workspace
     bool showRulers = true;

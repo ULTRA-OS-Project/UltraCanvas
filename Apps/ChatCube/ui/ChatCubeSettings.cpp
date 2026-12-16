@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
+// Version: 0.8.0 - handling.transfer-images (optimize, ask, original)
 // Version: 0.7.0 - ChatMarks under "chats.muted" too
 // Version: 0.6.0 - alerts.sound, alerts.desktop, alerts.taskbar
 // Version: 0.5.0 - the magnification glass (display.magnifier.*)
@@ -8,7 +9,7 @@
 // Version: 0.3.0 - the relay server (networks.relay)
 // Version: 0.2.0 - the look is system, light or dark
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettings.h"
@@ -34,6 +35,21 @@ const char* DateStyleKey(DateStyle style) {
     return "dmy";
 }
 
+const char* PictureTransferKey(PictureTransfer transfer) {
+    switch (transfer) {
+        case PictureTransfer::Ask: return "ask";
+        case PictureTransfer::Original: return "original";
+        case PictureTransfer::Optimize: break;
+    }
+    return "optimize";
+}
+
+PictureTransfer PictureTransferFromKey(const std::string& key) {
+    if (key == "ask") return PictureTransfer::Ask;
+    if (key == "original") return PictureTransfer::Original;
+    return PictureTransfer::Optimize;
+}
+
 DateStyle DateStyleFromKey(const std::string& key) {
     if (key == "ymd") return DateStyle::YearMonthDay;
     if (key == "mdy") return DateStyle::MonthDayYear;
@@ -57,6 +73,8 @@ void Settings::Load() {
     alertSound = file.GetBool("alerts.sound", defaults.alertSound);
     alertDesktop = file.GetBool("alerts.desktop", defaults.alertDesktop);
     alertTaskbar = file.GetBool("alerts.taskbar", defaults.alertTaskbar);
+    pictureTransfer = PictureTransferFromKey(
+        file.GetString("handling.transfer-images", PictureTransferKey(defaults.pictureTransfer)));
     showNearby = file.GetBool("networks.show-nearby", defaults.showNearby);
     relayServer = file.GetString("networks.relay", defaults.relayServer);
     for (Feature f : kAllFeatures) {
@@ -84,6 +102,7 @@ bool Settings::Save() const {
     file.Set("alerts.sound", alertSound);
     file.Set("alerts.desktop", alertDesktop);
     file.Set("alerts.taskbar", alertTaskbar);
+    file.Set("handling.transfer-images", PictureTransferKey(pictureTransfer));
     file.Set("networks.show-nearby", showNearby);
     file.Set("networks.relay", relayServer);
     for (Feature f : kAllFeatures) file.Set(std::string("features.") + FeatureKey(f), PlaceKey(features.Get(f)));

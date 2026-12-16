@@ -1,5 +1,8 @@
 // libspecific/Cairo/ImageCairo.cpp
 // Cross-platform image loader implementation using PIMPL idiom
+// Version: 2.15.1 - an export without transparency (preserveTransparency off, or a JPEG) writes what was
+//                   see-through white: the alpha band alone was dropped, and the colour hidden under
+//                   the transparency - usually black - showed
 // Version: 2.15.0 - the turn by the EXIF orientation is UltraCanvasFileLoader's (OrientDecodedImage,
 //                   SetReadImagesUpright): GetVImage and the alpha-inverted pixmap ask it, every
 //                   pixmap is made with no_rotate when pictures are read as stored, and only an
@@ -38,7 +41,7 @@
 // Version: 2.4.0 - GetFresh reads a file saved over again, RemoveFromCacheIfChanged
 //                  drops it; RemoveFromCache releases libvips' cached operations
 //                  too; pixmap keys carry the source stamp
-// Last Modified: 2026-10-15
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"
@@ -1666,9 +1669,18 @@ namespace UltraCanvas {
     // is never the caller's file directly - see ExportVImage below.
     static std::string EncodeVImageTo(vips::VImage vImg, const std::string &imagePath, const UCImageSave::ImageExportOptions& opts) {
         vips_error_clear();   // see UCImageRaster::Save — keep error reports scoped to this export
-        // Handle resize if target dimensions specified
-        if (!opts.preserveTransparency && vImg.bands() > 3) {
-            vImg = vImg.extract_band(0, vips::VImage::option()->set("n", 3));
+        // No transparency in what is written - the caller asked for none
+        // (preserveTransparency off), or the format has none (JPEG): what
+        // was see-through becomes white, as on paper and in every viewer.
+        // The alpha band used to be dropped by itself here, which showed the
+        // colour hidden under the transparency - black, in most pictures with
+        // a transparent ground - and libvips' own flattening for a JPEG is
+        // onto black too.
+        if ((!opts.preserveTransparency || opts.format == UCImageSaveFormat::JPEG) && vImg.has_alpha()) {
+            const double white = vImg.format() == VIPS_FORMAT_USHORT ? 65535.0 : 255.0;
+            vImg = vImg.flatten(vips::VImage::option()
+                                        ->set("background", std::vector<double>{white, white, white})
+                                        ->set("max_alpha", white));
         }
         if (opts.targetWidth > 0 || opts.targetHeight > 0) {
             int targetW = opts.targetWidth > 0 ? opts.targetWidth : vImg.width();

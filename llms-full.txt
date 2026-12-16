@@ -1568,7 +1568,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   whether a build captures at all. On
   Windows also the standalone **UltraCanvasShellGuard** program
   (`OS/MSWindows/ShellGuard/`), what the sign-in starts when a desktop runs
-  instead of Explorer. Public surface:
+  instead of Explorer; on Windows 11 it starts `ShellAppRuntime.exe` first,
+  the host Microsoft Store applications (Settings) need without Explorer. Public surface:
   - `ListWindows` (`DesktopWindowInfo`: id, title, WM class, icon file
     resolved through the icon themes, desktop, pid, active, minimized,
     skipTaskbar), `GetActiveWindow`, `ActivateWindow`, `MinimizeWindow`,
@@ -1603,8 +1604,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     / `IsSystemDesktopRunning` - a program (UltraDesktop) in place of the
     system's desktop at sign-in, `DesktopReplacement::Beside` or `Instead`,
     and the way back (Windows: beside, the user's Run key and Explorer's
-    taskbar on auto-hide, its previous state restored; instead, the account's
-    Winlogon shell setting naming UltraCanvasShellGuard, which restarts a
+    taskbar on auto-hide, its previous state restored; instead - only where
+    Windows has ShellAppRuntime.exe for its Store applications, Windows 11 -
+    the account's Winlogon shell setting naming UltraCanvasShellGuard, which restarts a
     crashing desktop and starts Explorer for the session when it cannot run;
     elsewhere the session decides and the calls say so).
     `GetSystemDesktopSwitchUnavailableReason` - why the switch is off where
@@ -2580,7 +2582,12 @@ extended or replaced without changing callers.
 **Available Functions (Core, Tier 1):**
 - `UltraDb_RegisterConnection`, `UltraDb_CloseConnection`,
   `UltraDb_GetConnectionInfo`
-- `UltraDb_Query`, `UltraDb_Exec`, `UltraDb_QueryAsync`
+- `UltraDb_Query`, `UltraDb_Exec`
+- `UltraDb_QueryAsync`, `UltraDb_RunAsync`, `UltraDb_CancelAsync`,
+  `UltraDb_WaitAsync` (a query - or any work, `RunAsync` - run on
+  UltraDatabase's worker pool, its result handed to a callback there; a
+  connection's calls in the order started); `UltraDb_DocFindAsync`,
+  `UltraDb_DocAggregateAsync`, `UltraDb_DocCountAsync` (MongoDB's reads)
 - `UltraDb_Prepare`, `UltraDb_ExecPrepared`, `UltraDb_Finalize`
 - `UltraDb_Begin`, `UltraDb_ExecInTx`, `UltraDb_Commit`, `UltraDb_Rollback`
 - `UltraDb_OpenCursor`, `UltraDb_FetchRows`, `UltraDb_CloseCursor` (page at
@@ -2607,7 +2614,8 @@ extended or replaced without changing callers.
   each, within its limits and a statement time-out, every statement audited; `UltraDb_UseUltraNetRelay()` in
   `UltraDatabaseRelayUltraNet.h` is a transport over UltraNet's WebSocket -
   how UltraDBAdmin's browser build reaches its databases)
-- `UltraDb_DocInsert`, `UltraDb_DocInsertMany`, `UltraDb_DocFind`,
+- `UltraDb_DocInsert`, `UltraDb_DocInsertMany`, `UltraDb_DocInsertBatch`
+  (different documents in one call, each one refused reported), `UltraDb_DocFind`,
   `UltraDb_DocCount`, `UltraDb_DocUpdate`, `UltraDb_DocDelete`,
   `UltraDb_DocAggregate`, `UltraDb_DocCommand`, `UltraDb_DocListCollections`,
   `UltraDb_DocDropCollection`, `UltraDb_DocCreateIndex`,
@@ -28616,9 +28624,9 @@ if (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead
 
 | Call | Meaning |
 |---|---|
-| `CanReplaceSystemDesktop(how = Beside)` | Whether this platform has that switch for which desktop a session starts: true on Windows, for both; false where the session itself decides (ULTRA OS, Linux) and elsewhere - and on Windows from a copy running out of its MSIX package (the Microsoft Store), whose `HKEY_CURRENT_USER` writes stay in the package's own registry, which sign-in never reads. |
-| `GetSystemDesktopSwitchUnavailableReason()` | Why `CanReplaceSystemDesktop()` is false where the platform has the switch, as a sentence to show the user (today: the MSIX package, with the installer as the way); `""` when the switch can be used and where there is none. UltraDesktop's settings menu and UOS-Settings show it where the switch would be. `ReplaceSystemDesktop` fails with the same sentence, and `RestoreSystemDesktop` from a package fails unless nothing was replaced. |
-| `ReplaceSystemDesktop(program, arguments, &error, how = Beside)` | From now on this account's sign-in starts `program` (an absolute path) with `arguments`, beside the system's desktop or instead of it. One at a time: switching to one removes the other. `Instead` is refused, writing nothing, when UltraCanvasShellGuard is not beside `program`. No administrator rights; no other account changes. |
+| `CanReplaceSystemDesktop(how = Beside)` | Whether this platform has that switch for which desktop a session starts: true on Windows for `Beside`, and for `Instead` where Windows has a host for its Microsoft Store applications without Explorer (`%SystemRoot%\System32\ShellAppRuntime.exe`, Windows 11) - on Windows 10 Settings and the other Store applications would not open instead of Explorer, so only `Beside` is offered there; false where the session itself decides (ULTRA OS, Linux) and elsewhere - and on Windows from a copy running out of its MSIX package (the Microsoft Store), whose `HKEY_CURRENT_USER` writes stay in the package's own registry, which sign-in never reads. |
+| `GetSystemDesktopSwitchUnavailableReason(how = Beside)` | Why `CanReplaceSystemDesktop(how)` is false where the platform has the switch, as a sentence to show the user (the MSIX package, with the installer as the way, for both; for `Instead` also a Windows without the Store applications' host - Windows 10); `""` when the switch can be made and where there is none. An account that already runs `Instead` on such a Windows is not touched: `GetSystemDesktopReplacement()` says `Instead`, and `Beside` and `RestoreSystemDesktop` are its ways out. UltraDesktop's settings menu and UOS-Settings show it where the switch would be. `ReplaceSystemDesktop` fails with the same sentence, and `RestoreSystemDesktop` from a package fails unless nothing was replaced. |
+| `ReplaceSystemDesktop(program, arguments, &error, how = Beside)` | From now on this account's sign-in starts `program` (an absolute path) with `arguments`, beside the system's desktop or instead of it. One at a time: switching to one removes the other. `Instead` is refused, writing nothing, when UltraCanvasShellGuard is not beside `program`, and on a Windows where `CanReplaceSystemDesktop(Instead)` is false, with that reason. No administrator rights; no other account changes. |
 | `RestoreSystemDesktop(&error)` | The way back from either: the start at sign-in removed, the account's shell setting removed when it names the guard (never another program's), and the taskbar given the recorded state — as it was, not a default. True, changing nothing, when nothing was replaced (and on every platform without the switch). |
 | `GetSystemDesktopReplacement()` | `Off`, `Beside` or `Instead`, as the account is set now. |
 | `IsSystemDesktopReplaced()` | Whether it is anything but `Off`. |
@@ -28649,7 +28657,21 @@ that the screen is never left empty:
   the desktop is up, hides minimized windows instead of parking them at the
   screen's corner, and starts the programs that start with Windows (the `Run`
   and `RunOnce` keys, the policy `Run` lists, the Startup folders — except
-  those switched off in Task Manager).
+  those switched off in Task Manager);
+- before the desktop, every time it starts it, it starts the host Windows 11
+  has for a session without Explorer,
+  `%SystemRoot%\System32\ShellAppRuntime.exe`, unless someone holds the
+  session's shell window (`GetShellWindow`) already, and waits up to five
+  seconds for the host to hold it. The host is what lets a Microsoft Store
+  application (Settings, Calculator) show its window: with no host,
+  `IApplicationActivationManager::ActivateApplication` and an `ms-settings:`
+  link end in `0x80040900` or at a splash screen, and a host started after
+  the desktop leaves them at the splash screen too. A Windows without the
+  file (Windows 10) goes without, and the log says so. The host starts the
+  programs that start with Windows itself, as Explorer does, so where it
+  holds the shell window the guard leaves them to it; and the guard ends it
+  before it starts Explorer, which takes the desktop only while no one holds
+  the shell window.
 
 It is a program of its own, linking nothing of the framework and its C++
 runtime statically, so a desktop that cannot even load — a DLL missing after
@@ -28659,10 +28681,31 @@ What it did is logged to `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`. Exit
 codes: 0 the desktop exited normally or Explorer took over, 1 it could not be
 started, 2 no program named, 3 three failures within a minute.
 
+Two `DWORD` values under `HKEY_CURRENT_USER\Software\UltraCanvas\DesktopShell`,
+read when the guard starts as the session's shell, are for a Windows on which
+the host misbehaves: `StartShellAppRuntime` = 0 does not start it, and
+`StartupProgramsByGuard` = 1 has the guard start the programs that start with
+Windows also beside it.
+
 Without Explorer, Windows has nobody for the parts of its interface Explorer
 hosts: the Start menu, the quick settings and the notification centre,
 Explorer's own keyboard shortcuts (Win+E, Win+R, Win+X …), and programs that
-measure the taskbar (`SHAppBarMessage`) are told there is none.
+measure the taskbar (`SHAppBarMessage`) are told there is none. Microsoft
+Store applications open where the guard's host runs — Windows 11 — with a
+plain backdrop in place of Mica and acrylic, whose wallpaper surface Explorer
+supplies. On Windows 10 nobody holds the shell window while the desktop runs
+instead of Explorer, and the calls that would open Settings say so:
+`CanOpenDisplaySettings()` and `UltraCanvasWireless::HasSystemSettings()` are
+false, and `OpenDisplaySettings` / `OpenSystemSettings` fail with the reason.
+So does `LaunchApplication` (and `OpenApplication`) for a Store application
+proper - one whose installed manifest gives it a class of its own as entry
+point or a start page (Settings, Calculator), which sits in a frame the shell's
+host draws. A packaged desktop program (`EntryPoint="Windows.FullTrustApplication"`,
+or a `uap10:RuntimeBehavior` such as `packagedClassicApp`: Windows Terminal, a
+Windows App SDK application) has a window of its own and starts as ever, and
+so does a desktop program's AppUserModelID. An application whose manifest
+cannot be read is tried, and refused with the same reason when the activation
+fails.
 
 ### The notification area
 
@@ -28727,7 +28770,7 @@ releases the names at once.
 | `CanEndSession()` | Whether this backend can sign out, restart and shut down: true on Windows, and on Linux while logind answers on the system bus (decided once). |
 | `EndSession(how, &error)` | `SessionEnd::SignOut`, `Restart` or `ShutDown`: the system asks every program to close, and a program may still refuse. On Windows `ExitWindowsEx`, with the shutdown privilege every account that may shut down holds switched on first. On Linux logind: its manager's `Reboot` and `PowerOff` (with the "interactive" flag, so polkit is asked as the desktops' own menus ask it, and an active local session needs no password), and `Terminate` on this process's own session to sign out, after which the display manager shows the sign-in again. What a desktop's menu offers when it is the shell and no Start menu runs. |
 | `CanLockSession()` | Whether `LockSession` has anyone to ask: true on Windows; on Linux with logind or a session bus. |
-| `CanOpenDisplaySettings()` | Whether `OpenDisplaySettings` has something to open: true on Windows and macOS; on Linux when one of the display tools below is installed. |
+| `CanOpenDisplaySettings()` | Whether `OpenDisplaySettings` has something to open: true on macOS; on Windows while someone holds the session's shell window (`GetShellWindow`: Explorer, or the host UltraCanvasShellGuard starts on Windows 11) - Settings is a Microsoft Store application, which shows no window without one, so a desktop instead of Explorer on Windows 10 has nothing to open; on Linux when one of the display tools below is installed. |
 | `OpenDisplaySettings(&error)` | Open the system's own display settings - resolution, arrangement, the primary monitor - and not wait for them: `ms-settings:display` on Windows, System Settings > Displays on macOS, on Linux the first installed of `gnome-control-center display`, `systemsettings` / `kcmshell6` / `kcmshell5 kcm_kscreen`, `xfce4-display-settings`, `cinnamon-settings display`, `mate-display-properties`, `lxqt-config-monitor`, `budgie-control-center display`, `wdisplays`, `nwg-displays`, `arandr`, `lxrandr` (the session's own desktop's first, `XDG_CURRENT_DESKTOP`; the xrandr front ends not under Wayland). False with the reason. |
 | `LockSession(&error)` | Lock the screen - a desktop's *Lock screen* and Super+L. Windows `LockWorkStation`; on Linux `Lock` on this process's logind session, which sends the `Lock` signal the screen locker waits for ([UltraCanvasSessionLock](UltraCanvasSessionLock.md) reports it like any other lock), and without logind `org.freedesktop.ScreenSaver.Lock` on the session bus, which every screensaver implements. False with the reason. |
 
@@ -30418,6 +30461,7 @@ FILE: Docs/UltraCanvas/UltraCanvasDropDownExamples.md
   - [Event Callbacks](#event-callbacks)
 - [Styles](#styles)
 - [Icons drawn in the text colour](#icons-drawn-in-the-text-colour)
+- [A list of pictures: each choice shown as itself](#a-list-of-pictures-each-choice-shown-as-itself)
 - [A font list: each font shown in itself](#a-font-list-each-font-shown-in-itself)
 - [Factory Functions](#factory-functions)
   - [CreateDropdown](#createdropdown)
@@ -30492,6 +30536,7 @@ struct DropdownItem {
     std::string text;          // Display text
     std::string value;         // Associated value
     std::string iconPath;      // Optional icon path
+    std::shared_ptr<UCImage> picture;   // Or a picture made in memory, drawn where the icon is
     std::string tooltip;       // Shown over the item in the open list (optional)
     std::string fontFamily;    // The row drawn in this font in the open list (optional)
     bool iconAsMask = false;   // The icon's shape in the item's text colour (a black line icon in the ink)
@@ -30546,6 +30591,8 @@ struct DropdownStyle {
     // Icon dimensions
     float iconSize = 16.0f;
     float iconPadding = 4.0f;
+    // The icon box's width; 0 for a square of iconSize
+    float iconWidth = 0.0f;
     // Every item's icon drawn as a mask in the item's text colour
     // (SetIconsAsMask sets it without a SetStyle)
     bool iconsAsMask = false;
@@ -30553,6 +30600,8 @@ struct DropdownStyle {
     // false: the button shows the selected item's icon alone (the list
     // still shows icon and text) - a compact, icon-only selector
     bool buttonShowsText = true;
+    // false: a row of the open list is its icon (or picture) alone
+    bool listShowsText = true;
 
     // Checkbox dimensions (for multi-select)
     float checkboxSize = 14.0f;
@@ -30723,6 +30772,35 @@ DropdownItem colourful("Treemap", "Treemap", "media/icons/view-treemap.svg");
 colourful.iconAsMask = true;                         // or per item
 view->AddItem(colourful);
 bool masked = view->GetIconsAsMask();
+```
+
+## A list of pictures: each choice shown as itself
+
+A choice that is better seen than named - a line with its arrowhead, a dash
+pattern, a colour run - can be an item's **picture**: an image made in
+memory (`UCImage::FromRgba` of a rendered sample) drawn where the icon is.
+`DropdownStyle::iconWidth` makes the icon box as wide as the sample needs
+(its height stays `iconSize`), `buttonShowsText = false` shows the picture
+alone on the button and `listShowsText = false` in the rows. The item's text
+still names it to a screen reader and to type-ahead, and its `tooltip` can
+say it to the pointer. A black-on-nothing picture drawn as a mask
+(`iconsAsMask`) follows the theme's ink.
+
+<!-- doc-check: std::vector<uint8_t> rgba; -->
+```cpp
+auto styles = CreateDropdown("line-style", 0, 0, 90, 24);
+DropdownStyle look = styles->GetStyle();
+look.iconWidth = 56;            // a 56 x 16 sample
+look.iconsAsMask = true;        // black samples, in the ink
+look.buttonShowsText = false;
+look.listShowsText = false;
+styles->SetStyle(look);
+styles->SetFollowTheme(true);   // the shape set by hand, the colours the theme's
+
+DropdownItem dashed("Dashed");
+dashed.picture = UCImage::FromRgba(rgba.data(), 112, 32);   // rendered at twice the box: sharp on a HiDPI screen
+dashed.tooltip = "Dashed";
+styles->AddItem(dashed);
 ```
 
 ## A font list: each font shown in itself
@@ -34419,6 +34497,14 @@ the type has nothing to set ("notes.txt", a name of no type, BMP without a
 picture size), and its tooltip names the type. The dialog's **Defaults** button puts every setting back to
 the format's default; Cancel keeps what was there.
 
+Every text of the dialog is in the reader's language. A format describes
+its settings in English - `FileSaveSettingSpec`'s `label` and `help`, a
+choice's `label` - and the dialog shows each through `Tr`; a text the
+catalogue does not have (a proper name such as LZW, a plugin's own format)
+shows as written. The built-in formats' texts are named for the catalogue in
+`UltraCanvasFileSaveSettings.cpp` (`SettingTextsForCatalogue`), and
+`SaveSettingsLanguageTest` fails when a new setting's text is missing there.
+
 The settings belong to the format, not to the dialog: they are kept per
 format for **every application**, between runs, in `SaveSettings.conf` in the
 UltraCanvas settings folder ([What it remembers](#what-it-remembers)), one
@@ -34663,6 +34749,14 @@ UltraCleaner, UltraAIApp and UltraAuthenticator leave native dialogs off.
 The platforms' save dialogs have neither the file icon nor the Settings
 button; the save settings still apply to what is written, and an application
 can offer `UltraCanvasFileLoader::ShowSaveSettingsDialog` itself.
+
+The platform's Open, Save and Select Folder windows take the application's
+look, light or dark, which may be the application's own choice and not the
+desktop's: on Linux a GTK theme that has the look is chosen (the desktop's,
+its `-dark` sibling, or the built-in Adwaita) and its dark half asked for; on
+Windows the process sets its preferred app mode (Windows 10 1903 and later);
+on macOS each panel is given the appearance. It is done before every dialog,
+so a look changed while the program runs is followed.
 
 In a browser (an Emscripten build) the loader's Open and Save are the
 browser's whichever is chosen, since neither dialog can reach the visitor's
@@ -76414,6 +76508,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSegmentedControlExamples.md
   - [A Tooltip for Each Segment](#a-tooltip-for-each-segment)
   - [A Count in Each Segment](#a-count-in-each-segment)
   - [One Character per Segment (a Pager)](#one-character-per-segment-a-pager)
+  - [An Icon Above Each Caption](#an-icon-above-each-caption)
   - [Variable-Length Segments with a Custom Theme](#variable-length-segments-with-a-custom-theme)
 - [Keyboard Navigation](#keyboard-navigation)
 - [See Also](#see-also)
@@ -76617,6 +76712,7 @@ struct SegmentedControlStyle {
     // Icons
     int iconSize = 16;
     bool iconAsMask = false;   // tint one-colour icons with the segment's text colour
+    bool iconAbove = false;    // the icon above the caption, not beside it
 
     // Presets
     static SegmentedControlStyle Default();
@@ -76864,6 +76960,28 @@ to get it centred:
 auto pager = CreateSegmentedControl("pager", 50, 820, 80, 28);
 pager->AddSegment("\u2039");   // ‹
 pager->AddSegment("\u203A");   // ›
+```
+
+### An Icon Above Each Caption
+
+A choice that reads best as a small picture with its name under it - a page
+upright or on its side - sets `iconAbove`. The icon and the caption are each
+centred across the segment and sit as one group in the middle of its height;
+`iconSpacing` is then the gap between them, so give the control the height
+for both (the icon, the gap, a line of text and the vertical padding). A
+segment with only an icon or only a caption is drawn as ever.
+
+```cpp
+auto orientation = CreateSegmentedControl("orientation", 50, 860, 230, 44);
+SegmentedControlStyle stacked = orientation->GetStyle();
+stacked.iconAbove = true;
+stacked.iconAsMask = true;     // line drawings, in the segment's text colour
+stacked.iconSpacing = 1;
+orientation->SetStyle(stacked);
+orientation->SetFollowTheme(true);   // the shape above, the colours the theme's
+orientation->SetWidthMode(SegmentWidthMode::Equal);
+orientation->AddSegment("Portrait", "media/icons/artcreator/16/opt-page-portrait.svg");
+orientation->AddSegment("Landscape", "media/icons/artcreator/16/opt-page-landscape.svg");
 ```
 
 ### Variable-Length Segments with a Custom Theme
@@ -80953,6 +81071,11 @@ A value can be changed four ways:
 - ✅ **Triangle** – filled triangle pointing up/down or left/right
 - ✅ **Chevron** – two-stroke chevron
 - ✅ **PlusMinus** – `+` / `−` (ideal for the horizontal stepper)
+
+The glyph is drawn in proportion to the number beside it:
+`SpinnerVisualStyle::glyphSize` (8) is its extent in pixels at a 12-size
+text, and it follows the field's text size from there - 6 px at 9, Windows'
+body text - in whole pixels and never past its button.
 
 ### Behaviour
 - ✅ Min / max range, step, and page-step
@@ -91658,6 +91781,13 @@ the canvas does not flash every group's bar; 0 folds it out at once.
 `OpenFoldOut` and `CloseFoldOut` do it from code - a group of one, or a slot
 in no window, has nothing to fold out.
 
+The bar is a raised surface of the current `UltraCanvasTheme`, as a menu is
+(`roles.raised`, a faint hairline of the ink - the strong line in a
+high-contrast look - and a deeper shadow under a dark look), taken each time
+it folds out and again when the look changes while it is out. Its buttons
+take the slot's style, so a host that styles its slots for a dark look - the
+icons in the light ink - gets a dark bar under them.
+
 `CreateToolGroupButton(identifier, x, y, w, h, items)` creates one outside a
 toolbar.
 
@@ -97180,6 +97310,24 @@ What the element does by itself:
   `SetZoom` / `SetZoomAt` / `ZoomStep` / `ZoomToPage` / `ZoomToPageWidth` /
   `ZoomToDrawing` / `ZoomToSelection` / `ZoomToRect` / `CenterOn` / `PanBy`; `DocToView` / `ViewToDoc` /
   `PixelsToDoc`; `VisibleDocRect`, `CanvasArea`.
+- **Scrollbars.** One along the bottom and one down the right
+  (`UltraCanvasScrollbar`, in the application's scrollbar style and the
+  theme's colours), each shown while the page - the drawing, for a document
+  without a page size - is not all in view on its axis: zoomed in past the
+  canvas area, or moved partly off it. Once the page is back in view the
+  bar goes.
+  - A bar scrolls the page with 24 pixels of pasteboard round it from end
+    to end. A view moved further out than that by hand (the Push tool, the
+    wheel) is part of the bar's range while it lasts.
+  - A bar that shows takes its track off `CanvasArea()`. A fit
+    (`ZoomToPage`, `ZoomToRect`, `ZoomToPageWidth`) works with the area
+    without them: a page that fits needs none.
+  - Over a bar the wheel scrolls it, the pointer is an arrow whatever the
+    tool's cursor, and nothing reaches the tool. A drag of a tool's own
+    that passes over a bar stays the tool's.
+  - `SetShowScrollbars(false)` turns them off; `GetHorizontalScrollbar()` /
+    `GetVerticalScrollbar()` give the bars (`IsVisible()`, `GetBounds()`
+    element-local, the scroll position in view pixels).
 - **Page** on a pasteboard with a shadow; **grid** with subdivisions that
   hide when too dense; **rulers** in any unit with the pointer marked;
   **guides** pulled out of the rulers, alt-dragged to move, dropped back
@@ -97256,7 +97404,8 @@ catalogue ([UltraCanvasUIElements](UltraCanvasUIElements.md)) alongside
 
 `Tests/VectorEditTest.cpp` (CTest `VectorEditTest`) covers the node model,
 selection, history, hit testing, every operation, the canvas's view maths,
-snapping and handles, and the gradient editor — all without a window.
+snapping, handles and scrollbars, and the gradient editor — all without a
+window.
 `Tests/VectorModelTest.cpp` covers the model and the renderer.
 `Tests/VectorPixelSnapTest.cpp` (CTest `VectorPixelSnapTest`) covers
 `SnapToPixels` and `SnapToPixel`.
@@ -97308,6 +97457,8 @@ Unsupported features never change meaning silently: each converter reports its f
 ## The document model
 
 `VectorStorage::VectorDocument` (`DataFormats/UltraCanvasVectorStorage.h`, in the core library — with `DataFormats/UltraCanvasVectorRenderer.h`, `DataFormats/UltraCanvasVectorPathOps.h` and the `UltraCanvasVectorElement` viewer, so a drawing can be held and drawn without this plugin) is the hub every converter meets: `Layers` → groups → elements, each element with an optional `Fill`/`Stroke` style, an optional `Matrix3x3` transform (double precision, row-major — `FromValues(a, b, c, d, e, f)` means x' = a·x + b·y + e, so SVG/PostScript `matrix()` values pass as `FromValues(a, c, b, d, e, f)`) and `GetBoundingBox()` in its parent's space. Group and document boxes are the union of their children with empty boxes skipped, then transformed; `HitTestDocument` carries the point through each ancestor's inverse transform so children of a transformed group (a block insert, a mirrored entity) are found where they are drawn.
+
+**Pictures.** A `VectorImage` holds a picture as its `Source` - a `data:` URI with the file's own bytes, or a path - and the box it is drawn in (`Bounds`, in the drawing's units, so the box says nothing about the picture's pixel size). The renderer draws it from a pixmap made for the size the box has on the device - the view's zoom, the element's `Transform` and the screen's device scale all count: the picture halved as often as still leaves a pixel for every device pixel, and its own pixels once it is shown larger than they are. A picture placed smaller than its pixel size therefore loses nothing: zoomed in, exported at a higher resolution or printed, it is as sharp as its file. One picture is decoded at 64 megapixels at most, and each keeps the pixmap it was last drawn from (256 MB in all, the least recently drawn let go first).
 
 **Bitmap fills.** A picture as a fill is a `PatternData` whose `Content` is one `VectorImage` covering its `ViewBox` (the picture's pixels) - SVG's `<pattern><image/></pattern>`. `MakeBitmapFill(source, mimeType, pixelWidth, pixelHeight, tile)` makes one with the tile as a rectangle in the element's own space, and the overload taking `topLeft`, `topRight`, `bottomLeft` with it as a parallelogram (a unit tile and the parallelogram as the pattern's `Transform`, which is how Xara's three fill points are held); `PatternTileCorners` reads any pattern's first tile back as those corners and `SetPatternTileCorners` moves it. `BitmapFillImage` gives a bitmap fill's picture (null for any other pattern) and `PatternOf` a fill's pattern. The renderer draws every pattern - a bitmap fill or a vector one - by drawing one tile offscreen at the resolution it is painted at (at most 4096 pixels a side, and a picture no finer than twice its own pixels) and repeating it in every direction; the tile is cached by content and size. In user-space units the tile lives in the element's own space, so it moves, scales and turns with the element's `Transform`.
 
@@ -101835,7 +101986,12 @@ case and with `-` for `:`. `kind` is for a person: `"Headphones"`,
 open the platform's own page for the radio, for what this module leaves to it
 (Windows: `ms-settings:network-wifi` / `ms-settings:bluetooth`; macOS: System
 Settings' Wi-Fi and Bluetooth). Linux has none to open: the desktop's panels
-are the settings.
+are the settings. Nor has Windows while a desktop runs instead of Explorer
+and Windows has no host for its Microsoft Store applications (Windows 10; on
+Windows 11 UltraCanvasShellGuard starts one): Settings is such an application
+and would be started into a window that never shows, so `HasSystemSettings` is
+false there and `OpenSystemSettings` fails with the reason. See
+[UltraCanvasShellGuard](UltraCanvasDesktopShell.md#ultracanvasshellguard).
 
 ## Platforms
 
@@ -113269,7 +113425,7 @@ the app code hard-codes.
 > statements, transactions and versioned migrations are built and tested —
 > `UltraCanvas/{include,core}/UltraDatabase/`, library target `UltraDatabase`
 > (`libultradatabase.a`), test suite `Tests/UltraDatabase`
-> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 129 tests, the PostgreSQL, MySQL,
+> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 143 tests, the PostgreSQL, MySQL,
 > SQL Server and MongoDB ones against a live server where one is configured). The **PostgreSQL**
 > driver (`UltraDatabasePostgresDriver.cpp`, over libpq) is built whenever
 > libpq is found at configure time; it takes `?` placeholders, verifies TLS by
@@ -113287,8 +113443,9 @@ the app code hard-codes.
 > **MongoDB** driver (`UltraDatabaseMongoDriver.cpp`, over the MongoDB C
 > driver) is built whenever libmongoc is found; MongoDB is a document store,
 > used through the document calls of `UltraDatabaseDocument.h`. CI tests both
-> against a real server. Async queries and pooling described below are still
-> the Stage 2/3 plan.
+> against a real server. Asynchronous queries (`UltraDb_QueryAsync`) run on
+> a worker pool of the module's own; connection pooling described below is
+> still the Stage 2/3 plan.
 
 ---
 
@@ -113427,8 +113584,10 @@ App / Module (UltraMail, ULTRA Store, UltraAI, ...)
   transactions, streaming cursors and async queries. Zero is invalid.
 - `UltraDbResult` for every blocking operation — explicit error code,
   message, driver, SQLSTATE, affected-row count, timing.
-- Sync **and** (planned) async variants for queries; cancellation via
-  `UltraDb_CancelQuery(connection)` from any thread.
+- Sync **and** async queries (`UltraDb_QueryAsync`: the result to a
+  callback on a worker thread); cancellation via
+  `UltraDb_CancelQuery(connection)` or `UltraDb_CancelAsync(handle)` from any
+  thread.
 - Engine additions are **driver-only** — the core does not change to
   support a new DBMS.
 
@@ -113442,13 +113601,16 @@ the placeholder style (`?`, `$1`, `:name`) is normalised per driver, so
 callers never concatenate user input into SQL.
 
 ```cpp
+// The app's own flag bits, as its schema stores them.
+constexpr int64_t kFlagSeen = 1, kFlagAnswered = 2;
+
 // One-shot read. Values are bound, never interpolated.
 UltraDbResultSet rs;
 if (UltraDb_Query("mail",
         "SELECT uid, subject, flags FROM messages "
         "WHERE folder = ? AND (flags & ?) = 0 "
         "ORDER BY date DESC LIMIT ?",
-        { "INBOX", UltraDbFlag_Seen, 50 }, rs)) {
+        { "INBOX", kFlagSeen, 50 }, rs)) {
     for (const auto& row : rs) {
         uint32_t     uid     = row["uid"].AsU32();
         std::string  subject = row["subject"].AsString();
@@ -113458,7 +113620,7 @@ if (UltraDb_Query("mail",
 // One-shot write. Returns affected-row count in the result.
 UltraDbResult r = UltraDb_Exec("mail",
     "UPDATE messages SET flags = flags | ? WHERE uid = ?",
-    { UltraDbFlag_Answered, uid });
+    { kFlagAnswered, uid });
 
 // Prepared statement, reused in a loop.
 UltraDbHandle stmt = UltraDb_Prepare("mail",
@@ -113471,15 +113633,30 @@ UltraDb_Finalize(stmt);
 // Transaction — all-or-nothing.
 UltraDbHandle tx = UltraDb_Begin("mail");
 UltraDb_ExecInTx(tx, "UPDATE folders SET uidnext = ? WHERE name = ?", { next, "INBOX" });
-UltraDb_ExecInTx(tx, "INSERT INTO messages(...) VALUES(...)", { ... });
+UltraDb_ExecInTx(tx, "INSERT INTO messages(uid, folder) VALUES(?, ?)", { next, "INBOX" });
 UltraDb_Commit(tx);        // or UltraDb_Rollback(tx)
 
-// Async query (planned, Stage 2) — result delivered on a worker thread.
+// Async query — returns at once; the result goes to a callback on a
+// UltraDatabase worker thread. Post it to the UI thread from there.
 UltraDbHandle h = UltraDb_QueryAsync("crm",
-    "SELECT * FROM contacts WHERE name ILIKE ?", { "%" + term + "%" },
-    [](const UltraDbResultSet& rs) {
-        // runs on the UltraDatabase worker pool — post to UI thread
+    "SELECT * FROM contacts WHERE name LIKE ?", { "%" + term + "%" },
+    [](UltraDbResult result, UltraDbResultSet rows) {
+        // runs on the worker: hand result and rows to the UI thread
     });
+UltraDb_CancelAsync(h);   // the Stop button; UltraDb_WaitAsync(h) waits for the callback
+
+// Any work in the connection's line, on the same workers - here a
+// transaction, kept in order with the queries started around it.
+auto moved = std::make_shared<int64_t>(0);
+UltraDb_RunAsync("crm",
+    [moved] {
+        UltraDbHandle tx = UltraDb_Begin("crm");
+        UltraDbResult r = UltraDb_ExecInTx(tx, "UPDATE contacts SET list = ? WHERE list = ?", { "b", "a" });
+        if (!r) { UltraDb_Rollback(tx); return r; }
+        *moved = r.affectedRows;
+        return UltraDb_Commit(tx);
+    },
+    [moved](UltraDbResult result) { /* post result and *moved to the UI thread */ });
 
 // Streaming cursor for large result sets: a page at a time, never all of it.
 UltraDbHandle cur = UltraDb_OpenCursor("crm", "SELECT * FROM events WHERE day > ?", { since });
@@ -113510,6 +113687,11 @@ offsets - where each statement begins, ends and its terminator ends - for
 an editor that runs the statement under the caret or counts a file's
 statements before it imports them. **Cancelling** uses `sqlite3_interrupt` and `PQcancel`,
 both safe from another thread while the statement holds the connection.
+On SQLite a statement waiting for another connection's lock - the busy
+timeout's five seconds, after which it answers `Busy` - is no running
+statement `sqlite3_interrupt` can reach: the driver keeps that wait itself
+and a cancel ends it at once, the call answering `Cancelled`. A cancel
+reaches the call under way, never the next one.
 
 **Watching statements.** `UltraDb_AddStatementObserver` reports every
 statement that runs through the calls above, on any connection, once it has
@@ -113578,10 +113760,10 @@ each reports. Names are quoted with backticks.
 **MariaDB.** Open a MariaDB server with `driver = "mariadb"` (or `"mysql"`:
 the same driver). What only MariaDB has works through the same calls: a
 sequence (10.3+) is listed as `UltraDbObjectKind::Sequence` and read with
-`SELECT NEXTVAL(seq)`; `INSERT ... RETURNING` and `DELETE ... RETURNING`
+`SELECT NEXT VALUE FOR seq` (or `nextval(seq)`); `INSERT ... RETURNING` and `DELETE ... RETURNING`
 (10.5+) are run with `UltraDb_Query`, which hands back their rows; the
 `UUID` and `INET6` types are `Text`, bound and read as their text form; a
-`DEFAULT NEXTVAL(seq)` or `DEFAULT (expression)` column reports that
+`DEFAULT nextval(seq)` or `DEFAULT (expression)` column reports that
 expression as its default.
 
 **Microsoft SQL Server.** Open it with `driver = "sqlserver"` (or `"mssql"`).
@@ -113646,6 +113828,13 @@ void Contacts() {
     UltraDbDocumentWrite w;
     UltraDb_DocUpdate("crm", "contacts", R"({"name": ?})", R"({"$set": {"seen": true}})", { "Erika" },
                       UltraDbDocUpdate::One, false, w);
+
+    // Different documents - a file's - in one round trip, not ordered.
+    const std::vector<std::string> file = { R"({"_id": 7, "name": "Ada"})", R"({"name": "Linus", "langs": ["C"]})" };
+    UltraDb_DocInsertBatch("crm", "contacts", file, false, w);
+    size_t alreadyThere = 0;
+    for (const UltraDbDocumentError& refused : w.errors)
+        if (refused.duplicateKey) ++alreadyThere;   // else: refused.index, refused.message
 }
 ```
 
@@ -113653,6 +113842,27 @@ Values are bound into the JSON, never pasted: each `?` outside a string
 takes the next value, as Extended JSON (`{"$numberLong": "36"}`, a string
 escaped), so a value cannot add a field or an operator of its own. Every
 call is reported to the statement observers, without its values.
+
+`UltraDb_DocInsertMany` inserts one template, bound with a row of values
+each; `UltraDb_DocInsertBatch` inserts a list of different documents - a
+file's - as one `insertMany`, a round trip for thousands of them (libmongoc
+splits a batch past 48 MB or 100,000 documents, the numbering kept). Not
+ordered, the server writes every document it can and `w.errors` lists each
+one refused: its place in the list, the result code, the server's code
+(`11000` a duplicate key, `121` a validation rule) and `duplicateKey`, so an
+import can leave out what the collection already has, as `mongoimport`
+does. Ordered, the first refused ends it. JSON that does not parse, or is
+an array, is refused before it is sent.
+
+Every JSON the calls take is an object (`{...}`) but a pipeline and an
+update of fields, which may be a pipeline of stages (`[{"$set": ...}]`): an
+array given as a document, a replacement, a filter, a projection, a sort, a
+command or index keys is refused with `InvalidArgument` - MongoDB would read
+it as an object with the fields `"0"`, `"1"`, ..., a filter that matches
+nothing without a word. The result is the first refusal
+(`document 7: ...`), `affectedRows` what was written. A document store
+without a batch of its own (`IUltraDbDocumentStore::InsertBatch`) inserts
+them one at a time.
 `UltraDb_DocOpenCursor` reads a large result a page at a time, and
 `UltraDb_CancelQuery` ends the connection's running operations (`killOp`)
 - an update or a replace only from libmongoc 1.22 on: 1.21 (Ubuntu 22.04's)
@@ -113873,12 +114083,35 @@ UltraDb_SetSqliteFileEncryption(dataDir + "/contacts.db", nullptr, key.get());
 ## Threading
 
 Database calls are blocking I/O, so UltraDatabase owns a **worker
-thread pool** (sized per connection pool). The synchronous `UltraDb_*`
-calls block the *calling* thread; the `*Async` variants run on the pool
-and deliver results via a callback. As in UltraNet, **async callbacks
-run on a UltraDatabase worker thread — callers must marshal to their
-own loop** (`UltraCanvasApplication::PostToUIThread(fn)`) and must not
-block. The UI never waits on the database.
+thread pool** - up to four threads, started as work arrives
+(`core/UltraDatabase/UltraDatabaseAsync.cpp`). The synchronous `UltraDb_*`
+calls block the *calling* thread; `UltraDb_QueryAsync` returns a handle at
+once, runs the query on the pool and hands its result - rows, a failed
+statement, an unknown name, `Cancelled` - to a callback, exactly once. As
+in UltraNet, **async callbacks run on a UltraDatabase worker thread —
+callers must marshal to their own loop**
+(`UltraCanvasApplication::PostToUIThread(fn)`) and must not block:
+`UltraDb_WaitAsync` refuses to wait on a worker thread (`Misuse`). The UI
+never waits on the database.
+
+A connection's asynchronous queries run one after another in the order
+they were started, each callback returning before the next query begins -
+an `INSERT` started before a `SELECT` is in its rows. Different connections
+run side by side; one with a long list goes to the back of the line after
+each query, so another connection's single query does not wait for all of
+it. `UltraDb_CancelAsync` takes a query still waiting off the list (its
+callback gets `Cancelled`) and stops one running as `UltraDb_CancelQuery`
+does. `UltraDb_WaitAsync(handle, timeoutMs)` waits for the callback - for a
+test, or a shutdown that must not cut a write short; before the program
+exits, wait for or cancel what it started. `UltraDb_RunAsync(connection,
+work, onDone)` puts any work in a connection's line - a transaction, several
+calls that belong together, the document calls - and hands its result to
+`onDone` the same way; MongoDB's reads have typed forms,
+`UltraDb_DocFindAsync`, `UltraDb_DocAggregateAsync` and
+`UltraDb_DocCountAsync` (`UltraDb_QueryAsync` is SQL, which a document store
+answers with `Unsupported`). A WebAssembly build without
+threads refuses an asynchronous query (`Unsupported`) rather than running
+it on the caller's thread.
 
 Every call may come from any thread. Calls on one connection are serialised
 by the driver, one statement at a time. `UltraDb_CancelQuery` is the exception:
@@ -113945,6 +114178,7 @@ UltraCanvas/                          (or wherever the build places it)
 │   ├── UltraDatabaseMysql*.cpp       the MySQL / MariaDB driver (libmariadb), its script splitter, introspection
 │   ├── UltraDatabaseMssql*.cpp       the SQL Server driver (ODBC), its GO splitter, introspection
 │   ├── UltraDatabaseMongoDriver.cpp  the MongoDB driver (libmongoc)
+│   ├── UltraDatabaseAsync.cpp        asynchronous queries: the worker pool, a queue per connection
 │   ├── UltraDatabaseDocumentJson.cpp binding values into a document's JSON
 │   ├── UltraDatabaseServerViews.cpp  server administration for the server engines
 │   └── UltraDatabaseRelay*.cpp       the relay: its JSON wire format, the client driver, the server
@@ -113986,7 +114220,8 @@ headless data module usable from any ULTRA OS process.
   `bool` for quick success checks; structured fields (code, message,
   driver, SQLSTATE, affected rows, timing) for diagnostics.
 - **Handles:** zero (`0`) is invalid. Prepared statements,
-  transactions and cursors are handles; always finalize/close them.
+  transactions and cursors are handles; always finalize/close them. An
+  asynchronous query's handle is forgotten once its callback returns.
 - **Security defaults:** parameter binding always; TLS verification
   ON for networked engines; credentials from UltraVault.
 - **Threading:** async callbacks run on the UltraDatabase worker
@@ -114014,22 +114249,22 @@ headless data module usable from any ULTRA OS process.
 | SSH tunnels (`UltraDatabaseTunnel.h`, `UltraDatabaseSshTunnel.h`) | Implemented (PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB: one server) |
 | Relay (`UltraDatabaseRelay.h`: the `relay` driver, `UltraDbRelayServer` with its limits and statement time-out, a program's own sign-in, `UltraDatabaseRelayUltraNet.h`) | Implemented |
 | Encryption at rest for SQLite (`UltraDatabaseEncryption.h`) | Implemented |
-| Test suite (129 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
+| Test suite (143 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
 | Connection pool | Planned (Stage 2) |
 | PostgreSQL driver (libpq) | Implemented — built when libpq is found; TLS `verify-full` by default; password from UltraVault |
 | MySQL / MariaDB driver (libmariadb) | Implemented — built when libmariadb is found; server-side prepared statements; TLS verified by default; password from UltraVault; `LOAD DATA LOCAL` off |
 | Microsoft SQL Server driver (ODBC) | Implemented — built when an ODBC driver manager is found; Microsoft's ODBC Driver 18 / 17 or FreeTDS; TLS verified by default (Microsoft's driver); password from UltraVault |
 | MongoDB driver (libmongoc) and the document calls (`UltraDatabaseDocument.h`) | Implemented — built when libmongoc is found; values bound into the JSON; TLS verified by default; password from UltraVault |
-| Async queries | Planned (Stage 2) |
+| Async queries (`UltraDb_QueryAsync`, `UltraDb_RunAsync`, `UltraDb_DocFindAsync` / `DocAggregateAsync` / `DocCountAsync`, `UltraDb_CancelAsync`, `UltraDb_WaitAsync`) | Implemented - a pool of up to four worker threads, a connection's calls in order |
 | Other drivers (Redis, DuckDB) | Tracked separately (Stage 3) |
 
 **Suggested rollout** (mirrors UltraNet's staged approach):
 1. **Stage 1** — SQLite core, connection registry, `Query`/`Exec`/
    `Prepare`/values/transactions/migrations. Enough for every app's
    local storage (and all of UltraMail).
-2. **Stage 2** — async queries + worker pool, the driver-plugin manager.
-   (The PostgreSQL and MySQL / MariaDB drivers, with their UltraVault and
-   TLS wiring, and streaming cursors are done.)
+2. **Stage 2** — the connection pool, the driver-plugin manager. (The
+   PostgreSQL and MySQL / MariaDB drivers, with their UltraVault and TLS
+   wiring, streaming cursors and async queries on a worker pool are done.)
 3. **Stage 3** — remaining drivers (Redis, DuckDB), read-replica/failover
    options. (At-rest encryption for SQLite and the SQL Server and MongoDB
    drivers are done.)
@@ -114304,7 +114539,14 @@ file - and says so with a `MessageUpdate` carrying the same message with
 video, a file or a voice note to disk, answers through the callback with the
 attachment (`localPath`, `isDownloaded`) - at once when it is there already -
 and raises the `MessageUpdate` for everyone else listening. Sending:
-`UltraIM_SendImage(provider, conversation, path, caption)`,
+`UltraIM_SendImage(provider, conversation, path, caption)` - whose
+`UltraIMSendOptions::picture` (`UltraIMPictureHandling`) says what may
+happen to the picture on its way: `Automatic` (the default: the provider
+makes of it what its network takes, where that is needed), `Prepared` (the
+application already made the copy it wants sent - it goes as the picture it
+is, not prepared a second time) or `Original` (the person's own file, byte
+for byte; where a network compresses every photo again, as Telegram does,
+it goes as a file instead) -,
 `UltraIM_SendVideo(..., caption)` and `UltraIM_SendFile(...)` take a local
 file; the provider's `ImageMessages` and `FileTransfer` capabilities say
 which it takes, the optimistic row and the `MessageDelivered` events work as
@@ -114329,7 +114571,9 @@ for the owner alone, to recover the account with:
 `UltraIM_FetchAccountProfile(provider, cb)` and
 `UltraIM_UpdateAccountProfile(provider, profile, cb)` (the
 `AccountProfile` capability; `InvalidArgument` for an address or a number
-that is plainly not one - the phone with `+` and the country code). A new
+that is plainly not one - the phone with `+` and the country code; ChatCube
+Direct takes what its relay takes, 24 characters after the `+` at most, and
+does not judge again a value the account already has). A new
 account's are `credentials.email` and `credentials.phoneNumber` with
 `createAccount`.
 
@@ -114344,7 +114588,40 @@ Direct takes at most 32 KiB (one sealed message;
 and sends it to every contact end to end, as it sends a message - again
 when it changes, and to a contact added later; the contacts' pictures come
 back as `avatarPath` on their conversations and contacts and
-`senderAvatarPath` on their messages.
+`senderAvatarPath` on their messages - on the conversation `AddContact`
+hands back too, which a host writes over the row it shows.
+
+A copy of the picture counts as sent once it has left (the relay took it, or
+the contact's link acknowledged it), not when it is queued: one the relay
+refuses is queued again the next session. Every text and file says which
+version of the picture its sender has (`pv` in the sealed body); a contact
+that has an older one, or whose file of it is gone, answers with a
+`picture-request` body and is sent it again (once a minute at most). An
+older ChatCube sends no `pv` and ignores the request, so nothing changes
+with it. The update itself keeps the picture before it asks the relay about
+the name, e-mail and phone: a relay out of reach is no failure (the next
+sign-in sends the profile), and one that refuses the rest leaves the picture
+stored and sent - a host re-reads the profile after a failed update that
+carried a picture (ChatCube's Edit profile does, and saves the picture as
+soon as it is chosen, with the profile as it stands).
+
+ChatCube Direct keeps the pictures - the owner's and the contacts' - with its
+data (`<dataDirectory>/<provider>/pictures`), not in `cacheDirectory`, which
+a cleaner may empty: the owner's is the only copy there is. The files that
+arrived with messages (and their preview pictures) are kept with the data as
+well (`<dataDirectory>/<provider>/media`): the sender does not keep them for
+the receiver and the relay keeps nothing once delivered. What an older
+version left in `<cacheDirectory>/<provider>/media` is moved at the first
+start, and the messages' attachment paths with it. A
+message's `senderAvatarPath` names the file the sender had when the message
+was handed over; a host that keeps messages shows the sender's current
+picture from their conversation instead (ChatCube does), since the old file
+goes when they change it.
+
+Its contacts and groups are read from the relay at sign-in and again each
+time the relay's socket opens: what the relay pushes (`contact.added`, a
+group joined) is not kept for a socket that is closed, and at the start the
+lists are fetched before it is open.
 
 How signing in on the device is protected is `UltraIMSignInProtection`
 (the `SignInProtection` capability): `DeviceKey` (nothing to type),
@@ -114909,9 +115186,27 @@ process.
   by `DownloadAttachment` (priority over the rest), which answers from disk
   when TDLib has it. Profile photos and chat photos (the small size) are
   fetched as the user or chat is seen: `avatarPath` on conversations,
-  contacts and a message's sender. `SendImage` sends a local file as
-  `inputMessagePhoto`, `SendVideo` as `inputMessageVideo` (with the caption),
-  `SendFile` as `inputMessageDocument`; TDLib uploads it, the message goes out
+  contacts and a message's sender. One whose download fails is asked for
+  again - at once, then twice more after a pause of half a minute, each with
+  the next thing Telegram tells; after that the next update naming the
+  picture asks afresh (TDLib names it only when it changes, so without this
+  the initials stayed until the next start). What is asked for while the
+  client is not open stays queued for the next pass. `SendImage` sends a
+  picture as `inputMessagePhoto` - not the file as it is, which Telegram
+  refuses more often than not for a camera's picture (a photo is at most
+  10 MB, 10000 pixels of width and height together, 20 to 1, a JPEG or PNG;
+  beyond that it answers `PHOTO_INVALID_DIMENSIONS`, "too big for a photo",
+  `PHOTO_EXT_INVALID`, `IMAGE_PROCESS_FAILED`), but, as Telegram's own apps
+  do, a JPEG of at most 2560 pixels a side made by the application's preview
+  maker (`UltraIM_MakePreview`), with its width and height; a JPEG or PNG
+  that is small already (under 2560 pixels and 5 MB) goes as it is. An
+  animation (`.gif`) and a strip of more than 20 to 1 go as documents from
+  the start, and a photo Telegram refuses all the same is sent again as a
+  document under the same client id - the failed message deleted - so the
+  host sees one message that was sent, not one that failed. Without a
+  preview maker the file goes as it is, as before, with the same fallback.
+  `SendVideo` sends `inputMessageVideo` (with the caption),
+  `SendFile` `inputMessageDocument`; TDLib uploads it, the message goes out
   under the client id like a text, and the echo's attachment points at the
   file sent. A still sticker (WebP) arrives as a picture; an animated one
   (TGS, WebM) as its emoji.
@@ -123378,9 +123673,10 @@ hidden, and a snip that was on show is on show again. The selection lies
 over every window, the one you were working in too, and Escape and Enter
 reach it whichever window had the keyboard. With a delay chosen on the bar
 the delay passes before the screen is frozen, so a menu can be opened
-first; with *Full screen* as the shape the whole screen is taken at once,
-there being nothing to choose (with more than one monitor, which of them -
-see *More than one monitor*). The key is taken from the system for it: on
+first. With *Full screen* as the shape the bar comes up as well: *Start* takes
+the whole screen (with more than one monitor it asks which - see *More than
+one monitor*), Enter over the dimmed screen takes all of it, and a drag still
+takes an area. The key is taken from the system for it: on
 Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
 swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
 *Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
@@ -123432,7 +123728,9 @@ a wait. When UltraSnip is already running the request goes to it.
 
 ## More than one monitor
 
-With two or more monitors connected, *Full screen* asks which: the screen
+With two or more monitors connected, *Full screen* asks which (from *Start*,
+`UltraSnip --screen` or the desktop's *Snip the whole screen*; the Print
+Screen key brings the bar up first, and its *Start* asks): the screen
 freezes, dimmed, and a small window at the centre of the monitor the
 pointer is on shows one panel a monitor - that monitor's part of the
 frozen screen, and its number under it - and *All*. Each monitor's number
@@ -124146,6 +124444,202 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/ArtCreator/changelog.d/canvas-scrollbars.md
+==============================================================================
+
+- **Scrollbars on the drawing**: zoomed in until the page no longer fits the
+  window, the drawing shows a scrollbar along the bottom and one down the
+  right, to see where the view is on the page and to move it - drag the
+  thumb, click the track, or turn the wheel over a bar. They go again once
+  the whole page is in view (the framework's vector canvas, see
+  `Docs/UltraCanvas/CHANGELOG.md`: "The vector canvas has scrollbars").
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/crop-as-the-selectors-middle-handles.md
+==============================================================================
+
+- **Crop is the Selector's middle set of handles**: a click on the selected
+  object steps to the next handles - Scale, then Crop where it is a picture,
+  then Rotate, and round again. Until now a second click went from Scale to
+  Rotate, and cropping was a tool of its own, reached from the palette or by
+  a double click.
+  - The handles switch in the option bar is three icons - Scale | Crop |
+    Rotate, each with its tooltip - no wider than the two words it was. Crop
+    is greyed unless one picture is selected.
+  - While cropping, the same switch stands in the bar, so Scale and Rotate
+    are one click back; *Show whole picture* is under it.
+  - The crop handles are crop marks - a heavy angle at each corner of the
+    frame and a bar on the middle of each side - not the squares of Scale,
+    so the frame says what a drag does.
+  - The Bitmap menu's Crop item has a 16 px drawing of its own.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/icon-panel-labels-fit.md
+==============================================================================
+
+- **Icon mode: the Icon card's checkboxes are no longer cut off.** Grid, Snap
+  and Mark soft had widths fixed for the English words, so the German ones
+  read "Raste", "Ausric", "Weiche mar". Each box is now as wide as its text,
+  and the row goes onto a second line where the three do not fit.
+- The system's Save and Open windows now take ArtCreator's own look, the
+  export settings window is in the reader's language, and the number fields'
+  arrows are in proportion to the text on Windows: three framework changes,
+  described in the framework's changelog.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/line-gallery-header-and-test.md
+==============================================================================
+
+- **The line gallery is tested**: what a line's style is made of - the
+  width profiles, the brushes, the dash patterns - and how a style is put
+  into a line and read back from one moved out of the window's code into a
+  header of its own (`ArtCreatorLineGallery.h`), where a test reaches it.
+  `ArtCreatorLineGalleryTest` holds it to this: every profile, brush and
+  dash style reads back as itself at any line width; the dashes keep their
+  proportions when the width changes; a dash pattern an imported drawing
+  brought is left alone; a line without arrowheads leaves the arrow size as
+  it was. Nothing changes in what is drawn.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/mirror-icons-as-ultrapaint.md
+==============================================================================
+
+- **Sharper Mirror icons**: Mirror Horizontally and Mirror Vertically show
+  UltraPaint's flip icons in the menus - the two triangles a clear pixel
+  either side of a finely dashed axis, where the old drawing's four dashes
+  ran into them. The toolbar's 24 px pair is drawn the same way: the
+  triangles two pixels from a one-pixel dashed axis.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/options-shown-as-what-they-do.md
+==============================================================================
+
+- **Options show what they do**: in the option bar a choice is a picture of
+  its result wherever one tells it, and is named only where none does.
+  - **A line's lists are samples of the line**: each arrowhead on the end
+    of a line, each width profile as the line thinning or bulging (start
+    thick and go thin, and the others), each brush stamped along it. The
+    samples are rendered by the drawing's own renderer from what the choice
+    puts into the drawing, so the sample is the result; its name is the
+    row's tooltip.
+  - **Line style is new**: solid, dotted, dashed, dash-dot or long dashes,
+    picked from samples too. The dashes are measured in line widths, so a
+    line keeps its pattern's proportions when its width is changed; a dash
+    pattern an imported drawing brought, which is none of the five, is left
+    as it is.
+  - **A choice of a few is a switch of icons**: fill type, transparency
+    shape, shadow kind, wave form, polygon or star, spiral spacing and
+    direction, mould kind, the speech bubble's body and tail - each icon
+    named by its tooltip. They were lists of words.
+  - **A yes-or-no is an icon that stays pressed**: fill with the fill
+    colour, line with the line colour, fill a closed stroke, an oscillating
+    wave, an outer bevel - checkboxes with a sentence each before.
+  - **A bevel's profile** is a list of small bevelled slabs beside their
+    names; **a contour's and a blend's colours** are the colour runs
+    themselves.
+  - Most bars are narrower for it, so they scroll less often.
+  - Sliders, length fields and the transparency's mix stay as they were.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/page-window-orientation-pictures.md
+==============================================================================
+
+- **New Drawing / Document Setup: Portrait and Landscape are a page upright
+  and a page on its side, each above its name.** The two choices of the
+  orientation switch carry a small drawing of the page over the word
+  (`opt-page-portrait.svg`, `opt-page-landscape.svg`, drawn in the text's
+  colour), so the row is taller than the others and the window a little
+  taller with it.
+- The window's unit and orientation switches keep the look's colours and
+  follow a change of look while the window is open. On Windows they were
+  white on the dark window: the framework fix is *Windows: controls built by
+  a program ignored the dark look* in the framework's changelog.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/pasted-picture-sharp-when-zoomed.md
+==============================================================================
+
+- **A pasted or placed picture is sharp at every zoom**: a picture larger
+  than the page is fitted to it when pasted, and was then drawn from a copy
+  of that reduced size - soft as soon as the page was zoomed in, though the
+  drawing held the picture at its full quality all along. It is drawn from
+  its own pixels now (the framework's vector renderer, see
+  `Docs/UltraCanvas/CHANGELOG.md`: "A picture in a drawing was drawn from a
+  copy the size of its box").
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/save-and-export-through-fileloader.md
+==============================================================================
+
+- **Export asks a bitmap type's size and settings.** ArtCreator uses the
+  system's save window, which has no Settings button, so a drawing exported
+  as PNG, JPEG, WebP ... was always written at the page's size at 96 DPI
+  with whatever settings were stored. Once the system's window has the name
+  of a bitmap type, FileLoader's settings window now follows: the size (the
+  page's to begin with, an icon's its own; a drawing is sharp at any) and
+  the format's settings - JPEG quality, PNG compression. Cancel there writes
+  nothing.
+- **An export is a copy.** Exporting to a type ArtCreator can also open -
+  the proposed PDF, an SVG - made that file the drawing's own: the tab took
+  its name and the next Save wrote the PDF again instead of the drawing.
+  The drawing now stays the file it was; the status bar says what was
+  exported.
+- **Export opens on the proposed name's type.** The name (`drawing.pdf`, an
+  icon's `.png`) was set after the types were added, so the type list began
+  with the alphabet's first vector type and not the one the name ends in.
+- **Open and Save As take their file types from FileLoader alone.** Save As
+  kept a list of its own (XAR, SVG, DXF, EMF, WMF) and Open two extra filters
+  (SVG, Xara) beside the one FileLoader fills: a writer added by a plugin was
+  not offered. Save As now lists every vector type this build writes, each
+  under FileLoader's name for it, the proposed name's type first.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/tool-fold-out-dark-look.md
+==============================================================================
+
+- **The tool palette's fold-out bars follow the dark look**: the bar of a
+  tool group - the zoom and hand tools, the shapes - stayed white under the
+  dark look, with its icons in white on it. It is dark there now (the
+  framework's tool group, see `Docs/UltraCanvas/CHANGELOG.md`: "A tool
+  group's fold-out bar was white under a dark look").
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/tool-options-in-the-option-bar.md
+==============================================================================
+
+- **The option bar shows the options of the tool in use**: the bar under the
+  toolbar - two rows high - now holds the options of the tool picked in the
+  palette on the left, and only that tool's. The *Tool Options* and *Line*
+  cards on the right are gone: that side is the colours and the layers (and
+  the Gradient card with the Fill tool).
+  - **Selector**: the selection's place, size, scale and angles as before,
+    then the handles switch (Scale | Rotate) over the rotation handle's
+    (Dial | Stem), arrange over distribute, and align across over align
+    down - all of which were on the right.
+  - **Pen, Freehand, Straight Line**: fill and line, the line width, and the
+    line's arrowheads, arrow size, profile and brush beside them.
+  - **Every other tool** - Shape Editor, Rectangle, Ellipse, Quick Shape,
+    Spiral, Wave, Speech Bubble, Crop, Fill, Transparency, Shadow, Feather,
+    Contour, Bevel, Blend, Mould - its own options in the bar. Zoom and Push
+    have none; the Text tool keeps its text bar there.
+  - With the Selector or the Shape Editor, a selected line's width,
+    arrowheads, profile and brush follow the tool's own options.
+  - Where the options are wider than the window, an arrow at each end of the
+    bar moves them along, and so does the wheel over the bar.
+  - The transform fields show with the Selector only; with another tool the
+    bar is that tool's.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/transform-fields-dark-look.md
+==============================================================================
+
+- **The Selector's bar in the dark look**: the aspect lock, the rotation and
+  shear marks beside their fields and the rotation centre's button are drawn
+  in the look's ink on a dark bar - they were dark grey drawings on dark
+  grey, and the two buttons kept a light button's colours. A lock that is on
+  is the accent, as a pressed option is. The light look is as it was.
+
+==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -124417,7 +124911,7 @@ shows what your devices and connections are doing.
 |---|---|
 | ULTRA OS | The desktop of the session: it starts when you sign in. |
 | Linux and the BSDs (X11) | Everything. Run `UltraDesktop` from a terminal or your session's autostart; it needs a window manager, which keeps the window list and the virtual desktops. |
-| Windows 10 and 11 | Everything, plus the choice to use it as your Windows desktop — beside Explorer or instead of it (section 6). |
+| Windows 10 and 11 | Everything, plus the choice to use it as your Windows desktop — beside Explorer, or on Windows 11 instead of it (section 6). |
 | macOS | The Applications window, the notes, the Sticker board and the settings. The taskbar's list of open windows stays empty, and the Task Manager says so. |
 
 ## 2. Getting started
@@ -124476,12 +124970,20 @@ groups:
 1. **ULTRA OS settings** (⚙) opens UOS-Settings on its *Desktop* page, and
    **Applications** (⋮⋮) opens the list of installed programs.
 2. **Your open windows** on the current desktop, one button each.
+   UltraFiler's windows are not here: they are on its pinned button.
 3. **Pinned**: the **RAM disc** (on Linux, `/dev/shm`; on Windows only if you
    set a folder), **UltraFiler**, and the programs you pin yourself (section
-   4.1).
+   4.1). The UltraFiler button stands for its open windows: a click starts
+   UltraFiler when none is open, brings its window up (or minimises it) when
+   one is, and lists them when there are several. It is highlighted while an
+   UltraFiler window has the focus and shows how many are open when there
+   are several. Right-click it for **New window**, the open windows,
+   **Minimize all** and **Close**.
 
 **The right bar** has the clock at the top with the weather under it, then
-the virtual desktops and the tools, and the info panel at the bottom.
+the virtual desktops and the tools, and the info panel at the bottom. The
+tools sort themselves: the ones you use most move to the top (section 5,
+*Tool order*).
 
 Maximised windows stop beside the bars instead of covering them.
 
@@ -124824,6 +125326,10 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Notes on the wallpaper** shows or hides the notes.
 - **Widget board** shows or hides the widget board, and **Weather beside the
   clock** the weather on the bar (section 4.14).
+- **Tool applications on the taskbar too** lists the windows of
+  UltraClipboard, UltraSnip and UltraToDo on the taskbar as well, and
+  **Tools ordered by use** lets the tools under the desktop numbers sort
+  themselves, the most used first (section 5, *Tool order*).
 - **Display settings...** opens the system's own display settings - the
   resolution, how the monitors are arranged, which one is the main one.
   On Linux it is your desktop's display tool (GNOME's or Plasma's settings,
@@ -124941,8 +125447,9 @@ settings**.
 | **RAM disc** | The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |
 | **File manager** | The program the folder buttons start (UltraFiler unless you change it). |
 | **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
+| **Tool order** | *Most used first* (the default): the tools under the desktop numbers - Sticker board, notes, widgets, clipboard, Snip, UltraToDo - move up as you use them more often. A tool passes the one above it only once you have used it clearly more often, so two tools you use about as often do not keep swapping, and the buttons change places only after the pointer has left them. *Fixed*: they keep their usual order. Also on the wallpaper's right-click menu, as **Tools ordered by use**. |
 | **Tool applications** | *Only on the tool group* (the default): UltraClipboard, UltraSnip and UltraToDo keep their windows off the taskbar and show only on their buttons under the desktop numbers. *On the taskbar too*: their windows are listed on the taskbar as well. Also on the wallpaper's right-click menu. |
-| **At sign-in** (Windows only) | **The Windows desktop**, **UltraDesktop beside Explorer** or **UltraDesktop instead of Explorer**. See section 6. |
+| **At sign-in** (Windows only) | **The Windows desktop**, **UltraDesktop beside Explorer** or - on Windows 11 - **UltraDesktop instead of Explorer**. See section 6. |
 
 Changes are saved at once: a choice when you make it, a text field when you
 leave it or press Return. A running UltraDesktop takes them over within a
@@ -124958,7 +125465,9 @@ it is not there, the menu leaves them out.
 ## 6. UltraDesktop as your Windows desktop
 
 On Windows there are three ways to start a session. The switch is for your
-account only and needs no administrator rights.
+account only and needs no administrator rights. **Instead of Explorer needs
+Windows 11**; on Windows 10 the choice is between the Windows desktop and
+UltraDesktop beside Explorer (section 6.3 says why).
 
 | | **The Windows desktop** | **UltraDesktop beside Explorer** | **UltraDesktop instead of Explorer** |
 |---|---|---|---|
@@ -124985,6 +125494,10 @@ You can switch in any of three places, and each can undo the others:
 - a command at a prompt: `UltraDesktop --use-as-desktop`,
   `UltraDesktop --use-instead-of-explorer` or `UltraDesktop --restore-desktop`.
 
+On Windows 10 each of them offers beside Explorer only: UOS-Settings says why
+under the list, the ⚙ menu's **Use instead of Explorer...** says it when
+chosen, and the command prints it.
+
 ### 6.2 Beside Explorer
 
 Choose **UltraDesktop beside Explorer** in UOS-Settings, or **Use as the
@@ -125001,9 +125514,17 @@ last page does the same.
 
 ### 6.3 Instead of Explorer
 
-Choose **UltraDesktop instead of Explorer** in UOS-Settings, or **Use instead
-of Explorer (from the next sign-in)** on the ⚙ menu. Then **sign out and sign
-in again**.
+**Windows 11 only.** Windows' own Settings, Windows Security, the Microsoft
+Store, Calculator and Photos are Microsoft Store apps, and those need a part
+of Windows that Explorer normally brings up. Windows 11 has a stand-in for it
+that runs without Explorer; Windows 10 has none, so without Explorer these
+apps would not open there at all. UltraDesktop therefore does not offer this
+choice on Windows 10. Use **UltraDesktop beside Explorer** there: everything
+in Windows keeps working.
+
+On Windows 11, choose **UltraDesktop instead of Explorer** in UOS-Settings, or
+**Use instead of Explorer (from the next sign-in)** on the ⚙ menu. Then **sign
+out and sign in again**.
 
 From then on, UltraDesktop is the whole desktop:
 
@@ -125031,6 +125552,21 @@ Explorer shortcuts such as Win+E, Win+R and Win+X. In their place:
 | Task Manager or Run | Ctrl+Shift+Esc; **Run new task** there replaces Win+R |
 | to lock the screen | Win+L, or Ctrl+Alt+Del |
 
+**Microsoft Store apps: Settings, Calculator, Photos.** The guard starts
+Windows' own stand-in for Explorer's part in them (*ShellAppRuntime*) before
+UltraDesktop, so these apps open, Windows Settings among them. They look
+plainer than usual: the translucent background is a flat colour, and the
+wallpaper previews in Settings can stay empty.
+
+**If you switched on Windows 10 with an earlier version,** UltraDesktop keeps
+running instead of Explorer until you change it, and UOS-Settings still shows
+that choice. Store apps do not open in that state: UltraDesktop leaves out
+**Display settings...** on the wallpaper's menu and **System settings** on the
+Wi-Fi and Bluetooth panels, and a Store app chosen in **Applications** tells
+you why it could not start. Choose **UltraDesktop beside Explorer** (or **Keep
+Explorer running beside UltraDesktop** on the ⚙ menu) to get them back; once
+you have switched away, instead of Explorer is no longer offered.
+
 **The safety net.** At sign-in Windows starts *UltraCanvasShellGuard*, which
 then starts UltraDesktop. It makes sure your screen is never left empty:
 
@@ -125038,8 +125574,9 @@ then starts UltraDesktop. It makes sure your screen is never left empty:
 - After the third crash within a minute, or if UltraDesktop cannot start at
   all, the guard starts the Windows desktop for that session and tells you
   why. UltraDesktop is tried again at the next sign-in.
-- The guard starts the programs that start with Windows, as Explorer would.
-  The ones you switched off in Task Manager stay off.
+- The programs that start with Windows start as usual, a little after
+  sign-in (ShellAppRuntime starts them, as Explorer would). The ones you
+  switched off in Task Manager stay off.
 - It writes what it did to `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`.
 
 To keep Explorer after all, choose **Keep Explorer running beside
@@ -125089,6 +125626,7 @@ at sign-in.
 | The bars, between the buttons | right-click | taskbar position, theme |
 | Loudspeaker icon | click | the volume panel |
 | Pinned program | click / right-click | start it / open, unpin |
+| UltraFiler button | click / right-click | start it, or bring up or minimise its window (several: the list of them) / new window, its windows, minimise all, close |
 | Applications tile | click / right-click | start it / pin or unpin |
 | Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder / scroll the row |
 | ⚙ button | click / right-click | UOS-Settings / desktop menu (switching, sign out …) |
@@ -125110,8 +125648,18 @@ check for this: sign out and back in once after updating.
 **The screen stays empty after signing in (Windows).** Press
 **Ctrl+Shift+Esc**, choose **Run new task**, and run
 `UltraDesktop --restore-desktop`. If even that does not help, run
-`explorer.exe` there to get the Windows desktop for this session. Then look at
+`explorer.exe` there to get the Windows desktop for this session. If that
+opens a folder window and no desktop, end **ShellAppRuntime.exe** on Task
+Manager's **Details** page and run `explorer.exe` again. Then look at
 `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`.
+
+**Windows Settings, or another Microsoft Store app, does not open (Windows,
+instead of Explorer).** On Windows 10 that is expected, and the reason the
+choice is no longer offered there: switch to **UltraDesktop beside Explorer**
+(section 6.3). On Windows 11, look for *ShellAppRuntime* in
+`%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`: it says whether the guard
+started it at sign-in and whether it came up. Sign out and in again; if it
+stays that way, choose **UltraDesktop beside Explorer**.
 
 **I chose "instead of Explorer" but got the Windows desktop, with a message.**
 UltraDesktop crashed three times within a minute, or could not start. The
@@ -125119,7 +125667,9 @@ message and `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log` say which. The next
 sign-in tries UltraDesktop again. Reinstalling UltraCanvas usually helps; to
 stop trying, switch back to the Windows desktop (section 6.4).
 
-**"UltraDesktop instead of Explorer" is refused.** The switch is made only
+**"UltraDesktop instead of Explorer" is missing, or refused.** On Windows 10
+it is not offered: Windows' Settings and the other Store apps would not open
+without Explorer there (section 6.3). On Windows 11 the switch is made only
 when `UltraCanvasShellGuard.exe` is installed beside `UltraDesktop.exe`,
 because it is what brings Explorer back if UltraDesktop fails. Reinstall
 UltraCanvas.
@@ -125193,7 +125743,7 @@ UltraDesktop --devices             print what the info panel sees and exit
 UltraDesktop --screenshot [file]   capture the screen (default: Pictures/Screenshots)
 UltraDesktop --use-as-desktop      Windows: beside Explorer from now on, and open it
 UltraDesktop --use-instead-of-explorer
-                                   Windows: instead of Explorer from the next sign-in
+                                   Windows 11: instead of Explorer from the next sign-in
 UltraDesktop --restore-desktop     Windows: back to the Windows desktop
 UltraDesktop --version | --help
 ```
@@ -125326,6 +125876,15 @@ organiser.
 3. **Pinned** — the *RAM disc* (UltraFiler shows its RAM disc, or opens the
    *New RAM disc* dialog when there is none - `UltraFiler --ram-disc`; a
    folder set in the settings opens instead), *UltraFiler*, and the applications the
+   user pinned. UltraFiler shows its own icon in its colours, and its
+   windows are on this button, not among the running applications: with
+   none open a click starts UltraFiler, with one it raises or minimises it
+   as a running button does, with several it opens the menu of them; the
+   button is pressed while one has the focus and counts them when there are
+   several, and its right-click menu has *New window*, the open windows,
+   *Minimize all* and *Close*. A file manager other than UltraFiler
+   (`filerProgram`) keeps the folder glyph, and its windows stay on the
+   running bar. The applications the
    user pinned - from a running window's menu or a tile's in the
    Applications window - each with its own icon, one click to start, and
    *Unpin from taskbar* on its right-click menu. The pins are kept in the
@@ -125390,7 +125949,24 @@ the right-hand monitor the primary.
   it while on it minimises its windows. Then the tool group: the
   *Sticker board* (the pinboard), the *widget board* (four tiles) and the
   *notes* toggles, the *clipboard*,
-  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)).
+  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)),
+  each with the application's own icon in its colours
+  (`media/appicon/UltraStickerboard.svg`, `UltraWidgets.svg`,
+  `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
+  the clipboard button turns to the bar's crossed-out glyph while recording
+  is paused.
+  The tools are ordered by how often they are used (`toolOrder` `"use"`, the
+  default): a click on one counts as a use (a toggle when it opens its
+  board, not when it closes it), and a tool moves up past the one above it
+  once it has been used clearly more often - more than that one's count and
+  a tenth of it, at least one more - so two tools used about as often do not
+  swap at every click. The new order is applied once the pointer has been
+  off the tools for 1.5 s, so a button never moves from under it, and when
+  the bars are built. The counts, in the order shown, are `toolUses` in the
+  settings; they all halve once they add up past 1,000, so the order follows
+  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop →
+  *Tool order*, or *Tools ordered by use* on the wallpaper's right-click
+  menu); the uses are counted either way.
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
   `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → *Tool applications*,
@@ -126011,6 +126587,9 @@ earlier versions kept under `~/.config` is moved on the first start):
   "idleSuspendMainsMinutes": 0,
   "trafficMinutes": 15,
   "trafficIconColors": true,
+  "toolOrder": "use",
+  "toolUses": [ { "id": "clipboard", "uses": 41 }, { "id": "screenshot", "uses": 17 }, { "id": "categoryboard", "uses": 3 },
+                { "id": "stickerboard", "uses": 0 }, { "id": "widgets", "uses": 0 }, { "id": "todo", "uses": 0 } ],
   "hiddenInfoItems": [ "vpn" ],
   "desktopIcons": { "report.pdf": { "x": 16, "y": 56 } },
   "stickerboardVisible": false,
@@ -126129,8 +126708,8 @@ second display gets no wallpaper window of UltraDesktop's.
 
 UltraDesktop runs on Windows too, from the same suite folder as the other
 applications, and can take the place of the Windows desktop for one account
-— beside Explorer, or instead of it — with the way back always one click
-away.
+— beside Explorer, or on Windows 11 instead of it — with the way back always
+one click away.
 
 ### Trying it
 
@@ -126157,6 +126736,16 @@ notification area, its notifications, its Start menu and the programs that
 rely on it work as before. This is the gentle way, and takes effect at once.
 
 ### Instead of Explorer
+
+Offered on Windows 11 only. Windows' own Settings, Windows Security, the
+Store and the other Microsoft Store apps are drawn by a part of Windows that
+Explorer brings up; without Explorer Windows has a stand-in for it only where
+it ships `ShellAppRuntime.exe` - Windows 11. On Windows 10 a desktop instead
+of Explorer would leave the user without those apps, so
+`CanReplaceSystemDesktop(DesktopReplacement::Instead)` is false there and each
+of the three ways below says why instead of switching (the note under the
+list in UOS-Settings, *Use instead of Explorer...* on the menu, the command's
+output). Beside Explorer is the Windows 10 mode.
 
 - **UOS-Settings → Desktop → At sign-in**: *UltraDesktop instead of
   Explorer*;
@@ -126185,8 +126774,12 @@ UltraDesktop — and keeps the screen from ever staying empty:
 - it starts UltraDesktop again when it crashes; after the third crash within a
   minute, or when UltraDesktop cannot start at all, it starts Explorer for
   that session and says why (UltraDesktop is tried again at the next sign-in);
-- it starts the programs that start with Windows, as Explorer would — the
-  ones switched off in Task Manager stay off;
+- on Windows 11 it starts Windows' own *ShellAppRuntime* before UltraDesktop,
+  the host a session without Explorer needs for the **Microsoft Store apps**
+  — Settings, Calculator, Photos — to open (see below);
+- the programs that start with Windows start as with Explorer — where
+  ShellAppRuntime runs it starts them, elsewhere the guard does; the ones
+  switched off in Task Manager stay off;
 - it writes what it did to `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`.
 
 Without Explorer there is nothing for the parts of Windows that Explorer
@@ -126194,6 +126787,39 @@ hosts: the Start menu, the quick settings (Wi-Fi, volume), the notification
 centre and Explorer's own keyboard shortcuts (Win+E, Win+R, Win+X). File
 Explorer windows still open — UltraDesktop opens *This PC* for the Start
 menu's *File Explorer*, which would otherwise start a second desktop.
+
+**Microsoft Store apps, Windows Settings among them**, are drawn by a part of
+Windows that Explorer brings up, so without Explorer they are activated into a
+window that never shows (error `0x80040900`, or a splash screen that stays):
+
+- **Windows 11** has `%SystemRoot%\System32\ShellAppRuntime.exe` for a
+  session whose shell is another program. The guard starts it before
+  UltraDesktop and waits up to five seconds for it to take the session's shell
+  window; with it, Settings (also the pages UltraDesktop opens itself:
+  display, Wi-Fi, Bluetooth), Calculator and the other Store apps open. They
+  draw a plain background in place of their translucent one, and Settings'
+  wallpaper previews can stay empty: both come from Explorer. Before the guard
+  starts Explorer (the way back, or after three crashes) it ends
+  ShellAppRuntime, because Explorer takes the desktop only while nobody holds
+  the shell window.
+- **Windows 10** has no such host, which is why the switch is not offered
+  there. An account that an earlier version switched keeps running instead of
+  Explorer until it is changed - UOS-Settings keeps that choice in its list,
+  with beside Explorer and the Windows desktop as the ways out - and in that
+  state Store apps, Settings among them, do not open. UltraDesktop does not
+  offer what would open nothing: the wallpaper menu has no *Display
+  settings...*, and the Wi-Fi and Bluetooth panels no *System settings*
+  button. A Store app chosen in the Applications window is not started
+  into nothing either: the window says why it could not start. Packaged
+  desktop programs (Windows Terminal) are no Store apps in this sense and
+  start as ever.
+
+The log says which it was (*started ShellAppRuntime, which holds the shell
+window after … ms* or *this Windows has no ShellAppRuntime.exe*). Two `DWORD`
+values under `HKEY_CURRENT_USER\Software\UltraCanvas\DesktopShell`, read at
+sign-in, are there for a Windows on which the host misbehaves:
+`StartShellAppRuntime` = 0 does not start it, and `StartupProgramsByGuard` = 1
+has the guard start the programs that start with Windows also beside it.
 
 ### Back to the Windows desktop
 
@@ -126217,7 +126843,7 @@ same.
 | | On Windows |
 |---|---|
 | Running applications | every window Explorer's taskbar would show, with its program's icon; Microsoft Store apps by the program inside their frame |
-| Applications window | the Start menu's programs, named as the Start menu names them, and the Microsoft Store apps (Calculator, Photos, Settings …) with their tile icons; instead of Explorer the Win key opens it |
+| Applications window | the Start menu's programs, named as the Start menu names them, and the Microsoft Store apps (Calculator, Photos, Settings …) with their tile icons; instead of Explorer (Windows 11) the Win key opens it |
 | Virtual desktops | the organiser shows at least the settings' count of Windows' desktops and switches between them while Explorer runs; a button for a desktop Task View lacks adds it (Explorer's Ctrl+Win+D), removing one is done in Task View, and *Move to* moves only UltraDesktop's own windows |
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
 | Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper (the bars stay on the main monitor) |
@@ -126225,6 +126851,37 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/store-apps-instead-of-explorer.md
+==============================================================================
+
+- **Instead of Explorer, Windows Settings and the other Microsoft Store apps
+  open on Windows 11** - the shell guard starts Windows' ShellAppRuntime
+  before UltraDesktop (framework changelog, *UltraCanvasShellGuard: Microsoft
+  Store applications*). The manual and the README said Applications >
+  Settings worked everywhere; they now say what holds: Windows 11 with the
+  host, a plain background in those apps, and on Windows 10 the Control Panel
+  or UltraDesktop beside Explorer.
+- **Instead of Explorer on Windows 10, UltraDesktop no longer offers what
+  opens nothing:** *Display settings...* on the wallpaper's menu and *System
+  settings* on the Wi-Fi and Bluetooth panels are left out there (framework
+  changelog, *the links into Settings are no longer offered where Settings
+  cannot open*).
+- **Instead of Explorer on Windows 10, a Store app chosen in Applications
+  says why it could not start** instead of seeming to start and showing
+  nothing; packaged desktop programs such as Windows Terminal start as ever
+  (framework changelog, *a Store application that nobody would draw is not
+  started*).
+- **Instead of Explorer is offered on Windows 11 only.** On Windows 10
+  Windows' own Settings, Windows Security and the other Microsoft Store apps
+  would not open without Explorer, so the settings button's menu has *Use
+  instead of Explorer...* there, which says why, in place of the switch, and
+  `UltraDesktop --use-instead-of-explorer` prints the reason and changes
+  nothing. *Use as the Windows desktop (beside Explorer)* is the Windows 10
+  way. A Windows 10 account an earlier version switched keeps running instead
+  of Explorer until it is changed (framework changelog, *a desktop instead of
+  Explorer is offered only where Store applications still open*).
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

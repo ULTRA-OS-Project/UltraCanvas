@@ -267,6 +267,24 @@ What the element does by itself:
   `SetZoom` / `SetZoomAt` / `ZoomStep` / `ZoomToPage` / `ZoomToPageWidth` /
   `ZoomToDrawing` / `ZoomToSelection` / `ZoomToRect` / `CenterOn` / `PanBy`; `DocToView` / `ViewToDoc` /
   `PixelsToDoc`; `VisibleDocRect`, `CanvasArea`.
+- **Scrollbars.** One along the bottom and one down the right
+  (`UltraCanvasScrollbar`, in the application's scrollbar style and the
+  theme's colours), each shown while the page - the drawing, for a document
+  without a page size - is not all in view on its axis: zoomed in past the
+  canvas area, or moved partly off it. Once the page is back in view the
+  bar goes.
+  - A bar scrolls the page with 24 pixels of pasteboard round it from end
+    to end. A view moved further out than that by hand (the Push tool, the
+    wheel) is part of the bar's range while it lasts.
+  - A bar that shows takes its track off `CanvasArea()`. A fit
+    (`ZoomToPage`, `ZoomToRect`, `ZoomToPageWidth`) works with the area
+    without them: a page that fits needs none.
+  - Over a bar the wheel scrolls it, the pointer is an arrow whatever the
+    tool's cursor, and nothing reaches the tool. A drag of a tool's own
+    that passes over a bar stays the tool's.
+  - `SetShowScrollbars(false)` turns them off; `GetHorizontalScrollbar()` /
+    `GetVerticalScrollbar()` give the bars (`IsVisible()`, `GetBounds()`
+    element-local, the scroll position in view pixels).
 - **Page** on a pasteboard with a shadow; **grid** with subdivisions that
   hide when too dense; **rulers** in any unit with the pointer marked;
   **guides** pulled out of the rulers, alt-dragged to move, dropped back
@@ -343,7 +361,8 @@ catalogue ([UltraCanvasUIElements](UltraCanvasUIElements.md)) alongside
 
 `Tests/VectorEditTest.cpp` (CTest `VectorEditTest`) covers the node model,
 selection, history, hit testing, every operation, the canvas's view maths,
-snapping and handles, and the gradient editor — all without a window.
+snapping, handles and scrollbars, and the gradient editor — all without a
+window.
 `Tests/VectorModelTest.cpp` covers the model and the renderer.
 `Tests/VectorPixelSnapTest.cpp` (CTest `VectorPixelSnapTest`) covers
 `SnapToPixels` and `SnapToPixel`.

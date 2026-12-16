@@ -186,9 +186,9 @@ if (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead
 
 | Call | Meaning |
 |---|---|
-| `CanReplaceSystemDesktop(how = Beside)` | Whether this platform has that switch for which desktop a session starts: true on Windows, for both; false where the session itself decides (ULTRA OS, Linux) and elsewhere - and on Windows from a copy running out of its MSIX package (the Microsoft Store), whose `HKEY_CURRENT_USER` writes stay in the package's own registry, which sign-in never reads. |
-| `GetSystemDesktopSwitchUnavailableReason()` | Why `CanReplaceSystemDesktop()` is false where the platform has the switch, as a sentence to show the user (today: the MSIX package, with the installer as the way); `""` when the switch can be used and where there is none. UltraDesktop's settings menu and UOS-Settings show it where the switch would be. `ReplaceSystemDesktop` fails with the same sentence, and `RestoreSystemDesktop` from a package fails unless nothing was replaced. |
-| `ReplaceSystemDesktop(program, arguments, &error, how = Beside)` | From now on this account's sign-in starts `program` (an absolute path) with `arguments`, beside the system's desktop or instead of it. One at a time: switching to one removes the other. `Instead` is refused, writing nothing, when UltraCanvasShellGuard is not beside `program`. No administrator rights; no other account changes. |
+| `CanReplaceSystemDesktop(how = Beside)` | Whether this platform has that switch for which desktop a session starts: true on Windows for `Beside`, and for `Instead` where Windows has a host for its Microsoft Store applications without Explorer (`%SystemRoot%\System32\ShellAppRuntime.exe`, Windows 11) - on Windows 10 Settings and the other Store applications would not open instead of Explorer, so only `Beside` is offered there; false where the session itself decides (ULTRA OS, Linux) and elsewhere - and on Windows from a copy running out of its MSIX package (the Microsoft Store), whose `HKEY_CURRENT_USER` writes stay in the package's own registry, which sign-in never reads. |
+| `GetSystemDesktopSwitchUnavailableReason(how = Beside)` | Why `CanReplaceSystemDesktop(how)` is false where the platform has the switch, as a sentence to show the user (the MSIX package, with the installer as the way, for both; for `Instead` also a Windows without the Store applications' host - Windows 10); `""` when the switch can be made and where there is none. An account that already runs `Instead` on such a Windows is not touched: `GetSystemDesktopReplacement()` says `Instead`, and `Beside` and `RestoreSystemDesktop` are its ways out. UltraDesktop's settings menu and UOS-Settings show it where the switch would be. `ReplaceSystemDesktop` fails with the same sentence, and `RestoreSystemDesktop` from a package fails unless nothing was replaced. |
+| `ReplaceSystemDesktop(program, arguments, &error, how = Beside)` | From now on this account's sign-in starts `program` (an absolute path) with `arguments`, beside the system's desktop or instead of it. One at a time: switching to one removes the other. `Instead` is refused, writing nothing, when UltraCanvasShellGuard is not beside `program`, and on a Windows where `CanReplaceSystemDesktop(Instead)` is false, with that reason. No administrator rights; no other account changes. |
 | `RestoreSystemDesktop(&error)` | The way back from either: the start at sign-in removed, the account's shell setting removed when it names the guard (never another program's), and the taskbar given the recorded state — as it was, not a default. True, changing nothing, when nothing was replaced (and on every platform without the switch). |
 | `GetSystemDesktopReplacement()` | `Off`, `Beside` or `Instead`, as the account is set now. |
 | `IsSystemDesktopReplaced()` | Whether it is anything but `Off`. |
@@ -219,7 +219,21 @@ that the screen is never left empty:
   the desktop is up, hides minimized windows instead of parking them at the
   screen's corner, and starts the programs that start with Windows (the `Run`
   and `RunOnce` keys, the policy `Run` lists, the Startup folders — except
-  those switched off in Task Manager).
+  those switched off in Task Manager);
+- before the desktop, every time it starts it, it starts the host Windows 11
+  has for a session without Explorer,
+  `%SystemRoot%\System32\ShellAppRuntime.exe`, unless someone holds the
+  session's shell window (`GetShellWindow`) already, and waits up to five
+  seconds for the host to hold it. The host is what lets a Microsoft Store
+  application (Settings, Calculator) show its window: with no host,
+  `IApplicationActivationManager::ActivateApplication` and an `ms-settings:`
+  link end in `0x80040900` or at a splash screen, and a host started after
+  the desktop leaves them at the splash screen too. A Windows without the
+  file (Windows 10) goes without, and the log says so. The host starts the
+  programs that start with Windows itself, as Explorer does, so where it
+  holds the shell window the guard leaves them to it; and the guard ends it
+  before it starts Explorer, which takes the desktop only while no one holds
+  the shell window.
 
 It is a program of its own, linking nothing of the framework and its C++
 runtime statically, so a desktop that cannot even load — a DLL missing after
@@ -229,10 +243,31 @@ What it did is logged to `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`. Exit
 codes: 0 the desktop exited normally or Explorer took over, 1 it could not be
 started, 2 no program named, 3 three failures within a minute.
 
+Two `DWORD` values under `HKEY_CURRENT_USER\Software\UltraCanvas\DesktopShell`,
+read when the guard starts as the session's shell, are for a Windows on which
+the host misbehaves: `StartShellAppRuntime` = 0 does not start it, and
+`StartupProgramsByGuard` = 1 has the guard start the programs that start with
+Windows also beside it.
+
 Without Explorer, Windows has nobody for the parts of its interface Explorer
 hosts: the Start menu, the quick settings and the notification centre,
 Explorer's own keyboard shortcuts (Win+E, Win+R, Win+X …), and programs that
-measure the taskbar (`SHAppBarMessage`) are told there is none.
+measure the taskbar (`SHAppBarMessage`) are told there is none. Microsoft
+Store applications open where the guard's host runs — Windows 11 — with a
+plain backdrop in place of Mica and acrylic, whose wallpaper surface Explorer
+supplies. On Windows 10 nobody holds the shell window while the desktop runs
+instead of Explorer, and the calls that would open Settings say so:
+`CanOpenDisplaySettings()` and `UltraCanvasWireless::HasSystemSettings()` are
+false, and `OpenDisplaySettings` / `OpenSystemSettings` fail with the reason.
+So does `LaunchApplication` (and `OpenApplication`) for a Store application
+proper - one whose installed manifest gives it a class of its own as entry
+point or a start page (Settings, Calculator), which sits in a frame the shell's
+host draws. A packaged desktop program (`EntryPoint="Windows.FullTrustApplication"`,
+or a `uap10:RuntimeBehavior` such as `packagedClassicApp`: Windows Terminal, a
+Windows App SDK application) has a window of its own and starts as ever, and
+so does a desktop program's AppUserModelID. An application whose manifest
+cannot be read is tried, and refused with the same reason when the activation
+fails.
 
 ### The notification area
 
@@ -297,7 +332,7 @@ releases the names at once.
 | `CanEndSession()` | Whether this backend can sign out, restart and shut down: true on Windows, and on Linux while logind answers on the system bus (decided once). |
 | `EndSession(how, &error)` | `SessionEnd::SignOut`, `Restart` or `ShutDown`: the system asks every program to close, and a program may still refuse. On Windows `ExitWindowsEx`, with the shutdown privilege every account that may shut down holds switched on first. On Linux logind: its manager's `Reboot` and `PowerOff` (with the "interactive" flag, so polkit is asked as the desktops' own menus ask it, and an active local session needs no password), and `Terminate` on this process's own session to sign out, after which the display manager shows the sign-in again. What a desktop's menu offers when it is the shell and no Start menu runs. |
 | `CanLockSession()` | Whether `LockSession` has anyone to ask: true on Windows; on Linux with logind or a session bus. |
-| `CanOpenDisplaySettings()` | Whether `OpenDisplaySettings` has something to open: true on Windows and macOS; on Linux when one of the display tools below is installed. |
+| `CanOpenDisplaySettings()` | Whether `OpenDisplaySettings` has something to open: true on macOS; on Windows while someone holds the session's shell window (`GetShellWindow`: Explorer, or the host UltraCanvasShellGuard starts on Windows 11) - Settings is a Microsoft Store application, which shows no window without one, so a desktop instead of Explorer on Windows 10 has nothing to open; on Linux when one of the display tools below is installed. |
 | `OpenDisplaySettings(&error)` | Open the system's own display settings - resolution, arrangement, the primary monitor - and not wait for them: `ms-settings:display` on Windows, System Settings > Displays on macOS, on Linux the first installed of `gnome-control-center display`, `systemsettings` / `kcmshell6` / `kcmshell5 kcm_kscreen`, `xfce4-display-settings`, `cinnamon-settings display`, `mate-display-properties`, `lxqt-config-monitor`, `budgie-control-center display`, `wdisplays`, `nwg-displays`, `arandr`, `lxrandr` (the session's own desktop's first, `XDG_CURRENT_DESKTOP`; the xrandr front ends not under Wayland). False with the reason. |
 | `LockSession(&error)` | Lock the screen - a desktop's *Lock screen* and Super+L. Windows `LockWorkStation`; on Linux `Lock` on this process's logind session, which sends the `Lock` signal the screen locker waits for ([UltraCanvasSessionLock](UltraCanvasSessionLock.md) reports it like any other lock), and without logind `org.freedesktop.ScreenSaver.Lock` on the session bus, which every screensaver implements. False with the reason. |
 

@@ -1,5 +1,8 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.12.1 - the Print Screen key brings the bar up with Full screen as the shape too (it took
+//                   the screen at once: with several monitors the chooser over the dimmed screen,
+//                   no bar); the bar is raised above the dimmed screen again once it has settled
 // Version: 0.12.0 - the selection's hint centred under the bar (SetHintCentre), on its monitor, not
 //                   across two; the settings page says when another program holds Print Screen
 // Version: 0.11.0 - Full screen with two or more monitors connected: a panel a monitor (1, 2, 3 ...,
@@ -451,19 +454,18 @@ void UltraSnipWindow::ApplyPrintKey() {
 // The bar over the dimmed screen, as starting UltraSnip gives it: the shape
 // last chosen can be dragged out (or a window clicked) at once, and the bar
 // is there to choose another shape, a video or a delay. After the delay on
-// the bar, when there is one, so a menu can be opened first. With the whole
-// screen as the shape there is nothing to choose on the screen: it is taken,
-// as Start takes it. A snip already under way - the screen dimmed for a
+// the bar, when there is one, so a menu can be opened first. Whatever the
+// shape: with the whole screen as the shape the bar comes up too, and Start
+// (or Enter, over the dimmed screen) takes it - the key used to take it at
+// once, and with several monitors that put up the monitor chooser over the
+// dimmed screen without the bar, which read as a rectangle selection with
+// no UltraSnip window. A snip already under way - the screen dimmed for a
 // choice, the delay running, a recording - is left to finish. A snip on
 // show stays UltraSnip's until the new one is taken: cancelled, the window
 // is back as it was, hidden if it was hidden.
 void UltraSnipWindow::OnPrintKey() {
     if (!window_ || armed_ || capturing_ || (recorder_ && recorder_->IsRecording())) return;
     const SnipRequest request = RequestFromControls();
-    if (request.mode == SnipMode::FullScreen) {
-        StartCapture(request);
-        return;
-    }
     armedByKey_ = true;
     shownBeforeArm_ = window_->IsWindowVisible();
     BeginArm(request.delaySeconds);
@@ -622,6 +624,16 @@ void UltraSnipWindow::ArmNow() {
     if (hintTimer_) app_.StopTimer(hintTimer_);
     hintTimer_ = app_.StartTimer(kSettleMs, false, [this](TimerId) {
         hintTimer_ = 0;
+        // The bar above the dimmed screen once more, where the system has
+        // put the selection's window over it after all - it took the
+        // foreground late (a key through a hook), or a window manager mapped
+        // it after the bar - and at the top centre again, framed
+        if (armed_ && window_) {
+            window_->SetAlwaysOnTop(true);
+            if (!window_->IsWindowVisible()) window_->Show();
+            window_->RaiseAndFocus();
+            PlaceBarTopCentre();
+        }
         PlaceHintUnderBar();
     });
 }

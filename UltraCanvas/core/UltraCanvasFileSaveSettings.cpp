@@ -3,9 +3,11 @@
 // (SaveSettings.conf) and the image writer's options made from them. See
 // UltraCanvasFileSaveSettings.h. The dialog that edits them is in
 // UltraCanvasFileSaveSettingsDialog.cpp.
+// Version: 1.2.1 - the settings' captions, choices and help are named for the catalogue
+//                  (SettingTextsForCatalogue); the dialog shows them in the reader's language
 // Version: 1.2.0 - SetImageExportOptions: the image writer's options stored back
 // Version: 1.1.0 - bitmap formats, and the image writer's options at a chosen size
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileSaveSettings.h"
@@ -14,6 +16,7 @@
 #include "UltraCanvasSettingsFolder.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasDebug.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -433,6 +436,48 @@ namespace UltraCanvas {
             if (value == "pxr24") return C::PXR24;
             if (value == "b44") return C::B44;
             return C::ZIP;
+        }
+
+        // The texts above, named for the catalogue (extract_ui_strings.py
+        // reads Tr sites). The formats keep them in English - they are
+        // described once, whatever language is in force then - and the
+        // settings dialog shows each through Tr. Proper names (LZW, Deflate,
+        // PIZ, WebP ...) are not listed: they read the same everywhere.
+        // SaveSettingsLanguageTest fails when a text above is missing here.
+        [[maybe_unused]] std::vector<std::string> SettingTextsForCatalogue() {
+            return {
+                // captions
+                Tr("Keep transparency"), Tr("Compression"), Tr("Colours"), Tr("Interlaced"), Tr("Quality"),
+                Tr("Progressive"), Tr("Optimise coding"), Tr("Always subsample colour"), Tr("Lossless"),
+                Tr("Effort"), Tr("Transparency quality"), Tr("Speed"), Tr("Bit depth"), Tr("Dither"),
+                Tr("Binary"), Tr("RLE compression"),
+                // choices
+                Tr("Black and white (1 bit)"), Tr("16 colours (4 bit palette)"), Tr("256 colours (8 bit palette)"),
+                Tr("Full colour, 8 bits a channel"), Tr("Full colour, 16 bits a channel"),
+                Tr("8 bits a channel"), Tr("12 bits a channel"),
+                Tr("2 colours"), Tr("16 colours"), Tr("256 colours"),
+                Tr("None"), Tr("JPEG (lossy)"), Tr("PXR24 (lossy)"), Tr("B44 (lossy)"),
+                Tr("8 bits"), Tr("10 bits"), Tr("12 bits"), Tr("16 bits"),
+                // help
+                Tr("Write the alpha channel. Off: transparent areas become opaque."),
+                Tr("0 writes fastest, 9 writes the smallest file. The picture is the same."),
+                Tr("A palette makes a smaller file of a picture with few colours."),
+                Tr("Adam7: a browser shows a rough picture before the file has arrived."),
+                Tr("Higher keeps more detail and makes a bigger file."),
+                Tr("A browser shows a rough picture first and sharpens it as it loads."),
+                Tr("Optimal Huffman tables: a slightly smaller file, the same picture."),
+                Tr("Store colour at half resolution even at high quality: smaller, softer edges."),
+                Tr("Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                Tr("Keep every pixel exactly."),
+                Tr("How hard the encoder works: higher is slower and smaller."),
+                Tr("Quality of the alpha channel; 100 keeps it exact."),
+                Tr("0 encodes slowest and smallest, 9 fastest and largest."),
+                Tr("Mix the palette's colours in patterns to show the ones it lacks."),
+                Tr("A browser shows a rough picture before the file has arrived."),
+                Tr("LZW and Deflate are lossless and read everywhere."),
+                Tr("Off writes the numbers as text: much bigger, but readable."),
+                Tr("Run-length encoding, lossless."),
+            };
         }
 
         // ----- the registry -----

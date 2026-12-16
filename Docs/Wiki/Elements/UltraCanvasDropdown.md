@@ -128,6 +128,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `text` | `std::string text` |  |
 | `value` | `std::string value` |  |
 | `iconPath` | `std::string iconPath` |  |
+| `picture` | `std::shared_ptr<UCImage> picture` | A picture made in memory - UCImage::FromRgba of a rendered sample, say - drawn where the icon is, in the same box (DropdownStyle's iconWidth x iconSize) and under the same mask rule. Where it is set the file in iconPath is not read. For a choice that is better seen than named: a line with its arrowhead, a dash … |
 | `tooltip` | `std::string tooltip` | Shown when the pointer rests on the item in the open list (the list's ToolTipRole); empty shows none. |
 | `fontFamily` | `std::string fontFamily` | The row's text is drawn in this font family in the open list - a font list showing each font in itself; empty, in the list's font. The closed button keeps the list's font. Loading a font takes a few milliseconds the first time, so the dropdown prepares these rows in small idle slices once it is on screen - the rows … |
 | `iconAsMask` | `bool iconAsMask = false` | The icon drawn as a mask - its shape in the item's text colour (the ink, faint when disabled) - instead of in its own colours: for a monochrome line icon, which is black in its file and would vanish on a dark dropdown. UltraCanvasDropdown::SetIconsAsMask sets it for every item. |
@@ -135,6 +136,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `separator` | `bool separator = false` |  |
 | `selected` | `bool selected = false` | for multi-selection support |
 | `userData` | `void* userData = nullptr` |  |
+
+Methods: `HasIcon`
 
 ### struct `DropdownStyle`
 
@@ -165,15 +168,17 @@ Everything that configures the element: appearance, behaviour and content.
 | `arrowSize` | `float arrowSize = 8.0f` |  |
 | `iconSize` | `float iconSize = 16.0f` | Icon dimensions |
 | `iconPadding` | `float iconPadding = 4.0f` |  |
+| `iconWidth` | `float iconWidth = 0.0f` | The icon box's width; 0 for a square of iconSize. A sample of a line wants a box several times as wide as it is high. |
 | `iconsAsMask` | `bool iconsAsMask = false` | Every item's icon drawn as a mask in the item's text colour (see DropdownItem::iconAsMask, which does it for one item) |
 | `buttonShowsText` | `bool buttonShowsText = true` | The button shows the selected item's icon and text. Off, it shows the icon alone, centred beside the arrow - a compact picker whose list still names every item (and whose accessible value is still the selected item's text). |
+| `listShowsText` | `bool listShowsText = true` | The open list shows each item's text beside its icon. Off, a row is its icon (or picture) alone: with buttonShowsText off as well, a picker of pictures. The texts still name the items - to a screen reader, to type-ahead - and an item's tooltip can say it to the pointer. |
 | `checkboxSize` | `float checkboxSize = 14.0f` | Checkbox dimensions (for multi-select) |
 | `checkboxPadding` | `float checkboxPadding = 6.0f` |  |
 | `fontFamily` | `std::string fontFamily` | Font |
 | `fontSize` | `float fontSize = 11.0f` |  |
 | `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::DropDown())` | Scrollbar style |
 
-Methods: `FromTheme`
+Methods: `FromTheme`, `IconBoxWidth`
 
 ---
 

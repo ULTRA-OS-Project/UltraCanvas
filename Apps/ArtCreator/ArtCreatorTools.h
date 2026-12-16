@@ -2,13 +2,20 @@
 // The tools of ArtCreator: one class per tool, each turning the vector
 // canvas's pointer events (document coordinates, raw and snapped) into
 // edits of the VectorDocument through VectorEdit inside a VectorHistory
-// edit, plus the option widgets it shows in the Tool Options panel and the
+// edit, plus the option widgets it shows in the option bar and the
 // preview it draws over the canvas.
 //
 // The tools own no document state; ArtToolOptions is the shared,
 // user-editable state (line width, shape sides, text font, ...) that
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
+// Version: 1.11.1 - the line gallery's logic is ArtCreatorLineGallery.h; ArtLineGallery::StyleOf
+// Version: 1.11.0 - options shown as what they do: ArtOptionPreviews (a line with its arrowhead, profile,
+//                  brush or dashes, a bevel, a colour run - rendered, not named), AddPictureDropdown,
+//                  AddIconSwitch and AddIconToggles; ArtToolOptions::lineDash and the line gallery's
+//                  dash patterns
+// Version: 1.10.0 - ArtOptionBar and ArtOptionStrip: a tool's options as cells of the option bar, two
+//                  rows of them; the ArtOptionWidgets helpers make a card's row or a bar's cell
 // Version: 1.9.0 - ArtOptionWidgets::AddLineWidthRow / RefreshLineWidthRows (a 0.25 pt field and a
 //                  preview at the zoom); ArtToolId::Spiral, Wave, Bubble and Crop, their options; AddLengthRow
 // Version: 1.8.0 - rounded corners: ArtToolOptions::roundCorners and cornerRadius for rectangles,
@@ -22,15 +29,18 @@
 // Version: 1.3.0 - ArtToolContext::lockAspectRatio
 // Version: 1.2.0 - ArtToolContext::iconPixel
 // Version: 1.1.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
+#include "ArtCreatorLineGallery.h"
 #include "UltraCanvasVectorCanvas.h"
 #include "UltraCanvasBezierPath.h"
 #include "DataFormats/UltraCanvasVectorEdit.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasDropdown.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasToolbar.h"
 
@@ -140,6 +150,8 @@ struct ArtToolOptions {
     float lineArrowScale = 1.0f;
     int   lineProfile = 0;             // 0 none, 1 taper end, 2 taper start, 3 taper both, 4 bulge
     int   lineBrush = 0;               // 0 none, 1 dots, 2 dashes, 3 hearts
+    int   lineDash = 0;                // 0 solid, 1 dotted, 2 dashed, 3 dash-dot, 4 long dashes;
+                                       // ArtLineGallery::kOwnDashes: a pattern of the line's own, left as it is
     // The text bar: what a new text is set in, and what the bar shows.
     std::string textFont = "Sans";
     float textSize = 24.0f;            // points (the drawing's units)
@@ -155,14 +167,17 @@ struct ArtToolOptions {
 // The line gallery's named choices, shared by the Line panel and the
 // tools that draw new lines.
 namespace ArtLineGallery {
+    // The names the lists show. What they choose between - the profiles, the
+    // brushes, the dash patterns, Apply and Read - is ArtCreatorLineGallery.h.
     const std::vector<std::string>& ArrowheadNames();   // indexed by VectorStorage::ArrowheadKind
     const std::vector<std::string>& ProfileNames();     // indexed by ArtToolOptions::lineProfile
     const std::vector<std::string>& BrushNames();       // indexed by ArtToolOptions::lineBrush
-    std::vector<VectorStorage::WidthSample> Profile(int index);
-    std::optional<VectorStorage::BrushData> Brush(int index);
-    // Applies the options' arrowheads, profile and brush to a stroke.
+    const std::vector<std::string>& DashNames();        // indexed by ArtToolOptions::lineDash
+    // The tool options' line style.
+    LineStyle StyleOf(const ArtToolOptions& o);
+    // Applies the options' arrowheads, profile, brush and dashes to a stroke.
     void ApplyToStroke(VectorStorage::StrokeData& stroke, const ArtToolOptions& o);
-    // Reads them back from a stroke into the options (for the panel).
+    // Reads them back from a stroke into the options (for the option bar).
     void ReadFromStroke(const VectorStorage::StrokeData& stroke, ArtToolOptions& o);
 }
 
@@ -221,8 +236,9 @@ public:
     virtual void OnDoubleClick(ArtToolContext&, const VectorPointerEvent&) {}
     virtual bool OnKey(ArtToolContext&, const UCEvent&) { return false; }
     virtual void DrawOverlay(ArtToolContext&, IRenderContext*, const VectorViewTransform&) {}
-    // Add option widgets to `panel` (a flex column); `changed` runs after
-    // any option changes.
+    // Add option widgets to `panel` - the option bar under the toolbar (an
+    // ArtOptionBar: two rows of cells) - with the ArtOptionWidgets helpers;
+    // `changed` runs after any option changes.
     virtual void BuildOptions(ArtToolContext&, UltraCanvasContainer& panel, const std::function<void()>& changed) {
         (void)panel; (void)changed;
     }
@@ -261,7 +277,85 @@ namespace ArtToolHelpers {
     const std::vector<std::string>& BevelKindNames();
 }
 
+// ===== OPTIONS AS PICTURES =====
+// What an option does, drawn rather than named: each choice of a list as a
+// small picture rendered by the drawing's own renderer from the very data
+// the choice puts into the drawing, so the picture is the result. The line
+// samples are black on nothing and are drawn as masks, in the ink of the
+// look; bevels and colour runs are in their own colours. Rendered once and
+// kept.
+namespace ArtOptionPreviews {
+    constexpr float kLineWidth = 56.0f;    // a line sample's box, in pixels
+    constexpr float kTileWidth = 34.0f;    // a bevel's or a colour run's
+    constexpr float kHeight = 16.0f;
+    std::vector<std::shared_ptr<UCImage>> Arrowheads(bool atStart);   // by VectorStorage::ArrowheadKind
+    std::vector<std::shared_ptr<UCImage>> Profiles();                 // by ArtToolOptions::lineProfile
+    std::vector<std::shared_ptr<UCImage>> Brushes();                  // by ArtToolOptions::lineBrush
+    std::vector<std::shared_ptr<UCImage>> Dashes();                   // by ArtToolOptions::lineDash
+    std::vector<std::shared_ptr<UCImage>> Bevels();                   // by VectorStorage::BevelKind
+    std::vector<std::shared_ptr<UCImage>> ColourBlends();             // by VectorStorage::ColourBlendKind
+}
+
+// ===== THE OPTION BAR =====
+// The options of the tool in use, in the bar under the toolbar: two rows
+// high. What the ArtOptionWidgets helpers below make goes into a card (any
+// other container) as a row across it, and into an ArtOptionBar as a cell -
+// two cells to a column, upper then lower, the columns side by side, each as
+// wide as its wider cell. A section (AddSection) is a bar of its own inside
+// the bar, a hairline either side of it.
+class ArtOptionBar : public UltraCanvasContainer {
+public:
+    static constexpr float kRowHeight = 21.0f;
+    static constexpr float kRowGap = 4.0f;
+    static constexpr float kHeight = 2 * kRowHeight + kRowGap;
+
+    explicit ArtOptionBar(const std::string& id);
+    // A cell: the upper row of a new column, or the lower row of the last.
+    void AddCell(const std::shared_ptr<UltraCanvasUIElement>& cell);
+    // Something as tall as both rows, in a column of its own.
+    void AddTall(const std::shared_ptr<UltraCanvasUIElement>& element);
+    // The next cell starts a new column.
+    void EndColumn() { column = nullptr; }
+    // The next cell starts a new column after a hairline.
+    void EndGroup() { column = nullptr; dividerDue = true; }
+    // Empties the bar.
+    void Reset();
+    bool HasOptions() const { return added > 0; }
+
+private:
+    void BeforeAdding();
+    std::shared_ptr<UltraCanvasContainer> column;
+    int inColumn = 0;
+    int columns = 0;
+    int added = 0;
+    bool dividerDue = false;
+};
+
+// The strip the option bar's groups stand in, side by side: as wide as the
+// window leaves it, and where the groups are wider than that - a narrow
+// window, a language of long words, a line selected with the Selector -
+// scrolled sideways: by the wheel over it, or by the arrows the window puts
+// at its ends while something is hidden (Hidden, Step, onEndsChanged).
+class ArtOptionStrip : public UltraCanvasContainer {
+public:
+    ArtOptionStrip(const std::string& id, float height);
+    bool OnEvent(const UCEvent& event) override;
+    void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
+    // How many pixels of the groups lie beyond the strip's left end, or its right.
+    int Hidden(bool right) const;
+    // Scrolls most of a strip's width: -1 back towards the start, +1 on.
+    void Step(int direction);
+    void ScrollToStart();
+    // What Hidden answers changed (the groups, the window's width or a scroll).
+    std::function<void()> onEndsChanged;
+
+private:
+    int lastLeft = -1, lastRight = -1;
+};
+
 // ===== OPTION WIDGET HELPERS =====
+// Each adds one row to a card, or one cell to an ArtOptionBar (see above):
+// the same caption and control, narrower and 21 px high.
 namespace ArtOptionWidgets {
     std::string FormatValue(float v, bool integer);
     void AddSliderRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
@@ -272,8 +366,39 @@ namespace ArtOptionWidgets {
     void AddDropdown(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
                      const std::vector<std::string>& items, int selected,
                      const std::function<void(int)>& onChange);
+    // A choice shown as pictures: a dropdown whose rows are each choice's
+    // picture (`pictures`, one a name, in a box `pictureWidth` wide), the
+    // name the row's tooltip; the button shows the picture chosen. With
+    // `showNames` the name stands beside the picture in the rows and on the
+    // button (a bevel profile, which a small picture alone does not tell
+    // from the next). `asMask`: the pictures are black shapes, drawn in the
+    // ink. `selected` < 0 selects none.
+    std::shared_ptr<UltraCanvasDropdown> AddPictureDropdown(UltraCanvasContainer& panel, const std::string& id,
+                                                            const std::string& label, const std::vector<std::string>& names,
+                                                            const std::vector<std::shared_ptr<UCImage>>& pictures, int selected,
+                                                            const std::function<void(int)>& onChange,
+                                                            float pictureWidth = ArtOptionPreviews::kLineWidth,
+                                                            bool asMask = true, bool showNames = false);
+    // A choice of a few, each an icon: a segmented switch of icons (full
+    // paths; the 16 px drawings) after its caption, each segment's name its
+    // tooltip.
+    std::shared_ptr<UltraCanvasSegmentedControl> AddIconSwitch(UltraCanvasContainer& panel, const std::string& id,
+                                                               const std::string& label, const std::vector<std::string>& icons,
+                                                               const std::vector<std::string>& names, int selected,
+                                                               const std::function<void(int)>& onChange);
+    // Yes-or-no options as icon buttons that stay pressed while on, side by
+    // side in one row (cell); each says what it is in its tooltip.
+    struct IconToggle {
+        std::string icon;          // full path
+        std::string tooltip;
+        bool on = false;
+        std::function<void(bool)> onChange;
+    };
+    std::vector<std::shared_ptr<UltraCanvasButton>> AddIconToggles(UltraCanvasContainer& panel, const std::string& id,
+                                                                   const std::string& label, const std::vector<IconToggle>& toggles);
     void AddCaption(UltraCanvasContainer& panel, const std::string& id, const std::string& text);
-    // A row of text buttons sharing the width equally.
+    // A row of text buttons sharing the width equally (in an option bar:
+    // each as wide as its caption).
     void AddButtonRow(UltraCanvasContainer& panel, const std::string& id,
                       const std::vector<std::pair<std::string, std::function<void()>>>& buttons);
     // One flat 24 px icon button of an icon bar; an empty `icon` puts a
@@ -284,12 +409,15 @@ namespace ArtOptionWidgets {
         std::function<void()> action;
     };
     // A row of flat icon buttons, as the Layers card's, each with its
-    // tooltip; returns the buttons in the order given (no dividers).
+    // tooltip; returns the buttons in the order given (no dividers). In an
+    // option bar the buttons are a row high and show the icon's 16 px
+    // drawing (the file of the same name under 16/) where there is one.
     std::vector<std::shared_ptr<UltraCanvasButton>> AddIconBar(UltraCanvasContainer& panel, const std::string& id,
                                                                const std::vector<IconAction>& items);
     // A section of a tool's options in a group box of its own, captioned
     // `title` in small grey text; its content is a column. Add the
-    // section's rows to the returned box.
+    // section's rows to the returned box. In an option bar it is a bar of
+    // its own between two hairlines, without the caption.
     std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, const std::string& id,
                                                      const std::string& title);
     // The line width: a field in points from 0.25 (hairline) whose arrows

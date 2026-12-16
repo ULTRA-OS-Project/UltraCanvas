@@ -72,6 +72,14 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.14.3 - Windows: a desktop instead of Explorer only where Windows has
+//                  ShellAppRuntime.exe; elsewhere refused with the reason, nothing written, and
+//                  an account that already runs instead still goes beside and back
+// Version: 1.14.2 - Windows: the kind of a package's application by its manifest (Settings is
+//                  drawn by the shell's host, a packaged desktop program by itself), and no
+//                  Settings started where nobody would draw it
+// Version: 1.14.1 - Windows: the display settings are offered exactly while someone holds the
+//                  shell window (Settings is a Store application)
 // Version: 1.14.0 - Wayland: UltraCanvasSystemPower's idle time from the compositor counts and
 //                  goes back to 0 with a key press
 // Version: 1.13.2 - every screen of ListScreens has a scale
@@ -96,7 +104,7 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
@@ -141,6 +149,7 @@
 #include "ShellLinkTestSupport.h"
 #include <windows.h>
 #include <shellapi.h>   // SHAppBarMessage, Shell_NotifyIconW
+#include "UltraCanvasWindowsPackage.h"   // KindOfApplication (OS/MSWindows, internal)
 #endif
 
 // The platforms whose backend is X11 (UltraCanvasDesktopShellBackend.h);
@@ -1836,6 +1845,73 @@ int main(int argc, char** argv) {
             Check(!UltraCanvasDesktopShell::LaunchApplication(store[0], {"C:\\nothing.txt"}, &why) && !why.empty(),
                   "a Store application is not handed files: " + why);
         }
+
+        // What draws a packaged application's window, by its manifest: a
+        // Store application proper sits in a frame the session's shell host
+        // draws, a packaged desktop program has a window of its own.
+        {
+            using WindowsPackage::ApplicationKind;
+            using WindowsPackage::ApplicationKindInManifest;
+            const std::string manifest =
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
+                "<Package xmlns=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10\"\r\n"
+                "         xmlns:uap10=\"http://schemas.microsoft.com/appx/manifest/uap/windows10/10\">\r\n"
+                "  <Applications>\r\n"
+                "    <Application Id=\"microsoft.windows.immersivecontrolpanel\" Executable=\"SystemSettings.exe\"\r\n"
+                "                 EntryPoint=\"SystemSettings.App\">\r\n"
+                "      <uap:VisualElements DisplayName=\"Settings\" />\r\n"
+                "    </Application>\r\n"
+                "    <Application Id=\"Terminal\" Executable=\"WindowsTerminal.exe\" "
+                "EntryPoint=\"Windows.FullTrustApplication\" />\r\n"
+                "    <Application\r\n\tId = 'Notepad'\r\n\tExecutable='Notepad\\Notepad.exe'\r\n"
+                "\tuap10:RuntimeBehavior='packagedClassicApp'\r\n\tuap10:TrustLevel='mediumIL'>\r\n"
+                "    </Application>\r\n"
+                "    <Application Id=\"Web\" StartPage=\"index.html\"></Application>\r\n"
+                "    <Application Id=\"Bare\" Executable=\"Bare.exe\"></Application>\r\n"
+                "  </Applications>\r\n"
+                "</Package>\r\n";
+            Check(ApplicationKindInManifest(manifest, "microsoft.windows.immersivecontrolpanel") ==
+                      ApplicationKind::Hosted,
+                  "an application with a class of its own as entry point is drawn by the shell's host");
+            Check(ApplicationKindInManifest(manifest, "terminal") == ApplicationKind::Classic,
+                  "a full-trust application has a window of its own, its Id compared without case");
+            Check(ApplicationKindInManifest(manifest, "Notepad") == ApplicationKind::Classic,
+                  "so has a packaged classic app, its attributes on lines of their own and prefixed");
+            Check(ApplicationKindInManifest(manifest, "Web") == ApplicationKind::Hosted,
+                  "an application with a start page is drawn by the shell's host");
+            Check(ApplicationKindInManifest(manifest, "Bare") == ApplicationKind::Unknown &&
+                      ApplicationKindInManifest(manifest, "Missing") == ApplicationKind::Unknown &&
+                      ApplicationKindInManifest(manifest, "s") == ApplicationKind::Unknown,
+                  "an application that does not say, or is not declared, is of no known kind");
+            Check(WindowsPackage::KindOfApplication(L"C:\\Program Files\\Writer\\writer.exe") ==
+                          ApplicationKind::Unknown &&
+                      WindowsPackage::KindOfApplication(L"No.Such.Package_0000000000000!App") ==
+                          ApplicationKind::Unknown,
+                  "a desktop program's id, and a package nobody installed, are of no known kind");
+
+            // Windows' own Settings, where this machine lists it: a Store
+            // application proper by its installed manifest - and not
+            // started while nobody holds the shell window to draw it.
+            const UCDesktopEntry* settings = nullptr;
+            for (const UCDesktopEntry& entry : store) {
+                std::string id = entry.appUserModelId;
+                for (char& c : id) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                if (id.rfind("windows.immersivecontrolpanel_", 0) == 0) settings = &entry;
+            }
+            if (settings) {
+                const std::wstring id = PathUtf8Detail::Utf8ToUtf16<std::wstring>(settings->appUserModelId);
+                Check(WindowsPackage::KindOfApplication(id) == ApplicationKind::Hosted,
+                      "Settings is drawn by the shell's host, by the manifest Windows installed: " +
+                          settings->appUserModelId);
+                if (!GetShellWindow()) {
+                    std::string why;
+                    Check(!UltraCanvasDesktopShell::LaunchApplication(*settings, {}, &why) && !why.empty(),
+                          "with no one at the shell window Settings is not started, and says why: " + why);
+                }
+            } else {
+                std::printf("  (Settings is not among this machine's Store applications: its kind is not checked)\n");
+            }
+        }
     }
 #else
     {
@@ -2245,6 +2321,17 @@ int main(int argc, char** argv) {
             }
             Check(!GetShellWindow() || shellListed, "the shell's desktop is listed, out of the taskbar");
 
+            // Windows' Settings is a Microsoft Store application, which shows
+            // a window only while someone holds the shell window: with no one
+            // there the display settings are not offered, and say why.
+            Check(UltraCanvasDesktopShell::CanOpenDisplaySettings() == (GetShellWindow() != nullptr),
+                  "the display settings are offered exactly while someone holds the shell window");
+            if (!GetShellWindow()) {
+                std::string why;
+                Check(!UltraCanvasDesktopShell::OpenDisplaySettings(&why) && !why.empty(),
+                      "with no one there, opening them fails with the reason: " + why);
+            }
+
             // A reserved edge: the work area makes room for it, and gets it back.
             const RECT before = WorkArea();
             Check(UltraCanvasDesktopShell::ReserveScreenEdges(id, 40, 0, 0, 0), "a left edge of 40 px is reserved");
@@ -2353,18 +2440,35 @@ int main(int argc, char** argv) {
         const std::wstring guard = FolderOf(self) + L"\\UltraCanvasShellGuard.exe";
         const bool haveGuard = GetFileAttributesW(guard.c_str()) != INVALID_FILE_ATTRIBUTES;
         Check(haveGuard, "UltraCanvasShellGuard.exe is built beside the test");
-        Check(UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead),
-              "Windows can run a desktop instead of Explorer");
+        // Instead of Explorer only where Windows has a host for its Store
+        // applications without it - ShellAppRuntime.exe, which Windows 11
+        // ships and the guard starts. Elsewhere (Windows 10, this runner
+        // perhaps) Settings would not open, and the switch is not offered.
+        wchar_t systemFolder[MAX_PATH] = {};
+        const UINT systemLength = GetSystemDirectoryW(systemFolder, MAX_PATH);
+        const std::wstring appHost = std::wstring(systemFolder, systemLength < MAX_PATH ? systemLength : 0) +
+                                     L"\\ShellAppRuntime.exe";
+        const bool haveAppHost = GetFileAttributesW(appHost.c_str()) != INVALID_FILE_ATTRIBUTES;
+        const std::string whyNotInstead =
+            UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason(DesktopReplacement::Instead);
+        std::printf("  (this Windows %s ShellAppRuntime.exe)\n", haveAppHost ? "has" : "has no");
+        Check(UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) == haveAppHost,
+              "Windows runs a desktop instead of Explorer exactly where it has a host for its Store applications");
+        Check(whyNotInstead.empty() == haveAppHost, "and says why where it has none: " + whyNotInstead);
+        Check(UltraCanvasDesktopShell::CanReplaceSystemDesktop() &&
+                  UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason().empty(),
+              "beside Explorer it can everywhere, with nothing to explain");
         Check(UltraCanvasDesktopShell::CanEndSession(), "and end the session from it");
         {
             // A program with no guard beside it is never made the shell: the
-            // switch is refused before anything is written.
+            // switch is refused before anything is written. On a Windows
+            // without the host it is refused for that, whatever is beside it.
             const fs::path lonely = scratch / "lonely" / "Desktop.exe";
             WriteFile(lonely, "MZ");
             std::string why;
             Check(!UltraCanvasDesktopShell::ReplaceSystemDesktop(PathToUtf8(lonely), {}, &why,
                                                                  DesktopReplacement::Instead) &&
-                      why.find("UltraCanvasShellGuard") != std::string::npos,
+                      (haveAppHost ? why.find("UltraCanvasShellGuard") != std::string::npos : why == whyNotInstead),
                   "without the guard beside it, no desktop replaces Explorer: " + why);
         }
         if (haveGuard) {
@@ -2472,7 +2576,42 @@ int main(int argc, char** argv) {
             const std::wstring shellBefore = readShell();
             Check(shellBefore.empty(), "the runner's account has no shell of its own: " +
                                            PathUtf8Detail::Utf16ToUtf8(shellBefore));
-            if (shellBefore.empty() && haveGuard) {
+            if (shellBefore.empty() && haveGuard && !haveAppHost) {
+                // No host for the Store applications here: the switch is
+                // refused with the reason, and nothing is written.
+                Check(!UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--shell"}, &why,
+                                                                    DesktopReplacement::Instead) &&
+                          why == whyNotInstead && readShell().empty() &&
+                          UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Off,
+                      "no desktop replaces Explorer on this Windows, and nothing is written: " + why);
+                // An account an earlier version switched keeps running so:
+                // it reads back as instead of Explorer, and has both ways out.
+                const std::wstring switched = Quoted(guard) + L" " + Quoted(self) + L" --shell";
+                const DWORD switchedBytes = static_cast<DWORD>((switched.size() + 1) * sizeof(wchar_t));
+                Check(RegSetKeyValueW(HKEY_CURRENT_USER, winlogon, L"Shell", REG_SZ, switched.c_str(),
+                                      switchedBytes) == ERROR_SUCCESS,
+                      "an account switched before (the shell setting written by hand)");
+                Check(UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead,
+                      "reads back as instead of Explorer");
+                Check(UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--session"}, &why,
+                                                                   DesktopReplacement::Beside) &&
+                          UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Beside &&
+                          readShell().empty(),
+                      "goes beside Explorer: the shell setting is gone " + why);
+                Check(RegSetKeyValueW(HKEY_CURRENT_USER, winlogon, L"Shell", REG_SZ, switched.c_str(),
+                                      switchedBytes) == ERROR_SUCCESS &&
+                          UltraCanvasDesktopShell::RestoreSystemDesktop(&why) &&
+                          UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Off &&
+                          readShell().empty(),
+                      "or back to Explorer, the shell setting and the start beside it gone " + why);
+                if (explorer) {
+                    Check(PumpUntil([&]() {
+                              return static_cast<UINT>(SHAppBarMessage(ABM_GETSTATE, &bar)) == taskbarBefore;
+                          }, 3000),
+                          "and its taskbar is as it was");
+                }
+            }
+            if (shellBefore.empty() && haveGuard && haveAppHost) {
                 Check(UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--shell"}, &why,
                                                                    DesktopReplacement::Instead),
                       "the desktop replaces Explorer " + why);

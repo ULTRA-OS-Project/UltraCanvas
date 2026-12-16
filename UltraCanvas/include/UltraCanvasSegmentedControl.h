@@ -1,5 +1,6 @@
 // include/UltraCanvasSegmentedControl.h
 // Segmented control component for mutually exclusive selection between options
+// Version: 1.10.0 - SegmentedControlStyle::iconAbove: a segment's icon above its caption
 // Version: 1.9.0 - SetSegmentBadge: a count chip after a segment's caption; Equal segments
 //                  measure as wide as the widest content
 // Version: 1.8.0 - Modern / Flat: the theme's accent, not the fixed blue
@@ -12,7 +13,7 @@
 //                 an icon and a centred caption are centred together
 // Version: 1.3.0 - SetSegmentTextColor: one segment's own text colour
 // Version: 1.2.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -122,6 +123,12 @@ namespace UltraCanvas {
         // selected segment, grey when disabled), for one-colour line icons;
         // false draws the icon's own colours.
         bool iconAsMask = false;
+        // A segment's icon above its caption instead of beside it, the two
+        // centred across the segment (iconSpacing is then the gap between
+        // them, and the control as tall as both): a choice shown as a small
+        // picture with its name under it. A segment with only an icon or
+        // only a caption is drawn as ever.
+        bool iconAbove = false;
 
         static SegmentedControlStyle Default() {
             return SegmentedControlStyle();

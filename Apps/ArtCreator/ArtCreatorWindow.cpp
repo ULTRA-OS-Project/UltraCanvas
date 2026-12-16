@@ -3,6 +3,17 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas, selection and history
 // each).
+// Version: 1.19.0 - Open and Save As take their file types from FileLoader alone (no list kept here);
+//                  Export asks a bitmap type's size and settings after the system's save window, puts
+//                  the proposed name's type first, and writes a copy: the drawing stays its own file
+// Version: 1.18.1 - the transform fields' lock, rotation centre button and rotation / shear marks take
+//                  the look: they stayed light-styled, their dark icons unseen on a dark bar
+// Version: 1.18.0 - the line's options as samples of the line (picture lists) with a style of dashes
+//                  among them; a line's width set here keeps its dashes' proportions
+// Version: 1.17.0 - the option bar: the bar under the toolbar shows the options of the tool in use and
+//                  nothing else - the Selector's transform fields with its handles, arrange and align
+//                  buttons, every other tool's own cells, a line's options after them - in a strip
+//                  that scrolls where they are wider than the window; no Tool Options or Line card
 // Version: 1.16.0 - the line width rows follow the zoom and the line colour (RefreshLineWidthPreviews);
 //                  the Crop tool hides the selection frame; a cropped picture is "1 cropped picture";
 //                  the transform fields keep their 11 pt through a theme change (SetFontSize)
@@ -62,7 +73,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -810,23 +821,55 @@ namespace {
 
 void ArtCreatorWindow::BuildTransformBar() {
     transformBar = std::make_shared<UltraCanvasContainer>("ac-transform", 0, 0, 0, kTransformBarHeight);
-    transformBar->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    transformBar->layout.SetFlexRow().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     transformBar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     transformBar->SetPadding(0, 8);
     transformBar->SetBackgroundColor(Color(228, 228, 232, 255));
+
+    // The groups stand in a strip between two arrows. The arrows show while
+    // the groups are wider than the bar - a narrow window, long words, a
+    // line selected with the Selector - and move them along; so does the
+    // wheel over the strip.
+    auto arrow = [this](const std::string& id, const char* glyph, int direction, const std::string& tooltip) {
+        auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, 14, kTransformBarHeight - 8, glyph);
+        b->SetTooltip(tooltip);
+        b->SetAcceptsFocus(false);
+        b->SetPadding(0);
+        b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        b->onClick = [this, direction]() { if (optionStrip) optionStrip->Step(direction); };
+        b->SetVisible(false);
+        return b;
+    };
+    optionsBack = arrow("ac-options-back", "\xE2\x80\xB9", -1, Tr("Show the options to the left"));
+    optionsOn = arrow("ac-options-on", "\xE2\x80\xBA", 1, Tr("Show the options to the right"));
+    optionStrip = std::make_shared<ArtOptionStrip>("ac-option-strip", kTransformBarHeight - 4);
+    optionStrip->onEndsChanged = [this]() { ShowOptionArrows(); };
+    transformBar->AddChild(optionsBack);
+    transformBar->AddChild(optionStrip);
+    transformBar->AddChild(optionsOn);
+
+    // The bar shows the options of the tool in use, and nothing else: the
+    // Selector's are the selection's place, size and angles (this group),
+    // then its handles and the arrange and align buttons; every other tool's
+    // are its own cells (optionsPanel), and a line's arrowheads, profile and
+    // brush follow where a line is drawn or selected (linePanel).
+    transformGroup = std::make_shared<UltraCanvasContainer>("ac-tf-group", 0, 0, 0, kTransformBarHeight - 4);
+    transformGroup->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    transformGroup->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    optionStrip->AddChild(transformGroup);
 
     referencePicker = CreateReferencePointPicker("ac-tf-reference", 0, 0, 40, 40);
     referencePicker->SetTooltip(Tr("Reference point: the point of the selection that stays put"));
     referencePicker->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     referencePicker->onPointChanged = [this](ReferencePoint) { RefreshTransformBar(); };
-    transformBar->AddChild(referencePicker);
+    transformGroup->AddChild(referencePicker);
 
     // A column of two rows, each a caption and a field.
     auto column = [&](const std::string& id, float width) {
         auto c = std::make_shared<UltraCanvasContainer>("ac-tf-col-" + id, 0, 0, width, kTransformBarHeight - 4);
         c->layout.SetFlexColumn().SetFlexGap(4).SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
         c->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        transformBar->AddChild(c);
+        transformGroup->AddChild(c);
         return std::make_pair(c, width);
     };
     auto row = [&](const std::pair<std::shared_ptr<UltraCanvasContainer>, float>& col, const std::string& id) {
@@ -846,6 +889,7 @@ void ArtCreatorWindow::BuildTransformBar() {
         auto image = CreateImageFromFile("ac-tf-icon-" + id, 0, 0, 16, 16, MenuIconPath(file));
         image->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         r->AddChild(image);
+        transformIcons.push_back(image);   // drawn in the ink under a dark look (ApplyLook)
     };
     auto field = [&](const std::shared_ptr<UltraCanvasContainer>& r, const std::string& id, float width,
                      double minimum, double maximum, int decimals, double step, const std::string& tooltip,
@@ -929,7 +973,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     // The lock holds for the selector's handles too: dragging one scales
     // both ways alike.
     ratioLockButton->onToggle = [this](bool on) { lockAspectRatio = on; toolContext.lockAspectRatio = on; };
-    transformBar->AddChild(ratioLockButton);
+    transformGroup->AddChild(ratioLockButton);
 
     auto angles = column("angles", 19 + kTransformFieldWidth);
     auto rotation = row(angles, "rot");
@@ -953,7 +997,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     centreGroup = std::make_shared<UltraCanvasContainer>("ac-tf-centre", 0, 0, 0, kTransformBarHeight - 4);
     centreGroup->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     centreGroup->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    transformBar->AddChild(centreGroup);
+    transformGroup->AddChild(centreGroup);
     centreModeButton = std::make_shared<UltraCanvasButton>("ac-tf-centre-mode", 0, 0, 30, 30, "");
     centreModeButton->SetIconSize(22, 22);
     ButtonStyle modeStyle = centreModeButton->GetStyle();
@@ -1004,7 +1048,52 @@ void ArtCreatorWindow::BuildTransformBar() {
     centreGroup->SetVisible(false);
     ShowCentreMode();
 
+    // A hairline between two groups of the bar, shown while both are.
+    auto divider = [this](const std::string& id) {
+        auto line = std::make_shared<UltraCanvasContainer>(id, 0, 0, 1, kTransformBarHeight - 12);
+        line->SetBackgroundColor(ArtLook(Color(196, 198, 204, 255)));
+        line->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        line->SetVisible(false);
+        optionStrip->AddChild(line);
+        return line;
+    };
+    optionsDivider = divider("ac-options-divider");
+    optionsPanel = std::make_shared<ArtOptionBar>("ac-options");
+    optionStrip->AddChild(optionsPanel);
+    lineDivider = divider("ac-line-divider");
+    linePanel = std::make_shared<ArtOptionBar>("ac-line");
+    linePanel->SetVisible(false);
+    optionStrip->AddChild(linePanel);
+
     window->AddChild(transformBar);
+}
+
+// The arrows at the ends of the option bar: both while the groups are wider
+// than the bar, each dimmed where nothing more lies its way. They go once
+// the groups would fit the room they take themselves.
+void ArtCreatorWindow::ShowOptionArrows() {
+    if (!optionStrip || !optionsBack || !optionsOn) return;
+    const int left = optionStrip->Hidden(false), right = optionStrip->Hidden(true);
+    const bool shown = optionsBack->IsVisible();
+    const int arrowsTake = static_cast<int>(optionsBack->GetWidth() + optionsOn->GetWidth()) + 4;   // and the gaps beside them
+    const bool show = shown ? (left + right > arrowsTake) : (left + right > 0);
+    if (show != shown) {
+        optionsBack->SetVisible(show);
+        optionsOn->SetVisible(show);
+        transformBar->InvalidateLayout();
+    }
+    optionsBack->SetDisabled(left <= 0);
+    optionsOn->SetDisabled(right <= 0);
+    transformBar->RequestRedraw();
+}
+
+// The groups of the option bar changed: laid out again, from its start.
+void ArtCreatorWindow::RelayoutOptionBar(bool fromStart) {
+    if (!transformBar || !optionStrip) return;
+    optionStrip->InvalidateLayout();
+    transformBar->InvalidateLayout();
+    if (fromStart) optionStrip->ScrollToStart();
+    transformBar->RequestRedraw();
 }
 
 void ArtCreatorWindow::ShowCentreMode() {
@@ -1027,7 +1116,7 @@ void ArtCreatorWindow::ShowCentreGroup() {
     const bool on = canvas->GetHandleMode() == VectorHandleMode::Rotate;
     if (centreGroup->IsVisible() == on) return;
     centreGroup->SetVisible(on);
-    transformBar->InvalidateLayout();
+    RelayoutOptionBar(false);
     RefreshTransformBar();
 }
 
@@ -1335,13 +1424,11 @@ void ArtCreatorWindow::BuildRightPanel() {
     colourPanel->AddChild(palettes);
     rightPanel->AddChild(colourPanel);
 
-    // ----- tool options: captioned with the active tool's name -----
-    // Straight under the colours, where they are visible without scrolling:
-    // the Quick Shape corners and star depth used to sit below the fold.
-    optionsPanel = PanelCard("ac-options", Tr("Tool Options"));
-    rightPanel->AddChild(optionsPanel);
+    // The tools' options are in the option bar under the toolbar
+    // (BuildTransformBar), not in a card here: this side is the colours and
+    // the layers.
 
-    // ----- fill ramp: with the Fill tool, under its options -----
+    // ----- fill ramp: with the Fill tool, under the colours -----
     fillPanel = PanelCard("ac-fill", Tr("Gradient"));
     ramp = CreateGradientEditor("ac-ramp", 0, 0, static_cast<int>(cardInner), 46);
     ramp->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -1356,10 +1443,7 @@ void ArtCreatorWindow::BuildRightPanel() {
     fillPanel->AddChild(ramp);
     rightPanel->AddChild(fillPanel);
 
-    // ----- line gallery: with the tools that draw lines -----
-    linePanel = PanelCard("ac-line", Tr("Line"));
-    rightPanel->AddChild(linePanel);
-    RebuildLinePanel();
+    RebuildLinePanel();   // the line's options, in the option bar
 
     // ----- layers -----
     layersPanel = PanelCard("ac-layers", Tr("Layers"));
@@ -1562,7 +1646,7 @@ bool ArtCreatorWindow::OpenFile(const std::string& path) {
     return true;
 }
 
-bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSize& size) {
+bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSize& size, bool asCopy) {
     if (!document) return false;
     std::string error;
     std::vector<std::string> warnings;
@@ -1572,8 +1656,11 @@ bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSi
         UltraCanvasDialogManager::ShowError(error + "\n" + path, Tr("Save"), nullptr, window.get());
         return false;
     }
-    // Only a format that keeps the drawing editable becomes the document's file.
-    if (UltraCanvasFileLoader::CanLoadVectorDocument(path)) {
+    // Only a format that keeps the drawing editable becomes the document's
+    // file - and never an export, which is a copy: the drawing stays the
+    // file it was (an exported PDF had become it, and the next Save wrote
+    // the PDF again instead of the drawing).
+    if (!asCopy && UltraCanvasFileLoader::CanLoadVectorDocument(path)) {
         documentPath = path;
         modified = false;
         if (activeDrawing >= 0) drawings[activeDrawing]->untitledNumber = 0;
@@ -1584,7 +1671,7 @@ bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSi
                                                  : Size2Di(size.width, size.height);
         statusHint->SetText(TrF("Exported {0} at {1} x {2} px", FileNameOf(path), pixels.width, pixels.height));
     } else if (statusHint) {
-        std::string s = TrF("Saved {0}", FileNameOf(path));
+        std::string s = asCopy ? TrF("Exported {0}", FileNameOf(path)) : TrF("Saved {0}", FileNameOf(path));
         if (!warnings.empty())
             s += "  (" + TrN("1 writer note", "{n} writer notes", static_cast<long long>(warnings.size())) + ": " + warnings.front() + ")";
         statusHint->SetText(s);
@@ -1715,10 +1802,10 @@ void ArtCreatorWindow::CmdOpen() {
     const auto exts = OpenableExtensions();
     if (exts.empty()) { OpenFile(""); return; }
     FileDialogOptions opts;
+    // One filter with every type FileLoader reads as a drawing: no list of
+    // this program's own beside it.
     opts.SetTitle(Tr("Open drawing"))
         .AddFilter(Tr("Drawings"), exts)
-        .AddFilter("SVG", std::vector<std::string>{ "svg" })
-        .AddFilter("Xara", std::vector<std::string>{ "xar" })
         .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::OpenFileDialog(opts, [this](DialogResult r, const std::string& path) {
@@ -1737,14 +1824,12 @@ void ArtCreatorWindow::CmdSaveAs() {
     if (!document) return;
     FileDialogOptions opts;
     std::string def = documentPath.empty() ? "untitled.xar" : FileNameOf(documentPath);
-    opts.SetTitle(Tr("Save drawing as"))
-        .AddFilter(Tr("Xara XAR (keeps effects)"), std::vector<std::string>{ "xar" })
-        .AddFilter(Tr("SVG (shapes, fills, text)"), std::vector<std::string>{ "svg" })
-        .AddFilter("DXF", std::vector<std::string>{ "dxf" })
-        .AddFilter("EMF", std::vector<std::string>{ "emf" })
-        .AddFilter("WMF", std::vector<std::string>{ "wmf" })
-        .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
-        .SetDefaultFileName(def)
+    // FileLoader's types: every vector writer this build has, each under
+    // its name, the proposed name's first - no list kept here, so a writer
+    // a plugin adds is offered at once. (Bitmap types are Export's.)
+    opts.SetTitle(Tr("Save drawing as")).SetDefaultFileName(def);
+    UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *document, false);
+    opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path) {
         // The dialog hands back the name with the chosen type's extension.
@@ -1759,22 +1844,44 @@ void ArtCreatorWindow::CmdExport() {
     // An icon is exported as a picture at its size; a drawing as a PDF.
     const std::string ext = iconSize > 0 ? ".png" : ".pdf";
     std::string def = documentPath.empty() ? "untitled" + ext : PathToUtf8(PathFromUtf8(documentPath).stem()) + ext;
-    opts.SetTitle(Tr("Export drawing"));
     // FileLoader's types: every vector writer and every bitmap type this
-    // build writes, and the page's size, so a bitmap type's Settings offer
-    // any size - a drawing has no pixel size and is drawn sharp at any.
+    // build writes, the proposed name's first, and the page's size, so a
+    // bitmap type's Settings offer any size - a drawing has no pixel size
+    // and is drawn sharp at any.
+    opts.SetTitle(Tr("Export drawing")).SetDefaultFileName(def);
     UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *document);
     if (iconSize > 0) opts.SetDrawingSize(iconSize, IconRasterHeight());
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
-        .SetDefaultFileName(def)
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
-                                                       const FileSaveImageSize& size) {
+    // The framework's save window has those Settings; the system's (which
+    // this program uses) has none, so they are asked for after it.
+    const bool settingsAfter = UltraCanvasDialogManager::GetUseNativeDialogs();
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, settingsAfter](DialogResult r, const std::string& path,
+                                                                      const FileSaveImageSize& size) {
         // The dialog hands back the name with the chosen type's extension.
-        if (r != DialogResult::OK || path.empty()) return;
+        if (r != DialogResult::OK || path.empty() || !document) return;
         FileSaveImageSize at = size;
         if (iconSize > 0 && at.IsOriginal()) { at.width = iconSize; at.height = IconRasterHeight(); }
-        SaveToPath(path, at);
+        if (!settingsAfter || !UltraCanvasFileLoader::CanSaveImage(path)) { SaveToPath(path, at, true); return; }
+        // A bitmap type: its size - the page's to begin with, an icon's its
+        // own - and the format's settings (quality, compression), in
+        // FileLoader's window; Cancel there writes nothing.
+        FileSavePicture picture;
+        const Size2Di page = iconSize > 0 ? Size2Di(iconSize, IconRasterHeight())
+                                          : UltraCanvasFileLoader::GetVectorDocumentPixelSize(*document);
+        picture.width = page.width;
+        picture.height = page.height;
+        picture.drawing = true;
+        UltraCanvasFileLoader::ShowSaveSettingsDialog(path, picture, at, window.get(),
+            [this, path, picture](DialogResult closed, const FileSaveImageSize& chosen) {
+                if (closed != DialogResult::OK) {
+                    if (statusHint) statusHint->SetText(TrF("{0} was not exported", FileNameOf(path)));
+                    return;
+                }
+                FileSaveImageSize exportAt = chosen;
+                if (exportAt.IsOriginal()) { exportAt.width = picture.width; exportAt.height = picture.height; }
+                SaveToPath(path, exportAt, true);
+            });
     });
 }
 
@@ -2671,7 +2778,7 @@ void ArtCreatorWindow::CmdLineWidth(float width) {
     history->Record(Tr("Line Width"), [&]() {
         for (auto& e : selection->Elements()) {
             if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
-            e->Style.Stroke->Width = width;
+            ArtLineGallery::SetWidth(*e->Style.Stroke, width);   // its dashes keep their proportions
         }
     });
     Reselect(ids);
@@ -2775,6 +2882,26 @@ void ArtCreatorWindow::ApplyLook() {
     window->SetBackgroundColor(ArtLook(Color(236, 236, 238, 255)));
     const Color barGround = ArtLook(Color(228, 228, 232, 255));
     if (transformBar) transformBar->SetBackgroundColor(barGround);
+    for (const auto& line : { optionsDivider, lineDivider })
+        if (line) line->SetBackgroundColor(ArtLook(Color(196, 198, 204, 255)));
+    // The bar's own buttons and icons are built once, with the bar, and kept
+    // the look they were built in: the aspect lock and the rotation centre's
+    // button stayed light-styled, and their icons and the rotation and shear
+    // marks - dark grey drawings - could not be seen on a dark bar. They
+    // take the look's button colours and, under a dark look, are drawn in
+    // its ink; a pressed lock is the accent, as a pressed toggle of the
+    // option bar is.
+    for (const auto& button : { ratioLockButton, centreModeButton }) {
+        if (!button) continue;
+        ButtonStyle style = ButtonStyle::FromTheme(look, button->GetStyle());
+        style.cornerRadius = 6.0f;
+        if (look.dark) style.pressedColor = look.roles.accent.WithAlpha(110);
+        button->SetStyle(style);
+        if (look.dark) button->SetIconMaskColor(look.roles.ink);
+        button->SetUseIconAsMask(look.dark);
+    }
+    for (const auto& icon : transformIcons)
+        if (icon) icon->SetMaskColor(look.dark ? look.roles.ink : Colors::Transparent);
     if (statusBar) statusBar->SetBackgroundColor(barGround);
     if (textBar) textBar->SetBackgroundColor(barGround);
     if (toolbar) {
@@ -2809,71 +2936,100 @@ void ArtCreatorWindow::ApplyLook() {
 
 void ArtCreatorWindow::RebuildToolOptions() {
     if (!optionsPanel) return;
-    optionsPanel->ClearChildren();
-    ArtTool* t = ActiveTool();
-    if (t) {
-        optionsPanel->SetTitle(t->name);
-        t->BuildOptions(toolContext, *optionsPanel, [this]() { canvas->Refresh(); });
-    }
+    optionsPanel->Reset();
+    if (ArtTool* t = ActiveTool()) t->BuildOptions(toolContext, *optionsPanel, [this]() { canvas->Refresh(); });
+    // Its own Width field or the tool's: which, follows the tool.
+    RebuildLinePanel();
     UpdateToolCards();
 }
 
+// Which groups the option bar shows for the tool in use - only that tool's:
+// the Selector's place, size and angles of the selection with it alone, the
+// tool's own cells where it has any, and the line's options with the tools
+// that draw lines and while the Selector or the Shape Editor has one
+// selected. The Gradient card on the right comes with the Fill tool.
 void ArtCreatorWindow::UpdateToolCards() {
-    if (!optionsPanel) return;
+    if (!optionsPanel || !transformBar) return;
     const ArtToolId id = activeTool;
-    bool lineCard = id == ArtToolId::Pen || id == ArtToolId::Freehand || id == ArtToolId::Line;
-    // The Selector and the Shape Editor show it while a line is selected, so
-    // its arrowheads and brush are set without changing tools.
-    if (!lineCard && (id == ArtToolId::Selector || id == ArtToolId::ShapeEditor)) {
+    bool lineOptions = id == ArtToolId::Pen || id == ArtToolId::Freehand || id == ArtToolId::Line;
+    // The Selector and the Shape Editor show them while a line is selected,
+    // so its arrowheads and brush are set without changing tools.
+    if (!lineOptions && (id == ArtToolId::Selector || id == ArtToolId::ShapeEditor)) {
         for (const auto& e : selection->Elements())
-            if (e && IsOpenLine(*e)) { lineCard = true; break; }
+            if (e && IsOpenLine(*e)) { lineOptions = true; break; }
     }
-    // Zoom and Push have nothing to set: no card rather than an empty one.
-    const bool hasOptions = !optionsPanel->GetChildren().empty();
-    bool changed = false;
-    auto show = [&changed](const std::shared_ptr<UltraCanvasGroupBox>& card, bool on) {
-        if (card && card->IsVisible() != on) { card->SetVisible(on); changed = true; }
+    bool barChanged = false;
+    auto showInBar = [&barChanged](const std::shared_ptr<UltraCanvasContainer>& group, bool on) {
+        if (group && group->IsVisible() != on) { group->SetVisible(on); barChanged = true; }
     };
-    show(optionsPanel, hasOptions);
-    show(fillPanel, id == ArtToolId::Fill && toolOptions.fillKind < 3);   // no ramp for a bitmap or fractal fill
-    show(linePanel, lineCard);
-    if (changed) rightPanel->InvalidateLayout();
+    const bool transform = id == ArtToolId::Selector;
+    // Zoom and Push have nothing to set: an empty bar.
+    const bool ownOptions = optionsPanel->HasOptions();
+    showInBar(transformGroup, transform);
+    showInBar(optionsPanel, ownOptions);
+    showInBar(linePanel, lineOptions);
+    showInBar(optionsDivider, transform && ownOptions);
+    showInBar(lineDivider, lineOptions && (transform || ownOptions));
+    RelayoutOptionBar(barChanged);
+
+    const bool ramp = id == ArtToolId::Fill && toolOptions.fillKind < 3;   // no ramp for a bitmap or fractal fill
+    if (fillPanel && fillPanel->IsVisible() != ramp) {
+        fillPanel->SetVisible(ramp);
+        rightPanel->InvalidateLayout();
+    }
     rightPanel->RequestRedraw();
 }
 
-// The Line panel: arrowheads, a width profile and a brush for new lines
-// and for the selection.
+// The line's options in the option bar: arrowheads, a width profile and a
+// brush for new lines and for the selection.
 void ArtCreatorWindow::RebuildLinePanel() {
     if (!linePanel) return;
     using namespace ArtOptionWidgets;
-    linePanel->ClearChildren();
+    linePanel->Reset();
     ArtToolOptions& o = toolOptions;
-    // From a 0.25 pt hairline, with the line as it shows at this zoom; a
-    // held arrow's steps are one undo step.
-    AddLineWidthRow(*linePanel, "ac-ln-width", Tr("Width"), o.strokeWidth, canvas ? canvas->GetZoom() : 1.0, lineColour,
-                    [this, &o](float v, bool merge) {
-        o.strokeWidth = v;
-        if (selection->Empty()) return;
-        auto ids = selection->Ids();
-        history->Record(Tr("Line Width"), [&]() {
-            for (auto& e : selection->Elements()) {
-                if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
-                e->Style.Stroke->Width = v;
-            }
-        }, merge);
-        Reselect(ids);
-    });
-    AddDropdown(*linePanel, "ac-ln-start", Tr("Start"), ArtLineGallery::ArrowheadNames(), o.lineStartArrow,
-                [this, &o](int i) { o.lineStartArrow = i; ApplyLineGallery(Tr("Start Arrowhead")); });
-    AddDropdown(*linePanel, "ac-ln-end", Tr("End"), ArtLineGallery::ArrowheadNames(), o.lineEndArrow,
-                [this, &o](int i) { o.lineEndArrow = i; ApplyLineGallery(Tr("End Arrowhead")); });
+    // The tools that draw lines have a width field among their own options;
+    // with the Selector and the Shape Editor it is here, for the line
+    // selected. From a 0.25 pt hairline, with the line as it shows at this
+    // zoom; a held arrow's steps are one undo step.
+    const bool toolHasWidth = activeTool == ArtToolId::Pen || activeTool == ArtToolId::Freehand ||
+                              activeTool == ArtToolId::Line;
+    // Each choice is a sample of the line it makes (ArtOptionPreviews),
+    // not its name; the name is the row's tooltip.
+    auto width = [this, &o]() {
+        AddLineWidthRow(*linePanel, "ac-ln-width", Tr("Width"), o.strokeWidth, canvas ? canvas->GetZoom() : 1.0, lineColour,
+                        [this, &o](float v, bool merge) {
+            o.strokeWidth = v;
+            if (selection->Empty()) return;
+            auto ids = selection->Ids();
+            history->Record(Tr("Line Width"), [&]() {
+                for (auto& e : selection->Elements()) {
+                    if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
+                    ArtLineGallery::SetWidth(*e->Style.Stroke, v);   // its dashes keep their proportions
+                }
+            }, merge);
+            Reselect(ids);
+        });
+    };
+    auto dashes = [this, &o]() {
+        AddPictureDropdown(*linePanel, "ac-ln-dash", Tr("Style"), ArtLineGallery::DashNames(), ArtOptionPreviews::Dashes(), o.lineDash,
+                           [this, &o](int i) { o.lineDash = i; ApplyLineGallery(Tr("Line Style")); });
+    };
+    // Columns: the width over the style (with the Selector), the two ends,
+    // the profile over the brush (with a drawing tool: the style over the
+    // profile, the brush over the arrow size).
+    if (!toolHasWidth) { width(); dashes(); }
+    AddPictureDropdown(*linePanel, "ac-ln-start", Tr("Start"), ArtLineGallery::ArrowheadNames(), ArtOptionPreviews::Arrowheads(true),
+                       o.lineStartArrow, [this, &o](int i) { o.lineStartArrow = i; ApplyLineGallery(Tr("Start Arrowhead")); });
+    AddPictureDropdown(*linePanel, "ac-ln-end", Tr("End"), ArtLineGallery::ArrowheadNames(), ArtOptionPreviews::Arrowheads(false),
+                       o.lineEndArrow, [this, &o](int i) { o.lineEndArrow = i; ApplyLineGallery(Tr("End Arrowhead")); });
+    if (toolHasWidth) dashes();
+    AddPictureDropdown(*linePanel, "ac-ln-profile", Tr("Profile"), ArtLineGallery::ProfileNames(), ArtOptionPreviews::Profiles(),
+                       o.lineProfile, [this, &o](int i) { o.lineProfile = i; ApplyLineGallery(Tr("Width Profile")); });
+    AddPictureDropdown(*linePanel, "ac-ln-brush", Tr("Brush"), ArtLineGallery::BrushNames(), ArtOptionPreviews::Brushes(),
+                       o.lineBrush, [this, &o](int i) { o.lineBrush = i; ApplyLineGallery(Tr("Brush")); });
     AddSliderRow(*linePanel, "ac-ln-arrow", Tr("Arrow size"), 0.5f, 4.0f, o.lineArrowScale, 0.25f, false,
                  [this, &o](float v) { o.lineArrowScale = v; ApplyLineGallery(Tr("Arrowhead Size")); });
-    AddDropdown(*linePanel, "ac-ln-profile", Tr("Profile"), ArtLineGallery::ProfileNames(), o.lineProfile,
-                [this, &o](int i) { o.lineProfile = i; ApplyLineGallery(Tr("Width Profile")); });
-    AddDropdown(*linePanel, "ac-ln-brush", Tr("Brush"), ArtLineGallery::BrushNames(), o.lineBrush,
-                [this, &o](int i) { o.lineBrush = i; ApplyLineGallery(Tr("Brush")); });
-    rightPanel->RequestRedraw();
+    RelayoutOptionBar(false);
 }
 
 // Every line width field and its preview: the width, the zoom and the line
@@ -4111,29 +4267,33 @@ void ArtCreatorWindow::BuildIconPanel() {
         if (!row->GetChildren().empty())
             iconSizeBox = std::dynamic_pointer_cast<UltraCanvasDropdown>(row->GetChildren().back());
 
-    // grid, snapping, marks: one row
-    auto toggles = std::make_shared<UltraCanvasContainer>("ac-icon-toggles", 0, 0, 0, 24);
-    toggles->layout.SetFlexRow().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    // grid, snapping, marks: one row where the three fit, and onto a second
+    // line where they do not. Each box is as wide as its own text: at widths
+    // fixed for the English words, the German ones were cut off ("Raste",
+    // "Ausric", "Weiche mar").
+    auto toggles = std::make_shared<UltraCanvasContainer>("ac-icon-toggles", 0, 0, 0, 0);
+    toggles->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(4)
+                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     toggles->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto toggle = [&](const std::string& id, const std::string& label, float width, bool on,
+    auto toggle = [&](const std::string& id, const std::string& label, bool on,
                       const std::string& tip, std::function<void(bool)> changed) {
-        auto cb = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, width, 24, label);
+        auto cb = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 0, 24, label);
         cb->SetChecked(on);
         cb->SetTooltip(tip);
         cb->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         cb->onStateChanged = [changed](CheckedState, CheckedState n) { changed(n == CheckedState::Checked); };
         toggles->AddChild(cb);
     };
-    toggle("ac-icon-grid", Tr("Grid"), 62, iconGrid, Tr("Show the icon's pixel grid on the page"), [this](bool on) {
+    toggle("ac-icon-grid", Tr("Grid"), iconGrid, Tr("Show the icon's pixel grid on the page"), [this](bool on) {
         iconGrid = on;
         VectorGridSpec g = canvas->GetGrid();
         g.visible = on;
         canvas->SetGrid(g);
     });
-    toggle("ac-icon-snap", Tr("Snap"), 64, iconSnap,
+    toggle("ac-icon-snap", Tr("Snap"), iconSnap,
            Tr("Snap the pointer to the pixel grid: lines an odd number of pixels wide to pixel centres, "
               "the rest to pixel edges"), [this](bool on) { iconSnap = on; });
-    toggle("ac-icon-soft", Tr("Mark soft"), 110, iconMarkSoft,
+    toggle("ac-icon-soft", Tr("Mark soft"), iconMarkSoft,
            Tr("Mark the pixels the drawing only partly covers, on the page"), [this](bool on) { iconMarkSoft = on; canvas->Refresh(); });
     iconPanel->AddChild(toggles);
     AddButtonRow(*iconPanel, "ac-icon-snapnow", {{Tr("Snap to Pixels"), [this]() { CmdSnapToPixels(); }}});

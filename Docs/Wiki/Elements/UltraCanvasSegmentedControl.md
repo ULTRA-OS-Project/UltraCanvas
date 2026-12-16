@@ -175,6 +175,7 @@ Methods: `HasIcon`, `HasText`
 | `animationDuration` | `double animationDuration = 0.15f` |  |
 | `iconSize` | `int iconSize = 16` | Icons |
 | `iconAsMask` | `bool iconAsMask = false` | Draw each icon as a mask in its segment's text colour (white on the selected segment, grey when disabled), for one-colour line icons; false draws the icon's own colours. |
+| `iconAbove` | `bool iconAbove = false` | A segment's icon above its caption instead of beside it, the two centred across the segment (iconSpacing is then the gap between them, and the control as tall as both): a choice shown as a small picture with its name under it. A segment with only an icon or only a caption is drawn as ever. |
 
 Methods: `FromTheme`, `Default`, `Modern`, `Flat`, `Bar`
 
