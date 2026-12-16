@@ -1,3 +1,58 @@
+#### 2026-12-16 *0.9.708*
+- **WebAssembly builds read Xara drawings.** The XAR plugin is no longer
+  compiled out under Emscripten: it is a static library on zlib alone, and
+  the Vector plugin's `.xar` / `.web` reader. ArtCreator in a browser saved
+  a drawing as `.xar`, the first type it offers, and could not open it
+  again ("No reader for this file type"); it opens there now, as on the
+  desktop.
+- **A plugin's save-only type is of the plugin's family.** The format
+  inventory filed a type a graphics plugin writes but nothing reads under
+  what the format detector made of its extension, and the detector knows
+  neither EPS's `.epsf` nor Xara's `.web` - so where no EPS or XAR reader
+  had listed them first (the browser, Android), the Vector plugin's
+  `.epsf` and `.web` were Bitmap types. `AddImageSaveTypes` offered them,
+  and UltraPaint in a browser proposed `untitled.png.epsf`. An extension
+  the detector does not know now takes the family of the plugin's other
+  types (Vector here). `FileLoaderTypeListsTest` holds a drawing plugin's
+  unknown save-only type out of the image types.
+- **The UltraCanvas runtime for browsers comes threaded, with libvips.**
+  `ULTRACANVAS_WASM_DYNAMIC=ON` no longer requires
+  `ULTRACANVAS_WASM_THREADS=OFF`: against a sysroot built
+  `WASM_THREADS=1 WASM_PIC=1` the runtime is linked `-pthread` with libvips,
+  and its apps with it (`ultracanvas_wasm_app`). It runs in a
+  cross-origin-isolated page alone, so the single-threaded runtime stays
+  for hosts that send no isolation headers (and for the UltraStore web
+  store).
+  - The runtime is linked `-sCROSS_ORIGIN=1`, so its workers start from the
+    extension's address too, and stubs the gio functions libvips brings in
+    that glib's browser build lacks (`g_app_info_*_impl`,
+    `g_unix_fd_message_*`, `g_unix_input_stream_new`).
+  - The loader reads `data-runtime-threads`, which the build writes into
+    the pages: an app for the threaded runtime takes an extension's runtime
+    only when it is the threaded one too, and on a page that is not
+    cross-origin isolated it names the two headers the site must send. The
+    extension says which runtime it carries
+    (`data-ultracanvas-runtime-threads`).
+  - The WebAssembly workflow builds it as the `dynamic-threads` variant
+    (`ultracanvas-runtime-dynamic-threads`, with `serve.py`). Its runtime
+    test serves the pages with the isolation headers, checks that a page
+    without them says what it needs, and saves a PNG from UltraPaint.
+- **Press and hold opens a context menu on a phone or tablet.** A finger that
+  rests on one spot for half a second now gets what a right click gets there,
+  on iOS and Android alike: the element under it is sent a right press, so a
+  list's row menu, a button's menu or a text field's menu opens. Lifting the
+  finger then clicks nothing, neither what was held nor the menu item under
+  the finger. Where nothing has a menu, the press goes on and its release
+  clicks as before. A tap, a finger that moves off the spot and a mouse's long
+  press open no menu. Until now no context menu could be reached by touch at
+  all. `Tests/TouchHoldTest.cpp` checks it.
+- **`UltraIM_HasProvider(id)`: whether a provider is registered, asking it
+  nothing.** `UltraIM_GetProviderInfo` describes a provider in full, and its
+  `hasStoredSession` has the provider read its vault - about 70 ms a
+  network, which a menu of networks built at a click paid for each one.
+  Together with `UltraIM_GetConnectionState` it answers "there, and
+  connected?" at once.
+
 #### 2026-12-16 *0.9.707*
 - **Charts: the title, the axis labels and the value labels follow the
   theme's text size.** `UltraCanvasChartElementBase` drew its title at a

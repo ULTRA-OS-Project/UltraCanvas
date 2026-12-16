@@ -1,3 +1,8 @@
+#### 2026-12-16 *0.8.34*
+- **In a browser, a drawing saved as `.xar` opens again.** The browser
+  builds - the page and the app on the UltraCanvas runtime - read Xara
+  drawings, as the desktop does: the XAR plugin's reader is in them now.
+
 #### 2026-12-16 *0.8.33*
 - **The option bar's new texts are translated** in the 28 languages that
   lacked them: the Crop, Rotate and Scale tooltips, the rotation handle's
