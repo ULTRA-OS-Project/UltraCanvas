@@ -693,7 +693,20 @@ run in CI:
   placeholder `{0}` present in the source and missing in a translation is
   an error; a plural entry has every category its language's rule needs.
   Like `check_locale_numbers.py` it has a baseline for what it finds on
-  day one and only lets that shrink.
+  day one and only lets that shrink. With `--base <ref>`, as CI runs it
+  on a pull request (added 2026-12-15), a text the branch adds to any
+  other set - an application's or a base set - fails as well when a
+  language can show no translation for it, neither from the set nor from
+  the sets below it; what was missing before the branch is counted in a
+  note per set, not held against it.
+- **`locale_gaps.py`** - what each language lacks and the way to fill it
+  in: `list` counts per set (`--keys` names them), `export <folder>`
+  writes one work list per language (`{set: {key: English}}`), `check`
+  holds a translated list to the catalogue's rules (placeholders, the
+  language's plural forms each with `{n}`, a kept `...`, no copied
+  `context|`), `merge` adds the entries, sorted as the catalogues are,
+  and creates a catalogue that did not exist. A regional variant gets no
+  list of its own: it lacks only what its parent lacks.
 - **`wrap_ui_strings.py`** - the migration tool, run once per file by the
   person migrating it: wraps the literal in the text-taking parameter of
   each known entry point (the table below) in `Tr(...)`, leaves every

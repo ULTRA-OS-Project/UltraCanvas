@@ -736,7 +736,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}。まだアドレス帳にありません。",
   "{0}. {1}": "{0}。{1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: アプリパスワードを入力してください(Yahoo アカウント > アカウントのセキュリティ > アプリパスワードを生成)。",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "other": "ダウンロード {n} 件がまだ実行中です。それでも終了しますか?"
   },

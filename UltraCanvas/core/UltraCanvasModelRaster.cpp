@@ -8,12 +8,14 @@
 // posed still (perspective, matching the GL viewer exactly) differ in nothing
 // but their camera.
 //
+// Version: 2.0.1 - its error messages, which the Import 3D model dialog shows, through Tr
 // Version: 2.0.0
 // Last Modified: 2026-09-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModelRaster.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraCanvasModelPreview.h"
 
@@ -296,12 +298,12 @@ std::vector<std::string> GetModelRasterExtensions() {
 ModelSourceInfo InspectModelFile(const std::string& path) {
     ModelSourceInfo info;
     if (!IsModelGraphicsPath(path)) {
-        info.error = "No 3D reader in this build handles ." + LowerExtOf(path);
+        info.error = TrF("No 3D reader in this build handles .{0}", LowerExtOf(path));
         return info;
     }
     Mesh3D mesh;
     if (!LoadModelPreviewMesh(path, mesh)) {
-        info.error = "Could not read any geometry from " + path;
+        info.error = TrF("Could not read any geometry from {0}", path);
         return info;
     }
     if (!mesh.bounds.IsValid()) mesh.ComputeBounds();
@@ -318,30 +320,30 @@ std::shared_ptr<UCRasterLayer> RasterizeMesh(const Mesh3D& mesh,
     error.clear();
     const int w = options.width, h = options.height;
     if (w <= 0 || h <= 0) {
-        error = "The raster size must be at least 1 x 1 pixel";
+        error = Tr("The raster size must be at least 1 x 1 pixel");
         return nullptr;
     }
     const size_t pixels = static_cast<size_t>(w) * static_cast<size_t>(h);
     if (options.maxPixels > 0 && pixels > options.maxPixels) {
-        error = "The requested raster size (" + std::to_string(w) + " x " + std::to_string(h) +
-                ") is larger than this rasterization allows";
+        error = TrF("The requested raster size ({0} x {1}) is larger than this rasterization allows", w, h);
         return nullptr;
     }
     if (mesh.TriangleCount() > kModelPreviewTriangleCap) {
-        error = "The model has " + std::to_string(mesh.TriangleCount()) +
-                " triangles, more than this renderer draws";
+        error = TrN("The model has {n} triangle, more than this renderer draws",
+                    "The model has {n} triangles, more than this renderer draws",
+                    static_cast<long long>(mesh.TriangleCount()));
         return nullptr;
     }
 
     auto pixmap = RenderMeshPixmap(mesh, w, h, options.pose, options.modelColor, 1.0f);
     if (!pixmap) {
-        error = "The model holds no drawable geometry";
+        error = Tr("The model holds no drawable geometry");
         return nullptr;
     }
 
     auto layer = std::make_shared<UCRasterLayer>(w, h, options.background, mesh.name);
     if (!layer->IsValid()) {
-        error = "Could not allocate the raster layer";
+        error = Tr("Could not allocate the raster layer");
         return nullptr;
     }
 
@@ -350,7 +352,7 @@ std::shared_ptr<UCRasterLayer> RasterizeMesh(const Mesh3D& mesh,
     // copied straight over the background.
     const uint32_t* src = pixmap->GetPixelData();
     if (!src) {
-        error = "The rendered model exposed no pixels";
+        error = Tr("The rendered model exposed no pixels");
         return nullptr;
     }
     const int pw = std::min(w, pixmap->GetRawWidth());
@@ -376,12 +378,12 @@ std::shared_ptr<UCRasterLayer> RasterizeModelFile(const std::string& path,
                                                   std::string& error) {
     error.clear();
     if (!IsModelGraphicsPath(path)) {
-        error = "No 3D reader in this build handles ." + LowerExtOf(path);
+        error = TrF("No 3D reader in this build handles .{0}", LowerExtOf(path));
         return nullptr;
     }
     Mesh3D mesh;
     if (!LoadModelPreviewMesh(path, mesh)) {
-        error = "Could not read any geometry from " + path;
+        error = TrF("Could not read any geometry from {0}", path);
         return nullptr;
     }
     if (mesh.name.empty()) mesh.name = StemOf(path);

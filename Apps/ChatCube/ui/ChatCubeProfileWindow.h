@@ -32,15 +32,22 @@
 //
 // The picture (where the network takes one: ChatCube Direct) is chosen and
 // placed with the framework's UltraCanvasProfilePictureEditor, kept under
-// the 32 KiB a sealed body carries, and goes with Save profile: to every
-// contact, end to end. The name goes to the contacts; the e-mail and the phone number into the
+// the 32 KiB a sealed body carries, and is saved as soon as it is chosen
+// (or removed), as the messengers do: to every contact, end to end. *Save
+// profile* is for the fields under it. The name goes to the contacts; the e-mail and the phone number into the
 // identity's key vault and to the relay, for the owner alone (UltraIM's
 // account profile). The protection is UltraIM's sign-in protection: the
 // identity's vault behind a password, and/or the code of an authenticator
 // app - UltraAuthenticator scans the QR code from this screen, any other
 // authenticator from a phone. Changing it asks for what protects it now.
 //
-// Version: 0.1.4 - FitToWidth: a narrow window (a phone) has everything as wide as it has room for
+// Version: 0.1.7 - FitToWidth: a narrow window (a phone) has everything as wide as it has room for
+// Version: 0.1.6 - ConnectionChanged: what the relay says (confirmed, recovery) read again when it is back;
+//                  while it cannot be reached the window says so instead of "offers no recovery"
+// Version: 0.1.5 - the picture is saved as soon as it is chosen or removed (SavePicture), not with Save
+//                  profile: chosen, it looked set while the main window and the contacts had none
+// Version: 0.1.4 - a save the relay refused or could not be reached for: the picture, stored all the same,
+//                  is told to the main window and shown as saved (PictureAfterFailedSave)
 // Version: 0.1.3 - the profile picture (where the network takes one): chosen, placed, sent with Save profile
 // Version: 0.1.2 - the e-mail address confirmed by the link e-mailed to it; recovery by an e-mailed link
 // Version: 0.1.1 - confirming the e-mail and phone with the relay's codes; account recovery on or off
@@ -82,6 +89,10 @@ public:
     void Show(UltraCanvas::UltraCanvasWindowBase* host, UltraIMSignInProtection preset,
               const std::string& currentPassword);
     void Close();
+    // The network's connection came or went (the main window tells): an open
+    // window asks again what the relay says - which addresses are confirmed,
+    // whether it offers recovery - without touching what is being typed.
+    void ConnectionChanged();
 
     // After a save: what was saved, for the main window's status line and header.
     std::function<void(const std::string& text)> onSaved;
@@ -94,6 +105,10 @@ private:
     void FitToWidth(int width);
     void Load();
     void SaveProfile();
+    // The picture just chosen (or removed) saved at once, with the name,
+    // e-mail and phone the account has now - what is typed in the fields
+    // waits for Save profile.
+    void SavePicture();
     // The fields the chosen protection needs, and the current one's proofs.
     void UpdateProtectionForm();
     // A new authenticator secret, shown as a QR code (and its key).
@@ -101,6 +116,14 @@ private:
     void SaveProtection();
     // The profile again from the provider: what is confirmed, and recovery.
     void Refresh();
+    // The provider's own copy of the picture in place of the one staged for
+    // a save that went through.
+    void ShowStoredPicture(const UltraIMAccountProfile& stored);
+    // A save that came back with an error after a picture was handed over:
+    // the network keeps the picture before it asks its server about the
+    // rest, so it may be stored and on its way all the same. Asked, and when
+    // it is: shown as saved here and told to the main window.
+    void PictureAfterFailedSave(const std::string& error, bool pictureAlone = false);
     void UpdateVerification();
     void Confirm(UltraIMContactChannel channel);
     void SendAgain(UltraIMContactChannel channel);

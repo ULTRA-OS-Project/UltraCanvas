@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.29.0 - toolOrder, toolUses: the organiser's tools ordered by how often they are used
 // Version: 0.28.0 - DesktopWidget::x, y, width, height: a widget card moved and sized by hand
 // Version: 0.27.0 - the Apps window: hiddenApps, addedApps, appStartOptions
 // Version: 0.26.0 - appsCardStyle, appsCardHeadingSize: the cards' look
@@ -281,6 +282,36 @@ struct DesktopSettings {
     // Whether a window of `appClass` (WM_CLASS, or the program's name on
     // Windows) belongs to one of those tool applications.
     static bool IsToolApplication(const std::string& appClass);
+    // How the organiser's tools (the Sticker board, the notes, the widgets,
+    // the clipboard, Snip, UltraToDo) are ordered: "use" (the default) the
+    // most used first, as toolUses keeps them; "fixed" in their usual order.
+    // Chosen in UOS-Settings and on the desktop's right-click menu.
+    std::string toolOrder = "use";
+    static bool IsToolOrder(const std::string& order);
+    // How often each tool's button was used, by the button's id
+    // ("clipboard", "todo"), in the order the organiser shows them when
+    // toolOrder is "use". Counted in either order, so switching to "use"
+    // has something to go by. An id this desktop does not know is kept,
+    // for a newer desktop.
+    struct ToolUse {
+        std::string id;
+        int uses = 0;
+    };
+    std::vector<ToolUse> toolUses;
+    // Every count is halved once they add up to more than this, so the
+    // order follows what is used now more than what was used months ago.
+    static constexpr int kToolUsesHalved = 1000;
+    // One use of the tool `id`, one of `tools` (the organiser's tools in
+    // their usual order; those toolUses does not have yet join it first, at
+    // no uses, in that order). It moves up past the tool above it only once
+    // it has been used clearly more often: more than that tool's count plus
+    // a tenth of it (at least one more), so two tools used about as often
+    // do not change places at every click.
+    void NoteToolUsed(const std::string& id, const std::vector<std::string>& tools);
+    // The organiser's order of `tools` (their ids in the usual order):
+    // as given when toolOrder is "fixed"; else the ones toolUses has in its
+    // order, then the others in the usual order.
+    std::vector<std::string> OrderTools(const std::vector<std::string>& tools) const;
     // The info panel's icons switched off, by InfoItem::id; the others show.
     // An id the desktop does not know is kept, for a newer desktop.
     std::vector<std::string> hiddenInfoItems;

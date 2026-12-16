@@ -13,6 +13,7 @@
 //   * SidesHorizontal - [dec] field [inc] with buttons flanking the field
 //   * FieldOnly      - the field alone; the arrow keys and the wheel still step
 //
+// Version: 1.9.1 - SpinnerVisualStyle::glyphSize is the glyph's extent at a 12-size text and follows the text size
 // Version: 1.9.0 - SetFontSize: a size set by hand, kept when the theme changes
 // Version: 1.8.0 - a Decimal value in the person's language: "2,5" in German, shown, typed (the "." and
 //                  "," keys both put the decimal point in) and read back
@@ -24,7 +25,7 @@
 //                  released, the wheel at rest), not on every step
 // Version: 1.3.0 - SetSnapToStep: a Decimal value off the step grid
 // Version: 1.2.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -88,7 +89,10 @@ namespace UltraCanvas {
         float buttonThickness = 18.0f;   // width of the button column / side buttons
         float borderWidth     = 1.0f;
         float cornerRadius     = 3.0f;
-        float glyphSize        = 8.0f;   // nominal glyph extent in px
+        // The glyph's extent in px at a 12-size text; it is drawn in
+        // proportion to the field's text size (6 px at 9, 8 px at 12), in
+        // whole pixels and inside its button.
+        float glyphSize        = 8.0f;
         float textPaddingH     = 6.0f;   // horizontal padding inside the value field
 
         SpinnerButtonGlyph glyph = SpinnerButtonGlyph::Triangle;

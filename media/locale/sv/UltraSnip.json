@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Det går inte att spela in en video: {0}",
   "After a snip": "Efter ett skärmklipp",
   "All screens together: {0} × {1} px (key A or Enter)": "Alla skärmar tillsammans: {0} × {1} px (tangent A eller Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Ett annat program håller Print Screen-tangenten, så den gör fortfarande det som programmet säger - oftast skrivbordets eller fönsterhanterarens egen kortkommando för skärmbilder. Ta bort Print från programmets kortkommandon och klicka sedan på Försök igen.",
   "Another type:": "Annan typ:",
   "Behaviour": "Beteende",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Beteende - om fönstret visas efter ett skärmklipp som tagits från skrivbordet.",

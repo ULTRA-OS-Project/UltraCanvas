@@ -51,6 +51,9 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.73.1 - a file operation's window says what it does in whole translated sentences
+//                  (FileOperationCaption by its verb; the trash's name per platform); the
+//                  "Open with" chooser's All files through Tr
 // Version: 1.73.0 - every file question in the delete question's look (BuildOperationHead,
 //                  BuildOperationFigures): the paste and delete problems, the name-taken
 //                  questions, extract, Run or open, the own-folder refusal, the summary; the
@@ -236,7 +239,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -7522,7 +7525,7 @@ namespace UltraCanvas {
             pendingPaste->skipFailedForAll = true;   // listed in the summary
         // The work runs on the file-operation worker; the window over it opens
         // only if the paste is still going two seconds from now.
-        const std::string verb = cut ? "Moving" : "Copying";
+        const FileOperationVerb verb = cut ? FileOperationVerb::Moving : FileOperationVerb::Copying;
         std::string target = PathToUtf8(PathFromUtf8(pendingPaste->folder).filename());
         if (target.empty()) target = pendingPaste->folder;   // a drive root
         const std::string firstName = PathToUtf8(PathFromUtf8(pendingPaste->sources.front()).filename());
@@ -8725,10 +8728,18 @@ namespace UltraCanvas {
             pendingDelete->skipFailedForAll = true;   // listed in the summary
         // The removals run on the file-operation worker; the window over them
         // opens only if the delete is still going two seconds from now.
-        const std::string verb = pendingDelete->toTrash
-                ? "Moving to the " + TrashDisplayName() : std::string("Deleting");
-        BeginFileOperation(pendingDelete->toTrash ? TrF("Moving to the {0}", TrashDisplayName())
-                                                  : Tr("Deleting"),
+        const FileOperationVerb verb = pendingDelete->toTrash ? FileOperationVerb::MovingToTrash
+                                                              : FileOperationVerb::Deleting;
+        // Whole sentences per platform: the trash's name passed in through a
+        // placeholder stayed English in every language
+#if defined(_WIN32) || defined(_WIN64)
+        const std::string toTrashTitle = Tr("Moving to the Recycle Bin");
+        const std::string trashName = Tr("Recycle Bin");
+#else
+        const std::string toTrashTitle = Tr("Moving to the Trash");
+        const std::string trashName = Tr("Trash");
+#endif
+        BeginFileOperation(pendingDelete->toTrash ? toTrashTitle : Tr("Deleting"),
                 FileOperationCaption(verb, pendingDelete->victims.size(),
                         pendingDelete->victims.empty()
                                 ? std::string()
@@ -8739,7 +8750,7 @@ namespace UltraCanvas {
             const size_t n = pendingDelete->victims.size();
             fileOp->routeFrom = n == 1 ? pendingDelete->victims.front().name
                                        : TrN("{n} item", "{n} items", static_cast<long long>(n));
-            fileOp->routeTo = pendingDelete->toTrash ? TrashDisplayName() : std::string();
+            fileOp->routeTo = pendingDelete->toTrash ? trashName : std::string();
             fileOp->countsBytes = false;
             if (pendingDelete->toTrash) {
                 // One move per selected entry, whatever it holds: their number
@@ -10509,14 +10520,34 @@ namespace UltraCanvas {
     }
 
     std::string UltraCanvasFilerWidget::FileOperationCaption(
-            const std::string& verb, size_t itemCount,
+            FileOperationVerb verb, size_t itemCount,
             const std::string& firstName, const std::string& target) {
-        std::string caption = verb + " ";
-        caption += (itemCount == 1 && !firstName.empty())
-                ? "\"" + firstName + "\""
-                : std::to_string(itemCount) + " items";
-        if (!target.empty()) caption += " to \"" + target + "\"";
-        return caption;
+        // Whole sentences, so a language puts its words in its own order: one
+        // entry by its name, several by their number in the plural form
+        const bool one = itemCount == 1 && !firstName.empty();
+        const long long n = static_cast<long long>(itemCount);
+        switch (verb) {
+            case FileOperationVerb::Copying:
+                return one ? TrF("Copying \"{0}\" to \"{1}\"", firstName, target)
+                           : LocalisationDetail::Substitute(TrN("Copying {n} item to \"{0}\"",
+                                                                "Copying {n} items to \"{0}\"", n), {target});
+            case FileOperationVerb::Moving:
+                return one ? TrF("Moving \"{0}\" to \"{1}\"", firstName, target)
+                           : LocalisationDetail::Substitute(TrN("Moving {n} item to \"{0}\"",
+                                                                "Moving {n} items to \"{0}\"", n), {target});
+            case FileOperationVerb::MovingToTrash:
+#if defined(_WIN32) || defined(_WIN64)
+                return one ? TrF("Moving \"{0}\" to the Recycle Bin", firstName)
+                           : TrN("Moving {n} item to the Recycle Bin", "Moving {n} items to the Recycle Bin", n);
+#else
+                return one ? TrF("Moving \"{0}\" to the Trash", firstName)
+                           : TrN("Moving {n} item to the Trash", "Moving {n} items to the Trash", n);
+#endif
+            case FileOperationVerb::Deleting:
+                return one ? TrF("Deleting \"{0}\"", firstName)
+                           : TrN("Deleting {n} item", "Deleting {n} items", n);
+        }
+        return std::string();
     }
 
     void UltraCanvasFilerWidget::BeginFileOperation(const std::string& title,
@@ -12202,7 +12233,7 @@ namespace UltraCanvas {
         // just be the same list under another name.
         const bool showsEverything =
                 filter.extensions.size() == 1 && filter.extensions.front() == "*";
-        if (!showsEverything) opts.AddFilter("All files", "*");
+        if (!showsEverything) opts.AddFilter(Tr("All files"), "*");
 
         // The dialog outlives this call; the widget may not (a tab closed
         // while it is open), so the result is delivered through a weak ref.

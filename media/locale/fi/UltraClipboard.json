@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Mitään ei ole vielä kopioitu: kopioimasi näkyy tässä",
   "Nothing found for “{0}”": "Haulla ”{0}” ei löytynyt mitään",
   "Opened in UltraPaint: copy the result to add it here": "Avattu UltraPaintissa: kopioi tulos lisätäksesi sen tänne",
-  "Pinned": "Kiinnitetty",
   "pinned entries never expire": "kiinnitetyt merkinnät eivät vanhene",
   "Pinned: kept whatever the limits say": "Kiinnitetty: säilytetään rajoista riippumatta",
   "Plain text": "Pelkkä teksti",
@@ -68,6 +67,7 @@
     "one": "Poistetaanko {n} kiinnittämätön merkintä leikepöydän historiasta?",
     "other": "Poistetaanko {n} kiinnittämätöntä merkintää leikepöydän historiasta?"
   },
+  "Report a problem": "Ilmoita ongelmasta",
   "Right of the item text": "Kohteen tekstin oikealla puolella",
   "Save and copy": "Tallenna ja kopioi",
   "Save as…": "Tallenna nimellä…",
@@ -112,6 +112,7 @@
   "Title Case": "Joka Sana Isolla",
   "Titles, texts and copies are encrypted (XChaCha20-Poly1305) with a key kept at {0}, apart from the history in {1}. That protects a copy of the history folder and a backup of it. A program running as you can read the clipboard itself. Copies that password managers mark as secret are never recorded.": "Otsikot, tekstit ja kopiot salataan (XChaCha20-Poly1305) avaimella, joka säilytetään kohteessa {0}, erillään kohteessa {1} olevasta historiasta. Se suojaa historiakansion kopiota ja sen varmuuskopiota. Sinuna ajettava ohjelma voi lukea leikepöydän itse. Kopioita, jotka salasanahallinnat merkitsevät salaisiksi, ei koskaan tallenneta.",
   "Trim": "Trimmaa",
+  "UltraFeedback could not be started.": "UltraFeedbackia ei voitu käynnistää.",
   "UltraPaint could not be started: {0}": "UltraPaintia ei voitu käynnistää: {0}",
   "Undo  Ctrl+Z": "Kumoa  Ctrl+Z",
   "Unpinned": "Kiinnitys poistettu",
@@ -120,10 +121,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Mitä leikepöydän historia säilyttää ja kuinka kauan. Kiinnitetyt merkinnät säilytetään rajoista riippumatta.",
   "{0} file": "{0}-tiedosto",
   "{0} GB": "{0} Gt",
-  "{n} entry": {
-    "one": "{n} merkintä",
-    "other": "{n} merkintää"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} samanniminen tiedosto on jo kansiossa {0}. Korvataanko se?",
     "other": "{n} samannimistä tiedostoa on jo kansiossa {0}. Korvataanko ne?"

@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "Nu se poate înregistra un videoclip: {0}",
   "After a snip": "După o captură",
   "All screens together: {0} × {1} px (key A or Enter)": "Toate ecranele împreună: {0} × {1} px (tasta A sau Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Un alt program ține tasta Print Screen, așa că ea face în continuare ce spune acel program - de obicei scurtătura de captură de ecran a desktopului sau a managerului de ferestre. Scoateți Print din scurtăturile de tastatură ale acelui program, apoi faceți clic pe Încearcă din nou.",
   "Another type:": "Alt tip:",
   "Behaviour": "Comportament",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Comportament - dacă fereastra apare după o captură făcută de pe desktop.",

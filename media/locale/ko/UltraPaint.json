@@ -37,7 +37,6 @@
   "Anti-aliased edge": "앤티 앨리어싱 가장자리",
   "Arrow": "화살표",
   "Auto Contrast": "자동 대비",
-  "Background:": "배경:",
   "Bicubic": "쌍입방",
   "Bilinear (soft)": "쌍선형 (부드럽게)",
   "Bitmap editor built on the UltraCanvas framework.": "UltraCanvas 프레임워크로 만든 비트맵 편집기입니다.",
@@ -196,7 +195,6 @@
   "Move Text": "텍스트 이동",
   "Move: {0}, {1}": "이동: {0}, {1}",
   "Multiply": "곱하기",
-  "Name:": "이름:",
   "Nearest (hard pixels)": "최근접 이웃 (선명한 픽셀)",
   "New Image": "새 이미지",
   "New image (Ctrl+N)": "새 이미지 (Ctrl+N)",
@@ -278,6 +276,7 @@
   "Remove colour fringe from soft edges": "부드러운 가장자리의 색 번짐 제거",
   "Remove Protection": "보호 해제",
   "Rendered by {0}": "{0}(으)로 렌더링됨",
+  "Report a problem": "문제 신고",
   "Resampling:": "리샘플링:",
   "Sample": "샘플 크기",
   "Sample merged": "모든 레이어 샘플링",
@@ -360,6 +359,7 @@
   "Type a password.": "암호를 입력하세요.",
   "Type the password.": "암호를 입력하세요.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "새 텍스트 입력 중: Escape, Ctrl+Enter 또는 바깥쪽 클릭으로 완료, Ctrl+Z로 입력 취소",
+  "UltraFeedback could not be started.": "UltraFeedback을 시작할 수 없습니다.",
   "UltraPaint - Fatal Error": "UltraPaint - 치명적 오류",
   "UltraPaint - Settings": "UltraPaint - 설정",
   "UltraPaint cannot open {0}": "UltraPaint에서 {0}을(를) 열 수 없습니다",
@@ -385,7 +385,6 @@
   "{0} could not be applied": "{0}을(를) 적용할 수 없습니다",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "other": "레이어 {n}개"
   }

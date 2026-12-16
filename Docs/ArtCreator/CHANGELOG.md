@@ -1,3 +1,152 @@
+#### 2026-12-16 *0.8.32*
+- **The speech bubble, spiral and wave options and 50 other texts are
+  translated** in all 30 languages; they were English in every one. Drafted
+  per language and read a second time by an independent reader, who looked
+  the tail kinds up in the source (*Swept*: curved along one edge to a
+  sharp point; *Flush*: one edge running straight on from the body).
+
+#### 2026-12-16 *0.8.31*
+- **Scrollbars on the drawing**: zoomed in until the page no longer fits the
+  window, the drawing shows a scrollbar along the bottom and one down the
+  right, to see where the view is on the page and to move it - drag the
+  thumb, click the track, or turn the wheel over a bar. They go again once
+  the whole page is in view (the framework's vector canvas, see
+  `Docs/UltraCanvas/CHANGELOG.md`: "The vector canvas has scrollbars").
+- **Crop is the Selector's middle set of handles**: a click on the selected
+  object steps to the next handles - Scale, then Crop where it is a picture,
+  then Rotate, and round again. Until now a second click went from Scale to
+  Rotate, and cropping was a tool of its own, reached from the palette or by
+  a double click.
+  - The handles switch in the option bar is three icons - Scale | Crop |
+    Rotate, each with its tooltip - no wider than the two words it was. Crop
+    is greyed unless one picture is selected.
+  - While cropping, the same switch stands in the bar, so Scale and Rotate
+    are one click back; *Show whole picture* is under it.
+  - The crop handles are crop marks - a heavy angle at each corner of the
+    frame and a bar on the middle of each side - not the squares of Scale,
+    so the frame says what a drag does.
+  - The Bitmap menu's Crop item has a 16 px drawing of its own.
+- **Icon mode: the Icon card's checkboxes are no longer cut off.** Grid, Snap
+  and Mark soft had widths fixed for the English words, so the German ones
+  read "Raste", "Ausric", "Weiche mar". Each box is now as wide as its text,
+  and the row goes onto a second line where the three do not fit.
+- The system's Save and Open windows now take ArtCreator's own look, the
+  export settings window is in the reader's language, and the number fields'
+  arrows are in proportion to the text on Windows: three framework changes,
+  described in the framework's changelog.
+- **The line gallery is tested**: what a line's style is made of - the
+  width profiles, the brushes, the dash patterns - and how a style is put
+  into a line and read back from one moved out of the window's code into a
+  header of its own (`ArtCreatorLineGallery.h`), where a test reaches it.
+  `ArtCreatorLineGalleryTest` holds it to this: every profile, brush and
+  dash style reads back as itself at any line width; the dashes keep their
+  proportions when the width changes; a dash pattern an imported drawing
+  brought is left alone; a line without arrowheads leaves the arrow size as
+  it was. Nothing changes in what is drawn.
+- **Sharper Mirror icons**: Mirror Horizontally and Mirror Vertically show
+  UltraPaint's flip icons in the menus - the two triangles a clear pixel
+  either side of a finely dashed axis, where the old drawing's four dashes
+  ran into them. The toolbar's 24 px pair is drawn the same way: the
+  triangles two pixels from a one-pixel dashed axis.
+- **Options show what they do**: in the option bar a choice is a picture of
+  its result wherever one tells it, and is named only where none does.
+  - **A line's lists are samples of the line**: each arrowhead on the end
+    of a line, each width profile as the line thinning or bulging (start
+    thick and go thin, and the others), each brush stamped along it. The
+    samples are rendered by the drawing's own renderer from what the choice
+    puts into the drawing, so the sample is the result; its name is the
+    row's tooltip.
+  - **Line style is new**: solid, dotted, dashed, dash-dot or long dashes,
+    picked from samples too. The dashes are measured in line widths, so a
+    line keeps its pattern's proportions when its width is changed; a dash
+    pattern an imported drawing brought, which is none of the five, is left
+    as it is.
+  - **A choice of a few is a switch of icons**: fill type, transparency
+    shape, shadow kind, wave form, polygon or star, spiral spacing and
+    direction, mould kind, the speech bubble's body and tail - each icon
+    named by its tooltip. They were lists of words.
+  - **A yes-or-no is an icon that stays pressed**: fill with the fill
+    colour, line with the line colour, fill a closed stroke, an oscillating
+    wave, an outer bevel - checkboxes with a sentence each before.
+  - **A bevel's profile** is a list of small bevelled slabs beside their
+    names; **a contour's and a blend's colours** are the colour runs
+    themselves.
+  - Most bars are narrower for it, so they scroll less often.
+  - Sliders, length fields and the transparency's mix stay as they were.
+- **New Drawing / Document Setup: Portrait and Landscape are a page upright
+  and a page on its side, each above its name.** The two choices of the
+  orientation switch carry a small drawing of the page over the word
+  (`opt-page-portrait.svg`, `opt-page-landscape.svg`, drawn in the text's
+  colour), so the row is taller than the others and the window a little
+  taller with it.
+- The window's unit and orientation switches keep the look's colours and
+  follow a change of look while the window is open. On Windows they were
+  white on the dark window: the framework fix is *Windows: controls built by
+  a program ignored the dark look* in the framework's changelog.
+- **A pasted or placed picture is sharp at every zoom**: a picture larger
+  than the page is fitted to it when pasted, and was then drawn from a copy
+  of that reduced size - soft as soon as the page was zoomed in, though the
+  drawing held the picture at its full quality all along. It is drawn from
+  its own pixels now (the framework's vector renderer, see
+  `Docs/UltraCanvas/CHANGELOG.md`: "A picture in a drawing was drawn from a
+  copy the size of its box").
+- **Export asks a bitmap type's size and settings.** ArtCreator uses the
+  system's save window, which has no Settings button, so a drawing exported
+  as PNG, JPEG, WebP ... was always written at the page's size at 96 DPI
+  with whatever settings were stored. Once the system's window has the name
+  of a bitmap type, FileLoader's settings window now follows: the size (the
+  page's to begin with, an icon's its own; a drawing is sharp at any) and
+  the format's settings - JPEG quality, PNG compression. Cancel there writes
+  nothing.
+- **An export is a copy.** Exporting to a type ArtCreator can also open -
+  the proposed PDF, an SVG - made that file the drawing's own: the tab took
+  its name and the next Save wrote the PDF again instead of the drawing.
+  The drawing now stays the file it was; the status bar says what was
+  exported.
+- **Export opens on the proposed name's type.** The name (`drawing.pdf`, an
+  icon's `.png`) was set after the types were added, so the type list began
+  with the alphabet's first vector type and not the one the name ends in.
+- **Open and Save As take their file types from FileLoader alone.** Save As
+  kept a list of its own (XAR, SVG, DXF, EMF, WMF) and Open two extra filters
+  (SVG, Xara) beside the one FileLoader fills: a writer added by a plugin was
+  not offered. Save As now lists every vector type this build writes, each
+  under FileLoader's name for it, the proposed name's type first.
+- **The tool palette's fold-out bars follow the dark look**: the bar of a
+  tool group - the zoom and hand tools, the shapes - stayed white under the
+  dark look, with its icons in white on it. It is dark there now (the
+  framework's tool group, see `Docs/UltraCanvas/CHANGELOG.md`: "A tool
+  group's fold-out bar was white under a dark look").
+- **The option bar shows the options of the tool in use**: the bar under the
+  toolbar - two rows high - now holds the options of the tool picked in the
+  palette on the left, and only that tool's. The *Tool Options* and *Line*
+  cards on the right are gone: that side is the colours and the layers (and
+  the Gradient card with the Fill tool).
+  - **Selector**: the selection's place, size, scale and angles as before,
+    then the handles switch (Scale | Rotate) over the rotation handle's
+    (Dial | Stem), arrange over distribute, and align across over align
+    down - all of which were on the right.
+  - **Pen, Freehand, Straight Line**: fill and line, the line width, and the
+    line's arrowheads, arrow size, profile and brush beside them.
+  - **Every other tool** - Shape Editor, Rectangle, Ellipse, Quick Shape,
+    Spiral, Wave, Speech Bubble, Crop, Fill, Transparency, Shadow, Feather,
+    Contour, Bevel, Blend, Mould - its own options in the bar. Zoom and Push
+    have none; the Text tool keeps its text bar there.
+  - With the Selector or the Shape Editor, a selected line's width,
+    arrowheads, profile and brush follow the tool's own options.
+  - Where the options are wider than the window, an arrow at each end of the
+    bar moves them along, and so does the wheel over the bar.
+  - The transform fields show with the Selector only; with another tool the
+    bar is that tool's.
+- **The Selector's bar in the dark look**: the aspect lock, the rotation and
+  shear marks beside their fields and the rotation centre's button are drawn
+  in the look's ink on a dark bar - they were dark grey drawings on dark
+  grey, and the two buttons kept a light button's colours. A lock that is on
+  is the accent, as a pressed option is. The light look is as it was.
+
+#### 2026-12-15 *0.8.30*
+- ArtCreator builds as a web page: `ArtCreator.html` from an Emscripten build with `-DBUILD_ARTCREATOR_APP=ON` (README, *In the browser*). One window with a new drawing, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
+- ArtCreator also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `ArtCreator.html` on the runtime's site (README, *In the browser*).
+
 #### 2026-12-06 *0.8.29*
 - **Swept and flush bubble tails**: the Speech Bubble's Tail option adds
   Swept and Flush. A swept tail curves along its outer edge and runs nearly

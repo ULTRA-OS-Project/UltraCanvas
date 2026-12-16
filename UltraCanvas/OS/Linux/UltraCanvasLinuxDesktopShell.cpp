@@ -792,7 +792,7 @@ bool ReplaceSystemDesktop(const std::string&, const std::vector<std::string>&, D
 }
 bool RestoreSystemDesktop(std::string&) { return true; }   // nothing was ever replaced
 bool IsSystemDesktopRunning() { return true; }              // whatever the session started is the system's
-std::string SystemDesktopSwitchUnavailableReason() { return {}; }   // there is no switch
+std::string SystemDesktopSwitchUnavailableReason(DesktopReplacement) { return {}; }   // there is no switch
 
 // The end of the session and the lock go through logind
 // (UltraCanvasLinuxDesktopShellSession.cpp); the loudspeaker through the

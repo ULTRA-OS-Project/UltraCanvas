@@ -1,13 +1,16 @@
 // OS/Linux/UltraCanvasNativeDialogsLinux.cpp
 // Linux implementation of native OS dialogs using GTK+
 // Uses unified DialogType, DialogButtons, DialogResult from UltraCanvasModalDialog.h
+// Version: 2.4.0 - the dialogs take the application's look, light or dark: a GTK theme that has it is
+//                  chosen (the desktop's, its -dark sibling, or the built-in Adwaita) and its dark half asked for
 // Version: 2.3.0 - builds without X11 (the Wayland backend): no dialog parenting there
 // Version: 2.2.0
-// Last Modified: 2026-07-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasPathUtf8.h"
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
 
@@ -55,11 +58,84 @@ namespace UltraCanvas {
             bool initialized;
         };
 
+        // ----- the dialogs in the application's look -----
+        // Whether a GTK 3 theme of that name is installed with that style
+        // sheet ("gtk.css", or "gtk-dark.css" for its dark half): looked for
+        // where GTK looks - the user's themes, then the system's - in the
+        // theme's gtk-3.0 folder or a gtk-3.NN one.
+        bool GtkThemeHas(const std::string& theme, const char* sheet) {
+            if (theme.empty()) return false;
+            std::vector<std::filesystem::path> roots;
+            if (const gchar* data = g_get_user_data_dir()) roots.push_back(PathFromUtf8(data) / "themes");
+            if (const gchar* home = g_get_home_dir()) roots.push_back(PathFromUtf8(home) / ".themes");
+            for (const gchar* const* dir = g_get_system_data_dirs(); dir && *dir; ++dir)
+                roots.push_back(PathFromUtf8(*dir) / "themes");
+            std::error_code ec;
+            for (const auto& root : roots) {
+                const std::filesystem::path folder = root / PathFromUtf8(theme);
+                if (!std::filesystem::is_directory(folder, ec)) continue;
+                for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
+                    if (PathToUtf8(entry.path().filename()).rfind("gtk-3.", 0) != 0) continue;
+                    if (std::filesystem::exists(entry.path() / sheet, ec)) return true;
+                }
+            }
+            return false;
+        }
+
+        bool EndsWithDark(const std::string& name) {
+            return name.size() > 5 && (name.compare(name.size() - 5, 5, "-dark") == 0 ||
+                                       name.compare(name.size() - 5, 5, "-Dark") == 0);
+        }
+
+        // GTK draws its dialogs light or dark by the desktop's setting, so a
+        // program that chose its own look - a dark ArtCreator on a light
+        // desktop - opened a white Save window. Before every dialog (the look
+        // can change while the program runs) GTK is asked for the look the
+        // application has now. Asking for the dark half
+        // (gtk-application-prefer-dark-theme) is not enough: a theme without
+        // one - Yaru, whose dark side is the separate theme Yaru-dark, or a
+        // theme named in the settings but not installed - is loaded light and
+        // the request dropped without a word. So the theme is chosen as well:
+        // the desktop's own where it has the look wanted, its "-dark" sibling
+        // (or the one without the suffix, for light) where that is installed,
+        // and GTK's built-in Adwaita, which has both, otherwise.
+        void MatchGtkToLook() {
+            GtkSettings* settings = gtk_settings_get_default();
+            if (!settings) return;
+            static std::string desktopTheme;          // what the desktop asked for, read once
+            static bool known = false;
+            if (!known) {
+                known = true;
+                gchar* name = nullptr;
+                g_object_get(settings, "gtk-theme-name", &name, nullptr);
+                if (name) { desktopTheme = name; g_free(name); }
+            }
+            const bool dark = UltraCanvasTheme::Current().dark;
+            std::string theme = desktopTheme;
+            if (dark) {
+                if (EndsWithDark(desktopTheme) && GtkThemeHas(desktopTheme, "gtk.css")) theme = desktopTheme;
+                else if (GtkThemeHas(desktopTheme, "gtk-dark.css")) theme = desktopTheme;
+                else if (GtkThemeHas(desktopTheme + "-dark", "gtk.css")) theme = desktopTheme + "-dark";
+                else theme = "Adwaita";
+            } else if (EndsWithDark(desktopTheme)) {
+                const std::string light = desktopTheme.substr(0, desktopTheme.size() - 5);
+                theme = GtkThemeHas(light, "gtk.css") ? light : "Adwaita";
+            }
+            gchar* current = nullptr;
+            g_object_get(settings, "gtk-theme-name", &current, nullptr);
+            if (!theme.empty() && (!current || theme != current))
+                g_object_set(settings, "gtk-theme-name", theme.c_str(), nullptr);
+            g_free(current);
+            g_object_set(settings, "gtk-application-prefer-dark-theme", dark ? TRUE : FALSE, nullptr);
+        }
+
         // Returns true only if GTK is usable; callers should bail out gracefully
         // (empty/Cancel result) when this returns false.
         bool EnsureGtkInitialized() {
             GtkInitializer::GetInstance().EnsureInitialized();
-            return GtkInitializer::GetInstance().IsInitialized();
+            if (!GtkInitializer::GetInstance().IsInitialized()) return false;
+            MatchGtkToLook();
+            return true;
         }
 
         // Make a freshly-created GTK dialog transient-for (and modal to) its

@@ -7,6 +7,8 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
+// Version: 0.8.0 - pictureTransfer: a picture sent as an optimized copy, after asking, or as the original
+//                  file (Handling > Transfer images)
 // Version: 0.7.0 - ChatMarks::muted: the chats that announce nothing (the list's menu, Mute)
 // Version: 0.6.0 - a new message's alerts: the chime, the desktop notification, the taskbar (Messages >
 //                  New messages)
@@ -19,7 +21,7 @@
 // Version: 0.3.0 - the relay server is a setting (Networks > Relay), ULTRA OS's own relay by default
 // Version: 0.2.0 - the look is system, light or dark; system follows the desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -32,6 +34,14 @@ namespace ChatCube {
 
 // How a date is written: 31.10.2026, 2026-10-31 or 10/31/2026.
 enum class DateStyle { DayMonthYear, YearMonthDay, MonthDayYear };
+
+// What ChatCube does with a picture before it sends it:
+//   Optimize  a smaller copy goes (a JPEG of moderate size) whenever that
+//             saves space, without asking;
+//   Ask       the same, after asking - with the size of the original and
+//             of the copy - whether the copy or the original is to go;
+//   Original  always the file as it is.
+enum class PictureTransfer { Optimize, Ask, Original };
 
 struct Settings {
     // Appearance
@@ -60,6 +70,8 @@ struct Settings {
     bool      alertSound = true;                    // a short chime
     bool      alertDesktop = true;                  // a notification on the desktop (not in front only)
     bool      alertTaskbar = true;                  // the button flashes; the count on it and in the title
+    // Handling
+    PictureTransfer pictureTransfer = PictureTransfer::Optimize;   // a picture on its way out
     // Networks
     bool      showNearby = true;                    // "On this network" in the sidebar
     // The relay ChatCube Direct signs in through, finds people and keeps

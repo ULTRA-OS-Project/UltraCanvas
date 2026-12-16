@@ -4,6 +4,7 @@
 // workbook-scoped features (sheet management, named ranges, undo/redo).
 // Rendering, event handling, editing, navigation and clipboard live in
 // core/UltraCanvasSpreadsheet.cpp - this file MUST NOT redefine those.
+// Version: 1.5.0 - a sheet name already taken is said through TrF
 // Version: 1.4.0 - a cleared range refuses a pivot table's cells; a renamed sheet's pivots follow it
 // Version: 1.3.0 - a change of sheet is announced to assistive technology (its name, its active cell)
 // Version: 1.2.0 - a conditional-format or validation step (RulesChange) is undone and redone
@@ -13,6 +14,7 @@
 // Author: UltraCanvas Framework
 #include <stdexcept>
 #include "UltraCanvasSpreadsheet.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -286,7 +288,7 @@ std::string UltraCanvasSpreadsheet::ValidateSheetName(int index, const std::stri
             same = std::tolower(static_cast<unsigned char>(other[k])) ==
                    std::tolower(static_cast<unsigned char>(name[k]));
         }
-        if (same) return "There is already a sheet called \"" + other + "\".";
+        if (same) return TrF("There is already a sheet called \"{0}\".", other);
     }
     return "";
 }

@@ -747,7 +747,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}, ennå ikke i adresseboken din.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: skriv inn et app-passord (Yahoo-konto > Kontosikkerhet > Generer app-passord).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "{n} nedlasting pågår fortsatt — avslutt likevel?",
     "other": "{n} nedlastinger pågår fortsatt — avslutt likevel?"

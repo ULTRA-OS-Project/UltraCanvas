@@ -11,16 +11,20 @@
 // glass (the glass of the screenshot's selection: shown or not, 2x to 6x,
 // its size), Messages > Sending (Enter or Ctrl+Enter
 // sends), Messages > Typing (whether the other side is told I am typing, and
-// whether I see when they are), Networks > Accounts (each network's state,
+// whether I see when they are), Handling > Transfer images (a picture sent as
+// an optimized copy without asking, after asking with both sizes shown, or
+// always as the original file), Networks > Accounts (each network's state,
 // my ChatCube ID to copy, signing out of Matrix and Telegram), Networks >
 // Local network (whether the people found on this network are listed in the
 // sidebar), Networks > Relay (the relay server ChatCube Direct signs in
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
-// Version: 0.7.0 - a narrow window (a phone): the pages' list fills it, a page opens in its place
+// Version: 0.8.0 - a narrow window (a phone): the pages' list fills it, a page opens in its place
 //                   under a way back, the texts and controls as wide as the window has room for;
 //                   General > Startup and the magnification glass not offered on a phone
+// Version: 0.7.0 - Handling > Transfer images: optimize without asking, ask with the sizes, or always
+//                  the original file
 // Version: 0.6.1 - Messages > New messages says that a call and a muted chat announce nothing
 // Version: 0.6.0 - Messages > New messages: the chime, the notification on the desktop, the taskbar
 // Version: 0.5.2 - Display > Mouse pointer magnification glass: the glass of the screenshot's
@@ -123,6 +127,8 @@ constexpr const char* kPageMessages    = "messages";
 constexpr const char* kPageSending     = "messages/sending";
 constexpr const char* kPageTyping      = "messages/typing";
 constexpr const char* kPageAlerts      = "messages/alerts";
+constexpr const char* kPageHandling    = "handling";
+constexpr const char* kPageTransfer    = "handling/transfer-images";
 constexpr const char* kPageNetworks    = "networks";
 constexpr const char* kPageAccounts    = "networks/accounts";
 constexpr const char* kPageLocal       = "networks/local";
@@ -185,6 +191,8 @@ struct ChatCubeSettingsWindow::State {
     // Messages > Sending
     std::shared_ptr<UltraCanvasRadio> enterRadio, ctrlEnterRadio;
     UltraCanvasRadioGroup             sendKeyGroup;
+    std::shared_ptr<UltraCanvasRadio> transferOptimize, transferAsk, transferOriginal;
+    UltraCanvasRadioGroup             transferGroup;
     // Messages > Typing
     std::shared_ptr<UltraCanvasSwitch> sendTypingSwitch, showTypingSwitch;
     std::shared_ptr<UltraCanvasSwitch> alertSoundSwitch, alertDesktopSwitch, alertTaskbarSwitch;
@@ -749,6 +757,47 @@ std::shared_ptr<UltraCanvasContainer> BuildSendingPage(State* d) {
     return parts.page;
 }
 
+// ===== HANDLING > TRANSFER IMAGES =====
+
+std::shared_ptr<UltraCanvasContainer> BuildTransferPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-transfer", Tr("Transfer images"),
+                               Tr("What ChatCube does with a picture before it sends it:"));
+    const PictureTransfer now = d->settings->pictureTransfer;
+    d->transferOptimize = MakeChoice("cc-set-transfer-optimize", Tr("Optimize without asking - a smaller copy goes"),
+                                     now == PictureTransfer::Optimize);
+    d->transferAsk = MakeChoice("cc-set-transfer-ask",
+                                Tr("Ask each time - with the size of the original and of the optimized copy"),
+                                now == PictureTransfer::Ask);
+    d->transferOriginal = MakeChoice("cc-set-transfer-original", Tr("Always send the original file"),
+                                     now == PictureTransfer::Original);
+    for (const auto& choice : {d->transferOptimize, d->transferAsk, d->transferOriginal}) {
+        d->transferGroup.AddRadioButton(choice);
+        parts.body->AddChild(choice);
+    }
+    d->transferGroup.onSelectionChanged = [d](std::shared_ptr<UltraCanvasRadio> selected) {
+        if (!selected) return;
+        d->settings->pictureTransfer = selected.get() == d->transferAsk.get()        ? PictureTransfer::Ask
+                                       : selected.get() == d->transferOriginal.get() ? PictureTransfer::Original
+                                                                                     : PictureTransfer::Optimize;
+        ApplyAndSave(d);
+    };
+    d->resets[kPageTransfer] = [d]() {
+        d->settings->pictureTransfer = PictureTransfer::Optimize;
+        d->transferGroup.SelectButton(d->transferOptimize);
+    };
+
+    AddNote(parts, "cc-set-transfer-note1",
+            Tr("The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes "
+               "less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy "
+               "would not make smaller goes as it is."));
+    AddNote(parts, "cc-set-transfer-note2",
+            Tr("The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To "
+               "Telegram it then goes as a file, not as a photo: Telegram compresses every photo again."));
+    AddNote(parts, "cc-set-transfer-note3",
+            Tr("Videos, animations (GIF), drawings (SVG) and other files always go as they are."));
+    return parts.page;
+}
+
 // ===== MESSAGES > TYPING =====
 
 std::shared_ptr<UltraCanvasContainer> BuildTypingPage(State* d) {
@@ -1066,6 +1115,8 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage() {
                "and the magnification glass for a screenshot's area."));
     AddNote(parts, "cc-set-start-note2",
             Tr("Messages - the key that sends, and whether typing is shown, to the other side and to you."));
+    AddNote(parts, "cc-set-start-note-handling",
+            Tr("Handling - whether a picture is sent as a smaller, optimized copy or as the original file."));
     AddNote(parts, "cc-set-start-note3",
             Tr("Networks - your ChatCube ID, the Matrix, Telegram and Mastodon accounts and signing out of them, the "
             "people on this network, the proxy and the relay server."));
@@ -1232,6 +1283,8 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageMessages, kPageSending, Tr("Sending"));
     AddTreeNode(d, kPageMessages, kPageTyping, Tr("Typing"));
     AddTreeNode(d, kPageMessages, kPageAlerts, Tr("New messages"));
+    AddTreeNode(d, "settings", kPageHandling, Tr("Handling"));
+    AddTreeNode(d, kPageHandling, kPageTransfer, Tr("Transfer images"));
     AddTreeNode(d, "settings", kPageNetworks, Tr("Networks"));
     AddTreeNode(d, kPageNetworks, kPageAccounts, Tr("Accounts"));
     AddTreeNode(d, kPageNetworks, kPageLocal, Tr("Local network"));
@@ -1258,6 +1311,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageSending, BuildSendingPage(d));
     AddPage(d, kPageTyping, BuildTypingPage(d));
     AddPage(d, kPageAlerts, BuildAlertsPage(d));
+    AddPage(d, kPageTransfer, BuildTransferPage(d));
     AddPage(d, kPageAccounts, BuildAccountsPage(d));
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));
     AddPage(d, kPageProxy, MakeProxySettingsPage("cc-set-proxy", d->window.get()));

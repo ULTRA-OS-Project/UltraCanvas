@@ -2,6 +2,7 @@
 // Internal shared declarations for the UltraDatabase core: the connection
 // manager (registry + handle tables) and the built-in SQLite driver
 // accessor. Not a public header.
+// Version: 0.6.0 - NextHandle (UltraDatabaseAsync.cpp)
 // Version: 0.5.0 - the SQL Server driver's internals; the MongoDB driver
 // Version: 0.4.0 - the encrypting SQLite VFS's internals (UltraDatabaseSqliteCipher.cpp)
 // Version: 0.3.0 - the MySQL / MariaDB driver's internals
@@ -35,6 +36,10 @@ void SqliteCipherSetPendingKey(const std::string& fullPath, std::shared_ptr<cons
 UltraDbResult SqliteCipherPrepare(const std::string& path, const UltraCryptSecureBuffer& key, bool& isNew);
 // Right after opening: the page geometry of a new file, temporary data in memory.
 UltraDbResult SqliteCipherConfigure(sqlite3* db, bool isNew);
+
+// A new handle - prepared statements, transactions, cursors and asynchronous
+// queries share one sequence, so no two of them are ever the same number.
+UltraDbHandle NextHandle();
 
 // Returns the process-wide built-in SQLite driver singleton and guarantees it
 // is registered exactly once. Called by the manager before resolving drivers.

@@ -104,6 +104,7 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.70.1 - FileOperationCaption takes a FileOperationVerb, not an English word
 // Version: 1.70.0 - every file question in the delete question's look: BuildOperationHead (the
 //                  entry's icon, the question, the places as breadcrumbs), BuildOperationFigures
 //                  (the strip, a wrapped reason), OperationPlace / OperationFigure; the summary
@@ -215,7 +216,7 @@
 // Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
 //                  end before it destroys the widget
 // Version: 1.39.2
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -4085,7 +4086,10 @@ namespace UltraCanvas {
         // there are none.
         static std::unique_ptr<UltraCanvasFolderWatchHold>
         HoldWatchesOffFolders(const std::vector<FilerEntry>& victims);
-        static std::string FileOperationCaption(const std::string& verb,
+        // What a file operation's window says it is doing, as one translated
+        // sentence: one entry by its name, several by their number
+        enum class FileOperationVerb { Copying, Moving, MovingToTrash, Deleting };
+        static std::string FileOperationCaption(FileOperationVerb verb,
                                                 size_t itemCount,
                                                 const std::string& firstName,
                                                 const std::string& target);

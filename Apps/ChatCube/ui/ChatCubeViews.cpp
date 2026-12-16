@@ -1,7 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
-// Version: 0.2.21 - the chats whose name or last message has the words typed (SetTextFilter); a bubble up to
+// Version: 0.2.22 - the chats whose name or last message has the words typed (SetTextFilter); a bubble up to
 //                  four fifths of a narrow list (kNarrowList, a phone)
+// Version: 0.2.21 - a sender's avatar beside a group message from MessageListModel::senderPicture (the
+//                   picture they have now); ConversationListModel::PictureOfContact
 // Version: 0.2.20 - a muted conversation: a bell crossed out left of its count, the count and time in grey
 // Version: 0.2.19 - the hover action bar: Download (an arrow into a tray) on a message with a file
 // Version: 0.2.18 - a message that was not sent: its tooltip says why, when the window knows, and that a
@@ -782,8 +784,12 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         // The avatar at the bubble's foot, as the messengers do.
         const Point2Dd centre(cell.x + kRowPadH + kSenderAvatarRadius,
                               bubble.y + bubble.height - kSenderAvatarRadius);
+        // Their picture as it is now, when the window knows it: the file a
+        // kept message names is gone once they changed their picture.
+        std::string picture = messages->senderPicture ? messages->senderPicture(m) : std::string();
+        if (picture.empty()) picture = m.senderAvatarPath;
         PaintAvatar(ctx, centre, kSenderAvatarRadius, m.senderName, m.senderId.empty() ? m.senderName : m.senderId,
-                    false, m.senderAvatarPath, look);
+                    false, picture, look);
     }
 
     double y = bubble.y + kBubblePadV;
@@ -1436,6 +1442,17 @@ int ConversationListModel::Upsert(const UltraIMConversation& conversation) {
     Sort();
     NotifyDataChanged();
     return FindRow(conversation.conversationId);
+}
+
+std::string ConversationListModel::PictureOfContact(const std::string& providerId,
+                                                    const std::string& contactId) const {
+    if (contactId.empty()) return std::string();
+    for (const UltraIMConversation& c : all_) {
+        if (c.isGroup || c.directContactId != contactId) continue;
+        if (!providerId.empty() && !c.providerId.empty() && c.providerId != providerId) continue;
+        return c.avatarPath;
+    }
+    return std::string();
 }
 
 bool ConversationListModel::Remove(const std::string& conversationId) {

@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Cạnh khử răng cưa",
   "Arrow": "Mũi tên",
   "Auto Contrast": "Tương phản tự động",
-  "Background:": "Nền:",
   "Bicubic": "Song lập phương",
   "Bilinear (soft)": "Song tuyến tính (mềm)",
   "Bitmap editor built on the UltraCanvas framework.": "Trình chỉnh sửa ảnh bitmap xây dựng trên nền tảng UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Di chuyển văn bản",
   "Move: {0}, {1}": "Di chuyển: {0}, {1}",
   "Multiply": "Nhân",
-  "Name:": "Tên:",
   "Nearest (hard pixels)": "Lân cận gần nhất (điểm ảnh sắc)",
   "New Image": "Ảnh mới",
   "New image (Ctrl+N)": "Ảnh mới (Ctrl+N)",
@@ -278,6 +276,7 @@
   "Remove colour fringe from soft edges": "Loại bỏ viền màu khỏi cạnh mềm",
   "Remove Protection": "Gỡ bảo vệ",
   "Rendered by {0}": "Kết xuất bởi {0}",
+  "Report a problem": "Báo cáo sự cố",
   "Resampling:": "Lấy mẫu lại:",
   "Sample": "Mẫu",
   "Sample merged": "Lấy mẫu mọi lớp",
@@ -360,6 +359,7 @@
   "Type a password.": "Hãy nhập một mật khẩu.",
   "Type the password.": "Hãy nhập mật khẩu.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Đang gõ văn bản mới: Escape, Ctrl+Enter hoặc nhấp ra ngoài để kết thúc; Ctrl+Z hoàn tác việc gõ",
+  "UltraFeedback could not be started.": "Không thể khởi động UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - Lỗi nghiêm trọng",
   "UltraPaint - Settings": "UltraPaint - Cài đặt",
   "UltraPaint cannot open {0}": "UltraPaint không thể mở {0}",
@@ -385,7 +385,6 @@
   "{0} could not be applied": "Không thể áp dụng {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "other": "{n} lớp"
   }

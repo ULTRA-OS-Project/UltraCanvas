@@ -32,6 +32,7 @@
   - [A Tooltip for Each Segment](#a-tooltip-for-each-segment)
   - [A Count in Each Segment](#a-count-in-each-segment)
   - [One Character per Segment (a Pager)](#one-character-per-segment-a-pager)
+  - [An Icon Above Each Caption](#an-icon-above-each-caption)
   - [Variable-Length Segments with a Custom Theme](#variable-length-segments-with-a-custom-theme)
 - [Keyboard Navigation](#keyboard-navigation)
 - [See Also](#see-also)
@@ -235,6 +236,7 @@ struct SegmentedControlStyle {
     // Icons
     int iconSize = 16;
     bool iconAsMask = false;   // tint one-colour icons with the segment's text colour
+    bool iconAbove = false;    // the icon above the caption, not beside it
 
     // Presets
     static SegmentedControlStyle Default();
@@ -482,6 +484,28 @@ to get it centred:
 auto pager = CreateSegmentedControl("pager", 50, 820, 80, 28);
 pager->AddSegment("\u2039");   // ‹
 pager->AddSegment("\u203A");   // ›
+```
+
+### An Icon Above Each Caption
+
+A choice that reads best as a small picture with its name under it - a page
+upright or on its side - sets `iconAbove`. The icon and the caption are each
+centred across the segment and sit as one group in the middle of its height;
+`iconSpacing` is then the gap between them, so give the control the height
+for both (the icon, the gap, a line of text and the vertical padding). A
+segment with only an icon or only a caption is drawn as ever.
+
+```cpp
+auto orientation = CreateSegmentedControl("orientation", 50, 860, 230, 44);
+SegmentedControlStyle stacked = orientation->GetStyle();
+stacked.iconAbove = true;
+stacked.iconAsMask = true;     // line drawings, in the segment's text colour
+stacked.iconSpacing = 1;
+orientation->SetStyle(stacked);
+orientation->SetFollowTheme(true);   // the shape above, the colours the theme's
+orientation->SetWidthMode(SegmentWidthMode::Equal);
+orientation->AddSegment("Portrait", "media/icons/artcreator/16/opt-page-portrait.svg");
+orientation->AddSegment("Landscape", "media/icons/artcreator/16/opt-page-landscape.svg");
 ```
 
 ### Variable-Length Segments with a Custom Theme

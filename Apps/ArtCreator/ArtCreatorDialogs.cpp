@@ -1,15 +1,18 @@
 // Apps/ArtCreator/ArtCreatorDialogs.cpp
 // New Drawing / Document Setup windows.
+// Version: 1.3.0 - Portrait / Landscape are a page drawing above the name; the switches follow the look
 // Version: 1.2.0 - the Text window is gone: text is typed on the page
 // Version: 1.1.1 - the Text dialog opens with its text field focused
 // Version: 1.1.0 - cards on the section page, segmented unit and orientation, the matching
 //                 preset on open, Bold / Italic side by side and a preview of the text
 // Version: 1.0.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorDialogs.h"
 #include "UltraCanvasFormLayout.h"
+#include "UltraCanvasConfig.h"
+#include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "ArtCreatorPictureEffects.h"
 
@@ -23,6 +26,7 @@ namespace ArtCreatorDialogParts {
 namespace {
     constexpr float kFieldW = 230.0f;    // every field of a form, so their right edges line up
     constexpr float kFieldH = 26.0f;
+    constexpr float kPicturedFieldH = 44.0f;   // a switch whose choices are a drawing above a name
 }
 
 void StyleDialog(UltraCanvasWindow& win, WindowConfig& config) {
@@ -131,16 +135,37 @@ namespace {
         return 0;
     }
 
+    // The 16 px drawing of a choice: media/icons/artcreator/16/opt-<name>.svg.
+    std::string ChoiceIcon(const std::string& name) {
+        return NormalizePath(GetResourcesDir() + "media/icons/artcreator/16/opt-" + name + ".svg");
+    }
+
     // A segmented switch as wide as the form's fields, its segments equal.
-    std::shared_ptr<UltraCanvasSegmentedControl> Switch(const std::string& id, const std::vector<std::string>& items, int selected) {
-        auto sw = CreateSegmentedControl(id, 0, 0, ArtCreatorDialogParts::kFieldW, ArtCreatorDialogParts::kFieldH);
+    // With `icons`, each choice is its drawing above its name, and the
+    // switch as tall as both.
+    std::shared_ptr<UltraCanvasSegmentedControl> Switch(const std::string& id, const std::vector<std::string>& items, int selected,
+                                                        const std::vector<std::string>& icons = {}) {
+        const bool pictured = !icons.empty();
+        auto sw = CreateSegmentedControl(id, 0, 0, ArtCreatorDialogParts::kFieldW,
+                                         pictured ? ArtCreatorDialogParts::kPicturedFieldH : ArtCreatorDialogParts::kFieldH);
         SegmentedControlStyle st = sw->GetStyle();
         st.cornerRadius = 5.0f;
         st.paddingHorizontal = 6;
         st.paddingVertical = 4;
+        if (pictured) {
+            st.iconAbove = true;
+            st.iconAsMask = true;   // line drawings, in the segment's text colour
+            st.iconSpacing = 1;
+        }
         sw->SetStyle(st);
+        // The style above is the shape; the colours stay the look's, and
+        // follow it when it changes while the window is open.
+        if (UltraCanvasUIElement::FollowThemeByDefault()) sw->SetFollowTheme(true);
         sw->SetWidthMode(SegmentWidthMode::Equal);
-        for (const auto& item : items) sw->AddSegment(item);
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (i < icons.size() && !icons[i].empty()) sw->AddSegment(items[i], icons[i]);
+            else sw->AddSegment(items[i]);
+        }
         sw->SetSelectedIndex(selected);
         return sw;
     }
@@ -163,8 +188,8 @@ const char* ArtCreatorPageResult::UnitSymbol(int unit) {
 
 ArtCreatorPageDialog::ArtCreatorPageDialog(const ArtCreatorPageResult& initial, bool setup) : UltraCanvasWindow() {
     config_.title = setup ? Tr("Document Setup") : Tr("New Drawing");
-    config_.width = 400; config_.height = 262;
-    config_.minWidth = 380; config_.minHeight = 262;
+    config_.width = 400; config_.height = 280;
+    config_.minWidth = 380; config_.minHeight = 280;
     config_.resizable = true;
     config_.deleteOnClose = true;
     StyleDialog(*this, config_);
@@ -198,7 +223,8 @@ ArtCreatorPageDialog::ArtCreatorPageDialog(const ArtCreatorPageResult& initial, 
                         std::clamp(initial.unit, 0, 4));
     FormRow(form, "acp-unit-row", Tr("Unit:"), unitSwitch);
 
-    orientationSwitch = Switch("acp-orient", { Tr("Portrait"), Tr("Landscape") }, initial.landscape ? 1 : 0);
+    orientationSwitch = Switch("acp-orient", { Tr("Portrait"), Tr("Landscape") }, initial.landscape ? 1 : 0,
+                               { ChoiceIcon("page-portrait"), ChoiceIcon("page-landscape") });
     FormRow(form, "acp-orient-row", Tr("Orientation:"), orientationSwitch);
 
     presetDrop->onSelectionChanged = [this](int i, const DropdownItem&) { ApplyPreset(i); };

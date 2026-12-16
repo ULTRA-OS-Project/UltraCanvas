@@ -1,10 +1,19 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.27 - the sign-in page fits a phone's width, and says "this device" on a phone or tablet
-// Version: 0.3.26 - the phone layout: the compact list's pages (Chats with a bar, the banner and a
+// Version: 0.3.31 - the sign-in page fits a phone's width, and says "this device" on a phone or tablet
+// Version: 0.3.30 - the phone layout: the compact list's pages (Chats with a bar, the banner and a
 //                   search of the chats; Me; New chat; Messengers), the conversation's search behind
 //                   the header's magnifier, the composer's microphone turning into Send and the rest
 //                   behind the +, every menu a sheet from the bottom edge (MenuSheet)
+// Version: 0.3.29 - Handling > Transfer images: a picture is sent as an optimized copy (a JPEG of at most
+//                   2560 pixels a side, when that is smaller), after asking with both sizes shown, or
+//                   as the original file - OptimizePicture, AskPictureTransfer, UltraIMSendOptions::picture
+// Version: 0.3.28 - Edit profile is told when ChatCube's own connection comes or goes (ConnectionChanged)
+// Version: 0.3.27 - a sender's picture beside a group message follows the chat list (senderPicture): the
+//                   messages of someone who changed their picture showed their initials until the
+//                   chat was opened again
+// Version: 0.3.26 - a click on a messenger's count of new messages (the pill in its row) switches to
+//                   its chats, as a click on its name does
 // Version: 0.3.25 - the new group's members ticked from the people in the chat list, one network at a
 //                   time; the ID field stays for anyone else
 // Version: 0.3.24 - the new group's form has Cancel, closes on Escape, and the Group button reads
@@ -264,6 +273,45 @@ bool IsPictureFile(const std::string& path) {
     std::string ext = PathToUtf8(PathFromUtf8(path).extension());
     for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return ext == ".svg" || ext == ".svgz" || ext == ".gif";
+}
+
+// A picture's optimized copy: its longer side at most this (what Telegram's
+// apps call high quality), a JPEG.
+constexpr int kOptimizedSide = 2560;
+
+struct OptimizedPicture {
+    std::string path;               // "" when the copy would save nothing worth it: the original goes
+    int         width = 0;
+    int         height = 0;
+    int64_t     bytes = 0;          // the copy's
+    int64_t     originalBytes = 0;
+};
+
+// The optimized copy of the picture at `path`, kept in `folder` (ChatCube's
+// data: the copy is what the message shows from then on), when it is at
+// least a tenth smaller than the picture itself. On a worker thread: the
+// picture is decoded and written again. Made once per picture (UltraIM's
+// preview maker remembers what it made).
+OptimizedPicture OptimizePicture(const std::string& path, const std::string& folder) {
+    namespace fs = std::filesystem;
+    OptimizedPicture out;
+    std::error_code ec;
+    out.originalBytes = static_cast<int64_t>(fs::file_size(PathFromUtf8(path), ec));
+    if (ec || AttachmentKind(path) != UltraIMMessageType::Image) return out;
+    const std::string made = UltraIM_MakePreview(path, "image/jpeg", kOptimizedSide, out.width, out.height);
+    if (made.empty()) return out;
+    out.bytes = static_cast<int64_t>(fs::file_size(PathFromUtf8(made), ec));
+    if (ec || out.bytes <= 0 || out.bytes * 10 > out.originalBytes * 9) return out;
+    // Out of the cache, where it was made, into the data.
+    const fs::path kept = PathFromUtf8(folder) / PathFromUtf8(made).filename();
+    fs::create_directories(kept.parent_path(), ec);
+    ec.clear();
+    if (!fs::is_regular_file(kept, ec)) {
+        ec.clear();
+        fs::copy_file(PathFromUtf8(made), kept, fs::copy_options::overwrite_existing, ec);
+    }
+    out.path = ec ? made : PathToUtf8(kept);
+    return out;
 }
 
 // Whether what the clipboard calls text is text: UTF-8 without a NUL. A
@@ -1369,6 +1417,16 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
 
     messages_ = std::make_shared<MessageListModel>();
     messages_->failureReason = [this](const std::string& clientId) { return SendFailureReason(clientId); };
+    // A sender's picture as the chat list has it now.
+    messages_->senderPicture = [this](const UltraIMMessage& m) {
+        if (!conversations_ || m.isOwn || m.senderId.empty()) return std::string();
+        std::string provider = m.providerId;
+        if (provider.empty()) {
+            const UltraIMConversation* open = conversations_->Find(activeConversation_);
+            if (open) provider = open->providerId;
+        }
+        return conversations_->PictureOfContact(provider, m.senderId);
+    };
     bubbles_ = std::make_shared<MessageBubbleDelegate>();
     // A bubble measured while painting came out another height than laid
     // out: lay the list out again once this frame is done.
@@ -3306,6 +3364,11 @@ void ChatCubeWindow::UpdateNetworkRows() {
             pill.fontSize = 9.0f;
             pill.borderWidth = 1.0f;
             row.news->SetStyle(pill);
+            // A click on the count goes to this messenger's chats, as one on
+            // its name does.
+            row.news->SetMouseCursor(UCMouseCursor::Hand);
+            row.news->SetTooltip(TrF("Show only the chats of {0} - click again for all", name));
+            row.news->onClick = [this, id]() { ToggleNetworkFilter(id); };
             line->AddChild(row.news);
             // The arrow: the account's menu (ChatCube's own is Edit profile
             // and the settings, at the top), its tooltip how the account stands.
@@ -4646,6 +4709,14 @@ void ChatCubeWindow::SendCurrentMessage() {
         }
         return;
     }
+    // Handling > Transfer images, "Ask each time": the question first (it
+    // comes back here with the answer), while the pictures wait in the strip.
+    bool original = false;
+    if (settings_.pictureTransfer == PictureTransfer::Ask) {
+        if (!pictureAnswered_) return AskPictureTransfer();
+        original = pictureOriginal_;
+        pictureAnswered_ = false;
+    }
     // What waits in the strip, each as a message of its own, the text as the
     // caption of the first picture or video; a strip of files alone sends
     // the text after them.
@@ -4659,7 +4730,8 @@ void ChatCubeWindow::SendCurrentMessage() {
     bool replied = replyTo.empty();         // the first message answers
     for (const StagedAttachment& item : items) {
         const bool takesCaption = !captionSent && AttachmentKind(item.path) != UltraIMMessageType::File;
-        SendAttachment(item.path, takesCaption ? text : std::string(), replied ? std::string() : replyTo);
+        SendAttachment(item.path, takesCaption ? text : std::string(), replied ? std::string() : replyTo, 0, false,
+                       original);
         replied = true;
         if (takesCaption) captionSent = true;
     }
@@ -5216,8 +5288,84 @@ void ChatCubeWindow::UpdateAttachmentStrip() {
     if (window_) window_->RequestRedraw();
 }
 
+void ChatCubeWindow::AskPictureTransfer() {
+    if (pictureAsking_ || !window_) return;
+    std::vector<std::string> pictures;
+    for (const StagedAttachment& item : staged_) {
+        if (AttachmentKind(item.path) == UltraIMMessageType::Image) pictures.push_back(item.path);
+    }
+    // Nothing a copy could be made of: nothing to ask.
+    if (pictures.empty()) {
+        pictureAnswered_ = true;
+        pictureOriginal_ = false;
+        return SendCurrentMessage();
+    }
+    pictureAsking_ = true;
+    SetStatus(pictures.size() == 1 ? Tr("Measuring the picture\xE2\x80\xA6") : Tr("Measuring the pictures\xE2\x80\xA6"));
+    const std::string folder = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "sent-pictures");
+    sendQueue_->Post([this, pictures, folder]() {
+        int64_t originals = 0, optimized = 0;
+        int smaller = 0;
+        OptimizedPicture one;
+        for (const std::string& path : pictures) {
+            const OptimizedPicture copy = OptimizePicture(path, folder);
+            originals += copy.originalBytes;
+            optimized += copy.path.empty() ? copy.originalBytes : copy.bytes;
+            if (!copy.path.empty() && smaller++ == 0) one = copy;
+        }
+        OnUI([this, pictures, originals, optimized, smaller, one]() {
+            pictureAsking_ = false;
+            SetStatus(std::string());
+            if (!window_ || staged_.empty()) return;        // taken out of the strip meanwhile
+            // No copy would be smaller: the pictures go as they are.
+            if (smaller == 0) {
+                pictureAnswered_ = true;
+                pictureOriginal_ = false;
+                return SendCurrentMessage();
+            }
+            const bool single = pictures.size() == 1;
+            // (A file's name in a code span: its underscores are not read as emphasis.)
+            std::string name = PathToUtf8(PathFromUtf8(pictures.front()).filename());
+            name.erase(std::remove(name.begin(), name.end(), '`'), name.end());
+            DialogConfig config;
+            config.title = "ChatCube";
+            config.heading = single ? Tr("Send the optimized picture or the original?")
+                                    : Tr("Send the optimized pictures or the originals?");
+            config.message =
+                single ? TrF("`{0}`\n\nOriginal: {1}\n\nOptimized: {2} - a JPEG of {3} x {4} pixels", name,
+                             FormatSize(originals), FormatSize(optimized), std::to_string(one.width),
+                             std::to_string(one.height))
+                       : TrF("{0} pictures\n\nOriginals: {1}\n\nOptimized: {2}", std::to_string(pictures.size()),
+                             FormatSize(originals), FormatSize(optimized));
+            config.message += "\n\n" + Tr("The optimized copy arrives faster and looks the same on a screen; the "
+                                           "original keeps every pixel. Settings > Handling > Transfer images "
+                                           "decides whether this is asked.");
+            config.dialogType = DialogType::Question;
+            config.buttons = DialogButtons::NoButtons;
+            config.width = 560;
+            config.height = 330;
+            auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+            if (!dialog) return;
+            dialog->AddCustomButton(Tr("Send optimized"), DialogResult::Yes, DialogButtonRole::Default);
+            dialog->AddCustomButton(Tr("Send original"), DialogResult::No);
+            dialog->AddCustomButton(Tr("Cancel"), DialogResult::Cancel, DialogButtonRole::Cancel);
+            dialog->SetFollowTheme(true);
+            pictureAsking_ = true;
+            std::weak_ptr<bool> alive = alive_;
+            UltraCanvasDialogManager::ShowDialog(dialog, [this, alive](DialogResult result) {
+                if (auto a = alive.lock(); !a || !*a) return;
+                pictureAsking_ = false;
+                if (result != DialogResult::Yes && result != DialogResult::No) return;   // what waits stays in the strip
+                pictureAnswered_ = true;
+                pictureOriginal_ = result == DialogResult::No;
+                SendCurrentMessage();
+            }, window_.get());
+        });
+    });
+}
+
 void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& caption, const std::string& replyTo,
-                                    double seconds, bool voice) {
+                                    double seconds, bool voice, bool original) {
     if (activeConversation_.empty() || path.empty()) return;
     std::error_code ec;
     if (!std::filesystem::is_regular_file(PathFromUtf8(path), ec)) {
@@ -5262,12 +5410,37 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
     const std::string provider = activeProvider_;
     const std::string conversation = activeConversation_;
     const bool voiceNotes = UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::VoiceNotes);
-    sendQueue_->Post([this, message, provider, conversation, path, caption, kind, voice, voiceNotes, options]() mutable {
+    // Handling > Transfer images: the original, or an optimized copy when
+    // that is smaller (the question of "Ask each time" is answered by now).
+    const bool keepOriginal = original || settings_.pictureTransfer == PictureTransfer::Original;
+    const std::string sentFolder = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "sent-pictures");
+    sendQueue_->Post([this, message, provider, conversation, path, caption, kind, voice, voiceNotes, options,
+                      keepOriginal, sentFolder]() mutable {
         // What the bubble can show before the file is gone: a picture's size,
         // a video's preview picture, size and length.
         UltraIMAttachment found = message.attachment;
         bool learned = false;
-        if (IsPictureFile(path)) {
+        // The file that goes: the picture's optimized copy, or what was chosen.
+        std::string sendPath = path;
+        if (kind == UltraIMMessageType::Image && !voice) {
+            if (keepOriginal) {
+                options.picture = UltraIMPictureHandling::Original;
+            } else {
+                const OptimizedPicture copy = OptimizePicture(path, sentFolder);
+                if (!copy.path.empty()) {
+                    sendPath = copy.path;
+                    options.picture = UltraIMPictureHandling::Prepared;
+                    found.localPath = copy.path;
+                    found.fileSizeBytes = copy.bytes;
+                    found.width = copy.width;
+                    found.height = copy.height;
+                    learned = true;
+                }
+            }
+        }
+        if (sendPath != path) {
+            // (Measured with the copy.)
+        } else if (IsPictureFile(path)) {
             // GetFresh: not the shared cache, from this thread.
             UCImagePtr image = UCImage::GetFresh(path);
             if (image && image->IsValid()) {
@@ -5301,6 +5474,8 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
                 const UltraIMMessage* shown = messages_->FindMessage(id);
                 if (!shown) return;
                 UltraIMMessage updated = *shown;
+                updated.attachment.localPath = found.localPath;         // the optimized copy, when one goes
+                updated.attachment.fileSizeBytes = found.fileSizeBytes;
                 updated.attachment.width = found.width;
                 updated.attachment.height = found.height;
                 updated.attachment.thumbnailPath = found.thumbnailPath;
@@ -5310,7 +5485,7 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
         }
         UltraIMResult r;
         if (voice && voiceNotes) r = UltraIM_SendVoiceNote(provider, conversation, path, options);
-        else if (kind == UltraIMMessageType::Image) r = UltraIM_SendImage(provider, conversation, path, caption, options);
+        else if (kind == UltraIMMessageType::Image) r = UltraIM_SendImage(provider, conversation, sendPath, caption, options);
         else if (kind == UltraIMMessageType::Video) r = UltraIM_SendVideo(provider, conversation, path, caption, options);
         else r = UltraIM_SendFile(provider, conversation, path, options);   // a recording, where no voice messages
         if (r) return;
@@ -6696,7 +6871,11 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
         return;
     // A network connected or gone: its row above the chat list, and what
     // "Add messenger" still offers.
-    if (e.type == UltraIMEventType::ConnectionStateChange) UpdateNetworkRows();
+    if (e.type == UltraIMEventType::ConnectionStateChange) {
+        UpdateNetworkRows();
+        // Edit profile, when open, reads again what the relay says.
+        if (e.providerId == providerId_) profileWindow_->ConnectionChanged();
+    }
     if (OnAccountEvent(e) || OnSignalEvent(e)) return;
     const bool matrix = e.providerId == matrixProviderId_;
     const bool mastodon = e.providerId == mastodonProviderId_;
@@ -6750,6 +6929,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             SelectActiveRow();
             fillingList_ = false;
             if (c.conversationId == activeConversation_) UpdateHeader();
+            // Someone's picture may have changed: the group open shows it
+            // beside their messages (senderPicture).
+            if (!c.isGroup && messageList_ && messages_->IsGroup()) messageList_->RequestRedraw();
             if (c.isGroup) {
                 UltraIMConversation shown = c;
                 if (shown.providerId.empty()) shown.providerId = e.providerId;

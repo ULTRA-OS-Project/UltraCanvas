@@ -747,7 +747,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}, henüz adres defterinizde değil.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: bir uygulama parolası girin (Yahoo hesabı > Hesap güvenliği > Uygulama parolası oluştur).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "{n} indirme hâlâ sürüyor — yine de çıkılsın mı?",
     "other": "{n} indirme hâlâ sürüyor — yine de çıkılsın mı?"

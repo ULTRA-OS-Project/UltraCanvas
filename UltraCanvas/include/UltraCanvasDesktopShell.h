@@ -45,6 +45,11 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.23.0 - CanReplaceSystemDesktop(Instead) is false on a Windows without a host for
+//                  its Store applications (Windows 10), and
+//                  GetSystemDesktopSwitchUnavailableReason(how) says so
+// Version: 1.22.1 - CanOpenDisplaySettings is false on Windows while no Microsoft Store
+//                  application can show its window (a desktop instead of Explorer on Windows 10)
 // Version: 1.22.0 - DesktopLaunchOptions: LaunchApplication as administrator and, on Windows,
 //                  in a compatibility mode (CanLaunchAsAdministrator, CompatibilityModes);
 //                  ApplicationEntryFromFile - a program, shortcut or desktop entry a person
@@ -89,7 +94,7 @@
 // Version: 1.4.0 - instead of the system's desktop (DesktopReplacement::Instead),
 //                  the notification area (UltraCanvasTrayHost), EndSession
 // Version: 1.3.0 - in place of the system's desktop (ReplaceSystemDesktop)
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -594,12 +599,19 @@ namespace UltraCanvas {
         // Restoring removes either, and gives the taskbar back the state it
         // had before the first switch - that state, not a default.
         static bool CanReplaceSystemDesktop(DesktopReplacement how = DesktopReplacement::Beside);
-        // Why CanReplaceSystemDesktop() is false on a platform that has the
-        // switch, in a sentence to show the user: on Windows, a copy running
-        // from its MSIX package (the Microsoft Store), whose registry changes
-        // sign-in never sees. "" when the switch can be used, and where the
-        // platform has none - there is nothing to explain there.
-        static std::string GetSystemDesktopSwitchUnavailableReason();
+        // Why CanReplaceSystemDesktop(how) is false on a platform that has
+        // the switch, in a sentence to show the user. On Windows: a copy
+        // running from its MSIX package (the Microsoft Store), whose registry
+        // changes sign-in never sees - either way; and, for Instead, a
+        // Windows without a host for its Store applications when Explorer
+        // does not run (Windows 10: Settings and the other Store applications
+        // would not open, so only Beside is offered there). "" when the
+        // switch can be made, and where the platform has none - there is
+        // nothing to explain there. An account that already runs Instead on
+        // such a Windows keeps doing so: GetSystemDesktopReplacement() says
+        // Instead, and Beside and RestoreSystemDesktop are its ways out.
+        static std::string GetSystemDesktopSwitchUnavailableReason(
+                DesktopReplacement how = DesktopReplacement::Beside);
         static DesktopReplacement GetSystemDesktopReplacement();
         // Any replacement, Beside or Instead (not Off).
         static bool IsSystemDesktopReplaced();
@@ -638,7 +650,10 @@ namespace UltraCanvas {
         // installed (GNOME's or Plasma's settings, xfce4-display-settings,
         // wdisplays on Wayland, arandr on X11, ...). Does not wait for it.
         // False with the reason in `error`; CanOpenDisplaySettings() is
-        // false where there is nothing to open.
+        // false where there is nothing to open - on Windows also while a
+        // desktop runs instead of Explorer and Windows has no host for its
+        // Store applications (Windows 10): Settings is one, and would be
+        // started into a window that never shows.
         static bool CanOpenDisplaySettings();
         static bool OpenDisplaySettings(std::string* error = nullptr);
 

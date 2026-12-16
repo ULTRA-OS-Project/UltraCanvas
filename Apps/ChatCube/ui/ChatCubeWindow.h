@@ -127,6 +127,8 @@
 //                   those of one network at a time; the ID field for anyone else
 // Version: 0.3.31 - the new group's form closes: Cancel, Escape, or the Group button again (it reads
 //                   "Chats" while the form is open) - ShowGroupForm
+// Version: 0.3.31 - Handling > Transfer images: a picture goes as an optimized copy, after asking, or as
+//                   the original file (SendAttachment's `original`, AskPictureTransfer)
 // Version: 0.3.30 - Mute / Unmute in the chat list's menu (SetMuted); a call or a muted chat announces
 //                   nothing
 // Version: 0.3.29 - a new message while ChatCube is not in front, or in another chat: the chime, the
@@ -544,8 +546,16 @@ private:
     void SendText(const std::string& text, const std::string& replyTo = std::string());
     // `seconds`: a recording's length; `voice`: a recording from the
     // microphone, sent as a voice message (a file where the network has none).
+    // `original`: a picture goes as the file it is, whatever Handling >
+    // Transfer images says (the answer to its question); without it the
+    // setting decides - an optimized copy when that is smaller, or the file.
     void SendAttachment(const std::string& path, const std::string& caption, const std::string& replyTo = std::string(),
-                        double seconds = 0, bool voice = false);
+                        double seconds = 0, bool voice = false, bool original = false);
+    // Handling > Transfer images, "Ask each time": the pictures waiting in
+    // the strip are measured (in the background), and when a copy would make
+    // one smaller the person is asked - with the size of the originals and
+    // of the copies - which is to go; then what waits is sent.
+    void AskPictureTransfer();
 
     // ---- reply and edit --------------------------------------------------------
     // The composer answers a message (Reply), or changes one of ours (Edit:
@@ -1005,6 +1015,9 @@ private:
     std::unique_ptr<UltraCanvas::UltraCanvasScreenAreaPicker> screenPicker_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    send_;
     // What goes with the next message, in the strip above the field.
+    bool pictureAsking_ = false;        // the pictures are being measured, or the question is open
+    bool pictureAnswered_ = false;      // answered, for the send that follows
+    bool pictureOriginal_ = false;      // ... with "Send original"
     struct StagedAttachment {
         std::string path;
         bool ownFile = false;                                       // deleted when dropped

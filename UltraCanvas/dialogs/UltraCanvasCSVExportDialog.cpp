@@ -1,11 +1,17 @@
 // dialogs/UltraCanvasCSVExportDialog.cpp
 // Implementation of the CSV/TSV "Text Export" options dialog.
+// Version: 1.1.0 - its texts go through Tr (the separators Tab and Space as TrC("separator", ...):
+//                  the characters, not a document tab or a coordinate space); captions and
+//                  checkboxes as wide as their text, their rows wrapping where they do not fit
 // Version: 1.0.0
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCSVExportDialog.h"
 #include "CSSLayout/CSSLayout.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
+#include <utility>
 
 namespace UltraCanvas {
 
@@ -18,7 +24,7 @@ void UltraCanvasCSVExportDialog::Initialize(UltraCanvasSpreadsheet* source,
     source_ = source;
 
     DialogConfig config;
-    config.title = "Text Export";
+    config.title = Tr("Text Export");
     config.width = 620;
     config.height = 560;
     config.resizable = true;
@@ -49,37 +55,44 @@ void UltraCanvasCSVExportDialog::BuildLayout() {
         l->SetText(text);
         l->SetFontSize(11);
         if (bold) l->SetFontWeight(FontWeight::Bold);
+        // As wide as its text, never narrower than the caption column it was
+        // laid out at, so a translated caption is not clipped
+        l->size.width = CSSLayout::Dimension::Auto();
+        CSSLayout::BoxConstraints limits = l->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        limits.minWidth = CSSLayout::Dimension::Px(static_cast<float>(w));
+        l->boxConstraints = limits;
+        l->layoutItem.SetFlexShrink(0);
         return l;
     };
 
     // ===== Export (charset) =====
-    contentSection->AddChild(makeLabel("lblExport", "Export", 200, true));
+    contentSection->AddChild(makeLabel("lblExport", Tr("Export"), 200, true));
 
     auto charsetRow = std::make_shared<UltraCanvasContainer>("ExpCharsetRow", 0, 0, 588, 28);
     charsetRow->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     charsetRow->layout.SetFlexGap(8);
-    charsetRow->AddChild(makeLabel("lblExpCharset", "Character set:", 110, false));
+    charsetRow->AddChild(makeLabel("lblExpCharset", Tr("Character set:"), 110, false));
     encodingDropdown_ = std::make_shared<UltraCanvasDropdown>("ExpEncodingDD", 0, 0, 240, 24);
-    encodingDropdown_->AddItem("Unicode (UTF-8)", "utf8");
-    encodingDropdown_->AddItem("Western Europe (ISO-8859-1)", "latin1");
-    encodingDropdown_->AddItem("Western Europe (Windows-1252)", "cp1252");
-    encodingDropdown_->AddItem("Unicode (UTF-16)", "utf16");
+    encodingDropdown_->AddItem(Tr("Unicode (UTF-8)"), "utf8");
+    encodingDropdown_->AddItem(Tr("Western Europe (ISO-8859-1)"), "latin1");
+    encodingDropdown_->AddItem(Tr("Western Europe (Windows-1252)"), "cp1252");
+    encodingDropdown_->AddItem(Tr("Unicode (UTF-16)"), "utf16");
     charsetRow->AddChild(encodingDropdown_);
     contentSection->AddChild(charsetRow);
 
     // ===== Field options =====
-    contentSection->AddChild(makeLabel("lblExpField", "Field options", 300, true));
+    contentSection->AddChild(makeLabel("lblExpField", Tr("Field options"), 300, true));
 
     auto sepRow = std::make_shared<UltraCanvasContainer>("ExpSepRow", 0, 0, 588, 28);
     sepRow->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     sepRow->layout.SetFlexGap(8);
-    sepRow->AddChild(makeLabel("lblExpSep", "Field separator:", 110, false));
+    sepRow->AddChild(makeLabel("lblExpSep", Tr("Field separator:"), 110, false));
     separatorDropdown_ = std::make_shared<UltraCanvasDropdown>("ExpSepDD", 0, 0, 160, 24);
-    separatorDropdown_->AddItem("Comma  ,", ",");
-    separatorDropdown_->AddItem("Semicolon  ;", ";");
-    separatorDropdown_->AddItem("Tab", "\t");
-    separatorDropdown_->AddItem("Space", " ");
-    separatorDropdown_->AddItem("Other", "other");
+    separatorDropdown_->AddItem(Tr("Comma  ,"), ",");
+    separatorDropdown_->AddItem(Tr("Semicolon  ;"), ";");
+    separatorDropdown_->AddItem(TrC("separator", "Tab"), "\t");
+    separatorDropdown_->AddItem(TrC("separator", "Space"), " ");
+    separatorDropdown_->AddItem(TrC("separator", "Other"), "other");
     sepRow->AddChild(separatorDropdown_);
     otherSepInput_ = std::make_shared<UltraCanvasTextInput>("ExpOtherSep", 0, 0, 40, 24);
     otherSepInput_->SetShowValidationState(false);
@@ -89,42 +102,57 @@ void UltraCanvasCSVExportDialog::BuildLayout() {
     auto delimRow = std::make_shared<UltraCanvasContainer>("ExpDelimRow", 0, 0, 588, 28);
     delimRow->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     delimRow->layout.SetFlexGap(8);
-    delimRow->AddChild(makeLabel("lblExpDelim", "Text delimiter:", 110, false));
+    delimRow->AddChild(makeLabel("lblExpDelim", Tr("Text delimiter:"), 110, false));
     textDelimDropdown_ = std::make_shared<UltraCanvasDropdown>("ExpTextDelimDD", 0, 0, 90, 24);
     textDelimDropdown_->AddItem("\"", "\"");
     textDelimDropdown_->AddItem("'", "'");
-    textDelimDropdown_->AddItem("(none)", "");
+    textDelimDropdown_->AddItem(Tr("(none)"), "");
     delimRow->AddChild(textDelimDropdown_);
     contentSection->AddChild(delimRow);
 
     auto endRow = std::make_shared<UltraCanvasContainer>("ExpEndRow", 0, 0, 588, 28);
     endRow->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     endRow->layout.SetFlexGap(8);
-    endRow->AddChild(makeLabel("lblExpEnd", "Line ending:", 110, false));
+    endRow->AddChild(makeLabel("lblExpEnd", Tr("Line ending:"), 110, false));
     lineEndingDropdown_ = std::make_shared<UltraCanvasDropdown>("ExpEndDD", 0, 0, 200, 24);
-    lineEndingDropdown_->AddItem("Unix (LF)", "lf");
-    lineEndingDropdown_->AddItem("Windows (CRLF)", "crlf");
+    lineEndingDropdown_->AddItem(Tr("Unix (LF)"), "lf");
+    lineEndingDropdown_->AddItem(Tr("Windows (CRLF)"), "crlf");
     endRow->AddChild(lineEndingDropdown_);
     contentSection->AddChild(endRow);
 
     // ===== Other options =====
-    contentSection->AddChild(makeLabel("lblExpOther", "Other options", 300, true));
+    contentSection->AddChild(makeLabel("lblExpOther", Tr("Other options"), 300, true));
 
     auto optRow = std::make_shared<UltraCanvasContainer>("ExpOptRow", 0, 0, 588, 24);
-    optRow->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    optRow->layout.SetFlexGap(16);
+    // Wraps: two translated captions can need more than the row's width.
+    optRow->size.height = CSSLayout::Dimension::Auto();
+    optRow->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap)
+                  .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    optRow->layout.SetFlexGap(4, 16);
+    optRow->layoutItem.SetFlexShrink(0);        // its second line, where it has one, stays
     quoteAllCheck_ = std::make_shared<UltraCanvasCheckbox>("ExpQuoteAll", 0, 0, 220, 20,
-                                                           "Quote all text cells");
+                                                           Tr("Quote all text cells"));
     quoteAllCheck_->SetFontSize(11);
     bomCheck_ = std::make_shared<UltraCanvasCheckbox>("ExpBom", 0, 0, 200, 20,
-                                                      "Write byte-order mark");
+                                                      Tr("Write byte-order mark"));
     bomCheck_->SetFontSize(11);
+    // As wide as their text, never narrower than laid out at, so a
+    // translated label is not clipped
+    const std::pair<std::shared_ptr<UltraCanvasCheckbox>, float> checks[] = {{quoteAllCheck_, 220.0f},
+                                                                             {bomCheck_, 200.0f}};
+    for (const auto& [check, laidOut] : checks) {
+        check->size.width = CSSLayout::Dimension::Auto();
+        CSSLayout::BoxConstraints limits = check->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        limits.minWidth = CSSLayout::Dimension::Px(laidOut);
+        check->boxConstraints = limits;
+        check->layoutItem.SetFlexShrink(0);
+    }
     optRow->AddChild(quoteAllCheck_);
     optRow->AddChild(bomCheck_);
     contentSection->AddChild(optRow);
 
     // ===== Preview =====
-    contentSection->AddChild(makeLabel("lblExpPreview", "Preview", 300, true));
+    contentSection->AddChild(makeLabel("lblExpPreview", Tr("Preview"), 300, true));
     previewText_ = std::make_shared<UltraCanvasTextArea>("ExpPreview", 0, 0, 588, 200);
     previewText_->SetReadOnly(true);
     previewText_->SetFontSize(11);
@@ -140,9 +168,9 @@ void UltraCanvasCSVExportDialog::BuildLayout() {
     buttonSection->AddStretchSpacer(1);
 
     okButton_ = std::make_shared<UltraCanvasButton>("CSVExportOK", 0, 0, 110, 28);
-    okButton_->SetText("Export");
+    okButton_->SetText(Tr("Export"));
     cancelButton_ = std::make_shared<UltraCanvasButton>("CSVExportCancel", 0, 0, 110, 28);
-    cancelButton_->SetText("Cancel");
+    cancelButton_->SetText(Tr("Cancel"));
 
     buttonSection->AddChild(cancelButton_);
     buttonSection->AddChild(okButton_);
@@ -264,7 +292,8 @@ void UltraCanvasCSVExportDialog::RefreshPreview() {
     const size_t kMaxPreview = 16 * 1024;
     if (text.size() > kMaxPreview) {
         text.resize(kMaxPreview);
-        text += "\n… (preview truncated)";
+        text += "\n";
+        text += Tr("… (preview truncated)");
     }
     previewText_->SetText(text);
     previewText_->RequestRedraw();

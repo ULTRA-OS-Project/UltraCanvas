@@ -9,6 +9,7 @@
 // for the connections the app registered, on whatever thread ran the
 // statement; read by the window on the UI thread. The newest `limit` entries
 // are kept. Bound values are never logged, only how many there were.
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -73,10 +74,10 @@ private:
 std::string LogTime(const LogEntry& entry);
 // "12 ms", "1.24 s", "" for an untimed one.
 std::string LogDuration(const LogEntry& entry);
-// "50 rows", "3 changed", "failed", "".
+// "50 rows", "3 changed", "failed", "" - in the person's language.
 std::string LogOutcome(const LogEntry& entry);
-// "query", "exec", "transaction", "script", "cursor", "schema".
-const char* LogKindWord(UltraDbStatementEvent::Kind kind);
+// "query", "exec", "transaction", "script", "cursor", "schema" - likewise.
+std::string LogKindWord(UltraDbStatementEvent::Kind kind);
 
 // The entries as text to copy: one statement per paragraph, each headed by a
 // comment line with its time, where, how long and how it ended - so the text
