@@ -23,6 +23,9 @@
     are unfolded again at the next start (`adjust.sections` in the settings
     file; *Light* and *Colour* the first time).
   - Its texts come in all thirty languages.
+  - The one-click buttons are half the panel each, and *Reset* and *Apply*
+    the same width, in every language; a word that needs more than half
+    ("Automatisch") keeps its width.
   - The Adjust submenu and the separate Curves and Colour to Alpha windows
     are gone; `Ctrl+M` opens the panel at Curves. Colour to Alpha keys out
     white, black, the foreground or the background colour.

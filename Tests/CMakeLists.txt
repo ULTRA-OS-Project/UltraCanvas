@@ -4351,6 +4351,38 @@ add_test(
 )
 message(STATUS "    Test registered: CSSLayoutBoxKeyTest")
 
+# ===== CSS LAYOUT FLEX BASE SIZE TEST =====
+# A flex line's free space is shared out from the items' flex base sizes (CSS
+# Flexbox 9.7): two buttons with flex: 1 1 0 are half the line each whatever
+# their words, and one that needs more keeps its minimum. Pure geometry.
+message(STATUS "  Building CSSLayoutFlexBaseSizeTest...")
+add_executable(CSSLayoutFlexBaseSizeTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/CSSLayoutFlexBaseSizeTest.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Element.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/FlexLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/GridLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/TableLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/AbsoluteLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Dimension.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Layout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/LayoutUtils.cpp
+)
+target_include_directories(CSSLayoutFlexBaseSizeTest PRIVATE
+    ${ULTRACANVAS_INCLUDE_DIR}
+    ${ULTRACANVAS_CORE_DIR}
+)
+target_compile_features(CSSLayoutFlexBaseSizeTest PRIVATE cxx_std_20)
+set_target_properties(CSSLayoutFlexBaseSizeTest PROPERTIES
+    OUTPUT_NAME "CSSLayoutFlexBaseSizeTest"
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(
+    NAME CSSLayoutFlexBaseSizeTest
+    COMMAND CSSLayoutFlexBaseSizeTest
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+message(STATUS "    Test registered: CSSLayoutFlexBaseSizeTest")
+
 # ===== CSS LAYOUT GROW FROM ZERO TEST =====
 # A row measured "at most this wide" gives an item that grows from a zero
 # basis the width it will be arranged at, so a wrapping text in it is not
