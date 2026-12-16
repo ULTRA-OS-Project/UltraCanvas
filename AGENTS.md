@@ -458,8 +458,13 @@ hours, and until a fold builds, every pull request recompiles what was merged
 since the last one (main's ccache is saved by release builds alone).
 A pull request builds three rows - Linux x86_64, Windows x86_64 and macOS
 on Apple silicon - and main builds Linux arm64 as well, where the release
-is made. Windows ARM is built on a release dispatch (changelog-fold.yml's,
-the run that makes nearly every release - not a plain push to main), with
+is made. A pull request that changes nothing but locale catalogues
+(`media/locale/`) and changelog fragments builds Linux x86_64 and Windows
+x86_64 alone: a catalogue is the same file on every platform, and the macOS
+runners are the scarcest (on 2026-12-15 #1547 waited two hours for one);
+`ci:distro` builds the macOS row too. Windows ARM is built on a release
+dispatch (changelog-fold.yml's, the run that makes nearly every release -
+not a plain push to main), with
 the `ci:distro` label, and on a dispatch with the `windows_arm` input; outside
 a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
@@ -1443,7 +1448,8 @@ For assistants:
 
 8. **Label a platform-specific change `ci:distro` - and read the rows before
    "green".** A pull request builds Linux x86_64, Windows x86_64 and macOS
-   on Apple silicon; Linux arm64 is built only on `main` or with the
+   on Apple silicon (not macOS when it changes only locale catalogues and
+   changelog fragments); Linux arm64 is built only on `main` or with the
    `ci:distro` label, Windows ARM only on a release dispatch or with
    `ci:distro`, and macOS Intel only with the `ci:intel`
    label (or a dispatch with `intel` set) - not on `main` either (*Building
@@ -1467,7 +1473,9 @@ For assistants:
    built: a row the PR leaves out reports **success** in a few seconds with
    the notice *"... is built on main and on a pull request labelled
    ci:distro"* (or, for macOS Intel, *"... is built only when asked
-   for"*). Say which rows built and which were left out, and treat
+   for"*; for macOS on a locale-only PR, *"... is left out of a pull
+   request that changes only locale catalogues"*). Say which rows built
+   and which were left out, and treat
    "Build result" (the commit status `build-result.yml` keeps) as the
    verdict of the Build run - it is green only when that run succeeded with
    jobs. "Build result" *pending* after the Build run has ended is late, not
