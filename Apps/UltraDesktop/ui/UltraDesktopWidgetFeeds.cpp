@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.4.0 - ULTRA OS News: the store server's JSON (ParseUltraNews, FetchUltraNews)
 // Version: 0.3.0 - air quality from Open-Meteo's air quality API
 // Version: 0.2.0 - Finnhub beside Yahoo, each the other's fallback; FetchBody takes headers
 // Version: 0.1.0
@@ -475,6 +476,43 @@ NewsFeed ParseNewsFeed(const std::string& xml, size_t maxItems) {
     return feed;
 }
 
+// ===== ULTRA OS NEWS =====
+
+NewsFeed ParseUltraNews(const std::string& json, size_t maxItems) {
+    NewsFeed feed;
+    JSONParseResult parsed;
+    const JSONValue root = JSON::Parse(json, &parsed);
+    const JSONValue& posts = root.Get("posts");
+    if (!parsed.success || !root.IsObject() || !posts.IsArray()) {
+        const std::string why = root.Get("error_description").GetString();
+        feed.error = why.empty() ? Tr("The news could not be read") : why;
+        return feed;
+    }
+    feed.title = root.Get("title").GetString();
+    feed.link = root.Get("link").GetString();
+    for (const JSONValue& post : posts.GetElements()) {
+        if (feed.items.size() >= maxItems) break;
+        NewsItem item;
+        item.title = post.Get("title").GetString();
+        if (item.title.empty()) continue;
+        item.link = post.Get("link").GetString(post.Get("url").GetString());
+        item.summary = post.Get("summary").GetString();
+        item.published = post.Get("published").GetString();
+        item.category = post.Get("category").GetString();
+        item.categoryName = post.Get("category_name").GetString();
+        item.pinned = post.Get("pinned").GetBoolean(false);
+        feed.items.push_back(std::move(item));
+    }
+    feed.ok = true;
+    return feed;
+}
+
+std::string NewsDay(const std::string& published) {
+    // An ISO time starts with its day; anything else is shown as written.
+    if (published.size() >= 10 && published[4] == '-' && published[7] == '-') return published.substr(0, 10);
+    return published;
+}
+
 // ===== SHARE PRICES =====
 
 std::string StockChartUrl(const std::string& symbol) {
@@ -676,6 +714,17 @@ NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems) {
         return feed;
     }
     return ParseNewsFeed(body, maxItems);
+}
+
+NewsFeed FetchUltraNews(const std::string& url, size_t maxItems) {
+    std::string error;
+    const std::string body = FetchBody(url.empty() ? std::string(kUltraNewsUrl) : url, error);
+    if (!error.empty()) {
+        NewsFeed feed;
+        feed.error = error;
+        return feed;
+    }
+    return ParseUltraNews(body, maxItems);
 }
 
 AirQualityReport FetchAirQuality(double latitude, double longitude) {

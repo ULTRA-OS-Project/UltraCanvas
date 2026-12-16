@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.31.0 - a widget kind "ultranews" (ULTRA OS News), on the first board
 // Version: 0.30.0 - toolOrder, toolUses, NoteToolUsed, OrderTools
 // Version: 0.29.0 - a widget card's place and size (x, y, width, height)
 // Version: 0.28.0 - hiddenApps, addedApps, appStartOptions
@@ -803,7 +804,7 @@ std::string DesktopSettings::NewStickerId() const {
 
 bool WidgetSettings::IsWidgetKind(const std::string& kind) {
     return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
-           kind == "air";
+           kind == "air" || kind == "ultranews";
 }
 
 bool WidgetSettings::IsStocksSource(const std::string& source) {
@@ -864,12 +865,13 @@ bool SaveStocksKey(const std::string& key, std::string* error) {
 
 std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
     // A first board to show what there is: the clock, the weather, the
-    // world news and a handful of the largest companies.
+    // world news, a handful of the largest companies and ULTRA OS News.
     std::vector<DesktopWidget> board;
     board.push_back({"widget1", "clock", "", {}});
     board.push_back({"widget2", "weather", "", {}});
     board.push_back({"widget3", "news", "https://feeds.bbci.co.uk/news/world/rss.xml", {}});
     board.push_back({"widget4", "stocks", "", {"AAPL", "MSFT", "NVDA", "SAP.DE", "^GSPC"}});
+    board.push_back({"widget5", "ultranews", "", {}});
     return board;
 }
 

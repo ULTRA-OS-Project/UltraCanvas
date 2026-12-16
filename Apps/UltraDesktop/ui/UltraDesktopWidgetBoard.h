@@ -2,8 +2,8 @@
 // The widget board: a page of cards over the work area, in a borderless
 // window of its own as the Sticker board is - shown and hidden from the
 // organiser's widgets button, from the weather panel and from the desktop's
-// menu. A bar across the top adds a card (weather, news, share prices, a
-// clock, the system monitor, air quality), reads everything again and closes
+// menu. A bar across the top adds a card (ULTRA OS News, weather, news, share
+// prices, a clock, the system monitor, air quality), reads everything again and closes
 // the page; the cards follow each other in rows, as many to a row as the
 // screen is wide.
 //
@@ -13,7 +13,9 @@
 // monitor (the processor, memory and disk as rings, the processor's load over
 // the last two minutes, the network's rates - updated in place every few
 // seconds) or the air quality at the weather's place (the index, fine dust,
-// ozone, nitrogen dioxide, the UV index and pollen). A news and
+// ozone, nitrogen dioxide, the UV index and pollen), or ULTRA OS News - the
+// project's own posts from the store's server, each with its category and
+// day, pinned ones first (a click opens the post). A news and
 // a stocks card change what they show in place - an address, a list of
 // symbols - and every card can be removed. What the cards show comes from
 // the desktop's UltraDesktopWidgetHub; what is on the board is kept in the
@@ -30,6 +32,7 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
+// Version: 0.4.0 - the ULTRA OS News card (FillUltraNews)
 // Version: 0.3.1 - a card moved or sized settles on a 16 px grid on release (Shift: where let go)
 // Version: 0.3.0 - the cards dragged to a place of their own and sized at their corner; Arrange
 // Version: 0.2.0 - the system monitor and air quality cards; WidgetBoardHooks::traffic
@@ -112,6 +115,7 @@ private:
     bool FillCard(const DesktopWidget& widget, CardView& view, bool force);
     void FillWeather(const DesktopWidget& widget, CardView& view);
     void FillNews(const DesktopWidget& widget, CardView& view);
+    void FillUltraNews(const DesktopWidget& widget, CardView& view);
     void FillStocks(const DesktopWidget& widget, CardView& view);
     void FillClock(const DesktopWidget& widget, CardView& view);
     void FillSystem(CardView& view);

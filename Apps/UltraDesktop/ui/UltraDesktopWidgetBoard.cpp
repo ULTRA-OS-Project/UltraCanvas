@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.4.0 - the ULTRA OS News card: the project's posts from the store's server, each with
+//                  its category and day, pinned ones first; "All news" opens the news page
 // Version: 0.3.1 - a card moved or sized settles on a 16 px grid, the board's gap, when it is
 //                  released (Shift held then: where it was let go);
 //                  the standard card is 336 px wide, 21 steps of it, so the rows sit on the grid
@@ -81,6 +83,7 @@ std::string KindTitle(const std::string& kind) {
     if (kind == "stocks") return Tr("Share prices");
     if (kind == "system") return Tr("System monitor");
     if (kind == "air") return Tr("Air quality");
+    if (kind == "ultranews") return Tr("ULTRA OS News");
     return Tr("Clock");
 }
 
@@ -114,6 +117,16 @@ Color LoadColor(double percent) {
     if (percent >= 90) return Color(229, 72, 77);
     if (percent >= 70) return Color(240, 150, 40);
     return Color(64, 156, 255);
+}
+
+// The colour of an ULTRA OS News post's category tag: a security notice
+// red, a release green, an update blue, an event purple, the rest muted.
+Color NewsCategoryColor(const std::string& category) {
+    if (category == "security") return Color(225, 60, 60);
+    if (category == "release") return Color(64, 185, 110);
+    if (category == "update") return Color(64, 156, 255);
+    if (category == "event") return Color(170, 100, 220);
+    return PanelColors().muted;
 }
 
 // An air quality band's colour, 0 (good) to 5: green, yellow-green, yellow,
@@ -234,7 +247,7 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
     menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.AddMenu", 0, 0, 220, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(Tr("Add widget")));
-    for (const char* kind : {"weather", "air", "news", "stocks", "clock", "system"}) {
+    for (const char* kind : {"ultranews", "weather", "air", "news", "stocks", "clock", "system"}) {
         const std::string k = kind;
         menu_->AddItem(MenuItemData::Action(KindTitle(k), [this, k]() { Later([this, k]() { AddWidget(k); }); }));
     }
@@ -726,6 +739,14 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
             signature << feed->ok << feed->error << feed->title;
             for (const NewsItem& item : feed->items) signature << item.link << item.title;
         }
+    } else if (widget.kind == "ultranews") {
+        const NewsFeed* feed = hub_.UltraNews(widget.feed);
+        signature << widget.feed << '|' << (feed != nullptr);
+        if (feed) {
+            signature << feed->ok << feed->error;
+            for (const NewsItem& item : feed->items)
+                signature << item.link << item.title << item.category << item.pinned << item.published;
+        }
     } else if (widget.kind == "stocks") {
         for (const std::string& symbol : widget.symbols) {
             const StockQuote* quote = hub_.Quote(symbol);
@@ -745,6 +766,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     view.data->ClearChildren();
     if (widget.kind == "weather") FillWeather(widget, view);
     else if (widget.kind == "news") FillNews(widget, view);
+    else if (widget.kind == "ultranews") FillUltraNews(widget, view);
     else if (widget.kind == "stocks") FillStocks(widget, view);
     else if (widget.kind == "air") FillAir(view);
     else FillClock(widget, view);
@@ -830,6 +852,87 @@ void UltraDesktopWidgetBoard::FillNews(const DesktopWidget& widget, CardView& vi
         };
         headline->SetDisabled(link.empty());
         view.data->AddChild(headline);
+    }
+}
+
+void UltraDesktopWidgetBoard::FillUltraNews(const DesktopWidget& widget, CardView& view) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = view.data->GetIdentifier();
+    const NewsFeed* feed = hub_.UltraNews(widget.feed);
+    view.card->SetSubtitle(Tr("From the ULTRA OS team"));
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
+        return;
+    }
+    if (!feed) {
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading the news..."), view.inner));
+        return;
+    }
+    if (!feed->ok) {
+        view.data->AddChild(Note(id + ".Error", TrF("The news could not be read: {0}", feed->error), view.inner, true));
+        return;
+    }
+    if (feed->items.empty()) {
+        view.data->AddChild(Note(id + ".None", Tr("No news yet."), view.inner));
+        return;
+    }
+    // Each post: its category and day in a small line, the title under it as
+    // a button that opens the post in the browser. The server sends the
+    // pinned ones first.
+    const size_t posts = widget.height > 0 ? kHeadlinesTall : kHeadlines;
+    for (size_t i = 0; i < feed->items.size() && i < posts; ++i) {
+        const NewsItem& item = feed->items[i];
+        const std::string itemId = id + ".Post" + std::to_string(i);
+        std::string tag = item.categoryName.empty() ? item.category : item.categoryName;
+        const std::string day = NewsDay(item.published);
+        if (!day.empty()) tag += (tag.empty() ? "" : "  ·  ") + day;
+        if (item.pinned) tag = Tr("Pinned") + (tag.empty() ? "" : "  ·  ") + tag;
+        if (!tag.empty()) {
+            auto meta = Line(itemId + ".Meta", tag, view.inner, 14, 8.5f, NewsCategoryColor(item.category));
+            view.data->AddChild(meta);
+        }
+        auto headline = CreateButton(itemId, 0, 0, view.inner, 40, item.title);
+        ButtonStyle style = headline->GetStyle();
+        style.normalColor = colors.panel;
+        style.hoverColor = colors.raisedHover;
+        style.pressedColor = colors.raised;
+        style.normalTextColor = colors.link;
+        style.hoverTextColor = colors.linkHover;
+        style.pressedTextColor = colors.linkHover;
+        style.borderWidth = 0;
+        style.cornerRadius = 4;
+        style.fontSize = 10.5f;
+        style.textAlign = TextAlignment::Left;
+        style.wrap = TextWrap::WrapWord;
+        headline->SetStyle(style);
+        headline->SetGrowToFitText(false);
+        headline->layoutItem.SetFlexShrink(0.0f);
+        headline->SetTooltip(item.summary.empty() ? item.link : item.summary);
+        const std::string link = item.link;
+        headline->onClick = [link]() {
+            if (!link.empty()) OpenURL(link);
+        };
+        headline->SetDisabled(link.empty());
+        view.data->AddChild(headline);
+    }
+    if (!feed->link.empty()) {
+        const std::string all = feed->link;
+        auto more = CreateButton(id + ".All", 0, 0, view.inner, 28, Tr("All news"));
+        ButtonStyle style = more->GetStyle();
+        style.normalColor = colors.panel;
+        style.hoverColor = colors.raisedHover;
+        style.pressedColor = colors.raised;
+        style.normalTextColor = colors.muted;
+        style.hoverTextColor = colors.linkHover;
+        style.pressedTextColor = colors.linkHover;
+        style.borderWidth = 0;
+        style.fontSize = 9.5f;
+        style.textAlign = TextAlignment::Right;
+        more->SetStyle(style);
+        more->SetGrowToFitText(false);
+        more->layoutItem.SetFlexShrink(0.0f);
+        more->onClick = [all]() { OpenURL(all); };
+        view.data->AddChild(more);
     }
 }
 

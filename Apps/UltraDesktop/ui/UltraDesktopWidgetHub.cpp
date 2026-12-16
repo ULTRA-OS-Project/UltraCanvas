@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.4.0 - ULTRA OS News
 // Version: 0.3.0 - air quality; the system monitor every few seconds
 // Version: 0.2.0 - the stocks source and the Finnhub key
 // Version: 0.1.0
@@ -123,12 +124,14 @@ void UltraDesktopWidgetHub::Tick() {
     bool airShown = false;
     bool systemShown = false;
     std::set<std::string> feeds;
+    std::set<std::string> ultraFeeds;
     std::set<std::string> symbols;
     for (const DesktopWidget& card : w.board) {
         if (card.kind == "weather") weatherShown = true;
         else if (card.kind == "air") airShown = true;
         else if (card.kind == "system") systemShown = true;
         else if (card.kind == "news" && !card.feed.empty()) feeds.insert(card.feed);
+        else if (card.kind == "ultranews") ultraFeeds.insert(card.feed);
         else if (card.kind == "stocks") symbols.insert(card.symbols.begin(), card.symbols.end());
     }
 
@@ -185,6 +188,20 @@ void UltraDesktopWidgetHub::Tick() {
             Notify();
         });
     }
+    for (const std::string& url : ultraFeeds) {
+        Slot<NewsFeed>& slot = ultraNews_[url];
+        if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
+        slot.inFlight = true;
+        work_.Run<NewsFeed>([url]() { return FetchUltraNews(url, 20); }, [this, url](NewsFeed feed) {
+            Slot<NewsFeed>& done = ultraNews_[url];
+            done.inFlight = false;
+            if (feed.ok || !done.data.ok) done.data = std::move(feed);
+            else done.data.error = feed.error;
+            done.have = true;
+            done.fetched = std::chrono::steady_clock::now();
+            Notify();
+        });
+    }
     // Another source or key (UOS-Settings): every price is asked for again.
     if (w.stocksSource != quoteSource_ || w.stocksKeyStamp != quoteKeyStamp_) {
         quoteSource_ = w.stocksSource;
@@ -233,6 +250,11 @@ bool UltraDesktopWidgetHub::WeatherLoading() const {
 const NewsFeed* UltraDesktopWidgetHub::News(const std::string& url) const {
     const auto it = news_.find(url);
     return it != news_.end() && it->second.have ? &it->second.data : nullptr;
+}
+
+const NewsFeed* UltraDesktopWidgetHub::UltraNews(const std::string& url) const {
+    const auto it = ultraNews_.find(url);
+    return it != ultraNews_.end() && it->second.have ? &it->second.data : nullptr;
 }
 
 bool UltraDesktopWidgetHub::NewsLoading(const std::string& url) const {

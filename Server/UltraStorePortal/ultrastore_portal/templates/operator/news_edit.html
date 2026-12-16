@@ -1,0 +1,16 @@
+{% extends "operator/base.html" %}
+{% block title %}{% if post %}{{ post.title }}{% else %}A new post{% endif %} - ULTRA OS News - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% if post %}{{ post.title }}{% else %}A new post{% endif %}</h1>
+  {% if post %}<p class="text-secondary">{{ post.state }}{% if post.is_readable %} · <a href="{{ post.get_absolute_url }}">its page</a>{% endif %}</p>{% endif %}</div>
+<div class="card form-wide"><div class="card-body">
+  <form method="post">
+    {% csrf_token %}{% include "_form.html" %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-secondary" name="save">Save</button>
+      {% if not post or not post.is_readable %}<button class="btn btn-primary" name="publish">Save and publish now</button>{% endif %}
+      <a class="btn btn-link" href="{% url 'operator:news' %}">Back to the list</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

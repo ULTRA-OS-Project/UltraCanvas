@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}ULTRA OS News{% endblock %}
+{% block meta %}<link rel="alternate" type="application/atom+xml" title="ULTRA OS News" href="{% url 'news:atom' %}">{% endblock %}
+{% block content %}
+<div class="prose mx-auto">
+  <div class="d-flex flex-wrap align-items-baseline gap-2">
+    <h1 class="me-auto">ULTRA OS News</h1>
+    <a class="small" href="{% url 'news:atom' %}">Atom feed</a>
+  </div>
+  <nav class="d-flex flex-wrap gap-2 my-3" aria-label="Categories">
+    <a class="badge {% if not category %}bg-primary{% else %}bg-light text-dark{% endif %}" href="{% url 'news:list' %}">All</a>
+    {% for key, name in categories %}<a class="badge {% if category == key %}bg-primary{% else %}bg-light text-dark{% endif %}" href="?category={{ key }}">{{ name }}</a>{% endfor %}
+  </nav>
+  {% for post in page %}
+  <article class="card mb-3" data-news="{{ post.slug }}"><div class="card-body">
+    <div class="small text-secondary">{% if post.pinned %}<b>Pinned</b> · {% endif %}<span class="badge news-{{ post.category }}">{{ post.get_category_display }}</span> · {{ post.published_at|date:"j F Y" }}</div>
+    <h2 class="h5 mt-2"><a href="{{ post.get_absolute_url }}">{{ post.title }}</a></h2>
+    <p class="mb-0">{{ post.summary }}</p>
+  </div></article>
+  {% empty %}
+  <p class="text-secondary">No news yet.</p>
+  {% endfor %}
+  {% if page.has_other_pages %}<nav class="d-flex gap-2" aria-label="Pages">
+    {% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?page={{ page.previous_page_number }}{% if category %}&amp;category={{ category }}{% endif %}">Newer</a>{% endif %}
+    {% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?page={{ page.next_page_number }}{% if category %}&amp;category={{ category }}{% endif %}">Older</a>{% endif %}
+  </nav>{% endif %}
+</div>
+{% endblock %}

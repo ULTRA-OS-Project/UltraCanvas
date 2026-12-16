@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ post.title }} - ULTRA OS News{% endblock %}
+{% block content %}
+<article class="prose mx-auto">
+  <p class="small text-secondary mb-1"><a href="{% url 'news:list' %}">ULTRA OS News</a> · <span class="badge news-{{ post.category }}">{{ post.get_category_display }}</span>
+    {% if post.published_at %} · {{ post.published_at|date:"j F Y" }}{% endif %}</p>
+  {% if post.state != "live" and post.state != "ended" %}<div class="alert alert-warning">Not public yet: {{ post.state }}. Only the operator's staff see this page.</div>{% endif %}
+  <h1>{{ post.title }}</h1>
+  <p class="lead">{{ post.summary }}</p>
+  {{ post.body|linebreaks }}
+  {% if post.link %}<p><a class="btn btn-primary" href="{{ post.link }}" rel="noopener">Read more</a></p>{% endif %}
+</article>
+{% endblock %}
