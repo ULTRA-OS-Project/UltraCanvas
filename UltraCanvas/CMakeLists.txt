@@ -1,5 +1,6 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
+# Version: 1.5.4 - WebAssembly builds keep the XAR plugin (zlib only): the Vector plugin reads .xar there too
 # Version: 1.5.3 - uc-localisation links CoreFoundation on Apple (the system's number and date formats)
 # Version: 1.5.2 - core/UltraCanvasSlideShowPlayer.cpp: the slide show player and the presenter view
 # Version: 1.5.1 - an iOS, tvOS, visionOS or watchOS configure stops with a message naming the
@@ -273,7 +274,9 @@ if(ULTRACANVAS_PLATFORM STREQUAL "WASM")
     set(ULTRACANVAS_ENABLE_VIDEO OFF CACHE BOOL "Enable video playback & recording (requires platform media framework)" FORCE)
     set(ULTRACANVAS_ENABLE_NET OFF CACHE BOOL "Build the UltraNet networking library" FORCE)
     set(ULTRACANVAS_PLUGIN_CDR OFF CACHE BOOL "Build CorelDRAW CDR plugin" FORCE)
-    set(ULTRACANVAS_PLUGIN_XAR OFF CACHE BOOL "Build XARA plugin" FORCE)
+    # The XAR plugin stays on: a static library on zlib alone, it is the
+    # Vector plugin's .xar / .web reader - without it ArtCreator in a browser
+    # saved a drawing as .xar and could not open it again.
     set(ULTRACANVAS_PLUGIN_EPS OFF CACHE BOOL "Build EPS (PostScript) plugin" FORCE)
     set(ULTRACANVAS_PLUGIN_PDF OFF CACHE BOOL "Build PDF plugin" FORCE)
     set(ULTRACANVAS_PLUGIN_OCR OFF CACHE BOOL "Build OCR plugin (requires tesseract + leptonica)" FORCE)

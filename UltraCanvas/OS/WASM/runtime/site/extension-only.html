@@ -8,8 +8,10 @@
 </head>
 <body>
 <!-- The same app with no runtime on the site: it runs only where the
-     UltraCanvas extension is installed, and says so elsewhere. -->
+     UltraCanvas extension is installed, and says so elsewhere.
+     runtime/CMakeLists.txt fills in whether the app is built for the
+     threaded runtime. -->
 <p id="ultracanvas-status">Loading the app ...</p>
-<script src="ultracanvas-loader.js" data-app="hello-app.wasm"></script>
+<script src="ultracanvas-loader.js" data-app="hello-app.wasm" data-runtime-threads="@UCR_THREADS@"></script>
 </body>
 </html>

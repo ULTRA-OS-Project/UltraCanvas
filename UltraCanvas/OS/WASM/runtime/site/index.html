@@ -9,8 +9,10 @@
 <body>
 <!-- An UltraCanvas C++ app on an ordinary page. With the UltraCanvas
      extension the runtime comes from the extension; without it, from
-     runtime/ on this site. -->
+     runtime/ on this site. runtime/CMakeLists.txt fills in whether the
+     app is built for the threaded runtime. -->
 <p id="ultracanvas-status">Loading the app ...</p>
-<script src="ultracanvas-loader.js" data-app="hello-app.wasm" data-runtime="runtime/"></script>
+<script src="ultracanvas-loader.js" data-app="hello-app.wasm" data-runtime="runtime/"
+        data-runtime-threads="@UCR_THREADS@"></script>
 </body>
 </html>

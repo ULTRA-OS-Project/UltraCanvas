@@ -197,7 +197,7 @@ what the browser has no backend for:
 | Audio Player, Level Meter, Audio FX, and the Waveform, Spectrogram and Audio Analysis charts | `ULTRACANVAS_ENABLE_AUDIO` is off in the browser: no playback, and the sample tracks the charts analyse are decoded by the audio module |
 | Video Player | `ULTRACANVAS_ENABLE_VIDEO` is off: the null backend plays nothing (the Video Timeline, a pure element, stays) |
 | STL 3D Models | its one sample is a 25 MB file; the model formats page shows the other readers from the smaller samples |
-| OpenGL, CDR, XAR, EPS, PDF, OCR, Vectorizer, LaTeX, Ultra Net | compiled out by `UltraCanvas/CMakeLists.txt` for every WebAssembly build, so their pages are absent or say so, as on a desktop build without them |
+| OpenGL, CDR, EPS, PDF, OCR, Vectorizer, LaTeX, Ultra Net | compiled out by `UltraCanvas/CMakeLists.txt` for every WebAssembly build, so their pages are absent or say so, as on a desktop build without them. The XAR plugin is not: a static library on zlib alone, it is the Vector plugin's `.xar` / `.web` reader, so ArtCreator opens a Xara drawing in the browser as on the desktop |
 
 **SVG** takes a different road in the browser: the wasm sysroot's libvips has
 no SVG loader, so `UCImage` reads an .svg through the vector preview seam
@@ -227,7 +227,9 @@ runtime (prototype) splits it off: UltraCanvas is linked once into a main
 module that a browser extension installs, or the site serves, and an app is
 a side module of its own code - the same `main()` and the same C++ API,
 built with `ultracanvas_wasm_app()`. The sample app is 8.5 KB compressed on
-top of the runtime. See [`UltraCanvasWasmRuntime.md`](UltraCanvasWasmRuntime.md).
+top of the runtime. The runtime is built single-threaded, without libvips,
+for any host, or threaded with libvips, for a cross-origin-isolated site.
+See [`UltraCanvasWasmRuntime.md`](UltraCanvasWasmRuntime.md).
 
 ## Known limitations
 

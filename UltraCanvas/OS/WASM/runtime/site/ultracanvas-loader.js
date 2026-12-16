@@ -21,6 +21,12 @@
 //                       over for the site's copy (an app is bound to the
 //                       runtime it was built with); without the attribute
 //                       any installed version is taken
+// data-runtime-threads  "1" for an app built for the threaded runtime, the
+//                       one with libvips (ULTRACANVAS_WASM_THREADS): it runs
+//                       on that runtime alone, an extension's included, and
+//                       only in a cross-origin-isolated page - the site
+//                       sends Cross-Origin-Opener-Policy: same-origin and
+//                       Cross-Origin-Embedder-Policy: require-corp
 // data-status           the id of an element that shows progress (default
 //                       "ultracanvas-status")
 //
@@ -28,6 +34,7 @@
 // element tells a test what happened: data-ultracanvas-runtime-source
 // ("extension" or "site") and data-ultracanvas-state ("running" or "failed").
 //
+// Version: 0.3.0 - data-runtime-threads: an app for the threaded runtime (libvips)
 // Version: 0.2.0 - data-files: the app's file package
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -51,16 +58,28 @@
         return;
     }
     const app = new URL(script.dataset.app, document.baseURI).href;
+    // Threads share the page's memory between workers, which a browser
+    // allows a cross-origin-isolated page alone.
+    const threads = script.dataset.runtimeThreads === "1";
+    if (threads && !self.crossOriginIsolated) {
+        fail("This app needs a cross-origin-isolated page: the site sends Cross-Origin-Opener-Policy: same-origin "
+             + "and Cross-Origin-Embedder-Policy: require-corp.");
+        return;
+    }
+    const kind = (threaded) => threaded ? "the threaded UltraCanvas runtime" : "the single-threaded UltraCanvas runtime";
     const wanted = script.dataset.runtimeVersion || "";
     const installedVersion = root.dataset.ultracanvasRuntimeVersion || "";
+    const installedThreads = root.dataset.ultracanvasRuntimeThreads === "1";
     const installed = root.dataset.ultracanvasRuntime && (!wanted || wanted === installedVersion)
-        ? root.dataset.ultracanvasRuntime : "";
+        && installedThreads === threads ? root.dataset.ultracanvasRuntime : "";
     const hosted = script.dataset.runtime ? new URL(script.dataset.runtime, document.baseURI).href : "";
     const base = installed || hosted;
     if (!base) {
-        fail(root.dataset.ultracanvasRuntime
-            ? "This app needs UltraCanvas " + wanted + "; the extension has " + installedVersion + "."
-            : "This page runs an UltraCanvas app, which needs the UltraCanvas browser extension. Install it and reload the page.");
+        fail(!root.dataset.ultracanvasRuntime
+            ? "This page runs an UltraCanvas app, which needs the UltraCanvas browser extension. Install it and reload the page."
+            : installedThreads !== threads
+            ? "This app needs " + kind(threads) + "; the extension has " + kind(installedThreads) + "."
+            : "This app needs UltraCanvas " + wanted + "; the extension has " + installedVersion + ".");
         return;
     }
     root.dataset.ultracanvasRuntimeSource = installed ? "extension" : "site";

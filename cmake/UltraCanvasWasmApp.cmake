@@ -24,10 +24,14 @@
 #          them in before the app starts.
 #
 # Needs an Emscripten build configured with ULTRACANVAS_WASM_DYNAMIC, so the
-# app is compiled with the same flags as the runtime it will load into. An
+# app is compiled with the same flags as the runtime it will load into - and
+# with ULTRACANVAS_WASM_THREADS the same way: an app built for the threaded
+# runtime (with libvips) shares its memory with the runtime's workers, and
+# does not load into the single-threaded one, nor the other way round. An
 # app built against one runtime version runs on that version: there is no
 # stable binary interface across UltraCanvas releases yet.
 #
+# Version: 1.2.0 - an app for the threaded runtime is linked -pthread, as the runtime is
 # Version: 1.1.0 - USES (the plugins the runtime carries) and FILES (the app's file package)
 # Version: 1.0.0
 # Author: UltraCanvas Framework / ULTRA OS
@@ -64,6 +68,9 @@ function(ultracanvas_wasm_app target)
     endforeach()
     target_compile_options(${target} PRIVATE -fPIC)
     target_link_options(${target} PRIVATE -sSIDE_MODULE=1 -fwasm-exceptions)
+    if(ULTRACANVAS_WASM_THREADS)
+        target_link_options(${target} PRIVATE -pthread)
+    endif()
 
     if(_ucwa_FILES)
         set(_out ${CMAKE_CURRENT_BINARY_DIR}/${target}.files)
