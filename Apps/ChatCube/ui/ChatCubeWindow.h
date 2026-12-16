@@ -5,14 +5,24 @@
 // password or code):
 //                        ChatCube
 //      Chat directly with the people you know - end-to-end encrypted
+//   A new ID, in two steps - the name first, the rest on its own page:
+//                 Step 1 of 2: your name
 //                 [ Your name               ]
+//                 [ Next                    ]
+//                 [ Recover my ChatCube ID  ]
+//                       status line
+//
+//                 Step 2 of 2: keeping your ID safe
 //                 [ E-mail address          ]   to recover the account
 //                 [ Phone number (+...)     ]   with, kept for you alone
 //                 [x] Also find people on this network
 //                 Signing in on this computer: [ No password v ]
 //                 [ Password ] [ Repeat ]        (when one is chosen)
-//                 [ Create my ChatCube ID   ]   (or: Sign in)
+//                 [ Create my ChatCube ID   ]
+//                 [ Back                    ]
 //                       status line
+//
+//   An ID already here, behind a password or a code: [ Sign in ] / [ Unlock ].
 //
 // The relay is not asked for here: it is a setting (Settings > Networks >
 // Relay), https://relay-chatcube.ultraos.eu unless changed.
@@ -119,6 +129,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.38 - a new ID in two steps (signUpStep_): the name and Next, then the e-mail, phone and
+//                   how this device signs in, with Back; signUpStepLabel_ and signUpBack_
+// Version: 0.3.37 - Android: LogTestPlaces, where the controls the emulator test taps are (debug log on)
 // Version: 0.3.36 - NetworkRow without the count of chats: the pill says the new messages alone;
 //                   the drafts on disk with the kept chats (encrypted), back after a restart; DraftLine
 // Version: 0.3.35 - drafts_: what a chat had in its composer (words, a reply, files waiting) kept while
@@ -222,7 +235,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -370,6 +383,7 @@ private:
     // to it was opened and approved - signed in. While it waits, the relay is
     // asked every few seconds (PollRecovery).
     void ToggleRecoveryForm();
+    void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
     void Recover();
     void PollRecovery();
     void StopRecoveryPolling();
@@ -634,6 +648,14 @@ private:
     std::string keptFolder_;
     bool keptLoaded_ = false;
     UltraCanvas::TimerId keptSaveTimer_ = 0;
+#if defined(__ANDROID__)
+    // The emulator test (scripts/android-emulator-chatcube.sh) taps the
+    // controls it needs: with the debug log on, where each is - or that it
+    // is hidden - goes to the log whenever that changes.
+    void LogTestPlaces();
+    UltraCanvas::TimerId testPlacesTimer_ = 0;
+    std::map<std::string, std::string> testPlaces_;
+#endif
     std::map<std::string, KeptChat> keptChats_;
     uint64_t keptClock_ = 0;
     std::deque<std::string> prefetchQueue_;
@@ -856,6 +878,11 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> recoverAddress_;
     bool        recovering_ = false;
+    // Making an ID: 0 - the name (Next); 1 - recovery, network and protection
+    // (Create my ChatCube ID, Back).
+    int signUpStep_ = 0;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     signUpStepLabel_;   // "Step 1 of 2: your name"
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    signUpBack_;        // step 2 back to step 1
     std::string recoveryId_;           // "" until the link is on its way
     uint64_t    recoveryTimer_ = 0;    // asks the relay whether it was opened (0: none)
     bool        recoveryAsking_ = false;

@@ -1,9 +1,11 @@
 # ChatCube for Android
 
 **Status: built by CI (the `chatcube` job of
-`.github/workflows/android-build.yml`), not yet run on a phone or an
-emulator.** What is here is the build, the packaging and the phone layout;
-treat the behaviour on a device as designed, not observed.
+`.github/workflows/android-build.yml`) and run on an emulator (its
+`emulator-chatcube` job), not yet on a phone.** The emulator run makes an ID
+on a relay started on the runner and goes through the phone layout's pages
+with the soft keyboard (*Tried on the emulator*, below); calls, pictures,
+files and the other networks are designed, not observed.
 
 ChatCube for Android is the desktop ChatCube's code, built as the shared
 library `libChatCube.so` that the framework's activity loads
@@ -57,9 +59,42 @@ scripts/android-package-apk.sh --abi x86_64 \
 adb install ChatCube-x86_64.apk
 ```
 
-`arm64-v8a` in place of `x86_64` for a phone. CI does all of this on every
-pull request that touches `Apps/ChatCube/` or the Android build, and uploads
-`ChatCube-arm64-v8a` and `ChatCube-x86_64` (debug-signed APKs).
+`arm64-v8a` in place of `x86_64` for a phone. CI does all of this on
+`main` and uploads `ChatCube-arm64-v8a` and `ChatCube-x86_64`
+(debug-signed APKs); a pull request labelled `ci:emulator` builds
+`ChatCube-x86_64` and runs it on the emulator.
+
+## Tried on the emulator
+
+`scripts/android-emulator-chatcube.sh APK OUT_DIR RELAY_URL` installs the
+APK on the emulator (or phone) `adb` has, starts ChatCube with
+`--relay RELAY_URL`, and walks it as a person would, a screenshot of each
+step:
+
+1. sign-up's first step - a tap on the name field must bring up the soft
+   keyboard - the name, **Next**;
+2. the second step: the e-mail address and phone number, **Create my
+   ChatCube ID**;
+3. the *Chats* page (the ID made on the relay), the *Me* page and back;
+4. *New chat*, *New group*, a group's name, **Create**;
+5. the group's chat: with the keyboard up the composer must end above it,
+   and the frame must still fill the window; a message is typed;
+6. the back key puts the keyboard away, and the composer goes back down.
+
+It taps where ChatCube says its controls are: with the debug log on
+(`adb shell setprop debug.ultracanvas.log 1`, which the script sets)
+ChatCube writes `ChatCube: <id> at x,y wxh` to logcat whenever one of them
+moves (`ChatCubeWindow::LogTestPlaces`). On the emulator the computer's own
+`127.0.0.1` is `10.0.2.2`, so with a relay on your computer:
+
+```sh
+CHATCUBE_RELAY_HOST=127.0.0.1 CHATCUBE_RELAY_PORT=18790 chatcube-relay &
+scripts/android-emulator-chatcube.sh ChatCube-x86_64.apk shots http://10.0.2.2:18790
+```
+
+CI's `emulator-chatcube` job runs exactly that on a phone-sized emulator
+(1080x2400 at 420 dpi) and keeps `shots/` as the `android-emulator-chatcube`
+artifact.
 
 ## Files
 
@@ -72,11 +107,7 @@ pull request that touches `Apps/ChatCube/` or the Android build, and uploads
 
 ## Known gaps
 
-- The soft keyboard covers the bottom of the window: the framework's
-  Android window does not yet shrink above it, so the message field is
-  hidden while typing on a phone held upright.
 - Messages arrive only while ChatCube is in the foreground: there is no
   background service or push notification yet.
-- Not run on a device or an emulator; `scripts/android-emulator-smoke.sh`
-  is the demo's (it taps the demo's tree filter) and has no ChatCube
-  variant yet.
+- Not run on a phone yet, only on the emulator; calls, voice and video
+  notes, pictures and files have not been tried on either.

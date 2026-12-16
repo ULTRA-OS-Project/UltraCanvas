@@ -3,11 +3,13 @@
 // Runs inside android_native_app_glue's android_main thread: the framework's
 // blocking Run() loop is hosted there and CollectAndProcessNativeEvents pumps
 // the glue's ALooper (activity commands + input queue).
+// Version: 1.2.0 - the soft keyboard's height (SetKeyboardHeightFromJava): the phone's windows are
+//                 laid out above it
 // Version: 1.1.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one has the
 //                 screen, the finger and the keys
 // Version: 1.0.1 - firstTapLogged
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -21,6 +23,7 @@
 #include "../../include/UltraCanvasCommonTypes.h"
 #include "../../include/UltraCanvasScreenWindowStack.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -112,6 +115,16 @@ namespace UltraCanvas {
         // platform bug.
         void ShowSoftKeyboard();
         void HideSoftKeyboard();
+
+        // How much of the screen's bottom the soft keyboard covers, in
+        // physical px (0 while it is down). The activity is immersive, so the
+        // system does not shrink it: UltraCanvasActivity measures the
+        // keyboard and reports it (Java UI thread, any time); the glue thread
+        // takes it up at its next turn and lays the phone's windows out in
+        // the part above it (UltraCanvasAndroidWindow::HandleKeyboardHeightChanged),
+        // so a field at the bottom stays in sight while it is typed in.
+        void SetKeyboardHeightFromJava(int px);
+        int GetKeyboardHeightPx() const { return keyboardHeightPx; }
 
         // ===== IME DELIVERY (called from the Java InputConnection) =====
         // The InputConnection runs on the Java UI thread, so its calls are
@@ -234,6 +247,12 @@ namespace UltraCanvas {
         std::mutex imeQueueMutex;
         std::vector<ImeOp> imeQueue;
         void QueueImeOp(ImeOp op);
+
+        // The keyboard's height as last reported (-1: nothing new), and as
+        // the windows were last laid out for (glue thread).
+        std::atomic<int> reportedKeyboardHeight{-1};
+        int keyboardHeightPx = 0;
+        void ApplyKeyboardHeight();     // glue thread
         void DrainImeQueue();           // glue thread
         void ApplyImeOp(const ImeOp& op);
 

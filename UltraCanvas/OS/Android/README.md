@@ -3,7 +3,8 @@
 The full investigation and phased plan live in
 [`Docs/UltraCanvas/AndroidPortInvestigation.md`](../../../Docs/UltraCanvas/AndroidPortInvestigation.md).
 Implemented here: the window/application backend, lifecycle handling, the
-EGL/GLES context manager, clipboard, soft keyboard and full IME, multi-touch
+EGL/GLES context manager, clipboard, soft keyboard and full IME (the window
+laid out above the keyboard), multi-touch
 with pinch/rotate gestures, message dialogs, SAF file opening and saving, and
 APK asset extraction.
 
@@ -435,6 +436,37 @@ so the keyboard is raised against the decor view and only committed key events
 arrive. Printable keys — soft and physical alike — are still translated through
 the device's `KeyCharacterMap` into `UCEvent::text`, so non-US layouts type
 correctly. Dead-key composition needs the `InputConnection` path.
+
+### Room for the keyboard
+
+The activity runs full screen (immersive), so the system does not resize its
+window when the soft keyboard comes up: without help the keyboard covers the
+bottom of every window, and a phone's message field is hidden while typing in
+it. So the backend makes the room itself:
+
+- `UltraCanvasActivity` measures the keyboard on the Java UI thread - the IME
+  insets on API 30 and later, the visible part of the decor view before that -
+  and passes each new height to `nativeOnKeyboardHeight`.
+- That stores it in an atomic and wakes the glue thread, which (after the IME
+  queue, in `CollectAndProcessNativeEvents`) logs `keyboard: N px` and asks
+  each phone window to lay itself out again
+  (`UltraCanvasAndroidWindow::HandleKeyboardHeightChanged`).
+- The window is laid out in the part of the screen above the keyboard: its
+  logical height is the screen's less the keyboard's, so a bottom bar (a
+  composer) sits just above the keyboard, as on a phone's own apps. A
+  "keyboard" of four fifths of the screen or more is taken as none (a
+  full-screen IME).
+- The buffer handed to the compositor stays the window's own size, so it is
+  never stretched: the strip under the keyboard is filled with the frame's
+  last row, which is what shows while the keyboard slides in or out. The
+  presented-frame line in logcat says so: `resized frame presented:
+  1080x2400, window 1080x2400, scale 2.625, keyboard 790 px, laid out in
+  1080x1610, with content`.
+- Not on the desktop of a phone (`DesktopOnPhone`), which has its own layout.
+
+`scripts/android-emulator-chatcube.sh` checks it on the emulator: with the
+keyboard up, ChatCube's composer must end above it, in a frame that still
+fills the window.
 
 ## Clipboard: pasting works, copying does not
 

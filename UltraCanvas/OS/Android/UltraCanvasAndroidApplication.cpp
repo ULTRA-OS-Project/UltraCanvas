@@ -1,5 +1,7 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.6.0 - the soft keyboard's height, reported by the activity: the phone's windows are laid out
+//                 above it (ApplyKeyboardHeight)
 // Version: 1.5.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one presents and
 //                 takes the finger, the keys and the back button; a gesture stays with the window it began in
 // Version: 1.4.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
@@ -8,7 +10,7 @@
 // Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
 // Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -332,6 +334,21 @@ namespace UltraCanvas {
         env->DeleteLocalRef(decor);
     }
 
+    void UltraCanvasAndroidApplication::SetKeyboardHeightFromJava(int px) {
+        reportedKeyboardHeight.store(std::max(0, px));
+        WakeUpEventLoop();
+    }
+
+    void UltraCanvasAndroidApplication::ApplyKeyboardHeight() {
+        const int reported = reportedKeyboardHeight.exchange(-1);
+        if (reported < 0 || reported == keyboardHeightPx) return;
+        keyboardHeightPx = reported;
+        __android_log_print(ANDROID_LOG_INFO, "UltraCanvas", "keyboard: %d px", reported);
+        // Every phone window, the covered ones too: the one beneath is the
+        // next to be seen, at the height the keyboard leaves.
+        phoneWindows.ForEach([](UltraCanvasAndroidWindow* win) { win->HandleKeyboardHeightChanged(); });
+    }
+
     void UltraCanvasAndroidApplication::OnTextEditingChanged(bool active) {
         if (active) {
             pendingImeHide = false;
@@ -389,6 +406,8 @@ namespace UltraCanvas {
 
         // What the Java InputConnection queued meanwhile (it woke the looper).
         DrainImeQueue();
+        // The keyboard came up or went down meanwhile (it woke the looper too).
+        ApplyKeyboardHeight();
         // And what the external display and a captured mouse sent.
         desktop.Pump();
 
