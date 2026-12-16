@@ -1,13 +1,28 @@
 // Apps/UltraDBAdmin/engine/DbAdminDocuments.cpp
+// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
+// Version: 0.4.0 - FindDocumentsAsync, CountDocumentsAsync (UltraDb_DocFindAsync, UltraDb_DocCountAsync)
+// Version: 0.3.0 - ImportDocuments in batches (UltraDb_DocInsertBatch); only a duplicate key counts as there
+// Version: 0.2.0 - ExportDocuments, SplitDocuments, ImportDocuments
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminDocuments.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraCanvasPathUtf8.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <cctype>
+#include <cstdio>
+#include <filesystem>
+#include <system_error>
+#include <utility>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 bool Blank(const std::string& text) {
@@ -91,13 +106,14 @@ bool ParseObject(const std::string& text, UltraCanvas::JSONValue& value, std::st
     UltraCanvas::JSONParseResult parsed;
     value = UltraCanvas::JSON::Parse(text, &parsed);
     if (!parsed.success) {
-        error = parsed.errorMessage + (parsed.errorLine > 0 ? " (line " + std::to_string(parsed.errorLine) + ", column " +
-                                                                  std::to_string(parsed.errorColumn) + ")"
-                                                            : std::string());
+        // The parser's own message, then where.
+        error = parsed.errorLine > 0
+                    ? TrF("{0} (line {1}, column {2})", parsed.errorMessage, parsed.errorLine, parsed.errorColumn)
+                    : parsed.errorMessage;
         return false;
     }
     if (!value.IsObject()) {
-        error = "it is not a JSON object - write it between { and }";
+        error = Tr("it is not a JSON object - write it between { and }");
         return false;
     }
     return true;
@@ -107,33 +123,68 @@ std::string FilterOf(const DocumentQuery& query) { return Blank(query.filter) ? 
 
 } // namespace
 
-std::string CheckJsonObject(const std::string& text, const char* what) {
+std::string CheckJsonObject(const std::string& text, const std::string& what) {
     if (Blank(text)) return std::string();
     UltraCanvas::JSONValue value;
     std::string error;
-    if (!ParseObject(text, value, error)) return std::string(what) + ": " + error + ".";
+    if (!ParseObject(text, value, error)) return TrF("{0}: {1}.", what, error);
     return std::string();
 }
+
+namespace {
+
+// The find's options for `page` of the query; false with `error` when its
+// filter or sort is not a JSON object.
+bool PageOptions(const DocumentQuery& query, size_t page, UltraDbFindOptions& options, UltraDbResult& error) {
+    std::string problem = CheckJsonObject(query.filter, Tr("The filter"));
+    if (problem.empty()) problem = CheckJsonObject(query.sort, Tr("The sort"));
+    if (!problem.empty()) {
+        error = UltraDbResult::Error(UltraDbResultCode::InvalidArgument, problem);
+        return false;
+    }
+    options.sort = Blank(query.sort) ? std::string() : query.sort;
+    options.limit = query.pageSize > 0 ? query.pageSize : 50;
+    options.skip = static_cast<int64_t>(page) * options.limit;
+    return true;
+}
+
+} // namespace
 
 UltraDbResult FindDocuments(const std::string& session, const std::string& collection, const DocumentQuery& query,
                             size_t page, std::vector<std::string>& out) {
     out.clear();
-    std::string error = CheckJsonObject(query.filter, "The filter");
-    if (error.empty()) error = CheckJsonObject(query.sort, "The sort");
-    if (!error.empty()) return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, error);
     UltraDbFindOptions options;
-    options.sort = Blank(query.sort) ? std::string() : query.sort;
-    options.limit = query.pageSize > 0 ? query.pageSize : 50;
-    options.skip = static_cast<int64_t>(page) * options.limit;
+    UltraDbResult error;
+    if (!PageOptions(query, page, options, error)) return error;
     return UltraDb_DocFind(session, collection, FilterOf(query), {}, options, out);
 }
 
 UltraDbResult CountDocuments(const std::string& session, const std::string& collection, const DocumentQuery& query,
                              int64_t& count) {
     count = -1;
-    const std::string error = CheckJsonObject(query.filter, "The filter");
+    const std::string error = CheckJsonObject(query.filter, Tr("The filter"));
     if (!error.empty()) return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, error);
     return UltraDb_DocCount(session, collection, FilterOf(query), {}, count);
+}
+
+UltraDbHandle FindDocumentsAsync(const std::string& session, const std::string& collection,
+                                 const DocumentQuery& query, size_t page, UltraDbDocumentsCallback onDone,
+                                 UltraDbResult& error) {
+    error = UltraDbResult::Ok();
+    UltraDbFindOptions options;
+    if (!PageOptions(query, page, options, error)) return UltraDbInvalidHandle;
+    return UltraDb_DocFindAsync(session, collection, FilterOf(query), {}, options, std::move(onDone), &error);
+}
+
+UltraDbHandle CountDocumentsAsync(const std::string& session, const std::string& collection,
+                                  const DocumentQuery& query, UltraDbCountCallback onDone, UltraDbResult& error) {
+    error = UltraDbResult::Ok();
+    const std::string problem = CheckJsonObject(query.filter, Tr("The filter"));
+    if (!problem.empty()) {
+        error = UltraDbResult::Error(UltraDbResultCode::InvalidArgument, problem);
+        return UltraDbInvalidHandle;
+    }
+    return UltraDb_DocCountAsync(session, collection, FilterOf(query), {}, std::move(onDone), &error);
 }
 
 bool IdFilter(const std::string& document, std::string& filter, std::string& error) {
@@ -142,7 +193,7 @@ bool IdFilter(const std::string& document, std::string& filter, std::string& err
     if (!ParseObject(document, value, error)) return false;
     std::string id;
     if (!value.Find("_id") || !MemberText(document, "_id", id)) {
-        error = "the document has no _id";
+        error = Tr("the document has no _id");
         return false;
     }
     filter = "{\"_id\": " + id + "}";
@@ -161,29 +212,30 @@ UltraDbResult SaveDocument(const std::string& session, const std::string& collec
     UltraCanvas::JSONValue value;
     std::string error;
     if (!ParseObject(edited, value, error))
-        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, "The document: " + error + ".");
+        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, TrF("The document: {0}.", error));
     if (Blank(original)) {
         std::string id;
         const UltraDbResult result = UltraDb_DocInsert(session, collection, edited, {}, &id);
-        if (result) message = "Inserted the document " + OneLineJson(id, 120) + ".";
+        if (result) message = TrF("Inserted the document {0}.", OneLineJson(id, 120));
         return result;
     }
     std::string filter;
     if (!IdFilter(original, filter, error))
-        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, "The document as read: " + error + ".");
+        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, TrF("The document as read: {0}.", error));
     std::string before, after;
     MemberText(original, "_id", before);
     if (value.Find("_id") && MemberText(edited, "_id", after) && OneLineJson(after, 4096) != OneLineJson(before, 4096))
         return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                    "The _id cannot change: MongoDB keeps a document's _id for good. Insert a copy "
-                                    "with the new _id (New, paste) and delete this one.");
+                                    Tr("The _id cannot change: MongoDB keeps a document's _id for good. Insert a copy "
+                                       "with the new _id (New, paste) and delete this one."));
     UltraDbDocumentWrite written;
     const UltraDbResult result =
         UltraDb_DocUpdate(session, collection, filter, edited, {}, UltraDbDocUpdate::Replace, false, written);
     if (!result) return result;
-    message = written.matched == 0 ? "No document has that _id any more: it was deleted meanwhile. Nothing was written."
-              : written.modified == 0 ? "The document was already like that."
-                                      : "Replaced the document " + OneLineJson(before, 120) + ".";
+    message = written.matched == 0
+                  ? Tr("No document has that _id any more: it was deleted meanwhile. Nothing was written.")
+              : written.modified == 0 ? Tr("The document was already like that.")
+                                      : TrF("Replaced the document {0}.", OneLineJson(before, 120));
     return UltraDbResult::Ok();
 }
 
@@ -192,7 +244,7 @@ UltraDbResult DeleteDocument(const std::string& session, const std::string& coll
     deleted = 0;
     std::string filter, error;
     if (!IdFilter(document, filter, error))
-        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, "The document: " + error + ".");
+        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, TrF("The document: {0}.", error));
     return UltraDb_DocDelete(session, collection, filter, {}, /*many=*/false, deleted);
 }
 
@@ -267,6 +319,197 @@ std::string OneLineJson(const std::string& json, size_t max) {
         while (!out.empty() && out.back() == ' ') out.pop_back();
     }
     return out;
+}
+
+// ===== Export and import =====
+
+namespace {
+
+constexpr size_t kExportPage = 500;                  // documents read a page at a time
+constexpr size_t kImportBatch = 1000;                // documents sent in one batch, at most
+constexpr size_t kImportBatchBytes = 4 * 1024 * 1024;   // and their JSON text, at most (one may be larger)
+
+std::string Lower(std::string text) {
+    for (auto& c : text)
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return text;
+}
+
+// The line `at` is on, from 1.
+size_t LineAt(const std::string& text, size_t at) {
+    size_t line = 1;
+    for (size_t i = 0; i < at && i < text.size(); ++i)
+        if (text[i] == '\n') ++line;
+    return line;
+}
+
+// The file being written: beside its name until it is complete.
+class DocumentFile {
+public:
+    ~DocumentFile() {
+        if (!file_) return;
+        std::fclose(file_);
+        std::error_code ec;
+        std::filesystem::remove(UltraCanvas::PathFromUtf8(partial_), ec);
+    }
+    bool Open(const std::string& path, std::string& error) {
+        path_ = path;
+        partial_ = path + ".part";
+        file_ = UltraCanvas::OpenFileUtf8(partial_, "wb");
+        if (!file_) error = Tr("it cannot be written there");
+        return file_ != nullptr;
+    }
+    bool Put(const std::string& bytes, std::string& error) {
+        if (!bytes.empty() && std::fwrite(bytes.data(), 1, bytes.size(), file_) != bytes.size()) {
+            error = Tr("the file could not be written (is the disk full?)");
+            return false;
+        }
+        return true;
+    }
+    bool Finish(std::string& error) {
+        bool ok = std::fclose(file_) == 0;
+        file_ = nullptr;
+        if (!ok) error = Tr("the file could not be completed");
+        std::error_code ec;
+        if (ok) {
+            std::filesystem::rename(UltraCanvas::PathFromUtf8(partial_), UltraCanvas::PathFromUtf8(path_), ec);
+            if (ec) { error = TrF("it could not be put in place: {0}", ec.message()); ok = false; }
+        }
+        if (!ok) std::filesystem::remove(UltraCanvas::PathFromUtf8(partial_), ec);
+        return ok;
+    }
+
+private:
+    std::FILE* file_ = nullptr;
+    std::string path_, partial_;
+};
+
+UltraDbResult FileFailed(const std::string& path, const std::string& error) {
+    return UltraDbResult::Error(UltraDbResultCode::Internal,
+                                UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(path).filename()) + ": " + error);
+}
+
+} // namespace
+
+DocumentFileFormat DocumentFileFormatOf(const std::string& path) {
+    return Lower(UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(path).extension())) == ".json"
+               ? DocumentFileFormat::JsonArray
+               : DocumentFileFormat::JsonLines;
+}
+
+UltraDbResult ExportDocuments(const std::string& session, const std::string& collection, const DocumentQuery& query,
+                              const std::string& path, DocumentFileFormat format, size_t& written,
+                              const std::atomic<bool>* cancel, const std::function<void(size_t)>& progress) {
+    written = 0;
+    UltraDbFindOptions options;
+    if (!Blank(query.sort)) options.sort = query.sort;
+    UltraDbResult result;
+    const UltraDbHandle cursor = UltraDb_DocOpenCursor(session, collection, FilterOf(query), {}, options, &result);
+    if (cursor == UltraDbInvalidHandle) return result;
+    DocumentFile file;
+    std::string error;
+    const bool array = format == DocumentFileFormat::JsonArray;
+    if (!file.Open(path, error) || (array && !file.Put("[", error))) {
+        UltraDb_DocCloseCursor(cursor);
+        return FileFailed(path, error);
+    }
+    result = UltraDbResult::Ok();
+    bool exhausted = false;
+    std::vector<std::string> page;
+    size_t count = 0;
+    while (!exhausted) {
+        result = UltraDb_DocFetch(cursor, kExportPage, page, exhausted);
+        if (!result) break;
+        std::string chunk;
+        for (const std::string& document : page) {
+            // The driver writes a document on one line: a line break inside a
+            // string is \n there.
+            if (array) chunk += (count == 0 ? "\n" : ",\n") + document;
+            else chunk += document + "\n";
+            ++count;
+        }
+        if (!file.Put(chunk, error)) { result = FileFailed(path, error); break; }
+        if (progress) progress(count);
+        if (cancel && *cancel) {
+            result = UltraDbResult::Error(UltraDbResultCode::Cancelled, Tr("Stopped: no file was written"));
+            break;
+        }
+    }
+    UltraDb_DocCloseCursor(cursor);
+    if (!result) return result;      // the file removes what it began
+    if (array && !file.Put(count == 0 ? "]\n" : "\n]\n", error)) return FileFailed(path, error);
+    if (!file.Finish(error)) return FileFailed(path, error);
+    written = count;
+    return UltraDbResult::Ok();
+}
+
+bool SplitDocuments(const std::string& text, std::vector<std::string>& out, std::string& error) {
+    out.clear();
+    size_t at = text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
+    at = SkipSpace(text, at);
+    const bool array = at < text.size() && text[at] == '[';
+    if (array) at = SkipSpace(text, at + 1);
+    auto fail = [&](size_t where, const std::string& what) {
+        error = TrF("document {0} (line {1}): {2}", out.size() + 1, LineAt(text, where), what);
+        out.clear();
+        return false;
+    };
+    if (array && at < text.size() && text[at] == ']') {
+        if (SkipSpace(text, at + 1) != text.size()) return fail(at + 1, Tr("there is more after the array's end"));
+        return true;
+    }
+    while (at < text.size()) {
+        if (text[at] != '{') return fail(at, Tr("it does not start with { - each document is a JSON object"));
+        const size_t end = ValueEnd(text, at);
+        if (end == std::string::npos) return fail(at, Tr("it is not complete - a } or a \" is missing"));
+        out.push_back(text.substr(at, end - at));
+        at = SkipSpace(text, end);
+        if (!array) continue;
+        if (at >= text.size()) break;
+        if (text[at] == ',') { at = SkipSpace(text, at + 1); continue; }
+        if (text[at] == ']') {
+            if (SkipSpace(text, at + 1) != text.size()) return fail(at + 1, Tr("there is more after the array's end"));
+            return true;
+        }
+        return fail(at, Tr("a , or the array's ] should follow it"));
+    }
+    if (array) return fail(text.size(), Tr("the array's ] is missing"));
+    return true;
+}
+
+UltraDbResult ImportDocuments(const std::string& session, const std::string& collection,
+                              const std::vector<std::string>& documents, DocumentImport& out,
+                              const std::atomic<bool>* cancel, const std::function<void(size_t)>& progress) {
+    out = DocumentImport();
+    size_t at = 0;
+    while (at < documents.size()) {
+        if (cancel && *cancel) return UltraDbResult::Error(UltraDbResultCode::Cancelled, Tr("Stopped"));
+        // A batch: up to kImportBatch documents, or kImportBatchBytes of them.
+        size_t end = at, bytes = 0;
+        while (end < documents.size() && end - at < kImportBatch &&
+               (end == at || bytes + documents[end].size() <= kImportBatchBytes))
+            bytes += documents[end++].size();
+        const std::vector<std::string> batch(documents.begin() + static_cast<std::ptrdiff_t>(at),
+                                             documents.begin() + static_cast<std::ptrdiff_t>(end));
+        UltraDbDocumentWrite written;
+        const UltraDbResult r = UltraDb_DocInsertBatch(session, collection, batch, false, written);
+        out.inserted += static_cast<size_t>(written.modified);
+        const UltraDbDocumentError* refused = nullptr;
+        for (const UltraDbDocumentError& e : written.errors) {
+            if (e.duplicateKey) ++out.duplicates;
+            else if (refused == nullptr) refused = &e;
+        }
+        if (!r && written.errors.empty()) return r;     // the connection, not a document
+        if (refused != nullptr) {
+            UltraDbResult failed = UltraDbResult::Error(
+                refused->code, TrF("document {0}: {1}", at + refused->index + 1, refused->message));
+            failed.sqlState = refused->serverCode;
+            return failed;
+        }
+        at = end;
+        if (progress) progress(at);
+    }
+    return UltraDbResult::Ok();
 }
 
 } // namespace UltraDBAdmin

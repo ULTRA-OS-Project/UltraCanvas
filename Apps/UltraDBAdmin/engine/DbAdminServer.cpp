@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminServer.cpp
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - Monitor
 // Version: 0.2.0 - the server engines through UltraDatabase
 // Version: 0.1.0
@@ -8,9 +9,15 @@
 #include "DbAdminExport.h"   // QuotedName
 #include "DbAdminFormat.h"   // HumanSize
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <cstdio>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 // One PRAGMA's single value, as text; "" when it has none.
@@ -24,7 +31,7 @@ std::string Pragma(const std::string& connection, const std::string& schema, con
 
 UltraDbResult SqliteFileInfo(const std::string& connection, const std::string& schema, UltraDbResultSet& out) {
     out.Clear();
-    out.SetColumns({"Property", "Value", "What it is"});
+    out.SetColumns({Tr("Property"), Tr("Value"), Tr("What it is")});
     const std::string s = schema.empty() ? std::string("main") : schema;
     auto add = [&](const std::string& item, const std::string& value, const std::string& about) {
         out.AddRow({UltraDbValue(item), UltraDbValue(value), UltraDbValue(about)});
@@ -38,30 +45,33 @@ UltraDbResult SqliteFileInfo(const std::string& connection, const std::string& s
         const UltraDbResult result = UltraDb_Query(connection, "PRAGMA " + QuotedName(SqlEngine::Sqlite, s) + ".page_size", {}, probe);
         if (!result) return result;
     }
-    add("Page size", pageSize + " bytes", "The unit SQLite reads and writes");
-    add("Pages", pageCount, "Pages in the file");
-    add("Free pages", freePages, "Pages deleted rows left empty; VACUUM gives them back");
+    add(Tr("Page size"), TrF("{0} bytes", pageSize), Tr("The unit SQLite reads and writes"));
+    add(Tr("Pages"), pageCount, Tr("Pages in the file"));
+    add(Tr("Free pages"), freePages, Tr("Pages deleted rows left empty; VACUUM gives them back"));
     if (!pageSize.empty() && !pageCount.empty()) {
         const int64_t bytes = std::stoll(pageSize) * std::stoll(pageCount);
-        add("Size", HumanSize(bytes), "Page size times pages");
+        add(Tr("Size"), HumanSize(bytes), Tr("Page size times pages"));
     }
     UltraDbResultSet files;
     if (UltraDb_Query(connection, "PRAGMA database_list", {}, files)) {
         for (size_t i = 0; i < files.Size(); ++i)
-            if (files.Row(i)["name"].AsString() == s) add("File", files.Row(i)["file"].AsString(), "Where it is");
+            if (files.Row(i)["name"].AsString() == s)
+                add(Tr("File"), files.Row(i)["file"].AsString(), Tr("Where it is"));
     }
-    add("Journal mode", Pragma(connection, s, "journal_mode"), "How a write is made safe: delete, wal ...");
-    add("Encoding", Pragma(connection, s, "encoding"), "The text encoding, chosen when the file was made");
+    add(Tr("Journal mode"), Pragma(connection, s, "journal_mode"), Tr("How a write is made safe: delete, wal ..."));
+    add(Tr("Encoding"), Pragma(connection, s, "encoding"), Tr("The text encoding, chosen when the file was made"));
     const std::string autoVacuum = Pragma(connection, s, "auto_vacuum");
-    add("Auto-vacuum", autoVacuum == "1" ? "full" : autoVacuum == "2" ? "incremental" : "none",
-        "Whether free pages are given back as they appear");
-    add("User version", Pragma(connection, s, "user_version"), "A number the application keeps for its schema");
-    add("Application id", Pragma(connection, s, "application_id"), "Which program the file belongs to, if it says");
-    add("Foreign keys", Pragma(connection, "", "foreign_keys") == "1" ? "on" : "off",
-        "Whether this session checks foreign keys");
+    // The values as SQLite's PRAGMAs name them (auto_vacuum = NONE, foreign_keys = ON): not translated.
+    add(Tr("Auto-vacuum"), autoVacuum == "1" ? "full" : autoVacuum == "2" ? "incremental" : "none",
+        Tr("Whether free pages are given back as they appear"));
+    add(Tr("User version"), Pragma(connection, s, "user_version"), Tr("A number the application keeps for its schema"));
+    add(Tr("Application id"), Pragma(connection, s, "application_id"),
+        Tr("Which program the file belongs to, if it says"));
+    add(Tr("Foreign keys"), Pragma(connection, "", "foreign_keys") == "1" ? "on" : "off",
+        Tr("Whether this session checks foreign keys"));
     UltraDbResultSet version;
     if (UltraDb_Query(connection, "SELECT sqlite_version()", {}, version) && version.Size() == 1)
-        add("SQLite", version.Row(0)[0].AsString(), "The library's version");
+        add("SQLite", version.Row(0)[0].AsString(), Tr("The library's version"));
     return UltraDbResult::Ok();
 }
 
@@ -72,15 +82,15 @@ std::vector<ServerView> ServerViews(SqlEngine engine) {
     return {ServerView::Sessions, ServerView::Monitor, ServerView::Settings, ServerView::Sizes};
 }
 
-const char* ServerViewText(ServerView view) {
+std::string ServerViewText(ServerView view) {
     switch (view) {
-        case ServerView::Sessions: return "Sessions";
-        case ServerView::Monitor:  return "Monitor";
-        case ServerView::Settings: return "Settings";
-        case ServerView::Sizes:    return "Sizes";
-        case ServerView::FileInfo: return "The file";
+        case ServerView::Sessions: return Tr("Sessions");
+        case ServerView::Monitor:  return Tr("Monitor");
+        case ServerView::Settings: return Tr("Settings");
+        case ServerView::Sizes:    return Tr("Sizes");
+        case ServerView::FileInfo: return Tr("The file");
     }
-    return "";
+    return std::string();
 }
 
 const char* SessionIdColumn() { return "id"; }

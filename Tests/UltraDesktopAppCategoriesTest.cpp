@@ -14,6 +14,7 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.6.0 - the organiser's tools ordered by use: toolOrder, toolUses, NoteToolUsed, OrderTools
 // Version: 1.5.1 - the Apps window's default display is the cards
 // Version: 1.5.0 - dimming and suspending on idle: the three times and IdleWatch
 // Version: 1.4.0 - the battery warnings: the two levels and BatteryWatch
@@ -30,6 +31,7 @@
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopTraffic.h"
 
+#include <algorithm>
 #include <chrono>
 
 #include <iostream>
@@ -439,6 +441,96 @@ void TestMacOSFolders() {
     }
     Check(adobeGroup && !applicationsGroup && !utilitiesGroup,
           "five in a maker's folder are a category; the system's folders are none");
+}
+
+// The organiser's tools by use: a tool moves up only past one it was used
+// clearly more often than, the counts halve once they add up past
+// kToolUsesHalved, "fixed" keeps the usual order, and the counts and their
+// order survive a save.
+void TestToolOrder() {
+    std::cout << "Tool order\n";
+    const std::vector<std::string> tools = {"categoryboard", "stickerboard", "widgets",
+                                            "clipboard",     "screenshot",   "todo"};
+    const auto uses = [](const DesktopSettings& s, const std::string& id) {
+        for (const DesktopSettings::ToolUse& tool : s.toolUses) {
+            if (tool.id == id) return tool.uses;
+        }
+        return -1;
+    };
+    DesktopSettings settings;
+    Check(settings.toolOrder == "use", "the tools are ordered by use by default");
+    Check(settings.OrderTools(tools) == tools, "with nothing used, the usual order");
+
+    settings.NoteToolUsed("clipboard", tools);
+    Check(settings.toolUses.size() == tools.size(), "the first use lists every tool, the others at no uses");
+    Check(settings.OrderTools(tools) == tools, "one use is not clearly more than none");
+    settings.NoteToolUsed("clipboard", tools);
+    Check(settings.OrderTools(tools).front() == "clipboard", "two uses pass the tools never used");
+    settings.NoteToolUsed("todo", tools);
+    settings.NoteToolUsed("todo", tools);
+    std::vector<std::string> order = settings.OrderTools(tools);
+    Check(order[0] == "clipboard" && order[1] == "todo" && order[2] == "categoryboard",
+          "used as often as the first, the next one stops under it");
+    settings.NoteToolUsed("todo", tools);
+    Check(settings.OrderTools(tools)[0] == "clipboard", "one use more is not enough to pass it");
+    settings.NoteToolUsed("todo", tools);
+    Check(settings.OrderTools(tools)[0] == "todo", "two more uses pass it");
+
+    // Two tools used about as often do not change places at every click.
+    DesktopSettings even;
+    for (int i = 0; i < 20; ++i) even.NoteToolUsed("widgets", tools);
+    for (int i = 0; i < 20; ++i) even.NoteToolUsed("screenshot", tools);
+    order = even.OrderTools(tools);
+    Check(order[0] == "widgets" && order[1] == "screenshot", "a tie keeps the one that got there first");
+    even.NoteToolUsed("screenshot", tools);
+    even.NoteToolUsed("screenshot", tools);
+    Check(even.OrderTools(tools)[0] == "widgets", "22 against 20 is not clearly more (a tenth, at least one)");
+    even.NoteToolUsed("screenshot", tools);
+    Check(even.OrderTools(tools)[0] == "screenshot", "23 against 20 is");
+    even.NoteToolUsed("widgets", tools);
+    Check(even.OrderTools(tools)[0] == "screenshot", "and the other does not take it back with one click");
+
+    DesktopSettings aged;
+    for (int i = 0; i < DesktopSettings::kToolUsesHalved; ++i) aged.NoteToolUsed("todo", tools);
+    aged.NoteToolUsed("clipboard", tools);
+    int total = 0;
+    for (const DesktopSettings::ToolUse& tool : aged.toolUses) total += tool.uses;
+    Check(total <= DesktopSettings::kToolUsesHalved / 2 + 1, "the counts halve once they add up past the limit");
+    Check(aged.OrderTools(tools)[0] == "todo", "halving keeps the order");
+
+    DesktopSettings fixed = settings;
+    fixed.toolOrder = "fixed";
+    Check(fixed.OrderTools(tools) == tools, "\"fixed\" keeps the usual order");
+    fixed.NoteToolUsed("screenshot", tools);
+    Check(uses(fixed, "screenshot") == uses(settings, "screenshot") + 1, "uses are counted in the fixed order too");
+
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()), "the settings with tool uses read back");
+    Check(loaded.OrderTools(tools) == settings.OrderTools(tools), "the tools' order survives a save");
+    bool same = loaded.toolUses.size() == settings.toolUses.size();
+    for (size_t i = 0; same && i < loaded.toolUses.size(); ++i) {
+        same = loaded.toolUses[i].id == settings.toolUses[i].id &&
+               loaded.toolUses[i].uses == settings.toolUses[i].uses;
+    }
+    Check(same, "the counts survive a save");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"toolOrder":"random","toolUses":[{"id":"todo","uses":-4},{"id":"todo","uses":9},)"
+                       R"({"uses":3},{"id":"future-tool","uses":7},5]})"),
+          "odd tool values read");
+    Check(odd.toolOrder == "use", "an unknown order is the default");
+    Check(odd.toolUses.size() == 2 && odd.toolUses[0].id == "todo" && odd.toolUses[0].uses == 0,
+          "a tool is kept once, its count not below zero, an entry without an id dropped");
+    Check(odd.toolUses[1].id == "future-tool", "a tool this desktop does not know is kept, for a newer one");
+    order = odd.OrderTools(tools);
+    Check(order.size() == tools.size() &&
+              std::find(order.begin(), order.end(), "future-tool") == order.end(),
+          "an unknown tool is not shown on the organiser");
+    odd.NoteToolUsed("todo", tools);
+    Check(odd.toolUses.size() == tools.size() + 1 && odd.toolUses[1].id == "future-tool",
+          "a use lists the missing tools after the ones the file had");
+    DesktopSettings fixedFile;
+    Check(fixedFile.FromJson(R"({"toolOrder":"fixed"})") && fixedFile.toolOrder == "fixed",
+          "the fixed order reads back");
 }
 
 void TestSettings() {
@@ -915,6 +1007,7 @@ int main() {
     TestFoldersAndMoves();
     TestMacOSFolders();
     TestSettings();
+    TestToolOrder();
     TestPinnedAndSuite();
     TestStartupDefaults();
     TestLayout();

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminExport.cpp
+// Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.5.0 - SQL Server: [names], N'text', 0x blobs, bits as 1 / 0, BEGIN TRANSACTION
 // Version: 0.4.0 - MySQL: names in backticks, strings escaped as mysqldump escapes them; MysqlPreamble
 // Version: 0.3.0 - a postamble before COMMIT
@@ -12,12 +13,18 @@
 
 #include "UltraCanvasPathUtf8.h"
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 constexpr size_t kPageRows = 1000;
@@ -175,7 +182,7 @@ bool ExportWriter::Put(const std::string& utf8, std::string& error) {
     }
     firstBytes_ = false;
     if (!bytes.empty() && std::fwrite(bytes.data(), 1, bytes.size(), file_) != bytes.size()) {
-        error = "the file could not be written (is the disk full?)";
+        error = Tr("the file could not be written (is the disk full?)");
         return false;
     }
     return true;
@@ -189,7 +196,7 @@ bool ExportWriter::Open(const std::string& path, const ExportOptions& options, c
     partial_ = path + ".part";
     file_ = UltraCanvas::OpenFileUtf8(partial_, "wb");
     if (!file_) {
-        error = "it cannot be written there";
+        error = Tr("it cannot be written there");
         return false;
     }
     switch (options_.format) {
@@ -292,19 +299,19 @@ bool ExportWriter::Write(const UltraDbRow& row, std::string& error) {
 }
 
 bool ExportWriter::Finish(std::string& error) {
-    if (!file_) { error = "nothing was written"; return false; }
+    if (!file_) { error = Tr("nothing was written"); return false; }
     bool ok = true;
     if (options_.format == ExportFormat::Json) ok = Put(rows_ == 0 ? "]\n" : "\n]\n", error);
     if (options_.format == ExportFormat::Sql) ok = Put(options_.postamble + "COMMIT;\n", error);
     if (std::fclose(file_) != 0 && ok) {
-        error = "the file could not be completed";
+        error = Tr("the file could not be completed");
         ok = false;
     }
     file_ = nullptr;
     std::error_code ec;
     if (ok) {
         std::filesystem::rename(UltraCanvas::PathFromUtf8(partial_), UltraCanvas::PathFromUtf8(path_), ec);
-        if (ec) { error = "it could not be put in place: " + ec.message(); ok = false; }
+        if (ec) { error = TrF("it could not be put in place: {0}", ec.message()); ok = false; }
     }
     if (!ok) std::filesystem::remove(UltraCanvas::PathFromUtf8(partial_), ec);
     return ok;
@@ -378,7 +385,7 @@ UltraDbResult ExportQuery(const std::string& connection, const std::string& sql,
         if (!result) break;
         if (progress) progress(writer.Rows());
         if (cancel && *cancel) {
-            result = UltraDbResult::Error(UltraDbResultCode::Cancelled, "stopped");
+            result = UltraDbResult::Error(UltraDbResultCode::Cancelled, Tr("stopped"));
             break;
         }
     }
@@ -446,7 +453,8 @@ UltraDbResult MysqlPreamble(const std::string& connection, const UltraDbTableSch
     if (table.kind != UltraDbObjectKind::Table) return UltraDbResult::Ok();
     for (const auto& column : table.columns) {
         if (!column.generated) continue;
-        // MySQL refuses a value for a generated column: the rows alone, said so.
+        // MySQL refuses a value for a generated column: the rows alone, said so
+        // - in the file, so in English whatever the person's language.
         out = "-- The rows of " + table.schema + "." + table.name +
               " only: it has columns the database computes, which take no value; Export as SQL on its database "
               "(the tree's menu) writes a file that rebuilds it.\n";
