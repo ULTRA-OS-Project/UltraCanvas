@@ -123424,6 +123424,127 @@ beyond its status, new-item notifications on the desktop, saved filters,
 and a link from an item to a GitHub issue.
 
 ==============================================================================
+FILE: Docs/UltraNewsAdmin/README.md
+==============================================================================
+
+# ULTRA OS News Admin
+
+## Overview
+
+ULTRA OS News Admin is where the ULTRA OS team writes **ULTRA OS News** -
+the project's own announcements: a release, an update, a security notice,
+an event, something from the community. What is published here is shown by
+the desktop's *ULTRA OS News* widget (UltraDesktop's widget board), on the
+store's news page (`https://store.ultraos.eu/news/`) and in its Atom feed.
+It ships as `Apps/UltraNewsAdmin`, a window built from UltraCanvas
+elements, on `UltraNewsAdminCore` (`NewsAdminClient`, `NewsAdminSettings`
+in `Apps/UltraNewsAdmin/core/NewsAdminClient.h`). It is an internal tool
+of the team's.
+
+- Version: its own, from the first line of
+  [`Docs/UltraNewsAdmin/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
+- Service: the UltraStore portal
+  ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
+  *ULTRA OS News*), the `/v1/admin` calls under its `/news/`. The posts are
+  rows of the portal's database. `--service URL` or `ULTRANEWS_ADMIN_URL`
+  names another; the default is `https://store.ultraos.eu/news`.
+- Files: `settings.json` in the application's data folder (`UltraNewsAdmin`
+  under the platform's application data root), written for the user alone:
+  the two service addresses, the session and the email last signed in with.
+
+## Signing in
+
+With an **operator's account at the UltraStore portal** - the account made
+an operator there with a role (the portal's README, *The operator's
+staff*), the same one UltraFeedback Admin signs in with. The window sends
+the email and the password, and the code of the authenticator app when the
+account has two-factor sign-in, to the portal (`POST /v1/operators/signin`;
+`--signin-service URL` or `ULTRANEWS_ADMIN_SIGNIN_URL` names the portal's
+root, the default is `https://store.ultraos.eu`) and keeps the session it
+gets. The session lasts some hours; when it is over, the window asks for
+the sign-in again. *Sign out* ends it at the portal too.
+
+What the role may do there is what it may do here: an **administrator** and
+a **reviewer** write the news (the portal's permission `news.post`);
+**support** and an **auditor** read the posts, and the editor's fields and
+buttons stay closed to them.
+
+## Writing a post
+
+- **New post** opens an empty editor. **Title** is what the widget shows
+  in bold, **Summary** - one or two sentences - what it shows under it on
+  the news page. **The post** is the whole text, plain, an empty line
+  starting a paragraph.
+- **Address** is the post's place on the web, `/news/<address>/`, made
+  from the title when it is left empty; once the post is published it is
+  kept, because the desktops and the feed readers link to it.
+- **Category**: Announcement, Release, Update, Security, Event or
+  Community. The widget colours a security notice red, a release green, an
+  update blue and an event purple.
+- **Read more at**: where a click on the post leads instead of its own
+  page - the release notes, an event's site.
+- **Pinned**: the post comes first in every list while it is live.
+- **Published from**: empty is a draft. A time - `YYYY-MM-DD HH:MM`, in the
+  computer's own time - publishes it then; a time to come schedules it, and
+  it appears by itself when the time is there.
+- **Off the lists from**: a post that is over (a maintenance window, an
+  event) leaves the widget and the lists then; its page stays.
+
+**Pictures.** Once a post is saved it takes pictures: **Add a picture...**
+chooses a PNG, JPEG or WebP file, which the portal converts (a WebP master
+and smaller WebP / AVIF files - the file itself is never published). Each
+picture has a row: a small view of it, its **caption** - read out in place
+of the picture and shown under it in the text; it is kept when the field
+is left or Enter is pressed - and three buttons:
+
+- **Cover** makes it the post's cover, on top of the post's page, in the
+  news service and the feed, and small beside the title of a pinned post
+  in the desktop's widget. The first picture added becomes the cover by
+  itself; the cover's own button takes it away again.
+- **Put in the text** puts its line where the cursor is in **The post**,
+  on a line of its own: `![The new desktop](picture:12)`. The page draws the
+  picture there, as wide as the text, with the caption under it.
+- **Remove** removes it after a question; a line that names it then draws
+  nothing, and a cover removed leaves the post without one.
+
+These take effect at once; the text with a picture's line in it is saved
+with **Save**.
+
+**Save** keeps the post as the fields say. **Save and publish now**
+publishes a draft or a scheduled post at once. **Withdraw** makes a
+published post a draft again: it leaves the widget, the lists and its page.
+**Delete** removes it after a question. **Open on the web** shows a
+published post's page in the browser. Every change is written to the
+portal's audit log under the operator's name.
+
+**The preview** beside the editor shows the post while it is written,
+drawn again with every key: **On the desktop** as the *ULTRA OS News*
+widget draws it - the category and the day in the category's colour, the
+title as the link a click follows (pointing at it shows the summary) - and
+**On the news page** as the page shows it, with the summary, the
+paragraphs, the *Read more* link and the author. A line above says when it
+is not on the desktops: a draft, scheduled from a time, or ended. The
+pictures show in it as they will: the cover small beside a pinned post's
+title in the widget and on top of the page, the pictures of the text where
+their lines are (a line naming a picture the post does not have says so). The day
+is the one it is published, today for a draft. **Preview** in the top bar
+hides it and gives the editor the room, and shows it again.
+
+The list on the left shows every post, the newest first, with its state -
+*Draft*, *Scheduled*, *Live*, *Ended* - and *Pinned*; it is filtered by
+state and category, and the search box finds words in the titles,
+summaries and texts. A desktop reads the news again every half hour or so,
+and the news service answers it within five minutes of a change.
+
+## Building
+
+`BUILD_ULTRANEWSADMIN` (on by default) builds it wherever UltraFeedback is
+built (`BUILD_ULTRAFEEDBACK`, `BUILD_ULTRAACCOUNT`): it signs in through
+UltraFeedback's core and uses its element helpers. The test
+`UltraNewsAdminClientTest` checks the client against answers of the
+service, without a network.
+
+==============================================================================
 FILE: Docs/UltraPassword/README.md
 ==============================================================================
 
@@ -123764,16 +123885,6 @@ without the key. Image thumbnails are not
 encrypted. A program running as you can read the clipboard itself, so the
 encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
-
-==============================================================================
-FILE: Docs/UltraClipboard/changelog.d/row-meta-line.md
-==============================================================================
-
-- **Tidier entries.** The line under an entry's title no longer names the
-  program it was copied from. A picture is titled *Image* in your language
-  (it was the English *Image 1200 × 730*), and the line under it says
-  *Dimensions 1200 × 730 pixels* with its file size. Needs the framework's
-  clipboard rows of the same release.
 
 ==============================================================================
 FILE: Docs/UltraNotifications/README.md
@@ -126443,7 +126554,12 @@ UOS-Settings is followed within a second.
   the bars in place when UOS-Settings changed one of them.
 - **Widget board** (the four-tile button, or *Widget board* on the
   wallpaper's menu): `UltraDesktopWidgetBoard` in a borderless window of its
-  own over the work area, like the Sticker board - cards for the weather, a
+  own over the work area, like the Sticker board - cards for ULTRA OS News
+  (the project's own posts from the store's server,
+  `https://store.ultraos.eu/news/v1/posts`, each with its category and
+  day, pinned ones first, a pinned post's cover small beside its title -
+  written by the team on the store portal's operator pages or in ULTRA OS
+  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
   news feed (RSS or Atom; the headlines open in the browser), stocks (price
   and the day's change from Yahoo Finance's chart API, delayed), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
@@ -126887,13 +127003,30 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/clipboard-row-meta-line.md
+FILE: Docs/UltraDesktop/changelog.d/ultra-os-news-covers.md
 ==============================================================================
 
-- **Clipboard panel: tidier entries.** The line under an entry's title no
-  longer names the program it was copied from. A picture is titled *Image* in
-  your language, and the line under it says *Dimensions 1200 × 730 pixels*.
-  Needs the framework's clipboard rows of the same release.
+- **ULTRA OS News: a pinned post's cover.** When the team gives a pinned
+  post a cover picture, the *ULTRA OS News* card shows it small beside the
+  post's title (a click on it opens the post like the title). The cover's
+  small file comes with the news, for the first three pinned posts
+  (`NewsItem::image`, fetched by `FetchUltraNews`).
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/ultra-os-news-widget.md
+==============================================================================
+
+- **ULTRA OS News on the widget board.** A new card, *ULTRA OS News*
+  (first under **Add widget**, and on a new desktop's first board), shows
+  the project's own posts - a release, an update, a security notice, an
+  event - as the ULTRA OS team publishes them on the store's server
+  (`https://store.ultraos.eu/news/v1/posts`, `Server/UltraStorePortal`,
+  *ULTRA OS News*). Each post shows its category and day in a small line
+  over its title - a security notice in red, a release in green, an update
+  in blue, an event in purple - pinned posts first; a click on a title opens
+  the post in the browser and *All news* the news page. It is read with the
+  other cards every `refreshMinutes`, through the same cache
+  (`UltraDesktopWidgetHub::UltraNews`, `FetchUltraNews`, `ParseUltraNews`).
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
@@ -129102,33 +129235,6 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/privacy-declaration-1-2.md
-==============================================================================
-
-- **The privacy declaration says what UltraMail does today** (version 1.2,
-  `Docs/Legal/Privacy/UltraMail.md` and `UltraMail.de.md`). Version 1.1 was
-  written before several features and no longer matched the program:
-  - the stored mail is encrypted (the databases, each message file), the
-    vault opens with the device key or a Primary Password, and an opened
-    attachment's copy is removed at every start - it still described plain
-    `.eml` files, a master password and a week's attachment cache;
-  - new sections: unsubscribing from a mailing list (the one-click request
-    to the sender's address), signed and encrypted mail (S/MIME, OpenPGP:
-    on the device, no online certificate or key lookup), the proxy, and the
-    app stores;
-  - account setup asks for JMAP first (`_jmap._tcp`, `/.well-known/jmap`);
-    the MX lookup it named is not made;
-  - the contacts UltraMail adds by itself, the notifications on every
-    system, FTP and SFTP among the cloud accounts, the crash dump Windows
-    writes, the `last-connected` file;
-  - the sign-in service is named as the one place where data passes through
-    ULTRA OS Development GmbH's servers, also in the summary and in "What we
-    do not do", which said no data reaches us at all;
-  - a statement on Google user data and the Limited Use requirements, which
-    Google asks for when the Gmail sign-in is verified.
-  Still a draft for legal review, with the bracketed items open.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md
