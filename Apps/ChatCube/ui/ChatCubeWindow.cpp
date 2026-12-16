@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.36 - the Chats page's empty-state hint: "No chats yet" and what to do (a phone's Start a
+//                   chat), or "No chats match" when the search or the messengers chosen hide them all
 // Version: 0.3.35 - LogTestPlaces says whether a tooltip is up (the emulator test: a tap leaves none)
 // Version: 0.3.34 - a new ID in two steps: the name and Next first, then the e-mail and phone, the
 //                   network box and how this device signs in, with Create my ChatCube ID and Back
@@ -549,7 +551,7 @@ void ChatCubeWindow::LogTestPlaces() {
                                        "cc-signin-go",    "cc-signin-back",  "cc-phone-me",
                                        "cc-phone-new",    "cc-me",           "cc-page-back",
                                        "cc-new-group",    "cc-group-title",  "cc-group-create",
-                                       "cc-input"};
+                                       "cc-input",        "cc-chats-empty",  "cc-chats-empty-new"};
     for (const char* id : kIds) {
         std::string place = "hidden";
         if (UltraCanvasUIElement* element = window_->FindChildById(id)) {
@@ -1169,6 +1171,33 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     marks_.Load();
     ApplyMarks();
     sidebar->AddChild(conversationList_);
+
+    // No chat to show: in the list's place, what to do about it.
+    chatsEmpty_ = std::make_shared<UltraCanvasContainer>("cc-chats-empty");
+    chatsEmpty_->layout.SetFlexColumn()
+        .SetFlexGap(8)
+        .SetFlexJustifyContent(CSSLayout::JustifyContent::Center)
+        .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    chatsEmpty_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    chatsEmpty_->SetPadding(24, 24, 24, 24);
+    chatsEmptyLogo_ = MakeLogo("cc-chats-empty-logo", 56);
+    chatsEmpty_->AddChild(chatsEmptyLogo_);
+    chatsEmptyTitle_ = MakeLabel("cc-chats-empty-title", "", 13.0f);
+    chatsEmptyTitle_->SetFontWeight(FontWeight::Bold);
+    chatsEmptyTitle_->SetAlignment(TextAlignment::Center);
+    chatsEmptyTitle_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    chatsEmpty_->AddChild(chatsEmptyTitle_);
+    chatsEmptyText_ = MakeLabel("cc-chats-empty-text", "", kTextFont, &Look::inkMuted);
+    chatsEmptyText_->SetWrap(TextWrap::WrapWord);
+    chatsEmptyText_->SetAlignment(TextAlignment::Center);
+    chatsEmptyText_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    chatsEmpty_->AddChild(chatsEmptyText_);
+    chatsEmptyNew_ = MakeButton("cc-chats-empty-new", Tr("Start a chat"), 180, true);
+    chatsEmptyNew_->SetOnClick([this]() { ShowSidebarPage(SidebarPage::NewChat); });
+    chatsEmpty_->AddChild(chatsEmptyNew_);
+    chatsEmpty_->SetVisible(false);
+    sidebar->AddChild(chatsEmpty_);
+    conversations_->onRowsChanged = [this]() { UpdateChatsEmpty(); };
     UpdateNetworkRows();
     ApplySidebarPage();
     return sidebar;
@@ -2080,6 +2109,30 @@ void ChatCubeWindow::ShowSidebarPage(SidebarPage page) {
     // (New chat does not focus the field: the keyboard would cover the page.)
 }
 
+void ChatCubeWindow::UpdateChatsEmpty() {
+    if (!chatsEmpty_ || !conversations_ || !conversationList_) return;
+    const bool chatsPage = !compact_ || sidebarPage_ == SidebarPage::Chats;
+    const bool empty = chatsPage && chatsFetched_ && conversations_->Conversations().empty();
+    if (empty) {
+        // Chats there are, all hidden: by the search, or by the messengers'
+        // switches (the list shows the chats of those switched on).
+        const bool filtered = !conversations_->All().empty();
+        chatsEmptyTitle_->SetText(filtered ? Tr("No chats match") : Tr("No chats yet"));
+        chatsEmptyText_->SetText(filtered ? Tr("Change the search, or the messengers chosen.")
+                                 : compact_ ? Tr("Use the pencil at the top to add someone by their ChatCube ID, "
+                                                 "or to start a group.")
+                                            : Tr("Add someone by their ChatCube ID above, or start a group."));
+        // A phone's Chats page has no add row: the button opens New chat.
+        chatsEmptyNew_->SetVisible(compact_ && !filtered);
+        // Side by side, the chat pane beside shows the cube already.
+        chatsEmptyLogo_->SetVisible(compact_);
+    }
+    if (chatsEmpty_->IsVisible() != empty) chatsEmpty_->SetVisible(empty);
+    const bool list = chatsPage && !empty;
+    if (conversationList_->IsVisible() != list) conversationList_->SetVisible(list);
+    if (window_) window_->RequestRedraw();
+}
+
 void ChatCubeWindow::ApplySidebarPage() {
     if (!sidebar_) return;
     const bool phone = compact_;
@@ -2119,6 +2172,7 @@ void ChatCubeWindow::ApplySidebarPage() {
     show(nearbyBox_, nearbyShown_ && (!phone || newChat));
     show(publicBox_, publicShown_ && (!phone || newChat));
     show(conversationList_, chats);
+    UpdateChatsEmpty();                    // or the hint in the list's place
     if (pageTitle_ && pageBack_) {
         switch (page) {
             case SidebarPage::Me:
@@ -2744,6 +2798,7 @@ void ChatCubeWindow::FetchTelegramCredentials(std::function<void()> then) {
 void ChatCubeWindow::RefreshConversations() {
     UltraIM_FetchConversations([this](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
         fillingList_ = true;
+        chatsFetched_ = true;              // an empty list now means no chats
         conversations_->SetConversations(list);
         SelectActiveRow();
         fillingList_ = false;

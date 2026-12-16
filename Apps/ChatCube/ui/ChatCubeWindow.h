@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.39 - the Chats page's empty-state hint (chatsEmpty_, UpdateChatsEmpty)
 // Version: 0.3.38 - a new ID in two steps (signUpStep_): the name and Next, then the e-mail, phone and
 //                   how this device signs in, with Back; signUpStepLabel_ and signUpBack_
 // Version: 0.3.37 - Android: LogTestPlaces, where the controls the emulator test taps are (debug log on)
@@ -329,6 +330,11 @@ private:
     // rows, nearby, public groups) say whether they would be shown in their
     // *Shown_ flags, and this has the last word.
     void ApplySidebarPage();
+    // The Chats page with no row to show: in the list's place, "No chats
+    // yet" and what to do (on a phone, Start a chat), or "No chats match"
+    // when the search or the messengers chosen hide them all. Not before the
+    // first list came (chatsFetched_): an empty list then is no news.
+    void UpdateChatsEmpty();
     // Me: my name, my picture, how many messengers are signed in.
     void UpdateMePage();
     // The messengers this build reaches and is not signed in to, a row each
@@ -924,6 +930,12 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    meMessengers_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     newChatCaption_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     newChatHint_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatsEmpty_;       // UpdateChatsEmpty
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement> chatsEmptyLogo_; // a phone's only (side by side, the chat pane has one)
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     chatsEmptyTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     chatsEmptyText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    chatsEmptyNew_;    // a phone's Start a chat
+    bool chatsFetched_ = false;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     messengerCaption_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> messengerList_;
     std::vector<std::string>                           messengerListIds_;   // its rows, in order

@@ -76,9 +76,11 @@ step:
    for the e-mail field;
 2. the second step: the e-mail address and phone number, **Create my
    ChatCube ID**;
-3. the *Chats* page (the ID made on the relay), the *Me* page and back -
+3. the *Chats* page (the ID made on the relay), which has no chats yet and
+   must say so (*No chats yet*, **Start a chat**), the *Me* page and back -
    and no tap may leave a tooltip up, then or later;
-4. *New chat*, *New group*, a group's name, **Create**;
+4. **Start a chat** opens *New chat*, its back arrow closes it, the pencil
+   opens it again; *New group*, a group's name, **Create**;
 5. the group's chat: with the keyboard up the composer must end above it,
    and the frame must still fill the window; a message is typed;
 6. the back key puts the keyboard away, and the composer goes back down.

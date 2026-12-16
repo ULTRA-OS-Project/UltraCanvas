@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.24 - onRowsChanged after the rows are set again (SetConversations, Upsert, Remove, the
+//                   filters)
 // Version: 0.2.23 - a chat's network as a mark at its avatar's lower left, while the list mixes networks,
 //                   and in its tooltip; a chat's draft ("Draft:" in red) in place of its last message
 // Version: 0.2.22 - the chats whose name or last message has the words typed (SetTextFilter); a bubble up to
@@ -1416,25 +1418,30 @@ void ConversationListModel::Sort() {
     }
 }
 
+void ConversationListModel::RowsChanged() {
+    NotifyDataChanged();
+    if (onRowsChanged) onRowsChanged();
+}
+
 void ConversationListModel::SetTextFilter(const std::string& text) {
     const std::string lower = ToLowerCase(text);
     if (lower == textFilter_) return;
     textFilter_ = lower;
     Sort();
-    NotifyDataChanged();
+    RowsChanged();
 }
 
 void ConversationListModel::SetProviderFilter(std::set<std::string> providers) {
     if (providers == filter_) return;
     filter_ = std::move(providers);
     Sort();
-    NotifyDataChanged();
+    RowsChanged();
 }
 
 void ConversationListModel::SetConversations(std::vector<UltraIMConversation> conversations) {
     all_ = std::move(conversations);
     Sort();
-    NotifyDataChanged();
+    RowsChanged();
 }
 
 int ConversationListModel::Upsert(const UltraIMConversation& conversation) {
@@ -1449,7 +1456,7 @@ int ConversationListModel::Upsert(const UltraIMConversation& conversation) {
         all_.push_back(conversation);
     }
     Sort();
-    NotifyDataChanged();
+    RowsChanged();
     return FindRow(conversation.conversationId);
 }
 
@@ -1471,7 +1478,7 @@ bool ConversationListModel::Remove(const std::string& conversationId) {
     if (known == all_.end()) return false;
     all_.erase(known);
     Sort();
-    NotifyDataChanged();
+    RowsChanged();
     return true;
 }
 

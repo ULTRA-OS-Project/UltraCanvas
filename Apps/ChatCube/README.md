@@ -35,7 +35,10 @@ pixels - ChatCube has a phone layout: *Chats*, *Me*, *New chat* and
 button, the composer keeps the emoji, the text and a microphone that turns
 into Send, the rest is in the **+** sheet, and menus rise from the bottom as
 sheets. Press and hold opens what a right click opens. *Settings* lists its
-pages, and a page replaces the list.
+pages, and a page replaces the list. Before your first chat, *Chats* says
+there is none yet and offers **Start a chat** (which opens *New chat*);
+when the search or the messengers chosen hide every chat, it says that
+instead.
 
 ## Using it
 

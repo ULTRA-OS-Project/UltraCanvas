@@ -9,11 +9,13 @@
 #      keyboard, and the name is typed; Next - and the keyboard stays up for
 #      the e-mail field, which has the focus then;
 #   3. sign-up, step 2: the e-mail and phone are typed; Create my ChatCube ID;
-#   4. the Chats page (the ID made, signed in on the relay); its picture
-#      opens the Me page, whose back arrow closes it again - and no tap has
-#      left a tooltip up (ChatCube logs "ChatCube: tooltip shown" when one
-#      is), here or later;
-#   5. the pencil opens New chat; New group, a group's name typed, Create;
+#   4. the Chats page (the ID made, signed in on the relay): no chats yet,
+#      so in the list's place the hint (No chats yet, Start a chat); its
+#      picture opens the Me page, whose back arrow closes it again - the
+#      hint back - and no tap has left a tooltip up (ChatCube logs
+#      "ChatCube: tooltip shown" when one is), here or later;
+#   5. the hint's Start a chat opens New chat, and its back arrow closes it;
+#      the pencil opens it again; New group, a group's name typed, Create;
 #   6. the group's chat: a tap on the composer brings up the keyboard, and the
 #      composer must then be above it - the window is laid out in the part of
 #      the screen the keyboard leaves (UltraCanvasAndroidWindow, "THE SOFT
@@ -227,12 +229,16 @@ tap cc-signin-go
 # 4. The Chats page, the Me page and back.
 wait_shown cc-phone-me 90 "no Chats page after Create my ChatCube ID: the ID was not made on $relay, or ChatCube could not connect to it (see the screenshot and logcat-ultracanvas.txt)"
 say "the ChatCube ID was made on $relay: the Chats page is shown"
+wait_shown cc-chats-empty 20 "the new ID has no chats, but its Chats page shows no hint in the list's place (No chats yet)"
+wait_shown cc-chats-empty-new 5 "the empty Chats page's hint has no Start a chat button"
+say "no chats yet: the Chats page shows its hint, with Start a chat"
 shot chats 3
 tap cc-phone-me
 wait_shown cc-me 20 "the picture at the top left did not open the Me page"
 shot me
 tap cc-page-back
 wait_hidden cc-me 20 "the Me page's back arrow did not close it"
+wait_shown cc-chats-empty 20 "back from the Me page, the empty Chats page's hint did not come back"
 no_tooltip() {
     if applog | grep -q 'ChatCube: tooltip shown'; then
         fail "a tap left a tooltip up ($1; see the screenshots): a finger's press must start no hover tooltip"
@@ -240,10 +246,16 @@ no_tooltip() {
 }
 no_tooltip "the Chats page's picture, or the Me page's back arrow"
 
-# 5. New chat, New group.
+# 5. New chat - from the hint's Start a chat, then from the pencil - and
+#    New group.
+tap cc-chats-empty-new
+wait_shown cc-new-group 20 "the hint's Start a chat did not open New chat"
+wait_hidden cc-chats-empty 5 "New chat is open, but the Chats page's hint is still shown"
+shot new-chat
+tap cc-page-back
+wait_hidden cc-new-group 20 "New chat's back arrow did not close it"
 tap cc-phone-new
 wait_shown cc-new-group 20 "the pencil did not open New chat"
-shot new-chat
 tap cc-new-group
 wait_shown cc-group-title 20 "New group did not open the group's form"
 tap cc-group-title
