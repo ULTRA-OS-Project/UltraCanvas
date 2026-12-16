@@ -14,6 +14,7 @@ editor shows beside an image.
 - [Quick start](#quick-start)
 - [Counting pixels yourself](#counting-pixels-yourself)
 - [Appearance and interaction](#appearance-and-interaction)
+  - [In a tool panel](#in-a-tool-panel)
 - [Demo](#demo)
 - [Tests](#tests)
 
@@ -24,12 +25,13 @@ editor shows beside an image.
 | `Combined` | red, green and blue overlaid, each in its own colour; where they overlap the colours mix |
 | `Red`, `Green`, `Blue` | one channel alone |
 | `Luminosity` | each pixel's brightness, Rec. 601 luma (0.299 R + 0.587 G + 0.114 B) |
+| `All` | every channel and the overall one at once: the luminosity behind red, green and blue |
 
 The chart is built on the chart engine: levels 0 to 255 run along the bottom,
 pixel counts up the side, linear or logarithmic. Each channel is a stepped,
 filled outline, one flat top per level. Hovering shows the level's counts for
 every channel shown, with their share of the pixels, and draws a thin rule
-through the level. In `Combined`, the legend switches a channel off and on.
+through the level. In `Combined` and `All`, the legend switches a channel off and on.
 
 The counting lives in a UI-free model, `UltraCanvasHistogramModel.h`, which a
 program can use without drawing anything. It is part of the core library, not
@@ -116,6 +118,23 @@ std::vector<HistogramChannel> drawn = histogram->ShownChannels();
 The chart's title, theme, legend position and tooltips are the engine's
 (`SetChartTitle`, `SetTheme`, `SetLegendPosition`, `SetEnableTooltips`).
 
+### In a tool panel
+
+Beside the picture, in a column a few hundred pixels wide, a chart's
+furniture leaves no room for the plot. `SetCompact(true)` draws the plot
+alone - no axes, tick labels, titles or legend, the channels edge to edge;
+the level under the pointer still reads out. `SetClipEndPeaks(true)` ends the
+count axis at the tallest level between the two ends, so the pile-ups at
+level 0 and 255 - clipped shadows and highlights, a white page - are cut off
+at the top instead of flattening everything between them to a line along the
+bottom. UltraPaint's Adjust panel uses both, with `HistogramDisplay::All`:
+
+```cpp
+histogram->SetCompact(true);
+histogram->SetClipEndPeaks(true);
+histogram->SetDisplay(HistogramDisplay::All);            // luminosity behind red, green and blue
+```
+
 ## Demo
 
 **Charts > Histogram Chart** shows a picture on the left - `artist.jpg` from
@@ -130,6 +149,6 @@ level under the pointer.
 transparent pixels, luminosity, statistics and percentiles, adding strips,
 the red-green-blue total and the clipped range. `Tests/CurveHistogramTest.cpp` fills the Curves
 backdrop from it.
-`Tests/HistogramChartRenderTest.cpp` draws Combined and each channel, the
-logarithmic scale, the hover read-out and the legend, and counts a decoded
-picture through `SetImage`.
+`Tests/HistogramChartRenderTest.cpp` draws Combined, each channel and All, the
+logarithmic scale, the hover read-out and the legend, the compact plot and
+the clipped end peaks, and counts a decoded picture through `SetImage`.

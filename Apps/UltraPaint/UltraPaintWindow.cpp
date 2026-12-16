@@ -3,6 +3,9 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.9.0 - the Adjust menu shows the adjustments' panel in the right panel's place (every
+//                  adjustment in one column, previewed live, a histogram of all channels above them);
+//                  the Adjust submenu, the Curves and the Colour to Alpha windows are gone
 // Version: 2.8.0 - a dark look: the desk, the bars, the right panel, the colour picker, the start page and the
 //                  layer rows take the look in force, and follow a change of it (ApplyLook)
 // Version: 2.7.0 - ImageSizeOf (a host asks whether a file it handed over was read)
@@ -86,7 +89,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -113,7 +116,6 @@
 #include "UltraCanvasModelRaster.h"
 #include "UltraCanvasDebug.h"
 #include "UltraLocalisation/UltraLocalisation.h"
-#include "../dialogs/UltraCanvasCurvesDialog.h"
 #include "../dialogs/UltraCanvasModelViewDialog.h"
 #ifdef HAS_LIBVIPS
 #include "../dialogs/UltraCanvasImageExportDialog.h"
@@ -595,30 +597,21 @@ void UltraPaintWindow::RetireWindow(UltraPaintWindow* closed) {
 
 void UltraPaintWindow::BuildMenuBar() {
     using M = MenuItemData;
-    std::vector<MenuItemData> adjustItems, filterItems;
+    // The Filter menu from the catalogue, a header per category. The
+    // catalogue's adjustments are not in a menu: the Adjust entry shows them
+    // all in a panel beside the picture (UltraPaintAdjustPanel).
+    std::vector<MenuItemData> filterItems;
     std::string lastCategory;
-    std::vector<MenuItemData>* filterGroup = nullptr;
     for (const auto& f : PaintFilterCatalogue()) {
+        if (f.category == "Adjust") continue;
         const PaintFilter* fp = &f;
-        auto item = M::Action(f.DisplayName(), MenuIconPath(f.id + ".svg"), [this, fp]() { CmdFilter(*fp); });
-        if (f.category == "Adjust") {
-            adjustItems.push_back(item);
-        } else {
-            if (f.category != lastCategory) {
-                lastCategory = f.category;
-                if (!filterItems.empty()) filterItems.push_back(M::Separator());
-                filterItems.push_back(M::Header(f.DisplayCategory()));
-            }
-            filterItems.push_back(item);
+        if (f.category != lastCategory) {
+            lastCategory = f.category;
+            if (!filterItems.empty()) filterItems.push_back(M::Separator());
+            filterItems.push_back(M::Header(f.DisplayCategory()));
         }
-        (void)filterGroup;
+        filterItems.push_back(M::Action(f.DisplayName(), MenuIconPath(f.id + ".svg"), [this, fp]() { CmdFilter(*fp); }));
     }
-    // Curves sits with the adjustments, right after Levels.
-    adjustItems.insert(adjustItems.begin() + std::min<size_t>(4, adjustItems.size()),
-                       M::ActionWithShortcut(Tr("Curves..."), "Ctrl+M", MenuIconPath("curves.svg"), [this]() { CmdCurves(); }));
-    // Colour to Alpha changes transparency rather than tone, so it sits on its own at the end.
-    adjustItems.push_back(M::Separator());
-    adjustItems.push_back(M::Action(Tr("Colour to Alpha..."), MenuIconPath("colour-to-alpha.svg"), [this]() { CmdColourToAlpha(); }));
 
     menuBar = MenuBuilder("up-menubar", 0, 0, 0, kMenuHeight)
         .SetType(MenuType::Menubar)
@@ -693,7 +686,9 @@ void UltraPaintWindow::BuildMenuBar() {
             M::Action(Tr("Grow..."), MenuIconPath("select-grow.svg"), [this]() { CmdSelectModify(1); }),
             M::Action(Tr("Shrink..."), MenuIconPath("select-shrink.svg"), [this]() { CmdSelectModify(2); }),
         })
-        .AddSubmenu(Tr("Adjust"), adjustItems)
+        // No list under it: choosing it swaps the right panel for the
+        // adjustments (and back).
+        .AddItem(M::Action(Tr("Adjust"), [this]() { CmdAdjust(); }))
         .AddSubmenu(Tr("Filter"), filterItems)
         .AddSubmenu(Tr("View"), {
             M::ActionWithShortcut(Tr("Zoom In"), "+", MenuIconPath("zoom-in.svg"), [this]() { if (surface) surface->ZoomIn(); }),
@@ -1016,6 +1011,23 @@ void UltraPaintWindow::BuildRightPanel() {
     rightPanel->AddChild(layersPanel);
 
     body->AddChild(rightPanel);
+    BuildAdjustPanel();
+}
+
+// The adjustments' panel: beside the right panel, in its place while the
+// Adjust menu is chosen.
+void UltraPaintWindow::BuildAdjustPanel() {
+    UltraPaintAdjustPanel::Host host;
+    host.menuIconPath = [this](const std::string& file) { return MenuIconPath(file); };
+    host.foreground = [this]() { return foreground.ToColor(); };
+    host.background = [this]() { return background.ToColor(); };
+    adjustPanel = std::make_shared<UltraPaintAdjustPanel>("up-adjust", static_cast<float>(kRightWidth), host);
+    adjustPanel->onChanged = [this]() { OnAdjustChanged(); };
+    adjustPanel->onApply = [this]() { ApplyAdjustments(); };
+    adjustPanel->onReset = [this]() { DiscardAdjustments(); };
+    adjustPanel->onClose = [this]() { CloseAdjustPanel(); };
+    adjustPanel->SetVisible(false);
+    body->AddChild(adjustPanel);
 }
 
 // The palette rows outlined as the picker above them outlines its fields, so
@@ -1062,6 +1074,7 @@ void UltraPaintWindow::ApplyLook() {
 
     // the right panel: its page, its cards, the picker and the palette rows
     if (rightPanel) rightPanel->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor());
+    if (adjustPanel) adjustPanel->ApplyLook();
     for (const auto& card : { colourCard, optionsPanel, layersPanel }) {
         if (card) card->SetVisualStyle(GroupBoxVisualStyle::SectionCard());
     }
@@ -1176,7 +1189,7 @@ void UltraPaintWindow::InstallShortcuts() {
                 case UCKeys::A: if (e.shift) CmdSelectNone(); else CmdSelectAll(); return true;
                 case UCKeys::I: CmdSelectInvert(); return true;
                 case UCKeys::J: CmdLayerDuplicate(); return true;
-                case UCKeys::M: if (e.shift) CmdLayerMergeDown(); else CmdCurves(); return true;
+                case UCKeys::M: if (e.shift) CmdLayerMergeDown(); else CmdAdjust("curves"); return true;
                 case UCKeys::Backspace: CmdFill(false); return true;
                 case UCKeys::Key0: if (surface) surface->ZoomToFit(); return true;
                 case UCKeys::Key1: if (surface) surface->ZoomToActual(); return true;
@@ -1756,8 +1769,15 @@ void UltraPaintWindow::SetDocument(std::shared_ptr<UCRasterDocument> doc, const 
 #ifdef HAS_LIBVIPS
         SchedulePreviewRefresh();
 #endif
+        ScheduleAdjustHistogram();
+    };
+    // The Adjust panel's histogram counts what is on the picture now: a
+    // stroke, a paste, the preview itself.
+    l.pixelsChanged = [this, raw](const Rect2Di&) {
+        if (raw == document.get()) ScheduleAdjustHistogram();
     };
     tab.listener = tab.document->AddListener(std::move(l));
+    ScheduleAdjustHistogram();
     surface->SetDocument(document);
     if (magnifier) magnifier->SetDocument(document);
     surface->ZoomToFit();
@@ -2342,6 +2362,10 @@ void UltraPaintWindow::ShowDialog(const std::shared_ptr<UltraCanvasWindow>& dial
 
 bool UltraPaintWindow::SaveToPath(const std::string& path, const FileSaveImageSize& size) {
     if (!document) return false;
+    // What is seen is what is written: adjustments the Adjust panel shows on
+    // the picture become part of it first, as one step to undo - the file
+    // would hold them either way, and the picture must not differ from it.
+    if (adjustPreviewing) ApplyAdjustments();
     std::string error;
     // Another size than the picture's: the image writer's options at that
     // size (and the format's save settings). Without one, SaveToFile takes
@@ -4021,7 +4045,11 @@ void UltraPaintWindow::CmdFilter(const PaintFilter& filter) {
     if (!document || !filter.apply) return;
     auto layer = document->GetActiveLayer();
     if (!layer || layer->locked) { if (statusHint) statusHint->SetText(Tr("The active layer is locked")); return; }
-    if (previewActive) { if (statusHint) statusHint->SetText(Tr("Finish the open filter dialog first")); return; }
+    if (previewActive) {
+        if (statusHint) statusHint->SetText(adjustPreviewing ? Tr("Apply or reset the adjustments first")
+                                                              : Tr("Finish the open filter dialog first"));
+        return;
+    }
     auto apply = filter.apply;
     if (!filter.HasParams()) {
         std::vector<float> none;
@@ -4049,80 +4077,168 @@ void UltraPaintWindow::CmdFilter(const PaintFilter& filter) {
 #endif
 }
 
-void UltraPaintWindow::CmdCurves() {
-    if (StopsAtTextLayer(Tr("Curves"))) return;
+// ===========================================================================
+// THE ADJUST PANEL
+// ===========================================================================
+
+void UltraPaintWindow::CmdAdjust(const std::string& section) {
+    if (!adjustPanel) return;
+    if (adjustMode && section.empty()) { CloseAdjustPanel(); return; }
+    if (!adjustMode) SetAdjustMode(true);
+    if (!section.empty()) adjustPanel->ExpandSection(section);
+}
+
+void UltraPaintWindow::SetAdjustMode(bool on) {
+    if (!adjustPanel || !rightPanel || adjustMode == on) return;
+    CommitTextEdit();
+    adjustMode = on;
+    rightPanel->SetVisible(!on);
+    adjustPanel->SetVisible(on);
+    if (body) { body->InvalidateLayout(); body->RequestRedraw(); }
+    if (on) {
+        ScheduleAdjustHistogram();
+        if (statusHint) statusHint->SetText(Tr("Adjust: move a control and the picture follows; Apply keeps it"));
+    }
+}
+
+void UltraPaintWindow::CloseAdjustPanel() {
+    if (!adjustPanel || !adjustMode) return;
+    if (adjustPanel->Stack().IsNeutral()) { DiscardAdjustments(); SetAdjustMode(false); return; }
+    // Adjustments on the picture that are not part of it yet: kept, dropped,
+    // or back to the panel.
+    std::weak_ptr<bool> alive = lifeToken;
+    UltraCanvasDialogManager::ShowMessage(
+        Tr("The adjustments are shown on the picture but not applied yet. Apply them?"), Tr("Adjust"),
+        DialogType::Question, DialogButtons::YesNoCancel,
+        [this, alive](DialogResult result) {
+            if (alive.expired()) return;
+            if (result == DialogResult::Yes) ApplyAdjustments();
+            else if (result == DialogResult::No) DiscardAdjustments();
+            else return;
+            SetAdjustMode(false);
+        }, window.get());
+}
+
+void UltraPaintWindow::OnAdjustChanged() {
+    if (adjustPreviewPending) return;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) { ShowAdjustPreview(); return; }
+    adjustPreviewPending = true;
+    std::weak_ptr<bool> alive = lifeToken;
+    app->PostToUIThread([this, alive]() {
+        if (alive.expired()) return;
+        adjustPreviewPending = false;
+        ShowAdjustPreview();
+    });
+}
+
+void UltraPaintWindow::ShowAdjustPreview() {
 #ifdef HAS_LIBVIPS
-    if (!document) return;
-    auto layer = document->GetActiveLayer();
-    if (!layer || layer->locked) { if (statusHint) statusHint->SetText(Tr("The active layer is locked")); return; }
-    if (previewActive) { if (statusHint) statusHint->SetText(Tr("Finish the open filter dialog first")); return; }
-    auto dlg = std::make_shared<UltraCanvasCurvesDialog>(ToneCurveSet());
-    // histogram backdrop from the layer - again whenever the layer the
-    // curves work on changes while the dialog is open. The layer is straight
-    // RGBA8 without row padding; transparent pixels have no colour and are
-    // left out, as the image viewer's Curves dialog leaves them out.
-    std::weak_ptr<UltraCanvasCurvesDialog> weakDlg = dlg;
-    previewSourceChanged = [weakDlg](const UCRasterLayer& source) {
-        auto curves = weakDlg.lock();
-        if (!curves) return;
-        curves->SetHistograms(ComputeImageHistogram(source.Data(), source.GetWidth(), source.GetHeight(),
-                                                    source.GetWidth() * 4, HistogramPixelFormat::RGBA8));
-    };
-    BeginPreview();
-    auto opFor = [](const ToneCurveSet& set) {
-        return [set](const PixelFX::PFXImage& img) -> PixelFX::PFXImage {
-            if (set.IsIdentity()) return img;
-            std::array<std::array<uint8_t, 256>, 3> luts = set.BuildChannelLuts();
-            std::vector<std::vector<uint8_t>> tables;
-            for (const auto& l : luts) tables.emplace_back(l.begin(), l.end());
-            return PaintFilterOnRGB(img, [&](const PixelFX::PFXImage& rgb) { return PixelFX::Colour::MapLut(rgb, tables); });
+    if (!adjustPanel || !document) return;
+    const PaintAdjustStack::Op op = adjustPanel->Stack().Compose();
+    if (!op) {
+        // Every control back at neutral: the picture as it was.
+        if (adjustPreviewing) { adjustPreviewing = false; EndPreview(false, Tr("Adjustments"), nullptr); }
+        ScheduleAdjustHistogram();
+        return;
+    }
+    if (!adjustPreviewing) {
+        if (previewActive) {    // a filter's own window is previewing
+            if (statusHint) statusHint->SetText(Tr("Finish the open filter dialog first"));
+            return;
+        }
+        if (StopsAtTextLayer(Tr("Adjust"))) return;
+        // The curve editor's backdrop: the picture before the adjustments,
+        // again whenever the layer they work on changes.
+        std::weak_ptr<bool> alive = lifeToken;
+        previewSourceChanged = [this, alive](const UCRasterLayer& source) {
+            if (alive.expired() || !adjustPanel) return;
+            adjustPanel->SetSourceHistogram(ComputeImageHistogram(source.Data(), source.GetWidth(), source.GetHeight(),
+                                                                  source.GetWidth() * 4, HistogramPixelFormat::RGBA8));
         };
-    };
-    dlg->onCurvesChanged = [this, opFor](const ToneCurveSet& set) { ShowPreview(opFor(set)); };
-    dlg->onAccept = [this, opFor](const ToneCurveSet& set) { EndPreview(!set.IsIdentity(), Tr("Curves"), opFor(set)); };
-    dlg->onCancel = [this]() { EndPreview(false, Tr("Curves"), nullptr); };
-    ShowDialog(dlg);
+        BeginPreview();
+        adjustPreviewing = true;
+    }
+    ShowPreview(op);
+    ScheduleAdjustHistogram();
 #else
-    UltraCanvasDialogManager::ShowError(Tr("Curves needs a build with libvips."), Tr("Curves"), nullptr, window.get());
+    if (statusHint) statusHint->SetText(Tr("Adjustments need a build with libvips."));
 #endif
 }
 
-void UltraPaintWindow::CmdColourToAlpha() {
-    if (StopsAtTextLayer(Tr("Colour to Alpha"))) return;
+void UltraPaintWindow::ApplyAdjustments() {
+    if (!adjustPanel) return;
 #ifdef HAS_LIBVIPS
-    if (!document) return;
-    auto layer = document->GetActiveLayer();
-    if (!layer || layer->locked) { if (statusHint) statusHint->SetText(Tr("The active layer is locked")); return; }
-    if (previewActive) { if (statusHint) statusHint->SetText(Tr("Finish the open filter dialog first")); return; }
-    BeginPreview();
-
-    UltraPaintColourToAlphaParams initial;
-    initial.colour = foreground.ToColor();
-    initial.colour.a = 255;
-
-    auto opFor = [](const UltraPaintColourToAlphaParams& p) {
-        return [p](const PixelFX::PFXImage& img) -> PixelFX::PFXImage {
-            if (p.transparency <= 0) return img;
-            return PixelFX::Colour::ColourToAlpha(img,
-                    { static_cast<double>(p.colour.r), static_cast<double>(p.colour.g), static_cast<double>(p.colour.b) },
-                    p.tolerance, p.softness, p.transparency / 100.0, p.despill);
-        };
-    };
-
-    auto dlg = std::make_shared<UltraPaintColourToAlphaDialog>(initial);
-    dlg->onPreview = [this, opFor](const UltraPaintColourToAlphaParams& p, bool enabled) {
-        // Not a ternary: opFor returns a lambda, so the two arms have no common type.
-        if (enabled) ShowPreview(opFor(p)); else ShowPreview(nullptr);
-    };
-    dlg->onAccept = [this, opFor](const UltraPaintColourToAlphaParams& p) {
-        EndPreview(p.transparency > 0, Tr("Colour to Alpha"), opFor(p));
-    };
-    dlg->onCancel = [this]() { EndPreview(false, Tr("Colour to Alpha"), nullptr); };
-    ShowDialog(dlg);
-    ShowPreview(opFor(initial));
-#else
-    UltraCanvasDialogManager::ShowError(Tr("Colour to Alpha needs a build with libvips."), Tr("Colour to Alpha"), nullptr, window.get());
+    const PaintAdjustStack& stack = adjustPanel->Stack();
+    const PaintAdjustStack::Op op = stack.Compose();
+    // One adjustment is named in the undo list; several are "Adjustments".
+    std::string label = Tr("Adjustments");
+    const std::vector<std::string> changed = stack.ChangedSteps();
+    if (changed.size() == 1) {
+        if (const PaintFilter* filter = stack.FilterOf(changed.front())) label = filter->DisplayTitle();
+        else if (changed.front() == PaintAdjustStack::CurvesId()) label = Tr("Curves");
+        else if (changed.front() == PaintAdjustStack::ColourToAlphaId()) label = Tr("Colour to Alpha");
+    }
+    if (adjustPreviewing) {
+        adjustPreviewing = false;
+        EndPreview(op != nullptr, label, op);
+    } else if (op && statusHint) {
+        statusHint->SetText(TrF("{0} could not be applied", label));
+    }
 #endif
+    adjustPanel->ResetControls();
+    ScheduleAdjustHistogram();
+}
+
+void UltraPaintWindow::DiscardAdjustments() {
+    if (!adjustPanel) return;
+#ifdef HAS_LIBVIPS
+    if (adjustPreviewing) { adjustPreviewing = false; EndPreview(false, Tr("Adjustments"), nullptr); }
+#endif
+    adjustPanel->ResetControls();
+    ScheduleAdjustHistogram();
+}
+
+void UltraPaintWindow::ScheduleAdjustHistogram() {
+    if (!adjustMode || adjustHistogramPending) return;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) { UpdateAdjustHistogram(); return; }
+    adjustHistogramPending = true;
+    std::weak_ptr<bool> alive = lifeToken;
+    app->PostToUIThread([this, alive]() {
+        if (alive.expired()) return;
+        adjustHistogramPending = false;
+        UpdateAdjustHistogram();
+    });
+}
+
+void UltraPaintWindow::UpdateAdjustHistogram() {
+    if (!adjustMode || !adjustPanel) return;
+    ImageHistogram shown;
+    auto layer = document ? document->GetActiveLayer() : nullptr;
+    if (layer && layer->GetWidth() > 0 && layer->GetHeight() > 0) {
+        // A sample of a large layer: every k-th pixel of every k-th row, at
+        // most about 600,000 of them. The histogram's shape is the same and
+        // it keeps up with a dragged slider or a brush stroke.
+        const int w = layer->GetWidth(), h = layer->GetHeight();
+        const double pixels = static_cast<double>(w) * h;
+        const int k = std::max(1, static_cast<int>(std::ceil(std::sqrt(pixels / 600000.0))));
+        if (k == 1) {
+            shown = ComputeImageHistogram(layer->Data(), w, h, w * 4, HistogramPixelFormat::RGBA8);
+        } else {
+            const int sw = (w + k - 1) / k, sh = (h + k - 1) / k;
+            std::vector<uint8_t> sample(static_cast<size_t>(sw) * sh * 4);
+            for (int y = 0; y < sh; ++y) {
+                const uint8_t* row = layer->Row(y * k);
+                uint8_t* out = sample.data() + static_cast<size_t>(y) * sw * 4;
+                for (int x = 0; x < sw; ++x) std::copy_n(row + static_cast<size_t>(x) * k * 4, 4, out + static_cast<size_t>(x) * 4);
+            }
+            shown = ComputeImageHistogram(sample.data(), sw, sh, sw * 4, HistogramPixelFormat::RGBA8);
+        }
+    }
+    adjustPanel->SetHistogram(shown);
+    // Nothing previewed: what is shown is what the curves start from.
+    if (!adjustPreviewing) adjustPanel->SetSourceHistogram(shown);
 }
 
 // ===========================================================================

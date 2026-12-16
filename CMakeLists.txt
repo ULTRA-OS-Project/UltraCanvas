@@ -2599,6 +2599,11 @@ endif()
 if (BUILD_ULTRAPAINT_APP)
     message(STATUS "")
     message(STATUS "── Building UltraPaint Application ──")
+    # The Adjust panel's histogram is the chart engine's UltraCanvasHistogramChart.
+    if(NOT ULTRACANVAS_ENABLE_CHARTS)
+        message(FATAL_ERROR "UltraPaint needs the chart engine (the Adjust panel's histogram): configure with "
+            "-DULTRACANVAS_ENABLE_CHARTS=ON, or with -DBUILD_ULTRAPAINT_APP=OFF")
+    endif()
 
     add_executable(UltraPaint
             Apps/UltraPaint/main.cpp
@@ -2606,6 +2611,8 @@ if (BUILD_ULTRAPAINT_APP)
             Apps/UltraPaint/UltraPaintTools.cpp
             Apps/UltraPaint/UltraPaintFilters.cpp
             Apps/UltraPaint/UltraPaintDialogs.cpp
+            Apps/UltraPaint/UltraPaintAdjustments.cpp
+            Apps/UltraPaint/UltraPaintAdjustPanel.cpp
             Apps/UltraPaint/UltraPaintSettingsDialog.cpp
     )
     if(NOT EMSCRIPTEN)

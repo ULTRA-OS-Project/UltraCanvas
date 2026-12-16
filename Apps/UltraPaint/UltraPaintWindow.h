@@ -11,6 +11,8 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.9.0 - the Adjust panel (UltraPaintAdjustPanel) in the right panel's place: CmdAdjust,
+//                  its preview, Apply and Reset, its histogram; CmdCurves and CmdColourToAlpha are gone
 // Version: 2.8.0 - ApplyLook: what the window styled by hand follows a change of the look
 // Version: 2.7.0 - ImageSizeOf: the size of the image open from a file (MobilePC's emulator
 //                  test asks it after handing UltraPaint a picture)
@@ -63,7 +65,7 @@
 // Version: 1.1.2 - ScheduleLayerPanelRebuild: the layer list is rebuilt after the event that changed it
 // Version: 1.1.1 - ToolIconPath / MenuIconPath: the palette's 28 px and the menus' 16 px icons
 // Version: 1.1.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -87,6 +89,7 @@
 
 #include "UltraPaintTools.h"
 #include "UltraPaintFilters.h"
+#include "UltraPaintAdjustPanel.h"
 #include "UltraPaintDialogs.h"
 #include "UltraPaintSettings.h"
 #include "UltraPaintSettingsDialog.h"
@@ -387,8 +390,11 @@ private:
     void CmdSelectInvert();
     void CmdSelectModify(int kind);   // 0 feather, 1 grow, 2 shrink
     void CmdSelectFromAlpha();
-    void CmdCurves();
-    void CmdColourToAlpha();
+    // The Adjust menu: the adjustments' panel in the place of the colour,
+    // tool option and layer cards - or the cards back, when it is showing.
+    // `section` unfolds one of its sections ("curves" for Ctrl+M) and never
+    // closes the panel.
+    void CmdAdjust(const std::string& section = "");
     void CmdFilter(const PaintFilter& filter);
     void CmdSettings();
     void CmdAbout();
@@ -505,6 +511,22 @@ private:
     void SchedulePreviewRefresh();
 #endif
 
+    // ----- the Adjust panel -----
+    void BuildAdjustPanel();
+    void SetAdjustMode(bool on);
+    // Back to the cards; adjustments not applied yet are asked about first.
+    void CloseAdjustPanel();
+    // The panel's stack changed: it is previewed once the current event has
+    // been handled (a dragged slider reports many values in one turn).
+    void OnAdjustChanged();
+    void ShowAdjustPreview();
+    void ApplyAdjustments();
+    void DiscardAdjustments();
+    // The panel's histogram from the active layer as it is shown, once the
+    // current event has been handled.
+    void ScheduleAdjustHistogram();
+    void UpdateAdjustHistogram();
+
     // ----- members -----
     std::shared_ptr<UltraCanvasWindow>         window;
     std::shared_ptr<UltraCanvasMenu>           menuBar;
@@ -521,6 +543,11 @@ private:
     bool closingTab = false;                                  // RemoveTab asks onTabClose again
     std::shared_ptr<UltraCanvasPaintSurface>   surface;       // the active tab's
     std::shared_ptr<UltraCanvasContainer>      rightPanel;
+    std::shared_ptr<UltraPaintAdjustPanel>     adjustPanel;      // in rightPanel's place while Adjust is chosen
+    bool adjustMode = false;
+    bool adjustPreviewing = false;        // the preview on the image is the panel's
+    bool adjustPreviewPending = false;
+    bool adjustHistogramPending = false;
     std::shared_ptr<UltraCanvasColorPicker>    colorPicker;
     std::shared_ptr<UltraCanvasColorPaletteManager> palettes;   // the palette rows under the picker
     // Two of the right panel's cards (BuildRightPanel; the Colour card holds

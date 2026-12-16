@@ -1,14 +1,16 @@
 // Tests/HistogramChartRenderTest.cpp
 // The histogram chart drawn offscreen: Combined overlays red, green and blue
 // in their own colours and a single channel shows alone; the logarithmic
-// scale; the hover read-out; the legend switching a channel off; and
-// SetImage counting a real decoded picture.
+// scale; the hover read-out; the legend switching a channel off; SetImage
+// counting a real decoded picture; All (the luminosity behind the three
+// colours); the compact plot without axes; and the end peaks cut off.
 //
 // With ULTRACANVAS_SCREENSHOT_DIR set, each case is also written there as a
 // PNG for a person to look at.
 //
+// Version: 1.1.0 - All (four channels), SetCompact (the plot alone), SetClipEndPeaks
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.h"
@@ -23,6 +25,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -195,6 +198,108 @@ void TestImage() {
     Check(!chart->SetImage(nullptr) && chart->GetHistogram().Empty(), "no image: an empty histogram");
 }
 
+// All: the luminosity behind red, green and blue - every channel and the
+// overall one at once.
+void TestAll() {
+    std::cout << "\nAll\n";
+    Canvas canvas;
+    if (!canvas.ctx) return;
+    auto chart = Make(canvas, HistogramDisplay::All);
+    const std::vector<HistogramChannel> shown = chart->ShownChannels();
+    Check(shown.size() == 4 && shown.front() == HistogramChannel::Luminosity,
+          "four channels are drawn, the luminosity first: behind the three colours");
+    Check(chart->GetLegend().GetEntryCount() == 4, "with a legend entry each");
+    Check(Reddish(canvas.PixelAt(Column(*chart, 200))), "the red column at level 200 is red");
+    const int luma = HistogramLuminosity(200, 60, 30);
+    const Color grey = canvas.PixelAt(Column(*chart, luma));
+    Check(std::abs(grey.r - grey.g) < 25 && std::abs(grey.g - grey.b) < 25 && grey.r < 230,
+          "and the luminosity's column at its own level is grey");
+    Check(chart->DescribeLevel(luma).find("Luminosity: 1,000 pixels") != std::string::npos &&
+              chart->DescribeLevel(200).find("Red: 1,000 pixels") != std::string::npos,
+          "the read-out names all four");
+    chart->OnLegendEntryToggled(3, false);
+    Check(chart->ShownChannels().size() == 3, "the legend's fourth entry switches the luminosity off");
+    canvas.Save("histogram_all");
+}
+
+// Compact: the plot alone - no axes, labels or legend - for a tool panel.
+void TestCompact() {
+    std::cout << "\nCompact\n";
+    Canvas wide;
+    if (!wide.ctx) return;
+    auto full = Make(wide, HistogramDisplay::All);
+    const double fullLeft = Column(*full, 0).x, fullBase = Column(*full, 0, 0.0).y;
+
+    Canvas canvas;
+    auto chart = CreateHistogramChart("compact", 0, 0, W, H);
+    chart->SetEnableTooltips(false);
+    chart->SetAnimateOnDataChange(false);
+    chart->SetCompact(true);
+    chart->SetHistogram(TwoColours());
+    chart->SetDisplay(HistogramDisplay::All);
+    chart->Render(canvas.ctx.get(), Rect2Df(0, 0, W, H));
+    Check(chart->IsCompact() && !chart->Axes().At(0).visible && !chart->Axes().At(1).visible, "the two axes are not drawn");
+    Check(!chart->Axes().At(0).showTickLabels && chart->Axes().At(1).title.empty(), "nor their labels and titles");
+    Check(chart->GetLegend().GetEntryCount() == 4 && chart->ShownChannels().size() == 4,
+          "the four channels are still drawn");
+    const double left = Column(*chart, 0).x, base = Column(*chart, 0, 0.0).y;
+    Check(left < fullLeft - 10 && base > fullBase + 10,
+          "the plot takes the room the axes had (from " + std::to_string(static_cast<int>(fullLeft)) + " to " +
+              std::to_string(static_cast<int>(left)) + " px at the left)");
+    std::string tip;
+    Check(chart->HitRegionAt(Column(*chart, 200, 0.5), &tip) == 200, "the level under the pointer still reads out");
+    canvas.Save("histogram_compact");
+}
+
+// SetClipEndPeaks: the pile-ups at level 0 and 255 no longer set the scale.
+void TestClipEndPeaks() {
+    std::cout << "\nClipped end peaks\n";
+    // 100 mid-grey pixels and 10,000 pure white ones: blown highlights.
+    std::vector<uint8_t> px;
+    for (int i = 0; i < 100; ++i) px.insert(px.end(), {128, 128, 128});
+    for (int i = 0; i < 10000; ++i) px.insert(px.end(), {255, 255, 255});
+    const ImageHistogram blown = ComputeImageHistogram(px.data(), 10100, 1, 30300, HistogramPixelFormat::RGB8);
+
+    Canvas canvas;
+    if (!canvas.ctx) return;
+    auto chart = CreateHistogramChart("clipped", 0, 0, W, H);
+    chart->SetEnableTooltips(false);
+    chart->SetAnimateOnDataChange(false);
+    chart->SetHistogram(blown);
+    chart->SetDisplay(HistogramDisplay::Luminosity);
+    chart->Render(canvas.ctx.get(), Rect2Df(0, 0, W, H));
+    const double flat = chart->Axes().At(0).Normalize(100.0);
+    Check(!chart->GetClipEndPeaks() && flat < 0.05, "off (the default): the white pile-up flattens the mid-grey to a line");
+
+    chart->SetClipEndPeaks(true);
+    chart->Render(canvas.ctx.get(), Rect2Df(0, 0, W, H));
+    const double tall = chart->Axes().At(0).Normalize(100.0);
+    Check(tall > 0.6, "on: the scale ends at the tallest level between the ends, and the mid-grey stands tall");
+    Check(chart->Axes().At(0).Normalize(10000.0) > 1.0, "the white pile-up is past the top of the axis");
+    const Color top = canvas.PixelAt(Column(*chart, 255, 0.9));
+    Check(std::abs(top.r - top.g) < 25 && top.r < 230, "and drawn up to the plot's top, cut off there");
+    Check(chart->DescribeLevel(255).find("10,000 pixels") != std::string::npos,
+          "its read-out still gives the true count (" + chart->DescribeLevel(255) + ")");
+
+    // Nothing between the ends: the full scale stays.
+    std::vector<uint8_t> two;
+    for (int i = 0; i < 50; ++i) two.insert(two.end(), {0, 0, 0});
+    for (int i = 0; i < 80; ++i) two.insert(two.end(), {255, 255, 255});
+    chart->SetHistogram(ComputeImageHistogram(two.data(), 130, 1, 390, HistogramPixelFormat::RGB8));
+    chart->Render(canvas.ctx.get(), Rect2Df(0, 0, W, H));
+    Check(chart->Axes().At(0).Normalize(80.0) <= 1.0, "a picture of nothing but black and white keeps the full scale");
+
+    // Counts of every length are grouped in threes from the right.
+    for (const auto& [count, text] : std::vector<std::pair<int, std::string>>{
+             {7, "7 pixels"}, {42, "42 pixels"}, {999, "999 pixels"}, {1000, "1,000 pixels"}, {12345, "12,345 pixels"},
+             {123456, "123,456 pixels"}, {1234567, "1,234,567 pixels"}}) {
+        std::vector<uint8_t> grey(static_cast<size_t>(count) * 3, 90);
+        chart->SetHistogram(ComputeImageHistogram(grey.data(), count, 1, count * 3, HistogramPixelFormat::RGB8));
+        Check(chart->DescribeLevel(90).find(": " + text) != std::string::npos, "a count reads \"" + text + "\"");
+    }
+    canvas.Save("histogram_clipped");
+}
+
 } // namespace
 
 int main(int, char** argv) {
@@ -204,6 +309,9 @@ int main(int, char** argv) {
     TestSingleChannels();
     TestScale();
     TestImage();
+    TestAll();
+    TestCompact();
+    TestClipEndPeaks();
     std::cout << "\n" << (g_failures == 0 ? "All checks passed." : "Some checks FAILED.") << "\n";
     return g_failures == 0 ? 0 : 1;
 }

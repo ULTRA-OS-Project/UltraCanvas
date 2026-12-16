@@ -2068,6 +2068,54 @@ else()
     message(STATUS "  UltraPaintSettingsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== COLLAPSIBLE PANEL TEST =====
+# UltraCanvasCollapsiblePanel's switches take effect: SetResizable (which
+# assigned its parameter to itself), SetExpanded, the header's parts. Headless.
+if(TARGET UltraCanvas)
+    add_executable(CollapsiblePanelTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/CollapsiblePanelTest.cpp
+    )
+    target_include_directories(CollapsiblePanelTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(CollapsiblePanelTest PRIVATE cxx_std_20)
+    target_link_libraries(CollapsiblePanelTest PRIVATE UltraCanvas)
+    set_target_properties(CollapsiblePanelTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME CollapsiblePanelTest COMMAND CollapsiblePanelTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: CollapsiblePanelTest")
+endif()
+
+# ===== ULTRAPAINT ADJUST STACK TEST =====
+# The stack of adjustments behind UltraPaint's Adjust panel: the order of its
+# steps, what counts as a change, reset, and the steps composed into one
+# operation. Built from the app's own sources (the stack, and the filter
+# catalogue with the two files it leans on); no window.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraPaintAdjustStackTest...")
+    add_executable(UltraPaintAdjustStackTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraPaintAdjustStackTest.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintAdjustments.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintFilters.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintTools.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintDialogs.cpp
+    )
+    target_include_directories(UltraPaintAdjustStackTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint
+    )
+    target_compile_features(UltraPaintAdjustStackTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraPaintAdjustStackTest PRIVATE UltraCanvas)
+    set_target_properties(UltraPaintAdjustStackTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraPaintAdjustStackTest COMMAND UltraPaintAdjustStackTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraPaintAdjustStackTest")
+else()
+    message(STATUS "  UltraPaintAdjustStackTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ARTCREATOR SETTINGS TEST =====
 # ArtCreator's settings file remembers the colour picker's design and its
 # open or folded channels, under the framework's names for the designs
