@@ -1,3 +1,10 @@
+#### 2026-12-16 *0.1.51*
+- **The Handling page and the picture messages are translated.** *Transfer
+  images* with its three choices, the question *Send the optimized picture
+  or the original?*, and what ChatCube says when the profile picture is
+  saved or removed were English in every language: 27 texts, now
+  in all 30 languages, each read a second time by an independent reader.
+
 #### 2026-12-16 *0.1.50*
 - **ChatCube for iPad.** ChatCube now also builds as `ChatCube.app` for the
   iPad, from the same code as the desktop. It is for iPad only: there is no
