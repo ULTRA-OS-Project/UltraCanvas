@@ -37,6 +37,7 @@
   "(blank)": "(空白)",
   "(Multiple items)": "(多個項目)",
   "(no applications)": "（沒有應用程式）",
+  "(no character map: listed by glyph index)": "（無字元對應表：依字符索引列出）",
   "(no suggestions)": "（沒有建議）",
   "(no text)": "（無文字）",
   "(none)": "（無）",
@@ -944,6 +945,8 @@
   "Extracting {0} failed: {1}": "解壓縮 {0} 失敗：{1}",
   "Extraction incomplete": "解壓縮未完成",
   "Extras": "其他",
+  "Face {0}": "字型樣式 {0}",
+  "face {0} / {1}": "字型樣式 {0} / {1}",
   "Failed": "失敗",
   "Failed to open document: {0} ({1})": "無法開啟文件：{0}（{1}）",
   "Failed to open presentation: {0} ({1})": "無法開啟簡報：{0}（{1}）",
@@ -1026,6 +1029,7 @@
   "GB": "GB",
   "Generate": "產生",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "字符 {0}",
   "Go to": "移至",
   "greater than": "大於",
   "greater than or equal to": "大於或等於",
@@ -1299,6 +1303,7 @@
   "No cloud account yet — add one to attach links.": "尚無雲端帳號——請新增一個帳號以附加連結。",
   "No drafting provider: configure UltraAI in the host application.": "沒有草擬服務：請在主應用程式中設定 UltraAI。",
   "No file chosen": "未選擇檔案",
+  "No font loaded": "未載入字型",
   "No lines": "無線條",
   "No loudspeaker is set as the default output.": "沒有喇叭被設為預設輸出。",
   "No media": "沒有媒體",
@@ -1714,6 +1719,7 @@
   "This computer cannot start programs when you sign in.": "此電腦無法在登入時啟動程式。",
   "This document has no comments.": "此文件沒有註解。",
   "This document has no named styles.": "此文件沒有具名樣式。",
+  "This font contains no glyphs": "此字型不包含任何字符",
   "This image carries no metadata to copy": "此影像沒有可複製的中繼資料",
   "This system cannot run a proxy configuration script.": "此系統無法執行 Proxy 設定指令碼。",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "此系統無法在不遺失資料的情況下，從仍在使用磁碟機的程式手中收回磁碟機。請先關閉這些程式，再移除磁碟機。",
@@ -1953,6 +1959,9 @@
   "{n} folder moved to \"{0}\"": {
     "other": "已將 {n} 個資料夾移動到「{0}」"
   },
+  "{n} glyph": {
+    "other": "{n} 個字符"
+  },
   "{n} hour": {
     "other": "{n} 小時"
   },
@@ -2030,7 +2039,6 @@
   "Higher keeps more detail and makes a bigger file.": "數值越高保留的細節越多，檔案也越大。",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "數值越高保留的細節越多，檔案也越大。無損時不使用。",
   "How hard the encoder works: higher is slower and smaller.": "編碼器的工作強度：越高越慢、檔案越小。",
-  "Interlaced": "交錯",
   "Keep every pixel exactly.": "精確保留每個像素。",
   "Keep transparency": "保留透明度",
   "LZW and Deflate are lossless and read everywhere.": "LZW 和 Deflate 為無損壓縮，到處都能讀取。",
@@ -2045,7 +2053,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "將所有設定還原為 {0} 的預設值，並將尺寸還原為圖片的尺寸",
   "Quality": "品質",
   "Quality of the alpha channel; 100 keeps it exact.": "Alpha 色版的品質；100 表示精確保留。",
-  "RLE compression": "RLE 壓縮",
   "Run-length encoding, lossless.": "行程長度編碼，無損。",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "即使在高品質下也以一半解析度儲存顏色：檔案更小，邊緣更柔和。",
   "Transparency quality": "透明度品質",

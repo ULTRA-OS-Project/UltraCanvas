@@ -37,6 +37,7 @@
   "(blank)": "(vacío)",
   "(Multiple items)": "(Varios elementos)",
   "(no applications)": "(sin aplicaciones)",
+  "(no character map: listed by glyph index)": "(sin mapa de caracteres: listados por índice de glifo)",
   "(no suggestions)": "(sin sugerencias)",
   "(no text)": "(sin texto)",
   "(none)": "(ninguno)",
@@ -957,6 +958,8 @@
   "Extracting {0} failed: {1}": "Error al extraer {0}: {1}",
   "Extraction incomplete": "Extracción incompleta",
   "Extras": "Extras",
+  "Face {0}": "Estilo {0}",
+  "face {0} / {1}": "estilo {0} / {1}",
   "Failed": "Error",
   "Failed to open document: {0} ({1})": "No se pudo abrir el documento: {0} ({1})",
   "Failed to open presentation: {0} ({1})": "No se pudo abrir la presentación: {0} ({1})",
@@ -1040,6 +1043,7 @@
   "GB": "GB",
   "Generate": "Generar",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "glifo {0}",
   "Go to": "Ir a",
   "greater than": "mayor que",
   "greater than or equal to": "mayor o igual que",
@@ -1322,6 +1326,7 @@
   "No cloud account yet — add one to attach links.": "Todavía no hay ninguna cuenta en la nube: añada una para adjuntar enlaces.",
   "No drafting provider: configure UltraAI in the host application.": "No hay proveedor de borradores: configure UltraAI en la aplicación anfitriona.",
   "No file chosen": "Ningún archivo seleccionado",
+  "No font loaded": "No hay ninguna fuente cargada",
   "No lines": "Sin líneas",
   "No loudspeaker is set as the default output.": "No hay ningún altavoz establecido como salida predeterminada.",
   "No media": "Sin contenido multimedia",
@@ -1739,6 +1744,7 @@
   "This computer cannot start programs when you sign in.": "Este equipo no puede iniciar programas al iniciar sesión.",
   "This document has no comments.": "Este documento no tiene comentarios.",
   "This document has no named styles.": "Este documento no tiene estilos con nombre.",
+  "This font contains no glyphs": "Esta fuente no contiene glifos",
   "This image carries no metadata to copy": "Esta imagen no contiene metadatos que copiar",
   "This system cannot run a proxy configuration script.": "Este sistema no puede ejecutar un script de configuración del proxy.",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "Este sistema no puede quitar una unidad a los programas que aún la usan sin perder datos. Ciérrelos y luego quite la unidad.",
@@ -1991,6 +1997,11 @@
     "one": "{n} carpeta movida a «{0}»",
     "other": "{n} carpetas movidas a «{0}»"
   },
+  "{n} glyph": {
+    "one": "{n} glifo",
+    "many": "{n} glifos",
+    "other": "{n} glifos"
+  },
   "{n} hour": {
     "one": "{n} hora",
     "other": "{n} horas"
@@ -2080,7 +2091,6 @@
   "Higher keeps more detail and makes a bigger file.": "Un valor más alto conserva más detalle y produce un archivo más grande.",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "Un valor más alto conserva más detalle y produce un archivo más grande. No se usa sin pérdida.",
   "How hard the encoder works: higher is slower and smaller.": "Cuánto trabaja el codificador: más alto es más lento y más pequeño.",
-  "Interlaced": "Entrelazado",
   "Keep every pixel exactly.": "Conservar cada píxel exactamente.",
   "Keep transparency": "Conservar la transparencia",
   "LZW and Deflate are lossless and read everywhere.": "LZW y Deflate no tienen pérdida y se leen en todas partes.",
@@ -2095,7 +2105,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "Restablecer todos los ajustes a los valores predeterminados de {0} y el tamaño al de la imagen",
   "Quality": "Calidad",
   "Quality of the alpha channel; 100 keeps it exact.": "Calidad del canal alfa; 100 lo conserva exacto.",
-  "RLE compression": "Compresión RLE",
   "Run-length encoding, lossless.": "Codificación por longitud de series, sin pérdida.",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "Guardar el color a media resolución incluso con alta calidad: más pequeño, bordes más suaves.",
   "Transparency quality": "Calidad de la transparencia",

@@ -37,6 +37,7 @@
   "(blank)": "(空白)",
   "(Multiple items)": "(多项)",
   "(no applications)": "（无应用程序）",
+  "(no character map: listed by glyph index)": "（无字符映射表：按字形索引列出）",
   "(no suggestions)": "（没有建议）",
   "(no text)": "（无文本）",
   "(none)": "（无）",
@@ -944,6 +945,8 @@
   "Extracting {0} failed: {1}": "解压 {0} 失败：{1}",
   "Extraction incomplete": "解压未完成",
   "Extras": "其他",
+  "Face {0}": "字体样式 {0}",
+  "face {0} / {1}": "字体样式 {0} / {1}",
   "Failed": "失败",
   "Failed to open document: {0} ({1})": "无法打开文档：{0}（{1}）",
   "Failed to open presentation: {0} ({1})": "无法打开演示文稿：{0}（{1}）",
@@ -1026,6 +1029,7 @@
   "GB": "GB",
   "Generate": "生成",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "字形 {0}",
   "Go to": "转到",
   "greater than": "大于",
   "greater than or equal to": "大于或等于",
@@ -1299,6 +1303,7 @@
   "No cloud account yet — add one to attach links.": "尚无云账户——请添加一个账户以附加链接。",
   "No drafting provider: configure UltraAI in the host application.": "没有起草服务：请在宿主应用程序中配置 UltraAI。",
   "No file chosen": "未选择文件",
+  "No font loaded": "未加载字体",
   "No lines": "无线条",
   "No loudspeaker is set as the default output.": "没有扬声器被设为默认输出。",
   "No media": "无媒体",
@@ -1714,6 +1719,7 @@
   "This computer cannot start programs when you sign in.": "此计算机无法在登录时启动程序。",
   "This document has no comments.": "此文档没有批注。",
   "This document has no named styles.": "此文档没有命名样式。",
+  "This font contains no glyphs": "此字体不包含任何字形",
   "This image carries no metadata to copy": "此图像没有可复制的元数据",
   "This system cannot run a proxy configuration script.": "此系统无法运行代理配置脚本。",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "此系统无法在不丢失数据的情况下从仍在使用驱动器的程序手中收回驱动器。请先关闭这些程序，再移除驱动器。",
@@ -1953,6 +1959,9 @@
   "{n} folder moved to \"{0}\"": {
     "other": "已将 {n} 个文件夹移动到“{0}”"
   },
+  "{n} glyph": {
+    "other": "{n} 个字形"
+  },
   "{n} hour": {
     "other": "{n} 小时"
   },
@@ -2030,7 +2039,6 @@
   "Higher keeps more detail and makes a bigger file.": "数值越高保留的细节越多，文件也越大。",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "数值越高保留的细节越多，文件也越大。无损时不使用。",
   "How hard the encoder works: higher is slower and smaller.": "编码器的工作强度：越高越慢、文件越小。",
-  "Interlaced": "隔行扫描",
   "Keep every pixel exactly.": "精确保留每个像素。",
   "Keep transparency": "保留透明度",
   "LZW and Deflate are lossless and read everywhere.": "LZW 和 Deflate 为无损压缩，到处都能读取。",
@@ -2045,7 +2053,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "将所有设置恢复为 {0} 的默认值，并将尺寸恢复为图片的尺寸",
   "Quality": "质量",
   "Quality of the alpha channel; 100 keeps it exact.": "Alpha 通道的质量；100 表示精确保留。",
-  "RLE compression": "RLE 压缩",
   "Run-length encoding, lossless.": "行程长度编码，无损。",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "即使在高质量下也以一半分辨率存储颜色：文件更小，边缘更柔和。",
   "Transparency quality": "透明度质量",

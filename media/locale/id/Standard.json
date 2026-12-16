@@ -37,6 +37,7 @@
   "(blank)": "(kosong)",
   "(Multiple items)": "(Beberapa item)",
   "(no applications)": "(tidak ada aplikasi)",
+  "(no character map: listed by glyph index)": "(tanpa peta karakter: diurutkan menurut indeks glif)",
   "(no suggestions)": "(tidak ada saran)",
   "(no text)": "(tanpa teks)",
   "(none)": "(tidak ada)",
@@ -944,6 +945,8 @@
   "Extracting {0} failed: {1}": "Ekstraksi {0} gagal: {1}",
   "Extraction incomplete": "Ekstraksi tidak lengkap",
   "Extras": "Tambahan",
+  "Face {0}": "Gaya {0}",
+  "face {0} / {1}": "gaya {0} / {1}",
   "Failed": "Gagal",
   "Failed to open document: {0} ({1})": "Gagal membuka dokumen: {0} ({1})",
   "Failed to open presentation: {0} ({1})": "Gagal membuka presentasi: {0} ({1})",
@@ -1026,6 +1029,7 @@
   "GB": "GB",
   "Generate": "Buat otomatis",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "glif {0}",
   "Go to": "Buka",
   "greater than": "lebih besar dari",
   "greater than or equal to": "lebih besar dari atau sama dengan",
@@ -1089,7 +1093,7 @@
   "Insert": "Sisipkan",
   "Insert link": "Sisipkan tautan",
   "Install": "Instal",
-  "Interlaced": "Interlaced",
+  "Interlaced": "Interlace",
   "Interlacing (progressive display)": "Interlacing (tampilan progresif)",
   "into the settings folder": "ke folder pengaturan",
   "into the source tree": "ke pohon sumber",
@@ -1299,6 +1303,7 @@
   "No cloud account yet — add one to attach links.": "Belum ada akun cloud — tambahkan akun untuk melampirkan tautan.",
   "No drafting provider: configure UltraAI in the host application.": "Tidak ada penyedia draf: konfigurasikan UltraAI di aplikasi host.",
   "No file chosen": "Tidak ada file yang dipilih",
+  "No font loaded": "Tidak ada font yang dimuat",
   "No lines": "Tanpa garis",
   "No loudspeaker is set as the default output.": "Tidak ada pengeras suara yang diatur sebagai output bawaan.",
   "No media": "Tidak ada media",
@@ -1714,6 +1719,7 @@
   "This computer cannot start programs when you sign in.": "Komputer ini tidak dapat menjalankan program saat Anda masuk.",
   "This document has no comments.": "Dokumen ini tidak memiliki komentar.",
   "This document has no named styles.": "Dokumen ini tidak memiliki gaya bernama.",
+  "This font contains no glyphs": "Font ini tidak berisi glif",
   "This image carries no metadata to copy": "Gambar ini tidak memiliki metadata untuk disalin",
   "This system cannot run a proxy configuration script.": "Sistem ini tidak dapat menjalankan skrip konfigurasi proxy.",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "Sistem ini tidak dapat mengambil drive dari program yang masih menggunakannya tanpa kehilangan data. Tutup program-program itu, lalu lepas drive.",
@@ -1953,6 +1959,9 @@
   "{n} folder moved to \"{0}\"": {
     "other": "{n} folder dipindahkan ke \"{0}\""
   },
+  "{n} glyph": {
+    "other": "{n} glif"
+  },
   "{n} hour": {
     "other": "{n} jam"
   },
@@ -2030,7 +2039,6 @@
   "Higher keeps more detail and makes a bigger file.": "Nilai lebih tinggi menjaga lebih banyak detail dan menghasilkan berkas lebih besar.",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "Nilai lebih tinggi menjaga lebih banyak detail dan menghasilkan berkas lebih besar. Tidak dipakai saat lossless.",
   "How hard the encoder works: higher is slower and smaller.": "Seberapa keras pengode bekerja: lebih tinggi lebih lambat dan lebih kecil.",
-  "Interlaced": "Interlace",
   "Keep every pixel exactly.": "Pertahankan setiap piksel dengan tepat.",
   "Keep transparency": "Pertahankan transparansi",
   "LZW and Deflate are lossless and read everywhere.": "LZW dan Deflate bersifat lossless dan dapat dibaca di mana saja.",
@@ -2045,7 +2053,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "Kembalikan semua pengaturan ke bawaan {0} dan ukuran ke ukuran gambar",
   "Quality": "Kualitas",
   "Quality of the alpha channel; 100 keeps it exact.": "Kualitas kanal alfa; 100 mempertahankannya dengan tepat.",
-  "RLE compression": "Kompresi RLE",
   "Run-length encoding, lossless.": "Pengodean run-length, lossless.",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "Simpan warna pada setengah resolusi bahkan pada kualitas tinggi: lebih kecil, tepi lebih lembut.",
   "Transparency quality": "Kualitas transparansi",

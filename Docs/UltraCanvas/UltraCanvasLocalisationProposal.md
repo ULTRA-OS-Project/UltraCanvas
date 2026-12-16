@@ -684,7 +684,10 @@ run in CI:
   used yet (which stays).
 - **`check_locale_catalogues.py`** (CI, `source-checks.yml`): the `en`
   catalogues are in sync with the sources; every other language's file
-  parses, has no key the source lacks (stale), repeats no entry of a set
+  parses, has no key the source lacks (stale - and where the key has only
+  moved into the standard set or a base set, because another program came
+  to use the text, the finding says so: remove the entry, or give the
+  application's text its own `TrC` entry), repeats no entry of a set
   below it with the same translation (§4), names in `@bases` only base
   sets that exist, and reports the collisions between its base sets; the
   standard set is translated whole in every language (an entry a language
