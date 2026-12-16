@@ -63,8 +63,6 @@
   "Close Tab": "Tab schließen",
   "Close {0}?": "{0} schließen?",
   "Colour to Alpha": "Farbe zu Transparenz",
-  "Colour to Alpha needs a build with libvips.": "Farbe zu Transparenz erfordert einen Build mit libvips.",
-  "Colour to Alpha...": "Farbe zu Transparenz...",
   "Contiguous": "Benachbart",
   "Copied {0}": "Kopiert {0}",
   "Copied {0} x {1} pixels": "{0} x {1} Pixel kopiert",
@@ -86,8 +84,6 @@
   "Curve": "Kurve",
   "Curve: drag or click to bend it (Enter keeps it straight)": "Kurve: ziehen oder klicken, um sie zu biegen (Enter lässt sie gerade)",
   "Curve: drag or click to bend the far half (Enter keeps it as it is)": "Kurve: ziehen oder klicken, um die hintere Hälfte zu biegen (Enter lässt sie, wie sie ist)",
-  "Curves needs a build with libvips.": "Kurven erfordern einen Build mit libvips.",
-  "Curves...": "Kurven...",
   "Desaturate": "Entsättigen",
   "Despeckle": "Entflecken",
   "Difference": "Differenz",
@@ -255,7 +251,6 @@
   "Pasted {0} as a new image, {1} x {2} pixels": "{0} als neues Bild eingefügt, {1} x {2} Pixel",
   "Pasted {0} x {1} pixels": "{0} x {1} Pixel eingefügt",
   "Pasted {0}, {1} x {2} pixels": "{0} eingefügt, {1} x {2} Pixel",
-  "Pick the colour to make transparent.": "Die Farbe wählen, die transparent werden soll.",
   "Picked {0}  alpha {1}": "Aufgenommen: {0}  Alpha {1}",
   "Pixel Grid (at 8x and above)": "Pixelraster (ab 8x)",
   "Pixelate...": "Verpixeln...",
@@ -332,7 +327,6 @@
   "The active layer is hidden": "Die aktive Ebene ist ausgeblendet",
   "The active layer is locked": "Die aktive Ebene ist gesperrt",
   "The active layer is not a text layer": "Die aktive Ebene ist keine Textebene",
-  "The eyedropper samples it off the canvas.": "Die Pipette nimmt sie von der Leinwand auf.",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Die Lupe sitzt in einer Ecke der Leinwand und wechselt in eine andere, wenn der Zeiger ihr nahe kommt, sodass sie nie die Stelle verdeckt, die gerade ausgewählt wird. Ihr Fadenkreuz lässt das mittlere Pixel frei: Das ist das Pixel unter dem Zeiger.",
   "The last 20 images copied, to pick one from": "Die letzten 20 kopierten Bilder, um eines auszuwählen",
   "The last layer cannot be deleted": "Die letzte Ebene kann nicht gelöscht werden",
@@ -390,5 +384,26 @@
   "{n} layer": {
     "one": "{n} Ebene",
     "other": "{n} Ebenen"
-  }
+  },
+  "1 adjustment": {
+    "one": "{n} Anpassung",
+    "other": "{n} Anpassungen"
+  },
+  "Adjust: move a control and the picture follows; Apply keeps it": "Anpassen: Regler bewegen, das Bild folgt; „Anwenden“ übernimmt es",
+  "Adjustments": "Anpassungen",
+  "Adjustments need a build with libvips.": "Anpassungen erfordern einen Build mit libvips.",
+  "Apply or reset the adjustments first": "Zuerst die Anpassungen anwenden oder zurücksetzen",
+  "Back to the colour, tool options and layers": "Zurück zu Farbe, Werkzeugoptionen und Ebenen",
+  "Back to Tools": "Zu den Werkzeugen",
+  "Click the line to add a point, drag it; drag a point out to remove it.": "Auf die Linie klicken, um einen Punkt zu setzen, und ihn ziehen; einen Punkt hinausziehen entfernt ihn.",
+  "Light": "Licht",
+  "Make a colour transparent": "Eine Farbe transparent machen",
+  "Make the adjustments part of the picture, as one step to undo": "Die Anpassungen ins Bild übernehmen, als ein Schritt zum Rückgängigmachen",
+  "More": "Weitere",
+  "No changes": "Keine Änderungen",
+  "Put every adjustment back and show the picture as it was": "Alle Anpassungen zurücksetzen und das Bild wie zuvor zeigen",
+  "Put this section back as it was": "Diesen Abschnitt zurücksetzen",
+  "Red, green and blue over the overall lightness": "Rot, Grün und Blau über der Gesamthelligkeit",
+  "The adjustments are shown on the picture but not applied yet. Apply them?": "Die Anpassungen werden im Bild gezeigt, sind aber noch nicht angewendet. Jetzt anwenden?",
+  "The overall lightness of every pixel": "Die Gesamthelligkeit jedes Pixels"
 }
