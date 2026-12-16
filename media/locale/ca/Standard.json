@@ -37,6 +37,7 @@
   "(blank)": "(buit)",
   "(Multiple items)": "(Diversos elements)",
   "(no applications)": "(cap aplicació)",
+  "(no character map: listed by glyph index)": "(sense mapa de caràcters: llistats per índex de glif)",
   "(no suggestions)": "(cap suggeriment)",
   "(no text)": "(sense text)",
   "(none)": "(cap)",
@@ -957,6 +958,8 @@
   "Extracting {0} failed: {1}": "No s'ha pogut extreure {0}: {1}",
   "Extraction incomplete": "Extracció incompleta",
   "Extras": "Extres",
+  "Face {0}": "Estil {0}",
+  "face {0} / {1}": "estil {0} / {1}",
   "Failed": "Ha fallat",
   "Failed to open document: {0} ({1})": "No s'ha pogut obrir el document: {0} ({1})",
   "Failed to open presentation: {0} ({1})": "No s'ha pogut obrir la presentació: {0} ({1})",
@@ -1040,6 +1043,7 @@
   "GB": "GB",
   "Generate": "Genera",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "glif {0}",
   "Go to": "Vés a",
   "greater than": "més gran que",
   "greater than or equal to": "més gran o igual que",
@@ -1322,6 +1326,7 @@
   "No cloud account yet — add one to attach links.": "Encara no hi ha cap compte al núvol: afegiu-ne un per adjuntar enllaços.",
   "No drafting provider: configure UltraAI in the host application.": "No hi ha cap proveïdor d'esborranys: configureu UltraAI a l'aplicació amfitriona.",
   "No file chosen": "No s'ha triat cap fitxer",
+  "No font loaded": "No hi ha cap tipus de lletra carregat",
   "No lines": "Sense línies",
   "No loudspeaker is set as the default output.": "No hi ha cap altaveu definit com a sortida predeterminada.",
   "No media": "Sense contingut multimèdia",
@@ -1739,6 +1744,7 @@
   "This computer cannot start programs when you sign in.": "Aquest ordinador no pot iniciar programes quan inicieu la sessió.",
   "This document has no comments.": "Aquest document no té comentaris.",
   "This document has no named styles.": "Aquest document no té estils amb nom.",
+  "This font contains no glyphs": "Aquest tipus de lletra no conté cap glif",
   "This image carries no metadata to copy": "Aquesta imatge no té metadades per copiar",
   "This system cannot run a proxy configuration script.": "Aquest sistema no pot executar un script de configuració del servidor intermediari.",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "Aquest sistema no pot treure una unitat als programes que encara la fan servir sense perdre dades. Tanqueu-los i després traieu la unitat.",
@@ -1991,6 +1997,10 @@
     "one": "{n} carpeta moguda a «{0}»",
     "other": "{n} carpetes mogudes a «{0}»"
   },
+  "{n} glyph": {
+    "one": "{n} glif",
+    "other": "{n} glifs"
+  },
   "{n} hour": {
     "one": "{n} hora",
     "other": "{n} hores"
@@ -2080,7 +2090,6 @@
   "Higher keeps more detail and makes a bigger file.": "Un valor més alt conserva més detall i produeix un fitxer més gran.",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "Un valor més alt conserva més detall i produeix un fitxer més gran. No s'utilitza sense pèrdua.",
   "How hard the encoder works: higher is slower and smaller.": "Quant treballa el codificador: més alt és més lent i més petit.",
-  "Interlaced": "Entrellaçat",
   "Keep every pixel exactly.": "Conserva cada píxel exactament.",
   "Keep transparency": "Conserva la transparència",
   "LZW and Deflate are lossless and read everywhere.": "LZW i Deflate són sense pèrdua i es llegeixen a tot arreu.",
@@ -2095,7 +2104,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "Restableix tots els paràmetres als valors per defecte de {0} i la mida a la de la imatge",
   "Quality": "Qualitat",
   "Quality of the alpha channel; 100 keeps it exact.": "Qualitat del canal alfa; 100 el conserva exacte.",
-  "RLE compression": "Compressió RLE",
   "Run-length encoding, lossless.": "Codificació per longitud de sèries, sense pèrdua.",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "Desa el color a mitja resolució fins i tot amb alta qualitat: més petit, vores més suaus.",
   "Transparency quality": "Qualitat de la transparència",

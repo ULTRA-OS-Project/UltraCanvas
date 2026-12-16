@@ -37,6 +37,7 @@
   "(blank)": "(leeg)",
   "(Multiple items)": "(Meerdere items)",
   "(no applications)": "(geen toepassingen)",
+  "(no character map: listed by glyph index)": "(geen tekentabel: op glyphindex weergegeven)",
   "(no suggestions)": "(geen suggesties)",
   "(no text)": "(geen tekst)",
   "(none)": "(geen)",
@@ -957,6 +958,8 @@
   "Extracting {0} failed: {1}": "Uitpakken van {0} mislukt: {1}",
   "Extraction incomplete": "Uitpakken onvolledig",
   "Extras": "Extra's",
+  "Face {0}": "Stijl {0}",
+  "face {0} / {1}": "stijl {0} / {1}",
   "Failed": "Mislukt",
   "Failed to open document: {0} ({1})": "Document kan niet worden geopend: {0} ({1})",
   "Failed to open presentation: {0} ({1})": "Presentatie kan niet worden geopend: {0} ({1})",
@@ -1040,6 +1043,7 @@
   "GB": "GB",
   "Generate": "Genereren",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "glyph {0}",
   "Go to": "Ga naar",
   "greater than": "groter dan",
   "greater than or equal to": "groter dan of gelijk aan",
@@ -1322,6 +1326,7 @@
   "No cloud account yet — add one to attach links.": "Nog geen cloudaccount – voeg er een toe om links bij te voegen.",
   "No drafting provider: configure UltraAI in the host application.": "Geen conceptprovider: configureer UltraAI in de hosttoepassing.",
   "No file chosen": "Geen bestand gekozen",
+  "No font loaded": "Geen lettertype geladen",
   "No lines": "Geen lijnen",
   "No loudspeaker is set as the default output.": "Er is geen luidspreker ingesteld als standaarduitvoer.",
   "No media": "Geen media",
@@ -1739,6 +1744,7 @@
   "This computer cannot start programs when you sign in.": "Deze computer kan geen programma's starten wanneer u zich aanmeldt.",
   "This document has no comments.": "Dit document heeft geen opmerkingen.",
   "This document has no named styles.": "Dit document heeft geen benoemde stijlen.",
+  "This font contains no glyphs": "Dit lettertype bevat geen glyphs",
   "This image carries no metadata to copy": "Deze afbeelding bevat geen metagegevens om over te nemen",
   "This system cannot run a proxy configuration script.": "Dit systeem kan geen proxyconfiguratiescript uitvoeren.",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "Dit systeem kan een station niet zonder gegevensverlies afnemen van de programma's die het nog gebruiken. Sluit ze en verwijder daarna het station.",
@@ -1991,6 +1997,10 @@
     "one": "{n} map verplaatst naar '{0}'",
     "other": "{n} mappen verplaatst naar '{0}'"
   },
+  "{n} glyph": {
+    "one": "{n} glyph",
+    "other": "{n} glyphs"
+  },
   "{n} hour": {
     "one": "{n} uur",
     "other": "{n} uur"
@@ -2080,7 +2090,6 @@
   "Higher keeps more detail and makes a bigger file.": "Hoger behoudt meer detail en geeft een groter bestand.",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "Hoger behoudt meer detail en geeft een groter bestand. Niet gebruikt bij verliesvrij.",
   "How hard the encoder works: higher is slower and smaller.": "Hoe hard de encoder werkt: hoger is trager en kleiner.",
-  "Interlaced": "Interlaced",
   "Keep every pixel exactly.": "Elke pixel exact behouden.",
   "Keep transparency": "Transparantie behouden",
   "LZW and Deflate are lossless and read everywhere.": "LZW en Deflate zijn verliesvrij en worden overal gelezen.",
@@ -2095,7 +2104,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "Alle instellingen terugzetten naar de standaard van {0} en de grootte naar die van de afbeelding",
   "Quality": "Kwaliteit",
   "Quality of the alpha channel; 100 keeps it exact.": "Kwaliteit van het alfakanaal; 100 behoudt het exact.",
-  "RLE compression": "RLE-compressie",
   "Run-length encoding, lossless.": "Run-length-codering, verliesvrij.",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "Kleur ook bij hoge kwaliteit op halve resolutie opslaan: kleiner, zachtere randen.",
   "Transparency quality": "Transparantiekwaliteit",

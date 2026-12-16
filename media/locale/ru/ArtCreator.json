@@ -528,6 +528,8 @@
   "Wall": "Стена",
   "Wave": "Волна",
   "Wave length {0}": "Длина волны {0}",
+  "wave|Square": "Меандр",
+  "wave|Triangle": "Треугольник",
   "Widening": "Расширяющийся",
   "Width of the selection": "Ширина выделения",
   "Width Profile": "Профиль толщины",

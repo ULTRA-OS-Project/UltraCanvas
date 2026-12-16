@@ -124,6 +124,22 @@ class Catalogues(unittest.TestCase):
         # the standard set has its own rule (every text, whenever it landed)
         self.assertEqual(checker.new_untranslated({"pl": {"Standard": {"Save": "Save"}}}, {}), [])
 
+    def test_a_catalogue_out_of_order_keeps_its_order_and_takes_new_keys_in_place(self):
+        # a standard catalogue other tools appended to: sorting it whole to
+        # add a key would move every line after the first one out of place
+        path = self.locale / "pl" / "Standard.json"
+        write(path, {"@language": "pl", "Save": "Zapisz", "Cancel": "Anuluj", "Zoom": "Powiększenie", "Bold": "Pogrubienie"})
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data.update({"Copy": "Kopiuj", "save as": "zapisz jako", "Apply": "Zastosuj"})
+        locale_gaps.write_catalogue(path, "pl", data)
+        keys = list(json.loads(path.read_text(encoding="utf-8")))
+        self.assertEqual(keys, ["@language", "Apply", "Save", "save as", "Cancel", "Copy", "Zoom", "Bold"])
+        # one in order is written in order, as before
+        path = self.locale / "pl" / "Other.json"
+        write(path, {"@language": "pl", "Bold": "Pogrubienie", "Save": "Zapisz"})
+        locale_gaps.write_catalogue(path, "pl", {"@language": "pl", "Save": "Zapisz", "Bold": "Pogrubienie", "cancel": "anuluj"})
+        self.assertEqual(list(json.loads(path.read_text(encoding="utf-8"))), ["@language", "Bold", "cancel", "Save"])
+
     def test_a_text_that_moved_to_a_shared_set_is_named_as_moved(self):
         # "Pinned" was the application's own text until another program used
         # it too and it went into the standard set: the translations' entries

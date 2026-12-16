@@ -37,6 +37,7 @@
   "(blank)": "(空白)",
   "(Multiple items)": "(複数のアイテム)",
   "(no applications)": "(アプリケーションなし)",
+  "(no character map: listed by glyph index)": "(文字マップなし: グリフ番号順に表示)",
   "(no suggestions)": "(候補なし)",
   "(no text)": "（テキストなし）",
   "(none)": "(なし)",
@@ -944,6 +945,8 @@
   "Extracting {0} failed: {1}": "{0} の展開に失敗しました: {1}",
   "Extraction incomplete": "展開が完了していません",
   "Extras": "その他",
+  "Face {0}": "書体 {0}",
+  "face {0} / {1}": "書体 {0} / {1}",
   "Failed": "失敗",
   "Failed to open document: {0} ({1})": "ドキュメントを開けませんでした: {0} ({1})",
   "Failed to open presentation: {0} ({1})": "プレゼンテーションを開けませんでした: {0} ({1})",
@@ -1026,6 +1029,7 @@
   "GB": "GB",
   "Generate": "生成",
   "gettext (PO)": "gettext (PO)",
+  "glyph {0}": "グリフ {0}",
   "Go to": "移動",
   "greater than": "次の値より大きい",
   "greater than or equal to": "次の値以上",
@@ -1299,6 +1303,7 @@
   "No cloud account yet — add one to attach links.": "クラウドアカウントがまだありません — リンクを添付するにはアカウントを追加してください。",
   "No drafting provider: configure UltraAI in the host application.": "下書きの提供元がありません: ホストアプリケーションで UltraAI を設定してください。",
   "No file chosen": "ファイルが選択されていません",
+  "No font loaded": "フォントが読み込まれていません",
   "No lines": "線なし",
   "No loudspeaker is set as the default output.": "既定の出力に設定されたスピーカーがありません。",
   "No media": "メディアなし",
@@ -1714,6 +1719,7 @@
   "This computer cannot start programs when you sign in.": "このコンピューターでは、サインイン時にプログラムを起動できません。",
   "This document has no comments.": "この文書にはコメントがありません。",
   "This document has no named styles.": "この文書には名前付きスタイルがありません。",
+  "This font contains no glyphs": "このフォントにはグリフがありません",
   "This image carries no metadata to copy": "この画像にはコピーするメタデータがありません",
   "This system cannot run a proxy configuration script.": "このシステムではプロキシ構成スクリプトを実行できません。",
   "This system cannot take a drive away from the programs still using it without losing data. Close them, then remove the drive.": "このシステムでは、ドライブをまだ使用しているプログラムから、データを失わずにドライブを取り上げることはできません。それらを閉じてから、ドライブを取り外してください。",
@@ -1953,6 +1959,9 @@
   "{n} folder moved to \"{0}\"": {
     "other": "{n} 個のフォルダーを「{0}」に移動しました"
   },
+  "{n} glyph": {
+    "other": "{n} 個のグリフ"
+  },
   "{n} hour": {
     "other": "{n} 時間"
   },
@@ -2030,7 +2039,6 @@
   "Higher keeps more detail and makes a bigger file.": "高いほど細部が保たれ、ファイルが大きくなります。",
   "Higher keeps more detail and makes a bigger file. Unused when lossless.": "高いほど細部が保たれ、ファイルが大きくなります。可逆のときは使われません。",
   "How hard the encoder works: higher is slower and smaller.": "エンコーダーの処理量: 高いほど遅く、小さくなります。",
-  "Interlaced": "インターレース",
   "Keep every pixel exactly.": "すべてのピクセルを正確に保持します。",
   "Keep transparency": "透明度を保持",
   "LZW and Deflate are lossless and read everywhere.": "LZW と Deflate は可逆で、どこでも読み込めます。",
@@ -2045,7 +2053,6 @@
   "Put every setting back to {0}'s default, and the size back to the picture's": "すべての設定を {0} の既定値に、サイズを画像のサイズに戻す",
   "Quality": "品質",
   "Quality of the alpha channel; 100 keeps it exact.": "アルファチャンネルの品質。100 で正確に保持します。",
-  "RLE compression": "RLE 圧縮",
   "Run-length encoding, lossless.": "ランレングス符号化、可逆。",
   "Store colour at half resolution even at high quality: smaller, softer edges.": "高品質でも色を半分の解像度で保存します: 小さくなり、輪郭が柔らかくなります。",
   "Transparency quality": "透明度の品質",
