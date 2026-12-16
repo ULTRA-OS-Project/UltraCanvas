@@ -3,6 +3,8 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.8.1 - Save as proposes a name in a type the build writes: .ucd where no PNG is
+//                  written (a browser page without libvips), not "untitled.png.ucd"
 // Version: 2.8.0 - a dark look: the desk, the bars, the right panel, the colour picker, the start page and the
 //                  layer rows take the look in force, and follow a change of it (ApplyLook)
 // Version: 2.7.0 - ImageSizeOf (a host asks whether a file it handed over was read)
@@ -183,6 +185,22 @@ namespace {
         if (!e.empty() && e[0] == '.') e.erase(0, 1);
         std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return std::tolower(c); });
         return e;
+    }
+
+    // The name Save as proposes: the image's own, or "untitled.png", in a
+    // type this build writes. A name in another type (an imported drawing's
+    // .svg) takes PNG's extension instead, or .ucd's - which every build
+    // writes - where PNG is not written (a browser page without libvips):
+    // the dialog would otherwise add the type's extension to the old one
+    // ("untitled.png.ucd").
+    std::string SaveAsName(const std::string& path) {
+        std::string name = path.empty() ? std::string("untitled.png") : FileNameOf(path);
+        if (UltraCanvasFileLoader::CanSaveImage(name)) return name;
+        const std::vector<std::string> layered =
+            UltraCanvasFileLoader::GetSupportedSaveExtensions(MediaFormatCategory::LayeredImage);
+        if (std::find(layered.begin(), layered.end(), LowerExtOf(name)) != layered.end()) return name;
+        const char* ext = UltraCanvasFileLoader::CanSaveImage("png") ? ".png" : ".ucd";
+        return PathToUtf8(PathFromUtf8(name).replace_extension(ext));
     }
 
     // Files the editor will take from a drop: everything the image pipeline
@@ -3340,9 +3358,8 @@ void UltraPaintWindow::CmdSaveAs(const std::function<void()>& afterSaved) {
     CommitTextEdit();
     if (!document) return;
     FileDialogOptions opts;
-    std::string def = document->GetFilePath().empty() ? "untitled.png" : FileNameOf(document->GetFilePath());
     // The name first: the type it ends in is the one the dialog starts on.
-    opts.SetTitle(Tr("Save image as")).SetDefaultFileName(def);
+    opts.SetTitle(Tr("Save image as")).SetDefaultFileName(SaveAsName(document->GetFilePath()));
     // FileLoader's types: every bitmap type this build writes, and the
     // layered images, which keep the layers and the text as text.
     UltraCanvasFileLoader::AddImageSaveTypes(opts);

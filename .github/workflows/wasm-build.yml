@@ -35,6 +35,10 @@ name: WebAssembly build
 # The single-threaded one is required: it is the build a static host
 # without cross-origin isolation headers must serve, and since run 24 it
 # builds and passes its smoke test like the baseline.
+# The UltraCanvas runtime (apps as side modules) is built twice: dynamic,
+# single-threaded and without libvips, the one any host serves; and
+# dynamic-threads, threaded and with libvips, for a cross-origin-isolated
+# site - where UltraPaint on the runtime has its filters and bitmap types.
 #
 # Runs on a push to main - not on pull requests, see `on:` - that touches
 # what the browser build is made of (the paths below): the backend, the sysroot
@@ -145,6 +149,18 @@ jobs:
             pic: 1
             configure: -DCMAKE_BUILD_TYPE=Release -DULTRACANVAS_WASM_THREADS=OFF -DULTRACANVAS_WASM_DYNAMIC=ON
             experimental: false
+          # The UltraCanvas runtime with libvips: the same, threaded, against
+          # a sysroot built WASM_THREADS=1 WASM_PIC=1 (Emscripten's dynamic
+          # linking with threads). UltraPaint's filters and bitmap types are
+          # there, and its apps run on a cross-origin-isolated page alone;
+          # the runtime test serves it so and saves a PNG through libvips.
+          # No UltraStore web store: its pages go to hosts without those
+          # headers, so it stays on the single-threaded runtime.
+          - variant: dynamic-threads
+            threads: 1
+            pic: 1
+            configure: -DCMAKE_BUILD_TYPE=Release -DULTRACANVAS_WASM_THREADS=ON -DULTRACANVAS_WASM_DYNAMIC=ON
+            experimental: false
     env:
       # One sysroot per thread setting: objects built with -pthread do not
       # link without it, so the two never share a directory or a cache key.
@@ -250,7 +266,7 @@ jobs:
           # test module that trusts that key too (ultrastore-web-test.wasm):
           # the fixture catalog (test/fixture) is signed with it.
           extra=""
-          if [ "${{ matrix.pic }}" = "1" ]; then
+          if [ "${{ matrix.pic }}" = "1" ] && [ "${{ matrix.threads }}" = "0" ]; then
             extra="-DULTRASTORE_WEB_TEST_KEYS=$(cat Apps/UltraStore/web/test/fixture/trusted-key.hex)"
           fi
           emcmake cmake -B build-wasm -S . ${{ matrix.configure }} -DBUILD_WASM_DEMOS=ON $extra
@@ -440,6 +456,19 @@ jobs:
           test -s ultracanvas-runtime/site/UltraPaint.wasm
           test -s ultracanvas-runtime/site/ArtCreator.files.data
           test -s ultracanvas-runtime/ultracanvas-extension/runtime/ultracanvas-runtime.wasm
+          # The threaded runtime (libvips) runs on a cross-origin-isolated
+          # page alone: its folder brings the server that sends the headers.
+          if [ "${{ matrix.threads }}" = "1" ]; then
+            cp UltraCanvas/OS/WASM/demo/serve.py ultracanvas-runtime/
+            SERVE="the threaded runtime, with libvips: the host sends Cross-Origin-Opener-Policy:
+          same-origin and Cross-Origin-Embedder-Policy: require-corp, as serve.py here does:
+
+            cd site && python3 ../serve.py 8080"
+          else
+            SERVE="any static host does, no special headers:
+
+            cd site && python3 -m http.server --bind 127.0.0.1 8080"
+          fi
           cat > ultracanvas-runtime/README.txt <<EOF
           The UltraCanvas runtime for browsers
           ====================================
@@ -457,9 +486,7 @@ jobs:
             ultracanvas-extension/    the browser extension that installs the runtime
                                       once, with its own copy under runtime/
 
-          To look at it, serve site/ - any static host does, no special headers:
-
-            cd site && python3 -m http.server --bind 127.0.0.1 8080
+          To look at it, serve site/ - $SERVE
 
           and open http://127.0.0.1:8080/ (the sample app),
           http://127.0.0.1:8080/UltraPaint.html or
@@ -492,7 +519,7 @@ jobs:
       #             test module, which also trusts the fixture's key. The
       #             folder the browser test below opens. Never a release.
       - name: Collect the UltraStore web store
-        if: matrix.pic == 1
+        if: matrix.pic == 1 && matrix.threads == 0
         run: |
           from=build-wasm/Apps/UltraStore/web
           mkdir ultrastore-web
@@ -522,7 +549,7 @@ jobs:
           ls -l ultrastore-web ultrastore-web/site ultrastore-web/site/runtime ultrastore-web/preview ultrastore-web/preview/runtime/*
 
       - name: Upload the UltraStore web store
-        if: matrix.pic == 1
+        if: matrix.pic == 1 && matrix.threads == 0
         uses: actions/upload-artifact@v6
         with:
           name: ultrastore-web-${{ matrix.variant }}
@@ -623,14 +650,14 @@ jobs:
       # site/'s: it holds the store's keys and not the fixture's, and put in
       # the test module's place it refuses the fixture's catalog.
       - name: UltraStore web store in Chromium
-        if: matrix.pic == 1
+        if: matrix.pic == 1 && matrix.threads == 0
         env:
           UWS_OUT: uws-${{ matrix.variant }}
           UWS_STORE: ultrastore-web/preview
         run: node Apps/UltraStore/web/test/webstore-test.mjs build-wasm/Apps/UltraStore/web ultracanvas-runtime
 
       - name: Upload the UltraStore web store screenshots and logs
-        if: always() && matrix.pic == 1
+        if: always() && matrix.pic == 1 && matrix.threads == 0
         uses: actions/upload-artifact@v6
         with:
           name: ultrastore-web-smoke-${{ matrix.variant }}
