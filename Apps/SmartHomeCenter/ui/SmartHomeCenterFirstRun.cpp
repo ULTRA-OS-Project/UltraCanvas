@@ -14,7 +14,7 @@
 #include "SmartHomeCenterStyle.h"
 
 #include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextUtils.h"   // ParseFloatClassic / FormatFloatClassic
+#include "UltraCanvasTextUtils.h"   // FormatFloatClassic
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -73,22 +73,6 @@ std::vector<SuggestedRoom> SuggestedRooms() {
         {"Office", TrC("room", "Office")},           {"Utility room", TrC("room", "Utility room")},
         {"Garage", TrC("room", "Garage")},           {"Garden", TrC("room", "Garden")},
     };
-}
-
-// Degrees as typed: the whole field a number ("52.52", "+13,4" with a
-// comma for the dot), not one with something after it ("52.52x").
-bool ReadDegrees(std::string text, double& out) {
-    std::replace(text.begin(), text.end(), ',', '.');
-    const size_t first = text.find_first_not_of(" \t");
-    const size_t last = text.find_last_not_of(" \t");
-    if (first == std::string::npos) return false;
-    const char* begin = text.data() + first;
-    const char* end = text.data() + last + 1;
-    if (*begin == '+') ++begin;
-    double value = 0;
-    if (begin == end || ParseFloatClassic(begin, end, value) != end) return false;
-    out = value;
-    return true;
 }
 
 bool HasRoomNamed(const std::vector<SmartHomeRoom>& rooms, const std::string& name) {
@@ -294,7 +278,7 @@ void FirstRunPage::Next() {
         const std::string lat = latitude->GetText(), lon = longitude->GetText();
         if (!lat.empty() || !lon.empty()) {
             double a = 0, b = 0;
-            if (!ReadDegrees(lat, a) || !ReadDegrees(lon, b) || !SmartHomeAPI::Instance().SetHomeLocation(a, b)) {
+            if (!ReadTypedNumber(lat, a) || !ReadTypedNumber(lon, b) || !SmartHomeAPI::Instance().SetHomeLocation(a, b)) {
                 UltraCanvasDialogManager::ShowInformation(
                     Tr("Latitude goes from -90 to 90 and longitude from -180 to 180: 52.52 and 13.405, say. "
                        "Leave both empty to skip this."), Tr("Where is the home?"), nullptr, host.DialogParent());

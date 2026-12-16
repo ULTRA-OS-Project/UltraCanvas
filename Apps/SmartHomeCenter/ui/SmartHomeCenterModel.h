@@ -10,6 +10,7 @@
 // changes only when something a person would call an event happens - on to
 // off, locked to unlocked, a sensor going off - and not when a temperature
 // drifts by a tenth, which is what the Activity page logs by.
+// Version: 0.3.0 - ReadTypedNumber: a number typed into a field, read whole ("52.52x" is no number)
 // Version: 0.2.0 - kNoValue: "—" for a reading the device has not reported, not 0.0 °C / 0 %
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -92,6 +93,12 @@ std::string FormatPower(float watts);
 std::string FormatEnergy(float kWh);
 std::string FormatPercent(int percent);
 std::string KindName(DeviceKind kind);
+
+// A number a person typed into a field, read whole: "52.52", " -13.4 ",
+// "+8765", or "13,4" with a comma for the dot. False, and `out` left as it
+// was, for anything else: an empty field, "52.52x" (which TryParseFloat
+// would read as 52.52), an infinity or not-a-number.
+bool ReadTypedNumber(const std::string& text, double& out);
 
 // Every device, described, sorted by room order then name.
 std::vector<DeviceView> DescribeHome();

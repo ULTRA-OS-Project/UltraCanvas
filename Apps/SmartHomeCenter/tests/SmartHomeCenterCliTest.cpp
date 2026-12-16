@@ -18,6 +18,8 @@
 //  6. The demo home in German: devices, rooms, scenes and automations take
 //     the catalogue's names, a name the person chose stays, the English
 //     names still find them, and back in English they read as before.
+//  7. A number typed into a field (the home's latitude and longitude, the
+//     phones' port) is read whole: "52.52x" is refused, not read as 52.52.
 //
 // The demo home runs on the test's clock (realTime off), so nothing moves
 // unless the test advances it.
@@ -25,6 +27,7 @@
 #include "SmartHomeCenterCli.h"
 
 #include "SmartHomeCenterDemo.h"
+#include "SmartHomeCenterModel.h"
 #include "SimulatedProtocol.h"
 #include "UltraCanvasSmartHome.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -207,6 +210,28 @@ int main() {
 #else
     std::puts("      (no catalogue folder given to the build)");
 #endif
+
+    std::puts("-- numbers typed into a field");
+    {
+        auto reads = [](const std::string& text, double expected) {
+            double value = -1;
+            return ReadTypedNumber(text, value) && value == expected;
+        };
+        auto refuses = [](const std::string& text) {
+            double value = 7;
+            return !ReadTypedNumber(text, value) && value == 7;
+        };
+        Check(reads("52.52", 52.52) && reads("-13.405", -13.405) && reads("+8765", 8765) && reads("0", 0),
+              "a number reads as itself, a sign before it or not");
+        Check(reads("13,405", 13.405), "a comma is read as the dot");
+        Check(reads("  52.52\t", 52.52), "spaces around it are left aside");
+        Check(refuses("52.52x") && refuses("8765abc") && refuses("52.52 13.4") && refuses("1.2.3"),
+              "something after the number: refused, not read as the number at its front");
+        Check(refuses("") && refuses("   ") && refuses("north") && refuses("+") && refuses("++5") && refuses("+-5"),
+              "an empty field, a word or a sign alone: refused");
+        Check(refuses("nan") && refuses("inf") && refuses("-infinity") && refuses("1e400"),
+              "not-a-number and infinity: refused");
+    }
 
     api.Shutdown();
     std::printf("%s - SmartHome Center's command line\n", failures == 0 ? "PASS" : "FAIL");

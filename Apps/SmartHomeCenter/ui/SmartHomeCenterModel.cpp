@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterModel.cpp
+// Version: 0.5.0 - ReadTypedNumber, for the fields a person types a number into
 // Version: 0.4.0 - a reading not reported yet shows "—" (thermostat, blind, climate sensor), and is left
 //                 out of the inside temperature
 // Version: 0.3.0 - its words through Tr; the event keys stay English (they are compared, not read)
@@ -7,12 +8,14 @@
 #include "SmartHomeCenterModel.h"
 // The module's icon choice, so a device looks the same here as in its widgets.
 #include "UltraCanvasSmartHomeIcons.h"
+#include "UltraCanvasTextUtils.h"   // ParseFloatClassic
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <map>
 
 using namespace UltraCanvas::SmartHome;
@@ -123,6 +126,27 @@ std::string FormatEnergy(float kWh) {
 
 std::string FormatPercent(int percent) {
     return std::to_string(percent) + " %";
+}
+
+bool ReadTypedNumber(const std::string& text, double& out) {
+    std::string typed = text;
+    std::replace(typed.begin(), typed.end(), ',', '.');
+    const size_t first = typed.find_first_not_of(" \t");
+    if (first == std::string::npos) return false;
+    const size_t last = typed.find_last_not_of(" \t");
+    const char* begin = typed.data() + first;
+    const char* end = typed.data() + last + 1;
+    if (*begin == '+') {
+        ++begin;
+        if (begin == end || *begin == '+' || *begin == '-') return false;   // "+", "++5", "+-5"
+    }
+    // The whole of it a number, or no number: the parser stops at the first
+    // character that is not part of one. A number too large for a double is
+    // consumed but not stored, so the value starts as NaN and stays NaN.
+    double value = std::numeric_limits<double>::quiet_NaN();
+    if (UltraCanvas::ParseFloatClassic(begin, end, value) != end || !std::isfinite(value)) return false;
+    out = value;
+    return true;
 }
 
 std::string KindName(DeviceKind kind) {

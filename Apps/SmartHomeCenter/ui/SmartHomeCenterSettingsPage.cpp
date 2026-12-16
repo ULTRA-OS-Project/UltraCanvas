@@ -1,4 +1,6 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterSettingsPage.cpp
+// Version: 0.7.1 - the latitude, longitude and port are read whole: "52.52x" or "8765abc" is refused, not
+//                  read as the number at its front
 // Version: 0.7.0 - who is home: a switch per person, and phones that report it (the presence hook)
 // Version: 0.6.0 - KNX: the installation's group addresses imported from ETS, a gateway named by hand
 // Version: 0.5.0 - type sizes from the theme (Type), its words through Tr; the cards as tall as their content
@@ -16,7 +18,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"    // PathFromUtf8
-#include "UltraCanvasTextUtils.h"   // TryParseFloat / FormatFloatClassic
+#include "UltraCanvasTextUtils.h"   // FormatFloatClassic
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -204,7 +206,8 @@ std::shared_ptr<UltraCanvasContainer> SettingsPage::Build() {
     auto apply = MakeButton("shcSetPhonesApply", Tr("Use this port"), ButtonKind::Secondary, 36);
     apply->SetOnClick([this]() {
         double number = 0;
-        if (!TryParseFloat(phonesPort->GetText(), number) || number < 1 || number > 65535 || number != static_cast<int>(number)) {
+        if (!ReadTypedNumber(phonesPort->GetText(), number) || number < 1 || number > 65535 ||
+            number != static_cast<int>(number)) {
             UltraCanvasDialogManager::ShowInformation(Tr("A port is a whole number from 1 to 65535, such as 8765."),
                                                       Tr("Port"), nullptr, host.DialogParent());
             return;
@@ -334,11 +337,9 @@ void SettingsPage::Refresh() {
 }
 
 void SettingsPage::SaveLocation() {
-    std::string lat = latitude->GetText(), lon = longitude->GetText();
-    std::replace(lat.begin(), lat.end(), ',', '.');
-    std::replace(lon.begin(), lon.end(), ',', '.');
     double a = 0, b = 0;
-    if (!TryParseFloat(lat, a) || !TryParseFloat(lon, b) || !SmartHomeAPI::Instance().SetHomeLocation(a, b)) {
+    if (!ReadTypedNumber(latitude->GetText(), a) || !ReadTypedNumber(longitude->GetText(), b) ||
+        !SmartHomeAPI::Instance().SetHomeLocation(a, b)) {
         UltraCanvasDialogManager::ShowInformation(
             Tr("Latitude goes from -90 to 90 and longitude from -180 to 180, in degrees with a dot: 52.52 and 13.405."),
             Tr("Where the home is"), nullptr, host.DialogParent());
