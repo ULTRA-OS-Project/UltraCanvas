@@ -61,6 +61,11 @@ Quick pointers:
   catalogues in every language, generated files - and lists what is left for
   a person; it never pushes - see rule 4 of *Branch and pull-request rules*
   in `AGENTS.md`
+- A pull request that changes the browser build (`UltraCanvas/OS/WASM/`,
+  the wasm sysroot, `EMSCRIPTEN` branches, or an app built as a page or on
+  the runtime: UltraPaint, ArtCreator, UltraDBAdmin, the UltraStore web
+  store, UltraWeb) gets the `ci:wasm` label, or the WebAssembly build first
+  runs on `main` - see *Building and testing* in `AGENTS.md`
 - A pull request whose change is platform-specific (a platform layer,
   packaging, a bundled library, or code that behaves differently on Windows /
   macOS / ARM - file names, paths, `#ifdef _WIN32`) gets the `ci:distro`
