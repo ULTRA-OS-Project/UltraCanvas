@@ -6778,6 +6778,7 @@ first lines as of 2026-10-18.
 | **Developer** | | | |
 | [UltraCanvasStart](#ultracanvasstart) | Sets a computer up for UltraCanvas development | 0.4.3 | core |
 | [DemoApp](#demoapp) | Showcase of every element, chart and format | 0.9.337 (framework) | everything |
+| [CoderBox](#coderbox) | Programming environment: C, C++ and Pascal, build, run and debug (own repository) | 0.0.2 | core, GDB |
 | [CSSLayoutTests](#csslayouttests) | Tests for the CSS layout engine | no changelog | CSSLayout |
 
 ---
@@ -7557,6 +7558,27 @@ chart, diagram, module and file format, one page at a time.
 **Built on:** the whole framework and every plugin.
 **Version:** the framework version, 0.9.337 (2026-10-18).
 
+### CoderBox
+
+**Purpose:** the programming environment of ULTRA OS. It lives in its own
+repository, [ULTRA-OS-Project/CoderBox](https://github.com/ULTRA-OS-Project/CoderBox),
+not under `Apps/`.
+
+**Capabilities:**
+- A tabbed code editor with syntax highlighting, find and replace, and a
+  project tree; opens a folder and builds a CMake project in it.
+- Build, rebuild, clean, Build & Run, with Build / Errors / Warnings /
+  Application output tabs.
+- C, C++ and Pascal (the GCC and FreePascal plugins). Plugins for seven more
+  languages are in the source but not built.
+- GDB debugging: breakpoints in the gutter, stepping, the call stack and the
+  variables of each frame.
+
+**Built on:** UltraCanvas (a submodule), GDB, CMake.
+**Version:** 0.0.2 (2026-07-15).
+**Docs:** [CoderBox/README.md](CoderBox/README.md), which also lists what is
+not there yet.
+
 ### CSSLayoutTests
 
 **Purpose:** a test program without UI for the CSS layout engine, for
@@ -8077,6 +8099,82 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UltraWinManager / UltraWinSetup | Windows-application management | UltraWin |
 | UltraCanvasStart | Sets a computer up for writing UltraCanvas apps | core |
 | UltraMessageCli | Command-line client for UltraMessage | UltraMessage |
+
+==============================================================================
+FILE: Docs/UltraOSNotJustALinuxDistro.md
+==============================================================================
+
+# ULTRA OS is not just a Linux distro – it has unique features no other Linux has
+
+Most Linux distributions are assembled the same way. You take the kernel, add a desktop such as GNOME or KDE, and then fill the menus with applications from a dozen different projects. Each of those applications brings its own toolkit, its own file dialogs, its own idea of where passwords go and its own way of talking to the network. The result works, but it never quite feels like one system.
+
+ULTRA OS starts from the other end. It still runs on the Linux kernel, but everything a person sees and uses is built on one foundation: **UltraCanvas**, a C++20 GUI and rendering framework, and a set of shared modules underneath it. The desktop, the file manager, the mail client, the office suite and the settings all speak the same language because they are built from the same parts.
+
+## One GUI, from the desktop to the smallest dialog
+
+UltraCanvas isn't a theme laid over GTK or Qt. It is the toolkit itself:
+
+- about 60 UI elements;
+- around 70 chart, diagram and gauge elements;
+- a CSS-style layout engine (Flex, Grid, Block);
+- Cairo, Pango and HarfBuzz rendering with full Unicode and HiDPI support;
+- light and dark themes built on colour roles;
+- accessibility bridges.
+
+Every ULTRA OS application uses it, so a button, a file dialog or a context menu looks and behaves the same everywhere. When the theme, the language or the number format changes, it changes for the whole system at once.
+
+The same framework also runs on Windows, macOS and in the browser through WebAssembly. An application written for ULTRA OS isn't locked in.
+
+## Every Linux application, and most Windows applications too
+
+Being built on its own foundation doesn't cost ULTRA OS any compatibility. **ULTRA OS runs all Linux applications.** Anything packaged for Linux, from LibreOffice and Firefox to GIMP, Blender and developer tools, runs on it just as on any other distribution.
+
+On top of that, **UltraWin uses Wine to run most Windows applications** as well. Each Windows program gets its own isolated Wine environment, with your home folder mapped as `U:`. It appears as an ordinary single window on your desktop, not as a Windows desktop inside a window. A virtual-machine tier for the programs Wine can't run is planned. So moving to ULTRA OS doesn't mean leaving your existing software behind.
+
+## Built on modules, not on a pile of libraries
+
+Below the interface sit more than twenty modules that every application shares. None of them reinvents what another one already does:
+
+- **FileLoader**: the single way any application opens, saves or converts a user file. Every Open and Save dialog gets its list of formats from it, save settings such as JPEG quality are kept once for the whole system, and a format plugin installed once is offered in every application.
+- **UltraNet**: all networking behind one API: HTTP(S), WebSocket, FTP/SFTP, TCP/UDP, DNS and OAuth2 sign-in. TLS verification is on by default.
+- **UltraCrypt**: the one place where cryptography lives: XChaCha20-Poly1305, Argon2id, HKDF and SHA-2 on libsodium. It deliberately has no menu of algorithms to get wrong.
+- **UltraVault**: a system-wide encrypted store for API keys, tokens and passwords, so no application keeps its own secrets in a config file.
+- **UltraAI**: AI by capability rather than by vendor. An application asks for "speech to text" or "translate this", and the person decides whether that runs on a local model (llama.cpp, Ollama, vLLM) or a cloud service (Anthropic, OpenAI and others).
+- **VirtualFS**: archives, even archives inside archives, open like ordinary folders, alongside native RAM discs.
+- **UltraLocalisation**: every application in the person's language from shared translation layers, with numbers, dates and sizes in their regional format.
+- **UltraDatabase, UltraCloud, VideoFX, PixelFX, HTMLReader, UltraIM, UltraRTC, NetworkMonitor, WasmHost** and more cover data, cloud storage, video, images, the web, messaging, calls, network monitoring and sandboxed WebAssembly.
+
+Because every application uses the same modules, a fix or a new feature reaches all of them at once. Add support for a new image format, and UltraPaint, UltraViewer, UltraFiler's previews and UltraOffice can all open it the same day.
+
+## Features you won't find elsewhere
+
+**An application message system.** UltraMessage is modelled on the RISC OS Wimp. Applications send each other structured messages: broadcast or targeted, with recorded delivery that bounces back when nobody answers, and replies by return. Applications also expose commands that scripts and AI agents can call. The desktop's message centre and notifications already run on it.
+
+**Windows programs as native windows.** Through UltraWin, a Windows application sits on the ULTRA OS desktop like any other program: its own window, your own files, no second desktop. UltraAndroid, which would do the same for Android apps, is still at the specification stage.
+
+**One file manager that understands everything.** UltraFiler browses archives, cloud accounts and RAM discs as folders. It previews pictures, documents, spreadsheets, 3D models, e-books, fonts, video and audio without starting another program, and its drive cards show at a glance what fills a disk.
+
+**Every network in one messenger.** ChatCube has its own end-to-end encrypted chats and calls, and through UltraIM it also brings Matrix, Telegram, Mastodon, Mattermost, Zulip, Signal, XMPP and IRC into one window.
+
+**A complete set of its own applications.** There are more than thirty, all on the same foundation:
+
+- UltraOffice for documents, spreadsheets and presentations;
+- UltraPaint and ArtCreator for bitmap and vector art;
+- UltraVideo, a video editor;
+- UltraMail with EmailCleaner, which analyses a mailbox and cleans it up;
+- UltraPress for websites and shops;
+- UltraPassword and UltraAuthenticator for passwords and two-factor codes;
+- UltraFIBU for bookkeeping;
+- UltraStore, an app store with a signed catalogue;
+- UOS-Settings for the system and UOS-Localisation for translations.
+
+**Quality enforced by the build.** The project's own checks run on every change. They refuse a file path that would break on a Thai or emoji folder name, a number written to a file in the reader's locale, a hand-drawn control that should be a framework element, and interface text that bypasses translation. Mistakes that other systems fix one application at a time are blocked here for all of them.
+
+## Why it matters
+
+A traditional distribution is a well-curated collection. ULTRA OS is closer to what classic personal computer systems were: one design, one toolkit, one set of services, with applications that work together because they share the same parts. It keeps everything Linux does well (the kernel, the drivers and every Linux application) and through UltraWin it adds most Windows software as well. On top of that it brings the coherence Linux desktops have usually lacked.
+
+That is why ULTRA OS is more than another Linux distro. It is a complete operating environment built on UltraCanvas and its modules, and it is designed to grow as one system.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/AndroidOnLinuxInvestigation.md
@@ -123143,17 +123241,6 @@ running (the email covers that). The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
 
 ==============================================================================
-FILE: Docs/UltraFeedback/changelog.d/following-list-own-entry.md
-==============================================================================
-
-- **"Following" in the sidebar and on an item's button are two texts now.**
-  The sidebar's entry names a list (the items you follow), the button a
-  state (you follow this one); English has one word for both, most
-  languages do not, and both showed the state's wording. The sidebar's is
-  its own catalogue entry (`TrC("list", "Following")`), translated in all 30
-  languages, and the button's tooltip names the sidebar entry as it reads.
-
-==============================================================================
 FILE: Docs/UltraFeedbackAdmin/README.md
 ==============================================================================
 
@@ -124289,14 +124376,6 @@ the `UltraCharMapCore` library, tested headless by
 `Tests/UltraCharMapTests.cpp` (`ctest -R UltraCharMapTests`).
 
 ==============================================================================
-FILE: Docs/UltraCharMap/changelog.d/glyph-grid-focus-from-framework.md
-==============================================================================
-
-- The glyph grid no longer takes the keyboard focus itself on a click:
-  `UltraCanvasFontViewer` now does that, so the app's workaround is gone.
-  Return, Ctrl+C and the arrows still work after a click.
-
-==============================================================================
 FILE: Docs/UltraToDo/README.md
 ==============================================================================
 
@@ -124572,17 +124651,6 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/wave-forms-own-entries.md
-==============================================================================
-
-- **The Wave tool's forms "Triangle" and "Square" have their own
-  translations.** They shared the catalogue entries of the arrowhead shapes
-  of the same English names, so a square wave read as the geometric square
-  (German "Quadrat" where a wave is a "Rechteck"). They are their own
-  entries now (`TrC("wave", ...)`), translated in all 30 languages in the
-  form of "Sine" and "Sawtooth" beside them.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -129014,6 +129082,33 @@ folder.
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
 
 ==============================================================================
+FILE: Docs/UltraMail/changelog.d/privacy-declaration-1-2.md
+==============================================================================
+
+- **The privacy declaration says what UltraMail does today** (version 1.2,
+  `Docs/Legal/Privacy/UltraMail.md` and `UltraMail.de.md`). Version 1.1 was
+  written before several features and no longer matched the program:
+  - the stored mail is encrypted (the databases, each message file), the
+    vault opens with the device key or a Primary Password, and an opened
+    attachment's copy is removed at every start - it still described plain
+    `.eml` files, a master password and a week's attachment cache;
+  - new sections: unsubscribing from a mailing list (the one-click request
+    to the sender's address), signed and encrypted mail (S/MIME, OpenPGP:
+    on the device, no online certificate or key lookup), the proxy, and the
+    app stores;
+  - account setup asks for JMAP first (`_jmap._tcp`, `/.well-known/jmap`);
+    the MX lookup it named is not made;
+  - the contacts UltraMail adds by itself, the notifications on every
+    system, FTP and SFTP among the cloud accounts, the crash dump Windows
+    writes, the `last-connected` file;
+  - the sign-in service is named as the one place where data passes through
+    ULTRA OS Development GmbH's servers, also in the summary and in "What we
+    do not do", which said no data reaches us at all;
+  - a statement on Google user data and the Limited Use requirements, which
+    Google asks for when the Gmail sign-in is verified.
+  Still a draft for legal review, with the bracketed items open.
+
+==============================================================================
 FILE: Docs/UltraVideo/README.md
 ==============================================================================
 
@@ -129888,8 +129983,8 @@ every statement in it is true of both.
 
 | File | Product | Status |
 |---|---|---|
-| `UltraMail.md` | UltraMail, English | draft 1.1, needs the bracketed items and legal review |
-| `UltraMail.de.md` | UltraMail, German (the version a German consumer can rely on) | draft 1.1, same |
+| `UltraMail.md` | UltraMail, English | draft 1.2, needs the bracketed items and legal review |
+| `UltraMail.de.md` | UltraMail, German (the version a German consumer can rely on) | draft 1.2, same |
 | `UltraPress.md` | UltraPress, English - the program of 0.8, which contacts the web host the user configures and nothing else | draft 0.5, needs the bracketed items and legal review; the German version and the server-tier sections follow with the features |
 | `Template.md` | The section skeleton for the next product | — |
 
@@ -130007,7 +130102,7 @@ FILE: Docs/Legal/Privacy/UltraMail.de.md
 
 # Datenschutzerklärung — UltraMail
 
-**Version 1.1 (Entwurf zur rechtlichen Prüfung) · 15. Oktober 2026**
+**Version 1.2 (Entwurf zur rechtlichen Prüfung) · 29. November 2026**
 
 Diese Erklärung beschreibt, welche personenbezogenen Daten die Anwendung
 **UltraMail** verarbeitet, wo diese Verarbeitung stattfindet, welche Dritten
@@ -130041,20 +130136,22 @@ Bestellung besteht [in der rechtlichen Prüfung bestätigen].
 
 - UltraMail ist ein E-Mail-Programm, das **auf Ihrem eigenen Rechner** läuft.
   Ihre Konten, Passwörter, Nachrichten, Anhänge und Kontakte werden auf Ihrem
-  Gerät gespeichert und nirgendwo sonst.
+  Gerät gespeichert, verschlüsselt, und nirgendwo sonst.
 - UltraMail verbindet sich mit den **Servern Ihres E-Mail-Anbieters**, um
   Ihre Post abzurufen und zu versenden. Dafür ist ein E-Mail-Programm da.
 - UltraMail hat **kein Benutzerkonto bei uns**, sendet uns **keine
   Nutzungsstatistiken, Absturzberichte oder Telemetrie**, enthält **keine
   Werbung** und führt **keine Update-Prüfung** durch, die unsere Server
   kontaktieren würde. Die ULTRA OS Development GmbH erhält, speichert oder
-  sieht über UltraMail keine Ihrer Daten.
+  sieht über UltraMail keine Ihrer Daten - mit einer Ausnahme: Die Anmeldung
+  im Browser bei Gmail, Outlook oder Yahoo läuft über unseren Anmeldedienst,
+  der nichts aufbewahrt (Abschnitt 5.2).
 - UltraMail kontaktiert für bestimmte Funktionen eine kleine Zahl **anderer
   Server** (Ermittlung der Servereinstellungen Ihres Anbieters, Anmeldung bei
   Gmail, Outlook oder Yahoo, Herunterladen von Absender-Symbolen, Laden von
-  Bildern in HTML-Mails, Anhängen eines Cloud-Links). Jeder ist in Abschnitt 5
-  aufgeführt, zusammen mit der Einstellung, die ihn abschaltet, wo es eine
-  gibt.
+  Bildern in HTML-Mails, Anhängen eines Cloud-Links, Abbestellen einer
+  Mailingliste). Jeder ist in Abschnitt 5 aufgeführt, zusammen mit der
+  Einstellung, die ihn abschaltet, wo es eine gibt.
 - UltraMail ist quelloffene Software. Jeder kann diese Aussagen am Quellcode
   nachprüfen.
 
@@ -130071,33 +130168,56 @@ neuen Ort.
 
 | Daten | Was es ist | Wo |
 |---|---|---|
-| Kontoeinstellungen | Ihr Name, Ihre E-Mail-Adresse, Servernamen, Ports und Verschlüsselungseinstellungen Ihres Anbieters, Ihre Signatur, das Abrufintervall | `mail.db` |
-| Zugangsdaten | Ihr Kontopasswort, App-Passwort oder die OAuth2-Token aus der Anmeldung im Browser | `vault/ultramail.vault`, verschlüsselt (siehe 3.1) |
-| Nachrichten | Die Kopfzeilen der Nachrichten in Ihren Ordnern (der Index) und der vollständige Inhalt (Text, HTML, Anhänge) der von UltraMail abgerufenen Nachrichten als `.eml`-Dateien | `mail.db`, `mail/<Konto>/` |
-| Anhänge | Anhänge, die Sie öffnen, werden in einen Ordner ausgepackt; bei jedem Start werden die seit einer Woche nicht geöffneten entfernt, dann die ältesten, bis der Ordner unter 256 MB liegt | `attachments/` |
-| Postausgang | Von Ihnen geschriebene und gesendete Nachrichten, bis der Server sie angenommen hat; Entwürfe | `outbox.db` |
-| Kontakte | Ihr Adressbuch: Namen, E-Mail-Adressen, Telefonnummern, Organisationen und Notizen, die Sie eingeben, sowie die aus Ihrer eigenen Post abgeleiteten Angaben „wartet auf Antwort“ und „angeschrieben“ | `contacts.db` |
+| Kontoeinstellungen | Ihr Name, Ihre E-Mail-Adresse, Servernamen, Ports und Verschlüsselungseinstellungen Ihres Anbieters, Ihre Signatur, das Abrufintervall | `mail.db`, verschlüsselt (siehe 3.1) |
+| Zugangsdaten | Ihr Kontopasswort, App-Passwort oder die OAuth2-Token aus der Anmeldung im Browser; das S/MIME-Zertifikat mit privatem Schlüssel, falls Sie eines für signierte und verschlüsselte Post importieren (siehe 5.11) | `vault/ultramail.vault`, verschlüsselt (siehe 3.1) |
+| Nachrichten | Die Kopfzeilen der Nachrichten in Ihren Ordnern (der Index) und der vollständige Inhalt (Text, HTML, Anhänge) der von UltraMail abgerufenen Nachrichten, eine Datei je Nachricht | `mail.db`, `mail/<Konto>/`, verschlüsselt (siehe 3.1) |
+| Anhänge | Ein Anhang, den Sie öffnen, wird als unverschlüsselte Kopie für die Anzeige ausgepackt; diese Kopien werden bei jedem Start entfernt | `attachments/` |
+| Postausgang | Von Ihnen geschriebene und gesendete Nachrichten, bis der Server sie angenommen hat; Entwürfe | `outbox.db`, verschlüsselt (siehe 3.1) |
+| Kontakte | Ihr Adressbuch: Namen, E-Mail-Adressen, Telefonnummern, Organisationen und Notizen, die Sie eingeben, sowie die aus Ihrer eigenen Post abgeleiteten Angaben „wartet auf Antwort“ und „angeschrieben“. Zwei Arten von Kontakten legt UltraMail selbst an: die Personen, denen Sie schreiben, und bekannte Dienste (ein Shop, ein Paketdienst), deren Post Ihr Mailserver als echt bestätigt hat. Andere Absender werden nicht aufgenommen | `contacts.db`, verschlüsselt (siehe 3.1) |
 | Absender-Symbole | Symbole der Dienste und Websites, die Ihnen schreiben (siehe 5.4) | `cache/sender-icons/` |
 | Einstellungen | Ihre Einstellungen, darunter welche Absender Bilder aus dem Netz laden dürfen und welchen Websites Sie vertrauen | `preferences.ini` |
-| Cloud-Speicherkonten | Die Cloud-Speicherkonten, die Sie für „Cloud-Link anhängen“ hinzufügen (siehe 5.6) | `cloud.db` |
+| Cloud-Speicherkonten | Die Cloud-Speicherkonten, die Sie für „Cloud-Link anhängen“ hinzufügen (siehe 5.6) | `cloud.db`, verschlüsselt (siehe 3.1) |
 | OAuth-Client-Registrierung | Falls Sie einen eigenen OAuth-Client bei Google, Microsoft oder Yahoo registrieren oder einen anderen Anmeldedienst benennen: dessen Client-ID und Secret, die Adresse des Dienstes | `oauth.ini` |
 | Zeitprotokoll | Ein Protokoll, was UltraMail gerade tut und wie lange jeder Schritt dauert, zur Leistungsdiagnose. Es nennt Konten, Ordner und Zeiten, keine Nachrichteninhalte. Es wird bei jedem Start geleert und verlässt Ihr Gerät nie. `ULTRAMAIL_TRACE=0` schaltet es ab | `trace.log` |
+| Letzte Verbindung | Der Zeitpunkt, zu dem UltraMail zuletzt einen Mailserver erreicht hat | `last-connected` |
+| Absturzabbild (nur Windows) | Stürzt UltraMail ab: das Speicherabbild des Programms in diesem Moment, das Windows zur Diagnose schreibt. Es kann Teile der gerade geöffneten Nachrichten enthalten. Es bleibt auf Ihrem Gerät, solange Sie es nicht selbst weitergeben | `%LOCALAPPDATA%\UltraCanvas\CrashDumps\` |
 
-### 3.1 Wie Zugangsdaten geschützt sind
+Eigene OpenPGP-Schlüssel bewahrt UltraMail nicht auf: Für OpenPGP verwendet
+es die Schlüssel im GnuPG-Schlüsselbund auf Ihrem Rechner (siehe 5.11).
+
+### 3.1 Wie Zugangsdaten und gespeicherte Post geschützt sind
 
 Passwörter und Anmelde-Token werden nie in die Kontoeinstellungen
 geschrieben. Sie liegen in einer verschlüsselten Tresordatei (Schlüssel
 abgeleitet mit Argon2id, Inhalt verschlüsselt mit XChaCha20-Poly1305). Der
-Tresor wird entweder mit einem von Ihnen gewählten Master-Passwort entsperrt,
-das nie gespeichert wird, oder mit einer Geräteschlüsseldatei, die nur Ihr
-Benutzerkonto auf dem Rechner lesen kann. Wenn Sie das Master-Passwort
-vergessen, kann niemand, auch wir nicht, die gespeicherten Passwörter
-wiederherstellen; Sie geben sie erneut ein.
+Tresor wird auf eine von zwei Arten entsperrt:
+
+- mit einer **Geräteschlüsseldatei** daneben, die nur Ihr Benutzerkonto auf
+  dem Rechner lesen kann (die Voreinstellung; UltraMail startet dann ohne
+  Nachfrage); oder
+- mit einem **Hauptpasswort** (Primary Password), das Sie unter
+  *Einstellungen → Datenschutz → Hauptpasswort* festlegen. Es wird nie
+  gespeichert, der Geräteschlüssel wird entfernt, und UltraMail fragt bei
+  jedem Start danach, bevor es etwas liest. Wenn Sie es vergessen, kann
+  niemand, auch wir nicht, den Inhalt des Tresors wiederherstellen; Sie
+  richten die Konten neu ein.
+
+Auch die gespeicherte Post ist verschlüsselt. Der Postfach-Index, das
+Adressbuch, der Postausgang und die Cloud-Konten sind verschlüsselte
+Datenbankdateien, und jede heruntergeladene Nachricht ist eine als Ganzes
+verschlüsselte Datei (XChaCha20-Poly1305), unter einem zufälligen
+Speicherschlüssel, der im Tresor liegt. Diese Dateien zeigen nichts, wenn man
+sie mit einem anderen Programm öffnet oder einzeln kopiert. Mit dem
+Geräteschlüssel kann die Post lesen, wer Ihren gesamten Datenordner lesen
+kann (die Dateien und den Schlüssel); mit einem Hauptpasswort öffnet sie
+nichts auf dem Rechner ohne dieses. Ein Datenordner aus einer Version vor
+0.10.78 wird beim ersten Start einer späteren umgestellt.
 
 ### 3.2 Wer diese Daten lesen kann
 
 Nur Sie und jeder, der Zugriff auf Ihr Benutzerkonto auf dem Rechner oder auf
-dessen Sicherungen hat. UltraMail lädt den Datenordner nirgendwohin hoch,
+eine Sicherung des gesamten Datenordners hat; mit einem Hauptpasswort nur,
+wer auch dieses kennt. UltraMail lädt den Datenordner nirgendwohin hoch,
 synchronisiert oder kopiert ihn nicht. Das Entfernen eines Kontos in UltraMail
 löscht dessen Nachrichten und Zugangsdaten; das Löschen des Datenordners
 entfernt alles, was UltraMail kennt.
@@ -130122,6 +130242,10 @@ Ihnen eingerichteten E-Mail-Anbieters und übermittelt:
   Markierungen (gelesen, beantwortet, gelöscht) sowie die Änderungen, die Sie
   daran vornehmen.
 
+Der Posteingangsserver ist ein IMAP- oder ein JMAP-Server, der
+Postausgangsserver ein SMTP-Server (ein JMAP-Konto ohne einen solchen sendet
+über JMAP).
+
 **Empfänger:** Ihr E-Mail-Anbieter als eigener Verantwortlicher. Für den
 Umgang mit Ihrer Post gilt dessen Datenschutzerklärung. **Verschlüsselung:**
 UltraMail verwendet standardmäßig für jede Verbindung TLS und prüft das
@@ -130139,20 +130263,24 @@ GMX, web.de, mailbox.org, Posteo und andere) nutzt es eine eingebaute Tabelle
 und kontaktiert niemanden. Für jede andere Domain fragt es in dieser
 Reihenfolge:
 
-1. `https://autoconfig.<Ihre Domain>/mail/config-v1.1.xml` und
+1. Ob Ihr Anbieter JMAP anbietet: eine DNS-Abfrage des SRV-Eintrags
+   `_jmap._tcp` Ihrer Domain über den Resolver Ihres Systems und
+   `https://<Ihre Domain>/.well-known/jmap` (oder der Rechner, den der
+   SRV-Eintrag nennt) — die Server Ihres eigenen Anbieters.
+2. `https://autoconfig.<Ihre Domain>/mail/config-v1.1.xml` und
    `https://<Ihre Domain>/.well-known/autoconfig/mail/config-v1.1.xml` — die
    Server Ihres eigenen Anbieters.
-2. `https://autoconfig.thunderbird.net/v1.1/<Ihre Domain>` — die
+3. `https://autoconfig.thunderbird.net/v1.1/<Ihre Domain>` — die
    Thunderbird-Anbieterdatenbank, betrieben von der MZLA Technologies
    Corporation (Mozilla). Für die Anfrage gilt die Datenschutzerklärung von
    Mozilla.
 
-   **Alle diese Anfragen enthalten nur die Domain Ihrer Adresse**
-   (`example.com`), nie die Adresse selbst. Das Autoconfig-Format erlaubt
-   einem Programm, die vollständige Adresse mitzusenden; UltraMail tut das
-   nicht.
-3. DNS-Abfragen (SRV- und MX-Einträge Ihrer Domain) über den Resolver Ihres
-   Systems sowie Verbindungsversuche zu den üblichen Servernamen und Ports.
+**Alle diese Anfragen enthalten nur die Domain Ihrer Adresse**
+(`example.com`), nie die Adresse selbst. Das Autoconfig-Format erlaubt einem
+Programm, die vollständige Adresse mitzusenden; UltraMail tut das nicht.
+Antwortet keine davon, zeigt UltraMail eine Seite für die
+Servereinstellungen und verbindet sich mit den Servern, die Sie dort
+eintragen.
 
 **Übermittelte Daten:** die Domain Ihrer E-Mail-Adresse und Ihre
 IP-Adresse. **Zweck:** das Konto einzurichten, ohne
@@ -130199,6 +130327,17 @@ dieses Verfahren, und der Dienst ist der Weg, auf dem UltraMail es
 durchführt. **Einstellung:** Wo der Anbieter ein App-Passwort anbietet,
 können Sie stattdessen dieses verwenden; dann sind weder die Anmeldung im
 Browser noch der Dienst beteiligt.
+
+**Google-Nutzerdaten.** Bei einem so angemeldeten Gmail-Konto erhält
+UltraMail Ihre Gmail-Nachrichten und sendet in Ihrem Namen Post über die
+Server von Google. Es verwendet diese Daten nur, um Ihre Post auf Ihrem Gerät
+anzuzeigen, zu durchsuchen, zu ordnen und zu senden, wie in dieser Erklärung
+beschrieben: Sie werden nur auf Ihrem Gerät gespeichert, nicht an uns oder
+andere übertragen, nicht für Werbung verwendet und von niemandem bei der
+ULTRA OS Development GmbH gelesen. Die Verwendung der von Google-APIs
+erhaltenen Informationen durch UltraMail entspricht der
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).
 
 ### 5.3 Bilder in HTML-Mails („externe Bilder“)
 
@@ -130270,8 +130409,9 @@ Adresse und kein Link wird an uns oder an einen Reputationsdienst gesendet.
 ### 5.6 Einen Cloud-Link anhängen
 
 „Cloud-Link anhängen…“ im Editor lädt eine Datei in ein Cloud-Speicherkonto
-von Ihnen hoch (Nextcloud / ownCloud, ein WebDAV-Server, Dropbox, OneDrive
-oder Google Drive) und fügt den Freigabelink in die Nachricht ein. Das
+von Ihnen hoch (Nextcloud / ownCloud, ein WebDAV-, FTP- oder SFTP-Server,
+Dropbox, OneDrive oder Google Drive) und fügt den Freigabelink in die
+Nachricht ein. Das
 geschieht nur, wenn Sie die Funktion verwenden. Die Datei und Ihre
 Zugangsdaten für diesen Dienst gehen an den von Ihnen gewählten Dienst nach
 dessen eigener Datenschutzerklärung. Dropbox, OneDrive und Google Drive melden
@@ -130282,19 +130422,75 @@ an; dessen Empfänger und Rechtsgrundlage gelten.
 
 Ein Link in einer Nachricht öffnet sich in Ihrem Webbrowser. Ab dann gelten
 die Datenschutzerklärungen des Browsers und der verlinkten Website. UltraMail
-prüft Links nicht gegen einen Online-Dienst.
+prüft Links nicht gegen einen Online-Dienst; ein Link in einer Nachricht, die
+seine eigene Prüfung als verdächtig eingestuft hat, fragt vor dem Öffnen
+nach.
 
 ### 5.8 Benachrichtigungen und der Desktop-Feed
 
-Unter ULTRA OS meldet UltraMail neue Post über eine lokale Schnittstelle
-(UltraMessage) an den Benachrichtigungsdienst und die Nachrichtenzentrale des
-Desktops. Das bleibt auf Ihrem Gerät.
+UltraMail meldet neue Post über die Benachrichtigungen Ihres Betriebssystems
+(eine Benachrichtigung auf dem Bildschirm, die die neuen Nachrichten nennt)
+und unter ULTRA OS über eine lokale Schnittstelle (UltraMessage) an die
+Nachrichtenzentrale des Desktops. Das bleibt auf Ihrem Gerät.
+*Einstellungen → Anzeige → Benachrichtigungen* schaltet die Benachrichtigung
+ab.
 
 ### 5.9 Rechtschreibprüfung
 
 Die Rechtschreibprüfung im Editor verwendet auf Ihrem Rechner installierte
 Wörterbücher (Hunspell oder die Rechtschreibprüfung des Systems). Nichts, was
 Sie tippen, wird irgendwohin gesendet.
+
+### 5.10 Abbestellen einer Mailingliste
+
+Ein Newsletter nennt in einer Kopfzeile seiner Nachrichten meist, wie man die
+Liste verlässt. Wenn Sie bei einer solchen Nachricht *Abbestellen* wählen und
+die Rückfrage bestätigen, tut UltraMail, was diese Kopfzeile vorsieht: Es
+sendet eine Anfrage an die Webadresse, die der Absender genannt hat (das
+„Ein-Klick“-Verfahren), oder öffnet die Abmeldeseite des Absenders in Ihrem
+Browser, oder bereitet eine Nachricht an die Abmeldeadresse des Absenders
+vor, die Sie selbst senden. Vor Ihrer Bestätigung wird nichts gesendet, und
+nie von selbst.
+
+**Übermittelte Daten:** Ihre IP-Adresse und die Adresse, die der Absender in
+die Nachricht gesetzt hat und die in der Regel Ihr Abonnement kennzeichnet.
+**Empfänger:** der Absender der Mailingliste oder sein Versanddienst. Das
+Abbestellen zeigt dem Absender, dass Ihre Adresse gelesen wird; bei einer
+Nachricht im Spam-Ordner weist UltraMail vor der Bestätigung darauf hin.
+**Rechtsgrundlage:** Ihr Auftrag (Art. 6 Abs. 1 lit. a DSGVO).
+**Einstellung:** keine nötig; es geschieht nur auf Ihre Aufforderung.
+
+### 5.11 Signierte und verschlüsselte Post (S/MIME und OpenPGP)
+
+UltraMail kann die Post, die Sie senden, signieren und verschlüsseln und die
+Post, die Sie erhalten, prüfen und entschlüsseln. All das geschieht auf Ihrem
+Gerät. Ein S/MIME-Zertifikat wird gegen die Zertifizierungsstellen geprüft,
+denen Ihr Rechner bereits vertraut; UltraMail fragt keinen Online-Dienst, ob
+ein Zertifikat noch gültig ist, und sucht keinen Schlüssel auf einem
+Schlüsselserver. Für OpenPGP verwendet es die GnuPG-Installation und den
+Schlüsselbund auf Ihrem Rechner. Eine Nachricht, die Sie signieren, enthält
+Ihr Zertifikat oder nennt Ihren Schlüssel, wie das Signieren es verlangt; sie
+geht an die Empfänger der Nachricht und an niemanden sonst.
+
+### 5.12 Ein Proxy
+
+Ist ein Proxy eingestellt - unter *Einstellungen → Mail → Proxy* (der Proxy,
+den alle ULTRA-OS-Anwendungen teilen) oder ein SOCKS-Proxy in den
+Einstellungen Ihres Systems -, laufen die Verbindungen von UltraMail zu Ihren
+Mailservern und zur Anmeldung über ihn. Der Betreiber des Proxys sieht, mit
+welchen Servern Sie sich wann verbinden; der Inhalt bleibt zwischen UltraMail
+und dem Server mit TLS verschlüsselt.
+
+### 5.13 App-Stores (Installation und Updates)
+
+Wenn Sie UltraMail aus einem App-Store installieren (etwa dem Microsoft
+Store), wickelt der Betreiber des Stores den Download, die Updates und eine
+etwaige Zahlung nach seiner eigenen Datenschutzerklärung ab. Der Betreiber
+kann außerdem Diagnosedaten zu den von ihm ausgelieferten Anwendungen
+erheben, etwa Absturzberichte, entsprechend den Diagnoseeinstellungen Ihres
+Betriebssystems. Vom Store erhalten wir die Statistiken, die er jedem
+Herausgeber bereitstellt (zum Beispiel Zahlen der Downloads und der Fehler);
+identifizieren können wir Sie daraus nicht.
 
 ## 6. Was wir nicht tun
 
@@ -130312,9 +130508,10 @@ UltraMail
 - gibt Ihre Daten nicht weiter, verkauft sie nicht und legt sie nicht
   anderweitig offen.
 
-Da keine Daten bei uns ankommen, speichern wir keine personenbezogenen Daten
-über Nutzer von UltraMail und können Sie anhand Ihrer Nutzung der Anwendung
-nicht identifizieren.
+Abgesehen vom Verbindungsprotokoll des Anmeldedienstes, das nach 14 Tagen
+gelöscht wird (Abschnitt 5.2), kommen keine Daten bei uns an: Wir speichern
+keine personenbezogenen Daten über Nutzer von UltraMail und können Sie anhand
+Ihrer Nutzung der Anwendung nicht identifizieren.
 
 ## 7. Ihre Rechte
 
@@ -130327,8 +130524,9 @@ Nordrhein-Westfalen, Kavalleriestraße 2–4, 40213 Düsseldorf.
 
 Da UltraMail Ihre Daten nur auf Ihrem eigenen Gerät speichert, üben Sie diese
 Rechte unmittelbar in der Anwendung aus: Sie können alles selbst lesen,
-berichtigen, exportieren (Ihre Nachrichten sind gewöhnliche `.eml`-Dateien)
-und löschen. Für Daten, die Ihr E-Mail-Anbieter, Google, Microsoft, Yahoo,
+berichtigen und löschen, und die Post eines IMAP- oder JMAP-Kontos bleibt auf
+dem Server Ihres Anbieters, wo jedes andere E-Mail-Programm sie abrufen kann.
+Für Daten, die Ihr E-Mail-Anbieter, Google, Microsoft, Yahoo,
 Mozilla oder die Betreiber der in Abschnitt 5 genannten Websites halten,
 wenden Sie sich bitte an diese; sie sind für diese Verarbeitung die
 Verantwortlichen.
@@ -130353,7 +130551,7 @@ FILE: Docs/Legal/Privacy/UltraMail.md
 
 # Privacy declaration — UltraMail
 
-**Version 1.1 (draft for legal review) · 15 October 2026**
+**Version 1.2 (draft for legal review) · 29 November 2026**
 
 This declaration explains what personal data the **UltraMail** application
 processes, where that processing happens, which third parties it contacts and
@@ -130385,18 +130583,20 @@ required to [confirm with legal review].
 
 - UltraMail is a mail program that runs **on your own computer**. Your
   accounts, passwords, messages, attachments and contacts are stored on your
-  device and nowhere else.
+  device, encrypted, and nowhere else.
 - UltraMail talks to **your e-mail provider's servers** to fetch and send your
   mail. That is what a mail program is for.
 - UltraMail has **no account with us**, sends us **no usage statistics, crash
   reports or telemetry**, contains **no advertising** and performs **no update
   check** that would contact our servers. ULTRA OS Development GmbH does not
-  receive, store or see any of your data through UltraMail.
+  receive, store or see any of your data through UltraMail - with one
+  exception: the browser sign-in to Gmail, Outlook or Yahoo passes through
+  our sign-in service, which keeps nothing (section 5.2).
 - UltraMail contacts a small number of **other servers** for specific features
   (finding your provider's server settings, signing in to Gmail, Outlook or
   Yahoo, downloading sender icons, loading pictures in HTML mail, attaching a
-  cloud link). Each is listed in section 5, together with the setting that
-  turns it off where one exists.
+  cloud link, unsubscribing from a mailing list). Each is listed in section 5,
+  together with the setting that turns it off where one exists.
 - UltraMail is open-source software. Anyone can verify these statements
   against the source code.
 
@@ -130411,31 +130611,52 @@ the first start of a later version moves it, whole, to the new place.
 
 | Data | What it is | Where |
 |---|---|---|
-| Account settings | Your name, e-mail address, the server names, ports and encryption settings of your provider, your signature, the sync interval | `mail.db` |
-| Credentials | Your account password, app password or the OAuth2 tokens obtained when you sign in through the browser | `vault/ultramail.vault`, encrypted (see 3.1) |
-| Messages | The headers of the messages in your folders (the index), and the full content (text, HTML, attachments) of those UltraMail has fetched, as `.eml` files | `mail.db`, `mail/<account>/` |
-| Attachments | Attachments you open are extracted into a folder; at every start those not opened for a week are removed, then the oldest until the folder is under 256 MB | `attachments/` |
-| Outbox | Messages you have written and sent, until the server has accepted them; drafts | `outbox.db` |
-| Contacts | Your address book: names, e-mail addresses, phone numbers, organisations and notes you enter, plus the "needs an answer" and "written to" information derived from your own mail | `contacts.db` |
+| Account settings | Your name, e-mail address, the server names, ports and encryption settings of your provider, your signature, the sync interval | `mail.db`, encrypted (see 3.1) |
+| Credentials | Your account password, app password or the OAuth2 tokens obtained when you sign in through the browser; the S/MIME certificate and private key, if you import one for signed and encrypted mail (see 5.11) | `vault/ultramail.vault`, encrypted (see 3.1) |
+| Messages | The headers of the messages in your folders (the index), and the full content (text, HTML, attachments) of those UltraMail has fetched, one file per message | `mail.db`, `mail/<account>/`, encrypted (see 3.1) |
+| Attachments | An attachment you open is extracted as a plain copy for the viewer; these copies are removed at every start | `attachments/` |
+| Outbox | Messages you have written and sent, until the server has accepted them; drafts | `outbox.db`, encrypted (see 3.1) |
+| Contacts | Your address book: names, e-mail addresses, phone numbers, organisations and notes you enter, plus the "needs an answer" and "written to" information derived from your own mail. UltraMail adds two kinds of contact by itself: the people you write to, and well-known services (a shop, a parcel carrier) whose mail your mail server verified. Other senders are not added | `contacts.db`, encrypted (see 3.1) |
 | Sender icons | Icons of the services and websites that write to you (see 5.4) | `cache/sender-icons/` |
 | Preferences | Your settings, including which senders may load remote pictures and which websites you trust | `preferences.ini` |
-| Cloud storage accounts | The cloud storage accounts you add for "Attach cloud link" (see 5.6) | `cloud.db` |
+| Cloud storage accounts | The cloud storage accounts you add for "Attach cloud link" (see 5.6) | `cloud.db`, encrypted (see 3.1) |
 | OAuth client registration | If you register your own OAuth client with Google, Microsoft or Yahoo, or name another sign-in service: its client id and secret, the service's address | `oauth.ini` |
 | Timing trace | A log of what UltraMail is doing and how long each step takes, for performance diagnosis. It names accounts and folders and timings, not message contents. It is emptied at every start and never leaves your device. `ULTRAMAIL_TRACE=0` turns it off | `trace.log` |
+| Last connection | The time UltraMail last reached a mail server | `last-connected` |
+| Crash dump (Windows only) | If UltraMail crashes, Windows' memory image of the program at that moment, for diagnosis. It can contain parts of the messages that were open. It stays on your device unless you send it to someone yourself | `%LOCALAPPDATA%\UltraCanvas\CrashDumps\` |
 
-### 3.1 How credentials are protected
+UltraMail keeps no OpenPGP keys of its own: for OpenPGP it uses the keys in
+the GnuPG keyring on your computer (see 5.11).
+
+### 3.1 How credentials and stored mail are protected
 
 Passwords and sign-in tokens are never written into the account settings.
 They are kept in an encrypted vault file (key derived with Argon2id, content
-encrypted with XChaCha20-Poly1305). The vault is unlocked either by a master
-password you choose, which is never stored, or by a device key file that only
-your user account on the computer can read. If you forget the master password,
-no one, including us, can recover the stored passwords; you enter them again.
+encrypted with XChaCha20-Poly1305). The vault is unlocked in one of two ways:
+
+- by a **device key** file next to it, which only your user account on the
+  computer can read (the default; UltraMail then starts without asking); or
+- by a **Primary Password** you choose in *Settings → Privacy → Primary
+  Password*. It is never stored, the device key is removed, and UltraMail
+  asks for the password at every start before it reads anything. If you
+  forget it, no one, including us, can recover what the vault holds; you set
+  the accounts up again.
+
+The stored mail is encrypted too. The mailbox index, the address book, the
+outbox and the cloud accounts are encrypted database files, and every
+downloaded message is a file encrypted as a whole (XChaCha20-Poly1305), under
+a random storage key that is kept in the vault. These files show nothing when
+they are opened with another program or copied on their own. With the device
+key, whoever can read your whole data folder (the files and the key) can read
+the mail; with a Primary Password, nothing on the computer opens them without
+it. A data folder written by a version before 0.10.78 is converted at the
+first start of a later one.
 
 ### 3.2 Who can read this data
 
 Only you, and anyone who has access to your user account on the computer or to
-its backups. UltraMail does not upload, synchronise or copy the data folder
+a backup of the whole data folder; with a Primary Password, only someone who
+also knows it. UltraMail does not upload, synchronise or copy the data folder
 anywhere. Deleting an account in UltraMail deletes its messages and
 credentials; deleting the data folder removes everything UltraMail knows.
 
@@ -130457,6 +130678,9 @@ configure and transmits:
 - requests for your folders, message headers, message bodies and flags
   (read, answered, deleted), and the changes you make to them.
 
+The incoming server is an IMAP or a JMAP server, the outgoing one an SMTP
+server (a JMAP account without one sends through JMAP).
+
 **Recipient:** your e-mail provider, as its own controller. Its privacy policy
 applies to what it does with your mail. **Encryption:** UltraMail uses TLS for
 every connection by default and verifies the server's certificate.
@@ -130472,18 +130696,22 @@ address. For the most common providers (Gmail, Outlook, Yahoo, iCloud, GMX,
 web.de, mailbox.org, Posteo and others) it uses a built-in table and contacts
 nobody. For any other domain it asks, in this order:
 
-1. `https://autoconfig.<your domain>/mail/config-v1.1.xml` and
+1. Whether your provider offers JMAP: a DNS lookup of the `_jmap._tcp` SRV
+   record of your domain through your system's resolver, and
+   `https://<your domain>/.well-known/jmap` (or the host the SRV record
+   names) — your own provider's servers.
+2. `https://autoconfig.<your domain>/mail/config-v1.1.xml` and
    `https://<your domain>/.well-known/autoconfig/mail/config-v1.1.xml` —
    your own provider's servers.
-2. `https://autoconfig.thunderbird.net/v1.1/<your domain>` — the Thunderbird
+3. `https://autoconfig.thunderbird.net/v1.1/<your domain>` — the Thunderbird
    provider database operated by MZLA Technologies Corporation (Mozilla).
    Mozilla's privacy policy applies to the request.
 
-   **All of these requests carry the domain of your address only**
-   (`example.com`), never the address itself. The autoconfig format allows a
-   client to send the full address; UltraMail does not.
-3. DNS lookups (SRV and MX records of your domain) through your system's
-   resolver, and connection attempts to the usual server names and ports.
+**All of these requests carry the domain of your address only**
+(`example.com`), never the address itself. The autoconfig format allows a
+client to send the full address; UltraMail does not. When none of them
+answers, UltraMail shows a page for the server settings, and connects to the
+servers you enter there.
 
 **Data transmitted:** the domain of your e-mail address and your IP
 address. **Purpose:** to configure the account without asking you
@@ -130524,6 +130752,16 @@ of the sign-in service (section 1). **Legal basis:** Art. 6(1)(b) GDPR; the prov
 method, and the service is how UltraMail performs it. **Setting:** you can
 use an app password instead where the provider offers one; then neither the
 browser sign-in nor the service is involved.
+
+**Google user data.** With a Gmail account signed in this way, UltraMail
+receives your Gmail messages and sends mail in your name through Google's
+servers. It uses this data only to show, search, organise and send your mail
+on your device, as described in this declaration: it is stored on your device
+only, and it is not transferred to us or to anyone else, not used for
+advertising, and not read by any person at ULTRA OS Development GmbH.
+UltraMail's use of information received from Google APIs adheres to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+including the Limited Use requirements.
 
 ### 5.3 Pictures in HTML mail ("remote images")
 
@@ -130585,8 +130823,8 @@ link is sent to us or to any reputation service.
 ### 5.6 Attaching a cloud link
 
 The composer's "Attach cloud link…" uploads a file to a cloud storage account
-of yours (Nextcloud / ownCloud, a WebDAV server, Dropbox, OneDrive or Google
-Drive) and inserts the share link into the message. This happens only when you
+of yours (Nextcloud / ownCloud, a WebDAV, FTP or SFTP server, Dropbox,
+OneDrive or Google Drive) and inserts the share link into the message. This happens only when you
 use the feature. The file and your credentials for that service go to the
 service you chose, under its own privacy policy. Dropbox, OneDrive and Google
 Drive sign in through the browser and the ULTRA OS sign-in service as
@@ -130596,18 +130834,67 @@ described in 5.2; the service's recipients and legal basis apply.
 
 A link in a message opens in your web browser. From then on the browser's and
 the linked site's privacy policies apply. UltraMail does not check links
-against any online service.
+against any online service; a link in a message its own scan found suspicious
+asks before it opens.
 
 ### 5.8 Notifications and the desktop feed
 
-On ULTRA OS, UltraMail reports new mail to the desktop's notification server
-and message centre over a local interface (UltraMessage). This stays on your
-device.
+UltraMail reports new mail through the notifications of your operating
+system (a notification on screen that names the new messages), and on
+ULTRA OS to the desktop's message centre over a local interface
+(UltraMessage). This stays on your device. *Settings → Display →
+Notifications* turns the notification off.
 
 ### 5.9 Spell checking
 
 Spell checking in the composer uses dictionaries installed on your computer
 (Hunspell or the system spell checker). Nothing you type is sent anywhere.
+
+### 5.10 Unsubscribing from a mailing list
+
+A newsletter usually names, in a header of its messages, how to leave the
+list. When you choose *Unsubscribe* on such a message and confirm the
+question, UltraMail does what that header asks for: it sends one request to
+the web address the sender named (the "one-click" method), or opens the
+sender's unsubscribe page in your browser, or prepares a message to the
+sender's unsubscribe address for you to send. Nothing is sent before you
+confirm, and never by itself.
+
+**Data transmitted:** your IP address and the address the sender put in the
+message, which normally identifies your subscription. **Recipient:** the
+sender of the mailing list or its mailing service. Unsubscribing tells the
+sender that your address is read; UltraMail says so before you confirm for a
+message in the spam folder. **Legal basis:** your request (Art. 6(1)(a)
+GDPR). **Setting:** none needed; it happens only when you ask.
+
+### 5.11 Signed and encrypted mail (S/MIME and OpenPGP)
+
+UltraMail can sign and encrypt the mail you send and check and decrypt the
+mail you receive. All of it happens on your device. An S/MIME certificate is
+checked against the certificate authorities your computer already trusts;
+UltraMail asks no online service whether a certificate is still valid, and
+looks no key up on a key server. For OpenPGP it uses the GnuPG installation
+and keyring on your computer. A message you sign carries your certificate or
+names your key, as signing requires; it goes to the recipients of the
+message and nobody else.
+
+### 5.12 A proxy
+
+If a proxy is set - in *Settings → Mail → Proxy* (the proxy all ULTRA OS
+applications share), or a SOCKS proxy in your system's settings - UltraMail's
+connections to your mail servers and to the sign-in go through it. The
+proxy's operator sees which servers you connect to and when; the content
+stays encrypted with TLS between UltraMail and the server.
+
+### 5.13 App stores (installation and updates)
+
+If you install UltraMail from an app store (the Microsoft Store, for
+example), the download, the updates and any payment are handled by the
+store's operator under its own privacy policy. The operator may also collect
+diagnostic data about the applications it delivers, such as crash reports,
+according to your operating system's diagnostic settings. From the store we
+receive the statistics it gives every publisher (numbers of downloads and of
+failures, for example); we cannot identify you from them.
 
 ## 6. What we do not do
 
@@ -130623,8 +130910,9 @@ UltraMail does not:
   answer" feature;
 - share, sell or otherwise disclose any of your data.
 
-Because no data reaches us, we hold no personal data about UltraMail users and
-cannot identify you from your use of the application.
+Apart from the sign-in service's connection log, which is deleted after 14
+days (section 5.2), no data reaches us: we hold no personal data about
+UltraMail users and cannot identify you from your use of the application.
 
 ## 7. Your rights
 
@@ -130636,8 +130924,9 @@ for us is the Landesbeauftragte für Datenschutz und Informationsfreiheit
 Nordrhein-Westfalen, Kavalleriestraße 2–4, 40213 Düsseldorf, Germany.
 
 Because UltraMail stores your data only on your own device, you exercise these
-rights directly in the application: you can read, correct, export (your
-messages are standard `.eml` files) and delete everything yourself. For data
+rights directly in the application: you can read, correct and delete
+everything yourself, and the mail of an IMAP or JMAP account stays on your
+provider's server, where any other mail program can fetch it. For data
 held by your e-mail provider, Google, Microsoft, Yahoo, Mozilla or the
 operators of the websites named in section 5, please contact them; they are
 the controllers for that processing.
