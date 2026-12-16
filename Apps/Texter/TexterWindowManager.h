@@ -4,6 +4,7 @@
 // one, the last window worked in), and the files a later start hands over.
 // Its own header so that a host carrying Texter in its process (MobilePC,
 // Apps/MobilePC/MobilePCHostedApps.cpp) keeps the windows as main() does.
+// Version: 1.1.0 - LineCountOf: the lines of a file open in any of the windows
 // Version: 1.0.3 - the drop point's conversion and the test for a window's content are the
 //                  editor's (ScreenPointFromEvent, ContentContainsScreenPoint): the editor
 //                  asks them of itself too, so that a tab let go over its own window stays
@@ -145,6 +146,16 @@ public:
     }
 
     int GetWindowCount() const { return static_cast<int>(editors.size()); }
+
+    // How many lines `filePath` has in whichever window holds it; -1 when none
+    // does (UltraCanvasTextEditor::LineCountOf).
+    int LineCountOf(const std::string& filePath) const {
+        for (const auto& editor : editors) {
+            const int lines = editor ? editor->LineCountOf(filePath) : -1;
+            if (lines >= 0) return lines;
+        }
+        return -1;
+    }
 
     // Files a later start handed over (UltraCanvasSingleInstance::ListenOpen),
     // absolute and UTF-8: opened as File > Open opens several - each in a tab

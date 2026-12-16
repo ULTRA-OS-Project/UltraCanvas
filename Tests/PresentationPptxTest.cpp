@@ -37,6 +37,7 @@
 #include "UltraCanvasPptxSlideRender.h"
 #include "UltraCanvasPresentationPptx.h"
 #include "UltraCanvasPresentationOdp.h"
+#include "UltraCanvasRichDocumentChart.h"   // IsRichChartEngineKind: is there a chart engine
 #include "UltraCanvasZipPackage.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasOfficeEncryption.h"
@@ -266,7 +267,12 @@ void TestFixture() {
         // C3 spans 3.5" .. 5" x 2.5" .. 3": red.
         Check(Coloured(*drawnTable, 360, 260, 490, 290, 0xFF, 0x00, 0x00) > 500, "the red cell");
         // The chart: 5.5" .. 9.5" x 1.5" .. 4.5", drawn (not left white).
-        Check(Inked(*drawnTable, 560, 160, 940, 440) > 2000, "the chart drawn");
+        // Drawn by the chart engine; a core built without it
+        // (ULTRACANVAS_ENABLE_CHARTS=OFF) has nothing to draw one with.
+        if (IsRichChartEngineKind(RichChart::Kind::Column))
+            Check(Inked(*drawnTable, 560, 160, 940, 440) > 2000, "the chart drawn");
+        else
+            std::printf("  [SKIP] the chart drawn (this build has no chart engine)\n");
         // The cropped picture (one colour) fills its box: 0.5" .. 3.5" x 4" .. 6".
         Check(Coloured(*drawnTable, 60, 410, 340, 590, 0x33, 0x66, 0x99, 20) > 40000, "the cropped picture fills its box");
     }
