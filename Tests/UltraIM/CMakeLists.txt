@@ -169,6 +169,20 @@ if(TARGET UltraIMTelegramCore)
     target_link_libraries(TelegramProviderTests PRIVATE UltraIMTelegramCore)
     target_compile_definitions(TelegramProviderTests PRIVATE ULTRAIM_TEST_FAKE_TDJSON="$<TARGET_FILE:FakeTdJson>")
     add_dependencies(TelegramProviderTests FakeTdJson)
+    # Under a static core (BUILD_DEMO_APP=OFF, say) libfaketdjson holds no
+    # copy of the core's JSON it is written with: it resolves those symbols
+    # against the executable that loads it, so the executable exports them -
+    # the ENABLE_EXPORTS every other module host sets. Without it the library
+    # did not load ("undefined symbol: UltraCanvas::JSONValue::Set") and every
+    # check of the suite failed. (macOS needs the undefined symbols allowed
+    # at the library's own link too; a shared core is linked and needs
+    # neither.)
+    if(NOT ULTRACANVAS_BUILD_SHARED)
+        set_target_properties(TelegramProviderTests PROPERTIES ENABLE_EXPORTS ON)
+        if(APPLE)
+            set_target_properties(FakeTdJson PROPERTIES LINK_FLAGS "-undefined dynamic_lookup")
+        endif()
+    endif()
     add_test(NAME TelegramProviderTests COMMAND TelegramProviderTests)
     # (300 as the other providers' suites: it runs on the macOS Intel row too,
     # whose runner is several times slower than the rest.)

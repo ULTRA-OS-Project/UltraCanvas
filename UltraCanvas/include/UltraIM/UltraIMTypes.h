@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.18 - UltraIMPictureHandling, UltraIMSendOptions::picture: a picture sent as the provider
+//                   sees fit, as the application prepared it, or as the original file
 // Version: 0.1.17 - MessageDelivered: errorText, when Failed, says why (documented; the field was there)
 // Version: 0.1.16 - UltraIMAccountProfile::picturePath, pictureSupported, pictureChanged: the owner's profile picture
 // Version: 0.1.15 - UltraIMConversation::description, UltraIMPublicGroup::description
@@ -24,7 +26,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-11-16
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -453,6 +455,18 @@ struct UltraIMProviderInfo {
     std::string             authResendHint;
 };
 
+// How a picture handed to SendImage may be treated on its way.
+//   Automatic  the provider makes of it what its network takes, when that is
+//              needed (Telegram: a JPEG of moderate size, as its own apps
+//              send; the others send the file as it is).
+//   Prepared   the application made it what it should be - a smaller copy,
+//              another format: sent as the picture it is, not prepared a
+//              second time.
+//   Original   the person's own file, byte for byte. Where a network
+//              compresses every photo again (Telegram), it goes as a file
+//              instead of as a photo.
+enum class UltraIMPictureHandling { Automatic, Prepared, Original };
+
 struct UltraIMSendOptions {
     std::string clientMessageId;    // Echoed in MessageDelivered and the server echo
     std::string replyToMessageId;   // "" = not a reply
@@ -460,6 +474,8 @@ struct UltraIMSendOptions {
     // A voice note's or a video's length, when the sender knows it (it
     // recorded it): the other side shows it before the file is there.
     double      durationSeconds = 0;
+    // SendImage: what may be done to the picture on its way.
+    UltraIMPictureHandling picture = UltraIMPictureHandling::Automatic;
 };
 
 struct UltraIMStickerPack {

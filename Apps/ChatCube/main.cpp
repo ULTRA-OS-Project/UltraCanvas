@@ -36,7 +36,7 @@
 // Version: 0.1.2 - --dark
 // Version: 0.1.1 - --debug and --log
 // Version: 0.1.0
-// Last Modified: 2026-11-21
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ui/ChatCubeSettings.h"
@@ -121,7 +121,9 @@ bool WriteJpegPreview(const std::string& from, const std::string& out, int maxSi
     if (!image || !image->IsValid()) return false;
     UltraCanvas::UCImageSave::ImageExportOptions options;
     options.format = UltraCanvas::UCImageSaveFormat::JPEG;
-    options.jpeg.quality = 72;
+    // A preview is small and passing (72); a picture a network asks for at
+    // full size - Telegram's photo, 2560 a side - is the one people keep.
+    options.jpeg.quality = maxSide > 640 ? 88 : 72;
     options.preserveTransparency = false;
     options.preserveMetadata = false;
     options.maintainAspectRatio = true;

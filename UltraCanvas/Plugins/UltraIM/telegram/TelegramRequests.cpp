@@ -1,5 +1,6 @@
 // Plugins/UltraIM/telegram/TelegramRequests.cpp
 // Telegram provider - the TDLib requests it sends
+// Version: 0.1.10 - SendPhoto with the picture's size
 // Version: 0.1.9 - GetChatHistory: onlyLocal
 // Version: 0.1.7 - AddProxy, DisableProxy, GetProxies, RemoveProxy, SetNetworkAvailable
 // Version: 0.1.6 - GetSupergroupMembers
@@ -168,14 +169,15 @@ TdObject SendText(int64_t chatId, const std::string& text, int64_t replyToMessag
     return SendContent(chatId, Text(text), replyToMessageId);
 }
 
-TdObject SendPhoto(int64_t chatId, const std::string& localPath, const std::string& caption, int64_t replyToMessageId) {
-    // The size is left to TDLib, which reads the file; the server makes the
-    // other sizes.
+TdObject SendPhoto(int64_t chatId, const std::string& localPath, const std::string& caption, int64_t replyToMessageId,
+                   int width, int height) {
+    // The size as the application measured it (0 when it did not: Telegram's
+    // server reads the picture either way and makes the other sizes).
     TdObject content = Make("inputMessagePhoto");
     content.Set("photo", LocalFile(localPath));
     content.Set("added_sticker_file_ids", TdObject::MakeArray());
-    content.Set("width", TdObject(0));
-    content.Set("height", TdObject(0));
+    content.Set("width", TdObject(static_cast<int64_t>(width > 0 ? width : 0)));
+    content.Set("height", TdObject(static_cast<int64_t>(height > 0 ? height : 0)));
     content.Set("caption", Formatted(caption));
     return SendContent(chatId, content, replyToMessageId);
 }

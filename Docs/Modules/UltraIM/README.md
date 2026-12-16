@@ -241,7 +241,14 @@ file - and says so with a `MessageUpdate` carrying the same message with
 video, a file or a voice note to disk, answers through the callback with the
 attachment (`localPath`, `isDownloaded`) - at once when it is there already -
 and raises the `MessageUpdate` for everyone else listening. Sending:
-`UltraIM_SendImage(provider, conversation, path, caption)`,
+`UltraIM_SendImage(provider, conversation, path, caption)` - whose
+`UltraIMSendOptions::picture` (`UltraIMPictureHandling`) says what may
+happen to the picture on its way: `Automatic` (the default: the provider
+makes of it what its network takes, where that is needed), `Prepared` (the
+application already made the copy it wants sent - it goes as the picture it
+is, not prepared a second time) or `Original` (the person's own file, byte
+for byte; where a network compresses every photo again, as Telegram does,
+it goes as a file instead) -,
 `UltraIM_SendVideo(..., caption)` and `UltraIM_SendFile(...)` take a local
 file; the provider's `ImageMessages` and `FileTransfer` capabilities say
 which it takes, the optimistic row and the `MessageDelivered` events work as
@@ -266,7 +273,9 @@ for the owner alone, to recover the account with:
 `UltraIM_FetchAccountProfile(provider, cb)` and
 `UltraIM_UpdateAccountProfile(provider, profile, cb)` (the
 `AccountProfile` capability; `InvalidArgument` for an address or a number
-that is plainly not one - the phone with `+` and the country code). A new
+that is plainly not one - the phone with `+` and the country code; ChatCube
+Direct takes what its relay takes, 24 characters after the `+` at most, and
+does not judge again a value the account already has). A new
 account's are `credentials.email` and `credentials.phoneNumber` with
 `createAccount`.
 
@@ -281,7 +290,40 @@ Direct takes at most 32 KiB (one sealed message;
 and sends it to every contact end to end, as it sends a message - again
 when it changes, and to a contact added later; the contacts' pictures come
 back as `avatarPath` on their conversations and contacts and
-`senderAvatarPath` on their messages.
+`senderAvatarPath` on their messages - on the conversation `AddContact`
+hands back too, which a host writes over the row it shows.
+
+A copy of the picture counts as sent once it has left (the relay took it, or
+the contact's link acknowledged it), not when it is queued: one the relay
+refuses is queued again the next session. Every text and file says which
+version of the picture its sender has (`pv` in the sealed body); a contact
+that has an older one, or whose file of it is gone, answers with a
+`picture-request` body and is sent it again (once a minute at most). An
+older ChatCube sends no `pv` and ignores the request, so nothing changes
+with it. The update itself keeps the picture before it asks the relay about
+the name, e-mail and phone: a relay out of reach is no failure (the next
+sign-in sends the profile), and one that refuses the rest leaves the picture
+stored and sent - a host re-reads the profile after a failed update that
+carried a picture (ChatCube's Edit profile does, and saves the picture as
+soon as it is chosen, with the profile as it stands).
+
+ChatCube Direct keeps the pictures - the owner's and the contacts' - with its
+data (`<dataDirectory>/<provider>/pictures`), not in `cacheDirectory`, which
+a cleaner may empty: the owner's is the only copy there is. The files that
+arrived with messages (and their preview pictures) are kept with the data as
+well (`<dataDirectory>/<provider>/media`): the sender does not keep them for
+the receiver and the relay keeps nothing once delivered. What an older
+version left in `<cacheDirectory>/<provider>/media` is moved at the first
+start, and the messages' attachment paths with it. A
+message's `senderAvatarPath` names the file the sender had when the message
+was handed over; a host that keeps messages shows the sender's current
+picture from their conversation instead (ChatCube does), since the old file
+goes when they change it.
+
+Its contacts and groups are read from the relay at sign-in and again each
+time the relay's socket opens: what the relay pushes (`contact.added`, a
+group joined) is not kept for a socket that is closed, and at the start the
+lists are fetched before it is open.
 
 How signing in on the device is protected is `UltraIMSignInProtection`
 (the `SignInProtection` capability): `DeviceKey` (nothing to type),
@@ -846,9 +888,27 @@ process.
   by `DownloadAttachment` (priority over the rest), which answers from disk
   when TDLib has it. Profile photos and chat photos (the small size) are
   fetched as the user or chat is seen: `avatarPath` on conversations,
-  contacts and a message's sender. `SendImage` sends a local file as
-  `inputMessagePhoto`, `SendVideo` as `inputMessageVideo` (with the caption),
-  `SendFile` as `inputMessageDocument`; TDLib uploads it, the message goes out
+  contacts and a message's sender. One whose download fails is asked for
+  again - at once, then twice more after a pause of half a minute, each with
+  the next thing Telegram tells; after that the next update naming the
+  picture asks afresh (TDLib names it only when it changes, so without this
+  the initials stayed until the next start). What is asked for while the
+  client is not open stays queued for the next pass. `SendImage` sends a
+  picture as `inputMessagePhoto` - not the file as it is, which Telegram
+  refuses more often than not for a camera's picture (a photo is at most
+  10 MB, 10000 pixels of width and height together, 20 to 1, a JPEG or PNG;
+  beyond that it answers `PHOTO_INVALID_DIMENSIONS`, "too big for a photo",
+  `PHOTO_EXT_INVALID`, `IMAGE_PROCESS_FAILED`), but, as Telegram's own apps
+  do, a JPEG of at most 2560 pixels a side made by the application's preview
+  maker (`UltraIM_MakePreview`), with its width and height; a JPEG or PNG
+  that is small already (under 2560 pixels and 5 MB) goes as it is. An
+  animation (`.gif`) and a strip of more than 20 to 1 go as documents from
+  the start, and a photo Telegram refuses all the same is sent again as a
+  document under the same client id - the failed message deleted - so the
+  host sees one message that was sent, not one that failed. Without a
+  preview maker the file goes as it is, as before, with the same fallback.
+  `SendVideo` sends `inputMessageVideo` (with the caption),
+  `SendFile` `inputMessageDocument`; TDLib uploads it, the message goes out
   under the client id like a text, and the echo's attachment points at the
   file sent. A still sticker (WebP) arrives as a picture; an animated one
   (TGS, WebM) as its emoji.
