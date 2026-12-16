@@ -91,7 +91,11 @@ so every start of the application names the same class, and its program path is
 written again on every start, so a moved installation is followed. The
 installer's uninstaller (`Windows/Installer/UltraCanvasSetup.nsi`) walks the
 list and removes each AppUserModelID key and CLSID key, then the list;
-`RemoveNotificationRegistrations()` does the same from code.
+`RemoveNotificationRegistrations()` does the same from code. The installer of
+one application on its own (`Windows/Installer/UltraCanvasAppSetup.nsi`,
+UltraMail's download) removes only the entries whose `LocalServer32` starts a
+program in its own folder, and the list only when nothing is left in it: the
+suite, or the same application installed elsewhere, keeps its own.
 
 A folder unpacked from the ZIP package has no uninstaller, so the same removal
 is offered three more ways:

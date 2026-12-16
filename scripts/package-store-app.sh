@@ -93,9 +93,17 @@
 #   --companions LIST the programs carried beside the application, space-
 #                     separated, or "none" (default: scripts/companion_programs.txt)
 #   --media LIST      the media folders, space-separated (default: MEDIA below)
+#   --installer       Windows, an application on its own: also its installer,
+#                     <output>/<App>-Setup-Windows-<v>-<arch>.exe, of the very
+#                     folder the archive holds (scripts/build-windows-installer.sh
+#                     --app; needs NSIS, as package-win.sh --installer does) -
+#                     the download of one application for a website, per user,
+#                     with its own Start-menu and Apps & features entries
 #   ARCH=<label>      the architecture label (default as the suite packagers
 #                     derive it: x86_64 or arm64)
 #
+# Version: 1.3.0 - --installer: the Windows installer of the application on
+#                  its own, from the same folder as the archive
 # Version: 1.2.0 - the companions (UltraFeedback) beside the application
 # Version: 1.1.0 - the runtime (--runtime) and an app on it (--on-runtime);
 #                  macOS from package-macos.sh --store-app
@@ -127,6 +135,7 @@ COMPANIONS_GIVEN=false
 # opens more (media/microtex for LaTeX, media/flags) names it with --media.
 MEDIA=(fonts icons appicon lib locale emoji)
 ON_RUNTIME=false
+INSTALLER=false
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -139,6 +148,7 @@ while [ $# -gt 0 ]; do
         --plugins)    PLUGINS_ARG="$2"; PLUGINS_GIVEN=true; shift 2 ;;
         --companions) COMPANIONS_ARG="$2"; COMPANIONS_GIVEN=true; shift 2 ;;
         --media)      read -r -a MEDIA <<< "$2"; shift 2 ;;
+        --installer)  INSTALLER=true; shift ;;
         -h|--help)    usage; exit 0 ;;
         -*) echo "Unknown option: $1" >&2; exit 2 ;;
         *)
@@ -247,6 +257,12 @@ esac
 if [ "$OS" = "macos" ] && [ "$MODE" != "app" ]; then
     echo "Error: on macOS an app is a bundle with its own Frameworks/ - there is no runtime package," >&2
     echo "  and \`open\` passes no environment to put one on the path. Package the app alone." >&2
+    exit 2
+fi
+
+if $INSTALLER && { [ "$OS" != "windows" ] || [ "$MODE" != "app" ]; }; then
+    echo "Error: --installer builds the Windows installer of one application on its own:" >&2
+    echo "  on Windows, for <App> - not with --runtime or --on-runtime (an installer has no runtime to stand on)" >&2
     exit 2
 fi
 
@@ -888,6 +904,22 @@ else
     (cd "$STAGE" && zip -q -r "$ARCHIVE" "$APP")
 fi
 
+# ── The installer (--installer) ─────────────────────────────────────────────
+# The same folder the archive holds, checked above by running it, as the
+# download of one application: per user, with its own Start-menu and Apps &
+# features entries (Windows/Installer/UltraCanvasAppSetup.nsi).
+SETUP=""
+if $INSTALLER; then
+    SETUP="$OUTPUT/$APP-Setup-Windows-$PKG_VERSION-$ARCH.exe"
+    rm -f "$SETUP"
+    echo "Building the installer..."
+    "$SCRIPT_DIR/build-windows-installer.sh" --app "$APP" "$PKG" "$PKG_VERSION" "$ARCH" "$SETUP"
+    if [ ! -f "$SETUP" ]; then
+        echo "Error: scripts/build-windows-installer.sh --app $APP wrote no $SETUP" >&2
+        exit 1
+    fi
+fi
+
 SHA256=$( (sha256sum "$ARCHIVE" 2>/dev/null || shasum -a 256 "$ARCHIVE") | cut -d' ' -f1)
 unpacked=$(du -sk "$PKG" | cut -f1)
 packed=$(du -sk "$ARCHIVE" | cut -f1)
@@ -907,6 +939,10 @@ echo "  SHA-256:  $SHA256"
 [ -n "$ENTRY" ] && echo "  Entry:    $ENTRY"
 [ -n "$VARIANT" ] && echo "  Variant:  $VARIANT"
 [ -n "$MIN_OS" ] && echo "  Min. OS:  $MIN_OS"
+if [ -n "$SETUP" ]; then
+    echo "  Installer: $SETUP ($(mb "$(du -sk "$SETUP" | cut -f1)"))"
+    echo "  Installer SHA-256: $( (sha256sum "$SETUP" 2>/dev/null || shasum -a 256 "$SETUP") | cut -d' ' -f1)"
+fi
 echo ""
 echo "Into the admin backend:"
 if [ "$MODE" = "runtime" ]; then
@@ -922,6 +958,9 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         echo "|---|---:|"
         echo "| **$(basename "$ARCHIVE")** | $(mb "$packed") |"
         echo "| unpacked | $(mb "$unpacked") |"
+        if [ -n "$SETUP" ]; then
+            echo "| **$(basename "$SETUP")** | $(mb "$(du -sk "$SETUP" | cut -f1)") |"
+        fi
         echo ""
         echo "\`$RELEASE\`"
         echo ""

@@ -782,6 +782,16 @@ package. Read *What changes inside a package* in
 `Docs/UltraCanvas/UltraCanvasWindowsMSIX.md` before an app writes next to its
 `.exe`, opens a relative path, or registers itself with Windows.
 
+An app offered **as a download of its own** (UltraMail on a website) gets an
+installer of its own the same way: `scripts/package-store-app.sh <App>
+--installer` builds `<App>-Setup-Windows-<v>-<arch>.exe` from the folder it
+cuts out of `dist/` for the store (`Windows/Installer/UltraCanvasAppSetup.nsi`),
+beside the suite's installer and never in its place. Never add an app to
+`UltraCanvasSetup.nsi` or give it a hand-made folder: what the app loads comes
+from the same cut as its store package (*Packaging an application for the
+store* in `Docs/UltraStore/README.md`), and its name and icon from its desktop
+entry.
+
 ## Versioning
 
 The **first line of a changelog is the single source of truth** for a version,

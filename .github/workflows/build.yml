@@ -3428,16 +3428,26 @@ jobs:
       # *Packaging an application for the store*); the job summary carries
       # the lines. On Linux and Windows the runtime layer too: the
       # UltraCanvas runtime as a component of its own, and UltraMail on it -
-      # the app without what the runtime carries.
+      # the app without what the runtime carries. On Windows also UltraMail's
+      # own installer (--installer), the download of the one application for
+      # a website, built from the very folder the store archive holds
+      # (Windows/Installer/UltraCanvasAppSetup.nsi; NSIS is there from the
+      # suite's installer above).
       - name: Package UltraMail and the runtime for the store
         # Out of package-win.sh's dist/ on Windows, as UltraCanvasStart is:
         # an unpackaged Windows ARM run has none (SKIP_WINDOWS_PACKAGE).
         if: env.SKIP_WINDOWS_PACKAGE != 'true'
         run: |
           have() { for f in "$1"/*.tar.xz "$1"/*.zip; do [ -e "$f" ] && return 0; done; return 1; }
-          scripts/package-store-app.sh UltraMail
+          installer=()
+          [ "${{ runner.os }}" = "Windows" ] && installer=(--installer)
+          scripts/package-store-app.sh UltraMail "${installer[@]}"
           if ! have dist-store; then
             echo "::error::package-store-app.sh ended without an archive in dist-store/; its output should end with the ultrastoreadmin lines"
+            exit 1
+          fi
+          if [ "${{ runner.os }}" = "Windows" ] && ! ls dist-store/UltraMail-Setup-Windows-*.exe > /dev/null 2>&1; then
+            echo "::error::package-store-app.sh UltraMail --installer ended without dist-store/UltraMail-Setup-Windows-*.exe"
             exit 1
           fi
           if [ "${{ runner.os }}" != "macOS" ]; then
@@ -3448,6 +3458,69 @@ jobs:
               exit 1
             fi
           fi
+
+      # UltraMail's installer, run as a user would - silently, into a folder
+      # of its own - twice, the second time as the update of the first (its
+      # uninstaller runs first and the files come back), then taken out
+      # again: UltraMail and its report window (UltraFeedback) are there,
+      # with one Start-menu entry, an Apps & features entry of its own, a
+      # Run-box entry and the package's name in UltraCanvas-Package.ini; the
+      # uninstaller removes exactly what it put there, and a notification
+      # identity of another installation - the suite's, say - stays. /D= and
+      # _?= must be last and unquoted, hence a path without spaces.
+      - name: Install, update and uninstall UltraMail's installer (Windows)
+        if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-ChildItem -Path dist-store -Filter 'UltraMail-Setup-Windows-*.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'package-store-app.sh UltraMail --installer built no installer' }
+          "Installer: $($setup.Name), $([math]::Round($setup.Length / 1MB, 1)) MB"
+          $dir = Join-Path $env:RUNNER_TEMP 'UltraMailInstallTest'
+          $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UltraCanvas.UltraMail'
+          $appPathsKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\UltraMail.exe'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'UltraMail.lnk'
+          # Another installation's notification identity, which the
+          # uninstaller must leave alone.
+          $notify = 'HKCU:\Software\UltraCanvas\Notifications'
+          $otherClass = '{0F0E0D0C-0B0A-0908-0706-050403020100}'
+          New-Item -Path $notify -Force | Out-Null
+          New-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Other' -Value $otherClass -Force | Out-Null
+          New-Item -Path "HKCU:\Software\Classes\CLSID\$otherClass\LocalServer32" -Force |
+            Set-ItemProperty -Name '(default)' -Value '"C:\Elsewhere\Other.exe" -ToastActivated'
+          foreach ($round in 'install', 'update') {
+            $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "The installer ($round) exited with $($p.ExitCode)" }
+            foreach ($file in 'UltraMail.exe', 'UltraFeedback.exe', 'cacert.pem', 'UltraCanvas-Package.ini', 'Uninstall.exe') {
+              if (-not (Test-Path (Join-Path $dir $file))) { throw "$file was not installed ($round)" }
+            }
+            if (-not (Get-ChildItem $dir -Filter '*.dll' | Select-Object -First 1)) { throw "No DLL was installed ($round)" }
+            if (-not (Test-Path $link)) { throw "UltraMail has no Start-menu entry ($round)" }
+            $entry = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue
+            if (-not $entry -or $entry.DisplayName -ne 'UltraMail') { throw "No Apps & features entry for UltraMail ($round)" }
+            $appPath = (Get-ItemProperty $appPathsKey).'(default)'
+            if ($appPath -ne (Join-Path $dir 'UltraMail.exe')) { throw "App Paths names '$appPath' ($round)" }
+            "$($round): $((Get-ChildItem $dir -Recurse -File).Count) files, UltraMail $($entry.DisplayVersion), $(Get-Content (Join-Path $dir 'UltraCanvas-Package.ini') | Select-String '^Name=')"
+          }
+          # This installation's own identity, as UltraMail writes it at its start.
+          $ownClass = '{00010203-0405-0607-0809-0A0B0C0D0E0F}'
+          New-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Own' -Value $ownClass -Force | Out-Null
+          New-Item -Path "HKCU:\Software\Classes\CLSID\$ownClass\LocalServer32" -Force |
+            Set-ItemProperty -Name '(default)' -Value "`"$(Join-Path $dir 'UltraMail.exe')`" -ToastActivated"
+          $p = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S', "_?=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The uninstaller exited with $($p.ExitCode)" }
+          $left = @(Get-ChildItem $dir -Recurse -File | Where-Object Name -ne 'Uninstall.exe')
+          if ($left.Count -gt 0) { throw "Left behind: $(($left | Select-Object -First 10 | ForEach-Object FullName) -join ', ')" }
+          if (Test-Path $link) { throw 'The Start-menu entry was left behind' }
+          if (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue) { throw 'The Apps & features entry was left behind' }
+          if (Get-ItemProperty $appPathsKey -ErrorAction SilentlyContinue) { throw 'The App Paths entry was left behind' }
+          $values = Get-ItemProperty $notify -ErrorAction SilentlyContinue
+          if ($values.'UltraCanvasInstallTest.Own') { throw "This installation's notification identity was left behind" }
+          if (Test-Path "HKCU:\Software\Classes\CLSID\$ownClass") { throw "This installation's activator class was left behind" }
+          if (-not $values.'UltraCanvasInstallTest.Other') { throw "Another installation's notification identity was removed" }
+          Remove-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Other'
+          Remove-Item -Path "HKCU:\Software\Classes\CLSID\$otherClass" -Recurse
+          "Uninstalled: nothing of UltraMail left, the other installation's notification identity kept"
 
       - name: Upload build artifacts (Windows)
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
@@ -3549,6 +3622,19 @@ jobs:
           path: |
             dist-store/*.tar.xz
             dist-store/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      # UltraMail's installer: the download of the one application for a
+      # website (unsigned, like every artifact of the Windows rows - sign it
+      # before publishing it; Docs/GettingStarted.md).
+      - name: Upload UltraMail's installer (Windows)
+        if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraMail-Setup-Windows-${{ matrix.arch_label }}
+          path: dist-store/UltraMail-Setup-Windows-*.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

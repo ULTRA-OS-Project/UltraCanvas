@@ -1,10 +1,23 @@
 #!/bin/bash
 # scripts/build-windows-installer.sh - the UltraCanvas Windows installer
 # (Windows/Installer/UltraCanvasSetup.nsi) from the folder package-win.sh
-# filled, so the installer and the zip ship the same files.
+# filled, so the installer and the zip ship the same files - or, with
+# --app, the installer of one application on its own
+# (Windows/Installer/UltraCanvasAppSetup.nsi) from the folder
+# scripts/package-store-app.sh cut out of the suite for it.
 #
 # Usage:
 #   scripts/build-windows-installer.sh <dist dir> <version> <arch> <output.exe>
+#   scripts/build-windows-installer.sh --app <App> <app folder> <version> <arch> <output.exe>
+#
+# --app <App>: <app folder> holds <App>.exe at its top, with everything it
+# loads - `scripts/package-store-app.sh <App> --installer` cuts it and calls
+# this; <version> is the application's own (x.y or x.y.z, line 1 of its
+# changelog). The installer is named, worded and iconed after the desktop
+# entry that starts <App> (Apps/*/*.desktop: Name=, Comment=, Icon= - the
+# icon is media/appicon/<Icon>.png), and installs per user into
+# %LOCALAPPDATA%\Programs\<Name> with one Start-menu entry, an Apps & features
+# entry of its own and nothing of the suite's (no UltraDesktop, no shell).
 #
 # Needs makensis: on the PATH (in the CLANG64 shell `pacman -S
 # mingw-w64-clang-x86_64-nsis`; on Linux `apt install nsis` builds the same
@@ -13,16 +26,18 @@
 # MAKENSIS names another.
 #
 # Generates, in a temporary folder:
-#   - the Start-menu list: one entry per application, where an application
-#     is an executable built for the Windows GUI subsystem - read from its PE
-#     header, so a command-line tool (console subsystem) never gets one -
-#     less the helpers in NOT_APPLICATIONS below, which have no window of
-#     their own to open;
+#   - the Start-menu list (the suite): one entry per application, where an
+#     application is an executable built for the Windows GUI subsystem - read
+#     from its PE header, so a command-line tool (console subsystem) never
+#     gets one - less the helpers in NOT_APPLICATIONS below, which have no
+#     window of their own to open;
 #   - the removal list: every file it installs and every folder, deepest
 #     first, so the uninstaller removes exactly those and leaves a folder
 #     that still holds something of the user's;
-#   - the installer's icon from media/appicon/UltraCanvas.png, when
-#     ImageMagick is there to convert it.
+#   - the installer's icon from media/appicon/UltraCanvas.png (with --app,
+#     the application's own), when ImageMagick is there to convert it.
+# Version: 0.2.0 - --app <App>: the installer of one application on its own,
+#                  from the folder scripts/package-store-app.sh cut for it
 # Version: 0.1.4 - the Start menu lists every program with a desktop entry,
 #                  under its name - UltraDesktop and the other console-built
 #                  applications included - and GUI programs without one
@@ -31,11 +46,20 @@
 # Version: 0.1.2 - makensis also from Program Files (the CI runners' NSIS)
 # Version: 0.1.1 - no Start-menu entry for UltraCanvasShellGuard
 # Version: 0.1.0
-# Last Modified: 2026-10-15
+# Last Modified: 2026-12-16
 set -e
 
+APP=""
+if [ "${1:-}" = "--app" ]; then
+    APP="${2:-}"
+    case "$APP" in
+        ""|-*|*/*|*\\*|.*) echo "Error: --app needs an executable's name (UltraMail)" >&2; exit 2 ;;
+    esac
+    shift 2
+fi
 if [ $# -ne 4 ]; then
     echo "Usage: $0 <dist dir> <version> <arch> <output.exe>" >&2
+    echo "       $0 --app <App> <app folder> <version> <arch> <output.exe>" >&2
     exit 2
 fi
 DIST="$1"
@@ -43,7 +67,11 @@ VERSION="$2"
 ARCH="$3"
 OUTFILE="$4"
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-NSI="$SCRIPT_DIR/Windows/Installer/UltraCanvasSetup.nsi"
+if [ -n "$APP" ]; then
+    NSI="$SCRIPT_DIR/Windows/Installer/UltraCanvasAppSetup.nsi"
+else
+    NSI="$SCRIPT_DIR/Windows/Installer/UltraCanvasSetup.nsi"
+fi
 
 if [ -z "${MAKENSIS:-}" ]; then
     if command -v makensis >/dev/null 2>&1; then
@@ -63,10 +91,25 @@ if [ ! -d "$DIST" ] || [ -z "$(ls -A "$DIST")" ]; then
     echo "Error: '$DIST' is not a packaged folder - run package-win.sh first" >&2
     exit 1
 fi
-case "$VERSION" in
-    [0-9]*.[0-9]*.[0-9]*) ;;
-    *) echo "Error: version '$VERSION' is not x.y.z" >&2; exit 1 ;;
-esac
+if [ -n "$APP" ]; then
+    # An application's own version: x.y (Texter) or x.y.z. VIProductVersion
+    # takes four numbers, so the file version is padded with zeros.
+    if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+        echo "Error: version '$VERSION' is not x.y or x.y.z" >&2
+        exit 1
+    fi
+    FILEVERSION="$VERSION"
+    while [ "$(printf '%s' "$FILEVERSION" | tr -cd . | wc -c)" -lt 3 ]; do FILEVERSION="$FILEVERSION.0"; done
+    if [ ! -f "$DIST/$APP.exe" ]; then
+        echo "Error: '$DIST' has no $APP.exe - cut it with scripts/package-store-app.sh $APP --installer" >&2
+        exit 1
+    fi
+else
+    case "$VERSION" in
+        [0-9]*.[0-9]*.[0-9]*) ;;
+        *) echo "Error: version '$VERSION' is not x.y.z" >&2; exit 1 ;;
+    esac
+fi
 
 # makensis reads a relative path from the .nsi file's folder
 # (Windows/Installer), not from where it was started: both made absolute.
@@ -103,6 +146,36 @@ nsis_quote() {
     printf '%s' "$1" | sed 's/\$/$$/g; s/"/$\\"/g'
 }
 
+# ===== THE APPLICATION (--app) =====
+# Named, described and iconed as its desktop entry (Apps/*/*.desktop, which
+# the Linux menus read too) - the entry whose Exec= starts <App>. A name that
+# is no Windows file name - it names the folder and the Start-menu entry -
+# keeps the program's.
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+# desktop_entry_field PROGRAM KEY: KEY= of the entry that starts PROGRAM.
+desktop_entry_field() {
+    local entry program
+    for entry in "$SCRIPT_DIR"/Apps/*/*.desktop; do
+        [ -f "$entry" ] || continue
+        program="$(sed -n 's/^Exec=//p' "$entry" | head -n1 | awk '{print $1}')"
+        [ "$(lower "$(basename "$program")")" = "$(lower "$1")" ] || continue
+        sed -n "s/^$2=//p" "$entry" | head -n1 | tr -d '\r'
+        return 0
+    done
+}
+ICON_SRC="$SCRIPT_DIR/media/appicon/UltraCanvas.png"
+if [ -n "$APP" ]; then
+    PRODUCT="$(desktop_entry_field "$APP" Name)"
+    case "$PRODUCT" in ""|*[\\/:*?\"\<\>\|]*) PRODUCT="$APP" ;; esac
+    COMMENT="$(desktop_entry_field "$APP" Comment)"
+    COMMENT="${COMMENT%.}"   # the welcome page puts its own full stop
+    ICON_NAME="$(desktop_entry_field "$APP" Icon)"
+    if [ -f "$SCRIPT_DIR/media/appicon/${ICON_NAME:-$APP}.png" ]; then
+        ICON_SRC="$SCRIPT_DIR/media/appicon/${ICON_NAME:-$APP}.png"
+    fi
+    echo "  Application: $PRODUCT $VERSION ($APP.exe), Start menu: $PRODUCT"
+fi
+
 # ===== THE START MENU =====
 # An application is a program with a desktop entry (Apps/*/*.desktop, which
 # the Linux menus read too), named as the entry names it, whatever its
@@ -116,42 +189,44 @@ nsis_quote() {
 # Not applications: UltraCanvasShellGuard is what the sign-in starts when
 # UltraDesktop runs instead of Explorer - started from the Start menu it
 # would only start UltraDesktop.
-NOT_APPLICATIONS=" UltraCanvasShellGuard "
-ENTRY_NAMES="$WORK/entry-names"
-: > "$ENTRY_NAMES"
-for entry in "$SCRIPT_DIR"/Apps/*/*.desktop; do
-    [ -f "$entry" ] || continue
-    program="$(sed -n 's/^Exec=//p' "$entry" | head -n1 | awk '{print $1}')"
-    title="$(sed -n 's/^Name=//p' "$entry" | head -n1 | tr -d '\r')"
-    program="$(basename "$program")"
-    [ -n "$program" ] || continue
-    # A name that is no Windows file name keeps the program's.
-    case "$title" in ""|*[\\/:*?\"\<\>\|]*) title="$program" ;; esac
-    printf '%s\t%s\n' "$(printf '%s' "$program" | tr '[:upper:]' '[:lower:]')" "$title" >> "$ENTRY_NAMES"
-done
-: > "$SHORTCUTS"
-COUNT=0
-LISTED=""
-for exe in "$DIST"/*.exe; do
-    [ -e "$exe" ] || continue
-    name="$(basename "$exe" .exe)"
-    case "$NOT_APPLICATIONS" in *" $name "*) continue ;; esac
-    lower="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
-    title="$(awk -F'\t' -v p="$lower" '$1 == p { print $2; exit }' "$ENTRY_NAMES")"
-    if [ -z "$title" ]; then
-        [ "$(pe_subsystem "$exe")" = "2" ] || continue
-        title="$name"
+if [ -z "$APP" ]; then
+    NOT_APPLICATIONS=" UltraCanvasShellGuard "
+    ENTRY_NAMES="$WORK/entry-names"
+    : > "$ENTRY_NAMES"
+    for entry in "$SCRIPT_DIR"/Apps/*/*.desktop; do
+        [ -f "$entry" ] || continue
+        program="$(sed -n 's/^Exec=//p' "$entry" | head -n1 | awk '{print $1}')"
+        title="$(sed -n 's/^Name=//p' "$entry" | head -n1 | tr -d '\r')"
+        program="$(basename "$program")"
+        [ -n "$program" ] || continue
+        # A name that is no Windows file name keeps the program's.
+        case "$title" in ""|*[\\/:*?\"\<\>\|]*) title="$program" ;; esac
+        printf '%s\t%s\n' "$(printf '%s' "$program" | tr '[:upper:]' '[:lower:]')" "$title" >> "$ENTRY_NAMES"
+    done
+    : > "$SHORTCUTS"
+    COUNT=0
+    LISTED=""
+    for exe in "$DIST"/*.exe; do
+        [ -e "$exe" ] || continue
+        name="$(basename "$exe" .exe)"
+        case "$NOT_APPLICATIONS" in *" $name "*) continue ;; esac
+        lower="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
+        title="$(awk -F'\t' -v p="$lower" '$1 == p { print $2; exit }' "$ENTRY_NAMES")"
+        if [ -z "$title" ]; then
+            [ "$(pe_subsystem "$exe")" = "2" ] || continue
+            title="$name"
+        fi
+        printf 'CreateShortCut "$SMPROGRAMS\\${PRODUCT}\\%s.lnk" "$INSTDIR\\%s.exe"\n' \
+            "$(nsis_quote "$title")" "$(nsis_quote "$name")" >> "$SHORTCUTS"
+        COUNT=$((COUNT + 1))
+        LISTED="$LISTED${LISTED:+, }$title"
+    done
+    if [ "$COUNT" -eq 0 ]; then
+        echo "Error: no application in '$DIST' - nothing for the Start menu" >&2
+        exit 1
     fi
-    printf 'CreateShortCut "$SMPROGRAMS\\${PRODUCT}\\%s.lnk" "$INSTDIR\\%s.exe"\n' \
-        "$(nsis_quote "$title")" "$(nsis_quote "$name")" >> "$SHORTCUTS"
-    COUNT=$((COUNT + 1))
-    LISTED="$LISTED${LISTED:+, }$title"
-done
-if [ "$COUNT" -eq 0 ]; then
-    echo "Error: no application in '$DIST' - nothing for the Start menu" >&2
-    exit 1
+    echo "  Start menu: $COUNT applications ($LISTED)"
 fi
-echo "  Start menu: $COUNT applications ($LISTED)"
 
 # ===== WHAT THE UNINSTALLER REMOVES =====
 : > "$REMOVE"
@@ -168,7 +243,6 @@ echo "  Uninstaller: $(grep -c '^Delete' "$REMOVE") files, $(grep -c '^RMDir' "$
 
 # ===== THE ICON =====
 ICON_DEFINE=()
-ICON_SRC="$SCRIPT_DIR/media/appicon/UltraCanvas.png"
 MAGICK=""
 command -v magick >/dev/null 2>&1 && MAGICK="magick"
 [ -z "$MAGICK" ] && command -v convert >/dev/null 2>&1 && MAGICK="convert"
@@ -180,14 +254,22 @@ else
 fi
 
 # ===== BUILD =====
+DEFINES=("-DUC_VERSION=$VERSION"
+         "-DUC_ARCH=$ARCH"
+         "-DUC_DIST=$(native_path "$DIST")"
+         "-DUC_OUTFILE=$(native_path "$OUTFILE")"
+         "-DUC_REMOVE=$(native_path "$REMOVE")"
+         "-DUC_LICENSE=$(native_path "$SCRIPT_DIR/LICENSE")")
+if [ -n "$APP" ]; then
+    DEFINES+=("-DUC_APP=$APP"
+              "-DUC_PRODUCT=$(nsis_quote "$PRODUCT")"
+              "-DUC_FILEVERSION=$FILEVERSION")
+    if [ -n "$COMMENT" ]; then DEFINES+=("-DUC_COMMENT=$(nsis_quote "$COMMENT")"); fi
+else
+    DEFINES+=("-DUC_SHORTCUTS=$(native_path "$SHORTCUTS")")
+fi
 "$MAKENSIS" -V2 -INPUTCHARSET UTF8 \
-    "-DUC_VERSION=$VERSION" \
-    "-DUC_ARCH=$ARCH" \
-    "-DUC_DIST=$(native_path "$DIST")" \
-    "-DUC_OUTFILE=$(native_path "$OUTFILE")" \
-    "-DUC_SHORTCUTS=$(native_path "$SHORTCUTS")" \
-    "-DUC_REMOVE=$(native_path "$REMOVE")" \
-    "-DUC_LICENSE=$(native_path "$SCRIPT_DIR/LICENSE")" \
+    "${DEFINES[@]}" \
     "${ICON_DEFINE[@]}" \
     "$(native_path "$NSI")"
 echo "  Installer: $OUTFILE"
