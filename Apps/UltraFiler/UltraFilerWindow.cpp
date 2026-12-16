@@ -2685,6 +2685,18 @@ UltraCanvasFilerWidget* UltraFilerWindow::VisibleFiler() const {
     return filer.get();
 }
 
+void UltraFilerWindow::FocusVisibleDisplay() {
+    if (!window) return;
+    UltraCanvasFilerWidget* shown = VisibleFiler();
+    if (!shown) return;
+    UltraCanvasUIElement* focused = window->GetFocusedElement();
+    if (focused == shown) return;
+    if (focused && !dynamic_cast<UltraCanvasFilerWidget*>(focused) &&
+        !dynamic_cast<UltraCanvasButton*>(focused))
+        return;
+    shown->SetFocus(true);
+}
+
 std::vector<FilerEntry> UltraFilerWindow::PinTargets() const {
     UltraCanvasFilerWidget* f = VisibleFiler();
     if (!f) return {};
@@ -8054,18 +8066,10 @@ void UltraFilerWindow::HandleTabSwitched(int index) {
     }
     filer = tab->filer;
     // The keyboard goes with the tab: Ctrl+V, Ctrl+A, Delete and the rest
-    // reach a folder display only while it has the focus. Hiding the old
-    // tab's page took the focus away from its display (nothing has it now),
-    // and a click on a tab does not take it, so without this the shortcuts
-    // went nowhere until the new listing was clicked. Focus that sits in
-    // another folder display (the right-hand split pane) moves too: the
-    // tab is the active display now, and a paste must land there. A text
-    // field or the tab strip itself (F6) keeps the keyboard.
-    if (window) {
-        UltraCanvasUIElement* focused = window->GetFocusedElement();
-        if (!focused || dynamic_cast<UltraCanvasFilerWidget*>(focused))
-            tab->filer->SetFocus(true);
-    }
+    // reach a folder display only while it has the focus. Focus that sits in
+    // another folder display (the right-hand split pane) moves too: the tab
+    // is the active display now, and a paste must land there.
+    FocusVisibleDisplay();
     SyncControlsToActiveDisplay();
     StyleSplitHeaders();
     RefreshPaneBreadcrumbs();
@@ -8302,6 +8306,7 @@ void UltraFilerWindow::BuildHistoryView() {
     historyTabs->onTabChange = [this](int /*oldIndex*/, int /*newIndex*/) {
         UpdateStatusBar();
         SyncCommandBarToVisibleDisplay();   // each page has its own view
+        FocusVisibleDisplay();   // the page left took the focus
     };
 
     for (int i = 0; i < HistoryTabCount; ++i) {
@@ -8406,6 +8411,7 @@ void UltraFilerWindow::SetHistoryVisible(bool visible) {
     SyncCommandBarToVisibleDisplay();
     UpdateStatusBar();
     UpdateWindowTitle();
+    FocusVisibleDisplay();
 }
 
 void UltraFilerWindow::RefreshHistoryTabs() {
@@ -8566,6 +8572,7 @@ void UltraFilerWindow::BuildFavoritesView() {
     favoritesTabs->onTabChange = [this](int /*oldIndex*/, int /*newIndex*/) {
         UpdateStatusBar();
         SyncCommandBarToVisibleDisplay();   // each page has its own view
+        FocusVisibleDisplay();   // the page left took the focus
     };
 
     for (int i = 0; i < HistoryTabCount; ++i) {
@@ -8668,6 +8675,7 @@ void UltraFilerWindow::SetFavoritesVisible(bool visible) {
     SyncCommandBarToVisibleDisplay();
     UpdateStatusBar();
     UpdateWindowTitle();
+    FocusVisibleDisplay();
 }
 
 void UltraFilerWindow::ShowBrowsingView() {
@@ -8885,6 +8893,7 @@ void UltraFilerWindow::SetComputerPageVisible(bool visible) {
     UpdateStatusBar();
     UpdateWindowTitle();
     UpdatePreviewPane();
+    FocusVisibleDisplay();
 }
 
 void UltraFilerWindow::ShowComputerSection(ComputerSection section) {
