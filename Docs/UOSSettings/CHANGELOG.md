@@ -1,3 +1,10 @@
+#### 2026-12-16 *0.39.0*
+- **Desktop → Tool order.** A new row chooses how the right bar's tools
+  (Sticker board, notes, widgets, clipboard, Snip, UltraToDo) are ordered:
+  *Most used first* (the default), where a tool moves up once it has been
+  used clearly more often than the one above it, or *Fixed*, their usual
+  order (`toolOrder`). A running desktop follows the change at once.
+
 #### 2026-12-14 *0.38.0*
 - **Launcher > Display: Card style and Card headings.** *Card style* shows
   the Apps window's split categories as before (Classic) or with each
