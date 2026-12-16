@@ -1007,7 +1007,10 @@ void UltraDesktopWindow::BuildPanelLayout() {
     auto pins = CreateContainer("Panel.Pinned", 0, 0, 0, 0);
     pins->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     pins->layoutItem.SetFlexShrink(0.0f);
-    pins->AddChild(caption("Panel.Pinned.Caption", Tr("Pinned")));
+    // The applications pinned to the bar - several, so the caption is plural
+    // where a language marks it; the standard set's "Pinned" is the state of
+    // one item (a pinned place in the file dialog) and reads singular there.
+    pins->AddChild(caption("Panel.Pinned.Caption", TrC("applications", "Pinned")));
     auto pinned = BuildPinnedGroup(false, true);
     pinned->SetPadding(0);
     pinned->SetOverflowMode(ToolbarOverflowMode::Scroll);
