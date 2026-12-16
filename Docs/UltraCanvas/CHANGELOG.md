@@ -1,3 +1,72 @@
+#### 2026-12-16 *0.9.710*
+- **Android: the soft keyboard no longer covers the bottom of the window.**
+  The activity is full screen, so the system never resized it for the
+  keyboard, and whatever was at the bottom - a chat's message field, a form's
+  last fields - was hidden behind it while typing. `UltraCanvasActivity`
+  now measures the keyboard (the IME insets from API 30, the visible frame
+  before) and passes its height to the native side
+  (`nativeOnKeyboardHeight`), and a phone's window is laid out again in the
+  part of the screen above it, and again at full height when it goes. The
+  buffer stays the window's size, so nothing is stretched: the strip under
+  the keyboard repeats the frame's last row while the keyboard slides. The
+  presented-frame line in logcat gives the keyboard's height and the height
+  laid out in (`keyboard 790 px, laid out in 1080x1610`), and `keyboard: N
+  px` is logged at each change. The desktop on a phone keeps its own layout.
+  Documented in `UltraCanvas/OS/Android/README.md`, *Room for the keyboard*;
+  checked on the emulator by ChatCube's new test.
+- **Android: a tap on a button that focuses the next field keeps the
+  keyboard.** The button took the focus when the finger landed and gave it
+  to the field when it lifted; the keyboard was put away in between and,
+  asked for again a moment later, stayed away - after sign-up's **Next**,
+  the e-mail field had the focus and no keyboard. A pending hide now waits
+  until the finger lifts, and the tap's release decides.
+- **A tap no longer leaves a tooltip up on a phone or tablet.** A finger's
+  press counted as the pointer resting on the element, so its tooltip came
+  up after the delay and stayed, with no mouse to move away. A press from a
+  finger (`fromTouch`) now starts no hover tooltip, on Android and iOS; a
+  hold is what asks about an element there, and it opens its menu.
+  `Tests/TouchHoldTest.cpp` checks both: a tap asks for no tooltip, and a
+  mouse resting on the same element still gets one.
+- **The font viewer's information line stayed English in every language.**
+  `UltraCanvasFontViewer` put its texts together from bare literals -
+  "1194 glyphs", "(no character map: listed by glyph index)", "glyph 37",
+  "No font loaded", "This font contains no glyphs", "Face 2" for an unnamed
+  face of a collection - and the media viewer did the same for a font's
+  status line ("1194 glyphs", "face 2 / 4"). They now go through `Tr`, `TrN`
+  and `TrF`, with the seven texts translated in all 30 languages of the
+  standard set; the glyph count takes the language's plural forms. UltraCharMap,
+  FontFinder and every program that opens a font in the media viewer show it.
+- **A click on `UltraCanvasFontViewer`'s glyph grid left the keyboard focus
+  where it was.** The press selected the glyph, but the arrows, Page Up /
+  Page Down, Home / End and a host's own keys still went to whatever had the
+  focus before, so the grid could not be driven from the keyboard until it
+  was tabbed to. A press anywhere in the grid (on a cell, between two, or past
+  the last glyph) now takes the focus, as a list view's does. A press on the
+  control bar or the info bar is unchanged. New window test
+  `FontViewerFocusTest`.
+- **`check_locale_catalogues.py` names a text that moved into a shared set.**
+  When a second program comes to use a text one application had alone, the
+  extractor moves it to the standard set (or a base set) and lists it under
+  the application's `@inherited`; the application's translated entries are
+  then keys nobody reads. The check reported them as `not in the English
+  source catalogue`, the same words as for a text the source dropped - and
+  that is how `main` went red on 2026-12-16 with 30 findings for "Pinned"
+  after two pull requests that were each green. The finding now reads `is
+  now a text of the standard set, shared with other programs` and names the
+  two repairs: remove the entry, or give the application's text its own
+  `TrC` entry and rename the key in every language. `AGENTS.md` and the
+  localisation proposal describe the case.
+- **`locale_gaps.py merge` keeps a catalogue's order.** The translated
+  standard catalogues are not in the extractor's order (other tools append
+  to them), and the merge sorted a file whole: about 1,000 moved lines per
+  language to add seven texts, for every other branch to merge around. A
+  file that is out of order now keeps its order, and each new key goes in
+  after the key it sorts behind; a file in order is written in order, as
+  before. Writing a file also drops a key it holds twice - 29 standard
+  catalogues had "Interlaced" and "RLE compression" twice after two
+  branches each added them - keeping the later entry, the one the program
+  already read.
+
 #### 2026-12-16 *0.9.709*
 - **VirtualFS: an archive entry that cannot be passed over ends the walk.**
   The libarchive provider skipped the entries it was not after without
