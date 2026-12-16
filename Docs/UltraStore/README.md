@@ -688,12 +688,32 @@ build found different, is [`WebstoreBrief.md`](WebstoreBrief.md).
 opens the window; `Apps/UltraStore/ui/`. It follows the UltraStore shop
 design (the canvas *UltraStore Shop Design*, 2026-11-05): a white ground,
 ink text, the UltraStore blue of the app icon as the one accent, Manrope
-for display text over Inter for body text (both in `media/fonts`), 20 px
-card corners, pill buttons and chips (`StoreTheme.h`). A header carries
+for display text (in `media/fonts`), 20 px card corners, pill buttons and
+chips (`StoreTheme.h`). Its type and its sizes follow the theme
+(`Docs/UltraCanvas/UltraCanvasTheme.md`): every text but the display text
+is in the theme's interface font - the desktop's, or `Appearance.conf`'s -
+and the design's 14 px body is the theme's `Body`, the size of every field
+and menu on the machine under its text scale. `Theme::Unit()` is one pixel
+of the design in the window's pixels at that size (12/14 under a 9 pt
+desktop font, 16/14 under a 12 pt one, half as much again at a text scale
+of 1.5), and every number of the design reaches the framework through it:
+`Theme::Pt` for a font size, `Theme::Px` for a length - a pill's height, a
+card's width and padding, a gap, an icon - or a helper of `StoreTheme.h`,
+which all take the design's pixels. So the window is the design at any
+text size: a larger text never meets a control made for a smaller one.
+When the unit changes while the window is open (the desktop's font size,
+its text scale), the texts are set again and the shell is built again at
+the new one, on the page that was open (`StoreWindow::RebuildShell`; a
+form's typed, unsaved text does not survive it). The first window is the
+design's 1180 x 760 at the unit in force, never more than the screen; its
+least size is the design's 900 x 560 at it, never more than 1280 x 720.
+The web store pins the unit at 1 and Inter as the body face
+(`Theme::UnitPin`, `Theme::BodyFontPin`): a browser has no desktop font or
+text size, and its runtime carries Manrope and Inter alone. A header carries
 the wordmark (the way home), the sections as pills - Discover, Categories,
 Installed, Updates with its count - the search pill, Refresh, *Sign in*
-(the person's initials and name once signed in; the pill is there when the
-catalog names an account service, *The account tier*) and Settings. The download
+(the person's initials and name once signed in; always there - it signs in
+with the ULTRA OS account, *The account tier*) and Settings. The download
 queue sits in a collapsible panel along the bottom
 (`UltraCanvasCollapsiblePanel`), a status line under it. Every operation
 goes through the core - the same `StoreEngine`, `CatalogClient`,
@@ -884,6 +904,29 @@ on, the payment service sells without one. The design's `Account*` pages
 (`design/README.md`) draw what follows a person from machine to machine;
 this section settles where it lives, and what of it is built.
 
+> **2026-12-15: *Sign in* is the ULTRA OS account's.** The header's pill is
+> always there and signs in through the browser at the UltraStore portal's
+> account (`Server/UltraStorePortal`, *One sign-in for every service*) with
+> `UltraAccountCore` (`Apps/UltraAccount/core`), the client and the session
+> every ULTRA OS application on the machine shares: signed in with
+> UltraAccount, the store is signed in too, and signing out here signs the
+> others out. The store's pages for it (`ui/StoreAccountPage.cpp`,
+> `BuildUltraSignIn`, `BuildUltraAccount`): *Sign in with the browser* and
+> *Create an account*, the wait with *Open the page again* and *Cancel*,
+> and the account page with the name, the address, *Manage your account*
+> (the account's own page, in the browser) and *Sign out*. A checkout made
+> while signed in carries the account's access token, so the order is the
+> account's (the portal's README, *Buying*) - only to a payment service
+> that is the account's own installation
+> (`PaymentServiceIsTheAccounts`, `core/Purchase.h`: the same host, or
+> `store.<domain>` beside `account.<domain>`), because the token signs in
+> as the person. Not built: a person's purchases listed in the store, and
+> licences that follow the account to another machine - the portal has no
+> service for either yet (its README, *What comes next*, 3). The pages of
+> the earlier account service, described below, are shown instead when the
+> settings or the catalog name such a service (`account_url`); a build
+> without `UltraAccountCore` has no *Sign in* without one.
+>
 > **2026-12-02: the account service this section describes,
 > `Server/UltraStoreAccount`, is removed from the repository.** The
 > accounts are the UltraStore portal's (`Server/UltraStorePortal`, *One

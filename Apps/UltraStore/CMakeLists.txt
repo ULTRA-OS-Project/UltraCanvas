@@ -115,6 +115,17 @@ target_include_directories(ultrastore PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cli
     ${CMAKE_CURRENT_SOURCE_DIR}/ui)
 target_link_libraries(ultrastore PRIVATE UltraStoreCore ${ULTRACANVAS_LIBRARY})
+# Sign in is the ULTRA OS account's (the UltraStore portal's, through the
+# browser): the client and the session every application on the machine
+# shares are UltraAccountCore (Apps/UltraAccount). A build without it has
+# no Sign in unless the catalog or the settings name an account service.
+if(TARGET UltraAccountCore)
+    target_link_libraries(ultrastore PRIVATE UltraAccountCore)
+    target_compile_definitions(ultrastore PRIVATE ULTRASTORE_ULTRAACCOUNT=1)
+    message(STATUS "  [✓] ultrastore: Sign in with the UltraAccount - ENABLED")
+else()
+    message(STATUS "  [−] ultrastore: Sign in with the UltraAccount - SKIPPED (needs UltraAccountCore: BUILD_ULTRAACCOUNT)")
+endif()
 if(TARGET fmt::fmt)
     target_link_libraries(ultrastore PRIVATE fmt::fmt)
 endif()

@@ -1621,11 +1621,14 @@ In the order the store needs it:
    a person across machines, devices. An order knows its buyer's account
    since 0.11.0 (*Buying*), and the sign-in is there (*One sign-in for
    every service*) and used by the UltraAccount application since 0.16.0
-   (`UltraAccountCore`, *Recovery keys*); what is missing is the native
-   store using that session - sending the access token with the
-   checkout (an affiliate's link goes with it since 0.15.0) - a page of a
-   person's purchases, and the licences hung on the person. Until then a
-   purchase made in the app is reached by its order's secret alone.
+   (`UltraAccountCore`, *Recovery keys*). The native store uses that
+   session since 2026-12-15 (its README, *The account tier*): *Sign in*
+   in its header, and the access token sent with the checkout (an
+   affiliate's link goes with it since 0.15.0), so an order made in the
+   app knows its buyer. What is missing is a service for a person's
+   purchases and the licences hung on the person, for the store to show
+   and to fetch on another machine. Until then a purchase made in the app
+   is reached by its order's secret alone.
 4. **Review of listing changes.** Today an edit to a public app's listing is
    live at once; only releases are reviewed.
 5. **Advertising, its next steps**: the native store and the web store

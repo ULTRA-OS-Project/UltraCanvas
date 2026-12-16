@@ -82,9 +82,18 @@ Publish.
 
 `ultrastoreadmin` alone, or `ultrastoreadmin --store <dir>` alone, opens
 the window on the store. It wears the store's look (the UltraStore shop
-design: a white ground, ink text, the UltraStore blue, Manrope over Inter,
-rounded surfaces and pill buttons - `AdminTheme.h`, the store's
-`StoreTheme.h` a notch denser) (the default store is
+design: a white ground, ink text, the UltraStore blue, Manrope for the
+headings, rounded surfaces and pill buttons - `AdminTheme.h`, the store's
+`StoreTheme.h` a notch denser; its type and its sizes follow the theme as
+the store's do - every other text in the theme's interface font, the
+design's 14 px body the theme's `Body`, and every number of the design
+through `Theme::Pt` (a font size) or `Theme::Px` (a length) at
+`Theme::Unit()`, so a form keeps the design's proportions at any font size
+or text scale. When the unit changes while the window is open, the window
+is built again at the new one on the page that was open
+(`AdminWindow::RebuildShell`): an open form goes through its draft, so its
+unsaved edits stay; a text typed into another page's fields does not, and
+while a job runs the rebuild waits for its end) (the default store is
 `<data folder>/UltraStoreAdmin`, created on the first start). A sidebar
 (`UltraCanvasSidebarNavigation`) lists the store's pages and then every
 app and every runtime or library the database has, an item marked

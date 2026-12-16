@@ -17,6 +17,9 @@
 //
 // Self-rendered (no child widgets), like UltraCanvasToolbar and the chips.
 //
+// Version: 1.3.0 - a row is as tall as its text needs: SidebarStyle's itemHeight, sectionHeight and badgeHeight
+//                  are the least (ItemHeight, SectionHeight, BadgeHeight), so the list grows with the desktop's
+//                  font size and text scale instead of clipping its labels
 // Version: 1.2.0 - SidebarStyle::iconsAsMask, SetIconsAsMask: line icons in the item's text colour, so black
 //                  icons show on a dark look; SidebarItem::iconInOwnColors, SetItemIconInOwnColors keep a
 //                  coloured icon out of it
@@ -63,6 +66,9 @@ namespace UltraCanvas {
         Color badgeBackgroundColor = Colors::Selection;
         Color badgeTextColor       = Colors::White;
         Color focusColor           = Colors::Selection;
+        // The least: a row is as tall as its font needs when that is more
+        // (ItemHeight, SectionHeight, BadgeHeight), which at the default
+        // fonts it is not.
         float itemHeight           = 34.0f;
         float sectionHeight        = 26.0f;
         float sectionGap           = 6.0f;      // above a section header
@@ -84,6 +90,10 @@ namespace UltraCanvas {
         FontStyle itemFont;                      // 13 by default
         FontStyle sectionFont;                   // bold 11 by default
         FontStyle badgeFont;                     // bold 11 by default
+
+        float ItemHeight() const;       // itemHeight, or a line of itemFont and 5 px over and under it
+        float SectionHeight() const;    // sectionHeight, or a line of sectionFont and 3 px over and under it
+        float BadgeHeight() const;      // badgeHeight, or a line of badgeFont
 
         static SidebarStyle Default();
         // The theme's roles over a base's own shape (heights, paddings,
