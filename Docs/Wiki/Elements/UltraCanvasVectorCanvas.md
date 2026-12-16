@@ -69,6 +69,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetSelection` | `void SetSelection(std::shared_ptr<VectorEdit::VectorSelection> sel)` | The selection the canvas draws handles for; the host and its tools edit it. A canvas makes its own if none is given. |
 | `SetZoom` | `void SetZoom(double zoom)` | about the centre of the canvas area |
 | `SetZoomAt` | `void SetZoomAt(double zoom, const Point2Di& viewPoint)` | about a view point (the wheel) |
+| `SetShowScrollbars` | `void SetShowScrollbars(bool show)` | A scrollbar along the bottom and one down the right, each shown while the page (the drawing, for a document without a page size) is not all in view on its axis - zoomed in past the canvas area, or moved partly off it - and gone again once it is. A bar scrolls the page with a margin of pasteboard round it from end to … |
 | `SetShowRulers` | `void SetShowRulers(bool show)` |  |
 | `SetRulerUnit` | `void SetRulerUnit(double pointsPerUnit, const std::string& symbol)` | Ruler numbers in this many points per unit (1 = points, 72 = inches, 72/25.4 = millimetres); the unit's symbol labels the corner. |
 | `SetGrid` | `void SetGrid(const VectorGridSpec& spec)` |  |
@@ -101,7 +102,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSelection` | `std::shared_ptr<VectorEdit::VectorSelection> GetSelection() const` |  |
 | `GetView` | `const VectorViewTransform& GetView() const` |  |
 | `GetZoom` | `double GetZoom() const` |  |
-| `CanvasArea` | `Rect2Dd CanvasArea() const` | The canvas area (the element minus the rulers), element-local. |
+| `CanvasArea` | `Rect2Dd CanvasArea() const` | The canvas area (the element minus the rulers and the scrollbars that are showing), element-local. |
+| `GetShowScrollbars` | `bool GetShowScrollbars() const` |  |
+| `GetHorizontalScrollbar` | `std::shared_ptr<UltraCanvasScrollbar> GetHorizontalScrollbar() const` | The bars themselves: IsVisible() says whether one shows, GetBounds() where (element-local), and its scroll position is in view pixels. |
+| `GetVerticalScrollbar` | `std::shared_ptr<UltraCanvasScrollbar> GetVerticalScrollbar() const` |  |
 | `GetShowRulers` | `bool GetShowRulers() const` |  |
 | `GetGrid` | `const VectorGridSpec& GetGrid() const` |  |
 | `GetShowGuides` | `bool GetShowGuides() const` |  |

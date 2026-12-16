@@ -189,7 +189,7 @@ Glyph drawn inside the step buttons.
 | `buttonThickness` | `float buttonThickness = 18.0f` | width of the button column / side buttons |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
 | `cornerRadius` | `float cornerRadius = 3.0f` |  |
-| `glyphSize` | `float glyphSize = 8.0f` | nominal glyph extent in px |
+| `glyphSize` | `float glyphSize = 8.0f` | The glyph's extent in px at a 12-size text; it is drawn in proportion to the field's text size (6 px at 9, 8 px at 12), in whole pixels and inside its button. |
 | `textPaddingH` | `float textPaddingH = 6.0f` | horizontal padding inside the value field |
 | `glyph` | `SpinnerButtonGlyph glyph = SpinnerButtonGlyph::Triangle` |  |
 | `fontStyle` | `FontStyle fontStyle` |  |
