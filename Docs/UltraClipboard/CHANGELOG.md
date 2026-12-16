@@ -1,3 +1,10 @@
+#### 2026-12-16 *0.1.21*
+- **Tidier entries.** The line under an entry's title no longer names the
+  program it was copied from. A picture is titled *Image* in your language
+  (it was the English *Image 1200 × 730*), and the line under it says
+  *Dimensions 1200 × 730 pixels* with its file size. Needs the framework's
+  clipboard rows of the same release.
+
 #### 2026-12-16 *0.1.20*
 - **The two texts that were English in every language are translated.**
 

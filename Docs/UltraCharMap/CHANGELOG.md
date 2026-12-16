@@ -1,3 +1,8 @@
+#### 2026-12-16 *0.1.2*
+- The glyph grid no longer takes the keyboard focus itself on a click:
+  `UltraCanvasFontViewer` now does that, so the app's workaround is gone.
+  Return, Ctrl+C and the arrows still work after a click.
+
 #### 2026-12-16 *0.1.1*
 - **UltraCharMap speaks all 30 languages.** Its 27 texts had no
   translation in any language; all are translated now and read a second

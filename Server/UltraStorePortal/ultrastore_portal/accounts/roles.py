@@ -7,7 +7,7 @@ and every operator reads all of them. What one may *change* is the role's
 | role | may |
 |---|---|
 | `admin` | everything |
-| `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback |
+| `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback, write ULTRA OS News |
 | `support` | handle the reports, suspend and reinstate an app, answer the feedback |
 | `auditor` | read everything, change nothing |
 
@@ -16,14 +16,15 @@ Money - refunds, the tax rates, the payouts - and the two programmes
 are an admin's alone. Who is an operator, and in which role, is set in the
 admin site, which is a superuser's.
 
+Version: 0.2.0 - news.post: writing and publishing ULTRA OS News (admin, reviewer)
 Version: 0.1.0
 """
 
 from __future__ import annotations
 
 PERMISSIONS: dict[str, frozenset[str]] = {
-    "admin": frozenset({"review.decide", "apps.feature", "publish", "reports.handle", "apps.suspend", "money.manage", "programmes.manage", "feedback.answer"}),
-    "reviewer": frozenset({"review.decide", "apps.feature", "publish", "feedback.answer"}),
+    "admin": frozenset({"review.decide", "apps.feature", "publish", "reports.handle", "apps.suspend", "money.manage", "programmes.manage", "feedback.answer", "news.post"}),
+    "reviewer": frozenset({"review.decide", "apps.feature", "publish", "feedback.answer", "news.post"}),
     "support": frozenset({"reports.handle", "apps.suspend", "feedback.answer"}),
     "auditor": frozenset(),
 }

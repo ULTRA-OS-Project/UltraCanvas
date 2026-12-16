@@ -24,15 +24,30 @@ narrower than 640 pixels - the chat list and the open chat take turns, with
 a back arrow. Building, packaging and what is not there yet:
 [`android/README.md`](android/README.md).
 
-ChatCube also builds for iPad, as `ChatCube.app`. It installs on iPads only:
-there is no phone layout yet. As on Android, the networks are linked into the
-app, and Telegram and Signal are left out. How to build it, install it on an
-iPad, and what is not there yet: [`ios/README.md`](ios/README.md).
+ChatCube also builds for iPad and iPhone, as `ChatCube.app`. As on Android,
+the networks are linked into the app, and Telegram and Signal are left out.
+How to build it, install it, and what is not there yet:
+[`ios/README.md`](ios/README.md).
+
+On a phone - an iPhone, an Android phone, or a window made narrower than 640
+pixels - ChatCube has a phone layout: *Chats*, *Me*, *New chat* and
+*Messengers* are pages with a back arrow, the chat's search is behind a
+button, the composer keeps the emoji, the text and a microphone that turns
+into Send, the rest is in the **+** sheet, and menus rise from the bottom as
+sheets. Press and hold opens what a right click opens. *Settings* lists its
+pages, and a page replaces the list. Before your first chat, *Chats* says
+there is none yet and offers **Start a chat** (which opens *New chat*);
+when the search or the messengers chosen hide every chat, it says that
+instead.
 
 ## Using it
 
-1. Start ChatCube, type your name, your e-mail address and your phone number
-   (with `+` and the country code), and press **Create my ChatCube ID**.
+1. Start ChatCube and make your ChatCube ID, in two steps: type your name
+   and press **Next**; then your e-mail address and your phone number (with
+   `+` and the country code), choose how this computer signs you in (below),
+   and press **Create my ChatCube ID**. **Back** goes to the name again;
+   **Recover my ChatCube ID**, on the first step, gets back an ID made
+   elsewhere.
    The relay is not asked for: it is a setting, *Settings > Networks >
    Relay*, `https://relay-chatcube.ultraos.eu` unless you change it (any
    ChatCube relay will do - `Server/ChatCubeRelay`). The e-mail
@@ -143,15 +158,17 @@ iPad, and what is not there yet: [`ios/README.md`](ios/README.md).
    Escape or its close button puts it away before. A connected messenger
    leaves the menu and has a row above the chat list instead - and ChatCube's
    own chats have one too from then on. The chats of all your messengers
-   are in the one list; a row's logo and name are a switch that narrows it:
+   are in the one list, each with its messenger's logo on a small disc at
+   the lower left of its picture (the person's presence has the right), and
+   the open chat has it before its name at the top; a messenger row's logo
+   and name are a switch that narrows the list:
    switch *Telegram* on and the list shows the Telegram chats only, switch
    *Matrix* on as well and it shows both, switch them off again for every
-   chat. Beside the name the row says how many messages are new in how many
-   of its chats (*3 new messages · 2 chats*; *No new messages* otherwise),
-   and while one of those messages is less than half an hour old the figures
-   blink - so a messenger the list leaves out still shows when something
-   came. A click on those figures switches to that messenger as a click on
-   its name does. The arrow at the end of the row opens its menu: *Open the newest
+   chat. Beside the name the row says how many messages are new in its
+   chats (*3 new messages*; *No new messages* otherwise), and while one of
+   those messages is less than half an hour old the count blinks - so a
+   messenger the list leaves out still shows when something came. A click
+   on the count switches to that messenger as a click on its name does. The arrow at the end of the row opens its menu: *Open the newest
    unread chat*, *Sign out*, and for Matrix the room keys. With every
    messenger connected the button goes. A session that ended elsewhere says
    so in the status line, and the messenger is back in the menu to sign in
@@ -222,7 +239,16 @@ iPad, and what is not there yet: [`ios/README.md`](ios/README.md).
    Add `#channel` to join a channel or a nickname for a private chat; the
    network's own conversation shows its notices and takes IRC commands.
    IRC has no files - share a link.
-5. The icons beside the message field are its features: the paperclip,
+5. What you write stays with its chat: open another chat and the field
+   empties, the chat you left says **Draft:** and the first words in the
+   list, and opening it again gives back the words, the reply you were
+   writing and the files waiting in the strip. An edit you leave unfinished
+   is given up, and the words it took the field from are the draft. Drafts
+   are kept over a restart, encrypted on disk with the chats ChatCube keeps
+   (signed in with a password or a code, ChatCube keeps nothing on disk, and
+   a draft lasts until it is closed).
+
+   The icons beside the message field are its features: the paperclip,
    smileys & stickers, a screenshot, a location, a voice and a video
    message. Some are in the field's row, the rest behind the **+** at its
    left, which opens a menu of them (the + is not shown while nothing is
@@ -445,6 +471,11 @@ arrive in the background - what *Settings > General > Startup* puts in the
 computer's startup list, and what UltraDesktop's *Start with the desktop*
 asks for (a running copy is left alone; a second start would only bring
 its window forward).
+
+`ChatCube --relay <url>` sets the relay (*Settings > Networks > Relay*)
+before it starts, and keeps it there, as the Settings window would - how the
+Android emulator test points ChatCube at a relay on the CI runner
+(`scripts/android-emulator-chatcube.sh`).
 
 `ChatCube --dark` is the dark look whatever Settings chose; the light one is
 the default. Both are

@@ -344,6 +344,33 @@ int main() {
                 Check(white(x0 + w / 20, y0 + h / 20) && !white(x0 + w / 2, y0 + h / 4),
                       std::string(name) + ": slide 6's oval drawn round (its corner empty, inside it filled)");
             }
+            // The labels sit in their preset's text rectangle - an ellipse's
+            // or a hexagon's is inset ~15 % from the sides - not at the box's
+            // edge: the leftmost of the white words across the shape's middle
+            // (where the shape spans its whole box) is well inside it.
+            if (pixmap && deck.slideWidth > 0) {
+                const double perEmu = 1000.0 / static_cast<double>(deck.slideWidth);
+                for (const PptxShape& shape : deck.slides[5].shapes) {
+                    if (shape.paragraphs.empty() || shape.paragraphs.front().runs.empty()) continue;
+                    const std::string label = shape.paragraphs.front().runs.front().text;
+                    if (label != "Oval" && label != "Hexagon") continue;
+                    const int x0 = static_cast<int>(shape.x * perEmu), y0 = static_cast<int>(shape.y * perEmu);
+                    const int w = static_cast<int>(shape.width * perEmu), h = static_cast<int>(shape.height * perEmu);
+                    // Per row: past the page's white to the shape's edge,
+                    // then on to the first white of the words.
+                    auto white = [&](int x, int y) { return (pixmap->GetPixel(x, y) & 0xFFFFFF) == 0xFFFFFF; };
+                    int leftmost = -1;
+                    for (int y = y0 + h / 2 - h / 10; y <= y0 + h / 2 + h / 10; ++y) {
+                        int x = x0;
+                        while (x < x0 + w && white(x, y)) ++x;
+                        while (x < x0 + w && !white(x, y)) ++x;
+                        if (x < x0 + w && (leftmost < 0 || x < leftmost)) leftmost = x;
+                    }
+                    Check(leftmost >= x0 + w * 12 / 100, std::string(name) + ": slide 6's \"" + label +
+                              "\" starts inside its text rectangle (" + std::to_string(leftmost - x0) + " of " +
+                              std::to_string(w) + " px in)");
+                }
+            }
         }
 #ifdef OFFICETEST_HAS_VECTOR_PLUGIN
         if (legacy && deck.slides.size() > 3) {

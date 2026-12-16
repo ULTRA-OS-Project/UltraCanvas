@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.15 - UltraIM_HasProvider: whether a provider is registered, asking it nothing
 // Version: 0.1.14 - providers on demand: UltraIM_ListProviderModules, _LoadProvider, _GetUsedProviders,
 //                   _LoadUsedProviders
 // Version: 0.1.13 - UltraIM_SetGroupDescription, _BlockGroupMember, _UnblockGroupMember, _FetchBlockedMembers
@@ -18,7 +19,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -69,7 +70,14 @@ std::vector<std::string> UltraIM_GetUsedProviders();
 // an update signs no one out. Returns how many providers were added.
 int           UltraIM_LoadUsedProviders();
 std::vector<UltraIMProviderInfo> UltraIM_ListProviders();
+// Describes the provider - and so asks it everything, its kept sign-in
+// (hasStoredSession) too, which a provider reads from its vault: slow enough
+// to be felt when it is done for every network at a click.
 bool          UltraIM_GetProviderInfo(const std::string& providerId, UltraIMProviderInfo& outInfo);
+// Whether providerId is registered (compiled in, or its module loaded),
+// asking the provider nothing. With UltraIM_GetConnectionState, what a menu
+// of networks needs, at once.
+bool          UltraIM_HasProvider(const std::string& providerId);
 
 // ---- Events ------------------------------------------------------------------
 void UltraIM_SetEventDispatcher(UltraIMDispatcher dispatcher);

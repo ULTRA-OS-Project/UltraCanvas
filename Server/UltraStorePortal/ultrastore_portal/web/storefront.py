@@ -1,6 +1,7 @@
 """The store's public pages: the front page, browsing and searching, an
 app's page, a publisher's page.
 
+Version: 0.6.0 - the published posts of ULTRA OS News in the sitemap
 Version: 0.5.0 - the marked advertisements of a page (promote/): the Discover
                  row, a search and a category list, beside a listing
 Version: 0.1.0
@@ -16,6 +17,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from ..news.models import Post
 from ..billing import services as billing
 from ..promote import services as advertising
 from ..promote.decide import for_page as ads_for
@@ -183,6 +185,7 @@ def robots(request):
 def sitemap(request):
     urls = [(settings.BASE_URL + "/", timezone.now())]
     urls += [(settings.BASE_URL + a.get_absolute_url(), a.last_published or a.updated) for a in listed_apps()]
+    urls += [(settings.BASE_URL + p.get_absolute_url(), p.updated) for p in Post.objects.readable()]
     body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     body += [f"<url><loc>{loc}</loc><lastmod>{when:%Y-%m-%d}</lastmod></url>" for loc, when in urls]
     body.append("</urlset>")

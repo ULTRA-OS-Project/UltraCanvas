@@ -436,19 +436,20 @@ single-instance lock. Open and Save are the browser's, through the file
 loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md, *Open / Save dialogs*):
 *Open* is the browser's file picker, and *Save As* asks the file name, after
 which the browser downloads the drawing. A later *Save*, of a drawing saved
-or opened this way, downloads it again. A browser build has no XAR reader
-(the XAR plugin is off under Emscripten), so a drawing saved as `.xar`, the
-first type offered, does not open there again: save it as `.svg` to go on
-with it in the browser.
+or opened this way, downloads it again. A drawing saved as `.xar`, the
+first type offered, opens there again: the XAR plugin's reader is in the
+browser builds too.
 
 It also runs on the UltraCanvas runtime for browsers
 ([`Docs/UltraCanvas/UltraCanvasWasmRuntime.md`](../../Docs/UltraCanvas/UltraCanvasWasmRuntime.md)),
 which a visitor downloads once for every app on it: `ArtCreator.html` on the
 runtime's site is ArtCreator's own code as a side module, `ArtCreator.wasm`, with
 the icons and its app icon as its file package. An Emscripten build of the
-root with `-DULTRACANVAS_WASM_THREADS=OFF -DULTRACANVAS_WASM_DYNAMIC=ON`
-builds it (`UCR_APPS`), and the WebAssembly workflow's dynamic variant puts
-it in the `ultracanvas-runtime-dynamic` download.
+root with `-DULTRACANVAS_WASM_DYNAMIC=ON` builds it (`UCR_APPS`), on the
+single-threaded runtime (`-DULTRACANVAS_WASM_THREADS=OFF`, any host, the
+WebAssembly workflow's `ultracanvas-runtime-dynamic` download) or on the
+threaded one with libvips (`ON`, a cross-origin-isolated site,
+`ultracanvas-runtime-dynamic-threads`); ArtCreator works the same on both.
 
 ## Source map
 

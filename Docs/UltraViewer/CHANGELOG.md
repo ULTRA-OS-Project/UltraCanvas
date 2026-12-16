@@ -1,3 +1,9 @@
+#### 2026-12-16 *1.0.21*
+- **A program that starts UltraViewer with a picture can ask whether it is
+  on show.** `UltraViewerWindow::ShownImageSize` says whether the viewer
+  shows that picture, decoded, and its size - what MobilePC logs after handing
+  UltraViewer a picture. Nothing changes in UltraViewer itself.
+
 #### 2026-12-12 *1.0.20*
 - **A theme of its own: System, Light or Dark.** A Theme row in the settings dialog behind the viewer's gear. System follows the desktop, Light and Dark hold for UltraViewer alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

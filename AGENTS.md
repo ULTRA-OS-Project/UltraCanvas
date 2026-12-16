@@ -458,8 +458,13 @@ hours, and until a fold builds, every pull request recompiles what was merged
 since the last one (main's ccache is saved by release builds alone).
 A pull request builds three rows - Linux x86_64, Windows x86_64 and macOS
 on Apple silicon - and main builds Linux arm64 as well, where the release
-is made. Windows ARM is built on a release dispatch (changelog-fold.yml's,
-the run that makes nearly every release - not a plain push to main), with
+is made. A pull request that changes nothing but locale catalogues
+(`media/locale/`) and changelog fragments builds Linux x86_64 and Windows
+x86_64 alone: a catalogue is the same file on every platform, and the macOS
+runners are the scarcest (on 2026-12-15 #1547 waited two hours for one);
+`ci:distro` builds the macOS row too. Windows ARM is built on a release
+dispatch (changelog-fold.yml's, the run that makes nearly every release -
+not a plain push to main), with
 the `ci:distro` label, and on a dispatch with the `windows_arm` input; outside
 a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
@@ -504,7 +509,14 @@ passes those options OFF - on pull requests and on main alike - unless a pull
 request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
 `ci:UltraClaude`) or a
 Build dispatch names the app in its `apps` input; then they are ON and the
-app's tests run on every row built. Adding the label starts a run. Label a
+app's tests run on every row built. An entry can be a group: `admin` is the
+team's back-office tools (UltraStoreAdmin, UltraFeedback Admin, UltraAI
+ServerAdmin; since 2026-12-16), label `ci:admin`, and is marked
+`"packaged": false` - it never ships: main leaves it off, the gate refuses a
+release dispatch that names it, and `package-win.sh` skips its programs by
+name. A new admin app joins that group (its options in the file, its
+program in `package-win.sh`'s skip list), never the standard build.
+UltraDBAdmin is a product for users and stays in the standard build. Adding the label starts a run. Label a
 pull request `ci:<app>` whenever it changes that app, or code the app
 compiles directly from the framework (UltraFIBU compiles the PDF writer and
 VectorStorage itself) - nothing else builds it. To take another app out,
@@ -809,6 +821,7 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraAccount/CHANGELOG.md` | UltraAccount — the ULTRA OS account: sign-up, email and phone, subscription |
 | `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
 | `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
+| `Docs/UltraNewsAdmin/CHANGELOG.md` | ULTRA OS News Admin — the team writes, schedules and publishes the posts of ULTRA OS News |
 | `Docs/UltraCleaner/CHANGELOG.md` | UltraCleaner |
 | `Docs/UltraClaude/CHANGELOG.md` | UltraClaude — chat with Claude through the Claude Code CLI |
 | `Docs/UltraClipboard/CHANGELOG.md` | UltraClipboard — the clipboard history |
@@ -1054,7 +1067,16 @@ and never introduce a new literal copy of one:
    `pt-BR` counts its parent's; a text a set below translates counts too).
    Until 2026-12-15 only the standard set was held to this, and sixteen
    catalogues had grown about 1,350 texts that every language showed in
-   English. `python3 scripts/locale_gaps.py list` says what is
+   English. **A text that moves into a shared set leaves stale entries
+   behind:** when a second program comes to use a text an application had
+   alone, the extractor lists it under the application's `@inherited` and
+   every translation's entry for it becomes a key nobody reads - which the
+   check fails on `main` even though neither pull request was wrong alone
+   (2026-12-16: "Pinned", 30 catalogues). The finding names the case
+   (`is now a text of the standard set`) and the two repairs: remove the
+   entries, or - where the application means something else by the word -
+   give its text an entry of its own (`TrC("applications", "Pinned")`) and
+   rename the key in every language. `python3 scripts/locale_gaps.py list` says what is
    missing, `export <folder>` writes a work list per language, `check` and
    `merge` put the translations back; `scripts/translate_catalogue.py`
    drafts through UltraAI where a provider is configured, and where none is,
@@ -1443,7 +1465,8 @@ For assistants:
 
 8. **Label a platform-specific change `ci:distro` - and read the rows before
    "green".** A pull request builds Linux x86_64, Windows x86_64 and macOS
-   on Apple silicon; Linux arm64 is built only on `main` or with the
+   on Apple silicon (not macOS when it changes only locale catalogues and
+   changelog fragments); Linux arm64 is built only on `main` or with the
    `ci:distro` label, Windows ARM only on a release dispatch or with
    `ci:distro`, and macOS Intel only with the `ci:intel`
    label (or a dispatch with `intel` set) - not on `main` either (*Building
@@ -1467,7 +1490,9 @@ For assistants:
    built: a row the PR leaves out reports **success** in a few seconds with
    the notice *"... is built on main and on a pull request labelled
    ci:distro"* (or, for macOS Intel, *"... is built only when asked
-   for"*). Say which rows built and which were left out, and treat
+   for"*; for macOS on a locale-only PR, *"... is left out of a pull
+   request that changes only locale catalogues"*). Say which rows built
+   and which were left out, and treat
    "Build result" (the commit status `build-result.yml` keeps) as the
    verdict of the Build run - it is green only when that run succeeded with
    jobs. "Build result" *pending* after the Build run has ended is late, not

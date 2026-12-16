@@ -41,6 +41,7 @@
 // app - UltraAuthenticator scans the QR code from this screen, any other
 // authenticator from a phone. Changing it asks for what protects it now.
 //
+// Version: 0.1.7 - FitToWidth: a narrow window (a phone) has everything as wide as it has room for
 // Version: 0.1.6 - ConnectionChanged: what the relay says (confirmed, recovery) read again when it is back;
 //                  while it cannot be reached the window says so instead of "offers no recovery"
 // Version: 0.1.5 - the picture is saved as soon as it is chosen or removed (SavePicture), not with Save
@@ -59,6 +60,7 @@
 #include "UltraIM/UltraIMTypes.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -98,6 +100,9 @@ public:
 
 private:
     void Build(UltraCanvas::UltraCanvasWindowBase* host);
+    // The cards, fields and texts for a window `width` wide: as built when
+    // it is wide enough, narrower by what it lacks when not (a phone).
+    void FitToWidth(int width);
     void Load();
     void SaveProfile();
     // The picture just chosen (or removed) saved at once, with the name,
@@ -134,6 +139,8 @@ private:
     bool closed_ = true;
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow>    window_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> page_;          // the column that scrolls
+    std::map<UltraCanvas::CSSLayout::Element*, float>  builtWidths_;   // FitToWidth's memory
     // The picture, and one chosen or removed since the window was filled:
     // sent with the next Save profile.
     std::shared_ptr<UltraCanvas::UltraCanvasProfilePictureEditor> picture_;

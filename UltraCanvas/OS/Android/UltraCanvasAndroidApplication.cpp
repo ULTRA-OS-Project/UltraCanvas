@@ -1,5 +1,9 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.6.1 - a pending keyboard hide waits while a finger is down: a tap on Next that focused the
+//                 next field closed the keyboard all the same
+// Version: 1.6.0 - the soft keyboard's height, reported by the activity: the phone's windows are laid out
+//                 above it (ApplyKeyboardHeight)
 // Version: 1.5.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one presents and
 //                 takes the finger, the keys and the back button; a gesture stays with the window it began in
 // Version: 1.4.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
@@ -8,7 +12,7 @@
 // Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
 // Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -332,6 +336,21 @@ namespace UltraCanvas {
         env->DeleteLocalRef(decor);
     }
 
+    void UltraCanvasAndroidApplication::SetKeyboardHeightFromJava(int px) {
+        reportedKeyboardHeight.store(std::max(0, px));
+        WakeUpEventLoop();
+    }
+
+    void UltraCanvasAndroidApplication::ApplyKeyboardHeight() {
+        const int reported = reportedKeyboardHeight.exchange(-1);
+        if (reported < 0 || reported == keyboardHeightPx) return;
+        keyboardHeightPx = reported;
+        __android_log_print(ANDROID_LOG_INFO, "UltraCanvas", "keyboard: %d px", reported);
+        // Every phone window, the covered ones too: the one beneath is the
+        // next to be seen, at the height the keyboard leaves.
+        phoneWindows.ForEach([](UltraCanvasAndroidWindow* win) { win->HandleKeyboardHeightChanged(); });
+    }
+
     void UltraCanvasAndroidApplication::OnTextEditingChanged(bool active) {
         if (active) {
             pendingImeHide = false;
@@ -351,8 +370,14 @@ namespace UltraCanvas {
         if (!androidApp) return;
 
         // Text editing stopped last turn and nothing re-claimed the caret
-        // since: retire the soft keyboard now.
-        if (pendingImeHide) {
+        // since: retire the soft keyboard now - unless a finger is still
+        // down. A button takes the focus when the finger lands on it and may
+        // give it to another field when the finger lifts (sign-up's Next):
+        // hidden in between, and asked for again a moment later, the
+        // keyboard went and stayed gone - two calls so close together leave
+        // the IME closed. The tap's release decides: a field focused by it
+        // cancels the hide, anything else lets it happen on the next turn.
+        if (pendingImeHide && !fingerDown) {
             pendingImeHide = false;
             HideSoftKeyboard();
         }
@@ -389,6 +414,8 @@ namespace UltraCanvas {
 
         // What the Java InputConnection queued meanwhile (it woke the looper).
         DrainImeQueue();
+        // The keyboard came up or went down meanwhile (it woke the looper too).
+        ApplyKeyboardHeight();
         // And what the external display and a captured mouse sent.
         desktop.Pump();
 
@@ -615,6 +642,14 @@ namespace UltraCanvas {
     }
 
     int32_t UltraCanvasAndroidApplication::HandleMotionEvent(AInputEvent* motionEvent) {
+        // A keyboard hide waits for the finger (CollectAndProcessNativeEvents);
+        // tracked before desktop mode takes any of it, so a lift it takes
+        // still counts.
+        const int32_t fingerAction = AMotionEvent_getAction(motionEvent) & AMOTION_EVENT_ACTION_MASK;
+        if (fingerAction == AMOTION_EVENT_ACTION_DOWN) fingerDown = true;
+        if (fingerAction == AMOTION_EVENT_ACTION_UP || fingerAction == AMOTION_EVENT_ACTION_CANCEL)
+            fingerDown = false;
+
         // Desktop mode takes the phone's touches while the desktop is on the
         // phone's screen, and a mouse always.
         if (UltraCanvasAndroidDesktop::Get().HandleMotionEvent(motionEvent)) return 1;

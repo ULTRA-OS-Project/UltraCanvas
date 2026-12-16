@@ -130,7 +130,10 @@ bounded: when it fills it is dropped whole, because tracking which cells
 scrolled away costs more than re-rasterizing a screenful.
 
 Keyboard: arrows move the selection by one cell, Page Up / Page Down by a
-screen, Home / End to the ends of the font.
+screen, Home / End to the ends of the font. A press anywhere in the grid takes
+the keyboard focus (as a list view's does), so these keys, and any a host
+handles in its own `OnEvent` such as Return or Ctrl+C, work straight after a
+click. A press on the control bar or the info bar leaves the focus alone.
 
 ## Geometry, and why it is public
 

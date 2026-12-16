@@ -347,14 +347,13 @@ if(EMSCRIPTEN)
     # one main module that apps load as side modules, from a browser extension
     # or the site. Emscripten's dynamic linking needs every object in the main
     # module position-independent - this whole build, and a sysroot built with
-    # WASM_PIC=1 (UltraCanvas/OS/WASM/build-wasm-sysroot.sh). Single-threaded
-    # only (ULTRACANVAS_WASM_THREADS=OFF): see Docs/UltraCanvas/UltraCanvasWasmRuntime.md.
+    # WASM_PIC=1 (UltraCanvas/OS/WASM/build-wasm-sysroot.sh). With
+    # ULTRACANVAS_WASM_THREADS=OFF the runtime any host can serve, without
+    # libvips; with it ON (a sysroot built WASM_THREADS=1 WASM_PIC=1) the
+    # runtime with libvips, for a cross-origin-isolated site - see
+    # Docs/UltraCanvas/UltraCanvasWasmRuntime.md.
     option(ULTRACANVAS_WASM_DYNAMIC "WebAssembly: build -fPIC, and the UltraCanvas runtime that loads apps as side modules" OFF)
     if(ULTRACANVAS_WASM_DYNAMIC)
-        if(ULTRACANVAS_WASM_THREADS)
-            message(FATAL_ERROR "ULTRACANVAS_WASM_DYNAMIC needs ULTRACANVAS_WASM_THREADS=OFF: "
-                                "dynamic linking in a browser is single-threaded")
-        endif()
         add_compile_options(-fPIC)
     endif()
     set(BUILD_TEXTER_APP OFF CACHE BOOL "Build the texter application")
@@ -484,7 +483,7 @@ if(IOS)
                 "${ULTRACANVAS_IOS_BUILD_NUMBER}"
             VERBATIM)
     endfunction()
-    # ChatCube for iPad (ChatCube.app, iPad only; Apps/ChatCube/ios/README.md)
+    # ChatCube for iPhone and iPad (ChatCube.app; Apps/ChatCube/ios/README.md)
     # when asked for: -DBUILD_CHATCUBE=ON against the sysroot's chatcube
     # feature (scripts/ios-bootstrap-sysroot.sh --with-chatcube: SQLite,
     # libsodium, Opus, and UltraNet's libraries). It switches on what it is
@@ -1166,6 +1165,15 @@ if(BUILD_ULTRAFEEDBACKADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedbackAdmin)
 endif()
 
+# ===== ULTRA OS NEWS ADMIN =====
+# Where the team writes the posts of ULTRA OS News (the desktop's widget):
+# through the UltraStore portal's /news/v1/admin/, signed in as UltraFeedback
+# Admin is. On UltraFeedback's core, so it is built where that is.
+option(BUILD_ULTRANEWSADMIN "Build the ULTRA OS News Admin application" ON)
+if(BUILD_ULTRANEWSADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraNewsAdmin)
+endif()
+
 # ===== ULTRAAUTHENTICATOR =====
 # TOTP/HOTP authenticator. The core (OTP engine, otpauth:// parser, encrypted
 # vault, account layer) needs only UltraCrypt and builds headless; the GUI is
@@ -1213,8 +1221,11 @@ endif()
 # is built. Natively always, not only with the demos: the WebAssembly build
 # runs on main alone, so this program is the one build of the web store's
 # pages a pull request makes - without it a change to the store's look
-# (StoreTheme.h) broke them unseen until main.
-if((BUILD_WASM_DEMOS AND EMSCRIPTEN AND ULTRACANVAS_WASM_DYNAMIC) OR (NOT EMSCRIPTEN AND TARGET UltraStoreCore))
+# (StoreTheme.h) broke them unseen until main. On the single-threaded
+# runtime alone: the store's pages are published to hosts that send no
+# cross-origin isolation headers, which the threaded one needs.
+if((BUILD_WASM_DEMOS AND EMSCRIPTEN AND ULTRACANVAS_WASM_DYNAMIC AND NOT ULTRACANVAS_WASM_THREADS)
+   OR (NOT EMSCRIPTEN AND TARGET UltraStoreCore))
     add_subdirectory(Apps/UltraStore/web)
 endif()
 

@@ -37,7 +37,11 @@ project that is, in one place, what a store like Google Play is in two:
   `/feedback/` (*Feedback*);
 - the **operator's staff** - an operator is an account with a role
   (admin, reviewer, support, auditor) and a second factor, and the team's
-  desktop applications sign in here (*The operator's staff*).
+  desktop applications sign in here (*The operator's staff*);
+- **ULTRA OS News** - the project's own announcements (a release, an
+  update, a security notice, an event), written by the operator's staff and
+  read on the web, as an Atom feed and by the desktop's *ULTRA OS News*
+  widget (*ULTRA OS News*).
 
 It has replaced the store's small services - `Server/UltraStoreAccount`
 (removed from the repository 2026-12-02), `Server/UltraStoreMarket` and
@@ -64,7 +68,8 @@ sign-in for every service*, *Which account*); 0.18.0 is the feedback
 board (*Feedback*); 0.19.0 is the operator's staff - the roles, two-factor
 sign-in and the sign-in of the team's applications (*The operator's
 staff*); 0.20.0 publishes the pictures as WebP and AVIF at the sizes the
-pages show them, with a detail view (*The pictures*); *What comes next*
+pages show them, with a detail view (*The pictures*); 0.21.0 is ULTRA OS
+News, the posts the desktop's widget shows (*ULTRA OS News*); *What comes next*
 names the rest.
 
 ## Decisions
@@ -107,6 +112,7 @@ names the rest.
 | `/v1/operators/signin`, `…/signout`, `…/me` | the team's applications signing an operator in (*The operator's staff*) |
 | `/v1/…` | the JSON service (below) |
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
+| `/news/`, `/news/<slug>/`, `/news/feed.atom`, `/news/v1/posts` | ULTRA OS News: the posts, one post, the Atom feed and the JSON service the desktop's widget reads; `/operator/news/` where the staff write them (*ULTRA OS News*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -1378,6 +1384,86 @@ is its choice about mail.
 The admin site lists the items read-only and edits the products and the
 standard replies.
 
+## ULTRA OS News
+
+The project's own news - a release, an update, a security notice, an event,
+something from the community - in one place, where everybody reads it: the
+store's web pages (`/news/`, a post at `/news/<slug>/`), an Atom feed for
+any feed reader (`/news/feed.atom`), and the JSON service the desktop's
+**ULTRA OS News** widget reads (`Apps/UltraDesktop`, the widget board;
+`kUltraNewsUrl` in `UltraDesktopWidgetFeeds.h`). The posts are rows of the
+portal's database (`news/models.py`, `Post`), so they live in the same
+MySQL or PostgreSQL database as the store and are backed up with it.
+
+**Writing.** The operator's staff write on *ULTRA OS News* in the
+operator's pages (`/operator/news/`): a title, an address (made from the
+title when left empty, fixed once published), a category, a summary of one
+or two sentences - what the widget and the lists show - the post itself in
+plain text, and a *Read more at* link where the post should lead instead of
+its own page (a release's notes). *Save* keeps a draft; *Save and publish
+now* publishes; a *Published from* time to come schedules it - it appears by
+itself then, with nothing to run. *Off the lists from* ends a post that is
+over (a maintenance window, an event): it leaves the lists and the feed,
+and its page stays. *Pin* keeps a post first in every list while it is
+live; *Withdraw* makes a published post a draft again; *Delete* removes it.
+Every one of these is written to the audit log (`news.create`, `news.edit`,
+`news.publish`, `news.unpublish`, `news.pin`, `news.unpin`, `news.delete`).
+Writing is the role's `news.post` - an admin's and a reviewer's; support
+and an auditor read the list. A draft or a scheduled post can be read
+ahead at its address by the staff only.
+
+**Pictures.** Once a post is saved, its page in the operator's pages takes
+pictures (PNG, JPEG or WebP, at most `MAX_IMAGE_MB`), converted like the
+store's (`store/pictures.py`: a WebP master and WebP / AVIF variants under
+`media/news/`, the upload itself never published). One of them is the
+post's **cover**: on top of its page, beside it in the list, in the JSON
+service (`image`), in the Atom feed (an `enclosure` link) and beside a
+pinned post in the desktop's widget. Any of them stands in the text on a
+line of its own, the line its row shows:
+
+    ![The new desktop](picture:12)
+
+The page draws it there, wide, with the caption under it; a line naming a
+picture of another post draws nothing. Removing the cover leaves the post
+without one (`news.picture.add`, `news.picture.remove`, `news.cover` in the
+audit log).
+
+**Reading.**
+
+| | |
+|---|---|
+| `GET /news/v1/posts` | the live posts, pinned first, then the newest: `?category=` (`announcement`, `release`, `update`, `security`, `event`, `community`), `limit=` (20, at most 50) → `{title, link, updated, posts: [{id, slug, title, summary, category, category_name, pinned, published, expires, updated, url, link, image}]}`; times in UTC (`2026-12-16T10:00:00Z`), `link` where *Read more* leads (the post's `url` when it names none); `image` the cover, `{id, caption, width, height, url, thumb, small, markup}` (`url` the largest WebP, `thumb` 320 px wide, `small` 144 px), or null. 400 for an unknown category |
+| `GET /news/v1/categories` | `[{id, name}]` |
+| `GET /news/feed.atom` | the same posts as Atom, each with its `<category>` |
+
+Both answers carry an `ETag` and `Cache-Control: public, max-age=300` and
+answer `304` to `If-None-Match`: every desktop asks every half hour, and
+most of the time nothing has changed. The tag changes with any edit and
+every minute, so a scheduled post or an ended one shows within the minute
+the time comes. The published posts are in `/sitemap.xml`.
+
+**The desktop editor.** *ULTRA OS News Admin* (`Apps/UltraNewsAdmin`)
+writes the same posts from the desktop. It signs in like the team's other
+applications (`POST /v1/operators/signin`, *The operator's staff*) and
+sends the bearer to the service under `/news/v1/admin/`, which checks the
+same `news.post` permission and writes the same audit log:
+
+| | |
+|---|---|
+| `GET /news/v1/admin/me` | the operator, and `may_write` |
+| `GET /news/v1/admin/posts` | every post, drafts too: `?state=` (`draft`, `scheduled`, `live`, `ended`), `category=`, `q=` |
+| `POST /news/v1/admin/posts` | a new post (`publish: true` publishes it at once) → 201 |
+| `GET`, `PUT`, `DELETE /news/v1/admin/posts/<id>` | one post: read, change, delete |
+| `POST /news/v1/admin/posts/<id>/publish`, `.../unpublish` | publish (now, or `{at}`), withdraw |
+| `POST /news/v1/admin/posts/<id>/pictures` | a picture: `multipart/form-data`, `image` and `caption` → 201, the picture |
+| `PUT`, `DELETE /news/v1/admin/pictures/<id>` | a picture's `{caption}`; removed |
+
+A post comes with its `pictures` and its `cover` (an id, or null); `cover`
+in a `PUT` makes one of its pictures the cover, null none.
+
+A field the form refuses answers 400 `invalid` with the reason; a
+signed-out bearer 401, a role without `news.post` 403.
+
 ## The operator's staff
 
 An operator is a portal account with `is_staff` - the account a person
@@ -1392,7 +1478,7 @@ operator with none named is an admin, which every operator was before):
 | Role | May |
 |---|---|
 | `admin` | everything |
-| `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback |
+| `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback, write ULTRA OS News |
 | `support` | handle the reports, suspend and reinstate an app, answer the feedback |
 | `auditor` | read everything, change nothing |
 
@@ -1587,14 +1673,16 @@ ultrastore_portal/
     payouts.py     what a publisher is owed, the payouts, marking one paid
     licence.py     the ULIC1 token
     skrill.py      Quick Checkout's form and signature, the refund and recurring API
+  news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
+                   the Atom feed, the ETag, publish and withdraw - audited)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
-  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, forms.py,
+  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, news.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in)
+                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)

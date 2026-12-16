@@ -8,7 +8,8 @@
 // weather codes' pictures, and the widget settings across a save; Open-Meteo's
 // air quality answer (both indexes, the pollutants, UV and pollen, a place
 // with no pollen forecast) and the bands they fall in; the system monitor's
-// readings from this machine.
+// readings from this machine; ULTRA OS News as the store's server sends it.
+// Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
 // Version: 1.1.0 - air quality, the system monitor
 // Version: 1.0.0
 // Last Modified: 2026-12-04
@@ -260,6 +261,45 @@ void TestNews() {
     Check(!ParseNewsFeed("<html><body><p>Just a page</p></body></html>").ok, "a web page is not a feed");
 }
 
+void TestUltraNews() {
+    std::cout << "ULTRA OS News\n";
+    // What Server/UltraStorePortal answers at news/v1/posts.
+    const std::string json = R"({"title": "ULTRA OS News", "link": "https://store.ultraos.eu/news/",
+        "updated": "2026-12-16T10:00:00Z", "posts": [
+        {"id": 3, "slug": "security-notice", "title": "Security notice", "summary": "Update now.",
+         "category": "security", "category_name": "Security", "pinned": true,
+         "published": "2026-12-06T08:00:00Z", "url": "https://store.ultraos.eu/news/security-notice/",
+         "link": "https://store.ultraos.eu/news/security-notice/",
+         "image": {"id": 9, "url": "https://store.ultraos.eu/media/news/a.webp", "thumb": "https://store.ultraos.eu/media/news/a-320.webp",
+                   "small": "https://store.ultraos.eu/media/news/a-144.webp"}},
+        {"id": 5, "title": "ULTRA OS 1.2 \u00e8 uscito", "summary": "", "category": "release",
+         "category_name": "Release", "pinned": false, "published": "2026-12-16T09:00:00Z",
+         "url": "https://store.ultraos.eu/news/1-2/", "link": "https://ultraos.eu/releases/1.2"},
+        {"id": 6, "title": "", "summary": "no title: left out"},
+        {"id": 7, "title": "Only an address", "url": "https://store.ultraos.eu/news/only/"}]})";
+    const NewsFeed feed = ParseUltraNews(json);
+    Check(feed.ok && feed.title == "ULTRA OS News" && feed.link == "https://store.ultraos.eu/news/", "the feed is read");
+    Check(feed.items.size() == 3, "a post without a title is left out");
+    Check(feed.items.size() == 3 && feed.items[0].pinned && feed.items[0].category == "security" &&
+                  feed.items[0].categoryName == "Security" && feed.items[0].summary == "Update now.",
+          "a pinned security notice");
+    Check(feed.items.size() == 3 && feed.items[1].link == "https://ultraos.eu/releases/1.2" && !feed.items[1].pinned &&
+                  feed.items[1].title == "ULTRA OS 1.2 \xC3\xA8 uscito",
+          "the read-more link, a title in UTF-8");
+    Check(feed.items.size() == 3 && feed.items[2].link == "https://store.ultraos.eu/news/only/",
+          "no link: the post's own page");
+    Check(feed.items.size() == 3 && feed.items[0].image == "https://store.ultraos.eu/media/news/a-144.webp" &&
+                  feed.items[1].image.empty() && feed.items[0].imageBytes.empty(),
+          "a cover's small file; none fetched by the parse");
+    Check(ParseUltraNews(json, 1).items.size() == 1, "at most maxItems");
+    Check(ParseUltraNews(R"({"title": "ULTRA OS News", "posts": []})").ok, "no posts yet is no error");
+    const NewsFeed refused = ParseUltraNews(R"({"error": "no_such_category", "error_description": "The categories are ..."})");
+    Check(!refused.ok && refused.error == "The categories are ...", "the server's refusal");
+    Check(!ParseUltraNews("<html>Bad gateway</html>").ok, "a web page is no answer");
+    Check(NewsDay("2026-12-16T09:00:00Z") == "2026-12-16" && NewsDay("yesterday") == "yesterday", "a post's day");
+    Check(std::string(kUltraNewsUrl) == "https://store.ultraos.eu/news/v1/posts", "the server's address");
+}
+
 void TestStocks() {
     std::cout << "Share prices\n";
     const std::string chart = R"({"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL",
@@ -311,7 +351,8 @@ void TestSettings() {
     std::cout << "Widget settings\n";
     DesktopSettings fresh;
     Check(!fresh.widgets.HasPlace() && fresh.widgets.weatherOnBar, "no place at first, the weather on the bar");
-    Check(fresh.widgets.board.size() == 4, "a first board of four cards");
+    Check(fresh.widgets.board.size() == 5 && fresh.widgets.board[4].kind == "ultranews",
+          "a first board of five cards, ULTRA OS News last");
 
     DesktopSettings settings;
     settings.widgets.placeName = "Berlin, Land Berlin, Germany";
@@ -333,6 +374,7 @@ void TestSettings() {
     moved.height = 360;
     settings.widgets.AddWidget("air");
     settings.widgets.AddWidget("system");
+    settings.widgets.AddWidget("ultranews");
     const std::string removed = settings.widgets.AddWidget("clock").id;
     settings.widgets.RemoveWidget(removed);
 
@@ -344,17 +386,19 @@ void TestSettings() {
     Check(w.units == "imperial" && w.refreshMinutes == 45 && w.boardVisible && !w.weatherOnBar, "units, refresh, flags");
     Check(w.stocksSource == "finnhub" && w.stocksKeyStamp == 3, "the stocks source and the key's stamp");
     Check(loaded.ToJson().find("finnhubKey") == std::string::npos, "no key in the file");
-    Check(w.board.size() == 5 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
+    Check(w.board.size() == 6 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
                   w.board[1].symbols == std::vector<std::string>({"AAPL", "SAP.DE"}) && w.board[2].kind == "weather" &&
                   w.board[3].kind == "air" && w.board[4].kind == "system",
           "the cards, in order, air quality and the system monitor among them");
-    Check(w.board.size() == 5 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
+    Check(w.board.size() == 6 && w.board[5].kind == "ultranews" && w.board[5].feed.empty(),
+          "ULTRA OS News from the store's server");
+    Check(w.board.size() == 6 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
                   w.board[3].id != w.board[4].id,
           "the ids differ");
-    Check(w.board.size() == 5 && w.board[2].IsPlaced() && Near(w.board[2].x, 412.5) && Near(w.board[2].y, 96) &&
+    Check(w.board.size() == 6 && w.board[2].IsPlaced() && Near(w.board[2].x, 412.5) && Near(w.board[2].y, 96) &&
                   Near(w.board[2].width, 480) && Near(w.board[2].height, 360),
           "a card's place and size");
-    Check(w.board.size() == 5 && !w.board[0].IsPlaced() && w.board[0].width == 0 && w.board[0].height == 0,
+    Check(w.board.size() == 6 && !w.board[0].IsPlaced() && w.board[0].width == 0 && w.board[0].height == 0,
           "a card in the rows at its standard size");
 
     DesktopSettings odd;
@@ -416,6 +460,7 @@ int main() {
     TestWeather();
     TestAddresses();
     TestNews();
+    TestUltraNews();
     TestStocks();
     TestAirQuality();
     TestSystemReading();

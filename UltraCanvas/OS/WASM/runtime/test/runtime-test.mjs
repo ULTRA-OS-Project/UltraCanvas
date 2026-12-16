@@ -16,7 +16,13 @@
 //      UltraPaint.html and ArtCreator.html load their side module and file
 //      package on the runtime from the site, and present a frame with a
 //      clean console. What each sent of its own is listed, apart from the
-//      runtime a visitor with the extension already has.
+//      runtime a visitor with the extension already has. UltraPaint saves
+//      a new picture: a PNG on the threaded runtime, which libvips writes
+//      on its worker threads, its own .ucd on the single-threaded one.
+//
+// A threaded build (the pages' data-runtime-threads="1", the runtime with
+// libvips) is served with the cross-origin isolation headers it needs, and
+// one page without them, which says so.
 //
 //   node runtime-test.mjs <build dir of UltraCanvas/OS/WASM/runtime>
 //
@@ -30,6 +36,7 @@
 //   UCR_PLAYWRIGHT  the playwright package when not resolvable from here
 //   UCR_TIMEOUT     ms to wait for the app to start (default 120000)
 //
+// Version: 0.3.0 - the threaded runtime: served isolated, and UltraPaint saves a PNG through libvips
 // Version: 0.2.0 - 4: UltraPaint and ArtCreator on the runtime
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -50,12 +57,21 @@ const startTimeout = Number(process.env.UCR_TIMEOUT || 120000);
 fs.mkdirSync(out, { recursive: true });
 const { chromium } = await import(process.env.UCR_PLAYWRIGHT || 'playwright');
 
+// The pages say whether their apps are built for the threaded runtime.
+const threaded = /data-runtime-threads="1"/.test(fs.readFileSync(path.join(site, 'index.html'), 'utf8'));
+console.log(`     ${threaded ? 'the threaded runtime, with libvips: served cross-origin isolated'
+                             : 'the single-threaded runtime'}`);
+
 // ===== A static server that counts what it sends =====
+// A threaded build's pages need cross-origin isolation, which these two
+// headers give - except for a request with ?plain, a host without them.
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm',
                 '.data': 'application/octet-stream', '.json': 'application/json' };
+const isolation = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
 let served = [];
 const server = http.createServer((req, res) => {
-    const file = path.join(site, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    const url = new URL(req.url, 'http://x');
+    const file = path.join(site, decodeURIComponent(url.pathname));
     if (!file.startsWith(site) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404);
         res.end();
@@ -63,7 +79,8 @@ const server = http.createServer((req, res) => {
     }
     const body = fs.readFileSync(file);
     served.push({ path: path.relative(site, file), bytes: body.length });
-    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream',
+                         ...(threaded && !url.searchParams.has('plain') ? isolation : {}) });
     res.end(body);
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -153,6 +170,19 @@ if (process.env.UCR_CHROME) launch.executablePath = process.env.UCR_CHROME;
     for (const r of served) console.log(`       ${r.path.padEnd(34)} ${kib(r.bytes)}`);
 }
 
+// ===== 1b. The threaded runtime, on a page that is not isolated =====
+if (threaded) {
+    const browser = await chromium.launch(launch);
+    const page = await browser.newPage();
+    const log = watch(page, '1b-not-isolated');
+    await page.goto(base + 'index.html?plain');
+    const s = await waitState(page);
+    check(s.state === 'failed' && /cross-origin-isolated/.test(s.status),
+          `threaded, a page without the isolation headers: it says what it needs (${s.status})`);
+    log.done();
+    await browser.close();
+}
+
 // ===== 2. No extension, no runtime on the site =====
 {
     const browser = await chromium.launch(launch);
@@ -196,6 +226,34 @@ if (process.env.UCR_CHROME) launch.executablePath = process.env.UCR_CHROME;
     fs.rmSync(profile, { recursive: true, force: true });
 }
 
+// UltraPaint: a new picture, a stroke on it, and Save, which asks the name
+// (the browser's prompt) and downloads the file. The runtime decides the
+// type proposed: PNG where libvips writes it (the threaded runtime), the
+// picture's own .ucd where nothing else is written.
+async function savePicture(page, name) {
+    await page.mouse.click(513, 404);   // the start page: New image
+    await page.waitForTimeout(1500);
+    await page.mouse.click(762, 460);   // the new image's size: OK
+    await page.waitForTimeout(1500);
+    await page.mouse.move(400, 300);
+    await page.mouse.down();
+    await page.mouse.move(600, 450, { steps: 10 });
+    await page.mouse.up();
+    let proposed = '';
+    page.once('dialog', async (d) => { proposed = d.defaultValue(); await d.accept(d.defaultValue()); });
+    const download = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
+    await page.keyboard.press('Control+s');
+    const file = await download;
+    const bytes = file ? fs.readFileSync(await file.path()) : Buffer.alloc(0);
+    const wanted = threaded ? { name: 'untitled.png', magic: '89504e47' } : { name: 'untitled.ucd' };
+    check(proposed === wanted.name, `UltraPaint: Save proposes ${wanted.name} (${proposed || 'no prompt'})`);
+    check(file && file.suggestedFilename() === wanted.name && bytes.length > 0
+              && (!wanted.magic || bytes.subarray(0, 4).toString('hex') === wanted.magic),
+          `UltraPaint: the picture downloads as ${wanted.name}` + (threaded ? ', a PNG libvips wrote' : '')
+          + ` (${file ? `${file.suggestedFilename()}, ${bytes.length} bytes` : 'no download'})`);
+    await page.screenshot({ path: path.join(out, name + '-saved.png') });
+}
+
 // ===== 4. The applications on the runtime =====
 for (const app of ['UltraPaint', 'ArtCreator']) {
     if (!fs.existsSync(path.join(site, app + '.html'))) {
@@ -213,6 +271,7 @@ for (const app of ['UltraPaint', 'ArtCreator']) {
     check(await log.waitFor('first frame presented', startTimeout), `${app}: the window presented a frame`);
     await page.waitForTimeout(3000);   // the panels' icons, the status bar
     await page.screenshot({ path: path.join(out, name + '.png') });
+    if (app === 'UltraPaint') await savePicture(page, name);
     log.done();
     await browser.close();
     const own = served.filter((r) => !r.path.startsWith('runtime'));

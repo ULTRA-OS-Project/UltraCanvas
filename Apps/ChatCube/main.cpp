@@ -12,6 +12,7 @@
 //   ChatCube --debug             and say what the networks do, on stderr
 //   ChatCube --log <file>        the same, appended to a file
 //   ChatCube --minimized         start in the background, the window minimized
+//   ChatCube --relay <url>       use that relay from now on (as Settings > Networks > Relay)
 //                                (what UltraDesktop's "start with the desktop" asks)
 //   ChatCube --version / --help
 //
@@ -26,6 +27,7 @@
 // has launched; the providers linked in, one copy kept by the system.
 // Packaging: Apps/ChatCube/ios/README.md.
 //
+// Version: 0.2.5 - --relay <url>: the relay to use, kept as the Settings window keeps it
 // Version: 0.2.4 - iOS / iPadOS: ultracanvas_app_main, the providers linked in, no single-instance lock
 // Version: 0.2.3 - Android: ultracanvas_app_main, the providers linked in, no single-instance lock
 // Version: 0.2.2 - provider modules on demand: ChatCube Direct and the networks in use at start
@@ -41,7 +43,7 @@
 // Version: 0.1.2 - --dark
 // Version: 0.1.1 - --debug and --log
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ui/ChatCubeSettings.h"
@@ -209,10 +211,13 @@ bool MakePreview(const std::string& path, const std::string& mimeType, int maxSi
 
 void PrintUsage(const char* program) {
     std::printf("ChatCube %s - the ULTRA OS messenger\n\n"
-                "Usage: %s [--dark] [--minimized] [--debug | --log <file>] [--version | --help]\n\n"
+                "Usage: %s [--dark] [--minimized] [--relay <url>] [--debug | --log <file>]\n"
+                "       [--version | --help]\n\n"
                 "  --dark                the dark look (otherwise the one chosen in Settings)\n"
                 "  --minimized           start with the window minimized: messages arrive in\n"
                 "                        the background (a desktop starting it with itself)\n"
+                "  --relay <url>         use this relay from now on, as Settings > Networks >\n"
+                "                        Relay would (a test's own relay, a private one)\n"
                 "  --debug               say what the networks do (sign-ins, TDLib's answers,\n"
                 "                        the relay) on stderr; Telegram's own log goes to\n"
                 "                        telegram/tdlib.log in the data folder either way\n"
@@ -235,6 +240,7 @@ int main(int argc, char** argv) {
 #endif
     bool dark = false;
     bool minimized = false;
+    std::string relay;
     for (int i = 1; i < argc; ++i) {
         // Windows starts ChatCube with it for a click on one of its toasts
         // (ChatCubeAlerts: RegisterNotificationActivator) - not an option.
@@ -253,6 +259,14 @@ int main(int argc, char** argv) {
         }
         if (std::strcmp(argv[i], "--minimized") == 0) {
             minimized = true;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--relay") == 0) {
+            if (i + 1 >= argc) {
+                std::fprintf(stderr, "ChatCube: --relay needs a relay's address\n");
+                return EXIT_FAILURE;
+            }
+            relay = argv[++i];
             continue;
         }
         if (std::strcmp(argv[i], "--debug") == 0) {
@@ -295,6 +309,12 @@ int main(int argc, char** argv) {
     // System - and --dark over it.
     ChatCube::Settings settings;
     settings.Load();
+    // --relay: kept as the Settings window keeps it, before the window signs
+    // in. (The emulator test points the phone at a relay on its host.)
+    if (!relay.empty() && relay != settings.relayServer) {
+        settings.relayServer = relay;
+        settings.Save();
+    }
     ChatCube::SetLookChoice(settings.look);
     if (dark) ChatCube::ForceDarkLook();
     app.SetDefaultWindowIcon(UltraCanvas::NormalizePath(UltraCanvas::GetResourcesDir() + "media/appicon/ChatCube.png"));

@@ -1,5 +1,9 @@
 // VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
 // libarchive-based provider implementation
+// Version: 1.9.3 - an entry whose data cannot be passed over (archive_read_data_skip fails)
+//                  ends the walk everywhere, as one whose data does not read already did:
+//                  the listing keeps what it has and GetLastError says it ends early, ReadFile / ExtractFile / ExtractAll and
+//                  the rewrite of an archive answer ReadError
 // Version: 1.9.2 - Test answers ArchiveCorrupt for an entry whose data does not read
 //                  (it answered Ok), and ExtractAll ReadError; both stop there instead of
 //                  asking libarchive for the next entry, which crashed in its CAB reader
@@ -34,7 +38,7 @@
 //                  file's own time / permissions / owner, symbolic links stored
 //                  as links, exclusions; files are streamed instead of read whole
 // Version: 1.3.1
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-12
 // Author: ULTRA OS Framework
 
 #include "VirtualFSLibArchiveProvider.h"
@@ -309,6 +313,15 @@ std::string ErrorText(struct archive* a, const char* otherwise = "The archive co
 // only EOF and the errors end the walk.
 bool NextHeader(struct archive* a, struct archive_entry** entry) {
     const int r = archive_read_next_header(a, entry);
+    return r == ARCHIVE_OK || r == ARCHIVE_WARN;
+}
+
+// Passes over the current entry's data. False when that failed: the entry
+// could not be read to its end, so where the next one starts is not known -
+// and libarchive's readers are not safe to ask for it (see Test). The caller
+// ends its walk.
+bool SkipEntryData(struct archive* a) {
+    const int r = archive_read_data_skip(a);
     return r == ARCHIVE_OK || r == ARCHIVE_WARN;
 }
 
@@ -663,13 +676,22 @@ void VirtualFSLibArchiveProvider::BuildEntryCache() {
         }
     } handleGuard{pImpl.get()};
     
+    // A damaged entry ends the listing: what was listed stays, the archive
+    // is open, and GetLastError says that the listing is not all of it.
+    const auto passOver = [&] {
+        if (SkipEntryData(pImpl->readArchive)) return true;
+        pImpl->lastError = "The archive is damaged; its listing ends early: " +
+                           ErrorText(pImpl->readArchive);
+        return false;
+    };
+
     struct archive_entry* entry;
     while (NextHeader(pImpl->readArchive, &entry)) {
         VirtualFSEntry vfsEntry = ConvertArchiveEntry(entry);
 
         std::string normalizedPath = NormalizeInternalPath(vfsEntry.path);
         if (normalizedPath.empty()) {
-            archive_read_data_skip(pImpl->readArchive);
+            if (!passOver()) break;
             continue;
         }
         vfsEntry.path = normalizedPath;
@@ -692,7 +714,7 @@ void VirtualFSLibArchiveProvider::BuildEntryCache() {
 
         EnsureParentDirectories(normalizedPath);
 
-        archive_read_data_skip(pImpl->readArchive);
+        if (!passOver()) break;
     }
 
     pImpl->cacheValid = true;
@@ -1022,7 +1044,11 @@ VirtualFSResult VirtualFSLibArchiveProvider::ReadFile(
             break;
         }
         
-        archive_read_data_skip(a);
+        if (!SkipEntryData(a)) {
+            pImpl->lastError = ErrorText(a, ("Failed to read past " + entryPath).c_str());
+            result = VirtualFSResult::ReadError;
+            break;
+        }
     }
     
     archive_read_free(a);
@@ -1114,7 +1140,11 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractFile(
     VirtualFSResult result = VirtualFSResult::NotFound;
     while (NextHeader(a, &entry)) {
         if (NormalizeInternalPath(EntryPathUtf8(a, entry)) != normalizedPath) {
-            archive_read_data_skip(a);
+            if (!SkipEntryData(a)) {
+                pImpl->lastError = ErrorText(a, "Failed to read the archive");
+                result = VirtualFSResult::ReadError;
+                break;
+            }
             continue;
         }
         // The entry's bytes under the caller's name - never a link: a hard
@@ -1237,14 +1267,22 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractAll(
         }
         
         std::string relative;
+        // An entry passed over - refused, failed or declined - still has
+        // to be read past; where that fails, the extraction ends.
+        const auto skipEntry = [&] {
+            if (SkipEntryData(a)) return true;
+            pImpl->lastError = ErrorText(a, ("Failed to read past " + currentPath).c_str());
+            result = VirtualFSResult::ReadError;
+            return false;
+        };
         const EntryPathVerdict verdict = SanitizeEntryPath(currentPath, relative);
         if (verdict == EntryPathVerdict::Empty) {   // "./": the destination itself
-            archive_read_data_skip(a);
+            if (!skipEntry()) break;
             continue;
         }
         if (verdict == EntryPathVerdict::Unsafe) {
             refused.push_back(currentPath);
-            archive_read_data_skip(a);
+            if (!skipEntry()) break;
             continue;
         }
         // A hard link names another entry of the archive: it lives under the
@@ -1255,7 +1293,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractAll(
             std::string relativeTarget;
             if (SanitizeEntryPath(linkTarget, relativeTarget) != EntryPathVerdict::Safe) {
                 refused.push_back(currentPath + " (hard link to " + linkTarget + ")");
-                archive_read_data_skip(a);
+                if (!skipEntry()) break;
                 continue;
             }
             SetEntryDiskHardlink(entry, dest + "/" + relativeTarget);
@@ -1279,7 +1317,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractAll(
                 std::string writeAs;
                 const VirtualFSExistingFileAction action = options.onExistingFile(existing, writeAs);
                 if (action == VirtualFSExistingFileAction::Skip) {
-                    archive_read_data_skip(a);
+                    if (!skipEntry()) break;
                     continue;
                 }
                 if (action == VirtualFSExistingFileAction::WriteAs && !writeAs.empty())
@@ -1302,7 +1340,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractAll(
             for (size_t at = why.find(prefix); at != std::string::npos; at = why.find(prefix, at))
                 why.erase(at, prefix.size());
             failed.push_back(currentPath + (why.empty() ? std::string() : ": " + why));
-            archive_read_data_skip(a);
+            if (!skipEntry()) break;
             continue;
         }
         if (r < ARCHIVE_WARN) {
@@ -1318,7 +1356,7 @@ VirtualFSResult VirtualFSLibArchiveProvider::ExtractAll(
         // failed; the walk goes on.
         if (r != ARCHIVE_OK && !linkTarget.empty()) {
             failed.push_back(currentPath + ": " + ErrorText(ext, "the hard link could not be made"));
-            archive_read_data_skip(a);
+            if (!skipEntry()) break;
             continue;
         }
         
@@ -1999,7 +2037,11 @@ VirtualFSResult VirtualFSLibArchiveProvider::DeleteEntriesGeneric(
         }
 
         if (PathMatchesAnyTarget(entryPath, targets)) {
-            archive_read_data_skip(in);
+            if (!SkipEntryData(in)) {
+                pImpl->lastError = ErrorText(in, ("Failed to read past " + entryPath).c_str());
+                result = VirtualFSResult::ReadError;
+                break;
+            }
             continue;
         }
 
@@ -2077,7 +2119,7 @@ bool VirtualFSLibArchiveProvider::Validate() {
     bool valid = true;
     
     while (NextHeader(a, &entry)) {
-        if (archive_read_data_skip(a) != ARCHIVE_OK) {
+        if (!SkipEntryData(a)) {
             valid = false;
             break;
         }

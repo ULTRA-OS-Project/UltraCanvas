@@ -1,5 +1,11 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.24 - onRowsChanged after the rows are set again (SetConversations, Upsert, Remove, the
+//                   filters)
+// Version: 0.2.23 - a chat's network as a mark at its avatar's lower left, while the list mixes networks,
+//                   and in its tooltip; a chat's draft ("Draft:" in red) in place of its last message
+// Version: 0.2.22 - the chats whose name or last message has the words typed (SetTextFilter); a bubble up to
+//                  four fifths of a narrow list (kNarrowList, a phone)
 // Version: 0.2.21 - a sender's avatar beside a group message from MessageListModel::senderPicture (the
 //                   picture they have now); ConversationListModel::PictureOfContact
 // Version: 0.2.20 - a muted conversation: a bell crossed out left of its count, the count and time in grey
@@ -40,7 +46,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -52,6 +58,7 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMapView.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraCanvasTextUtils.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -74,6 +81,7 @@ constexpr int   kRowPadH = 16;
 constexpr int   kBubblePadH = 12;
 constexpr int   kBubblePadV = 8;
 constexpr int   kBubbleMaxWidth = 480;
+constexpr int   kNarrowList = 520;        // narrower: a phone's chat, the bubbles wider
 constexpr int   kBubbleMinWidth = 90;
 constexpr float kBubbleRadius = 14.0f;
 constexpr float kBodyFont = 11.0f;
@@ -578,7 +586,9 @@ void MessageBubbleDelegate::SetViewWidth(int width) {
 }
 
 int MessageBubbleDelegate::BubbleMaxWidth() const {
-    return std::max(kBubbleMinWidth, std::min(kBubbleMaxWidth, viewWidth_ * 7 / 10));
+    // A phone's narrow list: four fifths of it, so a line holds a few words more.
+    const int share = viewWidth_ < kNarrowList ? viewWidth_ * 8 / 10 : viewWidth_ * 7 / 10;
+    return std::max(kBubbleMinWidth, std::min(kBubbleMaxWidth, share));
 }
 
 Size2Di MessageBubbleDelegate::PictureSize(const UltraIMMessage& message, bool showSender) const {
@@ -1387,27 +1397,51 @@ void ConversationListModel::Sort() {
         if (a.lastMessageTimeMs != b.lastMessageTimeMs) return a.lastMessageTimeMs > b.lastMessageTimeMs;
         return a.title < b.title;
     });
-    if (filter_.empty()) {
+    mixesNetworks_ = false;
+    for (const UltraIMConversation& c : all_) {
+        if (c.providerId != all_.front().providerId) {
+            mixesNetworks_ = true;
+            break;
+        }
+    }
+    if (filter_.empty() && textFilter_.empty()) {
         list_ = all_;
         return;
     }
     list_.clear();
     for (const UltraIMConversation& c : all_) {
-        if (filter_.count(c.providerId) > 0) list_.push_back(c);
+        if (!filter_.empty() && filter_.count(c.providerId) == 0) continue;
+        if (!textFilter_.empty() && ToLowerCase(c.title).find(textFilter_) == std::string::npos &&
+            ToLowerCase(c.lastMessageSnippet).find(textFilter_) == std::string::npos)
+            continue;
+        list_.push_back(c);
     }
+}
+
+void ConversationListModel::RowsChanged() {
+    NotifyDataChanged();
+    if (onRowsChanged) onRowsChanged();
+}
+
+void ConversationListModel::SetTextFilter(const std::string& text) {
+    const std::string lower = ToLowerCase(text);
+    if (lower == textFilter_) return;
+    textFilter_ = lower;
+    Sort();
+    RowsChanged();
 }
 
 void ConversationListModel::SetProviderFilter(std::set<std::string> providers) {
     if (providers == filter_) return;
     filter_ = std::move(providers);
     Sort();
-    NotifyDataChanged();
+    RowsChanged();
 }
 
 void ConversationListModel::SetConversations(std::vector<UltraIMConversation> conversations) {
     all_ = std::move(conversations);
     Sort();
-    NotifyDataChanged();
+    RowsChanged();
 }
 
 int ConversationListModel::Upsert(const UltraIMConversation& conversation) {
@@ -1422,7 +1456,7 @@ int ConversationListModel::Upsert(const UltraIMConversation& conversation) {
         all_.push_back(conversation);
     }
     Sort();
-    NotifyDataChanged();
+    RowsChanged();
     return FindRow(conversation.conversationId);
 }
 
@@ -1444,7 +1478,7 @@ bool ConversationListModel::Remove(const std::string& conversationId) {
     if (known == all_.end()) return false;
     all_.erase(known);
     Sort();
-    NotifyDataChanged();
+    RowsChanged();
     return true;
 }
 
@@ -1475,6 +1509,29 @@ std::string ConversationListModel::TypingText(const std::string& conversationId)
     return it == typing_.end() ? std::string() : it->second;
 }
 
+void ConversationListModel::SetDraft(const std::string& conversationId, const std::string& text) {
+    const std::string before = DraftText(conversationId);
+    if (text == before) return;
+    if (text.empty()) drafts_.erase(conversationId);
+    else drafts_[conversationId] = text;
+    NotifyDataChanged();
+}
+
+std::string ConversationListModel::DraftText(const std::string& conversationId) const {
+    auto it = drafts_.find(conversationId);
+    return it == drafts_.end() ? std::string() : it->second;
+}
+
+void ConversationListModel::SetNetworkMarks(std::map<std::string, NetworkMark> marks) {
+    marks_ = std::move(marks);
+    NotifyDataChanged();
+}
+
+const ConversationListModel::NetworkMark* ConversationListModel::MarkOf(const std::string& providerId) const {
+    auto it = marks_.find(providerId);
+    return it == marks_.end() ? nullptr : &it->second;
+}
+
 int ConversationListModel::FindRow(const std::string& conversationId) const {
     for (size_t i = 0; i < list_.size(); ++i) {
         if (list_[i].conversationId == conversationId) return static_cast<int>(i);
@@ -1493,9 +1550,14 @@ ListDataValue ConversationListModel::GetData(const ListIndex& index, ListDataRol
     if (index.row < 0 || index.row >= GetRowCount()) return ListDataValue();
     const UltraIMConversation& c = list_[static_cast<size_t>(index.row)];
     if (role == ListDataRole::DisplayRole) return c.title;
-    if (role == ListDataRole::ToolTipRole)
-        return c.isGroup ? c.title + "\n" + TrN("{n} member", "{n} members", MemberCount(c))
-                         : c.title + "\n" + GroupUserId(c.directContactId);
+    if (role == ListDataRole::ToolTipRole) {
+        std::string tip = c.isGroup ? c.title + "\n" + TrN("{n} member", "{n} members", MemberCount(c))
+                                    : c.title + "\n" + GroupUserId(c.directContactId);
+        // Which network it is on, when the list holds more than one.
+        const NetworkMark* mark = mixesNetworks_ ? MarkOf(c.providerId) : nullptr;
+        if (mark && !mark->name.empty()) tip += "\n" + mark->name;
+        return tip;
+    }
     return ListDataValue();
 }
 
@@ -1528,6 +1590,9 @@ void ConversationDelegate::RenderItem(IRenderContext* ctx, const IListModel* mod
                 c.avatarPath, look);
     if (!c.isGroup && c.presence != UltraIMPresence::Unknown)
         PaintPresence(ctx, avatar, kAvatarRadius, PresenceColor(c.presence, look), surface);
+    // Its network, at the other corner, when the list mixes networks.
+    if (const ConversationListModel::NetworkMark* mark = list->MixesNetworks() ? list->MarkOf(c.providerId) : nullptr)
+        PaintNetworkMark(ctx, avatar, kAvatarRadius, mark->icon, mark->mask, look, surface);
 
     const double textX = avatar.x + kAvatarRadius + 12;
     const double rightEdge = inset.x + inset.width - 10;
@@ -1595,11 +1660,23 @@ void ConversationDelegate::RenderItem(IRenderContext* ctx, const IListModel* mod
     if (c.isEncrypted && c.lastMessageSnippet.empty()) snippet = Tr("End-to-end encrypted");
     // Someone typing there: that, in the accent, instead of the last message.
     const std::string typing = list->TypingText(c.conversationId);
+    double snippetX = textX;
     if (!typing.empty()) {
         snippet = typing;
         ctx->SetTextPaint(look.accent);
+    } else if (std::string draft = list->DraftText(c.conversationId); !draft.empty()) {
+        // Words left unsent there: "Draft:" in red, then their first line.
+        const std::string label = Tr("Draft:");
+        ctx->SetTextPaint(look.danger);
+        const int labelWidth = ctx->GetTextLineWidth(label);
+        ctx->DrawTextInRect(label, Rect2Dd(textX, topY + 22, labelWidth + 2, 18));
+        snippetX = textX + labelWidth + 5;
+        const size_t lineEnd = draft.find('\n');
+        if (lineEnd != std::string::npos) draft.erase(lineEnd);
+        snippet = draft;
+        ctx->SetTextPaint(look.inkMuted);
     }
-    ctx->DrawTextInRect(snippet, Rect2Dd(textX, topY + 22, rightEdge - textX - badgeWidth - 8, 18));
+    ctx->DrawTextInRect(snippet, Rect2Dd(snippetX, topY + 22, std::max(0.0, rightEdge - snippetX - badgeWidth - 8), 18));
 }
 
 } // namespace ChatCube

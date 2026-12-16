@@ -1,7 +1,9 @@
 // Plugins/Documents/eBook/EBookArchive.cpp
 // miniz-backed ZIP access and DEFLATE helpers.
+// Version: 1.1.1 - OpenFromMemory reads through UCZipReadMemory: miniz's own in-memory
+//                  callback adds an offset from a damaged directory to the buffer unchecked
 // Version: 1.1.0
-// Last Modified: 2026-10-06
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "EBookArchive.h"
@@ -13,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "../../../include/UltraCanvasPathUtf8.h"
+#include "../../../include/UltraCanvasZipMemoryRead.h"
 
 namespace UltraCanvas {
 
@@ -76,7 +79,11 @@ bool EBookArchive::OpenFromMemory(std::vector<uint8_t> data) {
 
     auto* archive = new mz_zip_archive();
     std::memset(archive, 0, sizeof(*archive));
-    if (!mz_zip_reader_init_mem(archive, buffer.data(), buffer.size(), 0)) {
+    // Read through UCZipReadMemory, not mz_zip_reader_init_mem: miniz's own
+    // callback adds an offset from a damaged directory to the buffer unchecked.
+    archive->m_pRead = UCZipReadMemory;
+    archive->m_pIO_opaque = &buffer;
+    if (!mz_zip_reader_init(archive, buffer.size(), 0)) {
         lastError = "Failed to read ZIP central directory";
         delete archive;
         buffer.clear();
