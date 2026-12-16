@@ -32,6 +32,20 @@ speed_t BaudConstant(int baud) {
         default:     return B115200;   // what every EZSP NCP ships with
     }
 }
+
+// Gives the stick back. TIOCEXCL belongs to the tty, not to this descriptor:
+// while anything else still holds the tty open (another program, the tests'
+// fake stick) it outlives close(), and on Linux every later open() by a user
+// without CAP_SYS_ADMIN fails with EBUSY - this backend's own next start
+// included. So the exclusive mode is cleared before the descriptor goes.
+void CloseExclusive(int& fd) {
+    if (fd < 0) return;
+#ifdef TIOCNXCL
+    ioctl(fd, TIOCNXCL);
+#endif
+    ::close(fd);
+    fd = -1;
+}
 #endif
 
 }  // namespace
@@ -69,7 +83,8 @@ bool Transport::Open(const TransportConfig& cfg) {
         return false;
     }
     // Exclusive, so the Z-Wave backend (which probes the same USB serial
-    // devices) cannot open this stick while it carries ASH.
+    // devices) cannot open this stick while it carries ASH. Every close below
+    // goes through CloseExclusive, which clears it again.
 #ifdef TIOCEXCL
     ioctl(fd, TIOCEXCL);
 #endif
@@ -77,8 +92,7 @@ bool Transport::Open(const TransportConfig& cfg) {
     termios tty{};
     if (tcgetattr(fd, &tty) != 0) {
         SetError(std::string("tcgetattr: ") + std::strerror(errno));
-        ::close(fd);
-        fd = -1;
+        CloseExclusive(fd);
         return false;
     }
 
@@ -103,8 +117,7 @@ bool Transport::Open(const TransportConfig& cfg) {
 
     if (tcsetattr(fd, TCSANOW, &tty) != 0) {
         SetError(std::string("tcsetattr: ") + std::strerror(errno));
-        ::close(fd);
-        fd = -1;
+        CloseExclusive(fd);
         return false;
     }
     tcflush(fd, TCIOFLUSH);
@@ -152,7 +165,7 @@ void Transport::Close() {
     running = false;
     if (receiveThread.joinable()) receiveThread.join();
 #ifndef _WIN32
-    if (fd >= 0) { ::close(fd); fd = -1; }
+    CloseExclusive(fd);
 #endif
     open = false;
     ackCondition.notify_all();
