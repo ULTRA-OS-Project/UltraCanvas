@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterSettingsPage.cpp
+// Version: 0.7.2 - a person at home reads "Home" as presence, not the standard set's Home page (de "Start")
 // Version: 0.7.1 - the latitude, longitude and port are read whole: "52.52x" or "8765abc" is refused, not
 //                  read as the number at its front
 // Version: 0.7.0 - who is home: a switch per person, and phones that report it (the presence hook)
@@ -433,7 +434,7 @@ void SettingsPage::PresenceChanged() {
         if (row == personRows.end()) continue;
         row->second.home->SetChecked(p.AtHome);
         const std::string since = SinceText(p.Since);
-        row->second.since->SetText(since.empty() ? (p.AtHome ? Tr("Home") : Tr("Away"))
+        row->second.since->SetText(since.empty() ? (p.AtHome ? TrC("presence", "Home") : Tr("Away"))
                                    : p.AtHome ? TrF("Home since {0}", since) : TrF("Away since {0}", since));
     }
     syncing = false;

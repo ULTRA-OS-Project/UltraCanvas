@@ -55,9 +55,10 @@
   "Battery": "Akku",
   "Biggest consumer": "Größter Verbraucher",
   "Blind": "Jalousie",
-  "blind|Close": "Schließen",
+  "blind action|Close": "Schließen",
+  "blind action|Open": "Öffnen",
   "blind|Closed": "Geschlossen",
-  "blind|Open": "Öffnen",
+  "blind|Open": "Offen",
   "blind|Position": "Stellung",
   "Brightness (%)": "Helligkeit (%)",
   "Brightness {0}": "Helligkeit {0}",
@@ -225,7 +226,10 @@
   "If it is broken or its battery is dead, put a new one in its place: it keeps this one's name, room, scenes and automations.": "Ist es defekt oder sein Akku leer, setzen Sie ein neues an seine Stelle: Es übernimmt Namen, Raum, Szenen und Automationen dieses Geräts.",
   "Import group addresses…": "Gruppenadressen importieren…",
   "Import KNX group addresses": "KNX-Gruppenadressen importieren",
-  "Imported KNX group addresses: {n} device": {"one": "KNX-Gruppenadressen importiert: {n} Gerät", "other": "KNX-Gruppenadressen importiert: {n} Geräte"},
+  "Imported KNX group addresses: {n} device": {
+    "one": "KNX-Gruppenadressen importiert: {n} Gerät",
+    "other": "KNX-Gruppenadressen importiert: {n} Geräte"
+  },
   "Inside": "Innen",
   "Its controls, history and details  ·  Back returns to {0}": "Steuerung, Verlauf und Details  ·  Zurück führt zu {0}",
   "Its {n} device stays, in no room.": {
@@ -341,6 +345,7 @@
   "Opened the home": "Zuhause geöffnet",
   "Other apps and hubs this device was shared with control it too. Remove one to take the device away from it.": "Andere Apps und Hubs, für die dieses Gerät freigegeben wurde, steuern es ebenfalls. Entfernen Sie eine, um ihr das Gerät zu entziehen.",
   "OwnTracks: HTTP mode, URL {0}, the person's name as user name and the token as password.": "OwnTracks: HTTP-Modus, URL {0}, der Name der Person als Benutzername und das Token als Passwort.",
+  "page|Home": "Zuhause",
   "Pairing found nothing": "Kopplung hat nichts gefunden",
   "Parameter {0}": "Parameter {0}",
   "Partly open": "Teilweise offen",
@@ -358,16 +363,17 @@
   "Power now": "Leistung jetzt",
   "Presence": "Anwesenheit",
   "Presence sensor": "Präsenzmelder",
+  "presence|Home": "Zu Hause",
   "RADIOS": "FUNKSTANDARDS",
   "Radios and devices": "Funkstandards und Geräte",
   "radio|On": "An",
   "Raised (1) or at rest (0)": "Ausgelöst (1) oder in Ruhe (0)",
-  "Read from the device": "Vom Gerät lesen",
-  "Read setting number": "Einstellung Nummer lesen",
   "Ran \"{0}\" ({n} action)": {
     "one": "„{0}\" ausgeführt ({n} Aktion)",
     "other": "„{0}\" ausgeführt ({n} Aktionen)"
   },
+  "Read from the device": "Vom Gerät lesen",
+  "Read setting number": "Einstellung Nummer lesen",
   "Reading": "Messwert",
   "Reading the settings…": "Einstellungen werden gelesen…",
   "Reading the settings… A battery device answers when it next wakes up.": "Einstellungen werden gelesen… Ein Akkugerät antwortet, sobald es das nächste Mal aufwacht.",
@@ -423,7 +429,10 @@
   "Setting": "Einstellung",
   "Settings the device keeps itself. Where it gives one no name, the device's manual says what its number does.": "Einstellungen, die das Gerät selbst speichert. Hat eine keinen Namen, steht in der Anleitung des Geräts, was ihre Nummer bewirkt.",
   "Shared with": "Freigegeben für",
-  "Shared with {n} other app": {"one": "Für {n} andere App freigegeben", "other": "Für {n} andere Apps freigegeben"},
+  "Shared with {n} other app": {
+    "one": "Für {n} andere App freigegeben",
+    "other": "Für {n} andere Apps freigegeben"
+  },
   "Simulate event": "Ereignis simulieren",
   "Simulate: bring back online": "Simulieren: wieder online bringen",
   "Simulate: take offline": "Simulieren: offline nehmen",
@@ -568,10 +577,6 @@
   "{0} · battery low": "{0} · Akku schwach",
   "{0} · set to {1}": "{0} · eingestellt auf {1}",
   "{0}: {1}, {2} metered": "{0}: {1}, {2} gemessen",
-  "{n} KNX device in the home": {"one": "{n} KNX-Gerät im Zuhause", "other": "{n} KNX-Geräte im Zuhause"},
-  "{n} link": {"one": "{n} Verbindung", "other": "{n} Verbindungen"},
-  "{n} measured": {"one": "{n} gemessen", "other": "{n} gemessen"},
-  "{n} setting": {"one": "{n} Einstellung", "other": "{n} Einstellungen"},
   "{n} action": {
     "one": "{n} Aktion",
     "other": "{n} Aktionen"
@@ -588,9 +593,21 @@
     "one": "{n} ruhende Steckdose wird nicht gezeigt.",
     "other": "{n} ruhende Steckdosen werden nicht gezeigt."
   },
+  "{n} KNX device in the home": {
+    "one": "{n} KNX-Gerät im Zuhause",
+    "other": "{n} KNX-Geräte im Zuhause"
+  },
+  "{n} link": {
+    "one": "{n} Verbindung",
+    "other": "{n} Verbindungen"
+  },
   "{n} lock": {
     "one": "{n} Schloss",
     "other": "{n} Schlösser"
+  },
+  "{n} measured": {
+    "one": "{n} gemessen",
+    "other": "{n} gemessen"
   },
   "{n} metered plug": {
     "one": "{n} Messsteckdose",
@@ -611,5 +628,9 @@
   "{n} scene": {
     "one": "{n} Szene",
     "other": "{n} Szenen"
+  },
+  "{n} setting": {
+    "one": "{n} Einstellung",
+    "other": "{n} Einstellungen"
   }
 }

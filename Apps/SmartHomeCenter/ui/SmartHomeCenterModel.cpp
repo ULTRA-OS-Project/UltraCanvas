@@ -1,4 +1,6 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterModel.cpp
+// Version: 0.5.1 - a smoke or CO sensor at rest reads "Clear" as a state (sensor), a lock's kind is "Door lock":
+//   the standard set's "Clear" and "Lock" are verbs (de "Leeren", "Sperren")
 // Version: 0.5.0 - ReadTypedNumber, for the fields a person types a number into
 // Version: 0.4.0 - a reading not reported yet shows "—" (thermostat, blind, climate sensor), and is left
 //                 out of the inside temperature
@@ -77,8 +79,8 @@ void BinaryWords(SmartHomeSensorType type, std::string& raised, std::string& res
         case SmartHomeSensorType::Occupancy: raised = Tr("Occupied"); rest = Tr("Empty"); break;
         case SmartHomeSensorType::Contact: raised = TrC("sensor", "Open"); rest = TrC("sensor", "Closed"); break;
         case SmartHomeSensorType::Water: raised = Tr("Leak detected"); rest = Tr("Dry"); break;
-        case SmartHomeSensorType::Smoke: raised = Tr("Smoke detected"); rest = Tr("Clear"); break;
-        case SmartHomeSensorType::CarbonMonoxide: raised = Tr("CO detected"); rest = Tr("Clear"); break;
+        case SmartHomeSensorType::Smoke: raised = Tr("Smoke detected"); rest = TrC("sensor", "Clear"); break;
+        case SmartHomeSensorType::CarbonMonoxide: raised = Tr("CO detected"); rest = TrC("sensor", "Clear"); break;
         default: raised = Tr("Triggered"); rest = Tr("Idle"); break;
     }
 }
@@ -154,7 +156,7 @@ std::string KindName(DeviceKind kind) {
         case DeviceKind::Light: return Tr("Light");
         case DeviceKind::Switch: return Tr("Switch");
         case DeviceKind::Thermostat: return Tr("Thermostat");
-        case DeviceKind::Lock: return Tr("Lock");
+        case DeviceKind::Lock: return Tr("Door lock");
         case DeviceKind::Blind: return Tr("Blind");
         case DeviceKind::ClimateSensor: return Tr("Climate sensor");
         case DeviceKind::BinarySensor: return Tr("Sensor");

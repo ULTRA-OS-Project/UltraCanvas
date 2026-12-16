@@ -1,4 +1,6 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterWindow.cpp
+// Version: 0.4.2 - the Home page is named by a text of its own (page): the standard set's "Home" is the home
+//   folder in several languages (ru "Домашняя папка", ar, cs, pl, th, uk, vi, zh-Hans)
 // Version: 0.4.1 - the window opens no larger than the screen it is on (it was 1360 x 860 on any screen,
 //                  the inspector past the edge of a 1280 x 800 one); the stats and the scene buttons
 //                  wrap where a line has no room for them
@@ -83,7 +85,7 @@ std::string Greeting() {
 // A page's name, as the navigation and the page's title show it.
 std::string PageName(Page page) {
     switch (page) {
-        case Page::Home: return Tr("Home");
+        case Page::Home: return TrC("page", "Home");
         case Page::Rooms: return Tr("Rooms");
         case Page::Devices: return Tr("Devices");
         case Page::Scenes: return Tr("Scenes");
@@ -94,7 +96,7 @@ std::string PageName(Page page) {
         case Page::Device: return Tr("Device");
         case Page::FirstRun: return Tr("Getting started");
     }
-    return Tr("Home");
+    return TrC("page", "Home");
 }
 
 // The demo panel's amber and the alarm banner's red, turned for a dark look.
