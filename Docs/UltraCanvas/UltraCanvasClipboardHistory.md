@@ -261,7 +261,8 @@ listView->tooltipProvider = [rows = rows.get()](int row, int) {
   end at 0.7 of the tile's height, centred upright and cut off at the right;
   a colour
   swatch, a code tile, a link tile, file sheets with a `+n` badge), the
-  title, a meta line (`DescribeClipboardEntry`: "Text", an image's
+  title (`ClipboardEntryDisplayTitle`: an image's is "Image" alone), a meta
+  line (`DescribeClipboardEntry`: "Text", an image's
   "Dimensions 1200 × 730 pixels · 147 KB"; the program an entry came from is
   not shown, though search still matches it) with the age ("5 min ago") at
   its right end, and Copy, Edit and Delete -

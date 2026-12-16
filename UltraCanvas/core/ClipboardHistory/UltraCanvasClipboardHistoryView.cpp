@@ -1,7 +1,8 @@
 // core/ClipboardHistory/UltraCanvasClipboardHistoryView.cpp
 // The list model and row painter for a clipboard history. See
 // include/UltraCanvasClipboardHistoryView.h.
-// Version: 1.7.0 - the meta line without the source program; an image's "Dimensions W × H pixels"
+// Version: 1.7.0 - the meta line without the source program; an image's "Dimensions W × H pixels",
+//                  its title "Image" alone
 // Version: 1.6.0 - the compact row's selection bar in the theme's accent
 // Version: 1.5.0 - the age at the right end of the meta line; a text's lines, characters and size
 //                  gone from it; the selected (and previewed) row's actions left of a cover (SetCoveredFrom)
@@ -334,11 +335,29 @@ std::string ClipboardEntryKindLabel(ClipboardEntryKind kind) {
     return Tr("Text");
 }
 
+// The title the history stores for an image: "Image", or "Image 1200 × 730".
+static bool IsStoredImageTitle(const std::string& title) {
+    if (title == "Image") return true;
+    const std::string times = " \xC3\x97 ";
+    if (title.rfind("Image ", 0) != 0) return false;
+    const size_t x = title.find(times, 6);
+    if (x == std::string::npos || x == 6 || x + times.size() == title.size()) return false;
+    auto digits = [&title](size_t from, size_t to) {
+        for (size_t i = from; i < to; ++i) {
+            if (!std::isdigit(static_cast<unsigned char>(title[i]))) return false;
+        }
+        return true;
+    };
+    return digits(6, x) && digits(x + times.size(), title.size());
+}
+
 std::string ClipboardEntryDisplayTitle(const ClipboardHistoryEntry& entry) {
-    // An image's title is stored as the English "Image"; copied files' as
-    // "a, b and 2 more" - both read again here, in the person's language,
-    // from the files the entry lists (its preview, one path a line).
-    if (entry.kind == ClipboardEntryKind::Image && entry.title == "Image") return Tr("Image");
+    // An image's title is stored as the English "Image 1200 × 730" (or
+    // "Image"); copied files' as "a, b and 2 more" - both read again here, in
+    // the person's language: an image as "Image" alone, the meta line under
+    // it gives its dimensions; files from the paths the entry lists (its
+    // preview, one path a line).
+    if (entry.kind == ClipboardEntryKind::Image && IsStoredImageTitle(entry.title)) return Tr("Image");
     if (entry.kind == ClipboardEntryKind::Files && entry.fileCount >= 1) {
         std::vector<std::string> names;
         size_t start = 0;
