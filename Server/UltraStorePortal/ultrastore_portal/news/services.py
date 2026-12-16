@@ -25,7 +25,7 @@ FEED_TITLE = "ULTRA OS News"
 MAX_LIMIT = 50
 
 
-def _iso(when) -> str:
+def iso(when) -> str:
     return when.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if when else ""
 
 
@@ -38,9 +38,9 @@ def card(post: Post) -> dict:
         "category": post.category,
         "category_name": post.get_category_display(),
         "pinned": post.pinned,
-        "published": _iso(post.published_at),
-        "expires": _iso(post.expires_at),
-        "updated": _iso(post.updated),
+        "published": iso(post.published_at),
+        "expires": iso(post.expires_at),
+        "updated": iso(post.updated),
         "url": settings.BASE_URL + post.get_absolute_url(),
         "link": post.read_more_url(),
     }
@@ -69,7 +69,7 @@ def feed(category: str = "", limit: int = 20) -> dict:
     return {
         "title": FEED_TITLE,
         "link": settings.BASE_URL + "/news/",
-        "updated": _iso(max((p.updated for p in posts), default=None)),
+        "updated": iso(max((p.updated for p in posts), default=None)),
         "posts": [card(p) for p in posts],
     }
 
@@ -77,7 +77,7 @@ def feed(category: str = "", limit: int = 20) -> dict:
 def atom(limit: int = 20) -> str:
     posts = live("", limit)
     base = settings.BASE_URL
-    updated = _iso(max((p.updated for p in posts), default=None)) or _iso(timezone.now())
+    updated = iso(max((p.updated for p in posts), default=None)) or iso(timezone.now())
     lines = ['<?xml version="1.0" encoding="utf-8"?>',
              '<feed xmlns="http://www.w3.org/2005/Atom">',
              f"<title>{escape(FEED_TITLE)}</title>",
@@ -90,8 +90,8 @@ def atom(limit: int = 20) -> str:
                   f"<title>{escape(post.title)}</title>",
                   f'<link rel="alternate" type="text/html" href="{escape(post.read_more_url())}"/>',
                   f"<id>{escape(base + post.get_absolute_url())}</id>",
-                  f"<published>{_iso(post.published_at)}</published>",
-                  f"<updated>{_iso(post.updated)}</updated>",
+                  f"<published>{iso(post.published_at)}</published>",
+                  f"<updated>{iso(post.updated)}</updated>",
                   f'<category term="{escape(post.category)}" label="{escape(post.get_category_display())}"/>',
                   f"<summary>{escape(post.summary)}</summary>",
                   f"<author><name>{escape(post.author_name or FEED_TITLE)}</name></author>",
@@ -123,7 +123,7 @@ def save(post: Post, actor) -> Post:
 def publish(post: Post, actor, when=None) -> None:
     post.published_at = when or timezone.now()
     post.save(update_fields=["published_at", "updated"])
-    audit(actor, "news.publish", "news", post.slug, at=_iso(post.published_at))
+    audit(actor, "news.publish", "news", post.slug, at=iso(post.published_at))
 
 
 def unpublish(post: Post, actor) -> None:

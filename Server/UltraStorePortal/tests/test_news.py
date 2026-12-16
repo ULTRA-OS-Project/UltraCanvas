@@ -5,6 +5,7 @@ reads; a draft, a scheduled post and an ended one stay off the lists."""
 from __future__ import annotations
 
 import datetime as dt
+import json
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -139,3 +140,76 @@ class NewsCase(TestCase):
         self.assertEqual(services.unique_slug("Older news"), "older-news")
         Post.objects.create(slug="older-news", title="x", summary="y")
         self.assertEqual(services.unique_slug("Older news"), "older-news-2")
+
+
+class NewsAdminServiceCase(TestCase):
+    """The team's JSON service, as ULTRA OS News Admin speaks it: an
+    operator signs in at /v1/operators/signin and sends the session as the
+    bearer."""
+
+    def setUp(self):
+        override = override_settings(BASE_URL=STORE, ACCOUNT_URL="")
+        override.enable()
+        self.addCleanup(override.disable)
+        cache.clear()
+        User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_role="reviewer")
+        User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_role="auditor")
+
+    def bearer(self, email: str) -> dict:
+        answer = self.client.post("/v1/operators/signin", json.dumps({"email": email, "password": PASSWORD}), content_type="application/json")
+        return {"HTTP_AUTHORIZATION": "Bearer " + answer.json()["token"]}
+
+    def call(self, method: str, path: str, who: dict, body=None):
+        send = getattr(self.client, method)
+        return send(path, json.dumps(body) if body is not None else None, content_type="application/json", **who) if method != "get" \
+            else send(path, **who)
+
+    def test_no_session_no_service(self):
+        self.assertEqual(self.client.get("/news/v1/admin/posts").status_code, 401)
+        self.assertEqual(self.client.get("/news/v1/admin/me", HTTP_AUTHORIZATION="Bearer nonsense").status_code, 401)
+
+    def test_write_schedule_publish_withdraw_delete(self):
+        rita = self.bearer("rita@example.org")
+        me = self.call("get", "/news/v1/admin/me", rita).json()
+        self.assertEqual((me["name"], me["role"], me["may_write"]), ("Rita", "reviewer", True))
+
+        made = self.call("post", "/news/v1/admin/posts", rita, {"title": "ULTRA OS 1.3", "summary": "Out today.", "body": "Lots.",
+                                                                  "category": "release"})
+        self.assertEqual(made.status_code, 201, made.content)
+        post = made.json()
+        self.assertEqual((post["slug"], post["state"], post["author"], post["body"]), ("ultra-os-13", "draft", "Rita", "Lots."))
+        self.assertEqual(self.client.get("/news/v1/posts").json()["posts"], [])
+
+        later = "2099-01-01T09:00:00Z"
+        changed = self.call("put", f"/news/v1/admin/posts/{post['id']}", rita, {"published_at": later, "pinned": True}).json()
+        self.assertEqual((changed["state"], changed["published"], changed["pinned"], changed["title"]), ("scheduled", later, True, "ULTRA OS 1.3"))
+
+        live = self.call("post", f"/news/v1/admin/posts/{post['id']}/publish", rita, {}).json()
+        self.assertEqual(live["state"], "live")
+        self.assertEqual([p["slug"] for p in self.client.get("/news/v1/posts").json()["posts"]], ["ultra-os-13"])
+
+        listed = self.call("get", "/news/v1/admin/posts?state=live", rita).json()
+        self.assertEqual(listed["total"], 1)
+        self.assertEqual(self.call("get", "/news/v1/admin/posts?q=nothing-like-this", rita).json()["total"], 0)
+
+        self.assertEqual(self.call("post", f"/news/v1/admin/posts/{post['id']}/unpublish", rita, {}).json()["state"], "draft")
+        self.assertEqual(self.call("delete", f"/news/v1/admin/posts/{post['id']}", rita).status_code, 200)
+        self.assertEqual(self.call("get", f"/news/v1/admin/posts/{post['id']}", rita).status_code, 404)
+        self.assertEqual(list(AuditEntry.objects.filter(target_kind="news").order_by("id").values_list("action", flat=True)),
+                         ["news.create", "news.edit", "news.publish", "news.unpublish", "news.delete"])
+
+    def test_publish_on_create_and_refusals(self):
+        rita = self.bearer("rita@example.org")
+        made = self.call("post", "/news/v1/admin/posts", rita, {"title": "Now", "summary": "S", "publish": True}).json()
+        self.assertEqual(made["state"], "live")
+        self.assertEqual(self.call("post", "/news/v1/admin/posts", rita, {"title": "No summary"}).status_code, 400)
+        bad = self.call("post", "/news/v1/admin/posts", rita, {"title": "T", "summary": "S", "published_at": "tomorrow"})
+        self.assertEqual((bad.status_code, bad.json()["error"]), (400, "bad_request"))
+        clash = self.call("post", "/news/v1/admin/posts", rita, {"title": "T", "summary": "S", "slug": "now"})
+        self.assertIn("Another post has this address", clash.json()["error_description"])
+
+        ada = self.bearer("ada@example.org")
+        self.assertFalse(self.call("get", "/news/v1/admin/me", ada).json()["may_write"])
+        self.assertEqual(self.call("get", "/news/v1/admin/posts", ada).json()["total"], 1)
+        self.assertEqual(self.call("post", "/news/v1/admin/posts", ada, {"title": "T", "summary": "S"}).status_code, 403)
+        self.assertEqual(self.call("delete", f"/news/v1/admin/posts/{made['id']}", ada).status_code, 403)

@@ -2,7 +2,8 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
-Version: 0.9.0 - ULTRA OS News: news/ (the pages, feed.atom, v1/posts, v1/categories), operator news/
+Version: 0.9.0 - ULTRA OS News: news/ (the pages, feed.atom, v1/posts, v1/categories, the team's v1/admin/),
+                 operator news/
 Version: 0.8.0 - the team's applications sign in: v1/operators/; the second factor: account signin/code/,
                  two-factor/; admin/login/ is the account's sign-in
 Version: 0.7.0 - the feedback board's JSON service: feedback/
@@ -322,6 +323,11 @@ news_patterns = ([
     path("feed.atom", news_api.atom, name="atom"),
     path("v1/posts", news_api.posts, name="posts"),
     path("v1/categories", news_api.categories, name="categories"),
+    path("v1/admin/me", news_api.route(GET=news_api.admin_me), name="admin_me"),
+    path("v1/admin/posts", news_api.route(GET=news_api.admin_posts, POST=news_api.admin_add), name="admin_posts"),
+    path("v1/admin/posts/<int:post_id>", news_api.route(GET=news_api.admin_get, PUT=news_api.admin_put, DELETE=news_api.admin_delete), name="admin_post"),
+    path("v1/admin/posts/<int:post_id>/publish", news_api.route(POST=news_api.admin_publish), name="admin_publish"),
+    path("v1/admin/posts/<int:post_id>/unpublish", news_api.route(POST=news_api.admin_unpublish), name="admin_unpublish"),
     path("<slug:slug>/", news.news_post, name="post"),
 ], "news")
 
