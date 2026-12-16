@@ -37,7 +37,6 @@
   "Anti-aliased edge": "ขอบลบรอยหยัก",
   "Arrow": "ลูกศร",
   "Auto Contrast": "ความเปรียบต่างอัตโนมัติ",
-  "Background:": "พื้นหลัง:",
   "Bicubic": "ไบคิวบิก",
   "Bilinear (soft)": "ไบลิเนียร์ (นุ่ม)",
   "Bitmap editor built on the UltraCanvas framework.": "โปรแกรมแก้ไขบิตแมปที่สร้างบนเฟรมเวิร์ก UltraCanvas",
@@ -196,7 +195,6 @@
   "Move Text": "ย้ายข้อความ",
   "Move: {0}, {1}": "ย้าย: {0}, {1}",
   "Multiply": "คูณ",
-  "Name:": "ชื่อ:",
   "Nearest (hard pixels)": "เพื่อนบ้านใกล้สุด (พิกเซลคม)",
   "New Image": "รูปภาพใหม่",
   "New image (Ctrl+N)": "รูปภาพใหม่ (Ctrl+N)",
@@ -278,6 +276,7 @@
   "Remove colour fringe from soft edges": "ลบขอบสีเพี้ยนออกจากขอบนุ่ม",
   "Remove Protection": "นำการป้องกันออก",
   "Rendered by {0}": "เรนเดอร์โดย {0}",
+  "Report a problem": "รายงานปัญหา",
   "Resampling:": "การสุ่มตัวอย่างใหม่:",
   "Sample": "ตัวอย่าง",
   "Sample merged": "สุ่มตัวอย่างจากทุกเลเยอร์",
@@ -360,6 +359,7 @@
   "Type a password.": "พิมพ์รหัสผ่าน",
   "Type the password.": "พิมพ์รหัสผ่าน",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "กำลังพิมพ์ข้อความใหม่: Escape, Ctrl+Enter หรือคลิกด้านนอกเพื่อเสร็จสิ้น Ctrl+Z ย้อนการพิมพ์",
+  "UltraFeedback could not be started.": "ไม่สามารถเริ่ม UltraFeedback ได้",
   "UltraPaint - Fatal Error": "UltraPaint - ข้อผิดพลาดร้ายแรง",
   "UltraPaint - Settings": "UltraPaint - การตั้งค่า",
   "UltraPaint cannot open {0}": "UltraPaint เปิด {0} ไม่ได้",
@@ -385,7 +385,6 @@
   "{0} could not be applied": "ใช้ {0} ไม่ได้",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "other": "{n} เลเยอร์"
   }

@@ -1,6 +1,12 @@
 // core/UltraCanvasModalDialog.cpp
 // Implementation of cross-platform modal dialog system - Window-based
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.12.0 - the file dialog's tree opens with UltraFiler's pinned folders (its tree's
+//                  "Pinned" section, UltraCanvasFilerPins.h) above the places and drives
+// Version: 3.11.4 - the file dialog in the dark look: Home, Computer, Up, Settings and the view
+//                  glyphs drawn in the text colour (they were black on the dark panel), the path
+//                  breadcrumb in the theme's colours, the view tooltip through Tr
+// Version: 3.11.3 - the width the footer row needs sticks: laid out at it, kept by the height step
 // Version: 3.11.2 - the file dialog's captions, its Home folder, messages and tooltips go through Tr
 // Version: 3.11.1 - the Save dialog's "Drag to Folder" caption wraps onto two lines instead of being cut
 // Version: 3.11.0 - an input dialog's iconAboveInput: a picture centred above its field, in the
@@ -32,6 +38,7 @@
 #include "UltraCanvasFilerWidget.h"     // the file dialog's listing
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasFileDialogSettings.h"
+#include "UltraCanvasFilerPins.h"         // UltraFiler's pinned folders, atop the tree
 #include "UltraCanvasFileLoader.h"       // NotifyRecentFile, save settings
 #include "UltraCanvasBreadcrumb.h"       // the path, as UltraFiler shows it
 #include "UltraCanvasFileDragIcon.h"     // the Save dialog's file icon
@@ -722,37 +729,54 @@ namespace UltraCanvas {
         auto* ctx = GetRenderContext();
         if (!ctx) return;  // headless / creation failed — keep the configured size
 
-        // Run one layout pass at the current size so the message area receives a
+        // The size the dialog is going to get. GetWidth()/GetHeight() read the
+        // root element's bounds, which follow a SetWindowSize() only at the
+        // next render (DoResize), so they cannot carry a width chosen here:
+        // the final resize below once read the old width back from them and
+        // narrowed the dialog again.
+        int width  = static_cast<int>(GetWidth());
+        int height = static_cast<int>(GetHeight());
+
+        // Run a layout pass at a given size so the message area receives a
         // definite content width; its wrapped/Markdown height is meaningless
-        // until then. Nothing is drawn here.
-        auto layoutPass = [this]() {
+        // until then. Nothing is drawn here. The window's own bounds are put
+        // back afterwards: DoResize() resizes the surface only when they
+        // differ from the requested size.
+        const Rect2Df shownBounds = finalBounds;
+        auto layoutPass = [this, &shownBounds](int w, int h) {
             CSSLayout::LayoutContext lctx;
-            lctx.viewportWidth  = GetWidth();
-            lctx.viewportHeight = GetHeight();
+            lctx.viewportWidth  = static_cast<float>(w);
+            lctx.viewportHeight = static_cast<float>(h);
             CSSLayout::MeasureConstraints mc{
-                    { CSSLayout::ConstraintMode::Exact, static_cast<float>(GetWidth())  },
-                    { CSSLayout::ConstraintMode::Exact, static_cast<float>(GetHeight()) }
+                    { CSSLayout::ConstraintMode::Exact, static_cast<float>(w) },
+                    { CSSLayout::ConstraintMode::Exact, static_cast<float>(h) }
             };
             Measure(mc, lctx);
-            Arrange(finalBounds, lctx);
+            Arrange(Rect2Df{shownBounds.x, shownBounds.y,
+                            static_cast<float>(w), static_cast<float>(h)}, lctx);
         };
-        layoutPass();
+        layoutPass(width, height);
 
         // The footer first: its elements do not shrink, so a checkbox and
         // four labelled buttons that together need more than the configured
-        // width run off the right edge, and the last button is simply gone.
-        // Widen the window to what the row needs (up to most of the monitor)
-        // and lay out again, since the message wraps at the new width.
+        // width run off the right edge, and the last button is simply gone -
+        // in German or Finnish already with three or four buttons. Widen the
+        // dialog to what the row needs (up to most of the monitor) and lay
+        // out again, since the message wraps at the new width. A caller
+        // therefore gives the width the message reads well at, never a width
+        // worked out from its button labels.
         int screenW = 0, screenH = 0;
         GetScreenSize(screenW, screenH);
         {
             int desiredWidth = static_cast<int>(std::ceil(FooterContentWidth()));
             if (screenW > 0) desiredWidth = std::min(desiredWidth,
                                                      static_cast<int>(screenW * 0.9f));
-            if (desiredWidth > static_cast<int>(GetWidth())) {
-                SetWindowSize(desiredWidth, static_cast<int>(GetHeight()));
+            if (dialogConfig.maxWidth > 0) desiredWidth = std::min(desiredWidth,
+                                                                   dialogConfig.maxWidth);
+            if (desiredWidth > width) {
+                width = desiredWidth;
                 InvalidateLayout();
-                layoutPass();
+                layoutPass(width, height);
             }
         }
 
@@ -800,14 +824,19 @@ namespace UltraCanvas {
         capH = std::max(capH, minH);
 
         int newHeight = std::clamp(desired, minH, capH);
-        if (newHeight != static_cast<int>(GetHeight())) {
+
+        // The probe passes above arranged the root at the size they tried;
+        // give it back the bounds it is shown at, so DoResize() still sees the
+        // change and resizes the surface.
+        finalBounds = shownBounds;
+        if (width != static_cast<int>(GetWidth()) || newHeight != static_cast<int>(GetHeight())) {
             // Updates config_ + native size + flags a resize; the next render
             // re-arranges everything (and the area scrolls if it was capped).
-            SetWindowSize(static_cast<int>(GetWidth()), newHeight);
-            // The manual Measure/Arrange above validated layout at the old size;
-            // force a fresh pass so the new height propagates to the sections.
-            InvalidateLayout();
+            SetWindowSize(width, newHeight);
         }
+        // The manual Measure/Arrange above validated layout at a trial size;
+        // force a fresh pass so the final size propagates to the sections.
+        InvalidateLayout();
     }
 
     float UltraCanvasModalDialog::FooterContentWidth() const {
@@ -1611,11 +1640,14 @@ namespace UltraCanvas {
 
 // ===== FILE DIALOG IMPLEMENTATION =====
     namespace {
-        // Folder-tree node ids. The same folder can be reached both from a
-        // place ("Documents") and from its drive, so an id is a tag naming the
-        // branch plus the folder's path; a placeholder child (the expander of
-        // a folder whose sub-folders have not been read yet) gets its own tag.
+        // Folder-tree node ids. The same folder can be reached from a pin,
+        // from a place ("Documents") and from its drive, so an id is a tag
+        // naming the branch plus the folder's path; a placeholder child (the
+        // expander of a folder whose sub-folders have not been read yet) gets
+        // its own tag. The "Pinned" header is no folder and has no tag.
         constexpr const char* kTreeRootId = "fd-root";
+        constexpr const char* kPinnedSectionId = "fd-pinned";
+        constexpr char kPinTag = 'n';
         constexpr char kPlaceTag = 'p';
         constexpr char kDriveTag = 'd';
         constexpr char kPlaceholderTag = '~';
@@ -1628,6 +1660,21 @@ namespace UltraCanvas {
         }
         std::string TreeNodePath(const std::string& id) {
             return id.size() > 1 && id[1] == '|' ? id.substr(2) : std::string();
+        }
+        // A row that is a folder: a pin, a place, a drive or a folder in one.
+        bool IsFolderNode(const std::string& id) {
+            const char tag = TreeNodeTag(id);
+            return tag == kPinTag || tag == kPlaceTag || tag == kDriveTag;
+        }
+        // The same folder however the path was written: "/home/me/" is
+        // "/home/me".
+        bool SameFolder(const std::string& a, const std::string& b) {
+            auto normal = [](const std::string& utf8) {
+                std::filesystem::path p = PathFromUtf8(utf8).lexically_normal();
+                if (!p.has_filename() && p.has_relative_path()) p = p.parent_path();
+                return p;
+            };
+            return normal(a) == normal(b);
         }
 
         std::string FileDialogIconPath(const std::string& file) {
@@ -1943,8 +1990,8 @@ namespace UltraCanvas {
         viewSelector = std::make_shared<UltraCanvasSegmentedControl>(
                 "FileDialogView", 0, 0, 6 * 30, fieldHeight);
         viewSelector->layoutItem.SetFlexShrink(0);
-        viewSelector->SetTooltip("Display: details, list, small / medium / large / "
-                                 "extra large icons");
+        viewSelector->SetTooltip(Tr("Display: details, list, small / medium / large / "
+                                    "extra large icons"));
         for (const char* icon : {"view-details.svg", "view-list.svg",
                                  "view-icons-small.svg", "view-icons-medium.svg",
                                  "view-icons-large.svg", "view-icons-xlarge.svg"}) {
@@ -1996,7 +2043,7 @@ namespace UltraCanvas {
         folderTree->onNodeSelected = [this](TreeNode* node) {
             if (syncingTree || !node) return;
             const std::string& id = node->data.nodeId;
-            if (TreeNodeTag(id) != kPlaceTag && TreeNodeTag(id) != kDriveTag) return;
+            if (!IsFolderNode(id)) return;
             GoToDirectory(TreeNodePath(id), false);
         };
         // The Save icon dragged over the tree: every folder row is a place it
@@ -2005,8 +2052,7 @@ namespace UltraCanvas {
         // them.
         folderTree->onFilesDragAccept = [this](TreeNode* node) {
             if (!node || !fileIcon || !fileIcon->IsDragging()) return false;
-            const std::string& id = node->data.nodeId;
-            return TreeNodeTag(id) == kPlaceTag || TreeNodeTag(id) == kDriveTag;
+            return IsFolderNode(node->data.nodeId);
         };
         treeFrame->AddChild(folderTree);
         panes->AddChild(treeFrame);
@@ -2401,18 +2447,31 @@ namespace UltraCanvas {
         }
         // Home, Computer and Up are bare glyphs until the pointer is on them; Settings stands
         // beside the type as a control of its own.
+        // Their glyphs are line drawings in one colour: drawn as masks in the
+        // button's text colour, so they read on the dark panel as on the light.
         for (const auto& toolButton : {homeButton, computerButton, upButton}) {
             if (!toolButton) continue;
             ButtonStyle look = ButtonStyle::FromTheme(theme, toolButton->GetStyle(), ButtonVariant::Ghost);
             look.cornerRadius = kFileDialogCornerRadius;
+            look.useIconAsMask = true;
             toolButton->SetStyle(look);
         }
         if (saveSettingsButton) {
             ButtonStyle look = ButtonStyle::FromTheme(theme, saveSettingsButton->GetStyle(),
                                                       ButtonVariant::Standard);
             look.cornerRadius = kFileDialogCornerRadius;
+            look.useIconAsMask = true;
             saveSettingsButton->SetStyle(look);
         }
+        if (viewSelector) {
+            SegmentedControlStyle look = SegmentedControlStyle::FromTheme(theme, viewSelector->GetStyle());
+            look.iconAsMask = true;
+            viewSelector->SetStyle(look);
+        }
+        // The path keeps the arrow shape and sizes set when it was made, in the
+        // theme's colours (BreadcrumbStyle::Arrow is a light look of its own).
+        if (pathBreadcrumb)
+            pathBreadcrumb->SetStyle(BreadcrumbStyle::FromTheme(theme, pathBreadcrumb->GetStyle()));
         RequestRedraw();
     }
 
@@ -2423,15 +2482,45 @@ namespace UltraCanvas {
 
         TreeNodeData rootData(kTreeRootId, "");
         folderTree->SetRootNode(rootData);
-
-        // The user's places first: home and the well-known folders in it.
         const std::string home = UserHomeDirectory();
+        const std::vector<UserFolderInfo> userFolders = GetWellKnownUserFolders();
+
+        // First, as at the top of UltraFiler's tree, the folders pinned there
+        // (Pin > Treeview): a section of their own, open, and none at all
+        // while nothing is pinned. Each is a folder like a place - opened
+        // with a click, expanded to its sub-folders, a target for the Save
+        // icon - named as UltraFiler's own rows name it.
+        const std::vector<std::string> pins = ReadFilerTreePins();
+        if (!pins.empty()) {
+            TreeNodeData section(kPinnedSectionId, Tr("Pinned"));
+            section.leftIcon = TreeNodeIcon(FileDialogIconPath("rating-heart-on.svg"), 16, 16);
+            if (folderTree->AddNode(kTreeRootId, section)) {
+                for (const std::string& pin : pins) {
+                    std::string label;
+                    std::string icon = "folder.png";
+                    if (!home.empty() && SameFolder(pin, home)) {
+                        label = Tr("Home");
+                        icon = "home-user.svg";
+                    } else {
+                        for (const UserFolderInfo& folder : userFolders)
+                            if (SameFolder(pin, folder.path)) label = folder.label;
+                    }
+                    if (label.empty()) label = PathToUtf8(PathFromUtf8(pin).filename());
+                    if (label.empty()) label = pin;           // a filesystem root
+                    AddFolderTreeNode(kPinnedSectionId, TreeNodeId(kPinTag, pin), label, icon, false);
+                }
+                if (TreeNode* node = folderTree->FindNode(kPinnedSectionId))
+                    folderTree->ExpandNode(node);
+            }
+        }
+
+        // Then the user's places: home and the well-known folders in it.
         std::error_code ec;
         if (!home.empty() && std::filesystem::is_directory(PathFromUtf8(home), ec)) {
             AddFolderTreeNode(kTreeRootId, TreeNodeId(kPlaceTag, home), Tr("Home"),
                               "home-user.svg", false);
         }
-        for (const UserFolderInfo& folder : GetWellKnownUserFolders()) {
+        for (const UserFolderInfo& folder : userFolders) {
             if (folder.kind != UserFolderKind::Desktop &&
                 folder.kind != UserFolderKind::Documents &&
                 folder.kind != UserFolderKind::Downloads) continue;
@@ -2473,7 +2562,7 @@ namespace UltraCanvas {
         if (!folderTree || !node) return;
         const std::string id = node->data.nodeId;
         const char tag = TreeNodeTag(id);
-        if (tag != kPlaceTag && tag != kDriveTag) return;
+        if (!IsFolderNode(id)) return;
         if (!loadedTreeNodes.insert(id).second) return;
 
         const std::string folder = TreeNodePath(id);
@@ -3162,8 +3251,7 @@ namespace UltraCanvas {
             if (folderTree && e == folderTree.get()) {
                 if (TreeNode* node = folderTree->GetDropTargetNode()) {
                     const std::string& id = node->data.nodeId;
-                    if (TreeNodeTag(id) == kPlaceTag || TreeNodeTag(id) == kDriveTag)
-                        folder = TreeNodePath(id);
+                    if (IsFolderNode(id)) folder = TreeNodePath(id);
                 }
                 break;
             }

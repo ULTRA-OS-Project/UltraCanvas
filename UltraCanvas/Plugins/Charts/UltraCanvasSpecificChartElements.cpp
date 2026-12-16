@@ -1,5 +1,7 @@
 // Plugins/Charts/UltraCanvasSpecificChartElements.cpp
 // Specific chart element implementations with aligned X-axis positioning
+// Version: 1.3.2 - a bar chart's value labels, a horizontal one's category labels and the room for them at the
+//                  theme's text size (ThemeTextScale)
 // Version: 1.3.1 - a horizontal bar chart's category labels in the chart's axisColor
 // Version: 1.3.0 - bars: the value axis reaches 0 before it is padded; a
 //                  horizontal orientation; a fixed value range; value labels
@@ -198,7 +200,7 @@ namespace UltraCanvas {
 
         if (showValueLabels) {
             ctx->SetTextPaint(valueLabelColor);
-            ctx->SetFontSize(valueLabelFontSize);
+            ctx->SetFontSize(ThemedTextSize(valueLabelFontSize));
             for (size_t i = 0; i < pointCount; ++i) {
                 DrawBarValueLabel(ctx, GetBarRect(i), dataSource->GetPoint(i).y);
             }
@@ -305,11 +307,13 @@ namespace UltraCanvas {
                 longest = std::max(longest, dataSource->GetPoint(i).label.size());
             }
         }
+        // ... all of it at the theme's text size, as the labels are.
+        const double scale = ThemeTextScale();
         const double width = GetWidth();
-        const double left = std::clamp(16.0 + 6.5 * static_cast<double>(longest), width * 0.2, width * 0.4);
-        const double right = showValueLabels ? 56.0 : 20.0;   // value labels past the longest bar
-        const double top = chartTitle.empty() ? 16.0 : 40.0;
-        const double bottom = 34.0;
+        const double left = std::clamp((16.0 + 6.5 * static_cast<double>(longest)) * scale, width * 0.2, width * 0.4);
+        const double right = (showValueLabels ? 56.0 : 20.0) * scale;   // value labels past the longest bar
+        const double top = (chartTitle.empty() ? 16.0 : 40.0) * scale;
+        const double bottom = 34.0 * scale;
         return ChartPlotArea(static_cast<float>(left), static_cast<float>(top),
                              static_cast<float>(std::max(10.0, width - left - right)),
                              static_cast<float>(std::max(10.0, GetHeight() - top - bottom)));
@@ -339,7 +343,7 @@ namespace UltraCanvas {
 
         ctx->SetStrokePaint(axisColor);
         ctx->SetTextPaint(axisColor);
-        ctx->SetFontSize(10.0f);
+        ctx->SetFontSize(ThemedTextSize(10.0));
 
         // The categories down the left, each centred on its row and ending
         // just short of the axis.

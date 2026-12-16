@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 vuosi",
   "Aa  Case": "Aa  Kirjainkoko",
+  "After copying an entry": "Merkinnän kopioinnin jälkeen",
   "Classic: the picture floating over the list": "Perinteinen: kuva leijuu luettelon päällä",
   "Clear clipboard history": "Tyhjennä leikepöydän historia",
   "Clear history…": "Tyhjennä historia…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Leikepöydän kuva",
   "Clipboard image {0}x{1}": "Leikepöydän kuva {0}x{1}",
   "Clipboard text": "Leikepöydän teksti",
+  "Close the window": "Sulje ikkuna",
   "Could not copy {n} file to {0}:": {
     "one": "{n} tiedostoa ei voitu kopioida kohteeseen {0}:",
     "other": "{n} tiedostoa ei voitu kopioida kohteeseen {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Säilytä enintään",
   "Keep the original entry as well": "Säilytä myös alkuperäinen merkintä",
   "Keep the text without its formatting": "Säilytä teksti ilman muotoilua",
+  "Keep the window open": "Pidä ikkuna auki",
   "kept for a time|For": "Ajan",
   "kept for {0}": "säilytetään {0}",
   "Largest copy kept": "Suurin säilytettävä kopio",
@@ -39,6 +42,7 @@
   "Links": "Linkit",
   "lower case": "pienet kirjaimet",
   "Make the text one line": "Tee tekstistä yksi rivi",
+  "Minimize the window": "Pienennä ikkuna",
   "Modern: a pane on the right, with its info line": "Moderni: ruutu oikealla tietoriveineen",
   "More": "Lisää",
   "Move the files to": "Siirrä tiedostot kansioon",
@@ -48,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Mitään ei ole vielä kopioitu: kopioimasi näkyy tässä",
   "Nothing found for “{0}”": "Haulla ”{0}” ei löytynyt mitään",
   "Opened in UltraPaint: copy the result to add it here": "Avattu UltraPaintissa: kopioi tulos lisätäksesi sen tänne",
-  "Pinned": "Kiinnitetty",
   "pinned entries never expire": "kiinnitetyt merkinnät eivät vanhene",
   "Pinned: kept whatever the limits say": "Kiinnitetty: säilytetään rajoista riippumatta",
   "Plain text": "Pelkkä teksti",
@@ -64,6 +67,7 @@
     "one": "Poistetaanko {n} kiinnittämätön merkintä leikepöydän historiasta?",
     "other": "Poistetaanko {n} kiinnittämätöntä merkintää leikepöydän historiasta?"
   },
+  "Report a problem": "Ilmoita ongelmasta",
   "Right of the item text": "Kohteen tekstin oikealla puolella",
   "Save and copy": "Tallenna ja kopioi",
   "Save as…": "Tallenna nimellä…",
@@ -108,6 +112,7 @@
   "Title Case": "Joka Sana Isolla",
   "Titles, texts and copies are encrypted (XChaCha20-Poly1305) with a key kept at {0}, apart from the history in {1}. That protects a copy of the history folder and a backup of it. A program running as you can read the clipboard itself. Copies that password managers mark as secret are never recorded.": "Otsikot, tekstit ja kopiot salataan (XChaCha20-Poly1305) avaimella, joka säilytetään kohteessa {0}, erillään kohteessa {1} olevasta historiasta. Se suojaa historiakansion kopiota ja sen varmuuskopiota. Sinuna ajettava ohjelma voi lukea leikepöydän itse. Kopioita, jotka salasanahallinnat merkitsevät salaisiksi, ei koskaan tallenneta.",
   "Trim": "Trimmaa",
+  "UltraFeedback could not be started.": "UltraFeedbackia ei voitu käynnistää.",
   "UltraPaint could not be started: {0}": "UltraPaintia ei voitu käynnistää: {0}",
   "Undo  Ctrl+Z": "Kumoa  Ctrl+Z",
   "Unpinned": "Kiinnitys poistettu",
@@ -116,10 +121,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Mitä leikepöydän historia säilyttää ja kuinka kauan. Kiinnitetyt merkinnät säilytetään rajoista riippumatta.",
   "{0} file": "{0}-tiedosto",
   "{0} GB": "{0} Gt",
-  "{n} entry": {
-    "one": "{n} merkintä",
-    "other": "{n} merkintää"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} samanniminen tiedosto on jo kansiossa {0}. Korvataanko se?",
     "other": "{n} samannimistä tiedostoa on jo kansiossa {0}. Korvataanko ne?"

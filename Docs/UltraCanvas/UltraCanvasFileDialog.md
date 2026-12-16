@@ -10,8 +10,9 @@ every platform:
   hover), after a **Home** button (the user's home folder), a **Computer**
   button (a drop-down of every drive and mounted volume) and an **Up**
   button, and with six view buttons (Details, List and four icon sizes);
-- a folder tree (Home, the user's places and every mounted drive, loaded as
-  each node is expanded) beside the listing of the current folder, which is an
+- a folder tree (the folders pinned in UltraFiler's tree - see
+  [Pinned folders](#pinned-folders) - then Home, the user's places and every
+  mounted drive, loaded as each node is expanded) beside the listing of the current folder, which is an
   `UltraCanvasFilerWidget` with its icons, thumbnails, sorting and keyboard -
   but without the Filer's hover icon menu (Copy / Cut / Rename / Delete over
   the file under the pointer): a picker chooses files rather than managing
@@ -317,6 +318,14 @@ the type has nothing to set ("notes.txt", a name of no type, BMP without a
 picture size), and its tooltip names the type. The dialog's **Defaults** button puts every setting back to
 the format's default; Cancel keeps what was there.
 
+Every text of the dialog is in the reader's language. A format describes
+its settings in English - `FileSaveSettingSpec`'s `label` and `help`, a
+choice's `label` - and the dialog shows each through `Tr`; a text the
+catalogue does not have (a proper name such as LZW, a plugin's own format)
+shows as written. The built-in formats' texts are named for the catalogue in
+`UltraCanvasFileSaveSettings.cpp` (`SettingTextsForCatalogue`), and
+`SaveSettingsLanguageTest` fails when a new setting's text is missing there.
+
 The settings belong to the format, not to the dialog: they are kept per
 format for **every application**, between runs, in `SaveSettings.conf` in the
 UltraCanvas settings folder ([What it remembers](#what-it-remembers)), one
@@ -531,6 +540,20 @@ extension the viewer opens into Images (bitmaps, vector drawings, 3D models),
 Audio, Video, Documents and Text with the viewer's own `ClassifyFile`, and
 leaves out a kind the build cannot show.
 
+## Pinned folders
+
+The tree opens with a **Pinned** section (a heart, expanded) holding the
+folders pinned in UltraFiler's own tree - Pin > Treeview, or a folder dropped
+on its Pinned section - in the order they were pinned, so a folder pinned once
+is at hand in every application's Open and Save. Each is a folder row like a
+place: a click opens it, it expands to the folders inside, and a file or the
+Save dialog's icon can be dropped on it. The dialog only reads the pins
+(`ReadFilerTreePins`, `UltraCanvasFilerPins.h`, from `favorites.txt` in
+UltraFiler's folder of the UltraCanvas settings folder); pinning and unpinning
+are UltraFiler's. A pin whose folder is gone is left out, the folders pinned
+to UltraFiler's Favorites view are not shown, and with nothing pinned the
+section is not there.
+
 ## What it remembers
 
 The view, the window size (not a maximized one: the next dialog opens at the
@@ -561,3 +584,19 @@ UltraCleaner, UltraAIApp and UltraAuthenticator leave native dialogs off.
 The platforms' save dialogs have neither the file icon nor the Settings
 button; the save settings still apply to what is written, and an application
 can offer `UltraCanvasFileLoader::ShowSaveSettingsDialog` itself.
+
+The platform's Open, Save and Select Folder windows take the application's
+look, light or dark, which may be the application's own choice and not the
+desktop's: on Linux a GTK theme that has the look is chosen (the desktop's,
+its `-dark` sibling, or the built-in Adwaita) and its dark half asked for; on
+Windows the process sets its preferred app mode (Windows 10 1903 and later);
+on macOS each panel is given the appearance. It is done before every dialog,
+so a look changed while the program runs is followed.
+
+In a browser (an Emscripten build) the loader's Open and Save are the
+browser's whichever is chosen, since neither dialog can reach the visitor's
+disk: Open is the browser's file picker and answers a copy of the picked
+file in the virtual filesystem, and Save asks only the name and answers a
+path there whose every write the browser downloads (the *Open / Save
+dialogs* row of [UltraCanvasWebAssembly.md](UltraCanvasWebAssembly.md)).
+The application reads and writes those paths as any others.

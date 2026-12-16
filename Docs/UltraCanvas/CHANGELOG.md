@@ -1,3 +1,834 @@
+#### 2026-12-16 *0.9.707*
+- **Charts: the title, the axis labels and the value labels follow the
+  theme's text size.** `UltraCanvasChartElementBase` drew its title at a
+  fixed 16 pt and its axis and value labels at 10 pt whatever the desktop's
+  font size or text scale - larger than the window's own text under a 9 pt
+  desktop font, and unmoved by a text scale. The sizes are written for the
+  bundled 12 pt interface font; `ThemeTextScale()` is the theme's `Body`
+  over that and `ThemedTextSize()` a size at it, and the margins round the
+  plot (the default `CalculatePlotArea`, and a horizontal bar chart's)
+  grow and shrink with the labels they hold. At the default font nothing
+  moves, but the title, which is now centred by its measured width (it was
+  placed by its length in characters, off centre in most fonts and
+  scripts). The chart types that carry their own font sizes (pie, funnel,
+  timeline, Kanban and the rest) are as they were.
+- **A chip is as tall as its text needs.** `ChipStyle::height` was the
+  height at any font size, so a larger desktop font or text scale - which
+  the theme puts into the chip's font - clipped the label. It is now the
+  least: `ChipStyle::RowHeight()` is a line of the font and 3 px over and
+  under it when that is more, for a chip, a chip group's chips and the rows
+  of a tag input, and a pill stays a pill at the new height
+  (`CornerRadiusFor`). At the default font nothing moves.
+- **A sidebar's rows are as tall as their text needs**, the same way:
+  `SidebarStyle::ItemHeight()`, `SectionHeight()` and `BadgeHeight()` over
+  `itemHeight`, `sectionHeight` and `badgeHeight`, which are now the least.
+- **A chart's empty-state message is the size of the text around it.** The
+  message and its detail (`SetEmptyMessage`) were drawn at a fixed 14 pt and
+  12 pt in whatever font the render context had: half as large again as a
+  window's own text under a 9 pt desktop font, and blind to the text scale.
+  They are now in the theme's interface font, the message at its `Body`
+  size and the detail at its `Caption` size, each on a line of that text's
+  height (`UltraCanvasChartElementBase::DrawEmptyState`).
+
+#### 2026-12-16 *0.9.706*
+- **The iOS build makes ChatCube too.** `scripts/ios-bootstrap-sysroot.sh`
+  takes `--with-chatcube`: the iOS manifest's new `chatcube` feature (SQLite,
+  libsodium, Opus, with UltraNet's libraries), which `ios-check-sysroot.sh`
+  checks too. On iOS, `-DBUILD_CHATCUBE=ON` now switches on UltraDatabase,
+  UltraRTC and UltraIM and turns off what has no iOS build (the TDLib download
+  and Matrix's Rust end-to-end encryption). The iOS workflow builds its
+  sysroots with the feature, packages `ChatCube.app` (iPad only) beside the
+  demo and UltraFiler (simulator, unsigned device, signed `.ipa`,
+  TestFlight), and runs it on an iPad simulator.
+
+#### 2026-12-16 *0.9.705*
+- **The demo's 105 texts that were English in every language are
+  translated** in all 30: the tool-panel column, avatar, spiral chart and
+  mind-map pages added lately. Drafted per language against the demo
+  catalogue's terms and read a second time by an independent reader.
+- **A text that lands brings its translations, in every set.**
+  `check_locale_catalogues.py` failed on a missing translation in the
+  standard set only, so an application's own texts could land in English
+  and stay there: sixteen catalogues had grown about 1,350 such texts that
+  all 30 languages showed in English. With `--base <ref>` - as
+  `source-checks.yml` now runs it on a pull request - a text the branch
+  adds to any set fails when a language can show no translation for it
+  (from the set, the sets below it, or its parent language). What was
+  missing before the branch is not held against it; the check counts it in
+  one note per set.
+- **`scripts/locale_gaps.py`: what a language lacks, and the way to fill it
+  in.** `list` counts the missing entries per set, `export <folder>` writes
+  a work list per language, `check` holds a translated list to the
+  catalogues' rules (placeholders, the language's plural forms, a kept
+  `...`), `merge` puts it into the catalogues, sorted as they are. A text a
+  lower set translates is not counted as missing, and a regional variant
+  (pt-BR) lacks only what its parent lacks. Tests in
+  `scripts/tests/test_locale_gaps.py`.
+- **`UltraCanvasToolbar::SetItemBadgeGrowInward`: a bar's count badges stay
+  inside the bar.** An item badge wider than a round one - "99+", "100",
+  "DEU" - is centred on its item's corner, so half of the extra width hangs
+  over the item's edge, and on a bar along the edge of the screen that half
+  was cut off. A host could set `UltraCanvasBadge::SetGrowInward` on each
+  badge it got back from `SetItemBadge`, and forgot it for every count that
+  only sometimes grows wide. `SetItemBadgeGrowInward(true)` on the bar sets
+  it for all of the bar's badges, the ones it has and the ones set later;
+  `GetItemBadgeGrowInward` reads it. Off by default: nothing changes for a
+  bar that does not ask.
+
+#### 2026-12-16 *0.9.704*
+- **The framework's dialogs follow the theme, the dark look and the language.**
+  The Metadata, 3D model view, Curves, CSV export / import and image export
+  dialogs took hard-coded colours and English text: they now draw in the
+  theme's roles (so they are dark in the dark look) and every label, tooltip
+  and message goes through `Tr`, translated in all 30 languages. The file
+  dialog's toolbar icons and view buttons are drawn as masks in the theme's
+  ink, and its breadcrumb takes the theme's style. The CSV dialogs' option rows
+  and the Curves buttons wrap instead of being clipped in longer languages.
+  The spreadsheet's dialogs and menus, the file display's operation verbs,
+  PixelFX's metadata text and the 3D model rasterizer's errors are
+  translated too.
+- **The file dialog's folder tree shows the folders pinned in UltraFiler.**
+  A **Pinned** section (a heart, expanded) now heads the tree of the
+  framework's Open / Save / Select Folder dialog, holding the folders pinned
+  in UltraFiler's own tree (Pin > Treeview, or a folder dropped on its Pinned
+  section) in the order they were pinned - so a folder pinned once is at hand
+  in every application. Each opens on a click, expands to its sub-folders and
+  takes a drop like any place. The dialog only reads the pins
+  (`ReadFilerTreePins`, new header `UltraCanvasFilerPins.h`); a pin whose
+  folder is gone is left out, and with nothing pinned the section is absent.
+
+#### 2026-12-16 *0.9.703*
+- **A dropdown's items can be pictures.** `DropdownItem::picture` is an image
+  made in memory (`UCImage::FromRgba` of a rendered sample) drawn where the
+  icon is, on the button and in the rows; `DropdownStyle::iconWidth` makes the
+  icon box as wide as the sample needs (0, the default, keeps the square of
+  `iconSize`), and `DropdownStyle::listShowsText = false` shows the rows as
+  their pictures alone, as `buttonShowsText = false` already does for the
+  button. Until now an item's icon was a square file on disk, so a choice
+  that is better seen than named - a line with its arrowhead, a dash pattern,
+  a colour run - could only be named. The text still names the item to a
+  screen reader and to type-ahead. ArtCreator's line, bevel and colour lists
+  are the first users. `DropdownFitWidthTest` covers the width, the drawing in
+  the wide box and the mask.
+- **Windows: controls built by a program ignored the dark look.** Whether a
+  new element follows the theme (`UltraCanvasUIElement::SetFollowThemeByDefault`,
+  set by the application's theme policy) was kept in a static inside an
+  inline function of `UltraCanvasUIElement.h`. On Linux and macOS the
+  library and the program share that one variable; on Windows each module
+  gets a copy of its own, so the application set the library's and the
+  program's stayed `false`. Every element whose constructor is compiled into
+  the program - one defined in a header, such as
+  `UltraCanvasSegmentedControl` - was then built not following the theme and
+  kept its light default colours: the unit and orientation switches of
+  ArtCreator's page window were white on a dark window, while the dropdown
+  and the buttons beside them (constructed inside the library) were dark.
+  The variable now lives in the library (`UltraCanvasUIElement.cpp`), one
+  for the process on every platform.
+  - Not reproducible on Linux, where the two were always one; found by
+    reading the code against a Windows screenshot, and to be confirmed on a
+    Windows build.
+- **Windows: a desktop instead of Explorer is offered only where Store
+  applications still open without Explorer - Windows 11.** Windows' own
+  Settings, Windows Security, the Store and the other Microsoft Store
+  applications sit in frames the session's shell host draws, and without
+  Explorer Windows has such a host only where it ships `ShellAppRuntime.exe`,
+  which UltraCanvasShellGuard starts. On Windows 10 a desktop instead of
+  Explorer left the user without them. So there
+  `CanReplaceSystemDesktop(DesktopReplacement::Instead)` is false and
+  `ReplaceSystemDesktop(..., Instead)` is refused, writing nothing, with the
+  reason; `Beside` is unchanged everywhere.
+  - `GetSystemDesktopSwitchUnavailableReason` takes the kind of switch
+    (`how`, `Beside` by default, so existing callers read as before) and gives
+    that reason for `Instead`: a new standard text, drafted in every language.
+    The backend's `SystemDesktopSwitchUnavailableReason(how)` follows.
+  - An account that already runs instead of Explorer on such a Windows is not
+    touched: it reads back as `Instead`, keeps starting the guard, and goes
+    `Beside` or back with `RestoreSystemDesktop`.
+  - `DesktopShellTest` holds both sides: with the host, the switch as before;
+    without it, the refusal, nothing written, and the two ways out of an
+    account switched before.
+- **Windows: the reason an MSIX copy cannot become the Windows desktop is
+  translated.** `GetSystemDesktopSwitchUnavailableReason` answered it in
+  English whatever the language, beside the Windows 10 reason, which goes
+  through `Tr`. It does now too: a standard text, drafted in every language.
+- **A menu of a window on a monitor left of or above the main one opened
+  somewhere else, or nowhere to be seen (Windows, macOS).** A popup - a menu,
+  a dropdown's list, a tool bar's fold-out - is shown in a window of its own,
+  made at the place on the screen under its anchor. Left of or above the
+  primary monitor's corner that place is negative, and the Windows and macOS
+  layers read a negative configured position as "none given": the window was
+  made at the system's default place (the corner of the primary monitor on
+  Windows), and was never moved, because the place it was meant for was already
+  what its configuration said. A click on a menu of a program on such a
+  monitor - or of one whose window hung a little over the screen's left edge,
+  for its leftmost menu - did nothing the user could see. The popup's window
+  is now put at its place when it is made, as the tooltip's window always was
+  (`UltraCanvasWindowBase::CreatePopupHost`); nothing changes where the place
+  is not negative.
+  - `PopupOwnWindowTest` opens a menu in a window moved past the screen's
+    top-left corner and checks its own window is under it. X11 always placed
+    it right, so the test guards the behaviour there; the fault itself needs
+    Windows or macOS with a second monitor to be seen.
+- **The save settings dialog was English in every language.** A format's
+  settings carry their caption, help and choices as English text, and the
+  dialog showed them as they were: "Size:", "Compression:", "Colours:",
+  "Interlaced", "Keep transparency" and every tooltip in a German window,
+  beside a translated "Keep proportions" and "Defaults". The dialog now shows
+  each through `Tr`, with its title ("PNG-Einstellungen"), the Size row and
+  its tooltips; a proper name (LZW, PIZ) or a plugin's own text shows as
+  written. The built-in formats' 59 texts joined the standard catalogue, with
+  a draft in all 30 languages (machine drafts, as the rest; German read
+  through).
+  - "Quality" and "Bit depth" moved from the Video and Audio base sets into
+    the standard set, each language keeping the wording it had.
+  - `SaveSettingsLanguageTest` reads every built-in format and fails on a
+    caption, help text or choice the catalogue lacks.
+- **`UltraCanvasSegmentedControl` 1.10.0: `SegmentedControlStyle::iconAbove`** -
+  a segment's icon above its caption instead of beside it, each centred
+  across the segment and the two as one group in the middle of its height
+  (`iconSpacing` is the gap between them; the control measures as tall as
+  both). For a choice that reads best as a small picture with its name
+  under it. A segment with only an icon or only a caption is drawn as ever.
+  `SegmentedIconAboveTest` measures both arrangements from the drawn pixels;
+  `UltraCanvasSegmentedControlExamples.md` has the example.
+- **Windows: the links into Settings are no longer offered where Settings
+  cannot open.** Settings is a Microsoft Store application, and those show a
+  window only while someone holds the session's shell window - Explorer, or
+  the host UltraCanvasShellGuard starts on Windows 11. With a desktop instead
+  of Explorer on Windows 10 nobody does, and `ms-settings:` then starts a
+  window that never shows while the call reports success.
+  `UltraCanvasDesktopShell::CanOpenDisplaySettings()` and
+  `UltraCanvasWireless::HasSystemSettings()` answered true all the same; they
+  are false there now, and `OpenDisplaySettings` / `OpenSystemSettings` fail
+  with the reason (a new standard text, drafted in every language) instead of
+  opening nothing. One rule for both backends:
+  `DesktopShellBackend::Win32::StoreApplicationsCanShow`
+  (`UltraCanvasWindowsDesktopShellInternal.h`). `DesktopShellTest` holds the
+  display settings to it.
+- **UltraCanvasShellGuard: Microsoft Store applications - Windows Settings
+  among them - open when a desktop runs instead of Explorer, on Windows 11.**
+  A Store application's window is drawn by the part of Windows Explorer
+  brings up as the session's shell; with the guard as the shell nothing did,
+  so `ActivateApplication` and every `ms-settings:` link ended in
+  `0x80040900` or at a splash screen that stayed. As the session's shell the
+  guard now starts `%SystemRoot%\System32\ShellAppRuntime.exe` - the host
+  Windows 11 has for a session whose shell is another program - before the
+  desktop, every time it starts it, unless someone already holds the shell
+  window, and waits up to five seconds for the host to hold it (a host
+  started after the desktop leaves the applications at their splash screen).
+  - Where the host holds the shell window the guard leaves the programs that
+    start with Windows to it: it starts them itself, as Explorer does, and
+    each would otherwise start twice.
+  - The guard ends the host before it starts Explorer - the way back, a
+    desktop that cannot start, three crashes within a minute - because
+    Explorer takes the desktop only while no one holds the shell window.
+  - A Windows without the file (Windows 10) goes without, as before: Store
+    applications do not open there instead of Explorer, and the documents now
+    say so instead of pointing at Applications > Settings.
+  - `ShellGuard.log` says what happened; `StartShellAppRuntime` = 0 and
+    `StartupProgramsByGuard` = 1 (`DWORD`s under
+    `HKEY_CURRENT_USER\Software\UltraCanvas\DesktopShell`) switch the host
+    off and the guard's own startup run on.
+  - Not yet run on Windows: the session-shell path needs a sign-in without
+    Explorer, which no CI job has. Built for Windows and exercised under Wine
+    with a stand-in host.
+- **`UltraCanvasSpinner`: the step arrows follow the text size.** They were
+  8 px whatever the field's text. Where the body text is small - Windows, 9 -
+  they stood as tall as the digits and read as the heaviest thing in the
+  field. `SpinnerVisualStyle::glyphSize` is now the glyph's extent at a
+  12-size text and scales with the field's from there (6 px at 9, 8 px at 11
+  and 12), in whole pixels and never past its button. `SpinnerGlyphSizeTest`
+  measures it from the drawn pixels.
+- **Windows: a Store application that nobody would draw is not started, and
+  says why.** With a desktop instead of Explorer on Windows 10 no one holds
+  the session's shell window, and a Microsoft Store application proper - a
+  core window in a frame the shell's host draws - is activated into a window
+  that never shows. `LaunchApplication` / `OpenApplication` reported such a
+  start as a success all the same: where `ActivateApplication` failed, the
+  Applications folder ran the same activation and called it started. They
+  fail now, with the sentence the Settings links fail with (one standard
+  text for the three, reworded to fit them and drafted in every language).
+  - Only what needs the host is refused. The installed manifest of the
+    package says which kind an application is
+    (`WindowsPackage::KindOfApplication`, `UltraCanvasWindowsPackage.h`: the
+    family's packages through `GetPackagesByPackageFamily`, the
+    `<Application>` by its Id): a class of its own as entry point, or a start
+    page, is drawn by the host; `Windows.FullTrustApplication`, or a
+    `uap10:RuntimeBehavior` such as `packagedClassicApp`, is a desktop
+    program with a window of its own (Windows Terminal, a Windows App SDK
+    application) and starts as ever, as does a desktop program's
+    AppUserModelID.
+  - An application whose manifest does not say is tried, and refused with
+    the same reason when the activation fails.
+  - `DesktopShellTest` holds the manifest reading to those rules, and on
+    Windows checks that the installed Settings is of the hosted kind.
+- **The system's Open, Save and Select Folder windows take the application's
+  look.** They followed the desktop's setting - or, on Windows, were light
+  whatever it was - so an application in its own dark look opened a white
+  Save window. Before every such dialog the platform is now told the look
+  the application has:
+  - Linux (GTK 3): the dark half is asked for
+    (`gtk-application-prefer-dark-theme`) and a theme that has the look is
+    chosen - the desktop's own, its `-dark` sibling, or the built-in Adwaita.
+    The request alone is dropped without a word by a theme with no dark half
+    (Yaru) or one named in the settings but not installed.
+  - Windows: the process's preferred app mode is forced dark or light
+    (uxtheme's `SetPreferredAppMode`, Windows 10 1903 and later; older
+    builds are left alone).
+  - macOS: each `NSOpenPanel` / `NSSavePanel` is given the Aqua or Dark Aqua
+    appearance.
+  - Seen on Linux in both looks. The Windows and macOS halves are written
+    from the platforms' documentation and built by CI, not seen on a
+    machine.
+- **A tool group's fold-out bar was white under a dark look.** The bar that
+  folds out beside a slot of a tool palette (`UltraCanvasToolGroupButton`)
+  had a fixed light grey ground, while its buttons take the slot's style -
+  and a dark palette's slots draw their icons in the light ink. Under a dark
+  look the bar was therefore a white box of white icons, as in ArtCreator's
+  tool palette. It is a raised surface of the current theme now, as a menu is
+  (`roles.raised`, a faint hairline of the ink or the strong line in a
+  high-contrast look, a deeper shadow on a dark ground), taken each time it
+  folds out and again when the look changes while it is out. A light look
+  draws it as before. `ToolGroupButtonTest` checks the bar under a dark look,
+  a light one and a change between them.
+- **The vector canvas has scrollbars.** `UltraCanvasVectorCanvas` showed a
+  page zoomed in past its area with no way to see how much lay outside it or
+  to reach it but the Push tool, the middle button and shift + wheel. It now
+  has a scrollbar along the bottom and one down the right (the framework's
+  `UltraCanvasScrollbar`, in the application's scrollbar style and the
+  theme's colours), each shown while the page - the drawing, for a document
+  without a page size - is not all in view on its axis, and gone once it is.
+  - A bar scrolls the page with 24 pixels of pasteboard round it from end to
+    end; a view moved further out by hand is part of the range while it
+    lasts. The thumb drags, a click on the track pages, the wheel over a bar
+    scrolls it. The tool hears none of it, and a tool's own drag passing
+    over a bar stays the tool's.
+  - A bar that shows takes its track off `CanvasArea()`; `ZoomToPage`,
+    `ZoomToRect` and `ZoomToPageWidth` fit into the area without them, since
+    a page that fits needs none.
+  - `SetShowScrollbars(false)` turns them off (on by default);
+    `GetHorizontalScrollbar()` / `GetVerticalScrollbar()` give the bars.
+  - `VectorEditTest` covers when each bar shows, where it lies, its range,
+    scrolling by position, by the thumb and by the wheel, and that the tool
+    is left out.
+- **A picture in a drawing was drawn from a copy the size of its box, and
+  zoomed in it was soft.** `VectorRenderer::RenderImage` handed the picture to
+  `IRenderContext::DrawImage`, which asks for a pixmap the size of the
+  rectangle it is given - and under the renderer that rectangle is in the
+  drawing's units, not in device pixels. A 1920 pixel picture pasted onto an
+  A4 page (fitted to 595 units) was a 595 pixel copy, and at 200 % that copy
+  was stretched to 1190 pixels: blurred where the original is sharp, in the
+  vector canvas (ArtCreator, the element view), in a drawing rasterized larger
+  than a pixel a unit (`RasterizeVectorDocument`, a bitmap export) and in a
+  print. The file kept the picture's own bytes throughout; only what was
+  drawn was reduced.
+  - The renderer now makes the pixmap for the size the picture has on the
+    device (`DrawPicture`): the box's edges through the context's transform
+    and its device scale, so the view's zoom, the element's own `Transform`,
+    a turn and a HiDPI screen all count. It is the picture halved as often as
+    still leaves a pixel for every device pixel - a zoom makes a new one only
+    where it crosses a factor of two, the screen never reduces by more than
+    that, and past the picture's own resolution its own pixels are drawn.
+    One picture is never decoded larger than 64 megapixels.
+  - Each picture keeps the pixmap it was last drawn from, so a frame at the
+    same zoom decodes nothing, whatever the shared pixmap cache has evicted;
+    past 256 MB the ones drawn longest ago are let go.
+  - A picture named by a file path gets the same, keeping its proportions
+    inside its box as before.
+  - `Tests/VectorPictureZoomTest.cpp`: a picture of one-pixel stripes placed a
+    quarter of its pixel size and drawn at four pixels a unit comes out pixel
+    for pixel - by the view's scale, by its own transform, turned a quarter
+    and from a file - stays striped at twice its pixels, and is an even grey
+    at a quarter of them.
+- **Windows: the desktop shell's failure messages are in the chosen
+  language.** `UltraCanvasWindowsDesktopShell.cpp` answered 38 failures and
+  two device warnings in English whatever the language - why a program could
+  not be ended, a screenshot or a window's picture not taken, a Store
+  application not started, a shortcut not registered, the desktop switch or
+  the way back refused, the session not ended or locked, the display settings
+  not opened. All of them go through `Tr` / `TrF` now, their numbers and names
+  as placeholders: 34 standard texts, drafted in every language (one,
+  *Could not write "{0}".*, was UltraDesktop's own and moves to the standard
+  set with its translations).
+
+#### 2026-12-16 *0.9.702*
+- **A picture exported without its transparency is white where it was see-through.** `UCImage::Save` with `ImageExportOptions::preserveTransparency` off dropped the alpha band and nothing else, so the colour stored under the transparency showed - black, in nearly every picture with a transparent ground (a logo, a sticker, a screenshot with its shadow) - and a JPEG, which has no transparency, came out black there as well. The picture is now flattened onto white in both cases; a PNG, WebP or AVIF saved with its transparency is unchanged. New `Tests/ImageExportTransparencyTest.cpp`.
+- **UltraIM: how a picture may be treated on its way (`UltraIMSendOptions::picture`).** `UltraIMPictureHandling` says whether `SendImage` may make the picture what the network takes (`Automatic`, the default), is handed a copy the application prepared itself (`Prepared`: sent as it is), or the person's original (`Original`: byte for byte - Telegram, which compresses every photo again, sends it as a document). The provider module ABI is 14.
+
+#### 2026-12-16 *0.9.701*
+- **AGENTS.md says what a "Build result" that stays pending means.** The
+  status is written by a job of its own, which waits for a runner behind
+  every build leg of the account - on 2026-12-15 nineteen of them were
+  queued, the oldest for 35 minutes, and a pull request whose Build run had
+  ended green read pending for 20 minutes. Rule 8 of *Branch and
+  pull-request rules* now says it is late, not red, that nothing is re-run
+  or pushed to move it, and how the verdict is read from the run itself.
+
+#### 2026-12-15 *0.9.700*
+- **Nine texts no source uses any more leave the standard set.**
+  `extract_ui_strings.py --unused` listed them as left over: no source has
+  the text and the localisation proposal's vocabulary does not name it. Two
+  were older wordings of texts the sources still show under a new key (*The
+  sign-in was refused* without its full stop, the OAuth sign-in message with
+  a hyphen for its dash), one a plural whose site became
+  `TrF("{0} characters")`, and no source has the other six in any form any
+  more (*Skipped: the name is already taken*, the font substitute's note, the
+  FTP and SFTP hints, the browser sign-in hint). They are removed from
+  `en/Standard.json` and every translation, `pt-BR`'s own entries included
+  (274 entries in 31 files); `--unused` now finds none left over.
+- **UltraDatabase: `UltraDb_DocInsertBatch`.** Different documents - a
+  file's - inserted in one call, as one `insertMany` on MongoDB, where
+  `UltraDb_DocInsert` sends one and `UltraDb_DocInsertMany` binds one
+  template. Not ordered, the server writes every document it can and
+  `UltraDbDocumentWrite::errors` reports each one refused - its index, the
+  result code, the server's code and whether it was a duplicate key - so an
+  import leaves out what is already there and goes on; ordered, the first
+  refused ends it. A document store without a batch of its own inserts them
+  one at a time (`IUltraDbDocumentStore::InsertBatch`'s default).
+- **UltraDatabase: a JSON array is not a document.** A document to insert
+  (`UltraDb_DocInsert`, `UltraDb_DocInsertMany`, the batch), a replacement
+  (`UltraDb_DocUpdate`'s `Replace`), a filter, a projection, a sort, a
+  command and index keys refuse `[...]` with `InvalidArgument`. libbson took
+  an array as a document with the fields `"0"`, `"1"`, ...: a filter that
+  matched nothing without an error, a document written with those fields.
+  An update of `One` or `Many` still takes an array - a pipeline of stages
+  (`[{"$set": {"total": {"$add": ["$net", "$tax"]}}}]`) - and so does
+  `UltraDb_DocAggregate`.
+- **UltraDatabase: `UltraDb_QueryAsync`.** A query that returns at once and
+  hands its result - rows, a failed statement, an unknown connection,
+  `Cancelled` - to a callback, exactly once, on a worker thread of
+  UltraDatabase's own (up to four, started as work arrives). A connection's
+  asynchronous queries run one after another in the order they were
+  started, each callback returning before the next begins; different
+  connections run side by side. `UltraDb_CancelAsync` takes a query still
+  waiting off the list or stops one running; `UltraDb_WaitAsync` waits for
+  the callback, with a time-out, and refuses to block a worker thread. A
+  WebAssembly build without threads refuses it (`Unsupported`).
+- **UltraDatabase: `UltraDb_RunAsync` and the document calls' async forms.**
+  `UltraDb_RunAsync(connection, work, onDone)` runs any work - a
+  transaction, several calls that belong together, a document write - in
+  the connection's line on the same workers, `onDone` getting its result
+  (or `Cancelled`, the work never run, when it was cancelled before its
+  turn; `Internal` when it threw). MongoDB's reads have typed forms:
+  `UltraDb_DocFindAsync`, `UltraDb_DocAggregateAsync` and
+  `UltraDb_DocCountAsync`. `UltraDb_QueryAsync` stays SQL: on a document
+  store it answers `Unsupported`, as `UltraDb_Query` does.
+- **UltraDatabase: a cancel ends a SQLite statement's wait for a lock.**
+  `sqlite3_interrupt` stops a statement that runs, not one waiting for
+  another connection's lock, so `UltraDb_CancelQuery` and
+  `UltraDb_CancelAsync` left such a statement waiting out the busy timeout's
+  five seconds - and the asynchronous queries behind it in the connection's
+  line with it. The SQLite driver now keeps that wait itself, in the same
+  steps as SQLite's busy timeout, and a cancel ends it within one of them:
+  the call answers `Cancelled` instead of `Busy`. Without a cancel nothing
+  changes - five seconds, then `Busy`.
+
+#### 2026-12-15 *0.9.699*
+- **`scripts/merge_main.py`: a pull request that `main` overtook takes `main`
+  in with one command.** Most of what conflicts then is two changes written
+  into the same place rather than two changes that disagree, and was
+  resolved by hand each time, for another whole CI run each time (#1519:
+  three times in eight hours). The script merges `origin/main` (or goes on
+  with a merge in progress) and resolves by rule:
+  - a header history both branches added a `// Version:` line to - both
+    sides' entries are kept, the branch's on top; where `main`'s history went
+    past its numbers they are renumbered by replaying their steps (patch,
+    minor, major) on `main`'s newest, each renumbering printed; the later
+    `Last Modified` date. The rest of the file is merged by git as before,
+    and a real conflict in the code stays, alone, for a person;
+  - the English catalogues, rebuilt by `extract_ui_strings.py` once no source
+    file conflicts any more, and each translated catalogue, merged key by
+    key from its three versions in the English catalogue's order;
+  - generated files (`llms.txt`, the wiki's element reference): `main`'s copy.
+
+  It exits 1 with the files a person has to decide, commits only with `-m`,
+  and never pushes. Replayed on #1519's three merges it reproduces the first
+  (31 catalogues) byte for byte, resolves the second (three header
+  histories), and leaves the third with its one real conflict.
+- **`check_pr_overlap.py` reports a conflict the script resolves as *by
+  rule*, not as a conflict.** Two pull requests that each add a Version line
+  to one file, or keys to one translated catalogue, no longer fail the check
+  and ask for a merge order: whichever merges second runs `merge_main.py`.
+
+#### 2026-12-15 *0.9.698*
+- **A picture in the paint surface was soft at 100 %.** `UltraCanvasPaintSurface`
+  centred the image at (view - image) / 2 and kept the middle through a
+  resize, both of which leave the image's corner on half a pixel whenever the
+  difference is odd. Below 200 % the picture is drawn smoothed, so half a
+  pixel off every pixel came out the mean of two: a pasted screenshot's text
+  was blurred although the picture held every pixel. The image's corner is
+  now put on a whole device pixel (`SnapOrigin`, at the screen's device
+  scale) after every change of the view and before each paint, so a pixel of
+  the picture is a pixel of the screen wherever the zoom makes them the same
+  size. `RasterEditingTest` draws one-pixel stripes at 100 % in a view with
+  an odd number of pixels to spare and finds each column its own black or
+  white.
+
+#### 2026-12-15 *0.9.697*
+- UltraCanvas runtime for browsers (`OS/WASM/runtime`, 0.3.0): UltraPaint and ArtCreator run on it as side modules, `site/UltraPaint.html` and `site/ArtCreator.html` (`UCR_APPS`, on by default), so a visitor downloads the framework once for both instead of once in each 25-30 MB page. The main module takes the Vector plugin whole, as it does the core. `ultracanvas_wasm_app` gains `USES <library>` (compile as if linked with a library the runtime carries) and `FILES <path>@<destination>` (the app's file package, `<target>.files.json` and `.files.data` from Emscripten's `file_packager`). The loader's `data-files` writes that package into the virtual file system before the app starts. `runtime-test.mjs` opens both pages and checks that each presents a frame with a clean console, and lists what each sent of its own. The WebAssembly workflow's dynamic variant lists their sizes and puts them in `ultracanvas-runtime-dynamic`.
+- WebAssembly: `UltraCanvasFileLoader`'s Open, Open multiple and Save work in the browser, for every application built as a page (`OS/WASM/UltraCanvasWASMFileLoader.{h,cpp}`). Open is the browser's file picker, and its types become the picker's accepted types. It answers a copy of each picked file under `/tmp/picked/<n>/`. Save asks the file name (`window.prompt` with native dialogs, the input dialog without) and answers a path under `/tmp/downloads/<n>/`. Each write the application makes to a path either dialog answered is downloaded under the file's name, once it has held still for half a second, so a Save after Save As, or a Save of an opened file, downloads again. Before this every one of these dialogs reported Cancel in the browser. Select Folder still does.
+- CI: the WebAssembly workflow builds `wasm-filedialogs.html` (`OS/WASM/demo`) in every variant, and `filedialogs.mjs` drives it in Chrome. It saves under a typed name and checks the download. It cancels a save and checks nothing downloads. Then it opens that download through the file chooser and checks the page's write back to it downloads again.
+- CI: the WebAssembly workflow's baseline variant also builds UltraPaint and ArtCreator as pages (`UltraPaint.html`, `ArtCreator.html`), lists their sizes, puts them into the `wasm-demo-baseline` download and opens both in the Chrome smoke test; a change under `Apps/UltraPaint/` or `Apps/ArtCreator/` starts the workflow on main.
+
+#### 2026-12-15 *0.9.696*
+- **Screen-area picker: the hint and the glass on one monitor.** With
+  several monitors the hint line ("Drag an area · Enter · Esc") was centred
+  on the whole desktop, across the seam of two monitors, and the mouse
+  pointer magnification glass sat in a corner of the desktop's bounding
+  rectangle - on another monitor, or where there is none. The hint is now
+  centred on the monitor the pointer is on, or under a window the caller
+  keeps over the picker (`UltraCanvasScreenAreaPicker::SetHintCentre`), and
+  the glass lies in a corner of the monitor the pointer (or the drag) is on.
+- **Screen-area picker: a drag stays on one monitor.** With several
+  monitors, the rectangle dragged in `UltraCanvasScreenAreaPicker` stops at
+  the edges of the monitor the drag began on, however far the pointer goes
+  on; an area could run across onto the next monitor. The monitors are
+  `ListScreens`', read when the picker opens (on macOS the capture is one
+  display already).
+- **The size label keeps to that monitor.** It goes over the rectangle when
+  the rectangle comes near the monitor's bottom, and just inside its foot
+  when it fills the monitor's height. It was placed by the whole desktop's
+  height, so on a monitor shorter than the one beside it the label went
+  below the monitor's edge, out of sight. Pure helpers for both:
+  `ScreenArea::ScreenIndexAt`, `KeepInRect` and `PlaceSizeLabel`, checked in
+  `UltraSnipCaptureTest`.
+
+#### 2026-12-15 *0.9.695*
+- **UltraClaude is out of the standard build.** `BUILD_ULTRACLAUDE` is off
+  by default, so a plain configure and CI leave UltraClaude and its
+  `UltraClaudeProxyEnvironmentTest` out, and the Linux package
+  (`package-linux.sh`) no longer carries it. `-DBUILD_ULTRACLAUDE=ON` builds
+  it again; in CI it is listed in `.github/ci-apps.json` beside UltraFIBU, so
+  a pull request labelled `ci:UltraClaude`, or a Build dispatch naming it in
+  `apps`, builds and tests it.
+
+#### 2026-12-15 *0.9.694*
+- **`UltraCanvasWindowBase::RequestAttention(bool)`**: draws the person's eye
+  to a window without taking the focus - a message came in, say. The taskbar
+  button flashes and stays lit until the window is activated
+  (`FlashWindowEx`) on Windows; the urgency hint and
+  `_NET_WM_STATE_DEMANDS_ATTENTION` on X11; the Dock icon bounces on macOS.
+  `false` ends it; nothing happens while the window is the active one.
+- **`UltraCanvasWindowBase::SetBadgeCount(int)`**: a number on the window's
+  taskbar button - a red disc as its overlay icon, `9+` above nine
+  (`ITaskbarList3::SetOverlayIcon`) - on Windows, and the Dock tile's badge
+  on macOS; `0` takes it away. X11 has no common badge, so an application
+  shows the number in its title there too. Elsewhere both do nothing.
+
+#### 2026-12-15 *0.9.693*
+- **The file loader reads every picture upright.** A photo that a camera or
+  phone stored on its side, with an EXIF orientation of 2 to 8, is turned
+  upright by default and the tag is dropped. This now applies everywhere a
+  picture is read for showing or processing:
+  - `UCImage`: its size, its pixmaps and its pixels;
+  - `UCRasterDocument::LoadFromFile` (UltraPaint);
+  - OCR's `RecognizeFile`, the QR code reader and the vectorizer.
+
+  Before, each reader decided for itself: `UCImage` and UltraPaint turned the
+  picture, while OCR, the QR reader and the vectorizer read it sideways.
+  - `UltraCanvasFileLoader` (1.25.0) holds the setting:
+    `SetReadImagesUpright` / `GetReadImagesUpright`, on by default.
+  - `OrientDecodedImage(image, sequential)` is the one turn every reader
+    applies to what it decoded. A picture opened for sequential access, like
+    OCR's, is decoded into memory first, since a turn alone fails with "out of
+    order read".
+  - With the setting off, pictures read afterwards keep the size and pixels
+    stored in the file. Pixmaps are then made with libvips' `no_rotate`, the
+    in-memory pixmap cache keys on the setting, and only upright pixmaps are
+    kept on disk.
+  - `PixelFX::PFXImage::FromFile` and `ExtractImageInfo` still read the file
+    as stored, for its metadata.
+
+  `ImageUprightTest` checks both settings. Two of its checks fail without the
+  cache key and `no_rotate`.
+
+#### 2026-12-15 *0.9.692*
+- **`DrawPartOfImage` crashed on a picture it could not decode.**
+  `IRenderContext::DrawPartOfImage` (`UltraCanvasRenderContext.h` 2.16.1),
+  by image and by path, passed the picture's pixmap on without looking, and
+  `GetPixmap` is null for a file that is gone or one whose header reads but
+  whose pixels do not decode (a PNG cut short, a HEIC without its decoder).
+  The profile picture's cropper and previews check the size, which such a
+  file has, and then crashed the application. It now draws nothing, as
+  `DrawImage` and `DrawMask` already did. `ImageUndecodableTest` draws a
+  truncated PNG and a missing file through both overloads; against the old
+  header it ended in a segmentation fault.
+- **The profile picture cropper showed a black square on a desktop scaled to
+  120%.** `RenderContextCairo::DrawPartOfPixmap` (1.0.21) refused a source
+  rectangle that reached past the pixmap's `GetWidth()` / `GetHeight()`, and
+  at a fractional device scale those read one pixel short: a 4000-pixel
+  picture is decoded at 4800 raw pixels and tagged 1.2, and 4800 / 1.2 is
+  truncated to 3999. The cropper (ChatCube's "Place your picture") draws the
+  whole picture and was always refused; its previews draw a full-height square
+  and stayed empty until the slider zoomed in. It now measures the pixmap
+  unrounded (raw pixels over the device scale) and draws the part of a source
+  rectangle that is on the pixmap, in the matching part of the destination -
+  as a canvas's `drawImage` does - rather than nothing. `ProfilePictureTest`
+  renders the cropper and a preview at 120%.
+- **A phone photo turned by its EXIF tag is reported at its upright size.**
+  `UCImageRaster::GetVImage` (ImageCairo 2.14.0) applies an orientation of 2
+  to 8 and drops the tag, as libvips' thumbnail already did for every pixmap.
+  Before, `GetWidth()` / `GetHeight()` were the size stored in the file while
+  every pixmap was drawn upright. A portrait taken on a phone read as
+  landscape. The profile picture cropper mapped its frame onto the wrong
+  shape and drew only part of the picture, squashed, and the crop stretched
+  the upright picture into the stored shape. `Save` and the media viewer's colour
+  adjustments read the picture sideways, as stored. `ProfilePictureTest` tags
+  a two-colour JPEG with orientation 6 and checks its size, its pixels, a
+  crop and the cropper.
+- **The profile picture dialog turns the picture a quarter clockwise.** A
+  button beside the zoom slider ("Rotate 90° Clockwise", the
+  `rotate-right.svg` icon) and **R** on the cropper turn the picture. The
+  part that was in the middle of the circle stays there, and four turns
+  bring it back as it started. `ProfilePictureFrame` (1.2.0) gains
+  `quarterTurns`, `TurnedSize`, `SourceSquareIn` and `TurnedClockwise`.
+  `SquareIn` and `Clamped` still take the picture's own size and work in the
+  turned picture. The cropper and the previews draw the picture turned, and
+  `CropProfilePicture` turns its pixels before it crops.
+  `UltraCanvasProfilePictureCropper::TurnClockwise` / `GetQuarterTurns`
+  turn the picture from code. `ProfilePictureTest` checks the frame for each
+  turn and the crop both ways (red on top after one turn, blue after three),
+  and that the cropper and a preview draw the picture turned.
+
+#### 2026-12-15 *0.9.691*
+- **A dialog keeps the width its row of buttons needs.** The footer is one
+  row that does not wrap, and each button is as wide as its label, so five
+  buttons - or four in German or Finnish - need more than the 500 or 600
+  pixels a dialog is usually given. `ShowModal` already widened the dialog
+  to the row, but the widening did not stick: `GetWidth()` follows
+  `SetWindowSize()` only at the next render, so the height step that came
+  after read the old width back and narrowed the dialog again, and the last
+  buttons ran off its right edge. `AutoSizeToContent` now lays the dialog
+  out at the width it chose, wraps the message there, and sets width and
+  height in one resize; `DialogConfig::maxWidth`, when set, caps the
+  widening. A caller gives the width the message reads well at and never
+  estimates its labels. New window test `DialogFooterWidthTest` (Linux,
+  virtual display) shows five German buttons at 520 and four Finnish ones
+  at 460 and checks that every button lies inside the dialog.
+- **A folder watch no longer keeps a USB stick from being removed (Windows).**
+  `UltraCanvasFolderWatcher` holds the folder it watches open, and an open
+  handle vetoes "Safely remove" - Windows' own, Explorer's, UltraFiler's - so
+  any UltraCanvas program showing a folder on a stick kept it from being
+  removed. The watch now registers for the drive's removal events
+  (`CM_Register_Notification`): asked whether the drive may go, it lets go of
+  the folder; if the removal is refused after all it watches again (and
+  reports one change); if the drive goes, `onFailed` runs. macOS and Linux
+  watches never held a drive.
+- **UltraCanvasRemovableDrives: the steps after a refused removal.**
+  `ListDriveHolders(mountPoints)` names the programs holding a drive - with
+  the files they have open there, a current folder on it (a terminal left
+  there), or the program itself started from it - from `/proc` on Linux, the
+  system's handle table on Windows and `libproc` on macOS.
+  `CloseHolder(pid, force)` asks one to quit as its Quit command would, or
+  ends it; `CloseFileManagerWindows(mountPoints)` closes Explorer's windows
+  showing the drive (Explorer itself is never closed: it is the taskbar too);
+  `ForceRemove(id)` writes out what the system holds, dismounts the volumes
+  from under the programs and ejects the drive (Windows, macOS -
+  `CanForceRemove`; Linux has no safe way). **DriveHoldersTest** checks the
+  holders and closing against a temporary folder and a child process.
+- **Holders behind administrator rights (Windows).** Not elevated, a
+  program sees only its user's own programs; `AdministratorWouldSeeMore()`
+  says so, for a caller to tell the person that starting it as administrator
+  finds the rest. Elevated, `ListDriveHolders` switches the debug privilege
+  on for the scan and looks into other users' programs and the system's
+  services as well. `ListDriveHoldersAsAdministrator` gets that list without
+  restarting the program: an elevated copy of it, started after one consent
+  prompt, does the scan and hands the list back (`CanLookAsAdministrator`
+  says when it can be offered).
+- **A holder says whether it can be closed.** `DriveHolder::isService` marks
+  a system service (Windows: session 0; Linux and macOS: a system account),
+  and `DriveHolder::canClose` whether this program may ask it to quit or end
+  it - not a service, not Explorer or Finder, not another user's program nor
+  one running as administrator while this one does not. A caller names such
+  a holder without offering to close it.
+- **Closing as administrator (Windows).** `DriveHolder::canCloseAsAdministrator`
+  marks a holder only an elevated program may close - one started as
+  administrator in the person's own session - and
+  `CloseHoldersAsAdministrator(mountPoints, pids, force)` closes it through
+  the elevated helper, after one consent prompt, and hands back what stayed
+  and who holds the drive now. The elevated copy closes a program only while
+  its own list shows it holding the drive and closable, so a program that
+  went meanwhile, or a reused process number, is left alone.
+- **Never a process Windows cannot run without.** `CloseHolder` and
+  `canClose` leave out the processes Windows marks critical (csrss,
+  lsass...), and on Windows a holder running under a system account
+  (LocalSystem, LocalService, NetworkService, the window manager's) that is
+  not the caller's own counts as a service. `CanCloseHolder` refuses such a
+  program itself, and both checks refuse one whose account is not known:
+  an administrator with the debug privilege on opens winlogon too, which
+  not every Windows reports critical (the CI runner's did not). A program's
+  account is its token's user or, where that is not readable, the session
+  manager's (`WTSEnumerateProcessesW`, what Task Manager shows).
+- **UltraCanvasElevatedFileOperations runs other modules' tasks as
+  administrator.** `RegisterHelperTask(flag, task)` adds a task to the
+  elevated helper that deletes protected files, and `RunElevatedTask(flag,
+  arguments)` runs it in an elevated copy of the program - one consent
+  prompt - and returns its exit code and report. Only a registered flag is
+  ever started elevated. `ProcessIsElevated` now also asks the token's
+  integrity level: a program started with a token restricted from an
+  elevated one (`runas /trustlevel`) is a plain user's, and is offered the
+  administrator's retry like one.
+
+#### 2026-12-14 *0.9.690*
+- **`extract_ui_strings.py`: a text one branch retires stays retired, and
+  `--unused` lists the ones to retire.** A conflicted catalogue is rebuilt
+  from the two sides git keeps and now their merge base too: a
+  `Standard.json` key one side removed since the base stays removed, where
+  taking every key of both sides brought a retired text back from the other
+  branch. `--unused` lists the standard texts no `Tr()` site in the
+  repository's sources uses, grouped: left over (no source has the text and
+  the localisation proposal's vocabulary, Appendix A.1, does not list it -
+  the ones to retire, from `en` and every translation), in a source as a
+  plain literal (perhaps translated through a variable - look first), and
+  the vocabulary no application uses yet (it stays). It writes nothing. Today
+  it finds 9 left over and 31 of the vocabulary. `test_extract_ui_strings.py`
+  checks the merge rule, the vocabulary's items and the three groups.
+- **The Filer's delete question is drawn in the progress window's look.**
+  The question no longer reads as a page of Markdown - a plain line, a
+  folder path in red monospace, a bold *Size:* line and a grey note. It
+  is the entry's own icon beside the question in bold, the folder the
+  entries are in as breadcrumbs under it, and a strip of figures on the
+  theme's well as the progress window has: *Type* / *Size* / *Modified* for
+  a file, *Size* / *Files* / *Folders* for what goes with a folder (from the
+  background walk, filled in as it lands), *Items* in front for several.
+  The note on what can be undone sits in a tinted box with a glyph: the
+  accent's beside a trash, the danger colour's when only *Delete
+  permanently* is offered. The answers, the list and what each button does
+  are unchanged, and the dialog keeps the question and its facts as its
+  message and details. `OperationDialogSpec::noteTone`
+  (`OperationNoteTone::Plain` / `Info` / `Caution`) gives any operation
+  dialog the tinted note. One folder asked about alone is called one:
+  `Delete folder "X"?` (new in the standard set, drafted in every
+  language) - a file, a link to a folder and several entries keep
+  `Delete "X"?` / `Delete 4 items?`. The other texts come from the
+  standard set already. **FilerDeleteDialogTest** opens the question on
+  a virtual display: its elements, the walk's figures filling in, Cancel
+  keeping and *Delete permanently* deleting.
+- **The Filer reads an entry's date and read-only flag through the wide
+  Windows call.** `StatEntryForPath` - which reads the entries of a search
+  or `ShowFileList`, the two sides of the paste and rename conflict
+  questions, and now the rows of a delete question - asked `stat()` with
+  the UTF-8 path, which Windows reads in the ANSI code page: a Thai, CJK or
+  emoji name came back with no date and never read-only. It
+  asks `GetFileAttributesExW` with the wide path now, as the folder listing
+  does (the two share `FileTimeToTimeT`). **FilerNameEncodingTest** lists
+  Thai, Chinese and emoji names through `ShowFileList` and checks each has
+  its date and type, and that a read-only one says so.
+- **A delete from the folder tree lists its entries as the display does.**
+  Entries handed in by their path alone (`ConfirmDeletePaths`) are read
+  before the question lists them (`ReadForDisplay`), so their rows have the
+  type icon and the date - they were grey and undated.
+- **The Modified column of an operation dialog's list is as wide as its
+  dates.** It was a fixed 130 px, which cut an English date off at the
+  minutes ("12/14/2026 4:05 …") while the list had room to spare at the
+  right. The dates are measured in the row font, and the name column takes
+  what the other columns leave of the list. **FilerDeleteDialogTest** checks
+  the columns fill the list, and now waits for a permanent delete to finish
+  before going on, where it had left the operation open when its window
+  was torn down.
+- **Every Filer file question in the delete question's look.** The paste and
+  delete problems (could not be copied / moved / deleted, write-protected, in
+  use, administrator permission, Trash), the name-taken questions of a paste
+  and a rename, the extract folder-taken question, Run or open, the refusal to
+  delete the program's own folder and the summary at the end now open with the
+  entry's icon beside the question and the places as breadcrumbs
+  (`BuildOperationHead`, new, private), the failure's reason - and who holds
+  a file in use - in a strip of figures (`BuildOperationFigures`, new; the
+  delete question's strip is built by it too), and their notes in the tinted
+  box: the accent's for advice, the danger colour's for what cannot be undone.
+  The summary takes its places as breadcrumbs (`OperationPlace`) instead of a
+  Markdown line.
+- **What German cut off in them fits.** The *Apply to all …* checkbox has a
+  row of its own above the buttons: beside three or four of them its label was
+  cut short and the last button pushed out of the window (*Stopp*, *Trotzdem
+  löschen*). A note is as tall as it wraps to - measured with the display's
+  render context, up to six lines - where a plain one had two lines of room.
+  The list's label column (*Vorhanden*) and note column (*gleiches Datum*) are
+  as wide as their texts, within the list, and a list of folders alone leaves
+  the empty Size column out, short names leaving their spare room to the
+  note. A question of two lines is measured in its bold font, where an
+  estimate by characters cut the German *wird von einem anderen Programm
+  verwendet* off at the top and bottom. In the compress and extract options
+  the drag hint wraps onto a second line and each button is as wide as its
+  label (*Komprimieren* ran past its 104 px).
+- **The copy / move question's rows have their icons and dates**, read from
+  disk as the delete question's are; they were grey and undated. The compress
+  and extract options show the destination as breadcrumbs.
+  **FilerDeleteDialogTest** checks a paste whose names are taken (the head,
+  the breadcrumbs, the note box, the checkbox on its own row) and Run or open.
+- **The old extract dialog's two texts leave the catalogues.** *Folder
+  Already Exists* and *Choose where to extract "{0}":* were used only by the
+  dialog the folder-taken question replaced; they are removed from
+  `Standard.json` in English and the 29 translations.
+- **A Filer destroyed with its window while a copy, move or delete runs no
+  longer crashes the program as it ends.** The widget's destructor stops a
+  running operation and waits for it; ending it hid the busy pointer through
+  the window, which a window releasing its elements has already half
+  destroyed, and the process died in the cursor code. The destructor now
+  forgets a window that is going (`UltraCanvasWindowBase::IsAlive`, new: whether
+  a window's destruction has begun, told by the pointer alone), so the busy
+  pointer, the compress dialog's key filter and the drag overlay are left
+  alone, and it drops `onError` with `onBackgroundProgress`: the stopped
+  operation's errors no longer reach a host that went before its windows.
+  **FilerDeleteDialogTest** ends with a permanent delete of 3,000 files
+  still running; the exit code is the check (it died with SIGSEGV after every
+  check had passed). The same teardown with the progress window showing,
+  a rename editor open or the compress options open ends cleanly too.
+- **A window destroyed with its elements inside has them forget it first.**
+  The elements go last, from the base classes' destructors, once the window's
+  own has finished; until now they kept naming it, so a destructor that
+  reached for the window called into a half-destroyed object, and removing a
+  child (a Filer's rename box or compress fields still open at exit) read the
+  dying window's focused element. `~UltraCanvasWindowBase` now calls
+  `ForgetDestroyedWindow` (new, `UltraCanvasUIElement`) on every element it
+  holds, so `GetWindow()` is null from then on - also for an element the
+  program keeps alive after the window is gone, which used to keep a dangling
+  pointer for good. The elements whose `SetWindow` hands the window to parts
+  outside their children pass it on to the same parts: Container and
+  ListView (their scrollbars), TreeView (its scrollbar), Dropdown and
+  AutoComplete (the popup list), DatePicker (the calendar), TimePicker (the
+  popup) and FontPicker (its two lists). The destructors that take an
+  overlay, event filter or popup off their window (FileDragIcon, ColorPicker,
+  ToolGroupButton, ToolPanelStack, MediaViewer, the Filer) already skip a
+  null window. **WindowShutdownTest** checks it: an element destroyed with
+  its window finds no window, one kept alive names none, and neither does a
+  kept date picker's calendar.
+- **The Filer's "Run or open" question is translated.** Its question, note
+  and buttons went to the screen in English in every language; the two new
+  texts are in all 31 catalogues.
+
+#### 2026-12-14 *0.9.689*
+- **`ClipboardHistoryPolicy::afterCopy`** (`UltraCanvasClipboardHistory` 1.4.0):
+  what UltraClipboard's window does once an entry is copied from its list -
+  `ClipboardAfterCopy::KeepOpen` (the default), `Minimize` or `Close`. Kept
+  with the rest of the policy in the history's database (`"afterCopy"`:
+  `"keepOpen"`, `"minimize"`, `"close"`); a history written before reads as
+  `KeepOpen`.
+
+#### 2026-12-14 *0.9.688*
+- **The macOS packager's proof run of UltraCanvasStart waits for Rosetta.**
+  `package-macos.sh` runs the packaged UltraCanvasStart with `--version`
+  and stopped it after 30 s, the limit meant for apps that never end. On
+  CI's Intel row the x86_64 bundle is built on Apple silicon and runs under
+  Rosetta, whose first launch translates the program and every library it
+  loads: 23 to 25 s, and once past 30 s, which failed a package that was
+  fine. UltraCanvasStart now has 180 s (`STANDALONE_ANSWER_LIMIT`); the apps
+  that open a window keep 30 s, and the log says how long the answer took.
+- **UltraAI can install colibri.** The colibri adapter (`UltraAIColibri.h`)
+  gains three blocking calls with progress and cancel:
+  `InstallColibriRuntime` (a Python 3.10 or newer - the system's, else a
+  portable CPython 3.13 from python-build-standalone, downloaded, checked
+  against its built-in SHA-256 and unpacked into colibri's setup home - and
+  colibri's prebuilt release, checked against its `SHA256SUMS.txt` and
+  unpacked where colibri's own setup puts one), `ListColibriModels` (colibri's
+  catalogue as it fits this computer) and `RunColibriSetup` (colibri's own
+  setup for one model, its progress read from `install-state.json`, stopped
+  through a lease that also ends it when the application goes away; a
+  stopped download goes on where it stopped). `StartColibriServer` and
+  `StopColibriServer` then use the installed Python first.
+  `ColibriCanInstall()` says whether the build has what it needs (UltraNet,
+  UltraCrypt, VirtualFS); new test `ultraai.colibri_install`.
+
 #### 2026-12-14 *0.9.687*
 - Build: the UltraStore web store's desktop program (`ultrastore-web`) is built wherever the store's core is, not only with `BUILD_WASM_DEMOS`. The WebAssembly build runs on main alone, so until now no pull request compiled the web store's pages, and a change to the store's look (StoreTheme.h 0.3.0) broke them unseen until main's WebAssembly run went red.
 

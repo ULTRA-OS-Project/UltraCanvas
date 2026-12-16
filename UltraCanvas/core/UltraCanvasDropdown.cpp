@@ -2,9 +2,12 @@
 // Interactive dropdown/combobox component with icon support and multi-selection
 // Uses ListView popup for rendering dropdown items
 // The history is in the header (include/UltraCanvasDropdown.h).
+// Version: 1.6.0 - ForgetDestroyedWindow reaches its popup list, which SetWindow reaches too
 // Version: 1.5.0 - SetFontSize: a size set by hand, kept through ApplyTheme
 // Version: 1.4.2 - SetSelectedIndex redraws the box: a choice set from outside showed the old one until another redraw
 // Version: 1.4.1 - the open list's scroll bar follows the theme (DropdownStyle::FromTheme)
+// Version: 1.5.0 - an item's picture from memory, in a box of DropdownStyle::iconWidth; a list of
+//                  pictures alone (listShowsText)
 // Version: 1.4.0 - icons as masks in the item's text colour (DropdownItem::iconAsMask, SetIconsAsMask)
 // Version: 1.3.0 - DropdownItem::fontFamily, prepared in idle slices before the list opens
 // Version: 1.2.0 - SetPlaceholderText
@@ -12,7 +15,7 @@
 // Version: 1.0.4 - type-ahead, the keyboard focus, Return chooses, DropdownItem::tooltip,
 //                  DropdownStyle::buttonShowsText
 // Version: 1.0.3 - DropdownStyle::FromTheme, ApplyTheme
-// Last Modified: 2026-12-05 - SetFontSize
+// Last Modified: 2026-12-14
 #include "UltraCanvasDropdown.h"
 #include <algorithm>
 #include <cctype>
@@ -105,24 +108,29 @@ namespace UltraCanvas {
             currentX += static_cast<int>(style->checkboxSize + style->checkboxPadding);
         }
 
-        // Render icon if present
+        // Render icon if present: the item's picture, else its icon file
         std::string iconPath = GetStringValue(model->GetData({row, 0}, ListDataRole::DecorationRole));
-        if (!iconPath.empty()) {
+        std::shared_ptr<UCImage> picture;
+        if (auto* dropdownModel = dynamic_cast<const DropdownListModel*>(model)) {
+            if (const DropdownItem* item = dropdownModel->ItemAt(row)) picture = item->picture;
+        }
+        if (picture || !iconPath.empty()) {
+            const int boxWidth = static_cast<int>(style->IconBoxWidth());
             Rect2Di iconRect(
                 currentX,
                 option.rect.y + (option.rect.height - static_cast<int>(style->iconSize)) / 2,
-                static_cast<int>(style->iconSize),
+                boxWidth,
                 static_cast<int>(style->iconSize)
             );
             auto maskVal = model->GetData({row, 0}, DropdownIconMaskRole);
             const bool asMask = style->iconsAsMask || (std::get_if<int>(&maskVal) && std::get<int>(maskVal) != 0);
-            RenderIcon(ctx, iconPath, iconRect, asMask, textColor);
-            currentX += static_cast<int>(style->iconSize + style->iconPadding);
+            RenderIcon(ctx, iconPath, iconRect, asMask, textColor, picture);
+            currentX += static_cast<int>(boxWidth + style->iconPadding);
         }
 
         // Render text
         TextLayoutKey key;
-        if (RowKey(model, row, key)) {
+        if (style->listShowsText && RowKey(model, row, key)) {
             if (row >= static_cast<int>(rowLayouts.size())) rowLayouts.resize(static_cast<size_t>(row) + 1);
             if (ITextLayout* layout = rowLayouts[static_cast<size_t>(row)].Get(ctx, key)) {
                 int textY = option.rect.y + (option.rect.height - static_cast<int>(layout->GetLayoutHeight())) / 2;
@@ -190,10 +198,10 @@ namespace UltraCanvas {
     }
 
     void DropdownItemDelegate::RenderIcon(IRenderContext* ctx, const std::string& iconPath, const Rect2Di& iconRect,
-                                          bool asMask, const Color& maskColor) const {
-        if (iconPath.empty()) return;
+                                          bool asMask, const Color& maskColor, const std::shared_ptr<UCImage>& picture) const {
+        if (!picture && iconPath.empty()) return;
 
-        auto icon = UCImage::Get(iconPath);
+        auto icon = picture ? picture : UCImage::Get(iconPath);
         if (icon && icon->IsValid()) {
             if (asMask) ctx->DrawMask(maskColor, *icon.get(), Rect2Dd(iconRect), ImageFitMode::Contain);
             else ctx->DrawImage(*icon.get(), iconRect, ImageFitMode::Contain);
@@ -651,7 +659,7 @@ namespace UltraCanvas {
         };
         for (const auto& item : items) {
             if (item.separator) continue;
-            if (!item.iconPath.empty()) anyIcon = true;
+            if (item.HasIcon()) anyIcon = true;
             if (style.buttonShowsText) measure(item.text);
         }
         if (style.buttonShowsText) {
@@ -669,9 +677,9 @@ namespace UltraCanvas {
         float need;
         if (widestText > 0.f) {
             need = style.paddingLeft + widestText + arrowSpace + 2.f;
-            if (icon) need += style.iconSize + style.iconPadding;
+            if (icon) need += style.IconBoxWidth() + style.iconPadding;
         } else {
-            need = (icon ? style.iconSize + style.paddingLeft : 0.f) + arrowSpace;
+            need = (icon ? style.IconBoxWidth() + style.paddingLeft : 0.f) + arrowSpace;
         }
         return std::ceil(need);
     }
@@ -718,11 +726,11 @@ namespace UltraCanvas {
         for (const auto& item : items) {
             if (item.separator) continue;
 
-            Size2Di textSize = ctx->GetTextLineDimensions(item.text);
-            int textWidth = textSize.width;
+            // A list of pictures alone is as wide as the picture.
+            int textWidth = style.listShowsText ? ctx->GetTextLineDimensions(item.text).width : 0;
 
-            if (!item.iconPath.empty()) {
-                textWidth += static_cast<int>(style.iconSize + style.iconPadding * 2);
+            if (item.HasIcon()) {
+                textWidth += static_cast<int>(style.IconBoxWidth() + style.iconPadding * 2);
             }
             if (multiSelectEnabled) {
                 textWidth += static_cast<int>(style.checkboxSize + style.checkboxPadding * 2);
@@ -879,6 +887,11 @@ namespace UltraCanvas {
         }
     }
 
+    void UltraCanvasDropdown::ForgetDestroyedWindow() {
+        UltraCanvasUIElement::ForgetDestroyedWindow();
+        if (popupListView) popupListView->ForgetDestroyedWindow();
+    }
+
     // ===== RENDERING =====
 
     void UltraCanvasDropdown::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
@@ -944,37 +957,41 @@ namespace UltraCanvas {
         std::string displayText = GetDisplayText();
         // The selected item's icon (single selection only).
         std::string iconPath;
+        std::shared_ptr<UCImage> picture;   // the item's picture, where it has one
         bool iconAsMask = style.iconsAsMask;
         if (!multiSelectEnabled && selectedIndex >= 0 && selectedIndex < (int)items.size()) {
             iconPath = items[selectedIndex].iconPath;
+            picture = items[selectedIndex].picture;
             iconAsMask = iconAsMask || items[selectedIndex].iconAsMask;
         }
         const bool showText = style.buttonShowsText && !displayText.empty();
+        const bool hasIcon = picture || !iconPath.empty();
+        const int iconBoxWidth = static_cast<int>(style.IconBoxWidth());
 
-        if (showText || !iconPath.empty()) {
+        if (showText || hasIcon) {
             ctx->PushState();
             int arrowSpace = static_cast<int>(style.arrowSize * 2 + 2);
             ctx->ClipRect(Rect2Di(buttonRect.x + 1, buttonRect.y,
                                   buttonRect.width - arrowSpace - 1, buttonRect.height));
 
             int textX = buttonRect.x + (int)style.paddingLeft;
-            if (!iconPath.empty()) {
+            if (hasIcon) {
                 // Icon-only: centred in the space left of the arrow.
                 const int iconX = showText
                     ? textX
-                    : buttonRect.x + (buttonRect.width - arrowSpace - (int)style.iconSize) / 2;
+                    : buttonRect.x + (buttonRect.width - arrowSpace - iconBoxWidth) / 2;
                 Rect2Di iconRect(
                     iconX,
                     buttonRect.y + (buttonRect.height - (int)style.iconSize) / 2,
-                    (int)style.iconSize,
+                    iconBoxWidth,
                     (int)style.iconSize
                 );
-                auto icon = UCImage::Get(iconPath);
+                auto icon = picture ? picture : UCImage::Get(iconPath);
                 if (icon && icon->IsValid()) {
                     if (iconAsMask) ctx->DrawMask(textColor, *icon.get(), Rect2Dd(iconRect), ImageFitMode::Contain);
                     else ctx->DrawImage(*icon.get(), iconRect, ImageFitMode::Contain);
                 }
-                textX += (int)(style.iconSize + style.iconPadding);
+                textX += (int)(iconBoxWidth + style.iconPadding);
             }
 
             if (showText) {

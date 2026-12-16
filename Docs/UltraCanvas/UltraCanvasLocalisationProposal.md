@@ -35,7 +35,7 @@ UltraCanvas settings folder and the watcher that tells a running
 application the file changed (§7 here, §6 there).
 
 Author: UltraCanvas Framework
-Last Modified: 2026-11-02
+Last Modified: 2026-12-14
 
 ---
 
@@ -674,7 +674,14 @@ run in CI:
   check know them as inherited, and `"@bases"` kept as the developer
   wrote it. For `Standard.json` it adds what the framework's
   sources use and removes nothing (§4). Generated, never edited by hand
-  for an application; regenerated like `llms.txt`.
+  for an application; regenerated like `llms.txt`. A catalogue a merge
+  left conflicted is rebuilt from the two sides and their merge base: a
+  key one side removed stays removed (added 2026-12-14; taking every key
+  of both sides brought a retired text back). `--unused` lists the
+  standard texts no `Tr()` site uses, as left over (to retire, from `en`
+  and every translation), in a source as a plain literal (perhaps
+  translated through a variable) and this appendix A.1's vocabulary not
+  used yet (which stays).
 - **`check_locale_catalogues.py`** (CI, `source-checks.yml`): the `en`
   catalogues are in sync with the sources; every other language's file
   parses, has no key the source lacks (stale), repeats no entry of a set
@@ -686,7 +693,20 @@ run in CI:
   placeholder `{0}` present in the source and missing in a translation is
   an error; a plural entry has every category its language's rule needs.
   Like `check_locale_numbers.py` it has a baseline for what it finds on
-  day one and only lets that shrink.
+  day one and only lets that shrink. With `--base <ref>`, as CI runs it
+  on a pull request (added 2026-12-15), a text the branch adds to any
+  other set - an application's or a base set - fails as well when a
+  language can show no translation for it, neither from the set nor from
+  the sets below it; what was missing before the branch is counted in a
+  note per set, not held against it.
+- **`locale_gaps.py`** - what each language lacks and the way to fill it
+  in: `list` counts per set (`--keys` names them), `export <folder>`
+  writes one work list per language (`{set: {key: English}}`), `check`
+  holds a translated list to the catalogue's rules (placeholders, the
+  language's plural forms each with `{n}`, a kept `...`, no copied
+  `context|`), `merge` adds the entries, sorted as the catalogues are,
+  and creates a catalogue that did not exist. A regional variant gets no
+  list of its own: it lacks only what its parent lacks.
 - **`wrap_ui_strings.py`** - the migration tool, run once per file by the
   person migrating it: wraps the literal in the text-taking parameter of
   each known entry point (the table below) in `Tr(...)`, leaves every

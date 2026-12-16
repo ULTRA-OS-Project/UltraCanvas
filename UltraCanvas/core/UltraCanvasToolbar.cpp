@@ -1,5 +1,6 @@
 // include/UltraCanvasToolbar.cpp
 // Implementation of comprehensive toolbar component
+// Version: 1.15.0 - 2026-12-15 - SetItemBadgeGrowInward: the bar's item badges grow inward
 // Version: 1.14.0 - 2026-12-13 - an item reorder whose release went to another window ends at
 //                  the next move with no button held, or the next press: the item no longer
 //                  follows the pointer, and the bar's clicks are no longer swallowed
@@ -356,6 +357,14 @@ namespace UltraCanvas {
         badgeOffsetY = offsetY;
     }
 
+    void UltraCanvasToolbar::SetItemBadgeGrowInward(bool on) {
+        if (badgeGrowInward == on) return;
+        badgeGrowInward = on;
+        for (auto& entry : badgeMap) entry.second->SetGrowInward(on);
+        InvalidateLayout();
+        RequestRedraw();
+    }
+
     std::shared_ptr<UltraCanvasBadge> UltraCanvasToolbar::EnsureItemBadge(const std::string& id) {
         auto found = badgeMap.find(id);
         if (found != badgeMap.end()) return found->second;
@@ -369,6 +378,7 @@ namespace UltraCanvas {
         // button's count is a click on the button. A host that gives the
         // badge an onClick of its own makes it interactive again.
         badge->SetInteractive(false);
+        badge->SetGrowInward(badgeGrowInward);
         badgeMap[id] = badge;
         badgeSet.insert(badge.get());
         AddChild(badge);

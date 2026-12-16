@@ -69,6 +69,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Show` | `virtual void Show() = 0` |  |
 | `Hide` | `virtual void Hide() = 0` |  |
 | `SetAlwaysOnTop` | `virtual void SetAlwaysOnTop(bool onTop)` | Kept above every other window from now on, or no longer: what WindowConfig::alwaysOnTop asks for when the window is made, changed while it lives - a bar that belongs over a window itself kept above everything (UltraSnip's, over the screen-area picker) and is an ordinary window the rest of the time. A window whose type … |
+| `SetBadgeCount` | `virtual void SetBadgeCount(int count)` | A number on the window's taskbar button (Windows: an overlay badge) or on the application's Dock icon (macOS) - unread messages, say; 0 takes it away. X11 has no common badge: show the number in the title there (the title is what a panel shows). Nothing elsewhere. |
 | `SetWindowTitle` | `virtual void SetWindowTitle(const std::string& title) = 0` |  |
 | `SetWindowIcon` | `virtual void SetWindowIcon(const std::string& iconPath) = 0` |  |
 | `SetWindowPosition` | `virtual void SetWindowPosition(int x, int y) = 0` |  |
@@ -102,6 +103,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetScreenBounds` | `virtual void GetScreenBounds(int& x, int& y, int& width, int& height) const` | Full bounds of the screen/monitor most relevant to this window (origin x/y plus width/height, in the same coordinate space that SetWindowPosition uses). When the native window exists, returns the monitor it currently resides on; otherwise returns the primary monitor. Default implementation delegates to GetScreenSize … |
 | `IsWindowFocused` | `bool IsWindowFocused() const` |  |
 | `GetFocusedElement` | `UltraCanvasUIElement* GetFocusedElement() const` | Get the currently focused element in this window |
+| `IsAlive` | `static bool IsAlive(const UltraCanvasWindowBase* win)` | Whether `win` is a window whose destruction has not begun. A window leaves the registry this reads as UltraCanvasWindowBase's own destructor runs - after the platform window's, before the window releases its elements - so an element going down with its window can tell, by the pointer alone and without calling it, that … |
 | `HasFocus` | `bool HasFocus() const` | Check if this window has focus (any element focused) |
 | `GetNativeHandle` | `virtual NativeWindowHandle GetNativeHandle() const = 0` | Platform-specific |
 | `HasDragOverlay` | `bool HasDragOverlay() const` |  |
@@ -148,6 +150,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SelectMouseCursor` | `bool SelectMouseCursor(UCMouseCursor ptr, const char* filename, int hotspotX, int hotspotY)` |  |
 | `RaiseAndFocus` | `virtual void RaiseAndFocus() = 0` | In front of every other window, with the keyboard. A window that is on another virtual desktop (workspace) than the one in view is brought to this one first, with the window it belongs to: the person asked for it here, and a window manager asked only to activate it marks it "wants attention" where it lies, or changes … |
 | `MoveToCurrentDesktop` | `virtual bool MoveToCurrentDesktop()` | Brings the window to the virtual desktop in view, and the window it belongs to (its parent) with it; nothing else changes - it is neither raised nor focused. True when a move was asked for, false when the window was there already or the platform cannot move it. |
+| `RequestAttention` | `virtual void RequestAttention(bool on)` | Draws the person's eye to the window without taking the focus - something in it wants them (a message came in): its taskbar button flashes and stays lit (Windows), the panel marks it as wanting attention (X11: _NET_WM_STATE_DEMANDS_ATTENTION and the urgency hint), the Dock icon bounces (macOS). false ends it; … |
 | `Minimize` | `virtual void Minimize() = 0` | Window operations |
 | `Maximize` | `virtual void Maximize() = 0` |  |
 | `Restore` | `virtual void Restore() = 0` |  |

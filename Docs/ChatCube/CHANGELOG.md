@@ -1,3 +1,67 @@
+#### 2026-12-16 *0.1.50*
+- **ChatCube for iPad.** ChatCube now also builds as `ChatCube.app` for the
+  iPad, from the same code as the desktop. It is for iPad only: there is no
+  phone layout yet, so no iPhone is offered it. As on Android, the networks
+  are linked into the app rather than loaded as modules (iOS loads no code at
+  run time): ChatCube Direct, Matrix (without end-to-end encryption),
+  Mastodon, Mattermost, Zulip, XMPP and IRC. Telegram and Signal are left out.
+  The chat list and the open chat sit side by side, in landscape and portrait.
+  iOS asks once before ChatCube connects straight to someone on the same
+  network. The iOS build makes it for devices (unsigned, and signed `.ipa`
+  files or a TestFlight upload when the repository has the signing secrets)
+  and for the simulator, and starts it on an iPad simulator. It has not yet
+  run on a real iPad. Building and installing it:
+  `Apps/ChatCube/ios/README.md`.
+  - The providers' registration (`linked/ChatCubeLinkedProviders.cpp`, until
+    now `android/ChatCubeAndroidProviders.cpp`) is shared by Android and the
+    iPad. `-DCHATCUBE_LINK_PROVIDERS=ON` builds the same arrangement on the
+    desktop.
+
+#### 2026-12-16 *0.1.49*
+- **The texts that were still English are translated**: 63 in most
+  languages, 12 in German - the startup choices, the delivery report's
+  lines, the profile picture's messages. Drafted per language and read a
+  second time by an independent reader.
+
+#### 2026-12-16 *0.1.48*
+- **Your profile picture shows beside your ChatCube ID as soon as it is saved.** When your relay could not be reached at that moment, or refused the e-mail address or phone number saved with it, the picture was kept and sent to your contacts all the same - but Edit profile reported a failure, and the main window went on showing the ChatCube logo (or the old picture) until the next start. The main window now follows at once, and Edit profile says what happened: *Your picture is saved and goes to your contacts. The rest could not be saved: ...*. A relay that is merely out of reach is no failure any more: the profile is stored on this computer and sent at the next sign-in.
+- **A contact's new profile picture arrives, also after it went missing on the way.** A picture counted as sent the moment it was queued, so one the relay did not take was never sent again. It now counts once it has left, and every message says which picture its sender has: a ChatCube that has an older one, or lost the file (a cache emptied), asks for it and gets it again, and the picture is back instead of the first letter of the name.
+- **One contact the relay does not know no longer stops the others' messages.** What waits for the relay goes in one request, and the relay refuses a request as a whole when one recipient in it is unknown to it - someone you met on the local network only, or an ID from another relay. The rest of that request, pictures and messages for everyone else in it, was dropped with it. ChatCube now sends the others' copies again on their own.
+- A click on a messenger's count of new messages (*21 new messages · 11 chats*) switches the chat list to that messenger, as a click on its name does; a second click shows every chat again.
+- **A profile picture is saved the moment you choose it.** *Use this picture* in Edit profile saves the picture and sends it to your contacts at once, and *Remove* takes it away at once; it used to wait for *Save profile*, so a picture that was chosen showed in Edit profile while the main window and your contacts had none. *Save profile* is for the name, the e-mail address and the phone number.
+- **Profile pictures are kept with ChatCube's data, not in its cache.** Yours and your contacts' were in the cache folder, where anything that empties caches deleted them - and your own is the only copy there is. They are in `direct/pictures` in the data folder now; those already in the cache are moved there at the next start.
+- **In a group, someone's older messages keep showing their face after they change their picture.** The messages named the old picture's file, which is deleted when the new one arrives, and showed the initials until the chat was opened again (and after the next start). They show the picture the person has now.
+- **Someone who adds you while ChatCube is starting appears at once.** The relay tells a ChatCube that is connected when someone adds it; an add that came in the moment between ChatCube reading its contacts and its connection opening - or while the connection was down - was missed until the next start. ChatCube reads its contacts and groups again whenever the connection opens.
+- **A phone number the relay would refuse is refused before anything is saved.** ChatCube accepted up to 32 characters, the relay 24 after the `+`: a number written with many spaces was stored on the computer and then refused by the relay. Both follow the relay's rule now, and a number or address the account already has is not judged again when only the name or the picture changes.
+- **Telegram: a contact's picture that could not be fetched is fetched again.** When the download of a profile picture failed (a connection that dropped), ChatCube did not ask for it again, and the contact showed the first letter of their name until the next start. It is tried again at once and, if need be, twice more.
+- **The photos, videos and files your ChatCube contacts sent you are kept with ChatCube's data, not in its cache.** Nobody else keeps a copy - the sender's ChatCube does not hold it for you, and the relay keeps nothing once it is delivered - so emptying the cache took them out of your old messages for good. They are in `direct/media` in the data folder now; those already in the cache are moved there at the next start, and the messages find them.
+- **Edit profile follows the connection.** Opened while the relay could not be reached, the window said *Your relay does not offer recovery* and showed nothing to confirm, and went on saying so after the relay was back, until it was closed and opened again. It now says the relay cannot be reached while that is so, and reads what the relay says as soon as it answers - without touching what you are typing.
+- Telegram: a picture or file asked for at a moment the connection to Telegram's library was not open is asked for at the next opportunity instead of being forgotten.
+- **Telegram takes your pictures.** ChatCube handed Telegram the picture file exactly as it was, and Telegram refuses a photo of more than 10 MB, of more than 10000 pixels of width and height together, or in a format other than JPEG and PNG - which is what a camera's or a phone's picture usually is: the message ended as *Not sent* (`400 PHOTO_INVALID_DIMENSIONS`, *too big for a photo*). ChatCube now sends what Telegram's own apps send, a JPEG of at most 2560 pixels a side; a small JPEG or PNG still goes as it is. And when Telegram does not take a picture as a photo all the same, ChatCube sends it as a file by itself instead of reporting a failure - the bubble shows the picture with its name under it. An animated GIF and a very long strip go as files from the start.
+- **Settings > Handling > Transfer images: an optimized copy or the original.** A new page decides what ChatCube does with a picture before it sends it: *Optimize without asking* (the default) sends a smaller copy - a JPEG of at most 2560 pixels a side, so a camera's picture of 14 MB goes as less than 1 MB - *Ask each time* shows the size of the original and of the copy and offers *Send optimized*, *Send original* and *Cancel*, and *Always send the original file* sends the file byte for byte. It holds for every network. Your own file is never changed, and a picture the copy would not make at least a tenth smaller goes as it is. To Telegram the original goes as a file, because Telegram compresses every photo again. Videos, GIFs, drawings and other files are not touched. Until now pictures always went as the original (to Telegram, since this release, as an optimized copy).
+- A large picture with transparent parts, sent as an optimized copy, is white where it was see-through; it came out black.
+
+#### 2026-12-15 *0.1.47*
+- A voice message or a song that was paused goes on from where it stopped when you press Play again; it started again from the beginning.
+- The icons over a message have a Download button when the message carries a picture, a video, a song or a file: it saves the file where you choose, fetching it first when it is not on this computer yet.
+- The new group's form (the *Group* button) can be left without making a group: *Cancel* beside *Create group*, Escape in its fields, or the *Group* button, which reads *Chats* (with an arrow back) while the form is open. Closing it empties the form and gives the chat list its place back.
+- The new group's members are ticked from the people you chat with, under *Members* in the form (five show, more scroll); the ID field under them takes anyone else. A group is on one network, so ticking someone greys out the people of the other networks.
+- *Mute* / *Unmute* in a chat's menu (a right-click in the list): a muted chat plays no sound, shows no notification and does not flash the taskbar; its row shows a bell crossed out and its count in grey, and its messages are not counted on the taskbar or in the title.
+- Nothing is announced during a call, a ringing one too: the count goes up quietly.
+- Your profile picture shows beside your ChatCube ID at the top left, in place of the ChatCube logo; the logo stays while you have no picture.
+- A click on that picture (or the logo) opens Edit profile.
+- A new message that comes while you look elsewhere is announced: a short chime, a notification on the desktop (a click on it opens the chat), and the taskbar button flashes with the number of unread messages on it (Windows), on the Dock icon (macOS) and in the window title, "(3) ChatCube". Each can be switched off in *Settings > Messages > New messages*.
+- On Windows a click on ChatCube's notification opens the chat even after the program that showed it has quit, or ChatCube itself: ChatCube registers as the notification's activator, and Windows starts it for the click when needed.
+
+#### 2026-12-15 *0.1.46*
+- **The relay starts again without an SMS or public-URL setting.** The
+  unified settings read `CHATCUBE_RELAY_SMS` and `CHATCUBE_RELAY_PUBLIC_URL`
+  with no default, and `.lower()` / `.rstrip("/")` on the missing value
+  stopped the relay at start (`AttributeError: 'NoneType'`): every relay
+  set up without SMS, and UltraIM's `DirectProviderTests` on Linux ("the
+  relay did not come up"). An unset one now keeps its default, as
+  `CHATCUBE_RELAY_SMTP_SECURITY` does.
+
 #### 2026-12-14 *0.1.45*
 - **Switching chats is instant.** Opening a chat took two to three seconds
   on Telegram, the chat blank meanwhile. ChatCube now keeps the messages of

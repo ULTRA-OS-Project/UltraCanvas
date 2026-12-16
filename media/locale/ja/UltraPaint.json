@@ -37,7 +37,6 @@
   "Anti-aliased edge": "エッジのアンチエイリアス",
   "Arrow": "矢印",
   "Auto Contrast": "自動コントラスト",
-  "Background:": "背景:",
   "Bicubic": "バイキュービック",
   "Bilinear (soft)": "バイリニア (ソフト)",
   "Bitmap editor built on the UltraCanvas framework.": "UltraCanvas フレームワークで構築されたビットマップエディターです。",
@@ -196,7 +195,6 @@
   "Move Text": "テキストを移動",
   "Move: {0}, {1}": "移動: {0}, {1}",
   "Multiply": "乗算",
-  "Name:": "名前:",
   "Nearest (hard pixels)": "ニアレストネイバー (くっきりしたピクセル)",
   "New Image": "新規画像",
   "New image (Ctrl+N)": "新規画像 (Ctrl+N)",
@@ -278,6 +276,7 @@
   "Remove colour fringe from soft edges": "ソフトエッジの色フリンジを除去",
   "Remove Protection": "保護を解除",
   "Rendered by {0}": "{0} でレンダリング",
+  "Report a problem": "問題を報告",
   "Resampling:": "リサンプリング:",
   "Sample": "サンプル範囲",
   "Sample merged": "全レイヤーを対象",
@@ -360,6 +359,7 @@
   "Type a password.": "パスワードを入力してください。",
   "Type the password.": "パスワードを入力してください。",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "新しいテキストを入力中: Escape、Ctrl+Enter または外側をクリックで終了、Ctrl+Z で入力を取り消し",
+  "UltraFeedback could not be started.": "UltraFeedback を起動できませんでした。",
   "UltraPaint - Fatal Error": "UltraPaint - 致命的なエラー",
   "UltraPaint - Settings": "UltraPaint - 設定",
   "UltraPaint cannot open {0}": "UltraPaint は {0} を開けません",
@@ -385,7 +385,6 @@
   "{0} could not be applied": "{0} を適用できませんでした",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px、{2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "other": "{n} レイヤー"
   }

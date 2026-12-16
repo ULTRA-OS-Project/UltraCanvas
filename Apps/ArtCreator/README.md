@@ -24,35 +24,78 @@ Docs: [`Docs/UltraCanvas/UltraCanvasVectorCanvas.md`](../../Docs/UltraCanvas/Ult
 ```
 ┌ menu bar ─────────────────────────────────────────────────────────────┐
 ├ toolbar: new open save | undo redo | zoom- zoom+ page 100% | group … | mirror | quality ┤
-├ transform bar: reference point | X Y | W H | W% H% | lock | rotation shear | (Rotate) centre ┤
+├ option bar: the options of the tool in use, two rows high               ┤
 ├──────┬────────────────────────────────────────────┬────────────────────┤
 │ tool │  rulers                                     │ Icon (icon mode)   │
 │ pal- │ ┌──────────────────────────────────────┐    │ Colour (fill/line) │
 │ ette │ │                                       │    │   + palettes       │
-│      │ │ pasteboard, page, grid, guides,       │    │ Tool Options       │
-│      │ │ the drawing, selection handles        │    │ Gradient (Fill)    │
-│      │ │                                       │    │ Line (line tools)  │
-│      │ └──────────────────────────────────────┘    │ Layers             │
+│      │ │ pasteboard, page, grid, guides,       │    │ Gradient (Fill)    │
+│      │ │ the drawing, selection handles        │    │ Layers             │
+│      │ │                                       │    │                    │
+│      │ └──────────────────────────────────────┘    │                    │
 ├──────┴────────────────────────────────────────────┴────────────────────┤
 │ status: pointer | zoom | selection | hint                              │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-Each section of the right panel is a card - the framework's SectionCard
-group box on the section page, as UltraPaint's - with a small caption.
-The cards that belong to a tool show only while it is active: *Tool
-Options* (captioned with the tool's name, and left out for a tool without
-options), *Gradient* (the fill's ramp) with the Fill tool, and *Line* with
-Pen, Freehand and Straight Line, or with the Selector or Shape Editor while
-a line (a straight line, polyline or open path) is selected.
+The **option bar** under the toolbar shows the options of the tool picked
+in the palette on the left, and only that tool's - two rows of them, a
+caption and its field to a cell, two cells to a column:
 
-The Selector's options are four small framed sections: a *Handles* switch
-(Scale | Rotate - the rotate handles' edges skew - which follows a second
-click on the selection) with the *Rotation handle* switch under it (Dial |
-Stem, kept as `handles.rotation` in the settings file), and three rows of flat icon buttons with tooltips: *Arrange* (to front, forward, backward, to back),
-*Align* (left, centre, right | top, middle, bottom | centre on page) and
-*Distribute* (centres evenly | equal gaps). Each row is greyed until the
-selection holds enough objects for it - one, two, three.
+- **Selector**: the selection's place, size, scale and angles (the
+  *transform fields*, below), then the *handles* switch - three icons:
+  Scale | Crop | Rotate (the rotate handles' edges skew) - with the rotation
+  handle's (Dial | Stem, kept as `handles.rotation` in the settings file)
+  under it, and flat icon buttons with tooltips: arrange (to front, forward,
+  backward, to back) over distribute (centres evenly | equal gaps), and
+  align across (left, centre, right | centre on page) over align down (top,
+  middle, bottom). Each row of buttons is greyed until the selection holds
+  enough objects for it - one, two, three.
+  - **A click on the selected object steps to the next handles**: Scale,
+    then Crop where it is a picture, then Rotate, and round again. The
+    switch follows, and does the same from the bar.
+  - **Crop** is for one picture (greyed otherwise): the part of it that
+    shows is made smaller, the picture itself not scaled. Its handles are
+    crop marks - an angle at each corner, a bar on each side - not the
+    squares of Scale. It is the Crop tool (X), which shows the same switch,
+    so Scale and Rotate are one click back.
+- **Every other tool**: its own options - what the *Tool Options* card on
+  the right held before. Zoom and Push have none, and the bar is empty.
+- **A line's options** - arrowheads, their size, a width profile and a
+  brush - follow the tool's own with Pen, Freehand and Straight Line, and
+  with the Selector or the Shape Editor while a line (a straight line, a
+  polyline or an open path) is selected; there they start with the width.
+- **Text**: the text bar, in the option bar's place.
+
+Where the options are wider than the window - a narrow window, a language
+of long words, a line selected with the Selector - an arrow shows at each
+end of the bar and moves them along; so does the wheel over the bar.
+
+**An option shows what it does, where it can.** A choice is named only
+where no picture tells it:
+
+- **A line's lists are samples of the line**: each arrowhead on a line's
+  end, each width profile as the line thinning or bulging, each brush
+  stamped along it, and each *style* - solid, dotted, dashed, dash-dot, long
+  dashes - as that line. The samples are rendered by the drawing's own
+  renderer from what the choice puts into the drawing; the name is the row's
+  tooltip.
+- **A choice of a few is a switch of icons**: the fill type (flat, linear,
+  radial, bitmap, fractal cloud), the transparency's shape, the shadow's
+  kind, the wave's form, polygon or star, the spiral's spacing and
+  direction, the mould's kind, the speech bubble's body and tail. Each
+  icon's tooltip names it.
+- **A yes-or-no is an icon that stays pressed**: fill with the fill colour,
+  line with the line colour, an oscillating wave, an outer bevel.
+- **A bevel's profile** is a list of small bevelled slabs beside their
+  names, and **a contour's or a blend's colours** a list of the colour runs.
+- Sliders and length fields stay as they are, and the transparency's mix
+  (Stained glass, Bleach ...) stays a list of names.
+
+The right side is the colours and the layers. Each section there is a card
+- the framework's SectionCard group box on the section page, as
+UltraPaint's - with a small caption. The *Gradient* card (the fill's ramp)
+shows with the Fill tool only.
 
 The colour picker has a list of designs in its corner - colour circle,
 slider and square, colour rectangle, or colour and brightness sliders - and
@@ -144,15 +187,24 @@ wide as it shows at the current zoom, in the line colour.
 
 The wheel zooms about the pointer, shift + wheel pans, `+` / `-`, Ctrl+0
 fits the page, Ctrl+2 fits the page's width (the toolbar's Fit Page Width
-button), Ctrl+1 is 100 %. Drag a guide out of a ruler; alt-drag a
-guide to move it; drop it back on a ruler to delete it.
+button), Ctrl+1 is 100 %. Zoomed in until the page no longer fits, a
+scrollbar along the bottom and one down the right show where the view is on
+the page and move it; they go once the whole page is in view. Drag a guide
+out of a ruler; alt-drag a guide to move it; drop it back on a ruler to
+delete it.
 
-The **Line** card on the right (shown with the line tools) holds the line gallery: the width, an
+The line's options in the option bar (shown with the line tools) are the line gallery: the width, a
+style (solid, dotted, dashed, dash-dot or long dashes - the dashes are in line widths, so they keep
+their proportions when the width changes), an
 arrowhead for each end (triangle, open arrow, circle, square, diamond,
 bar, and Xara's eight stock arrowheads drawn with Xara's own shapes and
 sizes) and their size, a width profile (taper to either end, both, bulge)
 and a brush (dots, dashes, hearts stamped along the path). It applies to
-the selection and to every line drawn afterwards.
+the selection and to every line drawn afterwards. What a
+style is made of, how it is put into a line and how it is read back from one
+is `ArtCreatorLineGallery.h` (header-only; `Tests/ArtCreatorLineGalleryTest.cpp`
+covers it), so a line shows its style in the lists again after it was saved
+and opened.
 
 ## Customising the menus and toolbars
 
@@ -200,7 +252,8 @@ tab's dot marks unsaved changes; its tooltip is the file's path.
 ## Menus and shortcuts
 
 - **File**: New (Ctrl+N; page presets - opening on the one the page
-  matches - width x height, mm / cm / in / pt / px, orientation),
+  matches - width x height, mm / cm / in / pt / px, and the orientation as
+  a page upright or on its side above its name),
   New Window (Ctrl+Alt+N), New Icon (16 to 256 px, see *Icon mode*), Open (Ctrl+O),
   Close Tab (Ctrl+W), Import (Ctrl+Shift+I: a picture or a drawing into
   the drawing open now, in the middle of the page), Save (Ctrl+S), Save As
@@ -217,8 +270,9 @@ tab's dot marks unsaved changes; its tooltip is the file's path.
   Apply ClipView (Ctrl+K: the front shape becomes the keyhole the others
   show through), Remove ClipView, Blend or Mould, Convert to Editable
   Shapes (Ctrl+Shift+C), Snap to Pixels (Ctrl+Shift+P, in icon mode).
-- **Transform bar** (under the toolbar): the selection's X / Y, W / H,
-  scale in percent, rotation and shear, typed or stepped. The 3 x 3
+- **Transform fields** (the Selector's, at the start of the option bar):
+  the selection's X / Y, W / H, scale in percent, rotation and shear, typed
+  or stepped. The 3 x 3
   *reference point* picker on its left says which point of the selection
   the position is that of and stays put while it is resized, rotated or
   sheared; the lock button keeps the aspect ratio, for the fields and for
@@ -329,10 +383,14 @@ text - no effects), DXF, EMF, WMF; exports PDF, AI, EPS and CDR too
 clips a crop to the rectangle around it), and the
 page as a bitmap at any size - PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI
 or a Windows icon, each one this build can write (AVIF and HEIC need
-libheif's encoders): the Export dialog's Settings for those types open on
+libheif's encoders): the Settings for those types - asked for in a window
+of their own once the system's save window has the name - open on
 the page at 96 DPI and take any other size, and the page is drawn at that
 size - as sharp at 8000 pixels as at 800 - with the format's save settings
-(JPEG quality, PNG compression ...). A PNG keeps what the page leaves
+(JPEG quality, PNG compression ...). An export is a copy: the drawing
+stays the file it was, whatever type was exported. Open, Save As and Export
+offer exactly the types FileLoader reads and writes in this build - the
+program keeps no list of its own. A PNG keeps what the page leaves
 transparent; a JPEG is laid on white; an icon holds the page fitted into
 16, 32, 48 and 256 pixel squares. What a reader or writer had to
 drop is reported in the status bar. Without
@@ -352,6 +410,45 @@ running copy, which opens each in a tab of the window used last and brings it
 to the front (a drawing already open is never replaced), and a start without drawings just
 brings ArtCreator forward (`UltraCanvasSingleInstance`). `--help` and
 `--version` answer on their own.
+
+## Building
+
+Configured by the root CMakeLists (`BUILD_ARTCREATOR_APP`, default ON); the file
+formats need the Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`, default ON).
+
+### In the browser
+
+ArtCreator builds as a web page too, `ArtCreator.html` with its `.js`, `.wasm` and
+`.data`, from an Emscripten build of the repository root (the wasm sysroot
+and the commands are in [`UltraCanvas/OS/WASM/README.md`](../../UltraCanvas/OS/WASM/README.md)):
+
+```bash
+emcmake cmake -B build-wasm -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_ARTCREATOR_APP=ON
+cmake --build build-wasm --target ArtCreator
+cd build-wasm && python3 ../UltraCanvas/OS/WASM/demo/serve.py 8080   # open http://127.0.0.1:8080/ArtCreator.html
+```
+
+The WebAssembly workflow's baseline variant builds it into the
+`wasm-demo-baseline` download and opens it in Chrome. The page is threaded,
+so it needs the cross-origin isolation headers `serve.py` sends. It opens
+one window with a new drawing; there is no command line and no
+single-instance lock. Open and Save are the browser's, through the file
+loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md, *Open / Save dialogs*):
+*Open* is the browser's file picker, and *Save As* asks the file name, after
+which the browser downloads the drawing. A later *Save*, of a drawing saved
+or opened this way, downloads it again. A browser build has no XAR reader
+(the XAR plugin is off under Emscripten), so a drawing saved as `.xar`, the
+first type offered, does not open there again: save it as `.svg` to go on
+with it in the browser.
+
+It also runs on the UltraCanvas runtime for browsers
+([`Docs/UltraCanvas/UltraCanvasWasmRuntime.md`](../../Docs/UltraCanvas/UltraCanvasWasmRuntime.md)),
+which a visitor downloads once for every app on it: `ArtCreator.html` on the
+runtime's site is ArtCreator's own code as a side module, `ArtCreator.wasm`, with
+the icons and its app icon as its file package. An Emscripten build of the
+root with `-DULTRACANVAS_WASM_THREADS=OFF -DULTRACANVAS_WASM_DYNAMIC=ON`
+builds it (`UCR_APPS`), and the WebAssembly workflow's dynamic variant puts
+it in the `ultracanvas-runtime-dynamic` download.
 
 ## Source map
 

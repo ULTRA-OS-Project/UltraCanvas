@@ -55,6 +55,11 @@ A value can be changed four ways:
 - ✅ **Chevron** – two-stroke chevron
 - ✅ **PlusMinus** – `+` / `−` (ideal for the horizontal stepper)
 
+The glyph is drawn in proportion to the number beside it:
+`SpinnerVisualStyle::glyphSize` (8) is its extent in pixels at a 12-size
+text, and it follows the field's text size from there - 6 px at 9, Windows'
+body text - in whole pixels and never past its button.
+
 ### Behaviour
 - ✅ Min / max range, step, and page-step
 - ✅ Optional **wrap-around** at the ends

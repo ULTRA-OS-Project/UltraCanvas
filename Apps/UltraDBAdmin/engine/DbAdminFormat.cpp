@@ -1,7 +1,10 @@
 // Apps/UltraDBAdmin/engine/DbAdminFormat.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminFormat.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <cstdio>
 
@@ -23,7 +26,7 @@ std::string CellText(const UltraDbValue& value, size_t maxChars) {
         case UltraDbType::Null: return NullText();
         case UltraDbType::Boolean: return value.AsBool() ? "true" : "false";
         case UltraDbType::Blob:
-            return "<blob, " + HumanSize(static_cast<int64_t>(value.AsBlob().size())) + ">";
+            return UltraCanvas::TrF("<blob, {0}>", HumanSize(static_cast<int64_t>(value.AsBlob().size())));
         case UltraDbType::Int:
         case UltraDbType::Double:
             return value.AsString();

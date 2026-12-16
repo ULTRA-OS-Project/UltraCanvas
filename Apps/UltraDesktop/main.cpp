@@ -18,6 +18,7 @@
 // UltraCanvasShellGuard, which brings Explorer back should it fail);
 // --restore-desktop undoes either - the way back the installer's
 // uninstaller and a stuck user (Ctrl+Shift+Esc, Run new task) take.
+// Version: 0.3.1 - --use-instead-of-explorer is Windows 11's: on Windows 10 it prints why not
 // Version: 0.3.0 - one desktop per user (UltraCanvasSingleInstance): a second start - the
 //                  sign-in's and one from a menu - quits, and a newer build takes over
 //                  from an older one; two desktops on one screen took turns in front
@@ -80,7 +81,7 @@ void PrintUsage(const char* programName) {
         "  --use-as-desktop    Windows: start UltraDesktop at sign-in in place of the\n"
         "                      Windows desktop (Explorer's taskbar hides), then open it\n"
         "  --use-instead-of-explorer\n"
-        "                      Windows: from the next sign-in UltraDesktop is the\n"
+        "                      Windows 11: from the next sign-in UltraDesktop is the\n"
         "                      desktop and Explorer does not start (it comes back by\n"
         "                      itself should UltraDesktop fail), then exit\n"
         "  --restore-desktop   Windows: back to the Windows desktop - no start at\n"

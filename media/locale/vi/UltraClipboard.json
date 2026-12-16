@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 năm",
   "Aa  Case": "Aa  Phân biệt hoa thường",
+  "After copying an entry": "Sau khi sao chép một mục",
   "Classic: the picture floating over the list": "Cổ điển: ảnh nổi trên danh sách",
   "Clear clipboard history": "Xóa lịch sử bảng tạm",
   "Clear history…": "Xóa lịch sử…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Ảnh bảng tạm",
   "Clipboard image {0}x{1}": "Ảnh bảng tạm {0}x{1}",
   "Clipboard text": "Văn bản bảng tạm",
+  "Close the window": "Đóng cửa sổ",
   "Could not copy {n} file to {0}:": {
     "other": "Không thể sao chép {n} tệp vào {0}:"
   },
@@ -30,6 +32,7 @@
   "Keep at most": "Giữ tối đa",
   "Keep the original entry as well": "Giữ cả mục gốc",
   "Keep the text without its formatting": "Giữ văn bản không kèm định dạng",
+  "Keep the window open": "Giữ cửa sổ mở",
   "kept for a time|For": "Trong",
   "kept for {0}": "giữ trong {0}",
   "Largest copy kept": "Bản sao lớn nhất được giữ",
@@ -37,6 +40,7 @@
   "Links": "Liên kết",
   "lower case": "chữ thường",
   "Make the text one line": "Biến văn bản thành một dòng",
+  "Minimize the window": "Thu nhỏ cửa sổ",
   "Modern: a pane on the right, with its info line": "Hiện đại: một ngăn bên phải, kèm dòng thông tin",
   "More": "Thêm",
   "Move the files to": "Di chuyển các tệp vào",
@@ -46,7 +50,6 @@
   "Nothing copied yet: what you copy appears here": "Chưa sao chép gì: nội dung bạn sao chép sẽ hiện ở đây",
   "Nothing found for “{0}”": "Không tìm thấy gì cho “{0}”",
   "Opened in UltraPaint: copy the result to add it here": "Đã mở trong UltraPaint: hãy sao chép kết quả để thêm vào đây",
-  "Pinned": "Đã ghim",
   "pinned entries never expire": "mục đã ghim không bao giờ hết hạn",
   "Pinned: kept whatever the limits say": "Đã ghim: được giữ bất kể giới hạn",
   "Plain text": "Văn bản thuần",
@@ -61,6 +64,7 @@
   "Remove the {n} entry that is not pinned from the clipboard history?": {
     "other": "Xóa {n} mục chưa ghim khỏi lịch sử bảng tạm?"
   },
+  "Report a problem": "Báo cáo sự cố",
   "Right of the item text": "Bên phải văn bản của mục",
   "Save and copy": "Lưu và sao chép",
   "Save as…": "Lưu thành…",
@@ -102,6 +106,7 @@
   "Title Case": "Viết Hoa Đầu Từ",
   "Titles, texts and copies are encrypted (XChaCha20-Poly1305) with a key kept at {0}, apart from the history in {1}. That protects a copy of the history folder and a backup of it. A program running as you can read the clipboard itself. Copies that password managers mark as secret are never recorded.": "Tiêu đề, văn bản và bản sao được mã hóa (XChaCha20-Poly1305) bằng khóa lưu tại {0}, tách khỏi lịch sử trong {1}. Việc này bảo vệ bản sao thư mục lịch sử và bản sao lưu của nó. Một chương trình chạy với quyền của bạn vẫn đọc được chính bảng tạm. Nội dung sao chép mà trình quản lý mật khẩu đánh dấu là bí mật không bao giờ được ghi lại.",
   "Trim": "Cắt khoảng trắng",
+  "UltraFeedback could not be started.": "Không thể khởi động UltraFeedback.",
   "UltraPaint could not be started: {0}": "Không thể khởi động UltraPaint: {0}",
   "Undo  Ctrl+Z": "Hoàn tác  Ctrl+Z",
   "Unpinned": "Đã bỏ ghim",
@@ -110,9 +115,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Lịch sử bảng tạm giữ gì và trong bao lâu. Các mục đã ghim được giữ bất kể giới hạn.",
   "{0} file": "{0} tệp",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "other": "{n} mục"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "other": "Đã có {n} tệp trùng tên trong {0}. Thay thế?"
   },

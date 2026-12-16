@@ -1,5 +1,31 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.29 - Handling > Transfer images: a picture is sent as an optimized copy (a JPEG of at most
+//                   2560 pixels a side, when that is smaller), after asking with both sizes shown, or
+//                   as the original file - OptimizePicture, AskPictureTransfer, UltraIMSendOptions::picture
+// Version: 0.3.28 - Edit profile is told when ChatCube's own connection comes or goes (ConnectionChanged)
+// Version: 0.3.27 - a sender's picture beside a group message follows the chat list (senderPicture): the
+//                   messages of someone who changed their picture showed their initials until the
+//                   chat was opened again
+// Version: 0.3.26 - a click on a messenger's count of new messages (the pill in its row) switches to
+//                   its chats, as a click on its name does
+// Version: 0.3.25 - the new group's members ticked from the people in the chat list, one network at a
+//                   time; the ID field stays for anyone else
+// Version: 0.3.24 - the new group's form has Cancel, closes on Escape, and the Group button reads
+//                   "Chats" (an arrow back) while it is open: the form looked like a place there was
+//                   no way back from
+// Version: 0.3.23 - Mute / Unmute in the chat list's menu: a muted chat announces nothing and is not
+//                   counted on the taskbar; during a call nothing is announced, the count goes on
+// Version: 0.3.22 - a new message from someone else, while ChatCube is not in front or in another
+//                   chat: a chime, a notification on the desktop (a click opens the chat; opening it
+//                   takes the notification away), the taskbar button flashing; the number of new
+//                   messages on the taskbar button and in the title
+// Version: 0.3.21 - Pause on a sound's bubble holds it where it is, and Play goes on from there (it
+//                   started again from the beginning)
+// Version: 0.3.20 - the hover action bar has Download on a message with a file: Save as, fetching
+//                   the file first when it is not here yet
+// Version: 0.3.19 - my profile picture beside my ID in place of the logo (the logo while there is
+//                   none); a click on either opens Edit profile
 // Version: 0.3.18 - a message that was not sent says why: the network's words in the status line and
 //                   its tooltip, and on a click on its bubble (or "Why was it not sent?" in its menu) a
 //                   report of what, where, when and why, to read or copy
@@ -65,7 +91,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -92,6 +118,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasImageElement.h"
+#include "UltraCanvasProfilePicture.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasListSelection.h"
 #include "UltraCanvasListView.h"
@@ -230,6 +257,45 @@ bool IsPictureFile(const std::string& path) {
     return ext == ".svg" || ext == ".svgz" || ext == ".gif";
 }
 
+// A picture's optimized copy: its longer side at most this (what Telegram's
+// apps call high quality), a JPEG.
+constexpr int kOptimizedSide = 2560;
+
+struct OptimizedPicture {
+    std::string path;               // "" when the copy would save nothing worth it: the original goes
+    int         width = 0;
+    int         height = 0;
+    int64_t     bytes = 0;          // the copy's
+    int64_t     originalBytes = 0;
+};
+
+// The optimized copy of the picture at `path`, kept in `folder` (ChatCube's
+// data: the copy is what the message shows from then on), when it is at
+// least a tenth smaller than the picture itself. On a worker thread: the
+// picture is decoded and written again. Made once per picture (UltraIM's
+// preview maker remembers what it made).
+OptimizedPicture OptimizePicture(const std::string& path, const std::string& folder) {
+    namespace fs = std::filesystem;
+    OptimizedPicture out;
+    std::error_code ec;
+    out.originalBytes = static_cast<int64_t>(fs::file_size(PathFromUtf8(path), ec));
+    if (ec || AttachmentKind(path) != UltraIMMessageType::Image) return out;
+    const std::string made = UltraIM_MakePreview(path, "image/jpeg", kOptimizedSide, out.width, out.height);
+    if (made.empty()) return out;
+    out.bytes = static_cast<int64_t>(fs::file_size(PathFromUtf8(made), ec));
+    if (ec || out.bytes <= 0 || out.bytes * 10 > out.originalBytes * 9) return out;
+    // Out of the cache, where it was made, into the data.
+    const fs::path kept = PathFromUtf8(folder) / PathFromUtf8(made).filename();
+    fs::create_directories(kept.parent_path(), ec);
+    ec.clear();
+    if (!fs::is_regular_file(kept, ec)) {
+        ec.clear();
+        fs::copy_file(PathFromUtf8(made), kept, fs::copy_options::overwrite_existing, ec);
+    }
+    out.path = ec ? made : PathToUtf8(kept);
+    return out;
+}
+
 // Whether what the clipboard calls text is text: UTF-8 without a NUL. A
 // program that serves one picture under every target (xclip) hands the
 // picture's bytes out as the text too, and they are not to be typed.
@@ -281,10 +347,21 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
     : version_(std::move(version)), providerId_(std::move(providerId)), settings_(settings),
       dataFolder_(PathToUtf8(UltraCanvasDataFolder("ChatCube"))),
       profileWindow_(std::make_unique<ChatCubeProfileWindow>(providerId_)),
-      groupWindow_(std::make_unique<ChatCubeGroupWindow>()) {
+      groupWindow_(std::make_unique<ChatCubeGroupWindow>()),
+      alerts_(std::make_unique<MessageAlerts>(PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache"))) {
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
     keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
     profileWindow_->onSaved = [this](const std::string& text) { SetStatus(text); };
+    // A click on a new message's notification: the window, at that chat.
+    alerts_->onClicked = [this](const std::string& conversationId) {
+        if (!window_) return;
+        window_->Show();
+        window_->RaiseAndFocus();
+        window_->RequestAttention(false);
+        if (conversations_ && conversations_->Find(conversationId)) OpenConversation(conversationId);
+    };
+    // A picture saved or removed in Edit profile shows beside my ID at once.
+    profileWindow_->onProfileChanged = [this](const UltraIMAccountProfile&) { RefreshMyPicture(); };
     // The editor's actions that ask first are this window's.
     groupWindow_->onStatus = [this](const std::string& text) { SetStatus(text); };
     groupWindow_->nameOf = [this](const UltraIMConversation& g, const std::string& member) { return MemberName(g, member); };
@@ -356,6 +433,13 @@ bool ChatCubeWindow::Create() {
     window_->AddChild(BuildConnectingPage());
     window_->AddChild(BuildChatView());
     ApplySettings();
+    // In front again: the taskbar button stops asking, and the chat in
+    // sight has nothing left to notify.
+    window_->onWindowFocus = [this]() {
+        if (!window_) return;
+        window_->RequestAttention(false);
+        if (!activeConversation_.empty()) alerts_->Withdraw(activeConversation_);
+    };
     // A phone, or a window made narrow: the compact layout (UpdateLayoutMode).
     window_->onWindowResize = [this](int width, int) { UpdateLayoutMode(width); };
     UpdateLayoutMode(window_->GetConfig().width);
@@ -595,9 +679,28 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
         c.SetBackgroundColor(L().sidebar);
     });
 
-    // Who I am: the logo, my ID in groups of four, and a copy button.
+    // Who I am: my profile picture (the logo while I have none), my ID in
+    // groups of four, and a copy button. A click on the picture opens Edit profile.
     auto idRow = MakeRow("cc-myid-row", 8);
-    idRow->AddChild(MakeLogo("cc-myid-logo", 30));
+    myLogo_ = MakeLogo("cc-myid-logo", 30);
+    myLogo_->SetMouseCursor(UCMouseCursor::Hand);
+    myLogo_->SetTooltip(Tr("Edit profile"));
+    myLogo_->SetClickable(true);
+    myLogo_->onClick = [this]() { EditProfile(); };
+    idRow->AddChild(myLogo_);
+    myPicture_ = std::make_shared<UltraCanvasProfilePicture>("cc-myid-picture", 0, 0, 30, 30);
+    myPicture_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    myPicture_->size.width = CSSLayout::Dimension::Px(30);
+    myPicture_->size.height = CSSLayout::Dimension::Px(30);
+    myPicture_->SetMouseCursor(UCMouseCursor::Hand);
+    myPicture_->SetTooltip(Tr("Edit profile"));
+    myPicture_->eventCallback = [this](const UCEvent& event) {
+        if (event.type != UCEventType::MouseUp || event.button != UCMouseButton::Left) return false;
+        EditProfile();
+        return true;
+    };
+    myPicture_->SetVisible(false);
+    idRow->AddChild(myPicture_);
     auto idColumn = std::make_shared<UltraCanvasContainer>("cc-myid-column");
     idColumn->layout.SetFlexColumn().SetFlexGap(1).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     idColumn->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -637,10 +740,10 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     // The doors: a new group, and one button for every other messenger -
     // its menu lists those not connected yet (OpenAddMessengerMenu).
     auto doors = MakeRow("cc-doors", 6);
-    auto newGroup = MakeIconButton("cc-new-group", "group", Tr("Group"), 104, false, false);
-    newGroup->SetTooltip(Tr("New group"));
-    newGroup->SetOnClick([this]() { ToggleGroupForm(); });
-    doors->AddChild(newGroup);
+    newGroup_ = MakeIconButton("cc-new-group", "group", Tr("Group"), 104, false, false);
+    newGroup_->SetTooltip(Tr("New group"));
+    newGroup_->SetOnClick([this]() { ToggleGroupForm(); });
+    doors->AddChild(newGroup_);
     addMessenger_ = MakeIconButton("cc-add-messenger", "plus", Tr("Add messenger"),
                                    kSidebarWidth - 16 - 6 - 104, false, false);
     addMessenger_->SetTooltip(Tr("Connect another messenger"));
@@ -656,12 +759,40 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     groupForm_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     groupTitle_ = MakeInput("cc-group-title", Tr("Group name"), kSidebarWidth - 16);
     groupForm_->AddChild(groupTitle_);
+    // The people of the chat list to tick (FillGroupContacts, as the form opens).
+    groupContactsTitle_ = MakeLabel("cc-group-contacts-title", Tr("Members"), 9.0f, &Look::inkMuted);
+    groupForm_->AddChild(groupContactsTitle_);
+    groupContacts_ = std::make_shared<UltraCanvasContainer>("cc-group-contacts");
+    OnLook(groupContacts_, [](UltraCanvasContainer& c) {
+        ContainerStyle boxStyle = ContainerStyle::FromTheme(UltraCanvasTheme::Current(), c.GetContainerStyle());
+        boxStyle.autoShowScrollbars = true;
+        boxStyle.autoShowHorizontalScrollbar = false;
+        c.SetContainerStyle(boxStyle);
+        c.SetBackgroundColor(L().panel);
+        c.SetBorders(1.0f, L().line, kControlRadius);
+    });
+    groupContacts_->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    groupContacts_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    groupContacts_->SetPadding(4, 8, 4, 8);
+    groupForm_->AddChild(groupContacts_);
     groupMembers_ = MakeInput("cc-group-members", Tr("Members' ChatCube IDs, separated by commas"), kSidebarWidth - 16);
     groupMembers_->onEnterPressed = [this](const std::string&) { CreateGroup(); return true; };
     groupForm_->AddChild(groupMembers_);
-    auto create = MakeButton("cc-group-create", Tr("Create group"), kSidebarWidth - 16, true);
+    // Escape in either field, Cancel or the Group button again: back to the
+    // chat list as it was.
+    groupTitle_->onEscapePressed = [this]() { ShowGroupForm(false); return true; };
+    groupMembers_->onEscapePressed = [this]() { ShowGroupForm(false); return true; };
+    auto groupButtons = MakeRow("cc-group-buttons", 6);
+    const int half = (kSidebarWidth - 16 - 6) / 2;
+    auto cancel = MakeButton("cc-group-cancel", Tr("Cancel"), half);
+    cancel->SetOnClick([this]() { ShowGroupForm(false); });
+    cancel->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    groupButtons->AddChild(cancel);
+    auto create = MakeButton("cc-group-create", Tr("Create group"), half, true);
     create->SetOnClick([this]() { CreateGroup(); });
-    groupForm_->AddChild(create);
+    create->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    groupButtons->AddChild(create);
+    groupForm_->AddChild(groupButtons);
     groupForm_->SetVisible(false);
     sidebar->AddChild(groupForm_);
 
@@ -1038,6 +1169,16 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
 
     messages_ = std::make_shared<MessageListModel>();
     messages_->failureReason = [this](const std::string& clientId) { return SendFailureReason(clientId); };
+    // A sender's picture as the chat list has it now.
+    messages_->senderPicture = [this](const UltraIMMessage& m) {
+        if (!conversations_ || m.isOwn || m.senderId.empty()) return std::string();
+        std::string provider = m.providerId;
+        if (provider.empty()) {
+            const UltraIMConversation* open = conversations_->Find(activeConversation_);
+            if (open) provider = open->providerId;
+        }
+        return conversations_->PictureOfContact(provider, m.senderId);
+    };
     bubbles_ = std::make_shared<MessageBubbleDelegate>();
     // A bubble measured while painting came out another height than laid
     // out: lay the list out again once this frame is done.
@@ -1111,10 +1252,14 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
         ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y);
     };
-    // Over the bubble under the pointer: Reply, Edit, Copy and Delete as
-    // icons, as UltraFiler shows its icon menu over a file.
+    // Over the bubble under the pointer: Reply, Edit, Copy, Download (a
+    // message with a file) and Delete as icons, as UltraFiler shows its icon
+    // menu over a file.
     messageList_->SetBubbles(bubbles_);
     messageList_->actionEnabled = [this](int row, MessageAction action) { return MessageActionAllowed(row, action); };
+    messageList_->actionShown = [this](int row, MessageAction action) {
+        return action != MessageAction::Download || MessageHasFile(row);
+    };
     messageList_->onMessageAction = [this](int row, MessageAction action, const Point2Di& at) {
         OnMessageAction(row, action, at);
     };
@@ -1859,6 +2004,7 @@ void ChatCubeWindow::SignIn() {
         UltraIMProviderInfo info;
         if (UltraIM_GetProviderInfo(providerId_, info))
             myId_->SetText(GroupUserId(info.localUserId));
+        RefreshMyPicture();
         ShowChatView();
         SetProviderStatus(providerId_, Tr("connected"));
         if (created) FinishCreatedProtection(chosen, password);
@@ -1926,6 +2072,22 @@ void ChatCubeWindow::FinishCreatedProtection(UltraIMSignInProtection chosen, con
 
 void ChatCubeWindow::EditProfile() {
     profileWindow_->Show(window_.get());
+}
+
+void ChatCubeWindow::RefreshMyPicture() {
+    if (!myPicture_ || !myLogo_) return;
+    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+        if (!myPicture_ || !myLogo_) return;
+        const bool show = r && p.pictureSupported && !p.picturePath.empty();
+        if (show) {
+            UltraIMProviderInfo info;
+            if (UltraIM_GetProviderInfo(providerId_, info)) myPicture_->SetColorKey(info.localUserId);
+            myPicture_->SetName(p.displayName);
+            myPicture_->SetPicturePath(p.picturePath);
+        }
+        myPicture_->SetVisible(show);
+        myLogo_->SetVisible(!show);
+    });
 }
 
 void ChatCubeWindow::FetchTelegramCredentials(std::function<void()> then) {
@@ -1998,6 +2160,9 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
     const bool pinned = conversations_->IsPinned(c);
     list.push_back(MenuItemData::Action(pinned ? Tr("Unpin") : Tr("Pin to top"),
                                         [this, id, pinned]() { SetPinned(id, !pinned); }));
+    const bool muted = conversations_->IsMuted(c);
+    list.push_back(MenuItemData::Action(muted ? Tr("Unmute") : Tr("Mute"),
+                                        [this, id, muted]() { SetMuted(id, !muted); }));
 
     // ---- the person, or the group
     std::vector<MenuItemData>& who = sections[1];
@@ -2101,10 +2266,11 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
 
 void ChatCubeWindow::ApplyMarks() {
     fillingList_ = true;
-    conversations_->SetMarks(marks_.pinned, marks_.unread);
+    conversations_->SetMarks(marks_.pinned, marks_.unread, marks_.muted);
     SelectActiveRow();
     fillingList_ = false;
     if (conversationList_) conversationList_->RequestRedraw();
+    UpdateUnreadSignals();      // a chat muted or unmuted counts, or not
 }
 
 void ChatCubeWindow::UpsertConversation(const UltraIMConversation& conversation) {
@@ -2123,6 +2289,18 @@ void ChatCubeWindow::SetPinned(const std::string& conversationId, bool pinned) {
     if (pinned) marks_.pinned.insert(key);
     else marks_.pinned.erase(key);
     marks_.Save();
+    ApplyMarks();
+}
+
+void ChatCubeWindow::SetMuted(const std::string& conversationId, bool muted) {
+    const UltraIMConversation* c = conversations_->Find(conversationId);
+    if (!c) return;
+    const std::string key = ConversationListModel::MarkKey(*c);
+    if (muted) marks_.muted.insert(key);
+    else marks_.muted.erase(key);
+    marks_.Save();
+    // Muting takes away what it already announced.
+    if (muted) alerts_->Withdraw(conversationId);
     ApplyMarks();
 }
 
@@ -2666,6 +2844,11 @@ void ChatCubeWindow::UpdateNetworkRows() {
             pill.fontSize = 9.0f;
             pill.borderWidth = 1.0f;
             row.news->SetStyle(pill);
+            // A click on the count goes to this messenger's chats, as one on
+            // its name does.
+            row.news->SetMouseCursor(UCMouseCursor::Hand);
+            row.news->SetTooltip(TrF("Show only the chats of {0} - click again for all", name));
+            row.news->onClick = [this, id]() { ToggleNetworkFilter(id); };
             line->AddChild(row.news);
             // The arrow: the account's menu (ChatCube's own is Edit profile
             // and the settings, at the top), its tooltip how the account stands.
@@ -3370,7 +3553,84 @@ void ChatCubeWindow::SetGroupPublic(const std::string& conversationId, bool isPu
 }
 
 void ChatCubeWindow::ToggleGroupForm() {
-    groupForm_->SetVisible(!groupForm_->IsVisible());
+    ShowGroupForm(!groupForm_->IsVisible());
+}
+
+void ChatCubeWindow::FillGroupContacts() {
+    groupContacts_->ClearChildren();
+    groupContactList_.clear();
+    std::vector<const UltraIMConversation*> people;
+    std::set<std::string> networks;
+    for (const UltraIMConversation& c : conversations_->All()) {
+        if (c.isGroup || c.directContactId.empty()) continue;
+        const std::string provider = c.providerId.empty() ? providerId_ : c.providerId;
+        if (!ProviderCan(provider, UltraIMCapabilityFlags::CreateGroup)) continue;
+        people.push_back(&c);
+        networks.insert(provider);
+    }
+    std::sort(people.begin(), people.end(), [](const UltraIMConversation* a, const UltraIMConversation* b) {
+        return a->title < b->title;
+    });
+    constexpr int kRow = 26;
+    for (const UltraIMConversation* c : people) {
+        const std::string provider = c->providerId.empty() ? providerId_ : c->providerId;
+        std::string name = c->title.empty() ? c->directContactId : c->title;
+        // Several networks: each person's says which.
+        if (networks.size() > 1) name += " (" + NetworkName(provider) + ")";
+        auto box = std::make_shared<UltraCanvasCheckbox>("cc-group-contact", 0, 0,
+                                                         static_cast<float>(kSidebarWidth - 16 - 18), kRow, name);
+        box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        OnLook(box, [](UltraCanvasCheckbox& b) {
+            CheckboxVisualStyle st = CheckboxVisualStyle::FromTheme(UltraCanvasTheme::Current(), b.GetVisualStyle());
+            st.base.fontSize = kTextFont;
+            st.base.textColor = L().ink;
+            st.boxColor = L().panel;
+            st.boxBorderColor = L().lineStrong;
+            st.boxHoverColor = L().hover;
+            st.checkmarkColor = L().accent;
+            st.checkmarkHoverColor = L().accent;
+            b.SetVisualStyle(st);
+        });
+        box->onStateChanged = [this](CheckedState, CheckedState) { UpdateGroupContacts(); };
+        box->SetTooltip(c->directContactId);
+        groupContacts_->AddChild(box);
+        groupContactList_.push_back({provider, c->directContactId, box});
+    }
+    // Five rows show; more scroll.
+    const int rows = std::min<int>(static_cast<int>(people.size()), 5);
+    groupContacts_->size.height = CSSLayout::Dimension::Px(static_cast<float>(rows * kRow + 8 + 4)); // padding, border
+    groupContacts_->SetVisible(!people.empty());
+    groupContactsTitle_->SetVisible(!people.empty());
+    groupMembers_->SetPlaceholder(people.empty() ? Tr("Members' ChatCube IDs, separated by commas")
+                                                 : Tr("Anyone else: their IDs, separated by commas"));
+    UpdateGroupContacts();
+}
+
+void ChatCubeWindow::UpdateGroupContacts() {
+    // A group is on one network: the first ticked says which.
+    std::string network;
+    for (const GroupContact& g : groupContactList_)
+        if (g.box->IsChecked()) { network = g.providerId; break; }
+    for (const GroupContact& g : groupContactList_)
+        g.box->SetDisabled(!network.empty() && g.providerId != network);
+}
+
+void ChatCubeWindow::ShowGroupForm(bool show) {
+    if (show) FillGroupContacts();
+    groupForm_->SetVisible(show);
+    // (Not focused on opening: a focused empty field hides its "Group name".)
+    if (!show) {
+        groupTitle_->SetText("");
+        groupMembers_->SetText("");
+    }
+    // While the form is open the Group button is the way back: "Chats",
+    // with an arrow back.
+    if (newGroup_) {
+        newGroup_->SetText(show ? Tr("Chats") : Tr("Group"));
+        newGroup_->SetIcon(IconPath(show ? "back" : "group"));
+        newGroup_->SetTooltip(show ? Tr("Back to the chats") : Tr("New group"));
+        newGroup_->RequestRedraw();
+    }
     if (window_) window_->RequestRedraw();
 }
 
@@ -3380,7 +3640,14 @@ void ChatCubeWindow::CreateGroup() {
         SetStatus(Tr("Give the group a name."));
         return;
     }
+    // The ticked people first: they say the network.
     std::vector<std::string> members;
+    std::string provider;
+    for (const GroupContact& g : groupContactList_) {
+        if (!g.box->IsChecked()) continue;
+        provider = g.providerId;
+        members.push_back(g.contactId);
+    }
     std::stringstream stream(groupMembers_->GetText());
     std::string item;
     while (std::getline(stream, item, ',')) {
@@ -3388,19 +3655,19 @@ void ChatCubeWindow::CreateGroup() {
         for (char ch : item) {
             if (ch != ' ' && ch != '\t') id += ch;
         }
-        if (!id.empty()) members.push_back(id);
+        if (!id.empty() && std::find(members.begin(), members.end(), id) == members.end()) members.push_back(id);
     }
+    // None ticked: the addresses typed say where - a Matrix room, a Telegram
+    // group, or ChatCube.
+    if (provider.empty()) provider = members.empty() ? providerId_ : ProviderOfAddress(members.front());
     SetStatus(Tr("Creating the group\xE2\x80\xA6"));
-    // The members' addresses say where: a Matrix room, a Telegram group, or ChatCube.
-    UltraIM_CreateGroup(members.empty() ? providerId_ : ProviderOfAddress(members.front()), title, members,
+    UltraIM_CreateGroup(provider, title, members,
                         [this](const UltraIMResult& r, const UltraIMConversation& c) {
         if (!r) {
             SetStatus(TrF("Could not create the group: {0}", r.message));
             return;
         }
-        groupTitle_->SetText("");
-        groupMembers_->SetText("");
-        groupForm_->SetVisible(false);
+        ShowGroupForm(false);
         conversations_->Upsert(c);
         SetStatus(TrF("Created {0}", c.title));
         OpenConversation(c.conversationId);
@@ -3466,6 +3733,7 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
         ClearSearch(false);
     }
     activeConversation_ = conversationId;
+    alerts_->Withdraw(conversationId);
     activeProvider_ = ProviderOf(conversationId);
     // Compact: the conversation takes the window.
     if (compact_ && !compactShowsChat_) {
@@ -3908,6 +4176,14 @@ void ChatCubeWindow::SendCurrentMessage() {
         }
         return;
     }
+    // Handling > Transfer images, "Ask each time": the question first (it
+    // comes back here with the answer), while the pictures wait in the strip.
+    bool original = false;
+    if (settings_.pictureTransfer == PictureTransfer::Ask) {
+        if (!pictureAnswered_) return AskPictureTransfer();
+        original = pictureOriginal_;
+        pictureAnswered_ = false;
+    }
     // What waits in the strip, each as a message of its own, the text as the
     // caption of the first picture or video; a strip of files alone sends
     // the text after them.
@@ -3921,7 +4197,8 @@ void ChatCubeWindow::SendCurrentMessage() {
     bool replied = replyTo.empty();         // the first message answers
     for (const StagedAttachment& item : items) {
         const bool takesCaption = !captionSent && AttachmentKind(item.path) != UltraIMMessageType::File;
-        SendAttachment(item.path, takesCaption ? text : std::string(), replied ? std::string() : replyTo);
+        SendAttachment(item.path, takesCaption ? text : std::string(), replied ? std::string() : replyTo, 0, false,
+                       original);
         replied = true;
         if (takesCaption) captionSent = true;
     }
@@ -4471,8 +4748,84 @@ void ChatCubeWindow::UpdateAttachmentStrip() {
     if (window_) window_->RequestRedraw();
 }
 
+void ChatCubeWindow::AskPictureTransfer() {
+    if (pictureAsking_ || !window_) return;
+    std::vector<std::string> pictures;
+    for (const StagedAttachment& item : staged_) {
+        if (AttachmentKind(item.path) == UltraIMMessageType::Image) pictures.push_back(item.path);
+    }
+    // Nothing a copy could be made of: nothing to ask.
+    if (pictures.empty()) {
+        pictureAnswered_ = true;
+        pictureOriginal_ = false;
+        return SendCurrentMessage();
+    }
+    pictureAsking_ = true;
+    SetStatus(pictures.size() == 1 ? Tr("Measuring the picture\xE2\x80\xA6") : Tr("Measuring the pictures\xE2\x80\xA6"));
+    const std::string folder = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "sent-pictures");
+    sendQueue_->Post([this, pictures, folder]() {
+        int64_t originals = 0, optimized = 0;
+        int smaller = 0;
+        OptimizedPicture one;
+        for (const std::string& path : pictures) {
+            const OptimizedPicture copy = OptimizePicture(path, folder);
+            originals += copy.originalBytes;
+            optimized += copy.path.empty() ? copy.originalBytes : copy.bytes;
+            if (!copy.path.empty() && smaller++ == 0) one = copy;
+        }
+        OnUI([this, pictures, originals, optimized, smaller, one]() {
+            pictureAsking_ = false;
+            SetStatus(std::string());
+            if (!window_ || staged_.empty()) return;        // taken out of the strip meanwhile
+            // No copy would be smaller: the pictures go as they are.
+            if (smaller == 0) {
+                pictureAnswered_ = true;
+                pictureOriginal_ = false;
+                return SendCurrentMessage();
+            }
+            const bool single = pictures.size() == 1;
+            // (A file's name in a code span: its underscores are not read as emphasis.)
+            std::string name = PathToUtf8(PathFromUtf8(pictures.front()).filename());
+            name.erase(std::remove(name.begin(), name.end(), '`'), name.end());
+            DialogConfig config;
+            config.title = "ChatCube";
+            config.heading = single ? Tr("Send the optimized picture or the original?")
+                                    : Tr("Send the optimized pictures or the originals?");
+            config.message =
+                single ? TrF("`{0}`\n\nOriginal: {1}\n\nOptimized: {2} - a JPEG of {3} x {4} pixels", name,
+                             FormatSize(originals), FormatSize(optimized), std::to_string(one.width),
+                             std::to_string(one.height))
+                       : TrF("{0} pictures\n\nOriginals: {1}\n\nOptimized: {2}", std::to_string(pictures.size()),
+                             FormatSize(originals), FormatSize(optimized));
+            config.message += "\n\n" + Tr("The optimized copy arrives faster and looks the same on a screen; the "
+                                           "original keeps every pixel. Settings > Handling > Transfer images "
+                                           "decides whether this is asked.");
+            config.dialogType = DialogType::Question;
+            config.buttons = DialogButtons::NoButtons;
+            config.width = 560;
+            config.height = 330;
+            auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+            if (!dialog) return;
+            dialog->AddCustomButton(Tr("Send optimized"), DialogResult::Yes, DialogButtonRole::Default);
+            dialog->AddCustomButton(Tr("Send original"), DialogResult::No);
+            dialog->AddCustomButton(Tr("Cancel"), DialogResult::Cancel, DialogButtonRole::Cancel);
+            dialog->SetFollowTheme(true);
+            pictureAsking_ = true;
+            std::weak_ptr<bool> alive = alive_;
+            UltraCanvasDialogManager::ShowDialog(dialog, [this, alive](DialogResult result) {
+                if (auto a = alive.lock(); !a || !*a) return;
+                pictureAsking_ = false;
+                if (result != DialogResult::Yes && result != DialogResult::No) return;   // what waits stays in the strip
+                pictureAnswered_ = true;
+                pictureOriginal_ = result == DialogResult::No;
+                SendCurrentMessage();
+            }, window_.get());
+        });
+    });
+}
+
 void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& caption, const std::string& replyTo,
-                                    double seconds, bool voice) {
+                                    double seconds, bool voice, bool original) {
     if (activeConversation_.empty() || path.empty()) return;
     std::error_code ec;
     if (!std::filesystem::is_regular_file(PathFromUtf8(path), ec)) {
@@ -4517,12 +4870,37 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
     const std::string provider = activeProvider_;
     const std::string conversation = activeConversation_;
     const bool voiceNotes = UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::VoiceNotes);
-    sendQueue_->Post([this, message, provider, conversation, path, caption, kind, voice, voiceNotes, options]() mutable {
+    // Handling > Transfer images: the original, or an optimized copy when
+    // that is smaller (the question of "Ask each time" is answered by now).
+    const bool keepOriginal = original || settings_.pictureTransfer == PictureTransfer::Original;
+    const std::string sentFolder = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "sent-pictures");
+    sendQueue_->Post([this, message, provider, conversation, path, caption, kind, voice, voiceNotes, options,
+                      keepOriginal, sentFolder]() mutable {
         // What the bubble can show before the file is gone: a picture's size,
         // a video's preview picture, size and length.
         UltraIMAttachment found = message.attachment;
         bool learned = false;
-        if (IsPictureFile(path)) {
+        // The file that goes: the picture's optimized copy, or what was chosen.
+        std::string sendPath = path;
+        if (kind == UltraIMMessageType::Image && !voice) {
+            if (keepOriginal) {
+                options.picture = UltraIMPictureHandling::Original;
+            } else {
+                const OptimizedPicture copy = OptimizePicture(path, sentFolder);
+                if (!copy.path.empty()) {
+                    sendPath = copy.path;
+                    options.picture = UltraIMPictureHandling::Prepared;
+                    found.localPath = copy.path;
+                    found.fileSizeBytes = copy.bytes;
+                    found.width = copy.width;
+                    found.height = copy.height;
+                    learned = true;
+                }
+            }
+        }
+        if (sendPath != path) {
+            // (Measured with the copy.)
+        } else if (IsPictureFile(path)) {
             // GetFresh: not the shared cache, from this thread.
             UCImagePtr image = UCImage::GetFresh(path);
             if (image && image->IsValid()) {
@@ -4556,6 +4934,8 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
                 const UltraIMMessage* shown = messages_->FindMessage(id);
                 if (!shown) return;
                 UltraIMMessage updated = *shown;
+                updated.attachment.localPath = found.localPath;         // the optimized copy, when one goes
+                updated.attachment.fileSizeBytes = found.fileSizeBytes;
                 updated.attachment.width = found.width;
                 updated.attachment.height = found.height;
                 updated.attachment.thumbnailPath = found.thumbnailPath;
@@ -4565,7 +4945,7 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
         }
         UltraIMResult r;
         if (voice && voiceNotes) r = UltraIM_SendVoiceNote(provider, conversation, path, options);
-        else if (kind == UltraIMMessageType::Image) r = UltraIM_SendImage(provider, conversation, path, caption, options);
+        else if (kind == UltraIMMessageType::Image) r = UltraIM_SendImage(provider, conversation, sendPath, caption, options);
         else if (kind == UltraIMMessageType::Video) r = UltraIM_SendVideo(provider, conversation, path, caption, options);
         else r = UltraIM_SendFile(provider, conversation, path, options);   // a recording, where no voice messages
         if (r) return;
@@ -4611,6 +4991,8 @@ std::string SendFailureHint(const std::string& reason) {
 const char* OperatingSystemName() {
 #if defined(__ANDROID__)
     return "Android";
+#elif defined(ULTRACANVAS_IOS)
+    return "iOS";
 #elif defined(_WIN32)
     return "Windows";
 #elif defined(__APPLE__)
@@ -5178,7 +5560,15 @@ void ChatCubeWindow::ToggleVoicePlayback(int row) {
     if (row < 0 || row >= static_cast<int>(rows.size())) return;
     const UltraIMMessage m = rows[static_cast<size_t>(row)].message;
     if (playingVoice_ == m.clientMessageId) {
-        StopVoicePlayback();
+        PauseVoicePlayback();
+        return;
+    }
+    // The one paused: on from where it stopped.
+    if (pausedVoice_ == m.clientMessageId && voicePlayer_ && voicePlayer_->Play()) {
+        playingVoice_ = pausedVoice_;
+        pausedVoice_.clear();
+        bubbles_->SetPlaying(playingVoice_);
+        if (messageList_) messageList_->RequestRedraw();
         return;
     }
     StopVoicePlayback();
@@ -5225,6 +5615,18 @@ void ChatCubeWindow::StopVoicePlayback() {
         voicePlayer_->Stop();
         voicePlayer_.reset();
     }
+    playingVoice_.clear();
+    pausedVoice_.clear();
+    if (bubbles_) bubbles_->SetPlaying("");
+    if (messageList_) messageList_->RequestRedraw();
+}
+
+void ChatCubeWindow::PauseVoicePlayback() {
+    if (!voicePlayer_ || playingVoice_.empty() || !voicePlayer_->Pause()) {
+        StopVoicePlayback();
+        return;
+    }
+    pausedVoice_ = playingVoice_;
     playingVoice_.clear();
     if (bubbles_) bubbles_->SetPlaying("");
     if (messageList_) messageList_->RequestRedraw();
@@ -5449,6 +5851,13 @@ bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
         case MessageAction::Reply:  return CanReply(message);
         case MessageAction::Edit:   return CanEdit(message);
         case MessageAction::Copy:   return !message.text.empty();
+        case MessageAction::Download: {
+            // Here already, or on the network to fetch it from.
+            const bool here = message.attachment.isDownloaded && !message.attachment.localPath.empty();
+            const bool sent = message.deliveryStatus != UltraIMDeliveryStatus::Sending &&
+                              message.deliveryStatus != UltraIMDeliveryStatus::Failed;
+            return MessageHasFile(row) && (here || sent);
+        }
         case MessageAction::Delete: {
             const UltraIMDeleteChoices choices =
                 UltraIM_GetDeleteChoices(activeProvider_, message.conversationId, message.messageId);
@@ -5456,6 +5865,21 @@ bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
         }
     }
     return false;
+}
+
+bool ChatCubeWindow::MessageHasFile(int row) const {
+    const auto& rows = messages_->Rows();
+    if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
+        return false;
+    switch (rows[static_cast<size_t>(row)].message.type) {
+        case UltraIMMessageType::Image:
+        case UltraIMMessageType::File:
+        case UltraIMMessageType::Audio:
+        case UltraIMMessageType::Video:
+            return true;
+        default:
+            return false;
+    }
 }
 
 void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2Di& at) {
@@ -5473,6 +5897,9 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
                 messageList_->FlashAction(row, MessageAction::Copy);
                 SetStatus(Tr("The text is on the clipboard."));
             }
+            return;
+        case MessageAction::Download:
+            SaveAttachment(message);
             return;
         case MessageAction::Delete: {
             const UltraIMDeleteChoices choices =
@@ -5818,6 +6245,8 @@ void ChatCubeWindow::ApplySettings() {
         }
     }
     if (conversationList_) conversationList_->RequestRedraw();
+    // The taskbar's number, on or off (Messages > New messages).
+    UpdateUnreadSignals();
     if (window_) window_->RequestRedraw();
 }
 
@@ -5894,7 +6323,11 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
         return;
     // A network connected or gone: its row above the chat list, and what
     // "Add messenger" still offers.
-    if (e.type == UltraIMEventType::ConnectionStateChange) UpdateNetworkRows();
+    if (e.type == UltraIMEventType::ConnectionStateChange) {
+        UpdateNetworkRows();
+        // Edit profile, when open, reads again what the relay says.
+        if (e.providerId == providerId_) profileWindow_->ConnectionChanged();
+    }
     if (OnAccountEvent(e) || OnSignalEvent(e)) return;
     const bool matrix = e.providerId == matrixProviderId_;
     const bool mastodon = e.providerId == mastodonProviderId_;
@@ -5902,6 +6335,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
     UpdateKept(e);
     switch (e.type) {
         case UltraIMEventType::MessageReceive:
+            AlertNewMessage(e);
             // Their message is here: they are no longer typing it.
             SetTyping(e.conversationId, e.message.senderId.empty() ? e.contactId : e.message.senderId, false);
             if (e.conversationId == activeConversation_) {
@@ -5947,6 +6381,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             SelectActiveRow();
             fillingList_ = false;
             if (c.conversationId == activeConversation_) UpdateHeader();
+            // Someone's picture may have changed: the group open shows it
+            // beside their messages (senderPicture).
+            if (!c.isGroup && messageList_ && messages_->IsGroup()) messageList_->RequestRedraw();
             if (c.isGroup) {
                 UltraIMConversation shown = c;
                 if (shown.providerId.empty()) shown.providerId = e.providerId;
@@ -5961,7 +6398,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             if (e.providerId == providerId_ && e.conversationId.rfind("group:", 0) == 0) RefreshPublicGroups();
             // Its marks go with it.
             const std::string key = e.providerId + "/" + e.conversationId;
-            if (marks_.pinned.erase(key) + marks_.unread.erase(key) > 0) {
+            if (marks_.pinned.erase(key) + marks_.unread.erase(key) + marks_.muted.erase(key) > 0) {
                 marks_.Save();
                 ApplyMarks();
             }
@@ -6116,8 +6553,81 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
     }
     // The chat list changed: the messengers' rows count their new messages again.
     if (e.type == UltraIMEventType::MessageReceive || e.type == UltraIMEventType::ConversationUpdate ||
-        e.type == UltraIMEventType::ConversationRemove)
+        e.type == UltraIMEventType::ConversationRemove) {
         UpdateNetworkStats();
+        UpdateUnreadSignals();
+    }
+}
+
+void ChatCubeWindow::AlertNewMessage(const UltraIMEvent& e) {
+    const UltraIMMessage& m = e.message;
+    if (!window_ || m.isOwn || m.type == UltraIMMessageType::SystemEvent) return;
+    // Only what is new now: catching up at the start brings older messages
+    // this way too, and those the chat list counts without a sound.
+    constexpr int64_t kNewForMs = 5 * 60 * 1000;
+    if (m.timestampMs > 0 && NowMs() - m.timestampMs > kNewForMs) return;
+    // Once per message: a network may tell of it twice.
+    const std::string id = e.providerId + "/" + (m.messageId.empty() ? m.clientMessageId : m.messageId);
+    if (!alerted_.insert(id).second) return;
+    if (alerted_.size() > 500) alerted_.clear();
+    // A muted chat announces nothing; nor does anything during a call (one
+    // ringing too) - no chime in the headset, no notification over the
+    // video. The list and the count still show it.
+    if (marks_.muted.count(e.providerId + "/" + e.conversationId)) return;
+    if (!callId_.empty()) return;
+    const bool inFront = window_->IsWindowFocused();
+    // In front, in that chat: the person sees it come.
+    if (inFront && e.conversationId == activeConversation_) return;
+    if (settings_.alertSound) alerts_->PlayChime();
+    if (inFront) return;
+    if (settings_.alertTaskbar) window_->RequestAttention(true);
+    if (!settings_.alertDesktop) return;
+    // Who, and where: the person, or the person in the group.
+    const UltraIMConversation* chat = conversations_ ? conversations_->Find(e.conversationId) : nullptr;
+    const std::string sender = !m.senderName.empty() ? m.senderName
+                               : chat && !chat->isGroup && !chat->title.empty() ? chat->title
+                                                                                : m.senderId;
+    std::string summary = sender;
+    if (chat && chat->isGroup && !chat->title.empty()) summary = TrF("{0} in {1}", sender, chat->title);
+    std::string body = m.text;
+    if (body.empty()) {
+        switch (m.type) {
+            case UltraIMMessageType::Image:   body = Tr("A picture"); break;
+            case UltraIMMessageType::Video:   body = Tr("A video"); break;
+            case UltraIMMessageType::Sticker: body = Tr("A sticker"); break;
+            case UltraIMMessageType::Audio:
+                body = m.attachment.fileName.empty() ? Tr("A voice message") : TrF("A song: {0}", m.attachment.fileName);
+                break;
+            case UltraIMMessageType::File:    body = TrF("A file: {0}", m.attachment.fileName); break;
+            default: break;
+        }
+    }
+    // A long message: its start, cut between characters.
+    constexpr size_t kBodyBytes = 240;
+    if (body.size() > kBodyBytes) {
+        size_t cut = kBodyBytes;
+        while (cut > 0 && (static_cast<unsigned char>(body[cut]) & 0xC0) == 0x80) --cut;
+        body = body.substr(0, cut) + "\xE2\x80\xA6";
+    }
+    const std::string icon = !m.senderAvatarPath.empty() ? m.senderAvatarPath
+                             : chat ? chat->avatarPath : std::string();
+    alerts_->Notify(e.conversationId, summary, body, icon);
+}
+
+void ChatCubeWindow::UpdateUnreadSignals() {
+    if (!window_ || !conversations_) return;
+    int unread = 0;
+    if (settings_.alertTaskbar)
+        for (const UltraIMConversation& c : conversations_->All())
+            if (!conversations_->IsMuted(c)) unread += std::max(0, c.unreadCount);
+    if (unread == unreadShown_) return;
+    unreadShown_ = unread;
+    window_->SetBadgeCount(unread);
+    // Nothing left to read: the taskbar stops asking.
+    if (unread == 0) window_->RequestAttention(false);
+    // The title too: a panel shows it, and X11 has no badge.
+    const std::string title = "ChatCube " + version_;
+    window_->SetWindowTitle(unread > 0 ? "(" + std::to_string(unread) + ") " + title : title);
 }
 
 } // namespace ChatCube

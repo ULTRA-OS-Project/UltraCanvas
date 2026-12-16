@@ -1,10 +1,11 @@
 // include/UltraCanvasAutoComplete.h
 // AutoComplete text input with popup suggestion list (inherits TextInput, uses ListView popup)
+// Version: 4.4.0 - ForgetDestroyedWindow reaches its suggestion list, which SetWindow reaches too
 // Version: 4.3.0 - AutoCompleteStyle::FromTheme, ApplyTheme: the list follows the theme with the field; a
 //                  SetAutocompleteStyle by hand stops the following
 // Version: 4.2.0 - onItemContextMenu: a right press on a suggestion, for a menu that acts on it
 // Version: 4.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -158,6 +159,7 @@ namespace UltraCanvas {
 
         // ===== WINDOW =====
         void SetWindow(UltraCanvasWindowBase* win) override;
+        void ForgetDestroyedWindow() override;
 
         // ===== EVENT HANDLING =====
         bool OnEvent(const UCEvent& event) override;

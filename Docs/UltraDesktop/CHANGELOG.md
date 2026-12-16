@@ -1,3 +1,113 @@
+#### 2026-12-16 *0.4.46*
+- **A number on a bar's icon is no longer cut off.** The unread counts on
+  the mail and notification icons ran past the bar's edge once they were
+  wider than a round badge - "99+" showed as "99" and half a plus - while
+  the battery's "100" and the keyboard's "DEU" stayed inside, because only
+  those two had been told to. Every badge of every bar now widens towards
+  its icon's middle (`UltraCanvasToolbar::SetItemBadgeGrowInward`): the
+  mail, notification and USB counts and the taskbar's window counts too.
+- **The ULTRA OS app suite group lists eleven more applications.** UltraMail,
+  ChatCube, UltraViewer, UltraAuthenticator, UltraNotifications,
+  UltraPassword, SmartHome Center, UltraTexter (also where its program is
+  `Texter`), UltraAccount, UltraFeedback and the UltraCanvas demo join
+  UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
+  UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI, after them
+  and in that order. UltraFeedback Admin is not taken for UltraFeedback.
+- **Recent no longer repeats the suite's applications.** While the ULTRA OS
+  app suite group stands below *Recently used apps*, an application of the
+  suite started lately is left out of Recent - it stood twice, one row
+  apart - and its place goes to the application started before it, so
+  Recent still shows as many as *Recent shows* says. Where the suite's
+  group is not shown, Recent lists them as before.
+- **The desktop's own texts are translated in all 30 languages.** About 215
+  texts were English in every language but German (which lacked about 120):
+  the widget board and its cards - weather conditions, air quality, pollen,
+  share prices, the system monitor - the weather and network traffic panels,
+  the desktop layouts' names, and the Apps window's properties window, start
+  options and messages. Drafted per language against the catalogue's terms
+  and read a second time by an independent reader.
+- **German: the Apps window is *Apps-Fenster* everywhere.** Four of its
+  menu and message texts called it *Anwendungsfenster*, the word the desktop
+  also uses for any application's window.
+
+#### 2026-12-16 *0.4.45*
+- **Instead of Explorer, Windows Settings and the other Microsoft Store apps
+  open on Windows 11** - the shell guard starts Windows' ShellAppRuntime
+  before UltraDesktop (framework changelog, *UltraCanvasShellGuard: Microsoft
+  Store applications*). The manual and the README said Applications >
+  Settings worked everywhere; they now say what holds: Windows 11 with the
+  host, a plain background in those apps, and on Windows 10 the Control Panel
+  or UltraDesktop beside Explorer.
+- **Instead of Explorer on Windows 10, UltraDesktop no longer offers what
+  opens nothing:** *Display settings...* on the wallpaper's menu and *System
+  settings* on the Wi-Fi and Bluetooth panels are left out there (framework
+  changelog, *the links into Settings are no longer offered where Settings
+  cannot open*).
+- **Instead of Explorer on Windows 10, a Store app chosen in Applications
+  says why it could not start** instead of seeming to start and showing
+  nothing; packaged desktop programs such as Windows Terminal start as ever
+  (framework changelog, *a Store application that nobody would draw is not
+  started*).
+- **Instead of Explorer is offered on Windows 11 only.** On Windows 10
+  Windows' own Settings, Windows Security and the other Microsoft Store apps
+  would not open without Explorer, so the settings button's menu has *Use
+  instead of Explorer...* there, which says why, in place of the switch, and
+  `UltraDesktop --use-instead-of-explorer` prints the reason and changes
+  nothing. *Use as the Windows desktop (beside Explorer)* is the Windows 10
+  way. A Windows 10 account an earlier version switched keeps running instead
+  of Explorer until it is changed (framework changelog, *a desktop instead of
+  Explorer is offered only where Store applications still open*).
+
+#### 2026-12-16 *0.4.44*
+- **The tools and UltraFiler show their applications' own icons.** The
+  Sticker board, the notes, the widget board, UltraClipboard, Snip and
+  UltraToDo buttons under the desktop numbers, and UltraFiler among the
+  pins, now show each application's own icon in its colours
+  (`media/appicon/`) instead of a white line glyph. While the clipboard
+  history's recording is paused, the clipboard button still turns to the
+  crossed-out glyph, so the pause stays visible.
+- **UltraFiler's windows are on its pinned button, not on the running
+  bar.** An open UltraFiler window no longer adds a button among the
+  running applications. The pinned UltraFiler button takes its place: with
+  no window open a click starts UltraFiler, with one it brings it up - or
+  minimises it, when it already has the focus - and with several it opens
+  the list of them. The button is highlighted while an UltraFiler window has
+  the focus and shows the number of windows when there are several. Its
+  right-click menu has **New window**, the open windows, **Minimize all**
+  and **Close**. A file manager other than UltraFiler, chosen in the
+  settings, keeps the folder glyph, and its windows stay on the running bar.
+- **The tools on the right bar sort themselves by use.** The Sticker board,
+  the notes, the widget board, UltraClipboard, Snip and UltraToDo buttons
+  under the desktop numbers now move up as they are used more often, so the
+  ones you reach for most end up first. A click counts as a use (a board's
+  toggle when it opens the board, not when it closes it). A tool passes the
+  one above it only once it has been used clearly more often - more than
+  that one's count and a tenth of it, at least one more - so two tools used
+  about as often do not swap places at every click. The buttons change
+  places only after the pointer has been off them for a moment, never under
+  it. The counts are kept in the settings (`toolUses`) and all halve once
+  they add up past 1,000, so the order follows what you use now. **Tools
+  ordered by use** on the wallpaper's right-click menu, or *Tool order* in
+  UOS-Settings, switches back to the usual fixed order (`toolOrder`).
+
+#### 2026-12-14 *0.4.43*
+- **Widget cards are moved and sized by hand.** Drag a card on the widget
+  board by its title (or anywhere on it that is not a button, a headline or a
+  field) to put it where you want it: from the first drag on, every card keeps
+  its own place, and a card added later goes to the first free spot. The grip
+  in a card's bottom-right corner sizes it - what it shows is laid out again
+  for the new width, and a card given a height scrolls what does not fit: a
+  taller news card lists up to 30 headlines, a taller weather card the whole
+  week, a taller clock is larger. A double click on the grip gives the card
+  its standard size back, and **Arrange** in the board's bar puts the cards
+  back in rows at the sizes they have. A card follows the mouse while it is
+  dragged and settles on a 16-pixel grid - the gap between the cards - when
+  it is let go, so cards line up and keep even gaps (a card made twice as
+  wide is as wide as two side by side); hold **Shift** as you let go to keep
+  it exactly where you dropped it. The standard card is 336 pixels wide (was 340), a
+  whole number of grid steps. Places and sizes are kept in the
+  settings (`x`, `y`, `width`, `height` on each of `widgets.board`).
+
 #### 2026-12-14 *0.4.42*
 - **The Apps window's display switch is three icons, and Cards comes first.**
   The switch at the window's top left shows an icon for each display -

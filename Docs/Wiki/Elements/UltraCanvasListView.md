@@ -131,6 +131,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 | `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
 | `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
+| `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` |  |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` | A view takes the keyboard focus (Tab, a click) by default. A list that is part of another element - a dropdown's popup list - turns it off, so the focus stays with that element while the list is open and a click on a row does not leave it on a list that then closes. |
 | `SelectsOnContextMenu` | `bool SelectsOnContextMenu() const` |  |
 

@@ -1,14 +1,17 @@
 // core/UltraCanvasToolGroupButton.cpp
 // A tool group: several tools sharing one slot of a tool palette or toolbar,
 // with a bar of all of them folding out while the pointer rests on the slot.
+// Version: 1.2.0 - the fold-out bar takes its ground, hairline and shadow from the current
+//                  theme: it was a fixed light grey, white under a dark palette's white icons
 // Version: 1.1.0 - SelectItem
 // Version: 1.0.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolGroupButton.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasToolbar.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasWindow.h"
@@ -42,11 +45,30 @@ namespace UltraCanvas {
             noScroll.forceShowVerticalScrollbar = false;
             noScroll.forceShowHorizontalScrollbar = false;
             SetContainerStyle(noScroll);
-            SetBackgroundColor(Color(249, 249, 249, 255));
-            SetBorders(kFoldOutBorder, Color(0, 0, 0, 36), kFoldOutRadius);
+            ApplyLook(UltraCanvasTheme::Current());
             SetPadding(kFoldOutPadding);
             layout.SetFlexGap(kFoldOutGap);
             layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        }
+
+        // The bar is a raised surface of the current look, as a menu is: its
+        // buttons are the slot's twins, and under a dark look those draw
+        // their icons in the light ink. The bar used to be a fixed light
+        // grey, so a dark palette folded out a white bar of white icons.
+        // The hairline round it is the ink, faint (the strong line in a
+        // high-contrast look), and the shadow is deeper on a dark ground,
+        // where the light one does not show.
+        void ApplyLook(const UltraCanvasTheme& theme) {
+            const ThemeRoles& r = theme.roles;
+            SetBackgroundColor(r.raised);
+            SetBorders(kFoldOutBorder, theme.highContrast ? r.lineStrong : r.ink.WithAlpha(36), kFoldOutRadius);
+            shadowColor = theme.dark ? Color(0, 0, 0, 120) : Color(0, 0, 0, 56);
+        }
+
+        // A look changed while the bar is out.
+        void OnThemeChanged(const UltraCanvasTheme& theme) override {
+            ApplyLook(theme);
+            UltraCanvasContainer::OnThemeChanged(theme);
         }
 
         bool OnEvent(const UCEvent& event) override {
@@ -63,7 +85,7 @@ namespace UltraCanvas {
 
         PopupShadow GetPopupShadow() const override {
             PopupShadow shadow;
-            shadow.color = Color(0, 0, 0, 56);
+            shadow.color = shadowColor;
             shadow.blur = 12;
             shadow.offset = Point2Di(0, 3);
             shadow.cornerRadius = kFoldOutRadius;
@@ -72,6 +94,9 @@ namespace UltraCanvas {
 
         // The slot this bar belongs to; cleared when the slot goes first.
         UltraCanvasToolGroupButton* owner;
+
+    private:
+        Color shadowColor = Color(0, 0, 0, 56);
     };
 
     // ===== CONSTRUCTION =====
@@ -232,6 +257,8 @@ namespace UltraCanvas {
             foldOut = std::make_shared<UltraCanvasToolGroupFoldOut>(GetIdentifier() + "-foldout", this);
         }
         foldOut->ClearChildren();
+        // The look as it is now: the bar outlives a change of it.
+        foldOut->ApplyLook(UltraCanvasTheme::Current());
 
         const ToolGroupFoldOutSide side = ResolveSide();
         const bool row = IsRow(side);

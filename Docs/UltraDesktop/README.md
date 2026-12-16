@@ -98,6 +98,15 @@ organiser.
 3. **Pinned** — the *RAM disc* (UltraFiler shows its RAM disc, or opens the
    *New RAM disc* dialog when there is none - `UltraFiler --ram-disc`; a
    folder set in the settings opens instead), *UltraFiler*, and the applications the
+   user pinned. UltraFiler shows its own icon in its colours, and its
+   windows are on this button, not among the running applications: with
+   none open a click starts UltraFiler, with one it raises or minimises it
+   as a running button does, with several it opens the menu of them; the
+   button is pressed while one has the focus and counts them when there are
+   several, and its right-click menu has *New window*, the open windows,
+   *Minimize all* and *Close*. A file manager other than UltraFiler
+   (`filerProgram`) keeps the folder glyph, and its windows stay on the
+   running bar. The applications the
    user pinned - from a running window's menu or a tile's in the
    Applications window - each with its own icon, one click to start, and
    *Unpin from taskbar* on its right-click menu. The pins are kept in the
@@ -162,7 +171,24 @@ the right-hand monitor the primary.
   it while on it minimises its windows. Then the tool group: the
   *Sticker board* (the pinboard), the *widget board* (four tiles) and the
   *notes* toggles, the *clipboard*,
-  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)).
+  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)),
+  each with the application's own icon in its colours
+  (`media/appicon/UltraStickerboard.svg`, `UltraWidgets.svg`,
+  `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
+  the clipboard button turns to the bar's crossed-out glyph while recording
+  is paused.
+  The tools are ordered by how often they are used (`toolOrder` `"use"`, the
+  default): a click on one counts as a use (a toggle when it opens its
+  board, not when it closes it), and a tool moves up past the one above it
+  once it has been used clearly more often - more than that one's count and
+  a tenth of it, at least one more - so two tools used about as often do not
+  swap at every click. The new order is applied once the pointer has been
+  off the tools for 1.5 s, so a button never moves from under it, and when
+  the bars are built. The counts, in the order shown, are `toolUses` in the
+  settings; they all halve once they add up past 1,000, so the order follows
+  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop →
+  *Tool order*, or *Tools ordered by use* on the wallpaper's right-click
+  menu); the uses are counted either way.
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
   `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → *Tool applications*,
@@ -492,7 +518,9 @@ UOS-Settings is followed within a second.
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
   - **Categories.** *Recent* (the last applications started - from this
-    window or a taskbar pin - eight by default), then the *ULTRA OS app
+    window or a taskbar pin - eight by default; the suite's own
+    applications are not repeated here while the suite's group stands
+    right below), then the *ULTRA OS app
     suite*, then *Office*, *Internet*,
     *Graphics*, *Video*, *Audio*, *CAD*, *Games*, *Tools* and *System*;
     an empty one is left out. The category is the one the application's
@@ -506,12 +534,18 @@ UOS-Settings is followed within a second.
     a bundle's `LSApplicationCategoryType` is read as its category.
   - **The ULTRA OS app suite.** The suite's own applications that are
     installed - UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
-    UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI, in that
-    order - as a group of their own. An application is recognised by its
-    name ("Ultra Store" too) or its program (`ultrastore`, `UltraAIApp.exe`),
-    not by one of its actions (*Snip an area*); it stays in its own category
-    as well, as it does in Recent. Like Recent the suite is no category to
-    move an application to.
+    UltraClipboard, UltraToDo, UltraSnip, UltraStore, UltraAI, UltraMail,
+    ChatCube, UltraViewer, UltraAuthenticator, UltraNotifications,
+    UltraPassword, SmartHome Center, UltraTexter, UltraAccount,
+    UltraFeedback and the UltraCanvas demo, in that order - as a group of
+    their own. An application is recognised by its name ("Ultra Store" too)
+    or its program (`ultrastore`, `UltraAIApp.exe`, `Texter.exe` for
+    UltraTexter), not by one of its actions (*Snip an area*) and not by a
+    name that merely begins the same (UltraFeedback Admin); it stays in its
+    own category as well. *Recent* leaves the suite's applications out
+    while this group is shown - they would stand twice, one row apart - and
+    fills their places with the applications started before them. Like
+    Recent the suite is no category to move an application to.
   - **Folders.** On Windows a Start-menu folder holding five or more
     applications - a maker's folder such as MAGIX, Lenovo or LAV Filters - is
     a category of its own, after the others, named after the folder; on
@@ -615,8 +649,18 @@ UOS-Settings is followed within a second.
   and `std::filesystem::space`, and updated in place) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Refresh** and **Close** in its bar; **Edit** and
-  **Remove** on each card. All cards share one cache (`UltraDesktopWidgetHub`)
+  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
+  **Remove** on each card. A card is dragged by its surface (a press no
+  button, headline or field takes bubbles to the board, which moves the
+  card after four pixels) and sized at a grip in its bottom-right corner;
+  the first drag gives every card a place of its own (`position: absolute`
+  in the board's padding box), a card added after that gets the first free
+  spot, and **Arrange** puts them back in the flex rows. A card follows the
+  pointer and settles on a 16 px grid, the board's gap, on the release
+  (Shift held then: where it was let go); the standard card is
+  336 px, 21 steps, so the rows already sit on it. A card given a
+  height scrolls its contents and is built for its width once it is
+  released. All cards share one cache (`UltraDesktopWidgetHub`)
   that the desktop's timer refreshes every `refreshMinutes` on worker
   threads, so the board, the weather panel and the bar item never fetch the
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
@@ -773,6 +817,9 @@ earlier versions kept under `~/.config` is moved on the first start):
   "idleSuspendMainsMinutes": 0,
   "trafficMinutes": 15,
   "trafficIconColors": true,
+  "toolOrder": "use",
+  "toolUses": [ { "id": "clipboard", "uses": 41 }, { "id": "screenshot", "uses": 17 }, { "id": "categoryboard", "uses": 3 },
+                { "id": "stickerboard", "uses": 0 }, { "id": "widgets", "uses": 0 }, { "id": "todo", "uses": 0 } ],
   "hiddenInfoItems": [ "vpn" ],
   "desktopIcons": { "report.pdf": { "x": 16, "y": 56 } },
   "stickerboardVisible": false,
@@ -824,7 +871,10 @@ search gave it and its coordinates; none until one is chosen), `units`
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
-(air quality at the weather's place). Without `board` the board starts
+(air quality at the weather's place). A card dragged to a place of its own
+has `x` and `y` (pixels from the board's top left; without them it follows
+the others in rows), and one sized at its corner `width` and `height`
+(without them the standard 336 px wide, as tall as what it shows). Without `board` the board starts
 with a clock, the weather, the BBC's world news and five stocks.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with
@@ -888,8 +938,8 @@ second display gets no wallpaper window of UltraDesktop's.
 
 UltraDesktop runs on Windows too, from the same suite folder as the other
 applications, and can take the place of the Windows desktop for one account
-— beside Explorer, or instead of it — with the way back always one click
-away.
+— beside Explorer, or on Windows 11 instead of it — with the way back always
+one click away.
 
 ### Trying it
 
@@ -916,6 +966,16 @@ notification area, its notifications, its Start menu and the programs that
 rely on it work as before. This is the gentle way, and takes effect at once.
 
 ### Instead of Explorer
+
+Offered on Windows 11 only. Windows' own Settings, Windows Security, the
+Store and the other Microsoft Store apps are drawn by a part of Windows that
+Explorer brings up; without Explorer Windows has a stand-in for it only where
+it ships `ShellAppRuntime.exe` - Windows 11. On Windows 10 a desktop instead
+of Explorer would leave the user without those apps, so
+`CanReplaceSystemDesktop(DesktopReplacement::Instead)` is false there and each
+of the three ways below says why instead of switching (the note under the
+list in UOS-Settings, *Use instead of Explorer...* on the menu, the command's
+output). Beside Explorer is the Windows 10 mode.
 
 - **UOS-Settings → Desktop → At sign-in**: *UltraDesktop instead of
   Explorer*;
@@ -944,8 +1004,12 @@ UltraDesktop — and keeps the screen from ever staying empty:
 - it starts UltraDesktop again when it crashes; after the third crash within a
   minute, or when UltraDesktop cannot start at all, it starts Explorer for
   that session and says why (UltraDesktop is tried again at the next sign-in);
-- it starts the programs that start with Windows, as Explorer would — the
-  ones switched off in Task Manager stay off;
+- on Windows 11 it starts Windows' own *ShellAppRuntime* before UltraDesktop,
+  the host a session without Explorer needs for the **Microsoft Store apps**
+  — Settings, Calculator, Photos — to open (see below);
+- the programs that start with Windows start as with Explorer — where
+  ShellAppRuntime runs it starts them, elsewhere the guard does; the ones
+  switched off in Task Manager stay off;
 - it writes what it did to `%LOCALAPPDATA%\UltraCanvas\ShellGuard.log`.
 
 Without Explorer there is nothing for the parts of Windows that Explorer
@@ -953,6 +1017,39 @@ hosts: the Start menu, the quick settings (Wi-Fi, volume), the notification
 centre and Explorer's own keyboard shortcuts (Win+E, Win+R, Win+X). File
 Explorer windows still open — UltraDesktop opens *This PC* for the Start
 menu's *File Explorer*, which would otherwise start a second desktop.
+
+**Microsoft Store apps, Windows Settings among them**, are drawn by a part of
+Windows that Explorer brings up, so without Explorer they are activated into a
+window that never shows (error `0x80040900`, or a splash screen that stays):
+
+- **Windows 11** has `%SystemRoot%\System32\ShellAppRuntime.exe` for a
+  session whose shell is another program. The guard starts it before
+  UltraDesktop and waits up to five seconds for it to take the session's shell
+  window; with it, Settings (also the pages UltraDesktop opens itself:
+  display, Wi-Fi, Bluetooth), Calculator and the other Store apps open. They
+  draw a plain background in place of their translucent one, and Settings'
+  wallpaper previews can stay empty: both come from Explorer. Before the guard
+  starts Explorer (the way back, or after three crashes) it ends
+  ShellAppRuntime, because Explorer takes the desktop only while nobody holds
+  the shell window.
+- **Windows 10** has no such host, which is why the switch is not offered
+  there. An account that an earlier version switched keeps running instead of
+  Explorer until it is changed - UOS-Settings keeps that choice in its list,
+  with beside Explorer and the Windows desktop as the ways out - and in that
+  state Store apps, Settings among them, do not open. UltraDesktop does not
+  offer what would open nothing: the wallpaper menu has no *Display
+  settings...*, and the Wi-Fi and Bluetooth panels no *System settings*
+  button. A Store app chosen in the Applications window is not started
+  into nothing either: the window says why it could not start. Packaged
+  desktop programs (Windows Terminal) are no Store apps in this sense and
+  start as ever.
+
+The log says which it was (*started ShellAppRuntime, which holds the shell
+window after … ms* or *this Windows has no ShellAppRuntime.exe*). Two `DWORD`
+values under `HKEY_CURRENT_USER\Software\UltraCanvas\DesktopShell`, read at
+sign-in, are there for a Windows on which the host misbehaves:
+`StartShellAppRuntime` = 0 does not start it, and `StartupProgramsByGuard` = 1
+has the guard start the programs that start with Windows also beside it.
 
 ### Back to the Windows desktop
 
@@ -976,7 +1073,7 @@ same.
 | | On Windows |
 |---|---|
 | Running applications | every window Explorer's taskbar would show, with its program's icon; Microsoft Store apps by the program inside their frame |
-| Applications window | the Start menu's programs, named as the Start menu names them, and the Microsoft Store apps (Calculator, Photos, Settings …) with their tile icons; instead of Explorer the Win key opens it |
+| Applications window | the Start menu's programs, named as the Start menu names them, and the Microsoft Store apps (Calculator, Photos, Settings …) with their tile icons; instead of Explorer (Windows 11) the Win key opens it |
 | Virtual desktops | the organiser shows at least the settings' count of Windows' desktops and switches between them while Explorer runs; a button for a desktop Task View lacks adds it (Explorer's Ctrl+Win+D), removing one is done in Task View, and *Move to* moves only UltraDesktop's own windows |
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
 | Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper (the bars stay on the main monitor) |

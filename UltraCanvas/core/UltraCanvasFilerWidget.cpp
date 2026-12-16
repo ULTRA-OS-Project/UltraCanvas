@@ -51,6 +51,25 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.73.1 - a file operation's window says what it does in whole translated sentences
+//                  (FileOperationCaption by its verb; the trash's name per platform); the
+//                  "Open with" chooser's All files through Tr
+// Version: 1.73.0 - every file question in the delete question's look (BuildOperationHead,
+//                  BuildOperationFigures): the paste and delete problems, the name-taken
+//                  questions, extract, Run or open, the own-folder refusal, the summary; the
+//                  "apply to all" checkbox on a row of its own (it pushed a German button out);
+//                  plain notes, list labels and row notes sized to their text; the copy / move
+//                  list read from disk (icons, dates); the compress location as breadcrumbs
+// Version: 1.72.0 - Run or open is translated: its question, note and buttons went past Tr
+// Version: 1.71.0 - the destructor forgets a window going down with it (UltraCanvasWindowBase::
+//                  IsAlive) and the host's onError: ending an operation still running at exit
+//                  hid the busy pointer through the half-destroyed window and crashed
+// Version: 1.70.0 - StatEntryForPath reads with GetFileAttributesExW on Windows (a Thai / CJK /
+//                  emoji name had no date); ReadForDisplay fills path-only rows of the delete
+//                  question; an operation list's Modified column measured to its dates
+// Version: 1.69.0 - the delete question in the progress window's look: the entry's icon beside the
+//                  question and the folder as breadcrumbs, a strip of figures (type / size /
+//                  date, or size / files / folders as the walks land), the note in a tinted box
 // Version: 1.68.0 - a file iCloud has not put on the device lists under its own name (iOS) and is
 //                  downloaded before it opens (FolderAccess::Download)
 // Version: 1.67.0 - onFolderActivated: a folder opened in the display (double-click / Enter) asks
@@ -220,7 +239,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -2497,6 +2516,18 @@ namespace UltraCanvas {
     }
 
     UltraCanvasFilerWidget::~UltraCanvasFilerWidget() {
+        // Going down with its window (the program ends, the window closes):
+        // a window releases its elements only after its own destructor has
+        // run, and what is left of it must not be called. Ending a copy /
+        // move / delete still running hid the busy pointer through it, and
+        // the process died in the cursor code. The window has its elements
+        // forget it first (ForgetDestroyedWindow); this covers a widget it
+        // did not reach that way - held somewhere outside its element tree.
+        // Either way every step below that reaches for the window - the busy
+        // pointer, the compress dialog's key filter, the drag overlay - finds
+        // none. A widget taken out of a window that stays had its pointer
+        // cleared then.
+        if (window && !UltraCanvasWindowBase::IsAlive(window)) window = nullptr;
         CancelPendingRename();      // the timer callback captures `this`
         StopListingPendingTicks();  // so does this one
         StopIconMenuFeedback();     // and this one
@@ -2520,8 +2551,13 @@ namespace UltraCanvas {
         StopFolderWatchTimer();     // its callback captures `this`
         folderWatcher.Stop();       // joins its thread; its callback too
         // Nothing reaches the host from here on: a background operation
-        // ended by the widget going away is not news for its status bar.
+        // ended by the widget going away is not news for its status bar, and
+        // neither is what the stopped operation could not do - its errors
+        // are flushed as it ends, and a host that went before its windows
+        // (UltraFiler's own window object does) would be called after it
+        // was gone. They go to the diagnostic output instead.
         onBackgroundProgress = nullptr;
+        onError = nullptr;
         // A pack / unpack still running: ask it to stop, then wait for it. The
         // worker holds no widget state, but its thread must not outlive the
         // widget whose poll timer would report it.
@@ -3277,6 +3313,21 @@ namespace UltraCanvas {
         if (e.category == FilerFileCategory::Archive) e.isArchive = true;
     }
 
+#if defined(_WIN32) || defined(_WIN64)
+    namespace {
+        // A FILETIME (100 ns steps since 1601) as a time_t (seconds since
+        // 1970); 0 - no date - for one before 1970, which would wrap round.
+        std::time_t FileTimeToTimeT(const FILETIME& ft) {
+            constexpr unsigned long long kUnixEpoch = 116444736000000000ULL;
+            ULARGE_INTEGER u;
+            u.LowPart = ft.dwLowDateTime;
+            u.HighPart = ft.dwHighDateTime;
+            if (u.QuadPart < kUnixEpoch) return 0;
+            return static_cast<std::time_t>((u.QuadPart - kUnixEpoch) / 10000000ULL);
+        }
+    }
+#endif
+
     bool UltraCanvasFilerWidget::StatEntryForPath(const std::string& path,
                                                   FilerEntry& e) const {
         std::error_code ec;
@@ -3298,14 +3349,47 @@ namespace UltraCanvas {
         }
         e.extension = e.isDirectory ? "" : LowerExtension(e.name);
 
+#if defined(_WIN32) || defined(_WIN64)
+        // The wide call, as the folder listing makes it: a narrow ::stat reads
+        // the name in the ANSI code page and fails on one it cannot hold -
+        // Thai, CJK, emoji - and such an entry (a search result, a row of the
+        // delete question's list) was shown with no date.
+        WIN32_FILE_ATTRIBUTE_DATA fad{};
+        if (GetFileAttributesExW(native.c_str(), GetFileExInfoStandard, &fad)) {
+            e.modifiedTime = FileTimeToTimeT(fad.ftLastWriteTime);
+            e.createdTime = FileTimeToTimeT(fad.ftCreationTime);
+            e.isReadOnly = (fad.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
+        }
+#else
         struct stat sb{};
         if (::stat(path.c_str(), &sb) == 0) {
             e.modifiedTime = sb.st_mtime;
             e.createdTime = sb.st_ctime;
             e.isReadOnly = (sb.st_mode & S_IWUSR) == 0;
         }
+#endif
         ApplyEntryTypeInfo(e);
         return true;
+    }
+
+    FilerEntry UltraCanvasFilerWidget::ReadForDisplay(const FilerEntry& e) const {
+        if (!e.typeName.empty() && e.modifiedTime != 0) return e;
+        FilerEntry read;
+        return StatEntryForPath(e.path, read) ? read : e;
+    }
+
+    FilerEntry UltraCanvasFilerWidget::EntryForQuestion(const std::string& path,
+                                                       bool isDirectory) const {
+        FilerEntry e;
+        if (StatEntryForPath(path, e)) return e;
+        e = FilerEntry();
+        e.path = path;
+        e.name = PathToUtf8(PathFromUtf8(path).filename());
+        if (e.name.empty()) e.name = path;
+        e.isDirectory = isDirectory;
+        if (!isDirectory) e.extension = LowerExtension(e.name);
+        ApplyEntryTypeInfo(e);
+        return e;
     }
 
     // What a shortcut resolved to, kept between rescans. A folder watcher
@@ -3729,16 +3813,8 @@ namespace UltraCanvas {
                 if (!e.isDirectory)
                     e.size = (uint64_t(fad.nFileSizeHigh) << 32) |
                              fad.nFileSizeLow;
-                auto toTimeT = [](const FILETIME& ft) {
-                    ULARGE_INTEGER u;
-                    u.LowPart = ft.dwLowDateTime;
-                    u.HighPart = ft.dwHighDateTime;
-                    // FILETIME epoch (1601) to Unix epoch, 100ns to seconds.
-                    return time_t((u.QuadPart - 116444736000000000ULL) /
-                                  10000000ULL);
-                };
-                e.modifiedTime = toTimeT(fad.ftLastWriteTime);
-                e.createdTime = toTimeT(fad.ftCreationTime);
+                e.modifiedTime = FileTimeToTimeT(fad.ftLastWriteTime);
+                e.createdTime = FileTimeToTimeT(fad.ftCreationTime);
                 e.isReadOnly =
                         (fad.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
             }
@@ -6148,6 +6224,419 @@ namespace UltraCanvas {
         }
     }
 
+    namespace {
+        // About how wide `text` is at `fontSize`, for an element laid out
+        // before there is a render context to measure with: 0.62 em a
+        // character, a whole em for one of the wide scripts (CJK, Hangul,
+        // the full-width forms) - a Japanese note is half as many characters
+        // as its English one and takes as much room.
+        float EstimatedTextWidth(const std::string& text, float fontSize) {
+            float ems = 0.0f;
+            for (size_t i = 0; i < text.size();) {
+                const unsigned char c = static_cast<unsigned char>(text[i]);
+                uint32_t cp = c;
+                size_t len = 1;
+                if (c >= 0xF0)      { cp = c & 0x07u; len = 4; }
+                else if (c >= 0xE0) { cp = c & 0x0Fu; len = 3; }
+                else if (c >= 0xC0) { cp = c & 0x1Fu; len = 2; }
+                for (size_t k = 1; k < len && i + k < text.size(); ++k)
+                    cp = (cp << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3Fu);
+                const bool wide = (cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) ||
+                                  (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) ||
+                                  (cp >= 0xFF00 && cp <= 0xFF60) || cp >= 0x20000;
+                ems += wide ? 1.0f : 0.62f;
+                i += len;
+            }
+            return ems * fontSize;
+        }
+
+        // `text`, cut with an ellipsis where it would be wider than `width`
+        // at `fontSize` (EstimatedTextWidth): a figure's cell is laid out
+        // before there is a render context to measure with.
+        std::string ShortenForCell(const std::string& text, float fontSize, float width) {
+            if (EstimatedTextWidth(text, fontSize) <= width) return text;
+            const std::string dots = "\xE2\x80\xA6";
+            const float room = width - EstimatedTextWidth(dots, fontSize);
+            size_t at = 0;
+            while (at < text.size()) {
+                size_t next = at + 1;
+                while (next < text.size() && (static_cast<unsigned char>(text[next]) & 0xC0) == 0x80) ++next;
+                if (EstimatedTextWidth(text.substr(0, next), fontSize) > room) break;
+                at = next;
+            }
+            return text.substr(0, at) + dots;
+        }
+    }
+
+    void UltraCanvasFilerWidget::BuildOperationHead(OperationDialogSpec& spec,
+                                                    const FilerEntry* pictured,
+                                                    const std::vector<OperationPlace>& places) {
+        // The dialog's own colours, as the progress window takes them: the
+        // dialog is drawn in the theme's, whatever the display's style is.
+        const ThemeRoles& roles = UltraCanvasTheme::Current().roles;
+        const float font = style.fontSize > 0.0f ? style.fontSize : 12.0f;
+        const float small = style.smallFontSize > 0.0f ? style.smallFontSize : 11.0f;
+        const float room = static_cast<float>(spec.width) - 2.0f * ModalDialogStyle().padding;
+        spec.messageAsElements = true;
+
+        // ----- the icon | the question, and under it the places -----
+        constexpr float kIcon = 48.0f;
+        constexpr float kHeadGap = 14.0f;
+        constexpr float kLineGap = 3.0f;
+        const float column = room - kIcon - kHeadGap;
+        // One line or two: measured in the question's own bold font where a
+        // context is at hand - the estimate by characters let a German
+        // question run onto a second line its label had no room for -, by
+        // characters otherwise.
+        size_t perLine = static_cast<size_t>(std::max(24.0f, column / (0.6f * (font + 1.0f))));
+        if (IRenderContext* mctx = measureContext ? measureContext : GetRenderContext()) {
+            mctx->PushState();
+            mctx->SetFontSize(font + 1.0f);
+            mctx->SetFontWeight(FontWeight::Bold);
+            const int wide = mctx->GetTextLineWidth(spec.question);
+            mctx->PopState();
+            if (wide > 0)
+                perLine = static_cast<float>(wide) > column - 4.0f
+                        ? 0 : std::numeric_limits<size_t>::max();
+        }
+        auto question = TransferQuestionLabel(spec.question, font, roles.ink, perLine);
+        auto words = std::make_shared<UltraCanvasContainer>("FilerOpWords");
+        words->layout.SetFlexColumn().SetFlexGap(kLineGap)
+                     .SetFlexJustifyContent(CSSLayout::JustifyContent::Center)
+                     .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        words->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        words->AddChild(question);
+        float wordsHeight = question->GetHeight();
+        const float placeHeight = std::ceil(small * 1.6f);
+        const size_t budget = static_cast<size_t>(std::max(24.0f, column / (0.68f * small)));
+        for (size_t i = 0; i < places.size(); ++i) {
+            const OperationPlace& at = places[i];
+            const std::string id = i == 0 ? std::string("FilerOpFromPath")
+                                 : i == 1 ? std::string("FilerOpIntoPath")
+                                          : "FilerOpPlace" + std::to_string(i);
+            auto place = std::make_shared<UltraCanvasLabel>(id, 0.0f, placeHeight);
+            place->SetTextIsMarkup(true);
+            place->SetText(at.path.empty()
+                    ? "<span foreground=\"" + roles.inkMuted.ToHexString() + "\">"
+                      + EscapeTransferMarkup(at.caption + " " + Tr("several folders")) + "</span>"
+                    : CrumbMarkup(at.path, roles.inkMuted, budget, at.caption));
+            place->SetFontSize(small);
+            place->SetTextColor(roles.ink);
+            place->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
+            place->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
+                             .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+            words->AddChild(place);
+            wordsHeight += kLineGap + placeHeight;
+        }
+        words->size.height = CSSLayout::Dimension::Px(wordsHeight);
+
+        auto head = std::make_shared<UltraCanvasContainer>(
+                "FilerOpHead", 0.0f, std::max(kIcon, wordsHeight));
+        head->layout.SetFlexRow().SetFlexGap(kHeadGap)
+                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        head->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
+                        .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        if (pictured) {
+            auto icon = std::make_shared<FilerEntryIconElement>("FilerOpIcon", kIcon);
+            icon->entry = *pictured;
+            icon->drawIcon = [this](IRenderContext* ctx, const FilerEntry& e, const Rect2Di& r) {
+                DrawEntryIcon(ctx, e, r);
+            };
+            head->AddChild(icon);
+        } else {
+            // Nothing to picture (a summary of several operations): the
+            // glyph of the dialog's kind, drawn as a mask - the accent's
+            // colour for news and questions, the danger colour's for a
+            // warning - in the room an entry's icon takes.
+            const bool alarming = spec.type == DialogType::Warning || spec.type == DialogType::Error;
+            const char* glyphName = spec.type == DialogType::Warning ? "warning"
+                                  : spec.type == DialogType::Error   ? "error"
+                                  : spec.type == DialogType::Question ? "question"
+                                                                      : "information";
+            constexpr float kGlyph = 36.0f;
+            auto glyph = std::make_shared<UltraCanvasImageElement>("FilerOpIcon", 0, 0,
+                    static_cast<long>(kGlyph), static_cast<long>(kGlyph));
+            glyph->size.width = CSSLayout::Dimension::Px(kGlyph);
+            glyph->size.height = CSSLayout::Dimension::Px(kGlyph);
+            glyph->SetMargin(0, (kIcon - kGlyph) / 2.0f, 0, (kIcon - kGlyph) / 2.0f);
+            glyph->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            glyph->SetFitMode(ImageFitMode::Contain);
+            if (glyph->LoadFromFile(NormalizePath(GetResourcesDir() + "media/icons/dialog/" +
+                                                  glyphName + ".svg"))) {
+                glyph->SetMaskColor(alarming ? roles.danger : roles.accent);
+                head->AddChild(glyph);
+            }
+        }
+        head->AddChild(words);
+        spec.content.push_back(head);
+        // Room under it, as an element of its own (the dialog fits its
+        // window to its elements' heights, not to their margins): a list or
+        // a strip of figures right under the breadcrumbs touched them.
+        auto below = std::make_shared<UltraCanvasContainer>("FilerOpHeadBelow", 0.0f, 4.0f);
+        below->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        spec.content.push_back(below);
+    }
+
+    void UltraCanvasFilerWidget::BuildOperationFigures(
+            OperationDialogSpec& spec, const std::vector<OperationFigure>& initial,
+            std::function<std::vector<OperationFigure>()> live) {
+        if (initial.empty()) return;
+        const ThemeRoles& roles = UltraCanvasTheme::Current().roles;
+        const float font = style.fontSize > 0.0f ? style.fontSize : 12.0f;
+        const float small = style.smallFontSize > 0.0f ? style.smallFontSize : 11.0f;
+        const float room = static_cast<float>(spec.width) - 2.0f * ModalDialogStyle().padding;
+
+        // The room under the strip as an element of its own: the dialog
+        // fits its window to its elements' heights, not to their margins.
+        // (The head above it leaves its own.)
+        auto spacer = [](const std::string& id, float height) {
+            auto gap = std::make_shared<UltraCanvasContainer>(id, 0.0f, height);
+            gap->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            return gap;
+        };
+        constexpr float kCellPad = 12.0f;
+        constexpr float kStripPadY = 8.0f;
+        constexpr int kWrapLines = 3;
+        // Each cell's share of the strip follows what it holds - a date or a
+        // long type name gets more of it than a count - within limits, so the
+        // strip still reads as cells of one kind. The bold value runs about a
+        // twentieth wider than the estimate.
+        const float valueFont = font * 1.05f;
+        std::vector<float> shares;
+        float shareSum = 0.0f;
+        for (const OperationFigure& cell : initial) {
+            const float want = std::max(EstimatedTextWidth(cell.caption, small),
+                                        EstimatedTextWidth(cell.value, cell.wrap ? font : valueFont))
+                             + 2.0f * kCellPad;
+            shares.push_back(want);
+            shareSum += want;
+        }
+        const float evenShare = shareSum / static_cast<float>(std::max<size_t>(1, shares.size()));
+        shareSum = 0.0f;
+        for (float& share : shares) {
+            share = std::clamp(share / std::max(1.0f, evenShare), 0.8f, 1.7f);
+            shareSum += share;
+        }
+        // A wrapped value takes the lines it wraps to at its cell's width,
+        // up to three (a tenth to spare for the room a break by word
+        // leaves); the strip is as tall as its tallest cell.
+        const float captionHeight = std::ceil(small * 1.4f);
+        const float lineHeight = std::ceil(font * 1.45f);
+        auto valueWidths = std::make_shared<std::vector<float>>();
+        std::vector<int> lines;
+        int mostLines = 1;
+        for (size_t i = 0; i < initial.size(); ++i) {
+            const float width = room * shares[i] / std::max(0.01f, shareSum) - 2.0f * kCellPad - 1.0f;
+            valueWidths->push_back(width);
+            int n = 1;
+            if (initial[i].wrap)
+                n = std::clamp(static_cast<int>(std::ceil(
+                        1.1f * EstimatedTextWidth(initial[i].value, font) / std::max(40.0f, width))),
+                        1, kWrapLines);
+            lines.push_back(n);
+            mostLines = std::max(mostLines, n);
+        }
+        // What a cell shows of its value: one line cut with an ellipsis, or
+        // a wrapped value cut where three lines of it end.
+        auto wraps = std::make_shared<std::vector<bool>>();
+        for (const OperationFigure& cell : initial) wraps->push_back(cell.wrap);
+        auto fitted = [valueFont, font, valueWidths, wraps](size_t i, const std::string& text) {
+            return (*wraps)[i]
+                    ? ShortenForCell(text, font, static_cast<float>(kWrapLines) * (*valueWidths)[i] / 1.1f)
+                    : ShortenForCell(text, valueFont, (*valueWidths)[i]);
+        };
+        const float stripHeight = 2.0f * kStripPadY + captionHeight + 2.0f
+                                + static_cast<float>(mostLines) * lineHeight;
+        auto strip = std::make_shared<UltraCanvasContainer>("FilerOpFigures", 0.0f, stripHeight);
+        strip->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        strip->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
+                         .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        strip->SetBackgroundColor(roles.well);
+        strip->SetBorders(1.0f, roles.line, 8.0f);
+        auto values = std::make_shared<std::vector<std::shared_ptr<UltraCanvasLabel>>>();
+        for (size_t i = 0; i < initial.size(); ++i) {
+            const std::string id = "FilerOpFigure" + std::to_string(i);
+            auto cell = std::make_shared<UltraCanvasContainer>(id);
+            cell->layout.SetFlexColumn().SetFlexGap(2.0f)
+                        .SetFlexJustifyContent(CSSLayout::JustifyContent::Center)
+                        .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+            cell->layoutItem.SetFlexGrow(shares[i]).SetFlexShrink(1)
+                            .SetFlexBasis(CSSLayout::Dimension::Px(0))
+                            .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+            cell->SetPadding(0.0f, kCellPad, 0.0f, kCellPad);
+            if (i > 0) cell->SetBorderLeft(1.0f, roles.line);
+            auto caption = TransferLabel(id + "Name", captionHeight,
+                                         initial[i].caption, small, roles.inkMuted);
+            caption->SetThemeVariant(LabelVariant::Muted);
+            auto value = TransferLabel(id + "Value", static_cast<float>(lines[i]) * lineHeight,
+                                       fitted(i, initial[i].value), font, roles.ink);
+            if (initial[i].wrap) {
+                value->SetWrap(TextWrap::WrapWord);
+                value->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
+            } else {
+                value->SetFontWeight(FontWeight::Bold);
+            }
+            cell->AddChild(caption);
+            cell->AddChild(value);
+            strip->AddChild(cell);
+            values->push_back(value);
+        }
+        spec.content.push_back(strip);
+        spec.content.push_back(spacer("FilerOpFiguresBelow", 4.0f));
+
+        // Figures still being counted fill in as the walks land.
+        if (live) {
+            spec.liveContent = [live, values, fitted]() {
+                const auto now = live();
+                for (size_t i = 0; i < values->size() && i < now.size(); ++i) {
+                    const std::string text = fitted(i, now[i].value);
+                    if ((*values)[i]->GetText() != text) (*values)[i]->SetText(text);
+                }
+            };
+        }
+    }
+
+    void UltraCanvasFilerWidget::BuildDeleteSummary(OperationDialogSpec& spec,
+                                                    const std::vector<FilerEntry>& victims,
+                                                    const std::string& from, bool walkable,
+                                                    size_t folderItems) {
+        if (victims.empty()) return;
+        // An entry handed in by its path (a delete from the folder tree)
+        // carries no type and no date: the display's own reading of it, for
+        // the icon and the figures. One that cannot be read here (a remote
+        // drive, an archive) stays as it came.
+        const FilerEntry shown = ReadForDisplay(victims.front());
+        BuildOperationHead(spec, &shown, {{Tr("From:"), from}});
+
+        // ----- the strip of figures: what goes, and how much -----
+        // A file: its type, size and date. A folder that can be walked, or
+        // several entries: the size, the files and the folders that go with
+        // them, the walks' figures included as they land. A folder that
+        // cannot (a remote drive, an archive): its type, what it holds, its
+        // date. A count that is not known yet reads as a dash, as the
+        // progress window's time left does.
+        auto figures = [this, victims, shown, walkable, folderItems]() {
+            std::vector<OperationFigure> cells;
+            const std::string unknown = "\xE2\x80\x94";   // —
+            auto count = [](uint64_t n) {
+                return UltraLocalisation::FormatInteger(static_cast<long long>(n));
+            };
+            const FilerEntry& first = shown;
+            if (victims.size() == 1 && (!first.isDirectory || !walkable)) {
+                cells.push_back({Tr("Type"), first.typeName.empty() ? unknown : first.typeName});
+                if (first.isDirectory)
+                    cells.push_back({Tr("Items"), count(folderItems)});
+                else
+                    cells.push_back({Tr("Size"), FormatSize(first.size)});
+                cells.push_back({Tr("Modified"),
+                                 first.modifiedTime ? FormatTime(first.modifiedTime) : unknown});
+                return cells;
+            }
+            uint64_t files = 0, folders = 0, bytes = 0;
+            bool pending = false, atLeast = false;
+            for (const FilerEntry& e : victims) {
+                if (!e.isDirectory) {
+                    ++files;
+                    bytes += e.size;
+                    continue;
+                }
+                // A folder of the selection counts itself; the one folder
+                // asked about is the question, not one of its figures.
+                if (victims.size() > 1) ++folders;
+                if (!walkable) {   // what it holds cannot be counted here
+                    atLeast = true;
+                    continue;
+                }
+                const FolderStats st = GetFolderStats(e.path);
+                files += st.files;
+                folders += st.folders;
+                bytes += st.bytes;
+                pending = pending || !st.ready;
+                atLeast = atLeast || st.capped;
+            }
+            const std::string bound = atLeast ? "\xE2\x89\xA5 " : "";   // ≥
+            if (victims.size() > 1) cells.push_back({Tr("Items"), count(victims.size())});
+            cells.push_back({Tr("Size"), pending ? Tr("counting…") : bound + FormatSize(bytes)});
+            cells.push_back({Tr("Files"), pending ? unknown : bound + count(files)});
+            cells.push_back({Tr("Folders"), pending ? unknown : bound + count(folders)});
+            return cells;
+        };
+        // A folder's figures fill in as its walk lands.
+        bool counted = false;
+        for (const FilerEntry& e : victims) counted = counted || (walkable && e.isDirectory);
+        BuildOperationFigures(spec, figures(),
+                              counted ? std::function<std::vector<OperationFigure>()>(figures)
+                                      : nullptr);
+    }
+
+    float UltraCanvasFilerWidget::WrappedTextHeight(const std::string& text, float fontSize,
+                                                    float width, int maxLines) const {
+        const float lineHeight = std::ceil(fontSize * 1.45f);
+        IRenderContext* mctx = measureContext ? measureContext : GetRenderContext();
+        if (mctx && width > 0.0f) {
+            mctx->PushState();
+            mctx->SetFontSize(fontSize);
+            const Size2Di wrapped = mctx->GetTextDimensions(text, Size2Di(static_cast<int>(width), 0));
+            const int oneLine = mctx->GetTextLineHeight("Ag");
+            mctx->PopState();
+            if (wrapped.height > 0 && oneLine > 0)
+                return static_cast<float>(std::min(wrapped.height, oneLine * maxLines));
+        }
+        // No context: the lines the text wraps to by an estimate of its
+        // width, a tenth to spare for the room a break by word leaves.
+        const int lines = std::clamp(static_cast<int>(std::ceil(
+                1.1f * EstimatedTextWidth(text, fontSize) / std::max(40.0f, width))), 1, maxLines);
+        return static_cast<float>(lines) * lineHeight;
+    }
+
+    std::shared_ptr<UltraCanvasUIElement> UltraCanvasFilerWidget::BuildOperationNote(
+            const std::string& note, OperationNoteTone tone, float fontSize, int width) {
+        const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+        const ThemeRoles& roles = theme.roles;
+        const bool caution = tone == OperationNoteTone::Caution;
+        const Color hue = caution ? roles.danger : roles.accent;
+        constexpr float kGlyph = 16.0f, kPadX = 12.0f, kPadY = 9.0f, kGap = 10.0f;
+        // As tall as the note is, wrapped at the box's width less its glyph
+        // and padding (WrappedTextHeight: measured, or estimated without a
+        // context), up to six lines.
+        const float textWidth = std::max(120.0f, static_cast<float>(width) - 2.0f * kPadX - kGlyph - kGap);
+        const float textHeight = WrappedTextHeight(note, fontSize, textWidth, 6) + 2.0f;
+        auto box = std::make_shared<UltraCanvasContainer>(
+                "FilerOpNoteBox", 0.0f, 2.0f * kPadY + std::max(kGlyph, textHeight) + 2.0f);
+        box->layout.SetFlexRow().SetFlexGap(kGap)
+                   .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        box->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
+                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        box->SetPadding(kPadY, kPadX, kPadY, kPadX);
+        // A tint of the hue over the dialog's own ground, a stronger one for
+        // the edge: Info in the accent's, Caution in the danger colour's.
+        box->SetBackgroundColor(MixColors(roles.panel, hue, theme.dark ? 0.16f : 0.08f));
+        box->SetBorders(1.0f, MixColors(roles.panel, hue, theme.dark ? 0.45f : 0.30f), 6.0f);
+
+        // The dialogs' own glyphs, drawn as a mask in the hue.
+        auto glyph = std::make_shared<UltraCanvasImageElement>("FilerOpNoteGlyph", 0, 0,
+                static_cast<long>(kGlyph), static_cast<long>(kGlyph));
+        glyph->size.width = CSSLayout::Dimension::Px(kGlyph);
+        glyph->size.height = CSSLayout::Dimension::Px(kGlyph);
+        glyph->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        glyph->SetFitMode(ImageFitMode::Contain);
+        if (glyph->LoadFromFile(NormalizePath(GetResourcesDir() + "media/icons/dialog/" +
+                                              (caution ? "warning" : "information") + ".svg"))) {
+            glyph->SetMaskColor(hue);
+            box->AddChild(glyph);
+        }
+
+        auto text = std::make_shared<UltraCanvasLabel>("FilerOpNote", 0.0f, textHeight);
+        text->SetText(note);
+        text->SetFontSize(fontSize);
+        text->SetWrap(TextWrap::WrapWord);
+        text->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
+        text->SetTextColor(roles.ink);
+        text->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        box->AddChild(text);
+        return box;
+    }
+
     void UltraCanvasFilerWidget::ConfirmTransfer(const std::vector<std::string>& sources,
                                                  const std::string& destDir,
                                                  bool copyRequested,
@@ -6161,7 +6650,11 @@ namespace UltraCanvas {
         const std::string other = copyRequested ? Tr("Move") : Tr("Copy");
         const std::string destName = PathToUtf8(PathFromUtf8(destDir).filename());
         const std::string into = destName.empty() ? destDir : destName;
-        const std::vector<FilerEntry> entries = EntriesForPaths(sources);
+        std::vector<FilerEntry> entries = EntriesForPaths(sources);
+        // What the question pictures and lists, read as the display lists
+        // it: by their paths alone the entries had grey icons and no date.
+        for (size_t i = 0; i < entries.size() && i < kOperationListRows; ++i)
+            entries[i] = ReadForDisplay(entries[i]);
 
         OperationDialogSpec spec;
         spec.title = copyRequested ? Tr("Copy files") : Tr("Move files");
@@ -6619,20 +7112,81 @@ namespace UltraCanvas {
         // Name and reason alone (the summary): the name up to 45 % of the
         // list, the reason the rest - a reason in German or Finnish runs far
         // longer than "In use", and a fixed column cut it off mid-word.
+        constexpr int kScrollbarAndBorder = 18;
         int nameWidth = details ? (notes ? 230 : 270) : 280;
         int reasonWidth = details ? 90 : 260;
         if (notes && !details && !labels && width > 0) {
-            constexpr int kScrollbarAndBorder = 18;
             const int room = std::max(300, width - kScrollbarAndBorder);
             nameWidth = std::min(280, room * 45 / 100);
             reasonWidth = room - nameWidth;
         }
+        // Modified as wide as the longest date it shows, as the person's
+        // formats write it: "12/14/2026 3:12 PM" is half again as long as
+        // "14.12.2026 15:12", and a fixed 130 px cut the English one off
+        // while the list had room to spare. The dates are measured in the
+        // rows' font where a context is at hand (the widget is on a window) -
+        // an estimate per character still cut "PM" off - and estimated
+        // without one. The name takes what the other columns leave of the
+        // list, so the room is used, not left empty at the right.
+        constexpr int kSizeWidth = 80, kCellPadding = 12;
+        const float rowFont = style.smallFontSize > 0.0f ? style.smallFontSize : 11.0f;
+        int modifiedWidth = 130;
+        // The label in front and the note after ("Existing" ... "same date")
+        // as wide as the widest of them, measured as the dates are: fixed,
+        // they cut the German "Vorhanden" and "gleiches Datum" short.
+        int labelWidth = 76;
+        IRenderContext* mctx = measureContext ? measureContext : GetRenderContext();
+        if (mctx) mctx->PushState();
+        auto widthOf = [mctx](const std::string& text, float size) {
+            if (!mctx) return EstimatedTextWidth(text, size);
+            mctx->SetFontSize(size);
+            return static_cast<float>(mctx->GetTextLineWidth(text));
+        };
+        if (labels) {
+            float widest = 0.0f;
+            for (const std::string& label : rowLabels) widest = std::max(widest, widthOf(label, rowFont));
+            labelWidth = std::max(labelWidth, static_cast<int>(std::ceil(widest)) + kCellPadding + 8);
+        }
+        // Folders have no size of their own here: a list of folders alone
+        // (the folder name-taken question) leaves the column out.
+        const bool sizes = details && std::any_of(listed.begin(), listed.end(),
+                [](const FilerEntry& e) { return !e.isDirectory; });
+        if (details) {
+            float widest = widthOf(Tr("Modified"), 10.0f);
+            for (const FilerEntry& e : listed)
+                if (e.modifiedTime)
+                    widest = std::max(widest, widthOf(FormatTime(e.modifiedTime), rowFont));
+            modifiedWidth = std::max(110, static_cast<int>(std::ceil(widest)) + kCellPadding + 8);
+            if (notes) {
+                float widestNote = 0.0f;
+                for (const std::string& note : rowNotes) widestNote = std::max(widestNote, widthOf(note, rowFont));
+                reasonWidth = std::max(reasonWidth, static_cast<int>(std::ceil(widestNote)) + kCellPadding + 8);
+            }
+            if (width > 0) {
+                // The columns within the list: past its width a horizontal
+                // scrollbar came up over the second of two rows. Short names
+                // give up their spare room first (a fixed 160 px for the name
+                // cut the German "gleiches Datum" beside "Budget.xlsx"), then
+                // the note, down to what "newer" needs, then the name.
+                const int room = width - kScrollbarAndBorder;
+                const int fixed = (labels ? labelWidth : 0) + (sizes ? kSizeWidth : 0) + modifiedWidth;
+                float widestName = 0.0f;
+                for (const FilerEntry& e : listed)
+                    widestName = std::max(widestName, widthOf(RepairLegacyEncodedName(e.name), rowFont));
+                constexpr int kIconRoom = 24;
+                const int nameFloor = std::clamp(static_cast<int>(std::ceil(widestName)) + kIconRoom
+                                                 + kCellPadding + 8, 120, 160);
+                if (notes) reasonWidth = std::max(90, std::min(reasonWidth, room - fixed - nameFloor));
+                nameWidth = std::max(120, room - fixed - (notes ? reasonWidth : 0));
+            }
+        }
+        if (mctx) mctx->PopState();
         auto model = std::make_shared<UltraCanvasMultiColumnListModel>();
-        if (labels) model->AddColumn(ListColumnDef("", 76));
+        if (labels) model->AddColumn(ListColumnDef("", labelWidth));
         model->AddColumn(ListColumnDef(Tr("Name"), nameWidth));
         if (details) {
-            model->AddColumn(ListColumnDef(Tr("Size"), 80, TextAlignment::Right));
-            model->AddColumn(ListColumnDef(Tr("Modified"), 130));
+            if (sizes) model->AddColumn(ListColumnDef(Tr("Size"), kSizeWidth, TextAlignment::Right));
+            model->AddColumn(ListColumnDef(Tr("Modified"), modifiedWidth));
         }
         if (notes) model->AddColumn(ListColumnDef(details ? "" : Tr("Reason"), reasonWidth));
         for (size_t i = 0; i < listed.size(); ++i) {
@@ -6641,7 +7195,7 @@ namespace UltraCanvas {
             if (labels) cells.push_back(rowLabels[i]);
             cells.push_back(RepairLegacyEncodedName(e.name));
             if (details) {
-                cells.push_back(e.isDirectory ? std::string() : FormatSize(e.size));
+                if (sizes) cells.push_back(e.isDirectory ? std::string() : FormatSize(e.size));
                 cells.push_back(e.modifiedTime ? FormatTime(e.modifiedTime) : std::string());
             }
             if (notes) cells.push_back(rowNotes[i]);
@@ -6668,7 +7222,7 @@ namespace UltraCanvas {
         delegate->iconColumn = labels ? 1 : 0;
         delegate->drawIcon = [this](IRenderContext* ctx, const FilerEntry& e,
                                     const Rect2Di& r) { DrawEntryIcon(ctx, e, r); };
-        delegate->SetFontSize(style.smallFontSize > 0.0f ? style.smallFontSize : 11.0f);
+        delegate->SetFontSize(rowFont);
         delegate->SetRowHeight(kOperationListRowHeight);
         list->SetModel(model);
         list->SetDelegate(delegate);
@@ -6703,6 +7257,7 @@ namespace UltraCanvas {
         // the elements below it (each of which carries its own height).
         cfg.height = 200 + (spec.listCaption.empty() ? 0 : 24)
                    + (list ? listHeight + 8 : 0) + (spec.note.empty() ? 0 : 44)
+                   + (spec.applyToAllLabel.empty() ? 0 : 30)
                    + 22 * static_cast<int>(std::count(spec.facts.begin(), spec.facts.end(), '\n') / 2);
 
         auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
@@ -6728,10 +7283,15 @@ namespace UltraCanvas {
             dialog->AddDialogElement(caption);
         }
         if (list) dialog->AddDialogElement(list);
-        if (!spec.note.empty()) {
-            // Under the list, so it is read after what it is about; two lines
-            // of room, wrapped by word.
-            auto note = std::make_shared<UltraCanvasLabel>("FilerOpNote", 0, 0, 0, 36);
+        if (!spec.note.empty() && spec.noteTone != OperationNoteTone::Plain) {
+            // Under the list too, in a tinted box of its own.
+            dialog->AddDialogElement(BuildOperationNote(spec.note, spec.noteTone, smallFont, listWidth));
+        } else if (!spec.note.empty()) {
+            // Under the list, so it is read after what it is about, wrapped
+            // by word over as many lines as it takes at the list's width (up
+            // to six): two fixed lines cut a German note's third one off.
+            auto note = std::make_shared<UltraCanvasLabel>("FilerOpNote", 0.0f,
+                    WrappedTextHeight(spec.note, smallFont, static_cast<float>(listWidth), 6) + 4.0f);
             note->SetText(spec.note);
             note->SetFontSize(smallFont);
             note->SetWrap(TextWrap::WrapWord);
@@ -6759,24 +7319,23 @@ namespace UltraCanvas {
             };
         }
 
-        // The scope, beside the answers: "Apply to all 7 remaining conflicts".
+        // The scope, on a row of its own above the answers: "Apply to all
+        // 7 remaining conflicts". Beside three or four buttons it did not
+        // fit a German window - the label was cut short and the last button
+        // pushed out of it - so it takes the dialog's whole width here.
         auto applyToAll = std::make_shared<bool>(spec.applyToAllChecked);
         if (!spec.applyToAllLabel.empty()) {
-            // An explicit width: the bar is laid out before there is a render
-            // context to measure the label with. About 0.58 em per character
-            // of the label's font, plus the box.
-            const float width = 26.0f + 0.58f * smallFont
-                                      * static_cast<float>(spec.applyToAllLabel.size());
             auto box = std::make_shared<UltraCanvasCheckbox>("FilerOpApplyAll", 0, 0,
-                    width, 22.0f, spec.applyToAllLabel);
+                    static_cast<float>(listWidth), 22.0f, spec.applyToAllLabel);
             box->SetFontSize(smallFont);
             box->SetChecked(spec.applyToAllChecked);
-            box->size.width  = CSSLayout::Dimension::Px(width);
             box->size.height = CSSLayout::Dimension::Px(22);
+            box->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
+                           .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
             box->onStateChanged = [applyToAll](CheckedState, CheckedState now) {
                 *applyToAll = (now == CheckedState::Checked);
             };
-            dialog->AddFooterElement(box);
+            dialog->AddDialogElement(box);
         }
 
         // The buttons only record which one was pressed; the answer runs from
@@ -6966,7 +7525,7 @@ namespace UltraCanvas {
             pendingPaste->skipFailedForAll = true;   // listed in the summary
         // The work runs on the file-operation worker; the window over it opens
         // only if the paste is still going two seconds from now.
-        const std::string verb = cut ? "Moving" : "Copying";
+        const FileOperationVerb verb = cut ? FileOperationVerb::Moving : FileOperationVerb::Copying;
         std::string target = PathToUtf8(PathFromUtf8(pendingPaste->folder).filename());
         if (target.empty()) target = pendingPaste->folder;   // a drive root
         const std::string firstName = PathToUtf8(PathFromUtf8(pendingPaste->sources.front()).filename());
@@ -7251,7 +7810,7 @@ namespace UltraCanvas {
             }
             OptionsPanelState* chosen = state.get();   // alive with the dialog (optionsState)
             ShowOperationSummary(cut ? Tr("Move finished") : Tr("Copy finished"), message, skipped,
-                    "**" + Tr("Into:") + "** " + FactPath(destination),
+                    {{Tr("Into:"), destination}},
                     cut ? Tr("Move skipped items again") : Tr("Copy skipped items again"),
                     [this, skipped, cut, chosen]() {
                         FilerRetryConflictAnswer answer;
@@ -7370,7 +7929,7 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::ShowOperationSummary(
             const std::string& title, const std::string& message,
-            const std::vector<SkippedItem>& skipped, const std::string& facts,
+            const std::vector<SkippedItem>& skipped, const std::vector<OperationPlace>& places,
             const std::string& retryLabel, std::function<void()> onRetry,
             std::shared_ptr<UltraCanvasCollapsiblePanel> options,
             std::shared_ptr<void> optionsState) {
@@ -7380,7 +7939,9 @@ namespace UltraCanvas {
         spec.options = std::move(options);
         spec.optionsState = std::move(optionsState);
         spec.question = message;
-        spec.facts = facts;
+        for (const OperationPlace& at : places)
+            spec.facts += std::string(spec.facts.empty() ? "" : "\n\n")
+                        + "**" + at.caption + "** " + FactPath(at.path);
         for (const SkippedItem& item : skipped) {
             if (spec.listed.size() >= kOperationListRows) break;
             FilerEntry e;
@@ -7402,6 +7963,10 @@ namespace UltraCanvas {
             spec.buttons.push_back({retryLabel, DialogButtonRole::Normal});
         spec.buttons.push_back({Tr("Close"), DialogButtonRole::Default});
         spec.width = kOperationSummaryWidth;
+        // In the delete question's look: the glyph of news beside the
+        // message - a summary is about several entries, not one to picture
+        // - and the places as breadcrumbs under it.
+        BuildOperationHead(spec, nullptr, places);
         const bool hasRetry = !retryLabel.empty() && onRetry;
         if (!ShowOperationDialog(spec,
                 [hasRetry, onRetry](size_t button, bool) {
@@ -7556,11 +8121,20 @@ namespace UltraCanvas {
                     : Tr("A file that another program still holds open - or that is shown "
                          "in a preview - cannot be copied until that program lets go of it. "
                          "Close it there, then try again.");
+        spec.noteTone = OperationNoteTone::Info;
         spec.applyToAllLabel = Tr("Apply to all later failures");
         spec.buttons = {{Tr("Try again"), DialogButtonRole::Default},
                         {Tr("Skip"), DialogButtonRole::Normal},
                         {Tr("Stop"), DialogButtonRole::Cancel}};
         spec.width = 620;
+        // In the delete question's look: the entry's icon beside the
+        // question, where it came from and where it was going as
+        // breadcrumbs, the system's reason in the strip, and what to do
+        // about it in a tinted box.
+        const FilerEntry pictured = EntryForQuestion(src, isFolder);
+        BuildOperationHead(spec, &pictured, {{Tr("From:"), PathToUtf8(from.parent_path())},
+                                             {Tr("Into:"), folder}});
+        BuildOperationFigures(spec, {{Tr("Reason"), why, true}});
 
         auto self = this;
         const bool shown = ShowOperationDialog(spec,
@@ -7741,6 +8315,12 @@ namespace UltraCanvas {
                             {Tr("Stop"), DialogButtonRole::Cancel}};
         }
         spec.width = 700;
+        spec.noteTone = OperationNoteTone::Info;
+        // In the delete question's look: the pasted entry's icon beside the
+        // question, where it comes from and where it goes as breadcrumbs,
+        // and the two entries side by side in the list under them.
+        BuildOperationHead(spec, &pasted, {{Tr("From:"), PathToUtf8(from.parent_path())},
+                                           {Tr("Into:"), folder}});
 
         // Files: the foldable options - what Replace asks of the pasted file
         // before it replaces the existing one, and whether Keep both skips a
@@ -8148,10 +8728,18 @@ namespace UltraCanvas {
             pendingDelete->skipFailedForAll = true;   // listed in the summary
         // The removals run on the file-operation worker; the window over them
         // opens only if the delete is still going two seconds from now.
-        const std::string verb = pendingDelete->toTrash
-                ? "Moving to the " + TrashDisplayName() : std::string("Deleting");
-        BeginFileOperation(pendingDelete->toTrash ? TrF("Moving to the {0}", TrashDisplayName())
-                                                  : Tr("Deleting"),
+        const FileOperationVerb verb = pendingDelete->toTrash ? FileOperationVerb::MovingToTrash
+                                                              : FileOperationVerb::Deleting;
+        // Whole sentences per platform: the trash's name passed in through a
+        // placeholder stayed English in every language
+#if defined(_WIN32) || defined(_WIN64)
+        const std::string toTrashTitle = Tr("Moving to the Recycle Bin");
+        const std::string trashName = Tr("Recycle Bin");
+#else
+        const std::string toTrashTitle = Tr("Moving to the Trash");
+        const std::string trashName = Tr("Trash");
+#endif
+        BeginFileOperation(pendingDelete->toTrash ? toTrashTitle : Tr("Deleting"),
                 FileOperationCaption(verb, pendingDelete->victims.size(),
                         pendingDelete->victims.empty()
                                 ? std::string()
@@ -8162,7 +8750,7 @@ namespace UltraCanvas {
             const size_t n = pendingDelete->victims.size();
             fileOp->routeFrom = n == 1 ? pendingDelete->victims.front().name
                                        : TrN("{n} item", "{n} items", static_cast<long long>(n));
-            fileOp->routeTo = pendingDelete->toTrash ? TrashDisplayName() : std::string();
+            fileOp->routeTo = pendingDelete->toTrash ? trashName : std::string();
             fileOp->countsBytes = false;
             if (pendingDelete->toTrash) {
                 // One move per selected entry, whatever it holds: their number
@@ -8479,7 +9067,7 @@ namespace UltraCanvas {
                                   "{n} items could not be deleted even with administrator permission.",
                                   static_cast<long long>(result.failures.size()));
                     ShowOperationSummary(Tr("Delete finished"), message, failed,
-                                         std::string(), std::string(), nullptr);
+                                         {}, std::string(), nullptr);
                 }
                 break;
             case ElevatedOutcome::Declined:
@@ -8568,7 +9156,7 @@ namespace UltraCanvas {
                                 static_cast<long long>(pd->skipped.size()));
             std::vector<std::string> again;
             for (const SkippedItem& item : pd->skipped) again.push_back(item.path);
-            ShowOperationSummary(Tr("Delete finished"), message, pd->skipped, std::string(),
+            ShowOperationSummary(Tr("Delete finished"), message, pd->skipped, {},
                     Tr("Delete skipped items again"),
                     [this, again, toTrash]() {
                         DeletePaths(again, nullptr, toTrash ? FilerDeleteMode::MoveToTrash
@@ -8759,6 +9347,26 @@ namespace UltraCanvas {
                             {Tr("Stop"), DialogButtonRole::Cancel}};
             answers = {TryAgain, Skip};
         }
+        // In the delete question's look: the entry's icon beside the
+        // question; under it the folder it is in and - when a file inside it
+        // stopped the delete - that file, as breadcrumbs; why in the strip,
+        // beside who holds a file in use; and what to do in a tinted box, in
+        // the danger colour's when the program holding it is this one.
+        const FilerEntry pictured = ReadForDisplay(entry);
+        std::vector<OperationPlace> places = {
+                {Tr("From:"), PathToUtf8(PathFromUtf8(entry.path).parent_path())}};
+        if (!culprit.empty()) places.push_back({Tr("Stopped at:"), culprit});
+        std::vector<OperationFigure> figures;
+        if (inUse && !holders.empty()) {
+            std::string who;
+            for (size_t i = 0; i < holders.size(); ++i) who += (i ? ", " : "") + holders[i];
+            figures.push_back({Tr("In use by"), who, true});
+        }
+        figures.push_back({Tr("Reason"),
+                           writeProtected ? Tr("the read-only attribute is set") : why, true});
+        spec.noteTone = inUse && ownFile ? OperationNoteTone::Caution : OperationNoteTone::Info;
+        BuildOperationHead(spec, &pictured, places);
+        BuildOperationFigures(spec, figures);
 
         auto self = this;
         const FilerEntry victim = entry;   // `entry` aliases the queue
@@ -8855,28 +9463,28 @@ namespace UltraCanvas {
         const std::string name = RepairLegacyEncodedName(hit->name);
         const bool whole = PathIsSameOrBelowCI(ownDir, hit->path);
 
-        DialogConfig cfg;
-        cfg.title = TrF("Cannot delete: {0} is running from here", program);
-        cfg.dialogType = DialogType::Warning;
-        cfg.width = 560;
-        cfg.height = 240;
+        OperationDialogSpec spec;
+        spec.title = TrF("Cannot delete: {0} is running from here", program);
+        spec.type = DialogType::Warning;
         // Whole sentences, the item and the program's name as {0} / {1}.
-        cfg.message = whole
+        spec.question = whole
                 ? TrF("\"{0}\" holds the {1} you are using right now.", name, program)
                 : TrF("\"{0}\" is part of the {1} you are using right now.", name, program);
-        cfg.details = "**" + Tr("Program folder:") + "** " + FactPath(ownDir) + "\n\n" +
-                      TrF("A running program cannot delete its own files: the ones it has "
-                          "loaded refuse to go, and taking the rest away makes it crash. "
-                          "Close this {0} and delete the folder from another file manager, "
-                          "or from a copy of {0} started elsewhere.", program);
-        cfg.buttons = DialogButtons::OK;
-        auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
-        if (dialog) {
-            dialog->SetStyle(DialogStyleForFonts(dialog->GetStyle()));
-            UltraCanvasDialogManager::ShowDialog(dialog, nullptr, GetWindow());
-        } else {
-            ReportError(cfg.message + " " + Tr("Close it and delete the folder from elsewhere."));
-        }
+        spec.facts = "**" + Tr("Program folder:") + "** " + FactPath(ownDir);
+        spec.note = TrF("A running program cannot delete its own files: the ones it has "
+                        "loaded refuse to go, and taking the rest away makes it crash. "
+                        "Close this {0} and delete the folder from another file manager, "
+                        "or from a copy of {0} started elsewhere.", program);
+        spec.noteTone = OperationNoteTone::Caution;
+        spec.buttons = {{Tr("OK"), DialogButtonRole::Default}};
+        spec.width = 560;
+        // In the delete question's look: the item's icon beside the
+        // question, the program's folder as breadcrumbs, why not in the
+        // danger colour's box.
+        const FilerEntry pictured = ReadForDisplay(*hit);
+        BuildOperationHead(spec, &pictured, {{Tr("Program folder:"), ownDir}});
+        if (!ShowOperationDialog(spec, nullptr, nullptr))
+            ReportError(spec.question + " " + Tr("Close it and delete the folder from elsewhere."));
         return true;
     }
 
@@ -8904,9 +9512,13 @@ namespace UltraCanvas {
         size_t listedTotal = 0;
         std::string listCaption;
         if (victims.size() > 1) {
+            // Entries handed in by their paths (a delete from the folder
+            // tree) carry no type and no date: each row shown is read as the
+            // display would list it, for its icon and its Modified column.
             listedTotal = victims.size();
-            listed.assign(victims.begin(), victims.begin() +
-                          static_cast<std::ptrdiff_t>(std::min(victims.size(), kOperationListRows)));
+            const size_t rows = std::min(victims.size(), kOperationListRows);
+            listed.reserve(rows);
+            for (size_t i = 0; i < rows; ++i) listed.push_back(ReadForDisplay(victims[i]));
         } else if (victims.front().isDirectory) {
             const FilerEntry& folder = victims.front();
             std::error_code ec;
@@ -8995,9 +9607,14 @@ namespace UltraCanvas {
         OperationDialogSpec spec;
         spec.title = Tr("Delete");
         spec.type = DialogType::Warning;
-        spec.question = one
-                ? TrF("Delete \"{0}\"?", RepairLegacyEncodedName(victims.front().name))
-                : TrN("Delete {n} item?", "Delete {n} items?", static_cast<long long>(victims.size()));
+        // A folder asked about alone says so: the folder goes with all it
+        // holds. A link to a folder is not one - only the link goes.
+        const bool oneFolder = one && victims.front().isDirectory && !victims.front().isSymlink;
+        const std::string oneName = one ? RepairLegacyEncodedName(victims.front().name) : std::string();
+        spec.question = oneFolder ? TrF("Delete folder \"{0}\"?", oneName)
+                      : one       ? TrF("Delete \"{0}\"?", oneName)
+                                  : TrN("Delete {n} item?", "Delete {n} items?",
+                                        static_cast<long long>(victims.size()));
         std::vector<std::string> paths;
         for (const FilerEntry& v : victims) paths.push_back(v.path);
         const std::string from = CommonParentFolder(paths);
@@ -9030,6 +9647,16 @@ namespace UltraCanvas {
         spec.listed = std::move(listed);
         spec.listCaption = listCaption;
         spec.listVisibleRows = 10;
+        spec.width = spec.listed.empty() ? 540 : 640;
+        // The question and its facts as elements - the entry's icon, the
+        // folder as breadcrumbs, a strip of figures - in the progress
+        // window's look. The dialog keeps both as its message and details
+        // all the same, for anything that asks it what it says.
+        spec.messageAsElements = true;
+        BuildDeleteSummary(spec, victims, from, walkable, one ? listedTotal : 0);
+        // What can be undone and what cannot, in a box of its own: the
+        // accent's tint beside a trash, the danger colour's without one.
+        spec.noteTone = trashPossible ? OperationNoteTone::Info : OperationNoteTone::Caution;
         if (trashPossible) {
 #if defined(_WIN32) || defined(_WIN64)
             spec.note = Tr("Move to Recycle Bin can be undone from the Recycle Bin. "
@@ -9050,7 +9677,6 @@ namespace UltraCanvas {
             spec.buttons = {{Tr("Delete permanently"), DialogButtonRole::DestructiveDefault},
                             {Tr("Cancel"), DialogButtonRole::Cancel}};
         }
-        spec.width = spec.listed.empty() ? 520 : 640;
 
         auto self = this;
         std::vector<FilerEntry> captured = victims;
@@ -9314,6 +9940,11 @@ namespace UltraCanvas {
         spec.buttons = {{Tr("Replace"), DialogButtonRole::DestructiveDefault},
                         {Tr("Cancel"), DialogButtonRole::Cancel}};
         spec.width = 640;
+        // In the delete question's look: the renamed entry's icon beside the
+        // question and the folder as breadcrumbs; what cannot be undone in
+        // the danger colour's box.
+        spec.noteTone = OperationNoteTone::Caution;
+        BuildOperationHead(spec, &renamed, {{Tr("Folder:"), PathToUtf8(target.parent_path())}});
 
         auto self = this;
         const bool shown = ShowOperationDialog(spec,
@@ -9889,14 +10520,34 @@ namespace UltraCanvas {
     }
 
     std::string UltraCanvasFilerWidget::FileOperationCaption(
-            const std::string& verb, size_t itemCount,
+            FileOperationVerb verb, size_t itemCount,
             const std::string& firstName, const std::string& target) {
-        std::string caption = verb + " ";
-        caption += (itemCount == 1 && !firstName.empty())
-                ? "\"" + firstName + "\""
-                : std::to_string(itemCount) + " items";
-        if (!target.empty()) caption += " to \"" + target + "\"";
-        return caption;
+        // Whole sentences, so a language puts its words in its own order: one
+        // entry by its name, several by their number in the plural form
+        const bool one = itemCount == 1 && !firstName.empty();
+        const long long n = static_cast<long long>(itemCount);
+        switch (verb) {
+            case FileOperationVerb::Copying:
+                return one ? TrF("Copying \"{0}\" to \"{1}\"", firstName, target)
+                           : LocalisationDetail::Substitute(TrN("Copying {n} item to \"{0}\"",
+                                                                "Copying {n} items to \"{0}\"", n), {target});
+            case FileOperationVerb::Moving:
+                return one ? TrF("Moving \"{0}\" to \"{1}\"", firstName, target)
+                           : LocalisationDetail::Substitute(TrN("Moving {n} item to \"{0}\"",
+                                                                "Moving {n} items to \"{0}\"", n), {target});
+            case FileOperationVerb::MovingToTrash:
+#if defined(_WIN32) || defined(_WIN64)
+                return one ? TrF("Moving \"{0}\" to the Recycle Bin", firstName)
+                           : TrN("Moving {n} item to the Recycle Bin", "Moving {n} items to the Recycle Bin", n);
+#else
+                return one ? TrF("Moving \"{0}\" to the Trash", firstName)
+                           : TrN("Moving {n} item to the Trash", "Moving {n} items to the Trash", n);
+#endif
+            case FileOperationVerb::Deleting:
+                return one ? TrF("Deleting \"{0}\"", firstName)
+                           : TrN("Deleting {n} item", "Deleting {n} items", n);
+        }
+        return std::string();
     }
 
     void UltraCanvasFilerWidget::BeginFileOperation(const std::string& title,
@@ -10580,7 +11231,7 @@ namespace UltraCanvas {
         if (!kept.empty())
             ShowOperationSummary(Tr("Extract finished"),
                                  TrF("Existing files kept: {0}", kept.size()), kept,
-                                 std::string(), std::string(), nullptr);
+                                 {}, std::string(), nullptr);
     }
 
     bool UltraCanvasFilerWidget::ExtractCurrentAndAdvance(
@@ -10672,20 +11323,11 @@ namespace UltraCanvas {
         const std::string destination = ExtractDestinationFor(archive);
         const std::string folderName = PathToUtf8(PathFromUtf8(destination).filename());
 
-        DialogConfig cfg;
-        cfg.title = Tr("Folder Already Exists");
-        cfg.dialogType = DialogType::Question;
-        cfg.message = TrF("A folder named \"{0}\" already exists in this folder.", folderName);
-        cfg.details = TrF("Choose where to extract \"{0}\":", archive.name);
-        cfg.buttons = DialogButtons::NoButtons;   // custom buttons added below
-        cfg.width = 560;
-        cfg.height = 330;
-
         auto self = this;
         OperationDialogSpec spec;
         spec.title = Tr("Extract: the folder name is already taken");
         spec.type = DialogType::Question;
-        spec.question = cfg.message;
+        spec.question = TrF("A folder named \"{0}\" already exists in this folder.", folderName);
         spec.facts = "**" + Tr("Archive:") + "** " + FactPath(archive.path)
                    + "\n\n**" + Tr("Folder:") + "** " + FactPath(destination);
         spec.note = Tr("Keep both extracts into a renamed folder; Extract into existing "
@@ -10698,6 +11340,13 @@ namespace UltraCanvas {
                         {Tr("Skip"), DialogButtonRole::Normal},
                         {Tr("Stop"), DialogButtonRole::Cancel}};
         spec.width = 640;
+        // In the delete question's look: the archive's icon beside the
+        // question, the archive and the folder of that name as breadcrumbs,
+        // and what the answers do in a tinted box.
+        spec.noteTone = OperationNoteTone::Info;
+        const FilerEntry pictured = ReadForDisplay(archive);
+        BuildOperationHead(spec, &pictured, {{Tr("Archive:"), archive.path},
+                                             {Tr("Folder:"), destination}});
         // What "Extract into existing" does with a file that is there
         // already: the options the copy question offers, worded for an
         // archive. They open as the last question left them.
@@ -11154,7 +11803,37 @@ namespace UltraCanvas {
         CompressDialogState& d = compressDlg;
 
         int pw = std::min(400, std::max(280, bounds.width - 60));
-        int ph = 300;
+        // The drag hint wraps onto a second line where a translation runs
+        // past the panel (the German one was cut off mid-word), the field and
+        // the place line moving down under it; each button is as wide as its
+        // label in the buttons' bold font ("Komprimieren" ran past 104 px).
+        // Measured where a context is at hand, the old sizes otherwise.
+        int hintExtra = 0;
+        int okW = 104, cancelW = 104;
+        if (IRenderContext* mctx = measureContext ? measureContext : GetRenderContext()) {
+            mctx->PushState();
+            FontStyle smallFont;
+            smallFont.fontFamily = style.fontFamily;
+            smallFont.fontSize = style.smallFontSize;
+            mctx->SetFontStyle(smallFont);
+            mctx->SetTextWrap(TextWrap::WrapWord);
+            const int oneLine = mctx->GetTextLineHeight("Ag");
+            const int wrapped = mctx->GetTextDimensions(
+                    Tr("Drag the icon onto a folder to change the location"), Size2Di(pw - 32, 0)).height;
+            if (oneLine > 0 && wrapped > oneLine + oneLine / 2) hintExtra = oneLine;
+            FontStyle buttonFont;
+            buttonFont.fontFamily = style.fontFamily;
+            buttonFont.fontSize = style.fontSize;
+            buttonFont.fontWeight = FontWeight::Bold;
+            mctx->SetFontStyle(buttonFont);
+            auto fit = [mctx](const std::shared_ptr<UltraCanvasButton>& button) {
+                return button ? std::max(104, mctx->GetTextLineWidth(button->GetText()) + 28) : 104;
+            };
+            okW = fit(compressOkButton);
+            cancelW = fit(compressCancelButton);
+            mctx->PopState();
+        }
+        int ph = 300 + hintExtra;
         int px = bounds.x + (bounds.width - pw) / 2;
         int py = bounds.y + (bounds.height - ph) / 2;
         if (py < bounds.y + 8) py = bounds.y + 8;
@@ -11164,13 +11843,13 @@ namespace UltraCanvas {
         d.iconRect = Rect2Di(px + (pw - iconSz) / 2, py + 44, iconSz, iconSz);
 
         // Below the icon: format label (~18) + hint (~16) + gap, then the field.
-        int nameY = d.iconRect.y + iconSz + 8 + 18 + 16 + 12;
+        int nameY = d.iconRect.y + iconSz + 8 + 18 + 16 + hintExtra + 12;
         d.nameRect = Rect2Di(px + 16, nameY, pw - 32, 30);
 
-        int btnW = 104, btnH = 30, gap = 10;
+        int btnH = 30, gap = 10;
         int by = py + ph - btnH - 14;
-        d.cancelRect = Rect2Di(px + pw - 16 - btnW, by, btnW, btnH);
-        d.okRect     = Rect2Di(d.cancelRect.x - gap - btnW, by, btnW, btnH);
+        d.cancelRect = Rect2Di(px + pw - 16 - cancelW, by, cancelW, btnH);
+        d.okRect     = Rect2Di(d.cancelRect.x - gap - okW, by, okW, btnH);
         PlaceChildAt(compressOkButton, Rect2Df(d.okRect));
         PlaceChildAt(compressCancelButton, Rect2Df(d.cancelRect));
     }
@@ -11258,12 +11937,25 @@ namespace UltraCanvas {
         smallFont.fontSize = style.smallFontSize;
         ctx->SetFontStyle(smallFont);
         ctx->SetTextPaint(style.secondaryTextColor);
+        // Wrapped and centred in the room the layout left it above the
+        // field (two lines where the translation needs them); one cut short
+        // with an ellipsis should it need more.
         std::string hint = Tr("Drag the icon onto a folder to change the location");
-        std::string hintFit = EllipsizeText(ctx, hint, d.panel.width - 24);
-        Size2Di hts = ctx->GetTextLineDimensions(hintFit);
-        ctx->DrawText(hintFit,
-                      Point2Dd(d.panel.x + (d.panel.width - hts.width) / 2.0,
-                               fmtY + fts.height + 4));
+        const int hintTop = fmtY + fts.height + 4;
+        const int hintRoom = d.nameRect.y - 6 - hintTop;
+        ctx->SetTextWrap(TextWrap::WrapWord);
+        const Size2Di wrappedHint = ctx->GetTextDimensions(hint, Size2Di(d.panel.width - 32, 0));
+        if (wrappedHint.height > 0 && wrappedHint.height <= hintRoom + 2) {
+            // No height: a layout given one ellipsizes, and Pango left one
+            // line of two in exactly two lines' height.
+            ctx->SetTextAlignment(TextAlignment::Center);
+            ctx->DrawTextInRect(hint, Rect2Dd(d.panel.x + 16, hintTop, d.panel.width - 32, 0));
+            ctx->SetTextAlignment(TextAlignment::Left);
+        } else {
+            std::string hintFit = EllipsizeText(ctx, hint, d.panel.width - 24);
+            Size2Di hts = ctx->GetTextLineDimensions(hintFit);
+            ctx->DrawText(hintFit, Point2Dd(d.panel.x + (d.panel.width - hts.width) / 2.0, hintTop));
+        }
 
         // Name row: the editor holds the base name; when compressing the
         // archive extension is fixed and shown next to it in grey (when
@@ -11297,14 +11989,37 @@ namespace UltraCanvas {
                                    d.nameRect.y + (d.nameRect.height - extSz.height) / 2.0));
         }
 
-        // Destination path shown separately as smaller text.
+        // Where it goes, as breadcrumbs like the places of the file
+        // questions: the caption and the folders up to it quiet, the folder
+        // itself bold - past the room, the middle folders give way to an
+        // ellipsis. The caption as the translation words it, the crumbs
+        // where its {0} is.
         ctx->SetFontStyle(smallFont);
-        ctx->SetTextPaint(style.secondaryTextColor);
-        std::string dir = d.destDir.empty() ? currentPath : d.destDir;
-        std::string pathText = TrF("Location: {0}", dir);
-        pathText = EllipsizeText(ctx, pathText, d.panel.width - 32);
-        ctx->DrawText(pathText,
-                      Point2Dd(d.panel.x + 16, d.nameRect.y + d.nameRect.height + 8));
+        ctx->SetTextPaint(style.textColor);
+        const std::string dir = d.destDir.empty() ? currentPath : d.destDir;
+        const std::string quiet = "<span foreground=\"" + style.secondaryTextColor.ToHexString() + "\">";
+        const std::string marker = "\x01";
+        const std::string pattern = TrF("Location: {0}", marker);
+        const size_t cut = pattern.find(marker);
+        const int room = d.panel.width - 32;
+        const float smallSize = style.smallFontSize > 0.0f ? style.smallFontSize : 11.0f;
+        const size_t budget = static_cast<size_t>(std::max(24.0f, room / (0.62f * smallSize)));
+        std::string place;
+        if (cut == std::string::npos) {   // a translation without {0}: the path after it
+            place = quiet + EscapeTransferMarkup(pattern) + "</span> "
+                  + CrumbMarkup(dir, style.secondaryTextColor, budget);
+        } else {
+            const std::string before = pattern.substr(0, cut);
+            const std::string after = pattern.substr(cut + marker.size());
+            place = (before.empty() ? std::string() : quiet + EscapeTransferMarkup(before) + "</span>")
+                  + CrumbMarkup(dir, style.secondaryTextColor, budget)
+                  + (after.empty() ? std::string() : quiet + EscapeTransferMarkup(after) + "</span>");
+        }
+        const int placeHeight = ctx->GetTextLineHeight("Ag") + 4;
+        ctx->DrawTextInRect(place,
+                            Rect2Dd(d.panel.x + 16, d.nameRect.y + d.nameRect.height + 8,
+                                    room, placeHeight),
+                            true);
 
         // Buttons — real UltraCanvasButton children, drawn here because this
         // widget renders its own content and never paints its children.
@@ -11518,7 +12233,7 @@ namespace UltraCanvas {
         // just be the same list under another name.
         const bool showsEverything =
                 filter.extensions.size() == 1 && filter.extensions.front() == "*";
-        if (!showsEverything) opts.AddFilter("All files", "*");
+        if (!showsEverything) opts.AddFilter(Tr("All files"), "*");
 
         // The dialog outlives this call; the widget may not (a tab closed
         // while it is open), so the result is delivered through a weak ref.
@@ -11617,7 +12332,7 @@ namespace UltraCanvas {
             return;
         }
         ShowOperationSummary(Tr("Extraction incomplete"), message, skipped,
-                             "**" + Tr("Archive:") + "** " + FactPath(archivePath),
+                             {{Tr("Archive:"), archivePath}},
                              std::string(), nullptr);
     }
 
@@ -17560,13 +18275,22 @@ namespace UltraCanvas {
         OperationDialogSpec spec;
         spec.title = Tr("Run or open");
         spec.type = DialogType::Question;
-        spec.question = "\"" + RepairLegacyEncodedName(e.name) + "\" is an executable script.";
-        spec.facts = "**File:** " + FactPath(e.path);
-        spec.note = "Run starts it. Open shows its contents in the program for its type.";
-        spec.buttons = {{"Run", DialogButtonRole::Default},
-                        {"Open", DialogButtonRole::Normal},
-                        {"Cancel", DialogButtonRole::Cancel}};
+        // Whole sentences, translated, the name as {0}: the question was
+        // English in every language.
+        spec.question = TrF("\"{0}\" is an executable script.", RepairLegacyEncodedName(e.name));
+        spec.facts = "**" + Tr("File:") + "** " + FactPath(e.path);
+        spec.note = Tr("Run starts it. Open shows its contents in the program for its type.");
+        spec.buttons = {{Tr("Run"), DialogButtonRole::Default},
+                        {Tr("Open"), DialogButtonRole::Normal},
+                        {Tr("Cancel"), DialogButtonRole::Cancel}};
         spec.width = 560;
+        // In the delete question's look: the script's icon beside the
+        // question, its folder as breadcrumbs, what the answers do in a
+        // tinted box.
+        spec.noteTone = OperationNoteTone::Info;
+        const FilerEntry pictured = ReadForDisplay(e);
+        BuildOperationHead(spec, &pictured,
+                           {{Tr("Folder:"), PathToUtf8(PathFromUtf8(e.path).parent_path())}});
         const bool shown = ShowOperationDialog(spec,
                 [run, open](size_t button, bool) {
                     if (button == 0) run();

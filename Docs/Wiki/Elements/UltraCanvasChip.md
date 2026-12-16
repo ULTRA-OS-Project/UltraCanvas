@@ -116,7 +116,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `closeColor` | `Color closeColor = Color(110, 110, 116, 255)` |  |
 | `closeHoverColor` | `Color closeHoverColor = Color(210, 60, 60, 255)` |  |
 | `closeHoverBg` | `Color closeHoverBg = Color(0, 0, 0, 30)` |  |
-| `height` | `float height = 28.0f` |  |
+| `height` | `float height = 28.0f` | the least: a chip is as tall as its text needs (RowHeight) |
 | `cornerRadius` | `float cornerRadius = 14.0f` | pill; set &lt; height/2 for rounded-rect |
 | `paddingH` | `float paddingH = 10.0f` |  |
 | `iconSize` | `float iconSize = 18.0f` |  |
@@ -125,7 +125,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `borderWidth` | `float borderWidth = 1.0f` |  |
 | `fontStyle` | `FontStyle fontStyle` |  |
 
-Methods: `FromTheme`
+Methods: `RowHeight`, `CornerRadiusFor`, `FromTheme`
 
 ### struct `TagInputStyle`
 

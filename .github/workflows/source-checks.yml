@@ -137,9 +137,17 @@ jobs:
       - name: Locale catalogues - the scripts' own tests (scripts/tests)
         if: *ran
         run: python3 -m unittest discover -s scripts/tests -v
+      # On a pull request also: a text the branch adds to any set comes
+      # translated in every language (--base, against the merge base).
       - name: Locale catalogues (check_locale_catalogues.py)
         if: *ran
-        run: python3 scripts/check_locale_catalogues.py --strict
+        run: |
+          if [ -n "${{ github.base_ref }}" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            python3 scripts/check_locale_catalogues.py --strict --base FETCH_HEAD
+          else
+            python3 scripts/check_locale_catalogues.py --strict
+          fi
 
       # --- was locale-numbers.yml -------------------------------------------
       - name: Locale-independent numbers in file formats (check_locale_numbers.py)

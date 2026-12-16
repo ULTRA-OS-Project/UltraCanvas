@@ -29,6 +29,11 @@ nothing in the working tree is touched). It reports
     whichever branch merges second merges the base and runs
     scripts/extract_ui_strings.py, which rebuilds a conflicted catalogue from
     both sides and the sources - never a hand-merge.
+  * by rule - a file whose conflict scripts/merge_main.py resolves by
+    itself: both branches added a `// Version:` line to one header history,
+    or keys to one translated catalogue (media/locale/<language>/). Not a
+    disagreement between the two changes: whichever branch merges second
+    runs `python3 scripts/merge_main.py`, which keeps both sides.
   * version collision - an application changelog both branches give the same
     top version (`#### date *x.y.z*`). Git may merge that with no conflict at
     all and ship two releases under one number; renumber one of them.
@@ -36,7 +41,8 @@ nothing in the working tree is touched). It reports
     knows the branches meet there.
 
 Exit code 1 for a real conflict or a version collision, 0 otherwise (shared
-files and regenerations alone are 0), so it can gate a push.
+files, regenerations and conflicts resolved by rule alone are 0), so it can
+gate a push.
 
 Which branches are "the other open pull requests"? GitHub knows; git does
 not. With `gh` installed and authenticated the open pull requests' heads are
@@ -87,6 +93,8 @@ def is_generated(path):
 # one is resolved by merging and running it (it rebuilds a conflicted
 # catalogue from both sides). The base sets under base/ are curated by hand.
 REBUILT = re.compile(r"^media/locale/en/[^/]+\.json$")
+
+TRANSLATED = re.compile(r"^media/locale/(?!en/)[^/]+/(?:base/)?[^/]+\.json$")
 
 CHANGELOG_TOP = re.compile(r"^####\s+\d{4}-\d{2}-\d{2}\s+\*([0-9][0-9A-Za-z.\-]*)\*")
 
@@ -245,6 +253,44 @@ def merge_conflicts(ours, theirs):
     return r.returncode == 0, files, tree
 
 
+_merge_main = None
+
+
+def merge_main():
+    """scripts/merge_main.py, whose rules say which conflicts resolve themselves."""
+    global _merge_main
+    if _merge_main is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "merge_main.py")
+        spec = importlib.util.spec_from_file_location("merge_main", path)
+        _merge_main = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_merge_main)
+    return _merge_main
+
+
+def resolved_by_rule(path, base, ours, theirs):
+    """Whether scripts/merge_main.py resolves the conflict in `path` by
+    itself, given the file's three versions as text (None: not there)."""
+    if base is None or ours is None or theirs is None:
+        return False
+    rules = merge_main()
+    if TRANSLATED.match(path):
+        try:
+            _, both = rules.merge_catalogue(json.loads(base), json.loads(ours), json.loads(theirs))
+        except ValueError:
+            return False
+        return not both
+    if path.startswith("media/locale/"):
+        return False
+    result = rules.merge_history(base, ours, theirs)
+    return result is not None and result[1] == 0
+
+
+def file_at(ref, path):
+    r = git("show", f"{ref}:{path}", check=False)
+    return r.stdout if r.returncode == 0 else None
+
+
 def changelog_top(ref, path):
     r = git("show", f"{ref}:{path}", check=False)
     if r.returncode != 0:
@@ -366,9 +412,11 @@ def main():
                          stdin="check_pr_overlap simulation\n").stdout.strip()
             _, conflicted, _ = merge_conflicts(landed, "HEAD")
             note = ""
+            other = landed
         else:
             _, conflicted, _ = merge_conflicts(ref, "HEAD")
             note = " (it does not merge into the base cleanly itself - likely stale)"
+            other = ref
 
         # Only files both branches change can conflict between them. The
         # direct comparison of the fallback also sees what the other branch
@@ -377,6 +425,16 @@ def main():
         real = [f for f in conflicted if not is_generated(f) and not REBUILT.match(f)]
         regen = [f for f in conflicted if is_generated(f)]
         rebuilt = [f for f in conflicted if REBUILT.match(f)]
+        # What only looks like a conflict: two entries at the top of one
+        # header history, two keys next to each other in one translation.
+        by_rule = []
+        if real:
+            fork = git("merge-base", other, "HEAD", check=False).stdout.strip()
+            if fork:
+                by_rule = [f for f in real
+                           if resolved_by_rule(f, file_at(fork, f), file_at("HEAD", f),
+                                               file_at(other, f))]
+                real = [f for f in real if f not in by_rule]
 
         collisions = []
         for path in shared:
@@ -397,6 +455,11 @@ def main():
             print(f"  {label}: generated, not a real conflict - {', '.join(regen)}; main "
                   f"regenerates them, drop them from the branch: git checkout {base_ref} -- "
                   f"{' '.join(regen)}")
+        if by_rule:
+            shown = ", ".join(by_rule[:6]) + (f" and {len(by_rule) - 6} more" if len(by_rule) > 6 else "")
+            print(f"  {label}: by rule, not a real conflict - {shown}; whichever merges second: "
+                  f"python3 scripts/merge_main.py (it keeps both sides' Version lines and "
+                  f"merges a translated catalogue key by key)")
         if rebuilt:
             print(f"  {label}: rebuilt, not a real conflict - {', '.join(rebuilt)}; whichever "
                   f"merges second: merge {base_ref}, run python3 scripts/extract_ui_strings.py "

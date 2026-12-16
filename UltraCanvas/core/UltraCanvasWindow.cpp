@@ -1,5 +1,10 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
+// Version: 1.15.1 - a popup's own window at a negative place on the screen (its window on a monitor
+//                  left of or above the primary one) is put there when made: Windows and macOS read a
+//                  negative configured position as none given, and the menu opened elsewhere
+// Version: 1.15.0 - IsAlive: the registry of live windows, asked by pointer; the destructor has
+//                  its elements forget the window before it releases them (ForgetDestroyedWindow)
 // Version: 1.14.1 - a resize event ends with TellMoveWithResize: on X11 a move comes as one, and
 //                  onWindowMove never heard it
 // Version: 1.14.0 - Tab skips the elements inside a hidden container (a closed tool panel's controls)
@@ -33,7 +38,7 @@
 // Version: 1.4.0 - popups composite at their opacity (SetPopupOpacity), mixed with
 //                  the window content beneath, so a popup can fade as a whole
 // Version: 1.3.3 - PerformClose() closes transient child windows so no orphaned modal survives its parent
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"
@@ -246,6 +251,12 @@ namespace UltraCanvas {
         LiveWindows().push_back(this);
     }
 
+    bool UltraCanvasWindowBase::IsAlive(const UltraCanvasWindowBase* win) {
+        if (!win) return false;
+        const auto& live = LiveWindows();
+        return std::find(live.begin(), live.end(), win) != live.end();
+    }
+
     void UltraCanvasWindowBase::ForgetFocusedElement(UltraCanvasUIElement* element) {
         if (!element) return;
         UltraCanvasWindowBase* own = element->GetWindow();
@@ -272,6 +283,19 @@ namespace UltraCanvas {
         _focusedElement = nullptr;
         auto& live = LiveWindows();
         live.erase(std::remove(live.begin(), live.end(), this), live.end());
+        // The elements forget the window before it releases them. Its
+        // platform part has been destroyed already and its own members go
+        // as this body ends, so an element that reached for it on its way
+        // out - ending a file operation hid the busy pointer through it,
+        // others take an event filter or an overlay off it - called into a
+        // half-destroyed window; one kept alive elsewhere would have kept a
+        // dangling pointer for good. The window's own pointer to itself
+        // stays: what is left of its destruction is its own.
+        for (const auto& child : Children()) {
+            if (child) static_cast<UltraCanvasUIElement*>(child.get())->ForgetDestroyedWindow();
+        }
+        if (horizontalScrollbar) horizontalScrollbar->ForgetDestroyedWindow();
+        if (verticalScrollbar) verticalScrollbar->ForgetDestroyedWindow();
         debugOutput << "UltraCanvas: Window deleted" << std::endl;
     }
 
@@ -1399,6 +1423,14 @@ namespace UltraCanvas {
             return false;
         }
         UltraCanvasWindowBase* host = window.get();
+        // Left of or above the primary monitor's corner the place is
+        // negative, which a window's configured position reads as "none
+        // given" (Windows, macOS): the window was made at the system's
+        // place - the menu of a program on such a monitor opened on another
+        // one, or nowhere to be seen - and SyncPopupHost, comparing with
+        // the configured position, never moved it. Put there now, as the
+        // tooltip's window is.
+        if (at.x < 0 || at.y < 0) host->SetWindowPosition(at.x, at.y);
         host->hostedPopupOwner = this;
         host->hostedPopup = pe.element;
         host->SelectMouseCursor(currentMouseCursor);

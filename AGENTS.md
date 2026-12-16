@@ -498,9 +498,11 @@ emulator (MobilePC, second display)*, reported **skipped**.
 **Apps outside the standard build.** Every app built makes every row
 longer, so an app whose code few pull requests touch can be taken out of the
 standard build: it is listed in `.github/ci-apps.json` with the CMake options
-that build it and its tests (UltraFIBU, since 2026-12-05). The Build gate
+that build it and its tests (UltraFIBU, since 2026-12-05; UltraClaude, since
+2026-12-15). The Build gate
 passes those options OFF - on pull requests and on main alike - unless a pull
-request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`) or a
+request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
+`ci:UltraClaude`) or a
 Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. Adding the label starts a run. Label a
 pull request `ci:<app>` whenever it changes that app, or code the app
@@ -527,7 +529,13 @@ llama.cpp adapter is built (the engine is fetched from GitHub, or taken from
 `ULTRAAI_LLAMACPP_SOURCE_DIR`) and its test runs on a model the build
 generates (`UltraAI/tests/make_tiny_llama_gguf.py`, needs Python with
 numpy); `ultraai-llamacpp.yml` runs that in CI, since the build rows never
-compile the adapter. Framework tests live under `Tests/`.
+compile the adapter. With `-DULTRAAI_ADAPTER_MOONSHINE=ON` the Moonshine
+text-to-speech adapter is built on Moonshine's prebuilt library (fetched
+from GitHub, or `ULTRAAI_MOONSHINE_LIBRARY_DIR`), and with
+`-DULTRAAI_MOONSHINE_TEST_ASSETS=ON` its test fetches the German voice
+(47 MB) and speaks; `ultraai-moonshine.yml` runs that in CI, on Linux
+x86_64 only. `scripts/tts_roundtrip.py` measures how well a voice is
+understood (speak, transcribe with whisper.cpp, count the wrong words). Framework tests live under `Tests/`.
 
 **Downloads in CI retry.** Apt installs go through `ci-apt.sh`; every other
 download a CI step makes retries too: a file through
@@ -807,6 +815,7 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraNotifications/CHANGELOG.md` | UltraNotifications — the notifications after their pop-up |
 | `Docs/UltraSnip/CHANGELOG.md` | UltraSnip — screenshots and screen recordings |
 | `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
+| `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |
 | `Docs/UOSLocalisation/CHANGELOG.md` | UOS-Localisation — the ULTRA OS translation editor |
@@ -828,7 +837,9 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 A framework header carries its own history in its head - `// Version: x.y.z -
 what changed` lines, newest first - so a reader sees what moved without the
 changelog; `scripts/check_version_history.py` lists the headers under
-`UltraCanvas/include` that have none.
+`UltraCanvas/include` that have none. Two branches that each add a line there
+conflict when the second one merges - `scripts/merge_main.py` keeps both and
+renumbers the later one (rule 4 of *Branch and pull-request rules*).
 
 Format: `#### YYYY-MM-DD *x.y.z*`. **You do not write that line at all, for
 the framework or for an application**: drop your bullets in a new file in the
@@ -1034,16 +1045,31 @@ and never introduce a new literal copy of one:
    `TrF`), never a bare literal in a label, a menu or a dialog — then run
    `python3 scripts/extract_ui_strings.py` so the English catalogues under
    `media/locale/en/` carry the key, and `python3
-   scripts/check_locale_catalogues.py`; CI runs that too. **A text that lands
-   in the standard set (`media/locale/en/Standard.json`) brings its
-   translations with it:** the check fails on a standard entry any language
-   lacks (a regional variant such as `pt-BR` counts its parent's), because
-   that text would show in English to everyone using that language, in
-   every application - draft them with `scripts/translate_catalogue.py`
-   (marked `machine draft … reviewed by -` like the rest). A word every
+   scripts/check_locale_catalogues.py --base origin/main`; CI runs that too.
+   **A text that lands brings its translations with it, in every language:**
+   the check fails on a standard entry (`media/locale/en/Standard.json`) any
+   language lacks, and - with `--base`, as CI runs it on a pull request - on
+   a text the branch adds to any other set, an application's or a base set,
+   that a language can show no translation for (a regional variant such as
+   `pt-BR` counts its parent's; a text a set below translates counts too).
+   Until 2026-12-15 only the standard set was held to this, and sixteen
+   catalogues had grown about 1,350 texts that every language showed in
+   English. `python3 scripts/locale_gaps.py list` says what is
+   missing, `export <folder>` writes a work list per language, `check` and
+   `merge` put the translations back; `scripts/translate_catalogue.py`
+   drafts through UltraAI where a provider is configured, and where none is,
+   hand each language's list to a translator who reads that language's
+   catalogues first, then to a second reader - a short text with two
+   meanings is where a first draft goes wrong (new catalogues are marked
+   `machine draft … reviewed by -` like the rest). A word every
    application has is in `Standard.json` or a base set already (the
    proposal's appendices): an application's own catalogue holds only what
-   is its own. The demo app is no exception: its pages have gone through
+   is its own. The extractor never removes a standard text, so one the
+   framework stops using stays, translated in every language:
+   `python3 scripts/extract_ui_strings.py --unused` lists them - the left
+   over ones to retire (remove the line from `en/Standard.json` and every
+   translation's), apart from a text a source passes to `Tr` through a
+   variable and the appendix's vocabulary, which stay. The demo app is no exception: its pages have gone through
    `Tr` since 0.9.516, `scripts/extract_ui_strings.py` builds its catalogue
    (`media/locale/en/UltraCanvasDemo.json`, translated in every language
    under `media/locale/`), and `check_locale_catalogues.py` fails a pull
@@ -1055,12 +1081,19 @@ and never introduce a new literal copy of one:
    merge is never merged by hand:** whichever branch merges second merges
    the base and runs `python3 scripts/extract_ui_strings.py` - it rebuilds a
    conflicted catalogue from both sides git keeps (its `@bases` and other
-   metadata) and the merged sources - then `git add`s it.
+   metadata), their merge base (a text one side retired stays retired) and
+   the merged sources - then `git add`s it.
    `check_pr_overlap.py` reports such a file as *rebuilt*, not as a
    conflict. (A hand-merge, or the script before it learned this, can drop
    `@bases`, and the application then stops inheriting its base set without
    any check noticing.) The hand-curated base sets under `base/` are not
-   generated: a conflict there is a real one.
+   generated: a conflict there is a real one. The translated catalogues
+   (`media/locale/<language>/`) conflict in the same merge - two branches'
+   keys sort next to each other in all thirty of them - and are not rebuilt
+   from anything: `python3 scripts/merge_main.py` does the whole merge, the
+   extractor for the English catalogue and then each translation key by key
+   in the English catalogue's order (rule 4 of *Branch and pull-request
+   rules*).
 3. Check `Docs/UltraCanvas/<Component>*.md` (or `llms.txt`) before using a
    component; if you add or change public API, update the matching doc in
    the same change. Then run `python3 scripts/check_doc_examples.py <doc>`:
@@ -1327,14 +1360,44 @@ For assistants:
    merged into `main` first, this one on top - and reports what would really
    conflict, a version two branches both put at the top of one application
    changelog (git can merge that with no conflict and ship two releases under
-   one number), generated files to regenerate rather than merge, and the files
-   both touch that merge cleanly. Exit 1 means a real conflict or a version
+   one number), generated files to regenerate rather than merge, conflicts
+   that are resolved *by rule* (below), and the files both touch that merge
+   cleanly. Exit 1 means a real conflict or a version
    collision: agree the merge order with the other branch's author (say so in
    the PR description), or reshape the change - additive edits, a change's own
    text in a file of its own (the `changelog.d/` pattern), no reformatting of
    lines another branch is editing - before pushing. A conflict found here
    costs a minute; found on GitHub it costs a merge, a regenerate and the whole
    CI matrix, and on a busy day it is found again an hour later.
+
+   **When `main` has overtaken the branch, take it in with the script, not by
+   hand:**
+
+   ```
+   python3 scripts/merge_main.py                 # merge origin/main, resolve, leave it staged
+   python3 scripts/merge_main.py -m "Merge main into the <purpose> branch, and take <what>"
+   ```
+
+   Most of what conflicts when a pull request is overtaken is two changes
+   written into the same place, not two changes that disagree: both branches
+   put a `// Version:` line on top of one file's history, both added keys
+   that sort side by side in a translated catalogue. The script starts the
+   merge (or goes on with one in progress) and resolves those by rule -
+   both sides' Version entries are kept, this branch's on top and renumbered
+   where main's history went past them (each renumbering is printed: a doc
+   or a test naming the old number has to follow), the later `Last Modified`
+   date; the English catalogues rebuilt by `extract_ui_strings.py`, each
+   translated one merged key by key in their order; main's copy of a
+   generated file. What is left is listed and exits 1: two changes to the
+   same lines of code, which a person decides - then the script is run again
+   and finishes what waited on them. It commits only with `-m` (rule 6: the
+   subject is yours) and never pushes: build and run the checks first, as
+   after any merge. `check_pr_overlap.py` reports these conflicts as *by
+   rule*, not as conflicts - no merge order needs agreeing for them, only
+   that whichever branch merges second runs the script. (#1519 was overtaken
+   three times in eight hours - a catalogue in 31 languages, three Version
+   lines, a Version line with one real conflict - each resolved by hand
+   and each for another whole CI run.)
 
 5. **CI needs an open PR.** The Build and llms.txt workflows run on pull
    requests and on pushes to `main` — *not* on pushes to feature branches.
@@ -1407,7 +1470,16 @@ For assistants:
    for"*). Say which rows built and which were left out, and treat
    "Build result" (the commit status `build-result.yml` keeps) as the
    verdict of the Build run - it is green only when that run succeeded with
-   jobs. Before re-running a cancelled Build run, look for a newer run of the
+   jobs. "Build result" *pending* after the Build run has ended is late, not
+   red: its job needs a runner of its own and waits behind every build leg
+   of the account (`actions/workflows/build-result.yml/runs` shows it
+   queued; on 2026-12-15 nineteen of them waited, the oldest for 35 minutes,
+   and #1558's was still pending 20 minutes after its run had ended green).
+   Do not re-run the Build or push to move it. Read the verdict it will
+   write from the run itself - the newest Build run of the head commit that
+   was not cancelled concluded `success`, and the rows the pull request
+   builds ran for minutes - and say in the report that the status was still
+   pending. Before re-running a cancelled Build run, look for a newer run of the
    same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
    and the pull request's checks): a re-run joins the branch's concurrency
    group and cancels it. (#1243 changed Windows and macOS file naming without the label: its

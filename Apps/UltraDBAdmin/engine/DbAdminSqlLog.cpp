@@ -1,13 +1,20 @@
 // Apps/UltraDBAdmin/engine/DbAdminSqlLog.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminSqlLog.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrC;
+using UltraCanvas::TrN;
 
 void SqlLog::Add(const UltraDbStatementEvent& event) {
     LogEntry entry;
@@ -96,22 +103,22 @@ std::string LogDuration(const LogEntry& entry) {
 }
 
 std::string LogOutcome(const LogEntry& entry) {
-    if (!entry.ok) return "failed";
-    if (entry.rows > 0) return std::to_string(entry.rows) + (entry.rows == 1 ? " row" : " rows");
-    if (entry.affected > 0) return std::to_string(entry.affected) + " changed";
+    if (!entry.ok) return Tr("failed");
+    if (entry.rows > 0) return TrN("{n} row", "{n} rows", static_cast<long long>(entry.rows));
+    if (entry.affected > 0) return TrN("{n} changed", "{n} changed", static_cast<long long>(entry.affected));
     return std::string();
 }
 
-const char* LogKindWord(UltraDbStatementEvent::Kind kind) {
+std::string LogKindWord(UltraDbStatementEvent::Kind kind) {
     switch (kind) {
-        case UltraDbStatementEvent::Kind::Query:         return "query";
-        case UltraDbStatementEvent::Kind::Exec:          return "exec";
-        case UltraDbStatementEvent::Kind::Transaction:   return "transaction";
-        case UltraDbStatementEvent::Kind::Script:        return "script";
-        case UltraDbStatementEvent::Kind::Cursor:        return "cursor";
-        case UltraDbStatementEvent::Kind::Introspection: return "schema";
+        case UltraDbStatementEvent::Kind::Query:         return TrC("statement kind", "query");
+        case UltraDbStatementEvent::Kind::Exec:          return TrC("statement kind", "exec");
+        case UltraDbStatementEvent::Kind::Transaction:   return TrC("statement kind", "transaction");
+        case UltraDbStatementEvent::Kind::Script:        return TrC("statement kind", "script");
+        case UltraDbStatementEvent::Kind::Cursor:        return TrC("statement kind", "cursor");
+        case UltraDbStatementEvent::Kind::Introspection: return TrC("statement kind", "schema");
     }
-    return "query";
+    return TrC("statement kind", "query");
 }
 
 std::string LogText(const std::vector<LogEntry>& entries,
@@ -125,7 +132,7 @@ std::string LogText(const std::vector<LogEntry>& entries,
         const std::string outcome = LogOutcome(entry);
         if (!outcome.empty()) head += "  " + outcome;
         if (entry.boundValues > 0)
-            head += "  " + std::to_string(entry.boundValues) + (entry.boundValues == 1 ? " value bound" : " values bound");
+            head += "  " + TrN("{n} value bound", "{n} values bound", static_cast<long long>(entry.boundValues));
         if (!entry.ok) {
             // The error on one comment line: a newline in it would end the comment.
             std::string message = entry.message;

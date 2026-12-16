@@ -6,8 +6,9 @@
 // It takes text, not fields, so anything that can describe itself can use it:
 // PixelFX::Header::MetadataToText() produces it for an image,
 // and a document, font or audio reader can produce the same shape.
+// Version: 1.1.0 - ApplyTheme: the theme's ground; texts through Tr
 // Version: 1.0.0
-// Last Modified: 2026-09-13
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -29,6 +30,10 @@ namespace UltraCanvas {
         UltraCanvasMetadataDialog(const std::string& subject, std::string text, bool markdown = true);
 
         const std::string& GetText() const { return text; }
+        // The theme's ground behind the dialog, under any policy - an
+        // application with its own look is not given it by the framework -
+        // and again on every change of look; the controls follow by themselves
+        void ApplyTheme(const UltraCanvasTheme& theme) override;
 
     private:
         std::string text;

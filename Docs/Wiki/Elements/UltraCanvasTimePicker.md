@@ -102,6 +102,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `OpenPopup` | `void OpenPopup()` |  |
 | `ClosePopup` | `void ClosePopup()` |  |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
+| `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |

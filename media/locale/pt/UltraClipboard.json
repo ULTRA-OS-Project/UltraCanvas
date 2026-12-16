@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 ano",
   "Aa  Case": "Aa  Maiúsculas/minúsculas",
+  "After copying an entry": "Depois de copiar uma entrada",
   "Classic: the picture floating over the list": "Clássico: a imagem a flutuar sobre a lista",
   "Clear clipboard history": "Limpar o histórico da área de transferência",
   "Clear history…": "Limpar histórico…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Imagem da área de transferência",
   "Clipboard image {0}x{1}": "Imagem da área de transferência {0}x{1}",
   "Clipboard text": "Texto da área de transferência",
+  "Close the window": "Fechar a janela",
   "Could not copy {n} file to {0}:": {
     "one": "Não foi possível copiar {n} ficheiro para {0}:",
     "other": "Não foi possível copiar {n} ficheiros para {0}:"
@@ -32,6 +34,7 @@
   "Keep at most": "Manter no máximo",
   "Keep the original entry as well": "Manter também a entrada original",
   "Keep the text without its formatting": "Manter o texto sem a sua formatação",
+  "Keep the window open": "Manter a janela aberta",
   "kept for a time|For": "Durante",
   "kept for {0}": "mantido durante {0}",
   "Largest copy kept": "Maior cópia mantida",
@@ -39,6 +42,7 @@
   "Links": "Ligações",
   "lower case": "minúsculas",
   "Make the text one line": "Transformar o texto numa só linha",
+  "Minimize the window": "Minimizar a janela",
   "Modern: a pane on the right, with its info line": "Moderno: um painel à direita, com a sua linha de informação",
   "More": "Mais",
   "Move the files to": "Mover os ficheiros para",
@@ -48,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Ainda nada foi copiado: o que copiar aparece aqui",
   "Nothing found for “{0}”": "Nada encontrado para “{0}”",
   "Opened in UltraPaint: copy the result to add it here": "Aberto no UltraPaint: copie o resultado para o adicionar aqui",
-  "Pinned": "Afixado",
   "pinned entries never expire": "as entradas afixadas nunca expiram",
   "Pinned: kept whatever the limits say": "Afixado: mantido, sejam quais forem os limites",
   "Plain text": "Texto simples",
@@ -64,6 +67,7 @@
     "one": "Remover do histórico da área de transferência a {n} entrada que não está afixada?",
     "other": "Remover do histórico da área de transferência as {n} entradas que não estão afixadas?"
   },
+  "Report a problem": "Comunicar um problema",
   "Right of the item text": "À direita do texto do item",
   "Save and copy": "Guardar e copiar",
   "Save as…": "Guardar como…",
@@ -108,6 +112,7 @@
   "Title Case": "Iniciais Em Maiúscula",
   "Titles, texts and copies are encrypted (XChaCha20-Poly1305) with a key kept at {0}, apart from the history in {1}. That protects a copy of the history folder and a backup of it. A program running as you can read the clipboard itself. Copies that password managers mark as secret are never recorded.": "Os títulos, textos e cópias são cifrados (XChaCha20-Poly1305) com uma chave guardada em {0}, separada do histórico em {1}. Isto protege uma cópia da pasta do histórico e uma cópia de segurança da mesma. Um programa executado como você pode ler a própria área de transferência. As cópias que os gestores de palavras-passe marcam como secretas nunca são registadas.",
   "Trim": "Aparar",
+  "UltraFeedback could not be started.": "Não foi possível iniciar o UltraFeedback.",
   "UltraPaint could not be started: {0}": "Não foi possível iniciar o UltraPaint: {0}",
   "Undo  Ctrl+Z": "Anular  Ctrl+Z",
   "Unpinned": "Desafixado",
@@ -116,10 +121,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "O que o histórico da área de transferência mantém e durante quanto tempo. As entradas afixadas são mantidas, sejam quais forem os limites.",
   "{0} file": "{0} ficheiro",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} entrada",
-    "other": "{n} entradas"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "Já existe {n} ficheiro com o mesmo nome em {0}. Substituí-lo?",
     "other": "Já existem {n} ficheiros com os mesmos nomes em {0}. Substituí-los?"

@@ -1,4 +1,7 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
+// Version: 0.13.0 - a message being deleted shows it in the list at once (red, MarkDeleting) and
+//                   leaves it as the server confirms it: RunMailboxAction's onStart / onFailure,
+//                   RunMessagesAction's eachDone
 // Version: 0.12.0 - several messages selected in the list deleted, moved, marked as spam or
 //                   as read together (RunMessagesAction): one connection, one refresh
 // Version: 0.11.2 - the quit-during-transfers dialog in whole translated sentences
@@ -1614,7 +1617,8 @@ std::string UltraMailApp::FolderWithRole(const std::string& accountId, FolderRol
 void UltraMailApp::RunMailboxAction(
     const std::string& accountId,
     std::function<SyncOutcome(SyncEngine&, const std::string&, const UltraNetMailOptions&)> op,
-    const std::string& actionName, std::function<void()> onSuccess) {
+    const std::string& actionName, std::function<void()> onSuccess,
+    std::function<void()> onStart, std::function<void()> onFailure) {
     FinishStartup();   // a click before the start had finished
     UltraCanvas::UltraCanvasWindowBase* parent = window_ ? window_.get() : nullptr;
     // The plug-in for the account's protocol (IMAP or JMAP), before the vault
@@ -1630,7 +1634,8 @@ void UltraMailApp::RunMailboxAction(
 
     // The mailbox action needs the account password / OAuth token, so unlock
     // first (silently with the device key, or a single prompt for an old vault).
-    EnsureVaultUnlocked([this, accountId, op, actionName, parent, mailbox, onSuccess]() {
+    EnsureVaultUnlocked([this, accountId, op, actionName, parent, mailbox, onSuccess, onStart,
+                         onFailure]() {
         const Account* account = nullptr;
         for (const auto& a : accounts_) if (a.accountId == accountId) account = &a;
         if (!account) return;
@@ -1662,8 +1667,9 @@ void UltraMailApp::RunMailboxAction(
         // refresh can make an HTTPS request); the result is marshalled back.
         ++mailboxActionsInFlight_;
         UpdateBusyIndicator();
+        if (onStart) onStart();
         std::thread([this, accountId, serverUrl, opts, op, actionName,
-                     username, provider, mailbox, onSuccess]() mutable {
+                     username, provider, mailbox, onSuccess, onStart, onFailure]() mutable {
             UltraNetResult cred = ResolveCredentials(accountId, username, provider,
                                                      opts.credentials);
             SyncOutcome outcome;
@@ -1681,15 +1687,17 @@ void UltraMailApp::RunMailboxAction(
             auto* app = UltraCanvas::UltraCanvasApplicationBase::GetCurrent();
             if (!app) return;
             app->PostToUIThread([this, accountId, provider, outcome, actionName, credCode, op,
-                                 onSuccess]() {
+                                 onSuccess, onStart, onFailure]() {
                 --mailboxActionsInFlight_;
                 UpdateBusyIndicator();
                 if (!outcome) {
+                    if (onFailure) onFailure();
                     // A dead OAuth sign-in offers Retry → re-sign-in → re-run the
                     // action. Anything else is the usual dead-end error.
                     if (!MaybeOfferReauth(accountId, credCode, provider,
-                            [this, accountId, op, actionName, onSuccess]() {
-                                RunMailboxAction(accountId, op, actionName, onSuccess);
+                            [this, accountId, op, actionName, onSuccess, onStart, onFailure]() {
+                                RunMailboxAction(accountId, op, actionName, onSuccess,
+                                                 onStart, onFailure);
                             }))
                         AlertError(window_ ? window_.get() : nullptr,
                                    actionName + " could not be completed.",
@@ -1888,7 +1896,11 @@ void UltraMailApp::HandleDeleteMessage(const MessageEnvelope& env) {
             if (o) engine.ForgetMessage(env.accountId, env.folder, env.uid);
             return o;
         },
-        "Delete");
+        "Delete",
+        // Red in the list from the key press until the server has answered.
+        [this, env]() { mailView_.MessageDeleted(env); },
+        [this, env]() { mailView_.MarkDeleting({env}, true); },
+        [this, env]() { mailView_.MarkDeleting({env}, false); });
 }
 
 void UltraMailApp::HandleJunkMessage(const MessageEnvelope& env) {
@@ -1920,20 +1932,26 @@ void UltraMailApp::RunMessagesAction(
     const std::vector<MessageEnvelope>& mail,
     std::function<SyncOutcome(SyncEngine&, const MessageEnvelope&, const std::string&,
                               const UltraNetMailOptions&)> each,
-    const std::string& actionName) {
+    const std::string& actionName,
+    std::function<void(const MessageEnvelope&)> eachDone,
+    std::function<void()> onStart, std::function<void()> onFailure) {
     if (mail.empty()) return;
     RunMailboxAction(mail.front().accountId,
-        [mail, each](SyncEngine& engine, const std::string& url,
-                     const UltraNetMailOptions& opts) -> SyncOutcome {
+        [mail, each, eachDone](SyncEngine& engine, const std::string& url,
+                               const UltraNetMailOptions& opts) -> SyncOutcome {
             // In turn; what was done before a failure stays done, and the
             // refresh that follows shows what is left.
             for (const MessageEnvelope& env : mail) {
                 SyncOutcome outcome = each(engine, env, url, opts);
                 if (!outcome) return outcome;
+                // Each one done is said at once (the list takes its row out).
+                if (eachDone)
+                    if (auto* app = UltraCanvas::UltraCanvasApplicationBase::GetCurrent())
+                        app->PostToUIThread([eachDone, env]() { eachDone(env); });
             }
             return SyncOutcome{};
         },
-        actionName);
+        actionName, nullptr, onStart, onFailure);
 }
 
 void UltraMailApp::HandleDeleteMessages(const std::vector<MessageEnvelope>& mail) {
@@ -1953,7 +1971,12 @@ void UltraMailApp::HandleDeleteMessages(const std::vector<MessageEnvelope>& mail
                 if (o) engine.ForgetMessage(env.accountId, env.folder, env.uid);
                 return o;
             },
-            "Delete");
+            "Delete",
+            // Red in the list from the start, each row gone as the server
+            // confirms it; what the server did not get to looks as before.
+            [this](const MessageEnvelope& env) { mailView_.MessageDeleted(env); },
+            [this, mail]() { mailView_.MarkDeleting(mail, true); },
+            [this, mail]() { mailView_.MarkDeleting(mail, false); });
     };
     // To the trash they can be taken back from; without one they are gone.
     if (toTrash) { run(); return; }

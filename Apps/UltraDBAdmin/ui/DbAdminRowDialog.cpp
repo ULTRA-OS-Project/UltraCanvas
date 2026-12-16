@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminRowDialog.cpp
+// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.4.0 - how the form works under its buttons
 // Version: 0.3.0 - a staged new row opened again with its values
 // Version: 0.2.0 - a field per type, NULL / Default / a value function per column, checked before staging
@@ -19,6 +20,7 @@
 #include "UltraCanvasSpacer.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <memory>
@@ -86,7 +88,8 @@ void Save(Form& form) {
         std::string error;
         if (!(text.empty() && (field.kind == ValueKind::Text || field.kind == ValueKind::Any)) &&
             !CheckValue(field.kind, field.column, text, error)) {
-            form.error->SetText(error + (text.empty() ? " Set it to NULL, or to its default, for no value." : ""));
+            form.error->SetText(error + (text.empty() ? " " + Tr("Set it to NULL, or to its default, for no value.")
+                                                      : std::string()));
             return;
         }
         values[field.column] = CellValue::Of(text);
@@ -100,10 +103,10 @@ void Save(Form& form) {
 }
 
 std::string TypeText(const UltraDbColumnSchema& column) {
-    std::string text = column.declaredType.empty() ? std::string("any type") : column.declaredType;
-    if (!column.nullable) text += ", not null";
-    if (column.autoIncrement) text += ", identity";
-    if (column.hasDefault) text += ", default " + column.defaultExpression;
+    std::string text = column.declaredType.empty() ? Tr("any type") : column.declaredType;
+    if (!column.nullable) text = TrF("{0}, not null", text);
+    if (column.autoIncrement) text = TrF("{0}, identity", text);
+    if (column.hasDefault) text = TrF("{0}, default {1}", text, column.defaultExpression);
     return text;
 }
 
@@ -117,7 +120,7 @@ void ShowRowDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema& tabl
     const bool adding = row == nullptr;
 
     DialogConfig config;
-    config.title      = (adding ? "New row in " : "Edit row of ") + table.name;
+    config.title      = adding ? TrF("New row in {0}", table.name) : TrF("Edit row of {0}", table.name);
     config.width      = kDialogWidth;
     config.height     = std::min(640, 190 + kRowPitch * static_cast<int>(table.columns.size()));
     config.dialogType = DialogType::Custom;
@@ -154,13 +157,13 @@ void ShowRowDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema& tabl
         if (column.generated || blob || multiline) {
             auto shown = CreateTextInput(id + "-input", 0, 0, 0, kRowHeight);
             shown->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-            shown->SetText(column.generated ? (adding ? std::string("(computed by the database)") : CellText(original))
+            shown->SetText(column.generated ? (adding ? Tr("(computed by the database)") : CellText(original))
                                             : CellText(original));
             shown->SetReadOnly(true);
             shown->SetDisabled(true);
-            shown->SetTooltip(column.generated ? "Computed by the database; it cannot be set."
-                              : blob ? "Binary data: load a file into the cell in Browse (double-click it)."
-                                     : "Text of several lines: change it with UPDATE in the SQL tab.");
+            shown->SetTooltip(column.generated ? Tr("Computed by the database; it cannot be set.")
+                              : blob ? Tr("Binary data: load a file into the cell in Browse (double-click it).")
+                                     : Tr("Text of several lines: change it with UPDATE in the SQL tab."));
             line->AddChild(shown);
             AddFormRow(grid, caption, line);
             continue;
@@ -191,15 +194,17 @@ void ShowRowDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema& tabl
         // or one of the database's functions for its kind.
         auto mode = CreateDropdown(id + "-mode", 0, 0, 170, kRowHeight);
         mode->layoutItem.SetFlexShrink(0);
-        mode->SetTooltip("What the column is set to");
+        mode->SetTooltip(Tr("What the column is set to"));
         auto addMode = [&](const std::string& label, const std::string& key) {
             mode->AddItem(label);
             field.modes.push_back(key);
         };
-        addMode("Value", kValue);
+        addMode(Tr("Value"), kValue);
         if (column.nullable) addMode("NULL", kNull);
         if (adding && (column.hasDefault || column.autoIncrement || column.nullable))
-            addMode(column.autoIncrement ? "Numbered (default)" : column.hasDefault ? "Default" : "Default (NULL)",
+            addMode(column.autoIncrement ? Tr("Numbered (default)")
+                    : column.hasDefault  ? Tr("Default")
+                                         : Tr("Default (NULL)"),
                     kDefault);
         for (const auto& function : ValueFunctions(engine, kind)) addMode(function.label, function.sql);
         mode->SetSelectedIndex(0, false);
@@ -243,7 +248,7 @@ void ShowRowDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema& tabl
     dialog->AddChild(scroll);
 
     auto error = CreateLabel("dbrError", 0, 0, 0, 36, "");
-    error->SetTextColor(ErrorColor());
+    MessageInk(error, true);
     error->SetWrap(TextWrap::WrapWord);
     error->layoutItem.SetFlexShrink(0);
     dialog->AddChild(error);
@@ -253,21 +258,21 @@ void ShowRowDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema& tabl
     buttons->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttons->layoutItem.SetFlexShrink(0);
     buttons->AddStretchSpacer(1);
-    auto cancel = MakeDialogButton("dbrCancel", "Cancel", 90);
+    auto cancel = MakeDialogButton("dbrCancel", Tr("Cancel"), 90);
     cancel->SetOnClick([form]() { form->dialog->CloseDialog(DialogResult::Cancel); });
     buttons->AddChild(cancel);
-    auto save = MakeDialogButton("dbrSave", stagedNew ? "Stage edit" : adding ? "Add row" : "Stage edit", 110,
-                                 ButtonRole::Primary);
+    auto save = MakeDialogButton("dbrSave", stagedNew ? Tr("Stage edit") : adding ? Tr("Add row") : Tr("Stage edit"),
+                                 110, ButtonRole::Primary);
     save->SetOnClick([form]() { Save(*form); });
     buttons->AddChild(save);
     dialog->AddChild(buttons);
     // How the form works, under the buttons: the fields come first.
     auto intro = CreateLabel("dbrIntro", 0, 0, 0, 36,
-                             adding ? "Each column takes a value, NULL, its default or one of the database's "
-                                      "functions. An empty field is empty text."
-                                    : "The change is staged: Commit in Browse writes it, Revert drops it.");
+                             adding ? Tr("Each column takes a value, NULL, its default or one of the database's "
+                                         "functions. An empty field is empty text.")
+                                    : Tr("The change is staged: Commit in Browse writes it, Revert drops it."));
     intro->SetWrap(TextWrap::WrapWord);
-    intro->SetTextColor(StatusColor());
+    MessageInk(intro);
     intro->layoutItem.SetFlexShrink(0);
     dialog->AddChild(intro);
 
@@ -308,7 +313,7 @@ void ShowSqlPreview(UltraCanvasWindowBase* parent, const std::string& title, con
     buttons->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttons->layoutItem.SetFlexShrink(0);
     buttons->AddStretchSpacer(1);
-    auto ok = MakeDialogButton("dbpOk", "OK", 90, ButtonRole::Primary);
+    auto ok = MakeDialogButton("dbpOk", Tr("OK"), 90, ButtonRole::Primary);
     ok->SetOnClick([raw]() { raw->CloseDialog(DialogResult::OK); });
     buttons->AddChild(ok);
     dialog->AddChild(buttons);

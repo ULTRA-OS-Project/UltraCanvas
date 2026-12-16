@@ -6,6 +6,8 @@
 // UltraCanvasZoomPanImage, a recording in the media viewer). Until there is
 // a snip the window is the bar alone. The window hides itself while a snip
 // is taken, so it is never in the picture, and comes back with the result.
+// Version: 0.8.1 - the Print Screen key brings the bar up with every shape, Full screen too
+// Version: 0.8.0 - printKeyProblem_: why the Print Screen key could not be taken, for the settings page
 // Version: 0.7.0 - a whole-screen snip with more than one monitor asks which (OpenScreenChooser)
 // Version: 0.6.2 - screenScale_: the capture's scale, for what is placed from its pixels
 // Version: 0.6.1 - the bar over the selection on macOS too, at the top centre of its screen
@@ -83,7 +85,7 @@ private:
     void ApplySettingsToControls();
     // The Print Screen key, held while the setting says so (and given back
     // when it does not); a press brings the bar up over the dimmed screen
-    // for a new snip (the whole screen at once when that is the shape)
+    // for a new snip, whatever the shape (Full screen too: Start takes it)
     void ApplyPrintKey();
     void OnPrintKey();
     SnipRequest RequestFromControls() const;
@@ -140,6 +142,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     UltraSnipSettings settings_;
     UltraCanvas::UltraCanvasGlobalShortcut printKey_;   // the Print Screen key, taken from the system
+    std::string printKeyProblem_;                       // why it could not be taken; "" when it was or is not wanted
     bool resident_ = false;                             // --background: a close hides the window
 
     // The bar

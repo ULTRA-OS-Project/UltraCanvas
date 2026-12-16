@@ -1,3 +1,47 @@
+#### 2026-12-16 *0.1.19*
+- **Print Screen always brings up the bar.** With *Full screen* as the shape
+  on the bar, the key skipped the bar and took the screen at once; with two
+  or more monitors that put the monitor chooser up over the dimmed screen,
+  where a drag takes an area - a selection with no UltraSnip window in
+  sight. The key now brings the bar up at the top centre of the screen the
+  mouse pointer is on whatever the shape: *Start* takes the whole screen
+  (asking which monitor where there are several), Enter takes all of it, a
+  drag takes an area, and the shape can be changed on the bar first.
+- **The bar stays above the dimmed screen.** Once the window system has
+  settled, the bar is raised above the dimmed screen once more and put back
+  at the top centre, in case the system placed the selection over it (it
+  can take the foreground late after a key that came through a hook).
+
+#### 2026-12-15 *0.1.18*
+- **An area stays on one monitor.** With several monitors, the rectangle
+  you drag stops at the edges of the monitor you began on, however far the
+  pointer goes on; it could run across onto the next screen. (The
+  framework's `UltraCanvasScreenAreaPicker`, framework changelog.)
+- **The size label stays in sight at a monitor's bottom.** Near the bottom
+  of the monitor it moves over the rectangle, and just inside the
+  rectangle's foot when the rectangle is the monitor's full height. It went
+  by the whole desktop's height, so on a monitor shorter than the one beside
+  it the label was below the monitor's edge.
+- **The hint under the bar, the glass on your monitor.** With several
+  monitors the line "Drag an area · Enter · Esc" lay across the gap between
+  two screens; it is now under the bar, on the bar's screen. The
+  magnification glass sat in a corner of the whole desktop - on another
+  screen, or off every screen; it is now in a corner of the screen the
+  pointer is on.
+- **Settings say when Print Screen is not UltraSnip's.** Where another
+  program already holds the key - on many Linux desktops the window
+  manager's or the desktop's own screenshot shortcut - UltraSnip could not
+  take it and said so only in its log. *Settings > Behaviour > After a snip*
+  now says so in red under the box, with what to do, and *Try again* takes
+  the key once it is free. The text in all 30 other languages UltraSnip
+  ships (machine drafts).
+- **Settings: no text cut off.** A checkbox or choice longer than the page
+  is wide - "Starts a snip while UltraSnip runs, instead of the system's
+  screenshot tool", and more of them in a translation - goes on to a second
+  line instead of being cut off. A page taller than the window - in German
+  *File type* and *After a snip* - scrolls; their notes were cut off at the
+  foot.
+
 #### 2026-12-14 *0.1.17*
 - **Full screen with more than one monitor asks which.** With two or more
   monitors connected, *Full screen* (the shape on the bar, the Print Screen

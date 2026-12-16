@@ -1,5 +1,10 @@
 // include/UltraCanvasDropdown.h
 // Interactive dropdown/combobox component with icon support and multi-selection
+// Version: 1.9.0 - 2026-12-15 - an item's picture from memory (DropdownItem::picture) in a box as
+//                  wide as it needs (DropdownStyle::iconWidth), and a list of pictures alone
+//                  (DropdownStyle::listShowsText): a line style, an arrowhead, a colour ramp
+//                  shown as itself rather than named
+// Version: 1.8.0 - 2026-12-14 - ForgetDestroyedWindow reaches its popup list, which SetWindow reaches too
 // Version: 1.7.0 - 2026-12-05 - SetFontSize: a size set by hand, kept when the theme changes
 // Version: 1.6.0 - 2026-11-14 - an item's icon drawn as a mask in the item's text colour
 //                  (DropdownItem::iconAsMask, SetIconsAsMask for all): a black line icon shows in
@@ -25,10 +30,11 @@
 //                  the list in a popup (the numbers from 1.0.1 on were given afterwards,
 //                  from the framework changelog)
 // Uses ListView popup for rendering dropdown items
-// Last Modified: 2026-12-05 - SetFontSize
+// Last Modified: 2026-12-14
 #pragma once
 
 #include "UltraCanvasUIElement.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasRenderContext.h"
@@ -60,6 +66,14 @@ namespace UltraCanvas {
         std::string text;
         std::string value;
         std::string iconPath;
+        // A picture made in memory - UCImage::FromRgba of a rendered sample,
+        // say - drawn where the icon is, in the same box (DropdownStyle's
+        // iconWidth x iconSize) and under the same mask rule. Where it is
+        // set the file in iconPath is not read. For a choice that is better
+        // seen than named: a line with its arrowhead, a dash pattern, a
+        // colour ramp.
+        std::shared_ptr<UCImage> picture;
+        bool HasIcon() const { return picture != nullptr || !iconPath.empty(); }
         // Shown when the pointer rests on the item in the open list (the
         // list's ToolTipRole); empty shows none.
         std::string tooltip;
@@ -136,6 +150,10 @@ namespace UltraCanvas {
         // Icon dimensions
         float iconSize = 16.0f;
         float iconPadding = 4.0f;
+        // The icon box's width; 0 for a square of iconSize. A sample of a
+        // line wants a box several times as wide as it is high.
+        float iconWidth = 0.0f;
+        float IconBoxWidth() const { return iconWidth > 0.0f ? iconWidth : iconSize; }
         // Every item's icon drawn as a mask in the item's text colour (see
         // DropdownItem::iconAsMask, which does it for one item)
         bool iconsAsMask = false;
@@ -145,6 +163,12 @@ namespace UltraCanvas {
         // list still names every item (and whose accessible value is still
         // the selected item's text).
         bool buttonShowsText = true;
+        // The open list shows each item's text beside its icon. Off, a row
+        // is its icon (or picture) alone: with buttonShowsText off as well,
+        // a picker of pictures. The texts still name the items - to a screen
+        // reader, to type-ahead - and an item's tooltip can say it to the
+        // pointer.
+        bool listShowsText = true;
 
         // Checkbox dimensions (for multi-select)
         float checkboxSize = 14.0f;
@@ -163,6 +187,10 @@ namespace UltraCanvas {
     public:
         void SetItems(const std::vector<DropdownItem>* itemsPtr) { items = itemsPtr; }
         void DataChanged() { NotifyDataChanged(); }
+        // The item of a row, or null: what the roles cannot carry (its picture).
+        const DropdownItem* ItemAt(int row) const {
+            return items && row >= 0 && row < static_cast<int>(items->size()) ? &(*items)[static_cast<size_t>(row)] : nullptr;
+        }
 
         int GetRowCount() const override;
         int GetColumnCount() const override { return 1; }
@@ -194,7 +222,7 @@ namespace UltraCanvas {
         bool RowKey(const IListModel* model, int row, TextLayoutKey& key) const;
         void RenderCheckbox(IRenderContext* ctx, bool checked, const Rect2Di& rect) const;
         void RenderIcon(IRenderContext* ctx, const std::string& iconPath, const Rect2Di& rect,
-                        bool asMask, const Color& maskColor) const;
+                        bool asMask, const Color& maskColor, const std::shared_ptr<UCImage>& picture = nullptr) const;
 
         const DropdownStyle* style = nullptr;
         bool multiSelectEnabled = false;
@@ -381,6 +409,7 @@ namespace UltraCanvas {
         const DropdownItem* GetItem(int index) const;
 
         void SetWindow(UltraCanvasWindowBase* win) override;
+        void ForgetDestroyedWindow() override;
         // ===== RENDERING =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
 

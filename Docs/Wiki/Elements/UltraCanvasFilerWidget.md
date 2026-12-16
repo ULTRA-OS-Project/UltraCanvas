@@ -1158,6 +1158,17 @@ Why the worker handed the queue back: it walked it to the end, the user cancelle
 | `Protected` |  |
 | `Problem` |  |
 
+### enum `FileOperationVerb`
+
+What a file operation's window says it is doing, as one translated sentence: one entry by its name, several by their number
+
+| Value | Meaning |
+|---|---|
+| `Copying` |  |
+| `Moving` |  |
+| `MovingToTrash` |  |
+| `Deleting` |  |
+
 ### struct `SkippedItem`
 
 One paste in flight: the sources not yet processed and the choices the conflict dialog collected so far. An entry a paste or delete left where it was, for the summary at the end and its "… again" button: the entry, why, and (a paste) the folder it was headed for.
@@ -1215,9 +1226,36 @@ The summary's "Copy skipped items again": the skipped entries grouped by destina
 | `stopReason` | `std::string stopReason` |  |
 | `onDone` | `std::function<void(bool changed)> onDone` |  |
 
-### struct `OperationDialogButton`
+### enum `OperationNoteTone`
 
-Every question a copy, move or delete asks is one of these: a question line, the facts under it (from / into / reason, as Markdown), an optional list of entries, a note, and a footer with an optional "Apply to all …" checkbox at the left and the answers as buttons at the right. The answer is the button: Return takes the one with the Default role, Escape the one with the Cancel role, and each button has a mnemonic letter. Every button is as wide as its label.
+Every question a copy, move or delete asks is one of these: a question line, the facts under it (from / into / reason, as Markdown), an optional list of entries, a note, and a footer with an optional "Apply to all …" checkbox at the left and the answers as buttons at the right (the checkbox on a row of its own above them: beside four buttons it pushed the last one out of a German window). The answer is the button: Return takes the one with the Default role, Escape the one with the Cancel role, and each button has a mnemonic letter. Every button is as wide as its label. How an operation dialog shows its note: a quiet line under the list (Plain), or a tinted box with a glyph at its left - the accent's tint and the information glyph (Info), the danger colour's and the warning glyph (Caution) - for a note that says what can be undone and what cannot.
+
+| Value | Meaning |
+|---|---|
+| `Plain` |  |
+| `Info` |  |
+| `Caution` |  |
+
+### struct `OperationPlace`
+
+A line of breadcrumbs in an operation question's head: the caption ("From:", translated) and the path, its last folder or file bold. An empty path reads "several folders".
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `caption` | `std::string caption` |  |
+| `path` | `std::string path` |  |
+
+### struct `OperationFigure`
+
+One cell of the strip of figures under the head: a quiet caption over a bold value. `wrap`: a sentence - the system's reason for a failure - wrapped over up to three lines, in the regular weight, the strip growing to hold it.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `caption` | `std::string caption` |  |
+| `value` | `std::string value` |  |
+| `wrap` | `bool wrap = false` |  |
+
+### struct `OperationDialogButton`
 
 | Field | Declaration | Notes |
 |---|---|---|
@@ -1234,6 +1272,7 @@ Every question a copy, move or delete asks is one of these: a question line, the
 | `question` | `std::string question` | the message line |
 | `facts` | `std::string facts` | Markdown under it, may be empty |
 | `note` | `std::string note` | Markdown under the list, may be empty |
+| `noteTone` | `OperationNoteTone noteTone = OperationNoteTone::Plain` |  |
 | `content` | `std::vector<std::shared_ptr<UltraCanvasUIElement>> content` | Elements under the question and the facts, above the list: each carries its own height. |
 | `messageAsElements` | `bool messageAsElements = false` | `content` says what `question` and `facts` say: the dialog keeps both as its message and details but does not show them. |
 | `listed` | `std::vector<FilerEntry> listed` | Entries listed under the facts (the display's own icons, size, modified) with an optional caption above; `rowNotes`, when given per row, replaces the size / modified columns with one text column (the summary's reason). |

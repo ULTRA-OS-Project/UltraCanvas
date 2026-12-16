@@ -32,6 +32,7 @@
 //
 // A plain value class, like EditBuffer: the window keeps one for the table
 // Structure shows and hands a copy to the worker.
+// Version: 0.3.0 - the texts in the person's language (Tr / TrF / TrN); a check's step names its table
 // Version: 0.2.0 - MySQL / MariaDB
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -74,7 +75,7 @@ struct DdlStep {
     std::string preview;           // the statement with its values written in
     std::string note;              // shown above it in the preview: why it is there
     bool check = false;            // a query that must return no rows
-    std::string checkFailure;      // what rows mean, for the error
+    std::string checkTable;        // the table whose rows a check finds, for the error
 };
 
 class StructureEdit {

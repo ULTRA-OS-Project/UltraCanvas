@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 ปี",
   "Aa  Case": "Aa  ตัวพิมพ์",
+  "After copying an entry": "หลังจากคัดลอกรายการ",
   "Classic: the picture floating over the list": "แบบคลาสสิก: รูปภาพลอยอยู่เหนือรายการ",
   "Clear clipboard history": "ล้างประวัติคลิปบอร์ด",
   "Clear history…": "ล้างประวัติ…",
@@ -10,6 +11,7 @@
   "Clipboard image": "รูปภาพในคลิปบอร์ด",
   "Clipboard image {0}x{1}": "รูปภาพในคลิปบอร์ด {0}x{1}",
   "Clipboard text": "ข้อความในคลิปบอร์ด",
+  "Close the window": "ปิดหน้าต่าง",
   "Could not copy {n} file to {0}:": {
     "other": "คัดลอก {n} ไฟล์ไปยัง {0} ไม่ได้:"
   },
@@ -30,6 +32,7 @@
   "Keep at most": "เก็บไว้ไม่เกิน",
   "Keep the original entry as well": "เก็บรายการต้นฉบับไว้ด้วย",
   "Keep the text without its formatting": "เก็บข้อความโดยไม่มีการจัดรูปแบบ",
+  "Keep the window open": "เปิดหน้าต่างไว้",
   "kept for a time|For": "เป็นเวลา",
   "kept for {0}": "เก็บไว้ {0}",
   "Largest copy kept": "สำเนาที่ใหญ่ที่สุดที่เก็บไว้",
@@ -37,6 +40,7 @@
   "Links": "ลิงก์",
   "lower case": "ตัวพิมพ์เล็ก",
   "Make the text one line": "ทำให้ข้อความเป็นบรรทัดเดียว",
+  "Minimize the window": "ย่อหน้าต่าง",
   "Modern: a pane on the right, with its info line": "แบบทันสมัย: บานหน้าต่างทางขวาพร้อมบรรทัดข้อมูล",
   "More": "เพิ่มเติม",
   "Move the files to": "ย้ายไฟล์ไปที่",
@@ -46,7 +50,6 @@
   "Nothing copied yet: what you copy appears here": "ยังไม่ได้คัดลอกอะไร สิ่งที่คุณคัดลอกจะแสดงที่นี่",
   "Nothing found for “{0}”": "ไม่พบสิ่งใดสำหรับ “{0}”",
   "Opened in UltraPaint: copy the result to add it here": "เปิดใน UltraPaint แล้ว คัดลอกผลลัพธ์เพื่อเพิ่มที่นี่",
-  "Pinned": "ปักหมุด",
   "pinned entries never expire": "รายการที่ปักหมุดไม่มีวันหมดอายุ",
   "Pinned: kept whatever the limits say": "ปักหมุดแล้ว: เก็บไว้ไม่ว่าขีดจำกัดจะเป็นอย่างไร",
   "Plain text": "ข้อความธรรมดา",
@@ -61,6 +64,7 @@
   "Remove the {n} entry that is not pinned from the clipboard history?": {
     "other": "ลบ {n} รายการที่ไม่ได้ปักหมุดออกจากประวัติคลิปบอร์ดหรือไม่"
   },
+  "Report a problem": "รายงานปัญหา",
   "Right of the item text": "ทางขวาของข้อความรายการ",
   "Save and copy": "บันทึกและคัดลอก",
   "Save as…": "บันทึกเป็น…",
@@ -102,6 +106,7 @@
   "Title Case": "ตัวพิมพ์ใหญ่ทุกคำ",
   "Titles, texts and copies are encrypted (XChaCha20-Poly1305) with a key kept at {0}, apart from the history in {1}. That protects a copy of the history folder and a backup of it. A program running as you can read the clipboard itself. Copies that password managers mark as secret are never recorded.": "ชื่อเรื่อง ข้อความ และสำเนาถูกเข้ารหัส (XChaCha20-Poly1305) ด้วยคีย์ที่เก็บไว้ที่ {0} แยกจากประวัติใน {1} ซึ่งปกป้องสำเนาของโฟลเดอร์ประวัติและข้อมูลสำรองของโฟลเดอร์นั้น โปรแกรมที่ทำงานในนามของคุณสามารถอ่านคลิปบอร์ดได้โดยตรง สำเนาที่ตัวจัดการรหัสผ่านระบุว่าเป็นความลับจะไม่ถูกบันทึกเลย",
   "Trim": "ตัดช่องว่าง",
+  "UltraFeedback could not be started.": "ไม่สามารถเริ่ม UltraFeedback ได้",
   "UltraPaint could not be started: {0}": "เริ่ม UltraPaint ไม่ได้: {0}",
   "Undo  Ctrl+Z": "เลิกทำ  Ctrl+Z",
   "Unpinned": "เลิกปักหมุด",
@@ -110,9 +115,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "สิ่งที่ประวัติคลิปบอร์ดเก็บไว้ และเก็บนานเท่าใด รายการที่ปักหมุดจะถูกเก็บไว้ไม่ว่าขีดจำกัดจะเป็นอย่างไร",
   "{0} file": "{0} ไฟล์",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "other": "{n} รายการ"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "other": "มีไฟล์ชื่อเดียวกัน {n} ไฟล์อยู่ใน {0} แล้ว แทนที่หรือไม่"
   },

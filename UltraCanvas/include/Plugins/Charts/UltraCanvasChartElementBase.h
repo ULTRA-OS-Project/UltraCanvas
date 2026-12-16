@@ -1,5 +1,7 @@
 // include/Plugins/Charts/UltraCanvasChartElementBase.h
 // Base class for all chart elements with common functionality
+// Version: 1.9.0 - ThemeTextScale, ThemedTextSize: the title, the axis labels, the value labels and the margins
+//                  round the plot follow the theme's text size (they were fixed sizes of the bundled 12 pt)
 // Version: 1.8.0 - SetAxisColor, SetPlotBorderColor, SetValueLabelColor: the axes, their labels, the title,
 //                  the plot's outline and the value labels in a colour of the application's (a chart on a
 //                  dark surface)
@@ -515,12 +517,24 @@ namespace UltraCanvas {
             return true;
         }
 
+        // The chart's own text sizes - the title's 16, the axis labels' 10,
+        // valueLabelFontSize - and the room made for them round the plot are
+        // written for the bundled 12 pt interface font. ThemeTextScale() is
+        // the theme's Body over that: 1 at the default, 0.75 under a 9 pt
+        // desktop font, 1.5 at a text scale of 1.5. ThemedTextSize is a size
+        // at it, to the quarter point, so a chart's text keeps its
+        // proportion to the text of the window round it.
+        double ThemeTextScale() const;
+        float ThemedTextSize(double points) const;
+
         virtual ChartPlotArea CalculatePlotArea() {
-            // Default implementation with margins for axes and labels
-            int marginLeft = 60;
-            int marginRight = 20;
-            int marginTop = 40;
-            int marginBottom = 50;
+            // Default implementation with margins for axes and labels, as
+            // large as the labels they hold
+            const double scale = ThemeTextScale();
+            int marginLeft = static_cast<int>(60 * scale + 0.5);
+            int marginRight = static_cast<int>(20 * scale + 0.5);
+            int marginTop = static_cast<int>(40 * scale + 0.5);
+            int marginBottom = static_cast<int>(50 * scale + 0.5);
 
             return ChartPlotArea(
                     marginLeft,

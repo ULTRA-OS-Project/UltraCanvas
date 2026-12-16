@@ -1,5 +1,6 @@
 // core/UltraCanvasSpreadsheetSheet.cpp
 // Spreadsheet worksheet implementation (non-inline members)
+// Version: 1.7.1 - CheckSheetName's messages through Tr
 // Version: 1.7.0 - pivot tables: cloned with the sheet
 // Version: 1.6.0 - conditional formats evaluated for drawing (GetConditionalFormatting: formula rules,
 //                  colour scales, data bars, top / average / duplicates); Custom validation rules and
@@ -11,7 +12,7 @@
 // Version: 1.1.0 - data validation: one checker (CheckDataValidation) for range and cell rules; text is
 //                  not a number, unreadable bounds fail, Date/Time bounds as YYYY-MM-DD / HH:MM
 // Version: 1.0.0
-// Last Modified: 2026-05-30
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetSheet.h"
@@ -1489,18 +1490,18 @@ bool FormulaAcceptsReferenceAt(const std::string& text, size_t start, size_t end
 }
 
 std::string CheckSheetName(const std::string& name) {
-    if (name.empty()) return "A sheet name cannot be empty.";
+    if (name.empty()) return Tr("A sheet name cannot be empty.");
     // Characters, not bytes: count UTF-8 lead bytes.
     size_t length = 0;
     for (unsigned char c : name) {
         if ((c & 0xC0) != 0x80) ++length;
     }
-    if (length > 31) return "A sheet name can be at most 31 characters long.";
+    if (length > 31) return Tr("A sheet name can be at most 31 characters long.");
     if (name.find_first_of("[]:*?/\\") != std::string::npos) {
-        return "A sheet name cannot contain any of [ ] : * ? / \\";
+        return Tr("A sheet name cannot contain any of [ ] : * ? / \\");
     }
     if (name.front() == '\'' || name.back() == '\'') {
-        return "A sheet name cannot start or end with an apostrophe.";
+        return Tr("A sheet name cannot start or end with an apostrophe.");
     }
     return "";
 }

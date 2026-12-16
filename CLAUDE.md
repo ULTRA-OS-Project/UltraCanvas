@@ -22,10 +22,14 @@ Quick pointers:
   see *Core conventions* in `AGENTS.md`
 - Text a person reads goes through `Tr` (`UltraLocalisation`); after adding
   one, run `python3 scripts/extract_ui_strings.py` (the English catalogues
-  under `media/locale/en/`) and `python3 scripts/check_locale_catalogues.py`;
+  under `media/locale/en/`) and `python3 scripts/check_locale_catalogues.py
+  --base origin/main`: a text a branch adds comes translated in every
+  language, or the check fails (`python3 scripts/locale_gaps.py` lists what
+  is missing, writes work lists and merges the translations);
   a catalogue there that conflicts in a merge is never merged by hand - merge
   the base, rerun `extract_ui_strings.py` (it rebuilds the conflicted file),
-  `git add` it
+  `git add` it (`scripts/merge_main.py` does all of that, and the translated
+  catalogues with it)
 - File paths are UTF-8 in every application: convert with `PathToUtf8` /
   `PathFromUtf8` (`UltraCanvasPathUtf8.h`), never `p.string()` or
   `fs::path(str)` — see *Core conventions* in `AGENTS.md`
@@ -51,6 +55,12 @@ Quick pointers:
   `python3 scripts/check_pr_overlap.py` (or with `--branches` and the open
   PRs' heads from the GitHub tools): it predicts conflicts with the other open
   pull requests - see rule 4 of *Branch and pull-request rules* in `AGENTS.md`
+- When `main` has overtaken a branch (GitHub says the pull request
+  conflicts), run `python3 scripts/merge_main.py`: it merges `origin/main`
+  and resolves what a rule can - both sides' `// Version:` lines, the
+  catalogues in every language, generated files - and lists what is left for
+  a person; it never pushes - see rule 4 of *Branch and pull-request rules*
+  in `AGENTS.md`
 - A pull request whose change is platform-specific (a platform layer,
   packaging, a bundled library, or code that behaves differently on Windows /
   macOS / ARM - file names, paths, `#ifdef _WIN32`) gets the `ci:distro`
@@ -60,9 +70,9 @@ Quick pointers:
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
   otherwise skips)
-- Apps listed in `.github/ci-apps.json` (UltraFIBU) are outside the
-  standard build: a pull request that changes one gets the label
-  `ci:<app>` (`ci:UltraFIBU`), or CI never builds it - see *Building and
+- Apps listed in `.github/ci-apps.json` (UltraFIBU, UltraClaude) are
+  outside the standard build: a pull request that changes one gets the label
+  `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`), or CI never builds it - see *Building and
   testing* in `AGENTS.md`
 - When you open a pull request, rename the chat so its title starts with
   the PR number (`#<n> <title>`, via `set_session_title`) — see rule 7 of

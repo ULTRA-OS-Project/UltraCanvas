@@ -167,6 +167,10 @@ count->SetFollowTheme(true);
   auto pill = toolbar->SetItemBadge("battery", "100", Colors::Green);
   if (pill) pill->SetGrowInward(true);
   ```
+
+  A toolbar sets it for all of its item badges at once -
+  `toolbar->SetItemBadgeGrowInward(true)` - the ones it has and the ones
+  set later, so a count that reaches "99+" stays inside the bar as well.
 - The badge publishes its content size to the CSS layout engine
   (`MeasureOwnContent` / `ComputeIntrinsicSizes`), so it also works as an
   auto-sized child of flex/grid containers; see `Docs/CSSLayout.md`.

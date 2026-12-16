@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 वर्ष",
   "Aa  Case": "Aa  केस",
+  "After copying an entry": "किसी प्रविष्टि को कॉपी करने के बाद",
   "Classic: the picture floating over the list": "क्लासिक: सूची के ऊपर तैरता चित्र",
   "Clear clipboard history": "क्लिपबोर्ड इतिहास साफ़ करें",
   "Clear history…": "इतिहास साफ़ करें…",
@@ -10,6 +11,7 @@
   "Clipboard image": "क्लिपबोर्ड चित्र",
   "Clipboard image {0}x{1}": "क्लिपबोर्ड चित्र {0}x{1}",
   "Clipboard text": "क्लिपबोर्ड टेक्स्ट",
+  "Close the window": "विंडो बंद करें",
   "Could not copy {n} file to {0}:": {
     "one": "{n} फ़ाइल {0} में कॉपी नहीं की जा सकी:",
     "other": "{n} फ़ाइलें {0} में कॉपी नहीं की जा सकीं:"
@@ -32,6 +34,7 @@
   "Keep at most": "अधिकतम रखें",
   "Keep the original entry as well": "मूल प्रविष्टि भी रखें",
   "Keep the text without its formatting": "टेक्स्ट को बिना स्वरूपण के रखें",
+  "Keep the window open": "विंडो खुली रखें",
   "kept for a time|For": "के लिए",
   "kept for {0}": "{0} तक रखा गया",
   "Largest copy kept": "रखी गई सबसे बड़ी कॉपी",
@@ -39,6 +42,7 @@
   "Links": "लिंक",
   "lower case": "छोटे अक्षर",
   "Make the text one line": "टेक्स्ट को एक पंक्ति बनाएँ",
+  "Minimize the window": "विंडो छोटी करें",
   "Modern: a pane on the right, with its info line": "आधुनिक: दाईं ओर एक पैनल, अपनी जानकारी पंक्ति के साथ",
   "More": "और",
   "Move the files to": "फ़ाइलें यहाँ ले जाएँ",
@@ -48,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "अभी कुछ कॉपी नहीं किया गया: आप जो कॉपी करेंगे वह यहाँ दिखेगा",
   "Nothing found for “{0}”": "“{0}” के लिए कुछ नहीं मिला",
   "Opened in UltraPaint: copy the result to add it here": "UltraPaint में खोला गया: परिणाम को यहाँ जोड़ने के लिए कॉपी करें",
-  "Pinned": "पिन किया गया",
   "pinned entries never expire": "पिन की गई प्रविष्टियाँ कभी समाप्त नहीं होतीं",
   "Pinned: kept whatever the limits say": "पिन किया गया: सीमाएँ जो भी हों, रखा जाता है",
   "Plain text": "सादा टेक्स्ट",
@@ -64,6 +67,7 @@
     "one": "क्लिपबोर्ड इतिहास से वह {n} प्रविष्टि हटाएँ जो पिन नहीं है?",
     "other": "क्लिपबोर्ड इतिहास से वे {n} प्रविष्टियाँ हटाएँ जो पिन नहीं हैं?"
   },
+  "Report a problem": "समस्या की रिपोर्ट करें",
   "Right of the item text": "आइटम टेक्स्ट के दाईं ओर",
   "Save and copy": "सहेजें और कॉपी करें",
   "Save as…": "इस रूप में सहेजें…",
@@ -108,6 +112,7 @@
   "Title Case": "टाइटल केस",
   "Titles, texts and copies are encrypted (XChaCha20-Poly1305) with a key kept at {0}, apart from the history in {1}. That protects a copy of the history folder and a backup of it. A program running as you can read the clipboard itself. Copies that password managers mark as secret are never recorded.": "शीर्षक, टेक्स्ट और कॉपी {1} में रखे इतिहास से अलग, {0} पर रखी कुंजी से एन्क्रिप्ट (XChaCha20-Poly1305) की जाती हैं। यह इतिहास फ़ोल्डर की प्रति और उसके बैकअप को सुरक्षित रखता है। आपके रूप में चल रहा प्रोग्राम क्लिपबोर्ड को स्वयं पढ़ सकता है। पासवर्ड प्रबंधकों द्वारा गोपनीय चिह्नित कॉपी कभी रिकॉर्ड नहीं की जातीं।",
   "Trim": "छाँटें",
+  "UltraFeedback could not be started.": "UltraFeedback शुरू नहीं किया जा सका।",
   "UltraPaint could not be started: {0}": "UltraPaint शुरू नहीं किया जा सका: {0}",
   "Undo  Ctrl+Z": "पूर्ववत करें  Ctrl+Z",
   "Unpinned": "पिन हटाया गया",
@@ -116,10 +121,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "क्लिपबोर्ड इतिहास क्या रखता है, और कितने समय तक। सीमाएँ जो भी हों, पिन की गई प्रविष्टियाँ रखी जाती हैं।",
   "{0} file": "{0} फ़ाइल",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} प्रविष्टि",
-    "other": "{n} प्रविष्टियाँ"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "उसी नाम की {n} फ़ाइल {0} में पहले से है। बदलें?",
     "other": "उन्हीं नामों की {n} फ़ाइलें {0} में पहले से हैं। बदलें?"

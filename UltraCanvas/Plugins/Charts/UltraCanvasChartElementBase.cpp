@@ -1,6 +1,13 @@
 // Plugins/Charts/UltraCanvasChartElementBase.cpp
 // Base class for all chart elements with common functionality
-// Version: 1.3.1 - the empty state's detail wraps onto up to three lines instead of being cut off
+// Version: 1.3.3 - the empty state's detail wraps onto up to three lines instead of being cut off
+// Version: 1.3.2 - the title, the axis labels and the value labels at the theme's text size (ThemeTextScale):
+//                  they were a fixed 16 pt and 10 pt whatever the desktop's font size or text scale; the
+//                  title centred by its measured width (it was placed by its length in characters)
+// Version: 1.3.1 - the empty-state message in the theme's interface font at its Body size, the detail at its
+//                  Caption size, each on a line of that text's height: they were a fixed 14 pt and 12 pt in
+//                  whatever font the context had, larger than every text around a chart under a 9 pt desktop
+//                  font and blind to the text scale
 // Version: 1.3.0 - the axes, their labels, the title and the plot's outline in axisColor / plotBorderColor
 // Version: 1.2.2 - a left press or release is taken only when it starts or ends a
 //                  pan; any other goes on to the parent
@@ -14,6 +21,7 @@
 
 #include "Plugins/Charts/UltraCanvasChartElementBase.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasTheme.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -157,6 +165,16 @@ namespace UltraCanvas {
         return bounds;
     }
 
+    double UltraCanvasChartElementBase::ThemeTextScale() const {
+        constexpr double kWrittenFor = 12.0;   // the bundled interface font's size
+        const double body = UltraCanvasTheme::Current().FontSize(ThemeTextRole::Body);
+        return body > 0 ? body / kWrittenFor : 1.0;
+    }
+
+    float UltraCanvasChartElementBase::ThemedTextSize(double points) const {
+        return static_cast<float>(std::round(points * ThemeTextScale() * 4.0) / 4.0);
+    }
+
     void UltraCanvasChartElementBase::RenderCommonBackground(IRenderContext* ctx) {
         if (!ctx) return;
 
@@ -187,10 +205,11 @@ namespace UltraCanvas {
         // Draw title using existing functions
         if (!chartTitle.empty()) {
             ctx->SetTextPaint(axisColor);
-            ctx->SetFontSize(16.0f);
+            ctx->SetFontSize(ThemedTextSize(16.0));
 
-            // Calculate center position (simplified)
-            double titleX = static_cast<double>(GetWidth()) / 2 - chartTitle.length() * 5;
+            // Centred by its width as drawn, at any size and in any script
+            const Size2Di titleSize = ctx->GetTextLineDimensions(chartTitle);
+            const double titleX = std::max(0.0, (static_cast<double>(GetWidth()) - titleSize.width) / 2.0);
             ctx->DrawText(chartTitle, Point2Dd(titleX, 0));
         }
     }
@@ -291,7 +310,7 @@ namespace UltraCanvas {
 
         ctx->SetStrokePaint(axisColor);
         ctx->SetTextPaint(axisColor);
-        ctx->SetFontSize(10.0f);
+        ctx->SetFontSize(ThemedTextSize(10.0));
 
         if (useIndexBasedPositioning) {
             // When using index-based positioning (DataLabel mode),
@@ -378,7 +397,7 @@ namespace UltraCanvas {
         if (!dataSource) return;
 
         ctx->SetTextPaint(valueLabelColor);
-        ctx->SetFontSize(valueLabelFontSize);
+        ctx->SetFontSize(ThemedTextSize(valueLabelFontSize));
 
         // Labels are placed greedily in point order: each is drawn only if its
         // bounds do not overlap a label already drawn, so dense series degrade
@@ -446,26 +465,29 @@ namespace UltraCanvas {
 
     Point2Dd UltraCanvasChartElementBase::CalculateValueLabelPosition(const Point2Dd& pointPos, size_t index, size_t totalPoints) {
         Point2Dd labelPos = pointPos;
+        // The offset clears a label of the size it was written for: as far
+        // again as the label has grown.
+        const double offset = pointRadius + valueLabelOffset * ThemeTextScale();
 
         switch (valueLabelPosition) {
             case ValueLabelPosition::LabelAbove:
-                labelPos.y -= (pointRadius + valueLabelOffset);
+                labelPos.y -= offset;
                 break;
             case ValueLabelPosition::LabelBelow:
-                labelPos.y += (pointRadius + valueLabelOffset);
+                labelPos.y += offset;
                 break;
             case ValueLabelPosition::LabelLeft:
-                labelPos.x -= (pointRadius + valueLabelOffset);
+                labelPos.x -= offset;
                 break;
             case ValueLabelPosition::LabelRight:
-                labelPos.x += (pointRadius + valueLabelOffset);
+                labelPos.x += offset;
                 break;
             case ValueLabelPosition::LabelAuto:
                 // Auto position - alternate above/below for crowded charts
                 if (totalPoints > 10 && index % 2 == 1) {
-                    labelPos.y += (pointRadius + valueLabelOffset);
+                    labelPos.y += offset;
                 } else {
-                    labelPos.y -= (pointRadius + valueLabelOffset);
+                    labelPos.y -= offset;
                 }
                 break;
         }
@@ -584,7 +606,17 @@ namespace UltraCanvas {
 
         ctx->PushState();
         // The icon, the message and the detail under it, centred as one block.
-        constexpr double kMessageHeight = 20.0, kDetailHeight = 18.0, kGap = 2.0, kIconGap = 10.0;
+        // The message is the window's body text and the detail its caption -
+        // the theme's fonts, so both are the size of the text around the
+        // chart under any desktop font and text scale - each on a line of
+        // its own height (points at the text engine's 96 per inch).
+        const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+        const FontStyle messageFont = theme.Font(ThemeTextRole::Body);
+        const FontStyle detailFont = theme.Font(ThemeTextRole::Caption);
+        constexpr double kPixelsPerPoint = 96.0 / 72.0, kLine = 1.3;
+        const double kMessageHeight = std::ceil(messageFont.fontSize * kPixelsPerPoint * kLine);
+        const double kDetailHeight = std::ceil(detailFont.fontSize * kPixelsPerPoint * kLine);
+        constexpr double kGap = 2.0, kIconGap = 10.0;
         constexpr double kBadge = 54.0, kBadgeIcon = 28.0, kBareIcon = 32.0;
         const bool badge = hasIcon && emptyIconBadgeColor.a > 0;
         const double iconBox = !hasIcon ? 0.0 : (badge ? kBadge : kBareIcon);
@@ -593,7 +625,7 @@ namespace UltraCanvas {
         // chart, or of a longer language, takes up to three.
         double detailHeight = kDetailHeight;
         if (!emptyDetail.empty() && width > 1.0) {
-            ctx->SetFontSize(12.0f);
+            ctx->SetFontStyle(detailFont);   // measured in the font it is drawn in
             ctx->SetTextWrap(TextWrap::WrapWord);
             const int lines = ctx->GetTextDimensions(emptyDetail, Size2Di(static_cast<int>(width), 0)).height;
             detailHeight = std::clamp(static_cast<double>(lines) + 2.0, kDetailHeight, 3.0 * kDetailHeight);
@@ -624,12 +656,12 @@ namespace UltraCanvas {
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
         ctx->SetTextPaint(emptyMessageColor);
         if (!emptyMessage.empty()) {
-            ctx->SetFontSize(14.0f);
+            ctx->SetFontStyle(messageFont);
             ctx->DrawTextInRect(emptyMessage, Rect2Dd(x, y, width, kMessageHeight));
             y += kMessageHeight + kGap;
         }
         if (!emptyDetail.empty()) {
-            ctx->SetFontSize(12.0f);
+            ctx->SetFontStyle(detailFont);
             ctx->SetTextWrap(TextWrap::WrapWord);
             ctx->DrawTextInRect(emptyDetail, Rect2Dd(x, y, width, detailHeight));
         }

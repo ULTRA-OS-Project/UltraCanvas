@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "No es pot enregistrar cap vídeo: {0}",
   "After a snip": "Després d'una captura",
   "All screens together: {0} × {1} px (key A or Enter)": "Totes les pantalles juntes: {0} × {1} px (tecla A o Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "Un altre programa té la tecla Impr Pant, de manera que continua fent el que diu aquest programa - normalment la drecera de captura de pantalla de l'escriptori o del gestor de finestres. Traieu Impr Pant de les dreceres de teclat d'aquest programa i feu clic a Torna-ho a provar.",
   "Another type:": "Un altre tipus:",
   "Behaviour": "Comportament",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "Comportament: si la finestra apareix després d'una captura feta des de l'escriptori.",

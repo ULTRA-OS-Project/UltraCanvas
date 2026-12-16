@@ -8,6 +8,10 @@
 // its user and its host key (the fingerprint the user trusted) are kept in
 // the list; the SSH password or private key, and the key's passphrase, in
 // the vault beside the database password (UltraDatabaseTunnel.h).
+// Version: 0.7.1 - BrowseName's comment: the tree's reads are on it too
+// Version: 0.7.0 - SearchName and RegisterSearch: Search on a session of its own while it runs;
+//                  RegisterDatabaseReads: the Documents tab's pages beside its writes
+// Version: 0.6.0 - BrowseName: Browse's pages on a session of their own
 // Version: 0.5.0 - Microsoft SQL Server and MongoDB connections; IsSqlServer, IsMongo
 // Version: 0.4.0 - SSH tunnels
 // Version: 0.3.0 - MySQL / MariaDB connections; EngineOf
@@ -82,9 +86,26 @@ struct ConnectionSpec {
 // gets Postgres here, which nothing SQL is asked of.
 SqlEngine EngineOf(const ConnectionSpec& spec);
 
-// The name a spec is registered under in UltraDatabase: the session the
-// tree, Browse and Structure use.
+// The name a spec is registered under in UltraDatabase: the session
+// Structure's changes, the edits, the operations and the Relations, Routines
+// and Server tabs use, in the window's job queue.
 std::string RegisteredName(const ConnectionSpec& spec);
+
+// A session of Browse's own: its pages and its row count, and the tree's
+// schemas and tables and a table's description, run on UltraDatabase's
+// workers (UltraDb_RunAsync) in this session's line. On a
+// session of its own a page never runs inside a transaction of the window's
+// - an edit being saved, an import - a page no longer wanted is cancelled
+// without stopping anything else, and a long operation does not hold up
+// paging. A MongoDB connection's Documents tab reads its pages here too
+// (ConnectionStore::RegisterDatabaseReads).
+std::string BrowseName(const ConnectionSpec& spec);
+
+// Search's session, registered while a search runs (ConnectionStore::
+// RegisterSearch) and closed when it ends: its queries - one per table, on
+// UltraDatabase's workers - hold up no page, and Stop cancels the table being
+// searched now without touching another session.
+std::string SearchName(const ConnectionSpec& spec);
 
 // A second session to the same database, the SQL console's own. A script
 // that runs for minutes holds its session (the drivers serialise each
@@ -98,8 +119,8 @@ std::string ConsoleName(const ConnectionSpec& spec);
 // RegisteredName.
 std::string DatabaseSessionName(const ConnectionSpec& spec, const std::string& database);
 
-// The connection id a registered name - RegisteredName's, ConsoleName's or
-// DatabaseSessionName's -
+// The connection id a registered name - RegisteredName's, ConsoleName's,
+// BrowseName's, SearchName's or DatabaseSessionName's (with its ".browse") -
 // is for; "" for a name that is not the app's. The SQL log's filter.
 std::string ConnectionIdOf(const std::string& registeredName);
 
@@ -149,9 +170,9 @@ public:
     // connection until its last call returns).
     bool Remove(const std::string& id, std::string& error);
 
-    // Register (or re-register) the spec with UltraDatabase under both its
-    // names (RegisteredName, ConsoleName), so they can be queried. Opens
-    // neither: the first query does. Re-registering is safe at any time: a
+    // Register (or re-register) the spec with UltraDatabase under its names
+    // (RegisteredName, ConsoleName, BrowseName), so they can be queried.
+    // Opens none: the first query does. Re-registering is safe at any time: a
     // query running on the old settings finishes on them, and the next one
     // opens a session with the new.
     UltraDbResult Register(const ConnectionSpec& spec) const;
@@ -162,6 +183,22 @@ public:
     // The spec's own database (or an empty one) is its RegisteredName.
     // Register and Remove close these, so they follow the spec's settings.
     UltraDbResult RegisterDatabase(const ConnectionSpec& spec, const std::string& database, std::string& name) const;
+
+    // Where the Documents tab reads `database`'s pages and counts, apart
+    // from RegisterDatabase's session where it writes - as MongoDB cancels by
+    // session, a page no longer wanted is stopped without stopping a save or
+    // an import. The spec's own database: BrowseName; another:
+    // DatabaseSessionName followed by ".browse", registered once and closed
+    // with the others. Not a MongoDB connection: BrowseName.
+    UltraDbResult RegisterDatabaseReads(const ConnectionSpec& spec, const std::string& database,
+                                        std::string& name) const;
+
+    // Registers SearchName with the spec's settings for a search about to
+    // start; `name` is the session's. The caller closes it
+    // (UltraDb_CloseConnection) when the search ends, so a connection holds
+    // no fourth session to its database between searches; Remove closes it
+    // too.
+    UltraDbResult RegisterSearch(const ConnectionSpec& spec, std::string& name) const;
 
     // A new id: "c" followed by 16 hex digits of randomness.
     static std::string NewId();

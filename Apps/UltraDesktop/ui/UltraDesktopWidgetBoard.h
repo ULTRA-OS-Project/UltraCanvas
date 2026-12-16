@@ -18,6 +18,20 @@
 // symbols - and every card can be removed. What the cards show comes from
 // the desktop's UltraDesktopWidgetHub; what is on the board is kept in the
 // settings (WidgetSettings::board).
+//
+// The cards follow each other in rows until one is dragged: a press on a
+// card's surface (its title, its edges - anywhere a button, a headline or a
+// field does not take it) and a move of a few pixels picks the card up, and
+// from then on every card stays where it was put (DesktopWidget::x, y),
+// overlapping if it is put so. The grip in a card's bottom-right corner sizes
+// it (DesktopWidget::width, height); a card given a height scrolls what does
+// not fit, and a news card then lists more headlines. A double click on the
+// grip gives the card its standard size back; the bar's Arrange puts the
+// cards back in rows, at the sizes they have. A card follows the pointer
+// freely and settles on a 16 px grid - the board's gap - when it is let go,
+// unless Shift is held then.
+// Version: 0.3.1 - a card moved or sized settles on a 16 px grid on release (Shift: where let go)
+// Version: 0.3.0 - the cards dragged to a place of their own and sized at their corner; Arrange
 // Version: 0.2.0 - the system monitor and air quality cards; WidgetBoardHooks::traffic
 // Version: 0.1.1 - WidgetBoardHooks::openSettings (Add widget > Widget settings)
 // Version: 0.1.0
@@ -37,6 +51,7 @@ namespace UltraCanvas {
     class UltraCanvasButton;
     class UltraCanvasCard;
     class UltraCanvasGaugeDiagramElement;
+    class UltraCanvasImageElement;
     class UltraCanvasLabel;
     class UltraCanvasMenu;
     class UltraCanvasTextInput;
@@ -67,13 +82,20 @@ public:
     // elsewhere, the place or the units changed, the theme changed.
     void Sync();
 
+    // A press on a card that no element of it took: a drag of the card, or
+    // of its size at the grip.
+    bool OnEvent(const UltraCanvas::UCEvent& event) override;
+
 private:
     struct CardView {
         std::shared_ptr<UltraCanvas::UltraCanvasCard> card;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> data;    // what the hub's answers fill
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> edit;    // the address / symbols row, hidden
         std::shared_ptr<UltraCanvas::UltraCanvasTextInput> input;
+        std::shared_ptr<UltraCanvas::UltraCanvasImageElement> grip;   // the size grip, bottom right
         std::string kind;
+        float inner = 0;          // the width the contents are built for
+        float systemWidth = 0;    // the width the system monitor's parts were built for
         std::string signature;   // what `data` shows, to rebuild only on a change
         // The system monitor's parts, built once and given new values in
         // place: the processor, memory and disk rings, the load graph and
@@ -88,10 +110,10 @@ private:
     CardView MakeCard(const DesktopWidget& widget);
     // True when the card's contents were built again (its size may have changed).
     bool FillCard(const DesktopWidget& widget, CardView& view, bool force);
-    void FillWeather(CardView& view);
+    void FillWeather(const DesktopWidget& widget, CardView& view);
     void FillNews(const DesktopWidget& widget, CardView& view);
     void FillStocks(const DesktopWidget& widget, CardView& view);
-    void FillClock(CardView& view);
+    void FillClock(const DesktopWidget& widget, CardView& view);
     void FillSystem(CardView& view);
     void BuildSystem(CardView& view);
     void FillAir(CardView& view);
@@ -101,6 +123,32 @@ private:
     void RemoveWidget(const std::string& id);
     void ShowAddMenu();
     void Later(std::function<void()> task);
+
+    // The card's place (in the rows, or its own) and size from its settings.
+    void SizeCard(const DesktopWidget& widget, CardView& view);
+    // On a board whose cards have places of their own, a card that has none
+    // (just added) gets a free spot.
+    bool PlaceNewCards();
+    // Every card keeps the place the rows gave it: the first drag.
+    void FreeCards();
+    // The cards back in rows (the bar's Arrange).
+    void ArrangeCards();
+    // The card under a point in the window, and whether the point is on its grip.
+    std::string CardAt(const UltraCanvas::Point2Df& inWindow, bool& onGrip) const;
+    // The width the cards can use, inside the board's padding.
+    float BoardWidth() const;
+
+    // A card being dragged or sized.
+    struct CardDrag {
+        enum class Mode { Idle, Pending, Move, Resize };
+        Mode mode = Mode::Idle;
+        bool grip = false;              // pressed on the size grip: a Pending press sizes
+        std::string id;
+        UltraCanvas::Point2Df anchor;   // where the press was, in the window
+        UltraCanvas::Rect2Df start;     // the card's place and size then, on the board
+    };
+    CardDrag drag_;
+    int topZ_ = 0;   // the card picked up last is drawn over the others
 
     DesktopSettings& settings_;
     UltraDesktopWidgetHub& hub_;

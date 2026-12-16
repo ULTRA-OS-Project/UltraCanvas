@@ -140,6 +140,13 @@ icon size, the corner radius, the expanded and compact widths and the item /
 section / badge fonts; `SidebarStyle::Default()` is a light grey column with a
 blue indicator bar at the selected item.
 
+The row heights are the least a row gets: a row is as tall as its text needs
+(`SidebarStyle::ItemHeight()`, `SectionHeight()`, `BadgeHeight()` - a line of
+the row's font and a few pixels round it). At the default fonts that is the
+style's `itemHeight`, `sectionHeight` and `badgeHeight`; under a larger
+desktop font or text scale, which the theme puts into the fonts, the list
+grows with its labels instead of clipping them.
+
 ## Following the theme
 
 `SidebarStyle::FromTheme` puts the framework theme's roles

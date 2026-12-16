@@ -3,6 +3,7 @@
   "@translated-by": "machine draft 2026-11-25, reviewed by -",
   "1 year": "1 год",
   "Aa  Case": "Aa  Регистр",
+  "After copying an entry": "После копирования записи",
   "Classic: the picture floating over the list": "Классический: картинка поверх списка",
   "Clear clipboard history": "Очистить историю буфера обмена",
   "Clear history…": "Очистить историю…",
@@ -10,6 +11,7 @@
   "Clipboard image": "Изображение из буфера обмена",
   "Clipboard image {0}x{1}": "Изображение из буфера обмена {0}x{1}",
   "Clipboard text": "Текст из буфера обмена",
+  "Close the window": "Закрыть окно",
   "Could not copy {n} file to {0}:": {
     "one": "Не удалось скопировать {n} файл в {0}:",
     "few": "Не удалось скопировать {n} файла в {0}:",
@@ -34,6 +36,7 @@
   "Keep at most": "Хранить не более",
   "Keep the original entry as well": "Сохранить также исходную запись",
   "Keep the text without its formatting": "Оставить текст без форматирования",
+  "Keep the window open": "Оставлять окно открытым",
   "kept for a time|For": "На срок",
   "kept for {0}": "хранится: {0}",
   "Largest copy kept": "Наибольшая сохраняемая копия",
@@ -41,6 +44,7 @@
   "Links": "Ссылки",
   "lower case": "нижний регистр",
   "Make the text one line": "Сделать текст одной строкой",
+  "Minimize the window": "Свернуть окно",
   "Modern: a pane on the right, with its info line": "Современный: панель справа со строкой сведений",
   "More": "Ещё",
   "Move the files to": "Переместить файлы в",
@@ -50,7 +54,6 @@
   "Nothing copied yet: what you copy appears here": "Пока ничего не скопировано: здесь появится то, что вы скопируете",
   "Nothing found for “{0}”": "По запросу «{0}» ничего не найдено",
   "Opened in UltraPaint: copy the result to add it here": "Открыто в UltraPaint: скопируйте результат, чтобы добавить его сюда",
-  "Pinned": "Закреплено",
   "pinned entries never expire": "закреплённые записи не удаляются по сроку",
   "Pinned: kept whatever the limits say": "Закреплено: хранится независимо от ограничений",
   "Plain text": "Простой текст",
@@ -67,6 +70,7 @@
     "few": "Удалить из истории буфера обмена {n} незакреплённые записи?",
     "many": "Удалить из истории буфера обмена {n} незакреплённых записей?"
   },
+  "Report a problem": "Сообщить о проблеме",
   "Right of the item text": "Справа от текста элемента",
   "Save and copy": "Сохранить и скопировать",
   "Save as…": "Сохранить как…",
@@ -114,6 +118,7 @@
   "Title Case": "Каждое Слово С Заглавной",
   "Titles, texts and copies are encrypted (XChaCha20-Poly1305) with a key kept at {0}, apart from the history in {1}. That protects a copy of the history folder and a backup of it. A program running as you can read the clipboard itself. Copies that password managers mark as secret are never recorded.": "Заголовки, тексты и копии шифруются (XChaCha20-Poly1305) ключом, который хранится в {0}, отдельно от истории в {1}. Это защищает копию папки истории и её резервную копию. Программа, запущенная от вашего имени, может прочитать сам буфер обмена. Копии, которые менеджеры паролей помечают как секретные, не записываются никогда.",
   "Trim": "Обрезать",
+  "UltraFeedback could not be started.": "Не удалось запустить UltraFeedback.",
   "UltraPaint could not be started: {0}": "Не удалось запустить UltraPaint: {0}",
   "Undo  Ctrl+Z": "Отменить  Ctrl+Z",
   "Unpinned": "Откреплено",
@@ -122,11 +127,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Что хранит история буфера обмена и как долго. Закреплённые записи хранятся независимо от ограничений.",
   "{0} file": "Файлов: {0}",
   "{0} GB": "{0} ГБ",
-  "{n} entry": {
-    "one": "{n} запись",
-    "few": "{n} записи",
-    "many": "{n} записей"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "Файл с таким же именем ({n}) уже есть в {0}. Заменить его?",
     "few": "Файлы с такими же именами ({n}) уже есть в {0}. Заменить их?",

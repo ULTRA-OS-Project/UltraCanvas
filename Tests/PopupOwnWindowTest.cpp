@@ -16,12 +16,13 @@
 // X11 only (it reads the X server's stacking order, shapes and the screen's
 // pixels); runs headless under Xvfb. Skips - rather than fails - without a
 // display.
+// Version: 1.4.0 - a menu of a window at a negative place on the screen has its own window under it
 // Version: 1.3.0 - its window's parent is the window it belongs to; none for an always-on-top window
 // Version: 1.2.0 - closes when another window of the application takes the focus (not a dialog of its
 //                  own), when its window is hidden, and when its window is moved
 // Version: 1.1.0 - Escape sent to the menu's own window closes it (the keyboard goes to the window it belongs to)
 // Version: 1.0.0
-// Last Modified: 2026-11-13
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -491,6 +492,35 @@ int main() {
         TEST("a click on it past the window's edge reaches it", buttonClicked);
     }
     target->ClosePopup(*button);
+    Frames(app);
+
+    // Left of and above the screen's corner - a monitor left of or above the
+    // primary one - the menu's window is still where the menu is: a negative
+    // place is a place, not "none given"
+    target->SetWindowPosition(-150, -60);
+    Frames(app);
+    menu->OpenMenu(Point2Di(20, 10), *target, settings);
+    Frames(app);
+    if (UltraCanvasWindowBase* farWindow = target->GetPopupWindow(*menu)) {
+        int farOriginX = 0, farOriginY = 0;
+        target->GetContentScreenOrigin(farOriginX, farOriginY);
+        const Point2Df farPos = menu->GetPositionInWindow();
+        int farX = 0, farY = 0;
+        farWindow->GetWindowPosition(farX, farY);
+        std::cerr << "  window at " << farOriginX << "," << farOriginY << "; the menu's own window at "
+                  << farX << "," << farY << std::endl;
+        if (farOriginX + static_cast<int>(farPos.x) < 0 && farOriginY + static_cast<int>(farPos.y) < 0) {
+            TEST("at a negative place on the screen, its window is where the menu is",
+                 farX == farOriginX + static_cast<int>(farPos.x) && farY == farOriginY + static_cast<int>(farPos.y));
+            TEST("and is mapped there", MapState(display, static_cast<Window>(farWindow->GetNativeHandle())) == IsViewable);
+        } else {
+            std::cerr << "  (the window manager kept the window on the screen: not checked)" << std::endl;
+        }
+    } else {
+        TEST("at a negative place on the screen the menu has a window of its own", false);
+    }
+    menu->CloseMenu();
+    target->SetWindowPosition(100, 100);
     Frames(app);
 
     // Turned off, popups are composited onto their window, as before

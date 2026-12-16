@@ -11,6 +11,7 @@
   "A video cannot be recorded: {0}": "לא ניתן להקליט וידאו: {0}",
   "After a snip": "אחרי לכידה",
   "All screens together: {0} × {1} px (key A or Enter)": "כל המסכים יחד: {0} × {1} px (מקש A או Enter)",
+  "Another program holds the Print Screen key, so it still does what that program says - usually the desktop's or the window manager's own screenshot shortcut. Remove Print from that program's keyboard shortcuts, then click Try again.": "תוכנה אחרת מחזיקה את מקש Print Screen, כך שהוא עדיין עושה את מה שהיא קובעת - בדרך כלל קיצור צילום המסך של שולחן העבודה או של מנהל החלונות. הסירו את Print מקיצורי המקלדת של אותה תוכנה, ואז לחצו על נסה שוב.",
   "Another type:": "סוג אחר:",
   "Behaviour": "התנהגות",
   "Behaviour - whether the window appears after a snip taken from the desktop.": "התנהגות - האם החלון מופיע אחרי לכידה משולחן העבודה.",

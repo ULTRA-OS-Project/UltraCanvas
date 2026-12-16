@@ -119,6 +119,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `CloseStyles` | `void CloseStyles()` |  |
 | `ChooseStyle` | `bool ChooseStyle(int index)` |  |
 | `TypeAhead` | `bool TypeAhead(const std::string& text)` | What typing with the list open does: the first family of "All fonts" whose name starts with the letters typed within a second of each other, regardless of case. True when the text was taken. |
+| `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 | `InvalidateLayout` | `void InvalidateLayout() override` |  |

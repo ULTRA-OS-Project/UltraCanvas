@@ -1,6 +1,9 @@
 // dialogs/UltraCanvasImageExportDialog.cpp
 // The bitmap save dialog: format list, the knobs each format exposes, the
 // size estimate, and the metadata the image carries.
+// Version: 3.3.0 - follows the theme (ApplyTheme: the ground; muted captions, the rules
+//                 and the primary button by the theme); texts through Tr; sizes and
+//                 percentages in the reader's number format
 // Version: 3.2.0 - lists only the formats this build can encode (VipsCanEncode:
 //                 no AVIF / HEIC without libheif's encoder; ICO and QOI through
 //                 the framework's own savers)
@@ -8,7 +11,7 @@
 //                 on Save (UltraCanvasFileLoader); the file name picks the
 //                 format; the colour depth list applies; SetOptions moves the
 //                 controls
-// Last Modified: 2026-10-13
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
 // Every captioned row is a row of one two-column grid (see the header), so
@@ -18,12 +21,15 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasFormLayout.h"
 #include "UltraCanvasSeparator.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasSpacer.h"
 #include "CSSLayout/CSSLayout.h"
 #include "UltraCanvasImageExportDialog.h"
 #include "UltraCanvasMetadataDialog.h"
 #include "UltraCanvasFileLoader.h"   // the save settings per format
 #include "PixelFX/PixelFX.h"
+#include "UltraCanvasTheme.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
 #include <sstream>
 #include <iomanip>
@@ -44,7 +50,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::PNG:
                 info.name = "PNG";
                 info.extension = "png";
-                info.description = "Portable Network Graphics - Lossless with transparency";
+                info.description = Tr("Portable Network Graphics - Lossless with transparency");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 info.supportsLossy = false;
@@ -55,7 +61,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::JPEG:
                 info.name = "JPEG";
                 info.extension = "jpg";
-                info.description = "Lossy compression for photographs";
+                info.description = Tr("Lossy compression for photographs");
                 info.supportsTransparency = false;
                 info.supportsLossless = false;
                 info.supportsLossy = true;
@@ -65,7 +71,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::WEBP:
                 info.name = "WebP";
                 info.extension = "webp";
-                info.description = "Modern format with lossy and lossless modes";
+                info.description = Tr("Modern format with lossy and lossless modes");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 info.supportsLossy = true;
@@ -75,7 +81,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::AVIF:
                 info.name = "AVIF";
                 info.extension = "avif";
-                info.description = "AV1 Image Format";
+                info.description = Tr("AV1 Image Format");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 info.supportsLossy = true;
@@ -86,7 +92,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::HEIF:
                 info.name = "HEIF";
                 info.extension = "heif";
-                info.description = "High Efficiency Image Format";
+                info.description = Tr("High Efficiency Image Format");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 info.supportsLossy = true;
@@ -106,7 +112,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::BMP:
                 info.name = "BMP";
                 info.extension = "bmp";
-                info.description = "Windows Bitmap - Uncompressed";
+                info.description = Tr("Windows Bitmap - Uncompressed");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
 //                info.supportedDepths = {UCImageSave::ColorDepth::Indexed_8bit, UCImageSave::ColorDepth::RGB_16bit,
@@ -116,7 +122,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::TIFF:
                 info.name = "TIFF";
                 info.extension = "tiff";
-                info.description = "Professional archival format";
+                info.description = Tr("Professional archival format");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 info.supportsLossy = true;
@@ -128,7 +134,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::ICO:
                 info.name = "ICO";
                 info.extension = "ico";
-                info.description = "Windows Icon format";
+                info.description = Tr("Windows Icon format");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
 //                info.supportedDepths = {UCImageSave::ColorDepth::Indexed_8bit, UCImageSave::ColorDepth::RGBA_32bit};
@@ -137,7 +143,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::JPEG2000:
                 info.name = "JPEG 2000";
                 info.extension = "jp2";
-                info.description = "Modern JPEG replacement";
+                info.description = Tr("Modern JPEG replacement");
                 info.supportsTransparency = true;  // preserveTransparency commented but colorDepth supports RGBA
                 info.supportsLossless = true;
                 info.supportsLossy = true;
@@ -149,7 +155,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::JXL:
                 info.name = "JPEG XL";
                 info.extension = "jxl";
-                info.description = "Next-gen image — lossless and lossy modes";
+                info.description = Tr("Next-gen image — lossless and lossy modes");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 info.supportsLossy = true;
@@ -158,14 +164,14 @@ namespace UltraCanvas {
             case UCImageSaveFormat::PPM:
                 info.name = "PPM";
                 info.extension = "ppm";
-                info.description = "Portable Pixmap (ASCII or binary)";
+                info.description = Tr("Portable Pixmap (ASCII or binary)");
                 info.supportsLossless = true;
                 break;
 
             case UCImageSaveFormat::QOI:
                 info.name = "QOI";
                 info.extension = "qoi";
-                info.description = "Quite OK Image — fast lossless";
+                info.description = Tr("Quite OK Image — fast lossless");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 break;
@@ -174,7 +180,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::TGA:
                 info.name = "TGA";
                 info.extension = "tga";
-                info.description = "Truevision TGA — lossless with alpha";
+                info.description = Tr("Truevision TGA — lossless with alpha");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 break;
@@ -182,28 +188,28 @@ namespace UltraCanvas {
             case UCImageSaveFormat::PCX:
                 info.name = "PCX";
                 info.extension = "pcx";
-                info.description = "ZSoft Paintbrush";
+                info.description = Tr("ZSoft Paintbrush");
                 info.supportsLossless = true;
                 break;
 
             case UCImageSaveFormat::PGM:
                 info.name = "PGM";
                 info.extension = "pgm";
-                info.description = "Portable Graymap";
+                info.description = Tr("Portable Graymap");
                 info.supportsLossless = true;
                 break;
 
             case UCImageSaveFormat::PBM:
                 info.name = "PBM";
                 info.extension = "pbm";
-                info.description = "Portable Bitmap (1-bit)";
+                info.description = Tr("Portable Bitmap (1-bit)");
                 info.supportsLossless = true;
                 break;
 
             case UCImageSaveFormat::PFM:
                 info.name = "PFM";
                 info.extension = "pfm";
-                info.description = "Portable Float Map (HDR)";
+                info.description = Tr("Portable Float Map (HDR)");
                 info.supportsLossless = true;
                 info.supportsHDR = true;
                 break;
@@ -211,7 +217,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::HDR:
                 info.name = "HDR";
                 info.extension = "hdr";
-                info.description = "Radiance RGBE — high dynamic range";
+                info.description = Tr("Radiance RGBE — high dynamic range");
                 info.supportsLossless = true;
                 info.supportsHDR = true;
                 break;
@@ -219,7 +225,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::EXR:
                 info.name = "EXR";
                 info.extension = "exr";
-                info.description = "OpenEXR — floating-point HDR with alpha";
+                info.description = Tr("OpenEXR — floating-point HDR with alpha");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 info.supportsHDR = true;
@@ -228,21 +234,21 @@ namespace UltraCanvas {
             case UCImageSaveFormat::DPX:
                 info.name = "DPX";
                 info.extension = "dpx";
-                info.description = "SMPTE DPX — digital cinema";
+                info.description = Tr("SMPTE DPX — digital cinema");
                 info.supportsLossless = true;
                 break;
 
             case UCImageSaveFormat::CIN:
                 info.name = "Cineon";
                 info.extension = "cin";
-                info.description = "Kodak Cineon — film scanning";
+                info.description = Tr("Kodak Cineon — film scanning");
                 info.supportsLossless = true;
                 break;
 
             case UCImageSaveFormat::FITS:
                 info.name = "FITS";
                 info.extension = "fits";
-                info.description = "Flexible Image Transport System (astronomy)";
+                info.description = Tr("Flexible Image Transport System (astronomy)");
                 info.supportsLossless = true;
                 info.supportsHDR = true;
                 break;
@@ -250,7 +256,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::PSD:
                 info.name = "PSD";
                 info.extension = "psd";
-                info.description = "Adobe Photoshop";
+                info.description = Tr("Adobe Photoshop");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 break;
@@ -258,7 +264,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::SGI:
                 info.name = "SGI";
                 info.extension = "sgi";
-                info.description = "Silicon Graphics Image";
+                info.description = Tr("Silicon Graphics Image");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 break;
@@ -266,7 +272,7 @@ namespace UltraCanvas {
             case UCImageSaveFormat::FARBFELD:
                 info.name = "Farbfeld";
                 info.extension = "ff";
-                info.description = "Farbfeld — lossless 16-bit RGBA";
+                info.description = Tr("Farbfeld — lossless 16-bit RGBA");
                 info.supportsTransparency = true;
                 info.supportsLossless = true;
                 break;
@@ -353,6 +359,13 @@ namespace UltraCanvas {
         return UCImageSaveFormat::PNG;
     }
 
+    namespace {
+        // A quality of 0-100 as the reader writes a percentage ("85 %", "%85")
+        std::string PercentText(int value) {
+            return UltraLocalisation::FormatPercent(value / 100.0, 0);
+        }
+    }
+
 // ============================================================================
 // DIALOG STYLE
 // ============================================================================
@@ -383,10 +396,11 @@ namespace UltraCanvas {
         config_.minHeight = 420;
         config_.resizable = true;
         config_.deleteOnClose = true;
-        config_.title = "Save image";
+        config_.title = Tr("Save image");
 
         SetPadding(static_cast<int>(style.padding));
-        SetBackgroundColor(style.backgroundColor);
+        // The window's ground is the theme's (ApplyTheme); its fixed light
+        // one stayed light in a dark window behind the dark controls.
 
         BuildLayout();
         WireCallbacks();
@@ -394,6 +408,16 @@ namespace UltraCanvas {
         // dialog's own defaults.
         LoadSavedFormatOptions();
         SelectFormat(currentFormat);
+        ApplyThemeIfFollowing();
+    }
+
+    // The theme's ground behind the form, under any policy (an application
+    // with its own look is not given it by the framework), and again on
+    // every change of look; the controls follow by themselves.
+    void UltraCanvasImageExportDialog::ApplyTheme(const UltraCanvasTheme& theme) {
+        UltraCanvasWindow::ApplyTheme(theme);
+        config_.backgroundColor = theme.roles.ground;
+        SetBackgroundColor(theme.roles.ground);
     }
 
     UltraCanvasImageExportDialog::UltraCanvasImageExportDialog(vips::VImage& img)
@@ -415,7 +439,7 @@ namespace UltraCanvas {
         // layout engine, and the column is as wide as the widest of them.
         auto label = CreateFormCaption(id, text);
         label->SetFontSize(style.labelFontSize);
-        label->SetTextColor(style.labelColor);
+        label->SetThemeVariant(LabelVariant::Muted);
         return label;
     }
 
@@ -444,6 +468,10 @@ namespace UltraCanvas {
             const std::string& id, const std::string& text,
             std::shared_ptr<UltraCanvasUIElement>* outRule) {
         auto rule = std::make_shared<UltraCanvasSeparator>(false, 1, 0, style.borderColor);
+        // The theme's hairline, again on every change of look
+        UltraCanvasThemeFollow::Style(rule, "line", [](UltraCanvasSeparator& line, const UltraCanvasTheme& theme) {
+            line.SetColor(theme.roles.line);
+        });
         rule->SetMargin(style.spacing * 0.5f, 0, 0, 0);
         AddWideRow(rule);
         if (outRule) *outRule = rule;
@@ -451,7 +479,6 @@ namespace UltraCanvas {
         auto heading = std::make_shared<UltraCanvasLabel>(id, -1, -1, -1, -1, text);
         heading->SetFontSize(style.labelFontSize);
         heading->SetFontWeight(FontWeight::Bold);
-        heading->SetTextColor(style.headingColor);
         AddWideRow(heading);
         return heading;
     }
@@ -509,13 +536,13 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasImageExportDialog::CreateFileSection() {
-        fileNameLabel = MakeFieldLabel("FileNameLabel", "Name:");
+        fileNameLabel = MakeFieldLabel("FileNameLabel", Tr("Name:"));
         fileNameInput = std::make_shared<UltraCanvasTextInput>("FileNameInput", 0, 0, 200,
                                                                static_cast<int>(style.controlHeight));
-        fileNameInput->SetPlaceholder("Enter file name...");
+        fileNameInput->SetPlaceholder(Tr("Enter file name..."));
         AddFieldRow(fileNameLabel, fileNameInput);
 
-        formatLabel = MakeFieldLabel("FormatLabel", "Format:");
+        formatLabel = MakeFieldLabel("FormatLabel", Tr("Format:"));
         formatDropdown = std::make_shared<UltraCanvasDropdown>("FormatDropdown", 0, 0, 200,
                                                                static_cast<int>(style.controlHeight));
 
@@ -539,16 +566,16 @@ namespace UltraCanvas {
         // What the chosen format is good for, in one grey line under it.
         formatDescriptionLabel = std::make_shared<UltraCanvasLabel>("FormatDescription", -1, -1, -1, -1, "");
         formatDescriptionLabel->SetFontSize(style.valueFontSize);
-        formatDescriptionLabel->SetTextColor(style.labelColor);
+        formatDescriptionLabel->SetThemeVariant(LabelVariant::Muted);
         formatDescriptionLabel->SetWrap(TextWrap::WrapWordChar);
         AddWideRow(formatDescriptionLabel);
     }
 
     void UltraCanvasImageExportDialog::CreateImageSection() {
-        AddSectionHeading("ImageHeading", "Image");
+        AddSectionHeading("ImageHeading", Tr("Image"));
 
         // ----- Size -----
-        sizeLabel = MakeFieldLabel("SizeLabel", "Size:");
+        sizeLabel = MakeFieldLabel("SizeLabel", Tr("Size:"));
 
         auto sizeRow = MakeCellRow("SizeRow");
         widthInput = std::make_shared<UltraCanvasTextInput>("WidthInput", 0, 0, 74,
@@ -557,7 +584,7 @@ namespace UltraCanvas {
         widthInput->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
 
         xLabel = std::make_shared<UltraCanvasLabel>("XLabel", -1, -1, -1, -1, "x");
-        xLabel->SetTextColor(style.labelColor);
+        xLabel->SetThemeVariant(LabelVariant::Muted);
         xLabel->SetAlignment(TextAlignment::Center, VerticalAlignment::Middle);
 
         heightInput = std::make_shared<UltraCanvasTextInput>("HeightInput", 0, 0, 74,
@@ -566,7 +593,7 @@ namespace UltraCanvas {
         heightInput->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
 
         aspectRatioCheckbox = UltraCanvasCheckbox::CreateCheckbox("AspectLock", 0, 0, -1, -1,
-                                                                  "Keep proportions", true);
+                                                                  Tr("Keep proportions"), true);
         aspectRatioCheckbox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
 
         sizeRow->AddChild(widthInput);
@@ -577,19 +604,19 @@ namespace UltraCanvas {
         AddFieldRow(sizeLabel, sizeRow);
 
         // ----- Colour depth -----
-        colorDepthLabel = MakeFieldLabel("ColorDepthLabel", "Colour depth:");
+        colorDepthLabel = MakeFieldLabel("ColorDepthLabel", Tr("Colour depth:"));
         colorDepthDropdown = std::make_shared<UltraCanvasDropdown>("ColorDepthDropdown", 0, 0, 200,
                                                                    static_cast<int>(style.controlHeight));
         AddFieldRow(colorDepthLabel, colorDepthDropdown);
 
         // ----- Transparency -----
-        transparencyLabel = MakeFieldLabel("TransparencyLabel", "Transparency:");
+        transparencyLabel = MakeFieldLabel("TransparencyLabel", Tr("Transparency:"));
         transparencyCheckbox = UltraCanvasCheckbox::CreateCheckbox("TransparencyCheck", 0, 0, -1, -1,
-                                                                   "Preserve the alpha channel", true);
+                                                                   Tr("Preserve the alpha channel"), true);
         AddFieldRow(transparencyLabel, transparencyCheckbox);
 
         // ----- Quality / compression -----
-        qualityLabel = MakeFieldLabel("QualityLabel", "Quality:");
+        qualityLabel = MakeFieldLabel("QualityLabel", Tr("Quality:"));
 
         auto qualityRow = MakeCellRow("QualityRow", 12.0f);
         qualitySlider = std::make_shared<UltraCanvasSlider>("QualitySlider", 0, 0, 180, 24);
@@ -601,9 +628,8 @@ namespace UltraCanvas {
         qualitySlider->SetValue(85);
         qualitySlider->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
 
-        qualityValueLabel = std::make_shared<UltraCanvasLabel>("QualityValue", 0, 0, 44, 24, "85%");
+        qualityValueLabel = std::make_shared<UltraCanvasLabel>("QualityValue", 0, 0, 44, 24, PercentText(85));
         qualityValueLabel->SetFontSize(style.valueFontSize);
-        qualityValueLabel->SetTextColor(style.textColor);
         qualityValueLabel->SetAlignment(TextAlignment::Right, VerticalAlignment::Middle);
         qualityValueLabel->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
 
@@ -622,7 +648,7 @@ namespace UltraCanvas {
 // ============================================================================
 
     void UltraCanvasImageExportDialog::CreateFormatOptionsSection() {
-        formatOptionsHeading = AddSectionHeading("FormatOptionsHeading", "Format options",
+        formatOptionsHeading = AddSectionHeading("FormatOptionsHeading", Tr("Format options"),
                                                  &formatOptionsRule);
 
         CreatePngOptions();
@@ -646,7 +672,7 @@ namespace UltraCanvas {
     void UltraCanvasImageExportDialog::CreatePngOptions() {
         BeginFormatRows(UCImageSaveFormat::PNG);
         pngInterlaceCheckbox = UltraCanvasCheckbox::CreateCheckbox("PngInterlace", 0, 0, -1, -1,
-                                                                   "Interlacing (progressive display)", false);
+                                                                   Tr("Interlacing (progressive display)"), false);
         AddWideRow(pngInterlaceCheckbox);
         EndFormatRows();
     }
@@ -655,12 +681,12 @@ namespace UltraCanvas {
     void UltraCanvasImageExportDialog::CreateJpegOptions() {
         BeginFormatRows(UCImageSaveFormat::JPEG);
         jpegProgressiveCheckbox = UltraCanvasCheckbox::CreateCheckbox("JpegProgressive", 0, 0, -1, -1,
-                                                                      "Progressive encoding", false);
+                                                                      Tr("Progressive encoding"), false);
         jpegOptimizeHuffmanCheckbox = UltraCanvasCheckbox::CreateCheckbox("JpegOptHuffman", 0, 0, -1, -1,
-                                                                          "Optimize Huffman tables", true);
+                                                                          Tr("Optimize Huffman tables"), true);
         // subsampling is a bool in JpegExportOptions, not ChromaSubsampling enum
         jpegSubsamplingCheckbox = UltraCanvasCheckbox::CreateCheckbox("JpegSubsampling", 0, 0, -1, -1,
-                                                                      "Chroma subsampling", false);
+                                                                      Tr("Chroma subsampling"), false);
         AddWideRow(jpegProgressiveCheckbox);
         AddWideRow(jpegOptimizeHuffmanCheckbox);
         AddWideRow(jpegSubsamplingCheckbox);
@@ -671,20 +697,20 @@ namespace UltraCanvas {
     void UltraCanvasImageExportDialog::CreateWebpOptions() {
         BeginFormatRows(UCImageSaveFormat::WEBP);
         webpLosslessCheckbox = UltraCanvasCheckbox::CreateCheckbox("WebpLossless", 0, 0, -1, -1,
-                                                                   "Lossless compression", false);
+                                                                   Tr("Lossless compression"), false);
         AddWideRow(webpLosslessCheckbox);
 
         webpEffortSlider = std::make_shared<UltraCanvasSlider>("WebpEffort", 0, 0, 150, 24);
         webpEffortSlider->SetRange(0, 6);
         webpEffortSlider->SetStep(1.0f);   // effort is a whole number 0..6
         webpEffortSlider->SetValue(4);
-        AddFieldRow("WebpEffort", "Effort (0-6):", webpEffortSlider);
+        AddFieldRow("WebpEffort", Tr("Effort (0-6):"), webpEffortSlider);
 
         webpAlphaQualitySlider = std::make_shared<UltraCanvasSlider>("WebpAlphaQuality", 0, 0, 150, 24);
         webpAlphaQualitySlider->SetRange(0, 100);
         webpAlphaQualitySlider->SetStep(1.0f);
         webpAlphaQualitySlider->SetValue(100);
-        AddFieldRow("WebpAlphaQuality", "Alpha quality:", webpAlphaQualitySlider);
+        AddFieldRow("WebpAlphaQuality", Tr("Alpha quality:"), webpAlphaQualitySlider);
         EndFormatRows();
     }
 
@@ -694,14 +720,14 @@ namespace UltraCanvas {
     void UltraCanvasImageExportDialog::CreateAvifOptions() {
         BeginFormatRows(UCImageSaveFormat::AVIF);
         avifLosslessCheckbox = UltraCanvasCheckbox::CreateCheckbox("AvifLossless", 0, 0, -1, -1,
-                                                                   "Lossless compression", false);
+                                                                   Tr("Lossless compression"), false);
         AddWideRow(avifLosslessCheckbox);
 
         avifSpeedSlider = std::make_shared<UltraCanvasSlider>("AvifSpeed", 0, 0, 150, 24);
         avifSpeedSlider->SetRange(0, 10);
         avifSpeedSlider->SetStep(1.0f);    // speed is a whole number 0..10
         avifSpeedSlider->SetValue(6);
-        AddFieldRow("AvifSpeed", "Speed (0-10):", avifSpeedSlider);
+        AddFieldRow("AvifSpeed", Tr("Speed (0-10):"), avifSpeedSlider);
         EndFormatRows();
     }
 
@@ -709,9 +735,9 @@ namespace UltraCanvas {
     void UltraCanvasImageExportDialog::CreateGifOptions() {
         BeginFormatRows(UCImageSaveFormat::GIF);
         gifDitheringCheckbox = UltraCanvasCheckbox::CreateCheckbox("GifDithering", 0, 0, -1, -1,
-                                                                   "Enable dithering", true);
+                                                                   Tr("Enable dithering"), true);
         gifInterlaceCheckbox = UltraCanvasCheckbox::CreateCheckbox("GifInterlace", 0, 0, -1, -1,
-                                                                   "Interlaced", false);
+                                                                   Tr("Interlaced"), false);
         AddWideRow(gifDitheringCheckbox);
         AddWideRow(gifInterlaceCheckbox);
         EndFormatRows();
@@ -724,14 +750,15 @@ namespace UltraCanvas {
                                                                         static_cast<int>(style.controlHeight));
         // Match TiffCompression enum order: NoCompression, JPEGCompression, DeflateCompression,
         // PackBitsCompression, LZWCompression, ZSTDCompression, WEBPCompression
-        for (const char* name : { "None", "JPEG", "Deflate/ZIP", "PackBits", "LZW", "ZSTD", "WebP" }) {
-            tiffCompressionDropdown->AddItem(name);
+        tiffCompressionDropdown->AddItem(Tr("None"));
+        for (const char* name : { "JPEG", "Deflate/ZIP", "PackBits", "LZW", "ZSTD", "WebP" }) {
+            tiffCompressionDropdown->AddItem(name);   // codec names
         }
         tiffCompressionDropdown->SetSelectedIndex(4);  // Default to LZW
-        AddFieldRow("TiffCompression", "Compression:", tiffCompressionDropdown);
+        AddFieldRow("TiffCompression", Tr("Compression:"), tiffCompressionDropdown);
 
         tiffMultiPageCheckbox = UltraCanvasCheckbox::CreateCheckbox("TiffMultiPage", 0, 0, -1, -1,
-                                                                    "Multi-page TIFF", false);
+                                                                    Tr("Multi-page TIFF"), false);
         AddWideRow(tiffMultiPageCheckbox);
         EndFormatRows();
     }
@@ -740,17 +767,17 @@ namespace UltraCanvas {
     void UltraCanvasImageExportDialog::CreateQoiOptions() {
         BeginFormatRows(UCImageSaveFormat::QOI);
         qoiAlphaCheckbox = UltraCanvasCheckbox::CreateCheckbox("QoiAlpha", 0, 0, -1, -1,
-                                                               "Include alpha channel", true);
+                                                               Tr("Include alpha channel"), true);
         // linearColorspace is a bool, use checkbox instead of dropdown
         qoiLinearColorspaceCheckbox = UltraCanvasCheckbox::CreateCheckbox("QoiLinear", 0, 0, -1, -1,
-                                                                          "Linear colorspace (default: sRGB)", false);
+                                                                          Tr("Linear colorspace (default: sRGB)"), false);
         AddWideRow(qoiAlphaCheckbox);
         AddWideRow(qoiLinearColorspaceCheckbox);
 
         qoiInfoLabel = std::make_shared<UltraCanvasLabel>("QoiInfo", -1, -1, -1, -1,
-                                                          "Fast lossless compression - encodes 20-50x faster than PNG.");
+                                                          Tr("Fast lossless compression - encodes 20-50x faster than PNG."));
         qoiInfoLabel->SetFontSize(style.valueFontSize);
-        qoiInfoLabel->SetTextColor(style.labelColor);
+        qoiInfoLabel->SetThemeVariant(LabelVariant::Muted);
         qoiInfoLabel->SetWrap(TextWrap::WrapWordChar);
         AddWideRow(qoiInfoLabel);
         EndFormatRows();
@@ -758,14 +785,14 @@ namespace UltraCanvas {
 
     void UltraCanvasImageExportDialog::CreateTgaOptions() {
         BeginFormatRows(UCImageSaveFormat::TGA);
-        tgaRleCheckbox = UltraCanvasCheckbox::CreateCheckbox("TgaRle", 0, 0, -1, -1, "RLE compression", true);
+        tgaRleCheckbox = UltraCanvasCheckbox::CreateCheckbox("TgaRle", 0, 0, -1, -1, Tr("RLE compression"), true);
         AddWideRow(tgaRleCheckbox);
         EndFormatRows();
     }
 
     void UltraCanvasImageExportDialog::CreatePcxOptions() {
         BeginFormatRows(UCImageSaveFormat::PCX);
-        pcxRleCheckbox = UltraCanvasCheckbox::CreateCheckbox("PcxRle", 0, 0, -1, -1, "RLE compression", true);
+        pcxRleCheckbox = UltraCanvasCheckbox::CreateCheckbox("PcxRle", 0, 0, -1, -1, Tr("RLE compression"), true);
         AddWideRow(pcxRleCheckbox);
         EndFormatRows();
     }
@@ -774,7 +801,7 @@ namespace UltraCanvas {
         // PPM / PGM / PBM / PFM all land on this row set.
         BeginFormatRows(UCImageSaveFormat::PPM);
         pnmBinaryCheckbox = UltraCanvasCheckbox::CreateCheckbox("PnmBinary", 0, 0, -1, -1,
-                                                                "Binary encoding (uncheck for ASCII)", true);
+                                                                Tr("Binary encoding (uncheck for ASCII)"), true);
         AddWideRow(pnmBinaryCheckbox);
         EndFormatRows();
     }
@@ -783,11 +810,12 @@ namespace UltraCanvas {
         BeginFormatRows(UCImageSaveFormat::EXR);
         exrCompressionDropdown = std::make_shared<UltraCanvasDropdown>("ExrCompression", 0, 0, 150,
                                                                        static_cast<int>(style.controlHeight));
-        for (const char* name : { "None", "RLE", "ZIP", "PIZ", "PXR24", "B44" }) {
-            exrCompressionDropdown->AddItem(name);
+        exrCompressionDropdown->AddItem(Tr("None"));
+        for (const char* name : { "RLE", "ZIP", "PIZ", "PXR24", "B44" }) {
+            exrCompressionDropdown->AddItem(name);    // codec names
         }
         exrCompressionDropdown->SetSelectedIndex(2);  // ZIP default
-        AddFieldRow("ExrCompression", "Compression:", exrCompressionDropdown);
+        AddFieldRow("ExrCompression", Tr("Compression:"), exrCompressionDropdown);
         EndFormatRows();
     }
 
@@ -797,7 +825,7 @@ namespace UltraCanvas {
                                                                     static_cast<int>(style.controlHeight));
         for (const char* name : { "8", "10", "12", "16" }) dpxBitDepthDropdown->AddItem(name);
         dpxBitDepthDropdown->SetSelectedIndex(1);  // 10-bit default
-        AddFieldRow("DpxBitDepth", "Bit depth:", dpxBitDepthDropdown);
+        AddFieldRow("DpxBitDepth", Tr("Bit depth:"), dpxBitDepthDropdown);
         EndFormatRows();
     }
 
@@ -807,21 +835,21 @@ namespace UltraCanvas {
                                                                     static_cast<int>(style.controlHeight));
         for (const char* name : { "8", "10", "12", "16" }) cinBitDepthDropdown->AddItem(name);
         cinBitDepthDropdown->SetSelectedIndex(1);
-        AddFieldRow("CinBitDepth", "Bit depth:", cinBitDepthDropdown);
+        AddFieldRow("CinBitDepth", Tr("Bit depth:"), cinBitDepthDropdown);
         EndFormatRows();
     }
 
     void UltraCanvasImageExportDialog::CreatePsdOptions() {
         BeginFormatRows(UCImageSaveFormat::PSD);
         psdCompressedCheckbox = UltraCanvasCheckbox::CreateCheckbox("PsdCompressed", 0, 0, -1, -1,
-                                                                    "RLE compression", true);
+                                                                    Tr("RLE compression"), true);
         AddWideRow(psdCompressedCheckbox);
         EndFormatRows();
     }
 
     void UltraCanvasImageExportDialog::CreateSgiOptions() {
         BeginFormatRows(UCImageSaveFormat::SGI);
-        sgiRleCheckbox = UltraCanvasCheckbox::CreateCheckbox("SgiRle", 0, 0, -1, -1, "RLE compression", false);
+        sgiRleCheckbox = UltraCanvasCheckbox::CreateCheckbox("SgiRle", 0, 0, -1, -1, Tr("RLE compression"), false);
         AddWideRow(sgiRleCheckbox);
         EndFormatRows();
     }
@@ -831,14 +859,14 @@ namespace UltraCanvas {
 // ============================================================================
 
     void UltraCanvasImageExportDialog::CreateMetadataSection() {
-        AddSectionHeading("MetadataHeading", "Metadata");
+        AddSectionHeading("MetadataHeading", Tr("Metadata"));
 
         // No caption of its own: the section heading above already says
         // "Metadata", and the row reads like the format checkboxes under
         // theirs.
         auto metadataRow = MakeCellRow("MetadataRow", 12.0f);
         preserveMetadataCheckbox = UltraCanvasCheckbox::CreateCheckbox("PreserveMetadata", 0, 0, -1, -1,
-                                                                       "Preserve metadata", true);
+                                                                       Tr("Preserve metadata"), true);
         preserveMetadataCheckbox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         metadataRow->AddChild(preserveMetadataCheckbox);
 
@@ -846,15 +874,15 @@ namespace UltraCanvas {
         // UpdateMetadataControls().
         showMetadataButton = std::make_shared<UltraCanvasButton>("ShowMetadata", 0, 0, 110,
                                                                  static_cast<int>(style.controlHeight));
-        showMetadataButton->SetText("Show...");
-        showMetadataButton->SetTooltip("List the metadata this image carries");
+        showMetadataButton->SetText(Tr("Show..."));
+        showMetadataButton->SetTooltip(Tr("List the metadata this image carries"));
         showMetadataButton->onClick = [this]() { ShowMetadataPopup(); };
         SizeButtonToLabel(showMetadataButton);
         metadataRow->AddChild(showMetadataButton);
 
         metadataSummaryLabel = std::make_shared<UltraCanvasLabel>("MetadataSummary", -1, -1, -1, -1, "");
         metadataSummaryLabel->SetFontSize(style.valueFontSize);
-        metadataSummaryLabel->SetTextColor(style.labelColor);
+        metadataSummaryLabel->SetThemeVariant(LabelVariant::Muted);
         metadataSummaryLabel->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         metadataRow->AddChild(metadataSummaryLabel);
 
@@ -868,19 +896,19 @@ namespace UltraCanvas {
 
         fileSizeEstimateLabel = std::make_shared<UltraCanvasLabel>("FileSizeEstimate", -1, -1, -1, -1, "");
         fileSizeEstimateLabel->SetFontSize(style.valueFontSize);
-        fileSizeEstimateLabel->SetTextColor(style.labelColor);
+        fileSizeEstimateLabel->SetThemeVariant(LabelVariant::Muted);
         footerSection->AddChild(fileSizeEstimateLabel);
         footerSection->AddStretchSpacer(1);
 
         cancelButton = std::make_shared<UltraCanvasButton>("CancelButton", 0, 0, 96, 32);
-        cancelButton->SetText("Cancel");
+        cancelButton->SetText(Tr("Cancel"));
         SizeButtonToLabel(cancelButton);
         footerSection->AddChild(cancelButton);
 
         saveButton = std::make_shared<UltraCanvasButton>("SaveButton", 0, 0, 96, 32);
-        saveButton->SetText("Save");
+        saveButton->SetText(Tr("Save"));
         // The one action the dialog exists for, so it reads as the default.
-        saveButton->SetStyle(ButtonStyles::PrimaryStyle());
+        saveButton->SetThemeVariant(ButtonVariant::Primary);
         SizeButtonToLabel(saveButton);
         footerSection->AddChild(saveButton);
 
@@ -906,14 +934,13 @@ namespace UltraCanvas {
         if (metadataSummaryLabel) {
             metadataSummaryLabel->SetVisible(present);
             if (present) {
-                metadataSummaryLabel->SetText(std::to_string(count) +
-                                              (count == 1 ? " entry" : " entries"));
+                metadataSummaryLabel->SetText(TrN("{n} entry", "{n} entries", static_cast<long long>(count)));
             }
         }
         if (preserveMetadataCheckbox) {
             preserveMetadataCheckbox->SetTooltip(present
-                    ? "Copy the image's metadata into the saved file"
-                    : "This image carries no metadata to copy");
+                    ? Tr("Copy the image's metadata into the saved file")
+                    : Tr("This image carries no metadata to copy"));
         }
     }
 
@@ -959,7 +986,8 @@ namespace UltraCanvas {
         // ----- Quality slider -----
         qualitySlider->onValueChanged = [this](float value) {
             int intVal = static_cast<int>(value);
-            qualityValueLabel->SetText(std::to_string(intVal) + "%");
+            qualityValueLabel->SetText(currentFormat == UCImageSaveFormat::PNG ? std::to_string(intVal)
+                                                                               : PercentText(intVal));
 
             switch (currentFormat) {
                 case UCImageSaveFormat::JPEG: options.jpeg.quality = intVal; break;
@@ -1044,7 +1072,7 @@ namespace UltraCanvas {
         // ----- WebP options -----
         webpLosslessCheckbox->onStateChanged = [this](CheckedState, CheckedState newState) {
             options.webp.lossless = (newState == CheckedState::Checked);
-            qualityLabel->SetText(options.webp.lossless ? "Compress:" : "Quality:");
+            qualityLabel->SetText(options.webp.lossless ? Tr("Compress:") : Tr("Quality:"));
             UpdateFileSizeEstimate();
         };
         webpEffortSlider->onValueChanged = [this](float value) {
@@ -1232,7 +1260,7 @@ namespace UltraCanvas {
             }
         }
         if (formatOptionsHeading) {
-            formatOptionsHeading->SetText(info.name + " options");
+            formatOptionsHeading->SetText(TrF("{0} options", info.name));
             formatOptionsHeading->SetVisible(hasRows);
         }
         if (formatOptionsRule) formatOptionsRule->SetVisible(hasRows);
@@ -1243,52 +1271,52 @@ namespace UltraCanvas {
 
         switch (currentFormat) {
             case UCImageSaveFormat::PNG:
-                qualityLabel->SetText("Compress:");
+                qualityLabel->SetText(Tr("Compress:"));
                 qualitySlider->SetRange(0, 9);
                 qualitySlider->SetValue(static_cast<float>(options.png.compressionLevel));
                 qualityValueLabel->SetText(std::to_string(options.png.compressionLevel));
                 break;
             case UCImageSaveFormat::JPEG:
-                qualityLabel->SetText("Quality:");
+                qualityLabel->SetText(Tr("Quality:"));
                 qualitySlider->SetRange(1, 100);
                 qualitySlider->SetValue(static_cast<float>(options.jpeg.quality));
-                qualityValueLabel->SetText(std::to_string(options.jpeg.quality) + "%");
+                qualityValueLabel->SetText(PercentText(options.jpeg.quality));
                 break;
             case UCImageSaveFormat::WEBP:
-                qualityLabel->SetText(options.webp.lossless ? "Compress:" : "Quality:");
+                qualityLabel->SetText(options.webp.lossless ? Tr("Compress:") : Tr("Quality:"));
                 qualitySlider->SetRange(0, 100);
                 qualitySlider->SetValue(static_cast<float>(options.webp.quality));
-                qualityValueLabel->SetText(std::to_string(options.webp.quality) + "%");
+                qualityValueLabel->SetText(PercentText(options.webp.quality));
                 break;
             case UCImageSaveFormat::AVIF:
-                qualityLabel->SetText("Quality:");
+                qualityLabel->SetText(Tr("Quality:"));
                 qualitySlider->SetRange(0, 100);
                 qualitySlider->SetValue(static_cast<float>(options.avif.quality));
-                qualityValueLabel->SetText(std::to_string(options.avif.quality) + "%");
+                qualityValueLabel->SetText(PercentText(options.avif.quality));
                 break;
             case UCImageSaveFormat::HEIF:
-                qualityLabel->SetText("Quality:");
+                qualityLabel->SetText(Tr("Quality:"));
                 qualitySlider->SetRange(0, 100);
                 qualitySlider->SetValue(static_cast<float>(options.heif.quality));
-                qualityValueLabel->SetText(std::to_string(options.heif.quality) + "%");
+                qualityValueLabel->SetText(PercentText(options.heif.quality));
                 break;
             case UCImageSaveFormat::JPEG2000:
-                qualityLabel->SetText("Quality:");
+                qualityLabel->SetText(Tr("Quality:"));
                 qualitySlider->SetRange(0, 100);
                 qualitySlider->SetValue(static_cast<float>(options.jpeg2000.quality));
-                qualityValueLabel->SetText(std::to_string(options.jpeg2000.quality) + "%");
+                qualityValueLabel->SetText(PercentText(options.jpeg2000.quality));
                 break;
             case UCImageSaveFormat::JXL:
-                qualityLabel->SetText("Quality:");
+                qualityLabel->SetText(Tr("Quality:"));
                 qualitySlider->SetRange(0, 100);
                 qualitySlider->SetValue(static_cast<float>(options.jxl.quality));
-                qualityValueLabel->SetText(std::to_string(options.jxl.quality) + "%");
+                qualityValueLabel->SetText(PercentText(options.jxl.quality));
                 break;
             default:
-                qualityLabel->SetText("Quality:");
+                qualityLabel->SetText(Tr("Quality:"));
                 qualitySlider->SetRange(0, 100);
                 qualitySlider->SetValue(85);
-                qualityValueLabel->SetText("85%");
+                qualityValueLabel->SetText(PercentText(85));
                 break;
         }
     }
@@ -1302,12 +1330,12 @@ namespace UltraCanvas {
         for (const auto& depth : info.supportedDepths) {
             std::string depthStr;
             switch (depth) {
-                case UCImageSave::ColorDepth::Monochrome_1bit: depthStr = "1-bit (Monochrome)"; break;
-                case UCImageSave::ColorDepth::Indexed_4bit: depthStr = "4-bit (16 colors)"; break;
-                case UCImageSave::ColorDepth::Indexed_8bit: depthStr = "8-bit (256 colors)"; break;
+                case UCImageSave::ColorDepth::Monochrome_1bit: depthStr = Tr("1-bit (Monochrome)"); break;
+                case UCImageSave::ColorDepth::Indexed_4bit: depthStr = Tr("4-bit (16 colors)"); break;
+                case UCImageSave::ColorDepth::Indexed_8bit: depthStr = Tr("8-bit (256 colors)"); break;
 //                case UCImageSave::ColorDepth::RGB_16bit: depthStr = "16-bit (65K colors)"; break;
-                case UCImageSave::ColorDepth::RGB_8bit: depthStr = "8-bit/channel RGB"; break;
-                case UCImageSave::ColorDepth::RGB_16bit: depthStr = "16-bit/channel RGB"; break;
+                case UCImageSave::ColorDepth::RGB_8bit: depthStr = Tr("8-bit/channel RGB"); break;
+                case UCImageSave::ColorDepth::RGB_16bit: depthStr = Tr("16-bit/channel RGB"); break;
 //                case UCImageSave::ColorDepth::HDR_96bit: depthStr = "96-bit HDR"; break;
 //                case UCImageSave::ColorDepth::HDR_128bit: depthStr = "128-bit HDR"; break;
             }
@@ -1357,7 +1385,7 @@ namespace UltraCanvas {
     void UltraCanvasImageExportDialog::UpdateFileSizeEstimate() {
         size_t estimated = EstimateFileSize();
         if (fileSizeEstimateLabel) {
-            fileSizeEstimateLabel->SetText("Estimated: ~" + FormatFileSize(estimated));
+            fileSizeEstimateLabel->SetText(TrF("Estimated: ~{0}", FormatFileSize(estimated)));
         }
     }
 
@@ -1452,20 +1480,8 @@ namespace UltraCanvas {
     }
 
     std::string UltraCanvasImageExportDialog::FormatFileSize(size_t bytes) {
-        std::ostringstream oss;
-        oss << std::fixed << std::setprecision(1);
-
-        if (bytes >= 1024 * 1024 * 1024) {
-            oss << (bytes / (1024.0 * 1024.0 * 1024.0)) << " GB";
-        } else if (bytes >= 1024 * 1024) {
-            oss << (bytes / (1024.0 * 1024.0)) << " MB";
-        } else if (bytes >= 1024) {
-            oss << (bytes / 1024.0) << " KB";
-        } else {
-            oss << bytes << " B";
-        }
-
-        return oss.str();
+        // In the reader's own number format and unit names ("1,5 Mo")
+        return UltraLocalisation::FormatFileSize(static_cast<unsigned long long>(bytes));
     }
 
 // ============================================================================

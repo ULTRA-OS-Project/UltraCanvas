@@ -15,6 +15,7 @@
     "Find",
     "Images",
     "Pin",
+    "Pinned",
     "Proxy settings",
     "Quit",
     "Save",
@@ -25,10 +26,12 @@
     "Undo",
     "Unpin",
     "{0} MB",
-    "{n} day"
+    "{n} day",
+    "{n} entry"
   ],
   "1 year": "1 year",
   "Aa  Case": "Aa  Case",
+  "After copying an entry": "After copying an entry",
   "Classic: the picture floating over the list": "Classic: the picture floating over the list",
   "Clear clipboard history": "Clear clipboard history",
   "Clear history…": "Clear history…",
@@ -36,6 +39,7 @@
   "Clipboard image": "Clipboard image",
   "Clipboard image {0}x{1}": "Clipboard image {0}x{1}",
   "Clipboard text": "Clipboard text",
+  "Close the window": "Close the window",
   "Could not copy {n} file to {0}:": {
     "one": "Could not copy {n} file to {0}:",
     "other": "Could not copy {n} files to {0}:"
@@ -58,6 +62,7 @@
   "Keep at most": "Keep at most",
   "Keep the original entry as well": "Keep the original entry as well",
   "Keep the text without its formatting": "Keep the text without its formatting",
+  "Keep the window open": "Keep the window open",
   "kept for a time|For": "For",
   "kept for {0}": "kept for {0}",
   "Largest copy kept": "Largest copy kept",
@@ -65,6 +70,7 @@
   "Links": "Links",
   "lower case": "lower case",
   "Make the text one line": "Make the text one line",
+  "Minimize the window": "Minimize the window",
   "Modern: a pane on the right, with its info line": "Modern: a pane on the right, with its info line",
   "More": "More",
   "Move the files to": "Move the files to",
@@ -74,7 +80,6 @@
   "Nothing copied yet: what you copy appears here": "Nothing copied yet: what you copy appears here",
   "Nothing found for “{0}”": "Nothing found for “{0}”",
   "Opened in UltraPaint: copy the result to add it here": "Opened in UltraPaint: copy the result to add it here",
-  "Pinned": "Pinned",
   "pinned entries never expire": "pinned entries never expire",
   "Pinned: kept whatever the limits say": "Pinned: kept whatever the limits say",
   "Plain text": "Plain text",
@@ -144,10 +149,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.",
   "{0} file": "{0} file",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} entry",
-    "other": "{n} entries"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} file of the same name is already in {0}. Replace it?",
     "other": "{n} files of the same names are already in {0}. Replace them?"

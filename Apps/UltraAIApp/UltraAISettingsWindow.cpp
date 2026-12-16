@@ -8,6 +8,8 @@
 // block, the notes that explain the setting. A page's "Restore defaults"
 // button sits at the left end of the bottom bar, opposite Close. A page
 // taller than the window scrolls, vertically, as UOS-Settings' pages do.
+// Version: 0.7.2 - the services' names (Default providers, the endpoint editor's
+//                  modes) are translated: CapabilityTitle
 // Version: 0.7.1 - the dark look: the window, the tree, the page area and every
 //                  page take the theme's roles and follow a theme change, where they kept
 //                  a light look's fixed colours (white pages, a light tree under light text)
@@ -247,7 +249,7 @@ namespace {
             line->size.width  = CSSLayout::Dimension::Px(kTextWidth);
             line->size.height = CSSLayout::Dimension::Px(28);
 
-            auto name = MakeLabel(idBase + "-lbl", info.label);
+            auto name = MakeLabel(idBase + "-lbl", CapabilityTitle(info.cap));
             name->size.width = CSSLayout::Dimension::Px(kServiceLabelWidth);
             line->AddChild(name);
 
@@ -500,7 +502,7 @@ namespace {
         for (size_t i = 0; i < caps.size(); ++i) {
             auto cb = std::make_shared<UltraCanvasCheckbox>(
                 std::string("uai-ep-mode-") + caps[i].id, 0, 0, 0, 24,
-                caps[i].label);
+                CapabilityTitle(caps[i].cap));
             StyleCheckbox(cb);
             cb->size.height = CSSLayout::Dimension::Px(24);
             d->epModes[caps[i].cap] = cb;

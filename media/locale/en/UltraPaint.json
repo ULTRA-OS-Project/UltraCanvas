@@ -8,6 +8,7 @@
     "All files",
     "Angle",
     "Background colour",
+    "Background:",
     "Black",
     "Blend mode",
     "Blur",
@@ -72,6 +73,7 @@
     "Move",
     "Move down",
     "Move up",
+    "Name:",
     "New layer",
     "New...",
     "Noise",
@@ -124,7 +126,8 @@
     "White",
     "Zoom",
     "Zoom In",
-    "Zoom Out"
+    "Zoom Out",
+    "{0}: {1}"
   ],
   "\"{0}\" is a bitmap layer now": "\"{0}\" is a bitmap layer now",
   "\"{0}\" is a text layer. Rasterize it, so that it can be painted on?\n\nThe text can then no longer be edited (Undo makes it text again).": "\"{0}\" is a text layer. Rasterize it, so that it can be painted on?\n\nThe text can then no longer be edited (Undo makes it text again).",
@@ -162,7 +165,6 @@
   "Anti-aliased edge": "Anti-aliased edge",
   "Arrow": "Arrow",
   "Auto Contrast": "Auto Contrast",
-  "Background:": "Background:",
   "Bicubic": "Bicubic",
   "Bilinear (soft)": "Bilinear (soft)",
   "Bitmap editor built on the UltraCanvas framework.": "Bitmap editor built on the UltraCanvas framework.",
@@ -321,7 +323,6 @@
   "Move Text": "Move Text",
   "Move: {0}, {1}": "Move: {0}, {1}",
   "Multiply": "Multiply",
-  "Name:": "Name:",
   "Nearest (hard pixels)": "Nearest (hard pixels)",
   "New Image": "New Image",
   "New image (Ctrl+N)": "New image (Ctrl+N)",
@@ -514,7 +515,6 @@
   "{0} could not be applied": "{0} could not be applied",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} layer",
     "other": "{n} layers"

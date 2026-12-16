@@ -1,4 +1,5 @@
 // Apps/UltraAIApp/UltraAISettingsDialog.cpp
+// Version: 0.1.1 - the title and the capability checkboxes go through Tr
 // Version: 0.1.0
 
 #include "UltraAISettingsDialog.h"
@@ -6,6 +7,7 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasApplication.h"   // UltraCanvasApplicationBase::GetCurrent
 #include "UltraAI.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #ifdef ULTRAAI_HAS_ULTRAVAULT
 #include <UltraVault/UltraVault.h>
 #endif
@@ -83,7 +85,7 @@ std::shared_ptr<UltraCanvasContainer> FieldColumn(
 
 void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpointId) {
     DialogConfig cfg;
-    cfg.title      = "UltraAI — Endpoints";
+    cfg.title      = Tr("UltraAI — Endpoints");
     cfg.width      = kW;
     cfg.height     = kH;
     cfg.dialogType = DialogType::Custom;        // drop the icon/message chrome
@@ -218,7 +220,7 @@ void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpoi
 
     for (size_t i = 0; i < caps.size(); ++i) {
         auto cb = std::make_shared<UltraCanvasCheckbox>(
-            std::string("set-mode-") + caps[i].id, 0, 0, 0, 24, caps[i].label);
+            std::string("set-mode-") + caps[i].id, 0, 0, 0, 24, CapabilityTitle(caps[i].cap));
         cb->size.height = Dimension::Px(24);
         modeChecks_[caps[i].cap] = cb;
         modesCol->AddChild(cb);

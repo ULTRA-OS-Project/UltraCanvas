@@ -1,7 +1,8 @@
 // core/UltraCanvasAutoComplete.cpp
 // AutoComplete text input with popup suggestion list (inherits TextInput, uses ListView popup)
+// Version: 4.1.0 - ForgetDestroyedWindow reaches its suggestion list, which SetWindow reaches too
 // Version: 4.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #include "UltraCanvasAutoComplete.h"
 #include "UltraCanvasWindow.h"
@@ -145,6 +146,11 @@ namespace UltraCanvas {
     void UltraCanvasAutoComplete::SetWindow(UltraCanvasWindowBase* win) {
         UltraCanvasTextInput::SetWindow(win);
         if (popupListView) popupListView->SetWindow(win);
+    }
+
+    void UltraCanvasAutoComplete::ForgetDestroyedWindow() {
+        UltraCanvasTextInput::ForgetDestroyedWindow();
+        if (popupListView) popupListView->ForgetDestroyedWindow();
     }
 
     // ===== TEXT CHANGED (VIRTUAL OVERRIDE) =====

@@ -1021,6 +1021,62 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: OneCharacterCentringTest")
 endif()
 
+# ===== SPINNER GLYPH SIZE TEST =====
+# The spinner's step arrows follow the text size (8 px at a 12-size text,
+# 6 px at 9) and stay inside their buttons. Measured from the drawn pixels.
+if(TARGET UltraCanvas)
+    add_executable(SpinnerGlyphSizeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpinnerGlyphSizeTest.cpp
+    )
+    target_include_directories(SpinnerGlyphSizeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpinnerGlyphSizeTest PRIVATE cxx_std_20)
+    target_link_libraries(SpinnerGlyphSizeTest PRIVATE UltraCanvas)
+    set_target_properties(SpinnerGlyphSizeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpinnerGlyphSizeTest COMMAND SpinnerGlyphSizeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SpinnerGlyphSizeTest")
+endif()
+
+# ===== SAVE SETTINGS LANGUAGE TEST =====
+# Every caption, help text and choice of the built-in formats' save settings
+# is in the English standard catalogue, so the settings dialog shows it in
+# the reader's language.
+if(TARGET UltraCanvas)
+    add_executable(SaveSettingsLanguageTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SaveSettingsLanguageTest.cpp
+    )
+    target_include_directories(SaveSettingsLanguageTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SaveSettingsLanguageTest PRIVATE cxx_std_20)
+    target_link_libraries(SaveSettingsLanguageTest PRIVATE UltraCanvas)
+    set_target_properties(SaveSettingsLanguageTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SaveSettingsLanguageTest COMMAND SaveSettingsLanguageTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SaveSettingsLanguageTest")
+endif()
+
+# ===== SEGMENTED ICON ABOVE TEST =====
+# SegmentedControlStyle::iconAbove: a segment's icon over its caption, each
+# centred across the segment, the two in the middle of its height; beside
+# the caption without it. Measured from the drawn pixels.
+if(TARGET UltraCanvas)
+    add_executable(SegmentedIconAboveTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SegmentedIconAboveTest.cpp
+    )
+    target_include_directories(SegmentedIconAboveTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SegmentedIconAboveTest PRIVATE cxx_std_20)
+    target_link_libraries(SegmentedIconAboveTest PRIVATE UltraCanvas)
+    set_target_properties(SegmentedIconAboveTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SegmentedIconAboveTest COMMAND SegmentedIconAboveTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SegmentedIconAboveTest")
+endif()
+
 # ===== TIMELINE DIAGRAM WAVE TEST =====
 # The timeline diagram's Wave design: rings that chain into one wave, text
 # clear of the rings and of each other at every axis angle, colours, clicks.
@@ -1871,7 +1927,8 @@ endif()
 # ===== PROFILE PICTURE TEST =====
 # The profile picture without a display: initials and their colour, the
 # frame's square, CropProfilePicture as JPEG and PNG, the cropper's drag,
-# wheel and keys, the editor row's buttons, the two registry names.
+# wheel and keys, the cropper and a preview drawn at 120% (the picture in the
+# circle), the editor row's buttons, the two registry names.
 # Uses the widget's typed API: only with it compiled into the core (ULTRACANVAS_WIDGETS).
 get_property(uc_widgets_in GLOBAL PROPERTY ULTRACANVAS_WIDGETS_COMPILED_IN)
 if(TARGET UltraCanvas AND "ProfilePicture" IN_LIST uc_widgets_in)
@@ -2060,6 +2117,34 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ArtCreatorCornersTest")
 else()
     message(STATUS "  ArtCreatorCornersTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ARTCREATOR LINE GALLERY TEST =====
+# ArtCreator's line gallery (Apps/ArtCreator/ArtCreatorLineGallery.h): a
+# line's style - arrowheads, a width profile, a brush, a style of dashes -
+# put into a stroke reads back from the stroke alone as the same style; the
+# dashes are in line widths and keep their proportions when the width
+# changes; a dash pattern that is none of the gallery's is the line's own and
+# is left alone. Header-only. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ArtCreatorLineGalleryTest...")
+    add_executable(ArtCreatorLineGalleryTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorLineGalleryTest.cpp
+    )
+    target_include_directories(ArtCreatorLineGalleryTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorLineGalleryTest PRIVATE cxx_std_20)
+    target_link_libraries(ArtCreatorLineGalleryTest PRIVATE UltraCanvas)
+    set_target_properties(ArtCreatorLineGalleryTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorLineGalleryTest COMMAND ArtCreatorLineGalleryTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorLineGalleryTest")
+else()
+    message(STATUS "  ArtCreatorLineGalleryTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== ARTCREATOR SHAPES TEST =====
@@ -5662,6 +5747,24 @@ add_test(NAME VectorPixelSnapTest COMMAND VectorPixelSnapTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: VectorPixelSnapTest")
 
+# A picture in a drawing keeps its own pixels when the drawing is shown
+# larger than a pixel a unit: placed smaller than its pixel size and zoomed
+# in, enlarged by its own transform, turned, drawn smaller (a filtered
+# reduction), and named by a file path (proportions kept in its box).
+message(STATUS "  Building VectorPictureZoomTest...")
+add_executable(VectorPictureZoomTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/VectorPictureZoomTest.cpp
+)
+target_include_directories(VectorPictureZoomTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(VectorPictureZoomTest PRIVATE cxx_std_20)
+target_link_libraries(VectorPictureZoomTest PRIVATE UltraCanvas)
+set_target_properties(VectorPictureZoomTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME VectorPictureZoomTest COMMAND VectorPictureZoomTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: VectorPictureZoomTest")
+
 # ===== RENDER CONTEXT TEST =====
 # The compositing and geometry API of IRenderContext on an offscreen
 # surface: blend modes, groups, masks, hit testing, transform readback,
@@ -7399,6 +7502,28 @@ else()
     message(STATUS "  DialogStackingTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
+# ===== DIALOG FOOTER WIDTH TEST =====
+# A dialog is as wide as its row of buttons needs: five buttons, or four in
+# German or Finnish, widen a dialog configured narrower, and the width sticks
+# through the height step and the next render. Skips without DISPLAY.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
+    message(STATUS "  Building DialogFooterWidthTest...")
+    add_executable(DialogFooterWidthTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DialogFooterWidthTest.cpp
+    )
+    target_include_directories(DialogFooterWidthTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DialogFooterWidthTest PRIVATE cxx_std_20)
+    target_link_libraries(DialogFooterWidthTest PRIVATE UltraCanvas)
+    set_target_properties(DialogFooterWidthTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DialogFooterWidthTest COMMAND DialogFooterWidthTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DialogFooterWidthTest")
+else()
+    message(STATUS "  DialogFooterWidthTest skipped (UltraCanvas target not present, or not X11)")
+endif()
+
 # ===== WINDOW CURRENT DESKTOP TEST =====
 # A window asked to come forward (RaiseAndFocus) asks first to be moved to
 # the virtual desktop in view, with the window it belongs to, and says where
@@ -7470,6 +7595,29 @@ else()
     message(STATUS "  ImageUndecodableTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== IMAGE UPRIGHT TEST =====
+# Pictures read upright by their EXIF orientation, the file loader's default
+# (UltraCanvasFileLoader::SetReadImagesUpright / OrientDecodedImage): UCImage,
+# its pixmaps, a raster document, a picture opened for sequential access - and
+# read as stored once that is turned off.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ImageUprightTest...")
+    add_executable(ImageUprightTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImageUprightTest.cpp
+    )
+    target_include_directories(ImageUprightTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ImageUprightTest PRIVATE cxx_std_20)
+    target_link_libraries(ImageUprightTest PRIVATE UltraCanvas)
+    set_target_properties(ImageUprightTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ImageUprightTest COMMAND ImageUprightTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ImageUprightTest")
+else()
+    message(STATUS "  ImageUprightTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== IMAGE CACHE FRESHNESS TEST =====
 # A picture saved over is read again by UCImage::GetFresh - its new size and
 # its new pixels - instead of being served from the path-keyed image cache or
@@ -7490,6 +7638,28 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ImageCacheFreshnessTest")
 else()
     message(STATUS "  ImageCacheFreshnessTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== IMAGE EXPORT TRANSPARENCY TEST =====
+# A picture exported without its transparency (preserveTransparency off, or a
+# JPEG) is white where it was see-through, not the colour hidden under the
+# transparency. No display needed.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ImageExportTransparencyTest...")
+    add_executable(ImageExportTransparencyTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ImageExportTransparencyTest.cpp
+    )
+    target_include_directories(ImageExportTransparencyTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ImageExportTransparencyTest PRIVATE cxx_std_20)
+    target_link_libraries(ImageExportTransparencyTest PRIVATE UltraCanvas)
+    set_target_properties(ImageExportTransparencyTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ImageExportTransparencyTest COMMAND ImageExportTransparencyTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ImageExportTransparencyTest")
+else()
+    message(STATUS "  ImageExportTransparencyTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== IMAGE FILE WATCH DISPLAY TEST =====

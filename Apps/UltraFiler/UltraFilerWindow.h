@@ -81,6 +81,9 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.50.0 - ShowComputerCardMenu: a drive card's context menu (Safely remove, Eject,
+//                  Open in new tab, Copy path, Pin, ...); RemovableDriveFor, SafelyRemoveDrive with
+//                  its steps (CloseDriveViews, RunDriveRemovalStep, ShowDriveInUseDialog)
 // Version: 1.49.0 - PreviewZooms, PreviewHasKeyboard: Ctrl++ / Ctrl+- / Ctrl+0 zoom the previewed file
 // Version: 1.48.0 - iOS: "+ Drive > Folder from the Files app..." and the tree's "Files app"
 //                  section, kept across launches (FolderAccess)
@@ -135,7 +138,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -160,6 +163,8 @@
 #include "UltraCanvasVolumeMonitor.h" // mounted volumes + mount/unmount notification
 #include "UltraCanvasPortableDevices.h" // phones and cameras over MTP / PTP
 #include "UltraCanvasNetworkPlaces.h"   // the network's computers and shares, WSL
+#include "UltraCanvasRemovableDrives.h" // the drives' "Safely remove"
+#include "UltraCanvasFolderWatcher.h"   // UltraCanvasFolderWatchHold: watches kept off a drive being removed
 #include "Plugins/Charts/UltraCanvasPieChart.h"  // the drive cards' used / free pie
 #include "UltraCanvasImageElement.h"              // ... and the symbol for a drive with no size
 #include "UltraFilerFavorites.h"
@@ -427,8 +432,11 @@ private:
     // The UI-thread half: the RAM disc rows first (one row per path - a disc
     // that is also a mounted volume gets its row where it can be ejected),
     // then the drive rows brought in line with `volumes`.
+    // `removable` is the drives that can be removed safely, read in the
+    // same pass (knownRemovableDrives).
     void ApplyDriveLists(const std::vector<UltraFilerRamDisks::RamDisc>& discs,
-                         const std::vector<MountedVolume>& volumes);
+                         const std::vector<MountedVolume>& volumes,
+                         const std::vector<RemovableDrive>& removable);
     // ===== REMOTE DRIVES =====
     // The "+ Drive" button in the navigation row: it offers an FTP / SFTP
     // server or a cloud account, adds it through UltraCloud's shared
@@ -906,6 +914,68 @@ private:
     // The folders the page lists: the home folder, then the cloud folders
     // under the tree's Cloud Storage section, in the tree's order.
     std::vector<std::string> ComputerPageFolderPaths() const;
+    // What a card on the Computer page stands for: its context menu offers
+    // what can be done to that kind of drive.
+    enum class ComputerCardKind { Volume, Device, RamDisc, Remote };
+    // The context menu of a drive card, at the pointer: Open, Open in new
+    // tab, Copy path, Pin, then what the kind allows - Safely remove for a
+    // USB stick or card, Eject for a RAM disc, Configure / Remove for a
+    // remote drive, Open prompt and Attributes for a local volume - and
+    // Refresh drives.
+    void ShowComputerCardMenu(ComputerCardKind kind, const std::string& path,
+                              const UCEvent& event);
+    // The Pin submenu (To Treeview / To Favorites) for `target`, shared by
+    // the tree's context menu and the drive cards'.
+    MenuItemData BuildPinSubmenu(const std::string& target, bool enabled);
+
+    // ===== SAFELY REMOVE (USB sticks, memory cards, external disks) =====
+    // The removable drive `mountPath` is a volume of, from the list the last
+    // drive pass read; null when it is none (the system drive, an internal
+    // disk, a network drive) or the list has not come in yet.
+    const RemovableDrive* RemovableDriveFor(const std::string& mountPath) const;
+    // Unmounts every volume of the drive holding `mountPath` and powers it
+    // off, on a worker thread. First every view of it in this window goes
+    // (CloseDriveViews) and a watch hold keeps the process's watches off it -
+    // a folder being shown is a handle the system refuses to remove a drive
+    // with - and Explorer's windows on it are closed. The status line says
+    // when it can be pulled out. Refused, it finds out who holds the drive
+    // and offers the next steps (ShowDriveInUseDialog).
+    void SafelyRemoveDrive(const std::string& mountPath);
+    // Every view of the drive in this window goes: a tab showing it is
+    // closed (the last one goes Home), the split view's other display goes
+    // Home, a preview of a file or folder on it is closed.
+    void CloseDriveViews(const std::vector<std::string>& mountPoints);
+    // The steps of a removal, each on the worker: remove (closing Explorer's
+    // windows on the drive first), ask the programs holding it to quit and
+    // remove, end them and remove, take the drive from under them - or only
+    // look for who holds it, as administrator, through the elevated helper.
+    enum class DriveRemovalStep {
+        Remove, ClosePrograms, EndPrograms, Force, LookAsAdministrator, CloseAsAdministrator, EndAsAdministrator
+    };
+    struct DriveRemovalAnswer {
+        bool removed = false;
+        std::string error;                  // why the system refused
+        std::vector<DriveHolder> holders;   // who holds it now, when refused
+        std::string holdersError;           // why they could not be looked up
+        std::vector<std::string> notClosed; // "Word (4312): still running - ..."
+        bool lookedAsAdministrator = false; // the holders are an elevated copy's list
+        bool declined = false;              // an elevated step: No at the consent prompt
+        bool elevatedRan = false;           // Close / End as administrator: the elevated copy ran
+        std::vector<int64_t> askedAsAdministrator;   // ... and the programs it was asked to close
+    };
+    void RunDriveRemovalStep(DriveRemovalStep step, std::vector<DriveHolder> programs = {});
+    void OnDriveRemovalAnswer(DriveRemovalStep step, const DriveRemovalAnswer& answer);
+    // The refusal, who holds the drive and what each holds, and the steps:
+    // Look as administrator (nothing found that can be closed), Try again,
+    // Close programs (each asked to quit, as its Quit would), End programs
+    // (for those that did not), Close / End as administrator (programs only
+    // an elevated copy may close, after Windows' consent prompt), Force
+    // remove (Windows, macOS: after a warning that what those programs have
+    // not saved is lost), Cancel.
+    void ShowDriveInUseDialog(const DriveRemovalAnswer& answer);
+    void ConfirmForceRemove();
+    // The removal is over - done or given up: the watch hold lifts.
+    void FinishDriveRemoval();
     // Rebuilds the breadcrumb for `path`, with the strip's leading
     // "Computer" node opening the Computer page rather than the drive root.
     void RebuildBreadcrumb(const std::string& path);
@@ -1462,6 +1532,7 @@ private:
     std::shared_ptr<UltraCanvasContainer>       computerRamRow;
     std::vector<ComputerDriveCard>              computerDriveCards;
     std::shared_ptr<UltraCanvasMenu>            treeContextMenu; // folder tree right-click
+    std::shared_ptr<UltraCanvasMenu>            computerCardMenu; // a drive card's right-click
     std::shared_ptr<UltraCanvasButton>          addDriveButton;  // "+ Drive" in the navigation row
     std::shared_ptr<UltraCanvasMenu>            addDriveMenu;    // its FTP / Cloud choice
     std::shared_ptr<UltraCanvasButton>          newButton;       // "New folder ▾" split button
@@ -1700,6 +1771,23 @@ private:
     std::atomic<bool> deviceListBusy{false};
     std::atomic<bool> deviceListPending{false};
     std::vector<MountedVolume> knownVolumes;
+    // The drives that can be removed safely, as the same pass last read them
+    // (UltraCanvasRemovableDrives::List is a system-service query, so it is
+    // asked on the worker, never when a menu opens).
+    std::vector<RemovableDrive> knownRemovableDrives;
+    // SafelyRemoveDrive's worker: one removal at a time - the system writes
+    // out what the drive still holds, which on a slow stick takes seconds.
+    std::thread safeRemoveWorker;
+    std::atomic<bool> safeRemoveBusy{false};
+    // The removal under way, from the first step to the last answer.
+    struct DriveRemoval {
+        RemovableDrive drive;
+        std::string name;                                   // as the card and the row call it
+        std::shared_ptr<UltraCanvasFolderWatchHold> hold;   // this process's watches kept off it
+        std::set<int64_t> askedToClose;                     // asked to quit once already
+        DriveRemovalAnswer lastAnswer;                      // the dialog shown again after a "no"
+    };
+    std::unique_ptr<DriveRemoval> driveRemoval;
     // The last failure reported for a drive operation. Deleting five entries
     // queues five operations, and five identical "permission denied" dialogs
     // in a row tell the user nothing the first one did not - so a repeat of

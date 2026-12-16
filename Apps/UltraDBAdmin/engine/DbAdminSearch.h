@@ -11,10 +11,12 @@
 //               the text matched as themselves (ESCAPE '\', MySQL '!').
 //   Exactly   - the column read as text is it, case and all.
 //
-// Blob columns are not searched. The window runs one table per job, so the
-// search can be stopped between tables and never holds up a Browse page for
-// longer than one table takes. A hit opens the table filtered on that
-// column (Browse's filter: contains, or =).
+// Blob columns are not searched. The window runs one table at a time on
+// UltraDatabase's workers, on a session of the search's own (SearchName), so
+// Stop cancels the table being searched and a Browse page never waits for
+// it. A hit opens the table filtered on that column (Browse's filter:
+// contains, or =).
+// Version: 0.3.1 - the window searches on a session of its own; Stop cancels the table being searched
 // Version: 0.3.0 - MySQL: LIKE with '!' as the escape; LikeEscaped takes the escape
 // Version: 0.2.0 - LikeEscaped, for any LIKE ... ESCAPE '\' with typed text
 // Version: 0.1.0

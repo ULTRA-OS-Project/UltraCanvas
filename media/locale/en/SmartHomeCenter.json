@@ -39,7 +39,8 @@
     "Type",
     "Unlock",
     "{0} h ago",
-    "{0} min ago"
+    "{0} min ago",
+    "{0}: {1}"
   ],
   "\"{0}\" could not be run": "\"{0}\" could not be run",
   "\"{0}\" is not a value for {1} ({2})": "\"{0}\" is not a value for {1} ({2})",
@@ -613,7 +614,6 @@
   "{0} unlocked": "{0} unlocked",
   "{0} · battery low": "{0} · battery low",
   "{0} · set to {1}": "{0} · set to {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1}, {2} metered": "{0}: {1}, {2} metered",
   "{n} action": {
     "one": "{n} action",
