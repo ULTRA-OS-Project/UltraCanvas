@@ -10076,6 +10076,31 @@ else()
     message(STATUS "  ListViewFocusRingTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== FONT VIEWER FOCUS =====
+# A click on the font viewer's glyph grid takes the keyboard focus, so the
+# arrows reach the grid straight after it; a click on the info bar does not.
+# Opens a real window: skips without a DISPLAY, and fails instead under
+# ULTRACANVAS_TEST_DISPLAY_REQUIRED=1 (CI's virtual display).
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FontViewerFocusTest...")
+    add_executable(FontViewerFocusTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FontViewerFocusTest.cpp
+    )
+    target_include_directories(FontViewerFocusTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(FontViewerFocusTest PRIVATE cxx_std_20)
+    target_compile_definitions(FontViewerFocusTest PRIVATE
+        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
+    target_link_libraries(FontViewerFocusTest PRIVATE UltraCanvas)
+    set_target_properties(FontViewerFocusTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FontViewerFocusTest COMMAND FontViewerFocusTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FontViewerFocusTest")
+else()
+    message(STATUS "  FontViewerFocusTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TREE VIEW NODE DRAG TEST =====
 # Dragging a tree row onto another: the threshold, the targets accepted,
 # onNodeDragDrop, Escape, scrolling past the edge. Headless.
