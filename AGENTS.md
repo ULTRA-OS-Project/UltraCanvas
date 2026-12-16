@@ -1054,7 +1054,16 @@ and never introduce a new literal copy of one:
    `pt-BR` counts its parent's; a text a set below translates counts too).
    Until 2026-12-15 only the standard set was held to this, and sixteen
    catalogues had grown about 1,350 texts that every language showed in
-   English. `python3 scripts/locale_gaps.py list` says what is
+   English. **A text that moves into a shared set leaves stale entries
+   behind:** when a second program comes to use a text an application had
+   alone, the extractor lists it under the application's `@inherited` and
+   every translation's entry for it becomes a key nobody reads - which the
+   check fails on `main` even though neither pull request was wrong alone
+   (2026-12-16: "Pinned", 30 catalogues). The finding names the case
+   (`is now a text of the standard set`) and the two repairs: remove the
+   entries, or - where the application means something else by the word -
+   give its text an entry of its own (`TrC("applications", "Pinned")`) and
+   rename the key in every language. `python3 scripts/locale_gaps.py list` says what is
    missing, `export <folder>` writes a work list per language, `check` and
    `merge` put the translations back; `scripts/translate_catalogue.py`
    drafts through UltraAI where a provider is configured, and where none is,

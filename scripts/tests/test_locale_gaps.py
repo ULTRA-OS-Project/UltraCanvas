@@ -124,6 +124,29 @@ class Catalogues(unittest.TestCase):
         # the standard set has its own rule (every text, whenever it landed)
         self.assertEqual(checker.new_untranslated({"pl": {"Standard": {"Save": "Save"}}}, {}), [])
 
+    def test_a_text_that_moved_to_a_shared_set_is_named_as_moved(self):
+        # "Pinned" was the application's own text until another program used
+        # it too and it went into the standard set: the translations' entries
+        # are stale, but the repair is not "the text is gone"
+        path = self.locale / "pt" / "Editor.json"
+        write(path, {"Word count": "Contagem de palavras", "Pinned": "Fixadas", "Gone": "Foi"})
+        source = {"Word count": "Word count"}
+        findings = []
+        checker.check_file(path, "pt", source, [], findings, [], shared={"Pinned": "standard"})
+        messages = sorted(f.message for f in findings)
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(messages[0], "stale key: 'Gone' is not in the English source catalogue")
+        self.assertTrue(messages[1].startswith("stale key: 'Pinned' is now a text of the standard set"))
+        self.assertIn("remove it", messages[1])
+        self.assertIn('TrC("<context>", ...)', messages[1])
+        self.assertIn('"<context>|Pinned"', messages[1])
+        # without the table of shared texts every stale key reads as before
+        findings = []
+        checker.check_file(path, "pt", source, [], findings, [])
+        self.assertEqual(sorted(f.message for f in findings),
+                         ["stale key: 'Gone' is not in the English source catalogue",
+                          "stale key: 'Pinned' is not in the English source catalogue"])
+
 
 if __name__ == "__main__":
     unittest.main()
