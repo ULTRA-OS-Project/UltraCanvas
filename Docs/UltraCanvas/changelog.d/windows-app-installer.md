@@ -47,3 +47,10 @@
   Until then the installer goes out unsigned, as before. A failed signing
   publishes no installer rather than an unsigned one, and holds up nothing
   else.
+- **The suite's uninstaller removes the applications' notification
+  activators.** It deleted `Software\Classes\CLSID\<clsid>` as the 32-bit
+  program it is, so in the copy Windows keeps for 32-bit programs
+  (`Wow6432Node`), where the 64-bit applications never write. Each class
+  stayed behind, pointing at a program that was gone. Both installers'
+  uninstallers now use the 64-bit registry view, and CI checks after
+  uninstalling that the class is gone.

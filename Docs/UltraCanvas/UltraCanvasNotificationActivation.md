@@ -95,7 +95,10 @@ list and removes each AppUserModelID key and CLSID key, then the list;
 one application on its own (`Windows/Installer/UltraCanvasAppSetup.nsi`,
 UltraMail's download) removes only the entries whose `LocalServer32` starts a
 program in its own folder, and the list only when nothing is left in it: the
-suite, or the same application installed elsewhere, keeps its own.
+suite, or the same application installed elsewhere, keeps its own. Both
+uninstallers are 32-bit programs, which Windows gives a copy of their own of
+`Software\Classes\CLSID` (`Wow6432Node`); they read and remove these keys in
+the 64-bit view (`SetRegView 64`), where the applications wrote them.
 
 A folder unpacked from the ZIP package has no uninstaller, so the same removal
 is offered three more ways:

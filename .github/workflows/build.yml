@@ -3189,12 +3189,23 @@ jobs:
           if (-not (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UltraCanvas' -ErrorAction SilentlyContinue)) {
             throw 'No Apps & features entry'
           }
+          # A notification identity as an application writes it at its start,
+          # in the 64-bit registry the programs see (not the 32-bit
+          # uninstaller's Wow6432Node copy of Software\Classes\CLSID).
+          $notify = 'HKCU:\Software\UltraCanvas\Notifications'
+          $class = '{10111213-1415-1617-1819-1A1B1C1D1E1F}'
+          New-Item -Path $notify -Force | Out-Null
+          New-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Suite' -Value $class -Force | Out-Null
+          New-Item -Path "HKCU:\Software\Classes\CLSID\$class\LocalServer32" -Force |
+            Set-ItemProperty -Name '(default)' -Value "`"$(Join-Path $dir 'UltraDesktop.exe')`" -ToastActivated"
           # _?= runs the uninstaller in place and waits for it; it cannot
           # delete itself then, everything else must go.
           $p = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S', "_?=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "The uninstaller exited with $($p.ExitCode)" }
           $left = @(Get-ChildItem $dir -Recurse -File | Where-Object Name -ne 'Uninstall.exe')
           if ($left.Count -gt 0) { throw "Left behind: $(($left | Select-Object -First 10 | ForEach-Object FullName) -join ', ')" }
+          if (Test-Path "HKCU:\Software\Classes\CLSID\$class") { throw "A notification activator's class was left behind" }
+          if (Test-Path $notify) { throw 'The list of notification identities was left behind' }
           # The folder can outlive the uninstaller for a moment: the shell
           # may still hold it while it drops the removed shortcuts (a pull
           # request that changes no packaging failed here while main at the

@@ -249,6 +249,13 @@ FunctionEnd
 
 ; ===== UNINSTALL =====
 Section "Uninstall"
+  ; The registry as the programs see it. The uninstaller is a 32-bit
+  ; program, which Windows shows its own copy of Software\Classes\CLSID
+  ; (Wow6432Node); the 64-bit programs (x86_64 and arm64 alike) register
+  ; their notification activators in the other one. The rest of HKCU is
+  ; the same in both views.
+  SetRegView 64
+
   Call un.ProgramsClosed
 
   Delete "$SMPROGRAMS\${UC_PRODUCT}.lnk"
