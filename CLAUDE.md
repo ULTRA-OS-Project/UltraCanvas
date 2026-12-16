@@ -70,10 +70,12 @@ Quick pointers:
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
   otherwise skips)
-- Apps listed in `.github/ci-apps.json` (UltraFIBU, UltraClaude) are
-  outside the standard build: a pull request that changes one gets the label
-  `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`), or CI never builds it - see *Building and
-  testing* in `AGENTS.md`
+- Apps listed in `.github/ci-apps.json` (UltraFIBU, UltraClaude, and the
+  `admin` group) are outside the standard build: a pull request that changes
+  one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,
+  `ci:admin`), or CI never builds it. The admin tools (UltraStoreAdmin,
+  UltraFeedback Admin, UltraAI ServerAdmin) are never in a public package; a
+  new admin app joins that group - see *Building and testing* in `AGENTS.md`
 - When you open a pull request, rename the chat so its title starts with
   the PR number (`#<n> <title>`, via `set_session_title`) — see rule 7 of
   *Branch and pull-request rules* in `AGENTS.md`
