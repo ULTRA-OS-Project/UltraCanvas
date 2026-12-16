@@ -1,3 +1,6 @@
+#### 2026-12-16 *0.2.51*
+- **The two texts that were English in every language are translated.**
+
 #### 2026-12-15 *0.2.50*
 - **A pasted picture is sharp at 100 %**: depending on the window's size a
   picture - a pasted screenshot most visibly - was drawn half a pixel off and

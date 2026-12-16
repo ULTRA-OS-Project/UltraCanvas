@@ -1,3 +1,9 @@
+#### 2026-12-16 *0.1.44*
+- **45 texts that were English in every language are translated** - game
+  genres, controller and player details, system requirements, the PEGI
+  descriptors, the affiliate link's notes - in all 30 languages, each read
+  a second time by an independent reader.
+
 #### 2026-12-14 *0.1.43*
 - Web store: the rows under *New and updated* get their number and their id from the same count. The number was raised and read in one call, so in what order was up to the compiler, and a row's id could be one off from its number.
 - The web store (`Apps/UltraStore/web`) builds again: it named the colour constants (`Theme::kSurface`, `kAccent`, `kTextBody` ...) that the dark look turned into functions, so the WebAssembly runtime build (the `dynamic` variant) stopped compiling. A colour is now called where one is set and handed over uncalled where an element keeps it - texts, surfaces, the eyebrow and the badges, which take their fill and ink as functions.

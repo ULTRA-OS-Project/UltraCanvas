@@ -1,3 +1,8 @@
+#### 2026-12-16 *1.107.52*
+- **51 texts that were English in every language are translated** - the
+  drive removal messages, the iOS Files app hints and others - in all 30
+  languages, each read a second time by an independent reader.
+
 #### 2026-12-15 *1.107.51*
 - **Paste by keyboard works right after switching tabs.** Copying files in
   one tab and then picking another left the keyboard with nothing: hiding

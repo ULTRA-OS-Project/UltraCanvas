@@ -1,3 +1,9 @@
+#### 2026-12-16 *0.1.39*
+- **The dashboard's remaining 142 English texts are translated** in all 30
+  languages: the colibri page, the endpoint dialogs, the translation and
+  speech tiles' messages. Drafted per language against the catalogue's
+  terms and read a second time by an independent reader.
+
 #### 2026-12-15 *0.1.38*
 - **Speech on this computer, through Moonshine Voice.** A new opt-in
   adapter (`ULTRAAI_ADAPTER_MOONSHINE`, provider `moonshine`) serves

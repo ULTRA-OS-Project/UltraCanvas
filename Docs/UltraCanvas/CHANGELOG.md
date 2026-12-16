@@ -1,3 +1,37 @@
+#### 2026-12-16 *0.9.705*
+- **The demo's 105 texts that were English in every language are
+  translated** in all 30: the tool-panel column, avatar, spiral chart and
+  mind-map pages added lately. Drafted per language against the demo
+  catalogue's terms and read a second time by an independent reader.
+- **A text that lands brings its translations, in every set.**
+  `check_locale_catalogues.py` failed on a missing translation in the
+  standard set only, so an application's own texts could land in English
+  and stay there: sixteen catalogues had grown about 1,350 such texts that
+  all 30 languages showed in English. With `--base <ref>` - as
+  `source-checks.yml` now runs it on a pull request - a text the branch
+  adds to any set fails when a language can show no translation for it
+  (from the set, the sets below it, or its parent language). What was
+  missing before the branch is not held against it; the check counts it in
+  one note per set.
+- **`scripts/locale_gaps.py`: what a language lacks, and the way to fill it
+  in.** `list` counts the missing entries per set, `export <folder>` writes
+  a work list per language, `check` holds a translated list to the
+  catalogues' rules (placeholders, the language's plural forms, a kept
+  `...`), `merge` puts it into the catalogues, sorted as they are. A text a
+  lower set translates is not counted as missing, and a regional variant
+  (pt-BR) lacks only what its parent lacks. Tests in
+  `scripts/tests/test_locale_gaps.py`.
+- **`UltraCanvasToolbar::SetItemBadgeGrowInward`: a bar's count badges stay
+  inside the bar.** An item badge wider than a round one - "99+", "100",
+  "DEU" - is centred on its item's corner, so half of the extra width hangs
+  over the item's edge, and on a bar along the edge of the screen that half
+  was cut off. A host could set `UltraCanvasBadge::SetGrowInward` on each
+  badge it got back from `SetItemBadge`, and forgot it for every count that
+  only sometimes grows wide. `SetItemBadgeGrowInward(true)` on the bar sets
+  it for all of the bar's badges, the ones it has and the ones set later;
+  `GetItemBadgeGrowInward` reads it. Off by default: nothing changes for a
+  bar that does not ask.
+
 #### 2026-12-16 *0.9.704*
 - **The framework's dialogs follow the theme, the dark look and the language.**
   The Metadata, 3D model view, Curves, CSV export / import and image export

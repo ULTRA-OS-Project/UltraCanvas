@@ -1,3 +1,6 @@
+#### 2026-12-16 *0.1.20*
+- **The two texts that were English in every language are translated.**
+
 #### 2026-12-14 *0.1.19*
 - **Close or minimize the window after a copy.** Settings, *Display → After
   copying an entry*: *Keep the window open* (as before, the default),

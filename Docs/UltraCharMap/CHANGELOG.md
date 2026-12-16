@@ -1,3 +1,8 @@
+#### 2026-12-16 *0.1.1*
+- **UltraCharMap speaks all 30 languages.** Its 27 texts had no
+  translation in any language; all are translated now and read a second
+  time by an independent reader.
+
 #### 2026-12-14 *0.1.0*
 - **UltraCharMap, the character map of ULTRA OS.** Every character of any
   font, to insert into a text or to copy - the characters a keyboard does

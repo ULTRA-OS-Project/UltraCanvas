@@ -1,3 +1,12 @@
+#### 2026-12-16 *0.8.17*
+- **UltraPress speaks all 30 languages.** Its 255 texts had no translation
+  in any language, so the whole program was English everywhere. All are
+  translated now, each language drafted against its catalogues' own terms
+  and read a second time by an independent reader. The words the site
+  itself writes when a field is empty - *Send*, *Read more*, *default* -
+  stay English in the hints that name them, because that is what appears
+  on the page.
+
 #### 2026-12-12 *0.8.16*
 - **The start window follows the text size.** Every text in it is the
   theme's size, and the window takes the page's height again when that

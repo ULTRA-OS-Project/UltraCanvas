@@ -1,3 +1,9 @@
+#### 2026-12-16 *0.1.49*
+- **The texts that were still English are translated**: 63 in most
+  languages, 12 in German - the startup choices, the delivery report's
+  lines, the profile picture's messages. Drafted per language and read a
+  second time by an independent reader.
+
 #### 2026-12-16 *0.1.48*
 - **Your profile picture shows beside your ChatCube ID as soon as it is saved.** When your relay could not be reached at that moment, or refused the e-mail address or phone number saved with it, the picture was kept and sent to your contacts all the same - but Edit profile reported a failure, and the main window went on showing the ChatCube logo (or the old picture) until the next start. The main window now follows at once, and Edit profile says what happened: *Your picture is saved and goes to your contacts. The rest could not be saved: ...*. A relay that is merely out of reach is no failure any more: the profile is stored on this computer and sent at the next sign-in.
 - **A contact's new profile picture arrives, also after it went missing on the way.** A picture counted as sent the moment it was queued, so one the relay did not take was never sent again. It now counts once it has left, and every message says which picture its sender has: a ChatCube that has an older one, or lost the file (a cache emptied), asks for it and gets it again, and the picture is back instead of the first letter of the name.

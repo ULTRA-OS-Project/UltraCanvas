@@ -1,3 +1,6 @@
+#### 2026-12-16 *0.1.27*
+- **The two texts that were English in every language are translated.**
+
 #### 2026-12-12 *0.1.26*
 - **A dark look.** Under a dark desktop, or with Settings > Display > Theme
   set to Dark, the store admin kept its white cards, pale rows and black
