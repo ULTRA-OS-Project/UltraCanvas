@@ -2107,6 +2107,73 @@ else()
     message(STATUS "  UltraPaintSettingsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== COLLAPSIBLE PANEL TEST =====
+# UltraCanvasCollapsiblePanel's switches take effect: SetResizable (which
+# assigned its parameter to itself), SetExpanded, the header's parts. Headless.
+if(TARGET UltraCanvas)
+    add_executable(CollapsiblePanelTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/CollapsiblePanelTest.cpp
+    )
+    target_include_directories(CollapsiblePanelTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(CollapsiblePanelTest PRIVATE cxx_std_20)
+    target_link_libraries(CollapsiblePanelTest PRIVATE UltraCanvas)
+    set_target_properties(CollapsiblePanelTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME CollapsiblePanelTest COMMAND CollapsiblePanelTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: CollapsiblePanelTest")
+endif()
+
+# ===== CONTAINER SCROLLBAR WRAP TEST =====
+# A scrolling container whose scrollbar shows lays its children out again in
+# the width the bar leaves, at the heights they have there (a wrapping row
+# kept the height of one line fewer). Headless, real containers.
+if(TARGET UltraCanvas)
+    add_executable(ContainerScrollbarWrapTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ContainerScrollbarWrapTest.cpp
+    )
+    target_include_directories(ContainerScrollbarWrapTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ContainerScrollbarWrapTest PRIVATE cxx_std_20)
+    target_link_libraries(ContainerScrollbarWrapTest PRIVATE UltraCanvas)
+    set_target_properties(ContainerScrollbarWrapTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ContainerScrollbarWrapTest COMMAND ContainerScrollbarWrapTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ContainerScrollbarWrapTest")
+endif()
+
+# ===== ULTRAPAINT ADJUST STACK TEST =====
+# The stack of adjustments behind UltraPaint's Adjust panel: the order of its
+# steps, what counts as a change, reset, and the steps composed into one
+# operation. Built from the app's own sources (the stack, and the filter
+# catalogue with the two files it leans on); no window.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraPaintAdjustStackTest...")
+    add_executable(UltraPaintAdjustStackTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraPaintAdjustStackTest.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintAdjustments.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintFilters.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintTools.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintDialogs.cpp
+    )
+    target_include_directories(UltraPaintAdjustStackTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint
+    )
+    target_compile_features(UltraPaintAdjustStackTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraPaintAdjustStackTest PRIVATE UltraCanvas)
+    set_target_properties(UltraPaintAdjustStackTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraPaintAdjustStackTest COMMAND UltraPaintAdjustStackTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraPaintAdjustStackTest")
+else()
+    message(STATUS "  UltraPaintAdjustStackTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ARTCREATOR SETTINGS TEST =====
 # ArtCreator's settings file remembers the colour picker's design and its
 # open or folded channels, under the framework's names for the designs
@@ -4289,6 +4356,71 @@ add_test(
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
 message(STATUS "    Test registered: CSSLayoutCrossMarginTest")
+
+# ===== CSS LAYOUT BOX KEY TEST =====
+# A container's cached layout belongs to the padding and border it was
+# computed with: arranged again at the same rectangle with a wider padding (a
+# scrolling container keeping its scrollbar's strip free), a wrapping row gets
+# the height of the lines it now has. Pure geometry.
+message(STATUS "  Building CSSLayoutBoxKeyTest...")
+add_executable(CSSLayoutBoxKeyTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/CSSLayoutBoxKeyTest.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Element.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/FlexLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/GridLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/TableLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/AbsoluteLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Dimension.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Layout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/LayoutUtils.cpp
+)
+target_include_directories(CSSLayoutBoxKeyTest PRIVATE
+    ${ULTRACANVAS_INCLUDE_DIR}
+    ${ULTRACANVAS_CORE_DIR}
+)
+target_compile_features(CSSLayoutBoxKeyTest PRIVATE cxx_std_20)
+set_target_properties(CSSLayoutBoxKeyTest PROPERTIES
+    OUTPUT_NAME "CSSLayoutBoxKeyTest"
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(
+    NAME CSSLayoutBoxKeyTest
+    COMMAND CSSLayoutBoxKeyTest
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+message(STATUS "    Test registered: CSSLayoutBoxKeyTest")
+
+# ===== CSS LAYOUT FLEX BASE SIZE TEST =====
+# A flex line's free space is shared out from the items' flex base sizes (CSS
+# Flexbox 9.7): two buttons with flex: 1 1 0 are half the line each whatever
+# their words, and one that needs more keeps its minimum. Pure geometry.
+message(STATUS "  Building CSSLayoutFlexBaseSizeTest...")
+add_executable(CSSLayoutFlexBaseSizeTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/CSSLayoutFlexBaseSizeTest.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Element.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/FlexLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/GridLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/TableLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/AbsoluteLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Dimension.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Layout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/LayoutUtils.cpp
+)
+target_include_directories(CSSLayoutFlexBaseSizeTest PRIVATE
+    ${ULTRACANVAS_INCLUDE_DIR}
+    ${ULTRACANVAS_CORE_DIR}
+)
+target_compile_features(CSSLayoutFlexBaseSizeTest PRIVATE cxx_std_20)
+set_target_properties(CSSLayoutFlexBaseSizeTest PROPERTIES
+    OUTPUT_NAME "CSSLayoutFlexBaseSizeTest"
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(
+    NAME CSSLayoutFlexBaseSizeTest
+    COMMAND CSSLayoutFlexBaseSizeTest
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+message(STATUS "    Test registered: CSSLayoutFlexBaseSizeTest")
 
 # ===== CSS LAYOUT GROW FROM ZERO TEST =====
 # A row measured "at most this wide" gives an item that grows from a zero
