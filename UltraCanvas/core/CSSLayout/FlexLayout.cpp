@@ -2,6 +2,11 @@
 // CSS Flexbox layout: https://www.w3.org/TR/css-flexbox-1/#layout-algorithm
 // Implemented: row/column/reverse, wrap, grow, shrink, basis, gap,
 // justify-content, align-items, align-self, align-content (no Baseline).
+// Version: 1.6.5 - the cached lines and sizes belong to the padding and border they
+//                 were computed with: a scrolling container that keeps a strip
+//                 free for its scrollbar arranges at the same rectangle with a
+//                 wider padding, and a wrapping row in it was laid out in three
+//                 lines at the height of the two the wider content had
 // Version: 1.6.4 - an item's cross margins come off the cross extent it is measured at:
 //                 a wrapping label with side margins in a column was measured at the
 //                 column's full width, reported one line, and was then arranged
@@ -51,7 +56,7 @@
 //                 its content extent from the constraint rather than its own
 //                 explicit size, so a grown/stretched flex container lays out
 //                 its children against its USED size, not its flex-basis.
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"
@@ -706,12 +711,13 @@ namespace UltraCanvas {
                                        const MeasureConstraints& c,
                                        const LayoutContext& ctx) {
                 if (auto* fc = dynamic_cast<FlexComputed*>(e.layoutComputed.get());
-                    fc && fc->valid && fc->key == c) {
+                    fc && fc->valid && fc->key == c && fc->BoxMatches(e.box)) {
                     return fc->state;
                 }
                 int prevCount = e.layoutComputed ? e.layoutComputed->recomputeCount : 0;
                 auto fc = std::make_unique<FlexComputed>();
                 fc->key   = c;
+                fc->TakeBox(e.box);
                 fc->valid = true;
                 fc->recomputeCount = prevCount + 1;
                 fc->state = computeFlex(e, c, ctx);

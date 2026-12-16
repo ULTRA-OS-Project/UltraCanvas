@@ -5,6 +5,8 @@
 // MinContent/MaxContent/FitContent, gaps, justify-self / align-self.
 // Deferred (TODO): named lines, named areas, dense packing, subgrid, MinMax
 // proper resolution (currently approximated as Min..Max bounds).
+// Version: 1.5.2 - the cached tracks belong to the padding and border they were
+//                 computed with (a change of either sizes them again)
 // Version: 1.5.1 - rows are sized after the columns, each item measured at the
 //                 width of the columns it spans (text in a grid cell wraps and
 //                 its row grows with it, CSS Grid §12.1); an auto-placed item
@@ -23,7 +25,7 @@
 //                 derives its content extent from the constraint rather than its
 //                 own explicit size, so a grown/stretched grid lays out its tracks
 //                 against its USED size, not its specified size.
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"
@@ -600,12 +602,13 @@ namespace UltraCanvas {
                                        const MeasureConstraints& c,
                                        const LayoutContext& ctx) {
                 if (auto* gc = dynamic_cast<GridComputed*>(e.layoutComputed.get());
-                    gc && gc->valid && gc->key == c) {
+                    gc && gc->valid && gc->key == c && gc->BoxMatches(e.box)) {
                     return gc->state;
                 }
                 int prevCount = e.layoutComputed ? e.layoutComputed->recomputeCount : 0;
                 auto gc = std::make_unique<GridComputed>();
                 gc->key   = c;
+                gc->TakeBox(e.box);
                 gc->valid = true;
                 gc->recomputeCount = prevCount + 1;
                 gc->state = compute(e, c, ctx);

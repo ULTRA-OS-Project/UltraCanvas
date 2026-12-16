@@ -152,7 +152,8 @@ UltraPaintAdjustPanel::UltraPaintAdjustPanel(const std::string& id, float panelW
 
     for (const SectionPlan& planItem : Plan()) {
         const std::string sectionId = planItem.id;
-        // Light and Colour open: what is reached for first. The rest folded, so the list reads at a glance.
+        // Light and Colour open: what is reached for first. The rest folded, so the list reads at a
+        // glance. The window puts the sections back as they were left (SetOpenSections).
         Section& section = AddSection(sectionId, SectionTitle(sectionId), planItem.steps,
                                       sectionId == "light" || sectionId == "colour");
         if (sectionId == "curves") { BuildCurves(section); continue; }
@@ -339,6 +340,11 @@ UltraPaintAdjustPanel::Section& UltraPaintAdjustPanel::AddSection(const std::str
     section.reset->SetFontSize(10.5f);
     section.reset->SetTooltip(Tr("Put this section back as it was"));
     section.reset->SetVisible(false);
+
+    // Folded or unfolded by hand (or by ExpandSection): the window remembers it.
+    section.panel->onExpandedChanged = [this](bool) {
+        if (!restoringSections && onSectionsChanged) onSectionsChanged();
+    };
 
     sections->AddChild(section.panel);
     sectionList.push_back(std::move(section));
@@ -694,6 +700,20 @@ void UltraPaintAdjustPanel::ResetControls() {
 void UltraPaintAdjustPanel::ExpandSection(const std::string& sectionId) {
     for (Section& section : sectionList)
         if (section.id == sectionId) section.panel->SetExpanded(true);
+}
+
+std::vector<std::string> UltraPaintAdjustPanel::OpenSections() const {
+    std::vector<std::string> open;
+    for (const Section& section : sectionList)
+        if (section.panel->IsExpanded()) open.push_back(section.id);
+    return open;
+}
+
+void UltraPaintAdjustPanel::SetOpenSections(const std::vector<std::string>& sectionIds) {
+    restoringSections = true;
+    for (Section& section : sectionList)
+        section.panel->SetExpanded(std::find(sectionIds.begin(), sectionIds.end(), section.id) != sectionIds.end());
+    restoringSections = false;
 }
 
 void UltraPaintAdjustPanel::SetHistogram(const ImageHistogram& shown) {

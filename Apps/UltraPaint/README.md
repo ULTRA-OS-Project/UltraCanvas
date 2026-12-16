@@ -296,6 +296,9 @@ found in a menu and opened in a window of its own:
   them, or stay. Saving applies them first - the file holds what is shown.
 - The image can still be painted on while the panel is open; the preview
   starts again from the picture as it then is.
+- The panel opens the way it was left: the sections that were unfolded are
+  unfolded again at the next start (`adjust.sections` in the settings file;
+  *Light* and *Colour* until the panel has been used).
 
 The panel's sections come from the catalogue: an adjustment added there
 appears under *More* (or among the one-click buttons, when it has no

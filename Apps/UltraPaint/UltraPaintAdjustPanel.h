@@ -69,6 +69,7 @@ public:
     std::function<void()> onApply;     // Apply: make the preview one undo step
     std::function<void()> onReset;     // Reset: the stack is neutral again, the preview goes
     std::function<void()> onClose;     // back to the tools
+    std::function<void()> onSectionsChanged;   // a section folded or unfolded: OpenSections() is to be remembered
 
     // The picture as it is shown now (the preview included): the histogram.
     void SetHistogram(const ImageHistogram& shown);
@@ -80,6 +81,12 @@ public:
     // Unfolds a section ("light", "colour", "levels", "curves", "effects",
     // "alpha", "more") and folds nothing else.
     void ExpandSection(const std::string& sectionId);
+    // The unfolded sections' names, in the panel's order.
+    std::vector<std::string> OpenSections() const;
+    // Unfolds exactly these and folds the others, without calling
+    // onSectionsChanged: the panel as it was left. A name the panel does
+    // not have is passed over.
+    void SetOpenSections(const std::vector<std::string>& sectionIds);
     // The panel's own colours again after a change of look.
     void ApplyLook();
     // The footer and the sections' "changed" marks, from the stack.
@@ -122,6 +129,7 @@ private:
     float width = 300.0f;
     PaintAdjustStack stack;
     bool syncing = false;                        // SyncControls is setting controls: their callbacks stand down
+    bool restoringSections = false;              // SetOpenSections is folding: onSectionsChanged stands down
 
     std::shared_ptr<UltraCanvasHistogramChart> histogram;
     std::shared_ptr<UltraCanvasSegmentedControl> histogramChannels;

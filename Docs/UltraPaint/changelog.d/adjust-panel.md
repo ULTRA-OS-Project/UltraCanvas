@@ -19,6 +19,10 @@
     panel with adjustments not applied asks first; saving applies them.
   - The sliders' tracks show what they do where that can be drawn: dark to
     light, round the colour circle, grey to colour.
+  - The panel opens the way it was left: the sections that were unfolded
+    are unfolded again at the next start (`adjust.sections` in the settings
+    file; *Light* and *Colour* the first time).
+  - Its texts come in all thirty languages.
   - The Adjust submenu and the separate Curves and Colour to Alpha windows
     are gone; `Ctrl+M` opens the panel at Curves. Colour to Alpha keys out
     white, black, the foreground or the background colour.

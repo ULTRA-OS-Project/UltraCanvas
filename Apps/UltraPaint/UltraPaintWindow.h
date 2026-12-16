@@ -154,6 +154,8 @@ private:
     void RememberColourPicker();
     // The palette rows under the picker into the settings file.
     void RememberPalettes();
+    // The Adjust panel's open sections into the settings file.
+    void RememberAdjustSections();
     void BuildStatusBar();
     // What this window styled by hand, in the look in force: called when the
     // theme changes (the desktop's look, or Settings > Display > Theme).

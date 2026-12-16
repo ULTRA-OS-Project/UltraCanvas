@@ -1026,6 +1026,9 @@ void UltraPaintWindow::BuildAdjustPanel() {
     adjustPanel->onApply = [this]() { ApplyAdjustments(); };
     adjustPanel->onReset = [this]() { DiscardAdjustments(); };
     adjustPanel->onClose = [this]() { CloseAdjustPanel(); };
+    // The sections open as they were left, and are remembered as they change.
+    adjustPanel->SetOpenSections(settings.adjustSections);
+    adjustPanel->onSectionsChanged = [this]() { RememberAdjustSections(); };
     adjustPanel->SetVisible(false);
     body->AddChild(adjustPanel);
 }
@@ -2514,6 +2517,16 @@ void UltraPaintWindow::RememberColourPicker() {
         editor->settings.pickerChannelsOpen = settings.pickerChannelsOpen;
     }
     settings.SavePicker();
+}
+
+void UltraPaintWindow::RememberAdjustSections() {
+    if (!adjustPanel) return;
+    settings.adjustSections = adjustPanel->OpenSections();
+    // As the picker: the other editors' copies too, so whichever saves its
+    // settings next does not write back the sections it opened with. Their
+    // panels stay as they are.
+    for (const auto& editor : OpenWindows()) editor->settings.adjustSections = settings.adjustSections;
+    settings.SaveAdjustSections();
 }
 
 void UltraPaintWindow::RememberPalettes() {
