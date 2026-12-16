@@ -1,5 +1,5 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
-// Version: 0.1.0
+// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
 
@@ -9,6 +9,8 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasUtils.h"   // OpenURL
 #include "UltraLocalisation/UltraLocalisation.h"
+
+#include <ctime>
 
 #ifndef ULTRANEWSADMIN_VERSION
 #error "ULTRANEWSADMIN_VERSION is set by Apps/UltraNewsAdmin/CMakeLists.txt from Docs/UltraNewsAdmin/CHANGELOG.md"
@@ -21,6 +23,7 @@ namespace UltraNewsAdmin {
 
 namespace {
 constexpr float kListWidth = 380.0f;
+constexpr float kPreviewWidth = 330.0f;
 
 std::string Trimmed(const std::string& text) {
     const auto first = text.find_first_not_of(" \t\r\n");
@@ -44,6 +47,39 @@ std::shared_ptr<UltraCanvasTextInput> MakeInput(const std::string& id, const std
     auto input = CreateTextInput(id, 0, 0, 0, Ui::kControlHeight);
     input->SetText(text);
     return input;
+}
+
+// A category's colour in the desktop's widget (UltraDesktopWidgetBoard's
+// NewsCategoryColor): the preview draws the small line above a title in it.
+Color CategoryColor(const std::string& category) {
+    if (category == "security") return Color(225, 60, 60);
+    if (category == "release") return Color(64, 185, 110);
+    if (category == "update") return Color(64, 156, 255);
+    if (category == "event") return Color(170, 100, 220);
+    return Ui::Roles().inkMuted;
+}
+
+// The post's paragraphs as the news page makes them: an empty line between
+// two parts starts a new one, a single line break stays in the paragraph.
+std::vector<std::string> Paragraphs(const std::string& body) {
+    std::vector<std::string> out;
+    std::string current, line;
+    auto flush = [&]() {
+        const std::string text = Trimmed(current);
+        if (!text.empty()) out.push_back(text);
+        current.clear();
+    };
+    for (size_t i = 0; i <= body.size(); ++i) {
+        if (i < body.size() && body[i] != '\n') {
+            line += body[i];
+            continue;
+        }
+        if (Trimmed(line).empty()) flush();
+        else current += (current.empty() ? "" : "\n") + line;
+        line.clear();
+    }
+    flush();
+    return out;
 }
 
 std::string RoleLabel(const std::string& role) {
@@ -211,7 +247,7 @@ NewsAdminWindow::~NewsAdminWindow() {
 bool NewsAdminWindow::Create() {
     WindowConfig config;
     config.title = "ULTRA OS News Admin " ULTRANEWSADMIN_VERSION;
-    config.width = 1180;
+    config.width = 1460;
     config.height = 780;
     config.minWidth = 860;
     config.minHeight = 540;
@@ -232,6 +268,10 @@ bool NewsAdminWindow::Create() {
     body->AddChild(BuildListPane());
     editorPane_ = Ui::MakeScrollColumn("naEditor", Ui::kGap);
     body->AddChild(editorPane_);
+    previewPane_ = Ui::MakeScrollColumn("naPreview", Ui::kInnerGap);
+    previewPane_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Px(kPreviewWidth));
+    previewPane_->size.width = CSSLayout::Dimension::Px(kPreviewWidth);
+    body->AddChild(previewPane_);
     window->AddChild(body);
 
     window->onWindowClosing = [this]() {
@@ -283,6 +323,11 @@ std::shared_ptr<UltraCanvasContainer> NewsAdminWindow::BuildTopBar() {
     newPost_ = Ui::MakePill("naNew", Tr("New post"), 100, ButtonVariant::Primary);
     newPost_->onClick = [this]() { NewPost(); };
     bar->AddChild(newPost_);
+
+    previewToggle_ = Ui::MakePill("naPreviewToggle", Tr("Preview"), 90, ButtonVariant::Selected);
+    previewToggle_->SetTooltip(Tr("Shows the post beside the editor as the desktop's widget and the news page show it"));
+    previewToggle_->onClick = [this]() { SetPreviewShown(!previewShown_); };
+    bar->AddChild(previewToggle_);
 
     auto refresh = Ui::MakePill("naRefresh", Tr("Refresh"), 90);
     refresh->onClick = [this]() {
@@ -426,6 +471,7 @@ void NewsAdminWindow::ShowEmpty(const std::string& text) {
     category_.reset(); body_.reset(); pinned_.reset();
     editorPane_->ClearChildren();
     if (!text.empty()) editorPane_->AddChild(Ui::MakeWrapped("naEmpty", text, Ui::SizeBody(), LabelVariant::Muted));
+    ShowPreview();
 }
 
 void NewsAdminWindow::ShowEditor(const Post& post) {
@@ -534,6 +580,111 @@ void NewsAdminWindow::ShowEditor(const Post& post) {
     if (!write)
         pane.AddChild(Ui::MakeWrapped("naeReadOnly", TrF("Your role, {0}, reads the news and does not change it.", RoleLabel(staff_.role)),
                                       Ui::SizeSmall(), LabelVariant::Muted));
+
+    // Whatever changes in the fields shows in the preview.
+    auto changed = [this](const std::string&) { PreviewSoon(); };
+    for (const auto& input : {title_, summary_, link_, publishedAt_, expiresAt_}) input->onTextChanged = changed;
+    body_->SetOnTextChanged(changed);
+    category_->onSelectionChanged = [this](int, const DropdownItem&) { PreviewSoon(); };
+    pinned_->onStateChanged = [this](CheckedState, CheckedState) { PreviewSoon(); };
+    ShowPreview();
+}
+
+// ===========================================================================
+// The preview
+// ===========================================================================
+void NewsAdminWindow::SetPreviewShown(bool shown) {
+    previewShown_ = shown;
+    previewToggle_->SetThemeVariant(shown ? ButtonVariant::Selected : ButtonVariant::Standard);
+    previewPane_->SetVisible(shown);
+    ShowPreview();
+}
+
+void NewsAdminWindow::PreviewSoon() {
+    if (previewPending_) return;
+    previewPending_ = true;
+    app_.PostToUIThread([this]() {
+        previewPending_ = false;
+        ShowPreview();
+    });
+}
+
+void NewsAdminWindow::ShowPreview() {
+    if (!previewPane_) return;
+    previewPane_->ClearChildren();
+    if (!previewShown_ || !editorOpen_ || !title_) return;
+    const ThemeRoles& roles = Ui::Roles();
+    auto& pane = *previewPane_;
+
+    // The fields as they are now; a time not yet complete is no time.
+    Post post = editing_;
+    post.title = Trimmed(title_->GetText());
+    post.summary = Trimmed(summary_->GetText());
+    post.link = Trimmed(link_->GetText());
+    post.category = ValueOf(category_);
+    post.pinned = pinned_->IsChecked();
+    post.body = body_->GetText();
+    const std::optional<std::string> published = IsoOfLocalField(publishedAt_->GetText());
+    const std::optional<std::string> expires = IsoOfLocalField(expiresAt_->GetText());
+    const std::time_t now = std::time(nullptr);
+    const std::optional<std::time_t> from = published && !published->empty() ? ParseIsoUtc(*published) : std::nullopt;
+    const std::optional<std::time_t> until = expires && !expires->empty() ? ParseIsoUtc(*expires) : std::nullopt;
+    // The day the widget writes: the day it is published, today when that is still to be chosen.
+    const std::string day = (from ? FormatIsoUtc(*from) : FormatIsoUtc(now)).substr(0, 10);
+    const std::string title = post.title.empty() ? Tr("(no title yet)") : post.title;
+
+    pane.AddChild(Ui::MakeLine("napHead", Tr("Preview"), Ui::SizeBody(), LabelVariant::Heading, FontWeight::Bold));
+    std::string where;
+    if (!from) where = Tr("A draft: no desktop shows it until it is published.");
+    else if (*from > now) where = TrF("Scheduled: the desktops show it from {0}.", LocalFieldOf(*published));
+    else if (until && *until <= now) where = TrF("Ended: off the lists since {0}; its page stays.", LocalFieldOf(*expires));
+    if (!where.empty()) pane.AddChild(Ui::MakeWrapped("napWhere", where, Ui::SizeSmall(), LabelVariant::Muted));
+
+    // ----- the desktop's widget: the card with this post first -----
+    pane.AddChild(Ui::MakeLine("napDesktopCaption", Tr("On the desktop"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
+    auto widget = Ui::MakeColumn("napWidget", 4);
+    widget->SetBackgroundColor(roles.panel);
+    widget->SetBorders(1, roles.line, 8);
+    widget->SetPadding(10);
+    widget->AddChild(Ui::MakeLine("napWidgetTitle", "ULTRA OS News", Ui::SizeBody(), LabelVariant::Body, FontWeight::Bold));
+    widget->AddChild(Ui::MakeLine("napWidgetFrom", Tr("From the ULTRA OS team"), Ui::SizeSmall(), LabelVariant::Muted));
+    std::string tag = CategoryLabel(post.category) + "  ·  " + day;
+    if (post.pinned) tag = Tr("Pinned") + "  ·  " + tag;
+    auto meta = Ui::MakeLine("napWidgetMeta", tag, 8.5f);
+    meta->SetTextColor(CategoryColor(post.category));
+    widget->AddChild(meta);
+    auto headline = Ui::MakeWrapped("napWidgetHeadline", title, 10.5f);
+    headline->SetTextColor(roles.accent);
+    headline->SetTooltip(post.summary);
+    widget->AddChild(headline);
+    pane.AddChild(widget);
+    pane.AddChild(Ui::MakeWrapped("napWidgetNote", Tr("Pointing at the title shows the summary; a click opens Read more."), Ui::SizeSmall(),
+                                  LabelVariant::Faint));
+
+    // ----- the news page -----
+    pane.AddChild(Ui::MakeLine("napPageCaption", Tr("On the news page"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
+    auto page = Ui::MakeColumn("napPage", 8);
+    page->SetBackgroundColor(roles.well);
+    page->SetBorders(1, roles.line, 8);
+    page->SetPadding(12);
+    std::string line = CategoryLabel(post.category) + "  ·  " + day;
+    if (post.pinned) line = Tr("Pinned") + "  ·  " + line;
+    auto pageMeta = Ui::MakeLine("napPageMeta", line, Ui::SizeSmall());
+    pageMeta->SetTextColor(CategoryColor(post.category));
+    page->AddChild(pageMeta);
+    page->AddChild(Ui::MakeWrapped("napPageTitle", title, Ui::SizeHeading(), LabelVariant::Heading, FontWeight::Bold));
+    if (!post.summary.empty()) page->AddChild(Ui::MakeWrapped("napPageSummary", post.summary, Ui::SizeBody(), LabelVariant::Muted));
+    const std::vector<std::string> paragraphs = Paragraphs(post.body);
+    for (size_t i = 0; i < paragraphs.size(); ++i)
+        page->AddChild(Ui::MakeWrapped("napPagePara" + std::to_string(i), paragraphs[i], Ui::SizeBody()));
+    if (!post.link.empty()) {
+        auto more = Ui::MakeWrapped("napPageMore", Tr("Read more") + "  →  " + post.link, Ui::SizeSmall());
+        more->SetTextColor(roles.accent);
+        page->AddChild(more);
+    }
+    if (!post.author.empty())
+        page->AddChild(Ui::MakeLine("napPageAuthor", TrF("Written by {0}", post.author), Ui::SizeSmall(), LabelVariant::Faint));
+    pane.AddChild(page);
 }
 
 // ===========================================================================

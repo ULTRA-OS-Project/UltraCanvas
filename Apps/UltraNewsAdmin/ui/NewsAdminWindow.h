@@ -5,12 +5,14 @@
 // searched), and the one chosen in an editor - title, address, category,
 // summary, the post itself, a "Read more" link, pinned, when it is published
 // and when it leaves the lists - saved, published now, withdrawn or deleted.
+// Beside the editor a preview shows the post as it is being written: as the
+// desktop's widget draws it and as the news page shows it.
 //
 // An operator signs in with their account at the UltraStore portal; what the
 // role may do there decides what it may do here (writing is news.post: an
 // admin's and a reviewer's; the others read).
 //
-// Version: 0.1.0
+// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRANEWSADMIN_NEWSADMINWINDOW_H
@@ -64,6 +66,11 @@ private:
     void ShowEditor(const Post& post);
     void ShowEmpty(const std::string& text);
     void SetNotice(const std::string& text);
+    // The preview beside the editor: shown or hidden, and drawn again from
+    // the fields (at most once a turn of the loop, however fast one types).
+    void SetPreviewShown(bool shown);
+    void PreviewSoon();
+    void ShowPreview();
     void UpdateAccount();
 
     // ----- acting -----
@@ -93,12 +100,14 @@ private:
     int listTurn_ = 0;
     int detailTurn_ = 0;
     int themeHandler_ = -1;
+    bool previewShown_ = true;
+    bool previewPending_ = false;
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;
-    std::shared_ptr<UltraCanvas::UltraCanvasButton> account_, newPost_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> account_, newPost_, previewToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> notice_, listInfo_;
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> list_, editorPane_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> list_, editorPane_, previewPane_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> stateFilter_, categoryFilter_;
 
     // The editor's fields; gone with the post.

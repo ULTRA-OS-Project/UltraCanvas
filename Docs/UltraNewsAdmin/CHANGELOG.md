@@ -8,6 +8,9 @@
   when it is published and when it leaves the lists, in the person's own
   time. *New post*, *Save*, *Save and publish now*, *Withdraw*, *Delete*
   and *Open on the web*.
+- **A preview beside the editor**, drawn again with every key: the post as
+  the desktop's *ULTRA OS News* widget draws it and as the news page shows
+  it, and whether it is a draft, scheduled or ended. *Preview* hides it.
 - **Signed in with the operator's account at the UltraStore portal**, as
   UltraFeedback Admin is: the same session (`POST /v1/operators/signin`,
   with the second factor where the account has one), kept in the

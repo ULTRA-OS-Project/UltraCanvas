@@ -68,6 +68,16 @@ published post a draft again: it leaves the widget, the lists and its page.
 published post's page in the browser. Every change is written to the
 portal's audit log under the operator's name.
 
+**The preview** beside the editor shows the post while it is written,
+drawn again with every key: **On the desktop** as the *ULTRA OS News*
+widget draws it - the category and the day in the category's colour, the
+title as the link a click follows (pointing at it shows the summary) - and
+**On the news page** as the page shows it, with the summary, the
+paragraphs, the *Read more* link and the author. A line above says when it
+is not on the desktops: a draft, scheduled from a time, or ended. The day
+is the one it is published, today for a draft. **Preview** in the top bar
+hides it and gives the editor the room, and shows it again.
+
 The list on the left shows every post, the newest first, with its state -
 *Draft*, *Scheduled*, *Live*, *Ended* - and *Pinned*; it is filtered by
 state and category, and the search box finds words in the titles,
