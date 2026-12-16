@@ -11,6 +11,7 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.21.1 - statusPage: the status bar's "Page N of M" box
 // Version: 1.21.0 - pages: a drawing holds pages (DrawingTab::pageList, each an ArtDrawingPage with
 //                   its own document, selection and history) shown in the page manager beside
 //                   the canvas (New page, Duplicate, Delete, Help, a thumbnail per page; the
@@ -584,7 +585,7 @@ private:
     std::shared_ptr<UltraCanvasGroupBox>        layersPanel;
     std::shared_ptr<UltraCanvasContainer>       layerRows;
     std::shared_ptr<UltraCanvasContainer>       statusBar;
-    std::shared_ptr<UltraCanvasLabel>           statusPos, statusZoom, statusSelection, statusHint;
+    std::shared_ptr<UltraCanvasLabel>           statusPos, statusZoom, statusPage, statusSelection, statusHint;
     std::shared_ptr<UltraCanvasSlider>          qualitySlider;
     std::shared_ptr<UltraCanvasLabel>           qualityLabel;
     std::shared_ptr<UltraCanvasContainer>       transformBar;     // the option bar

@@ -34,7 +34,7 @@ Docs: [`Docs/UltraCanvas/UltraCanvasVectorCanvas.md`](../../Docs/UltraCanvas/Ult
 │      │ │                                       │    │                    │
 │      │ └──────────────────────────────────────┘    │                    │
 ├──────┴────────────────────────────────────────────┴────────────────────┤
-│ status: pointer | zoom | selection | hint                              │
+│ status: pointer | zoom | page N of M | selection | hint                │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -269,7 +269,8 @@ between the canvas and the panels on the right, lists them:
   **Duplicate** a copy of it, **Delete** removes it after asking (a drawing
   keeps at least one page), **Help...** explains the above.
 
-The *Page* menu has the same and Move Page Up / Down, Previous / Next Page.
+The *Page* menu has the same and Move Page Up / Down, Previous / Next Page
+(Page Up / Page Down). The status bar shows *Page 3 of 12* after the zoom.
 Page changes are not undo steps; they mark the drawing as changed. *View >
 Page Manager* hides or shows the column (`view.pages` in the settings file).
 
@@ -349,7 +350,8 @@ Save As with a `.xar` name, as it cannot be written back.
 - **Layer**: New (Ctrl+Shift+N), Delete, Move Up / Down, Show / Hide; the
   layers panel toggles visible / locked and picks the active layer.
 - **Page**: New Page, Duplicate Page, Delete Page, Rename Page, Move Page
-  Up / Down, Previous / Next Page, About Pages (see *Pages*).
+  Up / Down, Previous / Next Page (Page Up / Page Down), About Pages (see
+  *Pages*).
 - **View**: zoom, rulers, grid, guides, snap to grid / guides / objects /
   page, clear guides, Icon Size (icon mode for any drawing, or off), Look
   (as the desktop, light or dark - kept as `look` in the settings file; the

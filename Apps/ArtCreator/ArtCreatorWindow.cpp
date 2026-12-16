@@ -3,6 +3,8 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.20.1 - the status bar's page box ("Page 3 of 12", after the zoom); Page Up / Page Down step
+//                  through the pages
 // Version: 1.20.0 - pages and the page manager: a drawing holds pages (MakePage, ShowPage, SetPages), a
 //                  column of thumbnails with New page / Duplicate / Delete / Help..., the Page menu's
 //                  commands; Open reads every page (LoadVectorPages: XAR, PDF, DOCX, ODT, DOC) and Save
@@ -1499,6 +1501,7 @@ void ArtCreatorWindow::BuildStatusBar() {
     };
     statusPos = mk("ac-st-pos", 150, false);
     statusZoom = mk("ac-st-zoom", 70, false);
+    statusPage = mk("ac-st-page", 110, false);   // "Page 3 of 12"
     statusSelection = mk("ac-st-sel", 330, false);   // room for a picture's pixels and dpi
     statusHint = mk("ac-st-hint", 0, true);
     window->AddChild(statusBar);
@@ -1785,6 +1788,7 @@ void ArtCreatorWindow::UpdateStatus() {
     statusPos->SetText(buf);
     std::snprintf(buf, sizeof(buf), "%.0f %%", canvas->GetZoom() * 100.0);
     statusZoom->SetText(buf);
+    if (statusPage) statusPage->SetText(TrF("Page {0} of {1}", ActivePageIndex() + 1, std::max(1, PageCount())));
     std::string selText;
     if (selection->Empty()) selText = Tr("Nothing selected");
     else if (selection->Count() == 1) {
@@ -4506,7 +4510,6 @@ void ArtCreatorWindow::ShowPage(int index) {
     UpdateTitle();
     UpdateStatus();
     canvas->Refresh();
-    if (statusHint) statusHint->SetText(TrF("Page {0} of {1}", index + 1, PageCount()));
 }
 
 void ArtCreatorWindow::BuildPageManager() {
@@ -4677,7 +4680,7 @@ void ArtCreatorWindow::CmdPageMove(int direction) {
     RefreshCommandStates();
     UpdateTitle();
     ScrollPageIntoView(to);
-    if (statusHint) statusHint->SetText(TrF("Page {0} of {1}", to + 1, PageCount()));
+    UpdateStatus();
 }
 
 void ArtCreatorWindow::CmdPageStep(int direction) {

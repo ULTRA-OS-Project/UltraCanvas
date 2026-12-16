@@ -7,6 +7,7 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.4.1 - Page Up / Page Down: Previous / Next Page (KeyName names the two keys)
 // Version: 1.4.0 - the Page menu (New, Duplicate, Delete, Rename, Move, Previous / Next Page, About
 //                  Pages) and View > Page Manager
 // Version: 1.3.0 - File > Close Tab (Ctrl+W): a window holds several drawings, one per tab
@@ -132,6 +133,9 @@ namespace {
         if (k >= UCKeys::A && k <= UCKeys::Z) return std::string(1, static_cast<char>(k));
         if (k >= UCKeys::Key0 && k <= UCKeys::Key9)
             return std::string(1, static_cast<char>('0' + (static_cast<int>(k) - static_cast<int>(UCKeys::Key0))));
+        // "Page Up" in a shortcut: the registry compares without spaces.
+        if (k == UCKeys::PageUp || k == UCKeys::NumPadPageUp) return "PageUp";
+        if (k == UCKeys::PageDown || k == UCKeys::NumPadPageDown) return "PageDown";
         return std::string();
     }
 
@@ -314,9 +318,9 @@ void ArtCreatorWindow::RegisterCommands() {
            [this]() { return ActivePageIndex() > 0; });
     action("page.move-down", Tr("Page"), Tr("Move Page Down"), nullptr, "", [this]() { CmdPageMove(1); },
            [this]() { return ActivePageIndex() + 1 < PageCount(); });
-    action("page.previous", Tr("Page"), Tr("Previous Page"), nullptr, "", [this]() { CmdPageStep(-1); },
+    action("page.previous", Tr("Page"), Tr("Previous Page"), nullptr, "Page Up", [this]() { CmdPageStep(-1); },
            [this]() { return ActivePageIndex() > 0; });
-    action("page.next", Tr("Page"), Tr("Next Page"), nullptr, "", [this]() { CmdPageStep(1); },
+    action("page.next", Tr("Page"), Tr("Next Page"), nullptr, "Page Down", [this]() { CmdPageStep(1); },
            [this]() { return ActivePageIndex() + 1 < PageCount(); });
     action("page.help", Tr("Page"), Tr("About Pages..."), nullptr, "", [this]() { CmdPagesHelp(); });
 
