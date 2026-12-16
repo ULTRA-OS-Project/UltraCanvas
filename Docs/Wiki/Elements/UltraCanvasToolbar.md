@@ -89,6 +89,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetItemBadgeDot` | `std::shared_ptr<UltraCanvasBadge> SetItemBadgeDot(const std::string& id, const Color& color)` |  |
 | `ClearItemBadge` | `void ClearItemBadge(const std::string& id)` |  |
 | `SetItemBadgeCorner` | `void SetItemBadgeCorner(BadgeCorner corner, float offsetX = -7.0f, float offsetY = 7.0f)` | Where the badge straddles the item; changes apply to badges set afterwards. Defaults keep an 18 px pill inside a 44 px item. |
+| `SetItemBadgeGrowInward` | `void SetItemBadgeGrowInward(bool on)` | A badge wider than it is tall ("99+", "100", "DEU") is centred on its corner by default, so half of what it gained in width hangs over the item's edge - and is cut off where the bar ends there, as on a bar along the screen's edge. With grow-inward on, every badge of this bar - the ones it has and the ones set later - … |
 | `AddSeparator` | `std::shared_ptr<UltraCanvasSeparator> AddSeparator(const std::string& id = "")` |  |
 | `AddSpacer` | `std::shared_ptr<UltraCanvasSpacer> AddSpacer(int size = 8)` |  |
 | `AddStretch` | `std::shared_ptr<UltraCanvasSpacer> AddStretch(float stretch = 1.0f)` |  |
@@ -118,6 +119,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetItemIndex` | `int GetItemIndex(const std::string& identifier) const` | The position of the item registered under `identifier`, -1 if none. |
 | `GetItemOrder` | `std::vector<std::string> GetItemOrder() const` | The ids of the items in order; an unnamed spacer or separator is "". |
 | `GetItemBadge` | `std::shared_ptr<UltraCanvasBadge> GetItemBadge(const std::string& id)` |  |
+| `GetItemBadgeGrowInward` | `bool GetItemBadgeGrowInward() const` |  |
 | `GetCommandRegistry` | `const UltraCanvasCommandRegistry* GetCommandRegistry() const` |  |
 | `GetOverflowItemIds` | `std::vector<std::string> GetOverflowItemIds() const` | The items taken off the end of the bar, in order: they are hidden from the bar and listed in the chevron button's menu instead. Their ids ("" for an unnamed separator) - empty while everything fits. |
 | `IsItemInOverflowMenu` | `bool IsItemInOverflowMenu(const std::string& identifier) const` |  |
