@@ -491,6 +491,10 @@ user asks for a "distro build" with a pull request. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
 green row is not a build unless it ran for minutes.
+A label the Build does not read - `ci:wasm`, `ci:emulator`, or one that
+does not start with `ci:` - starts a Build run too (GitHub cannot filter by
+label), but that run skips every job, cancels nothing (a concurrency group
+of its own) and never sets "Build result"; the pull request's build goes on.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; x86_64 and the emulator jobs that run it - the demo at two
 densities, MobilePC on a second display - run on `main`, the weekly run and a
