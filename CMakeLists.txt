@@ -484,7 +484,17 @@ if(IOS)
                 "${ULTRACANVAS_IOS_BUILD_NUMBER}"
             VERBATIM)
     endfunction()
+    # ChatCube for iPad (ChatCube.app, iPad only; Apps/ChatCube/ios/README.md)
+    # when asked for: -DBUILD_CHATCUBE=ON against the sysroot's chatcube
+    # feature (scripts/ios-bootstrap-sysroot.sh --with-chatcube: SQLite,
+    # libsodium, Opus, and UltraNet's libraries). It switches on what it is
+    # built on - UltraDatabase, UltraRTC and UltraIM, below - and needs
+    # -DULTRACANVAS_ENABLE_NET=ON. Its providers are linked into the app, as
+    # on Android; Telegram's TDLib and Matrix's end-to-end encryption (a Rust
+    # crate) have no iOS build, and Signal is a program ChatCube would start.
     set(BUILD_CHATCUBE OFF CACHE BOOL "Build the ChatCube messenger")
+    set(ULTRAIM_FETCH_TDLIB OFF CACHE BOOL "Telegram provider: download TDLib's prebuilt libtdjson (the tdjson wheel) at configure time")
+    set(ULTRAIM_MATRIX_E2EE OFF CACHE BOOL "Matrix provider: end-to-end encryption through vodozemac (requires cargo)")
     set(BUILD_ULTRAPRESS OFF CACHE BOOL "Build the UltraPress engine and command line")
     set(BUILD_ULTRASITE OFF CACHE BOOL "Build the UltraSite module")
     set(BUILD_ULTRAWEB_RUNTIME OFF CACHE BOOL "Build the UltraWeb runtime, extension and sample site for browsers")
@@ -535,12 +545,13 @@ if(IOS)
     set(BUILD_ULTRAMSG_CLI OFF CACHE BOOL "Build the ultramsg command-line tool")
     set(ULTRACANVAS_USE_VIDEOFX OFF CACHE BOOL "Build the VideoFX video editing / conversion module")
     set(ULTRACANVAS_USE_VIRTUALFS OFF CACHE BOOL "Build the VirtualFS module and the UltraCanvas bridge to it")
-    set(ULTRACANVAS_ENABLE_DATABASE OFF CACHE BOOL "Build the UltraDatabase data-access library")
+    set(ULTRACANVAS_ENABLE_DATABASE ${BUILD_CHATCUBE} CACHE BOOL "Build the UltraDatabase data-access library")
     set(ULTRACANVAS_ENABLE_ULTRAWIN OFF CACHE BOOL "Build the UltraWin Windows-app compatibility library")
     set(ULTRACANVAS_ENABLE_WASM_HOST OFF CACHE BOOL "Run WebAssembly modules through wasmtime (WasmHost, UltraWeb)")
     set(ULTRACANVAS_ENABLE_ULTRAMESSAGE OFF CACHE BOOL "Build the UltraMessage message-channel library")
-    set(ULTRACANVAS_ENABLE_ULTRARTC OFF CACHE BOOL "Build the UltraRTC real-time communication library")
-    set(ULTRACANVAS_ENABLE_ULTRAIM OFF CACHE BOOL "Build the UltraIM instant-messaging library")
+    # On with ChatCube (BUILD_CHATCUBE above), which is built on them.
+    set(ULTRACANVAS_ENABLE_ULTRARTC ${BUILD_CHATCUBE} CACHE BOOL "Build the UltraRTC real-time communication library")
+    set(ULTRACANVAS_ENABLE_ULTRAIM ${BUILD_CHATCUBE} CACHE BOOL "Build the UltraIM instant-messaging library")
     # OpenSSL, c-ares and curl come with the sysroot's net feature only.
     set(ULTRACANVAS_ENABLE_NET OFF CACHE BOOL "Build the UltraNet networking library")
     # GL surfaces need ANGLE, the sysroot's gl feature (--with-gl).

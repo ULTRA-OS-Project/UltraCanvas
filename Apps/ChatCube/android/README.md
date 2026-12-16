@@ -16,7 +16,7 @@ back key).
 | | Desktop | Android |
 |---|---|---|
 | Entry point | `main()` | `ultracanvas_app_main()`, called by `android_main()` |
-| Networks | modules in `Plugins/UltraIM`, loaded on demand | linked into the library, registered at start (`ChatCubeAndroidProviders.cpp`) |
+| Networks | modules in `Plugins/UltraIM`, loaded on demand | linked into the library, registered at start (`../linked/ChatCubeLinkedProviders.cpp`, shared with iOS) |
 | Telegram, Signal | yes | no: TDLib and signal-cli do not run there; their buttons are hidden |
 | Matrix end-to-end encryption | yes, with cargo | no: vodozemac has no Android cross-build yet (`ULTRAIM_MATRIX_E2EE` is off); encrypted rooms say they cannot be read |
 | Video calls | VP8 through FFmpeg | sound only: FFmpeg is not in the Android sysroot |
@@ -61,8 +61,8 @@ pull request that touches `Apps/ChatCube/` or the Android build, and uploads
   the network, microphone and camera permissions.
 - `assets.txt` - what goes into the APK's `assets/` (fonts, icons, the logo,
   the translations), unpacked to `$HOME/share` at the first start.
-- `ChatCubeAndroidProviders.h/.cpp` - the providers linked in, registered
-  with UltraIM.
+- `../linked/ChatCubeLinkedProviders.h/.cpp` - the providers linked in,
+  registered with UltraIM (shared with iOS, `../ios/README.md`).
 
 ## Known gaps
 

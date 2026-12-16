@@ -87,10 +87,13 @@ hand, not on pull requests.
 On the run's page (Actions, *iOS build*, the run, *Artifacts*). GitHub wraps
 each artifact in a zip of its own, so a downloaded artifact is unzipped once
 for the files below, and a `.zip` among them once more for the `.app`.
-Each holds two apps, DemoApp (`UltraCanvasDemo`) and UltraFiler
-(`UltraFiler`): the names below are DemoApp's, and UltraFiler's are the same
-with `UltraFiler` in front (`UltraFiler-simulator-arm64.zip`,
-`UltraFiler-development.ipa`, bundle identifier `org.ultraos.UltraFiler`).
+Each holds three apps: DemoApp (`UltraCanvasDemo`), UltraFiler
+(`UltraFiler`) and ChatCube (`ChatCube`). The names below are DemoApp's. The
+other two apps' files are named the same way with their own name in front, and
+their bundle identifiers end in their name (`UltraFiler-simulator-arm64.zip`,
+`UltraFiler-development.ipa`, `org.ultraos.UltraFiler`; `ChatCube-development.ipa`,
+`org.ultraos.ChatCube`). ChatCube is for iPad only (it has no phone layout
+yet): `Apps/ChatCube/ios/README.md`.
 
 | Artifact | Holds | For |
 |---|---|---|
@@ -271,6 +274,8 @@ prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net --with-gl simulator | tail 
 ANGLE, for GL surfaces (a cold build of it takes an hour or more). Without
 them, leave `-DULTRACANVAS_ENABLE_NET=ON` and `-DULTRACANVAS_ENABLE_GL=ON` out
 of the configure below: both are off on iOS unless asked for.
+`--with-chatcube` adds SQLite, libsodium and Opus to `--with-net`'s set, for
+ChatCube (configure with `-DBUILD_CHATCUBE=ON`; `Apps/ChatCube/ios/README.md`).
 
 ```bash
 PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake -G Ninja -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH="$prefix;$(xcrun --sdk iphonesimulator --show-sdk-path)" -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DPKG_CONFIG_ARGN=--static -DULTRACANVAS_ENABLE_NET=ON -DULTRACANVAS_ENABLE_GL=ON -DCMAKE_BUILD_TYPE=Release
@@ -325,7 +330,9 @@ is added with *+ Drive > Folder from the Files app...* (the document
 picker); it is listed under the tree's *Files app* section and comes back
 at every start (`UltraCanvasFolderAccess`, a security-scoped bookmark). Open prompt and
 Share by e-mail say that an iOS app cannot start another program, and the
-RAM disc is not offered.
+RAM disc is not offered. With `-DBUILD_CHATCUBE=ON`, ChatCube is
+`ChatCube.app` (`--target ChatCube`), iPad only, with its networks linked in
+(`Apps/ChatCube/ios/README.md`).
 
 ## A device
 

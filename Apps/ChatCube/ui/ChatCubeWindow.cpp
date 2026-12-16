@@ -4991,6 +4991,8 @@ std::string SendFailureHint(const std::string& reason) {
 const char* OperatingSystemName() {
 #if defined(__ANDROID__)
     return "Android";
+#elif defined(ULTRACANVAS_IOS)
+    return "iOS";
 #elif defined(_WIN32)
     return "Windows";
 #elif defined(__APPLE__)

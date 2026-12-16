@@ -4,6 +4,7 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.13 - iPadOS: ChatCube.app, iPad only, with the providers linked in (linked/, as on Android)
 # Version: 0.1.12 - ChatCubeAlerts.cpp: the chime and the desktop notification of a new message; UltraMessage
 #                   (the bus the notification goes on) where there is one
 # Version: 0.1.11 - rlottie built from UltraCanvas/third_party/rlottie where the system has none (Windows, macOS)
@@ -47,23 +48,56 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeWindow.cpp
 )
 
+# Where no module can be loaded at run time - an APK has no folder to load
+# from, iOS loads no code at all - the providers are linked into the app and
+# registered with UltraIM at start (linked/ChatCubeLinkedProviders.cpp); a
+# module would also carry a second copy of the static core. Elsewhere this is
+# OFF and they are modules in Plugins/UltraIM, loaded on demand; ON there
+# builds the mobile arrangement on the desktop, to try it. Telegram (TDLib)
+# and Signal (signal-cli, a Java program ChatCube starts) are never linked:
+# they run on neither phone system, and their buttons are hidden.
+if(ANDROID OR IOS)
+    set(_cc_link_default ON)
+else()
+    set(_cc_link_default OFF)
+endif()
+option(CHATCUBE_LINK_PROVIDERS "Link the UltraIM providers into ChatCube instead of loading them as modules"
+       ${_cc_link_default})
+unset(_cc_link_default)
+
 if(ANDROID)
     # On Android the app is a shared library, libChatCube.so, which the
     # activity loads by the manifest's android.app.lib_name
     # (android/AndroidManifest.xml); main.cpp's body is then
     # ultracanvas_app_main(), called by the framework's android_main(), as
-    # the demo's is. Nothing is dlopen'ed from outside an APK, and a provider
-    # module would carry a second copy of the static core besides: the
-    # providers are linked into the library instead and registered with
-    # UltraIM at start (android/ChatCubeAndroidProviders.cpp). Telegram
-    # (TDLib) and Signal (signal-cli, a Java program ChatCube starts) cannot
-    # run on Android and are left out; their buttons are hidden.
-    add_library(ChatCube SHARED ${CHATCUBE_SOURCES} android/ChatCubeAndroidProviders.cpp)
-    # android/ for the providers' registration; the framework's Android
-    # folder for UltraCanvasAndroidPermissions.h (the microphone and camera
-    # prompts), which the core does not publish among its headers.
-    target_include_directories(ChatCube PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/android
-                                                ${CMAKE_SOURCE_DIR}/UltraCanvas/OS/Android)
+    # the demo's is.
+    add_library(ChatCube SHARED ${CHATCUBE_SOURCES})
+    # The framework's Android folder for UltraCanvasAndroidPermissions.h (the
+    # microphone and camera prompts), which the core does not publish among
+    # its headers.
+    target_include_directories(ChatCube PRIVATE ${CMAKE_SOURCE_DIR}/UltraCanvas/OS/Android)
+elseif(IOS)
+    # ChatCube.app, as UltraCanvasDemo.app and UltraFiler.app: main() is the
+    # framework's (OS/iOS/UltraCanvasiOSMain.mm), which calls main.cpp's body
+    # as ultracanvas_app_main() once UIKit has launched. iPad only for now
+    # (UIDeviceFamily, below): ChatCube has no phone layout yet. The system
+    # keeps one copy of it: no single-instance lock.
+    add_executable(ChatCube MACOSX_BUNDLE ${CHATCUBE_SOURCES})
+else()
+    add_executable(ChatCube ${CHATCUBE_SOURCES})
+    # One copy per user (UltraCanvasSingleInstance.h).
+    ultracanvas_single_instance(ChatCube)
+    if(NOT CHATCUBE_LINK_PROVIDERS)
+        # The provider modules resolve the core's symbols from the program.
+        set_target_properties(ChatCube PROPERTIES ENABLE_EXPORTS ON)
+    endif()
+endif()
+
+set(_cc_linked_providers "")
+if(CHATCUBE_LINK_PROVIDERS)
+    target_sources(ChatCube PRIVATE linked/ChatCubeLinkedProviders.cpp)
+    target_include_directories(ChatCube PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/linked)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_LINKED_PROVIDERS=1)
     foreach(_cc_provider Direct Matrix Mastodon Mattermost Zulip Xmpp Irc)
         if(TARGET UltraIM${_cc_provider}Core)
             target_link_libraries(ChatCube PRIVATE UltraIM${_cc_provider}Core)
@@ -73,16 +107,18 @@ if(ANDROID)
         endif()
     endforeach()
     if(NOT TARGET UltraIMDirectCore)
-        message(WARNING "ChatCube for Android without ChatCube Direct: UltraDatabase (SQLite) and UltraVault are "
-                        "needed - build the sysroot with --with-chatcube and configure with "
+        if(IOS)
+            set(_cc_sysroot_hint "build the sysroot with scripts/ios-bootstrap-sysroot.sh --with-chatcube")
+        elseif(ANDROID)
+            set(_cc_sysroot_hint "build the sysroot with scripts/android-bootstrap-sysroot.sh --with-chatcube")
+        else()
+            set(_cc_sysroot_hint "install SQLite, libsodium and Opus")
+        endif()
+        message(WARNING "ChatCube with its providers linked in, but without ChatCube Direct: UltraDatabase (SQLite), "
+                        "UltraRTC and UltraVault are needed - ${_cc_sysroot_hint} and configure with "
                         "-DULTRACANVAS_ENABLE_DATABASE=ON")
+        unset(_cc_sysroot_hint)
     endif()
-else()
-    add_executable(ChatCube ${CHATCUBE_SOURCES})
-    # One copy per user (UltraCanvasSingleInstance.h). An Android activity is
-    # one already.
-    ultracanvas_single_instance(ChatCube)
-    set_target_properties(ChatCube PROPERTIES ENABLE_EXPORTS ON)
 endif()
 
 target_include_directories(ChatCube PRIVATE
@@ -141,8 +177,8 @@ find_package(Threads REQUIRED)
 target_link_libraries(ChatCube PRIVATE Threads::Threads)
 target_compile_features(ChatCube PRIVATE cxx_std_20)
 # The providers ChatCube talks through are modules: build them with the app
-# (on Android they are linked in, above).
-if(TARGET UltraIMDirectPlugin AND NOT ANDROID)
+# (on Android and iOS they are linked in, above).
+if(TARGET UltraIMDirectPlugin AND NOT CHATCUBE_LINK_PROVIDERS)
     add_dependencies(ChatCube UltraIMDirectPlugin)
     if(TARGET UltraIMMatrixPlugin)
         add_dependencies(ChatCube UltraIMMatrixPlugin)
@@ -194,17 +230,69 @@ if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
             DESTINATION share/icons/hicolor/scalable/apps)
 endif()
 
+# ===== ChatCube.app for iPad (Apps/ChatCube/ios/README.md) =====
+# The bundle the way UltraFiler's is made (the root CMakeLists.txt): the
+# shared Info.plist (the microphone and camera usage strings, all four
+# orientations on an iPad), narrowed to the iPad, the bundle identifier under ULTRACANVAS_IOS_BUNDLE_PREFIX, the
+# privacy manifest, the keys App Store Connect checks, the home screen icon,
+# and share/ with what ChatCube opens by path (the list Android's
+# android/assets.txt gives; GetResourcesDir() is the bundle's share/). The
+# identity, the chats and the settings are in the app's container.
+if(IOS)
+    set_target_properties(ChatCube PROPERTIES
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/UltraCanvas/OS/iOS/packaging/Info.plist.in"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${ULTRACANVAS_IOS_BUNDLE_PREFIX}.ChatCube"
+        MACOSX_BUNDLE_BUNDLE_NAME "ChatCube"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${CHATCUBE_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${CHATCUBE_VERSION}"
+        XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO")
+    ultracanvas_ios_privacy_manifest(ChatCube)
+    ultracanvas_ios_bundle_keys(ChatCube)
+    ultracanvas_ios_app_icon(ChatCube "${CMAKE_SOURCE_DIR}/media/appicon/ChatCube.png")
+    # iPad only (device family 2): ChatCube has no phone layout yet, so the
+    # App Store and a device install offer it to no iPhone. The shared
+    # Info.plist says iPhone and iPad (1 and 2) for the demo and UltraFiler.
+    add_custom_command(TARGET ChatCube POST_BUILD
+        COMMAND plutil -replace UIDeviceFamily -json "[2]"
+            "$<TARGET_BUNDLE_DIR:ChatCube>/Info.plist"
+        VERBATIM)
+    # ChatCube Direct reaches the other person straight over the local
+    # network when both are on it (ICE host candidates): iOS asks first, with
+    # this sentence.
+    add_custom_command(TARGET ChatCube POST_BUILD
+        COMMAND plutil -replace NSLocalNetworkUsageDescription -string
+            "ChatCube connects straight to the people you chat with when they are on the same network."
+            "$<TARGET_BUNDLE_DIR:ChatCube>/Info.plist"
+        VERBATIM)
+    foreach(_cc_dir IN ITEMS media/fonts media/icons media/appicon media/locale)
+        if(EXISTS "${CMAKE_SOURCE_DIR}/${_cc_dir}")
+            add_custom_command(TARGET ChatCube POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_directory
+                    "${CMAKE_SOURCE_DIR}/${_cc_dir}"
+                    "$<TARGET_BUNDLE_DIR:ChatCube>/share/${_cc_dir}"
+                VERBATIM)
+        endif()
+    endforeach()
+    unset(_cc_dir)
+endif()
+
+string(REPLACE ";" ", " _cc_linked_text "${_cc_linked_providers}")
 if(ANDROID)
-    string(REPLACE ";" ", " _cc_linked_text "${_cc_linked_providers}")
     message(STATUS "  [✓] ChatCube - ENABLED (Android library libChatCube.so; providers linked in: ${_cc_linked_text})")
+elseif(IOS)
+    message(STATUS "  [✓] ChatCube - ENABLED (ChatCube.app for iPad; providers linked in: ${_cc_linked_text})")
+elseif(CHATCUBE_LINK_PROVIDERS)
+    message(STATUS "  [✓] ChatCube - ENABLED (target: ChatCube; providers linked in: ${_cc_linked_text})")
 else()
     message(STATUS "  [✓] ChatCube - ENABLED (target: ChatCube)")
 endif()
+unset(_cc_linked_text)
 message(STATUS "      Version ${CHATCUBE_VERSION} (Docs/ChatCube/CHANGELOG.md)")
 
 # chatcube-peer: a second ChatCube Direct identity on the command line, for
 # trying the app and the relay without a second person (peer/main.cpp).
-if(TARGET UltraIMDirectCore AND NOT ANDROID)
+# Not on a phone or a tablet, which run no command-line program.
+if(TARGET UltraIMDirectCore AND NOT ANDROID AND NOT IOS)
     add_executable(chatcube-peer peer/main.cpp)
     target_compile_features(chatcube-peer PRIVATE cxx_std_20)
     target_link_libraries(chatcube-peer PRIVATE UltraIMDirectCore)
