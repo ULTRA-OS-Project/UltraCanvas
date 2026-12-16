@@ -2,6 +2,8 @@
 // The built-in SQLite driver: opens file / in-memory databases and executes
 // parameterized statements on top of libsqlite3. Registered automatically the
 // first time the manager resolves a driver.
+// Version: 0.5.0 - a Cancel ends a wait for another connection's lock too, answering Cancelled
+//                  (sqlite3_interrupt reaches only a statement that runs)
 // Version: 0.4.0 - a connection with an encryptionKey opens through the encrypting VFS
 // Version: 0.3.2 - a statement that changes no rows reports none, not the last INSERT's
 // Version: 0.3.0
@@ -12,6 +14,7 @@
 
 #include <sqlite3.h>
 
+#include <atomic>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -24,6 +27,15 @@ namespace {
 using namespace ultradb_internal;
 
 const char* kDriverId = "sqlite";
+
+// How long a statement waits for another connection's lock before it
+// answers Busy - SQLite's busy timeout, kept by the connection's own handler.
+constexpr int kBusyTimeoutMs = 5000;
+
+// The cancel flag of the connection whose call runs on this thread
+// (SqliteConnection::CallScope): a lock wait a Cancel ended answers
+// Cancelled, not Busy.
+thread_local const std::atomic<bool>* tCallCancelled = nullptr;
 
 UltraDbResultCode MapSqliteError(int rc) {
     switch (rc & 0xFF) {
@@ -45,6 +57,9 @@ UltraDbResultCode MapSqliteError(int rc) {
 }
 
 UltraDbResult SqliteError(sqlite3* db, int rc, const std::string& context) {
+    if ((rc & 0xFF) == SQLITE_BUSY && tCallCancelled && tCallCancelled->load())
+        return UltraDbResult::Error(UltraDbResultCode::Cancelled,
+                                    context + ": cancelled while waiting for another connection's lock", kDriverId);
     std::string msg = context;
     if (db) {
         const char* em = sqlite3_errmsg(db);
@@ -228,14 +243,19 @@ private:
 
 class SqliteConnection : public IUltraDbConnection {
 public:
-    explicit SqliteConnection(sqlite3* db) : db_(db) {}
-    ~SqliteConnection() override { if (db_) sqlite3_close_v2(db_); }
+    // The busy timeout becomes the connection's own wait, which a Cancel ends.
+    explicit SqliteConnection(sqlite3* db) : db_(db) { sqlite3_busy_handler(db_, &SqliteConnection::WaitForLock, this); }
+    ~SqliteConnection() override {
+        if (!db_) return;
+        sqlite3_busy_handler(db_, nullptr, nullptr);   // it points at this object
+        sqlite3_close_v2(db_);
+    }
 
     std::string DriverName() const override { return kDriverId; }
 
     std::unique_ptr<IUltraDbStatement> Prepare(const std::string& sql,
                                                UltraDbResult& error) override {
-        std::lock_guard<std::mutex> lk(mtx_);
+        CallScope call(*this);
         sqlite3_stmt* stmt = nullptr;
         int rc = sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr);
         if (rc != SQLITE_OK || !stmt) {
@@ -253,7 +273,7 @@ public:
 
     UltraDbResult ExecuteDirect(const std::string& sql, const UltraDbParams& params,
                                 UltraDbResultSet& out) override {
-        std::lock_guard<std::mutex> lk(mtx_);
+        CallScope call(*this);
         out.Clear();
 
         // With parameters, exactly one statement is expected.
@@ -314,7 +334,7 @@ public:
     // ExecuteDirect's batch, keeping every result instead of the last.
     UltraDbResult ExecuteBatch(const std::string& sql,
                                std::vector<UltraDbStatementResult>& out) override {
-        std::lock_guard<std::mutex> lk(mtx_);
+        CallScope call(*this);
         out.clear();
         const char* tail = sql.c_str();
         while (tail && *tail) {
@@ -347,8 +367,11 @@ public:
 
     // sqlite3_interrupt is the one SQLite call made for exactly this: safe
     // from another thread, and it does not take the connection's lock - which
-    // the running statement holds.
+    // the running statement holds. It stops a statement that runs, not one
+    // waiting for another connection's lock: the flag ends that wait
+    // (WaitForLock). Both reach the call under way, not the next one.
     UltraDbResult Cancel() override {
+        cancelled_.store(true);
         sqlite3_interrupt(db_);
         return UltraDbResult::Ok();
     }
@@ -356,7 +379,7 @@ public:
     std::unique_ptr<IUltraDbCursor> OpenCursor(const std::string& sql,
                                                const UltraDbParams& params,
                                                UltraDbResult& error) override {
-        std::lock_guard<std::mutex> lk(mtx_);
+        CallScope call(*this);
         sqlite3_stmt* stmt = nullptr;
         const char* tail = nullptr;
         int rc = sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, &tail);
@@ -385,7 +408,7 @@ public:
     // Called by SqliteCursor; takes the connection mutex for one page.
     UltraDbResult FetchCursor(sqlite3_stmt* stmt, bool& done, size_t maxRows,
                               UltraDbResultSet& out, bool& exhausted) {
-        std::lock_guard<std::mutex> lk(mtx_);
+        CallScope call(*this);
         out.Clear();
         SetColumns(stmt, out);
         exhausted = done;
@@ -400,14 +423,14 @@ public:
     }
 
     void FinalizeCursor(sqlite3_stmt* stmt) {
-        std::lock_guard<std::mutex> lk(mtx_);
+        CallScope call(*this);
         sqlite3_finalize(stmt);
     }
 
     // Called by SqliteStatement::Execute under the connection mutex.
     UltraDbResult ExecuteStatement(sqlite3_stmt* stmt, const UltraDbParams& params,
                                    UltraDbResultSet& out) {
-        std::lock_guard<std::mutex> lk(mtx_);
+        CallScope call(*this);
         sqlite3_reset(stmt);
         sqlite3_clear_bindings(stmt);
         UltraDbResult bindRes = BindParams(db_, stmt, params);
@@ -416,8 +439,47 @@ public:
     }
 
 private:
-    sqlite3*   db_;
-    std::mutex mtx_;
+    // One call on the connection: its mutex, a cancel from before it
+    // forgotten - as sqlite3_interrupt forgets one made while nothing runs -
+    // and the flag SqliteError reads on this thread while it lasts.
+    class CallScope {
+    public:
+        explicit CallScope(SqliteConnection& connection) : lock_(connection.mtx_), previous_(tCallCancelled) {
+            connection.cancelled_.store(false);
+            tCallCancelled = &connection.cancelled_;
+        }
+        ~CallScope() { tCallCancelled = previous_; }
+        CallScope(const CallScope&) = delete;
+        CallScope& operator=(const CallScope&) = delete;
+
+    private:
+        std::lock_guard<std::mutex> lock_;
+        const std::atomic<bool>*    previous_;
+    };
+
+    // SQLite's busy handler: the waits sqlite3_busy_timeout makes - short at
+    // first, then 100 ms at a time, kBusyTimeoutMs in all - unless a Cancel
+    // comes, which ends the wait within one of them. 0: give up (Busy).
+    static int WaitForLock(void* self, int count) {
+        static const int kDelays[] = {1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50, 100};
+        static const int kTotals[] = {0, 1, 3, 8, 18, 33, 53, 78, 103, 128, 178, 228};
+        constexpr int kSteps = static_cast<int>(sizeof(kDelays) / sizeof(kDelays[0]));
+        const auto* connection = static_cast<const SqliteConnection*>(self);
+        if (connection->cancelled_.load()) return 0;
+        int delay = count < kSteps ? kDelays[count] : kDelays[kSteps - 1];
+        const int waited = count < kSteps ? kTotals[count]
+                                          : kTotals[kSteps - 1] + (count - (kSteps - 1)) * kDelays[kSteps - 1];
+        if (waited + delay > kBusyTimeoutMs) {
+            delay = kBusyTimeoutMs - waited;
+            if (delay <= 0) return 0;
+        }
+        sqlite3_sleep(delay);
+        return connection->cancelled_.load() ? 0 : 1;
+    }
+
+    sqlite3*          db_;
+    std::mutex        mtx_;
+    std::atomic<bool> cancelled_{false};   // a Cancel during the call under way
 };
 
 SqliteCursor::~SqliteCursor() {
@@ -485,7 +547,7 @@ public:
             if (db) sqlite3_close_v2(db);
             return nullptr;
         }
-        sqlite3_busy_timeout(db, 5000);
+        sqlite3_busy_timeout(db, kBusyTimeoutMs);   // until the connection's own wait replaces it
         if (encrypted) {
             if (UltraDbResult configured = SqliteCipherConfigure(db, isNew && !config.readOnly); !configured) {
                 sqlite3_close_v2(db);

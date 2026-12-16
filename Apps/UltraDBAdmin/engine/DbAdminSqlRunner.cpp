@@ -1,7 +1,10 @@
 // Apps/UltraDBAdmin/engine/DbAdminSqlRunner.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminSqlRunner.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <chrono>
 #include <utility>
@@ -48,7 +51,7 @@ bool SqlRunner::Start(const std::string& script, std::function<void(const RunOut
                 UltraDb_Exec(connection_, "ROLLBACK");
                 outcome.rolledBack = true;
                 if (outcome.result) {
-                    outcome.result = UltraDbResult::Error(UltraDbResultCode::Cancelled, "stopped");
+                    outcome.result = UltraDbResult::Error(UltraDbResultCode::Cancelled, UltraCanvas::Tr("stopped"));
                 }
             }
         } else {

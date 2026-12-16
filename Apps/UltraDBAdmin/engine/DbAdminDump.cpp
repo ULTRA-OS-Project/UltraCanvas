@@ -1,4 +1,6 @@
 // Apps/UltraDBAdmin/engine/DbAdminDump.cpp
+// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN); the file itself stays English;
+//                  a rename that fails says why (its reason was read after the clean-up overwrote it)
 // Version: 0.3.0 - SQL Server: refused (Export or BACKUP DATABASE instead)
 // Version: 0.2.0 - MySQL / MariaDB: SHOW CREATE TABLE, rows, triggers between DELIMITER lines, views
 // Version: 0.1.0
@@ -12,10 +14,16 @@
 
 #include "UltraCanvasPathUtf8.h"
 
+#include <UltraLocalisation/UltraLocalisation.h>
+
 #include <cstdio>
 #include <filesystem>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+
 namespace {
 
 std::string Lower(std::string text) {
@@ -41,6 +49,11 @@ std::string WithoutTrailingSemicolon(std::string sql) {
     return sql;
 }
 
+// The file's own name, as the messages about it say it.
+std::string FileName(const std::string& path) {
+    return UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(path).filename());
+}
+
 // A file written beside its name and moved there when complete - as
 // ExportWriter writes - so a dump that fails or is stopped leaves the file
 // that was there.
@@ -61,19 +74,22 @@ public:
     bool Put(const std::string& text) {
         return text.empty() || std::fwrite(text.data(), 1, text.size(), file_) == text.size();
     }
+    // `error`: the whole message, the file named in it.
     bool Finish(std::string& error) {
         const bool closed = std::fclose(file_) == 0;
         file_ = nullptr;
         std::error_code ec;
         if (!closed) {
             std::filesystem::remove(UltraCanvas::PathFromUtf8(partial_), ec);
-            error = "the file could not be completed";
+            error = TrF("{0}: the file could not be completed", FileName(path_));
             return false;
         }
         std::filesystem::rename(UltraCanvas::PathFromUtf8(partial_), UltraCanvas::PathFromUtf8(path_), ec);
         if (ec) {
+            // The rename's reason, before the clean-up's own error code takes its place.
+            const std::string why = ec.message();
             std::filesystem::remove(UltraCanvas::PathFromUtf8(partial_), ec);
-            error = "it could not be put in place: " + ec.message();
+            error = TrF("{0}: it could not be put in place: {1}", FileName(path_), why);
             return false;
         }
         return true;
@@ -84,13 +100,17 @@ private:
     std::FILE* file_ = nullptr;
 };
 
-UltraDbResult FileError(const std::string& path, const std::string& error) {
-    return UltraDbResult::Error(UltraDbResultCode::Internal,
-                                UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(path).filename()) + ": " + error);
+// `message`: the whole sentence, the file named in it.
+UltraDbResult FileError(const std::string& message) {
+    return UltraDbResult::Error(UltraDbResultCode::Internal, message);
+}
+
+UltraDbResult WriteFailed(const std::string& path) {
+    return FileError(TrF("{0}: the file could not be written (is the disk full?)", FileName(path)));
 }
 
 UltraDbResult Cancelled() {
-    return UltraDbResult::Error(UltraDbResultCode::Cancelled, "the dump was stopped; no file was written");
+    return UltraDbResult::Error(UltraDbResultCode::Cancelled, Tr("the dump was stopped; no file was written"));
 }
 
 // One table's rows as INSERT statements, a cursor page at a time.
@@ -127,7 +147,7 @@ UltraDbResult WriteRows(const std::string& connection, SqlEngine engine, const R
             for (size_t i = 0; i < row.Size(); ++i) text += (i == 0 ? "" : ", ") + SqlLiteral(row[i], engine);
             text += ");\n";
         }
-        if (!file.Put(text)) { result = FileError(path, "the file could not be written (is the disk full?)"); break; }
+        if (!file.Put(text)) { result = WriteFailed(path); break; }
         rows += page.Size();
         if (progress) progress(label, rows);
     }
@@ -187,7 +207,7 @@ UltraDbResult DumpSqlite(const std::string& connection, const std::string& schem
             for (const auto& [name, sql] : source.indexes) after += sql + ";\n";
             for (const auto& trigger : source.triggers) after += trigger + ";\n";
         }
-        if (!file.Put(text)) return FileError(path, "the file could not be written (is the disk full?)");
+        if (!file.Put(text)) return WriteFailed(path);
         text.clear();
         ++tables;
         if (options.data) {
@@ -215,7 +235,7 @@ UltraDbResult DumpSqlite(const std::string& connection, const std::string& schem
         }
     }
     text += after + "COMMIT;\n";
-    if (!file.Put(text)) return FileError(path, "the file could not be written (is the disk full?)");
+    if (!file.Put(text)) return WriteFailed(path);
     return UltraDbResult::Ok();
 }
 
@@ -287,7 +307,7 @@ UltraDbResult DumpPostgres(const std::string& connection, const std::string& sch
             for (const auto& comment : table.ddl.comments) after += comment + ";\n";
             for (const auto& constraint : table.ddl.foreignKeys) foreignKeys += constraint + ";\n";
         }
-        if (!file.Put(text)) return FileError(path, "the file could not be written (is the disk full?)");
+        if (!file.Put(text)) return WriteFailed(path);
         text.clear();
         ++tables;
         if (!options.data) continue;
@@ -309,7 +329,7 @@ UltraDbResult DumpPostgres(const std::string& connection, const std::string& sch
         text += "-- Not written (sequences of their own, foreign tables): " + names + "\n";
     }
     text += after + foreignKeys + views + "COMMIT;\n";
-    if (!file.Put(text)) return FileError(path, "the file could not be written (is the disk full?)");
+    if (!file.Put(text)) return WriteFailed(path);
     return UltraDbResult::Ok();
 }
 
@@ -323,8 +343,8 @@ UltraDbResult ShowCreate(const std::string& connection, const std::string& what,
     const UltraDbResult result = UltraDb_Query(connection, "SHOW CREATE " + what + " " + target, {}, rows);
     if (!result) return result;
     if (rows.Size() != 1 || rows.Row(0)[column].IsNull())
-        return UltraDbResult::Error(UltraDbResultCode::QueryFailed, "SHOW CREATE " + what + " " + target +
-                                                                         " gave no definition (is it this user's?)");
+        return UltraDbResult::Error(UltraDbResultCode::QueryFailed,
+                                    TrF("SHOW CREATE {0} {1} gave no definition (is it this user's?)", what, target));
     out = WithoutDefiner(rows.Row(0)[column].AsString());
     return UltraDbResult::Ok();
 }
@@ -381,7 +401,7 @@ UltraDbResult DumpMysql(const std::string& connection, const std::string& schema
                 triggers += "DELIMITER ;;\n" + WithoutTrailingSemicolon(trigger.definition) + ";;\nDELIMITER ;\n";
             }
         }
-        if (!file.Put(text)) return FileError(path, "the file could not be written (is the disk full?)");
+        if (!file.Put(text)) return WriteFailed(path);
         text.clear();
         ++tables;
         if (!options.data) continue;
@@ -397,7 +417,7 @@ UltraDbResult DumpMysql(const std::string& connection, const std::string& schema
     // Views last, once every table they read is there; one view reading
     // another loads when its name comes later.
     text += triggers + viewDrops + views + "SET FOREIGN_KEY_CHECKS = 1;\n";
-    if (!file.Put(text)) return FileError(path, "the file could not be written (is the disk full?)");
+    if (!file.Put(text)) return WriteFailed(path);
     return UltraDbResult::Ok();
 }
 
@@ -520,16 +540,16 @@ UltraDbResult DumpSchema(const std::string& connection, SqlEngine engine, const 
     tables = 0;
     rows = 0;
     if (!options.structure && !options.data)
-        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, "a dump of neither structure nor rows is empty");
+        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument, Tr("a dump of neither structure nor rows is empty"));
     std::vector<UltraDbObjectSummary> objects;
     UltraDbResult result = UltraDb_ListObjects(connection, schema, objects);
     if (!result) return result;
     if (engine == SqlEngine::SqlServer)
         return UltraDbResult::Error(UltraDbResultCode::Unsupported,
-                                    "A dump of a SQL Server schema is not written here: use Export on each table, or "
-                                    "SQL Server's own backup (BACKUP DATABASE) or sqlpackage.");
+                                    Tr("A dump of a SQL Server schema is not written here: use Export on each table, or "
+                                       "SQL Server's own backup (BACKUP DATABASE) or sqlpackage."));
     PartFile file;
-    if (!file.Open(path)) return FileError(path, "it cannot be written there");
+    if (!file.Open(path)) return FileError(TrF("{0}: it cannot be written there", FileName(path)));
     result = engine == SqlEngine::Sqlite
                  ? DumpSqlite(connection, schema, objects, options, file, path, tables, rows, cancel, progress)
              : engine == SqlEngine::MySql
@@ -537,7 +557,7 @@ UltraDbResult DumpSchema(const std::string& connection, SqlEngine engine, const 
                  : DumpPostgres(connection, schema, objects, options, file, path, tables, rows, cancel, progress);
     if (!result) return result;            // the part file goes with `file`
     std::string error;
-    if (!file.Finish(error)) return FileError(path, error);
+    if (!file.Finish(error)) return FileError(error);
     return UltraDbResult::Ok();
 }
 

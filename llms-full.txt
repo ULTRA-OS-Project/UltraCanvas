@@ -2580,7 +2580,12 @@ extended or replaced without changing callers.
 **Available Functions (Core, Tier 1):**
 - `UltraDb_RegisterConnection`, `UltraDb_CloseConnection`,
   `UltraDb_GetConnectionInfo`
-- `UltraDb_Query`, `UltraDb_Exec`, `UltraDb_QueryAsync`
+- `UltraDb_Query`, `UltraDb_Exec`
+- `UltraDb_QueryAsync`, `UltraDb_RunAsync`, `UltraDb_CancelAsync`,
+  `UltraDb_WaitAsync` (a query - or any work, `RunAsync` - run on
+  UltraDatabase's worker pool, its result handed to a callback there; a
+  connection's calls in the order started); `UltraDb_DocFindAsync`,
+  `UltraDb_DocAggregateAsync`, `UltraDb_DocCountAsync` (MongoDB's reads)
 - `UltraDb_Prepare`, `UltraDb_ExecPrepared`, `UltraDb_Finalize`
 - `UltraDb_Begin`, `UltraDb_ExecInTx`, `UltraDb_Commit`, `UltraDb_Rollback`
 - `UltraDb_OpenCursor`, `UltraDb_FetchRows`, `UltraDb_CloseCursor` (page at
@@ -2607,7 +2612,8 @@ extended or replaced without changing callers.
   each, within its limits and a statement time-out, every statement audited; `UltraDb_UseUltraNetRelay()` in
   `UltraDatabaseRelayUltraNet.h` is a transport over UltraNet's WebSocket -
   how UltraDBAdmin's browser build reaches its databases)
-- `UltraDb_DocInsert`, `UltraDb_DocInsertMany`, `UltraDb_DocFind`,
+- `UltraDb_DocInsert`, `UltraDb_DocInsertMany`, `UltraDb_DocInsertBatch`
+  (different documents in one call, each one refused reported), `UltraDb_DocFind`,
   `UltraDb_DocCount`, `UltraDb_DocUpdate`, `UltraDb_DocDelete`,
   `UltraDb_DocAggregate`, `UltraDb_DocCommand`, `UltraDb_DocListCollections`,
   `UltraDb_DocDropCollection`, `UltraDb_DocCreateIndex`,
@@ -113269,7 +113275,7 @@ the app code hard-codes.
 > statements, transactions and versioned migrations are built and tested —
 > `UltraCanvas/{include,core}/UltraDatabase/`, library target `UltraDatabase`
 > (`libultradatabase.a`), test suite `Tests/UltraDatabase`
-> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 129 tests, the PostgreSQL, MySQL,
+> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 143 tests, the PostgreSQL, MySQL,
 > SQL Server and MongoDB ones against a live server where one is configured). The **PostgreSQL**
 > driver (`UltraDatabasePostgresDriver.cpp`, over libpq) is built whenever
 > libpq is found at configure time; it takes `?` placeholders, verifies TLS by
@@ -113287,8 +113293,9 @@ the app code hard-codes.
 > **MongoDB** driver (`UltraDatabaseMongoDriver.cpp`, over the MongoDB C
 > driver) is built whenever libmongoc is found; MongoDB is a document store,
 > used through the document calls of `UltraDatabaseDocument.h`. CI tests both
-> against a real server. Async queries and pooling described below are still
-> the Stage 2/3 plan.
+> against a real server. Asynchronous queries (`UltraDb_QueryAsync`) run on
+> a worker pool of the module's own; connection pooling described below is
+> still the Stage 2/3 plan.
 
 ---
 
@@ -113427,8 +113434,10 @@ App / Module (UltraMail, ULTRA Store, UltraAI, ...)
   transactions, streaming cursors and async queries. Zero is invalid.
 - `UltraDbResult` for every blocking operation — explicit error code,
   message, driver, SQLSTATE, affected-row count, timing.
-- Sync **and** (planned) async variants for queries; cancellation via
-  `UltraDb_CancelQuery(connection)` from any thread.
+- Sync **and** async queries (`UltraDb_QueryAsync`: the result to a
+  callback on a worker thread); cancellation via
+  `UltraDb_CancelQuery(connection)` or `UltraDb_CancelAsync(handle)` from any
+  thread.
 - Engine additions are **driver-only** — the core does not change to
   support a new DBMS.
 
@@ -113442,13 +113451,16 @@ the placeholder style (`?`, `$1`, `:name`) is normalised per driver, so
 callers never concatenate user input into SQL.
 
 ```cpp
+// The app's own flag bits, as its schema stores them.
+constexpr int64_t kFlagSeen = 1, kFlagAnswered = 2;
+
 // One-shot read. Values are bound, never interpolated.
 UltraDbResultSet rs;
 if (UltraDb_Query("mail",
         "SELECT uid, subject, flags FROM messages "
         "WHERE folder = ? AND (flags & ?) = 0 "
         "ORDER BY date DESC LIMIT ?",
-        { "INBOX", UltraDbFlag_Seen, 50 }, rs)) {
+        { "INBOX", kFlagSeen, 50 }, rs)) {
     for (const auto& row : rs) {
         uint32_t     uid     = row["uid"].AsU32();
         std::string  subject = row["subject"].AsString();
@@ -113458,7 +113470,7 @@ if (UltraDb_Query("mail",
 // One-shot write. Returns affected-row count in the result.
 UltraDbResult r = UltraDb_Exec("mail",
     "UPDATE messages SET flags = flags | ? WHERE uid = ?",
-    { UltraDbFlag_Answered, uid });
+    { kFlagAnswered, uid });
 
 // Prepared statement, reused in a loop.
 UltraDbHandle stmt = UltraDb_Prepare("mail",
@@ -113471,15 +113483,30 @@ UltraDb_Finalize(stmt);
 // Transaction — all-or-nothing.
 UltraDbHandle tx = UltraDb_Begin("mail");
 UltraDb_ExecInTx(tx, "UPDATE folders SET uidnext = ? WHERE name = ?", { next, "INBOX" });
-UltraDb_ExecInTx(tx, "INSERT INTO messages(...) VALUES(...)", { ... });
+UltraDb_ExecInTx(tx, "INSERT INTO messages(uid, folder) VALUES(?, ?)", { next, "INBOX" });
 UltraDb_Commit(tx);        // or UltraDb_Rollback(tx)
 
-// Async query (planned, Stage 2) — result delivered on a worker thread.
+// Async query — returns at once; the result goes to a callback on a
+// UltraDatabase worker thread. Post it to the UI thread from there.
 UltraDbHandle h = UltraDb_QueryAsync("crm",
-    "SELECT * FROM contacts WHERE name ILIKE ?", { "%" + term + "%" },
-    [](const UltraDbResultSet& rs) {
-        // runs on the UltraDatabase worker pool — post to UI thread
+    "SELECT * FROM contacts WHERE name LIKE ?", { "%" + term + "%" },
+    [](UltraDbResult result, UltraDbResultSet rows) {
+        // runs on the worker: hand result and rows to the UI thread
     });
+UltraDb_CancelAsync(h);   // the Stop button; UltraDb_WaitAsync(h) waits for the callback
+
+// Any work in the connection's line, on the same workers - here a
+// transaction, kept in order with the queries started around it.
+auto moved = std::make_shared<int64_t>(0);
+UltraDb_RunAsync("crm",
+    [moved] {
+        UltraDbHandle tx = UltraDb_Begin("crm");
+        UltraDbResult r = UltraDb_ExecInTx(tx, "UPDATE contacts SET list = ? WHERE list = ?", { "b", "a" });
+        if (!r) { UltraDb_Rollback(tx); return r; }
+        *moved = r.affectedRows;
+        return UltraDb_Commit(tx);
+    },
+    [moved](UltraDbResult result) { /* post result and *moved to the UI thread */ });
 
 // Streaming cursor for large result sets: a page at a time, never all of it.
 UltraDbHandle cur = UltraDb_OpenCursor("crm", "SELECT * FROM events WHERE day > ?", { since });
@@ -113510,6 +113537,11 @@ offsets - where each statement begins, ends and its terminator ends - for
 an editor that runs the statement under the caret or counts a file's
 statements before it imports them. **Cancelling** uses `sqlite3_interrupt` and `PQcancel`,
 both safe from another thread while the statement holds the connection.
+On SQLite a statement waiting for another connection's lock - the busy
+timeout's five seconds, after which it answers `Busy` - is no running
+statement `sqlite3_interrupt` can reach: the driver keeps that wait itself
+and a cancel ends it at once, the call answering `Cancelled`. A cancel
+reaches the call under way, never the next one.
 
 **Watching statements.** `UltraDb_AddStatementObserver` reports every
 statement that runs through the calls above, on any connection, once it has
@@ -113578,10 +113610,10 @@ each reports. Names are quoted with backticks.
 **MariaDB.** Open a MariaDB server with `driver = "mariadb"` (or `"mysql"`:
 the same driver). What only MariaDB has works through the same calls: a
 sequence (10.3+) is listed as `UltraDbObjectKind::Sequence` and read with
-`SELECT NEXTVAL(seq)`; `INSERT ... RETURNING` and `DELETE ... RETURNING`
+`SELECT NEXT VALUE FOR seq` (or `nextval(seq)`); `INSERT ... RETURNING` and `DELETE ... RETURNING`
 (10.5+) are run with `UltraDb_Query`, which hands back their rows; the
 `UUID` and `INET6` types are `Text`, bound and read as their text form; a
-`DEFAULT NEXTVAL(seq)` or `DEFAULT (expression)` column reports that
+`DEFAULT nextval(seq)` or `DEFAULT (expression)` column reports that
 expression as its default.
 
 **Microsoft SQL Server.** Open it with `driver = "sqlserver"` (or `"mssql"`).
@@ -113646,6 +113678,13 @@ void Contacts() {
     UltraDbDocumentWrite w;
     UltraDb_DocUpdate("crm", "contacts", R"({"name": ?})", R"({"$set": {"seen": true}})", { "Erika" },
                       UltraDbDocUpdate::One, false, w);
+
+    // Different documents - a file's - in one round trip, not ordered.
+    const std::vector<std::string> file = { R"({"_id": 7, "name": "Ada"})", R"({"name": "Linus", "langs": ["C"]})" };
+    UltraDb_DocInsertBatch("crm", "contacts", file, false, w);
+    size_t alreadyThere = 0;
+    for (const UltraDbDocumentError& refused : w.errors)
+        if (refused.duplicateKey) ++alreadyThere;   // else: refused.index, refused.message
 }
 ```
 
@@ -113653,6 +113692,27 @@ Values are bound into the JSON, never pasted: each `?` outside a string
 takes the next value, as Extended JSON (`{"$numberLong": "36"}`, a string
 escaped), so a value cannot add a field or an operator of its own. Every
 call is reported to the statement observers, without its values.
+
+`UltraDb_DocInsertMany` inserts one template, bound with a row of values
+each; `UltraDb_DocInsertBatch` inserts a list of different documents - a
+file's - as one `insertMany`, a round trip for thousands of them (libmongoc
+splits a batch past 48 MB or 100,000 documents, the numbering kept). Not
+ordered, the server writes every document it can and `w.errors` lists each
+one refused: its place in the list, the result code, the server's code
+(`11000` a duplicate key, `121` a validation rule) and `duplicateKey`, so an
+import can leave out what the collection already has, as `mongoimport`
+does. Ordered, the first refused ends it. JSON that does not parse, or is
+an array, is refused before it is sent.
+
+Every JSON the calls take is an object (`{...}`) but a pipeline and an
+update of fields, which may be a pipeline of stages (`[{"$set": ...}]`): an
+array given as a document, a replacement, a filter, a projection, a sort, a
+command or index keys is refused with `InvalidArgument` - MongoDB would read
+it as an object with the fields `"0"`, `"1"`, ..., a filter that matches
+nothing without a word. The result is the first refusal
+(`document 7: ...`), `affectedRows` what was written. A document store
+without a batch of its own (`IUltraDbDocumentStore::InsertBatch`) inserts
+them one at a time.
 `UltraDb_DocOpenCursor` reads a large result a page at a time, and
 `UltraDb_CancelQuery` ends the connection's running operations (`killOp`)
 - an update or a replace only from libmongoc 1.22 on: 1.21 (Ubuntu 22.04's)
@@ -113873,12 +113933,35 @@ UltraDb_SetSqliteFileEncryption(dataDir + "/contacts.db", nullptr, key.get());
 ## Threading
 
 Database calls are blocking I/O, so UltraDatabase owns a **worker
-thread pool** (sized per connection pool). The synchronous `UltraDb_*`
-calls block the *calling* thread; the `*Async` variants run on the pool
-and deliver results via a callback. As in UltraNet, **async callbacks
-run on a UltraDatabase worker thread — callers must marshal to their
-own loop** (`UltraCanvasApplication::PostToUIThread(fn)`) and must not
-block. The UI never waits on the database.
+thread pool** - up to four threads, started as work arrives
+(`core/UltraDatabase/UltraDatabaseAsync.cpp`). The synchronous `UltraDb_*`
+calls block the *calling* thread; `UltraDb_QueryAsync` returns a handle at
+once, runs the query on the pool and hands its result - rows, a failed
+statement, an unknown name, `Cancelled` - to a callback, exactly once. As
+in UltraNet, **async callbacks run on a UltraDatabase worker thread —
+callers must marshal to their own loop**
+(`UltraCanvasApplication::PostToUIThread(fn)`) and must not block:
+`UltraDb_WaitAsync` refuses to wait on a worker thread (`Misuse`). The UI
+never waits on the database.
+
+A connection's asynchronous queries run one after another in the order
+they were started, each callback returning before the next query begins -
+an `INSERT` started before a `SELECT` is in its rows. Different connections
+run side by side; one with a long list goes to the back of the line after
+each query, so another connection's single query does not wait for all of
+it. `UltraDb_CancelAsync` takes a query still waiting off the list (its
+callback gets `Cancelled`) and stops one running as `UltraDb_CancelQuery`
+does. `UltraDb_WaitAsync(handle, timeoutMs)` waits for the callback - for a
+test, or a shutdown that must not cut a write short; before the program
+exits, wait for or cancel what it started. `UltraDb_RunAsync(connection,
+work, onDone)` puts any work in a connection's line - a transaction, several
+calls that belong together, the document calls - and hands its result to
+`onDone` the same way; MongoDB's reads have typed forms,
+`UltraDb_DocFindAsync`, `UltraDb_DocAggregateAsync` and
+`UltraDb_DocCountAsync` (`UltraDb_QueryAsync` is SQL, which a document store
+answers with `Unsupported`). A WebAssembly build without
+threads refuses an asynchronous query (`Unsupported`) rather than running
+it on the caller's thread.
 
 Every call may come from any thread. Calls on one connection are serialised
 by the driver, one statement at a time. `UltraDb_CancelQuery` is the exception:
@@ -113945,6 +114028,7 @@ UltraCanvas/                          (or wherever the build places it)
 │   ├── UltraDatabaseMysql*.cpp       the MySQL / MariaDB driver (libmariadb), its script splitter, introspection
 │   ├── UltraDatabaseMssql*.cpp       the SQL Server driver (ODBC), its GO splitter, introspection
 │   ├── UltraDatabaseMongoDriver.cpp  the MongoDB driver (libmongoc)
+│   ├── UltraDatabaseAsync.cpp        asynchronous queries: the worker pool, a queue per connection
 │   ├── UltraDatabaseDocumentJson.cpp binding values into a document's JSON
 │   ├── UltraDatabaseServerViews.cpp  server administration for the server engines
 │   └── UltraDatabaseRelay*.cpp       the relay: its JSON wire format, the client driver, the server
@@ -113986,7 +114070,8 @@ headless data module usable from any ULTRA OS process.
   `bool` for quick success checks; structured fields (code, message,
   driver, SQLSTATE, affected rows, timing) for diagnostics.
 - **Handles:** zero (`0`) is invalid. Prepared statements,
-  transactions and cursors are handles; always finalize/close them.
+  transactions and cursors are handles; always finalize/close them. An
+  asynchronous query's handle is forgotten once its callback returns.
 - **Security defaults:** parameter binding always; TLS verification
   ON for networked engines; credentials from UltraVault.
 - **Threading:** async callbacks run on the UltraDatabase worker
@@ -114014,22 +114099,22 @@ headless data module usable from any ULTRA OS process.
 | SSH tunnels (`UltraDatabaseTunnel.h`, `UltraDatabaseSshTunnel.h`) | Implemented (PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB: one server) |
 | Relay (`UltraDatabaseRelay.h`: the `relay` driver, `UltraDbRelayServer` with its limits and statement time-out, a program's own sign-in, `UltraDatabaseRelayUltraNet.h`) | Implemented |
 | Encryption at rest for SQLite (`UltraDatabaseEncryption.h`) | Implemented |
-| Test suite (129 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
+| Test suite (143 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
 | Connection pool | Planned (Stage 2) |
 | PostgreSQL driver (libpq) | Implemented — built when libpq is found; TLS `verify-full` by default; password from UltraVault |
 | MySQL / MariaDB driver (libmariadb) | Implemented — built when libmariadb is found; server-side prepared statements; TLS verified by default; password from UltraVault; `LOAD DATA LOCAL` off |
 | Microsoft SQL Server driver (ODBC) | Implemented — built when an ODBC driver manager is found; Microsoft's ODBC Driver 18 / 17 or FreeTDS; TLS verified by default (Microsoft's driver); password from UltraVault |
 | MongoDB driver (libmongoc) and the document calls (`UltraDatabaseDocument.h`) | Implemented — built when libmongoc is found; values bound into the JSON; TLS verified by default; password from UltraVault |
-| Async queries | Planned (Stage 2) |
+| Async queries (`UltraDb_QueryAsync`, `UltraDb_RunAsync`, `UltraDb_DocFindAsync` / `DocAggregateAsync` / `DocCountAsync`, `UltraDb_CancelAsync`, `UltraDb_WaitAsync`) | Implemented - a pool of up to four worker threads, a connection's calls in order |
 | Other drivers (Redis, DuckDB) | Tracked separately (Stage 3) |
 
 **Suggested rollout** (mirrors UltraNet's staged approach):
 1. **Stage 1** — SQLite core, connection registry, `Query`/`Exec`/
    `Prepare`/values/transactions/migrations. Enough for every app's
    local storage (and all of UltraMail).
-2. **Stage 2** — async queries + worker pool, the driver-plugin manager.
-   (The PostgreSQL and MySQL / MariaDB drivers, with their UltraVault and
-   TLS wiring, and streaming cursors are done.)
+2. **Stage 2** — the connection pool, the driver-plugin manager. (The
+   PostgreSQL and MySQL / MariaDB drivers, with their UltraVault and TLS
+   wiring, streaming cursors and async queries on a worker pool are done.)
 3. **Stage 3** — remaining drivers (Redis, DuckDB), read-replica/failover
    options. (At-rest encryption for SQLite and the SQL Server and MongoDB
    drivers are done.)
@@ -123378,9 +123463,10 @@ hidden, and a snip that was on show is on show again. The selection lies
 over every window, the one you were working in too, and Escape and Enter
 reach it whichever window had the keyboard. With a delay chosen on the bar
 the delay passes before the screen is frozen, so a menu can be opened
-first; with *Full screen* as the shape the whole screen is taken at once,
-there being nothing to choose (with more than one monitor, which of them -
-see *More than one monitor*). The key is taken from the system for it: on
+first. With *Full screen* as the shape the bar comes up as well: *Start* takes
+the whole screen (with more than one monitor it asks which - see *More than
+one monitor*), Enter over the dimmed screen takes all of it, and a drag still
+takes an area. The key is taken from the system for it: on
 Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
 swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
 *Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
@@ -123432,7 +123518,9 @@ a wait. When UltraSnip is already running the request goes to it.
 
 ## More than one monitor
 
-With two or more monitors connected, *Full screen* asks which: the screen
+With two or more monitors connected, *Full screen* asks which (from *Start*,
+`UltraSnip --screen` or the desktop's *Snip the whole screen*; the Print
+Screen key brings the bar up first, and its *Start* asks): the screen
 freezes, dimmed, and a small window at the centre of the monitor the
 pointer is on shows one panel a monitor - that monitor's part of the
 frozen screen, and its number under it - and *All*. Each monitor's number
@@ -123551,6 +123639,23 @@ change is kept in the settings folder and shows at the next start.
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/UltraSnip/changelog.d/print-screen-always-bar.md
+==============================================================================
+
+- **Print Screen always brings up the bar.** With *Full screen* as the shape
+  on the bar, the key skipped the bar and took the screen at once; with two
+  or more monitors that put the monitor chooser up over the dimmed screen,
+  where a drag takes an area - a selection with no UltraSnip window in
+  sight. The key now brings the bar up at the top centre of the screen the
+  mouse pointer is on whatever the shape: *Start* takes the whole screen
+  (asking which monitor where there are several), Enter takes all of it, a
+  drag takes an area, and the shape can be changed on the bar first.
+- **The bar stays above the dimmed screen.** Once the window system has
+  settled, the bar is raised above the dimmed screen once more and put back
+  at the top centre, in case the system placed the selection over it (it
+  can take the foreground late after a key that came through a hook).
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -124476,12 +124581,20 @@ groups:
 1. **ULTRA OS settings** (⚙) opens UOS-Settings on its *Desktop* page, and
    **Applications** (⋮⋮) opens the list of installed programs.
 2. **Your open windows** on the current desktop, one button each.
+   UltraFiler's windows are not here: they are on its pinned button.
 3. **Pinned**: the **RAM disc** (on Linux, `/dev/shm`; on Windows only if you
    set a folder), **UltraFiler**, and the programs you pin yourself (section
-   4.1).
+   4.1). The UltraFiler button stands for its open windows: a click starts
+   UltraFiler when none is open, brings its window up (or minimises it) when
+   one is, and lists them when there are several. It is highlighted while an
+   UltraFiler window has the focus and shows how many are open when there
+   are several. Right-click it for **New window**, the open windows,
+   **Minimize all** and **Close**.
 
 **The right bar** has the clock at the top with the weather under it, then
-the virtual desktops and the tools, and the info panel at the bottom.
+the virtual desktops and the tools, and the info panel at the bottom. The
+tools sort themselves: the ones you use most move to the top (section 5,
+*Tool order*).
 
 Maximised windows stop beside the bars instead of covering them.
 
@@ -124824,6 +124937,10 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Notes on the wallpaper** shows or hides the notes.
 - **Widget board** shows or hides the widget board, and **Weather beside the
   clock** the weather on the bar (section 4.14).
+- **Tool applications on the taskbar too** lists the windows of
+  UltraClipboard, UltraSnip and UltraToDo on the taskbar as well, and
+  **Tools ordered by use** lets the tools under the desktop numbers sort
+  themselves, the most used first (section 5, *Tool order*).
 - **Display settings...** opens the system's own display settings - the
   resolution, how the monitors are arranged, which one is the main one.
   On Linux it is your desktop's display tool (GNOME's or Plasma's settings,
@@ -124941,6 +125058,7 @@ settings**.
 | **RAM disc** | The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |
 | **File manager** | The program the folder buttons start (UltraFiler unless you change it). |
 | **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
+| **Tool order** | *Most used first* (the default): the tools under the desktop numbers - Sticker board, notes, widgets, clipboard, Snip, UltraToDo - move up as you use them more often. A tool passes the one above it only once you have used it clearly more often, so two tools you use about as often do not keep swapping, and the buttons change places only after the pointer has left them. *Fixed*: they keep their usual order. Also on the wallpaper's right-click menu, as **Tools ordered by use**. |
 | **Tool applications** | *Only on the tool group* (the default): UltraClipboard, UltraSnip and UltraToDo keep their windows off the taskbar and show only on their buttons under the desktop numbers. *On the taskbar too*: their windows are listed on the taskbar as well. Also on the wallpaper's right-click menu. |
 | **At sign-in** (Windows only) | **The Windows desktop**, **UltraDesktop beside Explorer** or **UltraDesktop instead of Explorer**. See section 6. |
 
@@ -125089,6 +125207,7 @@ at sign-in.
 | The bars, between the buttons | right-click | taskbar position, theme |
 | Loudspeaker icon | click | the volume panel |
 | Pinned program | click / right-click | start it / open, unpin |
+| UltraFiler button | click / right-click | start it, or bring up or minimise its window (several: the list of them) / new window, its windows, minimise all, close |
 | Applications tile | click / right-click | start it / pin or unpin |
 | Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder / scroll the row |
 | ⚙ button | click / right-click | UOS-Settings / desktop menu (switching, sign out …) |
@@ -125326,6 +125445,15 @@ organiser.
 3. **Pinned** — the *RAM disc* (UltraFiler shows its RAM disc, or opens the
    *New RAM disc* dialog when there is none - `UltraFiler --ram-disc`; a
    folder set in the settings opens instead), *UltraFiler*, and the applications the
+   user pinned. UltraFiler shows its own icon in its colours, and its
+   windows are on this button, not among the running applications: with
+   none open a click starts UltraFiler, with one it raises or minimises it
+   as a running button does, with several it opens the menu of them; the
+   button is pressed while one has the focus and counts them when there are
+   several, and its right-click menu has *New window*, the open windows,
+   *Minimize all* and *Close*. A file manager other than UltraFiler
+   (`filerProgram`) keeps the folder glyph, and its windows stay on the
+   running bar. The applications the
    user pinned - from a running window's menu or a tile's in the
    Applications window - each with its own icon, one click to start, and
    *Unpin from taskbar* on its right-click menu. The pins are kept in the
@@ -125390,7 +125518,24 @@ the right-hand monitor the primary.
   it while on it minimises its windows. Then the tool group: the
   *Sticker board* (the pinboard), the *widget board* (four tiles) and the
   *notes* toggles, the *clipboard*,
-  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)).
+  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)),
+  each with the application's own icon in its colours
+  (`media/appicon/UltraStickerboard.svg`, `UltraWidgets.svg`,
+  `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
+  the clipboard button turns to the bar's crossed-out glyph while recording
+  is paused.
+  The tools are ordered by how often they are used (`toolOrder` `"use"`, the
+  default): a click on one counts as a use (a toggle when it opens its
+  board, not when it closes it), and a tool moves up past the one above it
+  once it has been used clearly more often - more than that one's count and
+  a tenth of it, at least one more - so two tools used about as often do not
+  swap at every click. The new order is applied once the pointer has been
+  off the tools for 1.5 s, so a button never moves from under it, and when
+  the bars are built. The counts, in the order shown, are `toolUses` in the
+  settings; they all halve once they add up past 1,000, so the order follows
+  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop →
+  *Tool order*, or *Tools ordered by use* on the wallpaper's right-click
+  menu); the uses are counted either way.
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
   `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → *Tool applications*,
@@ -126011,6 +126156,9 @@ earlier versions kept under `~/.config` is moved on the first start):
   "idleSuspendMainsMinutes": 0,
   "trafficMinutes": 15,
   "trafficIconColors": true,
+  "toolOrder": "use",
+  "toolUses": [ { "id": "clipboard", "uses": 41 }, { "id": "screenshot", "uses": 17 }, { "id": "categoryboard", "uses": 3 },
+                { "id": "stickerboard", "uses": 0 }, { "id": "widgets", "uses": 0 }, { "id": "todo", "uses": 0 } ],
   "hiddenInfoItems": [ "vpn" ],
   "desktopIcons": { "report.pdf": { "x": 16, "y": 56 } },
   "stickerboardVisible": false,
@@ -126225,6 +126373,46 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/app-icons-on-tools-and-ultrafiler-pin.md
+==============================================================================
+
+- **The tools and UltraFiler show their applications' own icons.** The
+  Sticker board, the notes, the widget board, UltraClipboard, Snip and
+  UltraToDo buttons under the desktop numbers, and UltraFiler among the
+  pins, now show each application's own icon in its colours
+  (`media/appicon/`) instead of a white line glyph. While the clipboard
+  history's recording is paused, the clipboard button still turns to the
+  crossed-out glyph, so the pause stays visible.
+- **UltraFiler's windows are on its pinned button, not on the running
+  bar.** An open UltraFiler window no longer adds a button among the
+  running applications. The pinned UltraFiler button takes its place: with
+  no window open a click starts UltraFiler, with one it brings it up - or
+  minimises it, when it already has the focus - and with several it opens
+  the list of them. The button is highlighted while an UltraFiler window has
+  the focus and shows the number of windows when there are several. Its
+  right-click menu has **New window**, the open windows, **Minimize all**
+  and **Close**. A file manager other than UltraFiler, chosen in the
+  settings, keeps the folder glyph, and its windows stay on the running bar.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/organiser-tools-ordered-by-use.md
+==============================================================================
+
+- **The tools on the right bar sort themselves by use.** The Sticker board,
+  the notes, the widget board, UltraClipboard, Snip and UltraToDo buttons
+  under the desktop numbers now move up as they are used more often, so the
+  ones you reach for most end up first. A click counts as a use (a board's
+  toggle when it opens the board, not when it closes it). A tool passes the
+  one above it only once it has been used clearly more often - more than
+  that one's count and a tenth of it, at least one more - so two tools used
+  about as often do not swap places at every click. The buttons change
+  places only after the pointer has been off them for a moment, never under
+  it. The counts are kept in the settings (`toolUses`) and all halve once
+  they add up past 1,000, so the order follows what you use now. **Tools
+  ordered by use** on the wallpaper's right-click menu, or *Tool order* in
+  UOS-Settings, switches back to the usual fixed order (`toolOrder`).
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

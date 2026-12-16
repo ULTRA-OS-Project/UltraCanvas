@@ -2,8 +2,15 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
-// Version: 0.15.3 - the settings button's menu: where Windows cannot run a desktop instead of
+// Version: 0.17.1 - the settings button's menu: where Windows cannot run a desktop instead of
 //                  Explorer (Windows 10), "Use instead of Explorer..." says why
+// Version: 0.17.0 - the organiser's tools ordered by how often they are used (NoteToolUsed,
+//                  ArrangeTools; DesktopSettings::toolOrder, toolUses), rearranged once the pointer
+//                  has left them; "Tools ordered by use" on the wallpaper's menu
+// Version: 0.16.0 - the organiser's tools (Sticker board, notes, widgets, UltraClipboard, Snip,
+//                  UltraToDo) and the pinned UltraFiler show the applications' own icons in their
+//                  colours (AppIconPath); UltraFiler's windows are off the running bar, its pinned
+//                  button stands for them (OnFilerToggled, ShowFilerMenu, UpdateFilerButton)
 // Version: 0.15.2 - the Apps window: applications dropped on it, removed from it, and how each
 //                  starts (hiddenApps, addedApps, appStartOptions); removed ones shown again
 //                  from UOS-Settings
@@ -283,6 +290,24 @@ std::string RunningGroupKey(const DesktopWindowInfo& w) {
     if (!w.appUserModelId.empty()) return "aumid:" + LowerAscii(w.appUserModelId);
     if (!w.appClass.empty()) return "class:" + LowerAscii(w.appClass);
     return "window:" + std::to_string(w.id);
+}
+
+// The organiser's tools by their buttons' ids, in their usual order
+// (DesktopSettings::toolOrder "fixed", and the start of "use").
+const std::vector<std::string>& OrganiserTools() {
+    static const std::vector<std::string> tools = {"categoryboard", "stickerboard", "widgets",
+                                                   "clipboard",     "screenshot",   "todo"};
+    return tools;
+}
+// How long the pointer stays off the tools before they change places.
+constexpr int kToolsSettleMs = 1500;
+
+// A window of UltraFiler: its class is the program's name (WM_CLASS on X11,
+// the program on Windows, with or without ".exe").
+bool IsUltraFilerWindow(const DesktopWindowInfo& w) {
+    std::string name = LowerAscii(w.appClass);
+    if (name.size() > 4 && name.compare(name.size() - 4, 4, ".exe") == 0) name.resize(name.size() - 4);
+    return name == "ultrafiler";
 }
 const char* const kTrayPrefix = "tray:";
 // The info panel's button to the tray icons that have no place on the bar.
@@ -592,6 +617,10 @@ void UltraDesktopWindow::Show() {
 
 std::string UltraDesktopWindow::IconPath(const std::string& name) const {
     return iconsDir_ + name;
+}
+
+std::string UltraDesktopWindow::AppIconPath(const std::string& name) const {
+    return NormalizePath(GetResourcesDir() + "media/appicon/" + name);
 }
 
 std::string UltraDesktopWindow::WallpaperPath() const {
@@ -1253,8 +1282,22 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildPinnedGroup(bool ve
         AddBarButton(pinned, "ramdisc", tip, IconPath("ramdisc.svg"),
                      [this]() { OpenRamDisc(); });
     }
-    AddBarButton(pinned, "filer", "UltraFiler", IconPath("ultrafiler.svg"),
-                 [this]() { OpenFiler(); });
+    // UltraFiler in its own colours, and the button its windows are on
+    // (OnFilerToggled); another file manager keeps the bar's folder glyph
+    // and its windows stay on the running bar.
+    if (FilerIsUltraFiler()) {
+        auto filer = AddBarToggle(pinned, "filer", "UltraFiler", AppIconPath("UltraFiler.svg"), "",
+                                  [this](bool on) { OnFilerToggled(on); });
+        filer->SetUseIconAsMask(false);
+        // On the release, as a running application's button.
+        filer->SetToggleOnRelease(true);
+        filer->onContextMenu = [this](int x, int y) { ShowFilerMenu(x, y); };
+        pinnedBar_ = pinned;
+    } else {
+        AddBarButton(pinned, "filer", "UltraFiler", IconPath("ultrafiler.svg"),
+                     [this]() { OpenFiler(); });
+        pinnedBar_.reset();
+    }
     // The user's own pins, in the order they were pinned, with the
     // applications' icons in their own colours.
     for (const UCDesktopEntry& entry : pinnedEntries_) {
@@ -2343,18 +2386,34 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
         }
     }
     if (!desktopsApart) organiser_->AddSeparator();
+    // The tools show the applications' own icons in their colours, as the
+    // pins and the running applications do (media/appicon/).
     // The pinboard is the Sticker board; the free-form notes keep a note
     // of their own.
+    // A toggle counts as a use when it opens its board, not when it closes it.
     AddBarToggle(organiser_, "categoryboard", Tr("Sticker board: drop files into categories"),
-                 IconPath("pinboard.svg"), "", [this](bool on) { ToggleCategoryBoard(on); });
-    AddBarToggle(organiser_, "stickerboard", Tr("Notes on the wallpaper"), IconPath("notes.svg"), "",
-                 [this](bool on) { ToggleStickerboard(on); });
+                 AppIconPath("UltraStickerboard.svg"), "", [this](bool on) {
+                     if (on) NoteToolUsed("categoryboard");
+                     ToggleCategoryBoard(on);
+                 })
+            ->SetUseIconAsMask(false);
+    AddBarToggle(organiser_, "stickerboard", Tr("Notes on the wallpaper"), AppIconPath("UltraNotes.svg"), "",
+                 [this](bool on) {
+                     if (on) NoteToolUsed("stickerboard");
+                     ToggleStickerboard(on);
+                 })
+            ->SetUseIconAsMask(false);
     AddBarToggle(organiser_, "widgets", Tr("Widgets: the weather, news and share prices on a page of their own"),
-                 IconPath("widgets.svg"), "", [this](bool on) { ToggleWidgetBoard(on); });
+                 AppIconPath("UltraWidgets.svg"), "", [this](bool on) {
+                     if (on) NoteToolUsed("widgets");
+                     ToggleWidgetBoard(on);
+                 })
+            ->SetUseIconAsMask(false);
     auto clipboard = AddBarButton(organiser_, "clipboard", Tr("UltraClipboard: the clipboard history (Super+V: the quick panel)"),
-                                  IconPath("clipboard.svg"), nullptr);
+                                  AppIconPath("UltraClipboard.svg"), nullptr);
     clipboardButton_ = clipboard.get();
     clipboard->onClick = [this, button = clipboard.get()]() {
+        NoteToolUsed("clipboard");
         // The whole history is UltraClipboard's: the button opens it. The
         // quick panel stays on Super+V and the right-click menu, and is
         // what the button opens where UltraClipboard is not installed.
@@ -2377,10 +2436,23 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
     // shapes, a recording and the plain whole-screen capture.
     auto screenshot = AddBarButton(organiser_, "screenshot",
                                    Tr("Snip: a picture or a video of the screen (Super+Shift+S)"),
-                                   IconPath("screenshot.svg"), [this]() { OpenSnip({"--rectangle"}); });
+                                   AppIconPath("UltraSnip.svg"), [this]() {
+                                       NoteToolUsed("screenshot");
+                                       OpenSnip({"--rectangle"});
+                                   });
+    screenshot->SetUseIconAsMask(false);
     screenshot->onContextMenu = [this](int windowX, int windowY) { ShowScreenshotMenu(windowX, windowY); };
     AddBarButton(organiser_, "todo", Tr("UltraToDo: the task list, with reminders and alarms"),
-                 IconPath("todo.svg"), [this]() { OpenToDo(); });
+                 AppIconPath("UltraToDo.svg"), [this]() {
+                     NoteToolUsed("todo");
+                     OpenToDo();
+                 })
+            ->SetUseIconAsMask(false);
+    toolHovered_ = false;
+    for (const std::string& id : OrganiserTools()) {
+        WatchToolHover(std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget(id)));
+    }
+    ArrangeTools();
     return organiser_;
 }
 
@@ -2673,6 +2745,8 @@ void UltraDesktopWindow::ShowDesktopMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Tool applications on the taskbar too"),
                                                settings_.toolAppsOnTaskbar,
                                                [this](bool on) { SetToolAppsOnTaskbar(on); }));
+    popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Tools ordered by use"), settings_.toolOrder == "use",
+                                               [this](bool on) { SetToolOrder(on ? "use" : "fixed"); }));
     popupMenu_->AddItem(MenuItemData::Separator());
     if (UltraCanvasDesktopShell::CanOpenDisplaySettings()) {
         popupMenu_->AddItem(MenuItemData::Action(Tr("Display settings..."), [this]() { OpenDisplaySettings(); }));
@@ -2987,12 +3061,92 @@ void UltraDesktopWindow::OpenRamDisc() {
     // UltraFiler knows its RAM discs: it shows the disc, or opens the New
     // RAM disc dialog when there is none. Another file manager does not
     // know --ram-disc, and is opened as it is.
-    const std::string program = PathToUtf8(PathFromUtf8(settings_.filerProgram).stem());
-    if (program != "UltraFiler") {
+    if (!FilerIsUltraFiler()) {
         OpenFiler();
         return;
     }
     LaunchFiler({"--ram-disc"});
+}
+
+bool UltraDesktopWindow::FilerIsUltraFiler() const {
+    return PathToUtf8(PathFromUtf8(settings_.filerProgram).stem()) == "UltraFiler";
+}
+
+void UltraDesktopWindow::OnFilerToggled(bool on) {
+    HidePreviews();
+    if (filerWindows_.empty()) {
+        UpdateFilerButton();   // pressed only once a window of it has the focus
+        OpenFiler();
+        return;
+    }
+    if (filerWindows_.size() == 1) {
+        const uint64_t id = filerWindows_.front().id;
+        if (on) UltraCanvasDesktopShell::ActivateWindow(id);
+        else UltraCanvasDesktopShell::MinimizeWindow(id);
+        return;
+    }
+    // Several windows: the click does not pick one, the menu does. The
+    // button keeps showing whether one of them has the focus.
+    UpdateFilerButton();
+    auto bar = pinnedBar_.lock();
+    auto button = bar ? bar->GetWidget("filer") : nullptr;
+    if (!button) return;
+    const Rect2Df bounds = button->GetBoundsInWindow();
+    ShowFilerMenu(static_cast<int>(bounds.x), static_cast<int>(bounds.y + bounds.height));
+}
+
+void UltraDesktopWindow::UpdateFilerButton() {
+    auto bar = pinnedBar_.lock();
+    if (!bar) return;
+    auto button = std::dynamic_pointer_cast<UltraCanvasButton>(bar->GetWidget("filer"));
+    if (!button) return;
+    bool active = false;
+    for (const RunningWindow& w : filerWindows_) {
+        if (w.active && !w.minimized) active = true;
+    }
+    if (button->IsPressed() != active) button->SetPressed(active);
+    const int count = static_cast<int>(filerWindows_.size());
+    const auto badge = bar->GetItemBadge("filer");
+    if (count > 1) {
+        if (!badge || badge->GetText() != std::to_string(count)) bar->SetItemBadgeCount("filer", count);
+    } else if (badge) {
+        bar->ClearItemBadge("filer");
+    }
+    // One window: its folder, as a running application's button says it.
+    const std::string tooltip = count == 1 && !filerWindows_.front().title.empty()
+                                        ? filerWindows_.front().title
+                                        : std::string("UltraFiler");
+    if (button->GetTooltip() != tooltip) button->SetTooltip(tooltip);
+}
+
+void UltraDesktopWindow::ShowFilerMenu(int windowX, int windowY) {
+    if (!window_) return;
+    HidePreviews();
+    std::vector<uint64_t> ids;
+    for (const RunningWindow& w : filerWindows_) ids.push_back(w.id);
+    popupMenu_ = std::make_shared<UltraCanvasMenu>("FilerMenu", 0, 0, 260, 0);
+    popupMenu_->SetMenuType(MenuType::PopupMenu);
+    popupMenu_->AddItem(MenuItemData::Header("UltraFiler"));
+    popupMenu_->AddItem(MenuItemData::Action(Tr("New window"), [this]() { OpenFiler(); }));
+    if (!ids.empty()) {
+        popupMenu_->AddItem(MenuItemData::Separator());
+        for (const RunningWindow& w : filerWindows_) {
+            const uint64_t id = w.id;
+            popupMenu_->AddItem(MenuItemData::Action(Shorten(w.title.empty() ? std::string("UltraFiler") : w.title, 40),
+                                                     [id]() { UltraCanvasDesktopShell::ActivateWindow(id); }));
+        }
+        popupMenu_->AddItem(MenuItemData::Separator());
+        popupMenu_->AddItem(MenuItemData::Action(Tr("Minimize all"), [ids]() {
+            for (const uint64_t id : ids) UltraCanvasDesktopShell::MinimizeWindow(id);
+        }));
+        popupMenu_->AddItem(MenuItemData::Action(
+                ids.size() == 1 ? Tr("Close window") : TrF("Close all {0} windows", ids.size()), [this, ids]() {
+                    for (const uint64_t id : ids) UltraCanvasDesktopShell::CloseWindow(id);
+                    windowsDirty_.store(true);
+                }));
+    }
+    PopupElementSettings settings;
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
 }
 
 void UltraDesktopWindow::OpenFiler(const std::string& path) {
@@ -3032,6 +3186,49 @@ void UltraDesktopWindow::SetToolAppsOnTaskbar(bool shown) {
     settings_.toolAppsOnTaskbar = shown;
     SaveSettings();
     windowsDirty_.store(true);
+}
+
+void UltraDesktopWindow::NoteToolUsed(const std::string& id) {
+    const std::vector<std::string> before = settings_.OrderTools(OrganiserTools());
+    settings_.NoteToolUsed(id, OrganiserTools());
+    SaveSettings();
+    if (settings_.OrderTools(OrganiserTools()) != before) toolsPending_ = true;
+}
+
+// The tools follow the desktops and the separator in organiser_: they are
+// put in DesktopSettings::OrderTools' order in the places they hold.
+void UltraDesktopWindow::ArrangeTools() {
+    toolsPending_ = false;
+    if (!organiser_) return;
+    int first = -1;
+    for (const std::string& id : OrganiserTools()) {
+        const int at = organiser_->GetItemIndex(id);
+        if (at >= 0 && (first < 0 || at < first)) first = at;
+    }
+    if (first < 0) return;
+    int to = first;
+    for (const std::string& id : settings_.OrderTools(OrganiserTools())) {
+        const int from = organiser_->GetItemIndex(id);
+        if (from < 0) continue;
+        if (from != to) organiser_->MoveItem(from, to);
+        ++to;
+    }
+}
+
+void UltraDesktopWindow::WatchToolHover(const std::shared_ptr<UltraCanvasButton>& button) {
+    if (!button) return;
+    button->onHoverEnter = [this]() { toolHovered_ = true; };
+    button->onHoverLeave = [this]() {
+        toolHovered_ = false;
+        toolLeft_ = std::chrono::steady_clock::now();
+    };
+}
+
+void UltraDesktopWindow::SetToolOrder(const std::string& order) {
+    if (!DesktopSettings::IsToolOrder(order) || settings_.toolOrder == order) return;
+    settings_.toolOrder = order;
+    SaveSettings();
+    ArrangeTools();
 }
 
 void UltraDesktopWindow::ShowScreenshotMenu(int windowX, int windowY) {
@@ -3373,6 +3570,11 @@ void UltraDesktopWindow::CheckSettingsFile() {
         settings_.toolAppsOnTaskbar = written.toolAppsOnTaskbar;
         windowsDirty_.store(true);
     }
+    // The tools' order: by use or fixed. The counts are this process's.
+    if (written.toolOrder != settings_.toolOrder) {
+        settings_.toolOrder = written.toolOrder;
+        ArrangeTools();
+    }
     // The battery's badge: shown or taken away, nothing to rebuild.
     if (written.batteryPercent != settings_.batteryPercent) SetBatteryPercentShown(written.batteryPercent);
     // The warning levels: judged at once against the level last read (a
@@ -3495,6 +3697,12 @@ void UltraDesktopWindow::OnTimer() {
     WatchIdle();
     CheckSettingsFile();
     CheckDesktopSwitch();
+    // A tool that has moved up in the order changes place once the pointer
+    // has been off the tools for a moment, never under it.
+    if (toolsPending_ && !toolHovered_ &&
+        std::chrono::steady_clock::now() - toolLeft_ >= std::chrono::milliseconds(kToolsSettleMs)) {
+        ArrangeTools();
+    }
     {
         // A monitor plugged in or out: every few seconds is soon enough.
         const auto now = std::chrono::steady_clock::now();
@@ -3589,6 +3797,8 @@ void UltraDesktopWindow::RefreshWindows() {
     // The windows the bar shows, by application, in ListWindows' order.
     std::vector<std::string> order;
     std::map<std::string, std::vector<const DesktopWindowInfo*>> wanted;
+    std::vector<RunningWindow> filer;
+    const bool filerPinned = FilerIsUltraFiler();
     runningTitles_.clear();
     for (const DesktopWindowInfo& w : windows) {
         // Where a paste from the clipboard panel goes when it is opened from
@@ -3608,12 +3818,19 @@ void UltraDesktopWindow::RefreshWindows() {
         // tool group; the taskbar lists them only when asked to.
         if (!settings_.toolAppsOnTaskbar && DesktopSettings::IsToolApplication(w.appClass)) continue;
         if (currentDesktop_ >= 0 && w.virtualDesktop >= 0 && w.virtualDesktop != currentDesktop_) continue;
+        runningTitles_[w.id] = w.title;
+        // UltraFiler's windows are on its pinned button, not here.
+        if (filerPinned && IsUltraFilerWindow(w)) {
+            filer.push_back({w.id, w.title, w.iconFile, w.active, w.minimized});
+            continue;
+        }
         const std::string key = RunningGroupKey(w);
         auto& members = wanted[key];
         if (members.empty()) order.push_back(key);
         members.push_back(&w);
-        runningTitles_[w.id] = w.title;
     }
+    filerWindows_ = std::move(filer);
+    UpdateFilerButton();
 
     // Applications whose last window went leave the bar.
     for (auto it = runningGroups_.begin(); it != runningGroups_.end();) {
@@ -5292,10 +5509,13 @@ void UltraDesktopWindow::SetClipboardRecording(bool on) {
     if (clipboardPanel_) clipboardPanel_->Refresh();
 }
 
-// Crossed out while recording is paused, so the bar says it.
+// UltraClipboard's own icon in its colours while the history records; while
+// recording is paused the bar's crossed-out glyph, in the bar's ink, says it.
 void UltraDesktopWindow::UpdateClipboardButton() {
     if (!clipboardButton_) return;
-    clipboardButton_->SetIcon(IconPath(clipboardPaused_ ? "clipboard-paused.svg" : "clipboard.svg"));
+    clipboardButton_->SetIcon(clipboardPaused_ ? IconPath("clipboard-paused.svg")
+                                               : AppIconPath("UltraClipboard.svg"));
+    clipboardButton_->SetUseIconAsMask(clipboardPaused_);
     clipboardButton_->SetTooltip(clipboardPaused_
             ? Tr("UltraClipboard: the clipboard history - recording is paused (Super+V: the quick panel)")
             : Tr("UltraClipboard: the clipboard history (Super+V: the quick panel)"));

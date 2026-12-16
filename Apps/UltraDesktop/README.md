@@ -49,7 +49,11 @@ Changelog and version: [`Docs/UltraDesktop/CHANGELOG.md`](../../Docs/UltraDeskto
 | `UltraDesktop.desktop` | The freedesktop entry (NoDisplay: the session starts the desktop, not the menu); `make install` places it with the app icon (`media/appicon/UltraDesktop.png` / `.svg`) in the `hicolor` theme |
 
 Bar icons are in `media/icons/desktop/` — monochrome SVGs the toolbar tints
-through the icon mask. The settings button is the exception: the ULTRA OS
+through the icon mask. The organiser's tools (Sticker board, notes, widgets,
+clipboard, Snip, UltraToDo) and the pinned UltraFiler are not: they show the
+applications' own icons from `media/appicon/` in their colours (`AppIconPath`;
+`clipboard-paused.svg` stays a glyph, for the paused history). The settings
+button is the other exception: the ULTRA OS
 logo in its own colours with the "ULTRA OS" lettering under the emblem,
 `ultraos-logo-text-dark.png` (drawn for a dark ground: white "ULTRA", red
 "OS") and `ultraos-logo-text-light.png` (for a light ground), each 384 x 234.

@@ -29,9 +29,10 @@ hidden, and a snip that was on show is on show again. The selection lies
 over every window, the one you were working in too, and Escape and Enter
 reach it whichever window had the keyboard. With a delay chosen on the bar
 the delay passes before the screen is frozen, so a menu can be opened
-first; with *Full screen* as the shape the whole screen is taken at once,
-there being nothing to choose (with more than one monitor, which of them -
-see *More than one monitor*). The key is taken from the system for it: on
+first. With *Full screen* as the shape the bar comes up as well: *Start* takes
+the whole screen (with more than one monitor it asks which - see *More than
+one monitor*), Enter over the dimmed screen takes all of it, and a drag still
+takes an area. The key is taken from the system for it: on
 Windows it no longer opens the Snipping Tool then (a low-level keyboard hook
 swallows it), and Alt+Print Screen and Win+Print Screen stay the system's.
 *Settings > Behaviour > After a snip* switches it off. When UltraSnip is not
@@ -83,7 +84,9 @@ a wait. When UltraSnip is already running the request goes to it.
 
 ## More than one monitor
 
-With two or more monitors connected, *Full screen* asks which: the screen
+With two or more monitors connected, *Full screen* asks which (from *Start*,
+`UltraSnip --screen` or the desktop's *Snip the whole screen*; the Print
+Screen key brings the bar up first, and its *Start* asks): the screen
 freezes, dimmed, and a small window at the centre of the monitor the
 pointer is on shows one panel a monitor - that monitor's part of the
 frozen screen, and its number under it - and *All*. Each monitor's number

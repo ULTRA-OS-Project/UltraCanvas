@@ -1,3 +1,89 @@
+#### 2026-12-15 *0.9.700*
+- **Nine texts no source uses any more leave the standard set.**
+  `extract_ui_strings.py --unused` listed them as left over: no source has
+  the text and the localisation proposal's vocabulary does not name it. Two
+  were older wordings of texts the sources still show under a new key (*The
+  sign-in was refused* without its full stop, the OAuth sign-in message with
+  a hyphen for its dash), one a plural whose site became
+  `TrF("{0} characters")`, and no source has the other six in any form any
+  more (*Skipped: the name is already taken*, the font substitute's note, the
+  FTP and SFTP hints, the browser sign-in hint). They are removed from
+  `en/Standard.json` and every translation, `pt-BR`'s own entries included
+  (274 entries in 31 files); `--unused` now finds none left over.
+- **UltraDatabase: `UltraDb_DocInsertBatch`.** Different documents - a
+  file's - inserted in one call, as one `insertMany` on MongoDB, where
+  `UltraDb_DocInsert` sends one and `UltraDb_DocInsertMany` binds one
+  template. Not ordered, the server writes every document it can and
+  `UltraDbDocumentWrite::errors` reports each one refused - its index, the
+  result code, the server's code and whether it was a duplicate key - so an
+  import leaves out what is already there and goes on; ordered, the first
+  refused ends it. A document store without a batch of its own inserts them
+  one at a time (`IUltraDbDocumentStore::InsertBatch`'s default).
+- **UltraDatabase: a JSON array is not a document.** A document to insert
+  (`UltraDb_DocInsert`, `UltraDb_DocInsertMany`, the batch), a replacement
+  (`UltraDb_DocUpdate`'s `Replace`), a filter, a projection, a sort, a
+  command and index keys refuse `[...]` with `InvalidArgument`. libbson took
+  an array as a document with the fields `"0"`, `"1"`, ...: a filter that
+  matched nothing without an error, a document written with those fields.
+  An update of `One` or `Many` still takes an array - a pipeline of stages
+  (`[{"$set": {"total": {"$add": ["$net", "$tax"]}}}]`) - and so does
+  `UltraDb_DocAggregate`.
+- **UltraDatabase: `UltraDb_QueryAsync`.** A query that returns at once and
+  hands its result - rows, a failed statement, an unknown connection,
+  `Cancelled` - to a callback, exactly once, on a worker thread of
+  UltraDatabase's own (up to four, started as work arrives). A connection's
+  asynchronous queries run one after another in the order they were
+  started, each callback returning before the next begins; different
+  connections run side by side. `UltraDb_CancelAsync` takes a query still
+  waiting off the list or stops one running; `UltraDb_WaitAsync` waits for
+  the callback, with a time-out, and refuses to block a worker thread. A
+  WebAssembly build without threads refuses it (`Unsupported`).
+- **UltraDatabase: `UltraDb_RunAsync` and the document calls' async forms.**
+  `UltraDb_RunAsync(connection, work, onDone)` runs any work - a
+  transaction, several calls that belong together, a document write - in
+  the connection's line on the same workers, `onDone` getting its result
+  (or `Cancelled`, the work never run, when it was cancelled before its
+  turn; `Internal` when it threw). MongoDB's reads have typed forms:
+  `UltraDb_DocFindAsync`, `UltraDb_DocAggregateAsync` and
+  `UltraDb_DocCountAsync`. `UltraDb_QueryAsync` stays SQL: on a document
+  store it answers `Unsupported`, as `UltraDb_Query` does.
+- **UltraDatabase: a cancel ends a SQLite statement's wait for a lock.**
+  `sqlite3_interrupt` stops a statement that runs, not one waiting for
+  another connection's lock, so `UltraDb_CancelQuery` and
+  `UltraDb_CancelAsync` left such a statement waiting out the busy timeout's
+  five seconds - and the asynchronous queries behind it in the connection's
+  line with it. The SQLite driver now keeps that wait itself, in the same
+  steps as SQLite's busy timeout, and a cancel ends it within one of them:
+  the call answers `Cancelled` instead of `Busy`. Without a cancel nothing
+  changes - five seconds, then `Busy`.
+
+#### 2026-12-15 *0.9.699*
+- **`scripts/merge_main.py`: a pull request that `main` overtook takes `main`
+  in with one command.** Most of what conflicts then is two changes written
+  into the same place rather than two changes that disagree, and was
+  resolved by hand each time, for another whole CI run each time (#1519:
+  three times in eight hours). The script merges `origin/main` (or goes on
+  with a merge in progress) and resolves by rule:
+  - a header history both branches added a `// Version:` line to - both
+    sides' entries are kept, the branch's on top; where `main`'s history went
+    past its numbers they are renumbered by replaying their steps (patch,
+    minor, major) on `main`'s newest, each renumbering printed; the later
+    `Last Modified` date. The rest of the file is merged by git as before,
+    and a real conflict in the code stays, alone, for a person;
+  - the English catalogues, rebuilt by `extract_ui_strings.py` once no source
+    file conflicts any more, and each translated catalogue, merged key by
+    key from its three versions in the English catalogue's order;
+  - generated files (`llms.txt`, the wiki's element reference): `main`'s copy.
+
+  It exits 1 with the files a person has to decide, commits only with `-m`,
+  and never pushes. Replayed on #1519's three merges it reproduces the first
+  (31 catalogues) byte for byte, resolves the second (three header
+  histories), and leaves the third with its one real conflict.
+- **`check_pr_overlap.py` reports a conflict the script resolves as *by
+  rule*, not as a conflict.** Two pull requests that each add a Version line
+  to one file, or keys to one translated catalogue, no longer fail the check
+  and ask for a merge order: whichever merges second runs `merge_main.py`.
+
 #### 2026-12-15 *0.9.698*
 - **A picture in the paint surface was soft at 100 %.** `UltraCanvasPaintSurface`
   centred the image at (view - image) / 2 and kept the middle through a
