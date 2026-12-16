@@ -46516,6 +46516,7 @@ editor shows beside an image.
 - [Quick start](#quick-start)
 - [Counting pixels yourself](#counting-pixels-yourself)
 - [Appearance and interaction](#appearance-and-interaction)
+  - [In a tool panel](#in-a-tool-panel)
 - [Demo](#demo)
 - [Tests](#tests)
 
@@ -46526,12 +46527,13 @@ editor shows beside an image.
 | `Combined` | red, green and blue overlaid, each in its own colour; where they overlap the colours mix |
 | `Red`, `Green`, `Blue` | one channel alone |
 | `Luminosity` | each pixel's brightness, Rec. 601 luma (0.299 R + 0.587 G + 0.114 B) |
+| `All` | every channel and the overall one at once: the luminosity behind red, green and blue |
 
 The chart is built on the chart engine: levels 0 to 255 run along the bottom,
 pixel counts up the side, linear or logarithmic. Each channel is a stepped,
 filled outline, one flat top per level. Hovering shows the level's counts for
 every channel shown, with their share of the pixels, and draws a thin rule
-through the level. In `Combined`, the legend switches a channel off and on.
+through the level. In `Combined` and `All`, the legend switches a channel off and on.
 
 The counting lives in a UI-free model, `UltraCanvasHistogramModel.h`, which a
 program can use without drawing anything. It is part of the core library, not
@@ -46618,6 +46620,23 @@ std::vector<HistogramChannel> drawn = histogram->ShownChannels();
 The chart's title, theme, legend position and tooltips are the engine's
 (`SetChartTitle`, `SetTheme`, `SetLegendPosition`, `SetEnableTooltips`).
 
+### In a tool panel
+
+Beside the picture, in a column a few hundred pixels wide, a chart's
+furniture leaves no room for the plot. `SetCompact(true)` draws the plot
+alone - no axes, tick labels, titles or legend, the channels edge to edge;
+the level under the pointer still reads out. `SetClipEndPeaks(true)` ends the
+count axis at the tallest level between the two ends, so the pile-ups on the
+four levels at each end - clipped shadows and highlights, a white page - are cut off
+at the top instead of flattening everything between them to a line along the
+bottom. UltraPaint's Adjust panel uses both, with `HistogramDisplay::All`:
+
+```cpp
+histogram->SetCompact(true);
+histogram->SetClipEndPeaks(true);
+histogram->SetDisplay(HistogramDisplay::All);            // luminosity behind red, green and blue
+```
+
 ## Demo
 
 **Charts > Histogram Chart** shows a picture on the left - `artist.jpg` from
@@ -46632,9 +46651,9 @@ level under the pointer.
 transparent pixels, luminosity, statistics and percentiles, adding strips,
 the red-green-blue total and the clipped range. `Tests/CurveHistogramTest.cpp` fills the Curves
 backdrop from it.
-`Tests/HistogramChartRenderTest.cpp` draws Combined and each channel, the
-logarithmic scale, the hover read-out and the legend, and counts a decoded
-picture through `SetImage`.
+`Tests/HistogramChartRenderTest.cpp` draws Combined, each channel and All, the
+logarithmic scale, the hover read-out and the legend, the compact plot and
+the clipped end peaks, and counts a decoded picture through `SetImage`.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasHostAppearance.md
@@ -50860,6 +50879,7 @@ second tab covers label placement for charts and diagrams
 | space between children | `.SetFlexGap(px)` / `.SetGridGap(px)` |
 | space inside / outside a box | `SetPadding(...)` / `SetMargin(...)` |
 | a child that takes the free space | `child->layoutItem.SetFlexGrow(1)` |
+| children that share a line equally | on each: `layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0.0f))` |
 | push the next children to the far end | `container->AddStretchSpacer()` |
 | children filled across the container | `.SetFlexAlignItems(CSSLayout::AlignItems::Stretch)` |
 | a box that never gets narrower than N | `boxConstraints` with `minWidth` |
@@ -51033,6 +51053,11 @@ of the row or column) and the **cross axis** (across it).
 - Main axis: `SetFlexJustifyContent(...)` places the children as a group
   (`Start`, `End`, `Center`, `SpaceBetween`, `SpaceAround`, `SpaceEvenly`), and
   `layoutItem.SetFlexGrow(n)` lets a child take free space.
+  Free space is shared out on top of each child's *basis*: its content's
+  size by default, so a longer caption stays wider. With a basis of zero the
+  children start level and come out equal - two buttons are half the line
+  each - and a child whose minimum (a button's is its text) is more than its
+  share keeps that, the others sharing the rest.
 - Cross axis: `SetFlexAlignItems(...)` for all children, `layoutItem.SetAlignSelf(...)`
   for one.
 
@@ -124775,6 +124800,45 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/adjust-panel.md
+==============================================================================
+
+- **Adjust is a panel beside the picture, not a menu of fourteen windows.**
+  Choosing *Adjust* in the menu bar puts every adjustment in the place of the
+  colour, tool option and layer cards; choosing it again, or *Back to Tools*,
+  brings the cards back.
+  - **One column, everything in reach:** one-click buttons for Auto
+    Contrast, Equalize, Desaturate, Sepia and Invert, then foldable sections
+    - *Light* (Brightness, Contrast, Gamma), *Colour* (Hue, Saturation,
+    Lightness), *Levels*, *Curves* (the curve editor, RGB or one channel),
+    *Effects* (Posterize, Threshold, Solarize, each with its switch) and
+    *Colour to Alpha*.
+  - **The picture follows the controls**, while a slider is dragged too, and
+    several adjustments are shown together. *Apply* makes them one step to
+    undo; *Reset* drops them, and each section has a Reset of its own.
+  - **A histogram of all channels above the controls:** red, green and blue
+    over the overall lightness - or one of the four alone - counted from the
+    picture as it is shown, so it moves with the sliders.
+  - A changed value is written in the accent colour, its section says
+    *changed*, and the foot of the panel counts the adjustments. Leaving the
+    panel with adjustments not applied asks first; saving applies them.
+  - The sliders' tracks show what they do where that can be drawn: dark to
+    light, round the colour circle, grey to colour.
+  - The panel opens the way it was left: the sections that were unfolded
+    are unfolded again at the next start (`adjust.sections` in the settings
+    file; *Light* and *Colour* the first time).
+  - Its texts come in all thirty languages.
+  - The one-click buttons are half the panel each, and *Reset* and *Apply*
+    the same width, in every language; a word that needs more than half
+    ("Automatisch") keeps its width.
+  - The Adjust submenu and the separate Curves and Colour to Alpha windows
+    are gone; `Ctrl+M` opens the panel at Curves. Colour to Alpha keys out
+    white, black, the foreground or the background colour.
+  - The adjustments are applied in one fixed order whatever order they were
+    set in (README, *The Adjust panel*). The stack behind the panel is
+    tested without a window (`UltraPaintAdjustStackTest`, 33 checks).
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
