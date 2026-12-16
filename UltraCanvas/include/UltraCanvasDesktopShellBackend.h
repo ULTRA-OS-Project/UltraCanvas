@@ -5,6 +5,7 @@
 // core agree on one set of entry points.
 // Version: 1.14.0 - macOS: GetScreenSize, ListScreens and GetPointerPosition native
 //                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
+// Version: 1.14.0 - SystemDesktopSwitchUnavailableReason(how)
 // Version: 1.13.0 - GetPointerPosition
 // Version: 1.12.0 - EmbeddedHost: an in-program window manager answers where
 //                  no native backend does (Android's desktop mode)
@@ -21,7 +22,7 @@
 // Version: 1.4.0 - DesktopReplacement::Instead, the tray host, EndSession
 // Version: 1.3.0 - the Windows backend; ListNativeApplications;
 //                  in place of the system's desktop
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASDESKTOPSHELLBACKEND_H
@@ -175,10 +176,11 @@ namespace DesktopShellBackend {
                               DesktopReplacement how, std::string& error);
     bool RestoreSystemDesktop(std::string& error);
     bool IsSystemDesktopRunning();
-    // Why a platform that has the switch cannot use it from this copy of the
-    // program, in a sentence for the user; "" when it can, or when the
-    // platform has no such switch at all.
-    std::string SystemDesktopSwitchUnavailableReason();
+    // Why a platform that has the switch cannot make it this way (`how`,
+    // Beside or Instead) - from this copy of the program, or on this version
+    // of the system - in a sentence for the user; "" when it can, or when
+    // the platform has no such switch at all.
+    std::string SystemDesktopSwitchUnavailableReason(DesktopReplacement how);
 
     // The end of the session, and the lock.
     bool CanEndSession();

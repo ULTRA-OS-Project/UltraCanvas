@@ -1215,7 +1215,7 @@ bool ReplaceSystemDesktop(const std::string&, const std::vector<std::string>&, D
 }
 bool RestoreSystemDesktop(std::string&) { return true; }
 bool IsSystemDesktopRunning() { return true; }
-std::string SystemDesktopSwitchUnavailableReason() { return {}; }
+std::string SystemDesktopSwitchUnavailableReason(DesktopReplacement) { return {}; }
 
 void ReadDeviceActivity(DesktopDeviceActivity& activity) {
     LinuxProbes::ProbeAudio(activity);

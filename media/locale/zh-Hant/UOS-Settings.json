@@ -17,6 +17,7 @@
   "Applications use:": "應用程式使用：",
   "As the system": "依循系統",
   "At sign-in": "登入時",
+  "At sign-in, for this account: beside Explorer, UltraDesktop starts with the session and Explorer's taskbar hides itself, while Explorer's tray, notifications and Start menu keep working - from now on.": "登入時，針對此帳戶：與 Explorer 並存時，UltraDesktop 隨工作階段啟動，Explorer 的工作列會自動隱藏，而 Explorer 的系統匣、通知和「開始」功能表繼續運作 - 即刻生效。",
   "At sign-in, for this account: beside Explorer, UltraDesktop starts with the session and Explorer's taskbar hides itself, while Explorer's tray, notifications and Start menu keep working - from now on. Instead of Explorer, UltraDesktop is the whole desktop from the next sign-in: it shows the programs' tray icons and offers sign out, restart and shut down; Explorer does not start, and with it go the parts of Windows it hosts (the Start menu, the quick settings, the notification centre). Should UltraDesktop fail, Explorer starts in its place for that session.": "登入時，針對此帳戶：與 Explorer 並存時，UltraDesktop 隨工作階段啟動，Explorer 的工作列會自動隱藏，而 Explorer 的系統匣、通知和「開始」功能表繼續運作 - 即刻生效。取代 Explorer 時，UltraDesktop 從下次登入起成為整個桌面：它會顯示各程式的系統匣圖示，並提供登出、重新啟動和關機；Explorer 不會啟動，它所承載的 Windows 元件（「開始」功能表、快速設定、通知中心）也隨之消失。如果 UltraDesktop 發生故障，該次工作階段會改為啟動 Explorer。",
   "At {0}%": "在 {0}% 時",
   "Black and white": "黑白",
@@ -159,6 +160,7 @@
   "Virtual desktops": "虛擬桌面",
   "What Windows keeps for each application whose notifications were shown: its name and icon, and the program a click on one of its notifications starts. The uninstaller removes it; a folder unpacked from the ZIP package has no uninstaller, so remove it here before deleting the folder.": "Windows 為每個顯示過通知的應用程式保留的內容：其名稱和圖示，以及按一下其通知時啟動的程式。解除安裝程式會將其移除；從 ZIP 套件解壓縮的資料夾沒有解除安裝程式，因此請在刪除資料夾之前先在此處移除。",
   "Where the file dialog of an application opens when the application does not ask for a folder itself - \"Attach file\" in UltraMail, for one.": "應用程式未自行指定資料夾時，其檔案對話方塊開啟的位置 - 例如 UltraMail 中的「附加檔案」。",
+  "Windows' own Settings and the other Microsoft Store apps need a part of Windows that Explorer brings up. Instead of Explorer they open on Windows 11, which has a stand-in for it that UltraDesktop starts; on Windows 10 they do not open - use the Control Panel there, or UltraDesktop beside Explorer.": "Windows 內建的「設定」和其他 Microsoft Store 應用程式需要由 Explorer 啟動的一部分 Windows 功能。取代 Explorer 時，它們在 Windows 11 上可以開啟，因為 Windows 11 有其替代元件，由 UltraDesktop 啟動；在 Windows 10 上則無法開啟 - 請在那裡使用控制台，或讓 UltraDesktop 與 Explorer 並存。",
   "Written to Appearance.conf in the UltraCanvas settings folder; a running application follows it within a moment, as it follows a change of the desktop.": "已寫入 UltraCanvas 設定資料夾中的 Appearance.conf；執行中的應用程式片刻後即會跟進，就像依循桌面的變更一樣。",
   "Your name, for the catalogues you edit": "您的名稱，用於您編輯的翻譯目錄"
 }

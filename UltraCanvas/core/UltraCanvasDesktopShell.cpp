@@ -14,6 +14,7 @@
 //                  OS/MacOS/UltraCanvasMacOSScreens.cpp (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
 // Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
 // Version: 1.14.0 - GetPointerPosition
+// Version: 1.14.0 - GetSystemDesktopSwitchUnavailableReason(how)
 // Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
 //                  OS/MacOS/UltraCanvasMacOSScreenCapture.mm (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
 // Version: 1.12.0 - OpenDisplaySettings, CanOpenDisplaySettings
@@ -31,7 +32,7 @@
 // Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
 // Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
 // Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -1179,8 +1180,9 @@ bool UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement how) {
     return how != DesktopReplacement::Off && DesktopShellBackend::CanReplaceSystemDesktop(how);
 }
 
-std::string UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason() {
-    return DesktopShellBackend::SystemDesktopSwitchUnavailableReason();
+std::string UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason(DesktopReplacement how) {
+    if (how == DesktopReplacement::Off) return {};
+    return DesktopShellBackend::SystemDesktopSwitchUnavailableReason(how);
 }
 
 DesktopReplacement UltraCanvasDesktopShell::GetSystemDesktopReplacement() {
@@ -1669,7 +1671,7 @@ namespace DesktopShellBackend {
     }
     bool RestoreSystemDesktop(std::string&) { return true; }   // nothing was ever replaced
     bool IsSystemDesktopRunning() { return true; }              // whatever runs is the system's
-    std::string SystemDesktopSwitchUnavailableReason() { return {}; }   // there is no switch
+    std::string SystemDesktopSwitchUnavailableReason(DesktopReplacement) { return {}; }   // there is no switch
 
     bool CanEndSession() { return false; }
     bool EndSession(SessionEnd, std::string& error) {
