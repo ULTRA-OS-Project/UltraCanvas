@@ -1,3 +1,21 @@
+#### 2026-12-16 *0.4.49*
+- **ULTRA OS News: a pinned post's cover.** When the team gives a pinned
+  post a cover picture, the *ULTRA OS News* card shows it small beside the
+  post's title (a click on it opens the post like the title). The cover's
+  small file comes with the news, for the first three pinned posts
+  (`NewsItem::image`, fetched by `FetchUltraNews`).
+- **ULTRA OS News on the widget board.** A new card, *ULTRA OS News*
+  (first under **Add widget**, and on a new desktop's first board), shows
+  the project's own posts - a release, an update, a security notice, an
+  event - as the ULTRA OS team publishes them on the store's server
+  (`https://store.ultraos.eu/news/v1/posts`, `Server/UltraStorePortal`,
+  *ULTRA OS News*). Each post shows its category and day in a small line
+  over its title - a security notice in red, a release in green, an update
+  in blue, an event in purple - pinned posts first; a click on a title opens
+  the post in the browser and *All news* the news page. It is read with the
+  other cards every `refreshMinutes`, through the same cache
+  (`UltraDesktopWidgetHub::UltraNews`, `FetchUltraNews`, `ParseUltraNews`).
+
 #### 2026-12-16 *0.4.48*
 - **Clipboard panel: tidier entries.** The line under an entry's title no
   longer names the program it was copied from. A picture is titled *Image* in
