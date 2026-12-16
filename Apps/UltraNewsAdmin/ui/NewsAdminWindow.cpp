@@ -658,7 +658,7 @@ void NewsAdminWindow::ShowPreview() {
         // A pinned post with a cover: the widget shows it small beside the title.
         auto row = Ui::MakeRow("napWidgetRow", 44);
         row->layout.SetFlexAlignItems(CSSLayout::AlignItems::Start);
-        row->AddChild(PictureView("napWidgetThumb", *cover, cover->small, 44, 44));
+        row->AddChild(PictureView("napWidgetThumb", *cover, cover->widgetUrl, 44, 44));
         headline->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
         row->AddChild(headline);
         widget->AddChild(row);

@@ -1,5 +1,5 @@
 // Apps/UltraNewsAdmin/core/NewsAdminClient.cpp
-// Version: 0.2.0
+// Version: 0.2.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminClient.h"
 
@@ -65,7 +65,7 @@ Picture PictureOf(const JSONValue& v) {
     p.height = static_cast<int>(v.Get("height").GetInteger(0));
     p.url = v.Get("url").GetString();
     p.thumb = v.Get("thumb").GetString();
-    p.small = v.Get("small").GetString();
+    p.widgetUrl = v.Get("small").GetString();
     p.markup = v.Get("markup").GetString();
     return p;
 }

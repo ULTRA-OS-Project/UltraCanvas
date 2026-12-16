@@ -116,7 +116,7 @@ void TestPictures() {
         {"id": 32, "caption": "", "width": 800, "height": 600, "url": "u", "thumb": "t", "small": "s", "markup": "![](picture:32)"}]})J";
     const std::optional<Post> post = ParsePost(withPictures);
     Check(post && post->cover == 31 && post->pictures.size() == 2 && post->pictures[0].caption == "The desktop" &&
-              post->pictures[0].width == 640 && post->pictures[0].small.find("-144.webp") != std::string::npos &&
+              post->pictures[0].width == 640 && post->pictures[0].widgetUrl.find("-144.webp") != std::string::npos &&
               post->pictures[1].markup == "![](picture:32)",
           "a post's pictures and its cover read");
     Check(NewsAdminClient::SaveBody(*post, false).find("\"cover\":31") != std::string::npos, "the cover sent with the post");

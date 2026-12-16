@@ -15,6 +15,7 @@
 // The HTTP call is UltraAccount's (a function the caller may hand in), so a
 // test answers from a map and nothing here touches the network in a test.
 //
+// Version: 0.2.1 - Picture::widgetUrl (small is a <windows.h> macro)
 // Version: 0.2.0 - pictures: the cover and the pictures in the text
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -55,7 +56,7 @@ struct Picture {
     int width = 0, height = 0;
     std::string url;      // the largest file
     std::string thumb;    // 320 px wide: an editor, a list
-    std::string small;    // 144 px wide: the widget
+    std::string widgetUrl; // 144 px wide: the widget ("small" in the JSON)
     std::string markup;   // the line that puts it in the text: ![caption](picture:12)
 };
 
