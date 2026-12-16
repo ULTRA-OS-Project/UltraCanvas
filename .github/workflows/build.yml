@@ -3723,6 +3723,152 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  # ===== ULTRAMAIL'S INSTALLER, SIGNED =====
+  # The installer UltraMail's download page links (scripts/package-store-app.sh
+  # UltraMail --installer, built on every Windows row that packages) is signed
+  # here for the release and the website below, with Azure Artifact Signing
+  # (the service Microsoft called Trusted Signing until 2025): Windows
+  # SmartScreen warns about an unsigned download. A job of its own, on an x64
+  # runner: azure/artifact-signing-action does not run on Windows ARM, so the
+  # arm64 installer is signed from here too, and only this job needs the
+  # id-token permission and the Azure login. The installers are the ones the
+  # build legs installed, updated and uninstalled; signing changes nothing in
+  # them but the signature.
+  #
+  # Configured in the repository's Settings -> Secrets and variables ->
+  # Actions, each a variable or a secret of that name:
+  #   AZURE_SIGNING_ENDPOINT   the signing account's regional endpoint,
+  #                            https://<region>.codesigning.azure.net/
+  #   AZURE_SIGNING_ACCOUNT    the Artifact Signing account's name
+  #   AZURE_SIGNING_PROFILE    its Public Trust certificate profile's name
+  #   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+  #                            the app registration the job signs in as, over
+  #                            OpenID Connect - no client secret: its federated
+  #                            credential names this repository's main branch
+  #                            (repo:ULTRA-OS-Project/UltraCanvas:ref:refs/heads/main),
+  #                            and it holds the "Artifact Signing Certificate
+  #                            Profile Signer" role on the account
+  # Until AZURE_SIGNING_ENDPOINT is set the installers go out unsigned, as
+  # before, and the job says so. With it set, a missing setting fails the job,
+  # and so does a signature that does not verify or carries no timestamp (an
+  # Artifact Signing certificate is valid for three days; only the timestamp
+  # keeps the signature good after that). A failed job publishes no installer
+  # at all - never an unsigned one where a signed one was meant - and holds
+  # up nothing else: publish-sdk goes on without it. Either way the release
+  # and the website take what this job uploads, UltraMail-Setup-release.
+  sign-ultramail:
+    name: Sign UltraMail's installer
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
+    runs-on: windows-latest   # x64: the signing action has no Windows ARM support
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # the OpenID Connect token azure/login exchanges
+    outputs:
+      signed: ${{ steps.configured.outputs.sign }}
+    env:
+      SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT || secrets.AZURE_SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT || secrets.AZURE_SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE || secrets.AZURE_SIGNING_PROFILE }}
+      SIGNING_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID || secrets.AZURE_CLIENT_ID }}
+      SIGNING_TENANT_ID: ${{ vars.AZURE_TENANT_ID || secrets.AZURE_TENANT_ID }}
+      SIGNING_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID || secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      # x86_64 from every release build; arm64 where the Windows ARM row
+      # packaged (a release dispatch).
+      - name: Download UltraMail's installers
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraMail-Setup-Windows-*
+          path: ultramail-setup
+          merge-multiple: true
+
+      - name: Is signing set up?
+        id: configured
+        shell: bash
+        run: |
+          set -u
+          ls -la ultramail-setup 2>/dev/null || true
+          if ! ls ultramail-setup/UltraMail-Setup-Windows-*.exe > /dev/null 2>&1; then
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::no UltraMail installer came from the build - nothing to sign or publish"
+            exit 0
+          fi
+          if [ -z "$SIGNING_ENDPOINT" ]; then
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::AZURE_SIGNING_ENDPOINT is not set (as a variable or a secret) - UltraMail's installer goes out unsigned, and SmartScreen warns about it"
+            echo "UltraMail's installer: **unsigned** (AZURE_SIGNING_ENDPOINT is not set)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          missing=""
+          for name in SIGNING_ACCOUNT SIGNING_PROFILE SIGNING_CLIENT_ID SIGNING_TENANT_ID SIGNING_SUBSCRIPTION_ID; do
+            [ -n "${!name}" ] || missing="$missing AZURE_${name#SIGNING_}"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::AZURE_SIGNING_ENDPOINT is set, but not:$missing (the sign-ultramail job in build.yml names each)"
+            exit 1
+          fi
+          echo "sign=true" >> "$GITHUB_OUTPUT"
+
+      - name: Azure login (OpenID Connect)
+        if: steps.configured.outputs.sign == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.SIGNING_CLIENT_ID }}
+          tenant-id: ${{ env.SIGNING_TENANT_ID }}
+          subscription-id: ${{ env.SIGNING_SUBSCRIPTION_ID }}
+
+      # Through the Azure CLI login above alone: every other credential
+      # DefaultAzureCredential would try is switched off.
+      - name: Sign with Azure Artifact Signing
+        if: steps.configured.outputs.sign == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ env.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ env.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ env.SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\ultramail-setup
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: UltraMail Setup
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+
+      - name: Check the signatures
+        if: steps.configured.outputs.sign == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem ultramail-setup -Filter 'UltraMail-Setup-Windows-*.exe')
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            if ($s.Status -ne 'Valid') { throw "$($f.Name): the signature is $($s.Status) - $($s.StatusMessage)" }
+            if (-not $s.TimeStamperCertificate) { throw "$($f.Name) carries no timestamp: its signature would fail when the three-day certificate expires" }
+            "$($f.Name): signed by $($s.SignerCertificate.Subject); timestamped by $($s.TimeStamperCertificate.Subject)"
+            "UltraMail's installer **$($f.Name)**: signed by $($s.SignerCertificate.Subject)" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload the installers for the release and the website
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraMail-Setup-release
+          path: ultramail-setup/UltraMail-Setup-Windows-*.exe
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
   # ===== THE SDKS AND ULTRACANVASSTART AS RELEASE ASSETS =====
   # Workflow artifacts last seven days and need a signed-in browser. Each
   # release build of main - the dispatch changelog-fold.yml sends for its
@@ -3743,8 +3889,13 @@ jobs:
     name: Publish the SDKs and UltraCanvasStart as release assets
     # sdk-linux: the Linux SDKs it replaced, with the run-time libraries a
     # machine set up by UltraCanvasStart lacks.
-    needs: [build, sdk-linux]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
+    # sign-ultramail: UltraMail's installer, signed where Artifact Signing is
+    # set up. A failure there holds nothing up (!cancelled() and the two
+    # results below): the release then goes out without the installer.
+    needs: [build, sdk-linux, sign-ultramail]
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.sdk-linux.result == 'success' &&
+      github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     permissions:
       contents: write
@@ -3764,6 +3915,8 @@ jobs:
         id: version
         env:
           TARGET: ${{ inputs.sha || github.sha }}
+          ULTRAMAIL_SIGNING: ${{ needs.sign-ultramail.result }}
+          ULTRAMAIL_SIGNED: ${{ needs.sign-ultramail.outputs.signed }}
         run: |
           set -eu
           changelog=Docs/UltraCanvas/CHANGELOG.md
@@ -3785,10 +3938,18 @@ jobs:
             echo "- **UltraCanvas-SDK-<OS>-$VERSION-<arch>**: the framework built and installed for each"
             echo "  platform, with the CMake package and, on Windows and macOS, the dependency"
             echo "  development files (Docs/UltraCanvasSDK.md). Unpack one and point CMAKE_PREFIX_PATH at it."
-            mail=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' Docs/UltraMail/CHANGELOG.md)
-            echo "- **UltraMail-Setup-Windows-$mail-<arch>.exe**: UltraMail $mail on its own, the Windows"
-            echo "  installer for its download page - for the current account, no administrator rights"
-            echo "  (Docs/GettingStarted.md). Unsigned: SmartScreen warns until it is signed."
+            # UltraMail's installer, when sign-ultramail handed one on.
+            if [ "$ULTRAMAIL_SIGNING" = success ]; then
+              mail=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' Docs/UltraMail/CHANGELOG.md)
+              if [ "$ULTRAMAIL_SIGNED" = true ]; then
+                signed="Signed (Azure Artifact Signing)."
+              else
+                signed="Unsigned: SmartScreen warns about it."
+              fi
+              echo "- **UltraMail-Setup-Windows-$mail-<arch>.exe**: UltraMail $mail on its own, the Windows"
+              echo "  installer for its download page - for the current account, no administrator rights"
+              echo "  (Docs/GettingStarted.md). $signed"
+            fi
             echo
             echo "## Changes"
             echo
@@ -3824,12 +3985,14 @@ jobs:
           path: sdk-release
           merge-multiple: true
 
-      # x86_64 on every release build; arm64 too where the Windows ARM row
-      # packaged (a release dispatch).
+      # As sign-ultramail handed it on: signed where Artifact Signing is set
+      # up. None when that job failed - the release goes without it (the
+      # warning below says so).
       - name: Download UltraMail's installer
+        continue-on-error: true
         uses: actions/download-artifact@v6
         with:
-          pattern: UltraMail-Setup-Windows-*
+          pattern: UltraMail-Setup-release
           path: sdk-release
           merge-multiple: true
 
@@ -3851,7 +4014,7 @@ jobs:
           [ "$count" -ge "$expected" ] || echo "::warning::$count SDK archives instead of $expected"
           count=$(ls sdk-release | grep -c '^UltraCanvasStart-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count UltraCanvasStart archives instead of $expected"
-          ls sdk-release | grep -q '^UltraMail-Setup-Windows-.*-x86_64\.exe$' ||
+          ls sdk-release/UltraMail-Setup-Windows-*-x86_64.exe > /dev/null 2>&1 ||
             echo "::warning::no UltraMail installer for Windows x86_64 - the release goes out without it"
           tag="v$VERSION"
           if ! gh release view "$tag" --repo "${{ github.repository }}" > /dev/null 2>&1; then
@@ -3937,9 +4100,10 @@ jobs:
 
       - name: Download UltraMail's installer
         if: steps.configured.outputs.upload == 'true'
+        continue-on-error: true
         uses: actions/download-artifact@v6
         with:
-          pattern: UltraMail-Setup-Windows-*
+          pattern: UltraMail-Setup-release
           path: app-release
           merge-multiple: true
 
@@ -3955,6 +4119,10 @@ jobs:
           ULTRAOS_SFTP_KNOWN_HOSTS: ${{ secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
         run: |
           set -eu
+          if ! ls app-release/UltraMail-Setup-Windows-*.exe > /dev/null 2>&1; then
+            echo "::warning::no UltraMail installer from sign-ultramail - the website keeps the one it has"
+            exit 0
+          fi
           mail=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' Docs/UltraMail/CHANGELOG.md)
           [ -n "$mail" ] || { echo "::error::no version on the first line of Docs/UltraMail/CHANGELOG.md"; exit 1; }
           scripts/upload-sdk-website.sh --app UltraMail app-release "$mail"

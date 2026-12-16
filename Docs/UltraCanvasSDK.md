@@ -61,7 +61,8 @@ version's `SHA256SUMS` is there. The same job puts UltraMail's Windows
 installer on the server for its download page, under UltraMail's own version
 (`scripts/upload-sdk-website.sh --app UltraMail`): `apps/UltraMail/<version>/`
 with a `SHA256SUMS`, and the newest under a name that never changes,
-`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`
+`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`,
+signed by the `sign-ultramail` job once Azure Artifact Signing is set up
 (`Docs/GettingStarted.md`, Windows). Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the

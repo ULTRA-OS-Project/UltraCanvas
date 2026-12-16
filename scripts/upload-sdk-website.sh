@@ -53,8 +53,9 @@
 # is always the newest UltraMail. The fixed names and LATEST move only to a
 # version not older than the one LATEST names (sort -V), as the SDKs' do:
 # a release that did not change the application uploads the same version
-# again and moves nothing back. The installers are as CI built them, unsigned
-# - Docs/GettingStarted.md says how to sign one.
+# again and moves nothing back. The installers are the ones the
+# sign-ultramail job of build.yml hands on: signed with Azure Artifact
+# Signing once that is set up, unsigned until then (Docs/GettingStarted.md).
 #
 # --check uploads no archive: it logs in, puts a small probe file into
 # ULTRAOS_SFTP_DIR, renames it the way an archive is renamed, lists the

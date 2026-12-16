@@ -33,4 +33,17 @@
   `https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`.
   As with the SDKs' `LATEST`, the fixed names move only to a version that is
   not older than the one there, so a release that did not change UltraMail
-  moves nothing back. The installer is published unsigned, as CI builds it.
+  moves nothing back.
+- **UltraMail's installer is signed with Azure Artifact Signing (formerly
+  Trusted Signing) before it is published**, so SmartScreen does not warn
+  about the download. The new `sign-ultramail` job of `build.yml` runs on
+  release builds of `main`, on an x64 runner (the signing action does not
+  run on Windows ARM), and signs the x86_64 and arm64 installers. It signs
+  in to Azure over OpenID Connect, with no client secret, then checks that
+  each signature verifies and carries a timestamp. The release and the
+  website take what it hands on. It is configured with `AZURE_SIGNING_ENDPOINT`,
+  `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE`, `AZURE_CLIENT_ID`,
+  `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (`Docs/GettingStarted.md`).
+  Until then the installer goes out unsigned, as before. A failed signing
+  publishes no installer rather than an unsigned one, and holds up nothing
+  else.
