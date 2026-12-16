@@ -1,5 +1,8 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.cpp
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
+// Version: 2.4.5 - line spacing both ways: written as the story's TAG_TEXT_LINESPACE_RATIO and
+//                  each line's TAG_TEXT_LINE_INFO baseline step, read back as the text's
+//                  LineHeight, so a text's lines come back as far apart as they were
 // Version: 2.4.4 - text broken into lines in ArtCreator keeps its lines: a span placed on a
 //                  lower baseline starts a new TAG_TEXT_LINE, as a '\n' does, instead of
 //                  running on the line before
@@ -355,6 +358,8 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 constexpr uint32_t TextLine = 2200;
                 constexpr uint32_t TextString = 2201;
                 constexpr uint32_t TextEOL = 2203;
+                constexpr uint32_t TextLineInfo = 2206;          // INT32 width, ascent, baseline step
+                constexpr uint32_t TextLineSpaceRatio = 2900;    // FIXED16 baseline step / font size
                 constexpr uint32_t TextJustificationLeft = 2902;
                 constexpr uint32_t TextJustificationCentre = 2903;
                 constexpr uint32_t TextJustificationRight = 2904;
@@ -1166,6 +1171,11 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     if (text->Spans.empty()) return nullptr;
                     if (firstString) {
                         text->BaseStyle = text->Spans.front().Style;
+                        // The story's line spacing (TAG_TEXT_LINESPACE_RATIO,
+                        // 1.2 when the file sets none): the step between
+                        // baselines over the font size, as LineHeight is.
+                        if (firstString->textAttr.lineSpaceRatio > 0.0f)
+                            text->BaseStyle.LineHeight = firstString->textAttr.lineSpaceRatio;
                         switch (firstString->textAttr.justification) {
                             case UltraCanvas::XARTextAttribute::Justification::Centre: text->BaseStyle.Anchor = TextAnchor::Middle; break;
                             case UltraCanvas::XARTextAttribute::Justification::Right: text->BaseStyle.Anchor = TextAnchor::End; break;
@@ -2928,18 +2938,32 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     // after the first: its first span carries the line's
                     // Position, with no '\n' anywhere. A gap of more than one
                     // line spacing keeps the empty lines in between.
+                    //
+                    // Each line keeps its baseline (lineYs, document units),
+                    // written as TAG_TEXT_LINE_INFO's step from the line
+                    // before, and the spacing itself as the story's
+                    // TAG_TEXT_LINESPACE_RATIO, as Xara writes them both
+                    // (text_test_2.xar: a ratio of 1.2, steps of 1.2 times
+                    // the font size). Without them the reader spaced the
+                    // lines 1.15 times the font size, not the text's own.
                     struct Chunk { std::string text; TextChunkStyle style; };
                     std::vector<std::vector<Chunk>> lines(1);
-                    const double lineAdvance =
-                        std::max(1.0f, text.BaseStyle.FontSize) *
-                        (text.BaseStyle.LineHeight > 0.0f ? text.BaseStyle.LineHeight : 1.2);
+                    const double lineRatio = text.BaseStyle.LineHeight > 0.0f ? text.BaseStyle.LineHeight : 1.2;
+                    const double lineAdvance = std::max(1.0f, text.BaseStyle.FontSize) * lineRatio;
                     double lineY = text.Position.y;
+                    std::vector<double> lineYs{lineY};
                     for (const auto& span : text.Spans) {
                         TextChunkStyle cs = ResolveChunkStyle(span.Style, text.BaseStyle);
                         if (span.Position.has_value() && span.Position->y - lineY > 1e-6) {
-                            const double steps = std::round((span.Position->y - lineY) / lineAdvance);
+                            const double gap = span.Position->y - lineY;
+                            const double steps = std::round(gap / lineAdvance);
                             const int count = static_cast<int>(std::clamp(steps, 1.0, 1000.0));
-                            for (int i = 0; i < count; ++i) lines.emplace_back();
+                            // The empty lines in between share the gap evenly;
+                            // the span's own line sits exactly where it is.
+                            for (int i = 1; i <= count; ++i) {
+                                lines.emplace_back();
+                                lineYs.push_back(i == count ? span.Position->y : lineY + gap * i / count);
+                            }
                             lineY = span.Position->y;
                         }
                         std::string piece;
@@ -2949,6 +2973,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                                 piece.clear();
                                 lines.emplace_back();
                                 lineY += lineAdvance;
+                                lineYs.push_back(lineY);
                             } else {
                                 piece.push_back(ch);
                             }
@@ -2956,9 +2981,31 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         if (!piece.empty()) lines.back().push_back({piece, cs});
                     }
 
-                    for (const auto& line : lines) {
+                    {
+                        XarBody rb;
+                        rb.I32(static_cast<int32_t>(std::lround(lineRatio * 65536.0)));
+                        Rec(XarOut::TextLineSpaceRatio, rb);
+                    }
+
+                    // A simple story's lines are placed on the page, so their
+                    // steps carry the drawing's vertical scale; a complex
+                    // story's matrix carries it for them.
+                    const double stepScale = AxisAligned(ctm) ? ctm.m[1][1] : 1.0;
+                    for (size_t li = 0; li < lines.size(); ++li) {
+                        const auto& line = lines[li];
                         Rec(XarOut::TextLine);
                         Down();
+                        {
+                            // Width and ascent 0, as Xara writes them for an
+                            // empty line: a reader measures the line itself.
+                            // The step is negative going down (Y up).
+                            const double step = li == 0 ? 0.0 : (lineYs[li] - lineYs[li - 1]) * stepScale;
+                            XarBody ib;
+                            ib.I32(0);
+                            ib.I32(0);
+                            ib.I32(-Mp(step));
+                            Rec(XarOut::TextLineInfo, ib);
+                        }
                         TextChunkStyle lineState = storyState;
                         for (const auto& chunk : line) {
                             EmitTextStyleDelta(chunk.style, lineState);

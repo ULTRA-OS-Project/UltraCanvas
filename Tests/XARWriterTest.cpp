@@ -1032,6 +1032,66 @@ int main(int argc, char** argv) {
               "each line holds its own words, in order");
     }
 
+    // ===== Line spacing kept =====
+    // The text's LineHeight goes out as the story's TAG_TEXT_LINESPACE_RATIO
+    // and each line's baseline as TAG_TEXT_LINE_INFO's step, as Xara writes
+    // them. Before, the reader spaced the lines 1.15 times the font size
+    // whatever they had been, and the text came back with lines closer
+    // together than ArtCreator's 1.2 (or whatever the text had).
+    {
+        auto spacingDoc = std::make_shared<VectorDocument>();
+        spacingDoc->Size = Size2Dd{400, 300};
+        auto spacingLayer = spacingDoc->AddLayer("Artwork");
+        auto text = std::make_shared<VectorText>();
+        text->Position = Point2Dd(50, 100);
+        text->BaseStyle.FontFamily = "Liberation Sans";
+        text->BaseStyle.FontSize = 10.0f;
+        text->BaseStyle.LineHeight = 1.5f;
+        const char* words[] = {"one", "two", "four"};
+        const int rows[] = {0, 1, 3};
+        for (int i = 0; i < 3; ++i) {
+            TextSpanData span;
+            span.Text = words[i];
+            span.Style = text->BaseStyle;
+            if (rows[i] > 0) span.Position = Point2Dd(50, 100 + rows[i] * 15.0);
+            text->Spans.push_back(span);
+        }
+        text->Style.Fill = Color(0, 0, 0, 255);
+        spacingLayer->AddChild(text);
+
+        const std::string spacingPath = outPath + ".spacing.xar";
+        Check(converter.Export(*spacingDoc, spacingPath), "the text with 1.5 line spacing exports");
+        XARDocument spacingReader;
+        Check(spacingReader.LoadFromFile(spacingPath), "XARDocument loads the text with 1.5 line spacing");
+        Check(spacingReader.GetDiagnostics().unhandledTags.empty(), "its line records are all known");
+        std::vector<XARNodePtr> lines;
+        Collect(spacingReader.GetRoot(), XARNodeType::TextLine, lines);
+        bool steps = lines.size() == 4;
+        const int32_t want[] = {0, -15000, -30000, -45000};
+        for (size_t i = 0; steps && i < 4; ++i) {
+            const auto& ln = static_cast<const XARTextLineNode&>(*lines[i]);
+            steps = ln.hasYOffset && ln.yOffsetMP == want[i];
+        }
+        Check(steps, "each line's baseline lies 15pt below the last (0, -15000, -30000, -45000 mp)");
+
+        auto back = converter.Import(spacingPath, VectorConverter::ConversionOptions());
+        std::shared_ptr<VectorText> found;
+        std::function<void(const std::shared_ptr<VectorElement>&)> find = [&](const std::shared_ptr<VectorElement>& e) {
+            if (!e || found) return;
+            if (e->Type == VectorElementType::Text) { found = std::static_pointer_cast<VectorText>(e); return; }
+            if (IsGroupType(e->Type))
+                for (const auto& c : std::static_pointer_cast<VectorGroup>(e)->Children) find(c);
+        };
+        if (back) for (const auto& l : back->Layers) find(l);
+        Check(found && std::fabs(found->BaseStyle.LineHeight - 1.5f) < 1e-3f, "the text comes back with its line height of 1.5");
+        bool placed = found && found->Spans.size() == 3;
+        for (int i = 1; placed && i < 3; ++i) {
+            const auto& sp = found->Spans[static_cast<size_t>(i)];
+            placed = sp.Position && std::fabs(sp.Position->y - (100 + rows[i] * 15.0)) < 0.01;
+        }
+        Check(placed, "its second and last lines come back on the baselines they had (115, 145)");
+    }
+
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures;
 }
