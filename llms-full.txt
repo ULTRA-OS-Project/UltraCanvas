@@ -124488,6 +124488,16 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/ArtCreator/changelog.d/option-bar-texts-translated.md
+==============================================================================
+
+- **The option bar's new texts are translated** in the 28 languages that
+  lacked them: the Crop, Rotate and Scale tooltips, the rotation handle's
+  two looks, *Line Style* with *Dash-dot* and *Long dashes*, the scroll
+  buttons of a long option bar, and the export status lines. Each read a
+  second time by an independent reader.
+
+==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -126707,6 +126717,18 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/pinned-caption-own-entry.md
+==============================================================================
+
+- **The panel's *Pinned* caption keeps its own translation.** The word moved
+  into the shared set for the file dialog's pinned places, where it names
+  the state of one item; over the taskbar's pinned applications it then read
+  in the singular (Spanish *Fijado*, French *Épinglé*) and every language's
+  own entry for it had become a stale key that failed the catalogue check on
+  `main`. The caption has an entry of its own now (`applications|Pinned`),
+  with the plural each language had: *Fijadas*, *Épinglées*, *Angeheftet*.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
