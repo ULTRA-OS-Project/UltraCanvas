@@ -4,7 +4,9 @@
      UCR_APPS): the app is @UCR_APP_NAME@.wasm, its own code only, and its
      files - the icons - come in @UCR_APP_NAME@.files.{json,data}. The
      runtime comes from the UltraCanvas extension where it is installed, from
-     runtime/ on this site otherwise. The app's window opens at the page's
+     runtime/ on this site otherwise; data-runtime-threads is 1 when the
+     app is built for the threaded runtime, the one with libvips, which
+     needs a cross-origin-isolated page. The app's window opens at the page's
      top left, at the size the app asks for; until it runs, one status line. -->
 <html lang="en">
 <head>
@@ -23,6 +25,6 @@
 <body>
 <p id="ultracanvas-status">Loading @UCR_APP_NAME@ ...</p>
 <script src="ultracanvas-loader.js" data-app="@UCR_APP_NAME@.wasm" data-files="@UCR_APP_NAME@.files"
-        data-runtime="runtime/"></script>
+        data-runtime="runtime/" data-runtime-threads="@UCR_THREADS@"></script>
 </body>
 </html>

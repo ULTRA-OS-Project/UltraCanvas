@@ -250,13 +250,16 @@ is a measurement that may fail to build; it never fails the run. (There is
 no variant without libvips any more but `single-thread`: libvips is part of
 UltraCanvas.) `baseline`, `min-size` and `single-thread` are required: the last is
 the build a static host without cross-origin isolation headers must serve.
-A fifth variant, `dynamic`, is the `-fPIC` build of the UltraCanvas runtime
-(`runtime/`, `Docs/UltraCanvas/UltraCanvasWasmRuntime.md`), required too.
+Two more variants, `dynamic` and `dynamic-threads`, are the `-fPIC` builds
+of the UltraCanvas runtime (`runtime/`,
+`Docs/UltraCanvas/UltraCanvasWasmRuntime.md`), both required: single-threaded
+without libvips, which any host serves, and threaded with libvips, for a
+cross-origin-isolated site (a sysroot built `WASM_THREADS=1 WASM_PIC=1`).
 What else a run built is uploaded the same way, each folder with a
 `README.txt` and usable as unzipped: `ultraweb-runtime-<variant>` (the
-single-threaded variants) and `ultracanvas-runtime-dynamic` - each runtime
-as a site serves it, with its browser extension; the UltraCanvas one with
-UltraPaint and ArtCreator on it - and
+single-threaded variants) and `ultracanvas-runtime-dynamic` /
+`ultracanvas-runtime-dynamic-threads` - each runtime as a site serves it,
+with its browser extension, UltraPaint and ArtCreator on it - and
 `ultrastore-web-dynamic`, the UltraStore web store (`site/` to publish a
 store with, `preview/` to look at one; `Apps/UltraStore/web/README.md`).
 The artifacts named `*-smoke-<variant>` are the browser tests' screenshots
