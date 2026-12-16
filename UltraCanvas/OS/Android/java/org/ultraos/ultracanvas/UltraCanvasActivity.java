@@ -22,6 +22,8 @@
 // methods and every dialog falls back to its "cancelled" stub, so an app that
 // never opens a native dialog needs no Java at all.
 //
+// Version: 1.5.0 - openUrl: an address in the app the system has for it (ACTION_VIEW), for
+//                  UltraCanvas::OpenURL
 // Version: 1.4.0 - the soft keyboard's height is measured and reported (nativeOnKeyboardHeight):
 //                  the native side lays its windows out above the keyboard
 // Version: 1.3.0 - shared storage: hasAllFilesAccess, openAllFilesAccessSettings,
@@ -603,6 +605,30 @@ public class UltraCanvasActivity extends NativeActivity {
     private final android.util.SparseIntArray permissionRequests =
             new android.util.SparseIntArray();
     private int nextPermissionCode;
+
+    /**
+     * Open an address in the app the system has for it - the browser for a
+     * web page (UltraCanvas::OpenURL, OpenURLAndroid on the native side).
+     * Called from the native glue thread; the activity is started on the UI
+     * thread. No app for it, or an address Android will not take, opens
+     * nothing.
+     */
+    public void openUrl(final String url) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                    startActivity(intent);
+                } catch (android.content.ActivityNotFoundException e) {
+                    android.util.Log.w("UltraCanvas", "no app opens " + url);
+                } catch (RuntimeException e) {
+                    android.util.Log.w("UltraCanvas", "openUrl: " + e);
+                }
+            }
+        });
+    }
 
     /**
      * Ask for one runtime permission (CAMERA, RECORD_AUDIO, ...). Called from

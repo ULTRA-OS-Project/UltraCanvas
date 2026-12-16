@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.25 - a message's words drawn through a layout of their own: links in the accent and
+//                   underlined, the selected part on a tint; TextIndexAt, LinkAt, PaintedWords, SetTextSelection
 // Version: 0.2.24 - onRowsChanged after the rows are set again (SetConversations, Upsert, Remove, the
 //                   filters)
 // Version: 0.2.23 - a chat's network as a mark at its avatar's lower left, while the list mixes networks,
@@ -661,6 +663,66 @@ bool MessageBubbleDelegate::BubbleRect(const IListModel* model, int row, Rect2Di
     return true;
 }
 
+const MessageBubbleDelegate::PaintedText* MessageBubbleDelegate::PaintedTextOf(const IListModel* model,
+                                                                              int row) const {
+    const auto* messages = dynamic_cast<const MessageListModel*>(model);
+    if (!messages || row < 0 || row >= messages->GetRowCount()) return nullptr;
+    const MessageRow& r = messages->Rows()[static_cast<size_t>(row)];
+    if (r.kind != MessageRow::Kind::Message) return nullptr;
+    auto it = texts_.find(r.message.clientMessageId);
+    return it != texts_.end() && it->second.layout ? &it->second : nullptr;
+}
+
+int MessageBubbleDelegate::TextIndexAt(const IListModel* model, int row, const Point2Di& posInCell, bool clamp) const {
+    const PaintedText* painted = PaintedTextOf(model, row);
+    if (!painted) return -1;
+    const Rect2Di& box = painted->box;
+    if (!clamp && !box.Contains(posInCell)) return -1;
+    const std::string text = painted->layout->GetText();
+    int px = posInCell.x - box.x;
+    const int py = posInCell.y - box.y;
+    if (clamp) {
+        if (py < 0) return 0;
+        if (py >= box.height) return static_cast<int>(text.size());
+        px = std::clamp(px, 0, std::max(0, box.width - 1));
+    }
+    const UCLayoutHitResult hit = painted->layout->XYToIndex(px, py);
+    if (hit.index < 0) return -1;
+    // Past the middle of a character: after it. `trailing` counts its
+    // characters, not bytes - step over that many UTF-8 characters.
+    size_t at = static_cast<size_t>(hit.index);
+    for (int n = 0; n < hit.trailing && at < text.size(); ++n) {
+        ++at;
+        while (at < text.size() && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80) ++at;
+    }
+    return static_cast<int>(std::min(at, text.size()));
+}
+
+std::string MessageBubbleDelegate::LinkAt(const IListModel* model, int row, const Point2Di& posInCell) const {
+    const PaintedText* painted = PaintedTextOf(model, row);
+    if (!painted || painted->links.empty() || !painted->box.Contains(posInCell)) return {};
+    // On a character, not beside a line's end: a short line's empty right
+    // part is no link.
+    const UCLayoutHitResult hit = painted->layout->XYToIndex(posInCell.x - painted->box.x,
+                                                             posInCell.y - painted->box.y);
+    if (!hit.inside || hit.index < 0) return {};
+    for (const TextLink& link : painted->links) {
+        if (static_cast<size_t>(hit.index) >= link.begin && static_cast<size_t>(hit.index) < link.end) return link.url;
+    }
+    return {};
+}
+
+std::string MessageBubbleDelegate::PaintedWords(const IListModel* model, int row) const {
+    const PaintedText* painted = PaintedTextOf(model, row);
+    return painted ? painted->layout->GetText() : std::string();
+}
+
+void MessageBubbleDelegate::SetTextSelection(const std::string& clientId, int begin, int end) {
+    selectedId_ = begin != end ? clientId : std::string();
+    selectedBegin_ = std::min(begin, end);
+    selectedEnd_ = std::max(begin, end);
+}
+
 int MessageBubbleDelegate::GetRowHeight(const IListModel* model, int row) const {
     const auto* messages = dynamic_cast<const MessageListModel*>(model);
     if (!messages || row < 0 || row >= messages->GetRowCount()) return 24;
@@ -917,8 +979,71 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         // drawing made the renderer give up on the second line and end the
         // first with an ellipsis - every wrapped message, on a phone nearly
         // all of them. The text is top-aligned, so the slack draws nothing.
-        ctx->DrawTextInRect(text, Rect2Dd(x + textInset, y + (bodyHeight - textSize.height) / 2.0, maxText,
-                                          textSize.height + bodyFont));
+        const Rect2Dd textRect(x + textInset, y + (bodyHeight - textSize.height) / 2.0, maxText,
+                               textSize.height + bodyFont);
+        // A message's own words (not a file's name, a voice message's line or
+        // a place's name): through a layout of their own, laid out as
+        // DrawTextInRect lays them out, with the links in the accent and
+        // underlined and the selected part on a tint - kept for TextIndexAt
+        // and LinkAt.
+        const bool words = !location && (m.type == UltraIMMessageType::Text || m.type == UltraIMMessageType::Image ||
+                                         m.type == UltraIMMessageType::Video);
+        if (words) {
+            const bool selected = selectedId_ == m.clientMessageId && selectedBegin_ < selectedEnd_;
+            const Color bubbleFill = m.isOwn ? look.bubbleOwn : look.bubbleOther;
+            // Half the accent over the bubble: a tint either bubble shows.
+            const Color tint(static_cast<uint8_t>((look.accent.r + bubbleFill.r) / 2),
+                             static_cast<uint8_t>((look.accent.g + bubbleFill.g) / 2),
+                             static_cast<uint8_t>((look.accent.b + bubbleFill.b) / 2), 255);
+            FontStyle font = ctx->GetFontStyle();
+            const Size2Di box(static_cast<int>(textRect.width), static_cast<int>(textRect.height));
+            const std::string key = text + '\x1f' + std::to_string(box.width) + 'x' + std::to_string(box.height) +
+                                    '\x1f' + font.ToFontDesc() + '\x1f' + std::to_string(look.accent.ToARGB()) + '/' +
+                                    std::to_string(tint.ToARGB()) + '\x1f' +
+                                    (selected ? std::to_string(selectedBegin_) + '-' + std::to_string(selectedEnd_)
+                                              : std::string());
+            PaintedText& painted = texts_[m.clientMessageId];
+            painted.serial = ++paintSerial_;
+            if (!painted.layout || painted.key != key) {
+                std::shared_ptr<ITextLayout> layout = ctx->CreateTextLayout(text, false);
+                layout->SetFontStyle(font);
+                layout->SetAlignment(TextAlignment::Left);
+                layout->SetWrap(TextWrap::WrapWordChar);
+                layout->SetVerticalAlignment(VerticalAlignment::Top);
+                layout->SetExplicitWidth(box.width);
+                layout->SetExplicitHeight(box.height);
+                layout->SetEllipsize(EllipsizeMode::EllipsizeEnd);
+                painted.links = FindLinks(text);
+                for (const TextLink& link : painted.links) {
+                    auto ink = TextAttributeFactory::CreateForeground(look.accent);
+                    ink->SetRange(static_cast<int>(link.begin), static_cast<int>(link.end));
+                    layout->InsertAttribute(std::move(ink));
+                    auto underline = TextAttributeFactory::CreateUnderline(UCUnderlineType::UnderlineSingle);
+                    underline->SetRange(static_cast<int>(link.begin), static_cast<int>(link.end));
+                    layout->InsertAttribute(std::move(underline));
+                }
+                if (selected) {
+                    auto fill = TextAttributeFactory::CreateBackground(tint);
+                    fill->SetRange(selectedBegin_, selectedEnd_);
+                    layout->InsertAttribute(std::move(fill));
+                }
+                painted.layout = std::move(layout);
+                painted.key = key;
+            }
+            painted.box = Rect2Di(static_cast<int>(textRect.x - cell.x), static_cast<int>(textRect.y - cell.y),
+                                  textSize.width, textSize.height);
+            ctx->DrawTextLayout(*painted.layout, textRect.TopLeft());
+            // The words of the messages painted lately are kept; older ones
+            // go, a long chat's worth of layouts not held for nothing.
+            if (texts_.size() > 256) {
+                for (auto it = texts_.begin(); it != texts_.end();) {
+                    if (it->second.serial + 128 < paintSerial_) it = texts_.erase(it);
+                    else ++it;
+                }
+            }
+        } else {
+            ctx->DrawTextInRect(text, textRect);
+        }
     }
     y += bodyHeight;
 
@@ -1272,6 +1397,21 @@ void MessageListView::StopFlash() {
 }
 
 bool MessageListView::OnEvent(const UCEvent& event) {
+    // Text being selected: the drag and the release are the selection's,
+    // over the bar too.
+    if (HasOwnedPress()) return UltraCanvasListView::OnEvent(event);
+    if (event.type == UCEventType::MouseMove && !event.fromTouch && bubbles_) {
+        // A link shows the hand, a message's words the text cursor.
+        UCMouseCursor cursor = UCMouseCursor::Default;
+        const int row = Contains(event.pointer) ? RowAt(event.pointer.y) : -1;
+        if (row >= 0) {
+            const Rect2Di cell = GetCellRect(row, 0);
+            const Point2Di at(event.pointer.x - cell.x, event.pointer.y - cell.y);
+            if (!bubbles_->LinkAt(GetModel(), row, at).empty()) cursor = UCMouseCursor::Hand;
+            else if (bubbles_->TextIndexAt(GetModel(), row, at, false) >= 0) cursor = UCMouseCursor::Text;
+        }
+        if (GetMouseCursor() != cursor) SetMouseCursor(cursor);
+    }
     if (!actionBar_ || IsDisabled() || !IsVisible()) return UltraCanvasListView::OnEvent(event);
     auto buttonAt = [this](const Point2Di& p) -> int {
         for (size_t i = 0; i < barHits_.size(); ++i)

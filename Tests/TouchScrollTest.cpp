@@ -16,18 +16,26 @@
 //   - a slider keeps a drag along it, and a drag across it scrolls;
 //   - a drag that starts on the scrollbar is the bar's;
 //   - a fast release flings the content on, a slow one does not, and a press
-//     while it runs stops it and clicks nothing.
+//     while it runs stops it and clicks nothing;
+//   - a list view's row whose owner keeps the press (onCellPressed: a link,
+//     text to select) still scrolls with a finger's drag, and its release
+//     lands far away, so a link under the finger is not opened; unless the
+//     owner claims the drag (claimsTouchDragInCell): then nothing scrolls
+//     and the moves are the owner's.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.1.0 - a list view row whose owner keeps the press (onCellPressed, claimsTouchDragInCell)
 // Version: 1.0.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasListModel.h"
+#include "UltraCanvasListView.h"
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasWindow.h"
 
@@ -285,6 +293,57 @@ int main() {
         h.RunTimers(150);
         TEST("a press during a fling stops it", list->GetVerticalScrollPosition() == stoppedAt);
         TEST("... and clicks nothing", clicks == 0);
+    }
+
+    // ===== A list view row whose owner keeps the press =====
+    {
+        auto model = std::make_shared<UltraCanvasMultiColumnListModel>();
+        model->SetColumns({ ListColumnDef("Words", 280) });
+        std::vector<MultiColumnListItem> items;
+        for (int i = 0; i < 40; ++i) items.push_back(MultiColumnListItem({ "Row " + std::to_string(i) }));
+        model->SetItems(std::move(items));
+        auto table = std::make_shared<UltraCanvasListView>("table", 20, 340, 300, 220);
+        table->SetModel(model);
+        int pressed = 0, dragged = 0, released = 0, cellClicks = 0;
+        bool claim = false;
+        Point2Di releasedAt;
+        table->onCellPressed = [&pressed](int, int, const Point2Di&, const UCEvent&) { ++pressed; return true; };
+        table->onCellDragged = [&dragged](int, int, const Point2Di&) { ++dragged; };
+        table->onCellReleased = [&released, &releasedAt](int, int, const Point2Di& at, const UCEvent&) {
+            ++released;
+            releasedAt = at;
+        };
+        table->onCellClicked = [&cellClicks](int, int, const Point2Di&) { ++cellClicks; };
+        table->claimsTouchDragInCell = [&claim](int, int, const Point2Di&) { return claim; };
+        window->AddChild(table);
+        h.Frame();
+        const Rect2Df tb = table->GetBoundsInWindow();
+        const Rect2Di row2 = table->GetCellRect(2, 0);
+        const Point2Di onRow(static_cast<int>(tb.x) + row2.x + 40, static_cast<int>(tb.y) + row2.y + row2.height / 2);
+        const Rect2Di inCell(0, 0, row2.width, row2.height);
+
+        h.Tap(onRow);
+        TEST("a tap on a kept row is the owner's press and release", pressed == 1 && released == 1);
+        TEST("... released in the row", inCell.Contains(releasedAt));
+        TEST("... and not a click", cellClicks == 0);
+
+        h.Drag(onRow, Point2Di(onRow.x, onRow.y - 100), 10, 15, 120);
+        h.RunTimers(100);
+        TEST("a finger's drag from a kept row scrolls the list", table->GetVerticalScrollOffset() > 0);
+        TEST("... and its release lands far away (no link opens)",
+             released == 2 && (releasedAt.x < -100000 || releasedAt.y < -100000));
+        TEST("... and not a click", cellClicks == 0);
+
+        table->SetVerticalScrollOffset(0);
+        h.Frame();
+        claim = true;
+        dragged = 0;
+        h.Drag(onRow, Point2Di(onRow.x + 60, onRow.y - 30), 6, 15, 120);
+        h.RunTimers(100);
+        TEST("a drag the owner claims scrolls nothing", table->GetVerticalScrollOffset() == 0);
+        TEST("... its moves are the owner's", dragged > 0);
+        TEST("... and released where the finger was",
+             released == 3 && releasedAt.y < 0 && releasedAt.y > -60 && releasedAt.x > 60);
     }
 
     std::cerr << "========================================" << std::endl;

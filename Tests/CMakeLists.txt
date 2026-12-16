@@ -1833,6 +1833,49 @@ else()
     message(STATUS "  TouchHoldTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== CHATCUBE LINKS TEST =====
+# Which parts of a message's words ChatCube shows as links, and what each
+# opens (Apps/ChatCube/ui/ChatCubeLinks.cpp): http, https and www. addresses,
+# where they end, none inside a longer word and no other scheme. Plain C++,
+# no window.
+message(STATUS "  Building ChatCubeLinksTest...")
+add_executable(ChatCubeLinksTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeLinksTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui/ChatCubeLinks.cpp
+)
+target_include_directories(ChatCubeLinksTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+target_compile_features(ChatCubeLinksTest PRIVATE cxx_std_20)
+set_target_properties(ChatCubeLinksTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME ChatCubeLinksTest COMMAND ChatCubeLinksTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: ChatCubeLinksTest")
+
+# ===== OPEN URL TEST =====
+# OpenURL hands an address to xdg-open as its own argument, never through a
+# shell: a stand-in xdg-open on PATH writes down what it got. An address with
+# quotes and "$(...)" arrives byte for byte and runs nothing; one starting
+# with '-' or holding a line break starts no opener. Linux and the BSDs; opens
+# no window.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building OpenUrlTest...")
+    add_executable(OpenUrlTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/OpenUrlTest.cpp
+    )
+    target_include_directories(OpenUrlTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(OpenUrlTest PRIVATE cxx_std_20)
+    target_link_libraries(OpenUrlTest PRIVATE UltraCanvas)
+    set_target_properties(OpenUrlTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME OpenUrlTest COMMAND OpenUrlTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: OpenUrlTest")
+else()
+    message(STATUS "  OpenUrlTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXT ACCESSIBILITY WINDOW TEST =====
 # What a screen reader learns from a laid-out text field and text area: each
 # character's box in window coordinates, the character under a point, a

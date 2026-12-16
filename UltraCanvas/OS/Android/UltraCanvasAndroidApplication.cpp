@@ -1,5 +1,6 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.7.0 - OpenURLAndroid: an address opened by UltraCanvasActivity.openUrl (ACTION_VIEW)
 // Version: 1.6.1 - a pending keyboard hide waits while a finger is down: a tap on Next that focused the
 //                 next field closed the keyboard all the same
 // Version: 1.6.0 - the soft keyboard's height, reported by the activity: the phone's windows are laid out
@@ -28,6 +29,7 @@
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasDebug.h"
+#include "UltraCanvasUtils.h"     // OpenURLAndroid
 
 #include <android/configuration.h>
 #include <android/log.h>
@@ -334,6 +336,45 @@ namespace UltraCanvas {
             env->DeleteLocalRef(token);
         }
         env->DeleteLocalRef(decor);
+    }
+
+    // ===== OPENING AN ADDRESS =====
+
+    // OpenURL's Android half: UltraCanvasActivity.openUrl starts an
+    // ACTION_VIEW intent for it on the UI thread - the browser for a web
+    // page. A plain NativeActivity has no such method: nothing opens.
+    void OpenURLAndroid(const std::string& url) {
+        JNIEnv* env = AndroidJni::GetEnv();
+        jobject activity = AndroidJni::GetActivity();
+        if (!env || !activity) return;
+        // NewStringUTF reads modified UTF-8, which has no 4-byte sequences
+        // (an emoji in an address): every byte past ASCII goes percent-
+        // encoded, which is the same address to the browser.
+        static const char* const kHex = "0123456789ABCDEF";
+        std::string ascii;
+        ascii.reserve(url.size());
+        for (unsigned char c : url) {
+            if (c < 0x80) {
+                ascii += static_cast<char>(c);
+            } else {
+                ascii += '%';
+                ascii += kHex[c >> 4];
+                ascii += kHex[c & 0x0F];
+            }
+        }
+        jclass activityClass = env->GetObjectClass(activity);
+        jmethodID mid = env->GetMethodID(activityClass, "openUrl", "(Ljava/lang/String;)V");
+        env->DeleteLocalRef(activityClass);
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();   // NoSuchMethodError: a plain NativeActivity
+            debugOutput << "UltraCanvas: OpenURL needs UltraCanvasActivity: " << url << std::endl;
+            return;
+        }
+        jstring jurl = env->NewStringUTF(ascii.c_str());
+        if (AndroidJni::ClearException(env, "NewStringUTF") || !jurl) return;
+        env->CallVoidMethod(activity, mid, jurl);
+        AndroidJni::ClearException(env, "openUrl");
+        env->DeleteLocalRef(jurl);
     }
 
     void UltraCanvasAndroidApplication::SetKeyboardHeightFromJava(int px) {

@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.37 - a link in a message opens in the browser (a click, a tap); a drag across a message's
+//                   words selects part of them, Ctrl+C or Copy copies that part; a phone's Select text
 // Version: 0.3.36 - the Chats page's empty-state hint: "No chats yet" and what to do (a phone's Start a
 //                   chat), or "No chats match" when the search or the messengers chosen hide them all
 // Version: 0.3.35 - LogTestPlaces says whether a tooltip is up (the emulator test: a tap leaves none)
@@ -1625,6 +1627,34 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
         ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y);
     };
+    // A message's words: a link opens, a drag selects part of them.
+    messageList_->onCellPressed = [this](int row, int, const Point2Di& at, const UCEvent& event) {
+        return PressMessageText(row, at, event);
+    };
+    messageList_->onCellDragged = [this](int row, int, const Point2Di& at) { DragMessageText(row, at); };
+    messageList_->onCellReleased = [this](int row, int, const Point2Di& at, const UCEvent&) {
+        ReleaseMessageText(row, at);
+    };
+    // A finger's drag selects only on the words of the message a phone's
+    // Select text is on; anywhere else it scrolls the chat.
+    messageList_->claimsTouchDragInCell = [this](int row, int, const Point2Di& at) {
+        const auto& rows = messages_->Rows();
+        return selectTextMode_ && row >= 0 && row < static_cast<int>(rows.size()) &&
+               rows[static_cast<size_t>(row)].kind == MessageRow::Kind::Message &&
+               rows[static_cast<size_t>(row)].message.clientMessageId == selectedTextId_ &&
+               bubbles_->TextIndexAt(messages_.get(), row, at, false) >= 0;
+    };
+    // Ctrl+C (Cmd+C) copies the words selected; Escape lets them go.
+    messageList_->onKeyDown = [this](const UCEvent& e) {
+        if (e.type != UCEventType::KeyDown || selectedTextId_.empty()) return false;
+        if (e.virtualKey == UCKeys::C && (e.ctrl || e.meta) && !e.alt && !e.shift) return CopyMessageSelection();
+        if (e.virtualKey == UCKeys::Escape) {
+            if (selectTextMode_) EndSelectText();
+            else ClearMessageSelection();
+            return true;
+        }
+        return false;
+    };
     // Over the bubble under the pointer: Reply, Edit, Copy, Download (a
     // message with a file) and Delete as icons, as UltraFiler shows its icon
     // menu over a file.
@@ -1809,6 +1839,31 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     recordBar_->AddChild(recordSend);
     recordBar_->SetVisible(false);
     composer->AddChild(recordBar_);
+    // A phone's Select text: in place of the field, what to do with the words.
+    selectBar_ = MakeRow("cc-select-bar", 8);
+    selectBar_->SetPadding(2, 4, 2, 8);
+    selectBar_->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    auto selectHint = MakeLabel("cc-select-hint", Tr("Drag to choose"), 10.0f, &Look::inkMuted);
+    selectHint->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    selectBar_->AddChild(selectHint);
+    auto selectAll = MakeButton("cc-select-all", Tr("Select all"), 100);
+    selectAll->SetOnClick([this]() {
+        const int row = messages_->RowOfMessage(selectedTextId_);
+        const std::string words = bubbles_->PaintedWords(messages_.get(), row);
+        if (!words.empty()) SetMessageSelection(selectedTextId_, 0, static_cast<int>(words.size()));
+    });
+    selectBar_->AddChild(selectAll);
+    auto selectCopy = MakeButton("cc-select-copy", Tr("Copy"), 90, true);
+    selectCopy->SetOnClick([this]() {
+        if (CopyMessageSelection()) EndSelectText();
+    });
+    selectBar_->AddChild(selectCopy);
+    auto selectDone = MakeIconButton("cc-select-done", "close", "", kIconButton, false, true);
+    selectDone->SetTooltip(Tr("Done"));
+    selectDone->SetOnClick([this]() { EndSelectText(); });
+    selectBar_->AddChild(selectDone);
+    selectBar_->SetVisible(false);
+    composer->AddChild(selectBar_);
     auto composerRow = std::make_shared<UltraCanvasContainer>("cc-composer-row");
     composerRow_ = composerRow;
     composerRow->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::End);
@@ -4432,6 +4487,8 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
         CloseVideoPlayer();
         ClearComposerMode();
         ClearSearch(false);
+        EndSelectText();
+        ClearMessageSelection();
     }
     activeConversation_ = conversationId;
     alerts_->Withdraw(conversationId);
@@ -6674,10 +6731,21 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Edit"), [this, message]() { StartEdit(message); }));
         ++entries;
     }
+    // Part of the words selected: that part; the words all, in any case.
+    if (selectedTextId_ == message.clientMessageId && !SelectedMessageText().empty()) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Copy selection"), [this]() { CopyMessageSelection(); }));
+        ++entries;
+    }
     if (!message.text.empty()) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Copy text"), [this, message]() {
             if (SetClipboardText(message.text)) SetStatus(Tr("The text is on the clipboard."));
         }));
+        ++entries;
+    }
+    // A phone has no mouse to drag across the words: Select text lets a
+    // finger do it.
+    if (compact_ && !bubbles_->PaintedWords(messages_.get(), row).empty()) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Select text"), [this, message]() { StartSelectText(message); }));
         ++entries;
     }
     if (hasFile && (sent || message.attachment.isDownloaded)) {
@@ -6706,6 +6774,134 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
     if (OpenAsSheet(*messageMenu_)) return;
     PopupElementSettings settings;
     messageMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+}
+
+bool ChatCubeWindow::PressMessageText(int row, const Point2Di& at, const UCEvent& event) {
+    textPress_ = TextPress();
+    const auto& rows = messages_->Rows();
+    if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
+        return false;
+    const UltraIMMessage& message = rows[static_cast<size_t>(row)].message;
+    const std::string link = bubbles_->LinkAt(messages_.get(), row, at);
+    const int index = bubbles_->TextIndexAt(messages_.get(), row, at, false);
+    const bool selecting = selectTextMode_ && message.clientMessageId == selectedTextId_;
+    // Off the words: the list's (a picture opens, a file's bubble). A tap
+    // there ends a phone's Select text; a click lets a selection go.
+    if (index < 0 && link.empty()) {
+        if (selectTextMode_) EndSelectText();
+        else ClearMessageSelection();
+        return false;
+    }
+    if (event.fromTouch && !selecting) {
+        // A finger on plain words scrolls the chat, and ends a Select text
+        // on another message; on a link it opens it, unless it scrolls.
+        if (selectTextMode_) EndSelectText();
+        if (link.empty()) return false;
+    }
+    textPress_.active = true;
+    textPress_.clientId = message.clientMessageId;
+    textPress_.anchor = index >= 0 ? index : bubbles_->TextIndexAt(messages_.get(), row, at, true);
+    textPress_.at = at;
+    textPress_.link = link;
+    // Our message that was not sent: a click on its words says why, as a
+    // click beside them does (onCellClicked); a drag still selects.
+    textPress_.failed = message.isOwn && message.deliveryStatus == UltraIMDeliveryStatus::Failed;
+    // A new click starts a new selection; a finger in Select text keeps the
+    // words selected until it drags.
+    if (!event.fromTouch) ClearMessageSelection();
+    return true;
+}
+
+void ChatCubeWindow::DragMessageText(int row, const Point2Di& at) {
+    if (!textPress_.active || textPress_.anchor < 0) return;
+    if (!textPress_.dragged) {
+        // A hand's tremor is no drag: the link still opens.
+        if (std::abs(at.x - textPress_.at.x) < 4 && std::abs(at.y - textPress_.at.y) < 4) return;
+        textPress_.dragged = true;
+        textPress_.link.clear();
+    }
+    const int index = bubbles_->TextIndexAt(messages_.get(), row, at, true);
+    if (index >= 0) SetMessageSelection(textPress_.clientId, textPress_.anchor, index);
+}
+
+void ChatCubeWindow::ReleaseMessageText(int row, const Point2Di& at) {
+    const TextPress press = textPress_;
+    textPress_ = TextPress();
+    if (!press.active || press.dragged) return;
+    // Released on the link it was pressed on: a click, or a tap - not a
+    // finger that turned into a scroll (released far away).
+    if (!press.link.empty()) {
+        if (bubbles_->LinkAt(messages_.get(), row, at) == press.link) OpenLink(press.link);
+        return;
+    }
+    if (press.failed) {
+        if (const UltraIMMessage* message = messages_->FindMessage(press.clientId)) {
+            const UltraIMMessage failed = *message;   // the rows may change under the report
+            ShowSendFailure(failed);
+        }
+    }
+}
+
+void ChatCubeWindow::SetMessageSelection(const std::string& clientId, int begin, int end) {
+    selectedTextId_ = begin != end ? clientId : std::string();
+    selectedTextBegin_ = selectedTextId_.empty() ? 0 : std::min(begin, end);
+    selectedTextEnd_ = selectedTextId_.empty() ? 0 : std::max(begin, end);
+    bubbles_->SetTextSelection(selectedTextId_, selectedTextBegin_, selectedTextEnd_);
+    messageList_->RequestRedraw();
+}
+
+void ChatCubeWindow::ClearMessageSelection() {
+    if (selectedTextId_.empty()) return;
+    SetMessageSelection(std::string(), 0, 0);
+}
+
+std::string ChatCubeWindow::SelectedMessageText() const {
+    if (selectedTextId_.empty()) return {};
+    const std::string words = bubbles_->PaintedWords(messages_.get(), messages_->RowOfMessage(selectedTextId_));
+    // The words may have changed since (an edit): what is left of the range.
+    const size_t begin = std::min(static_cast<size_t>(std::max(0, selectedTextBegin_)), words.size());
+    const size_t end = std::min(static_cast<size_t>(std::max(0, selectedTextEnd_)), words.size());
+    return begin < end ? words.substr(begin, end - begin) : std::string();
+}
+
+bool ChatCubeWindow::CopyMessageSelection() {
+    const std::string text = SelectedMessageText();
+    if (text.empty() || !SetClipboardText(text)) return false;
+    SetStatus(Tr("The selected text is on the clipboard."));
+    return true;
+}
+
+void ChatCubeWindow::StartSelectText(const UltraIMMessage& message) {
+    const int row = messages_->RowOfMessage(message.clientMessageId);
+    const std::string words = bubbles_->PaintedWords(messages_.get(), row);
+    if (words.empty()) return;
+    // The field's own bars give way: one bar at a time under the chat.
+    FinishVoiceRecording(false);
+    selectTextMode_ = true;
+    SetMessageSelection(message.clientMessageId, 0, static_cast<int>(words.size()));
+    composerRow_->SetVisible(false);
+    selectBar_->SetVisible(true);
+    if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::EndSelectText() {
+    if (!selectTextMode_) return;
+    selectTextMode_ = false;
+    ClearMessageSelection();
+    selectBar_->SetVisible(false);
+    composerRow_->SetVisible(true);
+    if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::OpenLink(const std::string& url) {
+    // FindLinks makes http and https addresses only; anything else (a file,
+    // a program's own scheme) is not opened from a message.
+    std::string scheme = url.substr(0, std::min<size_t>(url.size(), 8));
+    std::transform(scheme.begin(), scheme.end(), scheme.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (scheme.rfind("http://", 0) != 0 && scheme.rfind("https://", 0) != 0) return;
+    OpenURL(url);
+    SetStatus(TrF("Opened {0} in the browser.", url));
 }
 
 bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
@@ -6759,6 +6955,11 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
             StartEdit(message);
             return;
         case MessageAction::Copy:
+            // Part of the words selected: that part.
+            if (selectedTextId_ == message.clientMessageId && !SelectedMessageText().empty()) {
+                if (CopyMessageSelection()) messageList_->FlashAction(row, MessageAction::Copy);
+                return;
+            }
             if (SetClipboardText(message.text)) {
                 messageList_->FlashAction(row, MessageAction::Copy);
                 SetStatus(Tr("The text is on the clipboard."));
