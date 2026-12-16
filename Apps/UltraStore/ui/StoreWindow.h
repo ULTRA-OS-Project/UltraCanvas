@@ -44,6 +44,9 @@
 //
 // Pictures (icons, screenshots) come through AssetCache on a second thread
 // and are set on the cards when they arrive.
+// Version: 0.8.0 - Sign in with the ULTRA OS account (the portal's, UltraAccountCore): the pill always there, the
+//                  browser sign-in on a thread, the account page for it
+// Version: 0.7.0 - the design's unit: RebuildShell when it changes, a fifth header level, the least and first window sizes at the unit
 // Version: 0.6.0 - the account: Sign in, the account page, the licences kept in step with it
 // Version: 0.5.0 - the shop design: the header, the Discover sections, the Categories filters, the app page
 // Version: 0.4.0 - the open order resumed, the update terms
@@ -129,9 +132,19 @@ public:
 private:
     // ===== shell (StoreWindow.cpp) =====
     void BuildShell();
+    // Every length of the shell is made for the unit it was built at
+    // (StoreTheme.h, Unit): when the theme's fonts change it - the desktop's
+    // font size, its text scale - FollowUnit posts RebuildShell, which builds
+    // the shell and the pages again at the new one and shows the page that
+    // was open. A form's typed, unsaved text does not survive it.
+    void FollowUnit();
+    void RebuildShell();
     void BuildHeader();
     // The header in less room: 0 everything with its text; 1 Refresh as its
-    // icon; 2 the wordmark as the app icon too; 3 Settings as its icon too.
+    // icon; 2 the wordmark as the app icon too; 3 Settings as its icon too;
+    // 4 the section pills as wide as their texts and the search field at a
+    // smaller least - the last room there is at a large text scale, where
+    // every length of the header has grown with the text.
     // After a frame that laid out, FitHeader measures what the header needs
     // at the level it is at (its buttons as wide as their texts, the search
     // field at its least) and moves a level when that does not fit, or back
@@ -301,6 +314,32 @@ private:
     void SignOutAccount(bool everywhere);
     void ForgetAccount(const std::string& why);   // the session is gone: the file removed, the pill reset
     void UpdateAccountPill();
+    // Who the pill names: the signed-in person of either account, or false.
+    bool PillProfile(AccountProfile& profile) const;
+
+    // ----- the ULTRA OS account (StoreAccountPage.cpp) -----
+    // The account every ULTRA OS application signs in with: the UltraStore
+    // portal's (Server/UltraStorePortal, *One sign-in for every service*),
+    // through UltraAccountCore. Signing in is the browser's - the password
+    // is typed into the account's own page - and the session is the
+    // machine's, shared with UltraAccount, UltraFeedback and the rest
+    // (UltraAccount::Session). It is the store's account unless the
+    // settings or the catalog name an account service of the earlier kind
+    // (AccountUrl), which then keeps the pages above.
+    bool UltraAccountInUse() const;          // built with the client, and no such service named
+    void LoadUltraAccount();                 // the shared session as it is on disk: no network
+    void StartUltraSignIn(bool create);      // the browser sign-in, on a thread
+    void CancelUltraSignIn();
+    void StopUltraSignIn();                  // ends and joins the thread
+    void SignOutUltraAccount();
+    void OpenUltraAccountPage();             // the account's own page, in the browser
+    void BuildUltraSignIn(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& form);
+    void BuildUltraAccount();                // the account page for it
+    // The account's access token for a checkout at `paymentUrl`, renewed if
+    // it has run out - or "" when nobody is signed in, or the payment
+    // service is not the account's own (PaymentServiceIsTheAccounts). Asks
+    // the account: a job thread's call.
+    std::string CheckoutToken(const std::string& paymentUrl) const;
     void SyncAccountLicences();              // the AccountSync job
     // One request on a thread, its value handled on the UI thread; a
     // failure goes to the status line, a "signed_out" answer forgets the session.
@@ -366,11 +405,18 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton> refreshButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> settingsButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> accountButton_;
-    static constexpr int kHeaderLevels = 4;
-    static constexpr float kSearchMinWidth = 120.0f;
+    static constexpr int kHeaderLevels = 5;
+    static constexpr float kSearchMinWidth = 120.0f;        // the design's pixels
+    static constexpr float kSearchTightMinWidth = 64.0f;    // at the last level
+    float SearchMinWidth() const;                           // the window's pixels, at the level in force
+    std::map<std::string, float> navWidths_;                // page id -> the pill's width, the design's pixels
     int headerLevel_ = 0;
-    float headerNeed_[kHeaderLevels] = {0, 0, 0, 0};   // measured per level, 0 not yet
+    float headerNeed_[kHeaderLevels] = {0, 0, 0, 0, 0};   // measured per level, 0 not yet
     bool headerLevelPosted_ = false;
+    float shellUnit_ = 0.0f;                // the unit the shell was built at
+    bool shellRebuildPosted_ = false;
+    std::string statusText_;                // the status line's, for a rebuilt shell
+    bool statusIsError_ = false;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHost_;
     std::shared_ptr<UltraCanvas::UltraCanvasCollapsiblePanel> downloads_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> queueList_;
@@ -429,6 +475,15 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> apAbout_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> apCurrentPassword_, apNewPassword_, apTotpCode_, apDeletePassword_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> accountUrlInput_;
+    // The ULTRA OS account: the shared session as last read, and a browser
+    // sign-in under way.
+    struct UltraSignInRun { std::atomic<bool> cancelled{false}; };
+    bool ultraSignedIn_ = false;
+    std::string ultraUrl_, ultraEmail_, ultraName_;
+    std::shared_ptr<UltraSignInRun> ultraRun_;
+    std::thread ultraThread_;
+    std::string ultraSignInUrl_;             // the page the browser was sent to, to open again
+    bool ultraCreating_ = false;
     // Settings
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> channelDropdown_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> languageInput_;
@@ -456,8 +511,12 @@ private:
     std::map<std::string, std::string> picturePaths_;                                            // url -> file
     std::map<std::string, std::vector<std::weak_ptr<UltraCanvas::UltraCanvasUIElement>>> pictureWaiters_;
 
-    static constexpr int kMinWidth = 900;
+    static constexpr int kMinWidth = 900;    // the design's pixels
     static constexpr int kMinHeight = 560;
+    int minWidth_ = kMinWidth;               // the window's, set when it is made (the window keeps them)
+    int minHeight_ = kMinHeight;
+    int MinWidth() const;
+    int MinHeight() const;
 };
 
 } // namespace UltraStore::Ui

@@ -3,6 +3,9 @@
 // and posts progress and the outcome to the UI thread; the Downloads panel
 // shows the queue. The engine and the client are touched by the worker only
 // while a job runs and by the UI thread only while none does.
+// Version: 0.5.3 - a checkout carries the account's access token when the store is signed in and the payment
+//                  service is the account's own (CheckoutToken): the order is then the account's
+// Version: 0.5.2 - a queued job's card and bar in the design's unit (StoreTheme.h 0.5.0, Px)
 // Version: 0.5.1 - a dark look: a queued job's card and its bar take the look in force and follow a change
 // Version: 0.5.0 - the refresh fetches the outcome of the reports sent
 // Version: 0.4.0 - the refresh syncs the licences (renewals, licences taken back)
@@ -277,7 +280,11 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
                 }
             } else {
                 progress(Tr("Asking the payment service"), -1.0);
-                const auto started = StartCheckout(catalog->paymentUrl, job.appId, settings_.CodeInForce(Today()), http, job.country, job.ref, job.via);
+                // Signed in with the account whose store this is: the order is
+                // then the account's. The token goes with the checkout alone.
+                const std::string buyer = CheckoutToken(catalog->paymentUrl);
+                const auto started = StartCheckout(catalog->paymentUrl, job.appId, settings_.CodeInForce(Today()),
+                                                   buyer.empty() ? http : UltraNetHttpCall(buyer), job.country, job.ref, job.via);
                 if (!started) return fail(started.error);
                 order = started.Value();
                 remember({order.orderId, order.secret, job.appId, order.amount, order.currency, order.checkoutUrl, Today()});
@@ -451,13 +458,13 @@ void StoreWindow::RebuildQueuePanel() {
         // The theme's card in a tighter shape, and again when the look changes.
         UltraCanvasThemeFollow::Style(card, "style", [](UltraCanvasCard& c, const UltraCanvasTheme& theme) {
             CardStyle style = CardStyle::FromTheme(theme, c.GetStyle());
-            style.padding = 8.0f;
-            style.cornerRadius = 6.0f;
+            style.padding = Theme::Px(8.0f);
+            style.cornerRadius = Theme::Px(6.0f);
             c.SetStyle(style);
         });
         e.statusLabel = card->GetSubtitleLabel();
 
-        auto gauge = Theme::Pin(CreateGaugeDiagramElement(id + ".bar", 0, 0, 0, 10));
+        auto gauge = Theme::Pin(CreateGaugeDiagramElement(id + ".bar", 0, 0, 0, Theme::Px(10)));
         gauge->SetMode(GaugeMode::LinearBar);
         gauge->SetMinValue(0.0);
         gauge->SetMaxValue(100.0);
@@ -470,7 +477,7 @@ void StoreWindow::RebuildQueuePanel() {
             g.SetTrackColor(Theme::Track());
             g.SetBackgroundColor(Theme::Look(Color(255, 255, 255), &ThemeRoles::raised));
         });
-        gauge->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(10));
+        gauge->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::Px(10)));
         if (e.state == QueueState::Running && e.fraction < 0.0) gauge->SetIndeterminate(true);
         else gauge->SetValue(e.state == QueueState::Done ? 100.0 : std::max(0.0, e.fraction) * 100.0);
         card->AddContent(gauge);

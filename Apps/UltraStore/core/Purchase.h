@@ -6,6 +6,8 @@
 // names, and the signed URL for a paid app's restricted package. The HTTP
 // call is a function the caller hands in, so the tests use a map and nothing
 // here touches the network in a test; the default is UltraNet.
+// Version: 0.3.0 - a checkout may name its buyer: UltraNetHttpCall with the account's access token, and
+//                  PaymentServiceIsTheAccounts, which says whether that token may go to a payment service
 // Version: 0.2.0 - subscriptions (the order's cycle and days, the licence's valid_until, CancelSubscription),
 //                  a licence taken back by a refund or a chargeback, SyncLicences
 // Version: 0.1.0
@@ -31,7 +33,21 @@ struct HttpReply {
 };
 // method "GET" or "POST"; a POST sends jsonBody as application/json.
 using HttpCall = std::function<HttpReply(const std::string& method, const std::string& url, const std::string& jsonBody)>;
-HttpCall UltraNetHttpCall();   // HTTPS, redirects to https:// only
+// HTTPS, redirects to https:// only. With `bearerToken`, every request
+// carries it as `Authorization: Bearer`: the account's access token on a
+// checkout, which makes the order the account's (the portal's README,
+// *Buying*). Hand such a call to the checkout alone, and only for a payment
+// service PaymentServiceIsTheAccounts answers for.
+HttpCall UltraNetHttpCall(const std::string& bearerToken = {});
+
+// Whether the payment service at `paymentUrl` is the account's own
+// installation, so that the account's access token may be sent to it. The
+// token signs in as the person, so it goes nowhere else: the same host and
+// port as the account (the portal with the account under its root), or the
+// payment service at store.<domain> where the account is at account.<domain>
+// (the portal answering two hosts, account.ultraos.eu and store.ultraos.eu).
+// Both over https, or both on this machine (localhost, a developer's).
+bool PaymentServiceIsTheAccounts(const std::string& paymentUrl, const std::string& accountUrl);
 
 // An order of the payment service, as POST /v1/checkout and
 // GET /v1/orders/{id} describe it.
