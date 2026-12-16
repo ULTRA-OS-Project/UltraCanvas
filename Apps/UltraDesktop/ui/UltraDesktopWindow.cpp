@@ -1150,6 +1150,10 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::MakeGroup(const std::str
     look.itemSpacing = kBarSpacing;
     group->SetAppearance(look);
     group->SetPadding(6, 4);
+    // A bar lies along an edge of the screen: a count wider than a round
+    // badge ("99+" unread, "12" windows) widens towards its icon's middle,
+    // or its outer part would lie past the bar and be cut off.
+    group->SetItemBadgeGrowInward(true);
     group->layoutItem.SetFlexShrink(0.0f);
     group->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     InstallBarMenu(group);
@@ -4393,12 +4397,12 @@ void UltraDesktopWindow::ApplyBattery(const DesktopDeviceActivity& now) {
     if (now.batteryPresent && now.batteryPercent >= 0) {
         const Color color = now.batteryCharging ? kMarkerSaved
                           : now.batteryPercent <= BatteryLowLevel() ? kMarkerOn : kMarkerCount;
-        // Grows inward: "100" would run past the screen's edge. Switched
-        // off, the icon's fill and the tooltip still say it.
+        // Switched off, the icon's fill and the tooltip still say it. ("100"
+        // stays on the screen: every bar's badges grow inward, MakeGroup.)
         if (!settings_.batteryPercent) {
             InfoBar("battery")->ClearItemBadge("battery");
-        } else if (auto badge = InfoBar("battery")->SetItemBadge("battery", std::to_string(now.batteryPercent), color)) {
-            badge->SetGrowInward(true);
+        } else {
+            InfoBar("battery")->SetItemBadge("battery", std::to_string(now.batteryPercent), color);
         }
         if (button) button->SetTooltip(now.batteryCharging ? TrF("Battery: {0}%, charging", now.batteryPercent)
                                                            : TrF("Battery: {0}%", now.batteryPercent));
@@ -4478,8 +4482,7 @@ void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
         std::string layout = now.keyboardLayout;
         std::transform(layout.begin(), layout.end(), layout.begin(),
                        [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-        if (auto badge = info_->SetItemBadge("keyboard", Shorten(layout, 3), kMarkerCount))
-            badge->SetGrowInward(true);   // "DEU" stays on the screen
+        info_->SetItemBadge("keyboard", Shorten(layout, 3), kMarkerCount);   // "DEU" grows inward (MakeGroup)
         tooltip("keyboard", TrF("Keyboard layout: {0}", layout));
     }
 }

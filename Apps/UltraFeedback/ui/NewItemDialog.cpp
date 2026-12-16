@@ -249,7 +249,7 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
     if (preset.product == kOtherProduct) productIndex = form->product->GetItemCount();
     form->product->AddItem(Tr("Other"), kOtherProduct);
     if (productIndex >= 0) form->product->SetSelectedIndex(productIndex, false);
-    AddFormRow(grid, "nfProductCaption", Tr("About"), form->product);
+    AddFormRow(grid, "nfProductCaption", TrC("feedback", "About"), form->product);
 
     form->other = CreateTextInput("nfOther", 0, 0, 0, Ui::kControlHeight);
     form->other->SetPlaceholder(Tr("The app, library or service"));

@@ -1,0 +1,1 @@
+- **The two texts that were English in every language are translated.**

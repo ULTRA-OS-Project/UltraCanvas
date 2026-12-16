@@ -24,6 +24,17 @@ everyone using it. A regional variant counts what its parent language has
 that adds a Tr() text to the standard set brings its translations with it
 - scripts/translate_catalogue.py drafts them.
 
+With --base <ref> the same holds for every other set, for the texts the
+branch adds: a key of an application's or a base set's English catalogue
+that the merge base with <ref> did not have, and that a language can show no
+translation for - not in the set, not in the sets below it, not in its parent
+language - is a finding. So a text that lands brings its translations in
+every language, as a standard one does; what was missing before the branch
+is not held against it. Without --base, and for those older gaps, the check
+only counts: one note per set that still lacks entries.
+scripts/locale_gaps.py lists them, writes a work list per language and
+merges the translations back.
+
 And the English catalogues are in sync with the sources
 (extract_ui_strings.py --check). A collision between two of an
 application's base sets - one key, two translations - is reported, not
@@ -35,6 +46,7 @@ Findings that predate the check are in scripts/locale_catalogues_baseline.txt;
 the tree (the file only shrinks).
 
     python3 scripts/check_locale_catalogues.py --strict
+    python3 scripts/check_locale_catalogues.py --strict --base origin/main
 """
 import argparse
 import json
@@ -135,6 +147,46 @@ def check_file(path: Path, lang: str, source: dict, below: list, findings, notes
     return data
 
 
+def keys_at(ref: str) -> dict:
+    """{set name: its keys} of the English catalogues at the merge base of
+    `ref` and HEAD; None when git cannot say (no repository, an unknown ref)."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(ROOT)] + list(args), capture_output=True, text=True)
+    base = git("merge-base", ref, "HEAD")
+    if base.returncode != 0:
+        return None
+    commit = base.stdout.strip()
+    prefix = (LOCALE / "en").relative_to(ROOT).as_posix() + "/"
+    listing = git("ls-tree", "-r", "--name-only", commit, "--", prefix)
+    if listing.returncode != 0:
+        return None
+    old = {}
+    for line in listing.stdout.splitlines():
+        if not line.endswith(".json"):
+            continue
+        shown = git("show", "%s:%s" % (commit, line))
+        try:
+            data = json.loads(shown.stdout) if shown.returncode == 0 else {}
+        except ValueError:
+            data = {}
+        old[line[len(prefix):-len(".json")]] = set(entries_of(data)) if isinstance(data, dict) else set()
+    return old
+
+
+def new_untranslated(missing: dict, old: dict) -> list:
+    """Of `missing` ({lang: {set: {key: English}}}, locale_gaps.gaps), the
+    entries of sets other than the standard one whose key `old` ({set: keys}
+    at the merge base) does not have: (lang, set, key), sorted."""
+    fresh = []
+    for lang, per_set in missing.items():
+        for name, entries in per_set.items():
+            if name == "Standard":
+                continue
+            before = old.get(name, set())
+            fresh += [(lang, name, key) for key in entries if key not in before]
+    return sorted(fresh)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -142,6 +194,9 @@ def main():
     parser.add_argument("--baseline", type=Path, default=BASELINE)
     parser.add_argument("--update-baseline", action="store_true", help="rewrite the baseline from the tree and exit")
     parser.add_argument("--no-sync", action="store_true", help="skip the extraction sync check")
+    parser.add_argument("--base", metavar="REF",
+                        help="also fail on a text the branch adds to any set and a language cannot "
+                             "show translated (e.g. --base origin/main)")
     args = parser.parse_args()
 
     findings, notes = [], []
@@ -213,6 +268,29 @@ def main():
         for key in en_standard:
             if key not in have:
                 findings.append(Finding(path, "untranslated: %r is in the English standard set" % key))
+
+    # Every other set: the texts this branch adds must come translated too
+    # (--base); what was missing before it is counted, one note per set.
+    import locale_gaps  # here, not at the top: it takes its tables from this module
+    missing = locale_gaps.gaps(LOCALE)
+    if args.base:
+        old = keys_at(args.base)
+        if old is None:
+            notes.append("--base %s: git could not name the merge base, so new texts were not checked" % args.base)
+        else:
+            for lang, name, key in new_untranslated(missing, old):
+                findings.append(Finding(LOCALE / lang / (name + ".json"),
+                                        "untranslated: %r is new in the English %s set" % (key, name)))
+    lacking = {}
+    for lang, per_set in missing.items():
+        if locale_gaps.is_variant(LOCALE, lang):
+            continue
+        for name, entries in per_set.items():
+            if name != "Standard":
+                lacking.setdefault(name, []).append(len(entries))
+    for name in sorted(lacking):
+        notes.append("%s: up to %d text(s) show in English in %d language(s) - python3 scripts/locale_gaps.py list --set %s"
+                     % (name, max(lacking[name]), len(lacking[name]), name))
 
     if not args.no_sync and not args.update_baseline:
         sync = subprocess.run([sys.executable, str(ROOT / "scripts" / "extract_ui_strings.py"), "--check"],

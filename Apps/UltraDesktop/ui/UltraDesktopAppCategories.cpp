@@ -1,5 +1,9 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppCategories.cpp
 // Where an application goes in the Apps window. See the header.
+// Version: 0.3.0 - the suite has 21 applications (UltraMail, ChatCube, UltraViewer,
+//                  UltraAuthenticator, UltraNotifications, UltraPassword, SmartHome Center,
+//                  UltraTexter, UltraAccount, UltraFeedback, UltraCanvasDemo); Recent leaves
+//                  the suite's applications out while the suite's group is shown
 // Version: 0.2.0 - the Pinned and ULTRA OS app suite groups
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -348,6 +352,9 @@ const std::vector<std::string>& UltraOSSuite() {
     static const std::vector<std::string> suite = {
         "UltraFiler", "UltraOffice", "UltraPaint", "ArtCreator", "UltraVideo",
         "UltraClipboard", "UltraToDo", "UltraSnip", "UltraStore", "UltraAI",
+        "UltraMail", "ChatCube", "UltraViewer", "UltraAuthenticator", "UltraNotifications",
+        "UltraPassword", "SmartHome Center", "UltraTexter", "UltraAccount", "UltraFeedback",
+        "UltraCanvasDemo",
     };
     return suite;
 }
@@ -382,15 +389,24 @@ std::string ProgramStem(const UCDesktopEntry& entry) {
     return program;
 }
 
-// Where `key` (SuiteKey form) stands in the suite, -1 none. UltraAI's
-// program is UltraAIApp.
+// Where `key` (SuiteKey form) stands in the suite, -1 none. Some go by a
+// second name: UltraAI's program is UltraAIApp, UltraTexter is "Texter" in
+// the suite's own folder, and the demo's shortcut reads "UltraCanvas Demo
+// App" on some systems.
 int SuiteIndexOfKey(const std::string& key) {
     if (key.empty()) return -1;
     const std::vector<std::string>& suite = UltraOSSuite();
     for (size_t i = 0; i < suite.size(); ++i) {
         if (SuiteKey(suite[i]) == key) return static_cast<int>(i);
     }
-    if (key == "ultraaiapp") return SuiteIndexOfKey("ultraai");
+    static const std::pair<const char*, const char*> kOtherNames[] = {
+        {"ultraaiapp", "ultraai"},
+        {"texter", "ultratexter"},
+        {"ultracanvasdemoapp", "ultracanvasdemo"},
+    };
+    for (const auto& [other, name] : kOtherNames) {
+        if (key == other) return SuiteIndexOfKey(name);
+    }
     return -1;
 }
 
@@ -662,12 +678,17 @@ std::vector<AppGroup> GroupApplications(const std::vector<UCDesktopEntry>& apps,
         group.title = info.title;
         group.icon = info.icon;
         if (info.category == AppCategory::Recent) {
+            // With the suite's group right below, Recent leaves the suite's
+            // applications out: they would stand twice, one row apart. The
+            // places they would have taken go to the applications started
+            // before them.
             AppSection section;
             if (options.keyOf) {
                 for (const std::string& key : options.recent) {
                     if (section.apps.size() >= options.recentShown) break;
                     for (size_t i = 0; i < apps.size(); ++i) {
                         if (options.keyOf(apps[i]) != key || !MatchesAppFilter(apps[i], options.filter)) continue;
+                        if (options.suite && UltraOSSuiteIndex(apps[i]) >= 0) break;
                         if (std::find(section.apps.begin(), section.apps.end(), i) == section.apps.end()) {
                             section.apps.push_back(i);
                         }

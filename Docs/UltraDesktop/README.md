@@ -518,7 +518,9 @@ UOS-Settings is followed within a second.
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
   - **Categories.** *Recent* (the last applications started - from this
-    window or a taskbar pin - eight by default), then the *ULTRA OS app
+    window or a taskbar pin - eight by default; the suite's own
+    applications are not repeated here while the suite's group stands
+    right below), then the *ULTRA OS app
     suite*, then *Office*, *Internet*,
     *Graphics*, *Video*, *Audio*, *CAD*, *Games*, *Tools* and *System*;
     an empty one is left out. The category is the one the application's
@@ -532,12 +534,18 @@ UOS-Settings is followed within a second.
     a bundle's `LSApplicationCategoryType` is read as its category.
   - **The ULTRA OS app suite.** The suite's own applications that are
     installed - UltraFiler, UltraOffice, UltraPaint, ArtCreator, UltraVideo,
-    UltraClipboard, UltraToDo, UltraSnip, UltraStore and UltraAI, in that
-    order - as a group of their own. An application is recognised by its
-    name ("Ultra Store" too) or its program (`ultrastore`, `UltraAIApp.exe`),
-    not by one of its actions (*Snip an area*); it stays in its own category
-    as well, as it does in Recent. Like Recent the suite is no category to
-    move an application to.
+    UltraClipboard, UltraToDo, UltraSnip, UltraStore, UltraAI, UltraMail,
+    ChatCube, UltraViewer, UltraAuthenticator, UltraNotifications,
+    UltraPassword, SmartHome Center, UltraTexter, UltraAccount,
+    UltraFeedback and the UltraCanvas demo, in that order - as a group of
+    their own. An application is recognised by its name ("Ultra Store" too)
+    or its program (`ultrastore`, `UltraAIApp.exe`, `Texter.exe` for
+    UltraTexter), not by one of its actions (*Snip an area*) and not by a
+    name that merely begins the same (UltraFeedback Admin); it stays in its
+    own category as well. *Recent* leaves the suite's applications out
+    while this group is shown - they would stand twice, one row apart - and
+    fills their places with the applications started before them. Like
+    Recent the suite is no category to move an application to.
   - **Folders.** On Windows a Start-menu folder holding five or more
     applications - a maker's folder such as MAGIX, Lenovo or LAV Filters - is
     a category of its own, after the others, named after the folder; on

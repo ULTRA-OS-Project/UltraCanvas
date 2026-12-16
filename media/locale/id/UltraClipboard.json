@@ -64,6 +64,7 @@
   "Remove the {n} entry that is not pinned from the clipboard history?": {
     "other": "Hapus {n} entri yang tidak disematkan dari riwayat clipboard?"
   },
+  "Report a problem": "Laporkan masalah",
   "Right of the item text": "Kanan teks item",
   "Save and copy": "Simpan dan salin",
   "Save as…": "Simpan sebagai…",
@@ -105,6 +106,7 @@
   "Title Case": "Huruf Kapital Judul",
   "Titles, texts and copies are encrypted (XChaCha20-Poly1305) with a key kept at {0}, apart from the history in {1}. That protects a copy of the history folder and a backup of it. A program running as you can read the clipboard itself. Copies that password managers mark as secret are never recorded.": "Judul, teks, dan salinan dienkripsi (XChaCha20-Poly1305) dengan kunci yang disimpan di {0}, terpisah dari riwayat di {1}. Itu melindungi salinan folder riwayat dan cadangannya. Program yang berjalan sebagai Anda dapat membaca clipboard itu sendiri. Salinan yang ditandai rahasia oleh pengelola kata sandi tidak pernah direkam.",
   "Trim": "Pangkas",
+  "UltraFeedback could not be started.": "UltraFeedback tidak dapat dijalankan.",
   "UltraPaint could not be started: {0}": "UltraPaint tidak dapat dijalankan: {0}",
   "Undo  Ctrl+Z": "Urungkan  Ctrl+Z",
   "Unpinned": "Sematan dilepas",
