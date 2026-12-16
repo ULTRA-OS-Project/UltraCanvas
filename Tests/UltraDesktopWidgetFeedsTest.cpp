@@ -269,7 +269,9 @@ void TestUltraNews() {
         {"id": 3, "slug": "security-notice", "title": "Security notice", "summary": "Update now.",
          "category": "security", "category_name": "Security", "pinned": true,
          "published": "2026-12-06T08:00:00Z", "url": "https://store.ultraos.eu/news/security-notice/",
-         "link": "https://store.ultraos.eu/news/security-notice/"},
+         "link": "https://store.ultraos.eu/news/security-notice/",
+         "image": {"id": 9, "url": "https://store.ultraos.eu/media/news/a.webp", "thumb": "https://store.ultraos.eu/media/news/a-320.webp",
+                   "small": "https://store.ultraos.eu/media/news/a-144.webp"}},
         {"id": 5, "title": "ULTRA OS 1.2 \u00e8 uscito", "summary": "", "category": "release",
          "category_name": "Release", "pinned": false, "published": "2026-12-16T09:00:00Z",
          "url": "https://store.ultraos.eu/news/1-2/", "link": "https://ultraos.eu/releases/1.2"},
@@ -286,6 +288,9 @@ void TestUltraNews() {
           "the read-more link, a title in UTF-8");
     Check(feed.items.size() == 3 && feed.items[2].link == "https://store.ultraos.eu/news/only/",
           "no link: the post's own page");
+    Check(feed.items.size() == 3 && feed.items[0].image == "https://store.ultraos.eu/media/news/a-144.webp" &&
+                  feed.items[1].image.empty() && feed.items[0].imageBytes.empty(),
+          "a cover's small file; none fetched by the parse");
     Check(ParseUltraNews(json, 1).items.size() == 1, "at most maxItems");
     Check(ParseUltraNews(R"({"title": "ULTRA OS News", "posts": []})").ok, "no posts yet is no error");
     const NewsFeed refused = ParseUltraNews(R"({"error": "no_such_category", "error_description": "The categories are ..."})");

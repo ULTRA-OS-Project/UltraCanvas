@@ -642,8 +642,9 @@ UOS-Settings is followed within a second.
   own over the work area, like the Sticker board - cards for ULTRA OS News
   (the project's own posts from the store's server,
   `https://store.ultraos.eu/news/v1/posts`, each with its category and
-  day, pinned ones first - written by the team on the store portal's
-  operator pages, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
+  day, pinned ones first, a pinned post's cover small beside its title -
+  written by the team on the store portal's operator pages or in ULTRA OS
+  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
   news feed (RSS or Atom; the headlines open in the browser), stocks (price
   and the day's change from Yahoo Finance's chart API, delayed), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`

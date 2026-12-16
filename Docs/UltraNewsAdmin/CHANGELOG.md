@@ -11,6 +11,11 @@
 - **A preview beside the editor**, drawn again with every key: the post as
   the desktop's *ULTRA OS News* widget draws it and as the news page shows
   it, and whether it is a draft, scheduled or ended. *Preview* hides it.
+- **Pictures.** A saved post takes PNG, JPEG and WebP pictures, each with
+  a caption: one is its *Cover* (on top of its page, in the feeds, beside
+  a pinned post in the widget - the first one added by itself), any stands
+  in the text where *Put in the text* puts its line,
+  `![caption](picture:12)`. The editor and the preview show them.
 - **Signed in with the operator's account at the UltraStore portal**, as
   UltraFeedback Admin is: the same session (`POST /v1/operators/signin`,
   with the second factor where the account has one), kept in the

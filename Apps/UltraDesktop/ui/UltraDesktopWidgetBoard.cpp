@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.5.0 - the ULTRA OS News card: a pinned post's cover beside its title
 // Version: 0.4.0 - the ULTRA OS News card: the project's posts from the store's server, each with
 //                  its category and day, pinned ones first; "All news" opens the news page
 // Version: 0.3.1 - a card moved or sized settles on a 16 px grid, the board's gap, when it is
@@ -745,7 +746,8 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
         if (feed) {
             signature << feed->ok << feed->error;
             for (const NewsItem& item : feed->items)
-                signature << item.link << item.title << item.category << item.pinned << item.published;
+                signature << item.link << item.title << item.category << item.pinned << item.published << item.image
+                          << item.imageBytes.size();
         }
     } else if (widget.kind == "stocks") {
         for (const std::string& symbol : widget.symbols) {
@@ -913,7 +915,36 @@ void UltraDesktopWidgetBoard::FillUltraNews(const DesktopWidget& widget, CardVie
             if (!link.empty()) OpenURL(link);
         };
         headline->SetDisabled(link.empty());
-        view.data->AddChild(headline);
+        // A pinned post's cover, small, beside its title.
+        std::shared_ptr<UCImage> cover;
+        if (item.pinned && !item.imageBytes.empty()) {
+            auto known = newsCovers_.find(item.image);
+            if (known == newsCovers_.end()) {
+                std::shared_ptr<UCImage> decoded =
+                    UCImageRaster::LoadFromMemory(std::vector<uint8_t>(item.imageBytes.begin(), item.imageBytes.end()));
+                known = newsCovers_.emplace(item.image, decoded && decoded->IsValid() ? decoded : nullptr).first;
+            }
+            cover = known->second;
+        }
+        if (cover) {
+            constexpr float kCover = 40.0f;
+            auto row = CreateContainer(itemId + ".Row", 0, 0, view.inner, kCover);
+            row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            row->layoutItem.SetFlexShrink(0.0f);
+            auto picture = CreateImageElement(itemId + ".Cover", 0, 0, kCover, kCover);
+            picture->SetFitMode(ImageFitMode::Cover);
+            picture->LoadFromImage(cover);
+            picture->layoutItem.SetFlexShrink(0.0f);
+            picture->onClick = [link]() {
+                if (!link.empty()) OpenURL(link);
+            };
+            row->AddChild(picture);
+            headline->size.width = CSSLayout::Dimension::Px(view.inner - kCover - 8);
+            row->AddChild(headline);
+            view.data->AddChild(row);
+        } else {
+            view.data->AddChild(headline);
+        }
     }
     if (!feed->link.empty()) {
         const std::string all = feed->link;

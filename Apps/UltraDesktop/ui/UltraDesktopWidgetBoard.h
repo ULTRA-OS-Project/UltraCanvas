@@ -165,6 +165,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> empty_;
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> menu_;
     std::map<std::string, CardView> views_;   // by DesktopWidget::id
+    // The ULTRA OS News covers, decoded once, by their address.
+    std::map<std::string, std::shared_ptr<UltraCanvas::UCImage>> newsCovers_;
     std::vector<std::string> order_;          // the ids in the order cards_ holds them
     bool light_ = false;                       // the palette the board was styled for
     bool laidOut_ = false;                     // cards_ has been filled once

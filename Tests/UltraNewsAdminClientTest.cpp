@@ -4,6 +4,7 @@
 // test expects - who the bearer is, the list, a post saved and published, a
 // refusal and a session that is over - and the times the editor shows and
 // sends (UTC on the wire, the person's own zone in the fields).
+// Version: 1.1.0 - pictures: added, captioned, removed, the cover, the text's picture lines
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 
@@ -103,6 +104,76 @@ void TestClient() {
     Check(!NewsAdminClient("https://store.example/news", "").Me(), "no token, no call");
 }
 
+void TestPictures() {
+    std::cout << "Pictures\n";
+    Fake fake;
+    NewsAdminClient service("https://store.example/news", "secret", fake.Call());
+
+    const std::string withPictures = R"J({"id": 7, "slug": "p", "title": "T", "summary": "S", "state": "draft", "cover": 31,
+        "image": {"id": 31}, "pictures": [{"id": 31, "caption": "The desktop", "width": 640, "height": 360,
+        "url": "https://store.example/media/news/a.webp", "thumb": "https://store.example/media/news/a-320.webp",
+        "small": "https://store.example/media/news/a-144.webp", "markup": "![The desktop](picture:31)"},
+        {"id": 32, "caption": "", "width": 800, "height": 600, "url": "u", "thumb": "t", "small": "s", "markup": "![](picture:32)"}]})J";
+    const std::optional<Post> post = ParsePost(withPictures);
+    Check(post && post->cover == 31 && post->pictures.size() == 2 && post->pictures[0].caption == "The desktop" &&
+              post->pictures[0].width == 640 && post->pictures[0].small.find("-144.webp") != std::string::npos &&
+              post->pictures[1].markup == "![](picture:32)",
+          "a post's pictures and its cover read");
+    Check(NewsAdminClient::SaveBody(*post, false).find("\"cover\":31") != std::string::npos, "the cover sent with the post");
+    Post bare;
+    Check(NewsAdminClient::SaveBody(bare, false).find("\"cover\":null") != std::string::npos, "no cover: null");
+
+    fake.status = 201;
+    fake.body = R"J({"id": 33, "caption": "A chart", "width": 10, "height": 10, "url": "u", "thumb": "t", "small": "s",
+        "markup": "![A chart](picture:33)"})J";
+    const std::string bytes = std::string("\x89PNG\r\n\x1a\n", 8) + std::string("\0\0data", 6);
+    const auto added = service.AddPicture(7, bytes, "C:/Shots/Chart.PNG", "A chart");
+    const UltraAccount::HttpRequest& sent = fake.asked.back();
+    Check(added && added.Value().id == 33 && sent.method == "POST" && sent.url == "https://store.example/news/v1/admin/posts/7/pictures",
+          "a picture added to a post");
+    Check(sent.contentType.rfind("multipart/form-data; boundary=", 0) == 0, "as multipart/form-data");
+    const std::string boundary = sent.contentType.substr(sent.contentType.find('=') + 1);
+    Check(sent.body.find("--" + boundary + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"picture.png\"\r\n"
+                         "Content-Type: image/png\r\n\r\n" + bytes + "\r\n") != std::string::npos &&
+              sent.body.find("name=\"caption\"\r\n\r\nA chart\r\n") != std::string::npos &&
+              sent.body.find("Chart.PNG") == std::string::npos && sent.body.size() > bytes.size(),
+          "the bytes as they are, the caption, never the file's own name");
+    Check(sent.body.rfind("--" + boundary + "--\r\n") == sent.body.size() - boundary.size() - 6, "the last boundary closes it");
+    const size_t before = fake.asked.size();
+    Check(!service.AddPicture(7, bytes, "notes.txt", "") && fake.asked.size() == before, "a text file is no picture: nothing sent");
+    Check(PictureTypeOf("a.jpeg") == "image/jpeg" && PictureTypeOf("b.WebP") == "image/webp" && PictureTypeOf("c.gif").empty(),
+          "the picture types by name");
+
+    fake.status = 200;
+    Check(service.SetCaption(33, "The chart") && fake.asked.back().method == "PUT" &&
+              fake.asked.back().url == "https://store.example/news/v1/admin/pictures/33" &&
+              fake.asked.back().body.find("The chart") != std::string::npos,
+          "a caption changed");
+    fake.body = kPost;
+    Check(service.SetCover(7, 31) && fake.asked.back().method == "PUT" && fake.asked.back().url == "https://store.example/news/v1/admin/posts/7" &&
+              fake.asked.back().body == "{\"cover\":31}",
+          "the cover set, nothing else sent");
+    Check(service.SetCover(7, 0) && fake.asked.back().body == "{\"cover\":null}", "no cover");
+    fake.body = R"J({"deleted": 33})J";
+    Check(service.DeletePicture(33) && fake.asked.back().method == "DELETE", "a picture removed");
+    fake.body = "\x89PNG...";
+    const auto file = service.Fetch("https://store.example/media/news/a-320.webp");
+    Check(file && file.Value() == "\x89PNG..." && fake.asked.back().authorization.empty(), "a picture fetched, with no bearer");
+    fake.status = 404;
+    Check(!service.Fetch("https://store.example/media/gone.webp"), "a picture that is gone");
+
+    std::cout << "The text's pictures\n";
+    const auto blocks = BlocksOf("First line\nsecond line\n\n  ![A chart](picture:33)  \r\nAfter it.\n\n\n![no](picture:x)\n![](picture:9)");
+    Check(blocks.size() == 5, "paragraphs and pictures");
+    Check(!blocks[0].picture && blocks[0].text == "First line\nsecond line", "a line break stays in the paragraph");
+    Check(blocks[1].picture && blocks[1].pictureId == 33 && blocks[1].caption == "A chart", "a picture on a line of its own");
+    Check(!blocks[2].picture && blocks[2].text == "After it.", "the text after it");
+    Check(!blocks[3].picture && blocks[3].text == "![no](picture:x)", "a line that is no picture stays text");
+    Check(blocks[4].picture && blocks[4].pictureId == 9 && blocks[4].caption.empty(), "a picture with no caption");
+    Check(BlocksOf("").empty() && BlocksOf("\n\n").empty(), "no text, no blocks");
+    Check(PictureLine(12, " A [b] c\n") == "![A [b  c](picture:12)", "the line a picture is put in with");
+}
+
 void TestTimes() {
     std::cout << "Times\n";
     const auto t = ParseIsoUtc("2026-12-16T10:00:00Z");
@@ -140,6 +211,7 @@ void TestSettings() {
 
 int main() {
     TestClient();
+    TestPictures();
     TestTimes();
     TestSettings();
     std::cout << (g_failures == 0 ? "All ULTRA OS News Admin client tests passed\n" : "ULTRA OS News Admin client tests FAILED\n");

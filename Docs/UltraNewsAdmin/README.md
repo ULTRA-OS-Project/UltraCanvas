@@ -61,6 +61,26 @@ buttons stay closed to them.
 - **Off the lists from**: a post that is over (a maintenance window, an
   event) leaves the widget and the lists then; its page stays.
 
+**Pictures.** Once a post is saved it takes pictures: **Add a picture...**
+chooses a PNG, JPEG or WebP file, which the portal converts (a WebP master
+and smaller WebP / AVIF files - the file itself is never published). Each
+picture has a row: a small view of it, its **caption** - read out in place
+of the picture and shown under it in the text; it is kept when the field
+is left or Enter is pressed - and three buttons:
+
+- **Cover** makes it the post's cover, on top of the post's page, in the
+  news service and the feed, and small beside the title of a pinned post
+  in the desktop's widget. The first picture added becomes the cover by
+  itself; the cover's own button takes it away again.
+- **Put in the text** puts its line where the cursor is in **The post**,
+  on a line of its own: `![The new desktop](picture:12)`. The page draws the
+  picture there, as wide as the text, with the caption under it.
+- **Remove** removes it after a question; a line that names it then draws
+  nothing, and a cover removed leaves the post without one.
+
+These take effect at once; the text with a picture's line in it is saved
+with **Save**.
+
 **Save** keeps the post as the fields say. **Save and publish now**
 publishes a draft or a scheduled post at once. **Withdraw** makes a
 published post a draft again: it leaves the widget, the lists and its page.
@@ -74,7 +94,10 @@ widget draws it - the category and the day in the category's colour, the
 title as the link a click follows (pointing at it shows the summary) - and
 **On the news page** as the page shows it, with the summary, the
 paragraphs, the *Read more* link and the author. A line above says when it
-is not on the desktops: a draft, scheduled from a time, or ended. The day
+is not on the desktops: a draft, scheduled from a time, or ended. The
+pictures show in it as they will: the cover small beside a pinned post's
+title in the widget and on top of the page, the pictures of the text where
+their lines are (a line naming a picture the post does not have says so). The day
 is the one it is published, today for a draft. **Preview** in the top bar
 hides it and gives the editor the room, and shows it again.
 

@@ -25,6 +25,7 @@
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.5.0 - ULTRA OS News: a post's cover (NewsItem::image), fetched for the pinned ones
 // Version: 0.4.0 - ULTRA OS News (kUltraNewsUrl, ParseUltraNews, FetchUltraNews);
 //                  NewsItem::category, categoryName, pinned
 // Version: 0.3.0 - air quality (AirQualityUrl, ParseAirQuality, FetchAirQuality) and its bands
@@ -155,6 +156,8 @@ struct NewsItem {
     std::string category;      // "announcement", "release", "update", "security", "event", "community"
     std::string categoryName;  // "Security", as the server names it
     bool pinned = false;       // the team keeps it at the top
+    std::string image;         // the post's cover, its small file (144 px wide); "" none
+    std::string imageBytes;    // that file, fetched for a pinned post (FetchUltraNews)
 };
 
 struct NewsFeed {

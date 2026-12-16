@@ -1,15 +1,18 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
-// Version: 0.2.0
+// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
 
 #include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasBadge.h"
+#include "UltraCanvasFileLoader.h"
 #include "UltraCanvasFormLayout.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"   // OpenURL
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <ctime>
 
 #ifndef ULTRANEWSADMIN_VERSION
@@ -24,6 +27,16 @@ namespace UltraNewsAdmin {
 namespace {
 constexpr float kListWidth = 380.0f;
 constexpr float kPreviewWidth = 330.0f;
+// The width a picture has in the preview's page: the pane less its padding and the page's.
+constexpr float kPreviewPictureWidth = kPreviewWidth - 34.0f;
+constexpr float kThumbWidth = 96.0f, kThumbHeight = 54.0f;
+
+// What is in a column that scrolls keeps its height: the column scrolls
+// rather than squeezing a line of text away when there is more than fits.
+void KeepHeights(UltraCanvasContainer& column) {
+    for (const auto& child : column.GetChildren())
+        if (child) child->layoutItem.SetFlexShrink(0);
+}
 
 std::string Trimmed(const std::string& text) {
     const auto first = text.find_first_not_of(" \t\r\n");
@@ -59,28 +72,6 @@ Color CategoryColor(const std::string& category) {
     return Ui::Roles().inkMuted;
 }
 
-// The post's paragraphs as the news page makes them: an empty line between
-// two parts starts a new one, a single line break stays in the paragraph.
-std::vector<std::string> Paragraphs(const std::string& body) {
-    std::vector<std::string> out;
-    std::string current, line;
-    auto flush = [&]() {
-        const std::string text = Trimmed(current);
-        if (!text.empty()) out.push_back(text);
-        current.clear();
-    };
-    for (size_t i = 0; i <= body.size(); ++i) {
-        if (i < body.size() && body[i] != '\n') {
-            line += body[i];
-            continue;
-        }
-        if (Trimmed(line).empty()) flush();
-        else current += (current.empty() ? "" : "\n") + line;
-        line.clear();
-    }
-    flush();
-    return out;
-}
 
 std::string RoleLabel(const std::string& role) {
     if (role == "admin") return Tr("Administrator");
@@ -468,7 +459,7 @@ void NewsAdminWindow::ShowEmpty(const std::string& text) {
     editorOpen_ = false;
     editing_ = Post{};
     title_.reset(); slug_.reset(); summary_.reset(); link_.reset(); publishedAt_.reset(); expiresAt_.reset();
-    category_.reset(); body_.reset(); pinned_.reset();
+    category_.reset(); body_.reset(); pinned_.reset(); picturesBox_.reset();
     editorPane_->ClearChildren();
     if (!text.empty()) editorPane_->AddChild(Ui::MakeWrapped("naEmpty", text, Ui::SizeBody(), LabelVariant::Muted));
     ShowPreview();
@@ -531,6 +522,11 @@ void NewsAdminWindow::ShowEditor(const Post& post) {
     AddFormWideRow(grid, pinned_);
     pane.AddChild(grid);
 
+    pane.AddChild(Ui::MakeLine("naePicturesCaption", Tr("Pictures"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
+    picturesBox_ = Ui::MakeColumn("naePictures", 6);
+    pane.AddChild(picturesBox_);
+    ShowPictures();
+
     pane.AddChild(Ui::MakeLine("naeBodyCaption", Tr("The post"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
     body_ = std::make_shared<UltraCanvasTextArea>("naeBody", 0, 0, 0, 210);
     body_->SetWordWrap(true);
@@ -587,6 +583,7 @@ void NewsAdminWindow::ShowEditor(const Post& post) {
     body_->SetOnTextChanged(changed);
     category_->onSelectionChanged = [this](int, const DropdownItem&) { PreviewSoon(); };
     pinned_->onStateChanged = [this](CheckedState, CheckedState) { PreviewSoon(); };
+    KeepHeights(pane);
     ShowPreview();
 }
 
@@ -656,7 +653,18 @@ void NewsAdminWindow::ShowPreview() {
     auto headline = Ui::MakeWrapped("napWidgetHeadline", title, 10.5f);
     headline->SetTextColor(roles.accent);
     headline->SetTooltip(post.summary);
-    widget->AddChild(headline);
+    const Picture* cover = PictureById(post.cover);
+    if (post.pinned && cover) {
+        // A pinned post with a cover: the widget shows it small beside the title.
+        auto row = Ui::MakeRow("napWidgetRow", 44);
+        row->layout.SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        row->AddChild(PictureView("napWidgetThumb", *cover, cover->small, 44, 44));
+        headline->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        row->AddChild(headline);
+        widget->AddChild(row);
+    } else {
+        widget->AddChild(headline);
+    }
     pane.AddChild(widget);
     pane.AddChild(Ui::MakeWrapped("napWidgetNote", Tr("Pointing at the title shows the summary; a click opens Read more."), Ui::SizeSmall(),
                                   LabelVariant::Faint));
@@ -673,10 +681,25 @@ void NewsAdminWindow::ShowPreview() {
     pageMeta->SetTextColor(CategoryColor(post.category));
     page->AddChild(pageMeta);
     page->AddChild(Ui::MakeWrapped("napPageTitle", title, Ui::SizeHeading(), LabelVariant::Heading, FontWeight::Bold));
+    if (cover) page->AddChild(PictureView("napPageCover", *cover, cover->thumb, kPreviewPictureWidth));
     if (!post.summary.empty()) page->AddChild(Ui::MakeWrapped("napPageSummary", post.summary, Ui::SizeBody(), LabelVariant::Muted));
-    const std::vector<std::string> paragraphs = Paragraphs(post.body);
-    for (size_t i = 0; i < paragraphs.size(); ++i)
-        page->AddChild(Ui::MakeWrapped("napPagePara" + std::to_string(i), paragraphs[i], Ui::SizeBody()));
+    const std::vector<TextBlock> blocks = BlocksOf(post.body);
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        const std::string id = "napPageBlock" + std::to_string(i);
+        if (!blocks[i].picture) {
+            page->AddChild(Ui::MakeWrapped(id, blocks[i].text, Ui::SizeBody()));
+            continue;
+        }
+        const Picture* picture = PictureById(blocks[i].pictureId);
+        if (!picture) {
+            page->AddChild(Ui::MakeWrapped(id, TrF("This post has no picture {0}: the page leaves the line out.", blocks[i].pictureId),
+                                           Ui::SizeSmall(), LabelVariant::Faint));
+            continue;
+        }
+        page->AddChild(PictureView(id, *picture, picture->thumb, kPreviewPictureWidth));
+        const std::string caption = blocks[i].caption.empty() ? picture->caption : blocks[i].caption;
+        if (!caption.empty()) page->AddChild(Ui::MakeWrapped(id + ".caption", caption, Ui::SizeSmall(), LabelVariant::Muted));
+    }
     if (!post.link.empty()) {
         auto more = Ui::MakeWrapped("napPageMore", Tr("Read more") + "  →  " + post.link, Ui::SizeSmall());
         more->SetTextColor(roles.accent);
@@ -685,6 +708,9 @@ void NewsAdminWindow::ShowPreview() {
     if (!post.author.empty())
         page->AddChild(Ui::MakeLine("napPageAuthor", TrF("Written by {0}", post.author), Ui::SizeSmall(), LabelVariant::Faint));
     pane.AddChild(page);
+    KeepHeights(*widget);
+    KeepHeights(*page);
+    KeepHeights(pane);
 }
 
 // ===========================================================================
@@ -825,6 +851,220 @@ void NewsAdminWindow::Answered(const Result<Post>& post, const std::string& done
     SetNotice(done);
     selected_ = post.Value().id;
     ShowEditor(post.Value());
+    Reload();
+}
+
+// ===========================================================================
+// Pictures
+// ===========================================================================
+const Picture* NewsAdminWindow::PictureById(int64_t id) const {
+    if (id == 0) return nullptr;
+    for (const Picture& picture : editing_.pictures)
+        if (picture.id == id) return &picture;
+    return nullptr;
+}
+
+std::shared_ptr<UltraCanvasImageElement> NewsAdminWindow::PictureView(const std::string& id, const Picture& picture,
+                                                                      const std::string& url, float width, float height) {
+    const float tall = height > 0 ? height
+                                  : picture.width > 0 && picture.height > 0 ? width * static_cast<float>(picture.height) / static_cast<float>(picture.width)
+                                                                            : width * 9.0f / 16.0f;
+    auto view = CreateImageElement(id, 0, 0, width, tall);
+    view->SetFitMode(height > 0 ? ImageFitMode::Cover : ImageFitMode::Contain);
+    view->layoutItem.SetFlexShrink(0);
+    view->SetTooltip(picture.caption);
+    const auto known = pictureFiles_.find(url);
+    if (known != pictureFiles_.end()) {
+        view->LoadFromImage(known->second);
+        return view;
+    }
+    waiting_.emplace_back(url, view);
+    if (!url.empty() && fetching_.insert(url).second) {
+        async_.Run([service = Service(), url]() { return service.Fetch(url); },
+                   [this, url](const Result<std::string>& file) {
+                       fetching_.erase(url);
+                       if (file) Fetched(url, file.Value());
+                   });
+    }
+    return view;
+}
+
+void NewsAdminWindow::Fetched(const std::string& url, const std::string& bytes) {
+    const std::vector<uint8_t> data(bytes.begin(), bytes.end());
+    std::shared_ptr<UCImage> image = UCImageRaster::LoadFromMemory(data);
+    if (!image || !image->IsValid()) return;
+    pictureFiles_[url] = image;
+    for (auto it = waiting_.begin(); it != waiting_.end();) {
+        if (it->first != url) {
+            ++it;
+            continue;
+        }
+        if (auto view = it->second.lock()) view->LoadFromImage(image);
+        it = waiting_.erase(it);
+    }
+}
+
+void NewsAdminWindow::ShowPictures() {
+    if (!picturesBox_) return;
+    picturesBox_->ClearChildren();
+    // The elements gone with the rows no longer wait for anything.
+    waiting_.erase(std::remove_if(waiting_.begin(), waiting_.end(), [](const auto& w) { return w.second.expired(); }), waiting_.end());
+    const bool write = staff_.mayWrite;
+    if (editing_.id == 0) {
+        picturesBox_->AddChild(Ui::MakeWrapped("naePicturesNew", Tr("Save the post first: then it takes pictures."), Ui::SizeSmall(),
+                                               LabelVariant::Muted));
+        return;
+    }
+    for (const Picture& picture : editing_.pictures) {
+        const std::string id = "naePicture" + std::to_string(picture.id);
+        auto row = Ui::MakeRow(id, kThumbHeight);
+        row->AddChild(PictureView(id + ".view", picture, picture.thumb, kThumbWidth, kThumbHeight));
+        auto caption = MakeInput(id + ".caption", picture.caption);
+        caption->SetPlaceholder(Tr("Caption: read out in place of the picture, shown under it in the text"));
+        caption->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        caption->SetDisabled(!write);
+        auto* field = caption.get();
+        const int64_t pictureId = picture.id;
+        caption->onEnterPressed = [this, pictureId](const std::string& text) {
+            Recaption(pictureId, text);
+            return true;
+        };
+        caption->onFocusLost = [this, pictureId, field]() { Recaption(pictureId, field->GetText()); };
+        row->AddChild(caption);
+        const bool isCover = picture.id == editing_.cover;
+        if (write) {
+            auto cover = Ui::MakePill(id + ".cover", Tr("Cover"), 70, isCover ? ButtonVariant::Selected : ButtonVariant::Standard);
+            cover->SetTooltip(isCover ? Tr("The cover: on top of the post's page, in the feeds, beside a pinned post in the widget. Click: no cover")
+                                      : Tr("Makes it the cover: on top of the post's page, in the feeds, beside a pinned post in the widget"));
+            cover->onClick = [this, pictureId, isCover]() { MakeCover(isCover ? 0 : pictureId); };
+            row->AddChild(cover);
+            auto put = Ui::MakePill(id + ".put", Tr("Put in the text"), 110);
+            put->SetTooltip(Tr("Puts its line in the text where the cursor is: the page shows the picture there"));
+            put->onClick = [this, picture]() { PutInText(picture); };
+            row->AddChild(put);
+            auto remove = Ui::MakePill(id + ".remove", Tr("Remove"), 80);
+            remove->onClick = [this, picture]() { RemovePicture(picture); };
+            row->AddChild(remove);
+        } else if (isCover) {
+            row->AddChild(CreateBadge(id + ".coverMark", 0, 0, Tr("Cover"), BadgeVariant::Primary));
+        }
+        picturesBox_->AddChild(row);
+    }
+    if (write) {
+        auto add = Ui::MakeRow("naePicturesAdd", Ui::kControlHeight);
+        auto button = Ui::MakePill("naePicturesAddButton", Tr("Add a picture..."), 120);
+        button->onClick = [this]() { AddPicture(); };
+        add->AddChild(button);
+        auto hint = Ui::MakeWrapped("naePicturesHint", editing_.pictures.empty() ? Tr("PNG, JPEG or WebP. The first one is the cover.")
+                                                                                 : Tr("PNG, JPEG or WebP."),
+                                    Ui::SizeSmall(), LabelVariant::Faint);
+        hint->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        add->AddChild(hint);
+        picturesBox_->AddChild(add);
+    } else if (editing_.pictures.empty()) {
+        picturesBox_->AddChild(Ui::MakeWrapped("naePicturesNone", Tr("No pictures."), Ui::SizeSmall(), LabelVariant::Muted));
+    }
+}
+
+void NewsAdminWindow::AddPicture() {
+    if (editing_.id == 0 || !staff_.mayWrite) return;
+    FileDialogOptions options;
+    options.SetTitle(Tr("Add a picture"))
+        .AddFilter(Tr("Pictures"), std::vector<std::string>{"png", "jpg", "jpeg", "webp"})
+        .SetParentWindow(window_.get());
+    UltraCanvasFileLoader::OpenFileDialog(options, [this, postId = editing_.id](DialogResult result, const std::string& path) {
+        if (result != DialogResult::OK || path.empty()) return;
+        FileBytesResult file = UltraCanvasFileLoader::LoadFile(path, false);
+        if (!file.success) {
+            SetNotice(TrF("The picture could not be read: {0}", file.error));
+            return;
+        }
+        const std::string name = PathToUtf8(PathFromUtf8(path).filename());
+        SetNotice(Tr("Sending the picture..."));
+        async_.Run([service = Service(), postId, bytes = std::string(file.bytes.begin(), file.bytes.end()), name]() {
+                       return service.AddPicture(postId, bytes, name, "");
+                   },
+                   [this, postId](const Result<Picture>& added) {
+                       if (!added) {
+                           Failed(added.error);
+                           return;
+                       }
+                       if (editing_.id != postId) return;
+                       editing_.pictures.push_back(added.Value());
+                       SetNotice(Tr("The picture is added. Write its caption beside it: it is read out in place of the picture."));
+                       if (editing_.cover == 0) {
+                           MakeCover(added.Value().id);
+                       } else {
+                           ShowPictures();
+                           PreviewSoon();
+                       }
+                   });
+    });
+}
+
+void NewsAdminWindow::MakeCover(int64_t pictureId) {
+    if (editing_.id == 0) return;
+    async_.Run([service = Service(), postId = editing_.id, pictureId]() { return service.SetCover(postId, pictureId); },
+               [this](const Result<Post>& post) {
+                   if (!post) Failed(post.error);
+                   else PicturesChanged(post.Value());
+               });
+}
+
+void NewsAdminWindow::RemovePicture(const Picture& picture) {
+    const int64_t pictureId = picture.id;
+    UltraCanvasDialogManager::ShowConfirmation(
+        Tr("Remove the picture? A line that puts it in the text then shows nothing; when it is the cover, the post has none."),
+        Tr("Remove the picture"),
+        [this, pictureId](bool confirmed) {
+            if (!confirmed) return;
+            async_.Run([service = Service(), pictureId]() { return service.DeletePicture(pictureId); },
+                       [this, pictureId](const Result<Done>& done) {
+                           if (!done) {
+                               Failed(done.error);
+                               return;
+                           }
+                           auto& list = editing_.pictures;
+                           list.erase(std::remove_if(list.begin(), list.end(), [pictureId](const Picture& p) { return p.id == pictureId; }),
+                                      list.end());
+                           if (editing_.cover == pictureId) editing_.cover = 0;
+                           SetNotice(Tr("The picture is removed."));
+                           ShowPictures();
+                           PreviewSoon();
+                           Reload();
+                       });
+        },
+        window_.get());
+}
+
+void NewsAdminWindow::PutInText(const Picture& picture) {
+    if (!body_ || !staff_.mayWrite) return;
+    // On a line of its own, wherever the cursor is.
+    body_->InsertText("\n" + PictureLine(picture.id, picture.caption) + "\n");
+    window_->SetFocusedElement(body_.get());
+    PreviewSoon();
+}
+
+void NewsAdminWindow::Recaption(int64_t pictureId, const std::string& caption) {
+    Picture* picture = nullptr;
+    for (Picture& p : editing_.pictures)
+        if (p.id == pictureId) picture = &p;
+    if (!picture || !staff_.mayWrite || Trimmed(caption) == picture->caption) return;
+    picture->caption = Trimmed(caption);   // shown at once; the service's answer confirms it
+    PreviewSoon();
+    async_.Run([service = Service(), pictureId, text = picture->caption]() { return service.SetCaption(pictureId, text); },
+               [this](const Result<Picture>& saved) {
+                   if (!saved) Failed(saved.error);
+               });
+}
+
+void NewsAdminWindow::PicturesChanged(const Post& post) {
+    if (post.id != editing_.id) return;
+    editing_.pictures = post.pictures;
+    editing_.cover = post.cover;
+    editing_.updated = post.updated;
+    ShowPictures();
+    PreviewSoon();
     Reload();
 }
 

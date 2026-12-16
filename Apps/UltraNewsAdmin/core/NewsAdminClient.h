@@ -7,9 +7,15 @@
 // they have at the portal (UltraFeedback::AdminClient::SignIn - the same
 // session UltraFeedback Admin uses) and sends the session as the bearer.
 //
+// A post has pictures: one can be its cover (on top of its page, in the
+// feeds, beside a pinned post in the widget), any can stand in its text on a
+// line of its own, `![caption](picture:12)` (BlocksOf reads them as the
+// news page does).
+//
 // The HTTP call is UltraAccount's (a function the caller may hand in), so a
 // test answers from a map and nothing here touches the network in a test.
 //
+// Version: 0.2.0 - pictures: the cover and the pictures in the text
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -42,6 +48,17 @@ const std::vector<std::string>& Categories();
 // The states a post is in: draft, scheduled, live, ended.
 const std::vector<std::string>& States();
 
+// A picture of a post, as the service converted it: all WebP.
+struct Picture {
+    int64_t id = 0;
+    std::string caption;
+    int width = 0, height = 0;
+    std::string url;      // the largest file
+    std::string thumb;    // 320 px wide: an editor, a list
+    std::string small;    // 144 px wide: the widget
+    std::string markup;   // the line that puts it in the text: ![caption](picture:12)
+};
+
 struct Post {
     int64_t id = 0;                 // 0: not saved yet
     std::string slug;               // its address: <store>/news/<slug>/
@@ -51,6 +68,8 @@ struct Post {
     bool pinned = false;
     std::string publishedAt;        // ISO 8601 in UTC, "2026-12-16T10:00:00Z"; "" a draft
     std::string expiresAt;          // ISO 8601 in UTC; "" never
+    int64_t cover = 0;              // the id of the picture that is its cover; 0 none
+    std::vector<Picture> pictures;  // read only: changed with AddPicture / DeletePicture
     // As the service answers them (read only):
     std::string state;              // draft, scheduled, live, ended
     std::string url;                // the post's own page
@@ -87,11 +106,29 @@ public:
     Result<Post> Unpublish(int64_t id) const;
     Result<Done> Delete(int64_t id) const;
 
+    // ----- pictures -----
+    // A picture for a saved post: a PNG, JPEG or WebP file's bytes; the
+    // file's name says which (the service checks it from the bytes).
+    Result<Picture> AddPicture(int64_t postId, const std::string& bytes, const std::string& fileName,
+                               const std::string& caption) const;
+    Result<Picture> SetCaption(int64_t pictureId, const std::string& caption) const;
+    // A picture removed; when it was the cover the post has none.
+    Result<Done> DeletePicture(int64_t pictureId) const;
+    // One of the post's pictures made its cover (0: none); nothing else changes.
+    Result<Post> SetCover(int64_t postId, int64_t pictureId) const;
+    // A picture's file (its url, thumb or small): the bytes; the files are
+    // public, so no bearer goes with it.
+    Result<std::string> Fetch(const std::string& url) const;
+
     // The body Save sends (for the test).
     static std::string SaveBody(const Post& post, bool publishNow);
+    // The multipart/form-data AddPicture sends, and its content type.
+    static std::string PictureBody(const std::string& boundary, const std::string& bytes, const std::string& fileName,
+                                   const std::string& caption);
 
 private:
-    Result<std::string> Ask(const std::string& method, const std::string& path, const std::string& jsonBody = {}) const;
+    Result<std::string> Ask(const std::string& method, const std::string& path, const std::string& jsonBody = {},
+                            const std::string& contentType = {}) const;
 
     std::string url_, token_;
     HttpCall call_;
@@ -99,6 +136,23 @@ private:
 
 // Reads a post as the service answers it.
 std::optional<Post> ParsePost(const std::string& json);
+
+// The picture types a post takes, by a file's name: "image/png",
+// "image/jpeg", "image/webp"; "" for anything else.
+std::string PictureTypeOf(const std::string& fileName);
+
+// ----- the text as the news page draws it -----
+// A paragraph (an empty line starts the next; a single line break stays in
+// it), or a picture standing on a line of its own: ![caption](picture:12).
+struct TextBlock {
+    bool picture = false;
+    std::string text;      // a paragraph's text
+    int64_t pictureId = 0; // a picture's id
+    std::string caption;   // a picture's caption as the line gives it
+};
+std::vector<TextBlock> BlocksOf(const std::string& body);
+// The line that puts a picture in the text.
+std::string PictureLine(int64_t pictureId, const std::string& caption);
 
 // ----- times -----
 // The service speaks UTC; a person types and reads their own local time.

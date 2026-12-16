@@ -1,5 +1,5 @@
 // Apps/UltraNewsAdmin/core/NewsAdminClient.cpp
-// Version: 0.1.0
+// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminClient.h"
 
@@ -57,6 +57,19 @@ Error ParseError() {
     return Error{"parse", Tr("The news service's answer could not be read"), 0};
 }
 
+Picture PictureOf(const JSONValue& v) {
+    Picture p;
+    p.id = v.Get("id").GetInteger(0);
+    p.caption = v.Get("caption").GetString();
+    p.width = static_cast<int>(v.Get("width").GetInteger(0));
+    p.height = static_cast<int>(v.Get("height").GetInteger(0));
+    p.url = v.Get("url").GetString();
+    p.thumb = v.Get("thumb").GetString();
+    p.small = v.Get("small").GetString();
+    p.markup = v.Get("markup").GetString();
+    return p;
+}
+
 Post PostOf(const JSONValue& v) {
     Post p;
     p.id = v.Get("id").GetInteger(0);
@@ -76,7 +89,26 @@ Post PostOf(const JSONValue& v) {
     p.author = v.Get("author").GetString();
     p.created = v.Get("created").GetString();
     p.updated = v.Get("updated").GetString();
+    p.cover = v.Get("cover").GetInteger(0);
+    if (p.cover == 0 && v.Get("image").IsObject()) p.cover = v.Get("image").Get("id").GetInteger(0);
+    for (const JSONValue& picture : v.Get("pictures").GetElements()) p.pictures.push_back(PictureOf(picture));
     return p;
+}
+
+Result<Picture> PictureResult(const Result<std::string>& body) {
+    if (!body) return Result<Picture>::Fail(body.error);
+    std::optional<JSONValue> v = ParseObject(body.Value());
+    if (!v) return Result<Picture>::Fail(ParseError());
+    return Result<Picture>::Succeed(PictureOf(*v));
+}
+
+std::string PicturePath(int64_t id) {
+    return "/v1/admin/pictures/" + std::to_string(id);
+}
+
+std::string Lower(std::string text) {
+    for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return text;
 }
 
 Result<Post> PostResult(const Result<std::string>& body) {
@@ -166,10 +198,12 @@ std::optional<Post> ParsePost(const std::string& json) {
 NewsAdminClient::NewsAdminClient(std::string serviceUrl, std::string token, HttpCall call)
     : url_(TrimSlash(std::move(serviceUrl))), token_(std::move(token)), call_(std::move(call)) {}
 
-Result<std::string> NewsAdminClient::Ask(const std::string& method, const std::string& path, const std::string& jsonBody) const {
+Result<std::string> NewsAdminClient::Ask(const std::string& method, const std::string& path, const std::string& jsonBody,
+                                         const std::string& contentType) const {
     if (token_.empty())
         return Result<std::string>::Fail(Error{"unauthorized", Tr("Sign in with your operator account first"), 401});
-    const HttpReply reply = call_({method, url_ + path, "Bearer " + token_, jsonBody, jsonBody.empty() ? std::string() : "application/json"});
+    const std::string type = !contentType.empty() ? contentType : jsonBody.empty() ? std::string() : "application/json";
+    const HttpReply reply = call_({method, url_ + path, "Bearer " + token_, jsonBody, type});
     if (!reply.error.empty() && reply.status == 0)
         return Result<std::string>::Fail(Error{"network", Tr("The news service could not be reached"), 0});
     if (reply.status >= 200 && reply.status < 300) return Result<std::string>::Succeed(reply.body);
@@ -229,6 +263,7 @@ std::string NewsAdminClient::SaveBody(const Post& post, bool publishNow) {
     body.Set("published_at", JSONValue(post.publishedAt));
     body.Set("expires_at", JSONValue(post.expiresAt));
     if (publishNow) body.Set("publish", JSONValue(true));
+    body.Set("cover", post.cover > 0 ? JSONValue(static_cast<int64_t>(post.cover)) : JSONValue());
     return Serialize(body);
 }
 
@@ -249,6 +284,127 @@ Result<Done> NewsAdminClient::Delete(int64_t id) const {
     const Result<std::string> body = Ask("DELETE", PostPath(id));
     if (!body) return Result<Done>::Fail(body.error);
     return Result<Done>::Succeed(Done{});
+}
+
+// ===========================================================================
+// Pictures
+// ===========================================================================
+std::string PictureTypeOf(const std::string& fileName) {
+    const std::string name = Lower(fileName);
+    const size_t dot = name.rfind('.');
+    const std::string ext = dot == std::string::npos ? std::string() : name.substr(dot + 1);
+    if (ext == "png") return "image/png";
+    if (ext == "jpg" || ext == "jpeg") return "image/jpeg";
+    if (ext == "webp") return "image/webp";
+    return {};
+}
+
+std::string NewsAdminClient::PictureBody(const std::string& boundary, const std::string& bytes, const std::string& fileName,
+                                         const std::string& caption) {
+    // The file's own name never reaches the server's storage (it names the
+    // stored file by what the bytes are); only its ending is kept here.
+    std::string type = PictureTypeOf(fileName);
+    if (type.empty()) type = "application/octet-stream";
+    const std::string ending = type == "image/jpeg" ? "jpg" : type == "image/webp" ? "webp" : "png";
+    std::string out;
+    out += "--" + boundary + "\r\n";
+    out += "Content-Disposition: form-data; name=\"caption\"\r\n\r\n";
+    out += caption + "\r\n";
+    out += "--" + boundary + "\r\n";
+    out += "Content-Disposition: form-data; name=\"image\"; filename=\"picture." + ending + "\"\r\n";
+    out += "Content-Type: " + type + "\r\n\r\n";
+    out += bytes + "\r\n";
+    out += "--" + boundary + "--\r\n";
+    return out;
+}
+
+Result<Picture> NewsAdminClient::AddPicture(int64_t postId, const std::string& bytes, const std::string& fileName,
+                                            const std::string& caption) const {
+    if (PictureTypeOf(fileName).empty())
+        return Result<Picture>::Fail(Error{"invalid", Tr("A picture is a PNG, a JPEG or a WebP file."), 0});
+    // A boundary that is not in the file: one made of the clock, tried longer until it is absent.
+    std::string boundary = "UltraNewsAdmin" + std::to_string(static_cast<long long>(std::time(nullptr)));
+    while (bytes.find(boundary) != std::string::npos) boundary += "x";
+    return PictureResult(Ask("POST", PostPath(postId, "/pictures"), PictureBody(boundary, bytes, fileName, caption),
+                             "multipart/form-data; boundary=" + boundary));
+}
+
+Result<Picture> NewsAdminClient::SetCaption(int64_t pictureId, const std::string& caption) const {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("caption", JSONValue(caption));
+    return PictureResult(Ask("PUT", PicturePath(pictureId), Serialize(body)));
+}
+
+Result<Done> NewsAdminClient::DeletePicture(int64_t pictureId) const {
+    const Result<std::string> body = Ask("DELETE", PicturePath(pictureId));
+    if (!body) return Result<Done>::Fail(body.error);
+    return Result<Done>::Succeed(Done{});
+}
+
+Result<Post> NewsAdminClient::SetCover(int64_t postId, int64_t pictureId) const {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("cover", pictureId > 0 ? JSONValue(static_cast<int64_t>(pictureId)) : JSONValue());
+    return PostResult(Ask("PUT", PostPath(postId), Serialize(body)));
+}
+
+Result<std::string> NewsAdminClient::Fetch(const std::string& url) const {
+    if (url.empty()) return Result<std::string>::Fail(Error{"error", Tr("The picture could not be read"), 0});
+    const HttpReply reply = call_({"GET", url, "", "", ""});
+    if (reply.status >= 200 && reply.status < 300 && !reply.body.empty()) return Result<std::string>::Succeed(reply.body);
+    return Result<std::string>::Fail(Error{reply.status == 0 ? "network" : "error", Tr("The picture could not be read"), reply.status});
+}
+
+std::string PictureLine(int64_t pictureId, const std::string& caption) {
+    std::string clean;
+    for (char c : caption) clean += (c == ']' || c == '\n' || c == '\r') ? ' ' : c;
+    return "![" + Trimmed(clean) + "](picture:" + std::to_string(pictureId) + ")";
+}
+
+namespace {
+// "![caption](picture:12)" -> 12 and the caption; false for any other line.
+bool ReadPictureLine(const std::string& line, int64_t& id, std::string& caption) {
+    const std::string text = Trimmed(line);
+    if (text.size() < 14 || text.compare(0, 2, "![") != 0 || text.back() != ')') return false;
+    const size_t close = text.find("](picture:");
+    if (close == std::string::npos || text.find(']') != close) return false;
+    const std::string digits = text.substr(close + 10, text.size() - close - 11);
+    if (digits.empty() || digits.size() > 18) return false;
+    for (char c : digits)
+        if (!std::isdigit(static_cast<unsigned char>(c))) return false;
+    id = std::stoll(digits);
+    caption = Trimmed(text.substr(2, close - 2));
+    return true;
+}
+} // namespace
+
+std::vector<TextBlock> BlocksOf(const std::string& body) {
+    std::vector<TextBlock> out;
+    std::string paragraph;
+    auto flush = [&]() {
+        const std::string text = Trimmed(paragraph);
+        if (!text.empty()) out.push_back(TextBlock{false, text, 0, {}});
+        paragraph.clear();
+    };
+    size_t start = 0;
+    while (start <= body.size()) {
+        size_t end = body.find('\n', start);
+        if (end == std::string::npos) end = body.size();
+        std::string line = body.substr(start, end - start);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        int64_t id = 0;
+        std::string caption;
+        if (ReadPictureLine(line, id, caption)) {
+            flush();
+            out.push_back(TextBlock{true, {}, id, caption});
+        } else if (Trimmed(line).empty()) {
+            flush();
+        } else {
+            paragraph += (paragraph.empty() ? "" : "\n") + line;
+        }
+        start = end + 1;
+    }
+    flush();
+    return out;
 }
 
 // ===========================================================================

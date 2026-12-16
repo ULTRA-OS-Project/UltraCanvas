@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.5.0 - ULTRA OS News: the pinned posts' covers fetched with the feed
 // Version: 0.4.0 - ULTRA OS News: the store server's JSON (ParseUltraNews, FetchUltraNews)
 // Version: 0.3.0 - air quality from Open-Meteo's air quality API
 // Version: 0.2.0 - Finnhub beside Yahoo, each the other's fallback; FetchBody takes headers
@@ -501,6 +502,8 @@ NewsFeed ParseUltraNews(const std::string& json, size_t maxItems) {
         item.category = post.Get("category").GetString();
         item.categoryName = post.Get("category_name").GetString();
         item.pinned = post.Get("pinned").GetBoolean(false);
+        const JSONValue& image = post.Get("image");
+        if (image.IsObject()) item.image = image.Get("small").GetString(image.Get("thumb").GetString());
         feed.items.push_back(std::move(item));
     }
     feed.ok = true;
@@ -724,7 +727,17 @@ NewsFeed FetchUltraNews(const std::string& url, size_t maxItems) {
         feed.error = error;
         return feed;
     }
-    return ParseUltraNews(body, maxItems);
+    NewsFeed feed = ParseUltraNews(body, maxItems);
+    // A pinned post's cover stands beside its title: its small file comes
+    // with the feed (a few kilobytes, the first three pinned posts at most).
+    int covers = 0;
+    for (NewsItem& item : feed.items) {
+        if (!item.pinned || item.image.empty() || covers >= 3) continue;
+        ++covers;
+        std::string why;
+        item.imageBytes = FetchBody(item.image, why);   // none on an error: the title alone
+    }
+    return feed;
 }
 
 AirQualityReport FetchAirQuality(double latitude, double longitude) {
