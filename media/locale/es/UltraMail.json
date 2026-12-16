@@ -747,7 +747,6 @@
   "{0} — {1}, not yet in your address book.": "{0}: {1}, todavía no está en su libreta de direcciones.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: introduzca una contraseña de aplicación (cuenta de Yahoo > Seguridad de la cuenta > Generar contraseña de aplicación).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "Hay {n} descarga en curso: ¿salir de todos modos?",
     "other": "Hay {n} descargas en curso: ¿salir de todos modos?"

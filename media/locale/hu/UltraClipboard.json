@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Még nincs semmi kimásolva: amit másol, itt jelenik meg",
   "Nothing found for “{0}”": "Nincs találat erre: „{0}”",
   "Opened in UltraPaint: copy the result to add it here": "Megnyitva az UltraPaintben: másolja ki az eredményt, hogy itt megjelenjen",
-  "Pinned": "Kitűzve",
   "pinned entries never expire": "a kitűzött bejegyzések soha nem járnak le",
   "Pinned: kept whatever the limits say": "Kitűzve: a korlátoktól függetlenül megmarad",
   "Plain text": "Egyszerű szöveg",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Mit őriz meg a vágólap-előzmény, és mennyi ideig. A kitűzött bejegyzések a korlátoktól függetlenül megmaradnak.",
   "{0} file": "{0} fájl",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} bejegyzés",
-    "other": "{n} bejegyzés"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "Már van {n} azonos nevű fájl itt: {0}. Lecseréli?",
     "other": "Már van {n} azonos nevű fájl itt: {0}. Lecseréli őket?"

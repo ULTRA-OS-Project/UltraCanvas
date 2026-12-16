@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Margine cu anti-aliasing",
   "Arrow": "Săgeată",
   "Auto Contrast": "Contrast automat",
-  "Background:": "Fundal:",
   "Bicubic": "Bicubic",
   "Bilinear (soft)": "Biliniar (moale)",
   "Bitmap editor built on the UltraCanvas framework.": "Editor bitmap construit pe cadrul UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Mutare text",
   "Move: {0}, {1}": "Mutare: {0}, {1}",
   "Multiply": "Multiplicare",
-  "Name:": "Nume:",
   "Nearest (hard pixels)": "Cel mai apropiat vecin (pixeli duri)",
   "New Image": "Imagine nouă",
   "New image (Ctrl+N)": "Imagine nouă (Ctrl+N)",
@@ -389,7 +387,6 @@
   "{0} could not be applied": "{0} nu a putut fi aplicat",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} strat",
     "few": "{n} straturi",

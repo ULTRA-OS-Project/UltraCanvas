@@ -287,7 +287,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "העברת קבצים, בגרירה ושחרור או באמצעות גזירה והדבקה",
   "n/a": "לא זמין",
   "name for the new environment": "שם לסביבה החדשה",
-  "Name:": "שם:",
   "Names the file display never lists:": "שמות שתצוגת הקבצים לעולם אינה מציגה:",
   "New environment:": "סביבה חדשה:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "תיקייה חדשה (Ctrl+F) — החץ מציג סוגים נוספים",
@@ -539,12 +538,6 @@
     "two": "{n} הורדות עדיין ממתינות — לצאת בכל זאת?",
     "many": "{n} הורדות עדיין ממתינות — לצאת בכל זאת?",
     "other": "{n} הורדות עדיין ממתינות — לצאת בכל זאת?"
-  },
-  "{n} entry": {
-    "one": "{n} רשומה",
-    "two": "{n} רשומות",
-    "many": "{n} רשומות",
-    "other": "{n} רשומות"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} קובץ מכיל את \"{0}\"{1} - {2}",

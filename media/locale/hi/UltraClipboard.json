@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "अभी कुछ कॉपी नहीं किया गया: आप जो कॉपी करेंगे वह यहाँ दिखेगा",
   "Nothing found for “{0}”": "“{0}” के लिए कुछ नहीं मिला",
   "Opened in UltraPaint: copy the result to add it here": "UltraPaint में खोला गया: परिणाम को यहाँ जोड़ने के लिए कॉपी करें",
-  "Pinned": "पिन किया गया",
   "pinned entries never expire": "पिन की गई प्रविष्टियाँ कभी समाप्त नहीं होतीं",
   "Pinned: kept whatever the limits say": "पिन किया गया: सीमाएँ जो भी हों, रखा जाता है",
   "Plain text": "सादा टेक्स्ट",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "क्लिपबोर्ड इतिहास क्या रखता है, और कितने समय तक। सीमाएँ जो भी हों, पिन की गई प्रविष्टियाँ रखी जाती हैं।",
   "{0} file": "{0} फ़ाइल",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} प्रविष्टि",
-    "other": "{n} प्रविष्टियाँ"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "उसी नाम की {n} फ़ाइल {0} में पहले से है। बदलें?",
     "other": "उन्हीं नामों की {n} फ़ाइलें {0} में पहले से हैं। बदलें?"

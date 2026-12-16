@@ -449,7 +449,6 @@
   "name": "名前",
   "Name the database to connect to.": "接続先のデータベースを指定してください。",
   "Name the SSH server (the bastion) the database is reached through.": "データベースへの経由先となる SSH サーバー (踏み台) を指定してください。",
-  "Name:": "名前:",
   "New column in {0}": "{0} の新しい列",
   "New index on {0}": "{0} の新しいインデックス",
   "New name": "新しい名前",

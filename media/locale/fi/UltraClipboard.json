@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Mitään ei ole vielä kopioitu: kopioimasi näkyy tässä",
   "Nothing found for “{0}”": "Haulla ”{0}” ei löytynyt mitään",
   "Opened in UltraPaint: copy the result to add it here": "Avattu UltraPaintissa: kopioi tulos lisätäksesi sen tänne",
-  "Pinned": "Kiinnitetty",
   "pinned entries never expire": "kiinnitetyt merkinnät eivät vanhene",
   "Pinned: kept whatever the limits say": "Kiinnitetty: säilytetään rajoista riippumatta",
   "Plain text": "Pelkkä teksti",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Mitä leikepöydän historia säilyttää ja kuinka kauan. Kiinnitetyt merkinnät säilytetään rajoista riippumatta.",
   "{0} file": "{0}-tiedosto",
   "{0} GB": "{0} Gt",
-  "{n} entry": {
-    "one": "{n} merkintä",
-    "other": "{n} merkintää"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} samanniminen tiedosto on jo kansiossa {0}. Korvataanko se?",
     "other": "{n} samannimistä tiedostoa on jo kansiossa {0}. Korvataanko ne?"

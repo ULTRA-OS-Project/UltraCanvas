@@ -472,7 +472,6 @@
   "name": "navn",
   "Name the database to connect to.": "Angi databasen du vil koble til.",
   "Name the SSH server (the bastion) the database is reached through.": "Angi SSH-serveren (bastionverten) som databasen nås gjennom.",
-  "Name:": "Navn:",
   "New column in {0}": "Ny kolonne i {0}",
   "New index on {0}": "Ny indeks på {0}",
   "New name": "Nytt navn",

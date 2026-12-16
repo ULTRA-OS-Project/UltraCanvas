@@ -37,7 +37,6 @@
   "Anti-aliased edge": "エッジのアンチエイリアス",
   "Arrow": "矢印",
   "Auto Contrast": "自動コントラスト",
-  "Background:": "背景:",
   "Bicubic": "バイキュービック",
   "Bilinear (soft)": "バイリニア (ソフト)",
   "Bitmap editor built on the UltraCanvas framework.": "UltraCanvas フレームワークで構築されたビットマップエディターです。",
@@ -196,7 +195,6 @@
   "Move Text": "テキストを移動",
   "Move: {0}, {1}": "移動: {0}, {1}",
   "Multiply": "乗算",
-  "Name:": "名前:",
   "Nearest (hard pixels)": "ニアレストネイバー (くっきりしたピクセル)",
   "New Image": "新規画像",
   "New image (Ctrl+N)": "新規画像 (Ctrl+N)",
@@ -385,7 +383,6 @@
   "{0} could not be applied": "{0} を適用できませんでした",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px、{2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "other": "{n} レイヤー"
   }

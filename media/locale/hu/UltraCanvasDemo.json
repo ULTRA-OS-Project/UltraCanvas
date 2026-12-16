@@ -4057,7 +4057,6 @@
   "Name of the file on disk — click to sort": "A fájl neve a lemezen — kattintson a rendezéshez",
   "Name of the new folder:": "Az új mappa neve:",
   "Name only": "Csak név",
-  "Name:": "Név:",
   "Named boxes where two rated axes cross": "Elnevezett dobozok, ahol két értékelt tengely keresztezi egymást",
   "Named level ranges": "Elnevezett szinttartományok",
   "Names": "Nevek",
@@ -4688,7 +4687,6 @@
   "Pills Style": "Pirula stílus",
   "Pineapple": "Ananász",
   "Pineapples": "Ananászok",
-  "Pinned": "Rögzítve",
   "Pixel (exact)": "Képpont (pontos)",
   "Pixel FX": "Pixeleffektusok",
   "Pixel perfect (no fitting)": "Képpontpontos (illesztés nélkül)",
@@ -7500,7 +7498,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: kattintás erre: „{1}” ({2}. index)",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: átlag {1}, medián {2}, szórás {3}\n    levágva: {4} % 0-nál, {5} % 255-nél",
   "{0}: position {1}": "{0}: pozíció {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} / {2} mandátum ({3})",
   "{n} attribute": {
     "one": "{n} attribútum",
@@ -7553,10 +7550,6 @@
   "{n} entity": {
     "one": "{n} entitás",
     "other": "{n} entitás"
-  },
-  "{n} entry": {
-    "one": "{n} bejegyzés",
-    "other": "{n} bejegyzés"
   },
   "{n} group shown": {
     "one": "{n} csoport megjelenítve",

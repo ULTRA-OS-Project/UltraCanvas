@@ -138,6 +138,7 @@
     "Move",
     "Music",
     "Name",
+    "Name:",
     "New",
     "Next",
     "No",
@@ -162,6 +163,7 @@
     "Pause",
     "Picture",
     "Pictures",
+    "Pinned",
     "Portrait",
     "Position",
     "Previous",
@@ -245,7 +247,9 @@
     "{0} and {1}",
     "{0} KB",
     "{0} MB",
+    "{0}: {1}",
     "{n} byte",
+    "{n} entry",
     "{n} file"
   ],
   " yrs": " yrs",
@@ -4349,7 +4353,6 @@
   "Name of the file on disk — click to sort": "Name of the file on disk — click to sort",
   "Name of the new folder:": "Name of the new folder:",
   "Name only": "Name only",
-  "Name:": "Name:",
   "Named boxes where two rated axes cross": "Named boxes where two rated axes cross",
   "Named level ranges": "Named level ranges",
   "Names": "Names",
@@ -4994,7 +4997,6 @@
   "Pills Style": "Pills Style",
   "Pineapple": "Pineapple",
   "Pineapples": "Pineapples",
-  "Pinned": "Pinned",
   "Pixel (exact)": "Pixel (exact)",
   "Pixel FX": "Pixel FX",
   "Pixel perfect (no fitting)": "Pixel perfect (no fitting)",
@@ -7851,7 +7853,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: clicked '{1}' (index {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255",
   "{0}: position {1}": "{0}: position {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} of {2} seats ({3})",
   "{n} attribute": {
     "one": "{n} attribute",
@@ -7904,10 +7905,6 @@
   "{n} entity": {
     "one": "{n} entity",
     "other": "{n} entities"
-  },
-  "{n} entry": {
-    "one": "{n} entry",
-    "other": "{n} entries"
   },
   "{n} group shown": {
     "one": "{n} group shown",

@@ -279,7 +279,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Fájlok áthelyezése húzással vagy Kivágás és Beillesztés használatával",
   "n/a": "n/a",
   "name for the new environment": "az új környezet neve",
-  "Name:": "Név:",
   "Names the file display never lists:": "Nevek, amelyeket a fájlnézet sosem listáz:",
   "New environment:": "Új környezet:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Új mappa (Ctrl+F) — a nyíl további fajtákat kínál",
@@ -523,10 +522,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} letöltés még várakozik — mégis kilép?",
     "other": "{n} letöltés még várakozik — mégis kilép?"
-  },
-  "{n} entry": {
-    "one": "{n} bejegyzés",
-    "other": "{n} bejegyzés"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} fájl tartalmazza ezt: „{0}”{1} – {2}",

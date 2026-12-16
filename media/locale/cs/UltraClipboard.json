@@ -54,7 +54,6 @@
   "Nothing copied yet: what you copy appears here": "Zatím nic nezkopírováno: zkopírované se zobrazí zde",
   "Nothing found for “{0}”": "Pro „{0}“ nic nenalezeno",
   "Opened in UltraPaint: copy the result to add it here": "Otevřeno v UltraPaint: zkopírujte výsledek, aby se přidal sem",
-  "Pinned": "Připnuto",
   "pinned entries never expire": "připnuté záznamy nikdy nevyprší",
   "Pinned: kept whatever the limits say": "Připnuto: uchováno bez ohledu na limity",
   "Plain text": "Prostý text",
@@ -126,11 +125,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Co historie schránky uchovává a jak dlouho. Připnuté záznamy se uchovávají bez ohledu na limity.",
   "{0} file": "{0} soubor",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} záznam",
-    "few": "{n} záznamy",
-    "other": "{n} záznamů"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} soubor stejného názvu už v {0} existuje. Nahradit jej?",
     "few": "{n} soubory stejných názvů už v {0} existují. Nahradit je?",

@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Δεν έχει αντιγραφεί τίποτα ακόμη: ό,τι αντιγράφετε εμφανίζεται εδώ",
   "Nothing found for “{0}”": "Δεν βρέθηκε τίποτα για «{0}»",
   "Opened in UltraPaint: copy the result to add it here": "Ανοίχτηκε στο UltraPaint: αντιγράψτε το αποτέλεσμα για να προστεθεί εδώ",
-  "Pinned": "Καρφιτσωμένο",
   "pinned entries never expire": "οι καρφιτσωμένες καταχωρίσεις δεν λήγουν ποτέ",
   "Pinned: kept whatever the limits say": "Καρφιτσωμένο: διατηρείται ανεξάρτητα από τα όρια",
   "Plain text": "Απλό κείμενο",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Τι διατηρεί το ιστορικό προχείρου και για πόσο. Οι καρφιτσωμένες καταχωρίσεις διατηρούνται ανεξάρτητα από τα όρια.",
   "{0} file": "{0} αρχείο",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} καταχώριση",
-    "other": "{n} καταχωρίσεις"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} αρχείο με το ίδιο όνομα υπάρχει ήδη στο {0}. Να αντικατασταθεί;",
     "other": "{n} αρχεία με τα ίδια ονόματα υπάρχουν ήδη στο {0}. Να αντικατασταθούν;"

@@ -283,7 +283,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Przenoszenie plików metodą przeciągnij i upuść lub poleceniami „Wytnij” i „Wklej”",
   "n/a": "b/d",
   "name for the new environment": "nazwa nowego środowiska",
-  "Name:": "Nazwa:",
   "Names the file display never lists:": "Nazwy, których obszar plików nigdy nie pokazuje:",
   "New environment:": "Nowe środowisko:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Nowy folder (Ctrl+F) – strzałka pokazuje więcej rodzajów",
@@ -531,11 +530,6 @@
     "one": "{n} pobieranie nadal czeka w kolejce – zakończyć mimo to?",
     "few": "{n} pobierania nadal czekają w kolejce – zakończyć mimo to?",
     "many": "{n} pobierań nadal czeka w kolejce – zakończyć mimo to?"
-  },
-  "{n} entry": {
-    "one": "{n} wpis",
-    "few": "{n} wpisy",
-    "many": "{n} wpisów"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} plik zawiera „{0}”{1} – {2}",

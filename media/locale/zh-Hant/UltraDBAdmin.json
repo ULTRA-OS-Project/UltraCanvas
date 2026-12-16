@@ -449,7 +449,6 @@
   "name": "名稱",
   "Name the database to connect to.": "請指定要連線的資料庫。",
   "Name the SSH server (the bastion) the database is reached through.": "請指定連到資料庫時所經過的 SSH 伺服器（跳板機）。",
-  "Name:": "名稱：",
   "New column in {0}": "{0} 中的新欄位",
   "New index on {0}": "{0} 上的新索引",
   "New name": "新名稱",

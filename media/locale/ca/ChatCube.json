@@ -560,7 +560,6 @@
   "{0}: enter the server and your nickname.": "{0}: introduïu el servidor i el vostre sobrenom.",
   "{0}: enter the server, your account and your password.": "{0}: introduïu el servidor, el compte i la contrasenya.",
   "{0}: enter your address and your password.": "{0}: introduïu la vostra adreça i la contrasenya.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} xat",
     "other": "{n} xats"

@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Cạnh khử răng cưa",
   "Arrow": "Mũi tên",
   "Auto Contrast": "Tương phản tự động",
-  "Background:": "Nền:",
   "Bicubic": "Song lập phương",
   "Bilinear (soft)": "Song tuyến tính (mềm)",
   "Bitmap editor built on the UltraCanvas framework.": "Trình chỉnh sửa ảnh bitmap xây dựng trên nền tảng UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Di chuyển văn bản",
   "Move: {0}, {1}": "Di chuyển: {0}, {1}",
   "Multiply": "Nhân",
-  "Name:": "Tên:",
   "Nearest (hard pixels)": "Lân cận gần nhất (điểm ảnh sắc)",
   "New Image": "Ảnh mới",
   "New image (Ctrl+N)": "Ảnh mới (Ctrl+N)",
@@ -385,7 +383,6 @@
   "{0} could not be applied": "Không thể áp dụng {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "other": "{n} lớp"
   }

@@ -275,7 +275,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Memindahkan file, dengan seret & lepas atau dengan Potong dan Tempel",
   "n/a": "t/a",
   "name for the new environment": "nama untuk lingkungan baru",
-  "Name:": "Nama:",
   "Names the file display never lists:": "Nama yang tidak pernah dicantumkan tampilan file:",
   "New environment:": "Lingkungan baru:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Folder baru (Ctrl+F) — panah menampilkan jenis lainnya",
@@ -515,9 +514,6 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "{n} unduhan masih menunggu — tetap keluar?"
-  },
-  "{n} entry": {
-    "other": "{n} entri"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} file berisi \"{0}\"{1} - {2}"

@@ -4057,7 +4057,6 @@
   "Name of the file on disk — click to sort": "Name der Datei auf dem Datenträger — zum Sortieren klicken",
   "Name of the new folder:": "Name des neuen Ordners:",
   "Name only": "Nur Name",
-  "Name:": "Name:",
   "Named boxes where two rated axes cross": "Benannte Felder, wo sich zwei bewertete Achsen kreuzen",
   "Named level ranges": "Benannte Pegelbereiche",
   "Names": "Namen",
@@ -4688,7 +4687,6 @@
   "Pills Style": "Pillen-Stil",
   "Pineapple": "Ananas",
   "Pineapples": "Ananas",
-  "Pinned": "Angeheftet",
   "Pixel (exact)": "Pixel (exakt)",
   "Pixel FX": "Pixeleffekte",
   "Pixel perfect (no fitting)": "Pixelgenau (ohne Anpassung)",
@@ -7500,7 +7498,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: „{1}“ angeklickt (Index {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: Mittelwert {1}, Median {2}, Standardabw. {3}\n    abgeschnitten: {4} % bei 0, {5} % bei 255",
   "{0}: position {1}": "{0}: Position {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} von {2} Sitzen ({3})",
   "{n} attribute": {
     "one": "{n} Attribut",
@@ -7553,10 +7550,6 @@
   "{n} entity": {
     "one": "{n} Entität",
     "other": "{n} Entitäten"
-  },
-  "{n} entry": {
-    "one": "{n} Eintrag",
-    "other": "{n} Einträge"
   },
   "{n} group shown": {
     "one": "{n} Gruppe angezeigt",

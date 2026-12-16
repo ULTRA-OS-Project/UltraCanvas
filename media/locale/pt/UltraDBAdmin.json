@@ -472,7 +472,6 @@
   "name": "nome",
   "Name the database to connect to.": "Indique a base de dados a que se pretende ligar.",
   "Name the SSH server (the bastion) the database is reached through.": "Indique o servidor SSH (o bastião) através do qual se chega à base de dados.",
-  "Name:": "Nome:",
   "New column in {0}": "Nova coluna em {0}",
   "New index on {0}": "Novo índice em {0}",
   "New name": "Novo nome",

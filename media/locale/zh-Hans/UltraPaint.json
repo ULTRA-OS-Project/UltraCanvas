@@ -37,7 +37,6 @@
   "Anti-aliased edge": "边缘消除锯齿",
   "Arrow": "箭头",
   "Auto Contrast": "自动对比度",
-  "Background:": "背景：",
   "Bicubic": "双三次",
   "Bilinear (soft)": "双线性（柔和）",
   "Bitmap editor built on the UltraCanvas framework.": "基于 UltraCanvas 框架的位图编辑器。",
@@ -196,7 +195,6 @@
   "Move Text": "移动文字",
   "Move: {0}, {1}": "移动：{0}, {1}",
   "Multiply": "正片叠底",
-  "Name:": "名称：",
   "Nearest (hard pixels)": "最近邻（硬像素）",
   "New Image": "新建图像",
   "New image (Ctrl+N)": "新建图像 (Ctrl+N)",
@@ -385,7 +383,6 @@
   "{0} could not be applied": "无法应用 {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px，{2}",
-  "{0}: {1}": "{0}：{1}",
   "{n} layer": {
     "other": "{n} 个图层"
   }

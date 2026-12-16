@@ -560,7 +560,6 @@
   "{0}: enter the server and your nickname.": "{0}: adja meg a szervert és a becenevét.",
   "{0}: enter the server, your account and your password.": "{0}: adja meg a szervert, a fiókját és a jelszavát.",
   "{0}: enter your address and your password.": "{0}: adja meg a címét és a jelszavát.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} csevegés",
     "other": "{n} csevegés"

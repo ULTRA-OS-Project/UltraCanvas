@@ -564,7 +564,6 @@
   "name": "الاسم",
   "Name the database to connect to.": "حدّد قاعدة البيانات المراد الاتصال بها.",
   "Name the SSH server (the bastion) the database is reached through.": "حدّد خادم SSH (الخادم الوسيط) الذي يُوصَل عبره إلى قاعدة البيانات.",
-  "Name:": "الاسم:",
   "New column in {0}": "عمود جديد في {0}",
   "New index on {0}": "فهرس جديد على {0}",
   "New name": "الاسم الجديد",

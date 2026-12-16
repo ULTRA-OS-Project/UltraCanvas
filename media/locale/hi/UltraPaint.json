@@ -37,7 +37,6 @@
   "Anti-aliased edge": "एंटी-एलियास्ड किनारा",
   "Arrow": "तीर",
   "Auto Contrast": "स्वतः कंट्रास्ट",
-  "Background:": "पृष्ठभूमि:",
   "Bicubic": "बाइक्यूबिक",
   "Bilinear (soft)": "बाइलीनियर (मुलायम)",
   "Bitmap editor built on the UltraCanvas framework.": "UltraCanvas फ़्रेमवर्क पर बना बिटमैप संपादक।",
@@ -196,7 +195,6 @@
   "Move Text": "टेक्स्ट खिसकाएँ",
   "Move: {0}, {1}": "खिसकाना: {0}, {1}",
   "Multiply": "गुणा",
-  "Name:": "नाम:",
   "Nearest (hard pixels)": "निकटतम पड़ोसी (कठोर पिक्सेल)",
   "New Image": "नई छवि",
   "New image (Ctrl+N)": "नई छवि (Ctrl+N)",
@@ -387,7 +385,6 @@
   "{0} could not be applied": "{0} लागू नहीं किया जा सका",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} लेयर",
     "other": "{n} लेयर"

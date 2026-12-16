@@ -736,7 +736,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}, 아직 주소록에 없습니다.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: 앱 암호를 입력하세요(Yahoo 계정 > 계정 보안 > 앱 암호 생성).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "other": "다운로드 {n}개가 아직 진행 중입니다. 그래도 종료하시겠습니까?"
   },

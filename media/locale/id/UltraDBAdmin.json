@@ -449,7 +449,6 @@
   "name": "nama",
   "Name the database to connect to.": "Sebutkan database yang akan disambungkan.",
   "Name the SSH server (the bastion) the database is reached through.": "Sebutkan server SSH (bastion) yang dilalui untuk menjangkau database.",
-  "Name:": "Nama:",
   "New column in {0}": "Kolom baru di {0}",
   "New index on {0}": "Indeks baru pada {0}",
   "New name": "Nama baru",

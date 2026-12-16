@@ -472,7 +472,6 @@
   "name": "név",
   "Name the database to connect to.": "Adja meg az adatbázis nevét, amelyhez kapcsolódni szeretne.",
   "Name the SSH server (the bastion) the database is reached through.": "Adja meg az SSH-kiszolgálót (bástyagépet), amelyen keresztül az adatbázis elérhető.",
-  "Name:": "Név:",
   "New column in {0}": "Új oszlop itt: {0}",
   "New index on {0}": "Új index ezen: {0}",
   "New name": "Új név",

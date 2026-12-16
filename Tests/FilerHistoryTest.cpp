@@ -19,6 +19,7 @@
 // through the code page names a different file: every path here goes through
 // PathToUtf8 / PathFromUtf8, and the config folder is redirected through the
 // wide environment API that GetEnvUtf8 reads.
+// Version: 1.6.0 - the framework's file dialog reads the tree's pins from the file written here
 // Version: 1.5.0 - Display > New tab: newTabStart round trip
 // Version: 1.4.0 - Favorites: Reclassify out of the tree's Pinned section
 // Version: 1.3.0 - Favorites: Reclassify moves misfiled pins
@@ -37,6 +38,7 @@
 #include <string>
 #include <vector>
 
+#include "UltraCanvasFilerPins.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraFilerFavorites.h"
 #include "UltraFilerHistory.h"
@@ -498,6 +500,40 @@ void TestReclassifyMovesPins() {
     favorites.ClearAll();
 }
 
+// The framework's file dialog shows the folders pinned into the tree
+// (UltraCanvasFilerPins.h), read from the file UltraFiler writes: the same
+// file, the tree's pins only, in pin order. A change of place or format here
+// would empty the dialog's Pinned section without a word.
+void TestFileDialogReadsTreePins() {
+    std::printf("\n-- the file dialog reads the tree's pins --\n");
+    const std::filesystem::path dir =
+            PathFromUtf8(UltraFilerSettings::GetConfigDirectory()) / "pins";
+    const std::string first = PathToUtf8(dir / "first");
+    const std::string thai = PathToUtf8(dir / PathFromUtf8("\xE0\xB9\x82\xE0\xB8\x84\xE0\xB8\xA3\xE0\xB8\x87\xE0\xB8\x81\xE0\xB8\xB2\xE0\xB8\xA3 \xF0\x9F\x8C\x8F"));
+    const std::string second = PathToUtf8(dir / "second");
+    const std::string favourite = PathToUtf8(dir / "favourite");
+    for (const std::string& folder : {first, thai, second, favourite})
+        std::filesystem::create_directories(PathFromUtf8(folder));
+
+    UltraFilerFavorites favorites;
+    favorites.ClearAll();
+    favorites.Pin(FilerFavoriteKind::Tree, first);
+    favorites.Pin(FilerFavoriteKind::Folder, favourite);
+    favorites.Pin(FilerFavoriteKind::Tree, thai);
+    favorites.Pin(FilerFavoriteKind::Tree, second);
+
+    Check(FilerPinsFile().lexically_normal() ==
+          PathFromUtf8(UltraFilerFavorites::GetFavoritesPath()).lexically_normal(),
+          "the dialog looks where UltraFiler keeps its pins");
+    Check(ReadFilerTreePins() == std::vector<std::string>{first, thai, second},
+          "it reads the tree's pins, in pin order, a Thai-and-emoji name included");
+    favorites.Unpin(FilerFavoriteKind::Tree, thai);
+    Check(ReadFilerTreePins() == std::vector<std::string>{first, second},
+          "an unpinned folder leaves it");
+    favorites.ClearAll();
+    Check(ReadFilerTreePins().empty(), "and with nothing pinned it reads none");
+}
+
 } // namespace
 
 int main() {
@@ -527,6 +563,7 @@ int main() {
     TestMissingPathsDropOut();
     TestNonAsciiNameStays();
     TestReclassifyMovesPins();
+    TestFileDialogReadsTreePins();
 
     std::filesystem::remove_all(root, ec);
 

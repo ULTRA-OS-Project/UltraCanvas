@@ -747,7 +747,6 @@
   "{0} — {1}, not yet in your address book.": "{0} – {1}, ei vielä osoitekirjassasi.",
   "{0}. {1}": "{0}. {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: anna sovellussalasana (Yahoo-tili > Tilin suojaus > Luo sovellussalasana).",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "one": "{n} lataus on vielä käynnissä – lopetetaanko silti?",
     "other": "{n} latausta on vielä käynnissä – lopetetaanko silti?"

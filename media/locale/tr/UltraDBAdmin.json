@@ -472,7 +472,6 @@
   "name": "ad",
   "Name the database to connect to.": "Bağlanılacak veritabanını belirtin.",
   "Name the SSH server (the bastion) the database is reached through.": "Veritabanına ulaşılan SSH sunucusunu (ara sunucu) belirtin.",
-  "Name:": "Ad:",
   "New column in {0}": "{0} içinde yeni sütun",
   "New index on {0}": "{0} üzerinde yeni dizin",
   "New name": "Yeni ad",

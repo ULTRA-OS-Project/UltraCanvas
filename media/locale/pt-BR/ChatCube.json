@@ -512,7 +512,6 @@
   "{0}: enter the server and your nickname.": "{0}: digite o servidor e seu apelido.",
   "{0}: enter the server, your account and your password.": "{0}: informe o servidor, sua conta e sua senha.",
   "{0}: enter your address and your password.": "{0}: informe seu endereço e sua senha.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} conversa",
     "other": "{n} conversas"

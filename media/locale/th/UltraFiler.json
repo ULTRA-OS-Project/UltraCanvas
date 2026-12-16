@@ -275,7 +275,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "การย้ายไฟล์ ด้วยการลากและวางหรือด้วยตัดและวาง",
   "n/a": "ไม่มี",
   "name for the new environment": "ชื่อสำหรับสภาพแวดล้อมใหม่",
-  "Name:": "ชื่อ:",
   "Names the file display never lists:": "ชื่อที่ส่วนแสดงไฟล์จะไม่แสดงเลย:",
   "New environment:": "สภาพแวดล้อมใหม่:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "โฟลเดอร์ใหม่ (Ctrl+F) — ลูกศรจะแสดงประเภทอื่นเพิ่มเติม",
@@ -515,9 +514,6 @@
   },
   "{n} download is still waiting — quit anyway?": {
     "other": "การดาวน์โหลด {n} รายการยังรออยู่ — ออกต่อไปหรือไม่"
-  },
-  "{n} entry": {
-    "other": "{n} รายการ"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "other": "{n} ไฟล์มี “{0}”{1} - {2}"

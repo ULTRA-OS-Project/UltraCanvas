@@ -1,6 +1,11 @@
 // core/UltraCanvasModalDialog.cpp
 // Implementation of cross-platform modal dialog system - Window-based
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.12.0 - the file dialog's tree opens with UltraFiler's pinned folders (its tree's
+//                  "Pinned" section, UltraCanvasFilerPins.h) above the places and drives
+// Version: 3.11.4 - the file dialog in the dark look: Home, Computer, Up, Settings and the view
+//                  glyphs drawn in the text colour (they were black on the dark panel), the path
+//                  breadcrumb in the theme's colours, the view tooltip through Tr
 // Version: 3.11.3 - the width the footer row needs sticks: laid out at it, kept by the height step
 // Version: 3.11.2 - the file dialog's captions, its Home folder, messages and tooltips go through Tr
 // Version: 3.11.1 - the Save dialog's "Drag to Folder" caption wraps onto two lines instead of being cut
@@ -33,6 +38,7 @@
 #include "UltraCanvasFilerWidget.h"     // the file dialog's listing
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasFileDialogSettings.h"
+#include "UltraCanvasFilerPins.h"         // UltraFiler's pinned folders, atop the tree
 #include "UltraCanvasFileLoader.h"       // NotifyRecentFile, save settings
 #include "UltraCanvasBreadcrumb.h"       // the path, as UltraFiler shows it
 #include "UltraCanvasFileDragIcon.h"     // the Save dialog's file icon
@@ -1634,11 +1640,14 @@ namespace UltraCanvas {
 
 // ===== FILE DIALOG IMPLEMENTATION =====
     namespace {
-        // Folder-tree node ids. The same folder can be reached both from a
-        // place ("Documents") and from its drive, so an id is a tag naming the
-        // branch plus the folder's path; a placeholder child (the expander of
-        // a folder whose sub-folders have not been read yet) gets its own tag.
+        // Folder-tree node ids. The same folder can be reached from a pin,
+        // from a place ("Documents") and from its drive, so an id is a tag
+        // naming the branch plus the folder's path; a placeholder child (the
+        // expander of a folder whose sub-folders have not been read yet) gets
+        // its own tag. The "Pinned" header is no folder and has no tag.
         constexpr const char* kTreeRootId = "fd-root";
+        constexpr const char* kPinnedSectionId = "fd-pinned";
+        constexpr char kPinTag = 'n';
         constexpr char kPlaceTag = 'p';
         constexpr char kDriveTag = 'd';
         constexpr char kPlaceholderTag = '~';
@@ -1651,6 +1660,21 @@ namespace UltraCanvas {
         }
         std::string TreeNodePath(const std::string& id) {
             return id.size() > 1 && id[1] == '|' ? id.substr(2) : std::string();
+        }
+        // A row that is a folder: a pin, a place, a drive or a folder in one.
+        bool IsFolderNode(const std::string& id) {
+            const char tag = TreeNodeTag(id);
+            return tag == kPinTag || tag == kPlaceTag || tag == kDriveTag;
+        }
+        // The same folder however the path was written: "/home/me/" is
+        // "/home/me".
+        bool SameFolder(const std::string& a, const std::string& b) {
+            auto normal = [](const std::string& utf8) {
+                std::filesystem::path p = PathFromUtf8(utf8).lexically_normal();
+                if (!p.has_filename() && p.has_relative_path()) p = p.parent_path();
+                return p;
+            };
+            return normal(a) == normal(b);
         }
 
         std::string FileDialogIconPath(const std::string& file) {
@@ -1966,8 +1990,8 @@ namespace UltraCanvas {
         viewSelector = std::make_shared<UltraCanvasSegmentedControl>(
                 "FileDialogView", 0, 0, 6 * 30, fieldHeight);
         viewSelector->layoutItem.SetFlexShrink(0);
-        viewSelector->SetTooltip("Display: details, list, small / medium / large / "
-                                 "extra large icons");
+        viewSelector->SetTooltip(Tr("Display: details, list, small / medium / large / "
+                                    "extra large icons"));
         for (const char* icon : {"view-details.svg", "view-list.svg",
                                  "view-icons-small.svg", "view-icons-medium.svg",
                                  "view-icons-large.svg", "view-icons-xlarge.svg"}) {
@@ -2019,7 +2043,7 @@ namespace UltraCanvas {
         folderTree->onNodeSelected = [this](TreeNode* node) {
             if (syncingTree || !node) return;
             const std::string& id = node->data.nodeId;
-            if (TreeNodeTag(id) != kPlaceTag && TreeNodeTag(id) != kDriveTag) return;
+            if (!IsFolderNode(id)) return;
             GoToDirectory(TreeNodePath(id), false);
         };
         // The Save icon dragged over the tree: every folder row is a place it
@@ -2028,8 +2052,7 @@ namespace UltraCanvas {
         // them.
         folderTree->onFilesDragAccept = [this](TreeNode* node) {
             if (!node || !fileIcon || !fileIcon->IsDragging()) return false;
-            const std::string& id = node->data.nodeId;
-            return TreeNodeTag(id) == kPlaceTag || TreeNodeTag(id) == kDriveTag;
+            return IsFolderNode(node->data.nodeId);
         };
         treeFrame->AddChild(folderTree);
         panes->AddChild(treeFrame);
@@ -2424,18 +2447,31 @@ namespace UltraCanvas {
         }
         // Home, Computer and Up are bare glyphs until the pointer is on them; Settings stands
         // beside the type as a control of its own.
+        // Their glyphs are line drawings in one colour: drawn as masks in the
+        // button's text colour, so they read on the dark panel as on the light.
         for (const auto& toolButton : {homeButton, computerButton, upButton}) {
             if (!toolButton) continue;
             ButtonStyle look = ButtonStyle::FromTheme(theme, toolButton->GetStyle(), ButtonVariant::Ghost);
             look.cornerRadius = kFileDialogCornerRadius;
+            look.useIconAsMask = true;
             toolButton->SetStyle(look);
         }
         if (saveSettingsButton) {
             ButtonStyle look = ButtonStyle::FromTheme(theme, saveSettingsButton->GetStyle(),
                                                       ButtonVariant::Standard);
             look.cornerRadius = kFileDialogCornerRadius;
+            look.useIconAsMask = true;
             saveSettingsButton->SetStyle(look);
         }
+        if (viewSelector) {
+            SegmentedControlStyle look = SegmentedControlStyle::FromTheme(theme, viewSelector->GetStyle());
+            look.iconAsMask = true;
+            viewSelector->SetStyle(look);
+        }
+        // The path keeps the arrow shape and sizes set when it was made, in the
+        // theme's colours (BreadcrumbStyle::Arrow is a light look of its own).
+        if (pathBreadcrumb)
+            pathBreadcrumb->SetStyle(BreadcrumbStyle::FromTheme(theme, pathBreadcrumb->GetStyle()));
         RequestRedraw();
     }
 
@@ -2446,15 +2482,45 @@ namespace UltraCanvas {
 
         TreeNodeData rootData(kTreeRootId, "");
         folderTree->SetRootNode(rootData);
-
-        // The user's places first: home and the well-known folders in it.
         const std::string home = UserHomeDirectory();
+        const std::vector<UserFolderInfo> userFolders = GetWellKnownUserFolders();
+
+        // First, as at the top of UltraFiler's tree, the folders pinned there
+        // (Pin > Treeview): a section of their own, open, and none at all
+        // while nothing is pinned. Each is a folder like a place - opened
+        // with a click, expanded to its sub-folders, a target for the Save
+        // icon - named as UltraFiler's own rows name it.
+        const std::vector<std::string> pins = ReadFilerTreePins();
+        if (!pins.empty()) {
+            TreeNodeData section(kPinnedSectionId, Tr("Pinned"));
+            section.leftIcon = TreeNodeIcon(FileDialogIconPath("rating-heart-on.svg"), 16, 16);
+            if (folderTree->AddNode(kTreeRootId, section)) {
+                for (const std::string& pin : pins) {
+                    std::string label;
+                    std::string icon = "folder.png";
+                    if (!home.empty() && SameFolder(pin, home)) {
+                        label = Tr("Home");
+                        icon = "home-user.svg";
+                    } else {
+                        for (const UserFolderInfo& folder : userFolders)
+                            if (SameFolder(pin, folder.path)) label = folder.label;
+                    }
+                    if (label.empty()) label = PathToUtf8(PathFromUtf8(pin).filename());
+                    if (label.empty()) label = pin;           // a filesystem root
+                    AddFolderTreeNode(kPinnedSectionId, TreeNodeId(kPinTag, pin), label, icon, false);
+                }
+                if (TreeNode* node = folderTree->FindNode(kPinnedSectionId))
+                    folderTree->ExpandNode(node);
+            }
+        }
+
+        // Then the user's places: home and the well-known folders in it.
         std::error_code ec;
         if (!home.empty() && std::filesystem::is_directory(PathFromUtf8(home), ec)) {
             AddFolderTreeNode(kTreeRootId, TreeNodeId(kPlaceTag, home), Tr("Home"),
                               "home-user.svg", false);
         }
-        for (const UserFolderInfo& folder : GetWellKnownUserFolders()) {
+        for (const UserFolderInfo& folder : userFolders) {
             if (folder.kind != UserFolderKind::Desktop &&
                 folder.kind != UserFolderKind::Documents &&
                 folder.kind != UserFolderKind::Downloads) continue;
@@ -2496,7 +2562,7 @@ namespace UltraCanvas {
         if (!folderTree || !node) return;
         const std::string id = node->data.nodeId;
         const char tag = TreeNodeTag(id);
-        if (tag != kPlaceTag && tag != kDriveTag) return;
+        if (!IsFolderNode(id)) return;
         if (!loadedTreeNodes.insert(id).second) return;
 
         const std::string folder = TreeNodePath(id);
@@ -3185,8 +3251,7 @@ namespace UltraCanvas {
             if (folderTree && e == folderTree.get()) {
                 if (TreeNode* node = folderTree->GetDropTargetNode()) {
                     const std::string& id = node->data.nodeId;
-                    if (TreeNodeTag(id) == kPlaceTag || TreeNodeTag(id) == kDriveTag)
-                        folder = TreeNodePath(id);
+                    if (IsFolderNode(id)) folder = TreeNodePath(id);
                 }
                 break;
             }

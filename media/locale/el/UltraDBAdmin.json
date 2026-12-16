@@ -472,7 +472,6 @@
   "name": "όνομα",
   "Name the database to connect to.": "Ορίστε τη βάση δεδομένων στην οποία θα γίνει η σύνδεση.",
   "Name the SSH server (the bastion) the database is reached through.": "Ορίστε τον διακομιστή SSH (bastion) μέσω του οποίου φτάνει κανείς στη βάση δεδομένων.",
-  "Name:": "Όνομα:",
   "New column in {0}": "Νέα στήλη στο {0}",
   "New index on {0}": "Νέο ευρετήριο στο {0}",
   "New name": "Νέο όνομα",

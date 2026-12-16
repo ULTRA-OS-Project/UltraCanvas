@@ -3,8 +3,10 @@
 // own media viewer with its top bars off, so orbiting, zooming and reading
 // every model format the build has come for free — and this adds the two
 // questions a bitmap needs answering: how big, and on what background.
+// Version: 1.1.0 - follows the theme (the window's ground, muted captions and
+//                 the primary button by their variants) and its texts go through Tr
 // Version: 1.0.0
-// Last Modified: 2026-09-13
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModelViewDialog.h"
@@ -12,6 +14,8 @@
 
 #include "UltraCanvasFormLayout.h"
 #include "CSSLayout/CSSLayout.h"
+#include "UltraCanvasTheme.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +33,7 @@ namespace UltraCanvas {
         }
 
         std::string TriangleCountText(size_t triangles) {
-            return std::to_string(triangles) + (triangles == 1 ? " triangle" : " triangles");
+            return TrN("{n} triangle", "{n} triangles", static_cast<long long>(triangles));
         }
 
         void SizeButtonToText(const std::shared_ptr<UltraCanvasButton>& button) {
@@ -45,7 +49,7 @@ namespace UltraCanvas {
     UltraCanvasModelViewDialog::UltraCanvasModelViewDialog(
             const std::string& modelPath, const std::vector<ModelViewAction>& actions)
             : UltraCanvasWindow(), path(modelPath) {
-        config_.title = "Import 3D model - " + FileNameOnly(path);
+        config_.title = TrF("Import 3D model - {0}", FileNameOnly(path));
         config_.width = 760;
         config_.height = 640;
         config_.minWidth = 520;
@@ -54,7 +58,8 @@ namespace UltraCanvas {
         config_.deleteOnClose = true;
 
         SetPadding(kPadding);
-        SetBackgroundColor(Color(250, 250, 252, 255));
+        // No background of its own: a window on the default one is given
+        // the theme's ground, so the dialog is light or dark with the rest.
         layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
         // ----- the viewer -----
@@ -68,9 +73,9 @@ namespace UltraCanvas {
         viewer->OpenFile(path);
 
         auto hint = std::make_shared<UltraCanvasLabel>("ModelViewHint", -1, -1, -1, -1,
-                "Drag to turn the model, wheel to zoom. The bitmap is taken from the view shown here.");
+                Tr("Drag to turn the model, wheel to zoom. The bitmap is taken from the view shown here."));
         hint->SetFontSize(11);
-        hint->SetTextColor(Color(100, 100, 110, 255));
+        hint->SetThemeVariant(LabelVariant::Muted);
         hint->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         AddChild(hint);
 
@@ -84,7 +89,7 @@ namespace UltraCanvas {
         widthSpin->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         widthSpin->onValueChanged = [this](double) { SyncFromWidth(); };
         auto times = std::make_shared<UltraCanvasLabel>("ModelViewX", -1, -1, -1, -1, "x");
-        times->SetTextColor(Color(100, 100, 110, 255));
+        times->SetThemeVariant(LabelVariant::Muted);
         heightSpin = CreateIntSpinner("ModelViewHeight", 0, 0, 92, 26, 1, 20000, 768, 1);
         heightSpin->SetSuffix(" px");
         heightSpin->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -95,16 +100,19 @@ namespace UltraCanvas {
 
         summaryLabel = std::make_shared<UltraCanvasLabel>("ModelViewSummary", -1, -1, -1, -1, "");
         summaryLabel->SetFontSize(11);
-        summaryLabel->SetTextColor(Color(100, 100, 110, 255));
+        summaryLabel->SetThemeVariant(LabelVariant::Muted);
         summaryLabel->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         sizeRow->AddSpacer(12);
         sizeRow->AddChild(summaryLabel);
-        AddFormRow(form, "ModelViewSize", "Bitmap size:", sizeRow);
+        AddFormRow(form, "ModelViewSize", Tr("Bitmap size:"), sizeRow);
 
         backgroundDrop = CreateDropdown("ModelViewBackground", 0, 0, 180, 26);
-        for (const char* name : { "Transparent", "White", "Black" }) backgroundDrop->AddItem(name);
+        // Literal at each Tr, so the extractor catalogues all three
+        backgroundDrop->AddItem(Tr("Transparent"));
+        backgroundDrop->AddItem(Tr("White"));
+        backgroundDrop->AddItem(Tr("Black"));
         backgroundDrop->SetSelectedIndex(0, false);
-        AddFormRow(form, "ModelViewBg", "Background:", backgroundDrop);
+        AddFormRow(form, "ModelViewBg", Tr("Background:"), backgroundDrop);
 
         // The model's own numbers, so the user knows what they are importing.
         const ModelSourceInfo info = InspectModelFile(path);
@@ -120,8 +128,8 @@ namespace UltraCanvas {
                    .SetFlexJustifyContent(CSSLayout::JustifyContent::FlexEnd);
         row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
-        auto reset = std::make_shared<UltraCanvasButton>("ModelViewReset", 0, 0, 110, 30, "Reset view");
-        reset->SetTooltip("Back to the framing the viewer opened at");
+        auto reset = std::make_shared<UltraCanvasButton>("ModelViewReset", 0, 0, 110, 30, Tr("Reset view"));
+        reset->SetTooltip(Tr("Back to the framing the viewer opened at"));
         reset->onClick = [this]() {
             if (viewer) viewer->SetModelViewPose(ModelViewPose::Default());
         };
@@ -129,23 +137,30 @@ namespace UltraCanvas {
         row->AddChild(reset);
         row->AddStretchSpacer(1);
 
-        auto cancel = std::make_shared<UltraCanvasButton>("ModelViewCancel", 0, 0, 96, 30, "Cancel");
+        auto cancel = std::make_shared<UltraCanvasButton>("ModelViewCancel", 0, 0, 96, 30, Tr("Cancel"));
         cancel->onClick = [this]() { PerformClose(); };
         SizeButtonToText(cancel);
         row->AddChild(cancel);
 
         std::vector<ModelViewAction> accepts = actions;
-        if (accepts.empty()) accepts.push_back(ModelViewAction{"open", "Open", true});
+        if (accepts.empty()) accepts.push_back(ModelViewAction{"open", Tr("Open"), true});
         for (const auto& action : accepts) {
             auto button = std::make_shared<UltraCanvasButton>("ModelViewAction-" + action.id,
                                                               0, 0, 120, 30, action.label);
-            if (action.primary) button->SetStyle(ButtonStyles::PrimaryStyle());
+            if (action.primary) button->SetThemeVariant(ButtonVariant::Primary);
             const std::string id = action.id;
             button->onClick = [this, id]() { Finish(id); };
             SizeButtonToText(button);
             row->AddChild(button);
         }
         AddChild(row);
+        ApplyThemeIfFollowing();
+    }
+
+    void UltraCanvasModelViewDialog::ApplyTheme(const UltraCanvasTheme& theme) {
+        UltraCanvasWindow::ApplyTheme(theme);
+        config_.backgroundColor = theme.roles.ground;   // what Create() paints
+        SetBackgroundColor(theme.roles.ground);
     }
 
     void UltraCanvasModelViewDialog::SyncFromWidth() {

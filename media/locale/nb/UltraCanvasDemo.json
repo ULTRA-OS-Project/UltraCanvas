@@ -4057,7 +4057,6 @@
   "Name of the file on disk — click to sort": "Navnet på filen på disken — klikk for å sortere",
   "Name of the new folder:": "Navn på den nye mappen:",
   "Name only": "Bare navn",
-  "Name:": "Navn:",
   "Named boxes where two rated axes cross": "Navngitte bokser der to vurderte akser krysser",
   "Named level ranges": "Navngitte nivåområder",
   "Names": "Navn",
@@ -4688,7 +4687,6 @@
   "Pills Style": "Pillestil",
   "Pineapple": "Ananas",
   "Pineapples": "Ananaser",
-  "Pinned": "Festet",
   "Pixel (exact)": "Piksel (nøyaktig)",
   "Pixel FX": "Pikseleffekter",
   "Pixel perfect (no fitting)": "Pikselperfekt (ingen tilpasning)",
@@ -7500,7 +7498,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: klikket «{1}» (indeks {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: gjennomsnitt {1}, median {2}, standardavvik {3}\n    klippet: {4} % ved 0, {5} % ved 255",
   "{0}: position {1}": "{0}: posisjon {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} av {2} seter ({3})",
   "{n} attribute": {
     "one": "{n} attributt",
@@ -7553,10 +7550,6 @@
   "{n} entity": {
     "one": "{n} entitet",
     "other": "{n} entiteter"
-  },
-  "{n} entry": {
-    "one": "{n} oppføring",
-    "other": "{n} oppføringer"
   },
   "{n} group shown": {
     "one": "{n} gruppe vist",

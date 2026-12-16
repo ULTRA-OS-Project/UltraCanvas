@@ -697,7 +697,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: a katalógus aláírásfájlja nem aláírás",
   "{0}: the payment service answered HTTP {1}": "{0}: a fizetési szolgáltatás válasza HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0}: a fizetési szolgáltatás válasza nem JSON",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "one": "{n} alkalmazás",
     "other": "{n} alkalmazás"

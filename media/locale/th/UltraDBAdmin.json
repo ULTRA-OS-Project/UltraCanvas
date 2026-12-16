@@ -449,7 +449,6 @@
   "name": "ชื่อ",
   "Name the database to connect to.": "ระบุชื่อฐานข้อมูลที่จะเชื่อมต่อ",
   "Name the SSH server (the bastion) the database is reached through.": "ระบุชื่อเซิร์ฟเวอร์ SSH (bastion) ที่ใช้เข้าถึงฐานข้อมูล",
-  "Name:": "ชื่อ:",
   "New column in {0}": "คอลัมน์ใหม่ใน {0}",
   "New index on {0}": "ดัชนีใหม่บน {0}",
   "New name": "ชื่อใหม่",

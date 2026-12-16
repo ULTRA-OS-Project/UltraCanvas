@@ -472,7 +472,6 @@
   "name": "nom",
   "Name the database to connect to.": "Indiqueu la base de dades a la qual us voleu connectar.",
   "Name the SSH server (the bastion) the database is reached through.": "Indiqueu el servidor SSH (el bastió) a través del qual s'arriba a la base de dades.",
-  "Name:": "Nom:",
   "New column in {0}": "Columna nova a {0}",
   "New index on {0}": "Índex nou a {0}",
   "New name": "Nom nou",

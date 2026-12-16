@@ -279,7 +279,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Dosyaları sürükle ve bırak ile ya da Kes ve Yapıştır ile taşıma",
   "n/a": "yok",
   "name for the new environment": "yeni ortamın adı",
-  "Name:": "Ad:",
   "Names the file display never lists:": "Dosya panelinin asla listelemediği adlar:",
   "New environment:": "Yeni ortam:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Yeni klasör (Ctrl+F) — ok daha fazla türü listeler",
@@ -523,10 +522,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} indirme işlemi hâlâ bekliyor — yine de çıkılsın mı?",
     "other": "{n} indirme işlemi hâlâ bekliyor — yine de çıkılsın mı?"
-  },
-  "{n} entry": {
-    "one": "{n} girdi",
-    "other": "{n} girdi"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} dosya “{0}” metnini içeriyor{1} - {2}",

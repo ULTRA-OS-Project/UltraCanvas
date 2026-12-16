@@ -54,7 +54,6 @@
   "Nothing copied yet: what you copy appears here": "Nic jeszcze nie skopiowano: tutaj pojawi się to, co skopiujesz",
   "Nothing found for “{0}”": "Nic nie znaleziono dla „{0}”",
   "Opened in UltraPaint: copy the result to add it here": "Otwarto w UltraPaint: skopiuj wynik, aby dodać go tutaj",
-  "Pinned": "Przypięte",
   "pinned entries never expire": "przypięte wpisy nigdy nie wygasają",
   "Pinned: kept whatever the limits say": "Przypięte: zachowane niezależnie od limitów",
   "Plain text": "Zwykły tekst",
@@ -126,11 +125,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Co historia schowka przechowuje i jak długo. Przypięte wpisy są zachowywane niezależnie od limitów.",
   "{0} file": "{0} plik",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} wpis",
-    "few": "{n} wpisy",
-    "many": "{n} wpisów"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "W {0} jest już {n} plik o tej samej nazwie. Zastąpić go?",
     "few": "W {0} są już {n} pliki o tych samych nazwach. Zastąpić je?",

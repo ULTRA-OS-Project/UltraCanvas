@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Εξομαλυμένο άκρο",
   "Arrow": "Βέλος",
   "Auto Contrast": "Αυτόματη αντίθεση",
-  "Background:": "Φόντο:",
   "Bicubic": "Δικυβική",
   "Bilinear (soft)": "Διγραμμική (απαλή)",
   "Bitmap editor built on the UltraCanvas framework.": "Επεξεργαστής bitmap βασισμένος στο πλαίσιο UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Μετακίνηση κειμένου",
   "Move: {0}, {1}": "Μετακίνηση: {0}, {1}",
   "Multiply": "Πολλαπλασιασμός",
-  "Name:": "Όνομα:",
   "Nearest (hard pixels)": "Πλησιέστερος γείτονας (σκληρά εικονοστοιχεία)",
   "New Image": "Νέα εικόνα",
   "New image (Ctrl+N)": "Νέα εικόνα (Ctrl+N)",
@@ -387,7 +385,6 @@
   "{0} could not be applied": "Δεν ήταν δυνατή η εφαρμογή: {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} επίπεδο",
     "other": "{n} επίπεδα"

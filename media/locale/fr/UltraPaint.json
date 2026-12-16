@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Bord lissé",
   "Arrow": "Flèche",
   "Auto Contrast": "Contraste automatique",
-  "Background:": "Arrière-plan :",
   "Bicubic": "Bicubique",
   "Bilinear (soft)": "Bilinéaire (doux)",
   "Bitmap editor built on the UltraCanvas framework.": "Éditeur bitmap fondé sur le framework UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Déplacer le texte",
   "Move: {0}, {1}": "Déplacement : {0}, {1}",
   "Multiply": "Produit",
-  "Name:": "Nom :",
   "Nearest (hard pixels)": "Plus proche voisin (pixels nets)",
   "New Image": "Nouvelle image",
   "New image (Ctrl+N)": "Nouvelle image (Ctrl+N)",
@@ -387,7 +385,6 @@
   "{0} could not be applied": "{0} n'a pas pu être appliqué",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0} : {1}",
   "{n} layer": {
     "one": "{n} calque",
     "other": "{n} calques"

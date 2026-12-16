@@ -4040,7 +4040,6 @@
   "Name of the file on disk — click to sort": "디스크에 있는 파일 이름 — 클릭하여 정렬",
   "Name of the new folder:": "새 폴더 이름:",
   "Name only": "이름만",
-  "Name:": "이름:",
   "Named boxes where two rated axes cross": "두 평가 축이 교차하는 이름 있는 상자",
   "Named level ranges": "이름이 지정된 수준 범위",
   "Names": "이름",
@@ -4666,7 +4665,6 @@
   "Pills Style": "알약 스타일",
   "Pineapple": "파인애플",
   "Pineapples": "파인애플",
-  "Pinned": "고정됨",
   "Pixel (exact)": "픽셀(정확히)",
   "Pixel FX": "픽셀 효과",
   "Pixel perfect (no fitting)": "픽셀 단위 정확(맞춤 없음)",
@@ -7459,7 +7457,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: '{1}'을(를) 클릭함(인덱스 {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: 평균 {1}, 중앙값 {2}, 표준 편차 {3}\n    잘림: 0에서 {4} %, 255에서 {5} %",
   "{0}: position {1}": "{0}: 위치 {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {2}석 중 {1}석({3})",
   "{n} attribute": {
     "other": "특성 {n}개"
@@ -7499,9 +7496,6 @@
   },
   "{n} entity": {
     "other": "엔터티 {n}개"
-  },
-  "{n} entry": {
-    "other": "항목 {n}개"
   },
   "{n} group shown": {
     "other": "그룹 {n}개 표시됨"

@@ -495,7 +495,6 @@
   "name": "назва",
   "Name the database to connect to.": "Укажіть базу даних для підключення.",
   "Name the SSH server (the bastion) the database is reached through.": "Укажіть SSH-сервер (бастіон), через який доступна база даних.",
-  "Name:": "Назва:",
   "New column in {0}": "Новий стовпець у {0}",
   "New index on {0}": "Новий індекс у {0}",
   "New name": "Нова назва",

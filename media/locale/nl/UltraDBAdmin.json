@@ -472,7 +472,6 @@
   "name": "naam",
   "Name the database to connect to.": "Geef de database op waarmee verbonden moet worden.",
   "Name the SSH server (the bastion) the database is reached through.": "Geef de SSH-server (de bastionhost) op via welke de database wordt bereikt.",
-  "Name:": "Naam:",
   "New column in {0}": "Nieuwe kolom in {0}",
   "New index on {0}": "Nieuwe index op {0}",
   "New name": "Nieuwe naam",

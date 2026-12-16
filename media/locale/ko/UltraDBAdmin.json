@@ -449,7 +449,6 @@
   "name": "이름",
   "Name the database to connect to.": "연결할 데이터베이스를 지정하세요.",
   "Name the SSH server (the bastion) the database is reached through.": "데이터베이스에 접근할 때 거치는 SSH 서버(배스천)를 지정하세요.",
-  "Name:": "이름:",
   "New column in {0}": "{0}의 새 열",
   "New index on {0}": "{0}의 새 인덱스",
   "New name": "새 이름",

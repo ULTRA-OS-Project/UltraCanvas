@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Vyhlazený okraj",
   "Arrow": "Šipka",
   "Auto Contrast": "Automatický kontrast",
-  "Background:": "Pozadí:",
   "Bicubic": "Bicubic",
   "Bilinear (soft)": "Bilinear (měkké)",
   "Bitmap editor built on the UltraCanvas framework.": "Bitmapový editor postavený na frameworku UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Přesunout text",
   "Move: {0}, {1}": "Posun: {0}, {1}",
   "Multiply": "Násobit",
-  "Name:": "Název:",
   "Nearest (hard pixels)": "Nearest (ostré pixely)",
   "New Image": "Nový obrázek",
   "New image (Ctrl+N)": "Nový obrázek (Ctrl+N)",
@@ -391,7 +389,6 @@
   "{0} could not be applied": "{0} nelze použít",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} vrstva",
     "few": "{n} vrstvy",

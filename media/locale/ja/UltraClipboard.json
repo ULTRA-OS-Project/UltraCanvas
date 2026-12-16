@@ -50,7 +50,6 @@
   "Nothing copied yet: what you copy appears here": "まだコピーされていません。コピーしたものがここに表示されます",
   "Nothing found for “{0}”": "「{0}」は見つかりませんでした",
   "Opened in UltraPaint: copy the result to add it here": "UltraPaint で開きました。結果をコピーすると、ここに追加されます",
-  "Pinned": "ピン留め",
   "pinned entries never expire": "ピン留めしたエントリは期限切れになりません",
   "Pinned: kept whatever the limits say": "ピン留め: 上限に関係なく保存されます",
   "Plain text": "プレーンテキスト",
@@ -114,9 +113,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "クリップボード履歴が保持する内容と期間です。ピン留めしたエントリは上限に関係なく保存されます。",
   "{0} file": "{0} 個のファイル",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "other": "{n} 件のエントリ"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "other": "同じ名前のファイルが {n} 個、すでに {0} にあります。置き換えますか?"
   },

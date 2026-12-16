@@ -4074,7 +4074,6 @@
   "Name of the file on disk — click to sort": "Nazwa pliku na dysku — kliknij, aby sortować",
   "Name of the new folder:": "Nazwa nowego folderu:",
   "Name only": "Tylko nazwa",
-  "Name:": "Nazwa:",
   "Named boxes where two rated axes cross": "Nazwane pola na przecięciu dwóch ocenianych osi",
   "Named level ranges": "Nazwane zakresy poziomów",
   "Names": "Nazwiska",
@@ -4710,7 +4709,6 @@
   "Pills Style": "Styl pigułek",
   "Pineapple": "Ananas",
   "Pineapples": "Ananasy",
-  "Pinned": "Przypięte",
   "Pixel (exact)": "Piksel (dokładnie)",
   "Pixel FX": "Efekty pikselowe",
   "Pixel perfect (no fitting)": "Co do piksela (bez dopasowania)",
@@ -7541,7 +7539,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: kliknięto „{1}” (indeks {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: średnia {1}, mediana {2}, odch. std. {3}\n    przycięte: {4} % przy 0, {5} % przy 255",
   "{0}: position {1}": "{0}: pozycja {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} z {2} miejsc ({3})",
   "{n} attribute": {
     "one": "{n} atrybut",
@@ -7607,11 +7604,6 @@
     "one": "{n} encja",
     "few": "{n} encje",
     "many": "{n} encji"
-  },
-  "{n} entry": {
-    "one": "{n} wpis",
-    "few": "{n} wpisy",
-    "many": "{n} wpisów"
   },
   "{n} group shown": {
     "one": "Pokazano {n} grupę",

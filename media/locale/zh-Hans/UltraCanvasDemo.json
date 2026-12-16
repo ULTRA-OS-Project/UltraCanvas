@@ -4040,7 +4040,6 @@
   "Name of the file on disk — click to sort": "磁盘上的文件名 — 单击以排序",
   "Name of the new folder:": "新文件夹名称：",
   "Name only": "仅名称",
-  "Name:": "名称：",
   "Named boxes where two rated axes cross": "两个评分轴交叉处的命名方框",
   "Named level ranges": "命名的级别范围",
   "Names": "名称",
@@ -4666,7 +4665,6 @@
   "Pills Style": "胶囊样式",
   "Pineapple": "菠萝",
   "Pineapples": "菠萝",
-  "Pinned": "已固定",
   "Pixel (exact)": "像素（精确）",
   "Pixel FX": "像素效果",
   "Pixel perfect (no fitting)": "像素级精确（不拟合）",
@@ -7459,7 +7457,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}：单击了“{1}”（索引 {2}）",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}：均值 {1}，中位数 {2}，标准差 {3}\n    截断：{4} % 位于 0，{5} % 位于 255",
   "{0}: position {1}": "{0}：位置 {1}",
-  "{0}: {1}": "{0}：{1}",
   "{0}: {1} of {2} seats ({3})": "{0}：{2} 个席位中的 {1} 个（{3}）",
   "{n} attribute": {
     "other": "{n} 个属性"
@@ -7499,9 +7496,6 @@
   },
   "{n} entity": {
     "other": "{n} 个实体"
-  },
-  "{n} entry": {
-    "other": "{n} 个条目"
   },
   "{n} group shown": {
     "other": "显示了 {n} 个组"

@@ -37,7 +37,6 @@
   "Anti-aliased edge": "ขอบลบรอยหยัก",
   "Arrow": "ลูกศร",
   "Auto Contrast": "ความเปรียบต่างอัตโนมัติ",
-  "Background:": "พื้นหลัง:",
   "Bicubic": "ไบคิวบิก",
   "Bilinear (soft)": "ไบลิเนียร์ (นุ่ม)",
   "Bitmap editor built on the UltraCanvas framework.": "โปรแกรมแก้ไขบิตแมปที่สร้างบนเฟรมเวิร์ก UltraCanvas",
@@ -196,7 +195,6 @@
   "Move Text": "ย้ายข้อความ",
   "Move: {0}, {1}": "ย้าย: {0}, {1}",
   "Multiply": "คูณ",
-  "Name:": "ชื่อ:",
   "Nearest (hard pixels)": "เพื่อนบ้านใกล้สุด (พิกเซลคม)",
   "New Image": "รูปภาพใหม่",
   "New image (Ctrl+N)": "รูปภาพใหม่ (Ctrl+N)",
@@ -385,7 +383,6 @@
   "{0} could not be applied": "ใช้ {0} ไม่ได้",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "other": "{n} เลเยอร์"
   }

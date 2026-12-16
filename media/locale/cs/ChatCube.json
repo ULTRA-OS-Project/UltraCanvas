@@ -563,7 +563,6 @@
   "{0}: enter the server and your nickname.": "{0}: zadejte server a svou přezdívku.",
   "{0}: enter the server, your account and your password.": "{0}: zadejte server, svůj účet a heslo.",
   "{0}: enter your address and your password.": "{0}: zadejte svou adresu a heslo.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} chat",
     "few": "{n} chaty",

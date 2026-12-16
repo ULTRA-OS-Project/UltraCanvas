@@ -37,7 +37,6 @@
   "Anti-aliased edge": "حافة مضادة للتسنن",
   "Arrow": "سهم",
   "Auto Contrast": "تباين تلقائي",
-  "Background:": "الخلفية:",
   "Bicubic": "ثنائي التكعيب",
   "Bilinear (soft)": "ثنائي الخطية (ناعم)",
   "Bitmap editor built on the UltraCanvas framework.": "محرر صور نقطية مبني على إطار عمل UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "نقل النص",
   "Move: {0}, {1}": "نقل: {0}, {1}",
   "Multiply": "ضرب",
-  "Name:": "الاسم:",
   "Nearest (hard pixels)": "أقرب جار (بكسلات حادة)",
   "New Image": "صورة جديدة",
   "New image (Ctrl+N)": "صورة جديدة (Ctrl+N)",
@@ -395,7 +393,6 @@
   "{0} could not be applied": "تعذّر تطبيق {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px، {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "zero": "{n} طبقة",
     "one": "{n} طبقة",

@@ -495,7 +495,6 @@
   "name": "nume",
   "Name the database to connect to.": "Indicați baza de date la care să vă conectați.",
   "Name the SSH server (the bastion) the database is reached through.": "Indicați serverul SSH (bastionul) prin care se ajunge la baza de date.",
-  "Name:": "Nume:",
   "New column in {0}": "Coloană nouă în {0}",
   "New index on {0}": "Index nou pe {0}",
   "New name": "Nume nou",

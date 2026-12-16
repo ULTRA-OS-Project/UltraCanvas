@@ -50,7 +50,6 @@
   "Nothing copied yet: what you copy appears here": "尚未複製任何內容：您複製的內容會顯示在這裡",
   "Nothing found for “{0}”": "找不到「{0}」的結果",
   "Opened in UltraPaint: copy the result to add it here": "已在 UltraPaint 中開啟：請複製結果以加入此處",
-  "Pinned": "已釘選",
   "pinned entries never expire": "已釘選的項目永不過期",
   "Pinned: kept whatever the limits say": "已釘選：不受限制影響，一律保留",
   "Plain text": "純文字",
@@ -114,9 +113,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "剪貼簿歷史記錄保留的內容與時間長度。已釘選的項目不受限制影響，一律保留。",
   "{0} file": "{0} 個檔案",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "other": "{n} 個項目"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "other": "{0} 中已有 {n} 個同名檔案。要取代嗎？"
   },

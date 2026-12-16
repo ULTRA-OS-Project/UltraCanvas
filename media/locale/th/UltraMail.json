@@ -736,7 +736,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1} ยังไม่อยู่ในสมุดที่อยู่ของคุณ",
   "{0}. {1}": "{0} {1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}: ป้อนรหัสผ่านเฉพาะแอป (บัญชี Yahoo > ความปลอดภัยของบัญชี > สร้างรหัสผ่านแอป)",
-  "{0}: {1}": "{0}: {1}",
   "{n} download is still running — quit anyway?": {
     "other": "ดาวน์โหลด {n} รายการยังทำงานอยู่ — ออกอยู่ดีหรือไม่"
   },

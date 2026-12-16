@@ -54,7 +54,6 @@
   "Nothing copied yet: what you copy appears here": "Пока ничего не скопировано: здесь появится то, что вы скопируете",
   "Nothing found for “{0}”": "По запросу «{0}» ничего не найдено",
   "Opened in UltraPaint: copy the result to add it here": "Открыто в UltraPaint: скопируйте результат, чтобы добавить его сюда",
-  "Pinned": "Закреплено",
   "pinned entries never expire": "закреплённые записи не удаляются по сроку",
   "Pinned: kept whatever the limits say": "Закреплено: хранится независимо от ограничений",
   "Plain text": "Простой текст",
@@ -126,11 +125,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Что хранит история буфера обмена и как долго. Закреплённые записи хранятся независимо от ограничений.",
   "{0} file": "Файлов: {0}",
   "{0} GB": "{0} ГБ",
-  "{n} entry": {
-    "one": "{n} запись",
-    "few": "{n} записи",
-    "many": "{n} записей"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "Файл с таким же именем ({n}) уже есть в {0}. Заменить его?",
     "few": "Файлы с такими же именами ({n}) уже есть в {0}. Заменить их?",

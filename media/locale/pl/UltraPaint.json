@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Wygładzona krawędź",
   "Arrow": "Strzałka",
   "Auto Contrast": "Autokontrast",
-  "Background:": "Tło:",
   "Bicubic": "Bicubic",
   "Bilinear (soft)": "Bilinear (miękki)",
   "Bitmap editor built on the UltraCanvas framework.": "Edytor bitmap zbudowany na frameworku UltraCanvas.",
@@ -196,7 +195,6 @@
   "Move Text": "Przenieś tekst",
   "Move: {0}, {1}": "Przesunięcie: {0}, {1}",
   "Multiply": "Mnożenie",
-  "Name:": "Nazwa:",
   "Nearest (hard pixels)": "Nearest (ostre piksele)",
   "New Image": "Nowy obraz",
   "New image (Ctrl+N)": "Nowy obraz (Ctrl+N)",
@@ -391,7 +389,6 @@
   "{0} could not be applied": "Nie można zastosować {0}",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} warstwa",
     "few": "{n} warstwy",

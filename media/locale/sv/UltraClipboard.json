@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Inget kopierat ännu: det du kopierar visas här",
   "Nothing found for “{0}”": "Inget hittades för ”{0}”",
   "Opened in UltraPaint: copy the result to add it here": "Öppnad i UltraPaint: kopiera resultatet för att lägga till det här",
-  "Pinned": "Fäst",
   "pinned entries never expire": "fästa poster upphör aldrig",
   "Pinned: kept whatever the limits say": "Fäst: behålls oavsett gränserna",
   "Plain text": "Oformaterad text",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Vad urklippshistoriken behåller, och hur länge. Fästa poster behålls oavsett gränserna.",
   "{0} file": "{0} fil",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} post",
-    "other": "{n} poster"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} fil med samma namn finns redan i {0}. Ersätta den?",
     "other": "{n} filer med samma namn finns redan i {0}. Ersätta dem?"

@@ -736,7 +736,6 @@
   "{0} — {1}, not yet in your address book.": "{0} — {1}，尚未加入您的通訊錄。",
   "{0}. {1}": "{0}。{1}",
   "{0}: enter an app password (Yahoo account > Account security > Generate app password).": "{0}：請輸入應用程式密碼（Yahoo 帳號 > 帳號安全性 > 產生應用程式密碼）。",
-  "{0}: {1}": "{0}：{1}",
   "{n} download is still running — quit anyway?": {
     "other": "{n} 個下載仍在進行 - 仍要結束嗎？"
   },

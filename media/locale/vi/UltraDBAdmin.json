@@ -449,7 +449,6 @@
   "name": "tên",
   "Name the database to connect to.": "Nhập tên cơ sở dữ liệu cần kết nối.",
   "Name the SSH server (the bastion) the database is reached through.": "Nhập tên máy chủ SSH (bastion) dùng để truy cập cơ sở dữ liệu.",
-  "Name:": "Tên:",
   "New column in {0}": "Cột mới trong {0}",
   "New index on {0}": "Chỉ mục mới trên {0}",
   "New name": "Tên mới",

@@ -560,7 +560,6 @@
   "{0}: enter the server and your nickname.": "{0}: voer de server en je bijnaam in.",
   "{0}: enter the server, your account and your password.": "{0}: vul de server, je account en je wachtwoord in.",
   "{0}: enter your address and your password.": "{0}: vul je adres en je wachtwoord in.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} chat",
     "other": "{n} chats"

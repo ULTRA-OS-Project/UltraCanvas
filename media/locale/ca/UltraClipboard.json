@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Encara no hi ha res copiat: el que copieu apareix aquí",
   "Nothing found for “{0}”": "No s'ha trobat res per a «{0}»",
   "Opened in UltraPaint: copy the result to add it here": "S'ha obert a UltraPaint: copieu-ne el resultat per afegir-lo aquí",
-  "Pinned": "Fixada",
   "pinned entries never expire": "les entrades fixades no caduquen mai",
   "Pinned: kept whatever the limits say": "Fixada: es conserva sigui quin sigui el límit",
   "Plain text": "Text sense format",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Què conserva l'historial del porta-retalls, i durant quant de temps. Les entrades fixades es conserven sigui quin sigui el límit.",
   "{0} file": "{0} fitxer",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} entrada",
-    "other": "{n} entrades"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "Ja hi ha {n} fitxer amb el mateix nom a {0}. Voleu substituir-lo?",
     "other": "Ja hi ha {n} fitxers amb els mateixos noms a {0}. Voleu substituir-los?"

@@ -472,7 +472,6 @@
   "name": "नाम",
   "Name the database to connect to.": "कनेक्ट करने के लिए डेटाबेस का नाम दें।",
   "Name the SSH server (the bastion) the database is reached through.": "उस SSH सर्वर (बैस्टियन) का नाम दें जिसके माध्यम से डेटाबेस तक पहुँचा जाता है।",
-  "Name:": "नाम:",
   "New column in {0}": "{0} में नया कॉलम",
   "New index on {0}": "{0} पर नया इंडेक्स",
   "New name": "नया नाम",

@@ -560,7 +560,6 @@
   "{0}: enter the server and your nickname.": "{0}: ange servern och ditt smeknamn.",
   "{0}: enter the server, your account and your password.": "{0}: ange servern, ditt konto och ditt lösenord.",
   "{0}: enter your address and your password.": "{0}: ange din adress och ditt lösenord.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} chatt",
     "other": "{n} chattar"

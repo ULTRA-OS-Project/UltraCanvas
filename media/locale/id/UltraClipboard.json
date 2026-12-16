@@ -50,7 +50,6 @@
   "Nothing copied yet: what you copy appears here": "Belum ada yang disalin: apa yang Anda salin muncul di sini",
   "Nothing found for “{0}”": "Tidak ditemukan hasil untuk “{0}”",
   "Opened in UltraPaint: copy the result to add it here": "Dibuka di UltraPaint: salin hasilnya untuk menambahkannya di sini",
-  "Pinned": "Disematkan",
   "pinned entries never expire": "entri yang disematkan tidak pernah kedaluwarsa",
   "Pinned: kept whatever the limits say": "Disematkan: disimpan apa pun batasnya",
   "Plain text": "Teks biasa",
@@ -114,9 +113,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Apa yang disimpan riwayat clipboard, dan berapa lama. Entri yang disematkan disimpan apa pun batasnya.",
   "{0} file": "{0} file",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "other": "{n} entri"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "other": "{n} file dengan nama yang sama sudah ada di {0}. Ganti?"
   },

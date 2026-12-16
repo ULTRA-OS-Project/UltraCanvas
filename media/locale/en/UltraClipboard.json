@@ -15,6 +15,7 @@
     "Find",
     "Images",
     "Pin",
+    "Pinned",
     "Proxy settings",
     "Quit",
     "Save",
@@ -25,7 +26,8 @@
     "Undo",
     "Unpin",
     "{0} MB",
-    "{n} day"
+    "{n} day",
+    "{n} entry"
   ],
   "1 year": "1 year",
   "Aa  Case": "Aa  Case",
@@ -78,7 +80,6 @@
   "Nothing copied yet: what you copy appears here": "Nothing copied yet: what you copy appears here",
   "Nothing found for “{0}”": "Nothing found for “{0}”",
   "Opened in UltraPaint: copy the result to add it here": "Opened in UltraPaint: copy the result to add it here",
-  "Pinned": "Pinned",
   "pinned entries never expire": "pinned entries never expire",
   "Pinned: kept whatever the limits say": "Pinned: kept whatever the limits say",
   "Plain text": "Plain text",
@@ -148,10 +149,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.",
   "{0} file": "{0} file",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} entry",
-    "other": "{n} entries"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} file of the same name is already in {0}. Replace it?",
     "other": "{n} files of the same names are already in {0}. Replace them?"

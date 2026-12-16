@@ -566,7 +566,6 @@
   "{0}: enter the server and your nickname.": "{0}: wpisz serwer i swój pseudonim.",
   "{0}: enter the server, your account and your password.": "{0}: wpisz serwer, swoje konto i hasło.",
   "{0}: enter your address and your password.": "{0}: wpisz swój adres i hasło.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} czat",
     "few": "{n} czaty",

@@ -1,8 +1,9 @@
 // core/UltraCanvasSpreadsheetFormatMenu.cpp
 // Cell-formatting menu for UltraCanvasSpreadsheet.
+// Version: 1.2.0 - the rename and delete sheet dialogs through Tr / TrF
 // Version: 1.1.0 - the refused-entry dialog (AskValidationFailure) and a list rule's popup (ShowValidationListAt)
 // Version: 1.0.0
-// Last Modified: 2026-09-04
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetFormatMenu.h"
@@ -620,7 +621,7 @@ void UltraCanvasSpreadsheet::PromptRenameSheet(int index) {
     // and finds the sheet again by name in case the tabs moved meanwhile.
     std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
     const std::string oldName = target->GetName();
-    UltraCanvasDialogManager::ShowInputDialog("New name for sheet \"" + oldName + "\":", "Rename sheet",
+    UltraCanvasDialogManager::ShowInputDialog(TrF("New name for sheet \"{0}\":", oldName), Tr("Rename sheet"),
         oldName, InputType::Text,
         [weakSelf, oldName](DialogResult result, const std::string& name) {
             if (result != DialogResult::OK) return;
@@ -638,7 +639,7 @@ void UltraCanvasSpreadsheet::PromptRenameSheet(int index) {
             }
             // Say why, then ask again.
             std::weak_ptr<UltraCanvasUIElement> weakAgain = self->weak_from_this();
-            UltraCanvasDialogManager::ShowMessage(problem, "Rename sheet", DialogType::Warning,
+            UltraCanvasDialogManager::ShowMessage(problem, Tr("Rename sheet"), DialogType::Warning,
                 DialogButtons::OK,
                 [weakAgain, oldName](DialogResult) {
                     auto again = std::static_pointer_cast<UltraCanvasSpreadsheet>(weakAgain.lock());
@@ -669,10 +670,10 @@ void UltraCanvasSpreadsheet::RequestRemoveSheet(int index) {
 
     std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
     UltraCanvasDialogManager::ShowMessage(
-        "Delete sheet \"" + name + "\" and everything on it?\n\n"
-        "Formulas on other sheets that refer to it will show #REF!. "
-        "Undo (Ctrl+Z) brings the sheet back.",
-        "Delete sheet", DialogType::Warning, DialogButtons::OKCancel,
+        TrF("Delete sheet \"{0}\" and everything on it?", name) + "\n\n" +
+            Tr("Formulas on other sheets that refer to it will show #REF!. "
+               "Undo (Ctrl+Z) brings the sheet back."),
+        Tr("Delete sheet"), DialogType::Warning, DialogButtons::OKCancel,
         [weakSelf, name](DialogResult result) {
             if (result != DialogResult::OK) return;
             auto self = std::static_pointer_cast<UltraCanvasSpreadsheet>(weakSelf.lock());

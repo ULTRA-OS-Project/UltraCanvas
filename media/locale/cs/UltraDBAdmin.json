@@ -495,7 +495,6 @@
   "name": "název",
   "Name the database to connect to.": "Zadejte název databáze, ke které se chcete připojit.",
   "Name the SSH server (the bastion) the database is reached through.": "Zadejte server SSH (bastion), přes který je databáze dostupná.",
-  "Name:": "Název:",
   "New column in {0}": "Nový sloupec v {0}",
   "New index on {0}": "Nový index na {0}",
   "New name": "Nový název",

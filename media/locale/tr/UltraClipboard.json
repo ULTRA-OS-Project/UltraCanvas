@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Henüz bir şey kopyalanmadı: kopyaladıklarınız burada görünür",
   "Nothing found for “{0}”": "“{0}” için bir şey bulunamadı",
   "Opened in UltraPaint: copy the result to add it here": "UltraPaint’te açıldı: sonucu buraya eklemek için kopyalayın",
-  "Pinned": "Sabitlenmiş",
   "pinned entries never expire": "sabitlenmiş girdilerin süresi dolmaz",
   "Pinned: kept whatever the limits say": "Sabitlenmiş: sınırlar ne derse desin saklanır",
   "Plain text": "Düz metin",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Pano geçmişinin neleri ve ne kadar süre sakladığı. Sabitlenmiş girdiler sınırlar ne derse desin saklanır.",
   "{0} file": "{0} dosya",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} girdi",
-    "other": "{n} girdi"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "Aynı adlı {n} dosya zaten {0} içinde. Değiştirilsin mi?",
     "other": "Aynı adlı {n} dosya zaten {0} içinde. Değiştirilsin mi?"

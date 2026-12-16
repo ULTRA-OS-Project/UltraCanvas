@@ -5,7 +5,7 @@ Docs/UltraCanvas/UltraCanvasLocalisationProposal.md §8. Every call of
 Tr("..."), TrC("ctx", "..."), TrN("one", "many", n), TrNC("ctx", "one", "many", n) and TrF("...", ...)
 with a literal is a key:
 
-- the framework's (UltraCanvas/{include,core,libspecific,OS,Plugins}),
+- the framework's (UltraCanvas/{include,core,dialogs,libspecific,OS,Plugins}),
   and UltraCloud/ui's shared dialogs, go
   into media/locale/en/Standard.json, which is maintained as well as
   generated: a key the sources use is added, nothing is ever removed, so
@@ -64,7 +64,11 @@ LOCALE = ROOT / "media" / "locale"
 # The framework, and the modules' shared dialogs every application that uses
 # the module shows (UltraCloud's account and picker dialogs: UltraFiler,
 # UltraPress): their texts are the standard set's.
-FRAMEWORK_DIRS = ["UltraCanvas/include", "UltraCanvas/core", "UltraCanvas/libspecific", "UltraCanvas/OS",
+# UltraCanvas/dialogs is the framework's too (the curves, image export, CSV,
+# metadata and 3D model dialogs), and was left out until 2026-12: its texts
+# were never catalogued, so nothing there was translated.
+FRAMEWORK_DIRS = ["UltraCanvas/include", "UltraCanvas/core", "UltraCanvas/dialogs", "UltraCanvas/libspecific",
+                  "UltraCanvas/OS",
                   "UltraCanvas/Plugins", "UltraCloud/ui"]
 SKIP_APPS = {"CSSLayoutTests"}
 LIT = r'"((?:[^"\\\n]|\\.)*)"'

@@ -518,7 +518,6 @@
   "name": "שם",
   "Name the database to connect to.": "יש לציין את מסד הנתונים להתחברות.",
   "Name the SSH server (the bastion) the database is reached through.": "יש לציין את שרת ה-SSH (שרת המעבר) שדרכו מגיעים למסד הנתונים.",
-  "Name:": "שם:",
   "New column in {0}": "עמודה חדשה ב-{0}",
   "New index on {0}": "אינדקס חדש על {0}",
   "New name": "שם חדש",

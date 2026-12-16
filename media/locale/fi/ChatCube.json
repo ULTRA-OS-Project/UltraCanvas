@@ -560,7 +560,6 @@
   "{0}: enter the server and your nickname.": "{0}: anna palvelin ja nimimerkkisi.",
   "{0}: enter the server, your account and your password.": "{0}: anna palvelin, tilisi ja salasanasi.",
   "{0}: enter your address and your password.": "{0}: anna osoitteesi ja salasanasi.",
-  "{0}: {1}": "{0}: {1}",
   "{n} chat": {
     "one": "{n} keskustelu",
     "other": "{n} keskustelua"

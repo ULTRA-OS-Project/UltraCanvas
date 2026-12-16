@@ -4040,7 +4040,6 @@
   "Name of the file on disk — click to sort": "Tên tệp trên đĩa — nhấn để sắp xếp",
   "Name of the new folder:": "Tên thư mục mới:",
   "Name only": "Chỉ tên",
-  "Name:": "Tên:",
   "Named boxes where two rated axes cross": "Các ô có tên nơi hai trục đánh giá giao nhau",
   "Named level ranges": "Các khoảng mức có tên",
   "Names": "Tên",
@@ -4666,7 +4665,6 @@
   "Pills Style": "Kiểu viên thuốc",
   "Pineapple": "Dứa",
   "Pineapples": "Dứa",
-  "Pinned": "Đã ghim",
   "Pixel (exact)": "Điểm ảnh (chính xác)",
   "Pixel FX": "Hiệu ứng điểm ảnh",
   "Pixel perfect (no fitting)": "Hoàn hảo đến từng điểm ảnh (không khớp)",
@@ -7459,7 +7457,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: đã nhấn “{1}” (chỉ số {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: trung bình {1}, trung vị {2}, độ lệch chuẩn {3}\n    bị cắt: {4} % tại 0, {5} % tại 255",
   "{0}: position {1}": "{0}: vị trí {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1} trên {2} ghế ({3})",
   "{n} attribute": {
     "other": "{n} thuộc tính"
@@ -7499,9 +7496,6 @@
   },
   "{n} entity": {
     "other": "{n} thực thể"
-  },
-  "{n} entry": {
-    "other": "{n} mục"
   },
   "{n} group shown": {
     "other": "Đang hiện {n} nhóm"

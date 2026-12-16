@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Ancora nulla copiato: ciò che copi compare qui",
   "Nothing found for “{0}”": "Nessun risultato per “{0}”",
   "Opened in UltraPaint: copy the result to add it here": "Aperto in UltraPaint: copia il risultato per aggiungerlo qui",
-  "Pinned": "Fissata",
   "pinned entries never expire": "le voci fissate non scadono mai",
   "Pinned: kept whatever the limits say": "Fissata: conservata a prescindere dai limiti",
   "Plain text": "Testo semplice",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Cosa conserva la cronologia degli appunti e per quanto tempo. Le voci fissate vengono conservate a prescindere dai limiti.",
   "{0} file": "{0} file",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} voce",
-    "other": "{n} voci"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} file con lo stesso nome è già in {0}. Sostituirlo?",
     "other": "{n} file con gli stessi nomi sono già in {0}. Sostituirli?"

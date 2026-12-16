@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Utjevnet kant",
   "Arrow": "Pil",
   "Auto Contrast": "Autokontrast",
-  "Background:": "Bakgrunn:",
   "Bicubic": "Bikubisk",
   "Bilinear (soft)": "Bilineær (myk)",
   "Bitmap editor built on the UltraCanvas framework.": "Punktgrafikkredigering bygget på UltraCanvas-rammeverket.",
@@ -196,7 +195,6 @@
   "Move Text": "Flytt tekst",
   "Move: {0}, {1}": "Flytt: {0}, {1}",
   "Multiply": "Multipliser",
-  "Name:": "Navn:",
   "Nearest (hard pixels)": "Nærmeste nabo (skarpe piksler)",
   "New Image": "Nytt bilde",
   "New image (Ctrl+N)": "Nytt bilde (Ctrl+N)",
@@ -387,7 +385,6 @@
   "{0} could not be applied": "{0} kunne ikke brukes",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} lag",
     "other": "{n} lag"

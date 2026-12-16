@@ -50,7 +50,6 @@
   "Nothing copied yet: what you copy appears here": "아직 복사한 내용이 없습니다. 복사한 내용이 여기에 표시됩니다",
   "Nothing found for “{0}”": "“{0}”에 대한 결과가 없습니다",
   "Opened in UltraPaint: copy the result to add it here": "UltraPaint에서 열었습니다. 결과를 복사하면 여기에 추가됩니다",
-  "Pinned": "고정됨",
   "pinned entries never expire": "고정된 항목은 만료되지 않습니다",
   "Pinned: kept whatever the limits say": "고정됨: 제한과 관계없이 보관",
   "Plain text": "일반 텍스트",
@@ -114,9 +113,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "클립보드 기록이 보관하는 항목과 보관 기간입니다. 고정된 항목은 제한과 관계없이 보관됩니다.",
   "{0} file": "파일 {0}개",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "other": "항목 {n}개"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "other": "같은 이름의 파일 {n}개가 이미 {0}에 있습니다. 바꾸시겠습니까?"
   },

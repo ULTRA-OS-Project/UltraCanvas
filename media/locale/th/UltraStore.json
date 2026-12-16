@@ -690,7 +690,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: ไฟล์ลายเซ็นของแคตตาล็อกไม่ใช่ลายเซ็น",
   "{0}: the payment service answered HTTP {1}": "{0}: บริการชำระเงินตอบกลับ HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0}: คำตอบของบริการชำระเงินไม่ใช่ JSON",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "other": "{n} แอป"
   },

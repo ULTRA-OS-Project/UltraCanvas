@@ -9,6 +9,14 @@
 // segment's glyph at the left padding instead of the segment's centre, 3px
 // right of centre in a 30px segment.
 //
+// The glyphs are masks in the text colour, so they read in the dark look: the
+// selected view's is looked for as what stands apart from the accent face.
+//
+// The tree opens with the folders pinned into UltraFiler's tree
+// (UltraCanvasFilerPins.h): a "Pinned" section, open, above the places -
+// the tree's pins only, not UltraFiler's favourite folders, and none whose
+// folder is gone.
+//
 // The hover icon menu (Copy / Cut / Rename / Delete on the hovered file) is a
 // file manager's toolbar; a picker turns it off unless the caller asks for it
 // (FileDialogConfig::hoverIconMenu).
@@ -65,6 +73,7 @@
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileDragIcon.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasFilerPins.h"
 #include "UltraCanvasFilerWidget.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasModalDialog.h"
@@ -76,6 +85,7 @@
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasTreeView.h"
 #ifdef HAS_LIBVIPS
 #include "../dialogs/UltraCanvasImageExportDialog.h"
@@ -127,10 +137,18 @@ static int failCount = 0;
 
 namespace {
 
-// The glyphs are drawn black; the button faces, the selected segment's blue
-// and the borders are all lighter than this.
+// The glyphs are drawn in the text colour, as masks: black on the light
+// faces, which with the borders are all lighter than this.
 bool IsInk(const Color& px) {
     return px.r < 100 && px.g < 100 && px.b < 100;
+}
+
+// The selected segment's glyph is in its own text colour on the accent - white
+// on blue in the light look, dark on a lighter blue in the dark: ink is what
+// stands well apart from that face.
+bool IsOffAccent(const Color& px) {
+    const Color face = UltraCanvasTheme::Current().roles.accent;
+    return std::abs(px.r - face.r) + std::abs(px.g - face.g) + std::abs(px.b - face.b) > 150;
 }
 
 struct InkBox {
@@ -141,12 +159,13 @@ struct InkBox {
 };
 
 // The dark pixels inside `area` (window coordinates).
-InkBox FindInk(UltraCanvasWindow* window, int x0, int y0, int x1, int y1) {
+InkBox FindInk(UltraCanvasWindow* window, int x0, int y0, int x1, int y1,
+               bool (*isInk)(const Color&) = IsInk) {
     InkBox box;
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
             Color px;
-            if (!window->GetPixelColor(x, y, px) || !IsInk(px)) continue;
+            if (!window->GetPixelColor(x, y, px) || !isInk(px)) continue;
             if (!box.found) {
                 box = {true, x, y, x, y};
             } else {
@@ -599,6 +618,21 @@ int main() {
     std::ofstream(scratch / "listing" / "other.png") << "not really either";
     RedirectSettingsFolder(scratch / "config");
 
+    // UltraFiler's pins, as it writes them (UltraFilerFavorites.h): a folder
+    // pinned into its tree, a folder that is only a favourite, and a tree pin
+    // whose folder is gone.
+    fs::create_directories(scratch / "pinned" / "Projects" / "Inside", ec);
+    const std::string pinnedFolder = PathToUtf8(scratch / "pinned" / "Projects");
+    {
+        const fs::path pins = FilerPinsFile();
+        fs::create_directories(pins.parent_path(), ec);
+        std::ofstream out(pins);
+        out << "# UltraFiler Favorites\n"
+            << "folder\t1700000000\t" << PathToUtf8(scratch / "listing") << "\n"
+            << "tree\t1700000001\t" << pinnedFolder << "\n"
+            << "tree\t1700000002\t" << PathToUtf8(scratch / "pinned" / "Gone") << "\n";
+    }
+
     UltraCanvasApplication app;
     if (!app.Initialize("FileDialogTest")) SKIP_ALL("the application would not initialise");
     UltraCanvasDialogManager::SetUseNativeDialogs(false);
@@ -611,6 +645,35 @@ int main() {
     if (!dialog) SKIP_ALL("the file dialog could not be created");
     UltraCanvasDialogManager::ShowDialog(dialog, nullptr, nullptr);
     for (int frame = 0; frame < 4; ++frame) dialog->UpdateAndRender();
+
+    std::cerr << "\n--- Pinned folders ---" << std::endl;
+    {
+        TEST("The pins read are the tree's, of folders that exist",
+             ReadFilerTreePins() == std::vector<std::string>{pinnedFolder});
+        auto* tree = dynamic_cast<UltraCanvasTreeView*>(dialog->FindChildById("FileDialogFolders"));
+        TreeNode* root = tree ? tree->GetRootNode() : nullptr;
+        TreeNode* section = root && !root->children.empty() ? root->children.front().get() : nullptr;
+        TEST("The tree opens with a Pinned section", section && section->data.text == "Pinned");
+        if (section && tree) {
+            TEST("... open", section->IsExpanded());
+            TEST("... holding the one folder pinned into UltraFiler's tree",
+                 section->children.size() == 1 &&
+                 section->children.front()->data.text == "Projects");
+            TreeNode* pin = section->children.size() == 1 ? section->children.front().get() : nullptr;
+            if (pin) {
+                TEST("The pinned folder shows its path on hover", pin->data.tooltip == pinnedFolder);
+                tree->ExpandNode(pin);
+                TEST("... and opens to its own folders",
+                     pin->children.size() == 1 && pin->children.front()->data.text == "Inside");
+                auto* crumb = dynamic_cast<UltraCanvasBreadcrumb*>(dialog->FindChildById("FileDialogPath"));
+                tree->SelectNode(pin);
+                TEST("A click on it opens it in the dialog",
+                     crumb && crumb->GetTooltip() == Canonical(PathFromUtf8(pinnedFolder)));
+                // Back for what follows.
+                dialog->SetCurrentDirectory(config.initialDirectory);   // win32-name-ok: the test includes no <windows.h> and calls the name UltraCanvasModalDialog.h declares
+            }
+        }
+    }
 
     std::cerr << "\n--- Up button ---" << std::endl;
     {
@@ -663,7 +726,12 @@ int main() {
                 const int left = static_cast<int>(std::lround(r.x)) + first;
                 const int right = static_cast<int>(std::lround(r.x)) + last;
                 // One pixel in from each side: the separators are not ink.
-                const InkBox ink = FindInk(dialog.get(), left + 1, y0, right, y1);
+                // The selected segment's light glyph is looked for inside its
+                // rounded corners, outside which the light panel shows.
+                const bool selected = i == views->GetSelectedIndex();
+                const int inset = selected ? static_cast<int>(std::ceil(st.cornerRadius)) : 0;
+                const InkBox ink = FindInk(dialog.get(), left + 1 + inset, y0, right - inset, y1,
+                                           selected ? IsOffAccent : IsInk);
                 const std::string name = "View " + std::to_string(i + 1);
                 TEST(name + ": its glyph is drawn", ink.found);
                 if (!ink.found) continue;

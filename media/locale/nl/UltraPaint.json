@@ -37,7 +37,6 @@
   "Anti-aliased edge": "Vloeiende rand",
   "Arrow": "Pijl",
   "Auto Contrast": "Automatisch contrast",
-  "Background:": "Achtergrond:",
   "Bicubic": "Bicubisch",
   "Bilinear (soft)": "Bilineair (zacht)",
   "Bitmap editor built on the UltraCanvas framework.": "Bitmapeditor gebouwd op het UltraCanvas-framework.",
@@ -196,7 +195,6 @@
   "Move Text": "Tekst verplaatsen",
   "Move: {0}, {1}": "Verplaatsen: {0}, {1}",
   "Multiply": "Vermenigvuldigen",
-  "Name:": "Naam:",
   "Nearest (hard pixels)": "Naaste buur (harde pixels)",
   "New Image": "Nieuwe afbeelding",
   "New image (Ctrl+N)": "Nieuwe afbeelding (Ctrl+N)",
@@ -387,7 +385,6 @@
   "{0} could not be applied": "{0} kon niet worden toegepast",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{0}: {1}": "{0}: {1}",
   "{n} layer": {
     "one": "{n} laag",
     "other": "{n} lagen"

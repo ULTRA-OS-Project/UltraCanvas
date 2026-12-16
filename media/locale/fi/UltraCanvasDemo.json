@@ -4057,7 +4057,6 @@
   "Name of the file on disk — click to sort": "Levyllä olevan tiedoston nimi — lajittele napsauttamalla",
   "Name of the new folder:": "Uuden kansion nimi:",
   "Name only": "Vain nimi",
-  "Name:": "Nimi:",
   "Named boxes where two rated axes cross": "Nimetyt laatikot kahden arvioidun akselin risteyksessä",
   "Named level ranges": "Nimetyt tasoalueet",
   "Names": "Nimet",
@@ -4688,7 +4687,6 @@
   "Pills Style": "Pillerityyli",
   "Pineapple": "Ananas",
   "Pineapples": "Ananakset",
-  "Pinned": "Kiinnitetty",
   "Pixel (exact)": "Pikseli (tarkka)",
   "Pixel FX": "Pikselitehosteet",
   "Pixel perfect (no fitting)": "Pikselintarkka (ei sovitusta)",
@@ -7500,7 +7498,6 @@
   "{0}: clicked '{1}' (index {2})": "{0}: napsautettu ”{1}” (indeksi {2})",
   "{0}: mean {1}, median {2}, std dev {3}\n    clipped: {4} % at 0, {5} % at 255": "{0}: keskiarvo {1}, mediaani {2}, keskihajonta {3}\n    leikattu: {4} % arvossa 0, {5} % arvossa 255",
   "{0}: position {1}": "{0}: sijainti {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1} of {2} seats ({3})": "{0}: {1}/{2} paikkaa ({3})",
   "{n} attribute": {
     "one": "{n} määrite",
@@ -7553,10 +7550,6 @@
   "{n} entity": {
     "one": "{n} entiteetti",
     "other": "{n} entiteettiä"
-  },
-  "{n} entry": {
-    "one": "{n} merkintä",
-    "other": "{n} merkintää"
   },
   "{n} group shown": {
     "one": "{n} ryhmä näytetty",

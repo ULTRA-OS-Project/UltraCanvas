@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Ingenting er kopiert ennå: det du kopierer vises her",
   "Nothing found for “{0}”": "Fant ingenting for «{0}»",
   "Opened in UltraPaint: copy the result to add it here": "Åpnet i UltraPaint: kopier resultatet for å legge det til her",
-  "Pinned": "Festet",
   "pinned entries never expire": "festede oppføringer utløper aldri",
   "Pinned: kept whatever the limits say": "Festet: beholdes uansett grenser",
   "Plain text": "Ren tekst",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Hva utklippstavlehistorikken beholder, og hvor lenge. Festede oppføringer beholdes uansett grenser.",
   "{0} file": "{0} fil",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} oppføring",
-    "other": "{n} oppføringer"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} fil med samme navn finnes allerede i {0}. Erstatte den?",
     "other": "{n} filer med samme navn finnes allerede i {0}. Erstatte dem?"

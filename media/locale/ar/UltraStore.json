@@ -725,7 +725,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: ملف توقيع الكتالوج ليس توقيعًا",
   "{0}: the payment service answered HTTP {1}": "{0}: أجابت خدمة الدفع برمز HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0}: إجابة خدمة الدفع ليست JSON",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "zero": "{n} تطبيق",
     "one": "{n} تطبيق",

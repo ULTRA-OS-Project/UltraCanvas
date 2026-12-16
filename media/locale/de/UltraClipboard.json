@@ -52,7 +52,6 @@
   "Nothing copied yet: what you copy appears here": "Noch nichts kopiert: Was Sie kopieren, erscheint hier",
   "Nothing found for “{0}”": "Nichts gefunden für „{0}“",
   "Opened in UltraPaint: copy the result to add it here": "In UltraPaint geöffnet: Kopieren Sie das Ergebnis, um es hier hinzuzufügen",
-  "Pinned": "Angeheftet",
   "pinned entries never expire": "Angeheftete Einträge laufen nie ab",
   "Pinned: kept whatever the limits say": "Angeheftet: bleibt erhalten, unabhängig von den Grenzwerten",
   "Plain text": "Nur Text",
@@ -120,10 +119,6 @@
   "What the clipboard history keeps, and for how long. Pinned entries are kept whatever the limits say.": "Was der Zwischenablageverlauf aufbewahrt und wie lange. Angeheftete Einträge bleiben unabhängig von den Grenzwerten erhalten.",
   "{0} file": "{0} Datei",
   "{0} GB": "{0} GB",
-  "{n} entry": {
-    "one": "{n} Eintrag",
-    "other": "{n} Einträge"
-  },
   "{n} file of the same name is already in {0}. Replace it?": {
     "one": "{n} gleichnamige Datei ist bereits in {0} vorhanden. Ersetzen?",
     "other": "{n} gleichnamige Dateien sind bereits in {0} vorhanden. Ersetzen?"

@@ -279,7 +279,6 @@
   "Moving files, by drag & drop or with Cut and Paste": "Bestanden verplaatsen, met slepen en neerzetten of met Knippen en Plakken",
   "n/a": "n.v.t.",
   "name for the new environment": "naam voor de nieuwe omgeving",
-  "Name:": "Naam:",
   "Names the file display never lists:": "Namen die de bestandsweergave nooit toont:",
   "New environment:": "Nieuwe omgeving:",
   "New folder (Ctrl+F) — the arrow lists more kinds": "Nieuwe map (Ctrl+F) — de pijl toont meer soorten",
@@ -523,10 +522,6 @@
   "{n} download is still waiting — quit anyway?": {
     "one": "{n} download wacht nog — toch afsluiten?",
     "other": "{n} downloads wachten nog — toch afsluiten?"
-  },
-  "{n} entry": {
-    "one": "{n} item",
-    "other": "{n} items"
   },
   "{n} file contains \"{0}\"{1} - {2}": {
     "one": "{n} bestand bevat '{0}'{1} - {2}",

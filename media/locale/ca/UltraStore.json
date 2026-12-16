@@ -697,7 +697,6 @@
   "{0}: the catalog's signature file is not a signature": "{0}: el fitxer de signatura del catàleg no és una signatura",
   "{0}: the payment service answered HTTP {1}": "{0}: el servei de pagament ha respost HTTP {1}",
   "{0}: the payment service's answer is not JSON": "{0}: la resposta del servei de pagament no és JSON",
-  "{0}: {1}": "{0}: {1}",
   "{n} app": {
     "one": "{n} aplicació",
     "other": "{n} aplicacions"

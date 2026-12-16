@@ -472,7 +472,6 @@
   "name": "nimi",
   "Name the database to connect to.": "Anna tietokanta, johon yhdistetään.",
   "Name the SSH server (the bastion) the database is reached through.": "Anna SSH-palvelin (hyppypalvelin), jonka kautta tietokantaan päästään.",
-  "Name:": "Nimi:",
   "New column in {0}": "Uusi sarake tauluun {0}",
   "New index on {0}": "Uusi indeksi tauluun {0}",
   "New name": "Uusi nimi",
