@@ -1,3 +1,14 @@
+#### 2026-12-16 *0.9.706*
+- **The iOS build makes ChatCube too.** `scripts/ios-bootstrap-sysroot.sh`
+  takes `--with-chatcube`: the iOS manifest's new `chatcube` feature (SQLite,
+  libsodium, Opus, with UltraNet's libraries), which `ios-check-sysroot.sh`
+  checks too. On iOS, `-DBUILD_CHATCUBE=ON` now switches on UltraDatabase,
+  UltraRTC and UltraIM and turns off what has no iOS build (the TDLib download
+  and Matrix's Rust end-to-end encryption). The iOS workflow builds its
+  sysroots with the feature, packages `ChatCube.app` (iPad only) beside the
+  demo and UltraFiler (simulator, unsigned device, signed `.ipa`,
+  TestFlight), and runs it on an iPad simulator.
+
 #### 2026-12-16 *0.9.705*
 - **The demo's 105 texts that were English in every language are
   translated** in all 30: the tool-panel column, avatar, spiral chart and
