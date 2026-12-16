@@ -649,14 +649,20 @@ namespace UltraCanvas {
                 return false;
             }
             case UCEventType::MouseDown: {
+                // A press in the grid takes the keyboard, as a list's does, so
+                // the arrows and the host's own keys (Return, Ctrl+C) reach the
+                // viewer - between two cells and past the last glyph too.
+                if (!GridArea().Contains(event.pointer.x, event.pointer.y)) return false;
+                if (!IsFocused()) SetFocus(true);
                 const size_t under = EntryAtPoint(event.pointer.x, event.pointer.y);
-                if (under == NoEntry) return false;
-                SetSelectedEntry(under);
+                if (under != NoEntry) SetSelectedEntry(under);
                 return true;
             }
             case UCEventType::MouseDoubleClick: {
+                if (!GridArea().Contains(event.pointer.x, event.pointer.y)) return false;
+                if (!IsFocused()) SetFocus(true);
                 const size_t under = EntryAtPoint(event.pointer.x, event.pointer.y);
-                if (under == NoEntry) return false;
+                if (under == NoEntry) return true;
                 SetSelectedEntry(under);
                 if (onGlyphActivated) onGlyphActivated(under);
                 return true;
