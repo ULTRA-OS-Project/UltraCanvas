@@ -509,7 +509,14 @@ passes those options OFF - on pull requests and on main alike - unless a pull
 request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
 `ci:UltraClaude`) or a
 Build dispatch names the app in its `apps` input; then they are ON and the
-app's tests run on every row built. Adding the label starts a run. Label a
+app's tests run on every row built. An entry can be a group: `admin` is the
+team's back-office tools (UltraStoreAdmin, UltraFeedback Admin, UltraAI
+ServerAdmin; since 2026-12-16), label `ci:admin`, and is marked
+`"packaged": false` - it never ships: main leaves it off, the gate refuses a
+release dispatch that names it, and `package-win.sh` skips its programs by
+name. A new admin app joins that group (its options in the file, its
+program in `package-win.sh`'s skip list), never the standard build.
+UltraDBAdmin is a product for users and stays in the standard build. Adding the label starts a run. Label a
 pull request `ci:<app>` whenever it changes that app, or code the app
 compiles directly from the framework (UltraFIBU compiles the PDF writer and
 VectorStorage itself) - nothing else builds it. To take another app out,

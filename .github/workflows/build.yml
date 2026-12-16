@@ -89,7 +89,8 @@ on:
         type: boolean
         default: false
       # The apps of .github/ci-apps.json to build as well - those the
-      # standard build leaves out (the gate's `apps` step).
+      # standard build leaves out (the gate's `apps` step). `admin` is the
+      # team's back-office tools; they are never packaged.
       apps:
         description: "Apps outside the standard build to build too, comma-separated (see .github/ci-apps.json)"
         type: string
@@ -347,6 +348,7 @@ jobs:
         env:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           ASKED: ${{ inputs.apps }}
+          RELEASE: ${{ github.event_name == 'push' || inputs.release == true }}
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import json, os, sys
@@ -363,6 +365,12 @@ jobs:
           unknown = asked - {a["name"].lower() for a in table}
           if unknown:
               raise SystemExit("apps input names no app of .github/ci-apps.json: " + ", ".join(sorted(unknown)))
+          # An entry marked "packaged": false (the admin tools) never goes
+          # into a build whose packages are published: a release dispatch
+          # that asks for one is refused rather than built.
+          private = [a["name"] for a in table if a.get("packaged", True) is False and a["name"] in built]
+          if os.environ.get("RELEASE") == "true" and private:
+              raise SystemExit("a release build publishes its packages; leave out of `apps`: " + ", ".join(private))
           print("cmake=" + " ".join(flags))
           print("apps=" + json.dumps(built))
           print("apps outside the standard build, built here: " + (", ".join(built) or "none"), file=sys.stderr)
@@ -1638,7 +1646,6 @@ jobs:
             -DULTRACANVAS_BUILD_ULTRARTC_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACANVASSTART_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASTORE_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
@@ -1682,7 +1689,6 @@ jobs:
             -DULTRACANVAS_BUILD_ULTRARTC_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACANVASSTART_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASTORE_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_CRYPT_TESTS=ON \
             -DULTRACANVAS_BUILD_DATABASE_TESTS=ON \
@@ -2112,13 +2118,17 @@ jobs:
           "$store" installed --root "$RUNNER_TEMP/ultrastore-smoke"
           # The admin backend's core: the database, the sealed key, the
           # package store, a catalog published and verified the way the
-          # store verifies it; then the program answers.
-          (cd build && ctest --output-on-failure --no-tests=error -R "^UltraStoreAdminCore$")
-          admin=build/ultrastoreadmin
-          [ "${{ runner.os }}" = "Windows" ] && admin="$admin.exe"
-          "$admin" --version
-          "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" init
-          "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" app list
+          # store verifies it; then the program answers. Only where the
+          # admin tools are built (ci:admin, .github/ci-apps.json): they
+          # are never in the standard build, so never in a public package.
+          if [ "${{ contains(fromJSON(needs.gate.outputs.apps), 'admin') }}" = "true" ]; then
+            (cd build && ctest --output-on-failure --no-tests=error -R "^UltraStoreAdminCore$")
+            admin=build/ultrastoreadmin
+            [ "${{ runner.os }}" = "Windows" ] && admin="$admin.exe"
+            "$admin" --version
+            "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" init
+            "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" app list
+          fi
           exe=build/UltraCanvasStart
           [ "${{ runner.os }}" = "Windows" ] && exe="$exe.exe"
           "$exe" --version
