@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.19 - ConversationListModel::onRowsChanged: the rows came, went or were filtered (the Chats
+//                   page's empty-state hint)
 // Version: 0.2.18 - SetNetworkMarks, MixesNetworks: a row's network at its avatar's lower left while the
 //                   list holds chats of more than one; SetDraft: a chat's unsent words in its row
 // Version: 0.2.17 - SetTextFilter: the rows whose name (or last message) has the words typed
@@ -358,6 +360,12 @@ public:
     // there is no such chat, or they have none).
     std::string PictureOfContact(const std::string& providerId, const std::string& contactId) const;
 
+    // After the rows were set again - a conversation came or went, or a
+    // filter changed - whether or not their number did. The list view keeps
+    // onDataChanged for itself; this is the window's (the Chats page's
+    // empty-state hint).
+    std::function<void()> onRowsChanged;
+
     int GetRowCount() const override { return static_cast<int>(list_.size()); }
     int GetColumnCount() const override { return 1; }
     UltraCanvas::ListDataValue GetData(const UltraCanvas::ListIndex& index,
@@ -367,6 +375,7 @@ public:
 
 private:
     void Sort();
+    void RowsChanged();                             // NotifyDataChanged, then onRowsChanged
     std::vector<UltraIMConversation> all_;          // every conversation, sorted
     std::vector<UltraIMConversation> list_;         // the rows: those of all_ the filter lets through
     std::set<std::string> filter_;                  // provider ids (empty: no filter)

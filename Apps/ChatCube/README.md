@@ -35,12 +35,19 @@ pixels - ChatCube has a phone layout: *Chats*, *Me*, *New chat* and
 button, the composer keeps the emoji, the text and a microphone that turns
 into Send, the rest is in the **+** sheet, and menus rise from the bottom as
 sheets. Press and hold opens what a right click opens. *Settings* lists its
-pages, and a page replaces the list.
+pages, and a page replaces the list. Before your first chat, *Chats* says
+there is none yet and offers **Start a chat** (which opens *New chat*);
+when the search or the messengers chosen hide every chat, it says that
+instead.
 
 ## Using it
 
-1. Start ChatCube, type your name, your e-mail address and your phone number
-   (with `+` and the country code), and press **Create my ChatCube ID**.
+1. Start ChatCube and make your ChatCube ID, in two steps: type your name
+   and press **Next**; then your e-mail address and your phone number (with
+   `+` and the country code), choose how this computer signs you in (below),
+   and press **Create my ChatCube ID**. **Back** goes to the name again;
+   **Recover my ChatCube ID**, on the first step, gets back an ID made
+   elsewhere.
    The relay is not asked for: it is a setting, *Settings > Networks >
    Relay*, `https://relay-chatcube.ultraos.eu` unless you change it (any
    ChatCube relay will do - `Server/ChatCubeRelay`). The e-mail
@@ -464,6 +471,11 @@ arrive in the background - what *Settings > General > Startup* puts in the
 computer's startup list, and what UltraDesktop's *Start with the desktop*
 asks for (a running copy is left alone; a second start would only bring
 its window forward).
+
+`ChatCube --relay <url>` sets the relay (*Settings > Networks > Relay*)
+before it starts, and keeps it there, as the Settings window would - how the
+Android emulator test points ChatCube at a relay on the CI runner
+(`scripts/android-emulator-chatcube.sh`).
 
 `ChatCube --dark` is the dark look whatever Settings chose; the light one is
 the default. Both are

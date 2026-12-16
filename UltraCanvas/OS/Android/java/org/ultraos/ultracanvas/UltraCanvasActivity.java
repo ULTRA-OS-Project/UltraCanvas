@@ -22,6 +22,8 @@
 // methods and every dialog falls back to its "cancelled" stub, so an app that
 // never opens a native dialog needs no Java at all.
 //
+// Version: 1.4.0 - the soft keyboard's height is measured and reported (nativeOnKeyboardHeight):
+//                  the native side lays its windows out above the keyboard
 // Version: 1.3.0 - shared storage: hasAllFilesAccess, openAllFilesAccessSettings,
 //                  getSharedStoragePath (a file manager's access to every file)
 // Version: 1.2.0 - immersive: the system bars no longer cover the app's top and bottom
@@ -39,6 +41,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.view.Display;
@@ -60,6 +63,8 @@ import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
+import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -724,6 +729,7 @@ public class UltraCanvasActivity extends NativeActivity {
         loadLibraryForJni();
         super.onCreate(savedInstanceState);   // starts android_main
         hideSystemBars();
+        watchKeyboardHeight();
         reportDisplayRotation();
         DisplayManager displays = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         if (displays == null) return;
@@ -775,6 +781,69 @@ public class UltraCanvasActivity extends NativeActivity {
         if (hasFocus) hideSystemBars();
         // A focus loss ends a pointer capture; it is asked for again.
         if (hasFocus && pointerCaptureWanted) applyPointerCapture();
+    }
+
+    // ===== THE SOFT KEYBOARD'S HEIGHT =====
+    //
+    // The window is immersive (above), and the system does not shrink a
+    // window laid out under the system bars when the keyboard comes up: it
+    // draws the keyboard over the window's bottom, and a field there - a
+    // messenger's composer - disappeared under it while it was typed in.
+    // The keyboard is measured instead, each time the window's insets or
+    // layout change, and its height reported to the native side, which lays
+    // its windows out in the part of the screen above it
+    // (UltraCanvasAndroidApplication::SetKeyboardHeightFromJava).
+
+    // UI thread only. -1 until the first report.
+    private int reportedKeyboardHeight = -1;
+
+    private void watchKeyboardHeight() {
+        final View decor = getWindow().getDecorView();
+        // Insets change as the keyboard comes and goes, with no layout pass
+        // when nothing in the window resizes - which is the case here.
+        decor.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                WindowInsets result = view.onApplyWindowInsets(insets);   // the default handling
+                reportKeyboardHeight(keyboardHeightOf(view, insets));
+                return result;
+            }
+        });
+        // And after every layout pass (before API 30 the visible frame is
+        // the only measure, and it is settled only then).
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(
+                new ViewTreeObserver.OnGlobalLayoutListener() {
+                    @Override
+                    public void onGlobalLayout() {
+                        reportKeyboardHeight(keyboardHeightOf(decor, decor.getRootWindowInsets()));
+                    }
+                });
+    }
+
+    /** How many pixels of the window's bottom the keyboard covers; 0 while it is down. */
+    private static int keyboardHeightOf(View decor, WindowInsets insets) {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            if (insets == null) return 0;
+            return Math.max(0, insets.getInsets(WindowInsets.Type.ime()).bottom);
+        }
+        // Before API 30: the window's part the user can see ends where the
+        // keyboard begins. A navigation bar the system shows for a moment
+        // (a swipe from the edge) is not a keyboard: so little is ignored.
+        Rect visible = new Rect();
+        decor.getWindowVisibleDisplayFrame(visible);
+        int height = decor.getHeight() - visible.bottom;
+        return height < decor.getHeight() / 8 ? 0 : height;
+    }
+
+    private void reportKeyboardHeight(int height) {
+        if (height == reportedKeyboardHeight) return;
+        reportedKeyboardHeight = height;
+        try {
+            nativeOnKeyboardHeight(height);
+        } catch (UnsatisfiedLinkError e) {
+            // A library without the entry point: the keyboard covers the
+            // window's bottom, as before.
+        }
     }
 
     // ===== DESKTOP MODE: AN EXTERNAL DISPLAY, AND THE MOUSE CAPTURED =====
@@ -1253,6 +1322,7 @@ public class UltraCanvasActivity extends NativeActivity {
     // Implemented in UltraCanvasAndroidPermissions.cpp.
     private static native void nativeOnPermissionResult(int requestId, boolean granted);
     private static native void nativeOnDisplayRotationChanged(int degrees);
+    private static native void nativeOnKeyboardHeight(int heightPx);
 
     // Implemented in UltraCanvasAndroidJni.cpp: returns its argument.
     private static native int nativeBridgeEcho(int value);

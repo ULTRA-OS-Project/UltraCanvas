@@ -1,8 +1,14 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.36 - the Chats page's empty-state hint: "No chats yet" and what to do (a phone's Start a
+//                   chat), or "No chats match" when the search or the messengers chosen hide them all
+// Version: 0.3.35 - LogTestPlaces says whether a tooltip is up (the emulator test: a tap leaves none)
+// Version: 0.3.34 - a new ID in two steps: the name and Next first, then the e-mail and phone, the
+//                   network box and how this device signs in, with Create my ChatCube ID and Back
 // Version: 0.3.33 - the drafts kept on disk with the chats (encrypted, not with a password or a code) and
 //                   back after a restart; the Add messenger menu opens at once (it read every network's
-//                   kept sign-in first); a messenger row's count says the new messages alone
+//                   kept sign-in first); a messenger row's count says the new messages alone;
+//                   Android: with the debug log on, where the controls the emulator test taps are
 // Version: 0.3.32 - a chat keeps what its composer held (the words, a reply, the files waiting) while
 //                   another is open, its row saying "Draft:"; an edit gives the words back when it
 //                   ends; the chat's network beside its name, and on each row of a mixed list
@@ -161,6 +167,7 @@
 
 #if defined(__ANDROID__)
 #include "UltraCanvasAndroidPermissions.h"   // OS/Android, on the Android include path (CMakeLists.txt)
+#include "UltraCanvasTooltipManager.h"       // LogTestPlaces: whether a tooltip is up
 #endif
 
 using namespace UltraCanvas;
@@ -427,6 +434,9 @@ ChatCubeWindow::~ChatCubeWindow() {
         if (blinkTimer_) app->StopTimer(blinkTimer_);
         if (networkBlinkTimer_) app->StopTimer(networkBlinkTimer_);
         if (keptSaveTimer_) app->StopTimer(keptSaveTimer_);
+#if defined(__ANDROID__)
+        if (testPlacesTimer_) app->StopTimer(testPlacesTimer_);
+#endif
     }
     CloseAccountWindow();
     if (mapTilesListener_) MapTiles::RemoveListener(mapTilesListener_);
@@ -488,6 +498,13 @@ bool ChatCubeWindow::Create() {
         }
         return true;
     };
+    // The emulator test reads where to tap from the log; only while the
+    // debug log is on (adb shell setprop debug.ultracanvas.log 1), so a
+    // phone in use is not woken for it.
+    if (IsDebugOutputEnabled()) {
+        if (auto* app = UltraCanvasApplication::GetInstance())
+            testPlacesTimer_ = app->StartTimer(300, true, [this](TimerId) { LogTestPlaces(); });
+    }
 #endif
     // A change of the look while ChatCube runs: the framework's elements
     // follow the theme by themselves, ApplyLook brings ChatCube's own.
@@ -520,6 +537,46 @@ bool ChatCubeWindow::Create() {
 void ChatCubeWindow::Show() {
     if (window_) window_->Show();
 }
+
+#if defined(__ANDROID__)
+void ChatCubeWindow::LogTestPlaces() {
+    if (!window_) return;
+    // What scripts/android-emulator-chatcube.sh taps or waits for: the
+    // sign-in page's fields and button, the Chats bar's picture (Me) and
+    // pencil (New chat), the Me page, a page's back arrow, the New group row,
+    // the group's name and Create, and the composer. "ChatCube: <id> at x,y
+    // wxh" in logical px of the window, or "ChatCube: <id> hidden". Then
+    // whether a tooltip is up.
+    static const char* const kIds[] = {"cc-signin-name",  "cc-signin-email", "cc-signin-phone",
+                                       "cc-signin-go",    "cc-signin-back",  "cc-phone-me",
+                                       "cc-phone-new",    "cc-me",           "cc-page-back",
+                                       "cc-new-group",    "cc-group-title",  "cc-group-create",
+                                       "cc-input",        "cc-chats-empty",  "cc-chats-empty-new"};
+    for (const char* id : kIds) {
+        std::string place = "hidden";
+        if (UltraCanvasUIElement* element = window_->FindChildById(id)) {
+            bool shown = element->IsVisible();
+            for (UltraCanvasContainer* up = element->GetParentContainer(); shown && up; up = up->GetParentContainer())
+                shown = up->IsVisible();
+            const Rect2Df b = element->GetBoundsInWindow();
+            if (shown && b.width > 0 && b.height > 0)
+                place = "at " + std::to_string(static_cast<int>(b.x)) + "," + std::to_string(static_cast<int>(b.y)) +
+                        " " + std::to_string(static_cast<int>(b.width)) + "x" + std::to_string(static_cast<int>(b.height));
+        }
+        std::string& last = testPlaces_[id];
+        if (last == place) continue;
+        last = place;
+        debugOutput << "ChatCube: " << id << " " << place << std::endl;
+    }
+    // And a tooltip: a tap must leave none up ("ChatCube: tooltip shown").
+    const std::string tooltip = UltraCanvasTooltipManager::IsVisible() ? "shown" : "hidden";
+    std::string& lastTooltip = testPlaces_["tooltip"];
+    if (lastTooltip != tooltip) {
+        lastTooltip = tooltip;
+        debugOutput << "ChatCube: tooltip " << tooltip << std::endl;
+    }
+}
+#endif
 
 void ChatCubeWindow::Minimize() {
     if (window_) window_->Minimize();
@@ -559,6 +616,12 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     });
     card->SetPadding(22, 24, 18, 24);
 
+    // A new ID in two steps: the name (Next), then the rest - so the first
+    // page asks for one thing alone. Which step it is, above the fields.
+    signUpStepLabel_ = MakeLabel("cc-signin-step", "", 9.0f, &Look::inkMuted);
+    signUpStepLabel_->SetAlignment(TextAlignment::Center);
+    signUpStepLabel_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    card->AddChild(signUpStepLabel_);
     name_ = MakeInput("cc-signin-name", Tr("Your name, as your contacts will see it"), static_cast<int>(kFormWidth));
     name_->onEnterPressed = [this](const std::string&) { SignIn(); return true; };
     card->AddChild(name_);
@@ -571,6 +634,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
                        static_cast<int>(kFormWidth));
     phone_->onEnterPressed = [this](const std::string&) { SignIn(); return true; };
     card->AddChild(phone_);
+    // A step's first field has the focus when it opens: its hint stays until
+    // something is typed, or the field would be an empty box.
+    name_->SetShowPlaceholderAlways(true);
+    email_->SetShowPlaceholderAlways(true);
+    phone_->SetShowPlaceholderAlways(true);
     // Asked by the provider at a start: the password, then the code.
     unlockPassword_ = MakeInput("cc-signin-password", Tr("Your ChatCube password"), static_cast<int>(kFormWidth));
     unlockPassword_->SetInputType(TextInputType::Password);
@@ -644,6 +712,10 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     signIn_ = MakeButton("cc-signin-go", Tr("Create my ChatCube ID"), static_cast<int>(kFormWidth), true);
     signIn_->SetOnClick([this]() { SignIn(); });
     card->AddChild(signIn_);
+    signUpBack_ = MakeButton("cc-signin-back", Tr("Back"), static_cast<int>(kFormWidth));
+    StyleButton(signUpBack_, false, true);
+    signUpBack_->SetOnClick([this]() { ShowSignUpStep(0); });
+    card->AddChild(signUpBack_);
     recoverToggle_ = MakeButton("cc-recover-toggle", Tr("Recover my ChatCube ID"), static_cast<int>(kFormWidth));
     StyleButton(recoverToggle_, false, true);
     recoverToggle_->SetOnClick([this]() { ToggleRecoveryForm(); });
@@ -1099,6 +1171,33 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     marks_.Load();
     ApplyMarks();
     sidebar->AddChild(conversationList_);
+
+    // No chat to show: in the list's place, what to do about it.
+    chatsEmpty_ = std::make_shared<UltraCanvasContainer>("cc-chats-empty");
+    chatsEmpty_->layout.SetFlexColumn()
+        .SetFlexGap(8)
+        .SetFlexJustifyContent(CSSLayout::JustifyContent::Center)
+        .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    chatsEmpty_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    chatsEmpty_->SetPadding(24, 24, 24, 24);
+    chatsEmptyLogo_ = MakeLogo("cc-chats-empty-logo", 56);
+    chatsEmpty_->AddChild(chatsEmptyLogo_);
+    chatsEmptyTitle_ = MakeLabel("cc-chats-empty-title", "", 13.0f);
+    chatsEmptyTitle_->SetFontWeight(FontWeight::Bold);
+    chatsEmptyTitle_->SetAlignment(TextAlignment::Center);
+    chatsEmptyTitle_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    chatsEmpty_->AddChild(chatsEmptyTitle_);
+    chatsEmptyText_ = MakeLabel("cc-chats-empty-text", "", kTextFont, &Look::inkMuted);
+    chatsEmptyText_->SetWrap(TextWrap::WrapWord);
+    chatsEmptyText_->SetAlignment(TextAlignment::Center);
+    chatsEmptyText_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    chatsEmpty_->AddChild(chatsEmptyText_);
+    chatsEmptyNew_ = MakeButton("cc-chats-empty-new", Tr("Start a chat"), 180, true);
+    chatsEmptyNew_->SetOnClick([this]() { ShowSidebarPage(SidebarPage::NewChat); });
+    chatsEmpty_->AddChild(chatsEmptyNew_);
+    chatsEmpty_->SetVisible(false);
+    sidebar->AddChild(chatsEmpty_);
+    conversations_->onRowsChanged = [this]() { UpdateChatsEmpty(); };
     UpdateNetworkRows();
     ApplySidebarPage();
     return sidebar;
@@ -2010,6 +2109,30 @@ void ChatCubeWindow::ShowSidebarPage(SidebarPage page) {
     // (New chat does not focus the field: the keyboard would cover the page.)
 }
 
+void ChatCubeWindow::UpdateChatsEmpty() {
+    if (!chatsEmpty_ || !conversations_ || !conversationList_) return;
+    const bool chatsPage = !compact_ || sidebarPage_ == SidebarPage::Chats;
+    const bool empty = chatsPage && chatsFetched_ && conversations_->Conversations().empty();
+    if (empty) {
+        // Chats there are, all hidden: by the search, or by the messengers'
+        // switches (the list shows the chats of those switched on).
+        const bool filtered = !conversations_->All().empty();
+        chatsEmptyTitle_->SetText(filtered ? Tr("No chats match") : Tr("No chats yet"));
+        chatsEmptyText_->SetText(filtered ? Tr("Change the search, or the messengers chosen.")
+                                 : compact_ ? Tr("Use the pencil at the top to add someone by their ChatCube ID, "
+                                                 "or to start a group.")
+                                            : Tr("Add someone by their ChatCube ID above, or start a group."));
+        // A phone's Chats page has no add row: the button opens New chat.
+        chatsEmptyNew_->SetVisible(compact_ && !filtered);
+        // Side by side, the chat pane beside shows the cube already.
+        chatsEmptyLogo_->SetVisible(compact_);
+    }
+    if (chatsEmpty_->IsVisible() != empty) chatsEmpty_->SetVisible(empty);
+    const bool list = chatsPage && !empty;
+    if (conversationList_->IsVisible() != list) conversationList_->SetVisible(list);
+    if (window_) window_->RequestRedraw();
+}
+
 void ChatCubeWindow::ApplySidebarPage() {
     if (!sidebar_) return;
     const bool phone = compact_;
@@ -2049,6 +2172,7 @@ void ChatCubeWindow::ApplySidebarPage() {
     show(nearbyBox_, nearbyShown_ && (!phone || newChat));
     show(publicBox_, publicShown_ && (!phone || newChat));
     show(conversationList_, chats);
+    UpdateChatsEmpty();                    // or the hint in the list's place
     if (pageTitle_ && pageBack_) {
         switch (page) {
             case SidebarPage::Me:
@@ -2339,24 +2463,39 @@ void ChatCubeWindow::UpdateSignInForm() {
     const bool creating = !hasIdentity_ && !recovering_;
     const int chosen = protection_->GetSelectedIndex();
     const auto protection = static_cast<UltraIMSignInProtection>(std::clamp(chosen, 0, 3));
-    name_->SetVisible(creating);
-    email_->SetVisible(creating);
-    phone_->SetVisible(creating);
-    protectionRow_->SetVisible(creating);
-    newPasswordRow_->SetVisible(creating && UltraIM_ProtectionHasPassword(protection));
-    localNetwork_->SetVisible(!recovering);
+    // A new ID: the name on the first step, the rest on the second.
+    const bool nameStep = creating && signUpStep_ == 0;
+    const bool safetyStep = creating && signUpStep_ == 1;
+    signUpStepLabel_->SetVisible(creating);
+    signUpStepLabel_->SetText(nameStep ? Tr("Step 1 of 2: your name") : Tr("Step 2 of 2: keeping your ID safe"));
+    name_->SetVisible(nameStep);
+    email_->SetVisible(safetyStep);
+    phone_->SetVisible(safetyStep);
+    protectionRow_->SetVisible(safetyStep);
+    newPasswordRow_->SetVisible(safetyStep && UltraIM_ProtectionHasPassword(protection));
+    localNetwork_->SetVisible(!recovering && !nameStep);
+    signUpBack_->SetVisible(safetyStep);
     unlockPassword_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Password);
     unlockCode_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Code);
     recoverAddress_->SetVisible(recovering && recoveryId_.empty());
-    recoverToggle_->SetVisible(!hasIdentity_);
+    recoverToggle_->SetVisible(!hasIdentity_ && !safetyStep);
     recoverToggle_->SetText(!recovering ? Tr("Recover my ChatCube ID")
                             : recoveryId_.empty() ? Tr("Make a new ChatCube ID instead")
                                                   : Tr("Start over - send a new link"));
     if (recovering) signIn_->SetText(recoveryId_.empty() ? Tr("E-mail me a link") : Tr("Check now"));
+    else if (nameStep) signIn_->SetText(Tr("Next"));
     else if (creating) signIn_->SetText(Tr("Create my ChatCube ID"));
     else if (unlockStep_ == UltraIMAuthStep::Password || unlockStep_ == UltraIMAuthStep::Code) signIn_->SetText(Tr("Unlock"));
     else signIn_->SetText(Tr("Sign in"));
     if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::ShowSignUpStep(int step) {
+    signUpStep_ = std::clamp(step, 0, 1);
+    SetSignInStatus(std::string());
+    UpdateSignInForm();
+    // The first field of the step, ready to type in.
+    (signUpStep_ == 0 ? name_ : email_)->SetFocus(true);
 }
 
 void ChatCubeWindow::ToggleRecoveryForm() {
@@ -2371,6 +2510,7 @@ void ChatCubeWindow::ToggleRecoveryForm() {
     }
     recovering_ = !recovering_;
     recoveryId_.clear();
+    signUpStep_ = 0;                   // making an ID again starts at the name
     SetSignInStatus(recovering_ ? Tr("Your ID comes back from your relay, if recovery was turned on in Edit profile: "
                                      "it e-mails a link to your ID's address.")
                                 : std::string());
@@ -2449,9 +2589,12 @@ void ChatCubeWindow::SignIn() {
         credentials.email = Trim(email_->GetText());
         credentials.phoneNumber = Trim(phone_->GetText());
         if (credentials.displayName.empty()) {
+            ShowSignUpStep(0);
             SetSignInStatus(Tr("Enter the name your contacts will see."));
             return;
         }
+        // The name is the first step: Next (or Enter) goes on to the rest.
+        if (signUpStep_ == 0) return ShowSignUpStep(1);
         if (credentials.email.empty() || credentials.phoneNumber.empty()) {
             SetSignInStatus(Tr("Enter your e-mail address and phone number: they are how you get your account back."));
             return;
@@ -2655,6 +2798,7 @@ void ChatCubeWindow::FetchTelegramCredentials(std::function<void()> then) {
 void ChatCubeWindow::RefreshConversations() {
     UltraIM_FetchConversations([this](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
         fillingList_ = true;
+        chatsFetched_ = true;              // an empty list now means no chats
         conversations_->SetConversations(list);
         SelectActiveRow();
         fillingList_ = false;
