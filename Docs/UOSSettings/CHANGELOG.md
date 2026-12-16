@@ -1,3 +1,26 @@
+#### 2026-12-16 *0.40.0*
+- **Desktop > At sign-in: "UltraDesktop instead of Explorer" is offered on
+  Windows 11 only.** On Windows 10 Windows' own Settings and the other
+  Microsoft Store apps do not open without Explorer, so the list has *The
+  Windows desktop* and *UltraDesktop beside Explorer* there, a note under it
+  says why the third choice is missing, and the notes describe beside Explorer
+  alone. An account that already runs instead of Explorer keeps that choice in
+  the list - it shows what is true - and can switch to either of the others;
+  chosen again afterwards, it is refused with the reason (framework changelog,
+  *a desktop instead of Explorer is offered only where Store applications
+  still open*).
+- **Desktop: the note of a copy that cannot switch desktops (the Microsoft
+  Store one) is in the chosen language.** Its reason comes translated from
+  the framework now, and its "At sign-in" heading, which was English text
+  joined on in front, is the translated caption of the row.
+- **Desktop > At sign-in: the notes say what "instead of Explorer" means for
+  Windows' own Settings.** The note listed the Start menu, the quick settings
+  and the notification centre as what goes with Explorer, but not that
+  Windows Settings and the other Microsoft Store apps open on Windows 11 only
+  (where UltraDesktop starts Windows' stand-in for that part of Explorer) and
+  not on Windows 10. A note of its own says so now, with the Control Panel
+  and "beside Explorer" as the ways around; drafted in every language.
+
 #### 2026-12-16 *0.39.0*
 - **Desktop → Tool order.** A new row chooses how the right bar's tools
   (Sticker board, notes, widgets, clipboard, Snip, UltraToDo) are ordered:
