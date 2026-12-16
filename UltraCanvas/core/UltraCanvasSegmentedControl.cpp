@@ -13,7 +13,7 @@
 // Version: 1.4.0 - SetSegmentTextColor: a segment's own text colour while unselected
 // Version: 1.3.1 - the key switch says the keys it ignores (default; -Wswitch)
 // Version: 1.3.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSegmentedControl.h"
@@ -109,8 +109,11 @@ namespace UltraCanvas {
     int UltraCanvasSegmentedControl::CalculateSegmentContentWidth(IRenderContext* ctx, SegmentData& segment) {
         int width = style.paddingHorizontal * 2;
 
+        // The icon above its caption: as wide as the wider of the two.
+        const bool stacked = style.iconAbove && segment.HasIcon() && segment.HasText();
+
         // Add icon width
-        if (segment.HasIcon()) {
+        if (segment.HasIcon() && !stacked) {
             width += style.iconSize;
             if (segment.HasText()) {
                 width += style.iconSpacing;
@@ -124,7 +127,7 @@ namespace UltraCanvas {
             // (which would shorten it to what fitted then).
             if (textLayout->GetExplicitWidth() >= 0) textLayout->SetExplicitWidth(-1);
             Size2Di textSize = textLayout->GetLayoutSize();
-            width += textSize.width;
+            width += stacked ? std::max(textSize.width, style.iconSize) : textSize.width;
         }
 
         const Size2Dd badge = BadgeSize(ctx, segment);
@@ -190,7 +193,10 @@ namespace UltraCanvas {
             if (segment.HasIcon()) segH = std::max(segH, (float)style.iconSize);
             if (segment.HasText()) {
                 if (ITextLayout* tl = GetOrCreateTextLayout(rc, segment)) {
-                    segH = std::max(segH, (float)tl->GetLayoutSize().height);
+                    const float textH = (float)tl->GetLayoutSize().height;
+                    // The icon above the caption: one over the other.
+                    if (style.iconAbove && segment.HasIcon()) segH = (float)(style.iconSize + style.iconSpacing) + textH;
+                    else segH = std::max(segH, textH);
                 }
             }
             maxContentH = std::max(maxContentH, segH);
@@ -443,6 +449,29 @@ namespace UltraCanvas {
                 x += textW;
             }
             DrawBadge(ctx, segment, x + gap, rect.y + rect.height / 2.0, textColor, isSelected && segment.enabled);
+            return;
+        }
+
+        // The icon above its caption (iconAbove): the two as one group in the
+        // middle of the segment, each centred across it; the caption
+        // shortened when the segment is narrower than it.
+        if (style.iconAbove && segment.HasIcon() && segment.HasText()) {
+            ITextLayout* text = GetOrCreateTextLayout(ctx, segment);
+            if (text->GetExplicitWidth() >= 0) text->SetExplicitWidth(-1);
+            const Size2Di natural = text->GetLayoutSize();
+            const int room = std::max(0, rect.width - 2 * style.paddingHorizontal);
+            const int textW = std::min(natural.width, room);
+            if (natural.width > room) text->SetExplicitWidth(room);
+            const double groupH = style.iconSize + style.iconSpacing + natural.height;
+            const double top = std::round(rect.y + (rect.height - groupH) / 2.0);
+            const Rect2Dd iconRect(std::round(rect.x + (rect.width - style.iconSize) / 2.0), top,
+                                   style.iconSize, style.iconSize);
+            if (style.iconAsMask) ctx->DrawMask(textColor, segment.iconPath, iconRect, ImageFitMode::Contain);
+            else ctx->DrawImage(segment.iconPath, iconRect, ImageFitMode::Contain);
+            text->ChangeAttribute(TextAttributeFactory::CreateForeground(textColor));
+            if (text->GetExplicitHeight() != natural.height) text->SetExplicitHeight(natural.height);
+            ctx->DrawTextLayout(*text, Point2Dd(std::round(rect.x + (rect.width - textW) / 2.0),
+                                                top + style.iconSize + style.iconSpacing));
             return;
         }
 

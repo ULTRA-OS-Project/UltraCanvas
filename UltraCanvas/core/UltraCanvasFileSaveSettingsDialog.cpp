@@ -10,11 +10,13 @@
 // The dialog is drawn at the caller's type size when one is given (a
 // settings window's), its rows and columns scaled to it, and is as wide as
 // its captions and controls need.
+// Version: 1.5.0 - every text in the reader's language: the settings' captions, help and choices
+//                  (kept in English with the formats), the Size row, the tooltips and the title
 // Version: 1.4.0 - one type size for everything in it: the theme's body size unless the
 //                  caller gives one (the Save dialog gives its own), the size fields and
 //                  lists included
 // Version: 1.3.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -185,7 +187,7 @@ namespace UltraCanvas {
         chosen->keep = size.keepProportions;
 
         DialogConfig config;
-        config.title = format.name + " settings";
+        config.title = TrF("{0} settings", format.name);
         // No text above the controls: the title names the format, and what a
         // setting does is its tooltip.
         // Information builds the message column the form goes into (Custom
@@ -208,14 +210,18 @@ namespace UltraCanvas {
         // As wide as the captions and controls need, and no wider: a fixed
         // width left a band of empty room right of the controls. The footer
         // widens the window further when its buttons need it.
-        float captionWidth = offerSize ? m.TextWidth("Size:") : 0.0f;
+        // A setting's caption, help and choices are kept in English (the
+        // formats are described once, and a plugin's in its own words) and
+        // shown in the reader's language here; one the catalogue lacks - a
+        // proper name such as LZW, a plugin's own text - shows as written.
+        float captionWidth = offerSize ? m.TextWidth(Tr("Size:")) : 0.0f;
         float controlColumn = static_cast<float>(m.controlWidth);
         if (offerSize) controlColumn = std::max(controlColumn, m.CheckboxWidth(Tr("Keep proportions")));
         for (const FileSaveSettingSpec& spec : format.settings) {
             if (spec.kind == FileSaveSettingKind::Toggle)
-                controlColumn = std::max(controlColumn, m.CheckboxWidth(spec.label));
+                controlColumn = std::max(controlColumn, m.CheckboxWidth(Tr(spec.label)));
             else
-                captionWidth = std::max(captionWidth, m.TextWidth(spec.label + ":"));
+                captionWidth = std::max(captionWidth, m.TextWidth(Tr(spec.label) + ":"));
         }
         config.width = static_cast<int>(std::ceil(2.0f * defaultLook.padding + captionWidth +
                                                   m.columnGap + controlColumn));
@@ -257,10 +263,10 @@ namespace UltraCanvas {
                                           1, kMaxSide, chosen->width, 1);
             auto height = CreateIntSpinner("SaveSizeHeight", 0, 0, m.spinnerWidth, m.rowHeight,
                                            1, kMaxSide, chosen->height, 1);
-            width->SetTooltip(drawing ? "Width in pixels: the drawing is drawn sharp at any"
-                                      : "Width in pixels");
-            height->SetTooltip(drawing ? "Height in pixels: the drawing is drawn sharp at any"
-                                       : "Height in pixels");
+            width->SetTooltip(drawing ? Tr("Width in pixels: the drawing is drawn sharp at any")
+                                      : Tr("Width in pixels"));
+            height->SetTooltip(drawing ? Tr("Height in pixels: the drawing is drawn sharp at any")
+                                       : Tr("Height in pixels"));
             width->layoutItem.SetFlexShrink(0);
             height->layoutItem.SetFlexShrink(0);
             // The numbers at the dialog's size, as the captions are.
@@ -282,15 +288,15 @@ namespace UltraCanvas {
             cell->AddChild(times);
             cell->AddChild(height);
             cell->AddChild(unit);
-            auto caption = AddFormRow(form, "SaveSize", "Size:", cell);
+            auto caption = AddFormRow(form, "SaveSize", Tr("Size:"), cell);
             if (caption) caption->SetFontSize(fontSize);
 
             auto keep = UltraCanvasCheckbox::CreateCheckbox("SaveSizeKeepProportions", 0, 0, -1, m.rowHeight,
                                                             Tr("Keep proportions"), chosen->keep);
             keep->SetFontSize(fontSize);
             keep->layoutItem.SetJustifySelf(CSSLayout::JustifySelf::Start);
-            keep->SetTooltip(drawing ? "Change one side and the other follows, as the drawing is shaped"
-                                     : "Change one side and the other follows, as the picture is shaped");
+            keep->SetTooltip(drawing ? Tr("Change one side and the other follows, as the drawing is shaped")
+                                     : Tr("Change one side and the other follows, as the picture is shaped"));
             auto keepCaption = AddFormRow(form, "SaveSizeKeep", "", keep);
             if (keepCaption) keepCaption->SetFontSize(fontSize);
 
@@ -350,11 +356,11 @@ namespace UltraCanvas {
                 case FileSaveSettingKind::Toggle: {
                     // The checkbox is its own caption; it lines up with the
                     // other controls rather than with the captions.
-                    auto box = UltraCanvasCheckbox::CreateCheckbox(id, 0, 0, -1, m.rowHeight, spec.label,
+                    auto box = UltraCanvasCheckbox::CreateCheckbox(id, 0, 0, -1, m.rowHeight, Tr(spec.label),
                                                                    values->GetBool(key));
                     box->SetFontSize(fontSize);
                     box->layoutItem.SetJustifySelf(CSSLayout::JustifySelf::Start);
-                    if (!spec.help.empty()) box->SetTooltip(spec.help);
+                    if (!spec.help.empty()) box->SetTooltip(Tr(spec.help));
                     box->onStateChanged = [values, key](CheckedState, CheckedState now) {
                         values->SetBool(key, now == CheckedState::Checked);
                     };
@@ -380,7 +386,7 @@ namespace UltraCanvas {
                     slider->SetStep(1.0f);
                     slider->SetValue(static_cast<float>(values->GetInt(key, spec.minimum)));
                     slider->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-                    if (!spec.help.empty()) slider->SetTooltip(spec.help);
+                    if (!spec.help.empty()) slider->SetTooltip(Tr(spec.help));
                     auto number = std::make_shared<UltraCanvasLabel>(id + "-value", 0, 0, m.valueWidth, 24,
                             std::to_string(values->GetInt(key, spec.minimum)));
                     number->SetFontSize(fontSize);
@@ -401,7 +407,7 @@ namespace UltraCanvas {
                     });
                     cell->AddChild(slider);
                     cell->AddChild(number);
-                    auto caption = AddFormRow(form, id, spec.label + ":", cell);
+                    auto caption = AddFormRow(form, id, Tr(spec.label) + ":", cell);
                     if (caption) caption->SetFontSize(fontSize);
                     break;
                 }
@@ -414,9 +420,9 @@ namespace UltraCanvas {
                         look.fontSize = fontSize;
                         list->SetStyle(look);
                     }
-                    for (const FileSaveChoice& choice : spec.choices) list->AddItem(choice.label, choice.value);
+                    for (const FileSaveChoice& choice : spec.choices) list->AddItem(Tr(choice.label), choice.value);
                     list->SetSelectedIndex(ChoiceIndex(spec, values->Get(key)), false);
-                    if (!spec.help.empty()) list->SetTooltip(spec.help);
+                    if (!spec.help.empty()) list->SetTooltip(Tr(spec.help));
                     const std::vector<FileSaveChoice> choices = spec.choices;
                     list->onSelectionChanged = [values, key, choices](int index, const DropdownItem&) {
                         if (index >= 0 && index < static_cast<int>(choices.size()))
@@ -427,7 +433,7 @@ namespace UltraCanvas {
                     refreshers->push_back([values, key, raw, copy]() {
                         raw->SetSelectedIndex(ChoiceIndex(copy, values->Get(key)), false);
                     });
-                    auto caption = AddFormRow(form, id, spec.label + ":", list);
+                    auto caption = AddFormRow(form, id, Tr(spec.label) + ":", list);
                     if (caption) caption->SetFontSize(fontSize);
                     break;
                 }
@@ -440,10 +446,11 @@ namespace UltraCanvas {
         auto defaults = std::make_shared<UltraCanvasButton>("SaveSettingsDefaults", 0, 0, 90, 28);
         defaults->SetText(Tr("Defaults"));
         defaults->SetFontSize(fontSize);
-        defaults->SetTooltip(offerSize ? "Put every setting back to " + format.name +
-                                         "'s default, and the size back to the " +
-                                         (drawing ? "drawing's" : "picture's")
-                                       : "Put every setting back to " + format.name + "'s default");
+        defaults->SetTooltip(!offerSize ? TrF("Put every setting back to {0}'s default", format.name)
+                             : drawing  ? TrF("Put every setting back to {0}'s default, and the size back to the drawing's",
+                                              format.name)
+                                        : TrF("Put every setting back to {0}'s default, and the size back to the picture's",
+                                              format.name));
         // As wide as its label, as the OK and Cancel beside it are: at a
         // fixed 90 a longer translation ("Standardwerte") filled it edge to
         // edge.

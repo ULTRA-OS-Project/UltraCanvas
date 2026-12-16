@@ -12,6 +12,8 @@
 // Version: 4.9.0 - GetAccessiblePartsInterface / GetAccessibleTableInterface: what an element draws itself
 // Version: 4.8.0 - WarnIfIdentifierReadsAsText, for the one-string constructors: one string is an
 //                  element's identifier, on every element
+// Version: 4.7.1 - whether a new element follows the theme is kept in the library, not in a
+//                  header's inline function: on Windows the program had a copy of its own
 // Version: 4.7.0 - SetFollowThemeByDefault: whether a new element follows the theme (the policy sets it);
 //                  ApplyThemeIfFollowing for a constructor's tail; StyleSetByHand: a style set by hand stops the following
 // Version: 4.6.0 - SetFollowTheme / ApplyTheme / OnThemeChanged: an element that follows the current UltraCanvasTheme
@@ -21,7 +23,7 @@
 // Version: 4.3.0 - accessible name/description overrides, toggle state, range value, value text and default action
 // Version: 4.2.0 - ArrangeOwnBox: take a box without laying the children out
 // Version: 4.1.0 - SetBorderRadius: rounded corners without a border
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -775,10 +777,13 @@ namespace UltraCanvas {
         }
 
     private:
-        static bool& FollowThemeDefault() {
-            static bool follow = false;
-            return follow;
-        }
+        // Kept in the library (UltraCanvasUIElement.cpp), not in this header:
+        // a static inside an inline function is one per module on Windows,
+        // so the program's own copy stayed false while the application had
+        // set the library's - every element whose constructor is compiled
+        // into the program (a header's: the segmented control, ...) ignored
+        // the theme and kept its light default under a dark look.
+        static bool& FollowThemeDefault();
         void ApplyCurrentTheme(const UltraCanvasTheme& theme) {
             const bool was = applyingTheme;
             applyingTheme = true;

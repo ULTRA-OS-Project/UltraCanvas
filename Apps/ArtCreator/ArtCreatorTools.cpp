@@ -3,6 +3,16 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.12.1 - the line gallery's own logic moved to ArtCreatorLineGallery.h (header-only, tested)
+// Version: 1.12.0 - options shown as what they do: the line's arrowheads, profile, brush and dashes (a new
+//                  option) as rendered samples in their lists, a bevel's profile and a colour run
+//                  likewise; a choice of a few as a switch of icons, a yes-or-no as an icon that
+//                  stays pressed
+// Version: 1.11.0 - cropping as the Selector's middle handles: a click on the selected picture steps
+//                  Scale, Crop, Rotate, the handles switch (three icons) stands in both tools'
+//                  options, and the Crop tool's handles are crop marks, not squares
+// Version: 1.10.0 - the tools' options are cells of the option bar (ArtOptionBar), two rows of them,
+//                  not rows of a card: every ArtOptionWidgets helper makes either
 // Version: 1.9.1 - the Speech Bubble's Tail option adds Swept and Flush (the flush tail's first tip
 //                 straight down from the body's left side; no bend grip)
 // Version: 1.9.0 - option dropdowns, checkboxes and length fields in the labels' 11 pt (SetFontSize, kept
@@ -38,7 +48,7 @@
 // Version: 1.2.2 - the arrow keys nudge by one icon pixel in icon mode
 // Version: 1.2.1 - the Shape Editor button reads "Line / curve", not "Line ⇄ curve"
 // Version: 1.2.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorTools.h"
@@ -54,17 +64,126 @@
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasStrokePreview.h"
+#include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasVectorRaster.h"
+#include "UltraCanvasRasterLayer.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "DataFormats/UltraCanvasVectorFractal.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 
 namespace UltraCanvas {
 
 using namespace VectorStorage;
 using namespace VectorEdit;
+
+// ===========================================================================
+// THE OPTION BAR
+// ===========================================================================
+
+ArtOptionBar::ArtOptionBar(const std::string& id)
+    : UltraCanvasContainer(id, 0, 0, 0, kHeight) {   // as wide as what is in it
+    layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+}
+
+void ArtOptionBar::BeforeAdding() {
+    if (dividerDue && added > 0) {
+        // A hairline between two groups, a little shorter than the rows.
+        auto line = std::make_shared<UltraCanvasContainer>(GetIdentifier() + "-div" + std::to_string(added), 0, 0, 1, kHeight - 8);
+        line->SetBackgroundColor(ArtLook(Color(196, 198, 204, 255)));
+        line->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        AddChild(line);
+    }
+    dividerDue = false;
+    ++added;
+}
+
+void ArtOptionBar::AddCell(const std::shared_ptr<UltraCanvasUIElement>& cell) {
+    if (!cell) return;
+    if (!column || inColumn >= 2) {
+        BeforeAdding();
+        column = std::make_shared<UltraCanvasContainer>(GetIdentifier() + "-col" + std::to_string(columns++), 0, 0, 0, kHeight);
+        // Both cells as wide as the wider: their captions take up the
+        // difference, so the controls of a column end on one line.
+        column->layout.SetFlexColumn().SetFlexGap(kRowGap)
+                      .SetFlexJustifyContent(CSSLayout::JustifyContent::Center)
+                      .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        column->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        AddChild(column);
+        inColumn = 0;
+    }
+    column->AddChild(cell);
+    ++inColumn;
+}
+
+void ArtOptionBar::AddTall(const std::shared_ptr<UltraCanvasUIElement>& element) {
+    if (!element) return;
+    column = nullptr;
+    BeforeAdding();
+    element->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    AddChild(element);
+}
+
+void ArtOptionBar::Reset() {
+    ClearChildren();
+    column = nullptr;
+    inColumn = 0;
+    columns = 0;
+    added = 0;
+    dividerDue = false;
+    InvalidateLayout();
+}
+
+ArtOptionStrip::ArtOptionStrip(const std::string& id, float height)
+    : UltraCanvasContainer(id, 0, 0, 0, height) {
+    layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    // What the bar leaves, whatever the groups would take: they scroll.
+    layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    CSSLayout::BoxConstraints limits;
+    limits.minWidth = CSSLayout::Dimension::Px(0);
+    boxConstraints = limits;
+}
+
+int ArtOptionStrip::Hidden(bool right) const {
+    const int position = horizontalScrollbar->GetScrollPosition();
+    return right ? std::max(0, horizontalScrollbar->GetMaxScrollPosition() - position) : position;
+}
+
+void ArtOptionStrip::Step(int direction) {
+    const int page = std::max(80, static_cast<int>(GetWidth() * 0.7f));
+    if (ScrollByHorizontal(direction < 0 ? -page : page)) RequestRedraw();
+}
+
+void ArtOptionStrip::ScrollToStart() {
+    if (ScrollToHorizontal(0)) RequestRedraw();
+}
+
+bool ArtOptionStrip::OnEvent(const UCEvent& event) {
+    // The wheel over the strip - where no field took it for its own value -
+    // moves the groups along.
+    if ((event.type == UCEventType::MouseWheel || event.type == UCEventType::MouseWheelHorizontal) &&
+        Contains(event.pointer) && event.wheelDelta != 0 && (Hidden(false) > 0 || Hidden(true) > 0)) {
+        const bool back = event.type == UCEventType::MouseWheel ? event.wheelDelta > 0 : event.wheelDelta < 0;
+        if (ScrollByHorizontal(back ? -60 : 60)) RequestRedraw();
+        return true;
+    }
+    return UltraCanvasContainer::OnEvent(event);
+}
+
+void ArtOptionStrip::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
+    UltraCanvasContainer::Render(ctx, dirtyRect);
+    // After the layout the paint ran on: what is hidden at either end now.
+    const int left = Hidden(false), right = Hidden(true);
+    if (left != lastLeft || right != lastRight) {
+        lastLeft = left;
+        lastRight = right;
+        if (onEndsChanged) onEndsChanged();
+    }
+}
 
 // ===========================================================================
 // OPTION WIDGET HELPERS
@@ -77,12 +196,64 @@ namespace {
     constexpr float kButtonH = 26.0f;
     constexpr float kIconButton = 28.0f;   // a 24 px icon and 2 px around it
     constexpr float kLabelW = 70.0f;
+    // In the option bar: a row's height, and the fields' widths
+    constexpr float kCellH = ArtOptionBar::kRowHeight;
+    constexpr float kCellIconButton = 22.0f;   // a 16 px icon and 3 px either side
+    constexpr float kCellSlider = 84.0f;
+    constexpr float kCellDropdown = 116.0f;
+    constexpr float kCellField = 84.0f;
+
+    // The option bar `panel` is, or null for a card.
+    ArtOptionBar* BarOf(UltraCanvasContainer& panel) { return dynamic_cast<ArtOptionBar*>(&panel); }
 
     std::shared_ptr<UltraCanvasContainer> MakeRow(const std::string& id, float height = kRowH) {
         auto row = std::make_shared<UltraCanvasContainer>(id, 0, 0, 0, height);
         row->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
         row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         return row;
+    }
+
+    // A row of a card, or a cell of the option bar: a caption and what it
+    // captions side by side, as wide as they are.
+    std::shared_ptr<UltraCanvasContainer> MakeRowFor(UltraCanvasContainer& panel, const std::string& id, float height = kRowH) {
+        if (!BarOf(panel)) return MakeRow(id, height);
+        auto cell = std::make_shared<UltraCanvasContainer>(id, 0, 0, 0, kCellH);
+        cell->layout.SetFlexRow().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        cell->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        return cell;
+    }
+
+    // The caption of a row: a fixed column in a card, so the fields of
+    // several rows line up; in a cell as wide as its text, taking what the
+    // column's wider cell leaves.
+    std::shared_ptr<UltraCanvasLabel> MakeCaption(UltraCanvasContainer& panel, const std::string& id,
+                                                  const std::string& text, float cardWidth = kLabelW) {
+        if (!BarOf(panel)) {
+            auto lbl = CreateLabel(id, 0, 0, cardWidth, kRowH, text);
+            lbl->SetFontSize(11);
+            lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            return lbl;
+        }
+        auto lbl = CreateLabel(id, text);
+        lbl->SetFontSize(11);
+        lbl->layoutItem.SetFlexGrow(1).SetFlexShrink(0);
+        return lbl;
+    }
+
+    // Into a card as its next row, into the option bar as its next cell.
+    void Place(UltraCanvasContainer& panel, const std::shared_ptr<UltraCanvasUIElement>& made) {
+        if (ArtOptionBar* bar = BarOf(panel)) bar->AddCell(made);
+        else panel.AddChild(made);
+    }
+
+    // The 16 px drawing of an icon: the file of its name under 16/ beside
+    // it, or nothing when there is none.
+    std::string SmallIcon(const std::string& iconPath) {
+        const size_t slash = iconPath.find_last_of("/\\");
+        if (slash == std::string::npos) return {};
+        const std::string menuSized = iconPath.substr(0, slash + 1) + "16/" + iconPath.substr(slash + 1);
+        std::error_code ec;
+        return std::filesystem::exists(PathFromUtf8(menuSized), ec) ? menuSized : std::string();
     }
 }
 
@@ -96,18 +267,17 @@ std::string FormatValue(float v, bool integer) {
 void AddSliderRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
                   float minVal, float maxVal, float value, float step, bool integer,
                   const std::function<void(float)>& onChange, float labelWidth) {
-    auto row = MakeRow(id + "-row");
-    auto lbl = CreateLabel(id + "-label", 0, 0, labelWidth > 0 ? labelWidth : kLabelW, kRowH, label);
-    lbl->SetFontSize(11);
-    lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    row->AddChild(lbl);
-    auto slider = CreateHorizontalSlider(id + "-slider", 0, 0, 100, kRowH, minVal, maxVal);
+    const bool inBar = BarOf(panel) != nullptr;
+    auto row = MakeRowFor(panel, id + "-row");
+    row->AddChild(MakeCaption(panel, id + "-label", label, labelWidth > 0 ? labelWidth : kLabelW));
+    auto slider = CreateHorizontalSlider(id + "-slider", 0, 0, inBar ? kCellSlider : 100, inBar ? kCellH : kRowH, minVal, maxVal);
     slider->SetStep(step);
     slider->SetValue(value);
     slider->SetValueDisplay(SliderValueDisplay::NoDisplay);
-    slider->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    if (inBar) slider->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    else slider->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(slider);
-    auto val = CreateLabel(id + "-value", 0, 0, 40, kRowH, FormatValue(value, integer));
+    auto val = CreateLabel(id + "-value", 0, 0, inBar ? 38 : 40, inBar ? kCellH : kRowH, FormatValue(value, integer));
     val->SetFontSize(11);
     val->SetAlignment(TextAlignment::Right);
     val->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -118,43 +288,55 @@ void AddSliderRow(UltraCanvasContainer& panel, const std::string& id, const std:
         valPtr->SetText(FormatValue(v, integer));
         if (onChange) onChange(integer ? std::round(v) : v);
     };
-    panel.AddChild(row);
+    Place(panel, row);
 }
 
 void AddCheckbox(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
                  bool checked, const std::function<void(bool)>& onChange) {
-    auto cb = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 0, kRowH, label);
+    const bool inBar = BarOf(panel) != nullptr;
+    auto cb = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 0, inBar ? kCellH : kRowH, label);
     cb->SetFontSize(11.0f);    // the labels' size
     cb->SetChecked(checked);
     cb->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     cb->onStateChanged = [onChange](CheckedState, CheckedState n) {
         if (onChange) onChange(n == CheckedState::Checked);
     };
-    panel.AddChild(cb);
+    Place(panel, cb);
 }
 
 void AddDropdown(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
                  const std::vector<std::string>& items, int selected,
                  const std::function<void(int)>& onChange) {
-    auto row = MakeRow(id + "-row");
-    auto lbl = CreateLabel(id + "-label", 0, 0, kLabelW, kRowH, label);
-    lbl->SetFontSize(11);
-    lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    row->AddChild(lbl);
-    auto dd = CreateDropdown(id + "-dropdown", 0, 0, 120, kRowH);
+    const bool inBar = BarOf(panel) != nullptr;
+    auto row = MakeRowFor(panel, id + "-row");
+    row->AddChild(MakeCaption(panel, id + "-label", label));
+    auto dd = CreateDropdown(id + "-dropdown", 0, 0, inBar ? kCellDropdown : 120, inBar ? kCellH : kRowH);
     dd->SetFontSize(11.0f);    // the labels' size
     for (const auto& it : items) dd->AddItem(it);
     dd->SetSelectedIndex(std::clamp(selected, 0, static_cast<int>(items.size()) - 1), false);
     dd->onSelectionChanged = [onChange](int index, const DropdownItem&) { if (onChange) onChange(index); };
-    dd->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    if (inBar) dd->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    else dd->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(dd);
-    panel.AddChild(row);
+    Place(panel, row);
 }
 
 void AddCaption(UltraCanvasContainer& panel, const std::string& id, const std::string& text) {
     // A section heading inside a card: the card caption's grey, so the
     // controls under it are what reads first, and a little air above it
     // when it starts a new section rather than the card.
+    if (ArtOptionBar* bar = BarOf(panel)) {
+        // In the option bar a caption is a cell of words: a hint, or the
+        // name of what the cells beside it set.
+        auto cell = MakeRowFor(panel, id + "-cell");
+        auto lbl = CreateLabel(id, text);
+        lbl->SetFontSize(11);
+        lbl->SetTextColor(ArtLook(Colors::SectionCardCaption));
+        lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        cell->AddChild(lbl);
+        bar->AddCell(cell);
+        return;
+    }
     auto lbl = CreateLabel(id, 0, 0, 0, 18, text);
     lbl->SetFontSize(11);
     lbl->SetFontWeight(FontWeight::Bold);
@@ -166,25 +348,70 @@ void AddCaption(UltraCanvasContainer& panel, const std::string& id, const std::s
 
 void AddButtonRow(UltraCanvasContainer& panel, const std::string& id,
                   const std::vector<std::pair<std::string, std::function<void()>>>& buttons) {
-    auto row = MakeRow(id + "-row", kButtonH);
+    const bool inBar = BarOf(panel) != nullptr;
+    auto row = MakeRowFor(panel, id + "-row", kButtonH);
     int i = 0;
     for (const auto& b : buttons) {
-        auto btn = std::make_shared<UltraCanvasButton>(id + "-" + std::to_string(i++), 0, 0, 0, kButtonH, b.first);
+        auto btn = std::make_shared<UltraCanvasButton>(id + "-" + std::to_string(i++), 0, 0, 0, inBar ? kCellH : kButtonH, b.first);
         ButtonStyle st = btn->GetStyle();
         st.fontSize = 11.0f;
         st.cornerRadius = 5.0f;
         btn->SetStyle(st);
+        if (inBar) btn->SetPadding(1, 8);
         btn->onClick = b.second;
         // From a zero basis, so the row's buttons are equally wide whatever
-        // their captions, not each its text's width plus a share.
-        btn->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        // their captions, not each its text's width plus a share. In the
+        // option bar each is as wide as its caption.
+        if (inBar) btn->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        else btn->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
         row->AddChild(btn);
     }
-    panel.AddChild(row);
+    Place(panel, row);
 }
 
 std::vector<std::shared_ptr<UltraCanvasButton>> AddIconBar(UltraCanvasContainer& panel, const std::string& id,
                                                            const std::vector<IconAction>& items) {
+    if (ArtOptionBar* optionBar = BarOf(panel)) {
+        // A cell of flat buttons a row high, each round the 16 px drawing
+        // of its icon; a hairline where the card's bar has a divider.
+        auto cell = MakeRowFor(panel, id);
+        cell->layout.SetFlexGap(2);
+        std::vector<std::shared_ptr<UltraCanvasButton>> buttons;
+        const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+        int i = 0;
+        for (const auto& item : items) {
+            if (item.icon.empty()) {
+                auto line = std::make_shared<UltraCanvasContainer>(id + "-sep" + std::to_string(i++), 0, 0, 1, kCellH - 8);
+                line->SetBackgroundColor(ArtLook(Color(196, 198, 204, 255)));
+                line->SetMargin(0, 3, 0, 3);
+                line->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+                cell->AddChild(line);
+                continue;
+            }
+            auto b = std::make_shared<UltraCanvasButton>(id + "-" + std::to_string(i++), 0, 0, kCellIconButton, kCellH, "");
+            const std::string menuSized = SmallIcon(item.icon);
+            b->SetIcon(menuSized.empty() ? item.icon : menuSized);
+            b->SetIconSize(menuSized.empty() ? 18 : 16, menuSized.empty() ? 18 : 16);
+            b->SetTooltip(item.tooltip);
+            b->SetPadding(2);
+            b->onClick = item.action;
+            b->SetAcceptsFocus(false);   // the canvas keeps the keys
+            b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            ButtonStyle flat = b->GetStyle();
+            flat.normalColor = Colors::Transparent;
+            flat.borderWidth = 0;
+            flat.cornerRadius = 5.0f;
+            flat.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
+            flat.pressedColor = look.dark ? Color(255, 255, 255, 40) : Color(0, 0, 0, 30);
+            b->SetStyle(flat);
+            b->SetUseIconAsMask(look.dark);
+            if (look.dark) b->SetIconMaskColor(look.roles.ink);
+            cell->AddChild(b);
+            buttons.push_back(b);
+        }
+        optionBar->AddCell(cell);
+        return buttons;
+    }
     auto bar = std::make_shared<UltraCanvasToolbar>(id, 0, 0, 0, kIconButton);
     ToolbarAppearance app = bar->GetAppearance();
     app.showIconLabels = false;
@@ -235,6 +462,15 @@ std::vector<std::shared_ptr<UltraCanvasButton>> AddIconBar(UltraCanvasContainer&
 
 std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, const std::string& id,
                                                  const std::string& title) {
+    if (ArtOptionBar* bar = BarOf(panel)) {
+        // A bar of its own inside the bar, a hairline before it and one
+        // before whatever follows; its buttons and fields say what it is.
+        bar->EndGroup();
+        auto section = std::make_shared<ArtOptionBar>(id);
+        bar->AddTall(section);
+        bar->EndGroup();
+        return section;
+    }
     auto box = CreateGroupBox(id, 0, 0, 0, 0, title);
     GroupBoxVisualStyle st = GroupBoxVisualStyle::SectionCard();
     // Small, regular-weight grey: the caption names the section, the
@@ -290,13 +526,11 @@ double LineWidthStep(double widthPt) {
 void AddLineWidthRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
                      float widthPt, double zoom, const Color& colour,
                      const std::function<void(float, bool)>& onChange) {
-    auto row = MakeRow(id + "-row");
-    auto lbl = CreateLabel(id + "-label", 0, 0, kLabelW, kRowH, label);
-    lbl->SetFontSize(11);
-    lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    row->AddChild(lbl);
+    const bool inBar = BarOf(panel) != nullptr;
+    auto row = MakeRowFor(panel, id + "-row");
+    row->AddChild(MakeCaption(panel, id + "-label", label));
 
-    auto field = CreateSpinner(id + "-field", 0, 0, 80, kRowH);
+    auto field = CreateSpinner(id + "-field", 0, 0, inBar ? kCellField : 80, inBar ? kCellH : kRowH);
     field->SetDecimals(2);
     field->SetSnapToStep(false);
     field->SetRange(kMinLineWidth, kMaxLineWidth);
@@ -307,10 +541,11 @@ void AddLineWidthRow(UltraCanvasContainer& panel, const std::string& id, const s
     field->SetButtonThickness(14.0f);
     field->SetFontSize(11.0f);
     field->SetTooltip(Tr("Line width in points, from a 0.25 pt hairline"));
-    field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    if (inBar) field->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    else field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(field);
 
-    auto preview = CreateStrokePreview(id + "-preview", 54, kRowH - 2);
+    auto preview = CreateStrokePreview(id + "-preview", inBar ? 40 : 54, (inBar ? kCellH : kRowH) - 2);
     preview->SetStrokeWidth(static_cast<float>(field->GetValue() * zoom));
     preview->SetStrokeColor(colour);
     preview->SetTooltip(Tr("The line as wide as it shows at this zoom"));
@@ -338,7 +573,7 @@ void AddLineWidthRow(UltraCanvasContainer& panel, const std::string& id, const s
     auto& rows = LineWidthState().rows;
     rows.erase(std::remove_if(rows.begin(), rows.end(), [](const LineWidthRow& r) { return r.field.expired(); }), rows.end());
     rows.push_back({field, preview});
-    panel.AddChild(row);
+    Place(panel, row);
 }
 
 void RefreshLineWidthRows(float widthPt, double zoom, const Color& colour) {
@@ -361,13 +596,11 @@ void AddLengthRow(UltraCanvasContainer& panel, const std::string& id, const std:
                   double valuePt, double minPt, double perUnit, const std::string& symbol,
                   const std::string& tooltip, const std::function<void(double, bool)>& onChange) {
     if (perUnit <= 0) perUnit = 1.0;
-    auto row = MakeRow(id + "-row");
-    auto lbl = CreateLabel(id + "-label", 0, 0, kLabelW, kRowH, label);
-    lbl->SetFontSize(11);
-    lbl->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    row->AddChild(lbl);
+    const bool inBar = BarOf(panel) != nullptr;
+    auto row = MakeRowFor(panel, id + "-row");
+    row->AddChild(MakeCaption(panel, id + "-label", label));
 
-    auto field = CreateSpinner(id + "-field", 0, 0, 90, kRowH);
+    auto field = CreateSpinner(id + "-field", 0, 0, inBar ? kCellField + 6 : 90, inBar ? kCellH : kRowH);
     field->SetDecimals(perUnit >= 20 ? 2 : 1);
     field->SetSnapToStep(false);
     field->SetRange(minPt / perUnit, 100000 / perUnit);
@@ -378,7 +611,8 @@ void AddLengthRow(UltraCanvasContainer& panel, const std::string& id, const std:
     field->SetButtonThickness(14.0f);
     field->SetFontSize(11.0f);
     if (!tooltip.empty()) field->SetTooltip(tooltip);
-    field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    if (inBar) field->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    else field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(field);
 
     // A held arrow's steps are one undo step; the run ends when it is let go.
@@ -392,18 +626,19 @@ void AddLengthRow(UltraCanvasContainer& panel, const std::string& id, const std:
         if (step) run->open = true;
     };
     field->onStepsFinished = [run](double) { run->open = false; };
-    panel.AddChild(row);
+    Place(panel, row);
 }
 
 std::shared_ptr<UltraCanvasSegmentedControl> AddSwitch(UltraCanvasContainer& panel, const std::string& id,
                                                        const std::vector<std::string>& items, int selected,
                                                        const std::function<void(int)>& onChange,
                                                        const std::vector<std::string>& icons) {
-    auto sw = CreateSegmentedControl(id, 0, 0, 0, kButtonH);
+    const bool inBar = BarOf(panel) != nullptr;
+    auto sw = CreateSegmentedControl(id, 0, 0, 0, inBar ? kCellH : kButtonH);
     SegmentedControlStyle st = sw->GetStyle();
     st.fontSize = 11.0f;
     st.cornerRadius = 5.0f;
-    st.paddingVertical = 3;
+    st.paddingVertical = inBar ? 2 : 3;
     st.iconAsMask = true;
     st.iconSpacing = 5;
     sw->SetStyle(st);
@@ -415,8 +650,113 @@ std::shared_ptr<UltraCanvasSegmentedControl> AddSwitch(UltraCanvasContainer& pan
     sw->SetSelectedIndex(std::clamp(selected, 0, static_cast<int>(items.size()) - 1));
     sw->onSegmentSelected = [onChange](int index) { if (onChange) onChange(index); };
     sw->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    panel.AddChild(sw);
+    Place(panel, sw);
     return sw;
+}
+
+std::shared_ptr<UltraCanvasDropdown> AddPictureDropdown(UltraCanvasContainer& panel, const std::string& id,
+                                                        const std::string& label, const std::vector<std::string>& names,
+                                                        const std::vector<std::shared_ptr<UCImage>>& pictures, int selected,
+                                                        const std::function<void(int)>& onChange,
+                                                        float pictureWidth, bool asMask, bool showNames) {
+    const bool inBar = BarOf(panel) != nullptr;
+    auto row = MakeRowFor(panel, id + "-row");
+    row->AddChild(MakeCaption(panel, id + "-label", label));
+    // The picture, the arrow beside it and a little air; with the names,
+    // room for the longest of a short list too.
+    const float width = pictureWidth + (showNames ? 108.0f : 30.0f);
+    auto dd = CreateDropdown(id + "-dropdown", 0, 0, width, inBar ? kCellH : kRowH);
+    dd->SetFontSize(11.0f);    // the labels' size
+    DropdownStyle st = dd->GetStyle();
+    st.iconWidth = pictureWidth;
+    st.iconSize = ArtOptionPreviews::kHeight;
+    st.iconsAsMask = asMask;
+    st.buttonShowsText = showNames;
+    st.listShowsText = showNames;
+    st.paddingLeft = 5.0f;
+    dd->SetStyle(st);
+    // The style above is the shape; the colours stay the look's.
+    if (UltraCanvasUIElement::FollowThemeByDefault()) dd->SetFollowTheme(true);
+    for (size_t i = 0; i < names.size(); ++i) {
+        DropdownItem item(names[i]);
+        if (i < pictures.size()) item.picture = pictures[i];
+        // The name to the pointer, where the row does not read it out.
+        if (!showNames) item.tooltip = names[i];
+        dd->AddItem(item);
+    }
+    if (selected >= 0) dd->SetSelectedIndex(std::min(selected, static_cast<int>(names.size()) - 1), false);
+    dd->SetTooltip(label);
+    dd->onSelectionChanged = [onChange](int index, const DropdownItem&) { if (onChange) onChange(index); };
+    if (inBar) dd->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    else dd->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    row->AddChild(dd);
+    Place(panel, row);
+    return dd;
+}
+
+std::shared_ptr<UltraCanvasSegmentedControl> AddIconSwitch(UltraCanvasContainer& panel, const std::string& id,
+                                                           const std::string& label, const std::vector<std::string>& icons,
+                                                           const std::vector<std::string>& names, int selected,
+                                                           const std::function<void(int)>& onChange) {
+    const bool inBar = BarOf(panel) != nullptr;
+    auto row = MakeRowFor(panel, id + "-row");
+    if (!label.empty()) row->AddChild(MakeCaption(panel, id + "-label", label));
+    // A segment a square and a little: 26 px each, whatever the look's font.
+    const float width = 26.0f * static_cast<float>(icons.size()) + 2.0f;
+    auto sw = CreateSegmentedControl(id, 0, 0, width, inBar ? kCellH : kButtonH);
+    SegmentedControlStyle st = sw->GetStyle();
+    st.fontSize = 11.0f;
+    st.cornerRadius = 5.0f;
+    st.paddingVertical = inBar ? 2 : 3;
+    st.iconAsMask = true;
+    sw->SetStyle(st);
+    sw->SetWidthMode(SegmentWidthMode::Equal);
+    for (size_t i = 0; i < icons.size(); ++i) {
+        sw->AddSegment("", icons[i]);
+        if (i < names.size()) sw->SetSegmentTooltip(static_cast<int>(i), names[i]);
+    }
+    sw->SetSelectedIndex(std::clamp(selected, 0, static_cast<int>(icons.size()) - 1));
+    sw->onSegmentSelected = [onChange](int index) { if (onChange) onChange(index); };
+    sw->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->AddChild(sw);
+    Place(panel, row);
+    return sw;
+}
+
+std::vector<std::shared_ptr<UltraCanvasButton>> AddIconToggles(UltraCanvasContainer& panel, const std::string& id,
+                                                               const std::string& label, const std::vector<IconToggle>& toggles) {
+    const bool inBar = BarOf(panel) != nullptr;
+    auto row = MakeRowFor(panel, id + "-row");
+    row->layout.SetFlexGap(3);
+    if (!label.empty()) row->AddChild(MakeCaption(panel, id + "-label", label));
+    const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+    std::vector<std::shared_ptr<UltraCanvasButton>> buttons;
+    int i = 0;
+    for (const auto& t : toggles) {
+        auto b = std::make_shared<UltraCanvasButton>(id + "-" + std::to_string(i++), 0, 0, 26, inBar ? kCellH : kButtonH, "");
+        b->SetIcon(t.icon);
+        b->SetIconSize(16, 16);
+        b->SetTooltip(t.tooltip);
+        b->SetPadding(2);
+        b->SetCanToggled(true);
+        b->SetPressed(t.on);
+        b->SetAcceptsFocus(false);   // the canvas keeps the keys
+        b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        // On is the accent, as a wash: as the tool in use in the palette.
+        ButtonStyle st = b->GetStyle();
+        st.cornerRadius = 5.0f;
+        st.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
+        st.pressedColor = look.roles.accent.WithAlpha(look.dark ? 110 : 70);
+        b->SetStyle(st);
+        b->SetUseIconAsMask(true);
+        b->SetIconMaskColor(look.roles.ink);
+        const auto changed = t.onChange;
+        b->onToggle = [changed](bool on) { if (changed) changed(on); };
+        row->AddChild(b);
+        buttons.push_back(b);
+    }
+    Place(panel, row);
+    return buttons;
 }
 
 } // namespace ArtOptionWidgets
@@ -512,94 +852,180 @@ const std::vector<std::string>& BrushNames() {
     static const std::vector<std::string> names = { Tr("None"), Tr("Dots"), Tr("Dashes"), Tr("Hearts") };
     return names;
 }
-
-std::vector<WidthSample> Profile(int index) {
-    switch (index) {
-        case 1: return {{0.0f, 1.0f}, {1.0f, 0.0f}};
-        case 2: return {{0.0f, 0.0f}, {1.0f, 1.0f}};
-        case 3: return {{0.0f, 0.0f}, {0.5f, 1.0f}, {1.0f, 0.0f}};
-        case 4: return {{0.0f, 0.35f}, {0.5f, 1.0f}, {1.0f, 0.35f}};
-        default: return {};
-    }
+const std::vector<std::string>& DashNames() {
+    static const std::vector<std::string> names = { Tr("Solid"), Tr("Dotted"), Tr("Dashed"), Tr("Dash-dot"), Tr("Long dashes") };
+    return names;
 }
 
-std::optional<BrushData> Brush(int index) {
-    if (index <= 0) return std::nullopt;
-    BrushData b;
-    b.Stamp = std::make_shared<VectorGroup>();
-    b.Stamp->Id = "brush-stamp";
-    switch (index) {
-        case 1: {   // dots
-            auto dot = std::make_shared<VectorCircle>();
-            dot->Center = Point2Dd(0, 0);
-            dot->Radius = 5;
-            dot->Style.Fill = Color(0, 0, 0, 255);
-            b.Stamp->AddChild(dot);
-            b.Spacing = 1.6f;
-            break;
-        }
-        case 2: {   // dashes
-            auto dash = std::make_shared<VectorRect>();
-            dash->Bounds = Rect2Dd(0, 0, 14, 5);
-            dash->RadiusX = dash->RadiusY = 2.5f;
-            dash->Style.Fill = Color(0, 0, 0, 255);
-            b.Stamp->AddChild(dash);
-            b.Spacing = 1.5f;
-            break;
-        }
-        default: {  // hearts
-            auto heart = std::make_shared<VectorPath>();
-            heart->MoveTo(0, 6);
-            heart->CurveTo(-8, -2, -8, -10, -3, -10);
-            heart->CurveTo(-1, -10, 0, -8, 0, -7);
-            heart->CurveTo(0, -8, 1, -10, 3, -10);
-            heart->CurveTo(8, -10, 8, -2, 0, 6);
-            heart->ClosePath();
-            heart->Style.Fill = Color(0, 0, 0, 255);
-            b.Stamp->AddChild(heart);
-            b.Spacing = 1.3f;
-            break;
-        }
-    }
-    return b;
+// The gallery itself - the profiles, the brushes, the dash patterns, and a
+// style into a stroke and back - is ArtCreatorLineGallery.h, where the test
+// reaches it. Here are the names its lists show and the tool options' side
+// of it.
+LineStyle StyleOf(const ArtToolOptions& o) {
+    LineStyle style;
+    style.startArrow = o.lineStartArrow;
+    style.endArrow = o.lineEndArrow;
+    style.arrowScale = o.lineArrowScale;
+    style.profile = o.lineProfile;
+    style.brush = o.lineBrush;
+    style.dash = o.lineDash;
+    return style;
 }
 
 void ApplyToStroke(StrokeData& stroke, const ArtToolOptions& o) {
-    stroke.StartArrow.Kind = static_cast<ArrowheadKind>(std::clamp(o.lineStartArrow, 0, ArrowheadKindCount - 1));
-    stroke.StartArrow.Scale = o.lineArrowScale;
-    stroke.EndArrow.Kind = static_cast<ArrowheadKind>(std::clamp(o.lineEndArrow, 0, ArrowheadKindCount - 1));
-    stroke.EndArrow.Scale = o.lineArrowScale;
-    stroke.WidthProfile = Profile(o.lineProfile);
-    stroke.Brush = Brush(o.lineBrush);
-    // The brush stamps take the line's colour.
-    if (stroke.Brush && stroke.Brush->Stamp) {
-        if (auto* c = std::get_if<Color>(&stroke.Fill))
-            for (auto& child : stroke.Brush->Stamp->Children) if (child) child->Style.Fill = *c;
-    }
+    Apply(stroke, StyleOf(o));
 }
 
 void ReadFromStroke(const StrokeData& stroke, ArtToolOptions& o) {
-    o.lineStartArrow = static_cast<int>(stroke.StartArrow.Kind);
-    o.lineEndArrow = static_cast<int>(stroke.EndArrow.Kind);
-    o.lineArrowScale = stroke.StartArrow.IsSet() ? stroke.StartArrow.Scale : stroke.EndArrow.IsSet() ? stroke.EndArrow.Scale : o.lineArrowScale;
-    o.lineProfile = 0;
-    for (int i = 1; i <= 4; ++i) {
-        const auto p = Profile(i);
-        if (p.size() != stroke.WidthProfile.size()) continue;
-        bool same = true;
-        for (size_t k = 0; k < p.size(); ++k)
-            if (std::fabs(p[k].T - stroke.WidthProfile[k].T) > 1e-4f || std::fabs(p[k].Factor - stroke.WidthProfile[k].Factor) > 1e-4f) same = false;
-        if (same) { o.lineProfile = i; break; }
-    }
-    o.lineBrush = 0;
-    if (stroke.HasBrush() && stroke.Brush->Stamp && !stroke.Brush->Stamp->Children.empty()) {
-        const auto& first = stroke.Brush->Stamp->Children.front();
-        o.lineBrush = first->Type == VectorElementType::Circle ? 1
-                    : first->Type == VectorElementType::Rectangle || first->Type == VectorElementType::RoundedRectangle ? 2 : 3;
-    }
+    LineStyle style = StyleOf(o);   // the arrow scale stays where the stroke has no arrowhead
+    Read(stroke, style);
+    o.lineStartArrow = style.startArrow;
+    o.lineEndArrow = style.endArrow;
+    o.lineArrowScale = style.arrowScale;
+    o.lineProfile = style.profile;
+    o.lineBrush = style.brush;
+    o.lineDash = style.dash;
 }
 
 } // namespace ArtLineGallery
+
+// ===========================================================================
+// OPTIONS AS PICTURES
+// ===========================================================================
+
+namespace ArtOptionPreviews {
+
+namespace {
+    // The drawing at two pixels a unit - a sharp picture on a screen of
+    // either density - as an image.
+    std::shared_ptr<UCImage> Rendered(const VectorDocument& doc) {
+        VectorRasterOptions options;
+        options.width = static_cast<int>(std::lround(doc.Size.width * 2));
+        options.height = static_cast<int>(std::lround(doc.Size.height * 2));
+        std::string error;
+        auto layer = RasterizeVectorDocument(doc, options, error);
+        if (!layer || layer->GetWidth() <= 0 || layer->GetHeight() <= 0) return nullptr;
+        return UCImage::FromRgba(layer->Row(0), layer->GetWidth(), layer->GetHeight());
+    }
+
+    std::shared_ptr<VectorDocument> Sheet(float width) {
+        auto doc = std::make_shared<VectorDocument>();
+        doc->Size = Size2Dd{width, kHeight};
+        doc->ViewBox = Rect2Dd(0, 0, width, kHeight);
+        doc->AddLayer("Layer 1");
+        return doc;
+    }
+
+    // A line across the sample's box, black, `width` wide, as the options
+    // make it; `left` and `right` are where it starts and ends, so an
+    // arrowhead has the room it needs at its end.
+    std::shared_ptr<UCImage> Line(const ArtToolOptions& o, float width, double left, double right) {
+        auto doc = Sheet(kLineWidth);
+        auto line = std::make_shared<VectorPath>();
+        line->MoveTo(left, kHeight / 2);
+        line->LineTo(right, kHeight / 2);
+        StrokeData stroke;
+        stroke.Fill = Color(0, 0, 0, 255);
+        stroke.Width = width;
+        stroke.LineCap = StrokeLineCap::Round;
+        stroke.LineJoin = StrokeLineJoin::Round;
+        ArtLineGallery::ApplyToStroke(stroke, o);
+        line->Style.Stroke = stroke;
+        doc->Layers.front()->AddChild(line);
+        return Rendered(*doc);
+    }
+
+    template <typename Make>
+    std::vector<std::shared_ptr<UCImage>> Each(size_t count, Make make) {
+        std::vector<std::shared_ptr<UCImage>> pictures;
+        pictures.reserve(count);
+        for (size_t i = 0; i < count; ++i) pictures.push_back(make(static_cast<int>(i)));
+        return pictures;
+    }
+}
+
+std::vector<std::shared_ptr<UCImage>> Arrowheads(bool atStart) {
+    auto make = [](bool start) {
+        return Each(ArtLineGallery::ArrowheadNames().size(), [start](int kind) {
+            ArtToolOptions o;
+            (start ? o.lineStartArrow : o.lineEndArrow) = kind;
+            o.lineArrowScale = 1.6f;   // large enough to tell one head from the next
+            // The head at the end it belongs to, the line's other end plain.
+            return Line(o, 2.0f, start ? 16.0 : 4.0, start ? kLineWidth - 4.0 : kLineWidth - 16.0);
+        });
+    };
+    static const auto starts = make(true);
+    static const auto ends = make(false);
+    return atStart ? starts : ends;
+}
+
+std::vector<std::shared_ptr<UCImage>> Profiles() {
+    static const auto pictures = Each(ArtLineGallery::ProfileNames().size(), [](int profile) {
+        ArtToolOptions o;
+        o.lineProfile = profile;
+        return Line(o, 9.0f, 6.0, kLineWidth - 6.0);   // wide enough to show where it thins
+    });
+    return pictures;
+}
+
+std::vector<std::shared_ptr<UCImage>> Brushes() {
+    static const auto pictures = Each(ArtLineGallery::BrushNames().size(), [](int brush) {
+        ArtToolOptions o;
+        o.lineBrush = brush;
+        return Line(o, brush == 0 ? 2.0f : 7.0f, 6.0, kLineWidth - 6.0);
+    });
+    return pictures;
+}
+
+std::vector<std::shared_ptr<UCImage>> Dashes() {
+    static const auto pictures = Each(ArtLineGallery::DashNames().size(), [](int dash) {
+        ArtToolOptions o;
+        o.lineDash = dash;
+        return Line(o, 2.5f, 4.0, kLineWidth - 4.0);
+    });
+    return pictures;
+}
+
+std::vector<std::shared_ptr<UCImage>> Bevels() {
+    static const auto pictures = Each(ArtToolHelpers::BevelKindNames().size(), [](int kind) {
+        auto doc = Sheet(kTileWidth);
+        auto slab = std::make_shared<VectorRect>();
+        slab->Bounds = Rect2Dd(1, 1, kTileWidth - 2, kHeight - 2);
+        slab->Style.Fill = Color(150, 160, 178, 255);
+        BevelEffect bevel;
+        bevel.Kind = static_cast<BevelKind>(kind);
+        bevel.Indent = 5.0f;
+        bevel.Contrast = 0.7f;
+        slab->Effects.Bevel = bevel;
+        doc->Layers.front()->AddChild(slab);
+        return Rendered(*doc);
+    });
+    return pictures;
+}
+
+std::vector<std::shared_ptr<UCImage>> ColourBlends() {
+    static const auto pictures = Each(ArtToolHelpers::ColourBlendNames().size(), [](int kind) {
+        // A blend of two bars, as the Blend tool makes one: the steps
+        // between are the run of colours.
+        auto doc = Sheet(kTileWidth);
+        auto bar = [](double x, const Color& colour) {
+            auto r = std::make_shared<VectorRect>();
+            r->Bounds = Rect2Dd(x, 2, 4, kHeight - 4);
+            r->Style.Fill = colour;
+            return r;
+        };
+        auto blend = std::make_shared<VectorBlend>();
+        blend->Steps = 5;
+        blend->ColourEffect = static_cast<ColourBlendKind>(kind);
+        blend->AddChild(bar(1, Color(226, 60, 48, 255)));
+        blend->AddChild(bar(kTileWidth - 5, Color(40, 92, 222, 255)));
+        doc->Layers.front()->AddChild(blend);
+        return Rendered(*doc);
+    });
+    return pictures;
+}
+
+} // namespace ArtOptionPreviews
 
 void ArtApplyBitmapFill(VectorElement& element, const ArtPicture& picture) {
     if (!picture.Valid()) return;
@@ -667,6 +1093,69 @@ namespace {
         std::vector<ElementPtr> fresh;
         for (const auto& id : ids) if (auto e = doc->FindElementById(id)) fresh.push_back(e);
         ctx.selection->Set(fresh);
+    }
+
+    // The 16 px drawing of an option's choice: media/icons/artcreator/16/
+    // opt-<name>.svg.
+    std::string OptionIcon(const ArtToolContext& ctx, const std::string& name) {
+        const std::string file = "16/opt-" + name + ".svg";
+        return ctx.iconPath ? ctx.iconPath(file) : file;
+    }
+    std::vector<std::string> OptionIcons(const ArtToolContext& ctx, std::initializer_list<const char*> names) {
+        std::vector<std::string> paths;
+        for (const char* name : names) paths.push_back(OptionIcon(ctx, name));
+        return paths;
+    }
+
+    // Whether the selection is what the Crop tool crops: one picture, or one
+    // cropped picture (CropTool, below).
+    bool SelectionCanBeCropped(ArtToolContext& ctx);
+
+    // What the handles round the selection do: Scale and Rotate are the
+    // Selector's two sets of handles, Crop - of a picture, the part of it
+    // that shows made smaller without scaling it - is the Crop tool's. The
+    // one switch stands in the options of both tools, so cropping reads as a
+    // third way of the Selector's and either of the others is one click
+    // back; a click on the selected object steps through the same three
+    // (Scale, Crop for a picture, Rotate). `lit` is the segment for the tool
+    // and handles in use.
+    enum HandlesSwitchSegment { kHandlesScale = 0, kHandlesCrop = 1, kHandlesRotate = 2 };
+
+    // From the Crop tool to the Selector with these handles showing. The
+    // Selector always starts on its Scale handles, so Rotate is set once it
+    // is the tool, and its options built again to show it.
+    void BackToSelector(ArtToolContext& ctx, VectorHandleMode handles) {
+        if (!ctx.selectTool) return;
+        ctx.selectTool(ArtToolId::Selector);
+        if (handles == VectorHandleMode::Scale) return;
+        ctx.canvas->SetHandleMode(handles);
+        if (ctx.refreshOptions) ctx.refreshOptions();
+    }
+    std::shared_ptr<UltraCanvasSegmentedControl> AddHandlesSwitch(ArtToolContext& ctx, UltraCanvasContainer& section,
+                                                                 const std::string& id, int lit) {
+        using namespace ArtOptionWidgets;
+        const auto icon = [&ctx](const char* file) {
+            return ctx.iconPath ? ctx.iconPath((std::string("16/") + file).c_str()) : std::string(file);
+        };
+        const bool cropping = lit == kHandlesCrop;
+        // Three icons and no words, so the switch is no wider than the two it
+        // had; each says what it is as the pointer rests on it. Rotate's edge
+        // handles skew: the tooltip says so, the icon only names the corners'.
+        auto handles = AddSwitch(section, id, { "", "", "" }, lit,
+            [&ctx, cropping](int i) {
+                if (i == kHandlesCrop) {
+                    if (!cropping && ctx.selectTool && SelectionCanBeCropped(ctx)) ctx.selectTool(ArtToolId::Crop);
+                    return;
+                }
+                const VectorHandleMode handles = i == kHandlesRotate ? VectorHandleMode::Rotate : VectorHandleMode::Scale;
+                if (cropping) BackToSelector(ctx, handles);
+                else ctx.canvas->SetHandleMode(handles);
+            },
+            { icon("scale.svg"), icon("crop.svg"), icon("rotate.svg") });
+        handles->SetSegmentTooltip(kHandlesScale, Tr("Scale: the handles resize the selection"));
+        handles->SetSegmentTooltip(kHandlesCrop, Tr("Crop: the handles set the part of a picture that shows"));
+        handles->SetSegmentTooltip(kHandlesRotate, Tr("Rotate: the handles turn and shear the selection"));
+        return handles;
     }
 
 // ===========================================================================
@@ -747,6 +1236,14 @@ public:
             else {
                 ctx.history->CancelEdit();
                 if (toggleModePending) {
+                    // The next handles: scale, crop (a picture's), rotate,
+                    // and round again. Cropping is the Crop tool's, whose
+                    // click on the picture goes on to Rotate.
+                    toggleModePending = false;
+                    if (canvas->GetHandleMode() == VectorHandleMode::Scale && SelectionCanBeCropped(ctx) && ctx.selectTool) {
+                        ctx.selectTool(ArtToolId::Crop);
+                        return;
+                    }
                     canvas->SetHandleMode(canvas->GetHandleMode() == VectorHandleMode::Scale
                                           ? VectorHandleMode::Rotate : VectorHandleMode::Scale);
                     SyncModeSwitch(ctx);
@@ -833,25 +1330,23 @@ public:
 
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         const auto icon = [&ctx](const char* file) { return ctx.iconPath ? ctx.iconPath(file) : std::string(file); };
-        const auto menuIcon = [&icon](const char* file) { return icon((std::string("16/") + file).c_str()); };
         // Which handles a click on the selection shows; a second click on it
         // switches them too, and the switch follows (SyncModeSwitch).
         auto handles = AddSection(panel, "ac-sel-handles", Tr("Handles"));
-        // Rotate mode's edge handles skew; the switch only names the corners'.
-        modeSwitch = AddSwitch(*handles, "ac-sel-mode", { Tr("Scale"), Tr("Rotate") },
-                               ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? 1 : 0,
-                               [&ctx](int i) { ctx.canvas->SetHandleMode(i == 1 ? VectorHandleMode::Rotate : VectorHandleMode::Scale); },
-                               { menuIcon("scale.svg"), menuIcon("rotate.svg") });
+        // Crop is for a picture: greyed for anything else (UpdateButtons).
+        modeSwitch = AddHandlesSwitch(ctx, *handles, "ac-sel-mode",
+                                      ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? kHandlesRotate : kHandlesScale);
         // How Rotate shows its handle: a ring of degrees round the centre,
         // or a stem from it to just beyond the frame. Kept in the settings.
-        AddCaption(*handles, "ac-sel-rothandle-cap", Tr("Rotation handle"));
-        AddSwitch(*handles, "ac-sel-rothandle", { Tr("Dial"), Tr("Stem") },
+        auto handleStyle = AddSwitch(*handles, "ac-sel-rothandle", { Tr("Dial"), Tr("Stem") },
                   ctx.canvas->GetRotationHandleStyle() == VectorRotationHandleStyle::Stem ? 1 : 0,
                   [&ctx](int i) {
                       const auto style = i == 1 ? VectorRotationHandleStyle::Stem : VectorRotationHandleStyle::Dial;
                       if (ctx.setRotationHandleStyle) ctx.setRotationHandleStyle(style);
                       else ctx.canvas->SetRotationHandleStyle(style);
                   });
+        handleStyle->SetTooltip(Tr("Rotation handle: a dial of degrees round the centre, or a stem to a knob beyond the frame"));
+        // The order in the stack above, the spacing below it.
         auto arrange = AddSection(panel, "ac-sel-arrange", Tr("Arrange"));
         arrangeButtons = AddIconBar(*arrange, "ac-sel-z", {
             { icon("to-front.svg"), Tr("Bring to front"), [&ctx]() { Reorder(ctx, ZOrderMove::ToFront, Tr("Bring to Front")); } },
@@ -859,15 +1354,19 @@ public:
             { icon("backward.svg"), Tr("Send backward"), [&ctx]() { Reorder(ctx, ZOrderMove::Backward, Tr("Send Backward")); } },
             { icon("to-back.svg"), Tr("Send to back"), [&ctx]() { Reorder(ctx, ZOrderMove::ToBack, Tr("Send to Back")); } },
         });
+        distributeButtons = AddIconBar(*arrange, "ac-sel-di", {
+            { icon("distribute-h.svg"), Tr("Horizontal centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalCenters); } },
+            { icon("distribute-v.svg"), Tr("Vertical centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalCenters); } },
+            { "", "", nullptr },
+            { icon("space-h.svg"), Tr("Equal horizontal gaps"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalGaps); } },
+            { icon("space-v.svg"), Tr("Equal vertical gaps"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalGaps); } },
+        });
+        // Across in the upper row, down in the lower.
         auto alignBox = AddSection(panel, "ac-sel-align", Tr("Align"));
         auto align = AddIconBar(*alignBox, "ac-sel-al", {
             { icon("align-left.svg"), Tr("Align left edges"), [&ctx]() { Align(ctx, AlignMode::Left); } },
             { icon("align-hcentre.svg"), Tr("Align horizontal centres"), [&ctx]() { Align(ctx, AlignMode::HorizontalCenter); } },
             { icon("align-right.svg"), Tr("Align right edges"), [&ctx]() { Align(ctx, AlignMode::Right); } },
-            { "", "", nullptr },
-            { icon("align-top.svg"), Tr("Align top edges"), [&ctx]() { Align(ctx, AlignMode::Top); } },
-            { icon("align-vcentre.svg"), Tr("Align vertical centres"), [&ctx]() { Align(ctx, AlignMode::VerticalCenter); } },
-            { icon("align-bottom.svg"), Tr("Align bottom edges"), [&ctx]() { Align(ctx, AlignMode::Bottom); } },
             { "", "", nullptr },
             { icon("align-page.svg"), Tr("Centre on page"), [&ctx]() { CentreOnPage(ctx); } },
         });
@@ -875,14 +1374,12 @@ public:
         pageButton = align.back();
         align.pop_back();
         alignButtons = align;
-        auto distribute = AddSection(panel, "ac-sel-distribute", Tr("Distribute"));
-        distributeButtons = AddIconBar(*distribute, "ac-sel-di", {
-            { icon("distribute-h.svg"), Tr("Horizontal centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalCenters); } },
-            { icon("distribute-v.svg"), Tr("Vertical centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalCenters); } },
-            { "", "", nullptr },
-            { icon("space-h.svg"), Tr("Equal horizontal gaps"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalGaps); } },
-            { icon("space-v.svg"), Tr("Equal vertical gaps"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalGaps); } },
+        const auto down = AddIconBar(*alignBox, "ac-sel-alv", {
+            { icon("align-top.svg"), Tr("Align top edges"), [&ctx]() { Align(ctx, AlignMode::Top); } },
+            { icon("align-vcentre.svg"), Tr("Align vertical centres"), [&ctx]() { Align(ctx, AlignMode::VerticalCenter); } },
+            { icon("align-bottom.svg"), Tr("Align bottom edges"), [&ctx]() { Align(ctx, AlignMode::Bottom); } },
         });
+        alignButtons.insert(alignButtons.end(), down.begin(), down.end());
         UpdateButtons(ctx);
     }
 
@@ -900,10 +1397,15 @@ private:
         enable({ pageButton }, n >= 1);
         enable(alignButtons, n >= 2);
         enable(distributeButtons, n >= 3);
+        // Crop: with one picture selected.
+        if (modeSwitch) {
+            const bool picture = SelectionCanBeCropped(ctx);
+            if (modeSwitch->IsSegmentEnabled(kHandlesCrop) != picture) modeSwitch->SetSegmentEnabled(kHandlesCrop, picture);
+        }
     }
 
     void SyncModeSwitch(ArtToolContext& ctx) {
-        const int index = ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? 1 : 0;
+        const int index = ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? kHandlesRotate : kHandlesScale;
         if (modeSwitch && modeSwitch->GetSelectedIndex() != index) modeSwitch->SetSelectedIndex(index);
     }
 
@@ -1243,7 +1745,7 @@ public:
     }
 
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
-        AddCaption(panel, "ac-se-cap", Tr("Selected nodes"));
+        // The selected nodes in the first group, the whole path in the second.
         AddButtonRow(panel, "ac-se-type", {
             {Tr("Corner"), [this, &ctx]() { SetType(ctx, BezierNodeType::Corner); }},
             {Tr("Smooth"), [this, &ctx]() { SetType(ctx, BezierNodeType::Smooth); }},
@@ -1253,9 +1755,11 @@ public:
             {Tr("Delete node"), [this, &ctx]() { DeleteSelectedNodes(ctx); }},
             {Tr("Line / curve"), [this, &ctx]() { ToggleSegmentCurve(ctx); }},   // the UI font has no "⇄"
         });
-        AddCaption(panel, "ac-se-cap2", Tr("Path"));
-        AddButtonRow(panel, "ac-se-path", {
+        auto whole = AddSection(panel, "ac-se-pathbox", Tr("Path"));
+        AddButtonRow(*whole, "ac-se-path", {
             {Tr("Close / open"), [this, &ctx]() { ToggleClosed(ctx); }},
+        });
+        AddButtonRow(*whole, "ac-se-path2", {
             {Tr("Reverse"), [this, &ctx]() { if (!path) return; Begin(ctx, Tr("Reverse")); for (auto& s : bezier.subpaths) s.Reverse(); Store(); End(ctx); }},
         });
     }
@@ -1445,8 +1949,10 @@ public:
 
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddCheckbox(panel, "ac-pen-fill", Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
-        AddCheckbox(panel, "ac-pen-stroke", Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
+        AddIconToggles(panel, "ac-pen-paint", "", {
+            { OptionIcon(ctx, "fill"), Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; } },
+            { OptionIcon(ctx, "line"), Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; } },
+        });
         AddLineWidthRow(panel, "ac-pen-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
                         ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
     }
@@ -1507,7 +2013,9 @@ public:
         AddSliderRow(panel, "ac-fh-smooth", Tr("Smoothing"), 0, 12, o.freehandSmoothing, 0.5f, false, [&o](float v) { o.freehandSmoothing = v; });
         AddLineWidthRow(panel, "ac-fh-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
                         ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
-        AddCheckbox(panel, "ac-fh-fill", Tr("Fill a closed stroke"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
+        AddIconToggles(panel, "ac-fh-paint", "", {
+            { OptionIcon(ctx, "fill"), Tr("Fill a closed stroke"), o.shapeFill, [&o](bool v) { o.shapeFill = v; } },
+        });
     }
 private:
     std::vector<Point2Dd> points;
@@ -1573,8 +2081,10 @@ public:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddCheckbox(panel, "ac-shape-fill", Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; });
-        AddCheckbox(panel, "ac-shape-stroke", Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; });
+        AddIconToggles(panel, "ac-shape-paint", "", {
+            { OptionIcon(ctx, "fill"), Tr("Fill with the fill colour"), o.shapeFill, [&o](bool v) { o.shapeFill = v; } },
+            { OptionIcon(ctx, "line"), Tr("Line with the line colour"), o.shapeStroke, [&o](bool v) { o.shapeStroke = v; } },
+        });
         AddLineWidthRow(panel, "ac-shape-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
                         ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
         ExtraOptions(ctx, panel);
@@ -1707,10 +2217,16 @@ protected:
     void CornerOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) {
         ArtToolOptions& o = *ctx.options;
         auto section = AddSection(panel, "ac-corners", Tr("Rounded corners"));
-        auto row = std::make_shared<UltraCanvasContainer>("ac-corners-row", 0, 0, 0, 28);
+        // In the option bar the switch stands beside a cell of the caption
+        // and the field; in a card the three are one row.
+        auto* bar = dynamic_cast<ArtOptionBar*>(section.get());
+        auto row = std::make_shared<UltraCanvasContainer>("ac-corners-row", 0, 0, 0, bar ? ArtOptionBar::kRowHeight : 28);
         row->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        section->AddChild(row);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        if (!bar) {
+            row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+            section->AddChild(row);
+        }
 
         auto toggle = std::make_shared<UltraCanvasButton>("ac-corners-round", 0, 0, 28, 28, "");
         if (ctx.iconPath) toggle->SetIcon(ctx.iconPath("round-corners.svg"));
@@ -1726,7 +2242,8 @@ protected:
         toggle->SetUseIconAsMask(look.dark);
         if (look.dark) toggle->SetIconMaskColor(look.roles.ink);
         toggle->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        row->AddChild(toggle);
+        if (bar) bar->AddTall(toggle);
+        else row->AddChild(toggle);
 
         // Sizeless: as wide as its text in any language.
         auto caption = CreateLabel("ac-corners-label", Tr("Corner radius"));
@@ -1738,7 +2255,7 @@ protected:
         std::string symbol = "pt";
         if (ctx.lengthUnit) ctx.lengthUnit(perUnit, symbol);
         if (perUnit <= 0) perUnit = 1.0;
-        auto field = CreateSpinner("ac-corners-radius", 0, 0, 90, 24);
+        auto field = CreateSpinner("ac-corners-radius", 0, 0, 90, bar ? ArtOptionBar::kRowHeight : 24);
         field->SetDecimals(perUnit >= 20 ? 2 : 1);
         field->SetSnapToStep(false);
         field->SetRange(0, 100000 / perUnit);
@@ -1750,8 +2267,10 @@ protected:
         field->SetFontSize(11.0f);
         field->SetTooltip(Tr("How round the corners are: the radius of each rounded corner"));
         field->SetDisabled(!o.roundCorners);
-        field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        if (bar) field->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        else field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         row->AddChild(field);
+        if (bar) bar->AddCell(row);
 
         auto* fieldPtr = field.get();
         toggle->onToggle = [this, &ctx, &o, fieldPtr](bool on) {
@@ -2013,7 +2532,7 @@ protected:
         ArtToolOptions& o = *ctx.options;
         // Polygon: a regular n-gon (8 corners is an octagon). Star: n points,
         // every other corner pulled in to the inner radius.
-        AddDropdown(panel, "ac-qs-kind", Tr("Shape"), {Tr("Polygon"), Tr("Star")}, o.quickShapeStar ? 1 : 0,
+        AddIconSwitch(panel, "ac-qs-kind", Tr("Shape"), OptionIcons(ctx, {"polygon", "star"}), {Tr("Polygon"), Tr("Star")}, o.quickShapeStar ? 1 : 0,
                     [&o](int i) { o.quickShapeStar = i == 1; });
         AddSliderRow(panel, "ac-qs-sides", Tr("Corners"), 3, 24, static_cast<float>(o.quickShapeSides), 1, true, [&o](float v) { o.quickShapeSides = static_cast<int>(v); });
         AddSliderRow(panel, "ac-qs-inner", Tr("Depth"), 0.1f, 0.95f, o.quickShapeInner, 0.05f, false, [&o](float v) { o.quickShapeInner = v; });
@@ -2242,12 +2761,12 @@ public:
                          o.spiralTurns = v;
                          ApplyToSelection(ctx, [v](ArtShapes::SpiralSpec& s) { s.turns = v; });
                      });
-        AddDropdown(panel, "ac-spiral-spacing", Tr("Spacing"), {Tr("Even"), Tr("Widening")}, o.spiralWidening ? 1 : 0,
+        AddIconSwitch(panel, "ac-spiral-spacing", Tr("Spacing"), OptionIcons(ctx, {"spiral-even", "spiral-widening"}), {Tr("Even"), Tr("Widening")}, o.spiralWidening ? 1 : 0,
                     [this, &ctx, &o](int i) {
                         o.spiralWidening = i == 1;
                         ApplyToSelection(ctx, [i](ArtShapes::SpiralSpec& s) { s.widening = i == 1; });
                     });
-        AddDropdown(panel, "ac-spiral-way", Tr("Direction"), {Tr("Clockwise"), Tr("Anticlockwise")}, o.spiralClockwise ? 0 : 1,
+        AddIconSwitch(panel, "ac-spiral-way", Tr("Direction"), OptionIcons(ctx, {"turn-cw", "turn-ccw"}), {Tr("Clockwise"), Tr("Anticlockwise")}, o.spiralClockwise ? 0 : 1,
                     [this, &ctx, &o](int i) {
                         o.spiralClockwise = i == 0;
                         ApplyToSelection(ctx, [i](ArtShapes::SpiralSpec& s) { s.clockwise = i == 0; });
@@ -2306,7 +2825,7 @@ public:
         ArtToolOptions& o = *ctx.options;
         AddLineWidthRow(panel, "ac-wave-width", Tr("Line width"), o.strokeWidth, ctx.canvas ? ctx.canvas->GetZoom() : 1.0,
                         ctx.lineColor ? ctx.lineColor() : Colors::Black, [&o](float v, bool) { o.strokeWidth = v; });
-        AddDropdown(panel, "ac-wave-form", Tr("Form"), {Tr("Sine"), Tr("Triangle"), Tr("Square"), Tr("Sawtooth")},
+        AddIconSwitch(panel, "ac-wave-form", Tr("Form"), OptionIcons(ctx, {"wave-sine", "wave-triangle", "wave-square", "wave-saw"}), {Tr("Sine"), Tr("Triangle"), Tr("Square"), Tr("Sawtooth")},
                     std::clamp(o.waveForm, 0, ArtShapes::WaveFormCount - 1),
                     [this, &ctx, &o](int i) {
                         o.waveForm = i;
@@ -2324,15 +2843,17 @@ public:
         // The height rising and falling along the wave, down to the lowest
         // (in % of the full height) and back over the oscillation's length.
         auto section = AddSection(panel, "ac-wave-osc", Tr("Oscillation"));
-        AddCheckbox(*section, "ac-wave-oscillate", Tr("Oscillating height"), o.waveOscillate,
-                    [this, &ctx, &o](bool on) {
-                        o.waveOscillate = on;
-                        const double oscillation = o.waveOscillation, lowest = on ? o.waveMinHeight : 1.0;
-                        ApplyToSelection(ctx, [oscillation, lowest](ArtShapes::WaveSpec& w) {
-                            w.oscillation = oscillation;
-                            w.minHeight = lowest;
-                        });
-                    });
+        AddIconToggles(*section, "ac-wave-oscillate", "", {
+            { OptionIcon(ctx, "wave-oscillate"), Tr("Oscillating height"), o.waveOscillate,
+              [this, &ctx, &o](bool on) {
+                  o.waveOscillate = on;
+                  const double oscillation = o.waveOscillation, lowest = on ? o.waveMinHeight : 1.0;
+                  ApplyToSelection(ctx, [oscillation, lowest](ArtShapes::WaveSpec& w) {
+                      w.oscillation = oscillation;
+                      w.minHeight = lowest;
+                  });
+              } },
+        });
         AddLengthRow(*section, "ac-wave-osc-length", Tr("Length"), o.waveOscillation, 1.0, perUnit, symbol,
                      Tr("How long one rise and fall of the height is"),
                      [this, &ctx, &o](double pt, bool merge) {
@@ -2492,12 +3013,12 @@ protected:
 
     void ExtraOptions(ArtToolContext& ctx, UltraCanvasContainer& panel) override {
         ArtToolOptions& o = *ctx.options;
-        AddDropdown(panel, "ac-bubble-body", Tr("Body"), {Tr("Rounded"), Tr("Oval"), Tr("Cloud")}, o.bubbleBody,
+        AddIconSwitch(panel, "ac-bubble-body", Tr("Body"), OptionIcons(ctx, {"bubble-rounded", "bubble-oval", "bubble-cloud"}), {Tr("Rounded"), Tr("Oval"), Tr("Cloud")}, o.bubbleBody,
                     [this, &ctx, &o](int i) {
                         o.bubbleBody = i;
                         ApplyToSelection(ctx, [i](ArtShapes::BubbleSpec& b) { b.body = BodyKind(i); });
                     });
-        AddDropdown(panel, "ac-bubble-tail-kind", Tr("Tail"),
+        AddIconSwitch(panel, "ac-bubble-tail-kind", Tr("Tail"), OptionIcons(ctx, {"tail-straight", "tail-curved", "tail-dots", "tail-swept", "tail-flush"}),
                     {Tr("Straight"), Tr("Curved"), Tr("Thought dots"), Tr("Swept"), Tr("Flush")},
                     o.bubbleTail, [this, &ctx, &o](int i) {
                         o.bubbleTail = i;
@@ -2656,9 +3177,13 @@ public:
                 ReselectByIds(ctx, {drag->pressId});
             }
         }
+        // A click on the picture, nothing dragged: the next handles, the
+        // Selector's Rotate (as its own click steps from Scale to here).
+        const bool clicked = !drag->moved && drag->handle == kMove;
         drag.reset();
         EndGhost();
         ctx.canvas->Refresh();
+        if (clicked) BackToSelector(ctx, VectorHandleMode::Rotate);
     }
     void OnHover(ArtToolContext& ctx, const VectorPointerEvent& e) override {
         UCMouseCursor cursor = Cursor();
@@ -2698,14 +3223,45 @@ public:
             ctx->DrawLinePath(whole, true);
             ctx->SetLineDash(UCDashPattern());
         }
-        for (int i = 0; i < 8; ++i)
-            DrawViewSquare(ctx, v.DocToView(t->image->LocalToGlobal(HandleLocal(t->crop, i))), 7.0,
-                           Colors::White, Color(30, 100, 220, 255));
+        // The handles are crop marks, not the Selector's squares, so the
+        // frame says what a drag does to it: an angle bracket at each corner
+        // and a bar on the middle of each side, heavy, in the frame's blue
+        // on a white edge that shows on any picture. They follow the frame's
+        // own sides (a turned picture's are turned) and shorten with it.
+        const double side = std::min(std::hypot(frame[1].x - frame[0].x, frame[1].y - frame[0].y),
+                                     std::hypot(frame[3].x - frame[0].x, frame[3].y - frame[0].y));
+        const double arm = std::clamp(side * 0.28, 5.0, 14.0);
+        auto towards = [arm](const Point2Dd& from, const Point2Dd& to) {
+            const double d = std::hypot(to.x - from.x, to.y - from.y);
+            if (d < 1e-6) return from;
+            return Point2Dd(from.x + (to.x - from.x) / d * arm, from.y + (to.y - from.y) / d * arm);
+        };
+        std::vector<std::vector<Point2Dd>> marks;
+        for (int c = 0; c < 4; ++c) {
+            const Point2Dd& corner = frame[c];
+            const Point2Dd& next = frame[(c + 1) % 4];
+            marks.push_back({ towards(corner, frame[(c + 3) % 4]), corner, towards(corner, next) });
+            const Point2Dd middle((corner.x + next.x) / 2, (corner.y + next.y) / 2);
+            marks.push_back({ towards(middle, corner), towards(middle, next) });
+        }
+        ctx->SetLineCap(LineCap::Square);
+        ctx->SetLineJoin(LineJoin::Miter);
+        for (const bool edge : { true, false }) {
+            ctx->SetStrokeWidth(edge ? 6.0 : 4.0);
+            ctx->SetStrokePaint(edge ? Colors::White : Color(30, 100, 220, 255));
+            for (const auto& mark : marks) ctx->DrawLinePath(mark, false);
+        }
+        ctx->SetStrokeWidth(1.0);
+        ctx->SetLineCap(LineCap::Butt);
     }
 
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
-        AddCaption(panel, "ac-crop-help", Tr("Drag the handles to crop a picture"));
-        AddButtonRow(panel, "ac-crop-actions", {
+        // The Selector's handles switch with Crop lit: Scale or Rotate goes
+        // back to the Selector with those handles. Kept by the tool, since
+        // the bar it stands in is emptied while its click is still running.
+        auto handles = AddSection(panel, "ac-crop-handles", Tr("Handles"));
+        modeSwitch = AddHandlesSwitch(ctx, *handles, "ac-crop-mode", kHandlesCrop);
+        AddButtonRow(*handles, "ac-crop-actions", {
             {Tr("Show whole picture"), [this, &ctx]() {
                 auto t = Current(ctx);
                 if (!t || !t->clip) return;
@@ -2713,11 +3269,16 @@ public:
                 ctx.canvas->Refresh();
             }},
         });
+        AddCaption(panel, "ac-crop-help", Tr("Drag the handles to crop a picture"));
     }
+
+    // Whether the selection is one picture, or one cropped picture.
+    static bool Crops(ArtToolContext& ctx) { return Current(ctx).has_value(); }
+
 
 private:
     static constexpr int kMove = 8;           // the frame dragged, not a handle
-    static constexpr double kHandleReach = 6.0;   // view pixels
+    static constexpr double kHandleReach = 9.0;   // view pixels: the crop marks' arms
 
     struct Target {
         ElementPtr top;                          // the picture, or the clip view round it
@@ -2881,7 +3442,11 @@ private:
     std::optional<Drag> drag;
     std::shared_ptr<VectorImage> ghost;
     std::unique_ptr<VectorRenderer> ghostRenderer;
+    std::shared_ptr<UltraCanvasSegmentedControl> modeSwitch;   // from the last BuildOptions
 };
+
+bool SelectionCanBeCropped(ArtToolContext& ctx) { return CropTool::Crops(ctx); }
+
 
 // ===========================================================================
 // TEXT
@@ -3115,7 +3680,7 @@ public:
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
         ArtToolContext* c = &ctx;
-        AddDropdown(panel, "ac-fill-kind", Tr("Fill type"),
+        AddIconSwitch(panel, "ac-fill-kind", Tr("Fill type"), OptionIcons(ctx, {"fill", "fill-linear", "fill-radial", "fill-bitmap", "fill-cloud"}),
                     { Tr("Flat"), Tr("Linear"), Tr("Radial"), Tr("Bitmap"), Tr("Fractal cloud") }, o.fillKind,
                     [c](int i) {
                         const auto group = [](int k) { return k >= 3 ? k : 0; };
@@ -3166,7 +3731,7 @@ public:
             });
             AddCaption(panel, "ac-fill-hint", Tr("Drag across a shape to lay it"));
         } else {
-            AddCaption(panel, "ac-fill-cap", Tr("Stops: the Gradient card below"));
+            AddCaption(panel, "ac-fill-cap", Tr("Stops: the Gradient card on the right"));
         }
         AddButtonRow(panel, "ac-fill-ops", {
             {Tr("No fill"), [&ctx]() { if (ctx.selection->Empty()) return; ctx.history->Record(Tr("No Fill"), [&]() { for (auto& e : ctx.selection->Elements()) e->Style.Fill.reset(); }); }},
@@ -3415,7 +3980,7 @@ public:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddDropdown(panel, "ac-tr-shape", Tr("Shape"),
+        AddIconSwitch(panel, "ac-tr-shape", Tr("Shape"), OptionIcons(ctx, {"tr-flat", "fill-linear", "fill-radial", "tr-conical", "fill-cloud", "fill-bitmap"}),
                     { Tr("Flat"), Tr("Linear"), Tr("Radial"), Tr("Conical"), Tr("Fractal cloud"), Tr("Picture") },
                     o.transparencyShape, [&o](int i) { o.transparencyShape = i; });
         AddDropdown(panel, "ac-tr-mix", Tr("Mix"), { Tr("Mix"), Tr("Stained glass"), Tr("Bleach"), Tr("Contrast"), Tr("Saturation"), Tr("Darken"), Tr("Lighten"), Tr("Brightness"), Tr("Luminosity"), Tr("Hue") },
@@ -3580,7 +4145,7 @@ public:
             }, true);
             ReselectByIds(ctx, ids);
         };
-        AddDropdown(panel, "ac-sh-kind", Tr("Kind"), { Tr("Wall"), Tr("Floor"), Tr("Glow") }, o.shadowKind, [&o, update](int i) {
+        AddIconSwitch(panel, "ac-sh-kind", Tr("Kind"), OptionIcons(ctx, {"shadow-wall", "shadow-floor", "shadow-glow"}), { Tr("Wall"), Tr("Floor"), Tr("Glow") }, o.shadowKind, [&o, update](int i) {
             o.shadowKind = i;
             update(Tr("Shadow Kind"), [i](ShadowEffect& s) { s.Kind = static_cast<ShadowKind>(i); });
         });
@@ -3756,10 +4321,10 @@ public:
             o.contourWidth = v;
             update(Tr("Contour Width"), [v](ContourEffect& c) { c.Width = v; });
         });
-        AddDropdown(panel, "ac-co-blend", Tr("Colours"), ColourBlendNames(), o.contourBlend, [&o, update](int i) {
+        AddPictureDropdown(panel, "ac-co-blend", Tr("Colours"), ColourBlendNames(), ArtOptionPreviews::ColourBlends(), o.contourBlend, [&o, update](int i) {
             o.contourBlend = i;
             update(Tr("Contour Colours"), [i](ContourEffect& c) { c.Blend = static_cast<ColourBlendKind>(i); });
-        });
+        }, ArtOptionPreviews::kTileWidth, false);
         AddButtonRow(panel, "ac-co-ops", {
             {Tr("Line colour"), [&ctx, update]() {
                 const Color c = ctx.lineColor ? ctx.lineColor() : Colors::Black;
@@ -3851,10 +4416,10 @@ public:
             }, true);
             ReselectByIds(ctx, ids);
         };
-        AddDropdown(panel, "ac-bv-kind", Tr("Profile"), BevelKindNames(), o.bevelKind, [&o, update](int i) {
+        AddPictureDropdown(panel, "ac-bv-kind", Tr("Profile"), BevelKindNames(), ArtOptionPreviews::Bevels(), o.bevelKind, [&o, update](int i) {
             o.bevelKind = i;
             update(Tr("Bevel Profile"), [i](BevelEffect& b) { b.Kind = static_cast<BevelKind>(i); });
-        });
+        }, ArtOptionPreviews::kTileWidth, false, true);
         AddSliderRow(panel, "ac-bv-indent", Tr("Width"), 0.5f, 60, o.bevelIndent, 0.5f, false, [&o, update](float v) {
             o.bevelIndent = v;
             update(Tr("Bevel Width"), [v](BevelEffect& b) { b.Indent = v; });
@@ -3871,9 +4436,11 @@ public:
             o.bevelContrast = v;
             update(Tr("Bevel Contrast"), [v](BevelEffect& b) { b.Contrast = v / 100.0f; });
         });
-        AddCheckbox(panel, "ac-bv-outer", Tr("Outer bevel"), o.bevelOuter, [&o, update](bool on) {
-            o.bevelOuter = on;
-            update(Tr("Bevel Side"), [on](BevelEffect& b) { b.Outer = on; });
+        AddIconToggles(panel, "ac-bv-outer", "", {
+            { OptionIcon(ctx, "bevel-outer"), Tr("Outer bevel"), o.bevelOuter, [&o, update](bool on) {
+                o.bevelOuter = on;
+                update(Tr("Bevel Side"), [on](BevelEffect& b) { b.Outer = on; });
+            } },
         });
         AddButtonRow(panel, "ac-bv-ops", {
             {Tr("Remove"), [&ctx]() {
@@ -3978,10 +4545,10 @@ public:
             o.blendSteps = static_cast<int>(std::lround(v));
             update(Tr("Blend Steps"), [v](VectorBlend& b) { b.Steps = static_cast<int>(std::lround(v)); });
         });
-        AddDropdown(panel, "ac-bl-colour", Tr("Colours"), ColourBlendNames(), o.blendColour, [&o, update](int i) {
+        AddPictureDropdown(panel, "ac-bl-colour", Tr("Colours"), ColourBlendNames(), ArtOptionPreviews::ColourBlends(), o.blendColour, [&o, update](int i) {
             o.blendColour = i;
             update(Tr("Blend Colours"), [i](VectorBlend& b) { b.ColourEffect = static_cast<ColourBlendKind>(i); });
-        });
+        }, ArtOptionPreviews::kTileWidth, false);
         AddButtonRow(panel, "ac-bl-ops", {
             {Tr("Remove blend"), [&ctx]() {
                 if (ctx.selection->Empty()) return;
@@ -4182,7 +4749,7 @@ public:
     }
     void BuildOptions(ArtToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {
         ArtToolOptions& o = *ctx.options;
-        AddDropdown(panel, "ac-mo-kind", Tr("Kind"), { Tr("Envelope"), Tr("Perspective") }, o.mouldKind, [&ctx, &o](int i) {
+        AddIconSwitch(panel, "ac-mo-kind", Tr("Kind"), OptionIcons(ctx, {"mould-envelope", "mould-perspective"}), { Tr("Envelope"), Tr("Perspective") }, o.mouldKind, [&ctx, &o](int i) {
             o.mouldKind = i;
             if (ctx.selection->Empty()) return;
             auto ids = ctx.selection->Ids();
