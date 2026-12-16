@@ -1,3 +1,7 @@
+#### 2026-12-16 *0.9.702*
+- **A picture exported without its transparency is white where it was see-through.** `UCImage::Save` with `ImageExportOptions::preserveTransparency` off dropped the alpha band and nothing else, so the colour stored under the transparency showed - black, in nearly every picture with a transparent ground (a logo, a sticker, a screenshot with its shadow) - and a JPEG, which has no transparency, came out black there as well. The picture is now flattened onto white in both cases; a PNG, WebP or AVIF saved with its transparency is unchanged. New `Tests/ImageExportTransparencyTest.cpp`.
+- **UltraIM: how a picture may be treated on its way (`UltraIMSendOptions::picture`).** `UltraIMPictureHandling` says whether `SendImage` may make the picture what the network takes (`Automatic`, the default), is handed a copy the application prepared itself (`Prepared`: sent as it is), or the person's original (`Original`: byte for byte - Telegram, which compresses every photo again, sends it as a document). The provider module ABI is 14.
+
 #### 2026-12-16 *0.9.701*
 - **AGENTS.md says what a "Build result" that stays pending means.** The
   status is written by a job of its own, which waits for a runner behind
