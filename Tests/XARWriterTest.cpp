@@ -988,6 +988,50 @@ int main(int argc, char** argv) {
               "the model reads it back as a diamond fill with its stops, drawn once");
     }
 
+    // ===== Lines given by position, as ArtCreator's text editor gives them =====
+    // Every line after the first is a span placed one line spacing lower,
+    // with no '\n' anywhere. The writer only broke lines on '\n', so a text
+    // cut into lines in ArtCreator came back from its .xar on one line.
+    // A gap of two line spacings keeps the empty line in between.
+    {
+        auto linesDoc = std::make_shared<VectorDocument>();
+        linesDoc->Size = Size2Dd{400, 300};
+        auto linesLayer = linesDoc->AddLayer("Artwork");
+        auto text = std::make_shared<VectorText>();
+        text->Position = Point2Dd(50, 100);
+        text->BaseStyle.FontFamily = "Liberation Sans";
+        text->BaseStyle.FontSize = 10.0f;
+        const double advance = 10.0 * 1.2;
+        const char* words[] = {"First line", "second", "fourth"};
+        const int rows[] = {0, 1, 3};
+        for (int i = 0; i < 3; ++i) {
+            TextSpanData span;
+            span.Text = words[i];
+            span.Style = text->BaseStyle;
+            if (rows[i] > 0) span.Position = Point2Dd(50, 100 + rows[i] * advance);
+            text->Spans.push_back(span);
+        }
+        text->Style.Fill = Color(0, 0, 0, 255);
+        linesLayer->AddChild(text);
+
+        const std::string linesPath = outPath + ".lines.xar";
+        Check(converter.Export(*linesDoc, linesPath), "the text of positioned lines exports");
+        XARDocument linesReader;
+        Check(linesReader.LoadFromFile(linesPath), "XARDocument loads the text of positioned lines");
+        std::vector<XARNodePtr> lines;
+        Collect(linesReader.GetRoot(), XARNodeType::TextLine, lines);
+        Check(lines.size() == 4, "four text lines: three of words and the empty one between");
+        std::vector<std::string> got;
+        for (const auto& ln : lines) {
+            std::string t;
+            for (const auto& c : ln->children)
+                if (c && c->type == XARNodeType::TextString) t += static_cast<const XARTextStringNode&>(*c).text;
+            got.push_back(t);
+        }
+        Check(got == std::vector<std::string>{"First line", "second", "", "fourth"},
+              "each line holds its own words, in order");
+    }
+
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures;
 }

@@ -1,5 +1,8 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.cpp
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
+// Version: 2.4.4 - text broken into lines in ArtCreator keeps its lines: a span placed on a
+//                  lower baseline starts a new TAG_TEXT_LINE, as a '\n' does, instead of
+//                  running on the line before
 // Version: 2.4.3 - a picture's bytes and pixels through UltraCanvasVectorPictures (shared with the
 //                  PDF, EPS, EMF and WMF writers)
 // Version: 2.4.2 - a numbered or bulleted list set on its tab ruler: the number ends on its
@@ -26,7 +29,7 @@
 // Version: 2.1.0 - the winding rule both ways: read into ShapeFillRule; a non-zero shape
 //                  written by the subpaths that bound its fill (Xara fills even-odd)
 // Version: 2.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasXARConverter.h"
@@ -2918,17 +2921,34 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     TextChunkStyle baseState = ResolveChunkStyle(text.BaseStyle, text.BaseStyle);
                     EmitTextStyleDelta(baseState, storyState);
 
-                    // Flatten spans into lines on '\n'.
+                    // Flatten spans into lines. A line starts at each '\n' in a
+                    // span's text and at each span placed on a lower baseline
+                    // than the line before it - the way ArtCreator's text
+                    // editor (and the XAR and SVG readers) give every line
+                    // after the first: its first span carries the line's
+                    // Position, with no '\n' anywhere. A gap of more than one
+                    // line spacing keeps the empty lines in between.
                     struct Chunk { std::string text; TextChunkStyle style; };
                     std::vector<std::vector<Chunk>> lines(1);
+                    const double lineAdvance =
+                        std::max(1.0f, text.BaseStyle.FontSize) *
+                        (text.BaseStyle.LineHeight > 0.0f ? text.BaseStyle.LineHeight : 1.2);
+                    double lineY = text.Position.y;
                     for (const auto& span : text.Spans) {
                         TextChunkStyle cs = ResolveChunkStyle(span.Style, text.BaseStyle);
+                        if (span.Position.has_value() && span.Position->y - lineY > 1e-6) {
+                            const double steps = std::round((span.Position->y - lineY) / lineAdvance);
+                            const int count = static_cast<int>(std::clamp(steps, 1.0, 1000.0));
+                            for (int i = 0; i < count; ++i) lines.emplace_back();
+                            lineY = span.Position->y;
+                        }
                         std::string piece;
                         for (char ch : span.Text) {
                             if (ch == '\n') {
                                 if (!piece.empty()) lines.back().push_back({piece, cs});
                                 piece.clear();
                                 lines.emplace_back();
+                                lineY += lineAdvance;
                             } else {
                                 piece.push_back(ch);
                             }
