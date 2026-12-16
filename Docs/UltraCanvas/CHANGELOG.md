@@ -1,3 +1,25 @@
+#### 2026-12-16 *0.9.704*
+- **The framework's dialogs follow the theme, the dark look and the language.**
+  The Metadata, 3D model view, Curves, CSV export / import and image export
+  dialogs took hard-coded colours and English text: they now draw in the
+  theme's roles (so they are dark in the dark look) and every label, tooltip
+  and message goes through `Tr`, translated in all 30 languages. The file
+  dialog's toolbar icons and view buttons are drawn as masks in the theme's
+  ink, and its breadcrumb takes the theme's style. The CSV dialogs' option rows
+  and the Curves buttons wrap instead of being clipped in longer languages.
+  The spreadsheet's dialogs and menus, the file display's operation verbs,
+  PixelFX's metadata text and the 3D model rasterizer's errors are
+  translated too.
+- **The file dialog's folder tree shows the folders pinned in UltraFiler.**
+  A **Pinned** section (a heart, expanded) now heads the tree of the
+  framework's Open / Save / Select Folder dialog, holding the folders pinned
+  in UltraFiler's own tree (Pin > Treeview, or a folder dropped on its Pinned
+  section) in the order they were pinned - so a folder pinned once is at hand
+  in every application. Each opens on a click, expands to its sub-folders and
+  takes a drop like any place. The dialog only reads the pins
+  (`ReadFilerTreePins`, new header `UltraCanvasFilerPins.h`); a pin whose
+  folder is gone is left out, and with nothing pinned the section is absent.
+
 #### 2026-12-16 *0.9.703*
 - **A dropdown's items can be pictures.** `DropdownItem::picture` is an image
   made in memory (`UCImage::FromRgba` of a rendered sample) drawn where the
