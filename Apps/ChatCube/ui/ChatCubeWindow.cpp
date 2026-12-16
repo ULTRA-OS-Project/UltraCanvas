@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.33 - the drafts kept on disk with the chats (encrypted, not with a password or a code) and
+//                   back after a restart; the Add messenger menu opens at once (it read every network's
+//                   kept sign-in first); a messenger row's count says the new messages alone
 // Version: 0.3.32 - a chat keeps what its composer held (the words, a reply, the files waiting) while
 //                   another is open, its row saying "Draft:"; an edit gives the words back when it
 //                   ends; the chat's network beside its name, and on each row of a mixed list
@@ -2239,8 +2242,7 @@ bool ChatCubeWindow::HaveMediaPermission(bool camera, std::function<void()> retr
 
 bool ChatCubeWindow::NetworkAvailable(const std::string& providerId) const {
     if (providerId.empty()) return false;
-    UltraIMProviderInfo info;
-    if (UltraIM_GetProviderInfo(providerId, info)) return true;     // registered (or loaded) already
+    if (UltraIM_HasProvider(providerId)) return true;     // registered (or loaded) already
     const std::vector<std::string> modules = UltraIM_ListProviderModules();
     return std::find(modules.begin(), modules.end(), providerId) != modules.end();
 }
@@ -3197,10 +3199,11 @@ void ChatCubeWindow::AddContactOn(const std::string& provider, const std::string
 // ============================================================ the messengers
 
 bool ChatCubeWindow::NetworkConnected(const std::string& providerId) const {
-    UltraIMProviderInfo info;
-    return UltraIM_GetProviderInfo(providerId, info) &&
-           (info.connectionState == UltraIMConnectionState::Connected ||
-            info.connectionState == UltraIMConnectionState::Reconnecting);
+    // Its state alone: the provider's whole info would read its kept sign-in
+    // too, slow enough that the Add messenger menu, which asks this of every
+    // network, came most of a second after the click.
+    const UltraIMConnectionState state = UltraIM_GetConnectionState(providerId);
+    return state == UltraIMConnectionState::Connected || state == UltraIMConnectionState::Reconnecting;
 }
 
 void ChatCubeWindow::OpenAddMessengerMenu() {
@@ -3382,7 +3385,7 @@ void ChatCubeWindow::UpdateNetworkRows() {
             row.name->SetOnClick([this, id]() { ToggleNetworkFilter(id); });
             row.name->SetTooltip(TrF("Show only the chats of {0} - click again for all", name));
             line->AddChild(row.name);
-            // How many messages are new, in how many chats: nothing while none is.
+            // How many messages are new: nothing while none is.
             row.news = std::make_shared<UltraCanvasBadge>("cc-network-news-" + id);
             row.news->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
             BadgeStyle pill = row.news->GetStyle();
@@ -3438,20 +3441,17 @@ void ChatCubeWindow::UpdateNetworkStats() {
     bool anyFresh = false;
     for (NetworkRow& row : networkRowList_) {
         int unread = 0;
-        int chats = 0;
         bool fresh = false;
         for (const UltraIMConversation& c : conversations_->All()) {
             if (c.providerId != row.providerId || c.unreadCount <= 0) continue;
             unread += c.unreadCount;
-            ++chats;
             if (c.lastMessageTimeMs > 0 && now - c.lastMessageTimeMs < kFreshMessageMs) fresh = true;
         }
-        if (unread != row.unread || chats != row.chats) {
+        // The new messages alone: how many chats they are in took room the
+        // row has not got (the list says which chats).
+        if (unread != row.unread) {
             row.unread = unread;
-            row.chats = chats;
-            row.news->SetText(unread > 0 ? TrN("{n} new message", "{n} new messages", unread) + " \xC2\xB7 " +
-                                               TrN("{n} chat", "{n} chats", chats)
-                                         : Tr("No new messages"));
+            row.news->SetText(unread > 0 ? TrN("{n} new message", "{n} new messages", unread) : Tr("No new messages"));
         }
         row.fresh = fresh;
         anyFresh = anyFresh || fresh;
@@ -4489,7 +4489,24 @@ void ChatCubeWindow::LoadKeptFromDisk() {
         return;
     }
     KeptMessages chats;
-    if (!file.Load(chats)) return;
+    KeptDrafts drafts;
+    if (!file.Load(chats, &drafts)) return;
+    // The drafts: each in its row, and the open chat's in its composer when
+    // nothing was written there yet in this run.
+    for (KeptDraft& d : drafts) {
+        if (drafts_.count(d.conversationId)) continue;
+        Draft draft;
+        draft.text = std::move(d.text);
+        draft.replyTo = std::move(d.replyTo);
+        for (const auto& [path, own] : d.files) draft.staged.push_back({path, own, nullptr});
+        const std::string line = DraftLine(draft.text, draft.staged.size());
+        if (line.empty()) continue;
+        conversations_->SetDraft(d.conversationId, line);
+        drafts_[d.conversationId] = std::move(draft);
+        if (d.conversationId == activeConversation_ && input_ && input_->GetText().empty() && staged_.empty() &&
+            editing_.clientMessageId.empty() && replyTo_.messageId.empty())
+            RestoreDraft(d.conversationId);
+    }
     // Oldest first, so the order they were looked at in stays; what was
     // kept in this run already is newer than the file.
     for (auto& [conversationId, messages] : chats) {
@@ -4529,7 +4546,23 @@ void ChatCubeWindow::SaveKept() {
     std::sort(order.begin(), order.end());
     KeptMessages chats;
     for (const auto& [used, id] : order) chats.emplace_back(id, keptChats_[id].messages);
-    file.Save(chats);
+    // The drafts, the open chat's composer with them.
+    KeptDrafts drafts;
+    auto keep = [&drafts](const std::string& id, const std::string& text, const UltraIMMessage& replyTo,
+                          const std::vector<StagedAttachment>& staged) {
+        KeptDraft d;
+        d.conversationId = id;
+        d.text = text;
+        d.replyTo = replyTo;
+        for (const StagedAttachment& item : staged) d.files.emplace_back(item.path, item.ownFile);
+        drafts.push_back(std::move(d));
+    };
+    for (const auto& [id, draft] : drafts_) keep(id, draft.text, draft.replyTo, draft.staged);
+    if (!activeConversation_.empty() && input_) {
+        const std::string text = editing_.clientMessageId.empty() ? input_->GetText() : textBeforeEdit_;
+        if (!DraftLine(text, staged_.size()).empty()) keep(activeConversation_, text, replyTo_, staged_);
+    }
+    file.Save(chats, drafts);
 }
 
 void ChatCubeWindow::ForgetKeptOf(const std::string& providerId) {
@@ -5868,12 +5901,11 @@ void ChatCubeWindow::StashDraft() {
         lastTypingSentMs_ = 0;
     }
     // Kept when there are words or files; its row says so.
-    std::string line = Trim(draft.text);
-    if (line.empty() && !draft.staged.empty())
-        line = TrN("{n} file", "{n} files", static_cast<int>(draft.staged.size()));
+    const std::string line = DraftLine(draft.text, draft.staged.size());
     conversations_->SetDraft(activeConversation_, line);
     if (line.empty()) drafts_.erase(activeConversation_);
     else drafts_[activeConversation_] = std::move(draft);
+    ScheduleKeptSave();
     // The composer empty for the next chat.
     replyTo_ = UltraIMMessage();
     editing_ = UltraIMMessage();
@@ -5891,13 +5923,25 @@ void ChatCubeWindow::RestoreDraft(const std::string& conversationId) {
     conversations_->SetDraft(conversationId, "");
     replyTo_ = draft.replyTo;
     for (StagedAttachment& item : draft.staged) {
-        if (item.tile) attachmentStrip_->AddChild(item.tile);
+        // Read from disk: its tile is made now.
+        if (!item.tile) {
+            StageAttachment(item.path, item.ownFile);
+            continue;
+        }
+        attachmentStrip_->AddChild(item.tile);
         staged_.push_back(std::move(item));
     }
     SetComposerText(draft.text);
     input_->MoveCursorToEnd();
     UpdateComposerBar();
     UpdateAttachmentStrip();
+    ScheduleKeptSave();
+}
+
+std::string ChatCubeWindow::DraftLine(const std::string& text, size_t files) const {
+    std::string line = Trim(text);
+    if (line.empty() && files > 0) line = TrN("{n} file", "{n} files", static_cast<int>(files));
+    return line;
 }
 
 void ChatCubeWindow::DropDraft(const std::string& conversationId) {
@@ -5910,6 +5954,7 @@ void ChatCubeWindow::DropDraft(const std::string& conversationId) {
             std::filesystem::remove(PathFromUtf8(item.path), ec);
         }
         drafts_.erase(it);
+        ScheduleKeptSave();
     }
     conversations_->SetDraft(conversationId, "");
 }

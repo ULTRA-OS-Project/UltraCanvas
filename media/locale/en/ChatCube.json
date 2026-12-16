@@ -719,10 +719,6 @@
   "{0}: enter the server and your nickname.": "{0}: enter the server and your nickname.",
   "{0}: enter the server, your account and your password.": "{0}: enter the server, your account and your password.",
   "{0}: enter your address and your password.": "{0}: enter your address and your password.",
-  "{n} chat": {
-    "one": "{n} chat",
-    "other": "{n} chats"
-  },
   "{n} found": {
     "one": "{n} found",
     "other": "{n} found"

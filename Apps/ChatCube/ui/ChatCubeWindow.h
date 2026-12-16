@@ -63,15 +63,15 @@
 //   |          | > Matrix      |    |        |  Telegram account                  |
 //   |          | > Telegram    |    |  -->   |  [ Phone number, e.g. +44 ...    ] |
 //   |          | # IRC         |    |        |  [ Send me the code              ] |
-//   | > Mastodon (3 new messages · 2 chats) v|  [ Sign in with a QR code instead] |
+//   | > Mastodon     (3 new messages)      v|  [ Sign in with a QR code instead] |
 //   | ● Bob              14:05      |        |  status                            |
 //
 // A messenger that is connected has a row above the chat list instead, and
 // ChatCube's own chats one too from then on. A row's logo and name are a
 // switch: every chat is in the one list while no switch is on, and with
 // some on the list shows the chats of those messengers only. Beside the
-// name a pill says how many messages are new in how many of its chats ("No
-// new messages" in quiet words otherwise), blinking while one of those
+// name a pill says how many messages are new in its chats ("No new
+// messages" in quiet words otherwise), blinking while one of those
 // messages is less than half an hour old - so a messenger the list leaves
 // out still says when something came. The arrow at the end of the row
 // opens its menu: the newest unread chat, a Matrix account's room keys,
@@ -119,6 +119,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.36 - NetworkRow without the count of chats: the pill says the new messages alone;
+//                   the drafts on disk with the kept chats (encrypted), back after a restart; DraftLine
 // Version: 0.3.35 - drafts_: what a chat had in its composer (words, a reply, files waiting) kept while
 //                   another is open, and back when it is opened again; textBeforeEdit_; the chat's
 //                   network beside its name (headerNetwork_)
@@ -578,10 +580,13 @@ private:
     // (StashDraft), and comes back when it is opened again (RestoreDraft);
     // its row says "Draft:" meanwhile. A chat that goes takes its draft
     // with it (DropDraft). An edit under way is given up; the words it took
-    // the field from are the draft.
+    // the field from are the draft. They go to disk with the kept chats
+    // (SaveKept), the open chat's composer too, and come back at the next start.
     void StashDraft();
     void RestoreDraft(const std::string& conversationId);
     void DropDraft(const std::string& conversationId);
+    // What a draft's row says after "Draft:" ("" when there is nothing to keep).
+    std::string DraftLine(const std::string& text, size_t files) const;
     // The field's words set by ChatCube, not typed: no "typing" told for them.
     void SetComposerText(const std::string& text);
     // The networks' icons and names for the chat list's marks, and the header's.
@@ -972,14 +977,13 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     accountHeading_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     accountStatus_;
     // The connected messengers, one row each above the chat list:
-    //   > Telegram                       (3 new messages · 2 chats)
+    //   > Telegram                       (3 new messages)
     struct NetworkRow {
         std::string providerId;
         std::shared_ptr<UltraCanvas::UltraCanvasButton> name;    // the logo and the name: the list's switch for it
         std::shared_ptr<UltraCanvas::UltraCanvasButton> more;    // the arrow: the row's menu (none: ChatCube's own row)
         std::shared_ptr<UltraCanvas::UltraCanvasBadge>  news;    // the new messages, or that there are none
         int  unread = -1;       // new messages, in all its chats (-1: not counted yet)
-        int  chats = 0;         // the chats they are in
         bool fresh = false;     // one of them came in the last half hour: the pill blinks
     };
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> networkRows_;
@@ -1111,7 +1115,7 @@ private:
     struct Draft {
         std::string text;
         UltraIMMessage replyTo;
-        std::vector<StagedAttachment> staged;   // their tiles out of the strip
+        std::vector<StagedAttachment> staged;   // their tiles out of the strip (none yet: read from disk)
     };
     std::map<std::string, Draft>                       drafts_;         // by conversation id
     std::string textBeforeEdit_;        // the field's words an edit took the place of

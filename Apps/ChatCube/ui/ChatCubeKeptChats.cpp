@@ -1,7 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeKeptChats.cpp
 // The kept chats on disk, encrypted (see ChatCubeKeptChats.h).
+// Version: 0.1.1 - the drafts ("drafts": the words, the reply, the files waiting), in the same file
 // Version: 0.1.0
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeKeptChats.h"
@@ -179,8 +180,8 @@ UltraIMMessage MessageFromJson(const JSONValue& o) {
 #ifndef CHATCUBE_HAS_ULTRACRYPT
 
 bool KeptChatsFile::Available() { return false; }
-bool KeptChatsFile::Save(const KeptMessages&) const { return false; }
-bool KeptChatsFile::Load(KeptMessages&) const { return false; }
+bool KeptChatsFile::Save(const KeptMessages&, const KeptDrafts&) const { return false; }
+bool KeptChatsFile::Load(KeptMessages&, KeptDrafts*) const { return false; }
 
 #else
 
@@ -206,7 +207,7 @@ bool KeptChatsFile::Available() {
     return available;
 }
 
-bool KeptChatsFile::Save(const KeptMessages& chats) const {
+bool KeptChatsFile::Save(const KeptMessages& chats, const KeptDrafts& drafts) const {
     if (!Available() || folder_.empty()) return false;
     std::error_code ec;
     fs::create_directories(PathFromUtf8(folder_), ec);
@@ -226,6 +227,27 @@ bool KeptChatsFile::Save(const KeptMessages& chats) const {
         list.Append(std::move(chat));
     }
     root.Set("chats", std::move(list));
+    // The drafts: a reader before them passes the key by.
+    JSONValue unsent = JSONValue::MakeArray();
+    for (const KeptDraft& d : drafts) {
+        if (d.conversationId.empty() || (d.text.empty() && d.files.empty())) continue;
+        JSONValue draft = JSONValue::MakeObject();
+        draft.Set("conv", d.conversationId);
+        draft.Set("text", d.text);
+        if (!d.replyTo.messageId.empty()) draft.Set("reply", MessageToJson(d.replyTo));
+        if (!d.files.empty()) {
+            JSONValue files = JSONValue::MakeArray();
+            for (const auto& [path, own] : d.files) {
+                JSONValue f = JSONValue::MakeObject();
+                f.Set("path", path);
+                if (own) f.Set("own", true);
+                files.Append(std::move(f));
+            }
+            draft.Set("files", std::move(files));
+        }
+        unsent.Append(std::move(draft));
+    }
+    if (!unsent.GetElements().empty()) root.Set("drafts", std::move(unsent));
     JSONSerializeOptions compact;
     compact.pretty = false;
     std::string text = JSON::Serialize(root, compact);
@@ -242,8 +264,9 @@ bool KeptChatsFile::Save(const KeptMessages& chats) const {
     return WriteAll(DataPath(folder_), file.data(), file.size(), true);
 }
 
-bool KeptChatsFile::Load(KeptMessages& chats) const {
+bool KeptChatsFile::Load(KeptMessages& chats, KeptDrafts* drafts) const {
     chats.clear();
+    if (drafts) drafts->clear();
     if (!Available() || folder_.empty()) return false;
     std::string file;
     if (!ReadAll(DataPath(folder_), file)) return false;
@@ -269,6 +292,21 @@ bool KeptChatsFile::Load(KeptMessages& chats) const {
         std::vector<UltraIMMessage> messages;
         for (const JSONValue& m : chat["messages"].GetElements()) messages.push_back(MessageFromJson(m));
         if (!messages.empty()) chats.emplace_back(conversationId, std::move(messages));
+    }
+    if (!drafts) return true;
+    for (const JSONValue& d : root["drafts"].GetElements()) {
+        KeptDraft draft;
+        draft.conversationId = d["conv"].GetString();
+        draft.text = d["text"].GetString();
+        if (d["reply"].IsObject()) draft.replyTo = MessageFromJson(d["reply"]);
+        for (const JSONValue& f : d["files"].GetElements()) {
+            const std::string path = f["path"].GetString();
+            std::error_code ec;
+            if (!path.empty() && fs::is_regular_file(PathFromUtf8(path), ec))
+                draft.files.emplace_back(path, f["own"].GetBoolean());
+        }
+        if (draft.conversationId.empty() || (draft.text.empty() && draft.files.empty())) continue;
+        drafts->push_back(std::move(draft));
     }
     return true;
 }

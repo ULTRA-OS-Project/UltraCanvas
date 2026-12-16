@@ -157,12 +157,11 @@ pages, and a page replaces the list.
    and name are a switch that narrows the list:
    switch *Telegram* on and the list shows the Telegram chats only, switch
    *Matrix* on as well and it shows both, switch them off again for every
-   chat. Beside the name the row says how many messages are new in how many
-   of its chats (*3 new messages · 2 chats*; *No new messages* otherwise),
-   and while one of those messages is less than half an hour old the figures
-   blink - so a messenger the list leaves out still shows when something
-   came. A click on those figures switches to that messenger as a click on
-   its name does. The arrow at the end of the row opens its menu: *Open the newest
+   chat. Beside the name the row says how many messages are new in its
+   chats (*3 new messages*; *No new messages* otherwise), and while one of
+   those messages is less than half an hour old the count blinks - so a
+   messenger the list leaves out still shows when something came. A click
+   on the count switches to that messenger as a click on its name does. The arrow at the end of the row opens its menu: *Open the newest
    unread chat*, *Sign out*, and for Matrix the room keys. With every
    messenger connected the button goes. A session that ended elsewhere says
    so in the status line, and the messenger is back in the menu to sign in
@@ -238,7 +237,9 @@ pages, and a page replaces the list.
    list, and opening it again gives back the words, the reply you were
    writing and the files waiting in the strip. An edit you leave unfinished
    is given up, and the words it took the field from are the draft. Drafts
-   last until ChatCube is closed.
+   are kept over a restart, encrypted on disk with the chats ChatCube keeps
+   (signed in with a password or a code, ChatCube keeps nothing on disk, and
+   a draft lasts until it is closed).
 
    The icons beside the message field are its features: the paperclip,
    smileys & stickers, a screenshot, a location, a voice and a video
