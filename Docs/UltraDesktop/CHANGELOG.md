@@ -1,3 +1,9 @@
+#### 2026-12-16 *0.4.48*
+- **Clipboard panel: tidier entries.** The line under an entry's title no
+  longer names the program it was copied from. A picture is titled *Image* in
+  your language, and the line under it says *Dimensions 1200 × 730 pixels*.
+  Needs the framework's clipboard rows of the same release.
+
 #### 2026-12-16 *0.4.47*
 - **The panel's *Pinned* caption keeps its own translation.** The word moved
   into the shared set for the file dialog's pinned places, where it names
