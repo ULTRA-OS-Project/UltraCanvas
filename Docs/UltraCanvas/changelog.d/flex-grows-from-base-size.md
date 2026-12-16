@@ -19,3 +19,10 @@
     again from what is then left (it was frozen too, and a third item got
     too little).
   - `CSSLayoutFlexBaseSizeTest` is new.
+  - An item can now end up exactly at its minimum width, where it used to
+    get its minimum plus a share of the spare room. A minimum that was a
+    little too small therefore shows: the demo's page kit worked out a
+    card's least width without the gap beside a row item that needs no
+    width of its own (the audio recorder's level meter), and the layout
+    audit found the recorder's last button 8 px past its edge. The kit
+    counts that gap now.
