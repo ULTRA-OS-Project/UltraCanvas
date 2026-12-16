@@ -41154,7 +41154,10 @@ bounded: when it fills it is dropped whole, because tracking which cells
 scrolled away costs more than re-rasterizing a screenful.
 
 Keyboard: arrows move the selection by one cell, Page Up / Page Down by a
-screen, Home / End to the ends of the font.
+screen, Home / End to the ends of the font. A press anywhere in the grid takes
+the keyboard focus (as a list view's does), so these keys, and any a host
+handles in its own `OnEvent` such as Return or Ctrl+C, work straight after a
+click. A press on the control bar or the info bar leaves the focus alone.
 
 ## Geometry, and why it is public
 
@@ -124284,6 +124287,14 @@ default); it needs nothing beyond the core. Its text half - code points
 written as UTF-8, UTF-16 and HTML, and the *Find* box's forms read back - is
 the `UltraCharMapCore` library, tested headless by
 `Tests/UltraCharMapTests.cpp` (`ctest -R UltraCharMapTests`).
+
+==============================================================================
+FILE: Docs/UltraCharMap/changelog.d/glyph-grid-focus-from-framework.md
+==============================================================================
+
+- The glyph grid no longer takes the keyboard focus itself on a click:
+  `UltraCanvasFontViewer` now does that, so the app's workaround is gone.
+  Return, Ctrl+C and the arrows still work after a click.
 
 ==============================================================================
 FILE: Docs/UltraToDo/README.md
