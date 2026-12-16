@@ -567,7 +567,6 @@
   "{0} unlocked": "{0} entriegelt",
   "{0} · battery low": "{0} · Akku schwach",
   "{0} · set to {1}": "{0} · eingestellt auf {1}",
-  "{0}: {1}": "{0}: {1}",
   "{0}: {1}, {2} metered": "{0}: {1}, {2} gemessen",
   "{n} KNX device in the home": {"one": "{n} KNX-Gerät im Zuhause", "other": "{n} KNX-Geräte im Zuhause"},
   "{n} link": {"one": "{n} Verbindung", "other": "{n} Verbindungen"},
