@@ -662,11 +662,20 @@ version's uninstaller first. Its uninstaller removes exactly its own files,
 and only the notification registrations of programs in its own folder. CI
 builds UltraMail's wherever a Windows row packages (x86_64 always, ARM on a
 release build), installs, updates and uninstalls it once, and uploads it as
-the `UltraMail-Setup-Windows-<arch>` artifact. CI's copy is unsigned: before
-it goes on a website, sign it with a code-signing certificate from a public
-certificate authority (`signtool sign /fd SHA256 /tr <timestamp URL> /td SHA256
-...`). Windows SmartScreen warns about an unsigned download, and about one
-signed with the self-signed certificate of `SignUltraDemo.ps1`.
+the `UltraMail-Setup-Windows-<arch>` artifact. A release build of `main`
+publishes it as well: it is attached to the GitHub release `v<version>`
+beside the SDKs, and put on the UltraOS server with them
+(`scripts/upload-sdk-website.sh --app UltraMail`, once `ULTRAOS_SFTP_HOST`
+is set). There the newest version keeps a name that never changes, the link
+for a download page:
+`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`
+(`-arm64.exe` once a release dispatch has built the ARM row). Each version
+stays in `apps/UltraMail/<version>/`, with a `SHA256SUMS`. CI's copy is
+unsigned. Sign it before you link it from a website, with a code-signing
+certificate from a public certificate authority (`signtool sign /fd SHA256
+/tr <timestamp URL> /td SHA256 ...`). Windows SmartScreen warns about an
+unsigned download, and about one signed with the self-signed certificate of
+`SignUltraDemo.ps1`.
 
 </details>
 

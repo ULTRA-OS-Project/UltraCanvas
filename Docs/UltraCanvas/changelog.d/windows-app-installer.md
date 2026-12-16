@@ -23,3 +23,14 @@
   - CI builds UltraMail's installer wherever a Windows row packages. It
     installs it, installs it again as an update, uninstalls it, and uploads
     it as the `UltraMail-Setup-Windows-<arch>` artifact.
+- **A release build of `main` publishes UltraMail's installer.** It is
+  attached to the GitHub release `v<version>` beside the SDKs and
+  UltraCanvasStart, and the release notes name it. The `publish-sdk-website`
+  job puts it on the UltraOS server with the SDKs, under UltraMail's own
+  version (`scripts/upload-sdk-website.sh --app <App>`):
+  `apps/UltraMail/<version>/` with a `SHA256SUMS`, and the newest version
+  under a name that never changes, the link for a download page -
+  `https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`.
+  As with the SDKs' `LATEST`, the fixed names move only to a version that is
+  not older than the one there, so a release that did not change UltraMail
+  moves nothing back. The installer is published unsigned, as CI builds it.

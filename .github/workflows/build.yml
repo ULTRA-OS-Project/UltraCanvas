@@ -392,10 +392,10 @@ jobs:
     # every step passed was cut off twice at 120 minutes, seconds before its
     # last step (main's own run that day took 103).
     # Linux gets 180 too: it builds, runs every test and the layout audits,
-    # then packages the AppImage, the SDK and the store packages, and on
-    # 2026-11-24 one pull request's run took 118 minutes while another's was
-    # cut off at 120 in its last packaging step, its build and tests green
-    # (#1381, #1382).
+    # then packages the portable tarball (package-linux.sh), the SDK and the
+    # store packages, and on 2026-11-24 one pull request's run took 118
+    # minutes while another's was cut off at 120 in its last packaging step,
+    # its build and tests green (#1381, #1382).
     timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 360 || (startsWith(matrix.os, 'macos') && 300 || ((matrix.os == 'windows-11-arm' || startsWith(matrix.os, 'ubuntu')) && 180 || 120)) }}
 
     defaults:
@@ -3726,8 +3726,10 @@ jobs:
   # ===== THE SDKS AND ULTRACANVASSTART AS RELEASE ASSETS =====
   # Workflow artifacts last seven days and need a signed-in browser. Each
   # release build of main - the dispatch changelog-fold.yml sends for its
-  # version commit, or a direct push - also attaches the six SDK archives
-  # and the six UltraCanvasStart archives to a GitHub release tagged
+  # version commit, or a direct push - also attaches the six SDK archives,
+  # the six UltraCanvasStart archives and UltraMail's Windows installer(s)
+  # (scripts/package-store-app.sh UltraMail --installer, named with
+  # UltraMail's own version) to a GitHub release tagged
   # v<version>, where a fixed URL serves them to anyone:
   # https://github.com/<repo>/releases/download/v<version>/<archive>.
   # UltraCanvasStart's Framework step links the release page beside the
@@ -3783,6 +3785,10 @@ jobs:
             echo "- **UltraCanvas-SDK-<OS>-$VERSION-<arch>**: the framework built and installed for each"
             echo "  platform, with the CMake package and, on Windows and macOS, the dependency"
             echo "  development files (Docs/UltraCanvasSDK.md). Unpack one and point CMAKE_PREFIX_PATH at it."
+            mail=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' Docs/UltraMail/CHANGELOG.md)
+            echo "- **UltraMail-Setup-Windows-$mail-<arch>.exe**: UltraMail $mail on its own, the Windows"
+            echo "  installer for its download page - for the current account, no administrator rights"
+            echo "  (Docs/GettingStarted.md). Unsigned: SmartScreen warns until it is signed."
             echo
             echo "## Changes"
             echo
@@ -3818,7 +3824,16 @@ jobs:
           path: sdk-release
           merge-multiple: true
 
-      - name: Create the release and attach the SDKs and UltraCanvasStart
+      # x86_64 on every release build; arm64 too where the Windows ARM row
+      # packaged (a release dispatch).
+      - name: Download UltraMail's installer
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraMail-Setup-Windows-*
+          path: sdk-release
+          merge-multiple: true
+
+      - name: Create the release and attach the SDKs, UltraCanvasStart and UltraMail's installer
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -3836,6 +3851,8 @@ jobs:
           [ "$count" -ge "$expected" ] || echo "::warning::$count SDK archives instead of $expected"
           count=$(ls sdk-release | grep -c '^UltraCanvasStart-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count UltraCanvasStart archives instead of $expected"
+          ls sdk-release | grep -q '^UltraMail-Setup-Windows-.*-x86_64\.exe$' ||
+            echo "::warning::no UltraMail installer for Windows x86_64 - the release goes out without it"
           tag="v$VERSION"
           if ! gh release view "$tag" --repo "${{ github.repository }}" > /dev/null 2>&1; then
             gh release create "$tag" --repo "${{ github.repository }}" --target "$TARGET" \
@@ -3852,7 +3869,12 @@ jobs:
   # over. Over SFTP, into <ULTRAOS_SFTP_DIR>/<version>/ with a SHA256SUMS
   # beside them, then <ULTRAOS_SFTP_DIR>/LATEST set to the version, which
   # UltraCanvasStart's update check reads
-  # (scripts/upload-sdk-website.sh, which documents every setting). After
+  # (scripts/upload-sdk-website.sh, which documents every setting). Then
+  # UltraMail's installer, for its download page, under UltraMail's own
+  # version in <ULTRAOS_SFTP_DIR>/apps/UltraMail/<version>/, and the newest
+  # under a name that never changes:
+  # https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe
+  # (scripts/upload-sdk-website.sh --app). After
   # publish-sdk, so the website never has a version the release lacks; a job
   # of its own, so an unreachable server turns this job red, not the
   # release, and it can be re-run alone.
@@ -3867,7 +3889,7 @@ jobs:
   # would skip the job for good. sdk-website-check.yml tests the settings
   # without a release.
   publish-sdk-website:
-    name: Upload the SDKs to the UltraOS website
+    name: Upload the SDKs and UltraMail's installer to the UltraOS website
     needs: publish-sdk
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # Six archives of a few hundred MB in all; a stalled connection is cut
@@ -3912,6 +3934,30 @@ jobs:
           ULTRAOS_SFTP_KEY: ${{ secrets.ULTRAOS_SFTP_KEY }}
           ULTRAOS_SFTP_KNOWN_HOSTS: ${{ secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
         run: scripts/upload-sdk-website.sh sdk-release "$VERSION"
+
+      - name: Download UltraMail's installer
+        if: steps.configured.outputs.upload == 'true'
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraMail-Setup-Windows-*
+          path: app-release
+          merge-multiple: true
+
+      # UltraMail's own version, from the same commit the installer was
+      # built from: the files are named with it.
+      - name: Upload UltraMail's installer over SFTP
+        if: steps.configured.outputs.upload == 'true'
+        env:
+          ULTRAOS_SFTP_PORT: ${{ vars.ULTRAOS_SFTP_PORT || secrets.ULTRAOS_SFTP_PORT }}
+          ULTRAOS_SFTP_USER: ${{ vars.ULTRAOS_SFTP_USER || secrets.ULTRAOS_SFTP_USER }}
+          ULTRAOS_SFTP_DIR: ${{ vars.ULTRAOS_SFTP_DIR || secrets.ULTRAOS_SFTP_DIR }}
+          ULTRAOS_SFTP_KEY: ${{ secrets.ULTRAOS_SFTP_KEY }}
+          ULTRAOS_SFTP_KNOWN_HOSTS: ${{ secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          mail=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' Docs/UltraMail/CHANGELOG.md)
+          [ -n "$mail" ] || { echo "::error::no version on the first line of Docs/UltraMail/CHANGELOG.md"; exit 1; }
+          scripts/upload-sdk-website.sh --app UltraMail app-release "$mail"
 
   # ===== ANDROID BACKEND CHECK =====
   # Separate job, not a matrix row (investigation §5): there is no
