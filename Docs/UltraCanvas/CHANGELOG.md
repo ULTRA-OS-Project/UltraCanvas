@@ -1,3 +1,67 @@
+#### 2026-12-16 *0.9.713*
+- **`UltraCanvasCollapsiblePanel::SetResizable` did nothing.** It assigned
+  its parameter to itself, so the top edge of every panel stayed a resize
+  grip however it was called - in a list of foldable sections, a drag near a
+  header resized the section above it. It sets the panel's flag now.
+  `CollapsiblePanelTest` (new) covers the panel's switches.
+- **Flex items that share a line equally are equal.** A line's free space
+  was shared out on top of each item's size *after* its minimum had been
+  applied, so two buttons with `flex: 1 1 0` - "half the line each" - came
+  out as their own word plus half of what was left: "Auto" narrower than
+  "Equalize". It is now shared out from the items' flex base sizes, as CSS
+  does (Flexbox 9.7), and a minimum or maximum only decides where an item
+  stops: the two buttons are equal, and one whose word needs more than its
+  share keeps its word's width while the others share the rest. Nothing is
+  ever narrower than its minimum, as before.
+  - What changes on screen: rows whose growing or shrinking items have a
+    zero (or set) basis or a set width *and* a minimum above it - in
+    practice buttons told to share a row. Rows of items sized by their
+    content (`flex-basis: auto`, no set width) are as they were. Across the
+    test suite and the applications' main windows that is three places: the
+    buttons of UltraPaint's Adjust panel, the *add to* buttons of
+    UltraOffice's pivot fields, and the SmartHome blind control's rows.
+  - A round that catches one item at its minimum and another at its maximum
+    freezes only the kind the line came out wrong for; the other is sized
+    again from what is then left (it was frozen too, and a third item got
+    too little).
+  - `CSSLayoutFlexBaseSizeTest` is new.
+  - An item can now end up exactly at its minimum width, where it used to
+    get its minimum plus a share of the spare room. A minimum that was a
+    little too small therefore shows: the demo's page kit worked out a
+    card's least width without the gap beside a row item that needs no
+    width of its own (the audio recorder's level meter), and the layout
+    audit found the recorder's last button 8 px past its edge. The kit
+    counts that gap now.
+- **`UltraCanvasHistogramChart` 1.1.0: all four channels at once, and a
+  plot that fits a tool panel.**
+  - `HistogramDisplay::All` shows every channel and the overall one
+    together: the luminosity behind red, green and blue, each switched off
+    and on in the legend.
+  - `SetCompact(true)` draws the plot alone - no axes, tick labels, titles or
+    legend - for a column beside a picture; the level under the pointer
+    still reads out.
+  - `SetClipEndPeaks(true)` ends the count axis at the tallest level between
+    the two ends: the pile-ups at level 0 and 255 (clipped shadows and
+    highlights, a white page) are cut off at the top instead of flattening
+    everything between them to a line along the bottom.
+  - **A count of five or six digits read "1,0,000".** The read-out's
+    grouping subtracted the leading group's length from an unsigned index
+    before it reached it, and put a comma wherever the wrapped number
+    divided by three. 10,000 pixels at a level now reads "10,000".
+  - `HistogramChartRenderTest` covers the four.
+- **A wrapping row in a scrolling container kept the height of one line
+  fewer than it had.** A scrolling container that finds its scrollbar showing
+  lays its children out a second time, with the bar's strip kept free. The
+  layout engine answered that second pass from the first one's cache - the
+  same rectangle, so the same key - and placed the children in the narrower
+  content at the heights they had in the wider one: a row that wrapped into
+  a third line there was two lines high, its last line over whatever
+  followed. The cached state of a flex, grid or table container now belongs
+  to the padding and border it was computed with as well
+  (`LayoutComputed::TakeBox` / `BoxMatches`), so a change of either computes
+  it again. `CSSLayoutBoxKeyTest` (the geometry) and
+  `ContainerScrollbarWrapTest` (real containers) are new.
+
 #### 2026-12-16 *0.9.712*
 - **The team's admin tools are out of the public build.** UltraStoreAdmin,
   UltraFeedback Admin and UltraAI ServerAdmin are now the `admin` group of
