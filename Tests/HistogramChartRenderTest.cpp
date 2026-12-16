@@ -278,6 +278,16 @@ void TestClipEndPeaks() {
     Check(chart->Axes().At(0).Normalize(10000.0) > 1.0, "the white pile-up is past the top of the axis");
     const Color top = canvas.PixelAt(Column(*chart, 255, 0.9));
     Check(std::abs(top.r - top.g) < 25 && top.r < 230, "and drawn up to the plot's top, cut off there");
+    // A pile-up beside the last level - a saturated channel after a
+    // conversion's rounding - is an end peak too.
+    std::vector<uint8_t> beside;
+    for (int i = 0; i < 100; ++i) beside.insert(beside.end(), {128, 128, 128});
+    for (int i = 0; i < 9000; ++i) beside.insert(beside.end(), {2, 2, 2});
+    chart->SetHistogram(ComputeImageHistogram(beside.data(), 9100, 1, 27300, HistogramPixelFormat::RGB8));
+    chart->Render(canvas.ctx.get(), Rect2Df(0, 0, W, H));
+    Check(chart->Axes().At(0).Normalize(100.0) > 0.6, "a pile-up two levels from the end is cut off as well");
+    chart->SetHistogram(blown);
+    chart->Render(canvas.ctx.get(), Rect2Df(0, 0, W, H));
     Check(chart->DescribeLevel(255).find("10,000 pixels") != std::string::npos,
           "its read-out still gives the true count (" + chart->DescribeLevel(255) + ")");
 

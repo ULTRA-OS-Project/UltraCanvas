@@ -76,10 +76,11 @@ public:
     void SetCompact(bool compact);
     bool IsCompact() const { return compact; }
     // The count axis ends at the tallest level between the two ends, and the
-    // pile-ups at level 0 and 255 - clipped shadows and highlights, a white
-    // page - are cut off at its top instead of flattening everything between
-    // them to a line along the bottom. Off by default: the axis then holds
-    // every count, as a chart read for its numbers should.
+    // pile-ups on the four levels at each end (0 to 3, 252 to 255) - clipped
+    // shadows and highlights, a white page - are cut off at its top instead
+    // of flattening everything between them to a line along the bottom. Off
+    // by default: the axis then holds every count, as a chart read for its
+    // numbers should.
     void SetClipEndPeaks(bool clip);
     bool GetClipEndPeaks() const { return clipEndPeaks; }
 

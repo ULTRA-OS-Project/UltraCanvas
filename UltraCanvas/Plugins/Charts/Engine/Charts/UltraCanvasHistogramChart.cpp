@@ -30,6 +30,9 @@ const char* ChannelName(HistogramChannel channel) {
 const Color kDefaultColors[4] = {Color(222, 52, 52, 255), Color(46, 168, 72, 255), Color(44, 102, 226, 255),
                                  Color(108, 112, 120, 255)};
 
+// The levels at each end of the scale that SetClipEndPeaks leaves out of the count axis.
+constexpr int kEndLevels = 4;
+
 // 1234567 -> "1,234,567": a read-out, not a file.
 std::string Grouped(uint64_t n) {
     std::string digits = std::to_string(n);
@@ -234,12 +237,15 @@ void UltraCanvasHistogramChart::DescribeAxes(ChartAxisSet& axes) {
     uint64_t most = 0;
     for (HistogramChannel c : ShownChannels()) most = std::max(most, histogram.MaxCount(c));
     if (clipEndPeaks) {
-        // The tallest level strictly between the ends; a picture of nothing
-        // but black and white keeps the full scale.
+        // The tallest level between the ends - the four levels at each (0 to
+        // 3, 252 to 255): a clipped channel piles up on the last level and,
+        // after a conversion's rounding, on the one or two beside it. A
+        // picture of nothing but black and white keeps the full scale.
         uint64_t between = 0;
         for (HistogramChannel c : ShownChannels()) {
             const std::array<uint64_t, 256>& bins = histogram.Bins(c);
-            for (int level = 1; level < 255; ++level) between = std::max(between, bins[static_cast<size_t>(level)]);
+            for (int level = kEndLevels; level < 256 - kEndLevels; ++level)
+                between = std::max(between, bins[static_cast<size_t>(level)]);
         }
         if (between > 0) most = between;
     }

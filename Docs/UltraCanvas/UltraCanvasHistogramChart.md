@@ -124,8 +124,8 @@ Beside the picture, in a column a few hundred pixels wide, a chart's
 furniture leaves no room for the plot. `SetCompact(true)` draws the plot
 alone - no axes, tick labels, titles or legend, the channels edge to edge;
 the level under the pointer still reads out. `SetClipEndPeaks(true)` ends the
-count axis at the tallest level between the two ends, so the pile-ups at
-level 0 and 255 - clipped shadows and highlights, a white page - are cut off
+count axis at the tallest level between the two ends, so the pile-ups on the
+four levels at each end - clipped shadows and highlights, a white page - are cut off
 at the top instead of flattening everything between them to a line along the
 bottom. UltraPaint's Adjust panel uses both, with `HistogramDisplay::All`:
 
