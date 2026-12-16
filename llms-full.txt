@@ -23113,9 +23113,11 @@ listView->tooltipProvider = [rows = rows.get()](int row, int) {
   end at 0.7 of the tile's height, centred upright and cut off at the right;
   a colour
   swatch, a code tile, a link tile, file sheets with a `+n` badge), the
-  title, a meta line (`DescribeClipboardEntry`: "Text · UltraMail", an
-  image's "Image · 1200 × 730 · 147 KB") with the age ("5 min ago") at its
-  right end, and Copy, Edit and Delete -
+  title (`ClipboardEntryDisplayTitle`: an image's is "Image" alone), a meta
+  line (`DescribeClipboardEntry`: "Text", an image's
+  "Dimensions 1200 × 730 pixels · 147 KB"; the program an entry came from is
+  not shown, though search still matches it) with the age ("5 min ago") at
+  its right end, and Copy, Edit and Delete -
   `ClipboardRowStyle::saveAction` adds Save as between Edit and Delete
   (UltraClipboard). The actions stand at the row's right edge, or between the
   thumbnail and the text with `actionsLeftOfText` (`SetActionsLeftOfText`
@@ -123613,8 +123615,9 @@ listed in the settings are left out.
 **The list.** Pinned entries come first, then Today, Yesterday and Earlier.
 Every row has a thumbnail by kind (the picture itself for an image, the
 colour for a colour, a sheet with a `+n` badge for several files), the title,
-a line on what it is and which program it came from, when at the right end
-of that line, and four buttons:
+a line on what it is (for an image its dimensions in pixels and its size,
+*Dimensions 1200 × 730 pixels · 147 KB*), when at the right end of that line,
+and four buttons:
 
 | Button | Key | |
 |---|---|---|
@@ -123761,6 +123764,16 @@ without the key. Image thumbnails are not
 encrypted. A program running as you can read the clipboard itself, so the
 encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
+
+==============================================================================
+FILE: Docs/UltraClipboard/changelog.d/row-meta-line.md
+==============================================================================
+
+- **Tidier entries.** The line under an entry's title no longer names the
+  program it was copied from. A picture is titled *Image* in your language
+  (it was the English *Image 1200 × 730*), and the line under it says
+  *Dimensions 1200 × 730 pixels* with its file size. Needs the framework's
+  clipboard rows of the same release.
 
 ==============================================================================
 FILE: Docs/UltraNotifications/README.md
@@ -126872,6 +126885,15 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/clipboard-row-meta-line.md
+==============================================================================
+
+- **Clipboard panel: tidier entries.** The line under an entry's title no
+  longer names the program it was copied from. A picture is titled *Image* in
+  your language, and the line under it says *Dimensions 1200 × 730 pixels*.
+  Needs the framework's clipboard rows of the same release.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
