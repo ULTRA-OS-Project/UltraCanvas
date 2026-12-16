@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.30.0 - toolOrder, toolUses, NoteToolUsed, OrderTools
 // Version: 0.29.0 - a widget card's place and size (x, y, width, height)
 // Version: 0.28.0 - hiddenApps, addedApps, appStartOptions
 // Version: 0.27.0 - appsCardStyle ("classic" or "boxed"), appsCardHeadingSize
@@ -157,6 +158,15 @@ std::string DesktopSettings::ToJson() const {
     root.Set("trafficMinutes", trafficMinutes);
     root.Set("trafficIconColors", trafficIconColors);
     root.Set("toolAppsOnTaskbar", toolAppsOnTaskbar);
+    root.Set("toolOrder", toolOrder);
+    JSONValue uses = JSONValue::MakeArray();
+    for (const ToolUse& tool : toolUses) {
+        JSONValue entry = JSONValue::MakeObject();
+        entry.Set("id", tool.id);
+        entry.Set("uses", tool.uses);
+        uses.Append(std::move(entry));
+    }
+    root.Set("toolUses", std::move(uses));
     root.Set("lookMigrated", lookMigrated);
     JSONValue hidden = JSONValue::MakeArray();
     for (const std::string& id : hiddenInfoItems) hidden.Append(JSONValue(id));
@@ -310,6 +320,19 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
         loaded.trafficMinutes = span;
     }
     loaded.toolAppsOnTaskbar = root.Get("toolAppsOnTaskbar").GetBoolean(loaded.toolAppsOnTaskbar);
+    const std::string toolOrder = root.Get("toolOrder").GetString(loaded.toolOrder);
+    if (IsToolOrder(toolOrder)) loaded.toolOrder = toolOrder;
+    const JSONValue& uses = root.Get("toolUses");
+    for (size_t i = 0; i < uses.GetSize(); ++i) {
+        const JSONValue& entry = uses.At(i);
+        if (!entry.IsObject()) continue;
+        ToolUse tool;
+        tool.id = entry.Get("id").GetString();
+        tool.uses = std::max(0, static_cast<int>(entry.Get("uses").GetInteger(0)));
+        const bool known = std::any_of(loaded.toolUses.begin(), loaded.toolUses.end(),
+                                       [&tool](const ToolUse& t) { return t.id == tool.id; });
+        if (!tool.id.empty() && !known) loaded.toolUses.push_back(std::move(tool));   // once each
+    }
     loaded.lookMigrated = root.Get("lookMigrated").GetBoolean(false);
     const JSONValue& hidden = root.Get("hiddenInfoItems");
     for (size_t i = 0; i < hidden.GetSize(); ++i) {
@@ -532,6 +555,47 @@ bool DesktopSettings::IsTheme(const std::string& theme) {
 
 bool DesktopSettings::IsDropTarget(const std::string& target) {
     return target == "board" || target == "desktop";
+}
+
+bool DesktopSettings::IsToolOrder(const std::string& order) {
+    return order == "use" || order == "fixed";
+}
+
+void DesktopSettings::NoteToolUsed(const std::string& id, const std::vector<std::string>& tools) {
+    if (id.empty()) return;
+    for (const std::string& tool : tools) {
+        const bool listed = std::any_of(toolUses.begin(), toolUses.end(),
+                                        [&tool](const ToolUse& t) { return t.id == tool; });
+        if (!listed) toolUses.push_back(ToolUse{tool, 0});
+    }
+    auto it = std::find_if(toolUses.begin(), toolUses.end(), [&id](const ToolUse& t) { return t.id == id; });
+    if (it == toolUses.end()) it = toolUses.insert(toolUses.end(), ToolUse{id, 0});
+    ++it->uses;
+    long long total = 0;
+    for (const ToolUse& tool : toolUses) total += tool.uses;
+    if (total > kToolUsesHalved) {
+        for (ToolUse& tool : toolUses) tool.uses /= 2;
+    }
+    // Up past each tool it has clearly overtaken.
+    size_t at = static_cast<size_t>(it - toolUses.begin());
+    while (at > 0) {
+        const int above = toolUses[at - 1].uses;
+        if (toolUses[at].uses <= above + std::max(1, above / 10)) break;
+        std::swap(toolUses[at - 1], toolUses[at]);
+        --at;
+    }
+}
+
+std::vector<std::string> DesktopSettings::OrderTools(const std::vector<std::string>& tools) const {
+    if (toolOrder != "use") return tools;
+    std::vector<std::string> order;
+    for (const ToolUse& tool : toolUses) {
+        if (std::find(tools.begin(), tools.end(), tool.id) != tools.end()) order.push_back(tool.id);
+    }
+    for (const std::string& id : tools) {
+        if (std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);
+    }
+    return order;
 }
 
 bool DesktopSettings::IsToolApplication(const std::string& appClass) {
