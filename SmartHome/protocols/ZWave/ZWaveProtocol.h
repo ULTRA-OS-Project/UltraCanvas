@@ -1,9 +1,11 @@
 // ZWaveProtocol.h
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
+// Version: 2.3.1 - the S2 sequence number last sent to each secure node is saved
+//                 with the keys at shutdown, and the next start carries on past it
 // Version: 2.3.0 - GetDeviceParameters / SetDeviceParameter / RefreshDeviceParameters,
 //                 IsDeviceFailed / ReplaceFailedDevice for the facade; "settings" capability tag
 // Version: 2.2.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 //
 // 2.1.0: S0 and S2 security (security/). A node that asks for it is handed
@@ -1279,7 +1281,12 @@ private:
     std::unique_ptr<ZWaveSecurity::SecurityManager> security;
     std::string securityDirectory;
     uint32_t securityHome = 0;                           // the network whose keys are loaded
-    struct StoredSecurity { uint8_t Granted = 0; std::vector<uint8_t> Secure; std::string Dsk; };
+    struct StoredSecurity {
+        uint8_t Granted = 0;
+        std::vector<uint8_t> Secure;
+        std::string Dsk;
+        int Sequence = -1;   // the S2 sequence number last sent to it, -1 when none was saved
+    };
     std::map<uint8_t, StoredSecurity> storedSecurity;   // from the file, under securityMutex
     std::mutex secureSendMutex;                          // one encrypted exchange at a time
     mutable std::mutex securityMutex;

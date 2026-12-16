@@ -878,6 +878,8 @@ void ZWaveProtocol::LoadSecurityState() {
                             if (!cc.empty()) entry.Secure.push_back(static_cast<uint8_t>(std::strtoul(cc.c_str(), nullptr, 16)));
                     } else if (field == "dsk") {
                         entry.Dsk = value;
+                    } else if (field == "sequence") {
+                        entry.Sequence = static_cast<int>(std::strtoul(value.c_str(), nullptr, 16) & 0xFF);
                     }
                 }
                 stored[static_cast<uint8_t>(id)] = entry;
@@ -889,6 +891,9 @@ void ZWaveProtocol::LoadSecurityState() {
         if (!keys.count(c)) keys[c] = ZWaveSecurity::RandomBytes(16);
         security->SetNetworkKey(c, keys[c]);
     }
+    // Carry on past the numbers the nodes may still remember from the last run.
+    for (const auto& [id, entry] : stored)
+        if (entry.Sequence >= 0) security->S2ContinueSequence(id, static_cast<uint8_t>(entry.Sequence));
     std::lock_guard<std::mutex> lock(securityMutex);
     storedSecurity = std::move(stored);
 }
@@ -923,6 +928,12 @@ void ZWaveProtocol::SaveSecurityState() {
                 }
             }
             if (!entry.Dsk.empty()) text << " dsk " << entry.Dsk;
+            uint8_t sequence = 0;
+            if (security->S2LastSequence(id, sequence)) {
+                char number[4];
+                std::snprintf(number, sizeof number, "%02x", sequence);
+                text << " sequence " << number;
+            }
             text << '\n';
         }
     }

@@ -376,6 +376,15 @@ void ZWaveProtocol::Shutdown() {
         std::lock_guard<std::mutex> lock(responderMutex);
         responderWork.clear();
     }
+    // Nothing is sent any more: the S2 sequence numbers each secure node last
+    // had from us go into the keys file, so the next start carries on past them.
+    bool anySecure = false;
+    {
+        std::lock_guard<std::mutex> lock(securityMutex);
+        for (const auto& [id, entry] : storedSecurity)
+            if (entry.Granted != 0) { anySecure = true; break; }
+    }
+    if (anySecure) SaveSecurityState();
     {
         std::lock_guard<std::mutex> lock(securityMutex);
         securityInbox.clear();

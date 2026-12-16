@@ -7,9 +7,10 @@
 //     and frames that zwave-js - an implementation written independently of
 //     this one - makes from the same inputs.
 //  2. The security layer between two ends of its own: S2 frames both ways, a
-//     repeated frame, a tampered one, a lost nonce regained, the temporary
-//     key of a key exchange; S0 frames, under the network key and under the
-//     all-zero key a device starts with.
+//     repeated frame, a tampered one, a lost nonce regained, sequence numbers
+//     that carry on across a restart, the temporary key of a key exchange; S0
+//     frames, under the network key and under the all-zero key a device
+//     starts with.
 //  3. The whole backend against a fake controller on a pseudo terminal, with
 //     fake door locks behind it that join the way real ones do: an S2 lock
 //     whose PIN is asked for, gets its keys and is then locked and unlocked
@@ -250,6 +251,28 @@ static void LayerTests() {
                              used) == SecResult::Ok && command == longCommand,
           "and a 30-byte command follows on the SPAN it opened");
     Check(controller.S2Encapsulate(5, {}, SecClass::S2AccessControl).empty(), "an empty command needs a SPAN to start");
+
+    // A controller that starts again carries on past the sequence numbers
+    // the node still remembers. Started on a random one instead, it sent one
+    // of the node's last ten now and then, and the node dropped that frame as
+    // a repeat without answering (1 in 26 restarts in the end-to-end test).
+    {
+        ZS::SecurityManager restarted;
+        restarted.SetIdentity(1, home);
+        restarted.SetNetworkKey(SecClass::S2AccessControl, accessKey);
+        uint8_t last = 0, none = 0;
+        Check(controller.S2LastSequence(5, last), "the number last sent to a node is known, to be saved");
+        Check(!restarted.S2LastSequence(5, none), "a new run has sent nothing yet");
+        restarted.S2ContinueSequence(5, last);
+        const Bytes nonceGet = restarted.S2NonceGet(5);
+        const uint8_t ahead = static_cast<uint8_t>(nonceGet.size() == 3 ? nonceGet[2] - last : 0);
+        Check(ahead > 10 && ahead < 128, "after a restart the numbers carry on past every one the node keeps");
+        Check(restarted.S2HandleNonceReport(5, node.S2NonceReport(1)), "the restarted controller gets a nonce");
+        Check(node.S2Decapsulate(1, restarted.S2Encapsulate(5, {0x62, 0x01, 0xFF}, SecClass::S2AccessControl), access,
+                                 command, used) == SecResult::Ok && command == H("6201ff"),
+              "and the node takes its first frame, the one that opens the SPAN");
+        Check(controller.S2HandleNonceReport(5, node.S2NonceReport(1)), "the first controller gets a nonce back");
+    }
 
     // A key the frame was not made with: the SPAN does not start.
     Check(controller.S2HandleNonceReport(5, node.S2NonceReport(1)), "a new nonce");
@@ -1048,6 +1071,8 @@ static void EndToEndTests() {
         Check(!seen.ErrorContains("joined without security"), "no security error on the way");
         zwave.Shutdown();
     }
+    Check(ReadFile(keysFile).find(" sequence ") != std::string::npos,
+          "shutdown saves the S2 sequence number the lock last had, for the next start to carry on from");
 
     // ---- after a restart, the keys come from the file ----
     {

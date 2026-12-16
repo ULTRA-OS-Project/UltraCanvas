@@ -4,8 +4,10 @@
 // per-peer state - S0's single-use nonces, S2's sequence numbers and
 // synchronised nonce generators (SPAN) - and the encapsulation of a command
 // in either; the bootstrap that hands a node its keys is in ZWaveProtocol.
+// Version: 1.1.0 - S2LastSequence / S2ContinueSequence: S2 sequence numbers carry
+//                  on across a restart instead of starting at a random one
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 //
 // Byte layouts follow SDS10865 (S0) and SDS13783 (S2) as zwave-js implements
@@ -156,6 +158,16 @@ public:
     // The class of the SPAN with `peer`, NoClass when there is none.
     SecurityClass S2SpanClass(uint8_t peer) const;
     void S2ResetSpan(uint8_t peer);
+
+    // S2 sequence numbers across a restart. A receiver drops a frame whose
+    // number it has just taken - the last one in S2, the last ten here -
+    // without answering, so a controller that started again on a random
+    // number now and then sent one it still remembered, and the frame (often
+    // the first, the one that opens the SPAN) was lost. The number last sent
+    // to `peer` (false when nothing was sent yet) is kept with the keys, and
+    // S2ContinueSequence starts the next run well past it.
+    bool S2LastSequence(uint8_t peer, uint8_t& sequence) const;
+    void S2ContinueSequence(uint8_t peer, uint8_t lastSent);
 
     void ForgetPeer(uint8_t peer);
 

@@ -6,7 +6,11 @@
   the lock has its keys. Written in-tree (`SmartHome/protocols/ZWave/security/`:
   AES-CMAC, AES-CCM, X25519, the S2 key derivations and nonce generator, S0),
   with no third party. The network keys are kept in `zwave-<home id>.keys` in
-  the SmartHome data directory, readable by its owner only.
+  the SmartHome data directory, readable by its owner only. The file also
+  keeps the S2 sequence number each secure device last had from the
+  controller, so after a restart the numbers carry on past the ones the
+  device still remembers; a random start reused one of them now and then, and
+  the device dropped that command as a repeat without a word.
 - **SmartHome: `PairingInput`, a backend's question while it adds a device.**
   `SmartHomeListener::PairingInput` (or `SmartHomeAPI::SetOnPairingInput`)
   receives a `SmartHomePairingInput`; `SmartHomeAPI::ProvidePairingInput`

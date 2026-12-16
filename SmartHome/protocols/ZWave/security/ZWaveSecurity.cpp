@@ -17,6 +17,10 @@ constexpr auto kS0NonceLifetime = std::chrono::seconds(10);
 constexpr auto kS0PartialLifetime = std::chrono::seconds(10);
 constexpr size_t kMaxOwnNonces = 128;
 constexpr size_t kPeerSequencesKept = 10;
+// How far past the number last saved a restart carries on: beyond what any
+// receiver remembers (kPeerSequencesKept here, one in S2), with room for
+// frames sent after the keys file was last written.
+constexpr uint8_t kSequenceRestartGap = 32;
 constexpr size_t kTagLength = 8;
 constexpr uint8_t kSpanExtension = 0x01;
 constexpr uint8_t kExtensionCritical = 0x40;
@@ -450,6 +454,20 @@ SecurityClass SecurityManager::S2SpanClass(uint8_t peer) const {
 void SecurityManager::S2ResetSpan(uint8_t peer) {
     std::lock_guard<std::mutex> lock(mutex);
     spans.erase(peer);
+}
+
+bool SecurityManager::S2LastSequence(uint8_t peer, uint8_t& sequence) const {
+    std::lock_guard<std::mutex> lock(mutex);
+    auto it = ownSequence.find(peer);
+    if (it == ownSequence.end()) return false;
+    sequence = it->second;
+    return true;
+}
+
+void SecurityManager::S2ContinueSequence(uint8_t peer, uint8_t lastSent) {
+    std::lock_guard<std::mutex> lock(mutex);
+    // NextSequence adds one before it sends.
+    ownSequence[peer] = static_cast<uint8_t>(lastSent + kSequenceRestartGap);
 }
 
 void SecurityManager::ForgetPeer(uint8_t peer) {
