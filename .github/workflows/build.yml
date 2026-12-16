@@ -2933,7 +2933,7 @@ jobs:
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
             TextMetricsScreenshotTest
             TimecodeFieldElementTest ToolGroupButtonTest
-            ToolPanelStackElementTest TooltipOwnWindowTest TouchScrollTest
+            ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest WindowPositionX11Test
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest

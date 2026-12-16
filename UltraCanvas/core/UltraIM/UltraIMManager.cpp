@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.12 - UltraIM_HasProvider
 // Version: 0.1.11 - providers on demand: UltraIM_LoadProvider, UltraIM_ListProviderModules, the
 //                   networks in use kept (ultraim-providers.txt) and loaded by UltraIM_LoadUsedProviders
 // Version: 0.1.10 - UltraIM_SetGroupDescription, _BlockGroupMember, _UnblockGroupMember, _FetchBlockedMembers
@@ -17,7 +18,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -703,6 +704,10 @@ bool UltraIM_GetProviderInfo(const std::string& providerId, UltraIMProviderInfo&
     if (!provider) return false;
     outInfo = DescribeProvider(*provider);
     return true;
+}
+
+bool UltraIM_HasProvider(const std::string& providerId) {
+    return FindProvider(providerId) != nullptr;
 }
 
 // ============================================================================

@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeTheme.cpp
 // See ChatCubeTheme.h.
+// Version: 0.2.5 - PaintNetworkMark
 // Version: 0.2.4 - PaintMuted: the mark of a muted conversation
 // Version: 0.2.3 - PaintNote
 // Version: 0.2.2 - readTicks
@@ -11,7 +12,7 @@
 // Version: 0.1.2 - PaintTicks: the ticks as strokes, for the fonts that have no check mark
 // Version: 0.1.1 - an avatar from the person's picture; a picture in a rounded box; a play mark
 // Version: 0.1.0
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ChatCubeTheme.h"
 
@@ -489,6 +490,20 @@ void PaintPresence(IRenderContext* ctx, const Point2Dd& avatarCentre, double ava
     const Point2Dd at(avatarCentre.x + avatarRadius * 0.68, avatarCentre.y + avatarRadius * 0.68);
     ctx->DrawFilledCircle(at, static_cast<float>(r + 2.0), ring);
     ctx->DrawFilledCircle(at, static_cast<float>(r), presence);
+}
+
+void PaintNetworkMark(IRenderContext* ctx, const Point2Dd& avatarCentre, double avatarRadius, const std::string& icon,
+                      bool mask, const Look& look, const Color& ring) {
+    if (!ctx || icon.empty()) return;
+    const double r = std::max(7.5, avatarRadius * 0.47);
+    const Point2Dd at(avatarCentre.x - avatarRadius * 0.66, avatarCentre.y + avatarRadius * 0.66);
+    ctx->DrawFilledCircle(at, static_cast<float>(r + 1.5), ring);
+    ctx->DrawFilledCircle(at, static_cast<float>(r), look.panel, look.line, 1.0f);
+    // An outline icon a little inside the disc; a logo nearly filling it.
+    const double side = mask ? r * 1.35 : r * 1.85;
+    const Rect2Dd box(at.x - side / 2.0, at.y - side / 2.0, side, side);
+    if (mask) ctx->DrawMask(look.ink, icon, box, ImageFitMode::Contain);
+    else ctx->DrawImage(icon, box, ImageFitMode::Contain);
 }
 
 void FollowTheme(const std::shared_ptr<UltraCanvasLabel>& label, LabelVariant variant) {

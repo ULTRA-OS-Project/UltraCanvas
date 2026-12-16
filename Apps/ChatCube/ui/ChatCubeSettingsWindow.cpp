@@ -20,6 +20,9 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.8.0 - a narrow window (a phone): the pages' list fills it, a page opens in its place
+//                   under a way back, the texts and controls as wide as the window has room for;
+//                   General > Startup and the magnification glass not offered on a phone
 // Version: 0.7.0 - Handling > Transfer images: optimize without asking, ask with the sizes, or always
 //                  the original file
 // Version: 0.6.1 - Messages > New messages says that a call and a muted chat announce nothing
@@ -48,6 +51,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
+#include "ChatCubeFit.h"
 #include "ChatCubeTheme.h"
 #include "ChatCubeViews.h"      // GroupUserId
 
@@ -100,6 +104,14 @@ constexpr int kPagePadding   = 20;
 constexpr int kTextWidth     = 460;
 constexpr int kNoteWidth     = 440;
 constexpr int kControlHeight = 24;
+// Narrower than this (a phone, a window made narrow): the list of pages and
+// a page take turns, each across the window (ApplyNarrow).
+constexpr int kNarrowWidth   = 640;
+constexpr int kNarrowRow     = 44;      // a page's row in the list there, a finger's
+constexpr float kNarrowTreeFont = 11.5f;
+// Only what was built wider than this shrinks to the room there is: a
+// slider, a logo keep their size.
+constexpr int kFitsAnyway    = 300;
 
 // Page ids double as tree node ids.
 constexpr const char* kPageStart       = "start";
@@ -147,6 +159,13 @@ struct ChatCubeSettingsWindow::State {
     std::map<std::string, std::function<void()>> resets;   // the page's Restore defaults
     std::shared_ptr<UltraCanvasButton>    restoreButton;
     std::string                           shownPage;
+    std::map<std::string, std::string>    pageNames;        // the tree's names of the pages
+    // Narrow: the list and a page take turns; the way back over the page.
+    bool                                  narrow = false;
+    std::shared_ptr<UltraCanvasContainer> narrowHeader;
+    std::shared_ptr<UltraCanvasLabel>     narrowTitle;
+    // The fixed widths as built, of what is shrunk to fit (FitWidths, ChatCubeFit.h).
+    std::map<CSSLayout::Element*, float>  builtWidths;
 
     // General > Startup: read from the computer's startup list each time
     // the page is shown (FillStartup)
@@ -1116,6 +1135,36 @@ void UpdateRestoreButton(State* d) {
     d->restoreButton->RequestRedraw();
 }
 
+// The list of pages and the page shown for the window's width: side by
+// side, or - narrow - one at a time across the window, the page under a
+// way back to the list.
+void ApplyNarrow(State* d) {
+    if (!d->window || !d->tree || !d->pageArea) return;
+    const bool pageShown = d->shownPage != kPageStart;
+    d->tree->SetVisible(!d->narrow || !pageShown);
+    d->tree->size.width = d->narrow ? CSSLayout::Dimension::Auto() : CSSLayout::Dimension::Px(kTreeWidth);
+    d->tree->layoutItem.SetFlexGrow(d->narrow ? 1 : 0).SetFlexShrink(d->narrow ? 1 : 0);
+    d->tree->SetRowHeight(d->narrow ? kNarrowRow : 26);
+    d->tree->SetFontSize(d->narrow ? kNarrowTreeFont : kTreeFontSize);
+    // Every page in sight in the list, as a phone's settings are.
+    if (d->narrow) d->tree->ExpandAll();
+    d->pageArea->SetVisible(!d->narrow || pageShown);
+    if (d->narrowHeader) {
+        d->narrowHeader->SetVisible(d->narrow && pageShown);
+        auto name = d->pageNames.find(d->shownPage);
+        if (d->narrowTitle) d->narrowTitle->SetText(name == d->pageNames.end() ? std::string() : name->second);
+    }
+    // The page's room: the window's width (narrow) or what the list leaves.
+    const int width = d->window->GetWidth();
+    const int room = (d->narrow ? width : width - kTreeWidth) - 2 * kPagePadding;
+    FitRule rule;
+    rule.column = static_cast<float>(kTextWidth);
+    rule.wideFrom = static_cast<float>(kFitsAnyway);
+    FitWidths(*d->pageArea, static_cast<float>(std::max(0, kTextWidth - room)), rule, d->builtWidths);
+    d->window->InvalidateLayout();
+    d->window->RequestRedraw();
+}
+
 void ShowPage(State* d, const std::string& nodeId) {
     if (!d->pages.count(nodeId)) return;
     d->shownPage = nodeId;
@@ -1123,6 +1172,7 @@ void ShowPage(State* d, const std::string& nodeId) {
     if (nodeId == kPageAccounts) FillAccounts(d);     // where each network stands now
     if (nodeId == kPageStartup) FillStartup(d);       // what the startup list says now
     UpdateRestoreButton(d);
+    ApplyNarrow(d);
     if (d->window) d->window->RequestRedraw();
 }
 
@@ -1137,6 +1187,7 @@ void AddTreeNode(State* d, const char* parentId, const char* id, const std::stri
     data.nodeId = id;
     data.text = text;
     d->tree->AddNode(parentId, data);
+    d->pageNames[id] = text;
 }
 
 void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
@@ -1158,6 +1209,29 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
         w.RequestRedraw();
     });
 
+    // ----- narrow: over a page, the way back to the list and the page's name -----
+    d->narrowHeader = std::make_shared<UltraCanvasContainer>("cc-set-narrow-header");
+    d->narrowHeader->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    d->narrowHeader->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    d->narrowHeader->SetPadding(6, 8, 6, 8);
+    OnLook(d->narrowHeader, [](UltraCanvasContainer& c) {
+        c.SetBackgroundColor(L().ground);
+        c.SetBorderBottom(1, L().line);
+    });
+    // Back to the list; the page chosen there again opens again.
+    auto back = MakeButton("cc-set-back", Tr("Settings"), 110, [d]() {
+        d->tree->ClearSelection();
+        ShowPage(d, kPageStart);
+    }, "back");
+    back->size.height = CSSLayout::Dimension::Px(40);
+    d->narrowHeader->AddChild(back);
+    d->narrowTitle = MakeLabel("cc-set-narrow-title", "", 12.5f);
+    d->narrowTitle->SetFontWeight(FontWeight::Bold);
+    d->narrowTitle->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    d->narrowHeader->AddChild(d->narrowTitle);
+    d->narrowHeader->SetVisible(false);
+    d->window->AddChild(d->narrowHeader);
+
     // ----- the tree of pages | the page -----
     auto content = std::make_shared<UltraCanvasContainer>("cc-set-content");
     content->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -1169,8 +1243,8 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     d->tree->SetLineStyle(TreeLineStyle::NoLine);
     // The tree follows the theme (its scroll bar, the expanders) and is
     // given ChatCube's colours and size over it, now and after every change.
-    OnLook(d->tree, [](UltraCanvasTreeView& tree) {
-        tree.SetFontSize(kTreeFontSize);
+    OnLook(d->tree, [d](UltraCanvasTreeView& tree) {
+        tree.SetFontSize(d->narrow ? kNarrowTreeFont : kTreeFontSize);
         tree.SetSelectionTextColor(L().ink);
         tree.SetBackgroundColor(L().sidebar);
         tree.SetTextColor(L().ink);
@@ -1191,14 +1265,20 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     rootData.nodeId = "settings";
     rootData.text = Tr("Settings");
     d->tree->SetRootNode(rootData);
+    // A phone starts nothing with the system, and has no pointer to magnify.
+#if !defined(__ANDROID__) && !defined(ULTRACANVAS_IOS)
     AddTreeNode(d, "settings", kPageGeneral, Tr("General"));
     AddTreeNode(d, kPageGeneral, kPageStartup, Tr("Startup"));
+    constexpr bool kPhone = false;
+#else
+    constexpr bool kPhone = true;
+#endif
     AddTreeNode(d, "settings", kPageAppearance, Tr("Appearance"));
     AddTreeNode(d, kPageAppearance, kPageLook, Tr("Look"));
     AddTreeNode(d, kPageAppearance, kPageTime, Tr("Time & date"));
     AddTreeNode(d, "settings", kPageDisplay, Tr("Display"));
     AddTreeNode(d, kPageDisplay, kPageFeatures, Tr("Feature icons"));
-    AddTreeNode(d, kPageDisplay, kPageMagnifier, Tr("Mouse pointer magnification glass"));
+    if (!kPhone) AddTreeNode(d, kPageDisplay, kPageMagnifier, Tr("Mouse pointer magnification glass"));
     AddTreeNode(d, "settings", kPageMessages, Tr("Messages"));
     AddTreeNode(d, kPageMessages, kPageSending, Tr("Sending"));
     AddTreeNode(d, kPageMessages, kPageTyping, Tr("Typing"));
@@ -1285,6 +1365,12 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
         }
         ShowPage(d, node->data.nodeId);
     };
+    // A phone, a window made narrow: the list and the page take turns.
+    d->window->onWindowResize = [d](int width, int) {
+        d->narrow = width < kNarrowWidth;
+        ApplyNarrow(d);
+    };
+    d->narrow = d->window->GetWidth() < kNarrowWidth;
     // Every section is closed at first, so the window opens on the start page.
     ShowPage(d, kPageStart);
 

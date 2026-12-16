@@ -1,18 +1,18 @@
-# ChatCube for iPad
+# ChatCube for iPad and iPhone
 
 **Status: written, and set up to be built and run by CI (the iOS build,
 `.github/workflows/ios-build.yml`), but not yet built with Xcode or run on an
 iPad.** The workflow runs on `main`, and on a branch when started by hand.
 Each run builds `ChatCube.app` for devices and for the simulator, then starts
 it on an iPad simulator, where it must still be running and drawing 40
-seconds later. Treat how it behaves on a real iPad as designed, not observed.
+seconds later, and then on an iPhone simulator, where the same is checked.
+Treat how it behaves on a real iPad or iPhone as designed, not observed.
 
-ChatCube for iPadOS is the desktop ChatCube's code, built as `ChatCube.app`.
-**It is for iPad only.** ChatCube has no phone layout yet, so the bundle
-lists only the iPad device family (`UIDeviceFamily` = 2, set over the shared
-`UltraCanvas/OS/iOS/packaging/Info.plist.in`, which lists iPhone and iPad for
-the demo and UltraFiler). The App Store, TestFlight and a device install
-offer it to no iPhone. The framework's iOS backend
+ChatCube for iOS and iPadOS is the desktop ChatCube's code, built as
+`ChatCube.app`, for iPhone and iPad: the bundle lists both device families,
+from the shared `UltraCanvas/OS/iOS/packaging/Info.plist.in` the demo and
+UltraFiler use. On an iPhone it takes the phone layout (below); on an iPad it
+looks as on the desktop. The framework's iOS backend
 (`UltraCanvas/OS/iOS/README.md`) supplies `main()`,
 the window, touch, the keyboard, an iPad's trackpad and the audio session.
 Nothing in `ui/` is iOS-only except the operating system's name in the
@@ -32,8 +32,38 @@ diagnostic text.
 | One copy at a time | `UltraCanvasSingleInstance` | the system keeps one |
 | Microphone, camera | the system asks by itself | the same: iOS asks the first time, with the shared Info.plist's usage strings |
 | Where the identity and chats are | the user's data folder | the app's container (`Library/`, which the framework's `XDG_*` folders point into) |
-| Layout | side by side, one column on a narrow window | side by side, in landscape and portrait (all four orientations, so it takes part in Split View). A Split View or Slide Over window narrower than 640 logical pixels gets the narrow-window column the desktop has |
-| iPhone | - | not offered: there is no phone layout yet |
+| Layout | side by side, one column on a narrow window | iPad: side by side, in landscape and portrait (all four orientations, so it takes part in Split View). A Split View or Slide Over window narrower than 640 logical pixels gets the narrow-window column the desktop has |
+| iPhone | - | the phone layout: the pages and the chat take turns, menus open as sheets from the bottom (see *On an iPhone* below) |
+| Press and hold | - | opens what a right click opens: a message's or a chat's menu |
+
+## On an iPhone
+
+An iPhone's window is narrower than 640 logical pixels, so ChatCube takes the
+compact layout the desktop gets on a narrow window, and on top of it the
+phone's:
+
+- **Pages, one at a time.** *Chats* opens with a top bar (your picture,
+  which opens *Me*, a pencil for *New chat*, and the network doors), a line
+  that says when a network is not connected, and the chat list with a
+  search field. *Me* shows your picture, name, ChatCube ID and networks, with
+  Edit profile, Settings and *Messengers* (the networks, where one is added
+  or switched off). *New chat* holds the add-by-ID row, a full-width *New
+  group* row, and the ways to find people. Each page has a back arrow, and so
+  has an open chat.
+- **The chat.** The search is behind a button in the chat's header. The
+  composer keeps the emoji, the text and a microphone, which turns into
+  Send when there is something to send; the rest (a file, a location, a
+  video message ...) is in the **+** sheet, shown as tiles. Bubbles may use
+  more of the width.
+- **Menus are sheets.** A message's menu, a chat's menu, a network's menu
+  and the **+** menu rise from the bottom of the screen; a tap beside one
+  closes it. Press and hold opens the menu a right click opens.
+- **Settings** lists its pages full width; a page replaces the list and has
+  a back arrow. *Startup* and the magnifier are not offered on a phone.
+  Edit profile and the sign-in page fit the width.
+
+Not yet: *Photo or video* and *Camera* tiles (the framework has no iOS
+photo picker or camera capture for ChatCube yet), and swipe to reply.
 
 ## Getting it on an iPad
 
@@ -120,18 +150,17 @@ its iOS defaults).
 
 - `../linked/ChatCubeLinkedProviders.h/.cpp`: the providers linked in and
   registered with UltraIM (Android uses the same files).
-- `../CMakeLists.txt`, its `IOS` blocks: the bundle (Info.plist narrowed to
-  the iPad, identifier, privacy manifest, icon, the local-network usage
+- `../CMakeLists.txt`, its `IOS` blocks: the bundle (the shared Info.plist,
+  identifier, privacy manifest, icon, the local-network usage
   string) and `share/` with
   the fonts, icons, logo and translations. This is the same list Android's
   `../android/assets.txt` packs.
 
 ## Known gaps
 
-- No iPhone: ChatCube needs a phone layout first. When it has one, the
-  `UIDeviceFamily` override in `../CMakeLists.txt` goes, and the bundle takes
-  the shared Info.plist's iPhone and iPad.
-
+- On an iPhone, the **+** sheet has no *Photo or video* and no *Camera*
+  tile yet: a photo goes in as a file. Swipe to reply is not there either;
+  *Reply* is in the message's menu.
 - Messages arrive only while ChatCube is on screen. Once iOS suspends it in
   the background its connections close, and there is no push notification
   yet (that would need a push service on the relay and APNs).
