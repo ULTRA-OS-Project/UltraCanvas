@@ -11,6 +11,11 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.21.0 - pages: a drawing holds pages (DrawingTab::pageList, each an ArtDrawingPage with
+//                   its own document, selection and history) shown in the page manager beside
+//                   the canvas (New page, Duplicate, Delete, Help, a thumbnail per page; the
+//                   Page menu); Open reads every page (XAR, PDF, DOCX, ODT), Save keeps them
+//                   (XAR, PDF) or saves the page shown as a copy
 // Version: 1.20.0 - SaveToPath(asCopy): an export writes the file and leaves the drawing its own
 // Version: 1.19.0 - the option bar's groups (transformGroup, optionsPanel, linePanel) in a strip with
 //                  arrows at its ends (ShowOptionArrows, RelayoutOptionBar)
@@ -57,7 +62,7 @@
 // Version: 1.5.0 - SaveToPath takes the bitmap size: Export saves every type through FileLoader
 // Version: 1.4.0 - ToolIconPath / SharedIconPath; MenuIconPath is the app's 16 px menu set
 // Version: 1.3.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -92,6 +97,7 @@
 #include "ArtCreatorDialogs.h"
 #include "ArtCreatorIcon.h"
 #include "ArtCreatorSettings.h"
+#include "ArtCreatorPages.h"
 
 #include <memory>
 #include <string>
@@ -140,18 +146,18 @@ private:
     static ArtCreatorWindow*& LastFocusedWindow();
 
     // ----- tabs: one drawing each -----
-    // What belongs to one drawing. The active tab's are also in the window's
-    // document / canvas / selection / history members (and documentPath,
-    // modified, activeLayerIndex, lastPage and the icon mode's state, which
-    // SwitchToTab stores back here when the tab is left).
+    // What belongs to one drawing: its pages, each with its own document,
+    // selection, undo history and active layer, and the one canvas they are
+    // edited in. The active tab's active page is also in the window's
+    // document / selection / history / activeLayerIndex members, its canvas
+    // in `canvas` (and documentPath, modified, lastPage and the icon mode's
+    // state, which SwitchToTab stores back here when the tab is left).
     struct DrawingTab {
-        std::shared_ptr<VectorStorage::VectorDocument> document;
-        std::shared_ptr<VectorEdit::VectorSelection>   selection;
-        std::unique_ptr<VectorEdit::VectorHistory>     history;
+        std::vector<std::unique_ptr<ArtDrawingPage>> pageList;   // in page order
+        int activePage = 0;
         std::shared_ptr<UltraCanvasVectorCanvas>       canvas;
         std::string documentPath;
         bool modified = false;
-        int activeLayerIndex = 0;
         int untitledNumber = 0;                 // "Untitled 2"; 0 once it has a file
         ArtCreatorPageResult page;
         int iconSize = 0;
@@ -185,6 +191,39 @@ private:
     void UpdateTabTitle(int index);
     void CmdCloseTab();
     void CmdNextTab(int direction);
+
+    // ----- pages: the active drawing's (the page manager) -----
+    // A page with its own selection and history, its notifications going to
+    // the window while it is the one shown.
+    std::unique_ptr<ArtDrawingPage> MakePage(std::shared_ptr<VectorStorage::VectorDocument> doc);
+    // The active drawing's pages, and which one is edited.
+    std::vector<std::unique_ptr<ArtDrawingPage>>& Pages();
+    int PageCount() const;
+    int ActivePageIndex() const;
+    // Stores the window's copies of the active page's state in it.
+    void StoreActivePage();
+    // Makes page `index` of the active drawing the one edited: the canvas,
+    // the tools, the layers and the panels follow it.
+    void ShowPage(int index);
+    // The active drawing's pages become `docs` (Open, New): the first shown.
+    void SetPages(std::vector<std::shared_ptr<VectorStorage::VectorDocument>> docs, const std::string& path);
+    // The page manager: a column beside the canvas with New page /
+    // Duplicate / Delete / Help over the pages' thumbnails.
+    void BuildPageManager();
+    void RebuildPageManager();
+    // The active page's thumbnail drawn again (after an edit).
+    void ScrollPageIntoView(int index);
+    void RefreshActiveThumbnail();
+    void CmdPageNew();
+    void CmdPageDuplicate();
+    void CmdPageDelete();
+    void CmdPageMove(int direction);
+    void CmdPageRename(int index);
+    void CmdPageStep(int direction);
+    void CmdPagesHelp();
+    void CmdTogglePageManager();
+    // The pages as the writers take them.
+    std::vector<const VectorStorage::VectorDocument*> PageDocuments() const;
 
     // ----- construction -----
     void BuildMenuBar();
@@ -529,6 +568,9 @@ private:
     bool toolIdle = false;                                    // deactivated on the tab left
     std::shared_ptr<UltraCanvasVectorCanvas>    canvas;       // the active tab's
     std::shared_ptr<UltraCanvasContainer>       rightPanel;
+    std::shared_ptr<UltraCanvasContainer>       pageManager;   // the page manager's column
+    std::shared_ptr<UltraCanvasContainer>       pageThumbs;    // its thumbnails, scrolled
+    std::vector<std::shared_ptr<ArtPageThumbnail>> thumbnails; // the active drawing's, in page order
     std::shared_ptr<UltraCanvasColorPicker>     colorPicker;
     ArtCreatorSettings                          settings;
     std::shared_ptr<UltraCanvasColorPaletteManager> palettes;   // the palette rows under the picker

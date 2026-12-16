@@ -1,12 +1,13 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasVectorFormatsPlugin.cpp
 // Implementation of the vector formats graphics plugin - see the header.
+// Version: 1.7.0 - pages: the provider's ImportPages, PagedSaveExtensions and SavePages (XAR, PDF)
 // Version: 1.6.0 - PDF opens for editing (the preview provider's ImportExtensions)
 //                  and is nothing else here: not a previewed drawing, not a graphics file
 // Version: 1.5.0 - GetFileInfo reports the page (width / height, in points): read, not left at 0
 // Version: 1.4.0 - OpenDocument Drawing (.odg / .otg / .fodg) read and written
 // Version: 1.3.0 - the preview provider reads from memory too (ImportFromString)
 // Version: 1.2.0
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorFormatsPlugin.h"
@@ -277,6 +278,35 @@ void RegisterVectorFormatsPlugin() {
         VectorConverter::ConversionOptions options;
         options.WarningCallback = note;
         return converter->Export(document, path, options);
+    };
+    // Pages: a reader with pages (XAR's spreads, PDF's) gives every one; the
+    // rest give the one page Import reads (the converter's default).
+    provider.ImportPages = [](const std::string& path, const VectorPreviewProvider::NoteFn& note) {
+        std::vector<std::shared_ptr<VectorStorage::VectorDocument>> pages;
+        auto converter = UltraCanvasVectorFormatsPlugin::CreateConverterForExtension(path);
+        if (!converter || !converter->CanImport()) return pages;
+        VectorConverter::ConversionOptions options;
+        options.WarningCallback = note;
+        return converter->ImportPages(path, options);
+    };
+    provider.PagedSaveExtensions = []() {
+        std::vector<std::string> out;
+        for (const auto& converter : AllConverters()) {
+            if (!converter->CanExport() || !converter->GetCapabilities().SupportsPages) continue;
+            for (const std::string& e : converter->GetFileExtensions()) {
+                const std::string ext = NormalizedExtension(e);
+                if (!ext.empty() && std::find(out.begin(), out.end(), ext) == out.end()) out.push_back(ext);
+            }
+        }
+        return out;
+    };
+    provider.SavePages = [](const std::vector<const VectorStorage::VectorDocument*>& pages, const std::string& path,
+                            const VectorPreviewProvider::NoteFn& note) {
+        auto converter = UltraCanvasVectorFormatsPlugin::CreateConverterForExtension(path);
+        if (!converter || !converter->CanExport()) return false;
+        VectorConverter::ConversionOptions options;
+        options.WarningCallback = note;
+        return converter->ExportPages(pages, path, options);
     };
     SetVectorPreviewProvider(std::move(provider));
 }

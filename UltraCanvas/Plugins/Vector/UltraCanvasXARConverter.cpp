@@ -1,5 +1,7 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasXARConverter.cpp
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
+// Version: 2.5.0 - pages: ImportPages reads every spread as a page of its own (on its own page
+//                  format), ExportPages writes each page as a spread; Import still reads the first
 // Version: 2.4.5 - line spacing both ways: written as the story's TAG_TEXT_LINESPACE_RATIO and
 //                  each line's TAG_TEXT_LINE_INFO baseline step, read back as the text's
 //                  LineHeight, so a text's lines come back as far apart as they were
@@ -105,9 +107,20 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     const ConversionOptions& options,
                     const XARConversionOptions& xarOptions);
 
+            // Every spread, a page each
+            std::vector<std::shared_ptr<VectorDocument>> ImportPagesFromFile(
+                    const std::string& filename,
+                    const ConversionOptions& options,
+                    const XARConversionOptions& xarOptions);
+
             // Export to file
             bool ExportToFile(
                     const VectorDocument& document,
+                    const std::string& filename,
+                    const ConversionOptions& options,
+                    const XARConversionOptions& xarOptions);
+            bool ExportPagesToFile(
+                    const std::vector<const VectorDocument*>& pages,
                     const std::string& filename,
                     const ConversionOptions& options,
                     const XARConversionOptions& xarOptions);
@@ -115,6 +128,10 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
             // Export to memory
             std::vector<uint8_t> ExportToMemory(
                     const VectorDocument& document,
+                    const ConversionOptions& options,
+                    const XARConversionOptions& xarOptions);
+            std::vector<uint8_t> ExportPagesToMemory(
+                    const std::vector<const VectorDocument*>& pages,
                     const ConversionOptions& options,
                     const XARConversionOptions& xarOptions);
 
@@ -212,7 +229,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
             caps.SupportsGroups = true;
             caps.SupportsLayers = true;
             caps.SupportsSymbols = false;
-            caps.SupportsPages = false;
+            caps.SupportsPages = true;   // a spread a page
 
             caps.SupportsNonDestructiveEffects = true;
 
@@ -268,6 +285,19 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
             auto data = impl->ExportToMemory(document, options, xarOptions);
             stream.write(reinterpret_cast<const char*>(data.data()), data.size());
             return stream.good();
+        }
+
+        std::vector<std::shared_ptr<VectorDocument>> XARConverter::ImportPages(
+                const std::string& filename,
+                const ConversionOptions& options) {
+            return impl->ImportPagesFromFile(filename, options, xarOptions);
+        }
+
+        bool XARConverter::ExportPages(
+                const std::vector<const VectorDocument*>& pages,
+                const std::string& filename,
+                const ConversionOptions& options) {
+            return impl->ExportPagesToFile(pages, filename, options, xarOptions);
         }
 
         bool XARConverter::ValidateFile(const std::string& filename) const {
@@ -471,23 +501,44 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                               std::function<void(const std::string&)> warnFn)
                         : xd(document), warn(std::move(warnFn)) {}
 
+                // The first page: a reader that keeps one page.
                 std::shared_ptr<VectorDocument> Run() {
+                    std::vector<UltraCanvas::XARNodePtr> spreads;
+                    Collect(xd.GetRoot(), UltraCanvas::XARNodeType::Spread, spreads);
+                    if (spreads.size() > 1)
+                        warn("XAR import: the drawing has " + std::to_string(spreads.size()) +
+                             " pages; only the first is imported");
+                    auto doc = RunPage(spreads, 0);
+                    ReportSkipped();
+                    return doc;
+                }
+
+                // Every spread, a page each on its own page format.
+                std::vector<std::shared_ptr<VectorDocument>> RunPages() {
+                    std::vector<UltraCanvas::XARNodePtr> spreads;
+                    Collect(xd.GetRoot(), UltraCanvas::XARNodeType::Spread, spreads);
+                    std::vector<std::shared_ptr<VectorDocument>> pages;
+                    const size_t count = std::max<size_t>(1, spreads.size());
+                    for (size_t i = 0; i < count; ++i) pages.push_back(RunPage(spreads, i));
+                    ReportSkipped();
+                    return pages;
+                }
+
+            private:
+                std::shared_ptr<VectorDocument> RunPage(const std::vector<UltraCanvas::XARNodePtr>& spreads, size_t index) {
                     auto doc = std::make_shared<VectorDocument>();
                     // The plugin's "pixels" are 72 dpi points.
-                    pageW = xd.GetPageWidth(0);
-                    pageH = xd.GetPageHeight(0);
+                    const int page = static_cast<int>(index);
+                    pageW = xd.GetPageWidth(page);
+                    pageH = xd.GetPageHeight(page);
                     if (pageW <= 0) pageW = 595;
                     if (pageH <= 0) pageH = 842;
                     doc->Size = Size2Dd{pageW, pageH};
                     doc->ViewBox = Rect2Dd{0, 0, pageW, pageH};
                     if (!xd.GetProducer().empty()) doc->Metadata["producer"] = xd.GetProducer();
 
-                    std::vector<UltraCanvas::XARNodePtr> spreads;
-                    Collect(xd.GetRoot(), UltraCanvas::XARNodeType::Spread, spreads);
-                    if (spreads.size() > 1)
-                        warn("XAR import: the drawing has " + std::to_string(spreads.size()) +
-                             " pages; only the first is imported");
-                    UltraCanvas::XARNodePtr scope = spreads.empty() ? xd.GetRoot() : spreads.front();
+                    UltraCanvas::XARNodePtr scope = spreads.empty() ? xd.GetRoot()
+                                                  : index < spreads.size() ? spreads[index] : nullptr;
                     if (!scope) return doc;
 
                     std::shared_ptr<VectorLayer> loose;   // objects outside any layer
@@ -510,11 +561,9 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                         for (const auto& l : layers)
                             ImportLayer(std::static_pointer_cast<UltraCanvas::XARLayerNode>(l), *doc);
                     }
-                    ReportSkipped();
                     return doc;
                 }
 
-            private:
                 UltraCanvas::XARDocument& xd;
                 std::function<void(const std::string&)> warn;
                 double pageW = 595, pageH = 842;
@@ -1514,6 +1563,30 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
 #endif
         }
 
+        std::vector<std::shared_ptr<VectorDocument>> XARConverter::Impl::ImportPagesFromFile(
+                const std::string& filename,
+                const ConversionOptions& options,
+                const XARConversionOptions& xarOptions) {
+            currentOptions = options;
+            currentXarOptions = xarOptions;
+#ifdef ULTRACANVAS_HAS_XAR_PLUGIN
+            UltraCanvas::XARDocument xd;
+            if (!xd.LoadFromFile(filename)) {
+                LogWarning("Failed to read XAR file: " + filename);
+                for (const auto& w : xd.GetDiagnostics().warnings) LogWarning("XAR: " + w);
+                return {};
+            }
+            for (const auto& w : xd.GetDiagnostics().warnings) LogWarning("XAR: " + w);
+            XarTranslator translator(xd, [this](const std::string& msg) { LogWarning(msg); });
+            auto pages = translator.RunPages();
+            ReportProgress(1.0f);
+            return pages;
+#else
+            LogWarning("XAR import needs the XAR plugin (ULTRACANVAS_PLUGIN_XAR); " + filename + " not read");
+            return {};
+#endif
+        }
+
         std::shared_ptr<VectorDocument> XARConverter::Impl::ImportFromMemory(
                 const uint8_t* data, size_t size,
                 const ConversionOptions& options,
@@ -1675,22 +1748,15 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
 
             class XarEmitter {
             public:
-                XarEmitter(const VectorDocument& document,
+                // Each page a spread of its own, in order: the definitions
+                // (colours, fonts, dashes, pictures) are written once, where
+                // first used, and shared by the spreads after it.
+                XarEmitter(std::vector<const VectorDocument*> documents,
                            std::function<void(const std::string&)> warnFn,
                            bool preserveEffects = true)
-                        : doc(document), warn(std::move(warnFn)), effectsOn(preserveEffects) {}
+                        : pages(std::move(documents)), warn(std::move(warnFn)), effectsOn(preserveEffects) {}
 
                 std::vector<uint8_t> Build() {
-                    pageW = doc.Size.width;
-                    pageH = doc.Size.height;
-                    if (pageW <= 0 || pageH <= 0) {
-                        Rect2Dd bbox = doc.GetBoundingBox();
-                        pageW = bbox.x + bbox.width;
-                        pageH = bbox.y + bbox.height;
-                        if (pageW <= 0) pageW = 595;   // A4 fallback
-                        if (pageH <= 0) pageH = 842;
-                    }
-
                     const uint8_t signature[8] = {0x58, 0x41, 0x52, 0x41, 0xA3, 0xA3, 0x0D, 0x0A};
                     out.assign(signature, signature + 8);
 
@@ -1708,22 +1774,37 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                     Down();
                     Rec(XarOut::Chapter);
                     Down();
-                    Rec(XarOut::Spread);
-                    Down();
 
-                    XarBody si;
-                    si.I32(Mp(pageW));
-                    si.I32(Mp(pageH));
-                    si.I32(0);   // margin
-                    si.I32(0);   // bleed
-                    si.U8(0);    // flags
-                    Rec(XarOut::SpreadInformation, si);
+                    for (const VectorDocument* page : pages) {
+                        if (!page) continue;
+                        const VectorDocument& doc = *page;
+                        pageW = doc.Size.width;
+                        pageH = doc.Size.height;
+                        if (pageW <= 0 || pageH <= 0) {
+                            Rect2Dd bbox = doc.GetBoundingBox();
+                            pageW = bbox.x + bbox.width;
+                            pageH = bbox.y + bbox.height;
+                            if (pageW <= 0) pageW = 595;   // A4 fallback
+                            if (pageH <= 0) pageH = 842;
+                        }
 
-                    for (const auto& layer : doc.Layers) {
-                        if (layer) EmitLayer(*layer);
+                        Rec(XarOut::Spread);
+                        Down();
+
+                        XarBody si;
+                        si.I32(Mp(pageW));
+                        si.I32(Mp(pageH));
+                        si.I32(0);   // margin
+                        si.I32(0);   // bleed
+                        si.U8(0);    // flags
+                        Rec(XarOut::SpreadInformation, si);
+
+                        for (const auto& layer : doc.Layers) {
+                            if (layer) EmitLayer(*layer);
+                        }
+
+                        Up();   // spread
                     }
-
-                    Up();   // spread
                     Up();   // chapter
                     Up();   // document
                     Rec(XarOut::EndOfFile);
@@ -1739,7 +1820,7 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 }
 
             private:
-                const VectorDocument& doc;
+                std::vector<const VectorDocument*> pages;
                 std::function<void(const std::string&)> warn;
                 std::vector<uint8_t> out;
                 uint32_t seq = 0;
@@ -3027,8 +3108,16 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
                 const std::string& filename,
                 const ConversionOptions& options,
                 const XARConversionOptions& xarOptions) {
+            return ExportPagesToFile({&document}, filename, options, xarOptions);
+        }
 
-            auto data = ExportToMemory(document, options, xarOptions);
+        bool XARConverter::Impl::ExportPagesToFile(
+                const std::vector<const VectorDocument*>& pages,
+                const std::string& filename,
+                const ConversionOptions& options,
+                const XARConversionOptions& xarOptions) {
+
+            auto data = ExportPagesToMemory(pages, options, xarOptions);
             if (data.empty()) return false;
 
             // Staged: the drawing goes to a temporary file beside the target and
@@ -3062,7 +3151,23 @@ inline double XarFloat(const std::string& text, double fallback = 0.0) {
             currentXarOptions = xarOptions;
             exportState.Reset();
 
-            XarEmitter emitter(document, [this](const std::string& msg) { LogWarning(msg); },
+            XarEmitter emitter({&document}, [this](const std::string& msg) { LogWarning(msg); },
+                               xarOptions.PreserveEffects);
+            auto data = emitter.Build();
+            ReportProgress(1.0f);
+            return data;
+        }
+
+        std::vector<uint8_t> XARConverter::Impl::ExportPagesToMemory(
+                const std::vector<const VectorDocument*>& pages,
+                const ConversionOptions& options,
+                const XARConversionOptions& xarOptions) {
+
+            currentOptions = options;
+            currentXarOptions = xarOptions;
+            exportState.Reset();
+
+            XarEmitter emitter(pages, [this](const std::string& msg) { LogWarning(msg); },
                                xarOptions.PreserveEffects);
             auto data = emitter.Build();
             ReportProgress(1.0f);

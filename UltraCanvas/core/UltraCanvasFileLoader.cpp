@@ -1,6 +1,8 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.20.0 - LoadVectorPages / SaveVectorPages and their extension lists: a drawing with
+//                  pages, a word-processing document laid out as pages (MuPDF builds)
 // Version: 1.19.0 - in a browser (__EMSCRIPTEN__) Open, Open multiple and Save are the browser's: its file
 //                  picker, and a download of each write of the file (OS/WASM/UltraCanvasWASMFileLoader.h)
 // Version: 1.18.0 - Set/GetMaxDecompressedSize (VirtualFS's in-memory limit, or one of its own
@@ -34,7 +36,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -57,6 +59,10 @@
 #include "UltraCanvasVectorPreview.h"   // the Vector plugin's readers/writers, installed at start-up
 #include "UltraCanvasVectorRaster.h"    // RasterizeVectorDocument: a drawing saved as a bitmap
 #include "UltraCanvasRasterDocument.h"  // ... written through the image writer
+#ifdef ULTRACANVAS_PDF_MUPDF
+#include "Plugins/Documents/UltraCanvasPDF.h"   // LoadVectorPages: ImportPDFAsVectorPages
+#include "UltraCanvasRichTextEdit.h"            // ... a word-processing document laid out as pages
+#endif
 #ifdef HAS_LIBVIPS
 #include <vips/vips8>                   // OrientDecodedImage
 #endif
@@ -823,6 +829,126 @@ namespace UltraCanvas {
 
     bool UltraCanvasFileLoader::CanLoadVectorDocument(const std::string& extensionOrPath) {
         return CanImportVectorExtension(extensionOrPath);
+    }
+
+    // ===== A DRAWING WITH PAGES =====
+
+    namespace {
+        // The word-processing documents LoadVectorPages lays out as pages.
+        bool IsPagedTextDocumentExtension(const std::string& ext) {
+#ifdef ULTRACANVAS_PDF_MUPDF
+            static const char* const kTypes[] = {"odt", "ott", "docx", "docm", "dotx", "dotm", "doc"};
+            for (const char* t : kTypes) if (ext == t) return true;
+#else
+            (void)ext;
+#endif
+            return false;
+        }
+
+#ifdef ULTRACANVAS_PDF_MUPDF
+        // The document laid out as ExportToPdf prints it - page view, headers,
+        // footers, notes, floating pictures - by an element of its own that
+        // is never shown, and every page of that PDF read back as a drawing.
+        std::vector<std::shared_ptr<VectorStorage::VectorDocument>> LoadTextDocumentPages(
+                const std::string& filePath, std::string& outError, std::vector<std::string>& collected) {
+            std::vector<std::shared_ptr<VectorStorage::VectorDocument>> pages;
+            auto words = UltraCanvasFileLoader::LoadTextDocument(filePath, outError);
+            if (!words) {
+                if (outError.empty()) outError = "Could not read the document.";
+                return pages;
+            }
+            auto layout = std::make_shared<UltraCanvasRichTextEdit>("FileLoaderPages", 0, 0, 1, 1);
+            layout->SetShowFontNotice(false);
+            layout->SetDocument(words);
+            std::vector<uint8_t> pdf;
+            std::string error;
+            if (!layout->ExportToPdf(pdf, error)) {
+                outError = "Could not lay the document out as pages" + (error.empty() ? std::string(".") : ": " + error);
+                return pages;
+            }
+            pages = ImportPDFAsVectorPages(pdf, [&collected](const std::string& n) { collected.push_back(n); });
+            if (pages.empty()) {
+                outError = "Could not read the document's pages";
+                if (!collected.empty()) outError += ": " + collected.front();
+            }
+            return pages;
+        }
+#endif
+    }
+
+    std::vector<std::shared_ptr<VectorStorage::VectorDocument>> UltraCanvasFileLoader::LoadVectorPages(
+            const std::string& filePath, std::string& outError, std::vector<std::string>* notes) {
+        outError.clear();
+        std::vector<std::string> collected;
+        std::vector<std::shared_ptr<VectorStorage::VectorDocument>> pages;
+        if (IsPagedTextDocumentExtension(LowerExtensionOf(filePath))) {
+#ifdef ULTRACANVAS_PDF_MUPDF
+            pages = LoadTextDocumentPages(filePath, outError, collected);
+#endif
+        } else if (ImportableVectorExtensions().empty()) {
+            outError = "No vector file readers are installed (RegisterVectorFormatsPlugin was not called).";
+        } else if (!CanImportVectorExtension(filePath)) {
+            outError = "No reader for this file type.";
+        } else {
+            pages = ImportVectorPages(filePath, [&collected](const std::string& n) { collected.push_back(n); });
+            if (pages.empty()) {
+                outError = "Could not read the file";
+                if (!collected.empty()) outError += ": " + collected.front();
+            }
+        }
+        if (notes) *notes = std::move(collected);
+        return pages;
+    }
+
+    bool UltraCanvasFileLoader::SaveVectorPages(const std::vector<const VectorStorage::VectorDocument*>& pages,
+                                                const std::string& filePath, std::string& outError,
+                                                std::vector<std::string>* notes) {
+        outError.clear();
+        if (notes) notes->clear();
+        if (pages.empty() || std::find(pages.begin(), pages.end(), nullptr) != pages.end()) {
+            outError = "There is no page to save.";
+            return false;
+        }
+        if (!CanSaveVectorPages(filePath)) {
+            if (pages.size() == 1) return SaveVectorDocument(*pages.front(), filePath, outError, notes);
+            outError = "." + LowerExtensionOf(filePath) + " keeps one page, and the drawing has " +
+                       std::to_string(pages.size()) + ".";
+            return false;
+        }
+        std::vector<std::string> collected;
+        const bool ok = ExportVectorPages(pages, filePath, [&collected](const std::string& n) {
+            collected.push_back(n);
+        });
+        if (!ok) {
+            outError = "Could not save the file: " +
+                       (!collected.empty() ? collected.front() : FileWriteFailureReason(filePath, 0));
+        }
+        if (notes) *notes = std::move(collected);
+        return ok;
+    }
+
+    std::vector<std::string> UltraCanvasFileLoader::GetVectorPagesLoadExtensions() {
+        std::vector<std::string> extensions = ImportableVectorExtensions();
+#ifdef ULTRACANVAS_PDF_MUPDF
+        for (const char* t : {"odt", "ott", "docx", "docm", "dotx", "dotm", "doc"}) extensions.push_back(t);
+#endif
+        std::sort(extensions.begin(), extensions.end());
+        extensions.erase(std::unique(extensions.begin(), extensions.end()), extensions.end());
+        return extensions;
+    }
+
+    bool UltraCanvasFileLoader::CanLoadVectorPages(const std::string& extensionOrPath) {
+        return IsPagedTextDocumentExtension(LowerExtensionOf(extensionOrPath)) || CanImportVectorExtension(extensionOrPath);
+    }
+
+    std::vector<std::string> UltraCanvasFileLoader::GetVectorPagesSaveExtensions() {
+        return PagedVectorSaveExtensions();
+    }
+
+    bool UltraCanvasFileLoader::CanSaveVectorPages(const std::string& extensionOrPath) {
+        const std::string ext = LowerExtensionOf(extensionOrPath);
+        const auto paged = PagedVectorSaveExtensions();
+        return !ext.empty() && std::find(paged.begin(), paged.end(), ext) != paged.end();
     }
 
     // ===== VIDEO SAVED =====

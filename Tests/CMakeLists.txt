@@ -5655,6 +5655,28 @@ else()
     message(STATUS "  VectorLocaleTest skipped (UltraCanvasVectorPlugin target not present)")
 endif()
 
+# A drawing with pages (ArtCreator's page manager) through UltraCanvasFileLoader:
+# three pages of three sizes saved and read back as XAR and (MuPDF builds) PDF,
+# more than one page refused by a format without pages. Files named on the
+# command line are opened and their pages listed.
+if(TARGET UltraCanvasVectorPlugin)
+    add_executable(VectorPagesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/VectorPagesTest.cpp
+    )
+    target_include_directories(VectorPagesTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/UltraCanvas/Plugins/Vector
+    )
+    target_compile_features(VectorPagesTest PRIVATE cxx_std_20)
+    target_link_libraries(VectorPagesTest PRIVATE UltraCanvasVectorPlugin UltraCanvas)
+    set_target_properties(VectorPagesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME VectorPagesTest COMMAND VectorPagesTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: VectorPagesTest")
+endif()
+
 # Validates the Vector plugin's PDF writer: structural checks (an xref table
 # whose offsets really point at their objects, resources, operators) plus a
 # ghostscript rasterization with pixel checks when gs is installed.

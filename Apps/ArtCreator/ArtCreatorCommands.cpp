@@ -7,12 +7,14 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.4.0 - the Page menu (New, Duplicate, Delete, Rename, Move, Previous / Next Page, About
+//                  Pages) and View > Page Manager
 // Version: 1.3.0 - File > Close Tab (Ctrl+W): a window holds several drawings, one per tab
 // Version: 1.2.0 - a command (but a View one) finishes the text being typed on the page first
 // Version: 1.1.0 - the menus are saved with ArtCreator's and merged with a newer version's
 //                  (a command it adds appears); the toolbar's commands have their own 24 px icons
 // Version: 1.0.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -108,7 +110,7 @@ namespace {
     // English - a saved arrangement finds its menus by them - and the menu
     // shows it through Tr as it is built (MaterializeLayout).
     [[maybe_unused]] std::vector<std::string> MenuTitlesForCatalogue() {
-        return { Tr("File"), Tr("Edit"), Tr("Arrange"), Tr("Object"), Tr("Bitmap"), Tr("Layer"), Tr("View"), Tr("Help") };
+        return { Tr("File"), Tr("Edit"), Tr("Arrange"), Tr("Object"), Tr("Bitmap"), Tr("Layer"), Tr("Page"), Tr("View"), Tr("Help") };
     }
 
     MenuLayoutNode Submenu(const char* label, std::vector<MenuLayoutNode> children) {
@@ -302,6 +304,22 @@ void ArtCreatorWindow::RegisterCommands() {
     action("layer.show", Tr("Layer"), Tr("Show Layer"), "layer-show.svg", "", [this]() { CmdLayerToggle(true); });
     action("layer.hide", Tr("Layer"), Tr("Hide Layer"), "layer-hide.svg", "", [this]() { CmdLayerToggle(false); });
 
+    // ----- Page: the active drawing's pages (the page manager) -----
+    action("page.new", Tr("Page"), Tr("New Page"), nullptr, "", [this]() { CmdPageNew(); });
+    action("page.duplicate", Tr("Page"), Tr("Duplicate Page"), nullptr, "", [this]() { CmdPageDuplicate(); });
+    action("page.delete", Tr("Page"), Tr("Delete Page..."), nullptr, "", [this]() { CmdPageDelete(); },
+           [this]() { return PageCount() > 1; });
+    action("page.rename", Tr("Page"), Tr("Rename Page..."), nullptr, "", [this]() { CmdPageRename(ActivePageIndex()); });
+    action("page.move-up", Tr("Page"), Tr("Move Page Up"), nullptr, "", [this]() { CmdPageMove(-1); },
+           [this]() { return ActivePageIndex() > 0; });
+    action("page.move-down", Tr("Page"), Tr("Move Page Down"), nullptr, "", [this]() { CmdPageMove(1); },
+           [this]() { return ActivePageIndex() + 1 < PageCount(); });
+    action("page.previous", Tr("Page"), Tr("Previous Page"), nullptr, "", [this]() { CmdPageStep(-1); },
+           [this]() { return ActivePageIndex() > 0; });
+    action("page.next", Tr("Page"), Tr("Next Page"), nullptr, "", [this]() { CmdPageStep(1); },
+           [this]() { return ActivePageIndex() + 1 < PageCount(); });
+    action("page.help", Tr("Page"), Tr("About Pages..."), nullptr, "", [this]() { CmdPagesHelp(); });
+
     // ----- View -----
     action("view.zoom-in", Tr("View"), Tr("Zoom In"), "zoom-in.svg", "+", [this]() { if (canvas) canvas->ZoomIn(); });
     action("view.zoom-out", Tr("View"), Tr("Zoom Out"), "zoom-out.svg", "-", [this]() { if (canvas) canvas->ZoomOut(); });
@@ -316,6 +334,9 @@ void ArtCreatorWindow::RegisterCommands() {
     check("view.grid", Tr("View"), Tr("Grid"), "grid.svg",
           [this]() { return canvas && canvas->GetGrid().visible; },
           [this](bool on) { if (!canvas) return; VectorGridSpec g = canvas->GetGrid(); g.visible = on; canvas->SetGrid(g); RefreshCommandStates(); });
+    check("view.pages", Tr("View"), Tr("Page Manager"), nullptr,
+          [this]() { return settings.showPageManager; },
+          [this](bool) { CmdTogglePageManager(); });
     check("view.guides", Tr("View"), Tr("Guides"), "guides.svg",
           [this]() { return !canvas || canvas->GetShowGuides(); },
           [this](bool on) { if (canvas) canvas->SetShowGuides(on); RefreshCommandStates(); });
@@ -486,10 +507,13 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                          Item("bitmap.convert"), Item("bitmap.convert-300") }),
         Submenu("Layer", { Item("layer.new"), Item("layer.delete"), Sep(), Item("layer.up"), Item("layer.down"), Sep(),
                         Item("layer.show"), Item("layer.hide") }),
+        Submenu("Page", { Item("page.new"), Item("page.duplicate"), Item("page.delete"), Sep(),
+                       Item("page.rename"), Item("page.move-up"), Item("page.move-down"), Sep(),
+                       Item("page.previous"), Item("page.next"), Sep(), Item("page.help") }),
         Submenu("View", { Item("view.zoom-in"), Item("view.zoom-out"), Item("view.fit-page"), Item("view.fit-width"),
                        Item("view.fit-drawing"),
                        Item("view.fit-selection"), Item("view.actual"), Sep(),
-                       Item("view.rulers"), Item("view.grid"), Item("view.guides"), Sep(),
+                       Item("view.rulers"), Item("view.grid"), Item("view.guides"), Item("view.pages"), Sep(),
                        Item("snap.grid"), Item("snap.guides"), Item("snap.objects"), Item("snap.page"), Item("view.clear-guides"), Sep(),
                        Item("view.icon-size"), Sep(),
                        Item("heading.look"), Item("view.look-desktop"), Item("view.look-light"), Item("view.look-dark"), Sep(),

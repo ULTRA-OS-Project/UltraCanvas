@@ -4,6 +4,10 @@
 // UltraCanvasNativeDialogs. NotifyRecentFile is implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.26.0 - a drawing with pages: LoadVectorPages / SaveVectorPages (XAR spreads, PDF
+//                  pages, a word-processing document laid out as it prints),
+//                  GetVectorPagesLoadExtensions, CanLoadVectorPages, GetVectorPagesSaveExtensions,
+//                  CanSaveVectorPages
 // Version: 1.25.0 - pictures read upright: SetReadImagesUpright / GetReadImagesUpright (on by
 //                  default), OrientDecodedImage - what every reader of a picture file applies
 // Version: 1.24.0 - SetMaxDecompressedSize / GetMaxDecompressedSize: the in-memory limit for
@@ -44,7 +48,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -510,6 +514,35 @@ namespace UltraCanvas {
         // True when LoadVectorDocument reads this extension (or path; a path
         // also lets a content-decided format such as a DWG .bak claim it).
         static bool CanLoadVectorDocument(const std::string& extensionOrPath);
+
+        // ----- a drawing with pages -----
+        // For a drawing program that keeps pages (ArtCreator's page
+        // manager): every page of a file, each its own document on its own
+        // page format, in order. XAR reads a page per spread and PDF a page
+        // per page; a word-processing document (.odt, .docx, .doc and their
+        // templates) is laid out as it prints and each printed page read
+        // back as a drawing - its text as text objects where the page put
+        // them, its pictures and lines as objects (a PDF reader is needed:
+        // MuPDF builds). Every other drawing is its one page. Empty, with
+        // outError, when nothing could be read.
+        static std::vector<std::shared_ptr<VectorStorage::VectorDocument>> LoadVectorPages(
+                const std::string& filePath, std::string& outError,
+                std::vector<std::string>* notes = nullptr);
+        // Writes every page in a format that keeps pages (XAR, PDF:
+        // CanSaveVectorPages); a single page also in any other vector
+        // format, or a bitmap at its pixel size. More than one page in a
+        // format without pages is refused, with outError saying so: the
+        // caller saves the page it means with SaveVectorDocument.
+        static bool SaveVectorPages(const std::vector<const VectorStorage::VectorDocument*>& pages,
+                                    const std::string& filePath, std::string& outError,
+                                    std::vector<std::string>* notes = nullptr);
+        // GetVectorLoadExtensions() and the word-processing documents
+        // LoadVectorPages lays out, when this build reads them; sorted.
+        static std::vector<std::string> GetVectorPagesLoadExtensions();
+        static bool CanLoadVectorPages(const std::string& extensionOrPath);
+        // The vector formats SaveVectorPages keeps every page in, sorted.
+        static std::vector<std::string> GetVectorPagesSaveExtensions();
+        static bool CanSaveVectorPages(const std::string& extensionOrPath);
 
         // ----- a drawing saved as a bitmap -----
         // SaveVectorDocument writes a bitmap type too (CanSaveImage: PNG,

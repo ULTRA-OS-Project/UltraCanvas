@@ -2735,6 +2735,7 @@ if (BUILD_ARTCREATOR_APP)
             Apps/ArtCreator/main.cpp
             Apps/ArtCreator/ArtCreatorWindow.cpp
             Apps/ArtCreator/ArtCreatorCommands.cpp
+            Apps/ArtCreator/ArtCreatorPages.cpp
             Apps/ArtCreator/ArtCreatorTools.cpp
             Apps/ArtCreator/ArtCreatorDialogs.cpp
             Apps/ArtCreator/ArtCreatorIcon.cpp
