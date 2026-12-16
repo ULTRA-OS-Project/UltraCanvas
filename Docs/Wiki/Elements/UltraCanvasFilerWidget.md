@@ -1158,6 +1158,17 @@ Why the worker handed the queue back: it walked it to the end, the user cancelle
 | `Protected` |  |
 | `Problem` |  |
 
+### enum `FileOperationVerb`
+
+What a file operation's window says it is doing, as one translated sentence: one entry by its name, several by their number
+
+| Value | Meaning |
+|---|---|
+| `Copying` |  |
+| `Moving` |  |
+| `MovingToTrash` |  |
+| `Deleting` |  |
+
 ### struct `SkippedItem`
 
 One paste in flight: the sources not yet processed and the choices the conflict dialog collected so far. An entry a paste or delete left where it was, for the summary at the end and its "… again" button: the entry, why, and (a paste) the folder it was headed for.
