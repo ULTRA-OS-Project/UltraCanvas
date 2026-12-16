@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The freedesktop shortcut for ULTRA OS News Admin. `Icon=UltraNewsAdmin`
+# is resolved through the icon themes; the install rules put
+# media/appicon/UltraNewsAdmin.png and .svg into share/icons/hicolor.
+Type=Application
+Version=1.5
+Name=ULTRA OS News Admin
+GenericName=News administration
+Comment=Write, schedule and publish the posts of ULTRA OS News
+Exec=UltraNewsAdmin
+TryExec=UltraNewsAdmin
+Icon=UltraNewsAdmin
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraNewsAdmin
+Categories=Development;
+Keywords=news;announcements;admin;publish;

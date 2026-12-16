@@ -1478,6 +1478,22 @@ else()
     message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ULTRA OS NEWS ADMIN CLIENT TEST =====
+# ULTRA OS News Admin's client against the news service's answers, with no
+# network, and the times its editor shows and sends.
+if(TARGET UltraNewsAdminCore)
+    message(STATUS "  Building UltraNewsAdminClientTest...")
+    add_executable(UltraNewsAdminClientTest ${CMAKE_CURRENT_SOURCE_DIR}/UltraNewsAdminClientTest.cpp)
+    target_include_directories(UltraNewsAdminClientTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(UltraNewsAdminClientTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraNewsAdminClientTest PRIVATE UltraNewsAdminCore)
+    set_target_properties(UltraNewsAdminClientTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME UltraNewsAdminClientTest COMMAND UltraNewsAdminClientTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraNewsAdminClientTest")
+else()
+    message(STATUS "  UltraNewsAdminClientTest skipped (UltraNewsAdminCore target not present)")
+endif()
+
 # ===== ULTRADESKTOP APPS WINDOW TEST =====
 # The Apps window keeps the user's place when its page is built again - on
 # every keystroke in the filter box, every new list of applications, every

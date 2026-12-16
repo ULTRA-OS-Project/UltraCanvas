@@ -1166,6 +1166,15 @@ if(BUILD_ULTRAFEEDBACKADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedbackAdmin)
 endif()
 
+# ===== ULTRA OS NEWS ADMIN =====
+# Where the team writes the posts of ULTRA OS News (the desktop's widget):
+# through the UltraStore portal's /news/v1/admin/, signed in as UltraFeedback
+# Admin is. On UltraFeedback's core, so it is built where that is.
+option(BUILD_ULTRANEWSADMIN "Build the ULTRA OS News Admin application" ON)
+if(BUILD_ULTRANEWSADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraNewsAdmin)
+endif()
+
 # ===== ULTRAAUTHENTICATOR =====
 # TOTP/HOTP authenticator. The core (OTP engine, otpauth:// parser, encrypted
 # vault, account layer) needs only UltraCrypt and builds headless; the GUI is

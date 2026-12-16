@@ -1426,6 +1426,23 @@ most of the time nothing has changed. The tag changes with any edit and
 every minute, so a scheduled post or an ended one shows within the minute
 the time comes. The published posts are in `/sitemap.xml`.
 
+**The desktop editor.** *ULTRA OS News Admin* (`Apps/UltraNewsAdmin`)
+writes the same posts from the desktop. It signs in like the team's other
+applications (`POST /v1/operators/signin`, *The operator's staff*) and
+sends the bearer to the service under `/news/v1/admin/`, which checks the
+same `news.post` permission and writes the same audit log:
+
+| | |
+|---|---|
+| `GET /news/v1/admin/me` | the operator, and `may_write` |
+| `GET /news/v1/admin/posts` | every post, drafts too: `?state=` (`draft`, `scheduled`, `live`, `ended`), `category=`, `q=` |
+| `POST /news/v1/admin/posts` | a new post (`publish: true` publishes it at once) → 201 |
+| `GET`, `PUT`, `DELETE /news/v1/admin/posts/<id>` | one post: read, change, delete |
+| `POST /news/v1/admin/posts/<id>/publish`, `.../unpublish` | publish (now, or `{at}`), withdraw |
+
+A field the form refuses answers 400 `invalid` with the reason; a
+signed-out bearer 401, a role without `news.post` 403.
+
 ## The operator's staff
 
 An operator is a portal account with `is_staff` - the account a person
