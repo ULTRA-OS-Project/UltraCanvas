@@ -25,7 +25,9 @@ on:
     # The default types plus `labeled`: adding the `ci:distro` label (every
     # row) or the `ci:intel` one (the macOS Intel row) to a pull request
     # starts a run with those rows (the gate reads the labels), without a
-    # push to carry it.
+    # push to carry it. Any other label added starts a run too - GitHub
+    # cannot filter by label here - which skips every job and cancels
+    # nothing (the gate's `if` and the concurrency group below).
     types: [opened, synchronize, reopened, labeled]
   # No nightly run (switched off 2026-11-25). It built every row on main's
   # head at 02:23 UTC to catch a change in a runner image or in a library
@@ -109,8 +111,17 @@ on:
 # run (switched off, see `on:`) has a group of its own for the same reason: sharing main's, it would
 # replace a push's release build that was waiting behind another; the
 # Intel cache warm-up (the schedule) keeps that group for the same reason.
+#
+# A label the Build does not read - one that does not start with `ci:`, or
+# `ci:wasm` and `ci:emulator`, which other workflows read - starts a run
+# that builds nothing (the gate's `if`), in a group of its own: until
+# 2026-12-16 it shared the branch's group and cancelled the pull request's
+# build in progress, which then started again from nothing. The Build reads
+# `ci:distro`, `ci:intel` and the `ci:<app>` of .github/ci-apps.json, so a
+# new `ci:<app>` needs nothing here; a new label for another workflow joins
+# the two named here (and the gate's `if`).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator') && '-other-label' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -124,7 +135,12 @@ jobs:
   #
   # Only pushes are gated. A pull request always builds: its entry is pending
   # by design, and nothing it produces is published.
+  #
+  # Not in a run that adding a label the Build does not read started (see
+  # the concurrency group above): every job needs the gate, so the run
+  # skips them all, and build-result.yml leaves such a run out.
   gate:
+    if: github.event.action != 'labeled' || (startsWith(github.event.label.name, 'ci:') && github.event.label.name != 'ci:wasm' && github.event.label.name != 'ci:emulator')
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     outputs:
       pending: ${{ steps.check.outputs.pending }}

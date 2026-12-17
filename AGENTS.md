@@ -491,6 +491,10 @@ user asks for a "distro build" with a pull request. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
 green row is not a build unless it ran for minutes.
+A label the Build does not read - `ci:wasm`, `ci:emulator`, or one that
+does not start with `ci:` - starts a Build run too (GitHub cannot filter by
+label), but that run skips every job, cancels nothing (a concurrency group
+of its own) and never sets "Build result"; the pull request's build goes on.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; x86_64 and the emulator jobs that run it - the demo at two
 densities, MobilePC on a second display - run on `main`, the weekly run and a
@@ -530,11 +534,19 @@ that cannot have caused it is that, not the change.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; the x86_64 build, ChatCube's two and the three emulator jobs run
 on main (a push, the weekly run, a dispatch).
-The iOS and WebAssembly builds (`ios-build.yml`, `wasm-build.yml`) run on
-main only, not on pull requests: a pull request that changes the iOS or
-WebAssembly backend, its sysroot or the demo's branches for it starts them
-by hand against its branch (Actions tab -> *Run workflow*) and says in the
-pull request that it did.
+The iOS build (`ios-build.yml`) runs on main only, not on pull requests: a
+pull request that changes the iOS backend, its sysroot or the demo's
+branches for it starts it by hand against its branch (Actions tab -> *Run
+workflow*) and says in the pull request that it did.
+The WebAssembly build (`wasm-build.yml`) runs on main and on a pull request
+labelled `ci:wasm` - every variant, on each push; adding the label starts a
+run. Label a pull request `ci:wasm` when it changes the browser build: the
+WebAssembly backend (`UltraCanvas/OS/WASM/`), its sysroot, the `EMSCRIPTEN`
+branches of the CMake files or the code, or an app built as a page or on
+the runtime (UltraPaint, ArtCreator, UltraDBAdmin, the UltraStore web store,
+UltraWeb). On desktop rows those apps are in the standard build; the
+browser builds them only here. Without the label a pull request's run is
+all skipped jobs.
 UltraAI builds standalone: `cmake -S UltraAI -B build -DULTRAAI_BUILD_TESTS=ON`
 then `ctest --test-dir build`. With `-DULTRAAI_ADAPTER_LLAMACPP=ON` the
 llama.cpp adapter is built (the engine is fetched from GitHub, or taken from
