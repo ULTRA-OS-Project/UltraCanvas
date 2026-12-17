@@ -1,3 +1,269 @@
+#### 2026-12-17 *0.9.716*
+- **Charts: the empty state's detail wraps.** The sentence under a chart's
+  empty-state message (`SetEmptyMessage`) takes up to three lines when it
+  does not fit one, instead of being cut off - a narrow chart, or a longer
+  language.
+- **A list view's row can keep a press: `onCellPressed`, `onCellDragged`,
+  `onCellReleased`.** A row that draws text a person acts on - a link to
+  open, words to select with a drag - had only clicks to go by.
+  `onCellPressed` is asked before the view handles a left press; true keeps
+  it, so the row is neither selected nor clicked, the mouse is captured, and
+  the moves and the release go to `onCellDragged` / `onCellReleased` in the
+  pressed cell's space. With a finger a drag still scrolls the list, and the
+  release the application then sends lands far outside the cell, so a link
+  under the finger does not open; `claimsTouchDragInCell` claims the drags
+  that should not scroll. `HasOwnedPress()` says whether a press is kept.
+  Tested in `ListViewScrollTest` and `TouchScrollTest`.
+- **`OpenURL` no longer goes through a shell, and opens links on Android.**
+  On Linux and macOS it built `xdg-open "<url>"` / `open "<url>"` and ran it
+  with `system()`: inside the double quotes the shell still ran `$(…)` and
+  backticks, and a `"` in the address ended the quoting - a link in a
+  message could run commands when clicked. The opener is now started with the
+  address as one argument (`LaunchDetachedProcess`), no shell in between. An
+  address that starts with `-` (an option to the opener) or holds a control
+  character is refused on every platform. On Android, where it did nothing,
+  `UltraCanvasActivity.openUrl` now starts the browser (`ACTION_VIEW`,
+  `BROWSABLE`). `OpenUrlTest` checks a hostile address arrives byte for byte
+  and runs nothing.
+- **SmartHome: device settings.** `SmartHomeAPI::GetDeviceParameters`,
+  `RefreshDeviceParameters`, `SetDeviceParameter` and
+  `IsReadingDeviceParameters` read and change the settings a device keeps
+  itself - a Z-Wave device's configuration parameters, with the name, help
+  text, range, default and read-only flag the device gives. A value out of
+  range or for a read-only setting is refused before it is sent.
+- **SmartHome: replacing a failed device.** `IsDeviceFailed` and
+  `ReplaceFailedDevice` put a new device in the place of one that stopped
+  answering (Z-Wave's replace-failed-node); the new one keeps the old id, so
+  its name, room, scenes and automations stay.
+- **SmartHome: what a device can do.** `SmartHomeDeviceInfo::Capabilities`
+  carries `binding` (it can switch other devices directly: Zigbee On/Off
+  outputs, the Matter Binding cluster), `controllers` (it can be shared with
+  other apps: every Matter device) and `settings` (Z-Wave Configuration).
+- **SmartHome simulated home:** its motion and contact sensors bind to
+  lights, plugs and switches and switch them; two devices are shared with a
+  second app; plugs and radiator valves have settings; a device taken offline
+  counts as failed and can be replaced.
+- **SmartHome: `HasProtocolFactory(type)`** says whether the build carries a
+  protocol backend before any was built; `HasProtocolBackend` said only
+  whether one had been, so an application started on its demo home took every
+  backend for absent.
+- **SmartHome: `SetHomeLocation` refuses NaN.** A latitude or longitude that is not a number passed the range check (NaN compares false with everything) and was kept as the home's place.
+- **SmartHome: KNX group addresses become devices.** Lights (switching,
+  dimming, brightness, colour, colour temperature), blinds (up/down, stop,
+  position, slats), thermostats (setpoint, mode, temperature, valve),
+  sockets, fans and sensors (presence, contact, alarm, temperature,
+  humidity, light, pressure, air quality, power, energy), grouped by their
+  ETS function or by name, English and German names understood.
+- **SmartHome: ETS imports.** `SmartHomeAPI::ImportProtocolSetup` reads a
+  group-address CSV (both layouts, any separator, UTF-8, UTF-16 or
+  Windows-1252), a group-address XML or a `.knxproj` without a password, keeps
+  its functions and rooms, saves the table as `knx-groups.json` and starts
+  KNX. `SelectProtocolAdapter` / `GetProtocolAdapters` name a gateway the
+  search does not find.
+- **KNX: the tunnel works on real gateways.** 1-6 bit values travel in the
+  APCI (switch telegrams were malformed), routing reads L_Data.ind at the
+  right offset, the receive buffer lost its off-by-one, and L_Data.con,
+  sequence numbers, one resend, keep-alive and reconnect follow the
+  specification; the data endpoint and tunnel address come from the connect
+  response. `SmartHomeKNXGatewayTest` runs it against a simulated gateway.
+- **SmartHome: the KNX and Zigbee backends are in the standard build.**
+  `ULTRACANVAS_SMARTHOME_KNX` and `ULTRACANVAS_SMARTHOME_ZIGBEE` are now ON
+  by default; neither needs a third party (KNXnet/IP is plain sockets, ASH and
+  EZSP are in-tree). Matter, Thread and Z-Wave stay OFF until their SDKs are
+  vendored. An existing build directory keeps the OFF it cached: configure it
+  with `-DULTRACANVAS_SMARTHOME_KNX=ON -DULTRACANVAS_SMARTHOME_ZIGBEE=ON` or
+  start a fresh one.
+- **KNX: hardware is "available" only when a gateway answers.**
+  `KNXProtocol::IsHardwareAvailable()` said yes always, since a socket can
+  always be opened, so an application that enables what is available took
+  every machine for a KNX home, with no gateway anywhere. It now sends one
+  KNXnet/IP search (multicast and broadcast, at most 800 ms, ending at the
+  first answer), keeps the answer, and tunnels to the gateway that replied; a
+  gateway set by hand (`SetGateway`, `SelectAdapter`, `Configure`) counts
+  without a search.
+- **KNX builds with MSVC**, which has no `ssize_t`: the `sendto` / `recvfrom`
+  results are `auto`. Its progress lines (`[KNX] Initialized`, ...) go to
+  stderr, not into an application's own output.
+- **SmartHome: Matter checks a device's maker against the official roots.**
+  Device attestation now follows the chain from the device's certificate to a
+  product attestation authority (PAA) on the official list, and checks the
+  certification declaration against the CSA's signing keys. The list - 72
+  production PAAs and 5 signing keys, plus the CSA's test roots for
+  developers' devices - is built in (`MatterTrustStoreData.cpp`, generated by
+  `scripts/generate_matter_trust_store.py` from connectedhomeip's mirror of
+  the Distributed Compliance Ledger). A device reads as *Certified* only when
+  both check out; a test device or an unknown maker is encrypted all the same.
+- **SmartHome: `SmartHomeMatterHandshake` runs the whole Matter handshake in
+  CI** against an in-process simulated device (`MatterDeviceSimulator`): PASE,
+  attestation, the operational certificate, CASE, subscribe, invoke, write, a
+  second controller through a pairing window, a restart from the saved fabric
+  and removal. It needs no matter.js.
+- **SmartHome: bindings.** `SmartHomeAPI::BindDevices` / `UnbindDevices` /
+  `GetBindings` let one device control another with no hub between them (a
+  switch and a light), on Matter and Zigbee. On Matter the light's access
+  list first lets the switch operate the bound clusters - this fabric's
+  entries read and written back whole, never without this controller's
+  administrator entry - then the switch's Binding list names the light; a
+  refused second step takes the first back.
+- **SmartHome: a device's other apps.** `GetDeviceControllers` lists the apps
+  and hubs a device is shared with (a Matter device's fabrics, read
+  unfiltered) and `RemoveDeviceController` takes one away; this app's own is
+  refused (that is `RemoveDevice`).
+- **Matter stack:** `MatterController::Bind`, `Unbind`, `ReadFabrics`,
+  `RemoveFabricFromNode`, and `Read` without fabric filtering. The test
+  device simulator keeps an access list, filters fabric-scoped lists and
+  checks every command and write against the list; `SmartHomeMatterHandshakeTest`
+  binds a simulated switch to a simulated light and removes a second app's
+  fabric.
+- **SmartHome: Matter is built by default, with no third party.** The Matter
+  backend no longer links connectedhomeip. `SmartHome/protocols/Matter/stack/`
+  is a controller written from the specification: setup codes (manual and
+  QR), PASE with SPAKE2+, CASE, message framing with retransmission, the
+  Interaction Model (read, subscribe, invoke, timed invoke, write) and
+  commissioning over the home's IP network with device attestation. Its
+  crypto (SHA-256, HKDF, PBKDF2, AES-CCM, P-256) is in-tree too, so mbedTLS
+  is gone from the dependency list. It adds devices already on the network
+  or shared from another Matter app (not ones that still need Bluetooth
+  set-up), keeps a subscription to each so changes show at once, opens a
+  pairing window to share a device onwards, and keeps its fabric in
+  `matter-fabric.bin` (owner-only). `ULTRACANVAS_SMARTHOME_MATTER` is now ON.
+  Tested end to end against matter.js; no real device has been tried yet.
+- **SmartHome: Matter devices are device objects.** `GetDevice()` on the
+  Matter backend returns an `ISmartLight`, `ISmartSwitch`, `ISmartBlind`,
+  `ISmartThermostat`, `ISmartLock` or `ISmartSensor`, one per node, or one
+  per device behind a bridge.
+- **SmartHome: Thread is built by default, with no third party.** The Thread
+  backend no longer hosts an OpenThread radio: it finds the home's Thread
+  border routers over mDNS and shows each with its network, and Thread
+  devices are added through Matter. `ULTRACANVAS_SMARTHOME_THREAD` is now ON
+  and OpenThread is gone from the dependency list.
+- **SmartHome: an mDNS / DNS-SD querier for the backends**
+  (`SmartHome/protocols/Shared/SmartHomeMdns`), IPv6 and IPv4, as the
+  framework's mDNS plug-in resolves IPv4 only.
+- **SmartHome: `SmartHomeMatterCrypto` and `SmartHomeMatterStack`** replace
+  `SmartHomeMatterLink`; `SmartHomeMdns` and `SmartHomeThreadBorderRouter`
+  replace `SmartHomeThreadLink`.
+- **SmartHome: who is home.** `SetPersonPresence`, `SetPersonLocation` (home
+  within `SetHomeRadius` metres of `SetHomeLocation`, 100 by default; someone
+  home leaves only 50 m past it), `RemovePerson`, `GetPresence`,
+  `IsAnyoneHome`. A person's first report is not an arrival. The store keeps
+  who is home and the radius, never a position.
+- **SmartHome: location triggers run.** `{"type":"location","event":...}`
+  fires on `arrive`, `leave`, `firstArrive` (into an empty home) or
+  `lastLeave`, for one `person` or anyone; the conditions "someone home",
+  "nobody home" and "<person> is home / is away" read the same.
+- **SmartHome: editing an automation kept its trigger but dropped its
+  conditions.** `SmartHomeAutomationEditor` now reads them back, and writes
+  location triggers and presence conditions.
+- **SmartHome: a reading not reported yet is not 0.**
+  `ISmartHomeDevice::HasReading` and `SmartHomeAPI::HasReading` (temperature,
+  target, humidity, position, tilt, value), and the flags
+  `HasCurrentTemperature`, `HasTargetTemperature`, `HasHumidity` on
+  `SmartHomeThermostatState` and `HasValue` on `SmartHomeSensorReading`. Every
+  backend answers from what the device has reported. An automation condition
+  on a missing reading is false, and the history skips it.
+  `SmartHomeDeviceControl` shows "—" until there is a reading.
+- **SmartHome: the mesh as the routers measured it.**
+  `SmartHomeAPI::GetRadioLinks` (cheap, from the tables already read) and
+  `RefreshRadioLinks` (asks the routers; off the UI thread):
+  `SmartHomeRadioLink` gives who hears whom, the link quality (0-255) and
+  who is whose parent or child. Zigbee answers from `Mgmt_Lqi`, the simulated
+  home from its demo mesh.
+- **SmartHome: `SmartHomeNetworkTopology` draws measured links.** This
+  computer's adapter at the root, each device under its parent, the link
+  quality as colour (strong, fair, weak) and figure; the tree layout has as
+  many levels as the mesh. A radio without tables keeps the guessed router
+  links, drawn grey. Its words take a translation (`SetWords`,
+  `SmartHomeNetworkTopologyWords`).
+- **SmartHome: phones say who is home.** `SmartHomeAPI::StartPresenceHook`,
+  `StopPresenceHook`, `GetPresenceHookStatus`, `GetPresenceHookSettings` and
+  `NewPresenceToken`: a small listener on the home network for a phone
+  shortcut (`/presence?person=…&state=home|away`, or `lat` and `lon`) and
+  OwnTracks in HTTP mode (`/owntracks`). Every request needs the token (at
+  least 16 characters). Plain HTTP, for the home network only. The port and
+  token are kept in the store.
+- **SmartHome: Zigbee devices keep their state.** A ZCL attribute cache with
+  reporting configured at interview (and IAS zones enrolled), device objects
+  for lights, switches, blinds, thermostats, locks and sensors, and the node
+  table saved per network (`zigbee-<extended PAN>.json`) and read back.
+- **Zigbee: install codes.** `CommissionWithCode` / `CommissionWithQR` take
+  `Z:<EUI-64>$I:<code>` or the two written out, check the code's
+  CRC-16/X-25, derive the link key (Matyas-Meyer-Oseas hash, checked against
+  Silicon Labs' published vector) and open the network.
+- **Zigbee: scenes are stored on the devices.** `AddScene` / `RemoveScene`
+  send Add Scene and Remove Scene to the group instead of only noting them.
+- **Zigbee: the mesh's real shape.** `RefreshTopology` reads the
+  coordinator's neighbour and route tables and every router's (Mgmt_Lqi,
+  Mgmt_Rtg, page by page); `GetNeighbors`, `GetRoutes` and `GetTopology` give
+  each node its parent, depth, neighbours and link quality.
+- **SmartHome: `SmartHomeZigbeeNcpTest`** runs the backend against a fake
+  EZSP stick on a pseudo terminal.
+- **SmartHome: Z-Wave does S0 and S2 security.** Door locks and alarm keypads
+  can be controlled now. A device that asks for security at
+  inclusion gets S2 (Access Control, Authenticated and Unauthenticated, as it
+  requests) or, for one from before 2017, S0; its commands are then sent and
+  read encrypted, and a plain report of a lock's state is not believed once
+  the lock has its keys. Written in-tree (`SmartHome/protocols/ZWave/security/`:
+  AES-CMAC, AES-CCM, X25519, the S2 key derivations and nonce generator, S0),
+  with no third party. The network keys are kept in `zwave-<home id>.keys` in
+  the SmartHome data directory, readable by its owner only. The file also
+  keeps the S2 sequence number each secure device last had from the
+  controller, so after a restart the numbers carry on past the ones the
+  device still remembers; a random start reused one of them now and then, and
+  the device dropped that command as a repeat without a word.
+- **SmartHome: `PairingInput`, a backend's question while it adds a device.**
+  `SmartHomeListener::PairingInput` (or `SmartHomeAPI::SetOnPairingInput`)
+  receives a `SmartHomePairingInput`; `SmartHomeAPI::ProvidePairingInput`
+  answers it. The one question so far is a Z-Wave S2 device's 5-digit PIN
+  (`Kind` `"zwave-s2-pin"`, the rest of its key in `Detail`). A wrong PIN is
+  found and the device told; an empty answer, or no listener at all, adds it
+  without that security.
+- **SmartHome: Z-Wave devices no longer read freed memory.** Eight getters on
+  the Z-Wave device objects (a lock's state, a light's level and others)
+  looked a value up in a copy of the node that was already gone; they keep the
+  copy now, and the lookup refuses a temporary at compile time.
+- **SmartHome: the Z-Wave node being added is no longer a data race.** It is
+  written by the stick's reader thread and read by the one that reports the
+  join; it is atomic now, and cleared before each inclusion or exclusion so
+  one never reports the node of the one before.
+- **SmartHome: `SmartHomeZWaveSecurity`** checks the crypto against RFC 4493,
+  RFC 7748 and frames recorded from zwave-js, and includes an S2 lock (with
+  its PIN), an S0 lock and a lock given the wrong PIN through the backend,
+  against a fake controller and fake locks on pseudo terminals.
+- **SmartHome: Z-Wave is built by default, with no third party.** The
+  backend no longer uses OpenZWave: the controller's Serial API is written
+  in-tree (`SmartHome/protocols/ZWave/serialapi/`) for any 500- or 700-series
+  USB stick, with serial ports for Linux, macOS and Windows (only Linux has run
+  it so far, against a fake controller). It finds the stick,
+  includes and excludes devices, and reads and controls switches, dimmers,
+  colour lights, covers, sensors, meters, thermostats, door locks and battery
+  levels. Commands for a sleeping battery device wait until it next wakes up.
+  `ULTRACANVAS_SMARTHOME_ZWAVE` is now ON. OpenZWave, the only LGPL component,
+  is gone from the dependency list.
+- **SmartHome: Z-Wave devices are device objects.** `GetDevice()` on the
+  Z-Wave backend returns an `ISmartLight`, `ISmartSwitch`, `ISmartBlind`,
+  `ISmartThermostat`, `ISmartLock` or `ISmartSensor`, so the home shows a
+  Z-Wave device's state as it does a simulated one's.
+- **SmartHome: a Zigbee stick is held exclusively.** The Zigbee transport now
+  sets `TIOCEXCL` on its port, as Z-Wave does, so neither backend can probe a
+  stick the other is using.
+- **SmartHome: `SmartHomeZWaveSerialTest`** replaces `SmartHomeZWaveLinkTest`.
+  It checks frames, command classes and encapsulation against the
+  specifications, and runs the backend against a fake controller on a pseudo
+  terminal.
+- **SmartHome: thermostat fan mode.** `SmartHomeAPI::SetThermostatFanMode`;
+  on Z-Wave, Thermostat Fan Mode and Fan State (set, read, the modes the
+  thermostat lists; "off" keeps the mode underneath). A thermostat's modes
+  are the ones it says it supports, and mode names match in any case
+  ("autoChangeover" never matched).
+- **Z-Wave: replace a failed device.** `ReplaceFailedNode`: the new device
+  takes the failed one's node id, and is included, given keys and
+  interviewed afresh; its name and room stay.
+- **Z-Wave: every configuration parameter.** `RequestAllConfigParams` walks
+  the Configuration properties (version 3 and later): each parameter's name,
+  help text, range, default and whether it is read-only; a sleeping device
+  is walked when it next wakes up.
+
 #### 2026-12-17 *0.9.715*
 - **One application gets a Windows installer of its own - UltraMail for a
   download page.** `scripts/package-store-app.sh <App> --installer` builds

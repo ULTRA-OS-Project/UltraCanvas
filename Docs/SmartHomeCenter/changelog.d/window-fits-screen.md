@@ -1,2 +1,0 @@
-- The main window now fits the screen it opens on: on a 1280×800 display it opens at 1240×710, centred, instead of 1360×860 with the inspector cut off. The minimum height is now 680.
-- On a narrow window the four home stat cards and the two energy stat cards wrap into two rows, and the scene buttons wrap onto a second line instead of being squeezed.
