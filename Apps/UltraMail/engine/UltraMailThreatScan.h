@@ -14,6 +14,9 @@
 // costs the user a second look, a missed phishing mail can cost them their
 // account. But it only ever *labels* a message — nothing here deletes, moves
 // or blocks mail, and the reasons are always shown so the user can disagree.
+// Version: 0.15.1 - advance-fee-fraud also reads the "fund placement" letter (a VIP's
+//                   millions to be received and invested), a Reply-To at another domain
+//                   and thanks for an answer never sent; kThreatRulesRevision 2026-12-17
 // Version: 0.15.0 - ThreatFinding::detail and Summary in the reader's language; LinkHost (the host a link goes to); PlainLinkSpans: where the links of a line of plain text are, so the
 //                   plain-text view can draw them as links
 // Version: 0.14.1 - SenderLists::StableAddress / Bare: "no-reply-<code>@..." and
@@ -109,7 +112,8 @@ struct ThreatScanOptions {
     bool phishing      = true;   // links that lie, a brand or a look-alike domain
                                  // claimed, credentials asked for, forged senders
     bool romance       = true;   // romance-scam
-    bool advanceFee    = true;   // advance-fee-fraud, reply-elsewhere
+    bool advanceFee    = true;   // advance-fee-fraud (estates, fees, fund placement),
+                                 // reply-elsewhere
     bool loanOffers    = true;   // loan-offer-fraud: a loan or credit not offered by a bank
     bool government    = true;   // government-impersonation
     bool cryptoScams   = true;   // crypto-wallet-secret, -payment-demand, -investment-lure
@@ -282,7 +286,7 @@ struct ScanInput {
 // and the sync re-scans the stored bodies a batch at a time
 // (SyncEngine::RescanStaleVerdicts), so a phishing mail an earlier version let
 // through is caught, and a genuine one it flagged is cleared.
-constexpr long long kThreatRulesRevision = 1795402800;   // 2026-11-23 03:00 UTC
+constexpr long long kThreatRulesRevision = 1797476400;   // 2026-12-17 03:00 UTC
 
 // ---------------------------------------------------------------------------
 // Mail authentication

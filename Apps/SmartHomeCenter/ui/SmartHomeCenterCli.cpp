@@ -1,4 +1,6 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterCli.cpp
+// Version: 0.3.0 - its words through Tr; what scripts read (--csv headers, attribute and option names,
+//                  mode values) stays as it is
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterCli.h"
@@ -8,6 +10,7 @@
 
 #include "UltraCanvasSmartHome.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / FormatFloatClassic
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,6 +20,9 @@
 #include <vector>
 
 using namespace UltraCanvas::SmartHome;
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
+using UltraCanvas::TrN;
 
 namespace SmartHomeCenter {
 
@@ -88,12 +94,19 @@ bool StartHome(bool forceDemo) {
     api.Initialize();
     bool anyRadio = false;
     if (!forceDemo) {
-        for (SmartHomeProtocolType type : {SmartHomeProtocolType::Matter, SmartHomeProtocolType::Thread,
-                                           SmartHomeProtocolType::Zigbee, SmartHomeProtocolType::ZWave,
-                                           SmartHomeProtocolType::KNX}) {
+        for (SmartHomeProtocolType type : {SmartHomeProtocolType::Thread, SmartHomeProtocolType::Zigbee,
+                                           SmartHomeProtocolType::ZWave, SmartHomeProtocolType::KNX}) {
             // Only backends this build carries have a factory; EnableProtocol
             // refuses the rest, and a carried one with no hardware fails too.
             if (api.EnableProtocol(type)) anyRadio = true;
+        }
+        // Matter needs no adapter, only the network, so it always starts. It
+        // makes this a real home once a device has been added to it; until
+        // then a home with no other radio is the demo one, and Add device
+        // there takes a Matter code (SmartHomeCenterWindow::CommissionMatter).
+        if (api.EnableProtocol(SmartHomeProtocolType::Matter)) {
+            if (!api.GetDevicesByProtocol(SmartHomeProtocolType::Matter).empty()) anyRadio = true;
+            else if (!anyRadio) api.DisableProtocol(SmartHomeProtocolType::Matter);
         }
     }
     if (anyRadio) return false;
@@ -105,7 +118,7 @@ bool OpenHome(bool simulated, const std::string& path, std::string* error) {
     auto& api = SmartHomeAPI::Instance();
     const std::string storePath = path.empty() ? DefaultStorePath(simulated) : path;
     bool opened = !storePath.empty() && api.OpenStore(storePath);
-    if (!opened && error) *error = storePath.empty() ? "no home directory to keep the store in" : api.GetStoreError();
+    if (!opened && error) *error = storePath.empty() ? Tr("no home directory to keep the store in") : api.GetStoreError();
     if (simulated) SeedDemoHome();
     return opened;
 }
@@ -119,12 +132,17 @@ std::string FindDevice(const std::string& nameOrId, std::string* error) {
     for (const auto& d : devices)
         if (Lower(d.Name) == key) named.push_back(&d);
     if (named.size() == 1) return named.front()->DeviceId;
+    // A demo device by the demo's name in another language ("Hallway
+    // motion" on a German desktop, where it reads "Bewegungsmelder Flur").
+    if (named.empty()) {
+        if (const std::string id = FindDemoDevice(nameOrId); !id.empty()) return id;
+    }
     if (error) {
         if (named.empty()) {
-            *error = "No device is called \"" + nameOrId + "\" (--list shows them all)";
+            *error = TrF("No device is called \"{0}\" (--list shows them all)", nameOrId);
         } else {
-            *error = std::to_string(named.size()) + " devices are called \"" + nameOrId + "\"; give one of their ids:";
-            for (const auto* d : named) *error += " " + d->DeviceId + " (" + (d->Room.empty() ? kNoRoom : d->Room) + ")";
+            *error = TrF("{0} devices are called \"{1}\"; give one of their ids:", named.size(), nameOrId);
+            for (const auto* d : named) *error += " " + d->DeviceId + " (" + (d->Room.empty() ? Tr("Not in a room") : d->Room) + ")";
         }
     }
     return "";
@@ -179,7 +197,7 @@ CliResult ListHome(bool csv) {
 CliResult SetAttribute(const std::string& device, const std::string& assignment) {
     const size_t eq = assignment.find('=');
     if (eq == std::string::npos || eq == 0 || eq + 1 >= assignment.size())
-        return Fail(1, "--set needs <attribute>=<value>, such as on=true or brightness=40");
+        return Fail(1, Tr("--set needs <attribute>=<value>, such as on=true or brightness=40"));
     const std::string attribute = Lower(assignment.substr(0, eq));
     const std::string value = assignment.substr(eq + 1);
 
@@ -189,11 +207,12 @@ CliResult SetAttribute(const std::string& device, const std::string& assignment)
     auto& api = SmartHomeAPI::Instance();
     const DeviceView before = DescribeDevice(api.GetDevice(id));
     const std::string& name = before.info.Name;
-    if (!before.online) return Fail(2, name + " is offline");
+    if (!before.online) return Fail(2, TrF("{0} is offline", name));
 
-    auto refuse = [&](const std::string& why) { return Fail(2, name + " (" + before.typeName + ") " + why); };
+    // `why` is a whole sentence about the device, its name and kind in it.
+    auto refuse = [&](const std::string& why) { return Fail(2, why); };
     auto badValue = [&](const std::string& wanted) {
-        return Fail(1, "\"" + value + "\" is not a value for " + attribute + " (" + wanted + ")");
+        return Fail(1, TrF("\"{0}\" is not a value for {1} ({2})", value, attribute, wanted));
     };
     double number = 0;
     const bool isNumber = UltraCanvas::TryParseFloat(value, number) && std::isfinite(number);
@@ -203,7 +222,7 @@ CliResult SetAttribute(const std::string& device, const std::string& assignment)
     std::function<bool()> took;
 
     if (attribute == "on") {
-        if (!ParseBool(value, flag)) return badValue("true or false");
+        if (!ParseBool(value, flag)) return badValue(Tr("true or false"));
         if (before.kind == DeviceKind::Light) {
             api.SendCommand({id, flag ? "turnOn" : "turnOff", {}});
             took = [&api, id, flag] { return api.GetLightState(id).On == flag; };
@@ -211,11 +230,11 @@ CliResult SetAttribute(const std::string& device, const std::string& assignment)
             api.SetSwitchState(id, flag);
             took = [&api, id, flag] { return api.GetSwitchState(id) == flag; };
         } else {
-            return refuse("cannot be switched on or off");
+            return refuse(TrF("{0} ({1}) cannot be switched on or off", name, before.typeName));
         }
     } else if (attribute == "brightness") {
-        if (before.kind != DeviceKind::Light || !HasTag(before.info, "dimmer")) return refuse("cannot be dimmed");
-        if (!isNumber || number < 0 || number > 100) return badValue("0 to 100");
+        if (before.kind != DeviceKind::Light || !HasTag(before.info, "dimmer")) return refuse(TrF("{0} ({1}) cannot be dimmed", name, before.typeName));
+        if (!isNumber || number < 0 || number > 100) return badValue(Tr("0 to 100"));
         const int level = static_cast<int>(std::lround(number * 255.0 / 100.0));
         if (level == 0) {
             api.SendCommand({id, "turnOff", {}});
@@ -226,46 +245,46 @@ CliResult SetAttribute(const std::string& device, const std::string& assignment)
         }
     } else if (attribute == "colortemp") {
         if (before.kind != DeviceKind::Light || !HasTag(before.info, "colourTemperature"))
-            return refuse("has no colour temperature");
-        if (!isNumber || number < 1000 || number > 10000) return badValue("a colour temperature in kelvin, such as 2700");
+            return refuse(TrF("{0} ({1}) has no colour temperature", name, before.typeName));
+        if (!isNumber || number < 1000 || number > 10000) return badValue(Tr("a colour temperature in kelvin, such as 2700"));
         const int kelvin = static_cast<int>(std::lround(number));
         api.SendCommand({id, "setColorTemp", {{"kelvin", std::to_string(kelvin)}}});
         // The light clamps to its own range; that it moved is enough.
         const int was = api.GetLightState(id).ColorTemp;
         took = [&api, id, was, kelvin] { const int now = api.GetLightState(id).ColorTemp; return now != was || now == kelvin; };
     } else if (attribute == "target") {
-        if (before.kind != DeviceKind::Thermostat) return refuse("has no target temperature");
-        if (!isNumber || number < 4 || number > 35) return badValue("4 to 35 °C");
+        if (before.kind != DeviceKind::Thermostat) return refuse(TrF("{0} ({1}) has no target temperature", name, before.typeName));
+        if (!isNumber || number < 4 || number > 35) return badValue(Tr("4 to 35 °C"));
         const float target = static_cast<float>(number);
         api.SetThermostatTarget(id, target);
         took = [&api, id, target] { return std::fabs(api.GetThermostatState(id).TargetTemperature - target) < 0.05f; };
     } else if (attribute == "mode") {
-        if (before.kind != DeviceKind::Thermostat) return refuse("has no mode");
+        if (before.kind != DeviceKind::Thermostat) return refuse(TrF("{0} ({1}) has no mode", name, before.typeName));
         const std::string mode = Lower(value);
-        if (mode != "heat" && mode != "cool" && mode != "auto" && mode != "off") return badValue("heat, cool, auto or off");
+        if (mode != "heat" && mode != "cool" && mode != "auto" && mode != "off") return badValue(Tr("heat, cool, auto or off"));
         api.SetThermostatMode(id, mode);
         took = [&api, id, mode] { return api.GetThermostatState(id).Mode == mode; };
     } else if (attribute == "locked") {
-        if (before.kind != DeviceKind::Lock) return refuse("is not a lock");
-        if (!ParseBool(value, flag)) return badValue("true or false");
+        if (before.kind != DeviceKind::Lock) return refuse(TrF("{0} ({1}) is not a lock", name, before.typeName));
+        if (!ParseBool(value, flag)) return badValue(Tr("true or false"));
         api.SetLockState(id, flag);
         took = [&api, id, flag] { return api.GetLockState(id).Locked == flag; };
     } else if (attribute == "position") {
-        if (before.kind != DeviceKind::Blind) return refuse("is not a blind");
-        if (!isNumber || number < 0 || number > 100) return badValue("0 (closed) to 100 (open)");
+        if (before.kind != DeviceKind::Blind) return refuse(TrF("{0} ({1}) is not a blind", name, before.typeName));
+        if (!isNumber || number < 0 || number > 100) return badValue(Tr("0 (closed) to 100 (open)"));
         api.SetBlindPosition(id, static_cast<uint8_t>(std::lround(number)));
         // A blind takes its time to get there; that it was sent is the answer.
     } else {
-        return Fail(1, "Unknown attribute \"" + attribute +
-                       "\": use on, brightness, colorTemp, target, mode, locked or position");
+        return Fail(1, TrF("Unknown attribute \"{0}\": use on, brightness, colorTemp, target, mode, locked or position",
+                           attribute));
     }
 
-    if (!api.WaitForCommands(kCommandWaitMs)) return Fail(2, "The command to " + name + " was not sent in time");
-    if (took && !took()) return Fail(2, name + " did not take " + attribute + "=" + value);
+    if (!api.WaitForCommands(kCommandWaitMs)) return Fail(2, TrF("The command to {0} was not sent in time", name));
+    if (took && !took()) return Fail(2, TrF("{0} did not take {1}={2}", name, attribute, value));
     const DeviceView after = DescribeDevice(api.GetDevice(id));
     CliResult r;
     r.out = name + ": " + (after.value.empty() ? after.state : after.value + "  " + after.state);
-    if (attribute == "position") r.out += " (moving to " + FormatPercent(static_cast<int>(std::lround(number))) + ")";
+    if (attribute == "position") r.out += " " + TrF("(moving to {0})", FormatPercent(static_cast<int>(std::lround(number))));
     r.out += "\n";
     return r;
 }
@@ -283,17 +302,26 @@ CliResult RunScene(const std::string& scene) {
             if (Lower(s.Name) == Lower(scene)) found = &s;
     }
     if (!found) {
+        const std::string id = FindDemoScene(scene);   // the demo's name in another language
+        for (const auto& s : scenes)
+            if (!id.empty() && s.SceneId == id) found = &s;
+    }
+    if (!found) {
         std::string names;
         for (const auto& s : scenes) names += (names.empty() ? "" : ", ") + s.Name;
-        return Fail(1, "No scene is called \"" + scene + "\"" + (names.empty() ? std::string(" (the home has none)")
-                                                                              : " - the home has: " + names));
+        return Fail(1, names.empty() ? TrF("No scene is called \"{0}\" (the home has none)", scene)
+                                      : TrF("No scene is called \"{0}\" - the home has: {1}", scene, names));
     }
     const std::string name = found->Name;
     const size_t actions = found->Actions.size();
-    if (!api.ActivateScene(found->SceneId)) return Fail(2, "\"" + name + "\" could not be run");
-    if (!api.WaitForCommands(kCommandWaitMs)) return Fail(2, "\"" + name + "\" was not sent in time");
+    if (!api.ActivateScene(found->SceneId)) return Fail(2, TrF("\"{0}\" could not be run", name));
+    if (!api.WaitForCommands(kCommandWaitMs)) return Fail(2, TrF("\"{0}\" was not sent in time", name));
     CliResult r;
-    r.out = "Ran \"" + name + "\" (" + std::to_string(actions) + (actions == 1 ? " action)\n" : " actions)\n");
+    r.out = TrN("Ran \"{0}\" ({n} action)", "Ran \"{0}\" ({n} actions)", static_cast<long long>(actions));
+    // TrN fills {n}; the scene's name is {0}.
+    const size_t at = r.out.find("{0}");
+    if (at != std::string::npos) r.out.replace(at, 3, name);
+    r.out += "\n";
     return r;
 }
 
@@ -304,7 +332,7 @@ CliResult ShowHistory(const std::string& device, int64_t sinceSeconds, bool csv)
     const std::string id = FindDevice(device, &error);
     if (id.empty()) return Fail(1, error);
     auto& api = SmartHomeAPI::Instance();
-    if (!api.IsStoreOpen()) return Fail(2, "No history: the home's store is not open (" + api.GetStoreError() + ")");
+    if (!api.IsStoreOpen()) return Fail(2, TrF("No history: the home's store is not open ({0})", api.GetStoreError()));
     const int64_t now = static_cast<int64_t>(std::time(nullptr));
     const uint64_t startMs = static_cast<uint64_t>(std::max<int64_t>(0, now - sinceSeconds)) * 1000;
     const auto readings = api.GetSensorHistory(id, startMs, UINT64_MAX);
@@ -320,13 +348,12 @@ CliResult ShowHistory(const std::string& device, int64_t sinceSeconds, bool csv)
         return r;
     }
     std::vector<std::string> lines;
-    lines.push_back(name + ": " + std::to_string(readings.size()) +
-                    (readings.size() == 1 ? " reading" : " readings"));
+    lines.push_back(name + ": " + TrN("{n} reading", "{n} readings", static_cast<long long>(readings.size())));
     for (const auto& reading : readings) {
         char value[48];
         std::snprintf(value, sizeof value, "%.1f %s", reading.Value, reading.Unit.c_str());   // locale-ok: shown to the person
         lines.push_back("  " + LocalTime(static_cast<int64_t>(reading.Timestamp / 1000), "%Y-%m-%d %H:%M:%S") + "  " +
-                        value + (reading.Triggered ? "  triggered" : ""));
+                        value + (reading.Triggered ? "  " + Tr("triggered") : std::string()));
     }
     r.out = Lines(lines);
     return r;
@@ -342,7 +369,7 @@ CliResult ShowLog(int64_t sinceSeconds) {
         if (kind.size() < 13) kind.append(13 - kind.size(), ' ');
         r.out += LocalTime(e.Time, "%Y-%m-%d %H:%M:%S") + "  " + kind + e.Text + "\n";
     }
-    if (events.empty()) r.out = "Nothing in the log since " + LocalTime(now - sinceSeconds, "%Y-%m-%d %H:%M") + "\n";
+    if (events.empty()) r.out = TrF("Nothing in the log since {0}", LocalTime(now - sinceSeconds, "%Y-%m-%d %H:%M")) + "\n";
     return r;
 }
 

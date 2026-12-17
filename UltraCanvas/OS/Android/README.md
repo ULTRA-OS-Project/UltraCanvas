@@ -321,6 +321,16 @@ documents, not multi-gigabyte exports.
 URI that callers would enumerate and write through, which no single filesystem
 path can stand in for.
 
+### Opening a web address: `OpenURL`
+
+`OpenURL` hands an `http`/`https` address to the browser the user chose: the
+activity's `openUrl` starts an `ACTION_VIEW` intent in the `BROWSABLE`
+category on the Java UI thread. Bytes outside ASCII are percent-encoded on
+the way (`Uri.parse` takes a URI, not an IRI). Without `UltraCanvasActivity`,
+or with no browser installed, nothing opens and the reason is in logcat
+(`UltraCanvas` tag). An address that starts with `-` or holds a control
+character is refused before it gets that far, as on every platform.
+
 ## Touch input
 
 Every finger is delivered as `TouchStart` / `TouchMove` / `TouchEnd`, carrying

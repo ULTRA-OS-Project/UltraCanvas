@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/relay/RelayConfig.cpp
+// Version: 0.4.0 - MongoDB's settings (srv, auth_source, ...), refused on any other driver
 // Version: 0.3.0 - [signin], public_url, a user's email or subject; statement_timeout
 // Version: 0.2.0 - no ssh_ options: the relay opens no tunnel
 // Author: UltraCanvas Framework / ULTRA OS
@@ -186,6 +187,12 @@ bool ParseRelayConfig(const std::string& text, RelayConfig& out, std::string& er
                 } else if (key == "read_only") {
                     if (!Truth(value, truth)) return fail("read_only is true or false");
                     c.readOnly = truth;
+                } else if (key == "srv" || key == "auth_source" || key == "auth_mechanism" || key == "replica_set" ||
+                           key == "direct_connection" || key == "tls_ca_file" || key == "app_name" ||
+                           key == "connect_timeout") {
+                    // MongoDB's own (UltraDatabase's MongoDB driver): checked
+                    // against the driver once the section is read.
+                    c.options[key] = value;
                 } else if (key.rfind("ssh_", 0) == 0) {
                     return fail("no SSH tunnel from the relay: run it where it reaches the database");
                 } else {
@@ -242,6 +249,13 @@ bool ParseRelayConfig(const std::string& text, RelayConfig& out, std::string& er
         }
     }
     // What makes no sense as a whole.
+    for (const auto& c : out.connections) {
+        const bool mongo = c.config.driver == "mongodb" || c.config.driver == "mongo";
+        if (!mongo && !c.config.options.empty()) {
+            error = "connection " + c.name + ": " + c.config.options.begin()->first + " is a MongoDB setting";
+            return false;
+        }
+    }
     for (const auto& u : out.users) {
         const auto identity = out.identities.find(u.name);
         const bool signsIn = identity != out.identities.end();

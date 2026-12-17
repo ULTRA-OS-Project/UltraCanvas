@@ -44,6 +44,8 @@
 ;   UC_REMOVE     the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE    the licence text shown before installing
 ;   UC_ICON       optional: the installer's icon (.ico)
+; Version: 0.5.3 - the uninstaller removes the activator classes in the
+;                  64-bit registry view, where the programs wrote them
 ; Version: 0.5.2 - the uninstaller also closes a desktop still running (one
 ;                  started by hand) before removing the files
 ; Version: 0.5.1 - the uninstaller ends a shell guard that has not finished
@@ -58,7 +60,7 @@
 ; Version: 0.2.0 - instead of Explorer: the shell setting cleared on uninstall,
 ;                  the guard waited for; App Paths for UltraDesktop
 ; Version: 0.1.0
-; Last Modified: 2026-10-25
+; Last Modified: 2026-12-16
 ; Author: UltraCanvas Framework / ULTRA OS
 
 Unicode true
@@ -304,6 +306,13 @@ FunctionEnd
 
 ; ===== UNINSTALL =====
 Section "Uninstall"
+  ; The registry as the programs see it. The uninstaller is a 32-bit
+  ; program, which Windows shows its own copy of Software\Classes\CLSID
+  ; (Wow6432Node); the 64-bit programs (x86_64 and arm64 alike) register
+  ; their notification activators in the other one. The rest of HKCU is
+  ; the same in both views.
+  SetRegView 64
+
   ; The Windows desktop first, whatever else fails: no start at sign-in,
   ; the taskbar as it was before the switch. A desktop the sign-in started
   ; sees the switch gone and closes within a second, so its files are free

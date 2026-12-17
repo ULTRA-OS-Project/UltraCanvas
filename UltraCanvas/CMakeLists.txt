@@ -4493,8 +4493,8 @@ if(ULTRACANVAS_ENABLE_DATABASE)
         # the driver missing.
         # The packages ship libmariadb.a beside the shared library, and a
         # plain -lmariadb leaves the choice to the linker: the shared object
-        # is asked for by name, as the OpenZWave link does (SmartHome), and a
-        # build that finds only the archive goes without the driver.
+        # is asked for by name, and a build that finds only the archive goes
+        # without the driver.
         if(PkgConfig_FOUND)
             pkg_check_modules(LIBMARIADB libmariadb)
         endif()

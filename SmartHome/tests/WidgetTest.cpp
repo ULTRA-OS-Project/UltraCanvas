@@ -25,6 +25,7 @@
 #include "UltraCanvasWindow.h"
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <chrono>
 #include <cstdlib>
 #include <thread>
@@ -363,6 +364,63 @@ int ControlsThroughWindow() {
         if (reopened->GetAutomation().Enabled == before) return Fail("enable toggle");
         if (SmartHomeAPI::Instance().GetAutomation(id).Enabled == before) return Fail("enable toggle not stored");
         std::puts("ok  automation editor: the switch enables and disables it");
+
+        // A location trigger and conditions of every form survive editing:
+        // reopening reads the conditions back, saving writes them again.
+        {
+            auto located = Place(std::make_shared<SmartHomeAutomationEditor>("autoEd3", 10, 10, 300, 380));
+            located->NewAutomation();
+            located->SetName("Welcome home");
+            AutomationTrigger arrive;
+            arrive.Type = AutomationTriggerType::Location;
+            arrive.LocationEvent = "arrive";
+            arrive.Person = "Anna Maria";
+            located->AddTrigger(arrive);
+            AutomationCondition presence;
+            presence.Type = AutomationConditionType::Presence;
+            presence.Person = "Ben";
+            presence.Value = "away";
+            located->AddCondition(presence);
+            AutomationCondition range;
+            range.Type = AutomationConditionType::TimeRange;
+            range.StartTime = "18:00";
+            range.EndTime = "23:00";
+            located->AddCondition(range);
+            AutomationCondition days;
+            days.Type = AutomationConditionType::DayOfWeek;
+            days.Days = {1, 5};
+            located->AddCondition(days);
+            AutomationCondition device;
+            device.Type = AutomationConditionType::DeviceState;
+            device.DeviceId = "lock-1";
+            device.Attribute = "locked";
+            device.Operator = "=";
+            device.Value = "true";
+            located->AddCondition(device);
+            AutomationCondition nobody;
+            nobody.Type = AutomationConditionType::Presence;
+            nobody.Value = "away";
+            located->AddCondition(nobody);
+            Frame();
+            Click(located->GetSaveButton());
+            const SmartHomeAutomation stored = SmartHomeAPI::Instance().GetAutomation(located->GetAutomation().AutomationId);
+            const std::vector<std::string> expected = {"Ben is away", "time between 18:00 and 23:00", "on Mon,Fri",
+                                                       "lock-1 locked = true", "nobody home"};
+            if (stored.TriggerType != "location" || stored.TriggerConfig.find("\"event\":\"arrive\"") == std::string::npos ||
+                stored.TriggerConfig.find("\"person\":\"Anna Maria\"") == std::string::npos)
+                return Fail("the location trigger was not written");
+            if (stored.Conditions != expected) return Fail("the conditions were not written as the engine reads them");
+            auto again = Place(std::make_shared<SmartHomeAutomationEditor>("autoEd4", 10, 10, 300, 380));
+            again->EditAutomation(stored.AutomationId);
+            Frame();
+            Click(again->GetSaveButton());
+            const SmartHomeAutomation resaved = SmartHomeAPI::Instance().GetAutomation(stored.AutomationId);
+            if (resaved.Conditions != expected || resaved.TriggerConfig != stored.TriggerConfig) {
+                for (const auto& c : resaved.Conditions) std::printf("  now: %s\n", c.c_str());
+                return Fail("editing an automation lost its trigger or conditions");
+            }
+            std::puts("ok  automation editor: a location trigger and its conditions survive editing");
+        }
     }
 
     // ----- topology, energy, scheduler and group control -----
@@ -376,15 +434,59 @@ int ControlsThroughWindow() {
         for (const auto& n : topo->GetNodes()) {
             if (!topo->GetDiagram()->GetNode(n.DeviceId)) return Fail("topology: every device a node in the diagram");
         }
-        Click(topo->GetLayoutSelector(), 5.0f / 6.0f);   // "Tree", the last of three
-        // In the diagram, every router sits above every other device.
-        double lowestRouter = -1e9, highestLeaf = 1e9;
-        for (const auto& n : topo->GetNodes()) {
-            const NodeDiagramNode* dn = topo->GetDiagram()->GetNode(n.DeviceId);
-            if (n.IsRouter) lowestRouter = std::max(lowestRouter, dn->y);
-            else            highestLeaf = std::min(highestLeaf, dn->y);
+        // The simulator's routers report their neighbour tables: the map
+        // draws those, with this computer's adapter and the link quality.
+        if (!topo->HasMeasuredLinks()) return Fail("topology: the routers' measured links are drawn");
+        const auto adapter = std::find_if(topo->GetNodes().begin(), topo->GetNodes().end(),
+                                          [](const TopologyViewNode& n) { return n.IsAdapter; });
+        if (adapter == topo->GetNodes().end() || !SmartHomeNetworkTopology::IsAdapterNode(adapter->DeviceId))
+            return Fail("topology: this computer's adapter is a node of the map");
+        bool labelled = false, gate = false;
+        for (const auto& l : topo->GetLinks()) {
+            if (!l.Measured) return Fail("topology: a simulated device's link is guessed, not measured");
+            for (const auto& linkId : topo->GetDiagram()->GetAllLinkIds()) {
+                const NodeDiagramLink* dl = topo->GetDiagram()->GetLink(linkId);
+                if (dl->sourceNodeId == l.SourceId && dl->targetNodeId == l.TargetId && dl->label == std::to_string(l.LinkQuality)) labelled = true;
+            }
+            const auto target = std::find_if(topo->GetNodes().begin(), topo->GetNodes().end(),
+                                             [&](const TopologyViewNode& n) { return n.DeviceId == l.TargetId; });
+            if (target != topo->GetNodes().end() && target->Name == "Garden gate") gate = l.Parent && l.LinkQuality == 64;
         }
-        if (!(lowestRouter < highestLeaf)) return Fail("topology: the tree layout puts the routers on top");
+        if (!labelled) return Fail("topology: a measured link shows its link quality");
+        if (!gate) return Fail("topology: the garden gate hangs off its router with link quality 64");
+
+        Click(topo->GetLayoutSelector(), 5.0f / 6.0f);   // "Tree", the last of three
+        // In the tree every device sits below its parent, and the adapter -
+        // the root - above them all.
+        auto card = [&](const std::string& id) { return topo->GetDiagram()->GetNode(id); };
+        for (const auto& l : topo->GetLinks()) {
+            if (!l.Parent) continue;
+            if (!(card(l.SourceId)->y + card(l.SourceId)->height <= card(l.TargetId)->y))
+                return Fail("topology: the tree puts each device below its parent");
+        }
+        for (const auto& n : topo->GetNodes()) {
+            if (!n.IsAdapter && card(n.DeviceId)->y <= card(adapter->DeviceId)->y)
+                return Fail("topology: the tree puts the adapter on top");
+        }
+        // A router sits over its own devices: its middle within the span of
+        // their cards.
+        std::map<std::string, std::pair<double, double>> span;   // parent -> left and right of its devices
+        for (const auto& l : topo->GetLinks()) {
+            const auto it = std::find_if(topo->GetNodes().begin(), topo->GetNodes().end(),
+                                         [&](const TopologyViewNode& n) { return n.DeviceId == l.TargetId; });
+            if (!l.Parent || it->IsRouter) continue;
+            const NodeDiagramNode* child = card(l.TargetId);
+            auto& s = span.try_emplace(l.SourceId, 1e9, -1e9).first->second;
+            s.first = std::min(s.first, child->x);
+            s.second = std::max(s.second, child->x + child->width);
+        }
+        for (const auto& [parentId, s] : span) {
+            const double middle = card(parentId)->x + card(parentId)->width / 2;
+            if (middle < s.first || middle > s.second) {
+                std::printf("FAIL: topology: %s is not over its devices\n", parentId.c_str());
+                return 1;
+            }
+        }
 
         // In every layout, no two cards overlap.
         for (const char* layoutName : {"force", "radial", "tree"}) {
@@ -404,7 +506,7 @@ int ControlsThroughWindow() {
             }
             if (topo->GetDiagram()->GetNode(ns[0].DeviceId)->iconPath.empty()) return Fail("topology: a card without an icon");
         }
-        std::printf("ok  topology: %zu devices as icon cards, no overlaps in any layout, the layout switch works\n", topo->GetNodes().size());
+        std::printf("ok  topology: %zu nodes as icon cards, measured links with their link quality under this computer's adapter, a tree, no overlaps in any layout\n", topo->GetNodes().size());
         api.DisableProtocol(SmartHomeProtocolType::Simulated);
     }
 

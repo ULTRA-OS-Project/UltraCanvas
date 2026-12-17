@@ -11,13 +11,15 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
+// Version: 1.3.0 - VectorHistory::LastChange: what the change just reported was - an edit, an undo, a
+//                  redo, a cancelled edit (the document as it was) or a clear
 // Version: 1.2.1 - ConvertToPath keeps the element's effects
 // Version: 1.2.0 - PaintBounds / OwnPaintBounds: the box an element paints, its line
 //                  included; the selection's bounds, align, distribute and ElementsIn use it
 // Version: 1.1.0 - SnapToPixels / SnapToPixel: shapes onto the pixel grid of
 //                  the size an icon is shown at
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -159,6 +161,14 @@ public:
     // changed under everyone holding it.
     std::function<void()> onChanged;
 
+    // What the change onChanged reports was. A cancelled edit puts back the
+    // document as it was at BeginEdit - a click that moved nothing, a drag
+    // given up - so a listener that keeps an "unsaved changes" flag leaves it
+    // as it was; the document's content was replaced all the same, so what
+    // holds parts of it still refreshes.
+    enum class Change { Nothing, Edit, Undo, Redo, Cancel, Clear };
+    Change LastChange() const { return lastChange; }
+
     // A rough size of a document's content, what the budget counts.
     static size_t EstimateBytes(const VectorDocument& doc);
 
@@ -171,7 +181,7 @@ private:
     };
     void Apply(const VectorDocument& snapshot);
     void Trim();
-    void Fire() { if (onChanged) onChanged(); }
+    void Fire(Change change) { lastChange = change; if (onChanged) onChanged(); }
 
     std::shared_ptr<VectorDocument> doc;
     std::deque<Entry> undoStack;
@@ -179,6 +189,7 @@ private:
     std::shared_ptr<VectorDocument> pending;
     std::string pendingLabel;
     bool editing = false;
+    Change lastChange = Change::Nothing;
     size_t memoryLimit = 256u * 1024u * 1024u;
     size_t memoryUsed = 0;
 };

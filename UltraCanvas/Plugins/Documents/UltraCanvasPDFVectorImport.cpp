@@ -24,9 +24,11 @@
 // (ULTRACANVAS_PDF_MUPDF); MuPDF stays private to this library, so the
 // Vector plugin reaches it through this function and never includes fitz.h.
 //
+// Version: 1.1.0 - ImportPDFAsVectorPages: every page, each a document of its own, the PDF
+//                  opened once (a drawing program's multi-page Open)
 // Version: 1.0.1 - builds against MuPDF after 1.23 too (end_mask, begin_tile)
 // Version: 1.0.0
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/UltraCanvasPDF.h"
@@ -886,14 +888,25 @@ std::string Metadata(fz_context* ctx, fz_document* doc, const char* key) {
 
 }   // namespace
 
-std::shared_ptr<VectorStorage::VectorDocument> ImportPDFAsVectorDocument(
+namespace {
+
+// Pages `first`..`last` (1-based, clamped to the pages there are; `last` 0
+// for the end) of the PDF in `data`, each a document of its own, the PDF
+// opened once. `pageCount` receives how many pages the PDF has. A page's
+// notes ("soft masks are not kept") are said once however many pages give
+// them.
+std::vector<std::shared_ptr<VectorDocument>> ImportPages(
         const std::vector<uint8_t>& data, const std::function<void(const std::string&)>& note,
-        int pageNumber, const std::string& password) {
-    auto say = [&note](const std::string& s) { if (note) note(s); };
-    if (data.empty()) { say("The file is empty."); return nullptr; }
+        int first, int last, const std::string& password, int& pageCount) {
+    std::vector<std::shared_ptr<VectorDocument>> result;
+    pageCount = 0;
+    std::set<std::string> said;
+    std::function<void(const std::string&)> once = [&note, &said](const std::string& s) {
+        if (note && said.insert(s).second) note(s);
+    };
+    if (data.empty()) { once("The file is empty."); return result; }
     fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
-    if (!ctx) { say("The PDF reader could not start."); return nullptr; }
-    std::shared_ptr<VectorDocument> result;
+    if (!ctx) { once("The PDF reader could not start."); return result; }
     fz_stream* stream = nullptr;
     fz_document* document = nullptr;
     fz_page* page = nullptr;
@@ -910,29 +923,37 @@ std::shared_ptr<VectorStorage::VectorDocument> ImportPDFAsVectorDocument(
             fz_throw(ctx, FZ_ERROR_GENERIC, password.empty() ? "The PDF is password-protected."
                                                              : "The password is not correct.");
         const int pages = fz_count_pages(ctx, document);
+        pageCount = pages;
         if (pages <= 0) fz_throw(ctx, FZ_ERROR_GENERIC, "The PDF has no pages.");
-        const int wanted = std::clamp(pageNumber, 1, pages);
-        page = fz_load_page(ctx, document, wanted - 1);
+        const int from = std::clamp(first, 1, pages);
+        const int to = last <= 0 ? pages : std::clamp(last, from, pages);
+        const std::string title = Metadata(ctx, document, FZ_META_INFO_TITLE);
+        const std::string author = Metadata(ctx, document, FZ_META_INFO_AUTHOR);
+        for (int number = from; number <= to; ++number) {
+            page = fz_load_page(ctx, document, number - 1);
 
-        // The page as a viewer shows it: the crop box, turned and scaled.
-        const fz_rect bounds = fz_bound_page(ctx, page);
-        const float w = bounds.x1 - bounds.x0, h = bounds.y1 - bounds.y0;
-        if (!(w > 0) || !(h > 0)) fz_throw(ctx, FZ_ERROR_GENERIC, "The page has no size.");
+            // The page as a viewer shows it: the crop box, turned and scaled.
+            const fz_rect bounds = fz_bound_page(ctx, page);
+            const float w = bounds.x1 - bounds.x0, h = bounds.y1 - bounds.y0;
+            if (!(w > 0) || !(h > 0)) fz_throw(ctx, FZ_ERROR_GENERIC, "The page has no size.");
 
-        auto doc = std::make_shared<VectorDocument>();
-        doc->Size = Size2Dd{w, h};
-        doc->ViewBox = Rect2Dd{0, 0, w, h};
-        doc->Title = Metadata(ctx, document, FZ_META_INFO_TITLE);
-        doc->Author = Metadata(ctx, document, FZ_META_INFO_AUTHOR);
-        auto layer = doc->AddLayer(pages > 1 ? "Page " + std::to_string(wanted) : "Layer 1");
+            auto doc = std::make_shared<VectorDocument>();
+            doc->Size = Size2Dd{w, h};
+            doc->ViewBox = Rect2Dd{0, 0, w, h};
+            doc->Title = title;
+            doc->Author = author;
+            auto layer = doc->AddLayer(from == to && pages > 1 ? "Page " + std::to_string(number) : "Layer 1");
 
-        PageBuilder builder(ctx, *doc, layer, fz_make_rect(0, 0, w, h), note);
-        dev = NewVectorDevice(ctx, builder);
-        fz_run_page(ctx, page, dev, fz_translate(-bounds.x0, -bounds.y0), nullptr);
-        fz_close_device(ctx, dev);
-        if (pages > 1)
-            say("The PDF has " + std::to_string(pages) + " pages; page " + std::to_string(wanted) + " was opened.");
-        result = doc;
+            PageBuilder builder(ctx, *doc, layer, fz_make_rect(0, 0, w, h), once);
+            dev = NewVectorDevice(ctx, builder);
+            fz_run_page(ctx, page, dev, fz_translate(-bounds.x0, -bounds.y0), nullptr);
+            fz_close_device(ctx, dev);
+            fz_drop_device(ctx, dev);
+            dev = nullptr;
+            fz_drop_page(ctx, page);
+            page = nullptr;
+            result.push_back(doc);
+        }
     }
     fz_always(ctx) {
         fz_drop_device(ctx, dev);
@@ -941,11 +962,32 @@ std::shared_ptr<VectorStorage::VectorDocument> ImportPDFAsVectorDocument(
         fz_drop_stream(ctx, stream);
     }
     fz_catch(ctx) {
-        say(fz_caught_message(ctx));
-        result.reset();
+        once(fz_caught_message(ctx));
+        result.clear();
     }
     fz_drop_context(ctx);
     return result;
+}
+
+}   // namespace
+
+std::shared_ptr<VectorStorage::VectorDocument> ImportPDFAsVectorDocument(
+        const std::vector<uint8_t>& data, const std::function<void(const std::string&)>& note,
+        int pageNumber, const std::string& password) {
+    int pages = 0;
+    auto docs = ImportPages(data, note, pageNumber, pageNumber, password, pages);
+    if (docs.empty()) return nullptr;
+    if (pages > 1 && note)
+        note("The PDF has " + std::to_string(pages) + " pages; page " +
+             std::to_string(std::clamp(pageNumber, 1, pages)) + " was opened.");
+    return docs.front();
+}
+
+std::vector<std::shared_ptr<VectorStorage::VectorDocument>> ImportPDFAsVectorPages(
+        const std::vector<uint8_t>& data, const std::function<void(const std::string&)>& note,
+        const std::string& password) {
+    int pages = 0;
+    return ImportPages(data, note, 1, 0, password, pages);
 }
 
 }   // namespace UltraCanvas

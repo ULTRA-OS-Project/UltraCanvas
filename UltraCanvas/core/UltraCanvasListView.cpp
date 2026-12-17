@@ -1,5 +1,7 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
+// Version: 1.12.0 - a press in a cell the owner keeps (onCellPressed): its moves and release are the
+//                   owner's (onCellDragged, onCellReleased); claimsTouchDragInCell keeps a finger's drag
 // Version: 1.11.0 - ForgetDestroyedWindow reaches its scrollbars, which SetWindow reaches too
 // Version: 1.10.0 - a finger's drag scrolls the rows, either way; one on a scrollbar is the bar's
 // Version: 1.9.0 - the focused row carries a dashed focus ring while the list holds the focus
@@ -11,7 +13,7 @@
 // Version: 1.3.0 - the hover follows the rows when they scroll under a still pointer
 // Version: 1.2.0 - model callbacks inert once the view is destroyed; OnModelChanged
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-16
 #include "UltraCanvasListView.h"
 #include "UltraCanvasListSortFilterProxy.h"
 #include "UltraCanvasApplication.h"
@@ -1040,6 +1042,25 @@ namespace UltraCanvas {
     bool UltraCanvasListView::OnEvent(const UCEvent& event) {
         if (IsDisabled() || !IsVisible()) return false;
 
+        // A press the owner kept (onCellPressed): its moves and its release
+        // are the owner's, wherever the pointer is - over a scrollbar too.
+        if (ownedPressRow >= 0) {
+            if (event.type == UCEventType::MouseMove) {
+                if (onCellDragged) onCellDragged(ownedPressRow, ownedPressColumn, OwnedPressPoint(event.pointer));
+                return true;
+            }
+            if (event.type == UCEventType::MouseUp) {
+                const int row = ownedPressRow;
+                const int column = ownedPressColumn;
+                const Point2Di at = OwnedPressPoint(event.pointer);
+                ownedPressRow = ownedPressColumn = -1;
+                if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
+                if (onCellReleased) onCellReleased(row, column, at, event);
+                return true;
+            }
+            if (event.type == UCEventType::MouseLeave) return false;
+        }
+
         // The scrollbars get mouse events first
         if (DispatchToScrollbar(*verticalScrollbar, event) || DispatchToScrollbar(*horizontalScrollbar, event)) {
             return true;
@@ -1185,6 +1206,7 @@ namespace UltraCanvas {
 
     bool UltraCanvasListView::HandleMouseDown(const UCEvent& event) {
         if (!Contains(event.pointer)) return false;
+        ownedPressRow = ownedPressColumn = -1;   // a release that never came
 
         SetFocus(true);
 
@@ -1194,6 +1216,20 @@ namespace UltraCanvas {
             focusedRow = -1;
             RequestRedraw();
             return true;
+        }
+
+        // The owner's, when it keeps the press (text selected in the row).
+        if (onCellPressed && event.button == UCMouseButton::Left) {
+            int colX = 0;
+            const int col = GetColumnAt(event.pointer.x, &colX);
+            if (col >= 0 &&
+                onCellPressed(row, col, Point2Di(event.pointer.x - colX, event.pointer.y - GetRowRect(row).y), event)) {
+                ownedPressRow = row;
+                ownedPressColumn = col;
+                if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+                RequestRedraw();
+                return true;
+            }
         }
 
         focusedRow = row;
@@ -1352,8 +1388,23 @@ namespace UltraCanvas {
         const Point2Df origin = GetPositionInWindow();
         const Point2Df local(static_cast<float>(pressInWindow.x) - origin.x,
                              static_cast<float>(pressInWindow.y) - origin.y);
-        return (verticalScrollbar->IsVisible() && verticalScrollbar->GetBounds().Contains(local)) ||
-               (horizontalScrollbar->IsVisible() && horizontalScrollbar->GetBounds().Contains(local));
+        if ((verticalScrollbar->IsVisible() && verticalScrollbar->GetBounds().Contains(local)) ||
+            (horizontalScrollbar->IsVisible() && horizontalScrollbar->GetBounds().Contains(local))) {
+            return true;
+        }
+        // The owner's drag: text being selected with a finger.
+        if (!claimsTouchDragInCell) return false;
+        const Point2Di at(static_cast<int>(local.x), static_cast<int>(local.y));
+        const int row = GetRowAtY(at.y);
+        int colX = 0;
+        const int col = row >= 0 ? GetColumnAt(at.x, &colX) : -1;
+        return col >= 0 && claimsTouchDragInCell(row, col, Point2Di(at.x - colX, at.y - GetRowRect(row).y));
+    }
+
+    Point2Di UltraCanvasListView::OwnedPressPoint(const Point2Di& pointer) const {
+        // The cell as it is drawn now: the rows may have scrolled since the press.
+        const Rect2Di cell = GetCellRect(ownedPressRow, ownedPressColumn);
+        return Point2Di(pointer.x - cell.x, pointer.y - cell.y);
     }
 
     bool UltraCanvasListView::HandleMouseWheel(const UCEvent& event) {

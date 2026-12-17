@@ -31,12 +31,18 @@ Docs: [`Docs/UltraCanvas/UltraCanvasVectorCanvas.md`](../../Docs/UltraCanvas/Ult
 │ ette │ │                                       │    │   + palettes       │
 │      │ │ pasteboard, page, grid, guides,       │    │ Gradient (Fill)    │
 │      │ │ the drawing, selection handles        │    │ Layers             │
-│      │ │                                       │    │                    │
+│      │ │                                       │    │ Pages              │
 │      │ └──────────────────────────────────────┘    │                    │
 ├──────┴────────────────────────────────────────────┴────────────────────┤
-│ status: pointer | zoom | selection | hint                              │
+│ status: pointer | zoom | page N of M | selection | hint                │
 └────────────────────────────────────────────────────────────────────────┘
 ```
+
+The right-hand panel is a column of cards that scrolls. A click on a card's
+title folds it to its title bar or opens it again, so the cards under it move
+up - fold the colours and the pages have the room; which cards are folded is
+kept between starts (`panels.folded` in the settings file). The last card,
+*Pages*, is the page manager (see *Pages*; *View > Page Manager* hides it).
 
 The **option bar** under the toolbar shows the options of the tool picked
 in the palette on the left, and only that tool's - two rows of them, a
@@ -249,6 +255,38 @@ tab's dot marks unsaved changes; its tooltip is the file's path.
 - *File > New Window* (Ctrl+Alt+N) still opens another window, with a new
   drawing in it.
 
+## Pages
+
+A drawing can have several pages, each its own document - its own page
+size, layers, selection and undo history. The **page manager**, the *Pages*
+card at the foot of the right-hand panel, lists them:
+
+- every page drawn small on white, two to a row, with its number and name under it
+  (`3. Cover`, or `Page 3` without a name); the page being edited is marked
+  in blue;
+- a click shows that page on the canvas (zoomed to fit, as pages may differ
+  in size), a double click asks for its name - kept in the page's document,
+  so a duplicated or moved page keeps it;
+- **New page** adds an empty page of the same size after the one shown,
+  **Duplicate** a copy of it, **Delete** removes it after asking (a drawing
+  keeps at least one page), **Help...** explains the above.
+
+The *Page* menu has the same and Move Page Up / Down, Previous / Next Page
+(Page Up / Page Down). The status bar shows *Page 3 of 12* after the zoom.
+Page changes are not undo steps; they mark the drawing as changed. *View >
+Page Manager* hides or shows the card (`view.pages` in the settings file); a
+click on its title folds it, as every card there. The panel scrolls to the
+page shown when it changes.
+
+A XAR keeps every page (a spread each), and so does a PDF. A multi-page XAR
+or PDF opens with all its pages, and a word-processing document - DOCX, ODT,
+DOC and their templates - is laid out as it prints and opens with a page for
+each printed page, its text as text objects where the page put them (MuPDF
+builds). Saving a drawing of several pages to a format with one page (SVG,
+DXF, EMF, WMF, a bitmap) saves the page shown, as a copy, and the status bar
+says so; Save of a drawing opened from a word-processing document goes to
+Save As with a `.xar` name, as it cannot be written back.
+
 ## Menus and shortcuts
 
 - **File**: New (Ctrl+N; page presets - opening on the one the page
@@ -315,6 +353,9 @@ tab's dot marks unsaved changes; its tooltip is the file's path.
   show in the status bar.
 - **Layer**: New (Ctrl+Shift+N), Delete, Move Up / Down, Show / Hide; the
   layers panel toggles visible / locked and picks the active layer.
+- **Page**: New Page, Duplicate Page, Delete Page, Rename Page, Move Page
+  Up / Down, Previous / Next Page (Page Up / Page Down), About Pages (see
+  *Pages*).
 - **View**: zoom, rulers, grid, guides, snap to grid / guides / objects /
   page, clear guides, Icon Size (icon mode for any drawing, or off), Look
   (as the desktop, light or dark - kept as `look` in the settings file; the
@@ -372,8 +413,8 @@ Opens SVG, XAR (compressed too, through the XAR plugin's reader), EMF,
 WMF, DXF and DWG, and PDF in a build with MuPDF: a PDF opens on its own page
 format (its crop box, turned and scaled as a viewer shows it - an 80 x 200
 inch banner opens on a 2032 x 5080 mm page), with its shapes, text and
-pictures as objects to edit; a PDF of several pages opens its first, and the
-status bar says so. Saves XAR (the native format: shapes, fills with every
+pictures as objects to edit; a PDF of several pages opens with all of them
+(see *Pages*), and so do a XAR of several spreads and a DOCX, ODT or DOC. Saves XAR (the native format: shapes, fills with every
 stop, text, transparency ramps and mixes, shadows and feathers, clip
 views, contours, blends, moulds and bevels all round trip as Xara's own
 records; Xara's own arrowheads as Xara arrowheads, the rest of the line
@@ -457,6 +498,7 @@ threaded one with libvips (`ON`, a cross-origin-isolated site,
 |---|---|
 | `main.cpp` | Bootstrap, arguments, plugin registration, the first window |
 | `ArtCreatorWindow.{h,cpp}` | Window composition, the open-window registry, the drawings' tabs, panels, status bar, file open / save, every command's work |
+| `ArtCreatorPages.{h,cpp}` | A drawing's page (document, selection, undo history), the page's name, and the page manager's thumbnail |
 | `ArtCreatorCommands.cpp` | Every command registered once (menus, toolbar, palette, keys, live state), the default menu, toolbar and palette layouts, the icon sizes, the user's layouts kept, the Customise editor |
 | `ArtCreatorTools.{h,cpp}` | The `ArtTool` base, the 15 tools, the line gallery's named choices, the option-widget helpers |
 | `ArtCreatorDialogs.{h,cpp}` | New Drawing / Document Setup |

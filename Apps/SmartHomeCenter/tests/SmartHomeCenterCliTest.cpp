@@ -15,14 +15,22 @@
 //  4. --log has the scene's activation; --history the readings of a room
 //     that warmed up.
 //  5. Durations: 90s, 15m, 24h, 7d, a plain number.
+//  6. The demo home in German: devices, rooms, scenes and automations take
+//     the catalogue's names, a name the person chose stays, the English
+//     names still find them, and back in English they read as before.
+//  7. A number typed into a field (the home's latitude and longitude, the
+//     phones' port) is read whole: "52.52x" is refused, not read as 52.52.
 //
 // The demo home runs on the test's clock (realTime off), so nothing moves
 // unless the test advances it.
 // Author: UltraCanvas Framework
 #include "SmartHomeCenterCli.h"
 
+#include "SmartHomeCenterDemo.h"
+#include "SmartHomeCenterModel.h"
 #include "SimulatedProtocol.h"
 #include "UltraCanvasSmartHome.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cmath>
 #include <cstdio>
@@ -151,6 +159,79 @@ int main() {
     Check(ParseDuration("7d", s) && s == 604800, "7d");
     Check(ParseDuration("45", s) && s == 45, "a plain number is seconds");
     Check(!ParseDuration("h", s) && !ParseDuration("1.5h", s) && !ParseDuration("", s), "nonsense is refused");
+
+    std::puts("-- the demo home in German");
+#ifdef SHC_LOCALE_DIR
+    using UltraCanvas::UltraLocalisation;
+    auto sceneNamed = [&](const std::string& id) {
+        for (const auto& scene : api.GetScenes())
+            if (scene.SceneId == id) return scene.Name;
+        return std::string();
+    };
+    auto roomNamed = [&](const std::string& name) {
+        for (const auto& room : api.GetRooms())
+            if (room.Name == name) return true;
+        return false;
+    };
+    auto automationNamed = [&](const std::string& id) {
+        for (const auto& a : api.GetAutomations())
+            if (a.AutomationId == id) return a;
+        return SmartHomeAutomation{};
+    };
+    const std::string ceiling = Id("Ceiling light");
+    const std::string fridge = Id("Fridge");
+    api.RenameDevice(fridge, "Beer fridge");   // the person's own name
+    UltraLocalisation::SetFolders(SHC_LOCALE_DIR, "");
+    Check(UltraLocalisation::Load("de", "SmartHomeCenter"), "the German catalogue loads");
+    LocaliseDemoHome();
+    Check(api.GetDevice(ceiling).Name == "Deckenleuchte", "a demo device takes its German name");
+    Check(api.GetDevice(fridge).Name == "Beer fridge", "a name the person chose stays");
+    Check(roomNamed("Wohnzimmer") && !roomNamed("Living room") && api.GetDevice(ceiling).Room == "Wohnzimmer",
+          "a demo room takes its German name, and its devices follow");
+    Check(sceneNamed(kSceneNight) == "Gute Nacht", "a demo scene takes its German name");
+    const SmartHomeAutomation leak = automationNamed("center.leak");
+    Check(leak.Name == "Wasseraustritt" && !leak.Actions.empty() &&
+              leak.Actions.front().Parameters.count("message") &&
+              leak.Actions.front().Parameters.at("message").rfind("Wasser unter der K", 0) == 0,
+          "a demo automation and its message read in German");
+    Check(Id("Ceiling light") == ceiling && Id("deckenleuchte") == ceiling,
+          "a demo device is found by its English and its German name");
+    r = RunScene("Good night");
+    Check(r.exitCode == 0 && Has(r.out, "Gute Nacht\" ausgef"), "--scene finds a demo scene by its English name");
+    LocaliseDemoHome();
+    Check(api.GetDevice(ceiling).Name == "Deckenleuchte" && sceneNamed(kSceneNight) == "Gute Nacht",
+          "opened again in German, nothing changes");
+    Check(UltraLocalisation::Load("en", "SmartHomeCenter"), "back to English");
+    LocaliseDemoHome();
+    Check(api.GetDevice(ceiling).Name == "Ceiling light" && roomNamed("Living room") &&
+              sceneNamed(kSceneNight) == "Good night" && automationNamed("center.leak").Name == "Water leak",
+          "and the demo's names are English again");
+    Check(api.GetDevice(fridge).Name == "Beer fridge", "the person's name still stays");
+#else
+    std::puts("      (no catalogue folder given to the build)");
+#endif
+
+    std::puts("-- numbers typed into a field");
+    {
+        auto reads = [](const std::string& text, double expected) {
+            double value = -1;
+            return ReadTypedNumber(text, value) && value == expected;
+        };
+        auto refuses = [](const std::string& text) {
+            double value = 7;
+            return !ReadTypedNumber(text, value) && value == 7;
+        };
+        Check(reads("52.52", 52.52) && reads("-13.405", -13.405) && reads("+8765", 8765) && reads("0", 0),
+              "a number reads as itself, a sign before it or not");
+        Check(reads("13,405", 13.405), "a comma is read as the dot");
+        Check(reads("  52.52\t", 52.52), "spaces around it are left aside");
+        Check(refuses("52.52x") && refuses("8765abc") && refuses("52.52 13.4") && refuses("1.2.3"),
+              "something after the number: refused, not read as the number at its front");
+        Check(refuses("") && refuses("   ") && refuses("north") && refuses("+") && refuses("++5") && refuses("+-5"),
+              "an empty field, a word or a sign alone: refused");
+        Check(refuses("nan") && refuses("inf") && refuses("-infinity") && refuses("1e400"),
+              "not-a-number and infinity: refused");
+    }
 
     api.Shutdown();
     std::printf("%s - SmartHome Center's command line\n", failures == 0 ? "PASS" : "FAIL");

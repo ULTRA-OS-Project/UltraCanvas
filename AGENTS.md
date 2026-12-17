@@ -491,6 +491,10 @@ user asks for a "distro build" with a pull request. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
 green row is not a build unless it ran for minutes.
+A label the Build does not read - `ci:wasm`, `ci:emulator`, or one that
+does not start with `ci:` - starts a Build run too (GitHub cannot filter by
+label), but that run skips every job, cancels nothing (a concurrency group
+of its own) and never sets "Build result"; the pull request's build goes on.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; x86_64 and the emulator jobs that run it - the demo at two
 densities, MobilePC on a second display - run on `main`, the weekly run and a
@@ -530,11 +534,19 @@ that cannot have caused it is that, not the change.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; the x86_64 build, ChatCube's two and the three emulator jobs run
 on main (a push, the weekly run, a dispatch).
-The iOS and WebAssembly builds (`ios-build.yml`, `wasm-build.yml`) run on
-main only, not on pull requests: a pull request that changes the iOS or
-WebAssembly backend, its sysroot or the demo's branches for it starts them
-by hand against its branch (Actions tab -> *Run workflow*) and says in the
-pull request that it did.
+The iOS build (`ios-build.yml`) runs on main only, not on pull requests: a
+pull request that changes the iOS backend, its sysroot or the demo's
+branches for it starts it by hand against its branch (Actions tab -> *Run
+workflow*) and says in the pull request that it did.
+The WebAssembly build (`wasm-build.yml`) runs on main and on a pull request
+labelled `ci:wasm` - every variant, on each push; adding the label starts a
+run. Label a pull request `ci:wasm` when it changes the browser build: the
+WebAssembly backend (`UltraCanvas/OS/WASM/`), its sysroot, the `EMSCRIPTEN`
+branches of the CMake files or the code, or an app built as a page or on
+the runtime (UltraPaint, ArtCreator, UltraDBAdmin, the UltraStore web store,
+UltraWeb). On desktop rows those apps are in the standard build; the
+browser builds them only here. Without the label a pull request's run is
+all skipped jobs.
 UltraAI builds standalone: `cmake -S UltraAI -B build -DULTRAAI_BUILD_TESTS=ON`
 then `ctest --test-dir build`. With `-DULTRAAI_ADAPTER_LLAMACPP=ON` the
 llama.cpp adapter is built (the engine is fetched from GitHub, or taken from
@@ -794,6 +806,16 @@ package. Read *What changes inside a package* in
 `Docs/UltraCanvas/UltraCanvasWindowsMSIX.md` before an app writes next to its
 `.exe`, opens a relative path, or registers itself with Windows.
 
+An app offered **as a download of its own** (UltraMail on a website) gets an
+installer of its own the same way: `scripts/package-store-app.sh <App>
+--installer` builds `<App>-Setup-Windows-<v>-<arch>.exe` from the folder it
+cuts out of `dist/` for the store (`Windows/Installer/UltraCanvasAppSetup.nsi`),
+beside the suite's installer and never in its place. Never add an app to
+`UltraCanvasSetup.nsi` or give it a hand-made folder: what the app loads comes
+from the same cut as its store package (*Packaging an application for the
+store* in `Docs/UltraStore/README.md`), and its name and icon from its desktop
+entry.
+
 ## Versioning
 
 The **first line of a changelog is the single source of truth** for a version,
@@ -967,7 +989,8 @@ and never introduce a new literal copy of one:
   cache. It is attached to those two sources with
   `set_source_files_properties` now. A version a new consumer needs goes on
   that list, not into the target's interface.
-- The packaging scripts (`build-demoapp-appimage.sh`, `package-win.sh`,
+- The packaging scripts (`package-linux.sh`, which writes the portable
+  `UltraCanvas-Linux-<version>-<arch>.tar.gz`, `package-win.sh`,
   `package-macos.sh`) parse the same line for artefact file names.
 - Only the Windows resource files still hold literals, because windres reads
   them from disk: `Apps/Texter/UltraTexter.{rc,manifest}` and

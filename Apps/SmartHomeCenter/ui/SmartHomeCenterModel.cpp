@@ -1,17 +1,29 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterModel.cpp
+// Version: 0.5.1 - a smoke or CO sensor at rest reads "Clear" as a state (sensor), a lock's kind is "Door lock":
+//   the standard set's "Clear" and "Lock" are verbs (de "Leeren", "Sperren")
+// Version: 0.5.0 - ReadTypedNumber, for the fields a person types a number into
+// Version: 0.4.0 - a reading not reported yet shows "—" (thermostat, blind, climate sensor), and is left
+//                 out of the inside temperature
+// Version: 0.3.0 - its words through Tr; the event keys stay English (they are compared, not read)
 // Version: 0.2.0 - rooms in the home model's order
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterModel.h"
 // The module's icon choice, so a device looks the same here as in its widgets.
 #include "UltraCanvasSmartHomeIcons.h"
+#include "UltraCanvasTextUtils.h"   // ParseFloatClassic
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <map>
 
 using namespace UltraCanvas::SmartHome;
+using UltraCanvas::Tr;
+using UltraCanvas::TrC;
+using UltraCanvas::TrF;
 
 namespace SmartHomeCenter {
 
@@ -48,28 +60,28 @@ bool NaturalLess(const std::string& a, const std::string& b) {
 
 std::string SensorTypeName(SmartHomeSensorType type) {
     switch (type) {
-        case SmartHomeSensorType::Temperature: return "Temperature sensor";
-        case SmartHomeSensorType::Humidity: return "Humidity sensor";
-        case SmartHomeSensorType::Motion: return "Motion sensor";
-        case SmartHomeSensorType::Occupancy: return "Presence sensor";
-        case SmartHomeSensorType::Contact: return "Door / window sensor";
-        case SmartHomeSensorType::Water: return "Leak sensor";
-        case SmartHomeSensorType::Smoke: return "Smoke alarm";
-        case SmartHomeSensorType::CarbonMonoxide: return "CO alarm";
-        default: return "Sensor";
+        case SmartHomeSensorType::Temperature: return Tr("Temperature sensor");
+        case SmartHomeSensorType::Humidity: return Tr("Humidity sensor");
+        case SmartHomeSensorType::Motion: return Tr("Motion sensor");
+        case SmartHomeSensorType::Occupancy: return Tr("Presence sensor");
+        case SmartHomeSensorType::Contact: return Tr("Door / window sensor");
+        case SmartHomeSensorType::Water: return Tr("Leak sensor");
+        case SmartHomeSensorType::Smoke: return Tr("Smoke alarm");
+        case SmartHomeSensorType::CarbonMonoxide: return Tr("CO alarm");
+        default: return Tr("Sensor");
     }
 }
 
 // What a binary sensor says, raised and at rest.
 void BinaryWords(SmartHomeSensorType type, std::string& raised, std::string& rest) {
     switch (type) {
-        case SmartHomeSensorType::Motion: raised = "Motion detected"; rest = "No motion"; break;
-        case SmartHomeSensorType::Occupancy: raised = "Occupied"; rest = "Empty"; break;
-        case SmartHomeSensorType::Contact: raised = "Open"; rest = "Closed"; break;
-        case SmartHomeSensorType::Water: raised = "Leak detected"; rest = "Dry"; break;
-        case SmartHomeSensorType::Smoke: raised = "Smoke detected"; rest = "Clear"; break;
-        case SmartHomeSensorType::CarbonMonoxide: raised = "CO detected"; rest = "Clear"; break;
-        default: raised = "Triggered"; rest = "Idle"; break;
+        case SmartHomeSensorType::Motion: raised = Tr("Motion detected"); rest = Tr("No motion"); break;
+        case SmartHomeSensorType::Occupancy: raised = Tr("Occupied"); rest = Tr("Empty"); break;
+        case SmartHomeSensorType::Contact: raised = TrC("sensor", "Open"); rest = TrC("sensor", "Closed"); break;
+        case SmartHomeSensorType::Water: raised = Tr("Leak detected"); rest = Tr("Dry"); break;
+        case SmartHomeSensorType::Smoke: raised = Tr("Smoke detected"); rest = TrC("sensor", "Clear"); break;
+        case SmartHomeSensorType::CarbonMonoxide: raised = Tr("CO detected"); rest = TrC("sensor", "Clear"); break;
+        default: raised = Tr("Triggered"); rest = Tr("Idle"); break;
     }
 }
 
@@ -80,10 +92,10 @@ bool IsAlarm(SmartHomeSensorType type) {
 }
 
 std::string ModeWords(const std::string& mode) {
-    if (mode == "heat") return "Heat";
-    if (mode == "cool") return "Cool";
-    if (mode == "auto") return "Auto";
-    if (mode == "off") return "Off";
+    if (mode == "heat") return Tr("Heat");
+    if (mode == "cool") return Tr("Cool");
+    if (mode == "auto") return Tr("Auto");
+    if (mode == "off") return Tr("Off");
     return mode;
 }
 
@@ -92,6 +104,8 @@ std::string ModeWords(const std::string& mode) {
 // ===== FORMATTING =====
 // These are read by a person, so they follow the person's locale on
 // purpose: a German desktop shows "21,4 °C".
+
+const char* const kNoValue = "\u2014";
 
 std::string FormatTemperature(float celsius) {
     char text[32];
@@ -116,16 +130,37 @@ std::string FormatPercent(int percent) {
     return std::to_string(percent) + " %";
 }
 
+bool ReadTypedNumber(const std::string& text, double& out) {
+    std::string typed = text;
+    std::replace(typed.begin(), typed.end(), ',', '.');
+    const size_t first = typed.find_first_not_of(" \t");
+    if (first == std::string::npos) return false;
+    const size_t last = typed.find_last_not_of(" \t");
+    const char* begin = typed.data() + first;
+    const char* end = typed.data() + last + 1;
+    if (*begin == '+') {
+        ++begin;
+        if (begin == end || *begin == '+' || *begin == '-') return false;   // "+", "++5", "+-5"
+    }
+    // The whole of it a number, or no number: the parser stops at the first
+    // character that is not part of one. A number too large for a double is
+    // consumed but not stored, so the value starts as NaN and stays NaN.
+    double value = std::numeric_limits<double>::quiet_NaN();
+    if (UltraCanvas::ParseFloatClassic(begin, end, value) != end || !std::isfinite(value)) return false;
+    out = value;
+    return true;
+}
+
 std::string KindName(DeviceKind kind) {
     switch (kind) {
-        case DeviceKind::Light: return "Light";
-        case DeviceKind::Switch: return "Switch";
-        case DeviceKind::Thermostat: return "Thermostat";
-        case DeviceKind::Lock: return "Lock";
-        case DeviceKind::Blind: return "Blind";
-        case DeviceKind::ClimateSensor: return "Climate sensor";
-        case DeviceKind::BinarySensor: return "Sensor";
-        default: return "Device";
+        case DeviceKind::Light: return Tr("Light");
+        case DeviceKind::Switch: return Tr("Switch");
+        case DeviceKind::Thermostat: return Tr("Thermostat");
+        case DeviceKind::Lock: return Tr("Door lock");
+        case DeviceKind::Blind: return Tr("Blind");
+        case DeviceKind::ClimateSensor: return Tr("Climate sensor");
+        case DeviceKind::BinarySensor: return Tr("Sensor");
+        default: return Tr("Device");
     }
 }
 
@@ -143,43 +178,47 @@ DeviceView DescribeDevice(const SmartHomeDeviceInfo& info) {
     switch (info.Category) {
         case SmartHomeDeviceCategory::Light: {
             view.kind = DeviceKind::Light;
-            view.typeName = HasTag(info, "colour") ? "Colour light"
-                          : HasTag(info, "colourTemperature") ? "Tunable white light"
-                          : HasTag(info, "dimmer") ? "Dimmable light" : "Light";
+            view.typeName = HasTag(info, "colour") ? Tr("Colour light")
+                          : HasTag(info, "colourTemperature") ? Tr("Tunable white light")
+                          : HasTag(info, "dimmer") ? Tr("Dimmable light") : Tr("Light");
             const SmartHomeLightState light = api.GetLightState(id);
             view.canToggle = true;
             view.on = light.On;
             view.active = light.On;
-            if (!light.On) view.state = "Off";
-            else if (HasTag(info, "dimmer")) view.state = "On · " + FormatPercent((light.Brightness * 100 + 127) / 255);
-            else view.state = "On";
+            if (!light.On) view.state = Tr("Off");
+            else if (HasTag(info, "dimmer")) view.state = TrF("On · {0}", FormatPercent((light.Brightness * 100 + 127) / 255));
+            else view.state = Tr("On");
             view.eventKey = light.On ? "on" : "off";
             break;
         }
         case SmartHomeDeviceCategory::Switch:
         case SmartHomeDeviceCategory::Plug: {
             view.kind = DeviceKind::Switch;
-            view.typeName = info.Category == SmartHomeDeviceCategory::Plug ? "Smart plug" : "Switch";
+            view.typeName = info.Category == SmartHomeDeviceCategory::Plug ? Tr("Smart plug") : Tr("Switch");
             view.canToggle = true;
             view.on = api.GetSwitchState(id);
             view.active = view.on;
             view.metered = HasTag(info, "power");
             view.power = api.GetPowerUsage(id);
             view.energy = api.GetEnergyUsage(id);
-            view.state = view.on ? "On" : "Off";
-            if (view.metered && view.on) view.state += " · " + FormatPower(view.power);
+            view.state = view.on ? Tr("On") : Tr("Off");
+            if (view.metered && view.on) view.state = TrF("On · {0}", FormatPower(view.power));
             view.eventKey = view.on ? "on" : "off";
             break;
         }
         case SmartHomeDeviceCategory::Thermostat: {
             view.kind = DeviceKind::Thermostat;
-            view.typeName = "Thermostat";
+            view.typeName = Tr("Thermostat");
             const SmartHomeThermostatState t = api.GetThermostatState(id);
-            view.value = FormatTemperature(t.CurrentTemperature);
+            // A thermostat that has not reported yet has no temperature: "—",
+            // not 0.0 °C.
+            view.value = t.HasCurrentTemperature ? FormatTemperature(t.CurrentTemperature) : kNoValue;
+            const std::string target = t.HasTargetTemperature ? FormatTemperature(t.TargetTemperature) : kNoValue;
             view.active = t.Running;
-            if (t.Mode == "off") view.state = "Off";
-            else if (t.Running) view.state = (t.Mode == "cool" ? "Cooling to " : "Heating to ") + FormatTemperature(t.TargetTemperature);
-            else view.state = ModeWords(t.Mode) + " · set to " + FormatTemperature(t.TargetTemperature);
+            if (t.Mode == "off") view.state = Tr("Off");
+            else if (t.Running) view.state = t.Mode == "cool" ? TrF("Cooling to {0}", target)
+                                                         : TrF("Heating to {0}", target);
+            else view.state = TrF("{0} · set to {1}", ModeWords(t.Mode), target);
             view.eventKey = t.Mode + (t.Running ? ":running" : ":idle");
             break;
         }
@@ -187,18 +226,25 @@ DeviceView DescribeDevice(const SmartHomeDeviceInfo& info) {
             view.kind = DeviceKind::Lock;
             const SmartHomeLockState lock = api.GetLockState(id);
             view.icon = lock.Locked ? "" : "unlock";   // an open lock shows open
-            view.typeName = "Door lock";
-            view.state = lock.Jammed ? "Jammed" : lock.Locked ? "Locked" : "Unlocked";
+            view.typeName = Tr("Door lock");
+            view.state = lock.Jammed ? Tr("Jammed") : lock.Locked ? Tr("Locked") : Tr("Unlocked");
             view.active = !lock.Locked;
             view.alert = lock.Jammed;
-            view.eventKey = view.state;
+            view.eventKey = lock.Jammed ? "Jammed" : lock.Locked ? "Locked" : "Unlocked";
             break;
         }
         case SmartHomeDeviceCategory::Blind: {
             view.kind = DeviceKind::Blind;
-            view.typeName = "Blind";
+            view.typeName = Tr("Blind");
+            if (!api.HasReading(id, "position")) {
+                // Where it is, it has not said: not "Closed · 0 %".
+                view.state = kNoValue;
+                view.value = kNoValue;
+                view.eventKey = "unknown";
+                break;
+            }
             const int position = api.GetBlindPosition(id);
-            view.state = position >= 99 ? "Open" : position <= 1 ? "Closed" : "Partly open";
+            view.state = position >= 99 ? TrC("blind", "Open") : position <= 1 ? TrC("blind", "Closed") : Tr("Partly open");
             view.value = FormatPercent(position);
             view.active = position > 1;
             view.eventKey = position >= 99 ? "open" : position <= 1 ? "closed" : "partly";
@@ -210,10 +256,11 @@ DeviceView DescribeDevice(const SmartHomeDeviceInfo& info) {
             view.typeName = SensorTypeName(reading.Type);
             if (reading.Type == SmartHomeSensorType::Temperature || reading.Type == SmartHomeSensorType::Humidity) {
                 view.kind = DeviceKind::ClimateSensor;
-                view.value = reading.Type == SmartHomeSensorType::Temperature
+                view.value = !reading.HasValue ? std::string(kNoValue)
+                           : reading.Type == SmartHomeSensorType::Temperature
                            ? FormatTemperature(reading.Value)
                            : FormatPercent(static_cast<int>(std::lround(reading.Value)));
-                view.state = reading.Type == SmartHomeSensorType::Temperature ? "Temperature" : "Humidity";
+                view.state = reading.Type == SmartHomeSensorType::Temperature ? Tr("Temperature") : Tr("Humidity");
                 view.eventKey = "value";
             } else {
                 view.kind = DeviceKind::BinarySensor;
@@ -228,8 +275,8 @@ DeviceView DescribeDevice(const SmartHomeDeviceInfo& info) {
         }
         default:
             view.typeName = DeviceCategoryToString(info.Category);
-            view.state = view.online ? "Online" : "Offline";
-            view.eventKey = view.state;
+            view.state = view.online ? Tr("Online") : Tr("Offline");
+            view.eventKey = view.online ? "Online" : "Offline";
             break;
     }
 
@@ -239,14 +286,14 @@ DeviceView DescribeDevice(const SmartHomeDeviceInfo& info) {
     view.icon = view.icon == "unlock" && moduleIcon == "lock" ? "unlock" : moduleIcon;
 
     if (!view.online) {
-        view.state = "Offline";
+        view.state = Tr("Offline");
         view.active = false;
         view.alert = true;
         view.canToggle = false;
         view.eventKey = "offline";
     } else if (view.battery >= 0 && view.battery < 15 && !view.alert) {
         view.alert = true;
-        view.state += " · battery low";
+        view.state = TrF("{0} · battery low", view.state);
     }
     return view;
 }
@@ -272,8 +319,11 @@ HomeSummary SummarizeHome(const std::vector<DeviceView>& devices) {
         }
         if (d.kind == DeviceKind::Thermostat && d.online) {
             const SmartHomeThermostatState t = SmartHomeAPI::Instance().GetThermostatState(d.info.DeviceId);
-            temperatureSum += t.CurrentTemperature;
-            ++temperatures;
+            // One that has not reported would pull the average towards 0.
+            if (t.HasCurrentTemperature) {
+                temperatureSum += t.CurrentTemperature;
+                ++temperatures;
+            }
             if (t.Running) ++summary.heating;
         }
         if (d.metered) summary.power += d.power;
@@ -322,11 +372,15 @@ std::vector<DeviceView> DescribeHome() {
 std::string FormatHomeText(const std::vector<DeviceView>& devices) {
     std::string text;
     const HomeSummary summary = SummarizeHome(devices);
-    text += std::to_string(summary.devices) + " devices, " + std::to_string(summary.online) + " online";
-    if (summary.hasInsideTemperature) text += ", inside " + FormatTemperature(summary.insideTemperature);
-    text += ", " + FormatPower(summary.power) + " metered\n";
+    if (summary.hasInsideTemperature)
+        text += TrF("{0} devices, {1} online, inside {2}, {3} metered", summary.devices, summary.online,
+                    FormatTemperature(summary.insideTemperature), FormatPower(summary.power)) + "\n";
+    else
+        text += TrF("{0} devices, {1} online, {2} metered", summary.devices, summary.online,
+                    FormatPower(summary.power)) + "\n";
     for (const std::string& room : RoomsOf(devices)) {
-        text += "\n" + room + "\n";
+        // kNoRoom is the key the rooms are grouped by; shown, it is the reader's words.
+        text += "\n" + (room == kNoRoom ? Tr("Not in a room") : room) + "\n";
         for (const DeviceView& d : devices) {
             const std::string deviceRoom = d.info.Room.empty() ? kNoRoom : d.info.Room;
             if (deviceRoom != room) continue;
