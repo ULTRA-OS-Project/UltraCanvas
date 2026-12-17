@@ -23,7 +23,9 @@
 #                      --start-app does UltraCanvasStart, for UltraStore
 #                      (scripts/package-store-app.sh zips it), with the
 #                      programs of scripts/companion_programs.txt (UltraFeedback)
-#                      in its Contents/MacOS/; repeatable
+#                      in its Contents/MacOS/; repeatable. With --dmg also as a
+#                      disk image of its own, <NAME>-MacOS-<version>-<arch>.dmg
+#                      in --store-dir: the download of that one application
 #   --store-dir DIR    Where those go (default: dist-store-macos)
 #
 # Environment variables:
@@ -51,6 +53,7 @@ NOTARIZE=false
 START_APP=false
 START_OUTPUT_DIR="dist-start"
 STORE_APPS=()
+STORE_BUNDLES=()
 STORE_OUTPUT_DIR="dist-store-macos"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ENTITLEMENTS_PATH="MacOS/entitlements.plist"
@@ -100,7 +103,7 @@ while [[ $# -gt 0 ]]; do
         --store-app)  STORE_APPS+=("$2"); shift 2 ;;
         --store-dir)  STORE_OUTPUT_DIR="$2"; shift 2 ;;
         -h|--help)
-            sed -n '2,35p' "$0" | sed 's/^# \?//'
+            sed -n '2,42p' "$0" | sed 's/^# \?//'
             exit 0
             ;;
         *) echo "Unknown option: $1"; exit 1 ;;
@@ -2025,17 +2028,20 @@ if [ "${#STORE_APPS[@]}" -gt 0 ]; then
     STANDALONE_COMPANIONS="$(sed -e 's/#.*//' "$SCRIPT_DIR/scripts/companion_programs.txt" | awk 'NF { print $1 }')"
     for store_app in "${STORE_APPS[@]}"; do
         build_standalone_app "$store_app" "$STORE_OUTPUT_DIR" "${STORE_MEDIA[@]}"
+        STORE_BUNDLES+=("$LAST_STANDALONE_APP")
     done
     STANDALONE_COMPANIONS=""
 fi
 
 # ── DMG creation ────────────────────────────────────────────────────────────
 
-# create_dmg ITEM DIR NAME VOLNAME - the disk image DIR/NAME holding ITEM
-# (the suite folder, or an app on its own) beside an Applications link,
-# signed and notarized like what is inside it.
+# create_dmg ITEM DIR NAME VOLNAME [TITLE] - the disk image DIR/NAME holding
+# ITEM (the suite folder, or an app on its own) beside an Applications link,
+# signed and notarized like what is inside it. TITLE names the product in the
+# read-me of an unsigned image (default: UltraCanvas and its version).
 create_dmg() {
     local item="$1" out_dir="$2" dmg_name="$3" volname="$4"
+    local title="${5:-UltraCanvas $VERSION}"
     local staging="$out_dir/.dmg_staging"
     local base
     base="$(basename "$item")"
@@ -2066,7 +2072,7 @@ create_dmg() {
             open_step="3. Open $base from Applications."
         fi
         cat > "$staging/Unsigned build - read me.txt" <<README
-UltraCanvas $VERSION (${PKG_ARCH}) - unsigned build
+$title (${PKG_ARCH}) - unsigned build
 
 This disk image comes from a pull request or a manual build. Its apps are
 signed ad hoc, not with the project's Developer ID, and Apple has not
@@ -2136,6 +2142,18 @@ README
     echo ""
 }
 
+# app_own_version APP - line 1 of the app's own changelog,
+# Docs/<APP>/CHANGELOG.md (what scripts/package-store-app.sh names the store
+# archive and the Windows installer after); the framework's version for an
+# app that has none there.
+app_own_version() {
+    local changelog="$SCRIPT_DIR/Docs/$1/CHANGELOG.md" own=""
+    if [ -f "$changelog" ]; then
+        own=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' "$changelog")
+    fi
+    echo "${own:-$VERSION}"
+}
+
 if $CREATE_DMG; then
     # An ad-hoc build says so in its file and volume name: Gatekeeper refuses
     # it once downloaded, and it must not pass for the notarized release of
@@ -2156,6 +2174,20 @@ if $CREATE_DMG; then
             "UltraCanvasStart-MacOS-${VERSION}-${PKG_ARCH}${DMG_SUFFIX}.dmg" \
             "UltraCanvasStart $VERSION${DMG_SUFFIX:+ (unsigned)}"
     fi
+    # Each app cut out for UltraStore (--store-app) gets an image of its own
+    # too: the macOS download of that one application, as UltraMail's
+    # installer is on Windows (scripts/package-store-app.sh --installer). It
+    # carries the bundle the store archive zips, beside it in --store-dir,
+    # and is named after the app's own version, as that installer and the
+    # store archive are.
+    for store_bundle in "${STORE_BUNDLES[@]}"; do
+        store_app="$(basename "$store_bundle" .app)"
+        store_version="$(app_own_version "$store_app")"
+        create_dmg "$store_bundle" "$STORE_OUTPUT_DIR" \
+            "${store_app}-MacOS-${store_version}-${PKG_ARCH}${DMG_SUFFIX}.dmg" \
+            "$store_app $store_version${DMG_SUFFIX:+ (unsigned)}" \
+            "$store_app $store_version"
+    done
 fi
 
 # ── Summary ──────────────────────────────────────────────────────────────────
@@ -2211,6 +2243,13 @@ if [ -n "$STANDALONE_APP" ]; then
         [ -f "$dmg" ] || continue
         echo "    $(basename "$dmg"): $(du -sh "$dmg" | cut -f1)"
         SIZE_TABLE+=$'\n'"| **$(basename "$dmg")** (download) | $(du -sh "$dmg" | cut -f1) | | |"
+    done
+fi
+if [ "${#STORE_BUNDLES[@]}" -gt 0 ]; then
+    for dmg in "$STORE_OUTPUT_DIR"/*.dmg; do
+        [ -f "$dmg" ] || continue
+        echo "  $(basename "$dmg"): $(du -sh "$dmg" | cut -f1) ($STORE_OUTPUT_DIR/)"
+        SIZE_TABLE+=$'\n'"| **$(basename "$dmg")** on its own (download) | $(du -sh "$dmg" | cut -f1) | | |"
     done
 fi
 rm -f "$MIN_MACOS_LOG"

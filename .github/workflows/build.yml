@@ -3727,6 +3727,23 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+      # UltraMail's disk image: the macOS download of the one application,
+      # as the installer above is Windows'. package-macos.sh --store-app
+      # --dmg makes it from the bundle it cut out of the suite (the one the
+      # store archive zips), into dist-store-macos/ - one per macOS row, so
+      # arm64 and, with ci:intel or the `intel` input, x86_64. Signed and
+      # notarized on a release build; ad hoc and named *-unsigned anywhere
+      # else, as the suite's image is (see "Package (macOS)").
+      - name: Upload UltraMail's disk image (macOS)
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraMail-MacOS-${{ matrix.arch_label }}${{ env.RELEASE_BUILD != 'true' && '-unsigned' || '' }}
+          path: dist-store-macos/UltraMail-MacOS-*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
       - name: Upload the runtime and UltraMail on it for the store
         if: runner.os != 'macOS' && env.SKIP_WINDOWS_PACKAGE != 'true'
         uses: actions/upload-artifact@v6

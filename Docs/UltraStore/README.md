@@ -1041,7 +1041,10 @@ the signed suite with a `Contents/Frameworks/` of its own (the rewrite
 prints its `--min-os`. UltraMail is in the macOS suite since 2026-11-18, with
 UltraNet's plug-ins in its `Contents/PlugIns/UltraNet/`. The bundle carries
 UltraFeedback's executable in its `Contents/MacOS/`, beside the app's own,
-sharing its `Frameworks/` and `Resources/`.
+sharing its `Frameworks/` and `Resources/`. With `--dmg` the same bundle also
+goes into a disk image of its own, `<App>-MacOS-<version>-<arch>.dmg` beside
+it - the download of the one application for a website, which CI uploads as
+the `UltraMail-MacOS-<arch>` artifact.
 
 The version is line 1 of the application's changelog (the framework's for
 the runtime) and the id `org.ultraos.<app in lower case>`; `--version`,
