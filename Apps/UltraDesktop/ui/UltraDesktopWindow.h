@@ -555,7 +555,8 @@ private:
     void UpdatePinnedBadges();
     // A program's own number, 0 for none: what it puts on its icon
     // (launcherCounts_) or publishes as a desktop notice (programNotices_),
-    // the larger. By its window, its desktop entry, or both.
+    // the larger. By its window, its desktop entry, or both; the matching is
+    // UltraDesktopProgramNumbers.h.
     int ProgramNumber(const UltraCanvas::DesktopWindowInfo* window, const UltraCanvas::UCDesktopEntry* entry) const;
 
     // ===== THE NOTIFICATION AREA (the shell session) =====
@@ -765,8 +766,9 @@ private:
     // the flag, the UI timer applies it.
     UltraCanvas::UltraCanvasLauncherCounts launcherCounts_;
     std::atomic<bool> countsDirty_{false};
-    // The desktop notices with a count above 0, by the publisher's name in
-    // lower case ("chatcube", "ultramail"); read in ApplyNotices.
+    // The desktop notices that are programs' numbers, above 0, by the bare
+    // publisher's name ("chatcube", "ultramail"; ProgramNotices); read in
+    // ApplyNotices.
     std::map<std::string, int> programNotices_;
     // The pins' toolbar, and the number each pin's badge shows by item id.
     std::weak_ptr<UltraCanvas::UltraCanvasToolbar> pinsBar_;

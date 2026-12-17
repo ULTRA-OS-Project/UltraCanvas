@@ -1450,13 +1450,15 @@ endif()
 # Where UltraDesktop's Apps window puts an application: freedesktop
 # Categories=, Windows shortcuts by name and folder (English and German), the
 # Games kinds, the split above the threshold, Recent from the history; and the
-# history, view and threshold kept across a save of the desktop's settings.
+# history, view and threshold kept across a save of the desktop's settings;
+# a program's number on its taskbar button (UltraDesktopProgramNumbers).
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopAppCategoriesTest...")
     add_executable(UltraDesktopAppCategoriesTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopAppCategoriesTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppCatalogue.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppCategories.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopProgramNumbers.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
     )
     target_include_directories(UltraDesktopAppCategoriesTest PRIVATE

@@ -939,7 +939,11 @@ publish a count the same way: the desktop shows the ones it has an icon for
 on the info panel, and every one on the application's taskbar button (and
 on its pin, while it has no window) - matched by the name it published
 under against the window's class, the desktop entry's file name, its
-`StartupWMClass=` or its program, in any case and without `.exe`.
+`StartupWMClass=` or its program, in any case and without `.exe`
+(`UltraDesktopProgramNumbers`). UltraNotifications' count is the one
+exception: it counts the notifications of other programs, which show their
+own numbers on their buttons, so it stays on the bell and never shows on
+UltraNotifications' button.
 
 ## Platform
 

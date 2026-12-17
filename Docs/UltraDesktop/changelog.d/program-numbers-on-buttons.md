@@ -4,7 +4,9 @@
   desktop notice (ChatCube and UltraMail, also on Windows), is now drawn in
   red on its running button. The count of an application's windows, shown
   when it has several, is grey now, so the two are told apart; the
-  program's number takes its place while there is one.
+  program's number takes its place while there is one. UltraNotifications'
+  count stays on the bell alone: it counts the other programs'
+  notifications, which those programs already show on their own buttons.
 - **A pinned program's number is on its pin** while it has no running
   button - ChatCube with only its tray icon left still shows its unread
   messages.

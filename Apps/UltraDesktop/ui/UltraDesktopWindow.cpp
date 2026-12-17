@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.19.1 - ProgramNumber's matching in UltraDesktopProgramNumbers (tested); UltraNotifications'
+//                  notice is not a button's number - the bell has it
 // Version: 0.19.0 - a program's desktop notice counts as its number too (ChatCube, UltraMail: on every
 //                  system); a pinned button shows it while the program has no running button; the
 //                  info panel's Chat item, ChatCube's unread count
@@ -120,6 +122,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWindow.h"
+#include "UltraDesktopProgramNumbers.h"
 #include "UltraDesktopAppStarter.h"
 #include "UltraDesktopCategoryBoard.h"
 #include "UltraDesktopClipboardPanel.h"
@@ -4512,10 +4515,8 @@ void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
 void UltraDesktopWindow::ApplyNotices() {
     // Every program's published count, for its taskbar buttons
     // (ProgramNumber) - also with no info panel to show any on.
-    std::map<std::string, int> notices;
-    for (const DesktopNotice& notice : UltraCanvasDesktopShell::ReadNotices()) {
-        if (notice.updatedUnixSeconds > 0 && notice.count > 0) notices[LowerAscii(notice.application)] = notice.count;
-    }
+    // UltraNotifications' is not one (NoticeIsProgramNumber): the bell has it.
+    std::map<std::string, int> notices = ProgramNotices(UltraCanvasDesktopShell::ReadNotices());
     if (notices != programNotices_) {
         programNotices_ = std::move(notices);
         for (auto& [key, group] : runningGroups_) UpdateRunningBadge(group);
@@ -5000,44 +5001,14 @@ void UltraDesktopWindow::UpdatePinnedBadges() {
 }
 
 int UltraDesktopWindow::ProgramNumber(const DesktopWindowInfo* window, const UCDesktopEntry* entry) const {
-    // The names the program goes by, in lower case and bare: its class and
-    // instance, its entry's StartupWMClass=, the entry's file and its
-    // program without ".desktop" / ".exe".
-    std::vector<std::string> names;
-    const auto add = [&names](const std::string& raw, bool isPath) {
-        std::string name = isPath ? PathToUtf8(PathFromUtf8(raw).filename()) : raw;
-        name = LowerAscii(name);
-        for (const char* suffix : {".desktop", ".exe"}) {
-            const size_t n = std::strlen(suffix);
-            if (name.size() > n && name.compare(name.size() - n, n, suffix) == 0) name.resize(name.size() - n);
-        }
-        if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
-    };
-    if (window) {
-        add(window->appClass, false);
-        add(window->appName, false);
-    }
-    if (entry) {
-        add(entry->startupWMClass, false);
-        add(entry->entryFile, true);
-        add(entry->program, true);
-    }
-    int number = 0;
+    // The matching is UltraDesktopProgramNumbers' (tested without a desktop).
+    std::map<std::string, int> launcher;
+    int fromWindow = 0;
     if (launcherCounts_.IsRunning()) {
-        if (window) number = launcherCounts_.CountFor(*window);
-        if (number == 0 && entry) {
-            for (const auto& [id, count] : launcherCounts_.Counts()) {
-                std::string stem = LowerAscii(id);
-                if (stem.size() > 8 && stem.compare(stem.size() - 8, 8, ".desktop") == 0) stem.resize(stem.size() - 8);
-                if (std::find(names.begin(), names.end(), stem) != names.end()) number = std::max(number, count);
-            }
-        }
+        launcher = launcherCounts_.Counts();
+        if (window) fromWindow = launcherCounts_.CountFor(*window);
     }
-    for (const std::string& name : names) {
-        auto notice = programNotices_.find(name);
-        if (notice != programNotices_.end()) number = std::max(number, notice->second);
-    }
-    return number;
+    return UltraDesktop::ProgramNumber(ProgramNames(window, entry), launcher, fromWindow, programNotices_);
 }
 
 // ===== THE NOTIFICATION AREA =====
