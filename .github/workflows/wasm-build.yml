@@ -622,6 +622,17 @@ jobs:
           SMOKE_OUT: smoke-${{ matrix.variant }}
         run: node UltraCanvas/OS/WASM/demo/filedialogs.mjs wasm-demo
 
+      # The demo fills the browser window and follows it when it is resized;
+      # a window it opens over its own (the documentation) has a title bar,
+      # fits in the browser window and closes from its close button
+      # (OS/WASM/UltraCanvasWASMWindow.h). Screenshots and console go with
+      # the smoke test's.
+      - name: The demo fills the browser window in Chrome
+        env:
+          SMOKE_CHANNEL: chrome
+          SMOKE_OUT: smoke-${{ matrix.variant }}
+        run: node UltraCanvas/OS/WASM/demo/fullwindow.mjs wasm-demo
+
       - name: Upload the smoke screenshots and logs
         if: always()
         uses: actions/upload-artifact@v6

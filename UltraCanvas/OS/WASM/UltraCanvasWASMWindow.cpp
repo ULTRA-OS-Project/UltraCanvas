@@ -1,5 +1,9 @@
 // OS/WASM/UltraCanvasWASMWindow.cpp
 // WebAssembly (Emscripten) platform window implementation
+// Version: 2.5.0 - a Standard window opened over the page's own is framed like a dialog;
+//                  the title bar has a close button (WindowCloseRequest) and maximizes or
+//                  restores the window on a double click; a framed Standard window is fitted
+//                  into the browser window, and centred in it when it has no position
 // Version: 2.4.0 - a maximized window follows the browser viewport (FollowViewport), and the
 //                  page shows no scrollbars under it
 // Version: 2.3.0 - a dialog's frame: a title bar above its canvas, dragged to move it
@@ -14,6 +18,7 @@
 #include "UltraCanvasWASMWindow.h"
 #include "UltraCanvasWASMApplication.h"
 #include "../../include/UltraCanvasDebug.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -30,14 +35,25 @@ namespace UltraCanvas {
     }
 }
 
-// Called from a dialog's title bar in the page when a drag ends.
+// Called from a window's title bar in the page when a drag ends.
 extern "C" EMSCRIPTEN_KEEPALIVE void UltraCanvasWASM_FrameMoved(int id, int x, int y) {
     UltraCanvas::UltraCanvasWASMWindow::FrameMoved(static_cast<unsigned long>(id), x, y);
+}
+
+// Called from a window's title bar when its close button is clicked.
+extern "C" EMSCRIPTEN_KEEPALIVE void UltraCanvasWASM_FrameCloseClicked(int id) {
+    UltraCanvas::UltraCanvasWASMWindow::FrameCloseClicked(static_cast<unsigned long>(id));
+}
+
+// Called from a window's title bar when it is double-clicked.
+extern "C" EMSCRIPTEN_KEEPALIVE void UltraCanvasWASM_FrameDoubleClicked(int id) {
+    UltraCanvas::UltraCanvasWASMWindow::FrameDoubleClicked(static_cast<unsigned long>(id));
 }
 
 namespace UltraCanvas {
 
     unsigned long UltraCanvasWASMWindow::lastWindowId = 0;
+    unsigned long UltraCanvasWASMWindow::pageWindowId = 0;
 
     void UltraCanvasWASMWindow::FrameMoved(unsigned long id, int x, int y) {
         const auto it = WindowsById().find(id);
@@ -50,6 +66,22 @@ namespace UltraCanvas {
         win->PushToApplication(event);
     }
 
+    void UltraCanvasWASMWindow::FrameCloseClicked(unsigned long id) {
+        const auto it = WindowsById().find(id);
+        if (it == WindowsById().end()) return;
+        // As a window manager's close button asks: the window's
+        // onWindowClosing can still keep it open (to ask about saving).
+        it->second->PushToApplication(it->second->MakeInputEvent(UCEventType::WindowCloseRequest));
+    }
+
+    void UltraCanvasWASMWindow::FrameDoubleClicked(unsigned long id) {
+        const auto it = WindowsById().find(id);
+        if (it == WindowsById().end()) return;
+        UltraCanvasWASMWindow* win = it->second;
+        if (win->_state == WindowState::Maximized) win->Restore();
+        else if (win->config_.resizable && win->config_.maximizable) win->Maximize();
+    }
+
     void UltraCanvasWASMWindow::FollowViewport() {
         for (const auto& [id, win] : WindowsById()) {
             if (!win || !win->canvasCreated) continue;
@@ -58,7 +90,38 @@ namespace UltraCanvas {
             // a screen of another scale is.
             if (win->RefreshDeviceScale()) win->HandleDeviceScaleChange();
             if (win->_state == WindowState::Maximized) win->Maximize();
+            else if (win->HasFrame()) win->KeepFrameReachable();
         }
+    }
+
+    void UltraCanvasWASMWindow::FitIntoViewport() {
+        int viewW = 0, viewH = 0;
+        GetScreenSize(viewW, viewH);
+        if (viewW <= 0 || viewH <= 0) return;
+        const int roomH = viewH - kTitleBarHeight;
+        if (config_.type == WindowType::Standard &&
+            (config_.width > viewW || config_.height > roomH)) {
+            // Never below the window's own minimum: on a page that small the
+            // window overhangs it, and its title bar still moves it.
+            config_.width = std::max(std::min(config_.width, viewW), std::min(config_.minWidth, config_.width));
+            config_.height = std::max(std::min(config_.height, roomH), std::min(config_.minHeight, config_.height));
+            // The base sized the window's content before CreateNative().
+            SetBounds(Rect2Di(0, 0, config_.width, config_.height));
+        }
+        if (config_.x < 0 && config_.y < 0) {
+            config_.x = std::max(0, (viewW - config_.width) / 2);
+            config_.y = kTitleBarHeight + std::max(0, (roomH - config_.height) / 2);
+        }
+    }
+
+    void UltraCanvasWASMWindow::KeepFrameReachable() {
+        int viewW = 0, viewH = 0;
+        GetScreenSize(viewW, viewH);
+        if (viewW <= 0 || viewH <= 0) return;
+        // The bounds a drag keeps the title bar in (CreateTitleBar).
+        const int x = std::min(std::max(config_.x, 80 - config_.width), viewW - 80);
+        const int y = std::min(std::max(config_.y, kTitleBarHeight), viewH - 8);
+        if (x != config_.x || y != config_.y) SetWindowPosition(x, y);
     }
 
 // ===== CONSTRUCTOR / DESTRUCTOR =====
@@ -82,6 +145,17 @@ namespace UltraCanvas {
         canvasSelector = "#" + canvasId;
 
         RefreshDeviceScale();
+
+        // The first Standard window is the page's own; every later one
+        // opens over it, framed, as does every dialog.
+        if (config_.type == WindowType::Standard) {
+            const bool pageTaken = pageWindowId != 0 && WindowsById().count(pageWindowId) != 0;
+            if (!pageTaken) pageWindowId = windowId;
+            framed = pageTaken;
+        } else {
+            framed = config_.type == WindowType::Dialog;
+        }
+        if (framed) FitIntoViewport();
 
         if (config_.type == WindowType::Fullscreen) {
             GetScreenSize(config_.width, config_.height);
@@ -120,7 +194,7 @@ namespace UltraCanvas {
 
     void UltraCanvasWASMWindow::CreateCanvasElement() {
         const int x = (config_.x >= 0) ? config_.x : 0;
-        // A dialog's title bar stays on the page, above its canvas.
+        // A framed window's title bar stays on the page, above its canvas.
         const int y = std::max(config_.y >= 0 ? config_.y : 0, HasFrame() ? kTitleBarHeight : 0);
         config_.y = y;
         EM_ASM({
@@ -160,7 +234,7 @@ namespace UltraCanvas {
             s.top = (parseFloat(canvas.style.top) - height) + 'px';
             s.height = height + 'px';
             s.boxSizing = 'border-box';
-            s.padding = '0 12px';
+            s.padding = '0 0 0 12px';
             s.display = 'none';                     // shown with the canvas
             s.alignItems = 'center';
             s.background = '#e8ecf2';
@@ -170,23 +244,85 @@ namespace UltraCanvas {
             s.boxShadow = '0 0 0 1px #c3cad4';
             s.cursor = 'move';
             s.userSelect = 'none';
-            s.whiteSpace = 'nowrap';
             s.overflow = 'hidden';
-            s.textOverflow = 'ellipsis';
             s.touchAction = 'none';
             s.zIndex = canvas.style.zIndex;
-            bar.textContent = UTF8ToString($2);
+            var title = document.createElement('span');
+            title.className = 'uc-titlebar-title';
+            title.style.flex = '1 1 auto';
+            title.style.minWidth = '0';
+            title.style.whiteSpace = 'nowrap';
+            title.style.overflow = 'hidden';
+            title.style.textOverflow = 'ellipsis';
+            title.textContent = UTF8ToString($2);
+            bar.appendChild(title);
+            var windowId = $1;
+            // The backend's exports, looked up when used: by name in the
+            // generated script, or on Module. (No commas outside parentheses
+            // here: they would split the EM_ASM macro's arguments.)
+            var movedExport = function() {
+                return typeof _UltraCanvasWASM_FrameMoved === 'function'
+                    ? _UltraCanvasWASM_FrameMoved : Module['_UltraCanvasWASM_FrameMoved'];
+            };
+            var closeExport = function() {
+                return typeof _UltraCanvasWASM_FrameCloseClicked === 'function'
+                    ? _UltraCanvasWASM_FrameCloseClicked : Module['_UltraCanvasWASM_FrameCloseClicked'];
+            };
+            var doubleClickExport = function() {
+                return typeof _UltraCanvasWASM_FrameDoubleClicked === 'function'
+                    ? _UltraCanvasWASM_FrameDoubleClicked : Module['_UltraCanvasWASM_FrameDoubleClicked'];
+            };
+            var close = null;
+            if ($4) {
+                close = document.createElement('button');
+                close.className = 'uc-titlebar-close';
+                close.type = 'button';
+                close.textContent = String.fromCharCode(215);   // the multiplication sign
+                close.title = UTF8ToString($5);
+                close.setAttribute('aria-label', UTF8ToString($5));
+                var c = close.style;
+                c.flex = '0 0 auto';
+                c.width = '44px';
+                c.height = '100%';
+                c.border = 'none';
+                c.margin = '0';
+                c.padding = '0';
+                c.borderRadius = '0 6px 0 0';
+                c.background = 'transparent';
+                c.color = 'inherit';
+                c.font = '400 20px/1 system-ui, -apple-system, "Segoe UI", Ubuntu, sans-serif';
+                c.cursor = 'default';
+                close.onpointerenter = function() { c.background = '#d93025'; c.color = '#ffffff'; };
+                close.onpointerleave = function() { c.background = 'transparent'; c.color = 'inherit'; };
+                close.onclick = function(e) {
+                    e.stopPropagation();
+                    var closed = closeExport();
+                    if (closed) closed(windowId);
+                };
+                bar.appendChild(close);
+            }
             canvas.style.boxShadow = '0 0 0 1px #c3cad4, 0 12px 32px rgba(0, 0, 0, 0.28)';
             document.body.appendChild(bar);
-            // Dragged: the bar and its canvas move together, kept where the
-            // bar can still be reached; the window learns its place at the end.
-            var windowId = $1;
-            bar.onpointerdown = function(e) {
-                if (e.button !== 0) return;
-                e.preventDefault();
+            // A framed window comes to the front when clicked, as on a desktop.
+            var raise = function() {
                 window.__ultracanvasZ = (window.__ultracanvasZ || 1000) + 1;
                 canvas.style.zIndex = bar.style.zIndex = window.__ultracanvasZ;
+            };
+            canvas.addEventListener('pointerdown', raise, true);
+            bar.ondblclick = function(e) {
+                if (close && close.contains(e.target)) return;
+                var toggle = doubleClickExport();
+                if (toggle) toggle(windowId);
+            };
+            // Dragged: the bar and its canvas move together, kept where the
+            // bar can still be reached; the window learns its place at the end.
+            // A maximized window stays where it is.
+            bar.onpointerdown = function(e) {
+                if (e.button !== 0 || (close && close.contains(e.target))) return;
+                e.preventDefault();
+                raise();
                 canvas.focus();
+                if (bar.dataset.maximized === '1') return;
                 bar.setPointerCapture(e.pointerId);
                 var startX = e.clientX;
                 var startY = e.clientY;
@@ -208,12 +344,12 @@ namespace UltraCanvas {
                     var at = place(m);
                     bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
                     if (bar.hasPointerCapture(m.pointerId)) bar.releasePointerCapture(m.pointerId);
-                    var moved = typeof _UltraCanvasWASM_FrameMoved === 'function'
-                                    ? _UltraCanvasWASM_FrameMoved : Module['_UltraCanvasWASM_FrameMoved'];
+                    var moved = movedExport();
                     if (moved) moved(windowId, at.x, parseFloat(canvas.style.top));
                 };
             };
-        }, canvasId.c_str(), static_cast<int>(windowId), config_.title.c_str(), kTitleBarHeight);
+        }, canvasId.c_str(), static_cast<int>(windowId), config_.title.c_str(), kTitleBarHeight,
+           config_.closable ? 1 : 0, Tr("Close").c_str());
     }
 
     void UltraCanvasWASMWindow::DestroyCanvasElement() {
@@ -406,10 +542,12 @@ namespace UltraCanvas {
     void UltraCanvasWASMWindow::SetWindowTitle(const std::string& title) {
         config_.title = title;
         if (HasFrame()) {
-            // A dialog's title is its title bar's; the page's stays the application's.
+            // A framed window's title is its title bar's; the page's stays
+            // the application's (its own window's).
             EM_ASM({
                 var bar = document.getElementById(UTF8ToString($0) + '-titlebar');
-                if (bar) bar.textContent = UTF8ToString($1);
+                var title = bar ? bar.querySelector('.uc-titlebar-title') : null;
+                if (title) title.textContent = UTF8ToString($1);
             }, canvasId.c_str(), title.c_str());
             return;
         }
@@ -477,16 +615,53 @@ namespace UltraCanvas {
             document.documentElement.style.overflow = 'hidden';
             if (document.body) document.body.style.overflow = 'hidden';
         });
+        if (HasFrame() && _state != WindowState::Maximized) {
+            hasRestoreBounds = true;
+            restoreX = config_.x;
+            restoreY = config_.y;
+            restoreWidth = config_.width;
+            restoreHeight = config_.height;
+        }
         int screenW = 0, screenH = 0;
         GetScreenSize(screenW, screenH);
-        SetWindowPosition(0, 0);
-        SetWindowSize(screenW, screenH);
+        // A framed window keeps its title bar, at the top of the page: it
+        // closes the window, and restores it on a double click.
+        const int top = HasFrame() ? kTitleBarHeight : 0;
+        SetWindowPosition(0, top);
+        SetWindowSize(screenW, std::max(1, screenH - top));
         _state = WindowState::Maximized;
+        if (HasFrame()) {
+            EM_ASM({
+                var bar = document.getElementById(UTF8ToString($0) + '-titlebar');
+                if (bar) { bar.dataset.maximized = '1'; bar.style.borderRadius = '0'; }
+            }, canvasId.c_str());
+        }
     }
 
     void UltraCanvasWASMWindow::Restore() {
         if (_state == WindowState::Minimized) {
             Show();
+        } else if (_state == WindowState::Maximized && hasRestoreBounds) {
+            // Back where the window was before it was maximized - inside the
+            // browser window, which may have shrunk since.
+            hasRestoreBounds = false;
+            _state = WindowState::Normal;
+            int viewW = 0, viewH = 0;
+            GetScreenSize(viewW, viewH);
+            int width = restoreWidth, height = restoreHeight, x = restoreX, y = restoreY;
+            if (viewW > 0 && viewH > kTitleBarHeight) {
+                width = std::max(std::min(width, viewW), std::min(config_.minWidth, width));
+                height = std::max(std::min(height, viewH - kTitleBarHeight), std::min(config_.minHeight, height));
+                x = std::max(0, std::min(x, viewW - width));
+                y = std::max(kTitleBarHeight, std::min(y, viewH - height));
+            }
+            SetWindowPosition(x, y);
+            SetWindowSize(width, height);
+            EM_ASM({
+                var bar = document.getElementById(UTF8ToString($0) + '-titlebar');
+                if (bar) { delete bar.dataset.maximized; bar.style.borderRadius = '6px 6px 0 0'; }
+            }, canvasId.c_str());
+            KeepFrameReachable();
         }
         _state = WindowState::Normal;
     }
