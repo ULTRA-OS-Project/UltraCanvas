@@ -1,5 +1,7 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
+// Version: 2.16.1 - a window after the first (New Window) opens over the editor it came from, on
+//                   its monitor
 // Version: 2.16.0 - LineCountOf (a host asks whether a file it handed over was read)
 // Version: 2.15.1 - a tab dragged out and let go over its own window stays in that window instead
 //                  of opening a new one; ScreenPointFromEvent, ContentContainsScreenPoint
@@ -6173,6 +6175,10 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         }
         editor->SetBackgroundColor(UltraCanvasTheme::Current().dark ? Color(30, 30, 30, 255) : Color(240, 240, 240, 255));
         editor->FollowTheme();
+        // A window after the first (New Window, a tab dragged out) opens over
+        // the editor it came from, on that editor's monitor - not where the
+        // platform puts a new window. The first has none and is left alone.
+        editor->CenterOnActiveWindow();
         editor->Show();
         return true;
     }

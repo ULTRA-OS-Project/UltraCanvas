@@ -2,6 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.17.2 - the Task Manager and Applications open on the desktop's monitor
 // Version: 0.17.1 - the settings button's menu: where Windows cannot run a desktop instead of
 //                  Explorer (Windows 10), "Use instead of Explorer..." says why
 // Version: 0.17.0 - the organiser's tools ordered by how often they are used (NoteToolUsed,
@@ -3043,7 +3044,7 @@ void UltraDesktopWindow::OpenAppStarter() {
         SaveSettings();
     };
     appStarter_ = std::make_shared<UltraDesktopAppStarter>(std::move(hooks));
-    appStarter_->Open();
+    appStarter_->Open(window_.get());
 }
 
 void UltraDesktopWindow::NoteAppStarted(const UCDesktopEntry& entry) {
@@ -3057,7 +3058,7 @@ void UltraDesktopWindow::OpenTasks() {
         return;
     }
     tasks_ = std::make_shared<UltraDesktopTasksWindow>();
-    tasks_->Open();
+    tasks_->Open(window_.get());
 }
 
 void UltraDesktopWindow::OpenRamDisc() {
