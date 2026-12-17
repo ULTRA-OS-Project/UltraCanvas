@@ -31,16 +31,18 @@ Docs: [`Docs/UltraCanvas/UltraCanvasVectorCanvas.md`](../../Docs/UltraCanvas/Ult
 │ ette │ │                                       │    │   + palettes       │
 │      │ │ pasteboard, page, grid, guides,       │    │ Gradient (Fill)    │
 │      │ │ the drawing, selection handles        │    │ Layers             │
-│      │ │                                       │    │                    │
+│      │ │                                       │    │ Pages              │
 │      │ └──────────────────────────────────────┘    │                    │
 ├──────┴────────────────────────────────────────────┴────────────────────┤
 │ status: pointer | zoom | page N of M | selection | hint                │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-Between the canvas and the panels on the right stands the page manager, the
-drawing's pages one under the other (see *Pages*; *View > Page Manager*
-hides it).
+The right-hand panel is a column of cards that scrolls. A click on a card's
+title folds it to its title bar or opens it again, so the cards under it move
+up - fold the colours and the pages have the room; which cards are folded is
+kept between starts (`panels.folded` in the settings file). The last card,
+*Pages*, is the page manager (see *Pages*; *View > Page Manager* hides it).
 
 The **option bar** under the toolbar shows the options of the tool picked
 in the palette on the left, and only that tool's - two rows of them, a
@@ -256,10 +258,10 @@ tab's dot marks unsaved changes; its tooltip is the file's path.
 ## Pages
 
 A drawing can have several pages, each its own document - its own page
-size, layers, selection and undo history. The **page manager**, a column
-between the canvas and the panels on the right, lists them:
+size, layers, selection and undo history. The **page manager**, the *Pages*
+card at the foot of the right-hand panel, lists them:
 
-- every page drawn small on white, with its number and name under it
+- every page drawn small on white, two to a row, with its number and name under it
   (`3. Cover`, or `Page 3` without a name); the page being edited is marked
   in blue;
 - a click shows that page on the canvas (zoomed to fit, as pages may differ
@@ -272,7 +274,9 @@ between the canvas and the panels on the right, lists them:
 The *Page* menu has the same and Move Page Up / Down, Previous / Next Page
 (Page Up / Page Down). The status bar shows *Page 3 of 12* after the zoom.
 Page changes are not undo steps; they mark the drawing as changed. *View >
-Page Manager* hides or shows the column (`view.pages` in the settings file).
+Page Manager* hides or shows the card (`view.pages` in the settings file); a
+click on its title folds it, as every card there. The panel scrolls to the
+page shown when it changes.
 
 A XAR keeps every page (a spread each), and so does a PDF. A multi-page XAR
 or PDF opens with all its pages, and a word-processing document - DOCX, ODT,

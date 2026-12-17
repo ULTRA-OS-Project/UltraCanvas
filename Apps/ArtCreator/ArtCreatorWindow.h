@@ -11,6 +11,8 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.22.0 - the page manager is the Pages card (pageManager a group box, pageThumbs its rows);
+//                  MakeFoldable
 // Version: 1.21.1 - statusPage: the status bar's "Page N of M" box
 // Version: 1.21.0 - pages: a drawing holds pages (DrawingTab::pageList, each an ArtDrawingPage with
 //                   its own document, selection and history) shown in the page manager beside
@@ -211,6 +213,8 @@ private:
     // The page manager: a column beside the canvas with New page /
     // Duplicate / Delete / Help over the pages' thumbnails.
     void BuildPageManager();
+    // A right-hand card that folds to its title, remembered under `name`.
+    void MakeFoldable(const std::shared_ptr<UltraCanvasGroupBox>& card, const std::string& name);
     void RebuildPageManager();
     // The active page's thumbnail drawn again (after an edit).
     void ScrollPageIntoView(int index);
@@ -569,8 +573,9 @@ private:
     bool toolIdle = false;                                    // deactivated on the tab left
     std::shared_ptr<UltraCanvasVectorCanvas>    canvas;       // the active tab's
     std::shared_ptr<UltraCanvasContainer>       rightPanel;
-    std::shared_ptr<UltraCanvasContainer>       pageManager;   // the page manager's column
-    std::shared_ptr<UltraCanvasContainer>       pageThumbs;    // its thumbnails, scrolled
+    std::shared_ptr<UltraCanvasGroupBox>        pageManager;   // the Pages card in the right-hand panel
+    std::shared_ptr<UltraCanvasContainer>       pageThumbs;    // its thumbnails, two to a row
+    float                                       pageThumbWidth = 128.0f;
     std::vector<std::shared_ptr<ArtPageThumbnail>> thumbnails; // the active drawing's, in page order
     std::shared_ptr<UltraCanvasColorPicker>     colorPicker;
     ArtCreatorSettings                          settings;

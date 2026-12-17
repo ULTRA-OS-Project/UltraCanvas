@@ -3,6 +3,8 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.21.0 - the page manager is a card in the right-hand panel (Pages, under Layers, two pages
+//                  to a row), and every card there folds to its title, remembered (panels.folded)
 // Version: 1.20.2 - a click that selects (the Selector's cancelled edit) no longer marks the drawing
 //                  changed
 // Version: 1.20.1 - the status bar's page box ("Page 3 of 12", after the zoom); Page Up / Page Down step
@@ -328,9 +330,6 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
 
     // The middle of the body: the drawings' tabs over their canvases.
     BuildTabs();
-    // Beside the canvas: the active drawing's pages.
-    BuildPageManager();
-
     BuildRightPanel();
     BuildStatusBar();
 
@@ -1472,6 +1471,14 @@ void ArtCreatorWindow::BuildRightPanel() {
     layerRows->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     layersPanel->AddChild(layerRows);
     rightPanel->AddChild(layersPanel);
+
+    // ----- pages: the active drawing's, under its layers -----
+    BuildPageManager();
+
+    // Every card folds to its title (remembered).
+    MakeFoldable(colourPanel, "colour");
+    MakeFoldable(fillPanel, "gradient");
+    MakeFoldable(layersPanel, "layers");
 
     body->AddChild(rightPanel);
 }
@@ -2978,10 +2985,7 @@ void ArtCreatorWindow::ApplyLook() {
         palette->SetAppearance(ToolbarAppearance::FromTheme(look, palette->GetAppearance()));
         ApplyPaletteLayout();
     }
-    if (pageManager) {
-        pageManager->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor(look));
-        for (const auto& thumb : thumbnails) if (thumb) thumb->SetCaptionColor(look.roles.ink);
-    }
+    for (const auto& thumb : thumbnails) if (thumb) thumb->SetCaptionColor(look.roles.ink);
     if (rightPanel) {
         rightPanel->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor(look));
         for (const auto& child : rightPanel->GetChildren())
@@ -4377,6 +4381,7 @@ void ArtCreatorWindow::BuildIconPanel() {
     iconCaption->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     iconPanel->AddChild(iconCaption);
     iconPanel->SetVisible(false);
+    MakeFoldable(iconPanel, "icon");
     rightPanel->AddChild(iconPanel);
     LayoutIconPanel();
 }
@@ -4430,8 +4435,7 @@ void ArtCreatorWindow::DrawIconOverlay(IRenderContext* ctx, const VectorViewTran
 // ===========================================================================
 
 namespace {
-    constexpr float kPageManagerWidth = 168.0f;
-    constexpr float kPageThumbWidth = 140.0f;   // what the scrollbar leaves, less a margin
+    constexpr float kPageThumbGap = 6.0f;   // between the page buttons, and the pages
 }
 
 std::unique_ptr<ArtDrawingPage> ArtCreatorWindow::MakePage(std::shared_ptr<VectorDocument> doc) {
@@ -4517,29 +4521,40 @@ void ArtCreatorWindow::ShowPage(int index) {
     canvas->Refresh();
 }
 
+void ArtCreatorWindow::MakeFoldable(const std::shared_ptr<UltraCanvasGroupBox>& card, const std::string& name) {
+    // A click on the title folds the card to its title bar or opens it, so
+    // the cards below move up - the pages get the room the colours leave.
+    // Remembered between starts (panels.folded).
+    if (!card) return;
+    card->SetCollapsible(true);
+    card->SetCollapsed(settings.IsPanelFolded(name));
+    card->onCollapsedChanged = [this, name](bool folded) {
+        settings.Update([&name, folded](ArtCreatorSettings& st) { st.SetPanelFolded(name, folded); });
+        if (rightPanel) rightPanel->InvalidateLayout();
+    };
+}
+
 void ArtCreatorWindow::BuildPageManager() {
-    // A column beside the canvas, as Xara's page gallery: four buttons over
-    // the pages, each drawn small with its number and name, the page being
-    // edited marked. A click shows a page, a double click names it.
-    pageManager = std::make_shared<UltraCanvasContainer>("ac-page-manager", 0, 0, kPageManagerWidth, 0);
-    pageManager->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    pageManager->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    pageManager->SetPadding(kPanelGap, 4, kPanelGap, 4);
-    pageManager->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor());
+    // A card in the right-hand panel, as Xara's page gallery: four buttons
+    // over the pages, each drawn small with its number and name, two to a
+    // row, the page being edited marked. A click shows a page, a double
+    // click names it. The panel scrolls; the card folds like the others.
+    pageManager = PanelCard("ac-pages", Tr("Pages"));
+    const float inner = CardInnerWidth(*pageManager);
+    pageThumbWidth = std::floor((inner - kPageThumbGap) / 2.0f);
 
     // The buttons two by two: a row of two, twice.
-    const float half = (kPageManagerWidth - 8 - 4) / 2;
     std::shared_ptr<UltraCanvasContainer> row;
     int inRow = 0;
     auto button = [&](const char* id, const std::string& label, const std::string& tip, std::function<void()> run) {
         if (!row || inRow == 2) {
-            row = std::make_shared<UltraCanvasContainer>(std::string(id) + "-row", 0, 0, 0, 24);
-            row->layout.SetFlexRow().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+            row = std::make_shared<UltraCanvasContainer>(std::string(id) + "-row", 0, 0, inner, 24);
+            row->layout.SetFlexRow().SetFlexGap(kPageThumbGap).SetFlexAlignItems(CSSLayout::AlignItems::Center);
             row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
             pageManager->AddChild(row);
             inRow = 0;
         }
-        auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, half, 24, label);
+        auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, pageThumbWidth, 24, label);
         ButtonStyle st = b->GetStyle();
         st.fontSize = 11.0f;
         b->SetStyle(st);
@@ -4554,16 +4569,14 @@ void ArtCreatorWindow::BuildPageManager() {
     button("ac-page-delete", Tr("Delete"), Tr("Delete this page"), [this]() { CmdPageDelete(); });
     button("ac-page-help", Tr("Help..."), Tr("About pages"), [this]() { CmdPagesHelp(); });
 
-    pageThumbs = CreateScrollableContainer("ac-page-thumbs", 0, 0, 0, 0);
-    ContainerStyle style = pageThumbs->GetContainerStyle();
-    style.autoShowHorizontalScrollbar = false;
-    pageThumbs->SetContainerStyle(style);
-    pageThumbs->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Start);
-    pageThumbs->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    pageThumbs = std::make_shared<UltraCanvasContainer>("ac-page-thumbs", 0, 0, inner, 0);
+    pageThumbs->layout.SetFlexColumn().SetFlexGap(kPageThumbGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    pageThumbs->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     pageManager->AddChild(pageThumbs);
 
+    MakeFoldable(pageManager, "pages");
     pageManager->SetVisible(settings.showPageManager);
-    body->AddChild(pageManager);
+    rightPanel->AddChild(pageManager);
 }
 
 void ArtCreatorWindow::RebuildPageManager() {
@@ -4572,39 +4585,58 @@ void ArtCreatorWindow::RebuildPageManager() {
     thumbnails.clear();
     const UltraCanvasTheme& look = UltraCanvasTheme::Current();
     const int n = PageCount();
+    std::shared_ptr<UltraCanvasContainer> row;
     for (int i = 0; i < n; ++i) {
         const auto& page = Pages()[static_cast<size_t>(i)];
-        auto thumb = std::make_shared<ArtPageThumbnail>("ac-page-" + std::to_string(i), kPageThumbWidth);
+        // Two to a row; the row as tall as its taller page.
+        if (i % 2 == 0) {
+            float h = 0;
+            for (int k = i; k < std::min(n, i + 2); ++k) {
+                const auto& d = Pages()[static_cast<size_t>(k)]->document;
+                h = std::max(h, ArtPageThumbnail::HeightFor(pageThumbWidth, d ? d->Size.width : 1, d ? d->Size.height : 1));
+            }
+            row = std::make_shared<UltraCanvasContainer>("ac-page-row-" + std::to_string(i / 2), 0, 0, 0, h);
+            row->layout.SetFlexRow().SetFlexGap(kPageThumbGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+            pageThumbs->AddChild(row);
+        }
+        auto thumb = std::make_shared<ArtPageThumbnail>("ac-page-" + std::to_string(i), pageThumbWidth);
         thumb->SetCaptionColor(look.roles.ink);
         thumb->SetPage(page->document, i + 1);
         thumb->SetActive(i == ActivePageIndex());
         thumb->onPick = [this, i]() { ShowPage(i); };
         thumb->onRename = [this, i]() { CmdPageRename(i); };
         thumb->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        pageThumbs->AddChild(thumb);
+        row->AddChild(thumb);
         thumbnails.push_back(thumb);
     }
     pageThumbs->InvalidateLayout();
+    if (rightPanel) rightPanel->InvalidateLayout();
     pageManager->RequestRedraw();
+    // A page added at the end is not laid out yet: the panel follows it once
+    // the rows have their places. The rows' container goes with the window.
+    if (auto* app = UltraCanvasApplication::GetInstance()) {
+        std::weak_ptr<UltraCanvasContainer> rows = pageThumbs;
+        app->StartTimer(80, false, [this, rows](TimerId) {
+            if (rows.lock() && rows.lock() == pageThumbs) ScrollPageIntoView(ActivePageIndex());
+        });
+    }
 }
 
 void ArtCreatorWindow::ScrollPageIntoView(int index) {
-    if (!pageThumbs || index < 0 || index >= PageCount()) return;
-    // Where the thumbnail stands in the list: the heights before it, each
-    // with the gap after it.
-    constexpr float kGap = 4.0f;
-    float top = 0;
-    for (int i = 0; i < index; ++i) {
-        const auto& d = Pages()[static_cast<size_t>(i)]->document;
-        top += ArtPageThumbnail::HeightFor(kPageThumbWidth, d ? d->Size.width : 1, d ? d->Size.height : 1) + kGap;
-    }
-    const auto& d = Pages()[static_cast<size_t>(index)]->document;
-    const float bottom = top + ArtPageThumbnail::HeightFor(kPageThumbWidth, d ? d->Size.width : 1, d ? d->Size.height : 1);
-    const int view = pageThumbs->GetContentArea().height;
-    const int at = pageThumbs->GetVerticalScrollPosition();
-    if (view <= 0) return;
-    if (top < at) pageThumbs->ScrollToVertical(static_cast<int>(top));
-    else if (bottom > at + view) pageThumbs->ScrollToVertical(static_cast<int>(bottom) - view);
+    // The right-hand panel scrolls so the page's thumbnail shows, when the
+    // Pages card is open.
+    if (!rightPanel || !pageManager || !pageManager->IsVisible() || pageManager->IsCollapsed()) return;
+    if (index < 0 || index >= static_cast<int>(thumbnails.size()) || !thumbnails[index]) return;
+    const auto& thumb = thumbnails[index];
+    const float top = thumb->GetPositionInWindow().y;
+    const float bottom = top + thumb->GetHeight();
+    const float viewTop = rightPanel->GetPositionInWindow().y;
+    const int view = rightPanel->GetContentArea().height;
+    const int at = rightPanel->GetVerticalScrollPosition();
+    if (view <= 0 || thumb->GetHeight() <= 0) return;
+    if (top < viewTop) rightPanel->ScrollToVertical(std::max(0, at - static_cast<int>(viewTop - top) - 4));
+    else if (bottom > viewTop + view) rightPanel->ScrollToVertical(at + static_cast<int>(bottom - viewTop - view) + 4);
 }
 
 void ArtCreatorWindow::RefreshActiveThumbnail() {
@@ -4724,7 +4756,7 @@ void ArtCreatorWindow::CmdTogglePageManager() {
     settings.Update([show](ArtCreatorSettings& st) { st.showPageManager = show; });
     if (pageManager) {
         pageManager->SetVisible(show);
-        if (body) body->InvalidateLayout();
+        if (rightPanel) rightPanel->InvalidateLayout();
     }
     RefreshCommandStates();
 }

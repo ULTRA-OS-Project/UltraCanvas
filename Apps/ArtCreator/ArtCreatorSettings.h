@@ -17,6 +17,8 @@
 // when it opened, and changes the file through Update: the file is read
 // again, only the change is made to it, and it is written whole by a rename,
 // so a window never writes another's changes back to what they were.
+// Version: 1.8.0 - panels.folded: the right-hand cards folded to their title (colour, gradient,
+//                  layers, pages, icon)
 // Version: 1.7.0 - view.pages: whether the page manager shows
 // Version: 1.6.0 - look: View > Look (desktop / light / dark)
 // Version: 1.5.0 - text.recentfonts: the text bar's recent fonts
@@ -26,7 +28,7 @@
 // Version: 1.2.0 - picker.userpalettes: the palettes made with "Add palette"
 // Version: 1.1.0 - picker.palettes: the palette rows under the colour picker
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -69,8 +71,23 @@ public:
     bool centreRelative = false;
 
     // ===== PAGES =====
-    // View > Page Manager: the column of page thumbnails beside the canvas.
+    // View > Page Manager: the Pages card in the right-hand panel.
     bool showPageManager = true;
+
+    // ===== THE RIGHT-HAND CARDS =====
+    // The cards folded to their title bar, by name - "colour", "gradient",
+    // "layers", "pages", "icon" (panels.folded, comma separated).
+    std::vector<std::string> foldedPanels;
+    bool IsPanelFolded(const std::string& name) const {
+        for (const auto& n : foldedPanels) if (n == name) return true;
+        return false;
+    }
+    void SetPanelFolded(const std::string& name, bool folded) {
+        std::vector<std::string> kept;
+        for (const auto& n : foldedPanels) if (n != name) kept.push_back(n);
+        if (folded) kept.push_back(name);
+        foldedPanels = std::move(kept);
+    }
 
     // ===== LOOK =====
     // View > Look: as the desktop (light or dark as it says), or always
@@ -138,6 +155,8 @@ public:
             if (it->second == "shown") showPageManager = true;
             else if (it->second == "hidden") showPageManager = false;
         }
+        it = kv.find("panels.folded");
+        if (it != kv.end()) foldedPanels = SplitNames(it->second);
         it = kv.find("look");
         if (it != kv.end()) {
             if (it->second == "desktop") look = Look::Desktop;
@@ -191,6 +210,7 @@ private:
         file << "handles.rotation = " << (rotationHandle == VectorRotationHandleStyle::Stem ? "stem" : "dial") << "\n";
         file << "transform.centre = " << (centreRelative ? "relative" : "absolute") << "\n";
         file << "view.pages = " << (showPageManager ? "shown" : "hidden") << "\n";
+        file << "panels.folded = " << JoinNames(foldedPanels) << "\n";
         file << "look = " << (look == Look::Light ? "light" : look == Look::Dark ? "dark" : "desktop") << "\n";
         if (!recentFonts.empty()) file << "text.recentfonts = " << JoinNames(recentFonts) << "\n";
         file.flush();
