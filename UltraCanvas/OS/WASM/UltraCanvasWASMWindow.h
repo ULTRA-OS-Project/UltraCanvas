@@ -1,8 +1,10 @@
 // OS/WASM/UltraCanvasWASMWindow.h
 // WebAssembly (Emscripten) platform window implementation
+// Version: 2.2.0 - FollowViewport: a maximized window fills the browser viewport again when it
+//                  changes size or zoom
 // Version: 2.1.0 - a dialog's frame: a title bar above its canvas, dragged to move it
 // Version: 2.0.0
-// Last Modified: 2026-10-24
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -81,6 +83,10 @@ namespace UltraCanvas {
         static constexpr int kTitleBarHeight = 30;
         // The page's title bar of window `id` was dragged to put its canvas at x, y.
         static void FrameMoved(unsigned long id, int x, int y);
+        // The browser viewport changed size or zoom: every window picks up
+        // the new pixel ratio, and a maximized one fills the viewport again
+        // (the way a desktop keeps a maximized window on its work area).
+        static void FollowViewport();
 
     private:
         std::string canvasId;

@@ -61,7 +61,7 @@ application-facing view of the platform, is in
 | Fonts | Pango + Fontconfig against the bundled Ubuntu/Ubuntu Mono TTFs, preloaded into the virtual FS at `/share/media/fonts` (see below). |
 | Clipboard | Text only. `SetClipboardText()` caches the text and calls `navigator.clipboard.writeText()`. Reading is asynchronous in the browser, so the application lets the Ctrl/Cmd+V keydown through to the browser, which answers with a `paste` event; the DOM listener hands the pasted text to the clipboard backend and *then* queues the Ctrl+V key event, so the text field's paste handler finds it in place. `GetClipboardText()` also starts a `readText()` refresh for menu-driven pastes. |
 | Dialogs | `alert()` / `confirm()` / `prompt()` for messages and text input; `SaveContent()` triggers a download; the synchronous file pickers report Cancel (imports go through `WASMBrowser::PickFilesAsync()`). |
-| Screen | The browser viewport (`window.innerWidth/Height`) in CSS px. `Maximize()` fills it; `SetFullscreen(true)` uses the Fullscreen API. |
+| Screen | The browser viewport (`window.innerWidth/Height`) in CSS px. `Maximize()` fills it, and a maximized window fills it again when the browser window is resized or zoomed (`FollowViewport`, from the window's `resize`; every window also takes a changed pixel ratio then); the page shows no scrollbars under it. UltraPaint and ArtCreator maximize their window in the browser. `SetFullscreen(true)` uses the Fullscreen API. |
 
 ## Building
 
