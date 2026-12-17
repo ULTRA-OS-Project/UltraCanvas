@@ -1,3 +1,8 @@
+#### 2026-12-17 *0.1.57*
+- **Windows: the unread count on ChatCube's taskbar button is easier to
+  read.** The digits are larger, and the button shows the count up to 99
+  (it used to show 9+ above nine). Above 99 it shows a plus.
+
 #### 2026-12-17 *0.1.56*
 - **The hover buttons no longer cover a message's words.** The small icons
   over a message (Reply, Edit, Copy, Delete, Download) stood 16 px into the
