@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.39 - a click on a message that was not sent shows its report after the double-click time
+//                   (ShowSendFailureSoon), so a double-click there selects a word and opens no report;
+//                   cc-message-word, cc-select-bar and the selected words logged for the emulator test
 // Version: 0.3.38 - a double-click on someone else's words selects the word under it (a finger's double
 //                   tap starts Select text with it); our own still open the editor. The emulator test's
 //                   cc-message-link place and "ChatCube: link opened" line
@@ -439,6 +442,7 @@ ChatCubeWindow::~ChatCubeWindow() {
         if (blinkTimer_) app->StopTimer(blinkTimer_);
         if (networkBlinkTimer_) app->StopTimer(networkBlinkTimer_);
         if (keptSaveTimer_) app->StopTimer(keptSaveTimer_);
+        if (failureTimer_) app->StopTimer(failureTimer_);
 #if defined(__ANDROID__)
         if (testPlacesTimer_) app->StopTimer(testPlacesTimer_);
 #endif
@@ -549,16 +553,18 @@ void ChatCubeWindow::LogTestPlaces() {
     // What scripts/android-emulator-chatcube.sh taps or waits for: the
     // sign-in page's fields and button, the Chats bar's picture (Me) and
     // pencil (New chat), the Me page, a page's back arrow, the New group row,
-    // the group's name and Create, the composer and its Send, and the first
-    // link in the chat's messages (cc-message-link). "ChatCube: <id> at x,y
-    // wxh" in logical px of the window, or "ChatCube: <id> hidden". Then
-    // whether a tooltip is up.
+    // the group's name and Create, the composer and its Send, the first
+    // link in the chat's messages (cc-message-link) and the first word
+    // (cc-message-word), and a phone's Select text bar and its Done. "ChatCube:
+    // <id> at x,y wxh" in logical px of the window, or "ChatCube: <id>
+    // hidden". Then whether a tooltip is up, and the words selected in a
+    // message ("ChatCube: selection <words>", "ChatCube: selection none").
     static const char* const kIds[] = {"cc-signin-name",  "cc-signin-email", "cc-signin-phone",
                                        "cc-signin-go",    "cc-signin-back",  "cc-phone-me",
                                        "cc-phone-new",    "cc-me",           "cc-page-back",
                                        "cc-new-group",    "cc-group-title",  "cc-group-create",
                                        "cc-input",        "cc-send",         "cc-chats-empty",
-                                       "cc-chats-empty-new"};
+                                       "cc-chats-empty-new", "cc-select-bar",   "cc-select-done"};
     auto shownOf = [](UltraCanvasUIElement* element) {
         bool shown = element->IsVisible();
         for (UltraCanvasContainer* up = element->GetParentContainer(); shown && up; up = up->GetParentContainer())
@@ -584,23 +590,39 @@ void ChatCubeWindow::LogTestPlaces() {
         }
         logPlace(id, place);
     }
-    // The first link painted in a message, wholly inside the list as it is
-    // scrolled now: its part on the line it starts on.
+    // The first link painted in a message, and the first word, wholly
+    // inside the list as it is scrolled now: their part on the line they
+    // start on.
     std::string link = "hidden";
+    std::string word = "hidden";
     if (messageList_ && messages_ && bubbles_ && shownOf(messageList_.get())) {
         const Rect2Df list = messageList_->GetBoundsInWindow();
-        for (int row = 0; row < messages_->GetRowCount(); ++row) {
-            Rect2Di in;
-            if (!bubbles_->LinkRect(messages_.get(), row, in)) continue;
+        auto placeIn = [&](int row, const Rect2Di& in, std::string& place) {
             const Rect2Di cell = messageList_->GetCellRect(row, 0);
             const int x = static_cast<int>(list.x) + cell.x + in.x;
             const int y = static_cast<int>(list.y) + cell.y + in.y;
-            if (cell.width <= 0 || y < list.y || y + in.height > list.y + list.height) continue;
-            link = placeOf(x, y, in.width, in.height);
-            break;
+            if (cell.width <= 0 || y < list.y || y + in.height > list.y + list.height) return;
+            place = placeOf(x, y, in.width, in.height);
+        };
+        for (int row = 0; row < messages_->GetRowCount() && (link == "hidden" || word == "hidden"); ++row) {
+            Rect2Di in;
+            if (link == "hidden" && bubbles_->LinkRect(messages_.get(), row, in)) placeIn(row, in, link);
+            if (word != "hidden") continue;
+            const std::string words = bubbles_->PaintedWords(messages_.get(), row);
+            for (size_t at = 0; at < words.size(); ++at) {
+                const WordSpan w = WordAt(words, at);
+                if (w.end <= w.begin) continue;
+                if (bubbles_->TextRangeRect(messages_.get(), row, w.begin, w.end, in)) placeIn(row, in, word);
+                break;
+            }
         }
     }
     logPlace("cc-message-link", link);
+    logPlace("cc-message-word", word);
+    // On one line: a line break in it as "\n".
+    std::string selected;
+    for (char c : SelectedMessageText()) selected += c == '\n' ? std::string("\\n") : std::string(1, c);
+    logPlace("selection", selected.empty() ? std::string("none") : selected);
     // And a tooltip: a tap must leave none up ("ChatCube: tooltip shown").
     const std::string tooltip = UltraCanvasTooltipManager::IsVisible() ? "shown" : "hidden";
     std::string& lastTooltip = testPlaces_["tooltip"];
@@ -1628,7 +1650,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
             all[static_cast<size_t>(row)].message.isOwn &&
             all[static_cast<size_t>(row)].message.deliveryStatus == UltraIMDeliveryStatus::Failed &&
             bubbles_->BubbleRect(messages_.get(), row, bubble) && bubble.Contains(posInCell)) {
-            ShowSendFailure(all[static_cast<size_t>(row)].message);
+            ShowSendFailureSoon(all[static_cast<size_t>(row)].message);
             return;
         }
         Rect2Di media;
@@ -1653,6 +1675,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         const auto& rows = messages_->Rows();
         if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
             return;
+        // Its first click is no click on a message that was not sent.
+        CancelSendFailureSoon();
         const UltraIMMessage& m = rows[static_cast<size_t>(row)].message;
         if (CanEdit(m)) StartEdit(m);
         else SelectMessageWord(row, at);
@@ -5940,8 +5964,45 @@ std::string ChatCubeWindow::SendFailureReport(const UltraIMMessage& message) con
     return out.str();
 }
 
+namespace {
+// Longer than any platform's double-click time: 250 ms on Linux, 300 ms on
+// Android, about 500 ms by default on Windows and macOS.
+constexpr unsigned kDoubleClickWaitMs = 500;
+}  // namespace
+
+void ChatCubeWindow::ShowSendFailureSoon(const UltraIMMessage& message) {
+    CancelSendFailureSoon();
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) {
+        const UltraIMMessage failed = message;   // the rows may change under the report
+        ShowSendFailure(failed);
+        return;
+    }
+    failureId_ = message.clientMessageId;
+    failureTimer_ = app->StartTimer(kDoubleClickWaitMs, false, [this](TimerId) {
+        failureTimer_ = 0;
+        const std::string id = failureId_;
+        failureId_.clear();
+        if (const UltraIMMessage* found = messages_->FindMessage(id)) {
+            const UltraIMMessage failed = *found;   // the rows may change under the report
+            ShowSendFailure(failed);
+        }
+    });
+}
+
+void ChatCubeWindow::CancelSendFailureSoon() {
+    if (failureTimer_) {
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->StopTimer(failureTimer_);
+        failureTimer_ = 0;
+    }
+    failureId_.clear();
+}
+
 void ChatCubeWindow::ShowSendFailure(const UltraIMMessage& message) {
     if (!window_) return;
+    // What the emulator test (scripts/android-emulator-chatcube.sh) looks
+    // for: a double tap on such a message must show no report.
+    debugOutput << "ChatCube: send failure report shown" << std::endl;
     const std::string reason = SendFailureReason(message.clientMessageId);
     const std::string report = SendFailureReport(message);
     // The reason as code: its underscores (PHOTO_INVALID_DIMENSIONS) are not
@@ -6875,10 +6936,7 @@ void ChatCubeWindow::ReleaseMessageText(int row, const Point2Di& at) {
         return;
     }
     if (press.failed) {
-        if (const UltraIMMessage* message = messages_->FindMessage(press.clientId)) {
-            const UltraIMMessage failed = *message;   // the rows may change under the report
-            ShowSendFailure(failed);
-        }
+        if (const UltraIMMessage* message = messages_->FindMessage(press.clientId)) ShowSendFailureSoon(*message);
     }
 }
 

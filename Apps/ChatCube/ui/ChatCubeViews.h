@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.22 - MessageBubbleDelegate::TextRangeRect: where part of a row's words was painted;
+//                   the hover bar stands on the bubble's edge, off its words (kActionOverlap)
 // Version: 0.2.21 - MessageBubbleDelegate::CharIndexAt (the character a double-click's word is around),
 //                   LinkRect (where a row's first link was painted)
 // Version: 0.2.20 - MessageBubbleDelegate: a message's links drawn as links, part of its words selected
@@ -210,8 +212,13 @@ public:
     // double-click's word is around; -1 off the characters (beside a short
     // line's end too).
     int CharIndexAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
-    // Where a row's first link was painted, relative to the row's top left:
-    // its part on the line it starts on. False for a row with no link painted.
+    // Where bytes [begin, end) of a row's words were painted, relative to
+    // the row's top left: their part on the line they start on. False for a
+    // row not painted with words, or an empty range.
+    bool TextRangeRect(const UltraCanvas::IListModel* model, int row, size_t begin, size_t end,
+                       UltraCanvas::Rect2Di& outRect) const;
+    // Where a row's first link was painted (TextRangeRect). False for a row
+    // with no link painted.
     bool LinkRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
     // The words as painted - what TextIndexAt's bytes count in; "" for a row
     // not painted with words.
