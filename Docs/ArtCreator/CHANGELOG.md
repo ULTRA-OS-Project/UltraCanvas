@@ -1,3 +1,9 @@
+#### 2026-12-17 *0.8.37*
+- **The browser build fills the browser window.** ArtCreator's page opened
+  a 1280 x 840 window in the corner of the page. Its window is now
+  maximized to the browser window, and it follows when that is resized or
+  zoomed.
+
 #### 2026-12-17 *0.8.36*
 - **A click that selects no longer marks the drawing changed.** The Selector
   begins an edit on every press and gives it up when nothing moved; the

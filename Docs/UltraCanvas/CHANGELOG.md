@@ -1,3 +1,54 @@
+#### 2026-12-17 *0.9.719*
+- **Icons drawn without librsvg lost their lines.** The Vector plugin's SVG
+  reader, which draws every SVG in the browser build and wherever libvips has
+  no SVG loader, ignored paint set on the `<svg>` element itself
+  (`fill="none" stroke="#2b2b2b" stroke-width="2"`, the way icons are
+  written). Their shapes were filled black instead of stroked. A line made
+  of one straight segment has nothing to fill, so it vanished. That emptied
+  UltraPaint's Line, Arrow and Magic Wand tools and the Move tool's cross,
+  and turned its Polyline icon into black triangles. The `<svg>` element's
+  paint now reaches every shape and every layer below it. Each stroke
+  property is also inherited on its own: a shape that sets only
+  `stroke-width` keeps the stroke it inherits, and one that sets only
+  `stroke` keeps the inherited width and caps. 827 of the 1,079 SVG icons in
+  `media/icons` now draw like librsvg draws them, and none draws worse.
+- **A maximized browser window now follows the browser window.** In the
+  WebAssembly build, `Maximize()` sized a window to the browser viewport
+  once. Resizing or zooming the browser window then left it at the old
+  size, or cut it off. The browser window's `resize` now reaches every
+  window. A maximized one fills the viewport again, and each one picks up a
+  changed pixel ratio, as a desktop window does when it moves to a screen
+  with another scale. While a window is maximized, the page shows no
+  scrollbars.
+- **A window opened from another now opens on that window's monitor.**
+  A window made with no position opened where the platform puts one: the
+  primary monitor on Windows (`CW_USEDEFAULT`) and the main screen on macOS,
+  wherever the window it came from was. The MediaViewer's Curves window
+  opened on the primary monitor while the viewer was on the second.
+  - `UltraCanvasWindowBase::Create()` centres a `Standard` or `Dialog`
+    window that has a `parentWindow` and no `x` / `y` on that parent,
+    clamped to the parent's monitor. A parent alone had placed nothing on
+    Windows and macOS. This fixes every such window at once: the settings
+    window kit's dialogs (`UltraCanvasSettingsWindow`, behind the settings
+    of UltraFiler, UltraSnip, UltraOffice, UOS-Settings and more), the
+    command and localisation editors' windows, UltraFiler's folder export
+    and properties windows, UltraMail's and UltraAI's settings, ChatCube's
+    settings and location windows, UltraDesktop's application properties,
+    and the demo's changelog and info windows.
+  - `FindActiveWindow(exclude)` (the focused window, else the first visible
+    ordinary one) and `CenterOnActiveWindow()`, for an independent window
+    opened from another when the code does not hold the origin. `ShowModal`
+    finds the window it opens over with the same lookup.
+  - The MediaViewer's Curves window has the viewer's window as its parent
+    and is centred on it, so it is also kept above the viewer, a full-screen
+    viewer included.
+  - DemoApp: the source, documentation and generated-code windows and the
+    album's video, audio and media windows open over the demo's window.
+  - `WindowPlacementTest` (Xvfb) holds the placement.
+  - AGENTS.md, *Core conventions*: "Windows open over the window they come
+    from" - the rule, with the calls for a dialog, an independent window
+    and a window with a place of its own.
+
 #### 2026-12-17 *0.9.718*
 - **`VectorHistory::LastChange`: what the change `onChanged` reports was** -
   `Edit`, `Undo`, `Redo`, `Cancel` or `Clear`. A cancelled edit (a press that
