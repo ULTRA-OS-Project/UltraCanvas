@@ -1,11 +1,13 @@
 // OS/WASM/UltraCanvasWASMWindow.cpp
 // WebAssembly (Emscripten) platform window implementation
+// Version: 2.4.0 - a maximized window follows the browser viewport (FollowViewport), and the
+//                  page shows no scrollbars under it
 // Version: 2.3.0 - a dialog's frame: a title bar above its canvas, dragged to move it
 // Version: 2.2.0 - a click leaves the keyboard with the input method textarea
 //   while the window types through it; that focus move is not a window blur
 // Version: 2.1.0 - the first presented frame is logged with its time since navigation start
 // Version: 2.0.0
-// Last Modified: 2026-10-14
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasApplication.h"
@@ -46,6 +48,17 @@ namespace UltraCanvas {
         UCEvent event = win->MakeInputEvent(UCEventType::WindowMove);
         event.pointer = { x, y };
         win->PushToApplication(event);
+    }
+
+    void UltraCanvasWASMWindow::FollowViewport() {
+        for (const auto& [id, win] : WindowsById()) {
+            if (!win || !win->canvasCreated) continue;
+            // Browser zoom changes the pixel ratio along with the size: the
+            // backing store is rebuilt for it, as a desktop window moved to
+            // a screen of another scale is.
+            if (win->RefreshDeviceScale()) win->HandleDeviceScaleChange();
+            if (win->_state == WindowState::Maximized) win->Maximize();
+        }
     }
 
 // ===== CONSTRUCTOR / DESTRUCTOR =====
@@ -457,6 +470,13 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasWASMWindow::Maximize() {
+        // The page itself scrolls no more: a canvas the size of the viewport
+        // would otherwise bring up a scrollbar while the browser window
+        // shrinks, and the scrollbar narrows the viewport it is fitted to.
+        EM_ASM({
+            document.documentElement.style.overflow = 'hidden';
+            if (document.body) document.body.style.overflow = 'hidden';
+        });
         int screenW = 0, screenH = 0;
         GetScreenSize(screenW, screenH);
         SetWindowPosition(0, 0);
