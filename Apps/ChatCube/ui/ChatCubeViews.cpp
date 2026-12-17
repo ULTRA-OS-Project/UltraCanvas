@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.26 - CharIndexAt: the character under a point (a double-click's word); LinkRect: where a
+//                   row's first link was painted
 // Version: 0.2.25 - a message's words drawn through a layout of their own: links in the accent and
 //                   underlined, the selected part on a tint; TextIndexAt, LinkAt, PaintedWords, SetTextSelection
 // Version: 0.2.24 - onRowsChanged after the rows are set again (SetConversations, Upsert, Remove, the
@@ -48,7 +50,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -698,18 +700,46 @@ int MessageBubbleDelegate::TextIndexAt(const IListModel* model, int row, const P
     return static_cast<int>(std::min(at, text.size()));
 }
 
-std::string MessageBubbleDelegate::LinkAt(const IListModel* model, int row, const Point2Di& posInCell) const {
+int MessageBubbleDelegate::CharIndexAt(const IListModel* model, int row, const Point2Di& posInCell) const {
     const PaintedText* painted = PaintedTextOf(model, row);
-    if (!painted || painted->links.empty() || !painted->box.Contains(posInCell)) return {};
+    if (!painted || !painted->box.Contains(posInCell)) return -1;
     // On a character, not beside a line's end: a short line's empty right
-    // part is no link.
+    // part is none.
     const UCLayoutHitResult hit = painted->layout->XYToIndex(posInCell.x - painted->box.x,
                                                              posInCell.y - painted->box.y);
-    if (!hit.inside || hit.index < 0) return {};
+    return hit.inside && hit.index >= 0 ? hit.index : -1;
+}
+
+std::string MessageBubbleDelegate::LinkAt(const IListModel* model, int row, const Point2Di& posInCell) const {
+    const PaintedText* painted = PaintedTextOf(model, row);
+    if (!painted || painted->links.empty()) return {};
+    const int index = CharIndexAt(model, row, posInCell);
+    if (index < 0) return {};
     for (const TextLink& link : painted->links) {
-        if (static_cast<size_t>(hit.index) >= link.begin && static_cast<size_t>(hit.index) < link.end) return link.url;
+        if (static_cast<size_t>(index) >= link.begin && static_cast<size_t>(index) < link.end) return link.url;
     }
     return {};
+}
+
+bool MessageBubbleDelegate::LinkRect(const IListModel* model, int row, Rect2Di& outRect) const {
+    const PaintedText* painted = PaintedTextOf(model, row);
+    if (!painted || painted->links.empty()) return false;
+    const TextLink& link = painted->links.front();
+    const std::string text = painted->layout->GetText();
+    if (link.begin >= text.size()) return false;
+    // From its first character to its last on the same line.
+    const Rect2Di first = painted->layout->IndexToPos(static_cast<int>(link.begin));
+    int right = first.x + first.width;
+    for (size_t at = link.begin; at < link.end && at < text.size();) {
+        const Rect2Di c = painted->layout->IndexToPos(static_cast<int>(at));
+        if (c.y != first.y) break;
+        right = std::max(right, c.x + c.width);
+        ++at;
+        while (at < text.size() && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80) ++at;
+    }
+    if (right <= first.x || first.height <= 0) return false;
+    outRect = Rect2Di(painted->box.x + first.x, painted->box.y + first.y, right - first.x, first.height);
+    return true;
 }
 
 std::string MessageBubbleDelegate::PaintedWords(const IListModel* model, int row) const {
