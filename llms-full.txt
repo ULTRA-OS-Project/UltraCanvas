@@ -4896,132 +4896,57 @@ there whatever is installed.
 ### Smart Home module
 
 The engine, the public API and the dashboard widgets need nothing beyond the
-core. Each protocol backend is a separate CMake option and **every one is OFF
-by default**, so a default build of this module still pulls in no third party.
-Turning one on requires its vendor SDK to be installed; CMake fails at
-configure time naming what is missing.
+core. Each protocol backend is a separate CMake option, and **all five are ON
+by default**: none needs a third party. Matter's controller stack and its
+crypto, Thread's border-router discovery over mDNS, ASH/EZSP for Zigbee, the
+Z-Wave Serial API and KNXnet/IP are all implemented in-tree, so a default
+build of this module pulls in no third party at all.
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
 | Engine, public API, dashboard widgets | (core only) | (core only) | (core only) |
-| Matter backend (`ULTRACANVAS_SMARTHOME_MATTER`, default OFF) | a **built** connectedhomeip (Apache 2; brings its own mbedTLS), packaged by `SmartHome/scripts/package-chip.sh` — recipe below | same | not tried (the SDK's Linux platform layer) |
-| Thread backend (`ULTRACANVAS_SMARTHOME_THREAD`, default OFF) | a **built** OpenThread, `OT_PLATFORM=posix` (BSD 3-Clause; brings its own mbedTLS) — recipe below | same | not tried (OpenThread's POSIX layer) |
-| Zigbee backend (`ULTRACANVAS_SMARTHOME_ZIGBEE`, default OFF) | (core only) — ASH and EZSP implemented in-tree; needs a serial NCP at run time | same | same |
-| Z-Wave backend (`ULTRACANVAS_SMARTHOME_ZWAVE`, default OFF) | OpenZWave 1.6 (**LGPL 2.1**, `libopenzwave1.6-dev`, **linked dynamically**) | OpenZWave 1.6 | OpenZWave 1.6 |
-| KNX backend (`ULTRACANVAS_SMARTHOME_KNX`, default OFF) | (core only) — KNXnet/IP over sockets; **builds today** | (core only) | (core only) |
+| Matter backend (`ULTRACANVAS_SMARTHOME_MATTER`, default ON) | (core only) — controller, PASE/CASE, Interaction Model and crypto (SHA-256, HKDF, PBKDF2, AES-CCM, P-256) in-tree under `SmartHome/protocols/Matter/stack/`; needs devices on the home's IP network at run time | (core only) | `bcrypt` (system; random numbers) |
+| Thread backend (`ULTRACANVAS_SMARTHOME_THREAD`, default ON) | (core only) — finds the home's Thread border routers over mDNS (`SmartHome/protocols/Shared/`); its devices are reached as Matter devices | (core only) | (core only) |
+| Zigbee backend (`ULTRACANVAS_SMARTHOME_ZIGBEE`, default ON) | (core only) — ASH and EZSP implemented in-tree; needs a serial NCP at run time | same | same |
+| Z-Wave backend (`ULTRACANVAS_SMARTHOME_ZWAVE`, default ON) | (core only) — the controller's Serial API and S0/S2 security (AES, CMAC, CCM, X25519; uses the Matter stack's random numbers) implemented in-tree; needs a Z-Wave USB stick at run time | (core only) | `advapi32` (system; lists the COM ports), `bcrypt` (system; random numbers) |
+| KNX backend (`ULTRACANVAS_SMARTHOME_KNX`, default ON) | (core only) — KNXnet/IP over sockets; a gateway counts as there once one answers a search at start | (core only) | (core only) |
 
-> **mbedTLS, not OpenSSL.** Matter's device attestation and OpenThread's
-> commissioner both need X.509 and ECDSA on P-256. Neither asks UltraCrypt for
-> it — connectedhomeip carries its own attestation credentials provider — so the
-> question is only which backend those SDKs are built against. mbedTLS is what
-> both default to, so they share one stack; it is ~1 MB static against OpenSSL's
-> ~4–5 MB; and OpenSSL is linked only on Linux and Android today, so it would be
-> a *new* dependency on Windows and macOS. libsodium was never a candidate here:
-> it has no P-256 and no X.509, so UltraCrypt's 2026-08-10 backend ruling is
-> untouched by this.
+> **No connectedhomeip, OpenThread or mbedTLS any more.** The Matter backend
+> used to link a built connectedhomeip and the Thread backend OpenThread, both
+> with their own mbedTLS, and both were OFF by default because neither SDK is
+> packaged. Matter is now a controller written from the specification on the
+> framework's own sockets, and its public-key crypto (P-256 ECDSA and ECDH,
+> the X.509 its device attestation needs) is in `MatterCrypto.cpp`, checked
+> against published test vectors (`SmartHomeMatterCrypto`) and, end to end,
+> against matter.js. UltraCrypt is not involved: it stays on libsodium, which
+> has no P-256.
 
-> **Z-Wave is LGPL, and the link is enforced.** OpenZWave is LGPL 2.1, unlike
-> everything else in this table, and its packages ship `libopenzwave.a`
-> *alongside* `libopenzwave.so` — so a plain `-lopenzwave` can quietly pull the
-> archive in and carry the relinking obligation into the binary. CMake asks for
-> the shared object by name and refuses to configure if only the static one is
-> present. `SmartHome/tests/ZWaveLinkTest.cpp` is the runtime half; after any
-> change to how this is linked, check:
->
-> ```
-> ldd  <binary> | grep openzwave           # must list libopenzwave.so
-> nm -C <binary> | grep " T OpenZWave::"   # must be empty
-> ```
+> **What the Matter backend reaches.** Devices already on the home's IP
+> network: ones that joined it over Wi-Fi or Ethernet, Thread devices behind a
+> border router, and any device shared from another Matter app (which opens a
+> pairing window for exactly this). Devices that still need their Wi-Fi or
+> Thread credentials over Bluetooth are not reached. Device attestation is
+> checked all the way up to a Matter root (PAA) from the official list, which
+> is built into the program (`MatterTrustStoreData.cpp`, generated by
+> `scripts/generate_matter_trust_store.py` from connectedhomeip's mirror of
+> the CSA Distributed Compliance Ledger); the certification declaration is
+> checked against the CSA's signing keys the same way.
+> The controller's fabric - its keys and the devices on it - is kept in
+> `matter-fabric.bin` in the SmartHome data directory, readable by its owner
+> only.
 
-> **Building OpenThread for the Thread backend.** OpenThread is not packaged
-> and does not install (`cmake --install` yields one binary and no headers or
-> archives), so a host links against its build tree. This is the build that
-> the backend was verified against (checkout `f34c5e5`, 2026-09):
+> **Z-Wave no longer uses OpenZWave.** It was the one LGPL component here; the
+> backend now speaks the controller's Serial API itself
+> (`SmartHome/protocols/ZWave/serialapi/`), so nothing is linked for it and
+> there is no relinking obligation to watch.
 >
-> ```
-> git clone https://github.com/openthread/openthread.git
-> cd openthread
-> git submodule update --init third_party/mbedtls/repo     # vendored mbedTLS
-> cmake -S . -B build -G Ninja -DOT_PLATFORM=posix \
->       -DOT_FTD=ON -DOT_MTD=OFF -DOT_RCP=OFF -DOT_UPTIME=ON \
->       -DOT_COMMISSIONER=ON -DOT_JOINER=ON -DOT_BORDER_ROUTER=ON \
->       -DOT_SRP_CLIENT=ON -DOT_DNS_CLIENT=ON -DOT_ECDSA=ON \
->       -DOT_PING_SENDER=ON -DOT_UDP_FORWARD=ON \
->       -DOT_DAEMON=OFF -DOT_APP_CLI=OFF -DOT_APP_NCP=OFF -DOT_APP_RCP=OFF \
->       -DOT_COMPILE_WARNING_AS_ERROR=OFF -DCMAKE_BUILD_TYPE=Release
-> cmake --build build
-> ```
->
-> Two of those switches are not obvious: `OT_UPTIME=ON`, because the posix
-> core config turns on uptime-prefixed logging and the build stops in
-> `log.cpp` without it; and `OT_RCP=OFF`, because the RCP-only library does
-> not compile under that same config and a host does not need it. The
-> mbedTLS submodule's own `framework` sub-submodule may fail to fetch; it is
-> not needed. Then point UltraCanvas at both trees:
->
-> ```
-> cmake -DULTRACANVAS_SMARTHOME_THREAD=ON \
->       -DOPENTHREAD_SOURCE_DIR=/path/to/openthread \
->       -DOPENTHREAD_BUILD_DIR=/path/to/openthread/build ..
-> ```
->
-> `SmartHome/tests/ThreadLinkTest.cpp` checks the link is real: the backend's
-> `GetHardwareInfo()` must carry `otGetVersionString()`'s answer. At run time
-> the backend needs a radio co-processor, named by a URL such as
-> `spinel+hdlc+uart:///dev/ttyACM0`; OpenThread's `otSysInit` exits the
-> process if that device is missing.
-
-> **Building connectedhomeip for the Matter backend.** The SDK's own
-> `bootstrap.sh` fetches its toolchain from CIPD (chrome-infra-packages),
-> and pigweed from googlesource; neither is reachable from every network,
-> so this is the route that worked without them (checkout of 2026-09-09,
-> Ubuntu 24.04):
->
-> ```
-> sudo apt install generate-ninja ninja-build              # gn, ninja
-> git clone --depth 1 https://github.com/project-chip/connectedhomeip.git chip
-> cd chip
-> # pigweed lives on googlesource; the GitHub mirror carries the same commits
-> git config submodule.third_party/pigweed/repo.url https://github.com/google/pigweed.git
-> git submodule update --init --depth 1 \
->     third_party/pigweed/repo third_party/nlassert/repo third_party/nlio/repo \
->     third_party/mbedtls/repo third_party/jsoncpp/repo third_party/perfetto/repo \
->     third_party/inipp/repo examples/common/QRCode/repo third_party/uriparser/repo \
->     third_party/editline/repo third_party/libwebsockets/repo
-> python3 -m venv ../chipvenv && . ../chipvenv/bin/activate
-> pip install -r scripts/setup/requirements.build.txt -c scripts/setup/constraints.txt requests
-> # bootstrap would have written this; for a gcc host build it only has to exist
-> touch build_overrides/pigweed_environment.gni
-> # the ZAP code generator, from its GitHub release (the tag without a suffix)
-> python3 scripts/tools/zap/zap_download.py --zap RELEASE --zap-version v2026.08.24 --extract-root ../zap
-> export ZAP_INSTALL_PATH=../zap/zap-v2026.08.24 PW_ENVSETUP_NO_CIPD=1
-> gn gen --root=examples/chip-tool out/host --args='chip_crypto="mbedtls" is_debug=false chip_build_tests=false'
-> ninja -C out/host chip-tool
-> # collect what chip-tool links into one archive + a link list
-> /path/to/UltraCanvas/SmartHome/scripts/package-chip.sh . out/host ../chip-package
-> ```
->
-> If `ninja` stops on a missing `third_party/.../repo/...` source, that
-> submodule is one this list does not name for your checkout; add it to the
-> `git submodule update` line. A submodule whose fetch was interrupted can be
-> left half-initialised — `rm -rf .git/modules/<name> third_party/<name>/repo`
-> and fetch it again. Then point UltraCanvas at the three directories:
->
-> ```
-> cmake -DULTRACANVAS_SMARTHOME_MATTER=ON \
->       -DCHIP_SOURCE_DIR=/path/to/chip \
->       -DCHIP_BUILD_DIR=/path/to/chip/out/host \
->       -DCHIP_PACKAGE_DIR=/path/to/chip-package ..
-> ```
->
-> The backend is compiled with chip-tool's project configuration
-> (`examples/chip-tool/include/CHIPProjectAppConfig.h`), because the packaged
-> objects were, and that configuration shapes the SDK's structures.
-> `SmartHome/tests/MatterLinkTest.cpp` checks the link is real. At run time
-> the controller needs a writable storage directory (its fabric and
-> credentials persist there), mDNS on the network, and — for Thread devices —
-> a Thread border router on the same LAN; Bluetooth commissioning goes
-> through BlueZ over D-Bus, which is why `gio`/`glib` appear on the link line.
+> **Z-Wave security is in-tree too.** S0 (door locks from before 2017) and S2
+> (Unauthenticated, Authenticated and Access Control, with the device's PIN
+> asked for at inclusion) are in `SmartHome/protocols/ZWave/security/`, checked
+> against RFC 4493, RFC 7748 and frames recorded from zwave-js
+> (`SmartHomeZWaveSecurity`). The network keys are kept in
+> `zwave-<home id>.keys` in the SmartHome data directory, readable by its
+> owner only.
 
 ### Ultra AI module
 
@@ -52075,6 +52000,7 @@ FILE: Docs/UltraCanvas/UltraCanvasListViewExamples.md
 - [Selection Reference](#selection-reference)
 - [Events / Callbacks](#events--callbacks)
   - [Editing a cell in place](#editing-a-cell-in-place)
+  - [A press the owner keeps: text in a row](#a-press-the-owner-keeps-text-in-a-row)
 - [Usage Examples](#usage-examples)
   - [Simple single-selection list](#simple-single-selection-list)
   - [Multi-column list with header](#multi-column-list-with-header)
@@ -52713,6 +52639,18 @@ std::function<void(int row, int column, const Point2Di& posInCell)> onCellHovere
 // for an owner that edits the cell in place.
 std::function<void(int row, int column, const Point2Di& posInCell)> onCellDoubleClicked;
 
+// A left press in a cell, before the view handles it: true keeps it. The
+// view then neither selects the row nor reports a click; the pointer's moves
+// go to onCellDragged and its release to onCellReleased, wherever the
+// pointer is, in the pressed cell's space (as scrolled now). See "A press
+// the owner keeps" below.
+std::function<bool(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellPressed;
+std::function<void(int row, int column, const Point2Di& posInCell)> onCellDragged;
+std::function<void(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellReleased;
+// A finger's drag that starts at posInCell is the owner's (no scrolling).
+std::function<bool(int row, int column, const Point2Di& posInCell)> claimsTouchDragInCell;
+bool HasOwnedPress() const;   // a press kept, until its release
+
 // A click (press and release in the same cell) on a column header. A press
 // on a resize border starts a drag instead and never reports a click.
 std::function<void(int column)> onHeaderClicked;
@@ -52770,6 +52708,45 @@ private:
 
 UltraDBAdmin's Browse grid edits its cells this way
 (`Apps/UltraDBAdmin/ui/DbAdminWindow.cpp`, `BeginCellEdit`).
+
+### A press the owner keeps: text in a row
+
+A row that draws text a person can act on - a link to open, words to select
+with a drag - needs the press, its moves and its release, not a click.
+`onCellPressed` is asked first; true keeps the press. The view captures the
+mouse, so `onCellDragged` hears the moves even outside the view, and
+`onCellReleased` hears the release. Return false to leave the press to the
+view: the row is selected and clicked as before.
+
+With a finger (`event.fromTouch`) a drag still scrolls the list: the
+application takes it over, and the release it sends then lands far outside
+the cell, so a link under the finger does not open. A drag that should
+select instead is claimed with `claimsTouchDragInCell`.
+
+```cpp
+struct LinkedText {
+    std::shared_ptr<UltraCanvasListView> list;
+    std::string pressedLink;
+    std::function<std::string(int row, const Point2Di& posInCell)> linkAt;   // your layout's hit test
+
+    void Wire() {
+        list->onCellPressed = [this](int row, int, const Point2Di& at, const UCEvent&) {
+            pressedLink = linkAt(row, at);
+            return !pressedLink.empty();             // anything else: the row's click
+        };
+        list->onCellDragged = [this](int, int, const Point2Di&) { pressedLink.clear(); };
+        list->onCellReleased = [this](int row, int, const Point2Di& at, const UCEvent&) {
+            // Released on the link it was pressed on: a click or a tap, not a
+            // drag, and not a finger whose drag turned into a scroll.
+            if (!pressedLink.empty() && linkAt(row, at) == pressedLink) OpenURL(pressedLink);
+            pressedLink.clear();
+        };
+    }
+};
+```
+
+ChatCube's message list opens links and selects part of a message's words
+this way (`Apps/ChatCube/ui/ChatCubeWindow.cpp`, `PressMessageText`).
 
 `onHeaderClicked` is where sorting is wired up: re-order the rows by the
 column, toggling the direction when it is already the sort column, then tell
@@ -109244,18 +109221,97 @@ plugged in.
 | **Pairing Wizard** | A button per radio, then a search with a progress bar and Cancel until a device joins ("Added ...") or the time runs out (what went wrong, Back) |
 | **Scene Editor** | A name, the actions in a list, a device dropdown to add one, Remove, Save |
 | **Automation Editor** | A name, what starts it (WHEN), what must hold (AND IF), what it does (THEN), a switch for enabled, Save |
-| **Network Topology** | Each device a card with its icon, name and room, linked to a router of its radio (in its own room where there is one); force, radial or tree layout with no overlapping cards; filter by radio |
+| **Network Topology** | Each device a card with its icon, name and room, under the router its radio's neighbour tables say it hangs off (`GetRadioLinks`), with this computer's adapter at the root and the link quality (0-255) as the link's colour and figure; for a radio without tables, linked to a router of its radio (in its own room where there is one), grey; force, radial or tree layout with no overlapping cards; filter by radio; its words translatable (`SetWords`) |
 | **Energy Monitor** | Power now, the history as a line chart (power, energy or cost), today, average, peak and cost |
 | **Scheduler** | Timed events on a day or week grid or in a list; turn one off, remove it; a press on empty time asks the host to make one |
 | **Group Control** | All on / All off, brightness and colour temperature for the group, its devices in a list, add and remove |
 
 ### Protocol Support
 
-Ready for integration with: **Matter**, **Thread**, **Zigbee**, **Z-Wave**, **WiFi**, **Bluetooth**
+Backends, none with a third-party SDK: **Matter** (and Thread devices through
+the home's border router), **Zigbee** (EZSP sticks), **Z-Wave** (Serial API
+sticks) and **KNX** (KNXnet/IP gateways; an ETS export imports through
+`SmartHomeAPI::ImportProtocolSetup`).
+
+**Bindings and shared devices.** `BindDevices(switch, light)` lets one device
+control another with no hub between them, on Matter and Zigbee; on Matter the
+light's access list first lets the switch operate it, then the switch's
+binding list names the light. `GetDeviceControllers` lists the apps and hubs
+a device is shared with (a Matter device's fabrics) and
+`RemoveDeviceController` takes one away. Both talk to the devices, so call
+them off the UI thread:
+
+```cpp
+if (!SMARTHOME_API.BindDevices(switchId, lightId)) {
+    // not on one backend, or the switch cannot control the light
+}
+for (const SmartHomeDeviceController& app : SMARTHOME_API.GetDeviceControllers(lightId)) {
+    if (!app.IsThisApp && app.Name == "Old hub") SMARTHOME_API.RemoveDeviceController(lightId, app.Index);
+}
+```
+
+Which of these a device can do is in its `SmartHomeDeviceInfo::Capabilities`:
+`"binding"` for a device that can switch others (a Zigbee device with an
+On/Off output, a Matter device with the Binding cluster) and `"controllers"`
+for one that can be shared with other apps (every Matter device).
+
+**Device settings.** Some devices keep settings of their own, numbered by
+their maker - a Z-Wave device's configuration parameters. A device with them
+has the `"settings"` capability. `RefreshDeviceParameters(id)` asks the
+device for every setting it lists (with a number, for that one alone; a
+device that lists none is read by the numbers its manual gives), and
+`GetDeviceParameters` returns what has arrived: each one's number, name and
+help text where the device gives them, its value, range, default and whether
+it is read-only. `IsReadingDeviceParameters` is true while answers are still
+due - a battery device answers when it next wakes up. `SetDeviceParameter`
+sends a new value, refusing one that is out of range or read-only.
+
+```cpp
+SMARTHOME_API.RefreshDeviceParameters(id);   // answers arrive over the radio
+// ... later, once IsReadingDeviceParameters(id) is false:
+for (const SmartHomeDeviceParameter& p : SMARTHOME_API.GetDeviceParameters(id)) {
+    if (p.Name == "LED brightness" && !p.ReadOnly) SMARTHOME_API.SetDeviceParameter(id, p.Number, 20);
+}
+```
+
+**Replacing a failed device.** `IsDeviceFailed` is true for a device its
+backend has given up on (a Z-Wave node on the controller's failed list).
+`ReplaceFailedDevice` puts a new device in its place: once it returns true
+the backend waits for the new one to be put in pairing mode, and the device
+that joins keeps the old one's id - so its name, room, scenes and automations
+stay. A `DeviceJoined` notification says it is done. It talks to the radio,
+so call it off the UI thread.
+
+**Asked while a device is added.** A Z-Wave lock or alarm keypad joining
+with S2 security needs the 5-digit PIN printed on it (the first group of its
+key). The backend asks through the `PairingInput` notification
+(`SmartHomeListener::PairingInput` or `SmartHomeAPI::SetOnPairingInput`): the
+request carries the rest of the key in `Detail`, for the person to check
+against the label, and how long the backend waits. Answer with
+`SmartHomeAPI::ProvidePairingInput` - the PIN, or an empty string to refuse,
+which adds the device without that security. While no listener takes
+`PairingInput` the backend is answered no at once.
+
+```cpp
+SmartHomeListener listener;
+listener.PairingInput = [](const SmartHomePairingInput& request) {
+    if (request.Kind != "zwave-s2-pin") { SMARTHOME_API.ProvidePairingInput(""); return; }
+    // Show request.Detail, ask for the PIN on the UI thread, then:
+    SMARTHOME_API.ProvidePairingInput("12345");
+};
+SMARTHOME_API.AddListener(listener);
+```
+
+S0 devices (locks from before 2017) need no PIN. The network keys are kept in
+`zwave-<home id>.keys` in the SmartHome data directory, readable by its owner
+only.
 
 The **simulated demo home** (`SmartHome/protocols/Simulated`) needs no
 radio: 30 devices in 8 rooms answering commands and changing over time, for
-development, tests and demos. Enabling the `Simulated` protocol type
+development, tests and demos. Its motion and contact sensors can be bound to
+its lights, plugs and switches; two devices are shared with a made-up second
+app; its plugs and radiator valves have settings; and a device taken offline
+(`simulateOffline`) counts as failed and can be replaced. Enabling the `Simulated` protocol type
 through `SmartHomeAPI` brings it up.
 
 ### Store and automations
@@ -109264,10 +109320,52 @@ The home's own database, **smarthome.db** (UltraDatabase / SQLite): the
 home's rooms (`SmartHomeRoom`, `GetRooms` and friends), scenes, automations,
 the names and rooms given to devices, the home's location, the event log and
 sensor history. **Automations run** in the module: device,
-time, sunrise and sunset triggers, time, weekday and device conditions, and
-device commands, notifications, delays and scenes as actions. The trigger and
-condition forms are documented on `SmartHomeAutomation` in
-`SmartHome/include/UltraCanvasSmartHome.h`.
+time, sunrise, sunset and location triggers, time, weekday, device and
+presence conditions, and device commands, notifications, delays and scenes as
+actions. The trigger and condition forms are documented on
+`SmartHomeAutomation` in `SmartHome/include/UltraCanvasSmartHome.h`.
+
+**Who is home.** A phone app, a geofence service or a button by the door
+reports people: `SetPersonPresence(person, atHome)`, or
+`SetPersonLocation(person, latitude, longitude)`, which is home within
+`SetHomeRadius` metres (100 by default) of `SetHomeLocation`. A location
+trigger fires on a change - `arrive`, `leave`, `firstArrive` into an empty
+home, `lastLeave` - for one person or anyone; a person's first report is not
+an arrival. The store keeps who is home, never a position.
+
+```cpp
+SMARTHOME_API.CreateAutomation({"welcome", "Welcome home", true, "location",
+                                R"({"type":"location","event":"firstArrive"})",
+                                {{"hall-light", "turnOn", {}}},
+                                {"time between 17:00 and 23:30"}});
+SMARTHOME_API.SetPersonLocation("Anna", 52.5201, 13.4049);
+```
+
+**Phones that say it themselves.** `StartPresenceHook(port, token)` listens
+on the home network: a phone shortcut or automation opens
+`http://<computer>:<port>/presence?person=Anna&state=home&token=<token>`
+(`state=away`, or `lat=` and `lon=` for a position), and OwnTracks in HTTP
+mode posts to `http://<computer>:<port>/owntracks` with the person as the
+user name and the token as the password. Every request needs the token (at
+least 16 characters; `NewPresenceToken` makes one). It is plain HTTP, for the
+home network - not the open internet. `GetPresenceHookStatus` gives the port,
+this computer's addresses and the last request; the port and token are kept
+in the store (`GetPresenceHookSettings`) for the application to start it
+again.
+
+```cpp
+const std::string token = SmartHomeAPI::NewPresenceToken();
+std::string why;
+if (!SMARTHOME_API.StartPresenceHook(8765, token, &why))
+    std::printf("phones cannot report: %s\n", why.c_str());
+```
+
+**A reading not reported yet.** A thermostat that has not reported its
+temperature is not at 0 °C: `HasReading(deviceId, "temperature")` - and
+`target`, `humidity`, `position`, `tilt`, `value` - and the
+`Has...` flags on `SmartHomeThermostatState` and `SmartHomeSensorReading`
+say whether there is a reading. The widgets show "—" until there is; an
+automation condition on a missing reading is false.
 
 ### Application
 

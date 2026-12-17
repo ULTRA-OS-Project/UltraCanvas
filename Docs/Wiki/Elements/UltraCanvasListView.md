@@ -48,6 +48,10 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onCellClicked` | `std::function<void(int row, int column, const Point2Di& posInCell)> onCellClicked` | Cell-level callbacks (multi-column aware). posInCell is relative to the cell's top-left corner, i.e. the same space as the rects a delegate computes from ListItemStyleOption (x - columnX, y - row top). Hover is reported on every mouse move; (row=-1, column=-1) means the pointer left the rows area. |
 | `onCellHovered` | `std::function<void(int row, int column, const Point2Di& posInCell)> onCellHovered` | _Cell hovered_ |
 | `onCellDoubleClicked` | `std::function<void(int row, int column, const Point2Di& posInCell)> onCellDoubleClicked` | A double-click on a cell, after onItemDoubleClicked: which column it hit, for an owner that edits the cell in place. |
+| `onCellPressed` | `std::function<bool(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellPressed` | A press in a cell that the owner keeps for itself - selecting the text in a row, say. Asked at a press of the left button, or of a finger, on a cell: true keeps it. The row is then not selected and onItemClicked / onCellClicked are not called; the list holds the mouse until the release, onCellDragged follows the … |
+| `onCellDragged` | `std::function<void(int row, int column, const Point2Di& posInCell)> onCellDragged` | _Cell dragged_ |
+| `onCellReleased` | `std::function<void(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellReleased` | _Cell released_ |
+| `claimsTouchDragInCell` | `std::function<bool(int row, int column, const Point2Di& posInCell)> claimsTouchDragInCell` | A finger's drag that starts on a cell: true keeps it for the owner (onCellDragged, when onCellPressed kept the press) instead of scrolling the rows - text being selected with a finger. |
 | `onHeaderClicked` | `std::function<void(int column)> onHeaderClicked` | A click (press and release in the same cell) on a column header, when the header is shown. Fires after a press that did not start a column resize. The usual handler re-sorts the model by `column`, toggling the direction when it is already the sort column, then calls SetSortIndicator so the header shows the new order. |
 | `onContextMenu` | `std::function<void(int row, const UCEvent& event)> onContextMenu` | A right-button press in the rows area. `row` is the row under the pointer, -1 for the empty space below the rows; a row under the pointer is selected first (alone), as every desktop does, so the handler's menu acts on what the user pointed at (unless SetSelectsOnContextMenu(false) says otherwise). The usual handler … |
 | `tooltipProvider` | `std::function<std::string(int row, int column)> tooltipProvider` | Optional tooltip source, consulted before the model's ToolTipRole. Called with the hovered cell; row == -1 means the pointer is over the header cell of `column`. Returning an empty string falls back to the model tooltip (ToolTipRole) or, for the header, to ListColumnDef::tooltip. |
@@ -88,6 +92,7 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `GetAccessibleRole` | `AccessibleRole GetAccessibleRole() const override` | A list; its rows are drawn, not elements, so a reader hears the list and its name (SetAccessibleName()), not each row yet. |
+| `HasOwnedPress` | `bool HasOwnedPress() const` | A press onCellPressed kept is going on: until its release, the pointer's moves are the owner's. |
 | `GetModel` | `IListModel* GetModel() const` |  |
 | `GetDelegate` | `IItemDelegate* GetDelegate() const` |  |
 | `GetSelection` | `IListSelection* GetSelection() const` |  |

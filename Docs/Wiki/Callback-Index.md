@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 876 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 880 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -36,6 +36,7 @@ Every callback of every element - 876 in all - A-Z by name. A callback is a publ
 | `canDropCard` | [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | `std::function<bool(int cardId, int toColumnId)> canDropCard` |
 | `cardImageProvider` | [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | `std::function<std::shared_ptr<UCPixmap>(const KanbanCard& card)> cardImageProvider` |
 | `chooseArchiveRunRoot` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<std::string(uint64_t bytesNeeded)> chooseArchiveRunRoot` |
+| `claimsTouchDragInCell` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<bool(int row, int column, const Point2Di& posInCell)> claimsTouchDragInCell` |
 | `commitLabelFormatter` | [`UltraCanvasGitGraph`](Elements/UltraCanvasGitGraph.md) | `std::function<std::string(const GitGraphCommit&)> commitLabelFormatter` |
 | `confirmDelete` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<bool(const std::vector<FilerEntry>&)> confirmDelete` |
 | `ConfirmDeletePaths` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `void ConfirmDeletePaths(std::vector<std::string> paths, std::function<void(bool changed)> onDone = nullptr, FilerDeleteMode preferred = FilerDeleteMode::MoveToTrash)` |
@@ -122,12 +123,15 @@ Every callback of every element - 876 in all - A-Z by name. A callback is a publ
 | `onCellContextMenu` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int, int, int, int)> onCellContextMenu` |
 | `onCellDoubleClick` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int, int)> onCellDoubleClick` |
 | `onCellDoubleClicked` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<void(int row, int column, const Point2Di& posInCell)> onCellDoubleClicked` |
+| `onCellDragged` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<void(int row, int column, const Point2Di& posInCell)> onCellDragged` |
 | `onCellEdited` | [`UltraCanvasMatrixDiagram`](Elements/UltraCanvasMatrixDiagram.md) | `std::function<void(const MatrixRef&, const std::string& levelId)> onCellEdited` |
 | `onCellFormatChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int, int)> onCellFormatChange` |
 | `onCellHover` | [`UltraCanvasCircularInfoGraphic`](Elements/UltraCanvasCircularInfoGraphic.md) | `std::function<void(size_t ringIndex, size_t cellIndex)> onCellHover` |
 | `onCellHover` | [`UltraCanvasMatrixDiagram`](Elements/UltraCanvasMatrixDiagram.md) | `std::function<void(const MatrixRef&)> onCellHover` |
 | `onCellHover` | [`UltraCanvasPerformanceMatrix`](Elements/UltraCanvasPerformanceMatrix.md) | `std::function<void(const PerformanceCellRef&)> onCellHover` |
 | `onCellHovered` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<void(int row, int column, const Point2Di& posInCell)> onCellHovered` |
+| `onCellPressed` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<bool(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellPressed` |
+| `onCellReleased` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<void(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellReleased` |
 | `onChange` | [`UltraCanvasSlideEdit`](Elements/UltraCanvasSlideEdit.md) | `std::function<void()> onChange` |
 | `onChangeRequested` | [`UltraCanvasVideoTimeline`](Elements/UltraCanvasVideoTimeline.md) | `std::function<bool(const TimelineChange&)> onChangeRequested` |
 | `onChapterChanged` | [`UltraCanvasEBookViewer`](Elements/UltraCanvasEBookViewer.md) | `std::function<void(int chapterIndex, const std::string& title)> onChapterChanged` |
