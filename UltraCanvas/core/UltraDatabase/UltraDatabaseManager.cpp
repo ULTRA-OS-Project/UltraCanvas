@@ -2,6 +2,7 @@
 // The UltraDatabase manager: driver registry, named-connection registry with
 // lazy opening, and the public UltraDb_* entrypoints for queries, prepared
 // statements, transactions and migrations.
+// Version: 0.8.2 - ultradb_internal::IsDocumentStore, for the relay's server
 // Version: 0.8.1 - NextHandle: the asynchronous queries number their handles with the rest
 // Version: 0.8.0 - UltraDb_DocInsertBatch, and IUltraDbDocumentStore::InsertBatch's default
 // Version: 0.7.0 - the SQL Server and MongoDB drivers; the document calls (UltraDatabaseDocument.h);
@@ -1140,6 +1141,16 @@ IUltraDbDocumentStore* DocStore(const std::string& connection, Session& session,
                                    session->DriverName());
     return store;
 }
+
+} // namespace
+
+bool ultradb_internal::IsDocumentStore(const std::string& connection) {
+    UltraDbResult err;
+    Session session = Resolve(connection, err);
+    return session && session->Documents() != nullptr;
+}
+
+namespace {
 
 // Each of `parts` bound in turn from `params`, which must all be used.
 UltraDbResult BindParts(std::initializer_list<std::pair<const std::string*, std::string*>> parts,
