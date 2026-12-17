@@ -10,6 +10,7 @@
 // lower case, without a folder, ".desktop" or ".exe".
 // No window system here, so the test (Tests/UltraDesktopAppCategoriesTest)
 // runs it without a desktop.
+// Version: 0.2.0 - NoticeIsProgramNumber by the notice's kind, not by a list of names
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -33,10 +34,11 @@ std::string BareProgramName(const std::string& raw, bool isPath);
 std::vector<std::string> ProgramNames(const UltraCanvas::DesktopWindowInfo* window,
                                       const UltraCanvas::UCDesktopEntry* entry);
 
-// Whether a desktop notice is a program's own number. UltraNotifications'
-// is not: it counts the notifications of other programs, which show their
-// own numbers on their buttons, and the info panel's bell shows it.
-bool NoticeIsProgramNumber(const std::string& application);
+// Whether a desktop notice is a program's own number: what its publisher
+// says (DesktopNotice::kind). A total of other programs' counts -
+// UltraNotifications' unread notifications - is not: those programs show
+// their own numbers on their buttons, and the info panel's bell shows it.
+bool NoticeIsProgramNumber(const UltraCanvas::DesktopNotice& notice);
 
 // The notices that are programs' numbers, above 0, by the bare name they
 // were published under.

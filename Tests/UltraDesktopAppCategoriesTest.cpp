@@ -15,7 +15,7 @@
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
 // Version: 1.7.0 - the info bar's Chat item; a program's number on its taskbar button
-//                  (UltraDesktopProgramNumbers: names, notices, both sources)
+//                  (UltraDesktopProgramNumbers: names, notices by their kind, both sources)
 // Version: 1.6.0 - the organiser's tools ordered by use: toolOrder, toolUses, NoteToolUsed, OrderTools
 // Version: 1.5.1 - the Apps window's default display is the cards
 // Version: 1.5.0 - dimming and suspending on idle: the three times and IdleWatch
@@ -1037,14 +1037,17 @@ void TestProgramNumbers() {
     // The desktop notices: the programs' own counts, not the bell's.
     DesktopNotice chatNotice{"ChatCube", 4, "", 1700000000};
     DesktopNotice mailNotice{"UltraMail", 12, "12 unread", 1700000000};
-    DesktopNotice bell{"UltraNotifications", 9, "9 unread notifications", 1700000000};
+    DesktopNotice bell{"UltraNotifications", 9, "9 unread notifications", 1700000000,
+                       DesktopNoticeKind::TotalOfOthers};
+    DesktopNotice otherTotal{"SomeHub", 5, "", 1700000000, DesktopNoticeKind::TotalOfOthers};
     DesktopNotice zero{"UltraClipboard", 0, "", 1700000000};
     DesktopNotice never{"Other", 3, "", 0};
-    const std::map<std::string, int> notices = ProgramNotices({chatNotice, mailNotice, bell, zero, never});
+    const std::map<std::string, int> notices =
+            ProgramNotices({chatNotice, mailNotice, bell, otherTotal, zero, never});
     Check(notices == std::map<std::string, int>({{"chatcube", 4}, {"ultramail", 12}}),
-          "ChatCube's and UltraMail's notices are their numbers; UltraNotifications', a 0 and an unpublished one are not");
-    Check(!NoticeIsProgramNumber("UltraNotifications") && NoticeIsProgramNumber("ChatCube"),
-          "UltraNotifications' count stays on the bell");
+          "ChatCube's and UltraMail's notices are their numbers; a total of others', a 0 and an unpublished one are not");
+    Check(!NoticeIsProgramNumber(bell) && !NoticeIsProgramNumber(otherTotal) && NoticeIsProgramNumber(chatNotice),
+          "a notice that totals other programs' counts says so itself - any publisher, no list of names");
 
     const std::vector<std::string> chatNames = ProgramNames(&window, &entry);
     Check(ProgramNumber(chatNames, {}, 0, notices) == 4, "a running ChatCube's number from its notice");

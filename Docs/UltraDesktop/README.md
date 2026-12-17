@@ -940,10 +940,12 @@ on the info panel, and every one on the application's taskbar button (and
 on its pin, while it has no window) - matched by the name it published
 under against the window's class, the desktop entry's file name, its
 `StartupWMClass=` or its program, in any case and without `.exe`
-(`UltraDesktopProgramNumbers`). UltraNotifications' count is the one
-exception: it counts the notifications of other programs, which show their
-own numbers on their buttons, so it stays on the bell and never shows on
-UltraNotifications' button.
+(`UltraDesktopProgramNumbers`). A notice published as a total of other
+programs' counts (`DesktopNoticeKind::TotalOfOthers`) never shows on its
+publisher's button: those programs show their own numbers on their own
+buttons. UltraNotifications publishes its count that way, so it stays on the
+bell and never shows on UltraNotifications' button; a program that adds up
+other programs' counts later only has to publish with the same kind.
 
 ## Platform
 

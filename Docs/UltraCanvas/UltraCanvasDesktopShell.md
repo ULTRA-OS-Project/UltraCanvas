@@ -408,9 +408,23 @@ mail icon. The transport is one small JSON file per application in
 `$XDG_CACHE_HOME`, else `~/.cache`), written atomically, so a publisher needs
 no link to the desktop and the desktop none to the publisher.
 
-`PublishNotice(app, count, text)`, `RemoveNotice(app)`, `ReadNotices()`,
+`PublishNotice(app, count, text, kind)`, `RemoveNotice(app)`, `ReadNotices()`,
 `ReadNotice(app)` (a `DesktopNotice { application, count, text,
-updatedUnixSeconds }`; `updatedUnixSeconds` 0 means nobody published).
+updatedUnixSeconds, kind }`; `updatedUnixSeconds` 0 means nobody published).
+
+`kind` says what the count is. `DesktopNoticeKind::OwnCount`, the default, is
+the publisher's own number: its unread mail or messages, which the desktop
+also puts on the publisher's taskbar button. `DesktopNoticeKind::TotalOfOthers`
+is a total of other programs' counts, such as UltraNotifications' unread
+notifications from every program; the desktop shows it where it has a place
+for it (the bell) but never on the publisher's button, because each of those
+programs already shows its own number. A file written before the kind
+existed reads as `OwnCount`.
+
+```cpp
+UltraCanvasDesktopShell::PublishNotice("UltraMail", 14, "14 unread, 3 today");
+UltraCanvasDesktopShell::PublishNotice("UltraNotifications", 9, "", DesktopNoticeKind::TotalOfOthers);
+```
 
 ### The monitor
 

@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopProgramNumbers.cpp
 // A program's number on its taskbar button. See the header.
+// Version: 0.2.0 - NoticeIsProgramNumber by the notice's kind
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDesktopProgramNumbers.h"
@@ -42,15 +43,15 @@ std::vector<std::string> ProgramNames(const DesktopWindowInfo* window, const UCD
     return names;
 }
 
-bool NoticeIsProgramNumber(const std::string& application) {
-    return BareProgramName(application, false) != "ultranotifications";
+bool NoticeIsProgramNumber(const DesktopNotice& notice) {
+    return notice.kind == DesktopNoticeKind::OwnCount;
 }
 
 std::map<std::string, int> ProgramNotices(const std::vector<DesktopNotice>& notices) {
     std::map<std::string, int> numbers;
     for (const DesktopNotice& notice : notices) {
         if (notice.updatedUnixSeconds <= 0 || notice.count <= 0) continue;
-        if (!NoticeIsProgramNumber(notice.application)) continue;
+        if (!NoticeIsProgramNumber(notice)) continue;
         const std::string name = BareProgramName(notice.application, false);
         if (!name.empty()) numbers[name] = notice.count;
     }

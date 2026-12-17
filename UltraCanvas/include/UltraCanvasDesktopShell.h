@@ -45,6 +45,8 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.25.0 - DesktopNoticeKind: a notice says whether its count is the publisher's own or a
+//                  total of other programs' (UltraNotifications'), which no taskbar button shows
 // Version: 1.24.0 - UltraCanvasLauncherCounts: the numbers other programs put on their icons
 //                  (com.canonical.Unity.LauncherEntry on Linux), for a taskbar to show
 // Version: 1.23.0 - CanReplaceSystemDesktop(Instead) is false on a Windows without a host for
@@ -323,11 +325,21 @@ namespace UltraCanvas {
         std::string name;
     };
 
+    // What a notice's count is. A program's own (UltraMail's unread mail,
+    // ChatCube's unread messages) belongs on its taskbar button; a total of
+    // other programs' counts (UltraNotifications' unread notifications) does
+    // not - those programs show their own - only on an icon of its own.
+    enum class DesktopNoticeKind {
+        OwnCount,
+        TotalOfOthers
+    };
+
     struct DesktopNotice {
         std::string application;        // the publisher's name, as it was given
         int         count = 0;
         std::string text;               // optional: "14 unread, 3 today"
         int64_t     updatedUnixSeconds = 0;
+        DesktopNoticeKind kind = DesktopNoticeKind::OwnCount;   // a notice without one is OwnCount
     };
 
     class UltraCanvasDesktopShell {
@@ -674,9 +686,12 @@ namespace UltraCanvas {
         // Publish `count` (and an optional line of text) under `application`.
         // Zero keeps the notice with a zero count, so a desktop can tell "no
         // mail" from "no mail client"; RemoveNotice withdraws it. Safe from
-        // any thread; the file is replaced atomically.
+        // any thread; the file is replaced atomically. `kind` says whether
+        // the count is the publisher's own or a total of other programs'
+        // (DesktopNoticeKind).
         static bool PublishNotice(const std::string& application, int count,
-                                  const std::string& text = "");
+                                  const std::string& text = "",
+                                  DesktopNoticeKind kind = DesktopNoticeKind::OwnCount);
         static bool RemoveNotice(const std::string& application);
         static std::vector<DesktopNotice> ReadNotices();
         static DesktopNotice ReadNotice(const std::string& application);
