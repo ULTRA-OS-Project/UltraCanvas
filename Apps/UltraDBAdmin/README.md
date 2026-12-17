@@ -131,7 +131,7 @@ relay offers the connections configured on its side, by name, to the users
 its tokens name, and the browser reaches only those.
 
 ```
-browser ── UltraDBAdmin.wasm ──WebSocket──► TLS proxy ──► ultradbadmin-relay ──► PostgreSQL / MySQL / SQLite
+browser ── UltraDBAdmin.wasm ──WebSocket──► TLS proxy ──► ultradbadmin-relay ──► PostgreSQL / MySQL / SQLite / MongoDB
 ```
 
 In the app a relay connection is a connection like the others - every tab
@@ -145,6 +145,12 @@ reloaded asks for it again - and a connection the relay offers *read* only
 is read only in the app, and in the database. The desktop app reaches a
 relay too, through UltraNet's WebSocket (a libcurl built with WebSocket
 support, 7.86 or later).
+
+A MongoDB connection the relay offers opens in the **Documents** tab, as a
+MongoDB connection on the desktop does - pages, the count, a filter and a
+sort, editing, deleting, export and import - with one difference: the tree
+shows the one database the relay's connection names, as the relay offers
+that database and not the server's others.
 
 The browser build opens its relay at start-up - `?relay=wss://...` in the
 page's address, else `wss://` the page's own host `/relay` - and has no
@@ -198,9 +204,29 @@ request may run: a query, a script or a cursor's page still running after
 `statement_timeout` seconds (300 unless set) is stopped on the database and
 answered *stopped after 300 s*; the audit log has a
 line per statement - time, user, address, connection, whether it worked,
-the SQL, with the visitor's address (the last one the proxy in front puts
+the SQL (a MongoDB call as the mongo shell writes it, with its values), with
+the visitor's address (the last one the proxy in front puts
 in `X-Forwarded-For`). The relay runs where it reaches its databases: it
 opens no SSH tunnel, and an `ssh_` option is refused.
+
+A MongoDB connection - MongoDB Atlas too - is a section like the others,
+with the MongoDB driver's own settings:
+
+```ini
+[connection atlas]
+driver = mongodb
+host = cluster0.abcde.mongodb.net
+srv = true                            ; a mongodb+srv:// address, as Atlas gives
+database = sample_mflix               ; the one database the relay offers
+user = relay
+password_secret = atlas               ; --set-secret atlas
+; also auth_source, auth_mechanism, replica_set, direct_connection,
+; tls_ca_file, app_name, connect_timeout - refused on any other driver
+```
+
+The relay is built with the MongoDB driver when libmongoc is found
+(`libmongoc-dev`); `--check` lists the connection either way, and opening
+it says so when the driver is not there.
 
 ### Signing in with an account
 
