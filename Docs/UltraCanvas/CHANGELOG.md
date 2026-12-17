@@ -1,3 +1,101 @@
+#### 2026-12-17 *0.9.720*
+- **Windows opened over a browser page now fit it and can be closed.** In
+  the WebAssembly build, the first Standard window is the page's own, and
+  the demo, UltraPaint and ArtCreator maximize it to fill the browser
+  window. A window opened over it, such as the demo's documentation or
+  source view, used to open at the page's top-left corner at its full
+  desktop size. It had no title bar, so on a smaller browser window it was
+  cut off and could be neither moved nor closed. It also renamed the page.
+  Such a window now gets the title bar a dialog has, with a close button.
+  The close button asks the window to close as a window manager's does. A
+  double click on the bar maximizes or restores the window. A window too
+  large for the browser window is made to fit it, one given no position
+  is centred, and a click brings it to the front. Its title stays on its
+  own bar.
+- **A test checks that the demo fills the browser window.** The WebAssembly
+  workflow runs `OS/WASM/demo/fullwindow.mjs` on the demo page. It checks
+  that the demo covers the page, covers it again after the browser window
+  shrinks, and that the documentation window fits and closes.
+
+#### 2026-12-17 *0.9.719*
+- **Icons drawn without librsvg lost their lines.** The Vector plugin's SVG
+  reader, which draws every SVG in the browser build and wherever libvips has
+  no SVG loader, ignored paint set on the `<svg>` element itself
+  (`fill="none" stroke="#2b2b2b" stroke-width="2"`, the way icons are
+  written). Their shapes were filled black instead of stroked. A line made
+  of one straight segment has nothing to fill, so it vanished. That emptied
+  UltraPaint's Line, Arrow and Magic Wand tools and the Move tool's cross,
+  and turned its Polyline icon into black triangles. The `<svg>` element's
+  paint now reaches every shape and every layer below it. Each stroke
+  property is also inherited on its own: a shape that sets only
+  `stroke-width` keeps the stroke it inherits, and one that sets only
+  `stroke` keeps the inherited width and caps. 827 of the 1,079 SVG icons in
+  `media/icons` now draw like librsvg draws them, and none draws worse.
+- **A maximized browser window now follows the browser window.** In the
+  WebAssembly build, `Maximize()` sized a window to the browser viewport
+  once. Resizing or zooming the browser window then left it at the old
+  size, or cut it off. The browser window's `resize` now reaches every
+  window. A maximized one fills the viewport again, and each one picks up a
+  changed pixel ratio, as a desktop window does when it moves to a screen
+  with another scale. While a window is maximized, the page shows no
+  scrollbars.
+- **A window opened from another now opens on that window's monitor.**
+  A window made with no position opened where the platform puts one: the
+  primary monitor on Windows (`CW_USEDEFAULT`) and the main screen on macOS,
+  wherever the window it came from was. The MediaViewer's Curves window
+  opened on the primary monitor while the viewer was on the second.
+  - `UltraCanvasWindowBase::Create()` centres a `Standard` or `Dialog`
+    window that has a `parentWindow` and no `x` / `y` on that parent,
+    clamped to the parent's monitor. A parent alone had placed nothing on
+    Windows and macOS. This fixes every such window at once: the settings
+    window kit's dialogs (`UltraCanvasSettingsWindow`, behind the settings
+    of UltraFiler, UltraSnip, UltraOffice, UOS-Settings and more), the
+    command and localisation editors' windows, UltraFiler's folder export
+    and properties windows, UltraMail's and UltraAI's settings, ChatCube's
+    settings and location windows, UltraDesktop's application properties,
+    and the demo's changelog and info windows.
+  - `FindActiveWindow(exclude)` (the focused window, else the first visible
+    ordinary one) and `CenterOnActiveWindow()`, for an independent window
+    opened from another when the code does not hold the origin. `ShowModal`
+    finds the window it opens over with the same lookup.
+  - The MediaViewer's Curves window has the viewer's window as its parent
+    and is centred on it, so it is also kept above the viewer, a full-screen
+    viewer included.
+  - DemoApp: the source, documentation and generated-code windows and the
+    album's video, audio and media windows open over the demo's window.
+  - `WindowPlacementTest` (Xvfb) holds the placement.
+  - AGENTS.md, *Core conventions*: "Windows open over the window they come
+    from" - the rule, with the calls for a dialog, an independent window
+    and a window with a place of its own.
+
+#### 2026-12-17 *0.9.718*
+- **`VectorHistory::LastChange`: what the change `onChanged` reports was** -
+  `Edit`, `Undo`, `Redo`, `Cancel` or `Clear`. A cancelled edit (a press that
+  moved nothing, a drag given up) puts the document back as it was; it still
+  fires `onChanged`, as the content was replaced, and a host keeping an
+  "unsaved changes" flag now leaves it alone for a `Cancel`. Checked in
+  `VectorEditTest`; documented in `UltraCanvasVectorCanvas.md`, *History*.
+- **A drawing with pages: XAR, PDF and word-processing documents open and
+  save every page.** `UltraCanvasFileLoader::LoadVectorPages` gives every page
+  of a file as its own `VectorDocument` - a XAR spread each, a PDF page each
+  (MuPDF builds), and a DOCX, ODT or DOC laid out as it prints with each
+  printed page read back as a drawing - and `SaveVectorPages` writes them all
+  to XAR (one spread a page, each with its own size) or PDF (one page a page,
+  fonts and pictures shared). A format without pages takes a single page;
+  more is refused with a reason. `GetVectorPagesLoadExtensions`,
+  `CanLoadVectorPages`, `GetVectorPagesSaveExtensions` and
+  `CanSaveVectorPages` say what this build offers. Underneath,
+  `IVectorFormatConverter` gains `ImportPages` / `ExportPages` (a converter
+  without pages reads one and writes the first), `ImportPDFAsVectorPages` reads
+  every page of a PDF, and the vector preview seam carries the page calls.
+  Checked by the new `VectorPagesTest`.
+- **XAR: text cut into lines keeps its line breaks and its line spacing.** The
+  writer put every line of a text in one Xara line, so a reopened text ran
+  together; it now writes a text line per line (empty ones too) and Xara's
+  line-info record with each line's baseline step, plus the story's line
+  spacing ratio, so ArtCreator's 1.2 (or any spacing set) comes back exactly
+  in place of the reader's 1.15.
+
 #### 2026-12-17 *0.9.717*
 - **UltraDatabase: a document store through the relay.** A relay
   connection (`UltraDatabaseRelay.h`) on MongoDB now answers the document

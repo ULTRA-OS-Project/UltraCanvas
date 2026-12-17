@@ -2,6 +2,7 @@
 // Demonstration of UltraCanvasAlbum: layout designs, image-fit modes, action-icon
 // display options and visitor / user-edit / admin modes for a mixed photo / video
 // / music album.
+// Version: 2.19.1 - the video, audio and media windows open over the demo's window, on its monitor
 // Version: 2.19.0 - the shared page look (UltraCanvasDemoPageKit): the album and
 //                  its status in a card that fills the area, the options in a card
 //                  below; option rows wrap, labels and buttons grow with their text
@@ -252,6 +253,7 @@ namespace UltraCanvas {
                 cfg.resizable = true;
                 window = CreateWindow(cfg);
                 if (!window) return;
+                window->CenterOnActiveWindow();   // over the demo's window, on its monitor
                 window->SetBackgroundColor(Color(0, 0, 0, 255));
                 window->layout.SetFlexColumn()
                               .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -341,6 +343,7 @@ namespace UltraCanvas {
                 cfg.resizable = true;
                 window = CreateWindow(cfg);
                 if (!window) return;
+                window->CenterOnActiveWindow();   // over the demo's window, on its monitor
                 window->SetBackgroundColor(DemoKit::Themed(Color(245, 245, 247, 255)));
                 window->layout.SetFlexColumn().SetFlexGap(8)
                               .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -418,6 +421,7 @@ namespace UltraCanvas {
                 cfg.resizable = true;
                 window = CreateWindow(cfg);
                 if (!window) return;
+                window->CenterOnActiveWindow();   // over the demo's window, on its monitor
                 window->SetBackgroundColor(Color(24, 24, 28, 255));
                 window->layout.SetFlexColumn()
                               .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);

@@ -7,6 +7,7 @@
 //                  info panel's Chat item, ChatCube's unread count
 // Version: 0.18.0 - a running button shows the number its program puts on its icon (ChatCube's unread
 //                  messages; the Unity launcher API on Linux) in red; the count of windows in grey
+// Version: 0.17.2 - the Task Manager and Applications open on the desktop's monitor
 // Version: 0.17.1 - the settings button's menu: where Windows cannot run a desktop instead of
 //                  Explorer (Windows 10), "Use instead of Explorer..." says why
 // Version: 0.17.0 - the organiser's tools ordered by how often they are used (NoteToolUsed,
@@ -3059,7 +3060,7 @@ void UltraDesktopWindow::OpenAppStarter() {
         SaveSettings();
     };
     appStarter_ = std::make_shared<UltraDesktopAppStarter>(std::move(hooks));
-    appStarter_->Open();
+    appStarter_->Open(window_.get());
 }
 
 void UltraDesktopWindow::NoteAppStarted(const UCDesktopEntry& entry) {
@@ -3073,7 +3074,7 @@ void UltraDesktopWindow::OpenTasks() {
         return;
     }
     tasks_ = std::make_shared<UltraDesktopTasksWindow>();
-    tasks_->Open();
+    tasks_->Open(window_.get());
 }
 
 void UltraDesktopWindow::OpenRamDisc() {

@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopTasksWindow.cpp
 // The Task Manager window. See the header.
+// Version: 0.4.1 - Open(over): the Task Manager opens on the desktop's monitor
 // Version: 0.4.0 - the colours from the theme in force (the header, the rows, the
 //                  badges, the state), again when it changes while the window is open
 // Version: 0.3.0 - the display each window is on (the virtual desktop only
@@ -104,7 +105,7 @@ UltraDesktopTasksWindow::~UltraDesktopTasksWindow() {
     }
 }
 
-void UltraDesktopTasksWindow::Open() {
+void UltraDesktopTasksWindow::Open(UltraCanvasWindowBase* over) {
     WindowConfig config;
     config.title = Tr("Task Manager");
     config.width = kWindowWidth;
@@ -113,6 +114,9 @@ void UltraDesktopTasksWindow::Open() {
     config.minHeight = 360;
     window_ = CreateWindow(config);
     if (!window_) return;
+    // On the desktop's monitor, not where the platform puts a new window
+    if (over) window_->CenterOnParent(over);
+    else window_->CenterOnActiveWindow();
     open_ = true;
     window_->onWindowClosed = [this]() {
         open_ = false;

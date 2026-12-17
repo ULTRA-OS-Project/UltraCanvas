@@ -39,7 +39,8 @@ OS/WASM/
 │                                      # UltraPaint and ArtCreator on it
 │                                      # (Docs/UltraCanvas/UltraCanvasWasmRuntime.md)
 └── demo/                              # Browser validation apps: wasm-demo, ultraos-frontpage,
-                                       # wasm-filedialogs (Open and Save, filedialogs.mjs)
+                                       # wasm-filedialogs (Open and Save, filedialogs.mjs);
+                                       # fullwindow.mjs (the demo fills the browser window)
 ```
 
 Every `OS/<Platform>/` directory must define the per-platform symbols the core
@@ -54,14 +55,14 @@ application-facing view of the platform, is in
 |---|---|
 | Main loop | `app->Run()` works unchanged: `RunBeforeMainLoop()` calls `emscripten_set_main_loop(..., simulate_infinite_loop=1)`, which never returns; each animation frame runs one `RunOnce()` iteration. When `running` clears or the last window closes, the tick performs the same shutdown tail `Run()` would. Hidden tabs fall back to a 250 ms `setTimeout` cadence so timers keep firing. |
 | Window | One absolutely-positioned `<canvas>` per window (backing store in physical px, CSS box in logical px). `nativeSurface` is an offscreen cairo image surface, like the Windows backend. |
-| Window frame | A browser draws none, so a dialog (`WindowType::Dialog`) gets the backend's own: a 30 px title bar - an HTML element just above the canvas, with the window's title and an outline and shadow around both - that moves the dialog when dragged (kept where the bar stays reachable) and reports the new place as a `WindowMove`. The window's position stays its canvas's, the client area, as on the desktop backends; a dialog's title is its bar's, never the page's. Other windows (the page's own, popups, menus) stay frameless. |
+| Window frame | The first Standard window opened on the page is the page's own: frameless, its title is the page's, and an application maximizes it to fill the browser window. A browser draws no frames, so every later Standard window (a demo's documentation, a code view) and every dialog (`WindowType::Dialog`) gets the backend's own: a 30 px title bar - an HTML element just above the canvas, with the window's title, a close button (when `closable`) and an outline and shadow around both - that moves the window when dragged (kept where the bar stays reachable) and reports the new place as a `WindowMove`. The close button asks the window to close as a window manager's does (`WindowCloseRequest`, so `onWindowClosing` can still keep it open); a double click on the bar maximizes or restores the window, which keeps its bar at the top of the page while maximized. A framed Standard window larger than the browser window is made to fit it when it opens (not below its `minWidth` / `minHeight`), a framed window opened with no position is centred in it, and a click on one brings it to the front (the page's own window stays beneath them: with no taskbar to bring one back, a window behind it would be lost). The window's position stays its canvas's, the client area, as on the desktop backends; a framed window's title is its bar's, never the page's. Popups, menus and tooltips stay frameless. |
 | Presentation | `InvalidateWindowNative()` — the framework's post-composition hook — converts the surface pixels (BGRX) to RGBA and `putImageData()`s them onto the canvas (copying out of the shared wasm heap, which `ImageData` cannot view directly under `-pthread`). |
 | Input | Per-canvas Emscripten HTML5 callbacks convert DOM events to `UCEvent`s and `PushEvent()` them (mouse, wheel with notch normalisation, touch with synthesized left-button mouse events, focus). Keyboard is registered once on the browser window and routed to the focused window by `DispatchEvent()`. |
 | HiDPI | `deviceScale = devicePixelRatio`; DOM coordinates are CSS px = logical units, so events need no physical→logical conversion. |
 | Fonts | Pango + Fontconfig against the bundled Ubuntu/Ubuntu Mono TTFs, preloaded into the virtual FS at `/share/media/fonts` (see below). |
 | Clipboard | Text only. `SetClipboardText()` caches the text and calls `navigator.clipboard.writeText()`. Reading is asynchronous in the browser, so the application lets the Ctrl/Cmd+V keydown through to the browser, which answers with a `paste` event; the DOM listener hands the pasted text to the clipboard backend and *then* queues the Ctrl+V key event, so the text field's paste handler finds it in place. `GetClipboardText()` also starts a `readText()` refresh for menu-driven pastes. |
 | Dialogs | `alert()` / `confirm()` / `prompt()` for messages and text input; `SaveContent()` triggers a download; the synchronous file pickers report Cancel (imports go through `WASMBrowser::PickFilesAsync()`). |
-| Screen | The browser viewport (`window.innerWidth/Height`) in CSS px. `Maximize()` fills it; `SetFullscreen(true)` uses the Fullscreen API. |
+| Screen | The browser viewport (`window.innerWidth/Height`) in CSS px. `Maximize()` fills it, and a maximized window fills it again when the browser window is resized or zoomed (`FollowViewport`, from the window's `resize`; every window also takes a changed pixel ratio then); the page shows no scrollbars under it. UltraPaint and ArtCreator maximize their window in the browser. `SetFullscreen(true)` uses the Fullscreen API. |
 
 ## Building
 
@@ -282,6 +283,16 @@ SMOKE_CHANNEL=chrome node UltraCanvas/OS/WASM/demo/smoke.mjs build-wasm \
 
 `SMOKE_CHROME=<binary>` names a Chromium instead of a channel, and
 `SMOKE_OUT` the directory for the screenshots and logs.
+
+`demo/fullwindow.mjs` runs after it, on the same pages: the demo's window
+must cover the page with no scrollbars, cover it again once the browser
+window is made smaller, and the documentation window it opens must have a
+title bar, fit in the browser window, leave the page's title alone and
+close from its close button.
+
+```
+SMOKE_CHANNEL=chrome node UltraCanvas/OS/WASM/demo/fullwindow.mjs build-wasm
+```
 
 The same two sources build as desktop applications - configure the
 repository root with `-DBUILD_WASM_DEMOS=ON` and run `build/ultraos-frontpage`

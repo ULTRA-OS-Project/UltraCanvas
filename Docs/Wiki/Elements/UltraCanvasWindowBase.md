@@ -128,6 +128,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetState` | `WindowState GetState() const` |  |
 | `GetConfig` | `const WindowConfig& GetConfig() const` |  |
 | `IsNeedsResize` | `bool IsNeedsResize() const` |  |
+| `FindActiveWindow` | `static UltraCanvasWindowBase* FindActiveWindow(const UltraCanvasWindowBase* exclude = nullptr)` | The window the person is working in: the application's focused window, else its first visible window that is not a dialog, tooltip or popup - never `exclude`. Null when there is none. |
 | `GetElementTypeName` | `std::string GetElementTypeName(UltraCanvasUIElement* element)` |  |
 
 ## Other methods
@@ -176,8 +177,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `RequestCaretComposition` | `void RequestCaretComposition()` |  |
 | `UpdateAndRender` | `void UpdateAndRender()` |  |
 | `RenderBeforeShow` | `void RenderBeforeShow()` | Lays out and draws the window's first frame into its surface while it is still hidden, so a backend's Show() puts the window on screen with its content - not a surface nothing was drawn into yet (black on Windows) that the event loop's first frame replaces later. |
-| `CenterOnScreen` | `void CenterOnScreen()` |  |
+| `CenterOnScreen` | `void CenterOnScreen()` | Placing a window. A window that is not the application's first window opens where it was asked for - over the window it came from, on that window's monitor - never where the platform puts an unplaced window (the primary monitor on Windows and macOS). Call these after Create() and before Show(). Create() itself centres … |
 | `CenterOnParent` | `void CenterOnParent(UltraCanvasWindowBase* parent)` |  |
+| `CenterOnActiveWindow` | `void CenterOnActiveWindow()` | Centred over FindActiveWindow() (CenterOnParent), for a window opened from another whose origin the code does not hold. Sets no transient parent; leaves the position alone when there is no such window (the application's first window). |
 | `CenterOnScreenOfWindow` | `void CenterOnScreenOfWindow(UltraCanvasWindowBase* referenceWindow)` | Center this window on the screen/monitor that the given reference window currently resides on (not centered on the reference window itself). Falls back to CenterOnScreen() when referenceWindow is null. |
 | `Title` | `UltraCanvasWindowBase& Title(const std::string& title)` | Method chaining for fluent interface |
 | `Size` | `UltraCanvasWindowBase& Size(int w, int h)` |  |
