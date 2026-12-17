@@ -341,9 +341,9 @@ def render_pngs(magick: List[str], source: str,
     """Render `source` centred on transparent squares, one per output.
 
     Each output is (path, size, fill): `fill` is the share of the square the
-    icon may take. The icons are not all square (Demo.png is 847x917), so they
-    are fitted, not stretched. One ImageMagick run per icon, not per file:
-    process start-up is what costs on Windows.
+    icon may take. The icons are not all square (UltraCanvas.png is
+    887x1024), so they are fitted, not stretched. One ImageMagick run per
+    icon, not per file: process start-up is what costs on Windows.
     """
     cmd = magick + [source, "-strip", "-background", "none"]
     for path, size, fill in outputs:
