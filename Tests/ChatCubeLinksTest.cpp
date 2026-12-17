@@ -84,7 +84,7 @@ int main() {
 
     // WordAt: the word under a byte of the text, as text.
     auto word = [](const std::string& text, size_t at) {
-        const TextRange r = WordAt(text, at);
+        const WordSpan r = WordAt(text, at);
         return r.end > r.begin ? text.substr(r.begin, r.end - r.begin) : std::string();
     };
     auto expectWord = [&](const std::string& name, const std::string& text, size_t at, const std::string& expected) {

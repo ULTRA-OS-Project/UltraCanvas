@@ -114,7 +114,7 @@ bool IsWordChar(char32_t c) {
 
 }  // namespace
 
-TextRange WordAt(const std::string& text, size_t at) {
+WordSpan WordAt(const std::string& text, size_t at) {
     if (at >= text.size()) return {text.size(), text.size()};
     // To the first byte of the character `at` is in.
     while (at > 0 && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80) --at;

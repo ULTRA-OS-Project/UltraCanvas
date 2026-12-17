@@ -6889,7 +6889,7 @@ void ChatCubeWindow::SelectMessageWord(int row, const Point2Di& at) {
     if (!bubbles_->LinkAt(messages_.get(), row, at).empty()) return;
     const int index = bubbles_->CharIndexAt(messages_.get(), row, at);
     if (index < 0) return;
-    const TextRange word = WordAt(bubbles_->PaintedWords(messages_.get(), row), static_cast<size_t>(index));
+    const WordSpan word = WordAt(bubbles_->PaintedWords(messages_.get(), row), static_cast<size_t>(index));
     if (word.end <= word.begin) return;
     const UltraIMMessage message = rows[static_cast<size_t>(row)].message;
     if (pressByFinger_) StartSelectText(message, static_cast<int>(word.begin), static_cast<int>(word.end));

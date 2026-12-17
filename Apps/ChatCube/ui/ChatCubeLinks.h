@@ -1,7 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeLinks.h
 // The web addresses in a message's words: where each lies, and what opens it;
 // and the word a double-click selects.
-// Version: 1.1.0 - WordAt: the word a double-click on a message's words selects
+// Version: 1.1.0 - WordAt (WordSpan): the word a double-click on a message's words selects
 // Version: 1.0.0
 // Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
@@ -33,8 +33,9 @@ struct TextLink {
 // ever made: no file:, javascript: or other scheme.
 std::vector<TextLink> FindLinks(const std::string& text);
 
-// A part of a text: its bytes [begin, end).
-struct TextRange {
+// A part of a text: its bytes [begin, end). Not "TextRange": macOS's
+// AERegistry.h (reached through Cocoa) has a struct of that name.
+struct WordSpan {
     size_t begin = 0;
     size_t end = 0;
 };
@@ -46,4 +47,4 @@ struct TextRange {
 // "l’été"). On a punctuation mark or a symbol: that one character; on a
 // space, or past the end: nothing (begin == end). `at` inside a character's
 // UTF-8 bytes counts as that character.
-TextRange WordAt(const std::string& text, size_t at);
+WordSpan WordAt(const std::string& text, size_t at);
