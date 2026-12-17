@@ -1,5 +1,7 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
+// Version: 1.0.37 - the source and documentation windows open over the demo's window, on its
+//                   monitor
 // Version: 1.0.36 - Text Document Support: "Word Documents (.docx, .doc, .odt)" (was "ODT Documents"), and
 //                  "Presentations (.pptx, .ppt, .odp)" (UltraCanvasPresentationExamples.cpp)
 // Version: 1.0.35 - Ridgeline Chart, Spiral Chart and WYSIWYG Editor: status Fully Implemented
@@ -345,6 +347,7 @@ namespace UltraCanvas {
             debugOutput << "Failed to create source window" << std::endl;
             return;
         }
+        sourceWindow->CenterOnActiveWindow();   // over the demo's window, on its monitor
 
         // Create text area for source code with syntax highlighting
         auto textArea = std::make_shared<UltraCanvasTextArea>("SourceCode", 5, 5, 1190, 590);
@@ -390,6 +393,7 @@ namespace UltraCanvas {
             debugOutput << "Failed to create documentation window" << std::endl;
             return;
         }
+        docWindow->CenterOnActiveWindow();   // over the demo's window, on its monitor
         // Create text area for documentation
         auto markDownTextArea = std::make_shared<UltraCanvasTextArea>("Documentation");
         markDownTextArea->layout.display = CSSLayout::DisplayType::Block;

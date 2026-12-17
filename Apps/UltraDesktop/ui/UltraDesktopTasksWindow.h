@@ -4,6 +4,7 @@
 // are several), and Show, Close and Kill task - and the machine itself on a second tab as
 // the framework's UltraCanvasHardwareInfoPanel shows it (CPU load and
 // temperature, memory, storage, the network interfaces and the rest).
+// Version: 0.6.1 - Open(over): the Task Manager opens on the desktop's monitor
 // Version: 0.6.0 - the colours from the theme in force, again when it changes (ApplyLook)
 // Version: 0.5.0 - the desktop's own windows left out; Windows' display numbers
 // Version: 0.4.0 - the state as an icon and a word
@@ -26,6 +27,7 @@ namespace UltraCanvas {
     class UltraCanvasContainer;
     class UltraCanvasHardwareInfoPanel;
     class UltraCanvasLabel;
+    class UltraCanvasWindowBase;
 }
 
 namespace UltraDesktop {
@@ -35,7 +37,8 @@ public:
     UltraDesktopTasksWindow();
     ~UltraDesktopTasksWindow();
 
-    void Open();
+    // Over `over` (the desktop's window), on its monitor
+    void Open(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
     void Raise();
     bool IsOpen() const { return open_; }
     // A window of another program: not the desktop's own (its window, its

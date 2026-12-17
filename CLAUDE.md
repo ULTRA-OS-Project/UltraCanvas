@@ -30,6 +30,10 @@ Quick pointers:
   the base, rerun `extract_ui_strings.py` (it rebuilds the conflicted file),
   `git add` it (`scripts/merge_main.py` does all of that, and the translated
   catalogues with it)
+- A window that is not an application's first opens over the window it
+  comes from, on that window's monitor: a parent (`config.parentWindow` /
+  `SetTransientParent`) and `CenterOnParent`, or `CenterOnActiveWindow()` -
+  never the platform's default place - see *Core conventions* in `AGENTS.md`
 - File paths are UTF-8 in every application: convert with `PathToUtf8` /
   `PathFromUtf8` (`UltraCanvasPathUtf8.h`), never `p.string()` or
   `fs::path(str)` — see *Core conventions* in `AGENTS.md`

@@ -1381,6 +1381,31 @@ else()
     message(STATUS "  EmbeddedWindowFrameTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== WINDOW PLACEMENT TEST =====
+# A window opened from another opens over it, on its monitor: Create()
+# centres a window made with a parentWindow and no position on that parent,
+# a position given is kept, and CenterOnActiveWindow() centres over the
+# active window and leaves the first window alone. The MediaViewer's Curves
+# window opened on the primary monitor while the viewer was on the second.
+# Opens windows, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building WindowPlacementTest...")
+    add_executable(WindowPlacementTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/WindowPlacementTest.cpp
+    )
+    target_include_directories(WindowPlacementTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(WindowPlacementTest PRIVATE cxx_std_20)
+    target_link_libraries(WindowPlacementTest PRIVATE UltraCanvas)
+    set_target_properties(WindowPlacementTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME WindowPlacementTest COMMAND WindowPlacementTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: WindowPlacementTest")
+else()
+    message(STATUS "  WindowPlacementTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== SCREEN WINDOW STACK TEST =====
 # UltraCanvasScreenWindowStack (header-only): which of a phone's windows has
 # the screen and the input - the stack the Android and iOS backends keep.

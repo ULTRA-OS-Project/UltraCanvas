@@ -313,6 +313,40 @@ before adding cross-module code.
   the name stay. `PublicHeadersUnusedParamTest` (Tests/CMakeLists.txt)
   includes the framework's public headers with `-Werror=unused-parameter`,
   so a new one fails the build there.
+- **Windows open over the window they come from.** Every window except an
+  application's first opens on the monitor of the window it was opened
+  from - never where the platform puts a window with no position, which is
+  the primary monitor on Windows (`CW_USEDEFAULT`) and the main screen on
+  macOS, wherever the person is working. A parent alone does not place a
+  window on those platforms; a position does. After `Create()` (or
+  `CreateWindow(config)`) and before `Show()`:
+  - a dialog, tool window or panel that belongs to a window: give it that
+    window as its parent - `config.parentWindow` before `Create()`, or
+    `SetTransientParent(owner)` after it - and call
+    `CenterOnParent(owner)`. `Create()` centres a `Standard` or `Dialog`
+    window made with a `parentWindow` and no `config.x` / `config.y` on its
+    parent by itself; a parent set later with `SetTransientParent` places
+    nothing, so `CenterOnParent` follows it;
+  - an independent window opened from another (a second document window,
+    a compose window, a viewer, a log, the main window a start window hands
+    over to): `CenterOnParent(origin)` with no parent, or
+    `CenterOnActiveWindow()` where the code does not hold the origin - it
+    centres over the focused window, else the first visible one, and leaves
+    the application's first window alone;
+  - a window with a place of its own (a popup at its anchor, a panel at a
+    screen edge, a chooser on the pointer's monitor): `config.x` /
+    `config.y` or `SetWindowPosition`, worked out from that monitor
+    (`GetScreenBounds` of the window it belongs to,
+    `UltraCanvasDesktopShell::ListScreens`), never from the primary's.
+
+  `CenterOnScreen()` centres on the screen the window is on - for a new
+  window, wherever the platform put it - so it is no substitute;
+  `CenterOnScreenOfWindow(origin)` is. Messages and modal dialogs through
+  `UltraCanvasDialogManager` / `UltraCanvasModalDialog::ShowModal` take the
+  parent they are given, else `FindActiveWindow()`, and place themselves:
+  pass the parent where it is at hand. A real case: the MediaViewer's
+  Curves window was made with neither, and opened on the primary monitor
+  while the viewer was on the second.
 - **Third-party code** is vendored under `UltraCanvas/third_party/` and
   `3rdparty/` — do not modify it, and record licenses in
   `THIRD_PARTY_LICENSES.md`.
