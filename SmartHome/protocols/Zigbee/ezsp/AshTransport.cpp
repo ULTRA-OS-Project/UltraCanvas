@@ -8,6 +8,7 @@
 
 #ifndef _WIN32
 #include <fcntl.h>
+#include <sys/ioctl.h>
 #include <termios.h>
 #include <unistd.h>
 #include <sys/select.h>
@@ -30,6 +31,20 @@ speed_t BaudConstant(int baud) {
         case 230400: return B230400;
         default:     return B115200;   // what every EZSP NCP ships with
     }
+}
+
+// Gives the stick back. TIOCEXCL belongs to the tty, not to this descriptor:
+// while anything else still holds the tty open (another program, the tests'
+// fake stick) it outlives close(), and on Linux every later open() by a user
+// without CAP_SYS_ADMIN fails with EBUSY - this backend's own next start
+// included. So the exclusive mode is cleared before the descriptor goes.
+void CloseExclusive(int& fd) {
+    if (fd < 0) return;
+#ifdef TIOCNXCL
+    ioctl(fd, TIOCNXCL);
+#endif
+    ::close(fd);
+    fd = -1;
 }
 #endif
 
@@ -67,12 +82,17 @@ bool Transport::Open(const TransportConfig& cfg) {
         SetError("cannot open " + config.SerialPort + ": " + std::strerror(errno));
         return false;
     }
+    // Exclusive, so the Z-Wave backend (which probes the same USB serial
+    // devices) cannot open this stick while it carries ASH. Every close below
+    // goes through CloseExclusive, which clears it again.
+#ifdef TIOCEXCL
+    ioctl(fd, TIOCEXCL);
+#endif
 
     termios tty{};
     if (tcgetattr(fd, &tty) != 0) {
         SetError(std::string("tcgetattr: ") + std::strerror(errno));
-        ::close(fd);
-        fd = -1;
+        CloseExclusive(fd);
         return false;
     }
 
@@ -97,8 +117,7 @@ bool Transport::Open(const TransportConfig& cfg) {
 
     if (tcsetattr(fd, TCSANOW, &tty) != 0) {
         SetError(std::string("tcsetattr: ") + std::strerror(errno));
-        ::close(fd);
-        fd = -1;
+        CloseExclusive(fd);
         return false;
     }
     tcflush(fd, TCIOFLUSH);
@@ -146,7 +165,7 @@ void Transport::Close() {
     running = false;
     if (receiveThread.joinable()) receiveThread.join();
 #ifndef _WIN32
-    if (fd >= 0) { ::close(fd); fd = -1; }
+    CloseExclusive(fd);
 #endif
     open = false;
     ackCondition.notify_all();
@@ -170,7 +189,12 @@ bool Transport::WriteRaw(const std::vector<uint8_t>& bytes) {
 
 bool Transport::Send(const std::vector<uint8_t>& ezspFrame) {
     if (!open) { SetError("transport is not open"); return false; }
+    if (std::this_thread::get_id() == receiveThread.get_id()) {
+        SetError("Send called from the receive thread, which brings the acknowledgement");
+        return false;
+    }
 
+    std::lock_guard<std::mutex> oneAtATime(sendMutex);
     std::unique_lock<std::mutex> lock(mutex);
     const uint8_t frameNumber = nextFrameNumber;
 

@@ -1,7 +1,8 @@
 // driver/smarthome/devices/ISmartHomeDevice.h
 // Smart Home Device Interface - Abstract Base for All Smart Home Devices
+// Version: 1.1.0 - HasReading: whether a reading has been reported yet
 // Version: 1.0.0
-// Last Modified: 2025-12-08
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -100,6 +101,12 @@ public:
     // ===== STATE =====
     virtual SmartHomeDeviceState GetState() const = 0;
     virtual bool IsReachable() const = 0;
+    // Whether the device has reported this reading yet - by the names an
+    // automation condition uses: "temperature", "target", "humidity" (a
+    // thermostat or a climate sensor), "position", "tilt" (a blind), "value"
+    // (a sensor's reading). Until it has, the getter's 0 is no reading, and
+    // is shown as "-". A device that does not keep track answers true.
+    virtual bool HasReading(const std::string& attribute) const { (void)attribute; return true; }
     virtual uint64_t GetLastSeen() const = 0;
     virtual void UpdateLastSeen() = 0;
     

@@ -1,9 +1,13 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterControls.cpp
+// Version: 0.4.1 - the blind's Open and Close buttons are texts of their own (blind action), not the state "Open"
+// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr
 // Version: 0.3.0 - a dark look: the sliders and the sensor's reading keep their colours through a change of look
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterControls.h"
 #include "SmartHomeCenterStyle.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -46,7 +50,7 @@ void DeviceControls::Build(const DeviceView& v) {
         auto row = Row(Id("Row_" + key), 10);
         Fixed(row, -1, 32);
         row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto label = Text(Id("RowLabel_" + key), caption, 14, Palette::Ink, false, 22);
+        auto label = Text(Id("RowLabel_" + key), caption, Type::Body, Palette::Ink);
         Grow(label);
         label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
         row->AddChild(label);
@@ -54,7 +58,7 @@ void DeviceControls::Build(const DeviceView& v) {
         return row;
     };
     auto bigValue = [&](const std::string& text) {
-        value = Text(Id("Value"), text, 34, Palette::Ink, true, 46);
+        value = Text(Id("Value"), text, Type::Display, Palette::Ink, true);
         panel->AddChild(value);
     };
     auto slider = [&](const std::string& key, float min, float max) {
@@ -71,7 +75,7 @@ void DeviceControls::Build(const DeviceView& v) {
         return s;
     };
     auto power = [&]() {
-        auto row = controlRow("power", "Power");
+        auto row = controlRow("power", Tr("Power"));
         toggle = MakeSwitch(Id("Toggle"), v.on);
         toggle->onStateChanged = [this, id](CheckedState, CheckedState now) {
             if (!updating) SmartHomeAPI::Instance().SetSwitchState(id, now == CheckedState::Checked);
@@ -95,8 +99,8 @@ void DeviceControls::Build(const DeviceView& v) {
     };
 
     if (!v.online) {
-        panel->AddChild(Paragraph(Id("Offline"), "This device is not answering. Check its power, or that it is in range.",
-                                  13, Palette::Alarm, 2));
+        panel->AddChild(Paragraph(Id("Offline"), Tr("This device is not answering. Check its power, or that it is in range."),
+                                  Type::Body, Palette::Alarm));
         panel->InvalidateLayout();
         return;
     }
@@ -105,7 +109,7 @@ void DeviceControls::Build(const DeviceView& v) {
             power();
             const SmartHomeLightState light = api.GetLightState(id);
             if (light.Capabilities & static_cast<uint32_t>(SmartHomeLightCapability::Brightness)) {
-                controlRow("brightness", "Brightness");
+                controlRow("brightness", Tr("Brightness"));
                 level = slider("brightness", 1, 100);
                 level->onValueChanged = [this, id](float pct) {
                     if (updating) return;
@@ -116,7 +120,7 @@ void DeviceControls::Build(const DeviceView& v) {
                 };
             }
             if (light.Capabilities & static_cast<uint32_t>(SmartHomeLightCapability::ColorTemp)) {
-                controlRow("warmth", "Colour temperature");
+                controlRow("warmth", Tr("Colour temperature"));
                 warmth = slider("warmth", 2200, 6500);
                 warmth->SetTrackGradient({GradientStop(0.0, Color(255, 176, 80)),
                                           GradientStop(0.5, Color(255, 236, 210)),
@@ -138,15 +142,17 @@ void DeviceControls::Build(const DeviceView& v) {
             break;
         case DeviceKind::Thermostat: {
             const SmartHomeThermostatState t = api.GetThermostatState(id);
-            bigValue(FormatTemperature(t.CurrentTemperature));
-            pendingTarget = t.TargetTemperature;
-            auto row = controlRow("target", "Target");
+            bigValue(t.HasCurrentTemperature ? FormatTemperature(t.CurrentTemperature) : kNoValue);
+            // With no target reported, + and − step from a room's usual 20 °C.
+            pendingTarget = t.HasTargetTemperature ? t.TargetTemperature : 20.0f;
+            auto row = controlRow("target", TrC("thermostat", "Target"));
             auto minus = MakeButton(Id("Minus"), "−", ButtonKind::Secondary, 36);
             minus->SetPadding(0, 0);
             Fixed(minus, 40, 36);
-            target = Text(Id("Target"), FormatTemperature(t.TargetTemperature), 16, Palette::Ink, true, 24);
+            target = Text(Id("Target"), t.HasTargetTemperature ? FormatTemperature(t.TargetTemperature) : kNoValue,
+                          Type::Heading, Palette::Ink, true);
             target->SetAlignment(TextAlignment::Center);
-            Fixed(target, 86, 24);
+            Fixed(target, 86, -1);
             auto plus = MakeButton(Id("Plus"), "+", ButtonKind::Secondary, 36);
             plus->SetPadding(0, 0);
             Fixed(plus, 40, 36);
@@ -162,7 +168,9 @@ void DeviceControls::Build(const DeviceView& v) {
             row->AddChild(plus);
 
             mode = CreateSegmentedControl(Id("Mode"), 0, 0, 280, 34);
-            for (const char* m : {"Heat", "Auto", "Off"}) mode->AddSegment(m);
+            for (const std::string& m : {TrC("thermostat mode", "Heat"), TrC("thermostat mode", "Auto"),
+                                         TrC("thermostat mode", "Off")})
+                mode->AddSegment(m);
             Fixed(mode, -1, 34);
             mode->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
             mode->onSegmentSelected = [this, id](int index) {
@@ -175,7 +183,7 @@ void DeviceControls::Build(const DeviceView& v) {
         }
         case DeviceKind::Lock: {
             const bool locked = !v.active;
-            action = MakeButton(Id("Lock"), locked ? "Unlock" : "Lock", ButtonKind::Primary);
+            action = MakeButton(Id("Lock"), locked ? Tr("Unlock") : Tr("Lock"), ButtonKind::Primary);
             action->SetIcon(iconsDir + (locked ? "unlock.svg" : "lock.svg"));
             action->SetIconSize(18, 18);
             action->SetIconSpacing(8);
@@ -189,27 +197,27 @@ void DeviceControls::Build(const DeviceView& v) {
         }
         case DeviceKind::Blind:
             bigValue(v.value);
-            controlRow("position", "Position");
+            controlRow("position", TrC("blind", "Position"));
             level = slider("position", 0, 100);
             level->onValueChanged = [this, id](float pct) {
                 if (!updating) SmartHomeAPI::Instance().SetBlindPosition(id, static_cast<uint8_t>(std::lround(pct)));
             };
-            buttonPair("blind", "Open", [id]() { SmartHomeAPI::Instance().SetBlindPosition(id, 100); },
-                       "Close", [id]() { SmartHomeAPI::Instance().SetBlindPosition(id, 0); });
+            buttonPair("blind", TrC("blind action", "Open"), [id]() { SmartHomeAPI::Instance().SetBlindPosition(id, 100); },
+                       TrC("blind action", "Close"), [id]() { SmartHomeAPI::Instance().SetBlindPosition(id, 0); });
             break;
         case DeviceKind::ClimateSensor:
             bigValue(v.value);
             break;
         case DeviceKind::BinarySensor:
             bigValue(v.state);
-            value->SetFontSize(24);
+            FollowType(value, Type::Title);
             if (demoHome) {
-                buttonPair("sim", "Simulate event", [id]() { SmartHomeAPI::Instance().SendCommand({id, "simulateTrigger", {}}); },
-                           "Clear", [id]() { SmartHomeAPI::Instance().SendCommand({id, "simulateClear", {}}); });
+                buttonPair("sim", Tr("Simulate event"), [id]() { SmartHomeAPI::Instance().SendCommand({id, "simulateTrigger", {}}); },
+                           TrC("sensor", "Clear"), [id]() { SmartHomeAPI::Instance().SendCommand({id, "simulateClear", {}}); });
             }
             break;
         default:
-            panel->AddChild(Paragraph(Id("None"), "This kind of device has no controls here yet.", 13, Palette::Muted, 1));
+            panel->AddChild(Paragraph(Id("None"), Tr("This kind of device has no controls here yet."), Type::Body, Palette::Muted));
             break;
     }
     panel->InvalidateLayout();
@@ -230,14 +238,14 @@ bool DeviceControls::Update(const DeviceView& v) {
     if (v.kind == DeviceKind::Switch && value) value->SetText(FormatPower(v.power));
     if (v.kind == DeviceKind::Thermostat) {
         const SmartHomeThermostatState t = api.GetThermostatState(id);
-        if (value) value->SetText(FormatTemperature(t.CurrentTemperature));
-        if (target) target->SetText(FormatTemperature(t.TargetTemperature));
-        pendingTarget = t.TargetTemperature;
+        if (value) value->SetText(t.HasCurrentTemperature ? FormatTemperature(t.CurrentTemperature) : kNoValue);
+        if (target) target->SetText(t.HasTargetTemperature ? FormatTemperature(t.TargetTemperature) : kNoValue);
+        pendingTarget = t.HasTargetTemperature ? t.TargetTemperature : 20.0f;
         if (mode) mode->SetSelectedIndex(t.Mode == "auto" ? 1 : t.Mode == "off" ? 2 : 0);
     }
     if (v.kind == DeviceKind::Lock && action) {
         const bool locked = !v.active;
-        action->SetText(locked ? "Unlock" : "Lock");
+        action->SetText(locked ? Tr("Unlock") : Tr("Lock"));
         action->SetIcon(iconsDir + (locked ? "unlock.svg" : "lock.svg"));
     }
     if (v.kind == DeviceKind::Blind) {

@@ -1,5 +1,5 @@
 // core/SmartHomeAutomationEngine.cpp
-// Version: 0.1.0
+// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeAutomationEngine.h"
 
@@ -161,6 +161,18 @@ bool SmartHomeAutomationEngine::ComputeSunTimes(double latitude, double longitud
     return haveRise && haveSet;
 }
 
+double SmartHomeAutomationEngine::DistanceMeters(double latitude1, double longitude1,
+                                                 double latitude2, double longitude2) {
+    constexpr double kPi = 3.14159265358979323846;
+    constexpr double kEarthRadius = 6371008.8;   // metres, the mean radius
+    const auto rad = [&](double d) { return d * kPi / 180.0; };
+    const double dLat = rad(latitude2 - latitude1);
+    const double dLon = rad(longitude2 - longitude1);
+    const double h = std::sin(dLat / 2) * std::sin(dLat / 2) +
+                     std::cos(rad(latitude1)) * std::cos(rad(latitude2)) * std::sin(dLon / 2) * std::sin(dLon / 2);
+    return 2 * kEarthRadius * std::asin(std::min(1.0, std::sqrt(h)));
+}
+
 // ===== PARSING =====
 
 SmartHomeAutomationEngine::Trigger SmartHomeAutomationEngine::ParseTrigger(const SmartHomeAutomation& a) const {
@@ -194,8 +206,17 @@ SmartHomeAutomationEngine::Trigger SmartHomeAutomationEngine::ParseTrigger(const
     } else if (t.type == "sunrise" || t.type == "sunset") {
         t.offsetMinutes = static_cast<int>(o.Get("offsetMinutes").GetInteger(0));
         t.valid = true;
+    } else if (t.type == "location") {
+        // No event: arriving or leaving, either one.
+        const std::string event = Lower(Trim(o.Get("event").GetString()));
+        if (event.empty() || event == "arrive" || event == "leave") t.event = event;
+        else if (event == "firstarrive") t.event = "firstArrive";
+        else if (event == "lastleave") t.event = "lastLeave";
+        else return t;   // invalid
+        t.person = Trim(o.Get("person").GetString());
+        t.valid = true;
     } else {
-        t.valid = t.type == "manual" || t.type == "location";
+        t.valid = t.type == "manual";
     }
     for (const auto& day : o.Get("days").GetElements()) {
         const int d = static_cast<int>(day.GetInteger(-1));
@@ -237,6 +258,13 @@ bool SmartHomeAutomationEngine::ConditionHolds(const std::string& condition, int
         return false;
     }
 
+    // Presence. While the home knows nobody's, none of these holds.
+    if (lower == "someone home" || lower == "anyone home" || lower == "nobody home") {
+        const auto anyone = host.presence ? host.presence("") : std::nullopt;
+        if (!anyone) return false;
+        return lower == "nobody home" ? !*anyone : *anyone;
+    }
+
     // "<deviceId> <attribute> <op> <value...>"
     std::istringstream words(c);
     std::string deviceId, attribute, op;
@@ -245,8 +273,16 @@ bool SmartHomeAutomationEngine::ConditionHolds(const std::string& condition, int
     std::getline(words, value);
     value = Trim(value);
     if (op != "=" && op != "==" && op != "!=" && op != "<" && op != ">" && op != "<=" && op != ">=") {
-        understood = false;
-        return false;
+        // Not a device condition: "<person> is home" / "<person> is away".
+        const bool home = lower.size() > 8 && lower.compare(lower.size() - 8, 8, " is home") == 0;
+        const bool away = lower.size() > 8 && lower.compare(lower.size() - 8, 8, " is away") == 0;
+        const std::string person = (home || away) ? Trim(c.substr(0, c.size() - 8)) : std::string();
+        if (person.empty()) {
+            understood = false;
+            return false;
+        }
+        const auto atHome = host.presence ? host.presence(person) : std::nullopt;
+        return atHome && *atHome == home;
     }
     if (!host.readAttribute) return false;
     const auto actual = host.readAttribute(deviceId, attribute);
@@ -282,14 +318,7 @@ void SmartHomeAutomationEngine::Evaluate(const std::vector<SmartHomeAutomation>&
     const int today = DayKey(local);
     for (const SmartHomeAutomation& a : automations) {
         if (!a.Enabled) continue;
-        State& s = states[a.AutomationId];
-        // An edited trigger starts afresh.
-        const std::string seen = a.TriggerType + "\n" + a.TriggerConfig;
-        if (s.configSeen != seen) {
-            s = State();
-            s.configSeen = seen;
-            s.trigger = ParseTrigger(a);
-        }
+        State& s = StateOf(a);
         if (!s.trigger.valid) {
             if (!s.reportedProblem) {
                 s.reportedProblem = true;
@@ -345,13 +374,51 @@ void SmartHomeAutomationEngine::Evaluate(const std::vector<SmartHomeAutomation>&
             if (now < at || now >= at + kFireWindowSeconds) continue;
             s.lastFiredDay = today;
         } else {
-            continue;   // manual (RunAutomation) and location (not yet)
+            continue;   // manual (RunAutomation) and location (PresenceChanged)
         }
 
         std::string why;
         if (!ConditionsHold(a, now, &why)) continue;
         Run(a, now, reason);
     }
+}
+
+SmartHomeAutomationEngine::State& SmartHomeAutomationEngine::StateOf(const SmartHomeAutomation& a) {
+    State& s = states[a.AutomationId];
+    // An edited trigger starts afresh.
+    const std::string seen = a.TriggerType + "\n" + a.TriggerConfig;
+    if (s.configSeen != seen) {
+        s = State();
+        s.configSeen = seen;
+        s.trigger = ParseTrigger(a);
+    }
+    return s;
+}
+
+int SmartHomeAutomationEngine::PresenceChanged(const std::vector<SmartHomeAutomation>& automations,
+                                               const std::string& person, bool atHome,
+                                               int homeBefore, int homeAfter, int64_t now) {
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    const std::tm local = LocalTime(now);
+    const bool first = atHome && homeBefore == 0 && homeAfter > 0;
+    const bool last = !atHome && homeBefore > 0 && homeAfter == 0;
+    int ran = 0;
+    for (const SmartHomeAutomation& a : automations) {
+        if (!a.Enabled) continue;
+        const Trigger& t = StateOf(a).trigger;
+        if (!t.valid || t.type != "location") continue;
+        if (!t.days.empty() && std::find(t.days.begin(), t.days.end(), local.tm_wday) == t.days.end()) continue;
+        if (!t.person.empty() && Lower(t.person) != Lower(Trim(person))) continue;
+        const bool fires = t.event.empty() || (t.event == "arrive" && atHome) || (t.event == "leave" && !atHome) ||
+                           (t.event == "firstArrive" && first) || (t.event == "lastLeave" && last);
+        if (!fires) continue;
+        if (!ConditionsHold(a, now)) continue;
+        std::string reason = person + (atHome ? " came home" : " left");
+        if (first) reason += ", the first one home";
+        if (last) reason += ", the last one out";
+        if (Run(a, now, reason)) ++ran;
+    }
+    return ran;
 }
 
 bool SmartHomeAutomationEngine::Run(const SmartHomeAutomation& a, int64_t now, const std::string& reason) {

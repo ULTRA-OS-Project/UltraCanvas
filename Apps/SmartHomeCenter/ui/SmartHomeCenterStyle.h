@@ -5,6 +5,9 @@
 // for heat, green for an open lock or blind, blue for a sensor reporting,
 // red for an alarm - and the few building blocks every page is made of
 // (rows and columns that lay out by flex, cards, labels, buttons, tables).
+// Version: 0.4.0 - type sizes from the theme (Type: Small ... Display, the theme's text roles over its base
+//                  size and the desktop's text scale), not points of the design's own; labels as tall as
+//                  their text
 // Version: 0.3.0 - a dark look: each colour is a function (Palette::Surface(), Palette::Muted() ...) - the design's
 //                  constant under a light look, the theme's role under a dark one - a Tone gives its three
 //                  colours for the look in force, and every element styled here is styled again when the
@@ -141,10 +144,31 @@ Tone ToneOf(const DeviceView& v);
 // green for open, blue for a sensor reporting, red for an alarm.
 UltraCanvas::BadgeVariant StatusVariant(const DeviceView& v);
 
+// ===== TYPE =====
+// The sizes text takes, from the theme in force: its base size (the
+// desktop's interface font: 12 for the bundled Ubuntu, 13 for SF, 9 for
+// Segoe UI) by a text role's ratio by the desktop's text scale. Small and
+// Caption for notes, counts and section captions; Body for what is read;
+// Heading for a card's or a device's name; Title for a page's; Display for
+// the one big reading on a device's controls.
+enum class Type { Small, Caption, Body, Heading, Title, Display };
+float TypeSize(Type type, const UltraCanvas::UltraCanvasTheme& theme);
+inline float TypeSize(Type type) { return TypeSize(type, UltraCanvas::UltraCanvasTheme::Current()); }
+// The size on an element with SetFontSize (a label, a button, a checkbox),
+// now and again when the look changes - a theme of another size, or the
+// desktop's text scale.
+template <class E> void FollowType(const std::shared_ptr<E>& e, Type type) {
+    UltraCanvas::UltraCanvasThemeFollow::Style(e, "type", [type](E& el, const UltraCanvas::UltraCanvasTheme& theme) {
+        el.SetFontSize(TypeSize(type, theme));
+    });
+}
+
 // ===== TIME AND WORDS =====
 int64_t NowSeconds();
-std::string ClockText(int64_t seconds);          // "14:05:09", local
-std::string DateTimeText(int64_t seconds);       // "21 Oct 14:05", local
+std::string ClockText(int64_t seconds);          // "14:05:09", local, in the person's regional settings
+std::string ShortClockText(int64_t seconds);     // "14:05", "2:05 PM"
+std::string FileDateText(int64_t seconds);       // "2026-12-14", for a file name
+std::string DateTimeText(int64_t seconds);       // "14 Dec 2026, 14:05", local, the region's order and month names
 std::string AgoText(uint64_t lastSeenMs);        // "3 min ago"
 std::string SecurityText(UltraCanvas::SmartHome::SmartHomeSecurityLevel level);
 std::string RoomText(const std::string& room);   // the name, or "Not in a room"
@@ -169,13 +193,14 @@ void PaintDeviceBadge(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& 
                       const std::shared_ptr<UltraCanvas::UltraCanvasImageElement>& icon, const DeviceView& view);
 
 void Card(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& c, float padding = 16.0f);
-// `color` is one of the palette's functions, uncalled (Palette::Ink): the
-// label keeps it through a change of look.
-std::shared_ptr<UltraCanvas::UltraCanvasLabel> Text(const std::string& id, const std::string& text, float size,
-                                                    Look color, bool bold = false, float height = -1);
-// A label that wraps, `lines` lines high.
+// A one-line label as tall as its text. `color` is one of the palette's
+// functions, uncalled (Palette::Ink): the label keeps it, and its type
+// size, through a change of look. `text` is what a person reads - Tr()'s.
+std::shared_ptr<UltraCanvas::UltraCanvasLabel> Text(const std::string& id, const std::string& text, Type type,
+                                                    Look color, bool bold = false);
+// A label that wraps, as tall as its wrapped text.
 std::shared_ptr<UltraCanvas::UltraCanvasLabel> Paragraph(const std::string& id, const std::string& text,
-                                                         float size, Look color, int lines);
+                                                         Type type, Look color);
 // A section caption in small capitals: "CONTROLS".
 std::shared_ptr<UltraCanvas::UltraCanvasLabel> Caption(const std::string& id, const std::string& text);
 

@@ -369,8 +369,12 @@ void SmartHomeThermostatControl::Sync() {
     gauge->SetGaugeColor(!currentState.Running ? Color(0x90, 0xA4, 0xAE)
                          : currentState.Mode == "cool" ? kAccent : Color(0xFF, 0x70, 0x43));
 
-    std::string now = Fixed1(shown(currentState.CurrentTemperature)) + " " + unit + " now";
-    if (currentState.Humidity > 0.0f) now += "  ·  " + Fixed1(currentState.Humidity) + " % RH";
+    // A reading the thermostat has not reported is "—", not 0.0.
+    std::string now = currentState.HasCurrentTemperature
+                    ? Fixed1(shown(currentState.CurrentTemperature)) + " " + unit + " now"
+                    : std::string("\u2014 ") + unit + " now";
+    if (currentState.HasHumidity && currentState.Humidity > 0.0f)
+        now += "  ·  " + Fixed1(currentState.Humidity) + " % RH";
     nowLabel->SetText(now);
 
     target->SetRange(shown(tempMin), shown(tempMax));
@@ -648,12 +652,16 @@ SmartHomeBlindControl::~SmartHomeBlindControl() = default;
 
 void SmartHomeBlindControl::SetDevice(const std::string& id) {
     deviceId = id;
-    if (!id.empty()) currentPosition = std::min<uint8_t>(SMARTHOME_API.GetBlindPosition(id), 100);
+    if (!id.empty()) {
+        currentPosition = std::min<uint8_t>(SMARTHOME_API.GetBlindPosition(id), 100);
+        positionKnown = SMARTHOME_API.HasReading(id, "position");
+    }
     Sync();
 }
 
 void SmartHomeBlindControl::SetPosition(uint8_t pos) {
     currentPosition = std::min<uint8_t>(pos, 100);
+    positionKnown = true;
     Sync();
 }
 
@@ -677,6 +685,7 @@ void SmartHomeBlindControl::AddPreset(const std::string& name, uint8_t pos) {
 
 void SmartHomeBlindControl::MoveTo(uint8_t pos) {
     currentPosition = std::min<uint8_t>(pos, 100);
+    positionKnown = true;
     if (!deviceId.empty()) SMARTHOME_API.SetBlindPosition(deviceId, currentPosition);
     if (onPositionChange) onPositionChange(currentPosition);
     Sync();
@@ -685,7 +694,7 @@ void SmartHomeBlindControl::MoveTo(uint8_t pos) {
 void SmartHomeBlindControl::Sync() {
     syncing = true;
     preview->Set(currentPosition, currentTilt);
-    positionLabel->SetText(Percent(currentPosition));
+    positionLabel->SetText(positionKnown ? Percent(currentPosition) : std::string("\u2014"));
     if (!position->IsDragging()) position->SetValue(currentPosition);
     if (!tilt->IsDragging()) tilt->SetValue(currentTilt);
     syncing = false;
@@ -861,7 +870,8 @@ Color SmartHomeSensorDisplay::GetValueColor() const {
 }
 
 void SmartHomeSensorDisplay::Sync() {
-    const std::string value = FormatValue(currentReading.Value);
+    // A measurement the sensor has not reported is "—", not 0.0.
+    const std::string value = currentReading.HasValue ? FormatValue(currentReading.Value) : std::string("\u2014");
     const std::string unit = GetUnitString();
     const bool numeric = value != "Triggered" && value != "Clear";
     valueLabel->SetText(value + (showUnit && numeric && !unit.empty() ? " " + unit : ""));

@@ -1,0 +1,1 @@
+- **SmartHome: `SetHomeLocation` refuses NaN.** A latitude or longitude that is not a number passed the range check (NaN compares false with everything) and was kept as the home's place.
