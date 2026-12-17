@@ -2,6 +2,9 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.19.0 - a program's desktop notice counts as its number too (ChatCube, UltraMail: on every
+//                  system); a pinned button shows it while the program has no running button; the
+//                  info panel's Chat item, ChatCube's unread count
 // Version: 0.18.0 - a running button shows the number its program puts on its icon (ChatCube's unread
 //                  messages; the Unity launcher API on Linux) in red; the count of windows in grey
 // Version: 0.17.1 - the settings button's menu: where Windows cannot run a desktop instead of
@@ -178,6 +181,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <set>
+#include <cstring>
 #include <sstream>
 #include <type_traits>
 
@@ -225,7 +229,7 @@ constexpr int   kInfoIconCompact   = 18;
 // The services that fold first, least used first. Webcam and microphone
 // come late: their red dot says a device is on, and that must stay seen.
 const char* const kInfoFoldOrder[] = {"keyboard", "vpn", "usb", "upload", "tasks", "download", "lan",
-                                      "mail", "notifications", "battery", "bluetooth", "webcam", "mic", "speaker", "wifi"};
+                                      "mail", "chat", "notifications", "battery", "bluetooth", "webcam", "mic", "speaker", "wifi"};
 constexpr int   kClockHeight    = 68;   // the face (48) over the date line
 constexpr int   kClockFaceBox   = 66;   // the gauge's box: its face lands at the top, 48 px across
 constexpr int   kDigitalClockHeight = 30;   // the digital clock's time line
@@ -1336,6 +1340,9 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildPinnedGroup(bool ve
         button->SetTooltip(entry.name);
         button->onContextMenu = [this, launched](int x, int y) { ShowPinnedMenu(launched, x, y); };
     }
+    // Their badges come with the next look at the windows (UpdatePinnedBadges).
+    pinsBar_ = pinned;
+    pinBadges_.clear();
     return pinned;
 }
 
@@ -2501,6 +2508,11 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
         return AddBarButton(row ? infoRows_ : info_, id, tooltip, IconPath(icon), std::move(onClick));
     };
     add("mail", Tr("Email"), "mail.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraMail"); });
+    // Only where ChatCube is installed; a second start brings the running
+    // one forward (UltraCanvasSingleInstance).
+    if (!UltraCanvasDesktopShell::FindProgram("ChatCube").empty()) {
+        add("chat", Tr("Chat"), "chat.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("ChatCube"); });
+    }
     add("notifications", Tr("Notifications"), "notifications.svg",
         [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNotifications"); });
     if (infoRows_) {
@@ -3730,6 +3742,7 @@ void UltraDesktopWindow::OnTimer() {
     if (trayDirty_.exchange(false)) RefreshTray();
     if (countsDirty_.exchange(false)) {
         for (auto& [key, group] : runningGroups_) UpdateRunningBadge(group);
+        UpdatePinnedBadges();
     }
     FitRunningButtons();   // also after a resize, or the pins taking more room
     FitInfoPanel();
@@ -3966,6 +3979,8 @@ void UltraDesktopWindow::RefreshWindows() {
         }
         button->SetPressed(active);
     }
+    // A program that came or went changes which button carries its number.
+    UpdatePinnedBadges();
     PlaceDock();
     FitRunningButtons();
     running_->InvalidateLayout();
@@ -4494,6 +4509,17 @@ void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
 }
 
 void UltraDesktopWindow::ApplyNotices() {
+    // Every program's published count, for its taskbar buttons
+    // (ProgramNumber) - also with no info panel to show any on.
+    std::map<std::string, int> notices;
+    for (const DesktopNotice& notice : UltraCanvasDesktopShell::ReadNotices()) {
+        if (notice.updatedUnixSeconds > 0 && notice.count > 0) notices[LowerAscii(notice.application)] = notice.count;
+    }
+    if (notices != programNotices_) {
+        programNotices_ = std::move(notices);
+        for (auto& [key, group] : runningGroups_) UpdateRunningBadge(group);
+        UpdatePinnedBadges();
+    }
     if (!info_) return;
     const DesktopNotice mail = UltraCanvasDesktopShell::ReadNotice("UltraMail");
     if (mail.updatedUnixSeconds > 0 && mail.count > 0) {
@@ -4505,6 +4531,18 @@ void UltraDesktopWindow::ApplyNotices() {
         if (mail.updatedUnixSeconds == 0) button->SetTooltip(Tr("Email"));
         else if (!mail.text.empty()) button->SetTooltip(TrF("Email: {0}", mail.text));
         else button->SetTooltip(TrN("Email: {n} unread", "Email: {n} unread", static_cast<long long>(mail.count)));
+    }
+    // ChatCube publishes its unread messages while it runs (also when only
+    // its tray icon is left), and takes the count back when it closes.
+    const DesktopNotice chat = UltraCanvasDesktopShell::ReadNotice("ChatCube");
+    if (chat.updatedUnixSeconds > 0 && chat.count > 0) {
+        info_->SetItemBadgeCount("chat", chat.count, kMarkerCount);
+    } else {
+        info_->ClearItemBadge("chat");
+    }
+    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(info_->GetWidget("chat"))) {
+        button->SetTooltip(chat.updatedUnixSeconds > 0 && chat.count > 0 ? TrF("Chat - unread: {0}", chat.count)
+                                                                        : Tr("Chat"));
     }
     // UltraNotifications publishes its unread count while it runs (in the
     // background when "Start with the desktop" names it).
@@ -4918,7 +4956,7 @@ void UltraDesktopWindow::StartLauncherCounts() {
 
 void UltraDesktopWindow::UpdateRunningBadge(RunningGroup& group) {
     if (!running_) return;
-    const int fromProgram = launcherCounts_.IsRunning() ? launcherCounts_.CountFor(group.identity) : 0;
+    const int fromProgram = ProgramNumber(&group.identity, nullptr);
     const int windows = static_cast<int>(group.windows.size());
     const bool isProgram = fromProgram > 0;
     const int badge = isProgram ? fromProgram : (windows > 1 ? windows : 0);
@@ -4933,6 +4971,72 @@ void UltraDesktopWindow::UpdateRunningBadge(RunningGroup& group) {
     if (auto b = running_->SetItemBadgeCount(group.itemId, badge)) {
         b->SetVariant(isProgram ? BadgeVariant::Danger : BadgeVariant::Neutral);
     }
+}
+
+void UltraDesktopWindow::UpdatePinnedBadges() {
+    auto bar = pinsBar_.lock();
+    if (!bar) return;
+    // A pinned program that runs has its number on the running button.
+    std::set<std::string> running;
+    for (const auto& [key, group] : runningGroups_) {
+        if (const UCDesktopEntry* entry = UltraCanvasDesktopShell::MatchApplication(group.identity, Applications())) {
+            running.insert(PinKey(*entry));
+        }
+    }
+    for (const UCDesktopEntry& entry : pinnedEntries_) {
+        const std::string key = PinKey(entry);
+        const std::string itemId = "pin:" + key;
+        const int number = running.count(key) ? 0 : ProgramNumber(nullptr, &entry);
+        auto shown = pinBadges_.find(itemId);
+        if (shown != pinBadges_.end() && shown->second == number) continue;
+        pinBadges_[itemId] = number;
+        if (number <= 0) {
+            bar->ClearItemBadge(itemId);
+        } else if (auto b = bar->SetItemBadgeCount(itemId, number)) {
+            b->SetVariant(BadgeVariant::Danger);
+        }
+    }
+}
+
+int UltraDesktopWindow::ProgramNumber(const DesktopWindowInfo* window, const UCDesktopEntry* entry) const {
+    // The names the program goes by, in lower case and bare: its class and
+    // instance, its entry's StartupWMClass=, the entry's file and its
+    // program without ".desktop" / ".exe".
+    std::vector<std::string> names;
+    const auto add = [&names](const std::string& raw, bool isPath) {
+        std::string name = isPath ? PathToUtf8(PathFromUtf8(raw).filename()) : raw;
+        name = LowerAscii(name);
+        for (const char* suffix : {".desktop", ".exe"}) {
+            const size_t n = std::strlen(suffix);
+            if (name.size() > n && name.compare(name.size() - n, n, suffix) == 0) name.resize(name.size() - n);
+        }
+        if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
+    };
+    if (window) {
+        add(window->appClass, false);
+        add(window->appName, false);
+    }
+    if (entry) {
+        add(entry->startupWMClass, false);
+        add(entry->entryFile, true);
+        add(entry->program, true);
+    }
+    int number = 0;
+    if (launcherCounts_.IsRunning()) {
+        if (window) number = launcherCounts_.CountFor(*window);
+        if (number == 0 && entry) {
+            for (const auto& [id, count] : launcherCounts_.Counts()) {
+                std::string stem = LowerAscii(id);
+                if (stem.size() > 8 && stem.compare(stem.size() - 8, 8, ".desktop") == 0) stem.resize(stem.size() - 8);
+                if (std::find(names.begin(), names.end(), stem) != names.end()) number = std::max(number, count);
+            }
+        }
+    }
+    for (const std::string& name : names) {
+        auto notice = programNotices_.find(name);
+        if (notice != programNotices_.end()) number = std::max(number, notice->second);
+    }
+    return number;
 }
 
 // ===== THE NOTIFICATION AREA =====

@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.38 - the unread count published as a desktop notice too ("ChatCube",
+//                   UltraCanvasDesktopShell::PublishNotice) for UltraDesktop, taken back on closing
 // Version: 0.3.37 - a link in a message opens in the browser (a click, a tap); a drag across a message's
 //                   words selects part of them, Ctrl+C or Copy copies that part; a phone's Select text
 // Version: 0.3.36 - the Chats page's empty-state hint: "No chats yet" and what to do (a phone's Start a
@@ -179,6 +181,9 @@ namespace ChatCube {
 namespace {
 
 constexpr int   kSidebarWidth = 320;
+// The name ChatCube's unread count is published under for the desktop
+// (UltraCanvasDesktopShell::PublishNotice); UltraDesktop reads it by this name.
+const char* const kDesktopNoticeName = "ChatCube";
 // Narrower than this (logical pixels), the window is compact: the list and
 // the open conversation take turns instead of standing side by side. A
 // phone held upright is 360 to 430; the side-by-side window needs the
@@ -418,6 +423,8 @@ ChatCubeWindow::~ChatCubeWindow() {
     // What is kept goes to disk as it is now, the open chat with it.
     KeepShownMessages();
     SaveKept();
+    // The desktop's count goes with ChatCube (UpdateUnreadSignals).
+    UltraCanvasDesktopShell::RemoveNotice(kDesktopNoticeName);
     // Nothing comes back to the window from here on; what is still queued
     // to send goes, then the sending thread ends.
     *alive_ = false;
@@ -7705,6 +7712,9 @@ void ChatCubeWindow::UpdateUnreadSignals() {
     // launcher API (SetBadgeCount there) shows no number on the icon.
     const std::string title = "ChatCube " + version_;
     window_->SetWindowTitle(unread > 0 ? "(" + std::to_string(unread) + ") " + title : title);
+    // And for UltraDesktop, on every system: its Chat item on the info
+    // panel and ChatCube's buttons on the taskbar read it.
+    UltraCanvasDesktopShell::PublishNotice(kDesktopNoticeName, unread);
 }
 
 } // namespace ChatCube

@@ -33,6 +33,9 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.17.0 - a program's number from its desktop notice too (PublishNotice: ChatCube, UltraMail
+//                  on every system), on a pinned button while the program has no running one
+//                  (UpdatePinnedBadges); the info panel's Chat item (ChatCube's notice)
 // Version: 0.16.0 - the running buttons show the number a program puts on its icon (unread messages:
 //                  UltraCanvasLauncherCounts, launcherCounts_), in red; the count of windows in grey
 // Version: 0.15.0 - SwitchWindows: Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher),
@@ -547,6 +550,13 @@ private:
     // A running button's badge: the program's own number (red) when it
     // shows one, else how many windows it has when more than one (grey).
     void UpdateRunningBadge(RunningGroup& group);
+    // The pinned buttons' badges: the program's number, red, while it has
+    // no running button to show it (a program minimised to its tray icon).
+    void UpdatePinnedBadges();
+    // A program's own number, 0 for none: what it puts on its icon
+    // (launcherCounts_) or publishes as a desktop notice (programNotices_),
+    // the larger. By its window, its desktop entry, or both.
+    int ProgramNumber(const UltraCanvas::DesktopWindowInfo* window, const UltraCanvas::UCDesktopEntry* entry) const;
 
     // ===== THE NOTIFICATION AREA (the shell session) =====
     void StartTray();
@@ -755,6 +765,12 @@ private:
     // the flag, the UI timer applies it.
     UltraCanvas::UltraCanvasLauncherCounts launcherCounts_;
     std::atomic<bool> countsDirty_{false};
+    // The desktop notices with a count above 0, by the publisher's name in
+    // lower case ("chatcube", "ultramail"); read in ApplyNotices.
+    std::map<std::string, int> programNotices_;
+    // The pins' toolbar, and the number each pin's badge shows by item id.
+    std::weak_ptr<UltraCanvas::UltraCanvasToolbar> pinsBar_;
+    std::map<std::string, int> pinBadges_;
     // As the shell: a tap of the Win key opens the Applications window, as
     // it would open Explorer's Start menu.
     UltraCanvas::UltraCanvasGlobalShortcut appsShortcut_;

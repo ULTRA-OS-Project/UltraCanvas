@@ -75,7 +75,9 @@ organiser.
    number the program puts on its icon - ChatCube's or Telegram's unread
    messages, sent on Linux as the Unity launcher API's
    `com.canonical.Unity.LauncherEntry` signal that KDE's and GNOME's panels
-   show - takes that place in red while it is above 0. The button
+   show, or published as a desktop notice (*How the mail count gets there*
+   below: ChatCube and UltraMail, on every system) - takes that place in red
+   while it is above 0. The button
    is highlighted while one of its windows is active.
    - **One window:** a click activates it, or minimizes it if it already is
      active; a right-click offers *Activate*, *Minimize*, *Move to desktop
@@ -113,7 +115,9 @@ organiser.
    running bar. The applications the
    user pinned - from a running window's menu or a tile's in the
    Applications window - each with its own icon, one click to start, and
-   *Unpin from taskbar* on its right-click menu. The pins are kept in the
+   *Unpin from taskbar* on its right-click menu. While a pinned program has
+   no running button - ChatCube with only its tray icon left - its own
+   number (as on a running button) is on the pin, in red. The pins are kept in the
    settings by the program's path (on Windows the shortcut or the Store
    application's id), so a renamed application stays pinned, and one that is
    uninstalled shows again when it is back.
@@ -228,7 +232,8 @@ the right-hand monitor the primary.
   the clipboard, so it can still be pasted. Without a history (a build
   without SQLite) the button shows a menu of this session's last fifteen
   copies, as before.
-- **Info panel**, anchored to the bottom: Email, Notifications, Upload, Download,
+- **Info panel**, anchored to the bottom: Email, Chat (where ChatCube is
+  installed: its unread messages; a click opens it), Notifications, Upload, Download,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
   switched off: the icon's right-click menu is titled with its name (*USB*,
@@ -239,7 +244,7 @@ the right-hand monitor the primary.
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
   chevron menu at the bar's foot, least used first - keyboard, VPN, USB,
-  upload, Task Manager, download, LAN, email, notifications - so the webcam's and
+  upload, Task Manager, download, LAN, email, chat, notifications - so the webcam's and
   microphone's in-use dots stay in sight. The markers:
 
   | Marker | Meaning | On |
@@ -248,7 +253,7 @@ the right-hand monitor the primary.
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
   | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
-  | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
+  | grey pill | a count or a value | Email unread (from UltraMail), chat messages unread (from ChatCube, while it runs), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
   fill is as long as the battery is full, to the pixel (10 pixels, one per
@@ -928,8 +933,13 @@ had: 1 UltraNotifications, 2 UltraSnip), and unticking it afterwards holds.
 UltraMail publishes its unread total through
 `UltraCanvasDesktopShell::PublishNotice("UltraMail", count, text)` whenever
 its account bar refreshes; the desktop reads that notice every five seconds.
-Any application can publish a count the same way, and the desktop will show
-the ones it has an icon for.
+ChatCube publishes its unread messages as `"ChatCube"` whenever the count
+changes, and takes the notice back when it closes. Any application can
+publish a count the same way: the desktop shows the ones it has an icon for
+on the info panel, and every one on the application's taskbar button (and
+on its pin, while it has no window) - matched by the name it published
+under against the window's class, the desktop entry's file name, its
+`StartupWMClass=` or its program, in any case and without `.exe`.
 
 ## Platform
 
