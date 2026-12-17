@@ -8,10 +8,11 @@
 //
 // Usage: VectorFormatsPluginTest [basename]
 // Exit code is the number of failed checks.
+// Version: 1.2.1 - XAR claims pages now (a spread a page)
 // Version: 1.2.0 - a PDF opens as a drawing on its own page format, and is not previewed
 // Version: 1.1.1 - XAR reading is expected only when the XAR plugin is built
 // Version: 1.1.0
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorFormatsPlugin.h"
@@ -183,8 +184,9 @@ int main(int argc, char** argv) {
             Check(c.SupportsDropShadow && c.SupportsNonDestructiveEffects && c.SupportsBlendModes &&
                   c.SupportsConicalGradient && c.SupportsVariableStrokeWidth,
                   "xar: shadows, feathers, transparency mixes, conical fills and width profiles are written");
-            Check(!c.SupportsFilters && !c.SupportsMasking && !c.SupportsClipping && !c.SupportsPages,
-                  "xar: filters, masks, clipping and pages are not claimed");
+            Check(!c.SupportsFilters && !c.SupportsMasking && !c.SupportsClipping,
+                  "xar: filters, masks and clipping are not claimed");
+            Check(c.SupportsPages, "xar: pages are written, a spread a page (ExportPages)");
         }
     }
 
