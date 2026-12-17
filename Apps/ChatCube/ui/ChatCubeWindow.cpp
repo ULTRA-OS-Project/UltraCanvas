@@ -7500,7 +7500,8 @@ void ChatCubeWindow::UpdateUnreadSignals() {
     window_->SetBadgeCount(unread);
     // Nothing left to read: the taskbar stops asking.
     if (unread == 0) window_->RequestAttention(false);
-    // The title too: a panel shows it, and X11 has no badge.
+    // The title too: every panel shows it, and a Linux panel without the
+    // launcher API (SetBadgeCount there) shows no number on the icon.
     const std::string title = "ChatCube " + version_;
     window_->SetWindowTitle(unread > 0 ? "(" + std::to_string(unread) + ") " + title : title);
 }

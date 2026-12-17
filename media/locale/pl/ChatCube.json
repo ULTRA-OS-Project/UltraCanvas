@@ -534,6 +534,7 @@
     "many": "najnowsze znalezione: {n}",
     "other": "najnowsze znalezione: {n}"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "Liczba widnieje na przycisku paska zadań w Windows, na ikonie w Docku w macOS, a w Linuksie na ikonie ChatCube w panelu lub doku, który pokazuje liczby (KDE Plasma, Dash to Dock); podaje ją też tytuł, „(3) ChatCube”.",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "Zoptymalizowana kopia dociera szybciej i na ekranie wygląda tak samo; oryginał zachowuje każdy piksel. O tym, czy to pytanie się pojawia, decyduje opcja Ustawienia > Obsługa > Przesyłanie obrazów.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "Zoptymalizowana kopia to JPEG o boku najwyżej 2560 pikseli: zdjęcie z aparatu o rozmiarze 14 MB zmniejsza się poniżej 1 MB i dociera w mgnieniu oka. Twój własny plik nigdy nie jest zmieniany, a obraz, którego kopia by nie zmniejszyła, jest wysyłany bez zmian.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "Oryginał jest wysyłany bajt w bajt – każdy piksel i wszystko, co aparat zapisał w pliku. Do Telegrama trafia wtedy jako plik, nie jako zdjęcie: Telegram ponownie kompresuje każde zdjęcie.",
@@ -556,7 +557,6 @@
   "The sign-in window could not be opened.": "Nie udało się otworzyć okna logowania.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "Dźwięk jest odtwarzany przy wiadomości w innym czacie lub gdy ChatCube nie jest na pierwszym planie. Powiadomienie i przycisk na pasku zadań – tylko gdy ChatCube nie jest na pierwszym planie; kliknięcie powiadomienia otwiera czat.",
   "The sticker could not be prepared.": "Nie udało się przygotować naklejki.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "Pasek zadań pokazuje liczbę na przycisku w Windows i na ikonie w Docku w macOS; w Linuksie podaje ją tytuł, „(3) ChatCube”, a panel wyróżnia okno.",
   "The text is on the clipboard.": "Tekst jest w schowku.",
   "The two new passwords are not the same.": "Dwa nowe hasła nie są takie same.",
   "The two passwords are not the same.": "Dwa hasła nie są takie same.",

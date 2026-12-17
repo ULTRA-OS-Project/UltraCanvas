@@ -491,9 +491,12 @@ namespace UltraCanvas {
         // nothing where the platform has no such mark.
         virtual void RequestAttention(bool on) { (void)on; }
         // A number on the window's taskbar button (Windows: an overlay badge)
-        // or on the application's Dock icon (macOS) - unread messages, say;
-        // 0 takes it away. X11 has no common badge: show the number in the
-        // title there (the title is what a panel shows). Nothing elsewhere.
+        // or on the application's Dock icon (macOS) or panel / dock icon
+        // (Linux: the Unity launcher API, which KDE Plasma, the GNOME Dash
+        // to Dock / Ubuntu Dock, Plank and Latte show) - unread messages,
+        // say; 0 takes it away. A Linux panel without that API shows
+        // nothing: put the number in the title too (the title is what every
+        // panel shows). Nothing elsewhere.
         virtual void SetBadgeCount(int count) { (void)count; }
         virtual void SetWindowTitle(const std::string& title) = 0;
         virtual void SetWindowIcon(const std::string& iconPath) = 0;

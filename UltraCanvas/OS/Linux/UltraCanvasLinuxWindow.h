@@ -1,5 +1,7 @@
 // OS/Linux/UltraCanvasX11Window.h
 // Linux platform implementation for UltraCanvas Framework
+// Version: 1.8.0 - SetBadgeCount: the number on the application's icon in the panel or dock
+//                  (the Unity launcher API, UltraCanvasLinuxLauncherEntry.h)
 // Version: 1.7.0 - RequestAttention (the urgency hint and _NET_WM_STATE_DEMANDS_ATTENTION)
 // Version: 1.6.0 - GetWindowPosition is the frame's corner, GetContentScreenOrigin the content's;
 //                  RefreshConfigPosition keeps config_.x / config_.y with the window
@@ -86,6 +88,7 @@ namespace UltraCanvas {
         virtual void RaiseAndFocus() override;
         void SetAlwaysOnTop(bool onTop) override;
         void RequestAttention(bool on) override;
+        void SetBadgeCount(int count) override;
         bool IsOnCurrentDesktop() const override;
         bool MoveToCurrentDesktop() override;
         virtual void SetWindowTitle(const std::string& title) override;

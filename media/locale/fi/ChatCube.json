@@ -528,6 +528,7 @@
     "one": "uusimmat {n} löydetty",
     "other": "uusimmat {n} löydetty"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "Määrä näkyy Windowsissa tehtäväpalkin painikkeessa, macOS:ssä Dockin kuvakkeessa ja Linuxissa ChatCuben kuvakkeessa paneelissa tai telakassa, joka näyttää määriä (KDE Plasma, Dash to Dock); myös otsikko kertoo sen, ”(3) ChatCube”.",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "Optimoitu kopio saapuu nopeammin ja näyttää näytöllä samalta; alkuperäinen säilyttää jokaisen pikselin. Asetukset > Käsittely > Kuvien siirto määrää, kysytäänkö tätä.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "Optimoitu kopio on JPEG, jonka sivu on enintään 2560 pikseliä: kameran 14 MB:n kuvasta tulee alle 1 MB, ja se on perillä hetkessä. Omaa tiedostoasi ei koskaan muuteta, ja kuva, jota kopio ei pienentäisi, lähetetään sellaisenaan.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "Alkuperäinen lähetetään tavu tavulta – jokainen pikseli ja kaikki, mitä kamera kirjoitti tiedostoon. Telegramiin se lähetetään silloin tiedostona eikä valokuvana: Telegram pakkaa jokaisen valokuvan uudelleen.",
@@ -550,7 +551,6 @@
   "The sign-in window could not be opened.": "Kirjautumisikkunaa ei voitu avata.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "Ääni soi, kun viesti saapuu toiseen keskusteluun tai kun ChatCube ei ole edessä. Ilmoitus ja tehtäväpalkin painike vain, kun ChatCube ei ole edessä; ilmoituksen napsauttaminen avaa keskustelun.",
   "The sticker could not be prepared.": "Tarraa ei voitu valmistella.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "Tehtäväpalkki näyttää määrän Windowsissa painikkeessa ja macOS:ssä Dockin kuvakkeessa; Linuxissa se näkyy otsikossa, ”(3) ChatCube”, ja paneeli merkitsee ikkunan.",
   "The text is on the clipboard.": "Teksti on leikepöydällä.",
   "The two new passwords are not the same.": "Uudet salasanat eivät ole samat.",
   "The two passwords are not the same.": "Salasanat eivät ole samat.",

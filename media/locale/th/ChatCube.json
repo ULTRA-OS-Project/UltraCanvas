@@ -525,6 +525,7 @@
   "the newest {n} found": {
     "other": "พบ {n} รายการล่าสุด"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "จำนวนจะแสดงบนปุ่มในแถบงานใน Windows บนไอคอนใน Dock ใน macOS และใน Linux บนไอคอนของ ChatCube ในแผงหรือด็อกที่แสดงตัวเลขได้ (KDE Plasma, Dash to Dock) ชื่อหน้าต่างก็แสดงจำนวนด้วย เช่น “(3) ChatCube”",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "สำเนาที่ปรับให้เหมาะสมส่งถึงเร็วกว่าและดูเหมือนกันบนหน้าจอ ส่วนต้นฉบับเก็บทุกพิกเซลไว้ การตั้งค่า > การจัดการ > การส่งรูปภาพ เป็นตัวกำหนดว่าจะถามคำถามนี้หรือไม่",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "สำเนาที่ปรับให้เหมาะสมเป็น JPEG ที่มีด้านละไม่เกิน 2560 พิกเซล: รูปจากกล้องขนาด 14 MB จะเหลือไม่ถึง 1 MB และส่งถึงในพริบตา ไฟล์ของคุณเองจะไม่ถูกเปลี่ยนแปลงเลย และรูปภาพที่สำเนาไม่ได้ทำให้เล็กลงจะถูกส่งไปตามเดิม",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "ต้นฉบับจะถูกส่งไปทุกไบต์ - ทุกพิกเซล และทุกอย่างที่กล้องเขียนไว้ในไฟล์ เมื่อส่งไปยัง Telegram จะส่งเป็นไฟล์ ไม่ใช่รูปถ่าย เพราะ Telegram บีบอัดรูปถ่ายทุกรูปซ้ำอีกครั้ง",
@@ -547,7 +548,6 @@
   "The sign-in window could not be opened.": "ไม่สามารถเปิดหน้าต่างลงชื่อเข้าใช้ได้",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "เสียงจะเล่นเมื่อมีข้อความในแชทอื่น หรือเมื่อ ChatCube ไม่ได้อยู่ด้านหน้า ส่วนการแจ้งเตือนและปุ่มบนแถบงานจะทำงานเฉพาะเมื่อ ChatCube ไม่ได้อยู่ด้านหน้า คลิกการแจ้งเตือนเพื่อเปิดแชท",
   "The sticker could not be prepared.": "เตรียมสติกเกอร์ไม่ได้",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "แถบงานแสดงจำนวนบนปุ่มใน Windows และบนไอคอนใน Dock ใน macOS ส่วนใน Linux ชื่อหน้าต่างจะแสดงจำนวน เช่น “(3) ChatCube” และแผงจะทำเครื่องหมายหน้าต่างไว้",
   "The text is on the clipboard.": "ข้อความอยู่ในคลิปบอร์ดแล้ว",
   "The two new passwords are not the same.": "รหัสผ่านใหม่ทั้งสองไม่ตรงกัน",
   "The two passwords are not the same.": "รหัสผ่านทั้งสองไม่ตรงกัน",

@@ -525,6 +525,7 @@
   "the newest {n} found": {
     "other": "tìm thấy {n} kết quả mới nhất"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "Số hiển thị trên nút thanh tác vụ trên Windows, trên biểu tượng Dock trên macOS, và trên Linux trên biểu tượng ChatCube trong bảng điều khiển hoặc dock có hiển thị số (KDE Plasma, Dash to Dock); thanh tiêu đề cũng ghi số, “(3) ChatCube”.",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "Bản sao đã tối ưu đến nhanh hơn và trông y hệt trên màn hình; bản gốc giữ lại từng điểm ảnh. Cài đặt > Xử lý > Truyền ảnh quyết định có hỏi câu này hay không.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "Bản sao đã tối ưu là ảnh JPEG có mỗi cạnh tối đa 2560 điểm ảnh: một ảnh chụp 14 MB từ máy ảnh trở thành chưa đến 1 MB và đến nơi trong chốc lát. Tệp của chính bạn không bao giờ bị thay đổi, và ảnh nào mà bản sao không làm nhỏ hơn thì được gửi nguyên trạng.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "Bản gốc được gửi nguyên từng byte - từng điểm ảnh, và mọi thứ máy ảnh đã ghi vào tệp. Tới Telegram, bản gốc khi đó được gửi dưới dạng tệp, không phải dạng ảnh: Telegram nén lại mọi ảnh.",
@@ -547,7 +548,6 @@
   "The sign-in window could not be opened.": "Không thể mở cửa sổ đăng nhập.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "Âm thanh phát khi có tin nhắn trong cuộc trò chuyện khác, hoặc khi ChatCube không ở phía trước. Thông báo và nút trên thanh tác vụ chỉ khi ChatCube không ở phía trước; nhấp vào thông báo sẽ mở cuộc trò chuyện.",
   "The sticker could not be prepared.": "Không thể chuẩn bị nhãn dán.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "Trên Windows, thanh tác vụ hiển thị số trên nút; trên macOS hiển thị trên biểu tượng Dock; trên Linux, thanh tiêu đề ghi số, “(3) ChatCube”, và bảng điều khiển đánh dấu cửa sổ.",
   "The text is on the clipboard.": "Văn bản đã ở trong bảng nhớ tạm.",
   "The two new passwords are not the same.": "Hai mật khẩu mới không giống nhau.",
   "The two passwords are not the same.": "Hai mật khẩu không giống nhau.",

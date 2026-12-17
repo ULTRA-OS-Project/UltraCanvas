@@ -525,6 +525,7 @@
   "the newest {n} found": {
     "other": "找到最新的 {n} 則"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "數量會顯示在 Windows 的工作列按鈕上、macOS 的 Dock 圖示上，以及 Linux 上能顯示數字的面板或 Dock（KDE Plasma、Dash to Dock）中的 ChatCube 圖示上；標題中也會顯示，例如「(3) ChatCube」。",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "最佳化副本送達較快，在螢幕上看起來一樣；原始圖片則保留每個像素。是否詢問由「設定 > 處理 > 傳輸圖片」決定。",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "最佳化副本是每邊最多 2560 像素的 JPEG：相機拍攝的 14 MB 圖片會變成不到 1 MB，轉眼就能送達。您自己的檔案絕不會被變更；若副本無法讓圖片變小，則照原樣傳送。",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "原始圖片會逐位元組傳送 - 包括每個像素，以及相機寫入檔案的所有資訊。傳送到 Telegram 時，會以檔案而非相片傳送：Telegram 會再次壓縮每張相片。",
@@ -547,7 +548,6 @@
   "The sign-in window could not be opened.": "無法開啟登入視窗。",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "收到其他聊天的訊息，或 ChatCube 不在前景時，會播放音效。通知和工作列按鈕只在 ChatCube 不在前景時才會出現；按一下通知即可開啟該聊天。",
   "The sticker could not be prepared.": "無法準備貼圖。",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "在 Windows 上，數量會顯示在工作列按鈕上；在 macOS 上則顯示在 Dock 圖示上；在 Linux 上會顯示在標題中，例如「(3) ChatCube」，面板也會標示該視窗。",
   "The text is on the clipboard.": "文字已複製到剪貼簿。",
   "The two new passwords are not the same.": "兩次輸入的新密碼不一致。",
   "The two passwords are not the same.": "兩次輸入的密碼不一致。",

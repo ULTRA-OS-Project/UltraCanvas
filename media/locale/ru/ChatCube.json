@@ -534,6 +534,7 @@
     "many": "последние найденные: {n}",
     "other": "последние найденные: {n}"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "Число показывается на кнопке панели задач в Windows, на значке в Dock в macOS и в Linux на значке ChatCube на панели или в доке, которые показывают числа (KDE Plasma, Dash to Dock); его указывает и заголовок — «(3) ChatCube».",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "Оптимизированная копия приходит быстрее и на экране выглядит так же; оригинал сохраняет каждый пиксель. Задавать ли этот вопрос, определяет параметр Настройки > Обработка > Передача изображений.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "Оптимизированная копия — это JPEG не более 2560 пикселей по стороне: снимок с камеры размером 14 МБ становится меньше 1 МБ и приходит за мгновение. Ваш собственный файл никогда не изменяется, а изображение, которое копия не сделала бы меньше, отправляется как есть.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "Оригинал отправляется байт в байт — каждый пиксель и всё, что камера записала в файл. В Telegram он тогда уходит как файл, а не как фото: Telegram повторно сжимает каждое фото.",
@@ -556,7 +557,6 @@
   "The sign-in window could not be opened.": "Не удалось открыть окно входа.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "Звук воспроизводится для сообщения в другом чате или когда ChatCube не на переднем плане. Уведомление и кнопка на панели задач — только когда ChatCube не на переднем плане; щелчок по уведомлению открывает чат.",
   "The sticker could not be prepared.": "Не удалось подготовить стикер.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "Число показывается на кнопке панели задач в Windows и на значке в Dock в macOS; в Linux оно указывается в заголовке — «(3) ChatCube», — а панель помечает окно.",
   "The text is on the clipboard.": "Текст скопирован в буфер обмена.",
   "The two new passwords are not the same.": "Два новых пароля не совпадают.",
   "The two passwords are not the same.": "Два пароля не совпадают.",

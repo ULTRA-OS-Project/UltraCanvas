@@ -528,6 +528,7 @@
     "one": "les {n} plus récents trouvés",
     "other": "les {n} plus récents trouvés"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "Le nombre s'affiche sur le bouton de la barre des tâches sous Windows, sur l'icône du Dock sous macOS et, sous Linux, sur l'icône de ChatCube dans un tableau de bord ou un dock qui affiche les nombres (KDE Plasma, Dash to Dock) ; le titre l'indique aussi, « (3) ChatCube ».",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "La copie optimisée arrive plus vite et paraît identique à l'écran ; l'original conserve chaque pixel. L'option Paramètres > Comportement > Transfert d'images détermine si cette question est posée.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "La copie optimisée est un JPEG d'au plus 2560 pixels de côté : une photo d'appareil de 14 Mo passe sous 1 Mo et arrive en un instant. Votre propre fichier n'est jamais modifié, et une image que la copie ne rendrait pas plus légère est envoyée telle quelle.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "L'original est envoyé octet par octet - chaque pixel, et tout ce que l'appareil photo a écrit dans le fichier. Vers Telegram, il part alors comme fichier et non comme photo : Telegram recompresse chaque photo.",
@@ -550,7 +551,6 @@
   "The sign-in window could not be opened.": "La fenêtre de connexion n'a pas pu être ouverte.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "Le son est émis pour un message dans une autre discussion, ou quand ChatCube n'est pas au premier plan. La notification et le bouton de la barre des tâches seulement quand ChatCube n'est pas au premier plan ; un clic sur la notification ouvre la discussion.",
   "The sticker could not be prepared.": "Le sticker n'a pas pu être préparé.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "La barre des tâches affiche le nombre sur le bouton sous Windows et sur l'icône du Dock sous macOS ; sous Linux, le titre l'indique, « (3) ChatCube », et le tableau de bord signale la fenêtre.",
   "The text is on the clipboard.": "Le texte est dans le presse-papiers.",
   "The two new passwords are not the same.": "Les deux nouveaux mots de passe ne sont pas identiques.",
   "The two passwords are not the same.": "Les deux mots de passe ne sont pas identiques.",

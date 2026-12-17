@@ -528,6 +528,7 @@
     "one": "सबसे नए {n} मिले",
     "other": "सबसे नए {n} मिले"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "संख्या Windows पर टास्कबार बटन पर, macOS पर Dock आइकन पर, और Linux पर ऐसे पैनल या डॉक में ChatCube के आइकन पर दिखती है जो संख्याएँ दिखाता है (KDE Plasma, Dash to Dock); शीर्षक भी इसे बताता है, “(3) ChatCube”।",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "ऑप्टिमाइज़ की गई प्रति जल्दी पहुँचती है और स्क्रीन पर बिल्कुल वैसी ही दिखती है; मूल में हर पिक्सेल बना रहता है। यह पूछा जाए या नहीं, यह सेटिंग्स > हैंडलिंग > चित्र स्थानांतरण तय करता है।",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "ऑप्टिमाइज़ की गई प्रति एक JPEG है जिसकी हर भुजा अधिकतम 2560 पिक्सेल होती है: कैमरे का 14 MB का चित्र 1 MB से कम का हो जाता है और पल भर में पहुँच जाता है। आपकी अपनी फ़ाइल कभी नहीं बदलती, और जिस चित्र को प्रति छोटा नहीं करती, वह जैसा है वैसा ही जाता है।",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "मूल बाइट-दर-बाइट जाता है - हर पिक्सेल, और कैमरे ने फ़ाइल में जो कुछ भी लिखा है, वह सब। Telegram को यह तब फ़ाइल के रूप में जाता है, फ़ोटो के रूप में नहीं: Telegram हर फ़ोटो को फिर से कंप्रेस करता है।",
@@ -550,7 +551,6 @@
   "The sign-in window could not be opened.": "साइन-इन विंडो नहीं खोली जा सकी।",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "ध्वनि किसी दूसरी चैट के संदेश के लिए, या तब बजती है जब ChatCube सामने न हो। सूचना और टास्कबार बटन केवल तब, जब ChatCube सामने न हो; सूचना पर क्लिक करने से चैट खुलती है।",
   "The sticker could not be prepared.": "स्टिकर तैयार नहीं किया जा सका।",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "Windows पर टास्कबार संख्या बटन पर दिखाता है और macOS पर Dock आइकन पर; Linux पर शीर्षक इसे बताता है, “(3) ChatCube”, और पैनल विंडो को चिह्नित करता है।",
   "The text is on the clipboard.": "टेक्स्ट क्लिपबोर्ड पर है।",
   "The two new passwords are not the same.": "दोनों नए पासवर्ड एक जैसे नहीं हैं।",
   "The two passwords are not the same.": "दोनों पासवर्ड एक जैसे नहीं हैं।",

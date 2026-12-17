@@ -528,6 +528,7 @@
     "one": "de senaste {n} hittade",
     "other": "de senaste {n} hittade"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "Antalet visas på knappen i aktivitetsfältet i Windows, på ikonen i Dock i macOS och i Linux på ChatCubes ikon i en panel eller docka som visar siffror (KDE Plasma, Dash to Dock); titeln säger det också, ”(3) ChatCube”.",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "Den optimerade kopian kommer fram snabbare och ser likadan ut på en skärm; originalet behåller varje pixel. Inställningar > Hantering > Överför bilder avgör om du får den här frågan.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "Den optimerade kopian är en JPEG på högst 2560 pixlar per sida: en kamerabild på 14 MB blir mindre än 1 MB och är framme på ett ögonblick. Din egen fil ändras aldrig, och en bild som kopian inte skulle göra mindre skickas som den är.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "Originalet skickas byte för byte - varje pixel och allt som kameran skrev in i filen. Till Telegram skickas det då som fil, inte som foto: Telegram komprimerar varje foto på nytt.",
@@ -550,7 +551,6 @@
   "The sign-in window could not be opened.": "Inloggningsfönstret kunde inte öppnas.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "Ljudet spelas upp för ett meddelande i en annan chatt, eller medan ChatCube inte ligger överst. Aviseringen och knappen i aktivitetsfältet visas bara medan ChatCube inte ligger överst; ett klick på aviseringen öppnar chatten.",
   "The sticker could not be prepared.": "Dekalen kunde inte förberedas.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "Antalet visas på knappen i aktivitetsfältet i Windows och på ikonen i Dock i macOS; i Linux står det i titeln, ”(3) ChatCube”, och panelen markerar fönstret.",
   "The text is on the clipboard.": "Texten finns i urklipp.",
   "The two new passwords are not the same.": "De två nya lösenorden är inte likadana.",
   "The two passwords are not the same.": "De två lösenorden är inte likadana.",

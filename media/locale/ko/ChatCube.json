@@ -525,6 +525,7 @@
   "the newest {n} found": {
     "other": "최근 {n}개 찾음"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "개수는 Windows에서는 작업 표시줄 버튼에, macOS에서는 Dock 아이콘에, Linux에서는 숫자를 표시하는 패널이나 독(KDE Plasma, Dash to Dock)의 ChatCube 아이콘에 표시됩니다. 제목에도 \"(3) ChatCube\"처럼 표시됩니다.",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "최적화된 사본은 더 빨리 도착하고 화면에서는 똑같이 보이며, 원본은 모든 픽셀을 유지합니다. 이 질문을 할지는 설정 > 처리 > 사진 전송에서 정합니다.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "최적화된 사본은 한 변이 최대 2560픽셀인 JPEG입니다. 카메라로 찍은 14MB 사진이 1MB 미만이 되어 금방 도착합니다. 원래 파일은 절대 변경되지 않으며, 사본으로 만들어도 작아지지 않는 사진은 그대로 보냅니다.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "원본은 바이트 하나 바뀌지 않고 그대로 갑니다. 모든 픽셀과 카메라가 파일에 기록한 정보가 모두 포함됩니다. Telegram에는 사진이 아닌 파일로 보냅니다. Telegram은 모든 사진을 다시 압축하기 때문입니다.",
@@ -547,7 +548,6 @@
   "The sign-in window could not be opened.": "로그인 창을 열 수 없습니다.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "소리는 다른 채팅에 메시지가 왔을 때나 ChatCube가 앞에 있지 않을 때 재생됩니다. 알림과 작업 표시줄 버튼은 ChatCube가 앞에 있지 않을 때만 사용되며, 알림을 클릭하면 해당 채팅이 열립니다.",
   "The sticker could not be prepared.": "스티커를 준비할 수 없습니다.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "개수는 Windows에서는 작업 표시줄 버튼에, macOS에서는 Dock 아이콘에 표시됩니다. Linux에서는 제목에 \"(3) ChatCube\"처럼 표시되고 패널에서 창이 강조됩니다.",
   "The text is on the clipboard.": "텍스트가 클립보드에 있습니다.",
   "The two new passwords are not the same.": "두 새 암호가 일치하지 않습니다.",
   "The two passwords are not the same.": "두 암호가 일치하지 않습니다.",

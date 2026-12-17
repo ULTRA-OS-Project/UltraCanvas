@@ -69,7 +69,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Show` | `virtual void Show() = 0` |  |
 | `Hide` | `virtual void Hide() = 0` |  |
 | `SetAlwaysOnTop` | `virtual void SetAlwaysOnTop(bool onTop)` | Kept above every other window from now on, or no longer: what WindowConfig::alwaysOnTop asks for when the window is made, changed while it lives - a bar that belongs over a window itself kept above everything (UltraSnip's, over the screen-area picker) and is an ordinary window the rest of the time. A window whose type … |
-| `SetBadgeCount` | `virtual void SetBadgeCount(int count)` | A number on the window's taskbar button (Windows: an overlay badge) or on the application's Dock icon (macOS) - unread messages, say; 0 takes it away. X11 has no common badge: show the number in the title there (the title is what a panel shows). Nothing elsewhere. |
+| `SetBadgeCount` | `virtual void SetBadgeCount(int count)` | A number on the window's taskbar button (Windows: an overlay badge) or on the application's Dock icon (macOS) or panel / dock icon (Linux: the Unity launcher API, which KDE Plasma, the GNOME Dash to Dock / Ubuntu Dock, Plank and Latte show) - unread messages, say; 0 takes it away. A Linux panel without that API shows … |
 | `SetWindowTitle` | `virtual void SetWindowTitle(const std::string& title) = 0` |  |
 | `SetWindowIcon` | `virtual void SetWindowIcon(const std::string& iconPath) = 0` |  |
 | `SetWindowPosition` | `virtual void SetWindowPosition(int x, int y) = 0` |  |

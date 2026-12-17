@@ -534,6 +534,7 @@
     "many": "{n} האחרונים שנמצאו",
     "other": "{n} האחרונים שנמצאו"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "המספר מופיע על לחצן שורת המשימות ב-Windows, על הסמל ב-Dock ב-macOS, וב-Linux על הסמל של ChatCube בלוח או במעגן שמציגים מספרים (KDE Plasma, Dash to Dock); גם הכותרת מציינת אותו, \"(3) ChatCube\".",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "העותק הממוטב מגיע מהר יותר ונראה זהה על המסך; המקור שומר כל פיקסל. האם לשאול זאת נקבע בהגדרות > טיפול > העברת תמונות.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "העותק הממוטב הוא קובץ JPEG של עד 2560 פיקסלים בכל צלע: תמונה של 14 MB ממצלמה הופכת לפחות מ-1 MB ומגיעה ברגע. הקובץ שלך עצמו לעולם אינו משתנה, ותמונה שהעותק לא היה מקטין נשלחת כפי שהיא.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "המקור נשלח בית אחר בית - כל פיקסל, וכל מה שהמצלמה כתבה לתוך הקובץ. ל-Telegram הוא נשלח אז כקובץ ולא כתמונה: Telegram דוחס מחדש כל תמונה.",
@@ -556,7 +557,6 @@
   "The sign-in window could not be opened.": "לא ניתן היה לפתוח את חלון הכניסה.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "הצליל מושמע עבור הודעה בצ'אט אחר, או כש-ChatCube אינו בחזית. ההתראה והלחצן בשורת המשימות - רק כש-ChatCube אינו בחזית; לחיצה על ההתראה פותחת את הצ'אט.",
   "The sticker could not be prepared.": "לא ניתן היה להכין את המדבקה.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "שורת המשימות מציגה את המספר על הלחצן ב-Windows ועל הסמל ב-Dock ב-macOS; ב-Linux הכותרת מציינת אותו, \"(3) ChatCube\", והלוח מסמן את החלון.",
   "The text is on the clipboard.": "הטקסט נמצא בלוח.",
   "The two new passwords are not the same.": "שתי הסיסמאות החדשות אינן זהות.",
   "The two passwords are not the same.": "שתי הסיסמאות אינן זהות.",
