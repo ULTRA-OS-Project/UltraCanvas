@@ -97390,7 +97390,19 @@ history.Undo();  history.Redo();  history.UndoLabel();
 history.SetMemoryLimit(256 * 1024 * 1024);
 ```
 
-`CancelEdit()` restores the state at `BeginEdit` (Escape during a drag).
+`CancelEdit()` restores the state at `BeginEdit` (Escape during a drag, or a
+press that moved nothing). `onChanged` fires for it too, as the document's
+content was replaced; `LastChange()` says what the change was - `Edit`,
+`Undo`, `Redo`, `Cancel` or `Clear` - so a host that keeps an "unsaved
+changes" flag leaves it alone after a `Cancel`:
+
+```cpp
+history.onChanged = [&] {
+    if (history.LastChange() != VectorHistory::Change::Cancel) modified = true;
+    selection.Rebind(*doc);
+    canvas->Refresh();
+};
+```
 
 ## Hit testing
 
@@ -97651,6 +97663,7 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 - [The matrix](#the-matrix)
 - [The document model](#the-document-model)
 - [Usage](#usage)
+- [Pages](#pages)
 - [The DWG family](#the-dwg-family)
 - [Previews: what the media viewer and the Filer show](#previews-what-the-media-viewer-and-the-filer-show)
 - [Registration: automatic, once, for every application](#registration-automatic-once-for-every-application)
@@ -97767,6 +97780,35 @@ auto fromEmf = EMFConverter().Import("clip.emf");
 // that file is the PDF plugin's to render.
 auto fromAi  = AIConverter().Import("artwork.ai");
 ```
+
+## Pages
+
+A drawing of several pages is a list of `VectorDocument`s, one a page, each
+with its own size and layers. `IVectorFormatConverter::ImportPages` reads
+every page of a file and `ExportPages` writes them: XAR writes one spread a
+page (each spread with its own page size) and reads one page a spread, PDF
+writes one page a page (fonts and pictures shared between them) and reads
+every page through MuPDF. Every other converter keeps the default - it reads
+its one page, and writes the first of several with a warning - and says so
+in `GetCapabilities().SupportsPages`.
+
+```cpp
+using namespace UltraCanvas::VectorConverter;
+
+auto pages = XARConverter().ImportPages("deck.xar");            // a page per spread
+std::vector<const VectorStorage::VectorDocument*> out;
+for (const auto& page : pages) out.push_back(page.get());
+PDFVectorConverter().ExportPages(out, "deck.pdf");              // a page per page
+```
+
+An application goes through `UltraCanvasFileLoader` instead:
+`LoadVectorPages` (which also lays out a DOCX, ODT or DOC as it prints and
+reads each printed page back as a drawing, in MuPDF builds) and
+`SaveVectorPages`, which refuses more than one page for a format without
+pages; `CanLoadVectorPages` / `CanSaveVectorPages` say what this build
+offers. ArtCreator's page manager is built on these. `VectorPagesTest`
+saves three pages of three sizes and reads them back as XAR and PDF; files
+named on its command line are opened and their pages listed.
 
 ## The DWG family
 
@@ -97946,7 +97988,8 @@ and picture where LibreOffice draws them, and hand-written enhanced geometry;
 formats by extension), and `VectorFormatsPluginTest` (the whole matrix through the
 plugin registry: save all ten formats via `SaveGraphicsFile`, load the
 readable ones back via `LoadGraphicsFile` with geometry/style round-trip
-checks, plus the supported-format inventory). `VectorModelTest` covers the shared model itself: `Matrix3x3` arithmetic and double precision, group/document bounds through nested transforms, hit testing through layer and group transforms, the unit helpers, and a DXF round trip of units and layer properties. `DWGReaderTest` covers the CAD import path: the DXF reader's block machinery on a synthetic drawing (nested, arrayed and mirrored inserts, dimension blocks, inheritance, visibility, geometry-derived extents) and the native DWG decoder on `Tests/DataFormats/cad-test-document.r2000.dwg`, the framework's own test document converted with dxf2dwg; extra `.dwg` files on its command line are decoded and reported (`DWG_TEST_SVG_DIR` exports them as SVG). It also covers the family dispatch above: the fixture's own bytes must load under each of `.dwg`, `.dwt`, `.dws`, `.sv$` and `.bak`, and a `.bak` holding anything else must not be claimed.
+checks, plus the supported-format inventory), and `VectorPagesTest` (a drawing of
+several pages through XAR and PDF, see *Pages*). `VectorModelTest` covers the shared model itself: `Matrix3x3` arithmetic and double precision, group/document bounds through nested transforms, hit testing through layer and group transforms, the unit helpers, and a DXF round trip of units and layer properties. `DWGReaderTest` covers the CAD import path: the DXF reader's block machinery on a synthetic drawing (nested, arrayed and mirrored inserts, dimension blocks, inheritance, visibility, geometry-derived extents) and the native DWG decoder on `Tests/DataFormats/cad-test-document.r2000.dwg`, the framework's own test document converted with dxf2dwg; extra `.dwg` files on its command line are decoded and reported (`DWG_TEST_SVG_DIR` exports them as SVG). It also covers the family dispatch above: the fixture's own bytes must load under each of `.dwg`, `.dwt`, `.dws`, `.sv$` and `.bak`, and a `.bak` holding anything else must not be claimed.
 
 ## See Also
 
@@ -124982,6 +125025,42 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/ArtCreator/changelog.d/click-not-modified.md
+==============================================================================
+
+- **A click that selects no longer marks the drawing changed.** The Selector
+  begins an edit on every press and gives it up when nothing moved; the
+  window took that for a change, so clicking an object put the unsaved dot on
+  the tab and Close asked to save an untouched drawing. A cancelled edit now
+  leaves the drawing as it was; a drag, a nudge and every real edit still
+  mark it.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/page-manager.md
+==============================================================================
+
+- **Pages, with a page manager.** A drawing can have several pages, each with
+  its own size, layers and undo history. The page manager, the *Pages*
+  card at the foot of the right-hand panel, shows every page small, two to a
+  row, with its number and name, the one being
+  edited marked: a click shows a page, a double click names it, and *New
+  page*, *Duplicate*, *Delete* and *Help...* sit above the list. The new
+  *Page* menu moves pages up and down and steps between them (Page Up /
+  Page Down go to the previous / next page); *View > Page Manager* hides or
+  shows the card (kept as `view.pages`). The status bar shows *Page 3 of
+  12* after the zoom.
+- **A multi-page XAR, PDF, DOCX, ODT or DOC opens with all its pages**, and
+  Save keeps every page in XAR and PDF. Saving a drawing of several pages to a
+  format with one page saves the page shown as a copy, and the status bar
+  says so; Save of a drawing opened from a word-processing document offers
+  XAR.
+- **Text cut into lines keeps its line breaks and line spacing in XAR.**
+- **The right-hand cards fold.** A click on the title of Colour, Gradient,
+  Layers, Pages or Icon folds the card to its title bar or opens it, and the
+  cards under it move up; which are folded is kept between starts
+  (`panels.folded`).
+
+==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -129414,12 +129493,6 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/fund-placement-scam.md
-==============================================================================
-
-- **The "fund placement" letter is called a scam.** "A top VIP in one of the African Countries is in dire need of an entrepreneur or fund manager that can confidently receive and manage the sum of US$700M ... to any account you may deem safe" was let through: it names no dead relative, no fee and none of the usual 419 words, and it came through a hijacked mailbox whose DKIM, SPF and DMARC all pass. The advance-fee check now counts three more of its signs beside a sum in the millions: money to be received, managed or invested by the reader ("fund manager", "receive and manage", "deem safe", "modalities", "top VIP"), replies that go to another domain than the sender's (Reply-To `info@teamtrack.co.tz` on mail from `innink.co.uk` - also when the sender passed every check), and thanks for an answer never sent ("Thanks for your quick response" on a mail that answers nothing). Two of them make it a scam. The two header signs count only beside one of the letter's own, so a thank-you or a help-desk Reply-To alone is never one. Messages already stored are checked again.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md
