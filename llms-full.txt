@@ -125025,24 +125025,6 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
-FILE: Docs/UltraPaint/changelog.d/browser-fills-window.md
-==============================================================================
-
-- **The browser build fills the browser window.** UltraPaint's page opened
-  a 1280 x 840 window in the corner of the page. Its window is now
-  maximized to the browser window, and it follows when that is resized or
-  zoomed.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/browser-fills-window.md
-==============================================================================
-
-- **The browser build fills the browser window.** ArtCreator's page opened
-  a 1280 x 840 window in the corner of the page. Its window is now
-  maximized to the browser window, and it follows when that is resized or
-  zoomed.
-
-==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -127269,16 +127251,6 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/windows-open-over-their-origin.md
-==============================================================================
-
-- **The Task Manager and the Applications window open on the desktop's
-  monitor.** The Task Manager had no position and opened where the system
-  put it; the Applications window was measured and centred on whichever
-  monitor the new window first landed on - the one at the screen's origin,
-  not always the desktop's.
-
-==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
@@ -129487,15 +129459,6 @@ folder.
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
 
 ==============================================================================
-FILE: Docs/UltraMail/changelog.d/windows-open-over-their-origin.md
-==============================================================================
-
-- **The compose, message source, Contacts and Outbox windows open over the
-  window they were opened from**, on its monitor. They opened where the
-  system puts a new window - on Windows and macOS the primary monitor,
-  whichever monitor the mail window was on.
-
-==============================================================================
 FILE: Docs/UltraVideo/README.md
 ==============================================================================
 
@@ -130335,16 +130298,6 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
-
-==============================================================================
-FILE: Docs/UltraPress/changelog.d/windows-open-over-their-origin.md
-==============================================================================
-
-- **The editor opens where the start window is.** A site chosen in the start
-  window opened the editor on the primary monitor (Windows, macOS) even when
-  the start window had been moved to another; it now opens on the start
-  window's monitor. Opened from the command line, the system places it as
-  before.
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/README.md
