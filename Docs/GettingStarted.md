@@ -645,6 +645,65 @@ runs `./set-version.sh` for the apps listed in it, and you run it yourself
 only after a hand-written top entry; the CMake configure warns when they are stale and
 `scripts/check_changelog.py` fails CI on it.
 
+**One application on its own, for a download page:**
+`scripts/package-store-app.sh <App> --installer` (UltraMail, say), run after
+`./package-win.sh` in the same shell (with NSIS, as for `--installer`), cuts
+the application out of `dist/` with exactly what it loads - its DLLs,
+plug-ins, the report window (UltraFeedback), the media - runs it from there,
+and builds `dist-store/<App>-Setup-Windows-<version>-<arch>.exe` from that
+folder (`Windows/Installer/UltraCanvasAppSetup.nsi`, through
+`scripts/build-windows-installer.sh --app <App>`), beside the store archive.
+`<version>` is the application's own, from its changelog. It installs for the
+current account into `%LOCALAPPDATA%\Programs\<Name>`, with one Start-menu
+entry and an *Apps & features* entry of its own, named and iconed after the
+app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
+suite's desktop. Installed again over an earlier version, it runs that
+version's uninstaller first. Its uninstaller removes exactly its own files,
+and only the notification registrations of programs in its own folder. CI
+builds UltraMail's wherever a Windows row packages (x86_64 always, ARM on a
+release build), installs, updates and uninstalls it once, and uploads it as
+the `UltraMail-Setup-Windows-<arch>` artifact. A release build of `main`
+publishes it as well: it is attached to the GitHub release `v<version>`
+beside the SDKs, and put on the UltraOS server with them
+(`scripts/upload-sdk-website.sh --app UltraMail`, once `ULTRAOS_SFTP_HOST`
+is set). There the newest version keeps a name that never changes, the link
+for a download page:
+`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`
+(`-arm64.exe` once a release dispatch has built the ARM row). Each version
+stays in `apps/UltraMail/<version>/`, with a `SHA256SUMS`.
+
+Windows SmartScreen warns about an unsigned download, and about one signed
+with the self-signed certificate of `SignUltraDemo.ps1`. So before a release
+or the website gets the installer, the `sign-ultramail` job of
+`.github/workflows/build.yml` signs it with **Azure Artifact Signing** (the
+service Microsoft called Trusted Signing until 2025). The job runs on an x64
+runner, because the signing action does not run on Windows ARM; it signs the
+arm64 installer from there too. Set up once, in the Azure portal: an Artifact
+Signing account, the company's identity validation, a *Public Trust*
+certificate profile, and an app registration with the *Artifact Signing
+Certificate Profile Signer* role on the account. The app registration needs
+a federated credential for GitHub Actions on this repository's `main` branch
+(`repo:ULTRA-OS-Project/UltraCanvas:ref:refs/heads/main`), so no client
+secret is stored. Then, in the repository's *Settings > Secrets and
+variables > Actions*, each as a variable or a secret:
+
+| Setting | What it is |
+|---|---|
+| `AZURE_SIGNING_ENDPOINT` | the signing account's regional endpoint, `https://<region>.codesigning.azure.net/` |
+| `AZURE_SIGNING_ACCOUNT` | the Artifact Signing account's name |
+| `AZURE_SIGNING_PROFILE` | its Public Trust certificate profile's name |
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | the app registration, its tenant, the subscription |
+
+Until `AZURE_SIGNING_ENDPOINT` is set, the installer is published unsigned,
+and the job says so. Once it is set, a missing setting fails the job. So does
+a signature that does not verify, or one without a timestamp: an Artifact
+Signing certificate is valid for three days, and only the timestamp keeps the
+signature good after that. A failed signing publishes no installer at all,
+rather than an unsigned one, and holds up nothing else. To sign an installer
+built by hand, sign it with a code-signing certificate from a public
+certificate authority (`signtool sign /fd SHA256 /tr <timestamp URL> /td
+SHA256 ...`).
+
 </details>
 
 WebAssembly is experimental: `Docs/UltraCanvas/UltraCanvasWebAssembly.md`

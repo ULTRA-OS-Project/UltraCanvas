@@ -461,10 +461,10 @@ jobs:
     # every step passed was cut off twice at 120 minutes, seconds before its
     # last step (main's own run that day took 103).
     # Linux gets 180 too: it builds, runs every test and the layout audits,
-    # then packages the AppImage, the SDK and the store packages, and on
-    # 2026-11-24 one pull request's run took 118 minutes while another's was
-    # cut off at 120 in its last packaging step, its build and tests green
-    # (#1381, #1382).
+    # then packages the portable tarball (package-linux.sh), the SDK and the
+    # store packages, and on 2026-11-24 one pull request's run took 118
+    # minutes while another's was cut off at 120 in its last packaging step,
+    # its build and tests green (#1381, #1382).
     timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 360 || (startsWith(matrix.os, 'macos') && 300 || ((matrix.os == 'windows-11-arm' || startsWith(matrix.os, 'ubuntu')) && 180 || 120)) }}
 
     defaults:
@@ -3261,12 +3261,23 @@ jobs:
           if (-not (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UltraCanvas' -ErrorAction SilentlyContinue)) {
             throw 'No Apps & features entry'
           }
+          # A notification identity as an application writes it at its start,
+          # in the 64-bit registry the programs see (not the 32-bit
+          # uninstaller's Wow6432Node copy of Software\Classes\CLSID).
+          $notify = 'HKCU:\Software\UltraCanvas\Notifications'
+          $class = '{10111213-1415-1617-1819-1A1B1C1D1E1F}'
+          New-Item -Path $notify -Force | Out-Null
+          New-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Suite' -Value $class -Force | Out-Null
+          New-Item -Path "HKCU:\Software\Classes\CLSID\$class\LocalServer32" -Force |
+            Set-ItemProperty -Name '(default)' -Value "`"$(Join-Path $dir 'UltraDesktop.exe')`" -ToastActivated"
           # _?= runs the uninstaller in place and waits for it; it cannot
           # delete itself then, everything else must go.
           $p = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S', "_?=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "The uninstaller exited with $($p.ExitCode)" }
           $left = @(Get-ChildItem $dir -Recurse -File | Where-Object Name -ne 'Uninstall.exe')
           if ($left.Count -gt 0) { throw "Left behind: $(($left | Select-Object -First 10 | ForEach-Object FullName) -join ', ')" }
+          if (Test-Path "HKCU:\Software\Classes\CLSID\$class") { throw "A notification activator's class was left behind" }
+          if (Test-Path $notify) { throw 'The list of notification identities was left behind' }
           # The folder can outlive the uninstaller for a moment: the shell
           # may still hold it while it drops the removed shortcuts (a pull
           # request that changes no packaging failed here while main at the
@@ -3500,16 +3511,26 @@ jobs:
       # *Packaging an application for the store*); the job summary carries
       # the lines. On Linux and Windows the runtime layer too: the
       # UltraCanvas runtime as a component of its own, and UltraMail on it -
-      # the app without what the runtime carries.
+      # the app without what the runtime carries. On Windows also UltraMail's
+      # own installer (--installer), the download of the one application for
+      # a website, built from the very folder the store archive holds
+      # (Windows/Installer/UltraCanvasAppSetup.nsi; NSIS is there from the
+      # suite's installer above).
       - name: Package UltraMail and the runtime for the store
         # Out of package-win.sh's dist/ on Windows, as UltraCanvasStart is:
         # an unpackaged Windows ARM run has none (SKIP_WINDOWS_PACKAGE).
         if: env.SKIP_WINDOWS_PACKAGE != 'true'
         run: |
           have() { for f in "$1"/*.tar.xz "$1"/*.zip; do [ -e "$f" ] && return 0; done; return 1; }
-          scripts/package-store-app.sh UltraMail
+          installer=()
+          [ "${{ runner.os }}" = "Windows" ] && installer=(--installer)
+          scripts/package-store-app.sh UltraMail "${installer[@]}"
           if ! have dist-store; then
             echo "::error::package-store-app.sh ended without an archive in dist-store/; its output should end with the ultrastoreadmin lines"
+            exit 1
+          fi
+          if [ "${{ runner.os }}" = "Windows" ] && ! ls dist-store/UltraMail-Setup-Windows-*.exe > /dev/null 2>&1; then
+            echo "::error::package-store-app.sh UltraMail --installer ended without dist-store/UltraMail-Setup-Windows-*.exe"
             exit 1
           fi
           if [ "${{ runner.os }}" != "macOS" ]; then
@@ -3520,6 +3541,69 @@ jobs:
               exit 1
             fi
           fi
+
+      # UltraMail's installer, run as a user would - silently, into a folder
+      # of its own - twice, the second time as the update of the first (its
+      # uninstaller runs first and the files come back), then taken out
+      # again: UltraMail and its report window (UltraFeedback) are there,
+      # with one Start-menu entry, an Apps & features entry of its own, a
+      # Run-box entry and the package's name in UltraCanvas-Package.ini; the
+      # uninstaller removes exactly what it put there, and a notification
+      # identity of another installation - the suite's, say - stays. /D= and
+      # _?= must be last and unquoted, hence a path without spaces.
+      - name: Install, update and uninstall UltraMail's installer (Windows)
+        if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-ChildItem -Path dist-store -Filter 'UltraMail-Setup-Windows-*.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'package-store-app.sh UltraMail --installer built no installer' }
+          "Installer: $($setup.Name), $([math]::Round($setup.Length / 1MB, 1)) MB"
+          $dir = Join-Path $env:RUNNER_TEMP 'UltraMailInstallTest'
+          $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UltraCanvas.UltraMail'
+          $appPathsKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\UltraMail.exe'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'UltraMail.lnk'
+          # Another installation's notification identity, which the
+          # uninstaller must leave alone.
+          $notify = 'HKCU:\Software\UltraCanvas\Notifications'
+          $otherClass = '{0F0E0D0C-0B0A-0908-0706-050403020100}'
+          New-Item -Path $notify -Force | Out-Null
+          New-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Other' -Value $otherClass -Force | Out-Null
+          New-Item -Path "HKCU:\Software\Classes\CLSID\$otherClass\LocalServer32" -Force |
+            Set-ItemProperty -Name '(default)' -Value '"C:\Elsewhere\Other.exe" -ToastActivated'
+          foreach ($round in 'install', 'update') {
+            $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "The installer ($round) exited with $($p.ExitCode)" }
+            foreach ($file in 'UltraMail.exe', 'UltraFeedback.exe', 'cacert.pem', 'UltraCanvas-Package.ini', 'Uninstall.exe') {
+              if (-not (Test-Path (Join-Path $dir $file))) { throw "$file was not installed ($round)" }
+            }
+            if (-not (Get-ChildItem $dir -Filter '*.dll' | Select-Object -First 1)) { throw "No DLL was installed ($round)" }
+            if (-not (Test-Path $link)) { throw "UltraMail has no Start-menu entry ($round)" }
+            $entry = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue
+            if (-not $entry -or $entry.DisplayName -ne 'UltraMail') { throw "No Apps & features entry for UltraMail ($round)" }
+            $appPath = (Get-ItemProperty $appPathsKey).'(default)'
+            if ($appPath -ne (Join-Path $dir 'UltraMail.exe')) { throw "App Paths names '$appPath' ($round)" }
+            "$($round): $((Get-ChildItem $dir -Recurse -File).Count) files, UltraMail $($entry.DisplayVersion), $(Get-Content (Join-Path $dir 'UltraCanvas-Package.ini') | Select-String '^Name=')"
+          }
+          # This installation's own identity, as UltraMail writes it at its start.
+          $ownClass = '{00010203-0405-0607-0809-0A0B0C0D0E0F}'
+          New-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Own' -Value $ownClass -Force | Out-Null
+          New-Item -Path "HKCU:\Software\Classes\CLSID\$ownClass\LocalServer32" -Force |
+            Set-ItemProperty -Name '(default)' -Value "`"$(Join-Path $dir 'UltraMail.exe')`" -ToastActivated"
+          $p = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S', "_?=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The uninstaller exited with $($p.ExitCode)" }
+          $left = @(Get-ChildItem $dir -Recurse -File | Where-Object Name -ne 'Uninstall.exe')
+          if ($left.Count -gt 0) { throw "Left behind: $(($left | Select-Object -First 10 | ForEach-Object FullName) -join ', ')" }
+          if (Test-Path $link) { throw 'The Start-menu entry was left behind' }
+          if (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue) { throw 'The Apps & features entry was left behind' }
+          if (Get-ItemProperty $appPathsKey -ErrorAction SilentlyContinue) { throw 'The App Paths entry was left behind' }
+          $values = Get-ItemProperty $notify -ErrorAction SilentlyContinue
+          if ($values.'UltraCanvasInstallTest.Own') { throw "This installation's notification identity was left behind" }
+          if (Test-Path "HKCU:\Software\Classes\CLSID\$ownClass") { throw "This installation's activator class was left behind" }
+          if (-not $values.'UltraCanvasInstallTest.Other') { throw "Another installation's notification identity was removed" }
+          Remove-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Other'
+          Remove-Item -Path "HKCU:\Software\Classes\CLSID\$otherClass" -Recurse
+          "Uninstalled: nothing of UltraMail left, the other installation's notification identity kept"
 
       - name: Upload build artifacts (Windows)
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
@@ -3625,6 +3709,19 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+      # UltraMail's installer: the download of the one application for a
+      # website (unsigned, like every artifact of the Windows rows - sign it
+      # before publishing it; Docs/GettingStarted.md).
+      - name: Upload UltraMail's installer (Windows)
+        if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraMail-Setup-Windows-${{ matrix.arch_label }}
+          path: dist-store/UltraMail-Setup-Windows-*.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
       - name: Upload the runtime and UltraMail on it for the store
         if: runner.os != 'macOS' && env.SKIP_WINDOWS_PACKAGE != 'true'
         uses: actions/upload-artifact@v6
@@ -3709,11 +3806,159 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  # ===== ULTRAMAIL'S INSTALLER, SIGNED =====
+  # The installer UltraMail's download page links (scripts/package-store-app.sh
+  # UltraMail --installer, built on every Windows row that packages) is signed
+  # here for the release and the website below, with Azure Artifact Signing
+  # (the service Microsoft called Trusted Signing until 2025): Windows
+  # SmartScreen warns about an unsigned download. A job of its own, on an x64
+  # runner: azure/artifact-signing-action does not run on Windows ARM, so the
+  # arm64 installer is signed from here too, and only this job needs the
+  # id-token permission and the Azure login. The installers are the ones the
+  # build legs installed, updated and uninstalled; signing changes nothing in
+  # them but the signature.
+  #
+  # Configured in the repository's Settings -> Secrets and variables ->
+  # Actions, each a variable or a secret of that name:
+  #   AZURE_SIGNING_ENDPOINT   the signing account's regional endpoint,
+  #                            https://<region>.codesigning.azure.net/
+  #   AZURE_SIGNING_ACCOUNT    the Artifact Signing account's name
+  #   AZURE_SIGNING_PROFILE    its Public Trust certificate profile's name
+  #   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+  #                            the app registration the job signs in as, over
+  #                            OpenID Connect - no client secret: its federated
+  #                            credential names this repository's main branch
+  #                            (repo:ULTRA-OS-Project/UltraCanvas:ref:refs/heads/main),
+  #                            and it holds the "Artifact Signing Certificate
+  #                            Profile Signer" role on the account
+  # Until AZURE_SIGNING_ENDPOINT is set the installers go out unsigned, as
+  # before, and the job says so. With it set, a missing setting fails the job,
+  # and so does a signature that does not verify or carries no timestamp (an
+  # Artifact Signing certificate is valid for three days; only the timestamp
+  # keeps the signature good after that). A failed job publishes no installer
+  # at all - never an unsigned one where a signed one was meant - and holds
+  # up nothing else: publish-sdk goes on without it. Either way the release
+  # and the website take what this job uploads, UltraMail-Setup-release.
+  sign-ultramail:
+    name: Sign UltraMail's installer
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
+    runs-on: windows-latest   # x64: the signing action has no Windows ARM support
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # the OpenID Connect token azure/login exchanges
+    outputs:
+      signed: ${{ steps.configured.outputs.sign }}
+    env:
+      SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT || secrets.AZURE_SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT || secrets.AZURE_SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE || secrets.AZURE_SIGNING_PROFILE }}
+      SIGNING_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID || secrets.AZURE_CLIENT_ID }}
+      SIGNING_TENANT_ID: ${{ vars.AZURE_TENANT_ID || secrets.AZURE_TENANT_ID }}
+      SIGNING_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID || secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      # x86_64 from every release build; arm64 where the Windows ARM row
+      # packaged (a release dispatch).
+      - name: Download UltraMail's installers
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraMail-Setup-Windows-*
+          path: ultramail-setup
+          merge-multiple: true
+
+      - name: Is signing set up?
+        id: configured
+        shell: bash
+        run: |
+          set -u
+          ls -la ultramail-setup 2>/dev/null || true
+          if ! ls ultramail-setup/UltraMail-Setup-Windows-*.exe > /dev/null 2>&1; then
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::no UltraMail installer came from the build - nothing to sign or publish"
+            exit 0
+          fi
+          if [ -z "$SIGNING_ENDPOINT" ]; then
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::AZURE_SIGNING_ENDPOINT is not set (as a variable or a secret) - UltraMail's installer goes out unsigned, and SmartScreen warns about it"
+            echo "UltraMail's installer: **unsigned** (AZURE_SIGNING_ENDPOINT is not set)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          missing=""
+          for name in SIGNING_ACCOUNT SIGNING_PROFILE SIGNING_CLIENT_ID SIGNING_TENANT_ID SIGNING_SUBSCRIPTION_ID; do
+            [ -n "${!name}" ] || missing="$missing AZURE_${name#SIGNING_}"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::AZURE_SIGNING_ENDPOINT is set, but not:$missing (the sign-ultramail job in build.yml names each)"
+            exit 1
+          fi
+          echo "sign=true" >> "$GITHUB_OUTPUT"
+
+      - name: Azure login (OpenID Connect)
+        if: steps.configured.outputs.sign == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.SIGNING_CLIENT_ID }}
+          tenant-id: ${{ env.SIGNING_TENANT_ID }}
+          subscription-id: ${{ env.SIGNING_SUBSCRIPTION_ID }}
+
+      # Through the Azure CLI login above alone: every other credential
+      # DefaultAzureCredential would try is switched off.
+      - name: Sign with Azure Artifact Signing
+        if: steps.configured.outputs.sign == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ env.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ env.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ env.SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\ultramail-setup
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: UltraMail Setup
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+
+      - name: Check the signatures
+        if: steps.configured.outputs.sign == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem ultramail-setup -Filter 'UltraMail-Setup-Windows-*.exe')
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            if ($s.Status -ne 'Valid') { throw "$($f.Name): the signature is $($s.Status) - $($s.StatusMessage)" }
+            if (-not $s.TimeStamperCertificate) { throw "$($f.Name) carries no timestamp: its signature would fail when the three-day certificate expires" }
+            "$($f.Name): signed by $($s.SignerCertificate.Subject); timestamped by $($s.TimeStamperCertificate.Subject)"
+            "UltraMail's installer **$($f.Name)**: signed by $($s.SignerCertificate.Subject)" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload the installers for the release and the website
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraMail-Setup-release
+          path: ultramail-setup/UltraMail-Setup-Windows-*.exe
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
   # ===== THE SDKS AND ULTRACANVASSTART AS RELEASE ASSETS =====
   # Workflow artifacts last seven days and need a signed-in browser. Each
   # release build of main - the dispatch changelog-fold.yml sends for its
-  # version commit, or a direct push - also attaches the six SDK archives
-  # and the six UltraCanvasStart archives to a GitHub release tagged
+  # version commit, or a direct push - also attaches the six SDK archives,
+  # the six UltraCanvasStart archives and UltraMail's Windows installer(s)
+  # (scripts/package-store-app.sh UltraMail --installer, named with
+  # UltraMail's own version) to a GitHub release tagged
   # v<version>, where a fixed URL serves them to anyone:
   # https://github.com/<repo>/releases/download/v<version>/<archive>.
   # UltraCanvasStart's Framework step links the release page beside the
@@ -3727,8 +3972,13 @@ jobs:
     name: Publish the SDKs and UltraCanvasStart as release assets
     # sdk-linux: the Linux SDKs it replaced, with the run-time libraries a
     # machine set up by UltraCanvasStart lacks.
-    needs: [build, sdk-linux]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
+    # sign-ultramail: UltraMail's installer, signed where Artifact Signing is
+    # set up. A failure there holds nothing up (!cancelled() and the two
+    # results below): the release then goes out without the installer.
+    needs: [build, sdk-linux, sign-ultramail]
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.sdk-linux.result == 'success' &&
+      github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     permissions:
       contents: write
@@ -3748,6 +3998,8 @@ jobs:
         id: version
         env:
           TARGET: ${{ inputs.sha || github.sha }}
+          ULTRAMAIL_SIGNING: ${{ needs.sign-ultramail.result }}
+          ULTRAMAIL_SIGNED: ${{ needs.sign-ultramail.outputs.signed }}
         run: |
           set -eu
           changelog=Docs/UltraCanvas/CHANGELOG.md
@@ -3769,6 +4021,18 @@ jobs:
             echo "- **UltraCanvas-SDK-<OS>-$VERSION-<arch>**: the framework built and installed for each"
             echo "  platform, with the CMake package and, on Windows and macOS, the dependency"
             echo "  development files (Docs/UltraCanvasSDK.md). Unpack one and point CMAKE_PREFIX_PATH at it."
+            # UltraMail's installer, when sign-ultramail handed one on.
+            if [ "$ULTRAMAIL_SIGNING" = success ]; then
+              mail=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' Docs/UltraMail/CHANGELOG.md)
+              if [ "$ULTRAMAIL_SIGNED" = true ]; then
+                signed="Signed (Azure Artifact Signing)."
+              else
+                signed="Unsigned: SmartScreen warns about it."
+              fi
+              echo "- **UltraMail-Setup-Windows-$mail-<arch>.exe**: UltraMail $mail on its own, the Windows"
+              echo "  installer for its download page - for the current account, no administrator rights"
+              echo "  (Docs/GettingStarted.md). $signed"
+            fi
             echo
             echo "## Changes"
             echo
@@ -3804,7 +4068,18 @@ jobs:
           path: sdk-release
           merge-multiple: true
 
-      - name: Create the release and attach the SDKs and UltraCanvasStart
+      # As sign-ultramail handed it on: signed where Artifact Signing is set
+      # up. None when that job failed - the release goes without it (the
+      # warning below says so).
+      - name: Download UltraMail's installer
+        continue-on-error: true
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraMail-Setup-release
+          path: sdk-release
+          merge-multiple: true
+
+      - name: Create the release and attach the SDKs, UltraCanvasStart and UltraMail's installer
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -3822,6 +4097,8 @@ jobs:
           [ "$count" -ge "$expected" ] || echo "::warning::$count SDK archives instead of $expected"
           count=$(ls sdk-release | grep -c '^UltraCanvasStart-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count UltraCanvasStart archives instead of $expected"
+          ls sdk-release/UltraMail-Setup-Windows-*-x86_64.exe > /dev/null 2>&1 ||
+            echo "::warning::no UltraMail installer for Windows x86_64 - the release goes out without it"
           tag="v$VERSION"
           if ! gh release view "$tag" --repo "${{ github.repository }}" > /dev/null 2>&1; then
             gh release create "$tag" --repo "${{ github.repository }}" --target "$TARGET" \
@@ -3838,7 +4115,12 @@ jobs:
   # over. Over SFTP, into <ULTRAOS_SFTP_DIR>/<version>/ with a SHA256SUMS
   # beside them, then <ULTRAOS_SFTP_DIR>/LATEST set to the version, which
   # UltraCanvasStart's update check reads
-  # (scripts/upload-sdk-website.sh, which documents every setting). After
+  # (scripts/upload-sdk-website.sh, which documents every setting). Then
+  # UltraMail's installer, for its download page, under UltraMail's own
+  # version in <ULTRAOS_SFTP_DIR>/apps/UltraMail/<version>/, and the newest
+  # under a name that never changes:
+  # https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe
+  # (scripts/upload-sdk-website.sh --app). After
   # publish-sdk, so the website never has a version the release lacks; a job
   # of its own, so an unreachable server turns this job red, not the
   # release, and it can be re-run alone.
@@ -3853,7 +4135,7 @@ jobs:
   # would skip the job for good. sdk-website-check.yml tests the settings
   # without a release.
   publish-sdk-website:
-    name: Upload the SDKs to the UltraOS website
+    name: Upload the SDKs and UltraMail's installer to the UltraOS website
     needs: publish-sdk
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # Six archives of a few hundred MB in all; a stalled connection is cut
@@ -3898,6 +4180,35 @@ jobs:
           ULTRAOS_SFTP_KEY: ${{ secrets.ULTRAOS_SFTP_KEY }}
           ULTRAOS_SFTP_KNOWN_HOSTS: ${{ secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
         run: scripts/upload-sdk-website.sh sdk-release "$VERSION"
+
+      - name: Download UltraMail's installer
+        if: steps.configured.outputs.upload == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraMail-Setup-release
+          path: app-release
+          merge-multiple: true
+
+      # UltraMail's own version, from the same commit the installer was
+      # built from: the files are named with it.
+      - name: Upload UltraMail's installer over SFTP
+        if: steps.configured.outputs.upload == 'true'
+        env:
+          ULTRAOS_SFTP_PORT: ${{ vars.ULTRAOS_SFTP_PORT || secrets.ULTRAOS_SFTP_PORT }}
+          ULTRAOS_SFTP_USER: ${{ vars.ULTRAOS_SFTP_USER || secrets.ULTRAOS_SFTP_USER }}
+          ULTRAOS_SFTP_DIR: ${{ vars.ULTRAOS_SFTP_DIR || secrets.ULTRAOS_SFTP_DIR }}
+          ULTRAOS_SFTP_KEY: ${{ secrets.ULTRAOS_SFTP_KEY }}
+          ULTRAOS_SFTP_KNOWN_HOSTS: ${{ secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          if ! ls app-release/UltraMail-Setup-Windows-*.exe > /dev/null 2>&1; then
+            echo "::warning::no UltraMail installer from sign-ultramail - the website keeps the one it has"
+            exit 0
+          fi
+          mail=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' Docs/UltraMail/CHANGELOG.md)
+          [ -n "$mail" ] || { echo "::error::no version on the first line of Docs/UltraMail/CHANGELOG.md"; exit 1; }
+          scripts/upload-sdk-website.sh --app UltraMail app-release "$mail"
 
   # ===== ANDROID BACKEND CHECK =====
   # Separate job, not a matrix row (investigation §5): there is no
