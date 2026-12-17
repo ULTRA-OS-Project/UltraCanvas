@@ -4,8 +4,8 @@
 `.github/workflows/android-build.yml`) and run on an emulator (its
 `emulator-chatcube` job), not yet on a phone.** The emulator run makes an ID
 on a relay started on the runner, goes through the phone layout's pages
-with the soft keyboard and taps a link in a message (*Tried on the
-emulator*, below); calls, pictures,
+with the soft keyboard, taps a link in a message and double-taps a word
+(*Tried on the emulator*, below); calls, pictures,
 files and the other networks are designed, not observed.
 
 ChatCube for Android is the desktop ChatCube's code, built as the shared
@@ -90,12 +90,19 @@ step:
    address as a link); a finger's drag from the link must open nothing and
    a tap on it must open it - ChatCube writes `ChatCube: link opened
    <address>` to the debug log - and ChatCube, brought back to the front if
-   a browser came up, must still be running.
+   a browser came up, must still be running;
+8. a double tap on the message's first word (the message was not sent, so
+   it cannot be changed) must start *Select text* with that word chosen and
+   show no report of why the message was not sent; **Done** ends it. The two
+   taps come from one `monkey -f` script, 80 ms apart: on Android 11 each
+   `adb shell input tap` starts a Java program, too slow for a double tap.
 
 It taps where ChatCube says its controls are: with the debug log on
 (`adb shell setprop debug.ultracanvas.log 1`, which the script sets)
 ChatCube writes `ChatCube: <id> at x,y wxh` to logcat whenever one of them
-moves (`cc-message-link` is the first link in the chat's messages), and `ChatCube: tooltip shown` when a tooltip comes up
+moves (`cc-message-link` and `cc-message-word` are the first link and the
+first word in the chat's messages, `ChatCube: selection <words>` the words
+selected), and `ChatCube: tooltip shown` when a tooltip comes up
 (`ChatCubeWindow::LogTestPlaces`). On the emulator the computer's own
 `127.0.0.1` is `10.0.2.2`, so with a relay on your computer:
 

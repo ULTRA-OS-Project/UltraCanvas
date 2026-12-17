@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.42 - ShowSendFailureSoon: a click on a message that was not sent shows the report once it
+//                   cannot be a double-click's first any more
 // Version: 0.3.41 - a double-click on words we cannot change selects the word under it (SelectMessageWord;
 //                   a finger's in Select text); OpenLink writes "ChatCube: link opened" to the debug log
 // Version: 0.3.40 - links in messages open (OpenLink); part of a message's words selected and copied
@@ -689,6 +691,14 @@ private:
     // copy into a bug report - and a dialog that shows it.
     std::string SendFailureReport(const UltraIMMessage& message) const;
     void ShowSendFailure(const UltraIMMessage& message);
+    // A click on our message that was not sent: the report, once the click
+    // cannot be a double click's first any more (that selects a word, and
+    // CancelSendFailureSoon gives the report up). Not shown if the message
+    // has left the chat meanwhile.
+    void ShowSendFailureSoon(const UltraIMMessage& message);
+    void CancelSendFailureSoon();
+    UltraCanvas::TimerId failureTimer_ = 0;
+    std::string failureId_;            // ShowSendFailureSoon: whose report
 
     // ---- recordings ------------------------------------------------------------
     // The microphone: a bar in the composer while it records (its length, x

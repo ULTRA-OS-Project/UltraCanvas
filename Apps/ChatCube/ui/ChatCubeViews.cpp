@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.27 - the hover bar stands on the bubble's top edge from above, over its padding only (never
+//                   over the words or a link in them), or under its foot when there is no room above;
+//                   TextRangeRect
 // Version: 0.2.26 - CharIndexAt: the character under a point (a double-click's word); LinkRect: where a
 //                   row's first link was painted
 // Version: 0.2.25 - a message's words drawn through a layout of their own: links in the accent and
@@ -123,12 +126,13 @@ constexpr double kPlayMarkRadius = 22.0;
 constexpr double kSenderAvatarRadius = 14.0;
 constexpr int   kSenderAvatarInset = 36;
 // The hover action bar: its buttons, the gap between them and the bar's
-// edge, how far it stands above the bubble's top edge, and how long Copy's
-// check mark shows.
+// edge, how far it reaches over the bubble's edge it stands on (less than
+// kBubblePadV: never onto the words), and how long Copy's check mark shows.
 constexpr int   kActionButton = 24;
 constexpr int   kActionGap = 2;
 constexpr int   kActionPad = 3;
-constexpr int   kActionRise = 14;
+constexpr int   kActionOverlap = 4;
+static_assert(kActionOverlap < kBubblePadV, "the hover bar must not reach the bubble's words");
 constexpr int   kActionFlashMs = 700;
 // A sticker that is only its emoji (no picture to show): this large.
 constexpr float kStickerEmojiFont = 40.0f;
@@ -724,13 +728,19 @@ std::string MessageBubbleDelegate::LinkAt(const IListModel* model, int row, cons
 bool MessageBubbleDelegate::LinkRect(const IListModel* model, int row, Rect2Di& outRect) const {
     const PaintedText* painted = PaintedTextOf(model, row);
     if (!painted || painted->links.empty()) return false;
-    const TextLink& link = painted->links.front();
+    return TextRangeRect(model, row, painted->links.front().begin, painted->links.front().end, outRect);
+}
+
+bool MessageBubbleDelegate::TextRangeRect(const IListModel* model, int row, size_t begin, size_t end,
+                                          Rect2Di& outRect) const {
+    const PaintedText* painted = PaintedTextOf(model, row);
+    if (!painted) return false;
     const std::string text = painted->layout->GetText();
-    if (link.begin >= text.size()) return false;
+    if (begin >= end || begin >= text.size()) return false;
     // From its first character to its last on the same line.
-    const Rect2Di first = painted->layout->IndexToPos(static_cast<int>(link.begin));
+    const Rect2Di first = painted->layout->IndexToPos(static_cast<int>(begin));
     int right = first.x + first.width;
-    for (size_t at = link.begin; at < link.end && at < text.size();) {
+    for (size_t at = begin; at < end && at < text.size();) {
         const Rect2Di c = painted->layout->IndexToPos(static_cast<int>(at));
         if (c.y != first.y) break;
         right = std::max(right, c.x + c.width);
@@ -1316,15 +1326,21 @@ bool MessageListView::ActionBarRect(int row, Rect2Di& bar) const {
     const int bubbleRight = bubbleLeft + bubble.width;
     const int bubbleTop = cell.y + bubble.y;
     if (bubbleTop + bubble.height < viewport.y || bubbleTop > viewport.y + viewport.height) return false;
-    // At the bubble's top right corner, standing over its edge as a tooltip
-    // does; inside the rows, and never left of the bubble's own left edge.
+    // At the bubble's top right corner, standing on its edge from above -
+    // over the edge and its padding only, never over the words or a link in
+    // them; inside the rows, and never left of the bubble's own left edge.
     int x = bubbleRight - width - 8;
     x = std::max(x, bubbleLeft);
     x = std::min(x, viewport.x + viewport.width - width - 2);
     x = std::max(x, viewport.x + 2);
-    int y = bubbleTop - kActionRise;
-    y = std::max(y, viewport.y + 2);
-    y = std::min(y, bubbleTop + bubble.height - height / 2);
+    const int top = viewport.y + 2;
+    const int bottom = viewport.y + viewport.height - 2;
+    int y = bubbleTop + kActionOverlap - height;
+    // No room above it (the bubble at the top of the list): under its foot
+    // instead, over the edge there. A bubble taller than the list has room
+    // for neither: at the list's top, as near the corner as it gets.
+    if (y < top) y = bubbleTop + bubble.height - kActionOverlap;
+    if (y + height > bottom) y = top;
     bar = Rect2Di(x, y, width, height);
     return true;
 }
@@ -1396,7 +1412,11 @@ void MessageListView::ShowDateTip(int row, const Point2Di& pointer) {
     // once to measure it, then where its body goes (the same text, so no
     // second layout).
     const Point2Df origin = GetPositionInWindow();
-    const int footY = static_cast<int>(origin.y) + cell.y + bubble.y + bubble.height;
+    int footY = static_cast<int>(origin.y) + cell.y + bubble.y + bubble.height;
+    // The bar under the bubble (no room above it): the tooltip under the bar.
+    Rect2Di bar;
+    if (actionBar_ && ActionBarRect(row, bar) && bar.y > cell.y + bubble.y)
+        footY = std::max(footY, static_cast<int>(origin.y) + bar.y + bar.height);
     const int x = static_cast<int>(origin.x) + pointer.x;
     UltraCanvasTooltipManager::UpdateAndShowTooltip(GetWindow(), text, Point2Di(x, footY));
     const int height = UltraCanvasTooltipManager::GetTooltipSize().height;

@@ -28,12 +28,19 @@
 #      link opens nothing, a tap on it opens it (ChatCube logs "ChatCube:
 #      link opened <address>" when it hands one to the system) - in the
 #      browser, if the image has one, and then ChatCube is brought back to
-#      the front and must still be running.
+#      the front and must still be running;
+#   9. a finger's double tap on the message's first word: the message is
+#      ours but was not sent, so it cannot be changed, and the double tap
+#      must start Select text with that word chosen ("ChatCube: selection
+#      <words>"), and show no report of why it was not sent (a single tap's).
+#      The two taps come from one `monkey -f` script, 80 ms apart: each
+#      `input tap` starts a Java program of its own on Android 11, too slow
+#      for a double tap's 300 ms. The bar's Done ends Select text.
 #
 # It taps by what ChatCube logs with the debug log on (ChatCubeWindow::
 # LogTestPlaces: "ChatCube: <id> at x,y wxh" in the window's logical px, or
-# "ChatCube: <id> hidden"; cc-message-link is the first link's part on the
-# line it starts on), times the scale, as the demo's smoke test taps its
+# "ChatCube: <id> hidden"; cc-message-link and cc-message-word are the first
+# link's and the first word's part on the line they start on), times the scale, as the demo's smoke test taps its
 # tree filter. A control that is not shown in time, a tap that would land
 # below the keyboard (it would go to the keyboard), the app dying, or the
 # keyboard not coming up fails the run, with a line saying which.
@@ -373,6 +380,31 @@ fi
 sleep 2
 alive || died "back from the link"
 shot back-from-link
+
+# 9. A finger's double tap on words that cannot be changed: Select text with
+#    the word under it chosen, and no report of why the message was not sent.
+selection() { applog | sed -n 's/.*ChatCube: selection //p' | tail -1; }
+reports() { applog | grep -c "ChatCube: send failure report shown" || true; }
+reports_before="$(reports)"
+middle cc-message-word
+printf 'type= raw events\ncount= 3\nspeed= 1.0\nstart data >>\nTap(%d, %d)\nUserWait(80)\nTap(%d, %d)\n' \
+    "$tx" "$ty" "$tx" "$ty" > "$out/double-tap.monkey"
+adb push "$out/double-tap.monkey" /data/local/tmp/cc-double-tap.monkey >/dev/null
+adb shell monkey -f /data/local/tmp/cc-double-tap.monkey 1 > "$out/monkey.txt" 2>&1 || true
+say "double-tapped cc-message-word at $tx,$ty px (monkey -f, 80 ms apart)"
+wait_shown cc-select-bar 10 "a finger's double tap on the words of a message that was not sent did not start Select text (see monkey.txt)"
+sleep 1   # past the time a single tap's report waits
+selected="$(selection)"
+[ "$selected" = "Hello" ] || fail "the double tap started Select text, but with '${selected:-?}' chosen, not the word under the finger, Hello"
+[ "$(reports)" -eq "$reports_before" ] || fail "the double tap also showed the report of why the message was not sent (a single tap's)"
+say "a double tap started Select text with 'Hello' chosen, and showed no report"
+shot select-word
+alive || died "after a double tap"
+tap cc-select-done
+wait_hidden cc-select-bar 10 "the Select text bar's Done did not end it"
+[ "$(selection)" = "none" ] || fail "Select text ended, but '$(selection)' is still selected"
+wait_shown cc-input 10 "Select text ended, but the composer did not come back"
+say "Done ended Select text: nothing selected, the composer back"
 
 no_tooltip "one of the taps after the Me page"
 say "no tap left a tooltip up"
