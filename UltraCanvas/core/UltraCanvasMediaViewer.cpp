@@ -1,6 +1,8 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.39.2 - the Curves dialog opens over the viewer's window, on its monitor (it had no
+//                   parent, so the window system placed it, often on another screen)
 // Version: 1.39.1 - a font's information line counts its glyphs and names its face in the person's
 //                   language (TrN / TrF), as the font viewer's own line does
 // Version: 1.39.0 - the info bar, the adjustment captions and the palette caption keep the dark look
@@ -5036,6 +5038,13 @@ void UltraCanvasMediaViewer::ShowCurvesDialog() {
 
     curvesDialog = dlg;
     dlg->Create();      // hands ownership to the application window list
+    // Over the viewer's own window, on its monitor - with no parent the
+    // window system put it wherever it liked, often on another screen - and
+    // kept above the viewer only (a full-screen viewer included).
+    if (auto* parent = GetWindow()) {
+        dlg->SetTransientParent(parent);
+        dlg->CenterOnParent(parent);
+    }
     dlg->Show();
 }
 
