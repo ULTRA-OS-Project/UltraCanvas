@@ -11,13 +11,14 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
+// Version: 1.4.1 - VectorHistory::LastChange: edit, undo, redo, and a click's cancelled edit
 // Version: 1.4.0 - the canvas's scrollbars: shown while the page is not all in view, scrolled by
 //                  position, by the thumb and by the wheel, off the tool's hands
 // Version: 1.3.1 - ConvertToPath keeps the effects
 // Version: 1.3.0 - PaintBounds: a line's width in the box, caps, joins, transforms
 // Version: 1.2.0 - the canvas's turned frame, rotation handle and kept rotation centre
 // Version: 1.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBezierPath.h"
@@ -237,7 +238,9 @@ int main() {
         history.Record("Move", [&]() { TranslateElements({r1}, 30, 0); });
         Check(NearRect(DocumentBounds(r1), 40, 10, 100, 50), "TranslateElements moves the element");
         Check(history.CanUndo() && history.UndoLabel() == "Move" && changes == 1, "history has one labelled entry");
+        Check(history.LastChange() == VectorHistory::Change::Edit, "an edit is reported as an edit");
         history.Undo();
+        Check(history.LastChange() == VectorHistory::Change::Undo, "an undo as an undo");
         Check(!history.CanUndo() && history.CanRedo(), "Undo empties the undo stack and fills redo");
         auto r1Again = doc->FindElementById("r1");
         Check(r1Again && NearRect(DocumentBounds(r1Again), 10, 10, 100, 50), "the document is back where it was");
@@ -245,6 +248,7 @@ int main() {
         history.Redo();
         r1Again = doc->FindElementById("r1");
         Check(NearRect(DocumentBounds(r1Again), 40, 10, 100, 50), "Redo re-applies");
+        Check(history.LastChange() == VectorHistory::Change::Redo, "a redo as a redo");
         history.Record("Nudge", [&]() { TranslateElements({doc->FindElementById("r1")}, 1, 0); });
         history.Record("Nudge", [&]() { TranslateElements({doc->FindElementById("r1")}, 1, 0); }, true);
         Check(history.UndoCount() == 2, "coalesced nudges are one entry");
@@ -254,6 +258,15 @@ int main() {
         TranslateElements({doc->FindElementById("r1")}, 500, 500);
         history.CancelEdit();
         Check(NearRect(DocumentBounds(doc->FindElementById("r1")), 40, 10, 100, 50), "CancelEdit restores the start of the edit");
+        Check(history.LastChange() == VectorHistory::Change::Cancel,
+              "a cancelled edit is reported as one (a click that moved nothing leaves the drawing unchanged)");
+        // A click: an edit begun and given up with nothing moved.
+        const int before = changes;
+        const size_t entries = history.UndoCount();
+        history.BeginEdit("Move");
+        history.CancelEdit();
+        Check(changes == before + 1 && history.LastChange() == VectorHistory::Change::Cancel && history.UndoCount() == entries,
+              "a click is a cancel: listeners refresh, nothing is recorded");
         history.SetMemoryLimit(1);
         Check(history.UndoCount() == 1, "the memory budget keeps at least one entry");
         // Re-take the live pointers: the snapshots replaced the objects.
