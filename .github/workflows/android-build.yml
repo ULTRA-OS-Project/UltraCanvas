@@ -801,7 +801,8 @@ jobs:
   # emulator reaches the runner's loopback at 10.0.2.2. The script makes a
   # ChatCube ID through sign-up's two steps, opens the Chats, Me and New chat
   # pages, makes a group and types in its composer with the soft keyboard up,
-  # which must leave the composer above the keyboard
+  # which must leave the composer above the keyboard, then sends a message
+  # with a link and taps the link, which must open it
   # (scripts/android-emulator-chatcube.sh). The screenshots of each page, the
   # logcat and the relay's log are kept whatever the outcome.
   emulator-chatcube:

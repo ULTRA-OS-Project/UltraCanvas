@@ -330,10 +330,16 @@ instead.
    address did not open. Drag across a message's words to select part of
    them: **Ctrl+C** (**Cmd+C** on a Mac), **Copy selection** in the menu or
    the hover bar's Copy then copies only that part, and Escape or a click
-   elsewhere lets it go. On a phone a finger's drag scrolls the chat, so
-   press and hold the message and choose **Select text**: its words are all
-   selected, a drag across them chooses fewer, and in the field's place a
-   bar offers **Select all**, **Copy** and × (done).
+   elsewhere lets it go. A double click on someone else's message - or on
+   one of yours that cannot be edited - selects the word under it (letters
+   and digits of any script, an apostrophe inside a word included; on a
+   punctuation mark that mark alone); on one of your own it opens the
+   message to edit, and on a link it opens the link once. On a phone a
+   finger's drag scrolls the chat, so press and hold the message and choose
+   **Select text**: its words are all selected, a drag across them chooses
+   fewer, and in the field's place a bar offers **Select all**, **Copy** and
+   × (done). A double tap on someone else's words starts *Select text* with
+   the word under the finger chosen.
 
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at

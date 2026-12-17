@@ -1,7 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeLinks.cpp
-// The web addresses in a message's words (ChatCubeLinks.h).
+// The web addresses in a message's words, and the word a double-click
+// selects (ChatCubeLinks.h).
+// Version: 1.1.0 - WordAt
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "ChatCubeLinks.h"
@@ -56,7 +58,101 @@ std::string HostOf(const std::string& text, size_t from, size_t end) {
     return text.substr(from, i - from);
 }
 
+// The character at byte `at` (the first of its UTF-8 bytes) and its length
+// in bytes. A broken sequence is one byte long.
+char32_t CharAt(const std::string& text, size_t at, size_t& length) {
+    const unsigned char lead = static_cast<unsigned char>(text[at]);
+    size_t n = lead < 0x80 ? 1 : (lead >> 5) == 0x6 ? 2 : (lead >> 4) == 0xE ? 3 : (lead >> 3) == 0x1E ? 4 : 1;
+    if (at + n > text.size()) n = 1;
+    char32_t c = n == 1 ? lead : n == 2 ? (lead & 0x1F) : n == 3 ? (lead & 0x0F) : (lead & 0x07);
+    for (size_t i = 1; i < n; ++i) {
+        const unsigned char next = static_cast<unsigned char>(text[at + i]);
+        if ((next & 0xC0) != 0x80) {
+            n = 1;
+            c = lead;
+            break;
+        }
+        c = (c << 6) | (next & 0x3F);
+    }
+    length = n;
+    return c;
+}
+
+// The first byte of the character that ends at byte `at`.
+size_t CharBefore(const std::string& text, size_t at) {
+    size_t i = at - 1;
+    for (int n = 0; n < 3 && i > 0 && (static_cast<unsigned char>(text[i]) & 0xC0) == 0x80; ++n) --i;
+    return i;
+}
+
+bool IsSpace(char32_t c) {
+    return c == ' ' || (c >= 0x09 && c <= 0x0D) || c == 0xA0 || (c >= 0x2000 && c <= 0x200B) || c == 0x2028 ||
+           c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000 || c == 0xFEFF;
+}
+
+bool IsApostrophe(char32_t c) { return c == '\'' || c == 0x2019; }
+
+// A letter or a digit of a word: in ASCII the letters, the digits and '_';
+// past it all but spaces, punctuation and symbols (Latin-1's marks, the
+// general punctuation, arrows, mathematical and technical signs, shapes,
+// CJK and full-width punctuation, emoji).
+bool IsWordChar(char32_t c) {
+    if (c < 0x80) return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+    if (c <= 0xBF) return c == 0xAA || c == 0xB5 || c == 0xBA;   // ª µ º
+    if (c == 0xD7 || c == 0xF7) return false;                     // × ÷
+    if (c >= 0x2000 && c <= 0x206F) return false;
+    if (c >= 0x2190 && c <= 0x2BFF) return false;
+    if (c >= 0x3000 && c <= 0x303F) return false;
+    if (c >= 0xFE30 && c <= 0xFE4F) return false;
+    if (c == 0xFEFF) return false;
+    if ((c >= 0xFF01 && c <= 0xFF0F) || (c >= 0xFF1A && c <= 0xFF20) || (c >= 0xFF3B && c <= 0xFF40) ||
+        (c >= 0xFF5B && c <= 0xFF65))
+        return false;
+    if (c >= 0x1F000 && c <= 0x1FAFF) return false;
+    return true;
+}
+
 }  // namespace
+
+TextRange WordAt(const std::string& text, size_t at) {
+    if (at >= text.size()) return {text.size(), text.size()};
+    // To the first byte of the character `at` is in.
+    while (at > 0 && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80) --at;
+    size_t length = 0;
+    const char32_t c = CharAt(text, at, length);
+    // A word character before byte `i` (and one at it, for an apostrophe).
+    auto wordBefore = [&](size_t i) {
+        if (i == 0) return false;
+        size_t n = 0;
+        return IsWordChar(CharAt(text, CharBefore(text, i), n));
+    };
+    auto wordAt = [&](size_t i) {
+        if (i >= text.size()) return false;
+        size_t n = 0;
+        return IsWordChar(CharAt(text, i, n));
+    };
+    const bool inWord = IsWordChar(c) || (IsApostrophe(c) && wordBefore(at) && wordAt(at + length));
+    if (!inWord) {
+        if (IsSpace(c)) return {at, at};
+        return {at, at + length};
+    }
+    size_t begin = at;
+    while (begin > 0) {
+        const size_t prev = CharBefore(text, begin);
+        size_t n = 0;
+        const char32_t p = CharAt(text, prev, n);
+        if (IsWordChar(p) || (IsApostrophe(p) && wordBefore(prev) && wordAt(begin))) begin = prev;
+        else break;
+    }
+    size_t end = at + length;
+    while (end < text.size()) {
+        size_t n = 0;
+        const char32_t e = CharAt(text, end, n);
+        if (IsWordChar(e) || (IsApostrophe(e) && wordBefore(end) && wordAt(end + n))) end += n;
+        else break;
+    }
+    return {begin, end};
+}
 
 std::vector<TextLink> FindLinks(const std::string& text) {
     std::vector<TextLink> links;

@@ -1,7 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeLinks.h
-// The web addresses in a message's words: where each lies, and what opens it.
+// The web addresses in a message's words: where each lies, and what opens it;
+// and the word a double-click selects.
+// Version: 1.1.0 - WordAt: the word a double-click on a message's words selects
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -30,3 +32,18 @@ struct TextLink {
 // one needs a dot after the "www." as well. Nothing but http and https is
 // ever made: no file:, javascript: or other scheme.
 std::vector<TextLink> FindLinks(const std::string& text);
+
+// A part of a text: its bytes [begin, end).
+struct TextRange {
+    size_t begin = 0;
+    size_t end = 0;
+};
+
+// The word a double-click on the character at byte `at` of `text` selects.
+// A word is a run of letters and digits of any script (every character past
+// ASCII but spaces, punctuation and symbols: a run of Chinese up to its
+// punctuation is one), '_', and an apostrophe between two of them ("don't",
+// "l’été"). On a punctuation mark or a symbol: that one character; on a
+// space, or past the end: nothing (begin == end). `at` inside a character's
+// UTF-8 bytes counts as that character.
+TextRange WordAt(const std::string& text, size_t at);
