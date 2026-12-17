@@ -1,15 +1,16 @@
 <?xml version="1.0" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <!--Generator: Xara Designer (www.xara.com), SVG filter version: 6.7.0.0-->
-<!-- UltraCanvas: the cube with mouse, user and monitor. A white hexagon - the cube's own outline,
-     enlarged - lies under it, so the black lines stay visible on a dark taskbar or launcher:
-     an application has one icon on every platform, for light and dark alike.
-     media/appicon/UltraCanvas.png and Demo.png are rendered from this file. -->
-<svg fill="none" fill-rule="evenodd" stroke="black" stroke-width="0.501" stroke-linejoin="bevel" stroke-miterlimit="10" font-family="Times New Roman" font-size="16" style="font-variant-ligatures:none" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" version="1.1" overflow="visible" width="216.692pt" height="250.142pt" viewBox="87.264 -794.528 216.692 250.142">
+<!-- UltraCanvas: the cube with mouse, user and monitor, on a white plate so the black lines
+     stay visible on a dark taskbar or launcher: an application has one icon on every platform,
+     for light and dark alike. The plate is the cube's outline, enlarged, cut off at the
+     symbol's own edges - the cube is as large as without it. media/appicon/UltraCanvas.png
+     and Demo.png are rendered from this file. -->
+<svg fill="none" fill-rule="evenodd" stroke="black" stroke-width="0.501" stroke-linejoin="bevel" stroke-miterlimit="10" font-family="Times New Roman" font-size="16" style="font-variant-ligatures:none" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" version="1.1" overflow="visible" width="199.921pt" height="216.599pt" viewBox="97.717 -772.67 199.921 216.599">
  <defs>
 	</defs>
  <g id="Layer 1" transform="scale(1 -1)">
-  <path id="Plate" d="M 195.61,786.528 L 95.264,736.355 L 95.264,602.559 L 195.61,552.386 L 295.956,602.559 L 295.956,736.355 Z" fill="#ffffff" stroke="#ffffff" stroke-width="14" stroke-linejoin="round"/>
+  <path id="Plate" d="M 152.241,772.670 L 238.979,772.670 L 297.638,743.341 L 297.638,595.573 L 218.633,556.071 L 172.587,556.071 L 97.717,593.506 L 97.717,745.408 Z" fill="#ffffff" stroke="none"/>
   <g id="Group" stroke-linejoin="round" stroke-linecap="round">
    <path d="M 252.303,697.804 L 195.61,669.457" fill="none" stroke-width="8"/>
    <path d="M 109.279,738.203 L 109.279,725.176 L 97.717,725.176 C 97.717,728.517 98.834,731.419 101.07,733.886 C 103.305,736.353 106.042,737.792 109.279,738.203 Z M 97.717,715.309 L 97.717,721.861 L 124.079,721.861 L 124.079,715.309 C 124.079,711.712 122.781,708.616 120.186,706.021 C 117.591,703.426 114.496,702.127 110.898,702.127 C 107.301,702.127 104.205,703.426 101.61,706.021 C 99.015,708.616 97.717,711.712 97.717,715.309 Z M 112.517,738.203 C 115.754,737.792 118.491,736.353 120.726,733.886 C 122.962,731.419 124.079,728.517 124.079,725.176 L 112.517,725.176 L 112.517,738.203 Z" fill="#00ff03" fill-rule="nonzero" stroke="none" stroke-width="0.636" marker-start="none" marker-end="none"/>

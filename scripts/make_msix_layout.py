@@ -342,7 +342,7 @@ def render_pngs(magick: List[str], source: str,
 
     Each output is (path, size, fill): `fill` is the share of the square the
     icon may take. The icons are not all square (UltraCanvas.png is
-    887x1024), so they are fitted, not stretched. One ImageMagick run per
+    945x1024), so they are fitted, not stretched. One ImageMagick run per
     icon, not per file: process start-up is what costs on Windows.
     """
     cmd = magick + [source, "-strip", "-background", "none"]
