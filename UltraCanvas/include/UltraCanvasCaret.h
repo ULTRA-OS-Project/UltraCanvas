@@ -1,8 +1,9 @@
 // include/UltraCanvasCaret.h
 // Application-wide text caret: blinking and painting for the focused widget
+// Version: 1.2.0 - GetOwner: the Android backend asks for the soft keyboard again on a tap on it
 // Version: 1.1.0 - Composite with an offset: the caret of a popup shown in its own window
 // Version: 1.0.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -78,6 +79,8 @@ namespace UltraCanvas {
         }
         const Rect2Di& GetRect() const { return rect; }
         bool IsPhaseVisible() const { return owner != nullptr && phaseVisible; }
+        // The widget that has the caret (the focused text field), or nullptr.
+        UltraCanvasUIElement* GetOwner() const { return owner; }
 
         // The popup the caret's owner lives in, or nullptr when the owner sits
         // in the window's own content. The caret belongs to that layer: the
