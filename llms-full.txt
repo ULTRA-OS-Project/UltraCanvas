@@ -114376,6 +114376,16 @@ scripts, cursors, cancelling, introspection and server administration all
 go through it unchanged, so an application written against UltraDatabase
 works through a relay as it is.
 
+A MongoDB connection works through it too: the relay says it opened a
+document store, and the client's connection then answers the document calls
+of `UltraDatabaseDocument.h` - inserts, finds, counts, updates, deletes,
+aggregations, commands, indexes and document cursors - each sent across with
+its JSON already bound (so the relay's audit log shows the values, where a
+SQL statement shows its `?`). A relay offers a database, not a server: on a
+document store `UltraDb_ListSchemas` names the connection's own database
+alone, and the introspection calls refuse another. A *read* grant opens the
+MongoDB driver read-only, so every write is refused before it is sent.
+
 ```cpp
 UltraDb_UseUltraNetRelay();                            // once: UltraDatabaseRelayUltraNet.h
 
@@ -129043,7 +129053,7 @@ cascade. The rules, with their weights:
 | `government-impersonation` | 45 / 30 | A government agency or international organisation (FBI, Interpol, IMF, UN …) claimed from an address that is not a government one: 45 in the sender's name or domain, 30 in the subject or text when it addresses the reader about money, a case or an arrest |
 | `romance-scam` | 22 / 35 / 50 | A stranger's love letter — see *Romance scams* below. 50 with five signs or more, 35 with four, 22 with three |
 | `crypto-wallet-secret` | 50 | A sentence asking for a wallet's recovery (seed) phrase or private key — "verify your 12-word recovery phrase" — and not one warning never to give it |
-| `advance-fee-fraud` | 25 / 50 | A sum in the millions ("US$ 15,500,000", "10.5 million dollars") plus a dead relative / estate / money nobody claimed ("abandoned baggage"), taxes or fees to pay first, or the 419 setting (barrister, Nigeria, "strictly confidential", "your own share", "God fearing", an "ATM card" from the FBI) — 50 when two of those appear |
+| `advance-fee-fraud` | 25 / 50 / 60 | A sum in the millions ("US$ 15,500,000", "10.5 million dollars") plus a dead relative / estate / money nobody claimed ("abandoned baggage"), taxes or fees to pay first, or the 419 setting (barrister, Nigeria, "strictly confidential", "your own share", "God fearing", an "ATM card" from the FBI), the fund placement (a "top VIP" of "one of the African Countries" needs a "fund manager" to "receive and manage" the millions and move them "to any account you may deem safe"), replies going to another domain than the From one (Reply-To — even when DKIM and DMARC pass: a hijacked mailbox sends, another reads the answers), or thanks for an answer never sent ("Thanks for your quick response" with no In-Reply-To) — 50 when two of those appear, 60 when three do (also from a mailbox that passed DKIM and DMARC); the last two count only beside one of the letter's own |
 | `loan-offer-fraud` | 50 / 30 / 25 | A loan, credit or project funding offered ("loan facilities", "LOAN FUNDING / FINANCING OFFER", "fund viable projects") by anyone but a bank whose own domain is proven (a registry bank with DKIM/DMARC passing): 50 with a rate, a repayment, a return or a sum ("3% yearly repayment", "USD/EURO 10M - 500M"), 30 for the bare offer; 25 when the sender proved its own (not free-mailbox) domain, or writes from a registry bank's domain nothing proved, and names terms; nothing for a proven domain's bulk mail |
 | `crypto-payment-demand` | 40 | A crypto wallet address in the text (Bitcoin `bc1…`/`1…`/`3…`, Ethereum `0x…`, TRON `T…`) — blackmail and fake invoices; not from a proven exchange, not a token inside a link |
 | `crypto-investment-lure` | 35 | Crypto plus promised profit: "guaranteed returns", "30% daily", a "trading platform", "withdraw your balance"; not from a proven exchange |
@@ -129404,6 +129414,12 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
+
+==============================================================================
+FILE: Docs/UltraMail/changelog.d/fund-placement-scam.md
+==============================================================================
+
+- **The "fund placement" letter is called a scam.** "A top VIP in one of the African Countries is in dire need of an entrepreneur or fund manager that can confidently receive and manage the sum of US$700M ... to any account you may deem safe" was let through: it names no dead relative, no fee and none of the usual 419 words, and it came through a hijacked mailbox whose DKIM, SPF and DMARC all pass. The advance-fee check now counts three more of its signs beside a sum in the millions: money to be received, managed or invested by the reader ("fund manager", "receive and manage", "deem safe", "modalities", "top VIP"), replies that go to another domain than the sender's (Reply-To `info@teamtrack.co.tz` on mail from `innink.co.uk` - also when the sender passed every check), and thanks for an answer never sent ("Thanks for your quick response" on a mail that answers nothing). Two of them make it a scam. The two header signs count only beside one of the letter's own, so a thank-you or a help-desk Reply-To alone is never one. Messages already stored are checked again.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md

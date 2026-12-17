@@ -2821,6 +2821,10 @@ jobs:
           if [ -x bin/UltraDBAdminServersTests ]; then
             (cd bin && ULTRADB_TEST_MSSQL_ODBC_DRIVER=FreeTDS ./UltraDBAdminServersTests) 2>&1 | tee ultradbadmin-servers.log
           fi
+          # The Documents tab's engine on MongoDB through the relay, over its WebSocket.
+          if [ -x bin/UltraDBAdminRelayTests ]; then
+            (cd bin && ./UltraDBAdminRelayTests) 2>&1 | tee ultradbadmin-relay-mongo.log
+          fi
           docker rm -f ultradb-mongo >/dev/null
           [ "$mssql" = 1 ] && docker rm -f ultradb-mssql >/dev/null
           true

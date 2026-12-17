@@ -8,6 +8,7 @@
 // its user and its host key (the fingerprint the user trusted) are kept in
 // the list; the SSH password or private key, and the key's passphrase, in
 // the vault beside the database password (UltraDatabaseTunnel.h).
+// Version: 0.8.0 - MongoDB through a relay (relayEngine "mongodb"): IsMongo; its one database
 // Version: 0.7.1 - BrowseName's comment: the tree's reads are on it too
 // Version: 0.7.0 - SearchName and RegisterSearch: Search on a session of its own while it runs;
 //                  RegisterDatabaseReads: the Documents tab's pages beside its writes
@@ -63,7 +64,7 @@ struct ConnectionSpec {
     // (UltraDatabaseRelay.h): `host` is the relay's address, `database` the
     // name of a connection it offers, the token kept where a password is, and
     // this the engine behind it - whose SQL the app writes.
-    std::string relayEngine;            // "sqlite", "postgresql" or "mysql"
+    std::string relayEngine;            // "sqlite", "postgresql", "mysql" or "mongodb"
 
     bool UsesTunnel() const { return !sshHost.empty(); }
     bool IsRelay() const { return driver == "relay"; }
@@ -76,8 +77,11 @@ struct ConnectionSpec {
     }
     bool IsSqlServer() const { return driver == "sqlserver" || driver == "mssql"; }
     // A document database: no SQL, no tables - its collections are shown
-    // in the document view (DbAdminDocuments.h).
-    bool IsMongo() const { return driver == "mongodb" || driver == "mongo"; }
+    // in the document view (DbAdminDocuments.h). Through a relay too, where
+    // the relay offers one database of the server.
+    bool IsMongo() const {
+        return driver == "mongodb" || driver == "mongo" || (IsRelay() && relayEngine == "mongodb");
+    }
     // A file on this computer, not a server or a relay.
     bool IsLocalFile() const { return driver == "sqlite" || driver == "sqlite3"; }
 };
@@ -180,7 +184,8 @@ public:
     // A MongoDB connection's session on another `database` of its server,
     // signed in where the connection signs in (its database, else admin),
     // registered once under DatabaseSessionName; `name` is the session's.
-    // The spec's own database (or an empty one) is its RegisteredName.
+    // The spec's own database (or an empty one) is its RegisteredName, and
+    // so is any through a relay, which offers its one database alone.
     // Register and Remove close these, so they follow the spec's settings.
     UltraDbResult RegisterDatabase(const ConnectionSpec& spec, const std::string& database, std::string& name) const;
 
