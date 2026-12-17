@@ -273,7 +273,9 @@ instead.
 6. Enter sends, Shift+Enter starts a new line (or Ctrl+Enter sends - see
    *Settings* below). A bubble's ticks:
    `…` sending, `✓` waiting on the relay, `✓✓` on the other computer,
-   blue `✓✓` read, *Not sent* when it could not go - and, hovering over the
+   blue `✓✓` read, *Not sent* when it could not go (a click on such a
+   message shows why, half a second later - a double click there selects a
+   word instead) - and, hovering over the
    message, the same in words (drawn, not typed, so they show on a Windows whose fonts
    have no check mark). The paperclip puts a picture, a video or any file
    in a strip above the message field - so does Ctrl+V with a picture on
@@ -320,8 +322,9 @@ instead.
    ChatCube as well; a copy they saved elsewhere is theirs. Matrix deletes
    for everyone only; Telegram has both.
    Hovering over a message shows the most used of these as small icons
-   over its top right corner: Reply, Edit, Copy, Delete and - on a picture,
-   a video, a song or a file - Download, which is *Save as*.
+   standing on its top right corner, over its edge but not its words (under
+   it when there is no room above): Reply, Edit, Copy, Delete and - on a
+   picture, a video, a song or a file - Download, which is *Save as*.
 
    A web address in a message (`https://…`, `http://…`, or one that starts
    with `www.`) is shown as a link - in the accent colour, underlined - and a
