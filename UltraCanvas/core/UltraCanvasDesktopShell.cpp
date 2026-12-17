@@ -6,6 +6,7 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.18.0 - UltraCanvasLauncherCounts: the fallback where programs publish no numbers
 // Version: 1.17.1 - a file's change time as a long long in the icon cache key: std::to_string
 //                   was ambiguous with Windows' file clock
 // Version: 1.17.0 - LaunchApplication with DesktopLaunchOptions (as administrator, a Windows
@@ -1520,6 +1521,26 @@ bool UltraCanvasTrayHost::ActivateMenuItem(const std::string& id, int32_t itemId
     if (!running.load() || !impl->state) return false;
     return DesktopShellBackend::TrayHostMenuActivate(impl->state, id, itemId);
 }
+
+// ===== THE NUMBERS PROGRAMS PUT ON THEIR ICONS =====
+// The listener is OS/Linux/UltraCanvasLinuxLauncherEntry.cpp; elsewhere
+// there is nothing to hear.
+
+#ifndef ULTRACANVAS_LAUNCHER_COUNTS_NATIVE
+struct UltraCanvasLauncherCounts::Impl {};
+
+UltraCanvasLauncherCounts::UltraCanvasLauncherCounts() : impl(std::make_unique<Impl>()) {}
+UltraCanvasLauncherCounts::~UltraCanvasLauncherCounts() { Stop(); }
+
+bool UltraCanvasLauncherCounts::Start(ChangedCallback, std::string* error) {
+    if (error) *error = "Programs do not publish numbers for their icons on this system.";
+    return false;
+}
+
+void UltraCanvasLauncherCounts::Stop() { running.store(false); }
+std::map<std::string, int> UltraCanvasLauncherCounts::Counts() const { return {}; }
+int UltraCanvasLauncherCounts::CountFor(const DesktopWindowInfo&) const { return 0; }
+#endif // !ULTRACANVAS_LAUNCHER_COUNTS_NATIVE
 
 // ===== FALLBACK BACKEND =====
 

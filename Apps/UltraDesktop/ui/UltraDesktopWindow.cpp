@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.18.0 - a running button shows the number its program puts on its icon (ChatCube's unread
+//                  messages; the Unity launcher API on Linux) in red; the count of windows in grey
 // Version: 0.17.1 - the settings button's menu: where Windows cannot run a desktop instead of
 //                  Explorer (Windows 10), "Use instead of Explorer..." says why
 // Version: 0.17.0 - the organiser's tools ordered by how often they are used (NoteToolUsed,
@@ -488,6 +490,7 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     StopDevicePoll();
     shellMonitor_.Stop();
     trayHost_.Stop();
+    launcherCounts_.Stop();
     appsShortcut_.Stop();
     lockShortcut_.Stop();
     snipShortcut_.Stop();
@@ -583,6 +586,7 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
     // applies both.
     shellMonitor_.Start([this]() { windowsDirty_.store(true); });
     if (shellSession_) StartTray();
+    StartLauncherCounts();
     StartDesktopShortcuts();
     StartSnipShortcut();
     StartDevicePoll();
@@ -3724,6 +3728,9 @@ void UltraDesktopWindow::OnTimer() {
         RefreshWindows();
     }
     if (trayDirty_.exchange(false)) RefreshTray();
+    if (countsDirty_.exchange(false)) {
+        for (auto& [key, group] : runningGroups_) UpdateRunningBadge(group);
+    }
     FitRunningButtons();   // also after a resize, or the pins taking more room
     FitInfoPanel();
     PlaceDock();
@@ -3948,12 +3955,8 @@ void UltraDesktopWindow::RefreshWindows() {
         // under them.
         const std::string tooltip = count == 1 ? (first.title.empty() ? group.name : first.title) : std::string();
         if (added || button->GetTooltip() != tooltip) button->SetTooltip(tooltip);
-        const int badge = count > 1 ? count : 0;
-        if (badge != group.badge) {
-            group.badge = badge;
-            if (badge > 0) running_->SetItemBadgeCount(group.itemId, badge);
-            else running_->ClearItemBadge(group.itemId);
-        }
+        group.identity = first;
+        UpdateRunningBadge(group);
         // A row of the panel says which window: its title, or the
         // application's name for several.
         if (PanelLayout()) {
@@ -4902,6 +4905,34 @@ void UltraDesktopWindow::ConfirmEndSession(SessionEnd how) {
         UltraCanvasDialogManager::ShowWarning(Tr("The session did not end.") + "\n\n" + error, "UltraDesktop", nullptr,
                                               window_.get());
     }, window_.get());
+}
+
+// ===== THE NUMBERS PROGRAMS PUT ON THEIR ICONS =====
+
+void UltraDesktopWindow::StartLauncherCounts() {
+    std::string error;
+    if (!launcherCounts_.Start([this]() { countsDirty_.store(true); }, &error)) {
+        debugOutput << "UltraDesktop: the programs' numbers are not shown on their buttons: " << error << std::endl;
+    }
+}
+
+void UltraDesktopWindow::UpdateRunningBadge(RunningGroup& group) {
+    if (!running_) return;
+    const int fromProgram = launcherCounts_.IsRunning() ? launcherCounts_.CountFor(group.identity) : 0;
+    const int windows = static_cast<int>(group.windows.size());
+    const bool isProgram = fromProgram > 0;
+    const int badge = isProgram ? fromProgram : (windows > 1 ? windows : 0);
+    if (badge == group.badge && isProgram == group.badgeIsProgram) return;
+    group.badge = badge;
+    group.badgeIsProgram = isProgram;
+    if (badge <= 0) {
+        running_->ClearItemBadge(group.itemId);
+        return;
+    }
+    // Red asks to be read (a message waits); grey only counts windows.
+    if (auto b = running_->SetItemBadgeCount(group.itemId, badge)) {
+        b->SetVariant(isProgram ? BadgeVariant::Danger : BadgeVariant::Neutral);
+    }
 }
 
 // ===== THE NOTIFICATION AREA =====

@@ -71,7 +71,11 @@ organiser.
    An application's windows share its button - by their class on X11, on
    Windows by the application identity the shell gives them
    (`appUserModelId`: every Explorer window is Explorer's), else by their
-   program - and a count on the button says how many there are. The button
+   program - and a grey count on the button says how many there are. A
+   number the program puts on its icon - ChatCube's or Telegram's unread
+   messages, sent on Linux as the Unity launcher API's
+   `com.canonical.Unity.LauncherEntry` signal that KDE's and GNOME's panels
+   show - takes that place in red while it is above 0. The button
    is highlighted while one of its windows is active.
    - **One window:** a click activates it, or minimizes it if it already is
      active; a right-click offers *Activate*, *Minimize*, *Move to desktop
