@@ -3,6 +3,8 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.20.2 - a click that selects (the Selector's cancelled edit) no longer marks the drawing
+//                  changed
 // Version: 1.20.1 - the status bar's page box ("Page 3 of 12", after the zoom); Page Up / Page Down step
 //                  through the pages
 // Version: 1.20.0 - pages and the page manager: a drawing holds pages (MakePage, ShowPage, SetPages), a
@@ -1743,7 +1745,10 @@ void ArtCreatorWindow::ConfirmDiscard(const std::string& question, const std::fu
 }
 
 void ArtCreatorWindow::OnDocumentChanged() {
-    modified = true;
+    // A cancelled edit - a click on an object that moved nothing, a drag
+    // given up - puts back the drawing as it was: it is no more changed than
+    // before. Everything below still follows, as its content was replaced.
+    if (!history || history->LastChange() != VectorHistory::Change::Cancel) modified = true;
     if (selection && document) selection->Rebind(*document);
     if (activeLayerIndex >= static_cast<int>(document->Layers.size())) activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
     canvas->Refresh();
