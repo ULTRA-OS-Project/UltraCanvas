@@ -323,6 +323,18 @@ instead.
    over its top right corner: Reply, Edit, Copy, Delete and - on a picture,
    a video, a song or a file - Download, which is *Save as*.
 
+   A web address in a message (`https://…`, `http://…`, or one that starts
+   with `www.`) is shown as a link - in the accent colour, underlined - and a
+   click on it, or a tap, opens it in your browser. The punctuation that
+   ends a sentence is left out of the link, and so is a closing bracket the
+   address did not open. Drag across a message's words to select part of
+   them: **Ctrl+C** (**Cmd+C** on a Mac), **Copy selection** in the menu or
+   the hover bar's Copy then copies only that part, and Escape or a click
+   elsewhere lets it go. On a phone a finger's drag scrolls the chat, so
+   press and hold the message and choose **Select text**: its words are all
+   selected, a drag across them chooses fewer, and in the field's place a
+   bar offers **Select all**, **Copy** and × (done).
+
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at
    once and the file goes in the background. A video shows its preview

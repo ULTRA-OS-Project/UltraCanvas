@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.20 - MessageBubbleDelegate: a message's links drawn as links, part of its words selected
+//                   (TextIndexAt, LinkAt, SetTextSelection)
 // Version: 0.2.19 - ConversationListModel::onRowsChanged: the rows came, went or were filtered (the Chats
 //                   page's empty-state hint)
 // Version: 0.2.18 - SetNetworkMarks, MixesNetworks: a row's network at its avatar's lower left while the
@@ -40,6 +42,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeLinks.h"
 #include "ChatCubeSettings.h"
 
 #include "UltraCanvasListDelegate.h"
@@ -113,6 +116,8 @@ public:
     bool Remove(const std::string& messageId);
     // Whether a message is shown, by its client id.
     bool Contains(const std::string& clientId) const { return FindRow(clientId) >= 0; }
+    // The row a message is on, by its client id; -1 when it is not shown.
+    int RowOfMessage(const std::string& clientId) const { return FindRow(clientId); }
     // A message shown, by its id or its client id; nullptr when it is not.
     const UltraIMMessage* FindMessage(const std::string& id) const;
 
@@ -189,7 +194,34 @@ public:
     // last call: the list paints again when its next frame is due.
     bool TakeAnimating() { const bool was = animating_; animating_ = false; return was; }
 
+    // A message's words - a text message's, or a picture's or a video's
+    // caption - as they were last painted: their links are drawn as links,
+    // and part of them can be selected. TextIndexAt: the byte of the
+    // message's text under a point of the row (posInCell's space); -1 off
+    // the words, unless `clamp`, which gives the nearest one (a selection
+    // dragged past them: above them their start, below them their end).
+    // LinkAt: the address of the link under the point; "" for none.
+    int TextIndexAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell,
+                    bool clamp) const;
+    std::string LinkAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
+    // The words as painted - what TextIndexAt's bytes count in; "" for a row
+    // not painted with words.
+    std::string PaintedWords(const UltraCanvas::IListModel* model, int row) const;
+    // The part of a message's words shown selected: bytes [begin, end) of
+    // the text of the message whose client id is `clientId`. "" or an empty
+    // range selects nothing. The list is not repainted by this.
+    void SetTextSelection(const std::string& clientId, int begin, int end);
+
 private:
+    // A message's words as last painted (TextIndexAt, LinkAt).
+    struct PaintedText {
+        std::shared_ptr<UltraCanvas::ITextLayout> layout;
+        UltraCanvas::Rect2Di box;      // the words' extent, relative to the row's top left
+        std::vector<TextLink> links;
+        std::string key;               // what the layout was made for: made again when it differs
+        unsigned long serial = 0;      // when it was painted last (the oldest are let go)
+    };
+    const PaintedText* PaintedTextOf(const UltraCanvas::IListModel* model, int row) const;
     int BubbleMaxWidth() const;
     int EstimateHeight(const MessageRow& row, bool showSender) const;
     // The size a message's picture is shown at: the attachment's dimensions
@@ -201,6 +233,11 @@ private:
     std::map<std::string, int> measured_;               // client id -> height at viewWidth_
     std::map<std::string, UltraCanvas::Rect2Di> media_; // client id -> what MediaRect answers
     std::map<std::string, UltraCanvas::Rect2Di> bubble_; // client id -> what BubbleRect answers
+    std::map<std::string, PaintedText> texts_;           // client id -> its words as last painted
+    unsigned long paintSerial_ = 0;
+    std::string selectedId_;                             // SetTextSelection
+    int selectedBegin_ = 0;
+    int selectedEnd_ = 0;
     bool animating_ = false;
 };
 

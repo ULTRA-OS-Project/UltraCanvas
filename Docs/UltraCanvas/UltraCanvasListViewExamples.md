@@ -24,6 +24,7 @@
 - [Selection Reference](#selection-reference)
 - [Events / Callbacks](#events--callbacks)
   - [Editing a cell in place](#editing-a-cell-in-place)
+  - [A press the owner keeps: text in a row](#a-press-the-owner-keeps-text-in-a-row)
 - [Usage Examples](#usage-examples)
   - [Simple single-selection list](#simple-single-selection-list)
   - [Multi-column list with header](#multi-column-list-with-header)
@@ -662,6 +663,18 @@ std::function<void(int row, int column, const Point2Di& posInCell)> onCellHovere
 // for an owner that edits the cell in place.
 std::function<void(int row, int column, const Point2Di& posInCell)> onCellDoubleClicked;
 
+// A left press in a cell, before the view handles it: true keeps it. The
+// view then neither selects the row nor reports a click; the pointer's moves
+// go to onCellDragged and its release to onCellReleased, wherever the
+// pointer is, in the pressed cell's space (as scrolled now). See "A press
+// the owner keeps" below.
+std::function<bool(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellPressed;
+std::function<void(int row, int column, const Point2Di& posInCell)> onCellDragged;
+std::function<void(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellReleased;
+// A finger's drag that starts at posInCell is the owner's (no scrolling).
+std::function<bool(int row, int column, const Point2Di& posInCell)> claimsTouchDragInCell;
+bool HasOwnedPress() const;   // a press kept, until its release
+
 // A click (press and release in the same cell) on a column header. A press
 // on a resize border starts a drag instead and never reports a click.
 std::function<void(int column)> onHeaderClicked;
@@ -719,6 +732,45 @@ private:
 
 UltraDBAdmin's Browse grid edits its cells this way
 (`Apps/UltraDBAdmin/ui/DbAdminWindow.cpp`, `BeginCellEdit`).
+
+### A press the owner keeps: text in a row
+
+A row that draws text a person can act on - a link to open, words to select
+with a drag - needs the press, its moves and its release, not a click.
+`onCellPressed` is asked first; true keeps the press. The view captures the
+mouse, so `onCellDragged` hears the moves even outside the view, and
+`onCellReleased` hears the release. Return false to leave the press to the
+view: the row is selected and clicked as before.
+
+With a finger (`event.fromTouch`) a drag still scrolls the list: the
+application takes it over, and the release it sends then lands far outside
+the cell, so a link under the finger does not open. A drag that should
+select instead is claimed with `claimsTouchDragInCell`.
+
+```cpp
+struct LinkedText {
+    std::shared_ptr<UltraCanvasListView> list;
+    std::string pressedLink;
+    std::function<std::string(int row, const Point2Di& posInCell)> linkAt;   // your layout's hit test
+
+    void Wire() {
+        list->onCellPressed = [this](int row, int, const Point2Di& at, const UCEvent&) {
+            pressedLink = linkAt(row, at);
+            return !pressedLink.empty();             // anything else: the row's click
+        };
+        list->onCellDragged = [this](int, int, const Point2Di&) { pressedLink.clear(); };
+        list->onCellReleased = [this](int row, int, const Point2Di& at, const UCEvent&) {
+            // Released on the link it was pressed on: a click or a tap, not a
+            // drag, and not a finger whose drag turned into a scroll.
+            if (!pressedLink.empty() && linkAt(row, at) == pressedLink) OpenURL(pressedLink);
+            pressedLink.clear();
+        };
+    }
+};
+```
+
+ChatCube's message list opens links and selects part of a message's words
+this way (`Apps/ChatCube/ui/ChatCubeWindow.cpp`, `PressMessageText`).
 
 `onHeaderClicked` is where sorting is wired up: re-order the rows by the
 column, toggling the direction when it is already the sort column, then tell

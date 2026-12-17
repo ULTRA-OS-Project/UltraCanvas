@@ -1,5 +1,6 @@
 // include/UltraCanvasUtils.h
 // Utils
+// Version: 1.5.0 - OpenURL: never through a shell; OpenURLAndroid, its Android half
 // Version: 1.4.0 - ShellLaunchProcess (a program or shortcut as administrator, with extra
 //                  variables), CanLaunchElevated
 // Version: 1.3.1 - OpenURLiOS: OpenURL's iOS half
@@ -8,7 +9,7 @@
 // Version: 1.2.0 - RunProcessCaptured takes an onOutput callback: the output as it comes
 // Version: 1.1.1 - NormalizePath: '\' is a separator only on Windows (comment)
 // Version: 1.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -99,10 +100,22 @@ namespace UltraCanvas {
     std::string WideToUtf8(const std::wstring& wide);
 #endif
 
+    // Opens an address (a web page, mailto:...) in the program the system
+    // has for it: the browser, the mail program. The address is that
+    // program's own argument, never part of a shell command, so it may come
+    // from anyone - a link in a message. One that starts with '-' or holds a
+    // control character is refused. Nothing says whether it opened: the
+    // opener runs on by itself. Which kinds of address to hand on (http and
+    // https alone, say) is the caller's choice.
     void OpenURL(const std::string& url);
 #if defined(ULTRACANVAS_IOS)
     // OpenURL's iOS half: UIApplication's openURL (OS/iOS). Not for callers.
     void OpenURLiOS(const std::string& url);
+#endif
+#if defined(__ANDROID__)
+    // OpenURL's Android half: an ACTION_VIEW intent, started by the activity
+    // (OS/Android). Not for callers.
+    void OpenURLAndroid(const std::string& url);
 #endif
 
     // Starts argv[0] with the given arguments, fully detached from the

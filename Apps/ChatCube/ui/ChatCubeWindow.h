@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.40 - links in messages open (OpenLink); part of a message's words selected and copied
+//                   (PressMessageText, SetMessageSelection, a phone's StartSelectText and selectBar_)
 // Version: 0.3.39 - the Chats page's empty-state hint (chatsEmpty_, UpdateChatsEmpty)
 // Version: 0.3.38 - a new ID in two steps (signUpStep_): the name and Next, then the e-mail, phone and
 //                   how this device signs in, with Back; signUpStepLabel_ and signUpBack_
@@ -738,6 +740,33 @@ private:
     // everyone - as far as its messenger's rules allow now
     // (UltraIM_GetDeleteChoices).
     void ShowMessageMenu(int row, int windowX, int windowY);
+
+    // ---- a message's words: its links, and part of it selected ----------
+    // A press on a message's words (the list's onCellPressed): a mouse
+    // selects by dragging across them, as in any text, and a click on a link
+    // opens it. A finger's tap on a link opens it and its drag scrolls the
+    // chat - unless the message is the one a phone's Select text is on, where
+    // a drag selects. False leaves the press to the list (a picture, a file).
+    bool PressMessageText(int row, const UltraCanvas::Point2Di& at, const UltraCanvas::UCEvent& event);
+    void DragMessageText(int row, const UltraCanvas::Point2Di& at);
+    void ReleaseMessageText(int row, const UltraCanvas::Point2Di& at);
+    // The part of a message's words selected, bytes [begin, end) in either
+    // order: shown by the bubbles, copied by Ctrl+C, the menu's Copy selection,
+    // the hover bar's Copy and the phone's bar. begin == end: nothing.
+    void SetMessageSelection(const std::string& clientId, int begin, int end);
+    void ClearMessageSelection();
+    std::string SelectedMessageText() const;           // "" for none
+    // Puts the selected words on the clipboard; false when none are.
+    bool CopyMessageSelection();
+    // A phone's Select text: the message's words all selected, and in the
+    // field's place a bar with Copy, Select all and Done; a finger's drag on
+    // the words chooses what is selected. Done, Copy, another chat, or a tap
+    // off the words ends it.
+    void StartSelectText(const UltraIMMessage& message);
+    void EndSelectText();
+    // A link in a message, in the browser. Only http and https (FindLinks
+    // makes no other), and never through a shell (OpenURL).
+    void OpenLink(const std::string& url);
     // The hover action bar over a message (MessageListView): whether a
     // button does something for that row's message, and what it does.
     bool MessageActionAllowed(int row, MessageAction action) const;
@@ -1109,6 +1138,23 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recordVoice_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recordVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> recordBar_;
+    // A phone's Select text: Copy, Select all, Done - in the field's place.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> selectBar_;
+    // The press on a message's words, until its release (PressMessageText).
+    struct TextPress {
+        bool active = false;
+        std::string clientId;
+        int anchor = -1;               // the byte it landed on
+        UltraCanvas::Point2Di at;      // where, in the row
+        std::string link;              // the link it landed on, until it moved
+        bool dragged = false;
+        bool failed = false;           // our message that was not sent: a click says why
+    };
+    TextPress textPress_;
+    std::string selectedTextId_;       // SetMessageSelection: whose words
+    int selectedTextBegin_ = 0;
+    int selectedTextEnd_ = 0;
+    bool selectTextMode_ = false;      // StartSelectText
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     recordText_;
     std::shared_ptr<UltraCanvas::UltraCanvasAudioRecorder> voiceRecorder_;
     uint64_t    recordTimer_ = 0;
