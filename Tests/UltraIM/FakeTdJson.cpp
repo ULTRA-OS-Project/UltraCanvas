@@ -7,7 +7,11 @@
 // directory - answering with TDLib's JSON objects (td_api.tl names), so that
 // several providers in one process can talk to each other through it.
 // Files: a photo, a video, a document or a voice note sent (inputMessagePhoto /
-// Video / Document / VoiceNote with inputFileLocal) is kept as a file the sender has and the
+// Video / Document / VoiceNote, the inputFileLocal inside its inputPhoto /
+// inputVideo / inputDocument / inputVoiceNote, as TDLib 1.8.65 and later
+// read it - a file elsewhere is "400 InputFile is not specified", as TDLib
+// answers; its version is "fake", which the provider takes as the latest
+// layout) is kept as a file the sender has and the
 // others download (downloadFile: the file object back, and updateFile), as
 // is a profile photo (fakeAddAccount's photo), so avatars and attachments
 // work as with TDLib - paths only, no file is read or written.
@@ -38,6 +42,9 @@
 // "answer" fails sendMessage itself, as TDLib's own check of the file does
 // ("... is too big for a photo"); "update" fails it afterwards, as the
 // server does.
+// Version: 0.1.10 - a media message's file and details read where TDLib 1.8.65 and later read them, inside
+//                   inputPhoto / inputVideo / inputDocument / inputVoiceNote; anywhere else the file is
+//                   missing ("400 InputFile is not specified", as TDLib 1.8.69 answered ChatCube)
 // Version: 0.1.9 - a photo refused as Telegram refuses one: by its numbers (a width and height that sum
 //                  to more than 10000, or more than 20 to 1), and when asked to - fakeRefusePhotos
 //                  (td_execute: how, count) or FAKE_TDJSON_REFUSE_PHOTOS - at once ("answer": TDLib's
@@ -55,7 +62,7 @@
 // Version: 0.1.2 - the code to the app first, by SMS on resendAuthenticationCode (as Telegram does)
 // Version: 0.1.1 - a phone number whose code never comes
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasJSON.h"
@@ -1105,12 +1112,26 @@ void Handle(Client& c, const JSONValue& r) {
         // A photo Telegram would not take: refused at once (TDLib's own
         // check), or after the message was made (the server's answer).
         std::string photoRefusal;       // the error an updateMessageSendFailed carries
+        // A media message's file and its details: in an object of their own
+        // under the content's field of that name (inputPhoto's `photo` ...).
+        const char* field = kind == "inputMessagePhoto"       ? "photo"
+                          : kind == "inputMessageVideo"       ? "video"
+                          : kind == "inputMessageDocument"    ? "document"
+                          : kind == "inputMessageVoiceNote"   ? "voice_note"
+                                                              : nullptr;
+        const JSONValue& media = field ? content[field] : content;
+        std::string path;
+        if (field) {
+            if (media[field]["@type"].GetString() != "inputFileLocal") return fail(400, "InputFile is not specified");
+            path = media[field]["path"].GetString();
+            if (path.empty()) return fail(400, "File not found");
+        }
         if (kind == "inputMessagePhoto") {
-            const int64_t w = content["width"].GetInteger(0), h = content["height"].GetInteger(0);
+            const int64_t w = media["width"].GetInteger(0), h = media["height"].GetInteger(0);
             const bool asked = !S().refusePhotos.empty() && S().refusePhotosLeft != 0;
             if (asked && S().refusePhotosLeft > 0) --S().refusePhotosLeft;
             if (asked && S().refusePhotos == "answer")
-                return fail(400, "File \"" + content["photo"]["path"].GetString() + "\" is too big for a photo");
+                return fail(400, "File \"" + path + "\" is too big for a photo");
             if (asked) photoRefusal = "PHOTO_INVALID_DIMENSIONS";
             else if (w > 0 && h > 0 && (w + h > 10000 || w > 20 * h || h > 20 * w))
                 photoRefusal = "PHOTO_INVALID_DIMENSIONS";
@@ -1118,21 +1139,14 @@ void Handle(Client& c, const JSONValue& r) {
         if (kind == "inputMessageText") {
             m.text = content["text"]["text"].GetString();
         } else if (kind == "inputMessageVoiceNote") {
-            const std::string path = content["voice_note"]["path"].GetString();
-            if (content["voice_note"]["@type"].GetString() != "inputFileLocal" || path.empty())
-                return fail(400, "Unsupported file");
             m.media = "messageVoiceNote";
-            m.duration = content["duration"].GetInteger(0);
+            m.duration = media["duration"].GetInteger(0);
             m.fileName = BaseName(path);
             m.file = NewFile(path, 1000 + static_cast<int64_t>(path.size()), c.user);
         } else if (kind == "inputMessagePhoto" || kind == "inputMessageVideo" || kind == "inputMessageDocument") {
             // A file of the sender's (inputFileLocal): kept as a file the
             // sender has and the others download; a video gets a preview
             // picture that everyone downloads.
-            const char* field = kind == "inputMessagePhoto" ? "photo" : kind == "inputMessageVideo" ? "video" : "document";
-            const std::string path = content[field]["path"].GetString();
-            if (content[field]["@type"].GetString() != "inputFileLocal" || path.empty())
-                return fail(400, "Unsupported file");
             m.media = kind == "inputMessagePhoto" ? "messagePhoto"
                     : kind == "inputMessageVideo" ? "messageVideo"
                                                   : "messageDocument";
@@ -1140,8 +1154,8 @@ void Handle(Client& c, const JSONValue& r) {
             m.fileName = BaseName(path);
             m.file = NewFile(path, 1000 + static_cast<int64_t>(path.size()), c.user);
             if (kind == "inputMessagePhoto") {
-                m.width = content["width"].GetInteger(0);
-                m.height = content["height"].GetInteger(0);
+                m.width = media["width"].GetInteger(0);
+                m.height = media["height"].GetInteger(0);
             }
             if (kind == "inputMessageVideo") m.thumbnail = NewFile(path + ".thumb.jpg", 320, 0);
         } else {

@@ -1,5 +1,8 @@
 // Plugins/UltraIM/telegram/TelegramRequests.cpp
 // Telegram provider - the TDLib requests it sends
+// Version: 0.1.11 - the media messages in the layout of the TDLib in use (MediaContent): TDLib 1.8.65 and
+//                   later read the file inside inputPhoto / inputVideo / inputDocument / inputVoiceNote,
+//                   and answered the earlier layout with "400 InputFile is not specified"
 // Version: 0.1.10 - SendPhoto with the picture's size
 // Version: 0.1.9 - GetChatHistory: onlyLocal
 // Version: 0.1.7 - AddProxy, DisableProxy, GetProxies, RemoveProxy, SetNetworkAvailable
@@ -11,17 +14,23 @@
 // Version: 0.1.2 - RequestQrCode
 // Version: 0.1.1 - ResendCode
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "TelegramRequests.h"
 
 #include "UltraCanvasTextUtils.h"
 
+#include <atomic>
+#include <charconv>
+#include <functional>
+
 namespace UltraIMTelegram {
 namespace Request {
 
 namespace {
+
+std::atomic<bool> g_nestedMedia{true};
 
 TdObject Make(const char* type) {
     TdObject o = TdObject::MakeObject();
@@ -63,6 +72,26 @@ void SetThumbnail(TdObject& content, const Thumbnail& thumbnail) {
     content.Set("thumbnail", t);
 }
 
+// A media message's content, the file and its details where the TDLib in
+// use reads them: from 1.8.65 in an object of their own (`mediaType`, the
+// file under `field`, which names that object in the content too), before
+// that the file itself under `field` and the details beside it. `details`
+// sets them on the object they belong to.
+TdObject MediaContent(const char* contentType, const char* field, const char* mediaType,
+                      const std::string& localPath, const std::function<void(TdObject&)>& details) {
+    TdObject content = Make(contentType);
+    if (NestedMedia()) {
+        TdObject media = Make(mediaType);
+        media.Set(field, LocalFile(localPath));
+        details(media);
+        content.Set(field, media);
+    } else {
+        content.Set(field, LocalFile(localPath));
+        details(content);
+    }
+    return content;
+}
+
 TdObject SendContent(int64_t chatId, TdObject content, int64_t replyToMessageId) {
     TdObject o = Make("sendMessage");
     o.Set("chat_id", TdObject(chatId));
@@ -76,6 +105,29 @@ TdObject SendContent(int64_t chatId, TdObject content, int64_t replyToMessageId)
 }
 
 } // namespace
+
+bool NestedMediaFor(const std::string& tdlibVersion) {
+    // "major.minor.patch"; anything else is a version this cannot read.
+    int parts[3] = {0, 0, 0};
+    const char* at = tdlibVersion.data();
+    const char* const end = at + tdlibVersion.size();
+    for (int i = 0; i < 3; ++i) {
+        const auto [next, error] = std::from_chars(at, end, parts[i]);
+        if (error != std::errc() || (i < 2 && (next == end || *next != '.'))) return true;
+        at = next + 1;
+    }
+    if (parts[0] != 1) return parts[0] > 1;
+    if (parts[1] != 8) return parts[1] > 8;
+    return parts[2] >= 65;
+}
+
+void SetNestedMedia(bool nested) {
+    g_nestedMedia = nested;
+}
+
+bool NestedMedia() {
+    return g_nestedMedia;
+}
 
 TdObject GetVersion() {
     TdObject o = Make("getOption");
@@ -173,44 +225,46 @@ TdObject SendPhoto(int64_t chatId, const std::string& localPath, const std::stri
                    int width, int height) {
     // The size as the application measured it (0 when it did not: Telegram's
     // server reads the picture either way and makes the other sizes).
-    TdObject content = Make("inputMessagePhoto");
-    content.Set("photo", LocalFile(localPath));
-    content.Set("added_sticker_file_ids", TdObject::MakeArray());
-    content.Set("width", TdObject(static_cast<int64_t>(width > 0 ? width : 0)));
-    content.Set("height", TdObject(static_cast<int64_t>(height > 0 ? height : 0)));
+    TdObject content = MediaContent("inputMessagePhoto", "photo", "inputPhoto", localPath, [&](TdObject& photo) {
+        photo.Set("added_sticker_file_ids", TdObject::MakeArray());
+        photo.Set("width", TdObject(static_cast<int64_t>(width > 0 ? width : 0)));
+        photo.Set("height", TdObject(static_cast<int64_t>(height > 0 ? height : 0)));
+    });
     content.Set("caption", Formatted(caption));
     return SendContent(chatId, content, replyToMessageId);
 }
 
 TdObject SendVideo(int64_t chatId, const std::string& localPath, const std::string& caption, int64_t replyToMessageId,
                    const Thumbnail& thumbnail) {
-    TdObject content = Make("inputMessageVideo");
-    content.Set("video", LocalFile(localPath));
-    SetThumbnail(content, thumbnail);
-    content.Set("added_sticker_file_ids", TdObject::MakeArray());
-    content.Set("duration", TdObject(0));
-    content.Set("width", TdObject(0));
-    content.Set("height", TdObject(0));
-    content.Set("supports_streaming", TdObject(true));
+    TdObject content = MediaContent("inputMessageVideo", "video", "inputVideo", localPath, [&](TdObject& video) {
+        SetThumbnail(video, thumbnail);
+        video.Set("added_sticker_file_ids", TdObject::MakeArray());
+        video.Set("duration", TdObject(0));
+        video.Set("width", TdObject(0));
+        video.Set("height", TdObject(0));
+        video.Set("supports_streaming", TdObject(true));
+    });
     content.Set("caption", Formatted(caption));
     return SendContent(chatId, content, replyToMessageId);
 }
 
 TdObject SendDocument(int64_t chatId, const std::string& localPath, const std::string& caption, int64_t replyToMessageId,
                       const Thumbnail& thumbnail) {
-    TdObject content = Make("inputMessageDocument");
-    content.Set("document", LocalFile(localPath));
-    SetThumbnail(content, thumbnail);
-    content.Set("disable_content_type_detection", TdObject(false));
+    TdObject content = MediaContent("inputMessageDocument", "document", "inputDocument", localPath,
+                                    [&](TdObject& document) {
+        SetThumbnail(document, thumbnail);
+        document.Set("disable_content_type_detection", TdObject(false));
+    });
     content.Set("caption", Formatted(caption));
     return SendContent(chatId, content, replyToMessageId);
 }
 
 TdObject SendVoiceNote(int64_t chatId, const std::string& localPath, int32_t durationSeconds, int64_t replyToMessageId) {
-    TdObject content = Make("inputMessageVoiceNote");
-    content.Set("voice_note", LocalFile(localPath));
-    content.Set("duration", TdObject(static_cast<int64_t>(durationSeconds)));
-    content.Set("waveform", TdObject(std::string()));      // none: Telegram's apps draw a flat line
+    TdObject content = MediaContent("inputMessageVoiceNote", "voice_note", "inputVoiceNote", localPath,
+                                    [&](TdObject& voiceNote) {
+        voiceNote.Set("duration", TdObject(static_cast<int64_t>(durationSeconds)));
+        voiceNote.Set("waveform", TdObject(std::string()));      // none: Telegram's apps draw a flat line
+    });
     content.Set("caption", Formatted(std::string()));
     return SendContent(chatId, content, replyToMessageId);
 }

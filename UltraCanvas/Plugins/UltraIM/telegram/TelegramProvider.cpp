@@ -1,5 +1,8 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.10 - the media requests follow the loaded TDLib's version (Request::SetNestedMedia): 1.8.65
+//                   and later read a photo's, a video's, a file's and a voice note's file inside an object of
+//                   its own, and refused every one ChatCube sent ("400 InputFile is not specified")
 // Version: 0.2.9 - SendImage follows UltraIMSendOptions::picture: the original as a file (Telegram
 //                  compresses every photo again), a picture the application prepared as the photo it is
 // Version: 0.2.8 - SendImage sends what Telegram takes as a photo: a JPEG of at most 2560 pixels a side
@@ -38,7 +41,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "TelegramProvider.h"
@@ -813,6 +816,13 @@ void TelegramProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResu
     // when the framework's debug stream is on (ULTRACANVAS_DEBUG_LOG,
     // ChatCube --debug).
     TdJsonLibrary::Instance().SetLogFile(DataPath("tdlib.log"), UltraCanvas::IsDebugOutputEnabled() ? 3 : 2);
+    // A photo, a video, a file or a voice note goes in the layout this
+    // library reads (TelegramRequests.h: TDLib 1.8.65 changed it).
+    const std::string tdlibVersion = TdJsonLibrary::Instance().GetVersion();
+    Request::SetNestedMedia(Request::NestedMediaFor(tdlibVersion));
+    debugOutput << "[Telegram] TDLib " << (tdlibVersion.empty() ? std::string("(version unknown)") : tdlibVersion)
+                << " from " << TdJsonLibrary::Instance().GetPath() << ", media sent in its "
+                << (Request::NestedMedia() ? "1.8.65" : "earlier") << " layout" << std::endl;
     auto client = std::make_shared<TdClient>();
     {
         std::lock_guard<std::mutex> lock(mutex_);

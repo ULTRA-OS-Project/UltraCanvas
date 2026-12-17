@@ -11,6 +11,10 @@
 // a wrongly shaped addProxy parses and adds nothing: a proxy told before the
 // parameters is the one in use after them, and can be listed, replaced,
 // turned off and removed.
+// Version: 0.1.9 - every file of a media request is where TDLib reads it (a file of a kind TDLib does not
+//                 know there is refused): TDLib 1.8.65 reads it inside inputPhoto / inputVideo /
+//                 inputDocument / inputVoiceNote, and the provider's earlier layout parsed and failed later
+//                 ("400 InputFile is not specified"); the version rule of that layout (NestedMediaFor)
 // Version: 0.1.8 - a photo with its width and height
 // Version: 0.1.7 - addProxy before the parameters, getProxies, disableProxy, removeProxy, setNetworkType
 // Version: 0.1.6 - getSupergroupMembers
@@ -21,7 +25,7 @@
 // Version: 0.1.2 - requestQrCodeAuthentication
 // Version: 0.1.1 - the fetched libtdjson by default
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -59,6 +63,79 @@ bool Parses(const TdObject& answer) {
     return !(TdType(answer) == "error" && answer["message"].GetString().find("Failed to parse") != std::string::npos);
 }
 
+bool IsLocalFile(const TdObject& v) {
+    return v.IsObject() && v["@type"].IsString() && v["@type"].GetString() == "inputFileLocal";
+}
+
+int CountFiles(const TdObject& v) {
+    int n = IsLocalFile(v) ? 1 : 0;
+    for (const auto& member : v.GetMembers()) n += CountFiles(member.second);
+    for (const auto& element : v.GetElements()) n += CountFiles(element);
+    return n;
+}
+
+// A copy of `v` in which the `n`th local file (depth first, counting down
+// as files are passed) is of a kind TDLib does not know.
+TdObject WithUnknownFile(const TdObject& v, int& n) {
+    if (v.IsObject()) {
+        const bool file = IsLocalFile(v);
+        const bool chosen = file && n-- == 0;
+        TdObject copy = TdObject::MakeObject();
+        for (const auto& member : v.GetMembers()) {
+            if (chosen && member.first == "@type") copy.Set(member.first, TdObject("inputUnknownFile"));
+            else copy.Set(member.first, WithUnknownFile(member.second, n));
+        }
+        return copy;
+    }
+    if (v.IsArray()) {
+        TdObject copy = TdObject::MakeArray();
+        for (const auto& element : v.GetElements()) copy.Append(WithUnknownFile(element, n));
+        return copy;
+    }
+    return v;
+}
+
+// TDLib 1.8.65 moved a media message's file into an object of its own; the
+// requests follow the library's version.
+void TestMediaLayout() {
+    CHECK(!Request::NestedMediaFor("1.8.64"));
+    CHECK(!Request::NestedMediaFor("1.8.0"));
+    CHECK(!Request::NestedMediaFor("1.7.99"));
+    CHECK(Request::NestedMediaFor("1.8.65"));
+    CHECK(Request::NestedMediaFor("1.8.69"));
+    CHECK(Request::NestedMediaFor("1.8.100"));
+    CHECK(Request::NestedMediaFor("1.9.0"));
+    CHECK(Request::NestedMediaFor("2.0.0"));
+    CHECK(Request::NestedMediaFor(""));             // unknown: the layout of the TDLib the build ships
+    CHECK(Request::NestedMediaFor("unknown"));
+
+    const bool was = Request::NestedMedia();
+    Request::SetNestedMedia(true);
+    TdObject photo = Request::SendPhoto(777000, "/tmp/picture.jpg", "a caption", 0, 2560, 1920)["input_message_content"];
+    CHECK(TdType(photo["photo"]) == "inputPhoto");
+    CHECK(photo["photo"]["photo"]["path"].GetString() == "/tmp/picture.jpg");
+    CHECK(TdInt(photo["photo"]["width"]) == 2560 && TdInt(photo["photo"]["height"]) == 1920);
+    CHECK(photo["caption"]["text"].GetString() == "a caption");
+    TdObject voice = Request::SendVoiceNote(777000, "/tmp/voice.ogg", 3, 0)["input_message_content"];
+    CHECK(TdType(voice["voice_note"]) == "inputVoiceNote");
+    CHECK(TdInt(voice["voice_note"]["duration"]) == 3);
+    TdObject document = Request::SendDocument(777000, "/tmp/notes.pdf", "", 0,
+                                              Request::Thumbnail{"/tmp/notes.jpg", 200, 260})["input_message_content"];
+    CHECK(TdType(document["document"]) == "inputDocument");
+    CHECK(document["document"]["thumbnail"]["thumbnail"]["path"].GetString() == "/tmp/notes.jpg");
+
+    Request::SetNestedMedia(false);
+    photo = Request::SendPhoto(777000, "/tmp/picture.jpg", "a caption", 0, 2560, 1920)["input_message_content"];
+    CHECK(TdType(photo["photo"]) == "inputFileLocal");
+    CHECK(photo["photo"]["path"].GetString() == "/tmp/picture.jpg");
+    CHECK(TdInt(photo["width"]) == 2560);
+    TdObject video = Request::SendVideo(777000, "/tmp/clip.mp4", "", 0,
+                                        Request::Thumbnail{"/tmp/clip.jpg", 320, 180})["input_message_content"];
+    CHECK(TdType(video["video"]) == "inputFileLocal");
+    CHECK(video["thumbnail"]["thumbnail"]["path"].GetString() == "/tmp/clip.jpg");
+    Request::SetNestedMedia(was);
+}
+
 void TestRequests() {
     std::string path = UltraCanvas::GetEnvUtf8("ULTRAIM_TDJSON_PATH");
     if (path.empty()) path = ULTRAIM_TEST_TDJSON_DEFAULT;
@@ -70,8 +147,10 @@ void TestRequests() {
         CHECK(!required);
         return;
     }
-    std::printf("  TDLib %s from %s\n", TdJsonLibrary::Instance().GetVersion().c_str(),
-                TdJsonLibrary::Instance().GetPath().c_str());
+    const std::string version = TdJsonLibrary::Instance().GetVersion();
+    std::printf("  TDLib %s from %s\n", version.c_str(), TdJsonLibrary::Instance().GetPath().c_str());
+    // The media requests in this library's layout, as the provider builds them.
+    Request::SetNestedMedia(Request::NestedMediaFor(version));
 
     std::mutex mutex;
     std::condition_variable cv;
@@ -232,6 +311,32 @@ void TestRequests() {
         if (!ok) std::fprintf(stderr, "  %s: %s\n", request.first, answer["message"].GetString().c_str());
         CHECK(ok);
     }
+
+    // Every file a media request names is where TDLib reads it: made a kind
+    // of file TDLib does not know, the request no longer parses. Parsing
+    // alone proves nothing here - TDLib ignores a field it does not know, so
+    // a file where it reads none parses, and the message fails later: 1.8.65
+    // moved the file into an object of its own (inputPhoto ...), and every
+    // photo, video, file and voice note sent in the earlier layout came back
+    // "400 InputFile is not specified".
+    const std::vector<std::pair<const char*, TdObject>> media = {
+        {"photo", Request::SendPhoto(777000, "/tmp/picture.jpg", "a caption", 0, 2560, 1920)},
+        {"video with a preview", Request::SendVideo(777000, "/tmp/clip.mp4", "", 0, Request::Thumbnail{"/tmp/clip.jpg", 320, 180})},
+        {"document with a preview", Request::SendDocument(777000, "/tmp/notes.pdf", "", 0, Request::Thumbnail{"/tmp/notes.jpg", 200, 260})},
+        {"voice note", Request::SendVoiceNote(777000, "/tmp/voice.ogg", 3, 0)},
+    };
+    for (const auto& request : media) {
+        const int files = CountFiles(request.second);
+        CHECK(files >= 1);
+        for (int i = 0; i < files; ++i) {
+            int n = i;
+            const TdObject answer = client.Await(WithUnknownFile(request.second, n), 3000);
+            const bool read = !Parses(answer) && answer["message"].GetString().find("inputUnknownFile") != std::string::npos;
+            if (!read) std::fprintf(stderr, "  %s: file %d of %d is not where TDLib %s reads it\n", request.first, i + 1,
+                                    files, version.c_str());
+            CHECK(read);
+        }
+    }
     client.Close(15000);
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
@@ -240,6 +345,7 @@ void TestRequests() {
 } // namespace
 
 int main() {
+    TestMediaLayout();
     TestRequests();
     std::printf("TelegramTdlibTests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
