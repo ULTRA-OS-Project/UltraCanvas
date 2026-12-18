@@ -323,8 +323,22 @@ instead.
    for everyone only; Telegram has both.
    Hovering over a message shows the most used of these as small icons
    standing on its top right corner, over its edge but not its words (under
-   it when there is no room above): Reply, Edit, Copy, Delete and - on a
-   picture, a video, a song or a file - Download, which is *Save as*.
+   it when there is no room above): Reply, Forward, Edit, Copy, Delete and -
+   on a picture, a video, a song or a file - Download, which is *Save as*.
+
+   **Forward** (in the menu and among those icons) chooses messages to send
+   on to other chats: a box appears beside every message, the one you asked
+   on ticked, and a click on another message ticks it or takes the tick
+   away. In the field's place a bar says how many are chosen; **×** or
+   Escape stops choosing. Its **Forward** button opens a window over
+   ChatCube that asks where they go: first the network, when more than one
+   is signed in with chats (with one, that step is skipped); then that
+   network's chats, each with a box and a search over their names. Under
+   the list it shows what is forwarded, and a field adds a message of your
+   own, which goes after them. **Send** sends the messages chosen, in the
+   chat's order, to every chat ticked, and then your words; a file not on
+   this computer yet is fetched first. They go as new messages from you:
+   the networks are not told they were forwarded.
 
    A web address in a message (`https://…`, `http://…`, or one that starts
    with `www.`) is shown as a link - in the accent colour, underlined - and a
@@ -554,6 +568,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 |---|---|
 | `main.cpp` | start-up: UltraNet, UltraRTC, UltraIM with the UI-thread dispatcher, provider modules |
 | `ui/ChatCubeWindow.*` | the window: sign-in page (a new ID, or the password and code a protected one asks for), sidebar, conversation pane, UltraIM events |
+| `ui/ChatCubeForwardWindow.*` | Forward: the network, then the chats to send the chosen messages to, and the words to go with them |
 | `ui/ChatCubeProfileWindow.*` | Edit profile: the name, e-mail and phone, and how signing in is protected (the UltraAuthenticator QR code) |
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
 | `ui/ChatCubeViews.*` | list models and delegates: conversation rows, chat bubbles, date separators |

@@ -129,6 +129,10 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.43 - forwarding: the message menu's and the hover bar's Forward chooses messages (a box
+//                   beside each, the one it was asked on ticked; a bar with the count in the field's
+//                   place), the bar's Forward opens ChatCubeForwardWindow (the network, then the chats),
+//                   and ForwardMessages sends them there, with the words typed to go with them
 // Version: 0.3.42 - ShowSendFailureSoon: a click on a message that was not sent shows the report once it
 //                   cannot be a double-click's first any more
 // Version: 0.3.41 - a double-click on words we cannot change selects the word under it (SelectMessageWord;
@@ -242,11 +246,12 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "ChatCubeAlerts.h"
+#include "ChatCubeForwardWindow.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeSettings.h"
@@ -599,6 +604,30 @@ private:
     void SaveEdit(const std::string& text);
     void ClearComposerMode();
     void UpdateComposerBar();
+
+    // ---- forwarding ----------------------------------------------------------------
+    // Forward (the message menu, the hover bar) starts choosing: each
+    // message has a box beside it, the one it was asked on ticked, and in
+    // the field's place a bar - x, "2 selected", Forward. A click on a
+    // message ticks it or takes the tick away; x, Escape or another chat end
+    // it. Forward opens the forward window: the network (when more than one
+    // has chats), then its chats; Send there forwards the messages ticked,
+    // oldest first, to every chat ticked, and the words typed with them after.
+    bool CanForward(const UltraIMMessage& message) const;
+    void StartForwarding(const UltraIMMessage& message);
+    void EndForwarding();
+    void ToggleForwardChoice(int row);
+    void UpdateForwardBar();
+    void OpenForwardWindow();
+    // The messages chosen, in the chat's order.
+    std::vector<UltraIMMessage> ChosenMessages() const;
+    // What is being forwarded, in words, for the window's preview.
+    std::string ForwardPreview(const std::vector<UltraIMMessage>& messages) const;
+    // Each message to each chat of `providerId`, in order: a file not on
+    // this computer yet is fetched from the chat it is in first. Then `note`
+    // ("" none) as a text of its own.
+    void ForwardMessages(const std::string& providerId, const std::vector<std::string>& conversationIds,
+                         const std::vector<UltraIMMessage>& messages, const std::string& note);
 
     // ---- drafts ------------------------------------------------------------------
     // What the open chat has in its composer - the words, a reply under way,
@@ -1159,6 +1188,13 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> recordBar_;
     // A phone's Select text: Copy, Select all, Done - in the field's place.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> selectBar_;
+    // Choosing messages to forward: x, the count, Forward - in the field's place.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> forwardBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     forwardCount_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    forwardGo_;
+    bool                  forwarding_ = false;     // StartForwarding
+    std::set<std::string> forwardChosen_;          // the client ids ticked
+    std::unique_ptr<ChatCubeForwardWindow> forwardWindow_;
     // The press on a message's words, until its release (PressMessageText).
     struct TextPress {
         bool active = false;
