@@ -109,6 +109,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetDropdownSearchEnabled` | `void SetDropdownSearchEnabled(bool enabled)` |  |
 | `SetDropdownSearchThreshold` | `void SetDropdownSearchThreshold(int threshold)` |  |
 | `ClearDropdownSearch` | `void ClearDropdownSearch()` |  |
+| `SetOverflowListOrder` | `void SetOverflowListOrder(OverflowListOrder order)` | The order of the tabs in the overflow list and its search popup: `TabOrder` (default), `RecentFirst` (the tab used last first) or `Alphabetical`. |
+| `GetOverflowListIndices` | `std::vector<int> GetOverflowListIndices() const` | The visible tabs' indices in the overflow list's order. |
 | `SetNewTabButtonPosition` | `void SetNewTabButtonPosition(NewTabButtonPosition position)` |  |
 | `SetShowNewTabButton` | `void SetShowNewTabButton(bool show)` |  |
 | `SetContentHost` | `void SetContentHost(const std::shared_ptr<UltraCanvasContainer>& host)` | Shows the tab pages inside `host` instead of inside this element, so the tab strip can live apart from the pages it switches (a browser's tabs above its toolbars, for instance). Pages that were already added move over; pass nullptr to take them back. The host displays exactly one page at a time -- the active tab's, … |
