@@ -1,6 +1,6 @@
 // OS/WASM/UltraCanvasWASMFileLoader.cpp
 // WebAssembly implementation of UltraCanvasFileLoader's platform parts:
-// NotifyRecentFile, and the browser's side of the file dialogs
+// NotifyRecentFile and ListSystemRecentFiles, and the browser's side of the file dialogs
 // (UltraCanvasWASMFileLoader.h) - Open through the browser's file picker,
 // Save as a download of what the application writes.
 //
@@ -9,11 +9,13 @@
 // it is deliberately a no-op. Without this file every application that pulls
 // in the file loader fails to link: the core calls the function
 // unconditionally and each OS/<Platform>/ directory supplies its own
-// definition.
+// definition. ListSystemRecentFiles is empty for the same reason: a page is
+// shown no list of what other programs opened.
+// Version: 1.2.0 - ListSystemRecentFiles (empty: the browser shows a page no such list)
 // Version: 1.1.0 - the file dialogs in the browser: Open through the browser's file picker, Save as
 //                  a download of each write of the file (WASMFileDialogs)
 // Version: 1.0.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWASMFileLoader.h"
@@ -36,6 +38,10 @@
 namespace UltraCanvas {
 
     void UltraCanvasFileLoader::NotifyRecentFile(const std::string&) {}
+
+    std::vector<SystemRecentFile> UltraCanvasFileLoader::ListSystemRecentFiles(size_t) {
+        return {};
+    }
 
 namespace WASMFileDialogs {
 namespace {

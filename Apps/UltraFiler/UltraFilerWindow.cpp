@@ -1252,6 +1252,42 @@ namespace {
 #endif
     }
 
+    // The extensions (lowercase, no dot) of what is started rather than
+    // opened: programs, scripts the system runs, installers and packages.
+    bool IsApplicationExtension(const std::string& extension) {
+        static const char* const kAppExtensions[] = {
+            "exe", "msi", "com", "bat", "cmd", "appimage", "desktop",
+            "app", "apk", "deb", "rpm", "flatpakref", "snap", "run"};
+        for (const char* ext : kAppExtensions)
+            if (extension == ext) return true;
+        return false;
+    }
+
+    // The same question for an entry of the system's own recent-files list
+    // (UltraFilerSystemRecents.h): a path with no FilerEntry behind it, asked
+    // on a worker thread. Answered by the name - a bundle that is an
+    // application, one of the extensions above - and on the Unixes by the
+    // execute bit of a file with no extension. Not on Windows, where every
+    // file reads as executable and a "LICENSE" would be filed as a program.
+    bool IsApplicationPath(const std::string& path, bool isDirectory) {
+        if (isDirectory) return IsLaunchableBundlePath(path);
+        std::string extension = PathToUtf8(PathFromUtf8(path).extension());
+        if (!extension.empty() && extension.front() == '.') extension.erase(0, 1);
+        for (char& c : extension)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        if (IsApplicationExtension(extension)) return true;
+#if defined(_WIN32) || defined(_WIN64)
+        return false;
+#else
+        if (!extension.empty()) return false;
+        std::error_code ec;
+        const fs::perms p = fs::status(UltraCanvas::PathFromUtf8(path), ec).permissions();
+        if (ec) return false;
+        return (p & (fs::perms::owner_exec | fs::perms::group_exec |
+                     fs::perms::others_exec)) != fs::perms::none;
+#endif
+    }
+
     bool IsApplicationEntry(const FilerEntry& e) {
         if (IsLaunchableBundle(e)) return true;
         if (e.isDirectory) return false;
@@ -1260,11 +1296,7 @@ namespace {
         // is), one to a document does not.
         if (e.isShortcut) return e.category == FilerFileCategory::Executable;
         if (e.category == FilerFileCategory::Executable) return true;
-        static const char* const kAppExtensions[] = {
-            "exe", "msi", "com", "bat", "cmd", "appimage", "desktop",
-            "app", "apk", "deb", "rpm", "flatpakref", "snap", "run"};
-        for (const char* ext : kAppExtensions)
-            if (e.extension == ext) return true;
+        if (IsApplicationExtension(e.extension)) return true;
         if (!e.extension.empty()) return false;
         std::error_code ec;
         const fs::perms p = fs::status(UltraCanvas::PathFromUtf8(e.path), ec).permissions();
@@ -1755,6 +1787,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // list longer than the limit allows is then trimmed as the file is read,
     // rather than after the first entry is recorded into it.
     history.Load();
+    // What other programs used lately is the system's to say, and is asked
+    // now, in the background, so the History view has it when it first opens.
+    RefreshSystemRecents();
     favorites.Load();
     // Applications pinned before FavoriteKindOf knew them are filed under
     // Folders: move them to Apps, where the heart toggle now looks for them
@@ -8420,6 +8455,65 @@ void UltraFilerWindow::RefreshHistoryTabs() {
     for (int i = 0; i < HistoryTabCount; ++i) {
         if (historyFilers[i]) historyFilers[i]->ShowFileList(history.Paths(kinds[i]));
     }
+    // The lists above hold what the system said the last time it was asked;
+    // what was used in another program since then arrives in a moment.
+    RefreshSystemRecents();
+}
+
+void UltraFilerWindow::RefreshSystemRecents() {
+    // One reading at a time; a request made during one is served when it
+    // lands, so the newest state of the system's list is what ends up shown.
+    if (systemRecentBusy) {
+        systemRecentPending = true;
+        return;
+    }
+    systemRecentBusy = true;
+
+    auto alive = probeAlive;
+    const size_t limit = history.Limit();
+    // Detached, not joined at shutdown: an entry on a share that is gone can
+    // hold the system up for many seconds, and closing the window must not
+    // wait for that. The thread reaches the window only through
+    // PostToUIThread, guarded by the alive flag.
+    std::thread([this, alive, limit]() {
+        FilerSystemRecents sorted;
+        try {
+            // More than one list's worth is asked for: entries whose file is
+            // gone fall out, and the applications share the count.
+            sorted = SortSystemRecents(
+                    UltraCanvasFileLoader::ListSystemRecentFiles(limit * 3 + 100),
+                    limit, IsApplicationPath);
+        } catch (const std::exception&) {
+            // An exception leaving a std::thread ends the process; a reading
+            // that failed is a reading with nothing to add.
+            sorted = FilerSystemRecents();
+        }
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        auto result = std::make_shared<FilerSystemRecents>(std::move(sorted));
+        app->PostToUIThread([this, alive, result]() {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            systemRecentBusy = false;
+            static const FilerHistoryKind kinds[HistoryTabCount] = {
+                FilerHistoryKind::File, FilerHistoryKind::Folder, FilerHistoryKind::App};
+            bool changed = false;
+            for (int i = 0; i < HistoryTabCount; ++i) {
+                // Only a list that differs is shown again: showing one
+                // scrolls it back to its top and drops its selection.
+                if (!history.SetSystemItems(
+                            kinds[i], std::move(result->lists[static_cast<size_t>(kinds[i])])))
+                    continue;
+                changed = true;
+                if (historyShown && historyFilers[i])
+                    historyFilers[i]->ShowFileList(history.Paths(kinds[i]));
+            }
+            if (changed && historyShown) UpdateStatusBar();
+            if (systemRecentPending) {
+                systemRecentPending = false;
+                RefreshSystemRecents();
+            }
+        });
+    }).detach();
 }
 
 void UltraFilerWindow::RecordEntryInHistory(const FilerEntry& entry) {

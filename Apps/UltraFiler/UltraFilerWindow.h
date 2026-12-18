@@ -171,6 +171,7 @@
 #include "UltraFilerFolderIcons.h"
 #include "UltraFilerFolderViews.h"
 #include "UltraFilerHistory.h"
+#include "UltraFilerSystemRecents.h"
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteThumbnails.h"
 #include "UltraFilerRamDisks.h"
@@ -822,8 +823,13 @@ private:
     // rebuilds the three lists from the recorded paths.
     void SetHistoryVisible(bool visible);
     // Re-reads the recorded paths into the three history filers (dropping the
-    // ones that no longer exist).
+    // ones that no longer exist), together with what the system last said
+    // was used in other programs - and asks the system again.
     void RefreshHistoryTabs();
+    // Reads the system's own recent-files list in the background
+    // (UltraFilerSystemRecents.h) and hands it to the history when it lands;
+    // a list of the History view that changed by it is shown again.
+    void RefreshSystemRecents();
     // Remembers an entry the user just opened, in the list its kind belongs to.
     void RecordEntryInHistory(const FilerEntry& entry);
 #ifdef ULTRACANVAS_HAS_ULTRAWIN
@@ -1920,6 +1926,10 @@ private:
     bool computerShown = false;            // Computer page replaces the tab content
     UltraFilerSettings settings;           // persisted application settings
     UltraFilerHistory  history;            // recently used files / folders / apps
+    // RefreshSystemRecents: a reading is under way / was asked for during
+    // one. UI thread only - the worker's answer is posted there.
+    bool systemRecentBusy = false;
+    bool systemRecentPending = false;
     UltraFilerFavorites favorites;         // pinned files / folders / apps + tree pins
     UltraFilerFolderIcons folderIcons;     // user-set icons of individual folders
     UltraFilerFolderViews folderViews;     // per-folder view type + sort order

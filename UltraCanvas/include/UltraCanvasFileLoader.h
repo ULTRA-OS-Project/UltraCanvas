@@ -1,9 +1,13 @@
 // include/UltraCanvasFileLoader.h
 // Facade for native file selection dialogs and typed file loaders (e.g. images).
 // Owns FileDialogOptions/FileLoadResult and delegates raw dialog calls to
-// UltraCanvasNativeDialogs. NotifyRecentFile is implemented per-platform.
+// UltraCanvasNativeDialogs. NotifyRecentFile and ListSystemRecentFiles are
+// implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.27.0 - ListSystemRecentFiles: the files the platform itself lists as used lately,
+//                  in whatever program (Windows' Recent folder, the freedesktop recent-files
+//                  list, macOS' Spotlight "last used") - NotifyRecentFile's other direction
 // Version: 1.26.0 - a drawing with pages: LoadVectorPages / SaveVectorPages (XAR spreads, PDF
 //                  pages, a word-processing document laid out as it prints),
 //                  GetVectorPagesLoadExtensions, CanLoadVectorPages, GetVectorPagesSaveExtensions,
@@ -48,7 +52,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -56,6 +60,7 @@
 #include "UltraCanvasSupportedFormats.h"
 #include "UltraCanvasFileSaveSettings.h"
 #include <cstdint>
+#include <ctime>
 #include <string>
 #include <vector>
 #include <memory>
@@ -175,6 +180,15 @@ namespace UltraCanvas {
         std::string          decompressedFrom;
     };
 
+    // One entry of the platform's own list of recently used files
+    // (ListSystemRecentFiles): where the file is, and when the list last
+    // heard of it being used.
+    struct SystemRecentFile {
+        std::string path;            // absolute, UTF-8, in the platform's own form
+        std::time_t lastUsed = 0;    // seconds since the epoch
+        bool        isDirectory = false;   // a folder (Windows lists those opened in Explorer)
+    };
+
     class UltraCanvasFileLoader {
     public:
         // ===== GENERIC FILE LOAD (path or URL) =====
@@ -253,6 +267,35 @@ namespace UltraCanvas {
         // (Windows SHAddToRecentDocs, macOS NSDocumentController, Linux GtkRecentManager).
         // Implemented per platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
         static void NotifyRecentFile(const std::string& filePath);
+
+        // The other direction: what that list holds - the files this person
+        // used lately in ANY program, newest first. It is what a file
+        // manager's "Recent" shows, and what an application's own history
+        // cannot know: a document saved from a word processor, a download, a
+        // picture a messenger wrote.
+        //   Windows  the shortcuts of the Recent folder (FOLDERID_Recent),
+        //            which Explorer's Home > Recent is drawn from. The shell
+        //            adds a file there whenever a program opens or saves it
+        //            through the system's file dialog, or says so itself
+        //            (SHAddToRecentDocs) - and the folders opened in
+        //            Explorer, which come back with isDirectory set.
+        //   Linux    the freedesktop list, recently-used.xbel under
+        //            $XDG_DATA_HOME, which GTK, Qt / KDE and the desktop's
+        //            file manager all write.
+        //   macOS    Spotlight's "last used" date of the last 90 days - the
+        //            query behind Finder's Recents. Applications are files
+        //            there, and are listed as they were started.
+        //   Android, iOS, the browser: nothing; the list is empty.
+        // `maxItems` caps the answer (0 = all the platform has).
+        //
+        // An entry is what the list says, not what the disk holds: its file
+        // may have been moved, deleted or sit on a share that is gone - the
+        // caller checks before it shows one. Nothing here touches a target.
+        //
+        // Blocking: a folder of a few hundred shortcuts is read, or a file
+        // parsed, or Spotlight asked. Call it off the UI thread; it uses
+        // nothing of the window system and is safe on a worker.
+        static std::vector<SystemRecentFile> ListSystemRecentFiles(size_t maxItems = 0);
 
         // ===== TYPED OBJECT LOADERS =====
         static void OpenImage(const FileDialogOptions& opts,
