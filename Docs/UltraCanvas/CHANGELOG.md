@@ -1,3 +1,34 @@
+#### 2026-12-18 *0.9.725*
+- **`UltraCanvasLauncherCounts`: the numbers other programs put on their
+  icons, for a taskbar to draw.** On Linux every program that shows an
+  unread count in KDE's or GNOME's panel sends it as
+  `com.canonical.Unity.LauncherEntry.Update` on the session bus; the new
+  class (`UltraCanvasDesktopShell.h`) listens on a thread of its own and
+  keeps them by desktop entry. `CountFor(DesktopWindowInfo)` finds a
+  window's program's number by its class (the entry named after it, or the
+  one whose `StartupWMClass=` it is); a program's number goes when it leaves
+  the bus. Elsewhere `Start` answers false.
+- **`SetBadgeCount` works on Linux.** On X11 and on Wayland the number now
+  goes on the application's icon in the panel or dock: the window sends
+  `com.canonical.Unity.LauncherEntry.Update` on the session bus (the Unity
+  launcher API that KDE Plasma, the GNOME Dash to Dock / Ubuntu Dock, Plank
+  and Latte show), naming the application by its desktop entry - the one
+  named after the application, else the one whose `StartupWMClass=` is its
+  name, `$FLATPAK_ID.desktop` in a Flatpak
+  (`OS/Linux/UltraCanvasLinuxLauncherEntry.cpp`). Without a session bus it
+  does nothing. Before, the call did nothing on Linux.
+- **A desktop notice says what its count is.** `PublishNotice` takes a
+  `DesktopNoticeKind`: `OwnCount` (the default) for the publisher's own
+  unread items, `TotalOfOthers` for a total of other programs' counts. The
+  desktop puts only an own count on the publisher's taskbar button, so a
+  program that adds up other programs' numbers needs no special case in the
+  desktop. Notices written before read as `OwnCount`.
+- **A test for the launcher counts on a private bus.** `LauncherCountsTest`
+  runs `UltraCanvasLauncherCounts` and `SetBadgeCount`'s signal under
+  `dbus-run-session` on Linux: counts arrive, are hidden, read in every
+  integer type and dropped when their sender leaves the bus, and `Stop`
+  ends the listener with no callback after it, also twice and on restart.
+
 #### 2026-12-18 *0.9.724*
 - **UltraIM Telegram: photos, videos, files and voice notes reach TDLib
   1.8.65 and later.** TDLib 1.8.65 moved a media message's file into an
