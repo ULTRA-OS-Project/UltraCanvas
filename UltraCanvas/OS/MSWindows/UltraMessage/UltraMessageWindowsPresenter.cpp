@@ -15,13 +15,16 @@
 // has the presenter. Windows names a balloon after the process that hosts the
 // broker, so one from another application carries that application's name in
 // its title. Its picture is the notification's icon file (a PNG or an .ico),
-// the host executable's icon only when it names none. The
+// else the application's own (appIcon), the host executable's icon only when
+// neither is one. The
 // windows-notification-listener adapter reads either back from the Action
 // Center; it skips the ones noted here (NotePresented).
 //
 // A hidden window on the adapter's own thread owns the tray icon and pumps
 // its messages; the icon exists only while a notification may still be
 // clicked. Focus assist (quiet hours) is respected.
+// Version: 0.3.1 - a balloon whose picture cannot be drawn (a JPEG portrait) shows the application's
+//                 own icon (appIcon), not the broker host's - ChatCube's came with UltraDesktop's
 // Version: 0.3.0 - a toast under the posting application's AppUserModelID, so
 //                 Windows heads it "UltraMail" and not the broker host's name;
 //                 its buttons and dismissal come back too. The balloon remains
@@ -149,6 +152,7 @@ struct PendingBalloon {
     std::wstring text;
     std::string urgency;
     std::string iconFile;   // the notification's icon, when it names a file
+    std::string appIconFile;   // the application's own icon, when it names one apart
     PresentedContent content;   // for a toast
 };
 
@@ -207,6 +211,7 @@ public:
         pending->urgency = n.urgency;
         pending->iconFile = n.icon;
         ReadPresentedContent(notification, static_cast<int>(GetCurrentProcessId()), pending->content);
+        pending->appIconFile = pending->content.appIconFile;   // a path, also from a file:// URI
         if (!PostMessageW(window, kShowMessage, 0, reinterpret_cast<LPARAM>(pending))) {
             delete pending;
             return false;
@@ -441,6 +446,9 @@ private:
         // still be read from the handle.
         if (balloonIcon_) DestroyIcon(balloonIcon_);
         balloonIcon_ = LoadIconFile(balloon.iconFile, GetSystemMetrics(SM_CXICON));
+        // A picture it cannot draw (a JPEG portrait): the application's own
+        // icon, still not the broker host's.
+        if (!balloonIcon_) balloonIcon_ = LoadIconFile(balloon.appIconFile, GetSystemMetrics(SM_CXICON));
         HICON picture = balloonIcon_ ? balloonIcon_ : largeIcon_;
         if (balloon.urgency == "critical") {
             data.dwInfoFlags |= NIIF_WARNING;

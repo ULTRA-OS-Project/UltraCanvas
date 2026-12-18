@@ -264,7 +264,7 @@ own under a vendor prefix (`com.example.myapp.*`). Their names are in
 |---|---|---|
 | `messaging.message` | yes | `service`, `conversation{id,title,isGroup}`, `sender{id,name}`, `text`, `direction`, `read`, `attachments[]` |
 | `mail.message` | yes | `account`, `folder`, `from{name,address}`, `to[]`, `subject`, `snippet`, `read`, `flagged` |
-| `system.notification` | yes | `appName`, `category` (freedesktop: `im.received`, `email.arrived`, …), `summary`, `body`, `urgency`, `actions[]`; optional `desktopEntry`, and `launch` - the posting application's own note of what the notification is about, handed back to it with a click that reaches it outside the bus (`UltraCanvasNotificationActivation.h`); `displayed` names what already shows it. One an application posts goes on screen (§3.6, *Presenters*; §3.8 where no presenter can) unless it is `Silent` |
+| `system.notification` | yes | `appName`, `category` (freedesktop: `im.received`, `email.arrived`, …), `summary`, `body`, `urgency`, `actions[]`; optional `icon` (the picture: a sender's portrait, the application's logo), `appIcon` (the application's own icon when `icon` shows something else - Windows heads the toasts with it, a balloon falls back to it), `desktopEntry`, and `launch` - the posting application's own note of what the notification is about, handed back to it with a click that reaches it outside the bus (`UltraCanvasNotificationActivation.h`); `displayed` names what already shows it. One an application posts goes on screen (§3.6, *Presenters*; §3.8 where no presenter can) unless it is `Silent` |
 | `system.notification.action` / `.dismissed`, `feed.read` / `feed.dismissed` | no | feed ↔ adapter signalling |
 | `app.lifecycle.started` / `.stopping` | no | published by the broker for every endpoint |
 | `app.open.request` | no | `paths[]` / `urls[]`, `activate` — single-instance hand-off |
@@ -386,7 +386,7 @@ UltraMsg_Post(endpoint, UltraMsgTopics::SystemNotification, UltraMessage::MakeSy
   and icon, not the broker host's (mode `toast`; Windows 10 1903 and later, in
   a build with C++/WinRT). The ID is registered for the user under
   `HKCU\Software\Classes\AppUserModelId\<appId>` (`DisplayName` = `appName`,
-  `IconUri` = the icon file), which Windows accepts from a program with no
+  `IconUri` = the application's icon file: `appIcon`, else `icon`), which Windows accepts from a program with no
   package identity and no Start-menu shortcut; the key stays, like an
   installed application's. The toast carries the icon as its logo, the
   notification's actions as up to three buttons, and is silent for `low`;
@@ -412,8 +412,10 @@ UltraMsg_Post(endpoint, UltraMsgTopics::SystemNotification, UltraMessage::MakeSy
   (`Shell_NotifyIconW`, `NIF_INFO`, mode `balloon`), which needs no
   registration: Windows heads it with the name of the process hosting the
   broker, so another application's notification carries its `appName` in the
-  title, and its picture is the notification's icon file; `critical` shows the
-  warning icon. A balloon's click is the `"default"` action; the tray icon the
+  title, and its picture is the notification's icon file (a PNG or an
+  `.ico`), else the application's own `appIcon` - a JPEG portrait shows the
+  application's icon, not the broker host's; `critical` shows the warning
+  icon. A balloon's click is the `"default"` action; the tray icon the
   click needs exists from the first balloon until it is clicked or ten minutes
   have passed. The `windows-notification-listener` skips what the presenter
   put up (`Internal::NotePresented` / `WasPresented`).
@@ -523,7 +525,8 @@ UltraCanvas::RegisterNotificationActivator("org.example.myapp",
 UltraMessage::SystemNotification n;
 n.appId   = "org.example.myapp";   // the AppUserModelID its Windows toast shows under
 n.appName = "MyApp";               // what Windows heads the toast with
-n.icon    = iconPngPath;           // its logo
+n.icon    = iconPngPath;           // its picture (a sender's portrait, or the logo)
+n.appIcon = iconPngPath;           // the application's own icon, when the picture is something else
 n.summary = "Export finished";
 n.actions = {{"default", "Open"}};
 n.launch  = UltraCanvas::EncodeNotificationQuery({{"file", exportedPath}});   // what the click opens

@@ -1,5 +1,8 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.11 - reactions: a message's emoji and their counts from its interaction_info (a paid one
+//                   as a star; a Premium custom emoji, which has no character, left out), and a
+//                   MessageUpdate when updateMessageInteractionInfo changes them
 // Version: 0.2.10 - the media requests follow the loaded TDLib's version (Request::SetNestedMedia): 1.8.65
 //                   and later read a photo's, a video's, a file's and a voice note's file inside an object of
 //                   its own, and refused every one ChatCube sent ("400 InputFile is not specified")
@@ -91,6 +94,38 @@ constexpr int32_t kSupergroupMembersPage = 200;   // a supergroup's members aske
 // A photo's size to fetch: the smallest whose longer side is at least this
 // (TDLib's "x", 800), else the largest there is.
 constexpr int64_t kPhotoSide = 800;
+
+// A message's reactions from its interaction_info, each emoji with how many
+// chose it: the paid star first, then the most chosen, as Telegram shows
+// them. TDLib now puts them in a messageReactions object ({"reactions":
+// {"reactions": [...]}}); older versions sent the array itself. A paid
+// reaction (Telegram Stars) is shown as a star; a custom emoji (a Premium
+// pack's) has no character to show it by and is left out.
+std::vector<std::pair<std::string, int>> ReactionsOf(const TdObject& info) {
+    std::vector<std::pair<std::string, int>> out;
+    const TdObject& holder = info["reactions"];
+    const TdObject& list = holder.IsArray() ? holder : holder["reactions"];
+    for (const TdObject& r : list.GetElements()) {
+        const int count = static_cast<int>(r["total_count"].GetInteger(0));
+        if (count <= 0) continue;
+        const TdObject& kind = r["type"];
+        const std::string type = TdType(kind);
+        std::string emoji;
+        if (type == "reactionTypeEmoji") emoji = kind["emoji"].GetString();
+        else if (type == "reactionTypePaid") emoji = "\xE2\xAD\x90";     // the star
+        if (emoji.empty()) continue;
+        auto same = std::find_if(out.begin(), out.end(), [&emoji](const auto& e) { return e.first == emoji; });
+        if (same != out.end()) same->second += count;
+        else out.emplace_back(emoji, count);
+    }
+    // The paid star first, as Telegram shows it; then the most chosen.
+    const std::string star = "\xE2\xAD\x90";
+    std::stable_sort(out.begin(), out.end(), [&star](const auto& a, const auto& b) {
+        if ((a.first == star) != (b.first == star)) return a.first == star;
+        return a.second > b.second;
+    });
+    return out;
+}
 
 // A TDLib file as far as this provider cares: its id, and its local path
 // once it is here.
@@ -1370,6 +1405,26 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
                     break;
                 }
             }
+        } else if (type == "updateMessageInteractionInfo") {
+            // Reactions (and views, replies) changed: the message's reactions anew.
+            auto it = chats_.find(TdInt(update["chat_id"]));
+            const std::string id = std::to_string(TdInt(update["message_id"]));
+            if (it != chats_.end()) {
+                for (auto& m : it->second.recent) {
+                    if (m.messageId != id) continue;
+                    auto reactions = ReactionsOf(update["interaction_info"]);
+                    if (reactions == m.reactions) break;      // views or replies only
+                    m.reactions = std::move(reactions);
+                    UltraIMEvent e;
+                    e.type = UltraIMEventType::MessageUpdate;
+                    e.providerId = providerId_;
+                    e.conversationId = m.conversationId;
+                    e.message = m;
+                    events.push_back(e);
+                    if (it->second.hasLast && it->second.last.messageId == id) it->second.last = m;
+                    break;
+                }
+            }
         } else if (type == "updateDeleteMessages") {
             // Gone for good, not dropped from TDLib's cache.
             if (update["is_permanent"].GetBoolean(false) && !update["from_cache"].GetBoolean(false)) {
@@ -1917,6 +1972,7 @@ bool TelegramProvider::MessageFrom(const TdObject& message, UltraIMMessage& out)
     }
     out.timestampMs = message["date"].GetInteger(0) * 1000;
     out.isEdited = message["edit_date"].GetInteger(0) > 0;
+    out.reactions = ReactionsOf(message["interaction_info"]);
     out.isOwn = message["is_outgoing"].GetBoolean(false);
     const std::string sending = TdType(message["sending_state"]);
     out.deliveryStatus = sending == "messageSendingStatePending" ? UltraIMDeliveryStatus::Sending

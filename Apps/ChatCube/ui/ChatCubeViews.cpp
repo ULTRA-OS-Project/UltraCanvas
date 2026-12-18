@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.31 - IsVideoClipFile
+// Version: 0.2.30 - a file's name in the body's own weight, no longer bold
+// Version: 0.2.29 - a message's reactions under its words: a pill per emoji with its count, in rows
 // Version: 0.2.28 - messages chosen to be forwarded: a box in a gutter left of each row, ticked and the
 //                   row tinted when chosen (SetChoosing); Forward in the hover bar
 // Version: 0.2.27 - the hover bar stands on the bubble's top edge from above, over its padding only (never
@@ -55,7 +58,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -67,6 +70,7 @@
 #include "UltraCanvasDrawnMarks.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMapView.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTextUtils.h"
 #include "UltraCanvasTooltipManager.h"
@@ -76,7 +80,9 @@
 #include <cmath>
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
+#include <fstream>
 #include <limits>
 
 using namespace UltraCanvas;
@@ -115,6 +121,12 @@ constexpr int   kVoiceInset = 38;
 // A file on its way: the bar and its percent, over the time.
 constexpr int   kTransferHeight = 16;
 constexpr int   kTransferBar = 4;
+// Reactions: a pill per emoji with its count, in rows under the words.
+constexpr int   kReactionHeight = 22;
+constexpr int   kReactionPadH = 8;
+constexpr int   kReactionGap = 4;      // between two pills, and two rows of them
+constexpr int   kReactionTop = 6;      // over the first row
+constexpr float kReactionFont = 10.0f;
 constexpr int   kSeparatorHeight = 34;
 constexpr int   kLineHeightEstimate = 17;
 // Pictures in bubbles: a photo or a video's preview at most this tall, a
@@ -301,6 +313,20 @@ namespace {
 bool      g_clock24 = true;
 DateStyle g_dateStyle = DateStyle::DayMonthYear;
 } // namespace
+
+bool IsVideoClipFile(const std::string& path) {
+    unsigned char head[12] = {};
+    std::ifstream in(PathFromUtf8(path), std::ios::binary);
+    if (!in) return false;
+    in.read(reinterpret_cast<char*>(head), sizeof(head));
+    const size_t n = static_cast<size_t>(in.gcount());
+    // MP4 / QuickTime: a box whose type is "ftyp" (or "moov", "mdat", "wide"
+    // in an old QuickTime file); WebM / Matroska: EBML's mark.
+    const bool box = n >= 8 && (std::memcmp(head + 4, "ftyp", 4) == 0 || std::memcmp(head + 4, "moov", 4) == 0 ||
+                                std::memcmp(head + 4, "mdat", 4) == 0 || std::memcmp(head + 4, "wide", 4) == 0);
+    const bool ebml = n >= 4 && head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3;
+    return box || ebml;
+}
 
 void SetDateTimeStyle(bool clock24, DateStyle dateStyle) {
     g_clock24 = clock24;
@@ -648,8 +674,9 @@ int MessageBubbleDelegate::EstimateHeight(const MessageRow& row, bool showSender
     else if (HasPicture(row.message)) picture = PictureSize(row.message, showSender).height + (lines ? kPictureGap : 0);
     const int quote = row.message.replyTo.messageId.empty() ? 0 : kQuoteHeight + kQuoteGap;
     const int voice = IsAudioMessage(row.message) ? 2 * static_cast<int>(kVoiceMarkRadius) : 0;
+    const int reactions = row.message.reactions.empty() ? 0 : kReactionTop + kReactionHeight;   // one row, at a guess
     return 2 * kRowPadV + 2 * kBubblePadV + picture + quote + std::max(lines * kLineHeightEstimate, voice) +
-           kMetaHeight + (showSender ? kSenderHeight : 0);
+           reactions + kMetaHeight + (showSender ? kSenderHeight : 0);
 }
 
 bool MessageBubbleDelegate::MediaRect(const IListModel* model, int row, Rect2Di& outRect) const {
@@ -855,10 +882,9 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     // A sticker with no picture to show (an animated emoji whose preview has
     // not come, or has none that can be drawn) is its emoji, large.
     const float bodyFont = m.type == UltraIMMessageType::Sticker && !picture ? kStickerEmojiFont : kBodyFont;
-    // Measure the text as it will be drawn: a file's name is bold, and
-    // measured so, or it runs out of its bubble.
+    // Measured as it is drawn - in the body's own weight, a file's name too.
     ctx->SetFontSize(bodyFont);
-    ctx->SetFontWeight(m.type == UltraIMMessageType::File ? FontWeight::Bold : FontWeight::Normal);
+    ctx->SetFontWeight(FontWeight::Normal);
     ctx->SetTextWrap(TextWrap::WrapWordChar);
     const Size2Di textSize = text.empty() ? Size2Di(0, 0) : ctx->GetTextDimensions(text, Size2Di(maxText, 0));
     // The time, then for our own message its state: a word, or ticks drawn
@@ -890,16 +916,50 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         quoteWidth = std::max(quoteWidth, ctx->GetTextLineWidth(quoteText)) + 14;
     }
     const int voiceHeight = voice ? 2 * static_cast<int>(kVoiceMarkRadius) : 0;
+    // Reactions: each pill's words and width, laid out in rows as wide as
+    // the bubble can be; the widest row widens the bubble as far as it may.
+    struct ReactionPill {
+        std::string words;
+        int width = 0;
+        int rowIndex = 0;
+        int x = 0;              // from the content's left edge
+    };
+    std::vector<ReactionPill> pills;
+    int reactionRows = 0;
+    int reactionsWidth = 0;
+    if (!m.reactions.empty()) {
+        ctx->SetFontSize(kReactionFont);
+        ctx->SetFontWeight(FontWeight::Normal);
+        const int room = maxText + textInset;
+        int x = 0;
+        reactionRows = 1;
+        for (const auto& [emoji, count] : m.reactions) {
+            ReactionPill pill;
+            pill.words = emoji + " " + UltraLocalisation::FormatInteger(count);
+            pill.width = ctx->GetTextLineWidth(pill.words) + 2 * kReactionPadH;
+            if (x > 0 && x + pill.width > room) {
+                ++reactionRows;
+                x = 0;
+            }
+            pill.rowIndex = reactionRows - 1;
+            pill.x = x;
+            x += pill.width + kReactionGap;
+            reactionsWidth = std::max(reactionsWidth, x - kReactionGap);
+            pills.push_back(pill);
+        }
+    }
+    const int reactionsHeight =
+        reactionRows ? kReactionTop + reactionRows * kReactionHeight + (reactionRows - 1) * kReactionGap : 0;
     const int contentWidth = std::min(maxText + textInset,
                                       std::max({textSize.width + textInset, metaWidth, senderWidth, pictureSize.width,
-                                                std::min(quoteWidth, maxText + textInset)}));
+                                                std::min(quoteWidth, maxText + textInset), reactionsWidth}));
     // A file on its way gets room for its bar and its words.
     const int bubbleWidth = std::max(transferHeight ? 220 : kBubbleMinWidth, contentWidth + 2 * kBubblePadH);
     const int pictureHeight = picture ? pictureSize.height + (text.empty() ? 0 : kPictureGap) : 0;
     const int quoteHeight = quoted ? kQuoteHeight + kQuoteGap : 0;
     const int bodyHeight = std::max(textSize.height, voiceHeight);
-    const int bubbleHeight = 2 * kBubblePadV + quoteHeight + pictureHeight + bodyHeight + transferHeight +
-                             kMetaHeight + (showSender ? kSenderHeight : 0);
+    const int bubbleHeight = 2 * kBubblePadV + quoteHeight + pictureHeight + bodyHeight + reactionsHeight +
+                             transferHeight + kMetaHeight + (showSender ? kSenderHeight : 0);
     const int rowHeight = bubbleHeight + 2 * kRowPadV;
 
     // A height that differs from what the list laid out: lay out again.
@@ -1039,7 +1099,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     }
     if (!text.empty()) {
         ctx->SetFontSize(bodyFont);
-        ctx->SetFontWeight(m.type == UltraIMMessageType::File ? FontWeight::Bold : FontWeight::Normal);
+        ctx->SetFontWeight(FontWeight::Normal);
         ctx->SetTextWrap(TextWrap::WrapWordChar);
         ctx->SetTextAlignment(TextAlignment::Left);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
@@ -1116,6 +1176,25 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         }
     }
     y += bodyHeight;
+
+    if (!pills.empty()) {
+        // On a shade of the bubble, the emoji and its count.
+        y += kReactionTop;
+        const Color pillFill = m.isOwn ? Color(0, 0, 0, 22) : look.well;
+        ctx->SetFontSize(kReactionFont);
+        ctx->SetFontWeight(FontWeight::Normal);
+        ctx->SetTextWrap(TextWrap::WrapNone);
+        ctx->SetTextAlignment(TextAlignment::Center);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
+        ctx->SetTextPaint(m.isOwn ? look.bubbleOwnInk : look.ink);
+        for (const ReactionPill& pill : pills) {
+            const Rect2Dd box(x + pill.x, y + pill.rowIndex * (kReactionHeight + kReactionGap), pill.width,
+                              kReactionHeight);
+            ctx->DrawFilledRectangle(box, pillFill, 0.0f, Colors::Transparent, kReactionHeight / 2.0f);
+            ctx->DrawTextInRect(pill.words, box);
+        }
+        y += reactionsHeight - kReactionTop;
+    }
 
     if (transferHeight) {
         // The bar, and how far in words: "Sending 42 %" / "Receiving 42 %".

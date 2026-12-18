@@ -340,6 +340,18 @@ instead.
    this computer yet is fetched first. They go as new messages from you:
    the networks are not told they were forwarded.
 
+   **Reactions** that people left on a message are shown under its words,
+   one small pill per emoji with how many chose it (👍 116 · ❤️ 5), the
+   most chosen first, the pills wrapping onto a second row when there are
+   many; they change as people react. Every network that has reactions
+   shows them (see the table under *The networks at a glance*): a Telegram
+   channel's posts their readers' reactions, Telegram's paid star (⭐)
+   first; a Mastodon status its favourites as ⭐ (and on Pleroma or Akkoma
+   its emoji reactions). An emoji a server made itself (a Mattermost or
+   Zulip custom emoji) shows by its name, `:partyparrot:`; a Telegram
+   Premium custom emoji is left out. ChatCube does not add reactions of its
+   own yet.
+
    A web address in a message (`https://…`, `http://…`, or one that starts
    with `www.`) is shown as a link - in the accent colour, underlined - and a
    click on it, or a tap, opens it in your browser. The punctuation that
@@ -361,8 +373,17 @@ instead.
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at
    once and the file goes in the background. A video shows its preview
-   picture and length - one ChatCube makes itself when the sender sent none -
-   and plays in a player over the field when clicked; a song (MP3, OGG, M4A,
+   picture and length and plays in a player over the field when clicked.
+   The picture is the one the network sends (Telegram, Matrix and Mastodon
+   make one on the server or the sender's device; ChatCube Direct carries
+   the one the sender's ChatCube made, since its relay only ever sees the
+   video encrypted). A video without one gets one made here from its frame:
+   at no cost when the video is here already (one you sent or played), and
+   otherwise fetched in the background for it when *Settings > Handling >
+   Video previews* allows its size - videos up to 10 MB by default, or up
+   to 50 MB, every video, or none. A preview that is a short clip itself
+   (a Telegram sender may give an MPEG-4 one) becomes a picture the same
+   way; a song (MP3, OGG, M4A,
    FLAC, WAV ...) plays in its bubble like a voice message.
 
    The field over the messages searches the chat: what you type finds the
@@ -444,7 +465,10 @@ instead.
    messages are not counted on the taskbar or in the title either.
    *Handling > Transfer images*: whether a picture is sent as an optimized
    copy without asking (the default), after asking with both sizes shown, or
-   always as the original file.
+   always as the original file. *Handling > Video previews*: which videos
+   that came without a preview picture are fetched in the background to
+   show one - never, up to 10 MB (the default), up to 50 MB or every video
+   (one whose size the network does not say counts as large).
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
@@ -458,17 +482,17 @@ instead.
 What each network does in ChatCube - ✓ yes, – not there (the network has
 no such thing, or ChatCube does not do it yet):
 
-| Network | Sign-in | Files | Edit, delete | Replies | Typing | Read ticks | Groups | Calls | End-to-end | Search |
-|---|---|---|---|---|---|---|---|---|---|---|
-| ChatCube Direct | your key on this computer | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ voice, video | ✓ | ✓ |
-| Matrix | homeserver, user, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | ✓ encrypted rooms | ✓ |
-| Telegram | phone number, code | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | – | ✓ |
-| Mastodon | the server's page in the browser | pictures, videos, sound | ✓ | ✓ | – | – | ✓ several people | – | – | ✓ |
-| Mattermost | server, user, password (MFA) | ✓ | ✓ | ✓ threads | ✓ | – | ✓ channels | – | – | ✓ |
-| Zulip | organization, e-mail, password | ✓ | ✓ | – (quotes) | ✓ | – | ✓ stream topics | – | – | ✓ |
-| Signal | QR code (signal-cli) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | what this ChatCube saw |
-| XMPP | address, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | – (TLS to the server) | ✓ |
-| IRC | server, nickname | – | – | ✓ | ✓ | – | ✓ channels | – | – | ✓ |
+| Network | Sign-in | Files | Edit, delete | Replies | Reactions shown | Typing | Read ticks | Groups | Calls | End-to-end | Search |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ChatCube Direct | your key on this computer | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ voice, video | ✓ | ✓ |
+| Matrix | homeserver, user, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | ✓ encrypted rooms | ✓ |
+| Telegram | phone number, code | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | – | ✓ |
+| Mastodon | the server's page in the browser | pictures, videos, sound | ✓ | ✓ | favourites (⭐); emoji on Pleroma, Akkoma | – | – | ✓ several people | – | – | ✓ |
+| Mattermost | server, user, password (MFA) | ✓ | ✓ | ✓ threads | ✓ | ✓ | – | ✓ channels | – | – | ✓ |
+| Zulip | organization, e-mail, password | ✓ | ✓ | – (quotes) | ✓ | ✓ | – | ✓ stream topics | – | – | ✓ |
+| Signal | QR code (signal-cli) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | what this ChatCube saw |
+| XMPP | address, password | ✓ | ✓ | ✓ | ✓ (XEP-0444) | ✓ | ✓ | ✓ rooms | – | – (TLS to the server) | ✓ |
+| IRC | server, nickname | – | – | ✓ | ✓ (IRCv3 servers) | ✓ | – | ✓ channels | – | – | ✓ |
 
 What to type in *Add* for each: a ChatCube ID; `@name:server` (Matrix);
 `@user`, `+49 …` or a t.me link (Telegram); `@user@server` (Mastodon);

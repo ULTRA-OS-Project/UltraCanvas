@@ -16,9 +16,10 @@
 // a web proxy set in the system, a server on another machine reached through
 // it (a CONNECT tunnel).
 // Skips without python3 and openssl, unless ULTRAIM_TEST_IRC_REQUIRED is set.
+// Version: 0.1.2 - reactions (+draft/react, +draft/unreact) from another client, counted on the message
 // Version: 0.1.1 - IRC through the system's web proxy
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "IrcProvider.h"
@@ -305,6 +306,31 @@ struct FakeServer {
     }
 };
 
+// Lines from a client of the test's own (a raw connection): registered as
+// `nick` with message-tags, then `lines`; it stays a moment and quits.
+void RawClient(int port, const std::string& nick, const std::vector<std::string>& lines) {
+    UltraNetHandle h = UltraNet_TcpConnect("127.0.0.1", port);
+    CHECK(h != UltraNetInvalidHandle);
+    if (h == UltraNetInvalidHandle) return;
+    auto send = [&](const std::string& line) {
+        const std::string wire = line + "\r\n";
+        int sent = 0;
+        UltraNet_TcpSend(h, std::vector<uint8_t>(wire.begin(), wire.end()), sent);
+    };
+    send("CAP REQ :message-tags");
+    send("NICK " + nick);
+    send("USER " + nick + " 0 * :" + nick);
+    send("CAP END");
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    for (const std::string& line : lines) {
+        send(line);
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+    send("QUIT :done");
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    UltraNet_SocketClose(h);
+}
+
 // The server drops the nick's connection, as a broken network would.
 void Drop(int port, const std::string& nick) {
     UltraNetHandle h = UltraNet_TcpConnect("127.0.0.1", port);
@@ -490,6 +516,27 @@ void TestEndToEnd(const FakeServer& server, const fs::path& base, const std::str
     }));
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
     CHECK(alice->events.All([](const UltraIMEvent& x) { return IsReceived(x, "Hello channel"); }).empty());
+
+    // Reactions (+draft/react on a TAGMSG, +draft/unreact), from a client
+    // that is not a provider: counted on the message, on both sides.
+    {
+        const std::string thumbs = "\xF0\x9F\x91\x8D", tada = "\xF0\x9F\x8E\x89";
+        const std::string on = ";+draft/reply=" + helloId + " TAGMSG " + chan;
+        RawClient(server.plain, "dave", {"JOIN " + chan, "@+draft/react=" + thumbs + on, "@+draft/react=" + tada + on,
+                                         "@+draft/react=" + tada + on, "@+draft/unreact=" + thumbs + on});
+        const std::vector<std::pair<std::string, int>> both = {{thumbs, 1}, {tada, 1}};
+        const std::vector<std::pair<std::string, int>> left = {{tada, 1}};
+        for (Peer* side : {alice.get(), bob.get()}) {
+            CHECK(side->events.WaitFor([&](const UltraIMEvent& x) {
+                return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == helloId &&
+                       x.message.reactions == both && x.message.text == "Hello channel";
+            }));
+            CHECK(side->events.WaitFor([&](const UltraIMEvent& x) {
+                return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == helloId &&
+                       x.message.reactions == left;
+            }));
+        }
+    }
 
     // Formatting codes; ACTION; Latin-1 from an old client.
     CHECK(bob->p->SendText(chan, "\x02" "bold\x02 \x03" "04,12red\x03 \x1Ditalic\x1D\x0F done", UltraIMSendOptions()));

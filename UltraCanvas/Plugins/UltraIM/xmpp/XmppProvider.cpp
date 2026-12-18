@@ -1,7 +1,9 @@
 // Plugins/UltraIM/xmpp/XmppProvider.cpp
 // XMPP - chats, rooms and the roster of an XMPP account as UltraIM conversations
+// Version: 0.3.1 - reactions (XEP-0444): each person's set on a message, live (a carbon of one's own too) and
+//                  in the archive's pages, counted per emoji; a MessageUpdate when they change
 // Version: 0.3.0 - TCP: a silent server pinged (XEP-0199), no answer a dropped connection
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-18
 // Version: 0.2.0 - TCP (STARTTLS, direct TLS), the endpoint found by SRV / host-meta / 5222 and kept
 // Version: 0.1.0
 // Author: UltraCanvas Framework
@@ -200,6 +202,21 @@ std::string StanzaIdBy(const XmlElement& m, const std::string& by) {
     }
     return std::string();
 }
+
+// A message's reactions from who reacted with what: each emoji with how
+// many chose it, the most chosen first, else in the order they came.
+std::vector<std::pair<std::string, int>> CountReactions(const std::vector<std::pair<std::string, std::string>>& who) {
+    std::vector<std::pair<std::string, int>> out;
+    for (const auto& [person, emoji] : who) {
+        auto same = std::find_if(out.begin(), out.end(), [&emoji](const auto& e) { return e.first == emoji; });
+        if (same != out.end()) ++same->second;
+        else out.emplace_back(emoji, 1);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    return out;
+}
+
+constexpr size_t kReactedMessagesCap = 5000;    // messages whose reactions are kept
 
 std::string RetractTarget(const XmlElement& m) {
     if (const XmlElement* r = m.Child("retract", Ns::Retract)) return r->Attr("id");
@@ -1409,6 +1426,23 @@ void XmppProvider::HandleChatMessage(const XmlElement& m, const std::string& con
         }
         return;
     }
+    // Reactions (XEP-0444): the sender's on a message, all of them. In a
+    // room a person is their nickname there (as in the archive's pages).
+    if (const XmlElement* reactions = m.Child("reactions", Ns::Reactions)) {
+        const std::string who = isOwn ? account_.jid
+                              : isGroup ? conversationId + "/" + JidResource(m.Attr("from"))
+                                        : conversationId;
+        UltraIMMessage changed;
+        const std::string target = ApplyReactions(*reactions, who, &changed);
+        if (changed.messageId.empty()) return;
+        UltraIMEvent e = EventOf(UltraIMEventType::MessageUpdate, providerId_, conversationId);
+        e.message = changed;
+        events.push_back(e);
+        auto chat = chats_.find(conversationId);
+        if (chat != chats_.end() && chat->second.hasLast && chat->second.last.messageId == target)
+            chat->second.last = changed;
+        return;
+    }
     // A correction (XEP-0308): by its sender alone.
     if (const XmlElement* replace = m.Child("replace", Ns::Correct)) {
         if (!m.Child("body")) return;
@@ -1583,7 +1617,35 @@ void XmppProvider::Remember(const Known& known) {
     }
     if (!k.wireId.empty() && k.wireId != id) aliases_[k.wireId] = id;
     if (!k.archiveId.empty() && k.archiveId != id) aliases_[k.archiveId] = id;
+    // Reactions come on their own and may come first: kept apart, counted here.
+    auto reacted = reactors_.find(id);
+    if (reacted != reactors_.end()) k.message.reactions = CountReactions(reacted->second);
     byId_[id] = k;
+}
+
+std::string XmppProvider::ApplyReactions(const XmlElement& reactions, const std::string& who,
+                                         UltraIMMessage* changed) {
+    // (mutex_ held.)
+    const std::string target = Resolve(reactions.Attr("id"));
+    if (target.empty()) return target;
+    auto& list = reactors_[target];
+    list.erase(std::remove_if(list.begin(), list.end(), [&who](const auto& x) { return x.first == who; }),
+               list.end());
+    for (const XmlElement* r : reactions.Children("reaction", Ns::Reactions)) {
+        const std::string emoji = Trim(r->text);
+        const bool again = std::any_of(list.begin(), list.end(), [&](const auto& x) {
+            return x.first == who && x.second == emoji;
+        });
+        if (!emoji.empty() && !again) list.emplace_back(who, emoji);
+    }
+    auto known = byId_.find(target);
+    if (known != byId_.end()) {
+        known->second.message.reactions = CountReactions(list);
+        if (changed) *changed = known->second.message;
+    }
+    if (list.empty()) reactors_.erase(target);
+    if (reactors_.size() > kReactedMessagesCap) reactors_.erase(reactors_.begin());
+    return target;
 }
 
 std::string XmppProvider::ContactName(const std::string& jid) const {
@@ -1778,6 +1840,14 @@ void XmppProvider::FetchMessages(const std::string& conversationId, const std::s
                     const int at = indexOf(Resolve(retracted));
                     if (at >= 0) out.erase(out.begin() + at);
                     byId_.erase(Resolve(retracted));
+                    continue;
+                }
+                if (const XmlElement* reactions = m->Child("reactions", Ns::Reactions)) {
+                    const std::string who = isOwn ? me : isGroup ? conversationId + "/" + JidResource(m->Attr("from"))
+                                                                 : conversationId;
+                    UltraIMMessage changed;
+                    const int at = indexOf(ApplyReactions(*reactions, who, &changed));
+                    if (at >= 0 && !changed.messageId.empty()) out[at].reactions = changed.reactions;
                     continue;
                 }
                 if (const XmlElement* replace = m->Child("replace", Ns::Correct)) {

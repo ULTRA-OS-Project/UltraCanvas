@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.25 - IsVideoClipFile: whether a file is a video clip by its first bytes
+// Version: 0.2.24 - the class comment names the reactions under a message
 // Version: 0.2.23 - MessageBubbleDelegate::SetChoosing: a box beside each message while messages are
 //                   chosen to be forwarded; MessageAction::Forward
 // Version: 0.2.22 - MessageBubbleDelegate::TextRangeRect: where part of a row's words was painted;
@@ -72,6 +74,11 @@ namespace ChatCube {
 std::string FormatTime(int64_t timestampMs);
 std::string FormatDate(int64_t timestampMs);
 void SetDateTimeStyle(bool clock24, DateStyle dateStyle);
+// Whether a file is a video clip - MP4 / QuickTime or WebM / Matroska - by
+// its first bytes, whatever its name: a preview picture a network gives
+// that is one (a Telegram sender's MPEG-4 preview) cannot be drawn, a frame
+// of it can. False for a file that cannot be read.
+bool IsVideoClipFile(const std::string& path);
 // "0:12" / "1:05:09" for a video's or a voice message's length.
 std::string FormatDuration(double seconds);
 // "840 bytes" / "12 KB" / "1.2 MB" for a file's size.
@@ -170,7 +177,8 @@ private:
 // sender's name and avatar in groups; a photo as its picture, a video as its
 // preview picture under a play mark with its length, a file as its name and
 // size (a picture still on its way is a box that says so); the caption under
-// the picture; the time and, for own messages, the ticks
+// the picture; the reactions under the words as pills (emoji and count,
+// wrapping onto more rows); the time and, for own messages, the ticks
 //   ...  sending   ✓ sent   ✓✓ delivered   ✓✓ (green) read   ! failed
 // GetRowHeight has no render context, so a bubble's height is measured when
 // it is painted and cached per message and width; when a measurement differs

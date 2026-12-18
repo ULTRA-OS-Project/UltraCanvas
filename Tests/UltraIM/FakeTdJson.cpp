@@ -42,6 +42,12 @@
 // "answer" fails sendMessage itself, as TDLib's own check of the file does
 // ("... is too big for a photo"); "update" fails it afterwards, as the
 // server does.
+// Reactions: fakeSetReactions (td_execute: message_id, reactions - each
+// {emoji, count}, an emoji of "paid" for Telegram's paid star, of "custom"
+// for a custom emoji) puts them on a message, kept in its interaction_info,
+// and tells every member (updateMessageInteractionInfo), as a channel's
+// readers reacting do.
+// Version: 0.1.11 - reactions: fakeSetReactions, interaction_info and updateMessageInteractionInfo
 // Version: 0.1.10 - a media message's file and details read where TDLib 1.8.65 and later read them, inside
 //                   inputPhoto / inputVideo / inputDocument / inputVoiceNote; anywhere else the file is
 //                   missing ("400 InputFile is not specified", as TDLib 1.8.69 answered ChatCube)
@@ -128,6 +134,7 @@ struct Message {
     int64_t     duration = 0;   // a voice note's seconds
     int64_t     width = 0;      // a photo's size as its sender gave it (0: the fake's own 800 x 600)
     int64_t     height = 0;
+    std::vector<std::pair<std::string, int64_t>> reactions; // emoji ("paid", "custom") -> how many
 };
 
 struct ChatRec {
@@ -427,6 +434,40 @@ ChatRec* ChatOf(int64_t viewer, int64_t chatId) {
     return &chat;
 }
 
+// A message's messageInteractionInfo: its reactions as TDLib 1.8.69 lists
+// them (messageReactions.reactions, each a messageReaction with its type).
+JSONValue InteractionInfo(const Message& m) {
+    JSONValue list = JSONValue::MakeArray();
+    for (const auto& r : m.reactions) {
+        JSONValue type;
+        if (r.first == "paid") {
+            type = Obj("reactionTypePaid");
+        } else if (r.first == "custom") {
+            type = Obj("reactionTypeCustomEmoji");
+            type.Set("custom_emoji_id", JSONValue(static_cast<int64_t>(5368324170671202286)));
+        } else {
+            type = Obj("reactionTypeEmoji");
+            type.Set("emoji", JSONValue(r.first));
+        }
+        JSONValue reaction = Obj("messageReaction");
+        reaction.Set("type", type);
+        reaction.Set("total_count", JSONValue(r.second));
+        reaction.Set("is_chosen", JSONValue(false));
+        reaction.Set("recent_sender_ids", JSONValue::MakeArray());
+        list.Append(reaction);
+    }
+    JSONValue reactions = Obj("messageReactions");
+    reactions.Set("reactions", list);
+    reactions.Set("are_tags", JSONValue(false));
+    reactions.Set("paid_reactors", JSONValue::MakeArray());
+    reactions.Set("can_get_added_reactions", JSONValue(false));
+    JSONValue info = Obj("messageInteractionInfo");
+    info.Set("view_count", JSONValue(static_cast<int64_t>(0)));
+    info.Set("forward_count", JSONValue(static_cast<int64_t>(0)));
+    info.Set("reactions", reactions);
+    return info;
+}
+
 JSONValue MessageObject(const ChatRec& chat, const Message& m, int64_t viewer, bool pending = false) {
     JSONValue o = Obj("message");
     o.Set("id", JSONValue(m.id));
@@ -516,6 +557,7 @@ JSONValue MessageObject(const ChatRec& chat, const Message& m, int64_t viewer, b
         content.Set("member_user_ids", ids);
     }
     o.Set("content", content);
+    if (!m.reactions.empty()) o.Set("interaction_info", InteractionInfo(m));
     return o;
 }
 
@@ -1479,6 +1521,30 @@ FAKE_TD_EXPORT const char* td_execute(const char* request) {
     } else if (type == "fakeRefusePhotos") {
         S().refusePhotos = r["how"].GetString();
         S().refusePhotosLeft = static_cast<int>(r["count"].GetInteger(-1));
+    } else if (type == "fakeSetReactions") {
+        // Reactions on a message (its id is unique across chats), told to
+        // every member of its chat.
+        answer = Error(400, "Message not found");
+        const int64_t id = r["message_id"].GetInteger(0);
+        for (auto& entry : S().chats) {
+            ChatRec& chat = entry.second;
+            for (auto& m : chat.messages) {
+                if (m.id != id) continue;
+                m.reactions.clear();
+                for (const auto& e : r["reactions"].GetElements())
+                    m.reactions.emplace_back(e["emoji"].GetString(), e["count"].GetInteger(0));
+                for (int64_t member : chat.members) {
+                    for (Client* other : ClientsOf(member)) {
+                        JSONValue u = Obj("updateMessageInteractionInfo");
+                        u.Set("chat_id", JSONValue(ViewId(chat, member)));
+                        u.Set("message_id", JSONValue(m.id));
+                        if (!m.reactions.empty()) u.Set("interaction_info", InteractionInfo(m));
+                        Push(*other, u);
+                    }
+                }
+                answer = Obj("ok");
+            }
+        }
     } else if (type == "fakeFailDownloads") {
         S().failDownloads = static_cast<int>(r["count"].GetInteger(0));
     } else if (type == "fakeProxyState") {
