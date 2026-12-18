@@ -28,6 +28,10 @@
 // recently-used.xbel written for it. The Windows and macOS lists are the
 // machine's own, so there the test asks and holds the answer to what must be
 // true of any answer.
+// And Settings > Handling > Opening files' rule for what a double-click on a
+// media file starts (UltraFilerOpenRules.h): UltraViewer for what is looked
+// at, the registered program for a drawing program's own document.
+// Version: 1.8.0 - what a double-click starts: MediaUseOf, UltraViewerTakes
 // Version: 1.7.0 - the system's recent files: the merged lists, the cleared mark, SortSystemRecents,
 //                  ListSystemRecentFiles (the freedesktop list read back; the answer's shape elsewhere)
 // Version: 1.6.0 - the framework's file dialog reads the tree's pins from the file written here
@@ -56,6 +60,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraFilerFavorites.h"
 #include "UltraFilerHistory.h"
+#include "UltraFilerOpenRules.h"
 #include "UltraFilerSystemRecents.h"
 
 #if defined(_WIN32) || defined(_WIN64)
@@ -549,6 +554,58 @@ void TestFileDialogReadsTreePins() {
     Check(ReadFilerTreePins().empty(), "and with nothing pinned it reads none");
 }
 
+// ===== WHAT A DOUBLE-CLICK STARTS =====
+// "Open pictures, audio and video in UltraViewer" took every drawing too, so
+// a Xara or CorelDRAW file opened in the viewer although the system had its
+// own program registered for it. A file that is looked at still goes to the
+// viewer; a program's own document goes to that program.
+void TestWhatADoubleClickStarts() {
+    std::printf("\n-- what a double-click starts --\n");
+
+    // Looked at, or worked on.
+    Check(MediaUseOf(FilerFileCategory::Image, "jpg") == FilerMediaUse::Shown,
+          "a photo is looked at");
+    Check(MediaUseOf(FilerFileCategory::Audio, "mp3") == FilerMediaUse::Shown &&
+          MediaUseOf(FilerFileCategory::Video, "mp4") == FilerMediaUse::Shown,
+          "a song and a film are played");
+    Check(MediaUseOf(FilerFileCategory::Vector, "svg") == FilerMediaUse::Shown &&
+          MediaUseOf(FilerFileCategory::Vector, "emf") == FilerMediaUse::Shown &&
+          MediaUseOf(FilerFileCategory::Vector, "eps") == FilerMediaUse::Shown,
+          "an SVG, a metafile and an EPS are pictures, whatever draws them");
+    for (const char* drawing : {"xar", "cdr", "ai", "dwg", "dxf", "odg", "web"})
+        Check(MediaUseOf(FilerFileCategory::Vector, drawing) == FilerMediaUse::WorkedOn,
+              std::string("a .") + drawing + " is a drawing program's own document");
+    Check(MediaUseOf(FilerFileCategory::Vector, "afdesign") == FilerMediaUse::WorkedOn,
+          "and so is a drawing format only a plugin knows");
+    Check(MediaUseOf(FilerFileCategory::Image, "ucd") == FilerMediaUse::WorkedOn &&
+          MediaUseOf(FilerFileCategory::Image, "psd") == FilerMediaUse::WorkedOn &&
+          MediaUseOf(FilerFileCategory::Image, "xcf") == FilerMediaUse::WorkedOn,
+          "a layered image is a paint program's working file");
+    Check(MediaUseOf(FilerFileCategory::Document, "pdf") == FilerMediaUse::NotMedia &&
+          MediaUseOf(FilerFileCategory::Other, "xar") == FilerMediaUse::NotMedia &&
+          MediaUseOf(FilerFileCategory::Executable, "exe") == FilerMediaUse::NotMedia,
+          "a document, a program and an unknown file are not media at all");
+
+    // Who comes first: (use, viewer chosen, registered program chosen, has one).
+    const FilerMediaUse shown = FilerMediaUse::Shown;
+    const FilerMediaUse worked = FilerMediaUse::WorkedOn;
+    Check(UltraViewerTakes(shown, true, true, true) &&
+          UltraViewerTakes(shown, true, true, false) &&
+          UltraViewerTakes(shown, true, false, true),
+          "a picture goes to UltraViewer whatever is registered for it");
+    Check(!UltraViewerTakes(worked, true, true, true),
+          "a .xar with a registered program starts that program, not the viewer");
+    Check(UltraViewerTakes(worked, true, true, false),
+          "a .xar nothing is registered for is still shown in the viewer");
+    Check(UltraViewerTakes(worked, true, false, true),
+          "with the preview chosen for other files, the viewer keeps the drawing as before");
+    Check(!UltraViewerTakes(shown, false, true, true) &&
+          !UltraViewerTakes(worked, false, false, false),
+          "with the viewer switched off it takes nothing");
+    Check(!UltraViewerTakes(FilerMediaUse::NotMedia, true, true, true),
+          "and it never takes what is not media");
+}
+
 // ===== WHAT OTHER PROGRAMS USED =====
 // The system's list joins what UltraFiler recorded: one list by date, a file
 // both know listed once, and never more rows than the limit.
@@ -962,6 +1019,7 @@ int main() {
     TestNonAsciiNameStays();
     TestReclassifyMovesPins();
     TestFileDialogReadsTreePins();
+    TestWhatADoubleClickStarts();
     TestSystemRecentsJoinTheLists();
     TestClearHidesTheSystemsOlderEntries();
     TestSortSystemRecents();

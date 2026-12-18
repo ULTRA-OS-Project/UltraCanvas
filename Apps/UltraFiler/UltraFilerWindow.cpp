@@ -65,6 +65,12 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.64.0 - a drawing program's own document (a .xar, a .cdr, a CAD drawing, a layered
+//                  image) starts the program registered for it instead of UltraViewer, when
+//                  "Start the registered program" is chosen (OpenInUltraViewer, UltraFilerOpenRules.h)
+// Version: 1.63.0 - the History lists what was used in other programs: the system's own recent
+//                  files, read on a worker thread and merged with the recorded lists
+//                  (RefreshSystemRecents, UltraFilerSystemRecents.h)
 // Version: 1.62.0 - a drive card on the Computer page has a context menu: Open, Open in new tab,
 //                  Copy path, Pin, Safely remove (USB sticks, cards, external disks), Eject (RAM
 //                  discs), Configure / Remove (remote drives), Open prompt, Attributes, Refresh
@@ -211,7 +217,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -1725,7 +1731,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     folderPreview->SetActivateOpensWithDefaultApp(true);
     // A double-click in the pane opens the file with the system's program -
     // except a picture, audio file or video, which goes to UltraViewer the
-    // way it does in the main display (Settings > Handling > Opening files).
+    // way it does in the main display (Settings > Handling > Opening files;
+    // a drawing program's own document goes to that program there, and so
+    // here).
     // An installed onFileActivated takes over from the widget's own launch,
     // so the rest is handed back to it - a macOS application bundle (a
     // directory the widget activates rather than enters) included.
@@ -2281,20 +2289,26 @@ bool UltraFilerWindow::HasRegisteredApplication(const std::string& path) {
 bool UltraFilerWindow::OpenInUltraViewer(const FilerEntry& entry) {
     if (!settings.mediaOpensInUltraViewer) return false;
     if (entry.isDirectory || entry.isShortcut) return false;
-    switch (entry.category) {
-        case FilerFileCategory::Image:
-        case FilerFileCategory::Vector:
-        case FilerFileCategory::Audio:
-        case FilerFileCategory::Video:
-            break;
-        default:
-            return false;
-    }
+    // A picture, an audio file or a video - or a drawing program's own
+    // document, which is a different thing to open (UltraFilerOpenRules.h).
+    const FilerMediaUse use = MediaUseOf(entry.category, entry.extension);
+    if (use == FilerMediaUse::NotMedia) return false;
     // Only a file on the disk: an entry inside an archive or on a remote
     // drive is a path no other program can open - those stay with the
     // preview, which reads them itself.
     std::error_code ec;
     if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(entry.path), ec) || ec)
+        return false;
+    // A Xara, CorelDRAW or CAD drawing, a layered image: worked on, in the
+    // program this system opens it with. With "Start the registered program"
+    // chosen that program comes first - the callers start it once this says
+    // no - and the viewer shows the file only when nothing is registered for
+    // it. The registered program is asked for only where the answer decides
+    // something: it is a cache read, but one a photo has no use for.
+    const bool hasProgram = use == FilerMediaUse::WorkedOn &&
+                            settings.doubleClickOpensRegisteredApp &&
+                            HasRegisteredApplication(entry.path);
+    if (!UltraViewerTakes(use, true, settings.doubleClickOpensRegisteredApp, hasProgram))
         return false;
 
     std::string error;
@@ -7975,7 +7989,9 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
         // Settings > Handling > Opening files: pictures, audio and video go to
         // UltraViewer first - ahead of the registered program and of the
         // preview. Falls through when UltraViewer is off, missing, or the
-        // entry is not a media file on the disk.
+        // entry is not a media file on the disk - and for a drawing program's
+        // own document (a .xar, a .cdr, a layered image) that has a
+        // registered program, which is started just below.
         if (OpenInUltraViewer(entry)) return;
         if (settings.doubleClickOpensRegisteredApp) {
             std::error_code ec;

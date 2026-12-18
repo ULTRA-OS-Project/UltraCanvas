@@ -81,6 +81,8 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.51.0 - RefreshSystemRecents: the system's own recent files join the History view;
+//                  OpenInUltraViewer leaves a drawing program's own document to its program
 // Version: 1.50.0 - ShowComputerCardMenu: a drive card's context menu (Safely remove, Eject,
 //                  Open in new tab, Copy path, Pin, ...); RemovableDriveFor, SafelyRemoveDrive with
 //                  its steps (CloseDriveViews, RunDriveRemovalStep, ShowDriveInUseDialog)
@@ -138,7 +140,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -171,6 +173,7 @@
 #include "UltraFilerFolderIcons.h"
 #include "UltraFilerFolderViews.h"
 #include "UltraFilerHistory.h"
+#include "UltraFilerOpenRules.h"
 #include "UltraFilerSystemRecents.h"
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteThumbnails.h"
@@ -1427,7 +1430,11 @@ private:
     // started - when the setting is off, the entry is anything else (a
     // folder, a shortcut, an entry inside an archive or on a remote drive),
     // or UltraViewer cannot be found or started; the caller then opens the
-    // file the way it would have.
+    // file the way it would have. False as well for a drawing program's own
+    // document (a .xar, a .cdr, a CAD drawing, a layered image) when "Start
+    // the registered program" is chosen and this system has one for it: that
+    // program is the file's, and the caller starts it
+    // (UltraFilerOpenRules.h).
     bool OpenInUltraViewer(const FilerEntry& entry);
     // The folder displays' openMenuProvider: "Edit in UltraPaint" when every
     // target is a picture on the disk, "Edit in ArtCreator" when every one is
